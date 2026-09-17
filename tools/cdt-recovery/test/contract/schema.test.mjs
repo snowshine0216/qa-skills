@@ -56,6 +56,16 @@ describe('validateContract', () => {
     const contract = makeRecoveryContract(); contract.requirements = contract.requirements.slice(1);
     expectContractIssue(contract, 'REQUIREMENT_SET_MISMATCH');
   });
+  it('rejects malformed Stage 7 evidence-limit policies without changing earlier stages', () => {
+    const contract = makeRecoveryContract();
+    contract.stages['7'].evidenceLimitPolicies = [{
+      schema: 'cdt-stage-evidence-limitation/v1', stageId: '7', decisionId: 'A7.2',
+      evidenceId: 'A7.4', technicalStatus: 'passed',
+    }];
+    expectContractIssue(contract, 'INVALID_EVIDENCE_LIMITATION');
+    delete contract.stages['7'].evidenceLimitPolicies;
+    expect(validateContract(contract)).toEqual({ valid: true, issues: [] });
+  });
   it('rejects a changed accepted requirement digest', () => {
     const contract = makeRecoveryContract(); contract.requirements[0].acceptanceTextDigest = 'not-a-digest';
     expectContractIssue(contract, 'INVALID_DIGEST', 'requirements.0.acceptanceTextDigest');

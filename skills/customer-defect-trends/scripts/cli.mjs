@@ -11,7 +11,7 @@ const VALUE_TOKENS = new Map([
   ['--delivery-index-dir', 'deliveryIndexDir'], ['--host', 'host'], ['--port', 'port'], ['--key', 'key'],
   ['--keys', 'keys'], ['--budget-file', 'budgetFile'],
   ['--overlay', 'overlay'], ['--baseline-dir', 'baselineDir'], ['--from', 'from'], ['--to', 'to'],
-  ['--release', 'release'], ['--feature', 'feature'], ['--gist', 'gist'], ['--source-kind', 'sourceKind'],
+  ['--release', 'release'], ['--version', 'version'], ['--feature', 'feature'], ['--gist', 'gist'], ['--source-kind', 'sourceKind'],
   ['--source-id', 'sourceId'], ['--source-release', 'sourceRelease'],
 ])
 
@@ -31,6 +31,7 @@ export function usage() {
     '  shadow-migrate  compare a baseline snapshot tree to --output-dir without writing the baseline',
     '  cutover         point CURRENT.json at --to when that snapshot exists',
     '  rollback        restore CURRENT.json to --to and append a rollback event',
+    '  release-bundle-rollback  restore cohorts/<release>/bundles/current.json to --version without rewriting CURRENT.json',
     '  acquire-case-evidence  bounded complaint/source capture (--dry-run or --publish)',
     '',
     'Options:',
@@ -38,7 +39,8 @@ export function usage() {
     '  --baseline-dir DIR   previous snapshot tree (shadow-migrate)',
     '  --from ID            snapshot id before cutover',
     '  --to ID              snapshot id to point CURRENT at (cutover/rollback)',
-    '  --release YY.MM      Version-picker release for ingest-cohort, tag-introductions, accept-introduction',
+    '  --release YY.MM      Version-picker release for ingest-cohort, tag-introductions, accept-introduction, release-bundle-rollback',
+    '  --version ID         reviewed release-bundle version (release-bundle-rollback)',
     '  --dry-run             validate migrate-release or emit acquisition manifest without providers',
     '  --publish             publish a validated migrate-release candidate or case packets',
     '  --keys KEYS           comma-separated case keys (acquire-case-evidence)',
@@ -110,7 +112,9 @@ export async function main(argv, deps = {}) {
     io.stderr(`${args.verb} accepts only one of --dry-run or --publish\n`)
     return 2
   }
-  const needsRelease = ['ingest-cohort', 'tag-introductions', 'accept-introduction', 'migrate-release']
+  const needsRelease = [
+    'ingest-cohort', 'tag-introductions', 'accept-introduction', 'migrate-release', 'release-bundle-rollback',
+  ]
   if (needsRelease.includes(args.verb) && !isReleaseToken(args.release)) {
     io.stderr(`${usage()}\n`)
     return 2

@@ -60,10 +60,10 @@ const validatedBoundary = context => {
 }
 
 export const createGateResult = ({ stageId, exitCode, issues = [], contract = null,
-  contractBytes = null, receipt = null, packetValidation = null }) => ({
+  contractBytes = null, receipt = null, packetValidation = null, acceptedLimitations = [] }) => ({
   schema: 'cdt-stage-gate-result/v1', status: exitCode === 0 && issues.length === 0 ? 'ready' : 'blocked',
   stageId: stageId ?? null, gate: 'stage-evidence', planSha256: exactPlanDigest(contract),
   packetSha256: validatedPacketDigest(receipt, packetValidation),
   evidenceSha256: validatedEvidenceDigest(receipt, exitCode, issues), contractSha256: sha256(contractBytes),
-  ...validatedBoundary(packetValidation), issues,
+  ...validatedBoundary(packetValidation), acceptedLimitations, issues,
 })

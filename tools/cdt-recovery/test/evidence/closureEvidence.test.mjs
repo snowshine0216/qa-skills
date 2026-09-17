@@ -76,4 +76,18 @@ describe('canonical closure evidence', () => {
     expect(result.valid).toBe(false)
     expect(result.issues.map(({ code }) => code)).toContain('CLOSURE_EVIDENCE_ID_MISMATCH')
   })
+
+  test('binds accepted limitation decision attempts and proof without changing legacy packet shape', () => {
+    const value = fixture()
+    const legacy = createClosureEvidenceDigest({ stage, ...value })
+    expect(Object.keys(legacy.packet)).toEqual(['schema', 'stageId', 'evidenceIds', 'automatedReports', 'visualArtifacts', 'identities'])
+    value.receipts.testRuns[0].acceptedLimitation = { schema: 'cdt-stage-evidence-limitation/v1',
+      decisionArtifact: { path: 'decision.json', sha256: hash('7') },
+      sourceAttempts: [{ path: 'attempt.json', sha256: hash('8') }],
+      requiredTestsProof: { receipt: { path: 'proof.json', sha256: hash('9') } } }
+    const limited = createClosureEvidenceDigest({ stage, ...value })
+    expect(limited.digest).not.toBe(legacy.digest)
+    value.receipts.testRuns[0].acceptedLimitation.sourceAttempts[0].sha256 = hash('0')
+    expect(createClosureEvidenceDigest({ stage, ...value }).digest).not.toBe(limited.digest)
+  })
 })
