@@ -1817,3 +1817,8 @@ User-supplied direction, draft capture only:
 - Working discussion assets: `.scratch/customer-defect-enhancements/followup-2026-09-11/`. Existing staged introduction-lineage work and production data remain unchanged by the prototype.
 - Investigation page preference: the user asked for a summary followed by ticket drilldown, but rejected the assistant's implementation and requested reverting to the previous prototype so they can build a simple example first (11 September 2026). Await that example; the rejected summary/filter design is not an approved requirement.
 - Latest direction: continue refining the overall enhancement plan while keeping the restored investigation layout unchanged. This authorizes planning refinement, not production implementation or another prototype redesign.
+
+## 2026-09-17 — BCIN-9123 standalone-filter viewer verification priority
+
+- User reports that the September 16 addition allowing users to click a standalone filter in Report Filters and view its contents has not yet been verified. Give this viewer detailed, prioritized coverage in the feature risk assessment.
+- This is user-supplied verification status, captured as a draft; PR merge or component-test status must not be treated as proof of completed browser verification.
