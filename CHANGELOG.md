@@ -1,3 +1,9 @@
+## [0.18.0.6] - 2026-09-17
+
+### Fixed
+
+- **OCU Library form login waits for a complete, semantic control set and the fully rendered home page.** Valid sessions that redirect directly to Library are preserved; login no longer relies solely on legacy element IDs or field order.
+
 ## [0.18.0.5] - 2026-09-16
 
 ### Docs
