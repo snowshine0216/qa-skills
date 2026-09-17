@@ -3,7 +3,7 @@
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
 - Machine transition state: `active`
 - Human handoff Status: `open`
-- Updated: `2026-09-17T00:51:06Z`
+- Updated: `2026-09-17T00:56:29Z`
 
 ## Goal
 
@@ -14,16 +14,16 @@ silently and the first run had to be invalidated; (2) continuing a run for a sec
 are unreadable. Authoritative plan:
 `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` (APPROVED by operator 2026-09-16,
 F7 secret-guard descoped). Five stages; **Stages 1–4 are closed. Stage 5 is in planning:
-packet rev 3 written, one material decision (OD-S5-3) still awaiting operator `confirm`; nothing
-implemented.**
+packet rev 4 approved (checker `ready: true`, operator confirmed OD-S5-2 override and OD-S5-3);
+implementation in progress.**
 
 ## Stage status
 
 - Plan/revision: `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md@1b79bfde35472c97127a110b6db722e1b41e5f158ef5ce52604fe6cdd4ba9e72` (the `uses` resolution decision row now records OD-S5-2)
-- Active packet (NOT yet approved): `docs/plans/qbt-object-manifest-continuation/s5-work-items.json@daea81d31d8297d4b5e3a5b81278ccd0d83948fc25e7b4654f7afd8f0be14a5c` (revision 3; checker `ready: false`, one `OPEN_MATERIAL_DECISION` — OD-S5-3)
-- Readiness review: `docs/plans/qbt-object-manifest-continuation/s5-readiness-review.md@a71887e4c2eb079d5702a5be8479623a91165fcccf0110ea486a8f5cf26e8e5f`
+- Approved packet: `docs/plans/qbt-object-manifest-continuation/s5-work-items.json@0392ff317ca0856149a174557d873447e046d0925abef9591fca21a626bfe3f0` (revision 4; checker `ready: true`, `issues: []`)
+- Readiness review: `docs/plans/qbt-object-manifest-continuation/s5-readiness-review.md@640d3c8f2b0bf24d8b00d9f5e8477fda0c2554ced6a1662c6deff3acce631562`
 - Closed packet (Stage 4): `docs/plans/qbt-object-manifest-continuation/s4-work-items.json@3b4af5ebce5416d29d6a724cfaf1cd8e600644d38d47f98c31421b91c7be2647` (revision 3); review `s4-readiness-review.md@e92786ccb2b44c054b36e183f99e7050ac619c0b0c2fc081dd50b1fa8ee500ff`
-- Active: **Stage 5 — Readable, object-resolving reports** (planning; implementation NOT authorized)
+- Active: **Stage 5 — Readable, object-resolving reports** (implementation authorized 2026-09-17)
 - Work-item IDs: `S5.1, S5.2, S5.3`
 - Requirement IDs: `R1, R2, R3, R4, R5, R6, R7`
 - Root session ID: `none` (`operator-attested`)
@@ -54,8 +54,8 @@ implemented.**
 | E2 refusals | `docs/handoffs/evidence/qbt-object-manifest/s4/refusals.txt` | `40c9d0d98bf321e49b525745c5885d60bf40bf820f32391b92e51010c84e09fb` | same | four lines: runStage RUN_REFUSED, `--check` RUN_REFUSED, CONTINUATION_REFUSED (marker), plan_reuse.json skipped_reason | `user-message:confirm and /stage-done` |
 | Evidence tree | `docs/handoffs/evidence/qbt-object-manifest/s4/` | `a787a3dbe0375e43d4364f3d3aecdf67717493080e8a1e688435199487a62599` | sorted path+file SHA-256 | bound through gate/checkpoint/receipt | `user-message:confirm and /stage-done` |
 | Packet readiness (S4) | `docs/plans/qbt-object-manifest-continuation/s4-work-items.json` | `3b4af5ebce5416d29d6a724cfaf1cd8e600644d38d47f98c31421b91c7be2647` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s4-work-items.json --root .` | `ready: true`, `issues: []` | `user-message:confirm and /stage-done` |
-| Packet readiness (S5 rev 3) | `docs/plans/qbt-object-manifest-continuation/s5-work-items.json` | `daea81d31d8297d4b5e3a5b81278ccd0d83948fc25e7b4654f7afd8f0be14a5c` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s5-work-items.json --root .` | `ready: false`; exactly one issue `OPEN_MATERIAL_DECISION` (S5.3 / OD-S5-3); `reviewItems: []` | `pending` (operator `confirm` of OD-S5-3) |
-| S5 readiness review | `docs/plans/qbt-object-manifest-continuation/s5-readiness-review.md` | `a71887e4c2eb079d5702a5be8479623a91165fcccf0110ea486a8f5cf26e8e5f` | cold-implementer + cross-stage subagent reviews, re-verified by orchestrator | 16 CI + 9 XS findings dispositioned in rev 2; OD-S5-2 decided in rev 3 | `user-message:for OD-S5-2 -> the reverification sidecar needn't redact…` |
+| Packet readiness (S5 rev 4) | `docs/plans/qbt-object-manifest-continuation/s5-work-items.json` | `0392ff317ca0856149a174557d873447e046d0925abef9591fca21a626bfe3f0` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s5-work-items.json --root .` | `ready: true`, `issues: []`, `reviewItems: []` | `user-message:confirm OD-S5-3` |
+| S5 readiness review | `docs/plans/qbt-object-manifest-continuation/s5-readiness-review.md` | `640d3c8f2b0bf24d8b00d9f5e8477fda0c2554ced6a1662c6deff3acce631562` | cold-implementer + cross-stage subagent reviews, re-verified by orchestrator | 16 CI + 9 XS findings dispositioned in rev 2; OD-S5-2 decided in rev 3; OD-S5-3 confirmed in rev 4 | `user-message:for OD-S5-2 -> the reverification sidecar needn't redact…` |
 
 ## Merge receipt
 
@@ -84,7 +84,7 @@ implemented.**
 - [x] E1/E2 evidence captured under `docs/handoffs/evidence/qbt-object-manifest/s4/`
 - [x] Pre-merge checkpoint hashed and read back under the primary checkout output root
 - [x] Branch `fix/qbt-object-manifest-continuation-s5` created from integration `bee06e9a2`
-- [x] S5 packet rev 1 → rev 2 (all 16 CI + 9 XS findings dispositioned) → rev 3 (OD-S5-2 decided) — `Packet readiness (S5 rev 3)` receipt
+- [x] S5 packet rev 1 → rev 2 (all 16 CI + 9 XS findings dispositioned) → rev 3 (OD-S5-2 decided) → rev 4 (OD-S5-3 confirmed) — `Packet readiness (S5 rev 4)` receipt
 - [x] S5 readiness review written and refreshed for rev 3 — `S5 readiness review` receipt
 - [x] Plan `uses` resolution decision row amended with OD-S5-2 (report-time inventory URL; sidecar keeps `open_url` live)
 
@@ -116,19 +116,19 @@ redact, so lab-host URLs render same as the final report -> shows a live link"):
   provenance = admitting segment; `plan differs` flag), OD-S5-5 (operator's six columns + Scenario;
   sidecar `test_objects[]` covers all in-scope units).
 
+- **OD-S5-3 — confirmed 2026-09-17** (user: "confirm OD-S5-3"): recommendation (a) — best-effort
+  regeneration at `final_report` completion (in-memory completed `{ task, run }`, XS-1) and after
+  `--invalidate`, PLUS on-demand direct verb `campaign-report <featureRoot>` /
+  `run.sh --campaign-report <KEY>` (dispatched via `feature_dir`, never `latest_run_dir`;
+  `DIRECT_VERB_STAGES` pin twenty-one → twenty-two).
+
 ## Awaiting human confirmation
 
-- **OD-S5-3** (material, S5.3): when/how `campaign_report.md` is produced. Recommendation (a):
-  best-effort regeneration at `final_report` completion (in-memory completed `{ task, run }`, XS-1)
-  and after `--invalidate`, PLUS on-demand direct verb `campaign-report <featureRoot>` /
-  `run.sh --campaign-report <KEY>` (dispatched via `feature_dir`, never `latest_run_dir`;
-  `DIRECT_VERB_STAGES` pin twenty-one → twenty-two). Alternatives: (b) verb only; (c) hooks only.
-  Operator reply `confirm` (or an override) → packet rev 4 flips `material: false`, checker
-  `ready: true`, implementation authorized.
+- none (implementation authorized; `/stage-done` will need operator sign-off on E1/E2 evidence)
 
 ## Remaining (ordered)
 
-1. [ ] Operator confirms or overrides OD-S5-3 → packet rev 4, `check-readiness.mjs` `ready: true`, `issues: []`; commit.
+1. [x] Operator confirmed OD-S5-3 → packet rev 4, `check-readiness.mjs` `ready: true`, `issues: []`; committed.
 2. [ ] Implement S5.1 (scope collapse + titles) → S5.2 (Test objects table, `preserveOpenUrls`, agent contracts) → S5.3 (campaign report) via `implementer` subagents, TDD per packet RED/GREEN, ratchet gate green.
 3. [ ] Capture E1/E2 evidence under `docs/handoffs/evidence/qbt-object-manifest/s5/`; PR into `fix/qbt-object-manifest-continuation` (never `main`); `/stage-done`.
 

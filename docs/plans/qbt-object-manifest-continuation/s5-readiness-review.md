@@ -1,11 +1,10 @@
 # Stage 5 readiness review — readable, object-resolving reports
 
 Packet: `s5-work-items.json` (revision 1 reviewed 2026-09-17; revision 2 incorporates every
-disposition below; **revision 3 records the operator's OD-S5-2 decision**, see below). Checker:
-`check-readiness.mjs --root .` on rev 3 reports **`ready: false` with exactly one issue,
-`OPEN_MATERIAL_DECISION` on OD-S5-3** and `reviewItems: []`. Operator confirmation of OD-S5-3 (or
-an override) clears the last material flag in rev 4 and authorizes implementation; nothing is
-implemented before the checker reports `ready: true` (the S3/S4 rev 2 → rev 3 pattern).
+disposition below; **revision 3 records the operator's OD-S5-2 decision**, see below). **Revision 4
+(operator `confirm OD-S5-3`, 2026-09-17)**: checker `check-readiness.mjs --root .` reports
+**`ready: true`, `issues: []`, `reviewItems: []`** — implementation authorized S5.1 → S5.2 → S5.3.
+(Rev 3 reported one `OPEN_MATERIAL_DECISION` on OD-S5-3.)
 
 **OD-S5-2 — decided by the operator 2026-09-17** ("the reverification sidecar needn't redact, so
 lab-host URLs render same as the final report -> shows a live link"): option (a) adopted, and the
@@ -28,7 +27,7 @@ under any `output/` tree was written; the primary checkout's
 | Id | Item | Question | Recommendation / decision |
 |---|---|---|---|
 | OD-S5-2 — **DECIDED 2026-09-17** | S5.2 (Test objects table / sidecar `uses[]`) | Where does the Open URL come from? No MicroStrategy project GUID exists in any qa-browser-test artifact (`environment.json.project` is the issue key — `initScaffold.mjs:38-54`; `envSummary` returns url/user only), so `<library>/app/<project>/<oid>` cannot be built from run data. Corollary (CI-2): the reverification sidecar is redacted as a whole (`reproReportBuilder.mjs:172` → `lib/redaction.mjs:25`), so a lab-host URL would appear there as `[REDACTED_HOST]`. | **(a) adopted** — resolve at report time from the env inventory store (rows carry `open_url`; QBT already calls `readInventory` from `inventoryLaneDefaults.mjs:147`), substitute the trailing oid for a clone of a base with a URL, else `—`. **Operator override on the corollary:** the sidecar does NOT redact `open_url` (`preserveOpenUrls` after `redactEvidenceObject`); the reverification report and the final_report render the same live lab-host link; all other sidecar redaction is unchanged. (b) a new project-GUID input is deterministic but adds per-environment operator input outside this stage; (c) dropping the column loses what the operator hand-added in 409eed87. Reversal cost: one resolver function + one pure helper. |
-| OD-S5-3 — awaiting `confirm` | S5.3 (campaign rollup triggers / CLI) | When and how is `campaign_report.md` produced? | **(a)** best-effort regeneration inside the pipeline when a run's `final_report` completes (with the in-memory completed `{ task, run }` — XS-1) and after `--invalidate` stamps a run, PLUS an on-demand direct verb `campaign-report <featureRoot>` / `run.sh --campaign-report <KEY>` (dispatched via `feature_dir`, never `latest_run_dir`, which resolves 9446 to the invalidated `runs/strategy-test`; runs before `refuseIfInvalidated`). Adds one entry to `DIRECT_VERB_STAGES` (pin becomes twenty-two). (b) verb only leaves the report stale after every run; (c) hooks only can never report on the three existing BCIN-9446 runs. Reversal cost: one `LAZY_VERBS` entry, one `run.sh` block, two one-line hooks. |
+| OD-S5-3 — **CONFIRMED 2026-09-17** (recommendation (a) as written) | S5.3 (campaign rollup triggers / CLI) | When and how is `campaign_report.md` produced? | **(a)** best-effort regeneration inside the pipeline when a run's `final_report` completes (with the in-memory completed `{ task, run }` — XS-1) and after `--invalidate` stamps a run, PLUS an on-demand direct verb `campaign-report <featureRoot>` / `run.sh --campaign-report <KEY>` (dispatched via `feature_dir`, never `latest_run_dir`, which resolves 9446 to the invalidated `runs/strategy-test`; runs before `refuseIfInvalidated`). Adds one entry to `DIRECT_VERB_STAGES` (pin becomes twenty-two). (b) verb only leaves the report stale after every run; (c) hooks only can never report on the three existing BCIN-9446 runs. Reversal cost: one `LAZY_VERBS` entry, one `run.sh` block, two one-line hooks. |
 
 Non-material, recommendation adopted unless overridden: OD-S5-1 (family = source scenario; block
 placed before the Matrix inside the required-output template; verification-evidence section filtered
@@ -103,22 +102,16 @@ strategy-object-inventory creates no new reverse dependency.
 - Plan "Campaign rollup" decision row says `added_scenario_ids` ⇄ rollup; rev 2 attributes by
   `added_ids` (unit level) for the reason in XS-7.
 
-## Checker output (rev 3)
+## Checker output (rev 4)
 
 ```json
-{ "ready": false, "semanticReviewRequired": true,
-  "issues": [
-    { "itemId": "S5.3", "code": "OPEN_MATERIAL_DECISION", "field": "openDecisions[0].material" } ],
-  "reviewItems": [] }
+{ "ready": true, "semanticReviewRequired": true, "issues": [], "reviewItems": [] }
 ```
 
-(Rev 2 reported two issues — OD-S5-2 and OD-S5-3; OD-S5-2 was decided 2026-09-17 and is
-`material: false` in rev 3.)
+(Rev 2 reported two issues — OD-S5-2 and OD-S5-3; OD-S5-2 was decided 2026-09-17 in rev 3;
+OD-S5-3 was confirmed 2026-09-17 in rev 4.)
 
 ## Next step
 
-Operator: `confirm` (adopt OD-S5-3 (a) as recommended) or override it. On confirm, rev 4 flips
-`material: false` with the confirmation recorded in `revisionNote`, the checker reports
-`ready: true`, and implementation proceeds S5.1 → S5.2 → S5.3 on
-`fix/qbt-object-manifest-continuation-s5`, PR into `fix/qbt-object-manifest-continuation` (never
-`main`).
+Implement S5.1 → S5.2 → S5.3 on `fix/qbt-object-manifest-continuation-s5` per the packet's
+RED/GREEN items; PR into `fix/qbt-object-manifest-continuation` (never `main`); `/stage-done`.
