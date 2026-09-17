@@ -5,8 +5,9 @@ failure (classify script-bug vs product-issue; self-heal selector drift).
 
 ## Setup
 1. `cp .env.example .env` and fill the 3 URLs + 2 account credential sets.
-   - `OCU_AUTH_MODE` picks the Library/BI Web login: `form` (default) types
-     `OCU_USER`/`OCU_PASSWORD`; `oidc` opens a headed browser for the operator to complete the
+   - `OCU_AUTH_MODE` picks the Library/BI Web login: `form` (default) waits for the complete
+     login controls before typing `OCU_USER`/`OCU_PASSWORD`, then waits for the fully rendered
+     Library home; `oidc` opens a headed browser for the operator to complete the
      identity-provider login by hand (no `OCU_PASSWORD` needed). Mobile Server (Part 4) always
      uses `OCU_MOBILE_USER`/`OCU_MOBILE_PASSWORD` regardless of mode.
    - A blank password fails preflight — an empty value reads as "not filled in". If the account
