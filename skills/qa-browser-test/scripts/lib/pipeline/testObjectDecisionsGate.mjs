@@ -10,6 +10,7 @@ import {
   TEST_OBJECTS_DECISION_INVALID,
   decisionsDifferFromDefaults,
   parseTestObjectDecisions,
+  validateTestObjectDecisionRows,
 } from '../object-provisioning/testObjectDecisionsMd.mjs'
 import { spawnSignal } from './spawnSignal.mjs'
 
@@ -73,6 +74,7 @@ export function evaluateDecisionsGate({ manifest, decisionsJson, manifestMd, req
   if (decisions.manifest_sha256 !== testObjectManifestDigest(manifest)) {
     return { gate: 'blocked', code: 'TEST_OBJECTS_DECISIONS_STALE', unresolved: [], persist, decisions }
   }
+  validateTestObjectDecisionRows(decisions, manifest, { requiredAliases })
   const unresolved = unresolvedAliases(decisions, requiredAliases)
   if (unresolved.length > 0) {
     return { gate: 'blocked', code: 'TEST_OBJECTS_UNRESOLVED', unresolved, persist, decisions }

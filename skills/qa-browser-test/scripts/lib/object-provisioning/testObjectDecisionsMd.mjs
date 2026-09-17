@@ -44,6 +44,16 @@ const parseNote = (alias, note) => {
   }
 }
 
+function validateDecisionMetadata(entry) {
+  const hasObjectId = Object.hasOwn(entry ?? {}, 'object_id')
+  if (hasObjectId && (typeof entry.object_id !== 'string' || !OID_HEX.test(entry.object_id))) {
+    throw decisionError(`${entry?.alias ?? '(no alias)'}: object_id must be a 32-hex object id`)
+  }
+  if (entry?.decision === 'operator_provided' && !hasObjectId) {
+    throw decisionError(`${entry?.alias ?? '(no alias)'}: operator_provided requires a Note of the form oid=<32hex> folder=<path>`)
+  }
+}
+
 /** Pure: one table row → { alias, decision, object_id?, folder_path?, note? }. */
 export function parseDecisionRow(cells, columns) {
   const alias = cells[columns.Alias] ?? ''
@@ -52,10 +62,9 @@ export function parseDecisionRow(cells, columns) {
     throw decisionError(`${alias}: decision '${decision}' is not one of ${KNOWN_DECISIONS.join(', ')}`)
   }
   const noted = parseNote(alias, cells[columns.Note] ?? '')
-  if (decision === 'operator_provided' && !noted.object_id) {
-    throw decisionError(`${alias}: operator_provided requires a Note of the form oid=<32hex> folder=<path>`)
-  }
-  return { alias, decision, ...noted }
+  const parsed = { alias, decision, ...noted }
+  validateDecisionMetadata(parsed)
+  return parsed
 }
 
 /** Pure: clone rows reject reuse_inventory; base rows reject clone_from_inventory. */
@@ -73,10 +82,30 @@ const assertManifest = (manifest) => {
 }
 
 const indexParsedRows = (parsedRows, knownAliases) => parsedRows.reduce((index, parsed) => {
-  if (!knownAliases.has(parsed.alias)) throw decisionError(`${parsed.alias}: alias is not a row of the manifest`)
-  if (index.has(parsed.alias)) throw decisionError(`${parsed.alias}: alias appears more than once in the table`)
-  return new Map([...index, [parsed.alias, parsed]])
+  const alias = parsed?.alias ?? '(no alias)'
+  if (!knownAliases.has(alias)) throw decisionError(`${alias}: alias is not a row of the manifest`)
+  if (index.has(alias)) throw decisionError(`${alias}: alias appears more than once in the table`)
+  return new Map([...index, [alias, parsed]])
 }, new Map())
+
+/** Pure: validate decision rows and require either every or a scoped set of manifest rows. */
+export function validateTestObjectDecisionRows(decisions, manifest, { requiredAliases = null } = {}) {
+  assertManifest(manifest)
+  const aliases = manifest.rows.map((row) => row.alias)
+  const byAlias = new Map(manifest.rows.map((row) => [row.alias, row]))
+  const parsed = indexParsedRows(decisions?.decisions ?? [], new Set(aliases))
+  const required = requiredAliases == null ? aliases : requiredAliases
+  for (const alias of required) {
+    if (!byAlias.has(alias)) throw decisionError(`${alias}: alias is not a row of the manifest`)
+    if (!parsed.has(alias)) throw decisionError(`${alias}: manifest row is missing from the table`)
+  }
+  return aliases.filter((alias) => parsed.has(alias)).map((alias) => {
+    const entry = parsed.get(alias)
+    validateDecisionMetadata(entry)
+    validateDecisionForRow({ alias, decision: entry.decision, kind: byAlias.get(alias)?.kind })
+    return entry
+  })
+}
 
 /**
  * Pure: read Decision and Note into qbt-test-objects-decisions/v1. Fails closed
@@ -85,16 +114,11 @@ const indexParsedRows = (parsedRows, knownAliases) => parsedRows.reduce((index, 
 export function parseTestObjectDecisions(markdownText, manifest, { decidedAt } = {}) {
   assertManifest(manifest)
   const aliases = manifest.rows.map((row) => row.alias)
-  const byAlias = new Map(manifest.rows.map((row) => [row.alias, row]))
   const table = extractTable(markdownText)
   if (!table) throw decisionError(`test objects table not found; expected rows for ${aliases.join(', ')}`)
-  const parsed = indexParsedRows(table.rows.map((cells) => parseDecisionRow(cells, table.columns)), new Set(aliases))
-  const decisions = aliases.map((alias) => {
-    if (!parsed.has(alias)) throw decisionError(`${alias}: manifest row is missing from the table`)
-    const entry = parsed.get(alias)
-    validateDecisionForRow({ alias, decision: entry.decision, kind: byAlias.get(alias)?.kind })
-    return entry
-  })
+  const decisions = validateTestObjectDecisionRows({
+    decisions: table.rows.map((cells) => parseDecisionRow(cells, table.columns)),
+  }, manifest)
   return {
     schema_version: 1,
     manifest_sha256: testObjectManifestDigest(manifest),

@@ -94,4 +94,58 @@ describe('continuationManifestDelta', () => {
       requiredAliases: ['RPT_Base'],
     })).toMatchObject({ gate: 'resolved' })
   })
+
+  it('carries operator-provided identity fields while validating only the continuation delta', () => {
+    const previous = {
+      schema_version: 1,
+      manifest_sha256: 'd'.repeat(64),
+      decided_by: 'operator',
+      decided_at: '2026-09-16T01:00:00.000Z',
+      decisions: [{
+        alias: 'RPT_Base',
+        decision: 'operator_provided',
+        object_id: 'ABCDEF0123456789ABCDEF0123456789',
+        folder_path: 'Shared Reports/BCIN-9446',
+        note: 'existing operator object',
+      }],
+    }
+    const carried = carryForwardDecisions({ previous, manifest: currentManifest, previousManifest })
+
+    expect(carried.decisions.decisions[0]).toEqual(previous.decisions[0])
+    expect(gateDelta({
+      manifest: currentManifest,
+      decisions: carried.decisions,
+      deltaAliases: ['RPT_NormalObjectPrompt__x36'],
+    })).toMatchObject({ gate: 'resolved' })
+  })
+
+  it('accepts delta-only JSON and ignores unresolved rows outside the required delta', () => {
+    const decisions = {
+      schema_version: 1,
+      manifest_sha256: testObjectManifestDigest(currentManifest),
+      decisions: [{ alias: 'RPT_NormalObjectPrompt__x36', decision: 'create_new' }],
+    }
+
+    expect(gateDelta({
+      manifest: currentManifest,
+      decisions,
+      deltaAliases: ['RPT_NormalObjectPrompt__x36'],
+    })).toMatchObject({ gate: 'resolved' })
+    expect(() => gateDelta({
+      manifest: currentManifest,
+      decisions: { ...decisions, decisions: [] },
+      deltaAliases: ['RPT_NormalObjectPrompt__x36'],
+    })).toThrow('RPT_NormalObjectPrompt__x36')
+    expect(gateDelta({
+      manifest: currentManifest,
+      decisions: {
+        ...decisions,
+        decisions: [
+          { alias: 'RPT_Base', decision: 'unresolved' },
+          ...decisions.decisions,
+        ],
+      },
+      deltaAliases: ['RPT_NormalObjectPrompt__x36'],
+    })).toMatchObject({ gate: 'resolved' })
+  })
 })

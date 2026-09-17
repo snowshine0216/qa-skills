@@ -6,6 +6,17 @@ function previousScopeOf(previousManifest, alias) {
   return (previousManifest?.rows ?? []).find((row) => row.alias === alias)?.scope ?? null
 }
 
+function carriedDecision(row, previous) {
+  const entry = previous?.get(row.alias)
+  return {
+    alias: row.alias,
+    decision: entry?.decision ?? row.decision,
+    ...(entry?.object_id != null ? { object_id: entry.object_id } : {}),
+    ...(entry?.folder_path != null ? { folder_path: entry.folder_path } : {}),
+    ...(entry?.note != null ? { note: entry.note } : {}),
+  }
+}
+
 export function deltaAliases(previousManifest, manifest) {
   return (manifest?.rows ?? [])
     .filter((row) => row.scope === 'selected')
@@ -25,10 +36,7 @@ export function carryForwardDecisions({ previous, manifest, previousManifest = n
       decided_by: previous?.decided_by ?? 'default',
       decided_at: previous?.decided_at ?? null,
       carried_from_sha256: previous?.manifest_sha256 ?? null,
-      decisions: (manifest.rows ?? []).map((row) => ({
-        alias: row.alias,
-        decision: previousByAlias.get(row.alias)?.decision ?? row.decision,
-      })),
+      decisions: (manifest.rows ?? []).map((row) => carriedDecision(row, previousByAlias)),
     },
     deltaAliases: deltaAliases(previousManifest ?? previous?.manifest, manifest),
   }
