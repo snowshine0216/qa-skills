@@ -216,7 +216,7 @@ output/qa-browser-test/<FEATURE_KEY>/runs/<RUN_ID>/
 ├── archive/                     ← migrated legacy bytes + run-artifact-migration.json evidence
 ├── objects_to_create.json       ← LEGACY monolith (pre-ADR-0027 runs; v1 runs)
 ├── test_progress.md             ← LEGACY monolith (pre-ADR-0027 v2 runs; ALL v1 runs)
-├── reverification_data.json      ← Stage 8.6 join sidecar (redacted)
+├── reverification_data.json      ← Stage 8.6 join sidecar
 ├── reverification_report.md      ← Stage 8.6 per-scenario re-verification dossiers
 ├── review_result.md             ← Stage 4 (v1 legacy root artifact)
 ├── spawn_manifest_*.json        ← one per spawn point
@@ -225,7 +225,7 @@ output/qa-browser-test/<FEATURE_KEY>/runs/<RUN_ID>/
 ├── objects/<name>/              ← Stage 5: result.json, meta.json, usage.json, screenshots/
 └── scenarios/<id>/              ← Stage 6: result.json, meta.json, usage.json, screenshots/
 ```
-
+Stage 8.6 `reverification_data.json` and `reverification_report.md` live under gitignored `output/` and hold the live lab password, so keep them off Jira/GitHub/Teams; other artifacts keep today's masking.
 Canonical and legacy forms of the same artifact never legitimately coexist — ordinary reads
 fail closed on that ambiguity; only `migrate-run-artifacts` resolves it (see **Canonical Run
 Artifacts & Migration**).

@@ -10,7 +10,7 @@ the agent writes this prose. Dossiers cover every **failed and blocked** scenari
 ```markdown
 # QA Re-verification Report — <runId>
 
-**Environment:** <library URL, redacted> · **User:** <user>
+**Environment:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>
 **Counts:** N failed · M blocked
 **Legend:** ✅ pass · ❌ fail · 🚫 blocked · ⚠️ mixed
 
@@ -33,8 +33,18 @@ the agent writes this prose. Dossiers cover every **failed and blocked** scenari
 **Priority:** P1 · **Status:** ❌ FAIL (2/5) · **Cluster:** C3 · **Codes:** OPERATION_ABSENT, UI_CONTROL_ABSENT
 
 **Setup / Preconditions**
-- **Env:** <url> · **User:** <user>
-- **Object under test:** `<alias>` (<role>, <source>) → type `<object_type>`, id `<object_id>`, at `<folder_path>`
+- **Env:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>
+- **Objects for this scenario** (this dossier's `uses[]` then `derived_objects[]`)
+
+| Role | Title (search Reports tab) | Object id | Folder | Open |
+|---|---|---|---|---|
+| Exclusive File > Save clone | `RPT_S36_AddRF` | `<object_id>` | Shared Reports/BCIN-9446 | [open](<open_url>) |
+| Do not touch | clone source | `<source_oid>` | | |
+| save_as | `S38_AddRF_USA_20260915T0112` (inferred from evidence) | `<object_id>` | Shared Reports/BCIN-9446 | [open](<open_url>) |
+
+When `derived_objects` is empty: No Save As copy / overwrite target was recorded for this scenario
+When `identity_source` is `manifest_only`: Object id cell is `oid not recorded`
+When `password` is `null`: Password slot is `(password env <pass_env> not set)`
 - **Knowledge needed:** <knowledge_required>
 
 **Reproduce**
@@ -65,13 +75,15 @@ the agent writes this prose. Dossiers cover every **failed and blocked** scenari
 
 | Section | Source | Rule |
 |---|---|---|
+| Header / Env | sidecar `environment` (`url`, `user`, `password`, `project_id`) | `**Environment:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>` in the header and every dossier Env line — verbatim live URL, user, password, and project id from the sidecar. `password === null` or missing → `(password env <pass_env> not set)`. |
+| Objects for this scenario | this dossier's `uses[]` then `derived_objects[]` | Same columns minus Scn. `identity_source` `manifest_only` → Object id `oid not recorded`. `source_oid` present → a `Do not touch` row. `provenance: inferred` → append ` (inferred from evidence)` to the title. Empty `derived_objects` → `No Save As copy / overwrite target was recorded for this scenario`. |
 | Reproduce markers | sidecar `steps[].marker` | ❌/🚫 verbatim; `neutral` renders ✅. **Never** from `[x]`/`[!]`/`[~]` checkboxes — those disagree with `result.json`. |
 | Where it broke | sidecar `where_broke[]` | One row per failing/blocked step only. Empty `errors[]` → "No structured error recorded" + list `observations`. |
 | Evidence | sidecar `evidence` | Inline markdown images, run-relative paths so the viewer renders them. `evidence.key` shots tagged **KEY**; gallery = `evidence.galleryDir`. |
 | Clusters | `final_report.md` | Reuse the `### Code:` + `**Root cause: ...**` groupings; fall back to sidecar `codes` only if the final report is absent. |
 | Blocked dossiers | sidecar | Same shape; Conclusion states env/engine/fixture block + names the reachable arm that passed. |
-| Test objects (all scenarios) | sidecar `test_objects[]` | One row per entry, in sidecar order, columns `Scenario \| Alias \| Role \| Title \| Object id \| Folder \| Open` from `unit_id`, `alias`, `<role> (<source>)`, `title`, `object_id`, `folder_path`, `open_url`. Open = `[open](<open_url>)` when non-null, `—` only when null — the URL is live, never redacted (OD-S5-2). `object_id`/`folder_path` null → `—`. Omit the section only when `test_objects` is empty. |
-| Object under test | sidecar `uses[]` | **Object under test:** for each `uses` entry → `<alias>` (<role>, <source>) → type `<object_type>`, id `<object_id>`, at `<folder_path>`; unresolved entries as plain names; never invent an id or URL. Bindings-resolved entries come first; legacy `**Uses:**` tokens follow. |
+| Test objects (all scenarios) | sidecar `test_objects[]` | One row per entry, in sidecar order, columns `Scenario \| Alias \| Role \| Title \| Object id \| Folder \| Open` from `unit_id`, `alias`, `<role> (<source>)`, `title`, `object_id`, `folder_path`, `open_url`. Open = `[open](<open_url>)` when non-null, `—` only when null. `object_id`/`folder_path` null → `—`. Omit the section only when `test_objects` is empty. |
+| Object under test | sidecar `uses[]` | **Object under test:** for each `uses` entry → `<alias>` (<role>, <source>) → type `<object_type>`, id `<object_id>`, at `<folder_path>`; unresolved entries as plain names; never invent an id or URL. The dossier table also includes `derived_objects[]`. |
 
 ## coverage-contract v2 (Task 8) — per-(dimension, value) evidence
 

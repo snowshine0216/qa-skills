@@ -107,8 +107,10 @@ export const executorClockContractProse = () => `
 
 /** Pure: saved-instance identity the producer digest reads from result.json. */
 export const executorInstanceStateContractProse = () => `
-\`instance_state\` is REQUIRED when you saved: \`{ savedOid, lastUpdated?, viewFilterChips }\`.
+\`instance_state\` is REQUIRED when you saved: \`{ savedOid, savedName, saveKind, lastUpdated?, viewFilterChips }\`.
 \`savedOid\` is the concrete object id from instances/save or saveAs — not the logical fixture name.
+\`savedName\` is the exact title after save (typed in Save As or shown in the editor title).
+\`saveKind\` is one of \`save|save_as|overwrite\` describing which commit produced \`savedOid\`.
 \`viewFilterChips\` is the chip list on that instance. Do not put chips only on \`observations\`; observations stay a string array.`
 
 /**
@@ -127,7 +129,7 @@ export const resultShapeJson = (scenarioId, prefix, defectCandidates = false) =>
   "failure_kind": "product_assertion|fixture|reset|auth|environment|build_health|null",
   "started_at": "<ISO-8601>", "completed_at": "<ISO-8601>", "agent_runtime": "<named-agent|general-purpose>",
   "steps_total": <number>, "steps_pass": <number>,
-  "knowledge_required": "what you needed to know", "observations": ["observation"], "instance_state": {"savedOid":"<oid>","lastUpdated":"<ISO-8601>?","viewFilterChips":["<chip>"]},
+  "knowledge_required": "what you needed to know", "observations": ["observation"], "instance_state": {"savedOid":"<oid>","savedName":"<title>","saveKind":"save|save_as|overwrite","lastUpdated":"<ISO-8601>?","viewFilterChips":["<chip>"]},
 ${defectCandidates ? `${defectCandidateShapeExample().replace(/\n\s*/g, ' ')}\n` : ''}${verificationShapeExample(prefix)}
 ${checkResultsShapeExample(prefix)}
   "errors": [{"component":"step-3","code":"OPERATION_ABSENT","detail":"exact symptom","message":"what failed","screenshot":"${cite(prefix, '003-error.png')}","captured_at":"<ISO-8601>"}]

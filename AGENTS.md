@@ -89,7 +89,7 @@ Do not duplicate these — import from `lib/`.
 
 ### Issue tracker
 
-Issues and specs are local Markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+Issues live in this repo's GitHub Issues. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

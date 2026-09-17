@@ -140,6 +140,31 @@ describe('buildTestObjectsTable — bcin9446 fixture (35 selected units)', () =>
     expect(uses.find((u) => u.name === 'RPT_Static')).toMatchObject({ resolved: true, object_type: 'report' })
     expect(uses.find((u) => u.name === 'ghost')).toEqual({ name: 'ghost', resolved: false })
   })
+
+  it('keeps enriched creator metadata for both bound rows and unbound legacy uses', () => {
+    const objects = { strategy_objects: [
+      {
+        name: 'CLONE', object_type: 'report', object_id: 'NEW_CLONE', target_location: '/Reports',
+        open_url: 'https://library.example.test/app/P/NEW_CLONE', folder_path: '/Reports', source_oid: 'SOURCE_OID',
+        project_id: 'P', role: 'clone creator', identity_source: 'object_result',
+      },
+      {
+        name: 'LEGACY', object_type: 'report', object_id: 'LEGACY_OID', target_location: '/Reports',
+        open_url: 'https://library.example.test/app/P/LEGACY_OID', folder_path: '/Reports', source_oid: 'LEGACY_SOURCE',
+        project_id: 'P', role: 'legacy creator', identity_source: 'object_result',
+      },
+    ], standalone_files: [] }
+    const rows = [{
+      unit_id: 'u-1', alias: 'CLONE', role: 'clone of BASE', object_type: 'report', object_id: 'NEW_CLONE',
+      folder_path: '/Reports', open_url: 'https://library.example.test/app/P/NEW_CLONE', source: 'clone',
+      identity_source: 'object_result', resolved: true,
+    }]
+
+    const uses = resolveUnitUses({ unitId: 'u-1', usesTokens: ['CLONE', 'LEGACY'], objects, rows })
+
+    expect(uses[0]).toMatchObject({ name: 'CLONE', role: 'clone creator', source_oid: 'SOURCE_OID', project_id: 'P' })
+    expect(uses[1]).toMatchObject({ name: 'LEGACY', open_url: 'https://library.example.test/app/P/LEGACY_OID', folder_path: '/Reports', source_oid: 'LEGACY_SOURCE', project_id: 'P', role: 'legacy creator', identity_source: 'object_result' })
+  })
 })
 
 describe('buildTestObjectsTable — edge states', () => {

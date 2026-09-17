@@ -1,4 +1,4 @@
-// Pure join of per-scenario QA artifacts into a redacted re-verification sidecar,
+// Pure join of per-scenario QA artifacts into an unredacted re-verification sidecar,
 // plus the spawn-manifest builder and the runReproReport edge function.
 // Pure functions at the core; file I/O only in runReproReport.
 
@@ -7,14 +7,17 @@ import { fileURLToPath } from 'node:url'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
-import { redactEvidenceObject } from '../defect-detection/defectFingerprint.mjs'
 import { readProgress } from '../progress-tracking/progressRepository.mjs'
 import { adaptLegacyEntry } from '../object-provisioning/legacyObjectAdapter.mjs'
 import { buildV3ExecutionView } from '../coverage-contract/executionContractV3.mjs'
+import { fixtureNamesForUnit, withManifestUses } from './unitFixtureResolver.mjs'
 import { admitReproScenarioResults, writeNoFailuresReproReport } from './reproResultAdmission.mjs'
-import { resolveUnitUses, rowsForUnit, preserveOpenUrls } from './testObjectsTable.mjs'
+import { resolveUnitUses, rowsForUnit } from './testObjectsTable.mjs'
 import { readReportContext, readJsonSafe } from './testObjectsTableIo.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
+import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
+import { summarizeEnv, envWithProjectId } from './reproEnvSummary.mjs'
+import { derivedObjectsForUnit } from './derivedObjects.mjs'
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 export const isBlockCode = (code) => code === 'DEPENDENCY_BLOCKED'
 
@@ -76,6 +79,8 @@ export function resolveUses(usesTokens, objects) {
     if (so) {
       return {
         name, resolved: true, object_type: so.object_type, target_location: so.target_location, object_id: so.object_id,
+        open_url: so.open_url, folder_path: so.folder_path, source_oid: so.source_oid,
+        project_id: so.project_id, role: so.role, identity_source: so.identity_source,
         ...componentView(so),
       }
     }
@@ -128,7 +133,7 @@ function buildCoverageEvidence(checkResults) {
   )
 }
 
-export function buildJoinRecord({ scenarioId, status, parsedScenario, result, objects, env, attemptsDirs, testObjectRows = [] }) {
+export function buildJoinRecord({ scenarioId, status, parsedScenario, result, objects, env, attemptsDirs, testObjectRows = [], operatorPins = {}, resultsById }) {
   const errors = result?.errors || []
   const steps = stepMarkers(parsedScenario?.steps || [], errors)
   const codes = [...new Set(errors.map((e) => e.code).filter(Boolean))]
@@ -144,6 +149,7 @@ export function buildJoinRecord({ scenarioId, status, parsedScenario, result, ob
     knowledge_required: result?.knowledge_required ?? '',
     env,
     uses: resolveUnitUses({ unitId: scenarioId, usesTokens: parsedScenario?.uses || [], objects, rows: testObjectRows }),
+    derived_objects: derivedObjectsForUnit({ result: result || null, siblingResults: resultsById, operatorPins, unitId: scenarioId, env }),
     steps,
     expected: parsedScenario?.expected ?? '',
     where_broke: whereBroke(errors),
@@ -156,38 +162,30 @@ export function buildJoinRecord({ scenarioId, status, parsedScenario, result, ob
 
 // S5.2: `testObjects` is the loadTestObjectsTable result — its rows cover ALL admitted
 // report scenarios (top-level `test_objects`), and each dossier's uses[] is bindings-first
-// (rowsForUnit). OD-S5-2: only the `open_url` fields survive redaction unchanged.
-export function buildSidecar({ runId, env, taskScenarios, parsedById, resultsById, objects, attemptsDirsById, testObjects = null }) {
+// (rowsForUnit). Reports are persisted in the gitignored run directory with live evidence.
+export function buildSidecar({ runId, env, taskScenarios, parsedById, resultsById, objects, attemptsDirsById, testObjects = null, operatorPins = {} }) {
   const selected = selectFailedBlocked(taskScenarios)
   const counts = selected.reduce(
     (acc, s) => ({ failed: acc.failed + (s.status === 'fail' ? 1 : 0), blocked: acc.blocked + (s.status === 'blocked' ? 1 : 0) }),
     { failed: 0, blocked: 0 },
   )
+  const environment = envWithProjectId({ env, objects })
   const scenarios = selected.map((s) =>
     buildJoinRecord({
       scenarioId: s.id, status: s.status,
       parsedScenario: parsedById.get(s.id) || null,
       result: resultsById.get(s.id) || null,
-      objects, env,
+      objects, env: environment,
       attemptsDirs: attemptsDirsById.get(s.id) || [],
       testObjectRows: rowsForUnit(testObjects?.rows ?? [], s.id),
+      operatorPins, resultsById,
     }),
   )
-  const sidecar = { run_id: runId, environment: env, counts, scenarios, test_objects: testObjects?.rows ?? [] }
-  return preserveOpenUrls(redactEvidenceObject(sidecar), sidecar)
+  return { run_id: runId, environment, counts, scenarios, test_objects: testObjects?.rows ?? [] }
 }
 
-// Pure: coverage-contract v3 — the parsedById source for a v3 "enforce" run, which
-// never creates test_progress.md (Phase 2b). Built entirely from the frozen
-// coverage_execution_manifest.json already on disk: buildV3ExecutionView projects it
-// into units[] (title-relevant fields are terse/synthetic — display_id/role — not the
-// real natural-language scenario name) + campaigns[] (which DOES carry the real
-// `scenario_titles[]`, and each check's `action`/`oracle`). buildJoinRecord only ever
-// reads `.title`, `.priority`, and `.steps[].action` off the object this returns —
-// `.expected` (one aggregate string) and `.uses` (named object aliases) have no v3
-// equivalent and are deliberately left ABSENT here rather than fabricated;
-// buildJoinRecord's own `parsedScenario?.expected ?? ''` / `parsedScenario?.uses || []`
-// defaults already degrade an absent field to empty, exactly as intended.
+// Pure: v3 parsedById (no test_progress.md). Titles/steps from campaigns + checks;
+// uses from fixtureNamesForUnit. expected stays absent (no v3 aggregate string).
 export function buildV3ParsedScenarios(manifest) {
   const view = buildV3ExecutionView(manifest)
   const campaignById = new Map(view.campaigns.map((c) => [c.id, c]))
@@ -203,6 +201,7 @@ export function buildV3ParsedScenarios(manifest) {
       title: titles.length > 0 ? titles.join(' | ') : unit.display_id,
       priority: unit.priority ?? 'P2',
       steps,
+      uses: fixtureNamesForUnit({ manifest, unitId: unit.unit_id }),
     }]
   }))
 }
@@ -299,18 +298,19 @@ export async function runReproReport({ runId, runDir }) {
     // crash. Nothing here dispatches, so the re-execution risk that justifies the
     // throw on the dispatch path cannot occur.
     const parsed = parseTestProgress(progressText ?? '', { onUnknownStatus: 'degrade' })
-    parsedById = new Map(parsed.scenarios.map((s) => [s.id, s]))
+    parsedById = new Map(parsed.scenarios.map((s) => [s.id, withManifestUses(s, coverageManifest)]))
   }
   // Objects (fail-closed facade read), env summary and the S5.2 Test objects table for ALL
   // admitted report scenarios — dossiers exist only for fail/blocked, test_objects[] for every unit.
-  const { objects, env, testObjects } = await readReportContext({ runDir, coverageManifest, unitIds: reportScenarios.map((s) => s.id) })
+  const { objects, testObjects } = await readReportContext({ runDir, coverageManifest, unitIds: reportScenarios.map((s) => s.id) })
+  const env = summarizeEnv({ envJson: await readJsonSafe(join(runDir, 'context', 'environment.json'), {}), config: mergeConfig(process.env, loadDotenv()) })
 
   const attemptsDirsById = new Map()
   for (const s of selected) {
     attemptsDirsById.set(s.id, await listAttemptsDirs(runDir, s.id))
   }
 
-  const sidecar = buildSidecar({ runId, env, taskScenarios: reportScenarios, parsedById, resultsById, objects, attemptsDirsById, testObjects })
+  const sidecar = buildSidecar({ runId, env, taskScenarios: reportScenarios, parsedById, resultsById, objects, attemptsDirsById, testObjects, operatorPins: await readJsonSafe(join(runDir, 'derived_objects.json'), {}) })
   const sidecarPath = join(runDir, 'reverification_data.json')
   await writeFile(sidecarPath, JSON.stringify(sidecar, null, 2) + '\n', 'utf8')
 

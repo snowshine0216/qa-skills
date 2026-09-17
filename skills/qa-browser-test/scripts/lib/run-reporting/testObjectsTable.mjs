@@ -6,14 +6,15 @@
 // frozen MANIFEST BINDINGS instead: the distinct checks[].fixture_name bound to a unit,
 // joined to the objects aggregate (strategy_objects ∪ standalone_files), the
 // test_objects_manifest rows and their reuse candidates. Identity join order is
-// object_result → manifest_current → first reuse-eligible candidate; `open_url` comes only
-// from the env inventory (or oid substitution for a clone of a base with a URL) — never
-// invented. Inventory rows are read at the I/O boundary (testObjectsTableIo.mjs).
+// object_result → manifest_current → first reuse-eligible candidate; `open_url` prefers the
+// recorded object result, then the env inventory, then clone oid substitution — never invented.
+// Inventory rows are read at the I/O boundary (testObjectsTableIo.mjs).
 //
 // componentViewOf is built HERE from adaptLegacyEntry — reproReportBuilder.mjs imports this
 // module and never the reverse (importing its private componentView would close a cycle).
 import { adaptLegacyEntry } from '../object-provisioning/legacyObjectAdapter.mjs'
 import { familyKeyCompare } from './reportFamilies.mjs'
+import { reportObjectMetadata } from './reportObjectMetadata.mjs'
 
 const DEFERRED_CODE = 'EXECUTION_SCOPE_DEFERRED'
 const REUSE_DECISIONS = new Set(['reuse_inventory', 'clone_from_inventory'])
@@ -40,10 +41,11 @@ function componentViewOf(entry) {
   return { components: view.components, ...(view.advisory ? { advisory: view.advisory } : {}) }
 }
 
-// (1) the inventory row for the oid; (2) a clone inherits its base's URL with the LAST path
-// segment equal to the base oid (case-insensitive) swapped for its own oid; (3) null.
-export function resolveOpenUrl({ object_id, inventoryRows = [], baseRow = null }) {
+// (1) the recorded entry URL for its oid; (2) the inventory row; (3) a clone inherits its
+// base URL with the LAST matching oid segment swapped; (4) null.
+export function resolveOpenUrl({ object_id, inventoryRows = [], baseRow = null, entry = null }) {
   if (!object_id) return null
+  if (entry?.object_id === object_id && entry?.open_url) return entry.open_url
   const fromInventory = (inventoryRows ?? []).find((r) => r?.object_id === object_id)?.open_url ?? null
   if (fromInventory) return fromInventory
   if (!baseRow?.open_url || !baseRow.object_id) return null
@@ -101,7 +103,7 @@ function resolveAlias({ alias, objects, testObjectsManifest, inventoryRows, base
     title: entry?.name ?? alias,
     object_id: identity.object_id,
     folder_path: normalizeFolderPath(identity.folder),
-    open_url: resolveOpenUrl({ object_id: identity.object_id, inventoryRows, baseRow: clone && cloneOf ? baseOf(cloneOf) : null }),
+    open_url: resolveOpenUrl({ object_id: identity.object_id, inventoryRows, baseRow: clone && cloneOf ? baseOf(cloneOf) : null, entry }),
     source: sourceOf({ entry, row, deferred, clone }),
     identity_source: identity.identity_source,
     decision: row?.decision ?? null,
@@ -148,9 +150,9 @@ function legacyUses(usesTokens, objects) {
   const files = objects?.standalone_files ?? []
   return (usesTokens ?? []).map((name) => {
     const so = strat.find((o) => o.name === name)
-    if (so) return { name, resolved: true, object_type: so.object_type, target_location: so.target_location, object_id: so.object_id, ...componentViewOf(so) }
+    if (so) return { name, resolved: true, object_type: so.object_type, target_location: so.target_location, object_id: so.object_id, ...reportObjectMetadata(so), ...componentViewOf(so) }
     const sf = files.find((f) => f.name === name)
-    if (sf) return { name, resolved: true, object_type: 'file', path: sf.path, ...componentViewOf(sf) }
+    if (sf) return { name, resolved: true, object_type: 'file', path: sf.path, ...reportObjectMetadata(sf), ...componentViewOf(sf) }
     return { name, resolved: false }
   })
 }
@@ -161,10 +163,13 @@ function legacyUses(usesTokens, objects) {
 function boundUse(row, objects) {
   const entry = aggregateEntryOf(objects, row.alias)
   const view = entry ?? (row.resolved ? { name: row.alias, object_id: row.object_id, status: row.status } : null)
+  const metadata = reportObjectMetadata(entry)
   return {
     name: row.alias, resolved: row.resolved, object_type: row.object_type, target_location: row.folder_path, object_id: row.object_id,
     ...(view ? componentViewOf(view) : {}),
-    alias: row.alias, role: row.role, folder_path: row.folder_path, open_url: row.open_url, source: row.source, identity_source: row.identity_source,
+    alias: row.alias, role: metadata.role ?? row.role, folder_path: row.folder_path, open_url: row.open_url,
+    source_oid: metadata.source_oid ?? row.source_oid ?? null, project_id: metadata.project_id ?? row.project_id ?? null,
+    source: row.source, identity_source: metadata.identity_source ?? row.identity_source,
   }
 }
 

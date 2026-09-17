@@ -1,3 +1,31 @@
+## [0.18.0.5] - 2026-09-16
+
+### Docs
+
+- **Engineering skills track work in GitHub Issues.** `docs/agents/issue-tracker.md` now uses `gh` (JSON reads, scoped wayfinder sub-issues/blockers, append-only map comments) instead of `.scratch/` markdown. Canonical triage labels exist on the repo.
+
+## [0.18.0.4] - 2026-09-16
+
+### Added
+
+- **jira-cli HTML evidence comments.** Saying "post to jira" now follows a fixed recipe: Atlassian HTML (mentions by accountId, verdict panel, tables, uploaded screenshots), not Markdown or `jira issue comment add`. `build-comment-payload.sh` builds the fragment; `references/rich-comment.md` is the cookbook.
+
+### Changed
+
+- **jira-cli posting path is HTML-first for evidence.** ADF via `build-adf.sh` stays on issue descriptions. Screenshot upload is phase 1 only (embed in the comment; do not also attach).
+
+## [0.18.0.3] - 2026-09-16
+
+
+### Added
+
+- **Stage 8.6 fail/blocked dossiers list their own test objects** (title, oid, folder, open URL, role) plus Save As / Overwrite targets with recorded, operator, or inferred provenance.
+- **Reverification sidecar and report carry live Library URL, user, password, and project id.** Other artifacts keep today's masking; do not paste those two files into Jira/GitHub/Teams.
+
+### Changed
+
+- **Run-level objects table is generated from sidecar `uses[]` and `derived_objects[]`**, not hand-typed from `.staging/`. Consumption units inherit a passing authoring sibling's derived objects.
+
 ## [0.18.0.2] - 2026-09-16
 
 ### Added

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { liveProducerIdentityInput } from '../../lib/coverage-contract/producerAccount.mjs'
-import { buildProducerIdentity } from '../../lib/coverage-contract/producerIdentity.mjs'
+import { buildProducerIdentity, digestInstanceState } from '../../lib/coverage-contract/producerIdentity.mjs'
 import { scenarioOutputBlock } from '../../lib/scenario-execution/scenarioOutputContract.mjs'
 import { buildScenarioPrompt } from '../../lib/scenario-execution/scenarioRunner.mjs'
 import { normalizeTiming } from '../../lib/unit-commit/normalizeTiming.mjs'
@@ -117,5 +117,22 @@ describe('executor result contract (S3.2 / A9)', () => {
       result: { observations: arrayObservations },
     }))
     expect(fromArrayOnly.instanceStateDigest).toBeNull()
+  })
+})
+
+describe('executor result contract (S3.1 / savedName saveKind)', () => {
+  it('executor prompt requires instance_state.savedName and saveKind beside savedOid', () => {
+    const { block, spawn } = renderContractPrompt()
+    expect(block).toContain('savedName')
+    expect(block).toContain('saveKind')
+    expect(block).toContain('save|save_as|overwrite')
+    expect(spawn).toContain('savedName')
+    expect(spawn).toContain('saveKind')
+    expect(digestInstanceState({
+      savedOid: 'X',
+      viewFilterChips: [],
+      savedName: 'n',
+      saveKind: 'save_as',
+    })).toBe(digestInstanceState({ savedOid: 'X', viewFilterChips: [] }))
   })
 })

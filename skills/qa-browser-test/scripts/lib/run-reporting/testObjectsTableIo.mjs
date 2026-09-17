@@ -18,6 +18,7 @@ import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { readInventory } from '../../../../strategy-object-inventory/scripts/lib/inventoryRepository.mjs'
 import { emptyInventory } from '../../../../strategy-object-inventory/scripts/lib/inventoryStore.mjs'
 import { buildTestObjectsTable, renderTestObjectsTableMd } from './testObjectsTable.mjs'
+import { enrichObjectsManifest } from './objectRecordEnrichment.mjs'
 
 const EMPTY_OBJECTS = { strategy_objects: [], standalone_files: [] }
 const SKIPPED = Object.freeze({ rows: [], unresolved_aliases: [], markdown: '', inventory_lookup: 'skipped' })
@@ -66,7 +67,8 @@ export async function loadTestObjectsTable({ runDir, coverageManifest, unitIds =
 // error (OBJECTS_LAYOUT_AMBIGUOUS, OBJECTS_MIGRATION_REQUIRED, corrupt store) — FAIL-CLOSED,
 // exactly the behaviour runReproReport had inline before S5.2.
 export async function readReportContext({ runDir, coverageManifest, unitIds }) {
-  const objects = (await readObjectsManifest(runDir)) ?? EMPTY_OBJECTS
+  const manifestObjects = (await readObjectsManifest(runDir)) ?? EMPTY_OBJECTS
+  const objects = await enrichObjectsManifest({ runDir, objects: manifestObjects })
   const env = envSummary(await readJsonSafe(join(runDir, 'context', 'environment.json'), {}))
   const testObjects = await loadTestObjectsTable({ runDir, coverageManifest, unitIds, objects })
   return { objects, env, testObjects }

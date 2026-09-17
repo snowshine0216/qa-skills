@@ -113,6 +113,13 @@ const ACCEPTED = Object.freeze({
   // and writes nothing (A5: never invent zeros).
   'run-reporting/usageHarvest.mjs:RETURN_NULL': 2,
 
+  // objectRecordEnrichment's readResultRecord: unreadable or missing
+  // result_path JSON is the same answer as no creator result — mergeObjectRecord
+  // then stamps identity_source: 'manifest_only'. The null is the measurement,
+  // not a forgotten swallow (same pattern as usageHarvest). Throwing would fail
+  // Stage 8.6 over a missing object result, which S1.2 forbids.
+  'run-reporting/objectRecordEnrichment.mjs:RETURN_NULL': 1,
+
   // readSidecarDigest: unreadable qa_execution_contract.json is the same
   // measurement as missing — the null is the measurement, not a forgotten
   // swallow. Mode-off already skips the sidecar; an unreadable file must not
