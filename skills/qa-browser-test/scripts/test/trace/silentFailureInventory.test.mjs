@@ -32,7 +32,7 @@ const ACCEPTED = Object.freeze({
   // from it would put rows in the trace of a run that is not running — inflating
   // a run's own record every time somebody looks at it.
   'run-context/showStatus.mjs:RETURN_NULL': 1,
-  'run-context/showStatus.mjs:EMPTY_OR_COMMENT_ONLY': 1,
+  'run-context/showStatusInvalidation.mjs:EMPTY_OR_COMMENT_ONLY': 1,
 
   // Inside withCommitLock's `finally`. Reaching the trace from here would import
   // stageAttempt -> eventsLogger -> commitLock, a real import cycle the ratchet
