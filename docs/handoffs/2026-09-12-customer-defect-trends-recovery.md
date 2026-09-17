@@ -3,11 +3,11 @@
 - Handoff path: `docs/handoffs/2026-09-12-customer-defect-trends-recovery.md`
 - Machine transition state: `handoff-committed`
 - Human handoff Status: `closed`
-- Updated: `2026-09-17T06:17:39Z`
+- Updated: `2026-09-17T06:27:26Z`
 
 ## Goal
 
-Stage 7 is closed into `codex/cdt-recovery`. The served dashboard satisfies every accepted R01–R15 requirement or an explicitly reviewed evidence limit. User authorization also covers merging this integration into `main`, updating the primary checkout, and restarting the detached `:4320` serve. Do not recrawl Jira or rewrite `CURRENT.json`. Do not start another recovery stage.
+Stage 7 is closed into `codex/cdt-recovery` and merged to `main`. The recovered dashboard is serving from the primary checkout on `http://127.0.0.1:4320/`. Do not recrawl Jira or rewrite `CURRENT.json`. Do not start another recovery stage.
 
 Authoritative recovery plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md`. Execution contract: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **19**. Focused Stage 7 plan: `docs/plans/customer-defect-trends-recovery/stage7-plan.md`.
 
@@ -42,8 +42,8 @@ Authoritative recovery plan: `docs/plans/2026-09-12-customer-defect-trends-recov
 ## Branch + PR
 
 - Branch: `codex/cdt-recovery-s7`
-- PR/ref: [PR #889](https://github.com/xuyin_mstr/qa-skills/pull/889)
-- Integration target: `codex/cdt-recovery`. User later authorized an integration-to-`main` merge after this closure.
+- Stage PR: [PR #889](https://github.com/xuyin_mstr/qa-skills/pull/889) → `codex/cdt-recovery`
+- Integration-to-main PR: [PR #890](https://github.com/xuyin_mstr/qa-skills/pull/890) → `main`
 
 ## Evidence receipts
 
@@ -64,13 +64,14 @@ Primary evidence root: `/Users/xuyin/Documents/Repository/qa-skills/output/custo
 | Accepted evidence | packet `c5ab7b06…` | `93345e2512e9a137e77ba01a171d720faf5168813751c57424ff5872bda44f74` | gate `evidenceSha256` | matches displayed digest | same |
 | Closure receipt | `closure-receipt.json` | `57e66c420e38b89c3b726fab8cdb86d0c9031bad2509acf6e681c8d23c07fbc7` | assemble-closure after `b08a81b62` | bound | same |
 | Personal installation | reuse digest | `6a854a6ca9640ce423a0871de3f37d020eece0ece7a0c5be45826ba85708e202` | v2 receipt | unchanged | same |
+| Installed serve restart | `release-2026-09-17/restart-receipt.json` | `a6a036e9b38c5232ac54bd3a6ba24a341f990454cf571d58ff3fdb89a0893b4b` | detached `cli.mjs serve` PID 67592 | `/` 200; `/api/manager` 200 published 942 | `user-message:2026-09-17-merge-main-restart-installed-service` |
 
 ## Merge receipt
 
 | Source branch | Target branch | PR/ref | Merge SHA | Verified by |
 |---|---|---|---|---|
 | `codex/cdt-recovery-s7` | `codex/cdt-recovery` | [PR #889](https://github.com/xuyin_mstr/qa-skills/pull/889) | `de201dc1ceef081dbc012a9b53a94445a407d78b` | `gh pr view 889`; `git fetch origin codex/cdt-recovery`; `git merge-base --is-ancestor` against the integration worktree HEAD; candidate commit `b08a81b6249feed95c4557acb970e68cf0a6f207`; candidate tree `b293eff612f0c6b2a2765c062af05c04dbaabc88` |
-| `codex/cdt-recovery` | `main` | not-yet-merged | none | pending user-authorized integration-to-main merge |
+| `codex/cdt-recovery` | `main` | [PR #890](https://github.com/xuyin_mstr/qa-skills/pull/890) | `46e0557a271070d02aea35e37ffde2b8387ecb39` | `gh pr view 890`; `git -C /Users/xuyin/Documents/Repository/qa-skills merge --ff-only origin/main`; HEAD equals `origin/main`; unrelated QPO/draft/inventory dirty files preserved |
 
 Pre-merge checkpoint: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/release-2026-09-17/closure-checkpoints/checkpoint-a99c1b06ead6dd4dd0751e7dfc0b71a4c4f3a165a1fa633da7056f6713942656.json` (file SHA-256 `a99c1b06ead6dd4dd0751e7dfc0b71a4c4f3a165a1fa633da7056f6713942656`). Not in the stage PR.
 
@@ -78,23 +79,24 @@ Accepted candidate: commit `b08a81b6249feed95c4557acb970e68cf0a6f207`, tree `b29
 
 ## Environment & ports
 
-- Production pointer `CURRENT.json` SHA-256 `273852e11f5aedcfcb03102a2f951a4dbe3dbcd57e5ed08453b9bbf985616d28`; snapshot `2026-09-08T08-05-54-444Z`; population 942; manager projection SHA-256 `e6729dfd03932c9f8da813e0b47238ba0e5111c9c1f52bb16ee5e34add535a82`. Do not recrawl or rewrite these.
-- No Customer Defect Trends launchd unit exists. Restart is a detached `cli.mjs serve --host 0.0.0.0 --port 4320` from `/Users/xuyin/Documents/Repository/qa-skills` with `QA_SKILLS_MAIN_ROOT` and nvm node v25.8.1. Do not kill triage `:4319`.
-- `realInstanceAcceptance:false` and `e71Accepted:false` remain explicit. Candidate-isolated evidence is not live evidence.
+- Production pointer `CURRENT.json` SHA-256 `273852e11f5aedcfcb03102a2f951a4dbe3dbcd57e5ed08453b9bbf985616d28`; snapshot `2026-09-08T08-05-54-444Z`; population 942; manager projection SHA-256 `e6729dfd03932c9f8da813e0b47238ba0e5111c9c1f52bb16ee5e34add535a82`. Unchanged before and after launch. Do not recrawl or rewrite these.
+- Installed serve: PID `67592`, node v25.8.1, `QA_SKILLS_MAIN_ROOT=/Users/xuyin/Documents/Repository/qa-skills`, `cli.mjs serve --host 0.0.0.0 --port 4320`. `GET /` 200 HTML; `GET /api/manager` 200 with snapshot `2026-09-08T08-05-54-444Z`, `published`, population 942. No Trends launchd unit. This listener is a session-backed process, not KeepAlive. Do not kill triage `:4319` (PID 56563).
+- `realInstanceAcceptance:false` and `e71Accepted:false` remain explicit. Candidate-isolated evidence is not live evidence. D7-LIVE is not closed by this restart.
+- Primary checkout: `/Users/xuyin/Documents/Repository/qa-skills` on `main` at `46e0557a271070d02aea35e37ffde2b8387ecb39`.
 - Kept Stage 7 worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills` on `codex/cdt-recovery-s7` at product commit `b08a81b6249feed95c4557acb970e68cf0a6f207`.
-- Integration worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery/qa-skills` on `codex/cdt-recovery` at merge `de201dc1ceef081dbc012a9b53a94445a407d78b`.
+- Integration worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery/qa-skills` on `codex/cdt-recovery` at `2b758dacb855b04e5cfd60f2c719236b73b5c88b`.
 
 ## Done (with evidence)
 
 - [x] S7.1–S7.4 landed; R01–R15 accepted with disclosed A7.2 and D7-LIVE limits.
 - [x] Exact Stage 7 gate exited 0 `ready` with evidenceSha256 `93345e2512e9a137e77ba01a171d720faf5168813751c57424ff5872bda44f74` and matching seven boundary fields.
 - [x] PR #889 merged once into `codex/cdt-recovery` at `de201dc1ceef081dbc012a9b53a94445a407d78b`; both worktrees kept.
+- [x] PR #890 merged `codex/cdt-recovery` into `main` at `46e0557a271070d02aea35e37ffde2b8387ecb39`; primary checkout fast-forwarded; unrelated dirty files preserved.
+- [x] `:4320` serving from primary checkout PID 67592; `/` and `/api/manager` 200; CURRENT hashes unchanged.
 
 ## Remaining (ordered)
 
-1. [ ] Merge `codex/cdt-recovery` into `main` under `user-message:2026-09-17-merge-main-restart-installed-service` (histories have diverged; QBT commits exist only on `main`).
-2. [ ] Fast-forward `/Users/xuyin/Documents/Repository/qa-skills` with `--ff-only`; do not `qa-skills update` (auto-stash).
-3. [ ] Confirm `:4320` is free, start the detached serve, verify `GET /` and `GET /api/manager`, and confirm CURRENT hashes unchanged.
+- none for this ship. Follow-ups remain #884 (A7.2) and #888 (live-identity P0s). D7-LIVE served acceptance is still open.
 
 ## Deviations
 
@@ -106,7 +108,7 @@ Accepted candidate: commit `b08a81b6249feed95c4557acb970e68cf0a6f207`, tree `b29
 
 ## Awaiting human confirmation
 
-- none for Stage 7 closure. Main merge and `:4320` restart are already authorized by `user-message:2026-09-17-merge-main-restart-installed-service`.
+- none
 
 ## Transition repair
 
@@ -116,10 +118,10 @@ Accepted candidate: commit `b08a81b6249feed95c4557acb970e68cf0a6f207`, tree `b29
 
 - Never recrawl or write `CURRENT.json`. Never kill triage `:4319`. Never use `qa-skills update` on the dirty primary checkout.
 - Do not claim `npm test` passed, candidate-isolated evidence is live, or #888 is fixed.
-- `origin/main` and `origin/codex/cdt-recovery` diverged at `909f85dce7d8ec2aad328dd4612d6008683cfbba`; a main merge is not a fast-forward.
+- The `:4320` listener has no KeepAlive supervisor. It will stay down after crash, logout, or host restart unless a separate approved launchd unit is added later.
 
 ## Next command to run
 
 ```bash
-git -C /Users/xuyin/.codex/worktrees/cdt-recovery/qa-skills fetch origin main && git -C /Users/xuyin/.codex/worktrees/cdt-recovery/qa-skills merge-tree $(git -C /Users/xuyin/.codex/worktrees/cdt-recovery/qa-skills merge-base origin/main origin/codex/cdt-recovery) origin/main origin/codex/cdt-recovery | head
+curl -sS --max-time 5 http://127.0.0.1:4320/api/manager | jq '{snapshot:.health.snapshotId, status:.health.refreshStatus, population:.strip.population}'
 ```

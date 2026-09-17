@@ -30,9 +30,10 @@
   },
   "handoff": {
     "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
-    "contentSha256": "92b1c1509ebd2f3b3fae168d0623fc3fbee2cf0eafcbcc936647ddf3af17c3da",
+    "contentSha256": "0239001de205c893de58c3386dd4e12286fc6fd7bf9a681ca2fb11872f3d2900",
     "workstreamPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
-    "mergeSha": "de201dc1ceef081dbc012a9b53a94445a407d78b"
+    "mergeSha": "de201dc1ceef081dbc012a9b53a94445a407d78b",
+    "mainMergeSha": "46e0557a271070d02aea35e37ffde2b8387ecb39"
   },
   "terminalMetadata": {
     "allowedPaths": [
@@ -47,5 +48,17 @@
     "requiresFreshRootSession": false,
     "started": false
   },
-  "nextStageAllowed": false
+  "nextStageAllowed": false,
+  "mainMerge": {
+    "sha": "46e0557a271070d02aea35e37ffde2b8387ecb39",
+    "source": "codex/cdt-recovery",
+    "target": "main",
+    "prNumber": 890,
+    "url": "https://github.com/xuyin_mstr/qa-skills/pull/890"
+  },
+  "restart": {
+    "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/release-2026-09-17/restart-receipt.json",
+    "sha256": "a6a036e9b38c5232ac54bd3a6ba24a341f990454cf571d58ff3fdb89a0893b4b",
+    "pid": 67592
+  }
 }
