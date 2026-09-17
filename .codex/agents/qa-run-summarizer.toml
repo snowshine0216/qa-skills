@@ -38,18 +38,19 @@ Do NOT write `<runDir>/cost_report.json` or `<runDir>/cost_report.md`.
 
 1. `# QA Run Report — <runId>`
 2. `## Summary` — bullet list (Total, Pass, Fail, Blocked, Duration, Test environment URL)
-3. `## Pass / Fail / Blocked Matrix` — one row per scenario `| # | Scenario | Priority | Status | Steps | Notes |`
-4. `## Failures` — one `### scenario-NN — <title>` subsection per fail and blocked; root cause, repro link, screenshot path
-5. `## Cost Summary` — copy from the already-written `<runDir>/cost_report.md` snapshot
+3. `## Excluded by scope` — copied verbatim from the prompt when present (omit when the prompt has no such block)
+4. `## Pass / Fail / Blocked Matrix` — one row per SELECTED unit `| # | Scenario (unit id — title) | Priority | Status | Steps | Notes |`
+5. `## Failures` — one `### scenario-NN — <title>` subsection per fail and blocked; root cause, repro link, screenshot path
+6. `## Cost Summary` — copy from the already-written `<runDir>/cost_report.md` snapshot
    (and the matching JSON). Do not call `collectUsageReportsWithFallback` or `aggregateEvents`.
    Do not invent durations or token totals. Occupied-interval union is an orchestrator
    envelope, not billed browser time. If `run_usage.json` is in seed state, still copy
    the snapshot's per-stage rows. If the nested strategy-test cost report is missing, omit
    that nested row.
-6. `## Aggregated Product Findings` — 3-7 top-level findings synthesized from `lessons_out` across scenarios. Deduplicate.
-7. `## Lessons for Future Runs` — operational lessons (selectors, login flow, gotchas) that belong in the strategy-knowledge wiki
-8. `## Per-Scenario Detail` — condensed block per scenario (title, status, key observations, lesson summaries)
-9. `## Verification Detail` — one subsection per scenario, in the matrix's order, rendered from
+7. `## Aggregated Product Findings` — 3-7 top-level findings synthesized from `lessons_out` across scenarios. Deduplicate.
+8. `## Lessons for Future Runs` — operational lessons (selectors, login flow, gotchas) that belong in the strategy-knowledge wiki
+9. `## Per-Scenario Detail` — condensed block per scenario (title, status, key observations, lesson summaries)
+10. `## Verification Detail` — one subsection per scenario, in the matrix's order, rendered from
    the orchestrator's "Verification evidence per scenario" block, which is GROUND TRUTH computed
    from each `result.json`. Keep its columns: check / step | method | expected | observed | status |
    evidence. State the method exactly as recorded — where it reads `method not recorded`, say so;

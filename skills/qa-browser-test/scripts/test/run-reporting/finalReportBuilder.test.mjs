@@ -72,6 +72,44 @@ describe('buildFinalReportPrompt', () => {
     expect(prompt).toContain('never classify excluded cases as blocked')
   })
 
+  // S5.1 (R1/R2): excluded units render ONCE, as the Excluded-by-scope block, and never as
+  // a per-unit block in either the raw-input or the verification-evidence section (CI-1);
+  // a unit whose title is known carries it in its raw-input heading.
+  it('renders the scenario title in the raw-input heading and keeps out_of_scope units out of both per-unit sections', () => {
+    const excluded = {
+      scenario_id: 'scenario-03--Library-Report--authoring', status: 'out_of_scope', result_absent: true,
+      steps_pass: 0, steps_total: 0, status_reason: { code: 'EXECUTION_SCOPE_EXCLUDED', detail: 'Excluded by frozen execution scope scenario-01' },
+      observations: ['Scenario was excluded by the frozen execution scope; no result.json was expected.'],
+    }
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-S5', runDir: '/abs/run',
+      summary: { total: 3, pass: 1, fail: 1, blocked: 0, out_of_scope: 1 },
+      scenarioResults: [...sampleResults, excluded], outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+      executionScope: { expression: 'scenario-01,scenario-02', selector: { kind: 'ids', value: ['scenario-01', 'scenario-02'] }, selected_ids: ['scenario-01', 'scenario-02'], excluded_ids: [excluded.scenario_id] },
+      families: {
+        unit_families: { 'scenario-01': 'scenario-01', 'scenario-02': 'scenario-02', [excluded.scenario_id]: 'scenario-03' },
+        family_titles: { 'scenario-01': 'Metric formatting', 'scenario-02': null, 'scenario-03': 'Filters persist' },
+        unit_titles: { 'scenario-01': 'Metric formatting', 'scenario-02': null, [excluded.scenario_id]: 'Filters persist' },
+      },
+    })
+
+    expect(prompt).toContain('### scenario-01 — Metric formatting — PASS (3/3 steps)')
+    expect(prompt).toContain('### scenario-02 — FAIL (2/4 steps)')
+    expect(prompt.match(/^### scenario-03--/gm)).toBeNull()
+    expect(prompt).not.toContain('EXECUTION_SCOPE_EXCLUDED')
+    expect(prompt).toContain('- scenario-03 — Filters persist: 1 units excluded')
+    expect(prompt).toContain('Out of scope: 1')
+    // Placement: after the Summary sub-sections, immediately before the Matrix.
+    expect(prompt).toMatch(/Cite `execution_scope\.json` as the authoritative frozen scope\.\n\n## Excluded by scope\n/)
+    expect(prompt).toMatch(/1 units excluded\n## Pass \/ Fail \/ Blocked Matrix\n\(one row per SELECTED unit/)
+    // The summarizer instruction for the verification section explains the missing blocks.
+    expect(prompt).toContain('Units excluded by the frozen execution scope have no block here — they are listed once under "Excluded by scope" and must not be reported as "not executed".')
+    const verification = prompt.slice(prompt.lastIndexOf('## Verification evidence per scenario'))
+    expect(verification).toContain('### scenario-01 — PASS')
+    expect(verification).not.toContain('scenario-03')
+  })
+
   it('embeds run metadata, status counts, per-scenario breakdown, and the output_file path', () => {
     const prompt = buildFinalReportPrompt({
       runId: 'BCIN-2681',

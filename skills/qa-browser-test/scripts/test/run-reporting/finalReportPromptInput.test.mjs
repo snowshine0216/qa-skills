@@ -80,6 +80,15 @@ describe('buildFinalReportPromptInput (pure)', () => {
     expect(build().scenarioResults).toBe(TALLY.allScenarioResults)
   })
 
+  // S5.1: the collapse of excluded units happens in RENDERING (finalReportScopeRows), never
+  // by filtering the tally — the identity above is what guarantees the Summary counts stay.
+  it('passes the tally\'s families through, and null for a legacy tally without the key', () => {
+    const families = { unit_families: { 'scenario-01': 'scenario-01' }, family_titles: {}, unit_titles: {} }
+    expect(build({ tally: { ...TALLY, families } }).families).toBe(families)
+    expect(build().families).toBeNull()
+    expect(build().scenarioResults).toBe(TALLY.allScenarioResults)
+  })
+
   it('projects the committed capture-failure count without changing the status summary', () => {
     const input = build()
 

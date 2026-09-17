@@ -38,5 +38,8 @@ export function buildFinalReportPromptInput({
     knowledgeSaveSkipped: deriveKnowledgeSaveSkipped(task),
     promotionSummary: task.stages?.knowledge_save?.promotion_summary ?? null,
     executionScope,
+    // S5.1: family keys/titles for the Excluded-by-scope block and per-unit headings; a
+    // legacy tally without the key yields null (headings keep today's shape).
+    families: tally.families ?? null,
   }
 }

@@ -12,6 +12,7 @@ import { formatCoverageEvidenceSection } from './coverageEvidence.mjs'
 import { candidateTriageInputLine, candidateTriageReportSection } from './candidateTriageReportPrompt.mjs'
 import { formatKnowledgePromotionLine } from './knowledgePromotionLine.mjs'
 import { formatCostReportPromptLines } from './costReportPromptLines.mjs'
+import { partitionScopeRows, renderScenarioRows, renderExcludedByScope } from './finalReportScopeRows.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
 
@@ -113,27 +114,16 @@ export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
   coverageStatus = null, checkResults = [], gateWaivers = [], knowledgeSaveSkipped = null,
   promotionSummary = null, capture_failure_count = 0,
-  executionScope = null,
+  executionScope = null, families = null,
   progressSnapshotPath = null, objectsSnapshotPath = null, reviewSnapshotPath = null,
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildFinalReportPrompt: strategyTestRunDir is required')
   }
   const counts = renderSummaryCounts(summary)
-  const perScenarioRows = scenarioResults
-    .map(r => {
-      const obsList = (r.observations || []).map(o => `    - ${o}`).join('\n')
-      const lessons = (r.lessons || [])
-        .map(l => typeof l === 'string' ? `    - ${l}` : `    - ${l.summary || ''}`)
-        .join('\n')
-      return [
-        `### ${r.scenario_id} — ${r.status.toUpperCase()} (${r.steps_pass}/${r.steps_total} steps)`,
-        r.knowledge_required ? `  - Knowledge required: ${r.knowledge_required}` : '',
-        obsList ? `  - Observations:\n${obsList}` : '',
-        lessons ? `  - Lessons:\n${lessons}` : '',
-      ].filter(Boolean).join('\n')
-    })
-    .join('\n\n')
+  // S5.1: excluded (out_of_scope) units render ONCE, as the Excluded-by-scope block below;
+  // both per-unit sections receive only `rendered`. The tally itself is untouched.
+  const { rendered, excluded_by_family } = partitionScopeRows({ scenarioResults, families })
 
   const phaseEventsPath = join(runDir, 'events.jsonl')
   const runUsagePath = join(runDir, 'run_usage.json')
@@ -185,8 +175,8 @@ ${costReportRef}
 ${formatCaptureFailureLines(capture_failure_count)}${formatKnowledgePromotionLine(promotionSummary)}- Duration: <minutes>
 - Test environment: <library URL from environment.json>
 ${formatKnowledgeSaveSection(knowledgeSaveSkipped)}${formatExecutionScopeSection(executionScope)}${formatGateWaiverSection(gateWaivers)}${formatCoverageStatusSection(coverageStatus)}
-## Pass / Fail / Blocked Matrix
-(one row per scenario)
+${renderExcludedByScope({ excluded_by_family, executionScope })}## Pass / Fail / Blocked Matrix
+(one row per SELECTED unit: unit id | scenario title | status | steps; excluded units appear only in the "Excluded by scope" block — copy that block verbatim)
 
 ## Failures
 (one subsection per fail/blocked scenario; cite screenshot paths if present)
@@ -228,8 +218,8 @@ ${VERIFICATION_SECTION_SPEC}
 
 ## Admission-filtered per-scenario raw input (use as ground truth)
 
-${perScenarioRows}
-${formatVerificationEvidence(scenarioResults, checkResults)}${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
+${renderScenarioRows({ rendered, families })}
+${formatVerificationEvidence(rendered, checkResults)}${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
 ${candidateTriageReportSection(runDir)}
 
 ## Rules
