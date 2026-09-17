@@ -34,11 +34,15 @@ describe('run.sh --campaign-report', () => {
     expect(source).toMatch(/Invalidated\s+runs are ineligible/)
   })
 
-  it('run.sh --campaign-report requires a KEY and rejects --qa-plan, --resume, --continue and --invalidate in the same invocation', { timeout: 65000 }, () => {
+  // Each spawn costs SPAWN_MS x spawnResilient's MAX_ATTEMPTS against the #374 gate, so
+  // no single test here runs more than two spawns (2 x 30000 + 5000 headroom = 65000).
+  it('run.sh --campaign-report requires a KEY', { timeout: 65000 }, () => {
     const missingKey = runSh(['--campaign-report'])
     expect(missingKey.status).toBe(1)
     expect(`${missingKey.stdout}${missingKey.stderr}`).toMatch(/--campaign-report requires an ISSUE_KEY/)
+  })
 
+  it('run.sh --campaign-report rejects --qa-plan and --resume in the same invocation', { timeout: 65000 }, () => {
     const withPlan = runSh(['--campaign-report', 'BCIN-1', '--qa-plan', 'plan.md'])
     expect(withPlan.status).toBe(1)
     expect(`${withPlan.stdout}${withPlan.stderr}`).toMatch(/--campaign-report cannot be combined with --qa-plan, --resume, --continue or --invalidate/)
