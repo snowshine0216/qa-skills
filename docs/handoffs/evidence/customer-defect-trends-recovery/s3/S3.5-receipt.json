@@ -1,0 +1,236 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "3",
+  "workItemId": "S3.5",
+  "status": "implementation-verified-awaiting-E3.1-visual-acceptance",
+  "requirementIds": [
+    "R06",
+    "R10",
+    "R11",
+    "R14",
+    "R15"
+  ],
+  "packetDigest": "ef42d3f8124989285b7ba9df3749af2181bb3af81725c7d3858f8aa04044e100",
+  "planApproval": "user-message:2026-09-14-approve-stage3-plan",
+  "contractRevision": {
+    "revision": 11,
+    "sha256": "fa95ed1f599478533952f45b4ff747fb722a58af95d9dbc465af71b95156e767"
+  },
+  "changedFiles": [
+    {
+      "path": "tools/cdt-recovery/scripts/capture.mjs",
+      "sha256": "5445ecd88d22ef4d8e54994d0d703b3ed727d2d225a80a33e7b84069326c8487"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "sha256": "3399ed0011bc2c58f4c36c5864bc7e01b96aee959bd12e29127a10ede11b2310"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Capture.mjs",
+      "sha256": "c0ec82f20107327f7baa5d42c740c57953f09a490b155b82b4939e5c1029ed27"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Journeys.mjs",
+      "sha256": "be7f2725fc419f9a48567059adb85733e7a617dcdcfab9820685ce4ebacaf906"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Evidence.mjs",
+      "sha256": "04a695dd44ae46de9caf715323a8c699f0a1d0e974c1c0a42f1a3d16ec65f675"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage3Capture.test.mjs",
+      "sha256": "884f24aa284560632ff74fe9269b78fa0a63d8329b4173f0fc205fbb136e7cf1"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs",
+      "sha256": "97acc7127b1088e95be860827c46926215a51acb7f407b6edd9c2823289bfff2"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/fixtures/stage3CaptureFixture.mjs",
+      "sha256": "a832cb204b9768c17cb39fe83f14c3397cebaae468a344886d95eef287a392a8"
+    },
+    {
+      "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+      "sha256": "72f170a615ad968fbc8f14ccc0144c90700a69d243093596e468594cd1caa98f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture.spec.mjs",
+      "sha256": "ad6b4486f8aed47d3e795aabcd0ead212dfa4f2f9de49292af0f2c33d375107f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture-harness.mjs",
+      "sha256": "df675a54752d279d16b5ae60537da6a10a0907be32a3e7661ba156f17bfa1080"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture-harness.test.mjs",
+      "sha256": "23a6c44cd8564dac31b1f487c5cfc502a7bc73968cb26b95a7aea738f4705e66"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage3-capture-helpers.mjs",
+      "sha256": "f650e0620aa63301bc19517a402f9362605551e12c1ec9dc2b863ca591aa867b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs",
+      "sha256": "1b04dcf3ae4d003b9ba9146125371d1367be14e757d5c3969258376a47b7a91d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs",
+      "sha256": "21d912bab70908f4a4ff371b3df469034f2917026c0e841e03e4b117cb2a35b2"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs",
+      "sha256": "bb55987205423d81881f4d03840e2648a61ef060711c38023055dff40c49b41d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/codeEvidence.mjs",
+      "sha256": "4e124f4aa3159a0f132cf1659bad590d69e4a3774d87cdc313d43f6ad4f23e15"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.5-receipt.json"
+    }
+  ],
+  "functions": [
+    "parseCaptureArgv",
+    "executeProductionCapture",
+    "validateBrowserMode",
+    "runStage3Capture",
+    "runStage3Playwright",
+    "readStage3CaptureEvidence",
+    "validateStage3JourneyEvidence",
+    "validatePilotAcquisitionEvidence",
+    "observedStage3Identity",
+    "isolatedCaptureShouldAttach",
+    "acquisitionPublishNodes",
+    "prIdentityFromCapturedUrl",
+    "pullRequestEvidenceFromCaptured"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run tools/cdt-recovery/test/evidence/stage3Capture.test.mjs tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+    "failingTitles": [
+      "stage 3 capture dispatches six-case investigation journeys without stage 0 fallback",
+      "stage 3 capture rejects case response fulfillment in live mode",
+      "stage 3 capture rejects mixed case revisions and missing acquisition ledgers",
+      "stage 3 unavailable live server never becomes real instance acceptance",
+      "rejects missing Stage 3 flags without undeclared-stage leftover"
+    ],
+    "existingCliTitlesStillPassing": [
+      "rejects an empty invocation with typed nonempty JSON",
+      "runs an injected hermetic capture and returns its written receipt",
+      "returns a typed runtime failure without an empty success",
+      "runs the actual isolated CLI at the requested port and rejects a non-local URL",
+      "rejects missing Stage 2 flags without undeclared-stage leftover",
+      "rejects a Stage 2 URL that is not the declared live instance or isolated localhost",
+      "rejects Stage 2 with missing or mismatched identity",
+      "rejects Stage 2 fixture-as-live claims"
+    ],
+    "excerpts": [
+      {
+        "kind": "behavioral",
+        "title": "stage 3 capture dispatches six-case investigation journeys without stage 0 fallback",
+        "excerpt": "AssertionError: expected [ 'UNDECLARED_BROWSER_STAGE' ] to not include 'UNDECLARED_BROWSER_STAGE'\nHEAD executeProductionCapture default registry is stage 0 only; Stage3 was undeclared."
+      },
+      {
+        "kind": "behavioral",
+        "title": "rejects missing Stage 3 flags without undeclared-stage leftover",
+        "excerpt": "AssertionError: expected [ 'UNDECLARED_BROWSER_STAGE' ] to include 'MISSING_STAGE3_CAPTURE_FLAGS'\n`--stage 3 --url http://127.0.0.1:4320/` parsed as a valid stage/url pair then failed as undeclared stage."
+      },
+      {
+        "kind": "behavioral",
+        "title": "stage 3 capture rejects case response fulfillment in live mode",
+        "excerpt": "AssertionError: expected [ 'UNDECLARED_BROWSER_STAGE' ] to include 'LIVE_MANAGER_INTERCEPTION_FORBIDDEN'\nHEAD blockedApi checked only /api/manager and /api/origins."
+      },
+      {
+        "kind": "behavioral",
+        "title": "stage 3 unavailable live server never becomes real instance acceptance",
+        "excerpt": "AssertionError: expected [ 'UNDECLARED_BROWSER_STAGE' ] to include 'LIVE_INSTANCE_UNAVAILABLE'\nHEAD never probed 4320 for Stage3; unavailable live could not be distinguished from undeclared stage."
+      }
+    ]
+  },
+  "greenEvidence": {
+    "commands": [
+      "npx vitest run tools/cdt-recovery/test/evidence/stage3Capture.test.mjs tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+      "npx vitest run skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture-harness.test.mjs",
+      "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/discovery npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs investigation-capture.spec.mjs --list"
+    ],
+    "passCounts": {
+      "unit": {
+        "testFiles": 3,
+        "discovered": 13,
+        "executed": 13,
+        "passed": 13,
+        "failed": 0,
+        "skipped": 0
+      },
+      "playwrightList": {
+        "testFiles": 1,
+        "projects": [
+          "recovery-desktop",
+          "recovery-mobile"
+        ],
+        "discovered": 4,
+        "executed": 0,
+        "note": "--list only; titles unchanged; live capture.mjs --stage 3 against 4320 was not executed"
+      },
+      "followUp": {
+        "testFiles": 3,
+        "passed": 8,
+        "failed": 0,
+        "note": "acquire 4 + CLI 1 + attach-harness 3; counting providers only"
+      },
+      "compatibility": {
+        "testFiles": 4,
+        "passed": 27,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "discoveredTitles": [
+      "stage 3 capture dispatches six-case investigation journeys without stage 0 fallback",
+      "stage 3 capture rejects case response fulfillment in live mode",
+      "stage 3 capture rejects mixed case revisions and missing acquisition ledgers",
+      "stage 3 unavailable live server never becomes real instance acceptance",
+      "S3-INVESTIGATION-PARITY@recovery-desktop",
+      "S3-PILOT-LINKS@recovery-desktop",
+      "S3-INVESTIGATION-PARITY@recovery-mobile",
+      "S3-PILOT-LINKS@recovery-mobile"
+    ]
+  },
+  "moduleLineCounts": {
+    "tools/cdt-recovery/scripts/capture.mjs": 197,
+    "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs": 169,
+    "tools/cdt-recovery/scripts/lib/evidence/stage3Capture.mjs": 155,
+    "tools/cdt-recovery/scripts/lib/evidence/stage3Journeys.mjs": 81,
+    "tools/cdt-recovery/scripts/lib/evidence/stage3Evidence.mjs": 159,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture.spec.mjs": 128,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture-harness.mjs": 11,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/stage3-capture-helpers.mjs": 129,
+    "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs": 197,
+    "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs": 109,
+    "skills/customer-defect-trends/scripts/lib/investigation/codeEvidence.mjs": 160
+  },
+  "unresolvedClaims": [
+    "E3.1 visual acceptance is open. This receipt is not stage acceptance, merge, or CURRENT.json authority.",
+    "Live 4320 was unavailable and was not started. realInstanceAcceptance remains false.",
+    "BCDA-9507 bounded acquisition did not capture web-dossier PR20507; artifact reason is not-collected.",
+    "BCFR-4871 source remains null / reviewed unknown with reason not-collected, not bounded-search-incomplete.",
+    "Desktop full-page PNGs include the entire 67-row report-build queue because desktop queue has no local max-height scroll."
+  ],
+  "captureEvidence": {
+    "live": {
+      "url": "http://127.0.0.1:4320/",
+      "result": "LIVE_INSTANCE_UNAVAILABLE",
+      "realInstanceAcceptance": false,
+      "receipt": "/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/live/browser-capture.json"
+    },
+    "candidateIsolated": {
+      "url": "http://127.0.0.1:59187/",
+      "valid": true,
+      "realInstanceAcceptance": false,
+      "receipt": "/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/candidate/browser-capture.json",
+      "reviewCopy": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3/e3.1/"
+    },
+    "identity": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3/expected-identity.json",
+    "ledgers": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3/data/acquisition/ledgers/",
+    "currentJsonUnchanged": true
+  }
+}

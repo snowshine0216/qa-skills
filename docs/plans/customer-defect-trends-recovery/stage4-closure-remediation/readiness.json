@@ -1,0 +1,19 @@
+{
+  "ready": false,
+  "semanticReviewRequired": true,
+  "issues": [
+    {
+      "itemId": "S4.R3",
+      "code": "OPEN_MATERIAL_DECISION",
+      "field": "openDecisions[0].material",
+      "message": "May A4.13 permit only the exact hash-bound 20 existing unrelated skips (12 BCIN-8194 absent legacy task.json and 8 FIX_TRACKER_LIVE external PR/Jenkins opt-ins), enabling the locally passing CLARIFICATION_RECALL_CORPUS_GATE suite, while requiring zero failures and zero skipped mandatory Stage4 titles? Strict zero total skips requires broader fixture/external-test scope. Policy is not applied; final title census and command-local maintenance environment must be hash-bound before approval."
+    },
+    {
+      "itemId": "S4.R3",
+      "code": "OPEN_MATERIAL_DECISION",
+      "field": "openDecisions[1].material",
+      "message": "Approve the final remediation amendment/index and review digests before implementation; historical Stage4 approvals do not authorize this revised packet."
+    }
+  ],
+  "reviewItems": []
+}

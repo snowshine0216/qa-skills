@@ -1,0 +1,171 @@
+{
+  "schema": "cdt-stage7-parent-verification/v1",
+  "stageId": "7",
+  "at": "2026-09-16T23:18:54.975Z",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills",
+  "branch": "codex/cdt-recovery-s7",
+  "baseHead": "af151747b5c359477dadf5912953dec0f1036adc",
+  "committed": false,
+  "sourceFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/end-to-end.spec.mjs",
+      "sha256": "b84e04db84bb85e17900d8441e050604c5fe622e8e6f2d6fcc063c069e9da39c",
+      "lines": 93
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-journey-evidence.mjs",
+      "sha256": "04e0e6a61ca9853cbcd8592c219d5a4b413059d7d13242b8a490b299f803ad09",
+      "lines": 164
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-journeys.mjs",
+      "sha256": "a77bb9f35b88eef800836b2894f3d8750387e2cb3a993390f301473e25644574",
+      "lines": 183
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-live-limits.spec.mjs",
+      "sha256": "9e1bbfc3fee7366897cfa3c9b99f2e4a6d4a86ffde697bb8c7629e0ac715c29d",
+      "lines": 102
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-live-readiness.mjs",
+      "sha256": "c14d1d8ea67dfa8c2ff4d96e0278f47f976225e39defa808bb0d04a5908e5dde",
+      "lines": 125
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Capture.mjs",
+      "sha256": "8167be11e317331b596f08c4eaa3138aba3c89fe33e35c4ce34c07c0ea50b0d8",
+      "lines": 198
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Identity.mjs",
+      "sha256": "6afa92e11ab7368a1ea5d7bbb4a49ec0d5fec8484548521fcc5158a8aa884dbf",
+      "lines": 146
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Journeys.mjs",
+      "sha256": "19cdc0347d9788fae8adeb7bace114cc61098fcf252af5665eb7dad6efb41c7a",
+      "lines": 193
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/prepare-stage7-capture.mjs",
+      "sha256": "61784936d876c9e1369698827217dd41220c2b6a7dbc73bbcbf7ed31137244cc",
+      "lines": 38
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage7Capture.test.mjs",
+      "sha256": "9e36129702a51dd3ac35f64cddd4cd2882692391c1503f9a55eec20ecd6f3f94",
+      "lines": 200
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage7Identity.test.mjs",
+      "sha256": "29adc294922408e7d8ec66a2cf89bbb6f8a94f41cbadd9e2eeecf564eda978ac",
+      "lines": 138
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage7Journeys.test.mjs",
+      "sha256": "e93f4b51110b0218fc8ee7325ce311dfdad49dc986cd28bf596f4017bb313b68",
+      "lines": 149
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+      "sha256": "be1f15d54fad2e9c2e9e08520a72cc4a93df4c893f5eefc71846665dcc677bf5",
+      "lines": 182
+    }
+  ],
+  "staleSourceFiles": [],
+  "verification": {
+    "unit": {
+      "passed": 62,
+      "files": 8,
+      "skipped": 0,
+      "receipt": "parent/final-unit.json"
+    },
+    "browser": {
+      "passed": 26,
+      "skipped": 0,
+      "mainJourneys": 16,
+      "liveBranchFixtureTests": 10,
+      "receipt": "parent/final-browser.json"
+    },
+    "modelPolicy": {
+      "passed": 41,
+      "receipt": "model-policy-check.json"
+    },
+    "independentCodeReview": "pass; no remaining code-correctness findings"
+  },
+  "dispatch": {
+    "agentType": "default",
+    "model": "gpt-5.6-sol",
+    "reasoningEffort": "high",
+    "userAuthorization": "user-message:2026-09-17-run-fixes-on-sol-high-through-configurable-dispatch",
+    "runtimeResolution": "not exposed; explicit request recorded",
+    "fallback": false
+  },
+  "evidenceRefs": [
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/parent/final-unit.json",
+      "sha256": "439644b7bde72d90df8d16377ae0112ecbe12b726230d3463f51614a769e1bd6"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/parent/final-browser.json",
+      "sha256": "ba588100f5604409ab56587fe37cdcc6acb37ed05b86d71b9fa5a17850ef4044"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/model-policy-check.json",
+      "sha256": "72de3275460438e52f1e6985b6e4741bca069b600fa653e6e97df9abc2e60068"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/review/identity-reader-followup-review.md",
+      "sha256": "f3c2209d68ca8ee173e851b86dd8f6ed66809931aaf3ffa56d37abebdc119acd"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/review/live-helper-final-review.md",
+      "sha256": "f88b69e76c9a3a46de233f11a5787db7241c61100c8d736912d6a8af7670ce5b"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/identity/implementation-evidence.json",
+      "sha256": "fb566a96142fb3358da810e2109012ef41bba7ee9b917b0099165453ea40927e"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/readiness-reader/receipt-identity-authority-followup.json",
+      "sha256": "e9ab87d7604b723b359e99ab070d46dff58ece4dede1a313e1197f971e31d4f8"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/live-journeys/source-hashes-followup-j06.sha256",
+      "sha256": "534c23302dc19ccccf5e0cbeeced0fe87fc1e3f1ac5be5e45b6d7c211317e83b"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/dispatch-decision.json",
+      "sha256": "297388ecd6e66e4618ae555ef6d3145becf007599be50de3d3aa24a9ae591347"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/ownership-supplement.json",
+      "sha256": "49c6db6be06a3aee4708c92c96c70d4ec5c755968c9f351c963346d82a3bdce5"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/live-listener-probe.json",
+      "sha256": "cbcbae32238f669420ae46e4a5852229f5628d4d53ae342af33f719c4427977d"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/preservation.json",
+      "sha256": "22837efa058496ad8ff8cdb309df20c4c89be2d2d69430b03fca35141c25020a"
+    }
+  ],
+  "stage": {
+    "status": "open",
+    "evidenceAccepted": false,
+    "merged": false,
+    "remaining": [
+      "independent source identity v2 and actual live evidence or accepted served limit",
+      "A7.2 five foreign failures and21vs20skip reconciliation; no third full run",
+      "canonical binding for supplemental ownership and final closure receipt",
+      "human E7.1/Stage7 acceptance"
+    ]
+  },
+  "production": {
+    "started": false,
+    "recrawled": false,
+    "currentUnchanged": true
+  }
+}

@@ -1,10 +1,12 @@
+import { emptyNavigationState } from './navigation/state.mjs'
+
 export const splitLabels = (split) => {
   if (split === 'regression') return { yes: 'Regression', no: 'not Regression' }
   if (split === 'done') return { yes: 'Done', no: 'not Done' }
   return { yes: 'Escalated', no: 'not Escalated' }
 }
 
-const emptyDrawer = () => ({
+export const emptyDrawer = () => ({
   open: false,
   kind: null,
   click: null,
@@ -31,6 +33,7 @@ export const initialState = () => ({
   featureRelease: null,
   expanded: { deliverySurface: false, capability: false, customer: false },
   drawer: emptyDrawer(),
+  ...emptyNavigationState(),
 })
 
 const toggleMembership = (selected, value, canonical) => {

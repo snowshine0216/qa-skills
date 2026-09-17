@@ -1,0 +1,23 @@
+{
+  "ready": true,
+  "semanticReviewRequired": true,
+  "issues": [],
+  "reviewItems": [],
+  "planSha256": "c9de8e3b77a95011ab517d7a1e9cc8d9d5f30d4e2f641f5a512abd65529c4075",
+  "workItemIds": [
+    "S3.1",
+    "S3.2",
+    "S3.3",
+    "S3.4",
+    "S3.5"
+  ],
+  "command": [
+    "node",
+    "/Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs",
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s3/implementation-plan.json",
+    "--root",
+    "/Users/xuyin/.codex/worktrees/cdt-recovery-s3/qa-skills"
+  ],
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s3/qa-skills",
+  "verificationKind": "planning-only"
+}

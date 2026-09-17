@@ -1,0 +1,465 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "4",
+  "workItemId": "S4.4",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": [
+    "R02",
+    "R03",
+    "R04",
+    "R10",
+    "R11"
+  ],
+  "packetDigest": "deef2f1c3cfe03165e58b792d628cee053a1bbbbdb00355ed0c31307689985b7",
+  "planApproval": "user-message:2026-09-15-approve-stage4-plan",
+  "contractRevision": {
+    "revision": 12,
+    "sha256": "676ee7c4a89a0c83b9441bb23b166d33bc3f5de2c7b90e6127c7d670672e587c"
+  },
+  "implementationPlanSha256": "6acd9f5eb0af3c733553e512a998e3b61fd3353ac837c75ef0cd7336893fa9ee",
+  "model_source": "parent_attested_runtime",
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/ledger.mjs",
+      "sha256": "b3e00eaae6f7bcf40c11385fd46265ee271944b9365d83c4e3cd3f95a62c7d8e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageCells.mjs",
+      "sha256": "a98d3a6e6cd7e60bab0a62b51ad4ee81c01c7f34d894bb3f802715aea2ae2513"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageCellIdentity.mjs",
+      "sha256": "853ffacd3fad5be697a59334a141964c018dc06fb58b5ba5aabfff773b5a208c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageCellStatus.mjs",
+      "sha256": "eff30e5196fb14772c2db3edc7383a160788fbfa4081cce7f3731a4f38b6da0b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coveragePass.mjs",
+      "sha256": "603a61e0dc016d14711f29ff196e5f95867e3f4e4495d614778aa7b479f9833f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/requirementInventoryParse.mjs",
+      "sha256": "97e6dd610162c8cb84b373d5b4c8f4e78c1e372f1f368ef37df6bea83cc54369"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/testEvidenceSchema.mjs",
+      "sha256": "149f5aaa1930faee7a9fa77d532d412a7b0aa0e1341bc964b081f65abe2bf9ed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs",
+      "sha256": "df99fc499b94a6539154dae6ac810980e1603fc0794a47ef20fd810626e00f9b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/schema.mjs",
+      "sha256": "6aacf215f59da1f1bdb09636249c909dffdc2b1b7d461fd57a1c981d90a782ff"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs",
+      "sha256": "c5d3a145db28b6a2e01a549c62a8dbf2b4f3c25fed3dfd8561e367afaf95cfa7"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs",
+      "sha256": "e59880c684f81bb5eaf113e131df5786ec0d0b884e301c651ac7ad115b2fb062"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/matrix.mjs",
+      "sha256": "8f93532f60955add0b44e22e2560d806c83568a84f7d3ef7c773fa76a1608df9"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/classification/evidenceFacts.mjs",
+      "sha256": "e38eebfbbddee6d2a3a566e4035a19b8b39a028dfdf3ff47db198cc2a4545c11"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/classification/evidenceRules.mjs",
+      "sha256": "4a189db44f0270117975f0a4ca21d69af8f08458fa8602201f7c3fd211675828"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/requirementInventory.mjs",
+      "sha256": "918bd384885de7e8269e6a0f1059170fb9beec46f4528a21482f4677f16e1046"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageAnalytics.mjs",
+      "sha256": "0dcbe8d3d5fb8a2114d94ee9dd3db04830a6b455eb0d61e0e59ef769718ec8a6"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/sanitize.mjs",
+      "sha256": "fd53a1b68112f49d9461ee9135bbdebb7afad0a70b6b798f0f4a9a703bee2f9c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs",
+      "sha256": "5dc3d4ad7e0c0b0f040fc898caf8e8ef9540d268a2acb699132815337eae8c2d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/matrix.test.mjs",
+      "sha256": "27a4be9ff3fb576ff447656c8f3547c8a282c888952b12d967407d5d114ab5ba"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs",
+      "sha256": "537889dcb83ae8971dd48958b71e54b307efe84061c38239f0471ab64d1de345"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/coverageCells.test.mjs",
+      "sha256": "06ebb06655426f3a377e163fdbf906879022d49c197c7793b7b8d526104fd882"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/ledger.test.mjs",
+      "sha256": "a277a5eae369eaa7c8efe4ee77e7a57e82628da4d3efe3551726b69c47e5573d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+      "sha256": "9034da8496f392bd23786dfa6788e14bcd0eb182782c9968a613ffc55e0f0c58"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/testEvidenceSchema.test.mjs",
+      "sha256": "eb1464c2104d5b591f36c2af3b6c0b2d3914766645fbf890d3196800e28a75ba"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/fixtures/coverageCells.mjs",
+      "sha256": "3025c96ac3a0113e179829e154e5566eacd65c154327b274ae5f3afe5f16fbd9"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/requirementInventory.test.mjs",
+      "sha256": "9b7c7a8cd93134a10ceb7196dd894a1a9d71fffc6aa1c46ca4b6b740460f1a1b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/coverageAnalytics.test.mjs",
+      "sha256": "40760ece38900d5d671598ca10cb2ee68f3cfd730023fdbe1499719add69eee8"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs",
+      "sha256": "4cc77564ab09e8f043543156952157c97f7309d8d48cb250408ec92ff8669ceb"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/coverage-cells-red-green.json",
+      "sha256": "96c5b003ebc7470b1674917dd839fc7f851f43a7cc5a8f4445eebb79ac67a49c",
+      "primarySha256": "9f23629de5102835e2af44d69f14951ae4465add4d94d627dc95e338f255bdca"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/lookup-migration-red-green.json",
+      "sha256": "51cbc7e591053fc8ebf4a66b91e5da7416c97e9e2d6b0b5476a7080560980e0c",
+      "primarySha256": "1e111330fc5ee0707a473d3d104a2e54467d6359b9e7b3317239d9008b5c601b"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.4-receipt.json"
+    }
+  ],
+  "functions": [
+    "buildRequirementLedger",
+    "buildAttemptLedger",
+    "buildCoverageCells",
+    "buildCoverageCellIdentity",
+    "validateTestEvidence",
+    "adaptLookupV1",
+    "assembleLookup",
+    "finishLookup",
+    "unknownRecord",
+    "partitionCoverage",
+    "partitionCells",
+    "cellHasApplicablePass",
+    "classifyMatrixCell",
+    "classifyIdentityLayer",
+    "classifyApplicable",
+    "classifySignalAbsence",
+    "inventoryDeclaredComplete",
+    "unexecutedExactScenarios",
+    "attemptsFor",
+    "isExactScenario",
+    "evaluateEvidenceGates",
+    "readRequirementInventory",
+    "buildCoverageAnalyticsInput",
+    "projectStructuredLookupV2"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/coverageCells.test.mjs skills/customer-defect-trends/scripts/test/evidence/ledger.test.mjs skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs skills/customer-defect-trends/scripts/test/analytics/matrix.test.mjs skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs skills/customer-defect-trends/scripts/test/evidence/testEvidenceSchema.test.mjs skills/customer-defect-trends/scripts/test/evidence/requirementInventory.test.mjs skills/customer-defect-trends/scripts/test/evidence/coverageAnalytics.test.mjs skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs",
+    "failingTitles": [
+      "execution coverage excludes unknown applicability and incomplete states",
+      "reversed rerun order cannot erase applicable failure",
+      "matrix unknown product identity remains unknown with executed flag",
+      "incomplete exact execution inventory cannot establish exact test not run",
+      "title-only adjacent scenario cannot establish missed test",
+      "coverage adapter preserves compound references and scoped release denominator",
+      "ten cells survive analytics bundle and matrix readers with original rerun evidence",
+      "multiple incompatible evidence scopes preserve groups and withhold aggregate coverage",
+      "independent requirement denominator survives sparse tests",
+      "scenario derived inventory is never a behavioral denominator",
+      "coverage cells retain requirement assertion attempt and evidence identities",
+      "unknown execution search never creates an execution gap",
+      "later applicable passing rerun resolves earlier failure before cutoff",
+      "independent requirement ledger preserves source completeness and freezes cells",
+      "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+      "legacy lookup without detailed applicability reads as unknown",
+      "independent requirement table admits only provenance bound obligations",
+      "test plan rows and unproven completeness cannot create a requirement census",
+      "structured lookup redaction preserves private source bytes and compound identity",
+      "test evidence schema rejects dangling cells and mixed source digests"
+    ],
+    "excerpts": [
+      {
+        "kind": "assertion",
+        "title": "execution coverage excludes unknown applicability and incomplete states",
+        "excerpt": "AssertionError: expected [ 'c1', 'c2', 'c3' ] to deeply equal [ 'c1' ]"
+      },
+      {
+        "kind": "assertion",
+        "title": "reversed rerun order cannot erase applicable failure",
+        "excerpt": "AssertionError: expected [ 'c1' ] to deeply equal []"
+      },
+      {
+        "kind": "assertion",
+        "title": "matrix unknown product identity remains unknown with executed flag",
+        "excerpt": "AssertionError: expected 'applicable' to be 'unknown' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "incomplete exact execution inventory cannot establish exact test not run",
+        "excerpt": "AssertionError: expected true to be false // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "title-only adjacent scenario cannot establish missed test",
+        "excerpt": "AssertionError: expected 'missed-test' not to be 'missed-test' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "coverage adapter preserves compound references and scoped release denominator",
+        "excerpt": "AssertionError: expected [] to have a length of 1 but got +0"
+      },
+      {
+        "kind": "assertion",
+        "title": "ten cells survive analytics bundle and matrix readers with original rerun evidence",
+        "excerpt": "AssertionError: expected +0 to be 10 // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "multiple incompatible evidence scopes preserve groups and withhold aggregate coverage",
+        "excerpt": "AssertionError: expected 'no-requirement-inventory' to be 'multiple-incompatible-scopes' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "independent requirement denominator survives sparse tests",
+        "excerpt": "AssertionError: expected [ '20250601T000000Z-old:CHK-01', …(5) ] to deeply equal [ 'R01', 'R02', 'R03', 'R04', …(6) ]"
+      },
+      {
+        "kind": "assertion",
+        "title": "scenario derived inventory is never a behavioral denominator",
+        "excerpt": "AssertionError: expected undefined to be 'known-planned-scenarios' // Object.is equality"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "coverage cells retain requirement assertion attempt and evidence identities",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'id')"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "unknown execution search never creates an execution gap",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'planned')"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "later applicable passing rerun resolves earlier failure before cutoff",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'executed')"
+      },
+      {
+        "kind": "assertion",
+        "title": "independent requirement ledger preserves source completeness and freezes cells",
+        "excerpt": "AssertionError: expected [ undefined, undefined, …(5) ] to deeply equal [ 'R01', 'R02' ]"
+      },
+      {
+        "kind": "assertion",
+        "title": "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+        "excerpt": "AssertionError: expected 'customer-defect-trends-evidence-looku…' to be 'customer-defect-trends-evidence-looku…' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "legacy lookup without detailed applicability reads as unknown",
+        "excerpt": "AssertionError: expected undefined to be 'unknown' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "independent requirement table admits only provenance bound obligations",
+        "excerpt": "AssertionError: expected [] to deeply equal [ 'R01', 'R02', 'R03', 'R04', …(6) ]"
+      },
+      {
+        "kind": "assertion",
+        "title": "test plan rows and unproven completeness cannot create a requirement census",
+        "excerpt": "AssertionError: expected 'not-implemented' to match /unavailable|missing/"
+      },
+      {
+        "kind": "assertion",
+        "title": "structured lookup redaction preserves private source bytes and compound identity",
+        "excerpt": "AssertionError: expected null to be '523e486aea434cba2fa576efdad58634fabd9…' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "test evidence schema rejects dangling cells and mixed source digests",
+        "excerpt": "AssertionError: expected true to be false // Object.is equality"
+      }
+    ],
+    "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.4-red-stdout.txt"
+  },
+  "greenEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/coverageCells.test.mjs skills/customer-defect-trends/scripts/test/evidence/ledger.test.mjs skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs skills/customer-defect-trends/scripts/test/analytics/matrix.test.mjs skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs skills/customer-defect-trends/scripts/test/evidence/testEvidenceSchema.test.mjs skills/customer-defect-trends/scripts/test/evidence/requirementInventory.test.mjs skills/customer-defect-trends/scripts/test/evidence/coverageAnalytics.test.mjs skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs",
+    "passCounts": {
+      "testFiles": 10,
+      "discovered": 60,
+      "executed": 60,
+      "passed": 60,
+      "failed": 0,
+      "skipped": 0
+    },
+    "discoveredTitles": [
+      "QNT-05 golden 10 cells yield 0.6 confirmed, 0.3 unknown, and do not claim 0.9 coverage",
+      "QNT-05 partial instrumentation and plan-only execution are not total behavioral coverage",
+      "QNT-05 applicable execution counts only passed or failed checks against requirement cells",
+      "QNT-05 applicable pass ignores contradictory failures after cutoffAt",
+      "execution coverage excludes unknown applicability and incomplete states",
+      "reversed rerun order cannot erase applicable failure",
+      "QNT-08 post-cutoff and mtime-only executedChecks are excluded from applicable coverage numerators",
+      "freezes the contract outcome list",
+      "QNT-06 post-test relevant diff is unvalidated_change; incomplete execution inventory is unknown; equivalent backport keeps evidenceDigest; absent identity is unknown",
+      "QNT-06 a plan hash or similarPatch without equivalence.equivalent is not applicable",
+      "mismatchKind environment/data/upgrade wins over similarPatch",
+      "signal handling and unknown assertion effectiveness classify after revalidation",
+      "absence outcomes require a complete inventory and never follow from exhausted search",
+      "matrix unknown product identity remains unknown with executed flag",
+      "QNT-12 cell.link has snapshotId, sourceDigest, contentDigest; newly indexed evidence invalidates absence",
+      "publishes change-level shares so a 20-scenario change cannot dominate, plus revalidation completeness",
+      "RCA-01 Adjacent historical coverage plus precise scenario omission → evidence-supported missed-test (subject to precedence)",
+      "RCA-02 Declared complete historical behavior inventory lacks coverage → scoped no-test; truncated/exhausted search must NOT become no-test",
+      "RCA-03 Exact scenario exists but was not executed → process-gap + testingGapSubtype exact-test-not-run, not coverage absence",
+      "RCA-04 Relevant test reports pass but assertion adequacy unknown → do not infer assertion-failure class; insufficient_evidence / assertion-unknown",
+      "RCA-04 keeps an independently supported primary class beside assertion-unknown",
+      "RCA-05 Upgrade condition and testing gap both supported → primary upgrade-path (RCA_PRECEDENCE), orthogonal testingGapSubtype retained",
+      "RCA-06 Unsupported or stale citation in model output → rejected/abstained; high provisionalScore cannot bypass",
+      "missing evidence stays insufficient_evidence",
+      "incomplete exact execution inventory cannot establish exact test not run",
+      "title-only adjacent scenario cannot establish missed test",
+      "coverage adapter preserves compound references and scoped release denominator",
+      "ten cells survive analytics bundle and matrix readers with original rerun evidence",
+      "multiple incompatible evidence scopes preserve groups and withhold aggregate coverage",
+      "independent requirement denominator survives sparse tests",
+      "scenario derived inventory is never a behavioral denominator",
+      "coverage cells retain requirement assertion attempt and evidence identities",
+      "unknown execution search never creates an execution gap",
+      "later applicable passing rerun resolves earlier failure before cutoff",
+      "keeps applicable requirements and attempt acquisition outcomes immutable and separately addressable",
+      "defensively copies and freezes nested ledger evidence",
+      "independent requirement ledger preserves source completeness and freezes cells",
+      "EVD-02 Jira plan link uses GET markdown API with no writes",
+      "EVD-03 latest plan after cutoff is not historical coverage",
+      "EVD-04 older applicable planner run selected, not latest",
+      "EVD-05 plan in month folder older than 12 newest folders is found",
+      "EVD-06 truncated confluence page blocks absence confidence",
+      "EVD-07 XMind topic omitted from page body is retained with version/source",
+      "EVD-08 conversion/permission failure is unknown, never no-test",
+      "EVD-09 portal file overwritten after incident is not pre-release coverage",
+      "exhausted search remains unknown with nextLookup",
+      "missing feature ID is unknown",
+      "absent historical adapter remains not-attempted",
+      "records predecessor and shared-suite expansion when exact keys are absent",
+      "plan-to-attempt join distinguishes matching attempts from planned-only",
+      "S4 only joins historical v3 attempts with the selected plan and delivered product identity",
+      "INT-04 credentials, names, and INC are stripped from persisted lookup text",
+      "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+      "legacy lookup without detailed applicability reads as unknown",
+      "independent requirement table admits only provenance bound obligations",
+      "test plan rows and unproven completeness cannot create a requirement census",
+      "INT-04 strips credentials, customer names, and INC from persisted evidence text",
+      "INT-04 sanitizes lookup payloads without storing unsanitized bodies",
+      "structured lookup redaction preserves private source bytes and compound identity",
+      "test evidence schema rejects dangling cells and mixed source digests"
+    ],
+    "requiredTitles": [
+      "independent requirement denominator survives sparse tests",
+      "scenario derived inventory is never a behavioral denominator",
+      "coverage cells retain requirement assertion attempt and evidence identities",
+      "unknown execution search never creates an execution gap",
+      "later applicable passing rerun resolves earlier failure before cutoff",
+      "independent requirement ledger preserves source completeness and freezes cells",
+      "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+      "legacy lookup without detailed applicability reads as unknown",
+      "execution coverage excludes unknown applicability and incomplete states",
+      "reversed rerun order cannot erase applicable failure",
+      "matrix unknown product identity remains unknown with executed flag",
+      "incomplete exact execution inventory cannot establish exact test not run",
+      "title-only adjacent scenario cannot establish missed test",
+      "test evidence schema rejects dangling cells and mixed source digests",
+      "independent requirement table admits only provenance bound obligations",
+      "test plan rows and unproven completeness cannot create a requirement census",
+      "coverage adapter preserves compound references and scoped release denominator",
+      "ten cells survive analytics bundle and matrix readers with original rerun evidence",
+      "structured lookup redaction preserves private source bytes and compound identity",
+      "multiple incompatible evidence scopes preserve groups and withhold aggregate coverage"
+    ],
+    "requiredTitlesDiscovered": true,
+    "s43Regression": {
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/execution.test.mjs skills/customer-defect-trends/scripts/test/evidence/executionStore.test.mjs skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+      "testFiles": 3,
+      "passed": 30,
+      "failed": 0
+    }
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data",
+    "files": [
+      "coverage-cells-red-green.json",
+      "lookup-migration-red-green.json",
+      "S4.4-red-stdout.txt",
+      "S4.4-green-stdout.txt",
+      "S4.4-red-vitest.json",
+      "S4.4-green-vitest.json"
+    ],
+    "trackedProjections": [
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/coverage-cells-red-green.json",
+        "sha256": "96c5b003ebc7470b1674917dd839fc7f851f43a7cc5a8f4445eebb79ac67a49c",
+        "primarySha256": "9f23629de5102835e2af44d69f14951ae4465add4d94d627dc95e338f255bdca"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/lookup-migration-red-green.json",
+        "sha256": "51cbc7e591053fc8ebf4a66b91e5da7416c97e9e2d6b0b5476a7080560980e0c",
+        "primarySha256": "1e111330fc5ee0707a473d3d104a2e54467d6359b9e7b3317239d9008b5c601b"
+      }
+    ]
+  },
+  "lineCounts": {
+    "skills/customer-defect-trends/scripts/lib/evidence/ledger.mjs": 38,
+    "skills/customer-defect-trends/scripts/lib/evidence/coverageCells.mjs": 96,
+    "skills/customer-defect-trends/scripts/lib/evidence/coverageCellIdentity.mjs": 140,
+    "skills/customer-defect-trends/scripts/lib/evidence/coverageCellStatus.mjs": 102,
+    "skills/customer-defect-trends/scripts/lib/evidence/coveragePass.mjs": 56,
+    "skills/customer-defect-trends/scripts/lib/evidence/requirementInventoryParse.mjs": 152,
+    "skills/customer-defect-trends/scripts/lib/evidence/testEvidenceSchema.mjs": 65,
+    "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs": 194,
+    "skills/customer-defect-trends/scripts/lib/evidence/schema.mjs": 112,
+    "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs": 56,
+    "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs": 163,
+    "skills/customer-defect-trends/scripts/lib/analytics/matrix.mjs": 196,
+    "skills/customer-defect-trends/scripts/lib/classification/evidenceFacts.mjs": 89,
+    "skills/customer-defect-trends/scripts/lib/classification/evidenceRules.mjs": 98,
+    "skills/customer-defect-trends/scripts/lib/evidence/requirementInventory.mjs": 120,
+    "skills/customer-defect-trends/scripts/lib/evidence/coverageAnalytics.mjs": 156,
+    "skills/customer-defect-trends/scripts/lib/evidence/sanitize.mjs": 55,
+    "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs": 255,
+    "skills/customer-defect-trends/scripts/test/analytics/matrix.test.mjs": 281,
+    "skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs": 187,
+    "skills/customer-defect-trends/scripts/test/evidence/coverageCells.test.mjs": 174,
+    "skills/customer-defect-trends/scripts/test/evidence/ledger.test.mjs": 87,
+    "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs": 518,
+    "skills/customer-defect-trends/scripts/test/evidence/testEvidenceSchema.test.mjs": 69,
+    "skills/customer-defect-trends/scripts/test/evidence/fixtures/coverageCells.mjs": 392,
+    "skills/customer-defect-trends/scripts/test/evidence/requirementInventory.test.mjs": 156,
+    "skills/customer-defect-trends/scripts/test/evidence/coverageAnalytics.test.mjs": 144,
+    "skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs": 62
+  },
+  "unresolvedClaims": [
+    "S4.5–S4.6 were not started. Publication/CLI, capture, and UI remain out of scope.",
+    "No global CURRENT.json was written. Subagent completion is not stage acceptance, merge, or commit.",
+    "Host could not dispatch gpt-5.6-sol-high. This receipt records model_source parent_attested_runtime and does not claim GPT-5.6 Sol runtime.",
+    "Title-only execution joins remain candidates only; matches() has no title branch.",
+    "SCHEMA_VERSION constant remains customer-defect-trends-evidence-lookup/v1 for unowned schema.test.mjs; lookupHistoricalEvidence now writes LOOKUP_SCHEMA_V2.",
+    "coverage.mjs was split to evidence/coveragePass.mjs to stay under 200 lines; requirement table parsing lives in evidence/requirementInventoryParse.mjs."
+  ]
+}

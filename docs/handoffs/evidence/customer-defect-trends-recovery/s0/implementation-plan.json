@@ -1,0 +1,2726 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "stageBinding": {
+    "stageId": "0",
+    "contractRevision": 3,
+    "milestone": "Every retained file has a reviewed disposition, and a tested stage gate binds one approved milestone to its evidence, integration target and fresh-session handoff.",
+    "requirements": [
+      "R06",
+      "R11",
+      "R15"
+    ],
+    "qaRepository": {
+      "rootIdentity": "github.com/xuyin_mstr/qa-skills",
+      "branch": "codex/cdt-recovery-s0",
+      "integration": "codex/cdt-recovery",
+      "baseCommit": "909f85dce7d8ec2aad328dd4612d6008683cfbba",
+      "checkoutRelativePath": "a2cf/qa-skills"
+    },
+    "personalRepository": {
+      "rootIdentity": "/Users/xuyin/.agents",
+      "branch": "codex/cdt-stage-workflow-s0",
+      "integration": "codex/cdt-stage-workflow",
+      "baseCommit": "0d85f1aa7dcaa791ea360098b8292ffb94f08859",
+      "checkoutRelativePath": "cdt-stage-workflow-s0-agents"
+    },
+    "qaOwnedPaths": [
+      "tools/cdt-recovery/",
+      "skills/customer-defect-trends/scripts/test/browser/recovery/",
+      "vitest.config.js",
+      "docs/design/customer-defect-trends/recovery-reference/",
+      "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "docs/agents/implementation-plans.md",
+      "AGENTS.md",
+      ".claude/agents/implementer.agent.md",
+      ".codex/agents/implementer.toml",
+      "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/",
+      ".github/agents/implementer.agent.md",
+      "lib/tests/agentDefinitions.test.mjs",
+      "docs/plans/customer-defect-trends-recovery/evidence-reuse-plan.md",
+      "docs/plans/customer-defect-trends-recovery/evidence-reuse-work-items.json",
+      "docs/plans/customer-defect-trends-recovery/evidence-reuse-review.md"
+    ],
+    "personalOwnedPaths": [
+      "skills/implementation-plan/",
+      "skills/implement/SKILL.md",
+      "skills/wayfinder/SKILL.md",
+      "skills/wayfinder/references/implementation-readiness.md",
+      "skills/ship/SKILL.md",
+      "skills/ship/workflow/00-detect-platform.md",
+      "skills/ship/workflow/01-preflight.md",
+      "skills/ship/workflow/03-merge-base.md",
+      "skills/ship/workflow/04-test-bootstrap.md",
+      "skills/ship/workflow/05-run-tests.md",
+      "skills/ship/workflow/06-coverage-audit.md",
+      "skills/ship/workflow/07-plan-completion.md",
+      "skills/ship/workflow/08-pre-landing-review.md",
+      "skills/ship/workflow/09-adversarial-review.md",
+      "skills/ship/workflow/10-version-bump.md",
+      "skills/ship/workflow/11-changelog.md",
+      "skills/ship/workflow/12-todos.md",
+      "skills/ship/workflow/13-commit.md",
+      "skills/ship/workflow/15-create-pr.md",
+      "skills/stage-done/",
+      "skills/handoff/SKILL.md",
+      "templates/plan-template.md",
+      "templates/handoff-template.md"
+    ],
+    "protectedForeignPaths": [
+      ".scratch/customer-defect-enhancements/",
+      ".scratch/customer-defect-trends-ui-fix-plan.md",
+      "docs/handoffs/evidence/qpo-clarification/",
+      "docs/handoffs/evidence/customer-defect-trends/followup-close/",
+      "knowledge/sources/cqt-feature-qa/jira/",
+      "skills/qa-plan-orchestrator/",
+      "skills/customer-defect-triage/"
+    ],
+    "nonGoals": [
+      "Do not implement dashboard data, API, or UI stages 1 through 7.",
+      "Do not resolve or approve dashboard product and design decision gates.",
+      "Do not modify QPO, CQT, or other foreign worktree content.",
+      "Do not commit, install, merge, approve evidence, or start Stage 1."
+    ],
+    "checkoutRoot": "/Users/xuyin/.codex/worktrees"
+  },
+  "verificationMatrix": {
+    "automated": {
+      "A0.1": {
+        "command": "npx vitest run tools/cdt-recovery/test",
+        "expected": "Exit 0 with all discovered recovery tests executed and passed."
+      },
+      "A0.2": {
+        "command": "npx vitest run tools/cdt-recovery/test/cli/gate-hook.test.mjs -t 'canonical literal invocation reaches the gate and returns its typed schema'",
+        "expected": "Exit 0 with the non-recursive literal closure-hook contract test passed; the hook is not its own A input."
+      },
+      "A0.3": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "expected": "Exit 0 with the existing customer-defect-trends CLI contract unchanged."
+      },
+      "A0.4": {
+        "command": "node --test skills/implementation-plan/tests/*.test.mjs skills/stage-done/tests/*.test.mjs",
+        "expected": "Exit 0 with readiness, entry-point, evaluation, and stage-done tests passed from /Users/xuyin/.agents."
+      },
+      "A0.5": {
+        "command": "npx vitest run tools/cdt-recovery/test/contract/modelPolicy.test.mjs",
+        "expected": "Exit 0 with Sol/high configuration, loaded identity, and no-fallback cases passed."
+      }
+    },
+    "eyeball": {
+      "E0.1": {
+        "artifact": "worktree disposition and dry-run closure",
+        "claims": [
+          "QPO/CQT excluded",
+          "one stage",
+          "explicit integration",
+          "handoff then stop"
+        ]
+      },
+      "E0.2": {
+        "artifact": "desktop/mobile restored-C reference",
+        "claims": [
+          "ticket queue",
+          "six ordered nodes",
+          "supporting evidence",
+          "proposed action",
+          "no top summary"
+        ]
+      },
+      "E0.3": {
+        "artifact": "planning workflow evaluation and dispatch review",
+        "claims": [
+          "outline rejected",
+          "positive reference retained",
+          "Sol/high observability disclosed"
+        ]
+      }
+    }
+  },
+  "pathIndex": [
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/git/inventory.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/git/inventory.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/git/ownership.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/schema.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/reference.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/schema.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/reference.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/readiness.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/installation.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/readiness.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/receipts.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/git/topology.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/start-stage.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/handoff/render.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/transition.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/git/topology.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/cli/start-stage.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/handoff/render.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/dispatch.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/entryPoints.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/scripts/check-readiness.mjs",
+      "status": "existing",
+      "repository": "personal"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/readiness.test.mjs",
+      "status": "existing",
+      "repository": "personal"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/scripts/validate-evals.mjs",
+      "status": "existing",
+      "repository": "personal"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/evals.test.mjs",
+      "status": "existing",
+      "repository": "personal"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/entry-points.test.mjs",
+      "status": "existing",
+      "repository": "personal"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace.mjs",
+      "status": "existing",
+      "repository": "personal"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace.test.mjs",
+      "status": "existing",
+      "repository": "personal"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/capture.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/discovery.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/check.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateResult.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/closureEvidence.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/approval.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/packet.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/cli/gate-hook.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/.claude/agents/implementer.agent.md",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/.codex/agents/implementer.toml",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.1.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.2.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.3.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.4.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.5.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.5a.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.5b.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.5c.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.6.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.7.json",
+      "status": "proposed",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/inputManifest.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/evidence-reuse-S0.D1.json",
+      "status": "proposed"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "status": "existing"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/implementation-plan.json",
+      "status": "existing"
+    },
+    {
+      "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/evidence-reuse-S0.D2.json",
+      "status": "proposed"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/git/readState.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/references/verify.md",
+      "status": "existing"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/references/handoff-refresh.md",
+      "status": "existing"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace-hardening.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/evidence-lineage.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/scenarios/evidence-reuse-receipt.json",
+      "status": "proposed"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/canonical-value.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/input-manifest.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/terminal-metadata.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/trace-evidence.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace-lineage.test.mjs",
+      "status": "proposed"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S0.1",
+      "stage": "0",
+      "requirementIds": [
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/git/inventory.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "collectInventory",
+          "classifyOwnership"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/git/inventory.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          "observation": "The implemented inventory reader records tracked, untracked, staged, mode, rename, conflict, and symlink identities without mutating the source worktree.",
+          "provenance": "codex/cdt-recovery-s0 at base 909f85dce7d8ec2aad328dd4612d6008683cfbba; 2026-09-12 recovery suite passed 306/306."
+        }
+      ],
+      "expectedBehavior": "Every retained QA and personal-workflow file has a digest-bound baseline/current disposition; foreign staged or unstaged content remains preserved and blocks ownership claims.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/tools/cdt-recovery/test/git/inventory.test.mjs",
+          "status": "existing",
+          "repository": "qa"
+        },
+        "name": "records a staged foreign file with exact porcelain and blob identity",
+        "input": "Create a temporary repository with an approved owned file and a separately staged foreign file.",
+        "assertion": "The inventory exposes the foreign index entry with exact blob and mode instead of hiding or resetting it.",
+        "expected": "Before the inventory implementation the staged foreign identity is absent or cannot be classified.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/git/inventory.test.mjs -t 'records a staged foreign file with exact porcelain and blob identity'",
+        "greenExpected": "Exit 0; the exact named test passes and returns the staged foreign blob identity."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/git/inventory.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/git/ownership.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "collectInventory",
+          "classifyOwnership"
+        ],
+        "callers": [
+          "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/runtime.mjs:collectCurrentInventory",
+          "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs:validateOwnershipEvidence"
+        ],
+        "consumers": [
+          "Stage 0 allowlist gate",
+          "pre-merge foreign-index rejection"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-git-inventory/v1",
+        "fields": [
+          {
+            "name": "digest",
+            "semanticIdentity": "git.inventory.canonical-digest",
+            "definition": "SHA-256 of the normalized tracked, untracked, and index identity graph.",
+            "consumers": [
+              "validateOwnershipEvidence",
+              "packetBinding"
+            ]
+          },
+          {
+            "name": "tracked",
+            "semanticIdentity": "git.inventory.tracked-rows",
+            "definition": "Exact HEAD/index/worktree identities including file modes and conflict stages.",
+            "consumers": [
+              "classifyOwnership",
+              "stagedOwnershipIssues"
+            ]
+          }
+        ],
+        "identity": "Join paths exactly and compare blob plus mode at HEAD, index, and worktree.",
+        "states": [
+          "owned",
+          "foreign",
+          "unchanged",
+          "conflict"
+        ],
+        "unknowns": "Unreadable or malformed Git identity is blocking and never coerced to unchanged.",
+        "compatibility": "Read-only inventory collection preserves existing working tree and index bytes; no reset or broad staging migration."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/git/inventory.test.mjs -t 'records a staged foreign file with exact porcelain and blob identity'",
+          "npx vitest run tools/cdt-recovery/test/git/inventory.test.mjs tools/cdt-recovery/test/git/ownership.test.mjs"
+        ],
+        "expectedTests": [
+          "records a staged foreign file with exact porcelain and blob identity",
+          "Stage0 owns only the exact S0.6 browser root and Vitest configuration changes"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.1.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.1",
+          "E0.1"
+        ]
+      },
+      "rollback": "Revert only inventory/ownership Stage 0 changes; retain baseline manifests and all foreign worktree/index bytes.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.2",
+      "stage": "0",
+      "requirementIds": [
+        "R06",
+        "R11",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/reference.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/schema.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "verifyReference",
+          "validateContract",
+          "verifyRequirementBaselineSource"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/reference.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          "observation": "The tracked sanitized reference, R01-R15 authority, licence metadata, immutable rows, and six-node order are verified from hash-bound bytes.",
+          "provenance": "codex/cdt-recovery-s0; verifyReference and contract tests were included in the 306/306 passing recovery run."
+        }
+      ],
+      "expectedBehavior": "Stage 0 accepts only the approved plan digest set, frozen R01-R15 requirement authority, and sanitized restored-C reference whose selected source members and licences match their recorded hashes.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/reference.test.mjs",
+          "status": "existing",
+          "repository": "qa"
+        },
+        "name": "verifies the tracked sanitized reference against its frozen sources",
+        "input": "Load the committed reference manifest, all selected sanitized derivatives, accepted requirement inputs, and font licence files.",
+        "assertion": "verifyReference returns valid=true with no issues and independently recomputed hashes.",
+        "expected": "Before the reference validator, frozen source/member drift and missing licence evidence are not rejected.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/contract/reference.test.mjs -t 'verifies the tracked sanitized reference against its frozen sources'",
+        "greenExpected": "Exit 0; the exact reference verification test passes."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/reference.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/schema.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/schema.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "verifyReference",
+          "validateContract",
+          "verifyRequirementBaselineSource"
+        ],
+        "callers": [
+          "a2cf/qa-skills/tools/cdt-recovery/scripts/start-stage.mjs:verifyApprovedInputs",
+          "a2cf/qa-skills/tools/cdt-recovery/scripts/check.mjs:runCheck"
+        ],
+        "consumers": [
+          "Stage entry plan/reference binding",
+          "Stage closure identity gate",
+          "E0.2 reviewer"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-reference-manifest/v1",
+        "fields": [
+          {
+            "name": "files",
+            "semanticIdentity": "reference.selected-member-set",
+            "definition": "Sanitized reference members with exact source and derivative SHA-256 identities.",
+            "consumers": [
+              "verifyReference",
+              "E0.2 browser reference"
+            ]
+          },
+          {
+            "name": "acceptanceInputs",
+            "semanticIdentity": "requirements.frozen-acceptance-inputs",
+            "definition": "Immutable requirement authority paths and digests used by Stage 0.",
+            "consumers": [
+              "verifyReference",
+              "verifyRequirementBaselineSource"
+            ]
+          }
+        ],
+        "identity": "Join by exact repository-relative path and SHA-256; node order is the canonical six-label sequence.",
+        "states": [
+          "valid",
+          "invalid",
+          "missing",
+          "drifted"
+        ],
+        "unknowns": "Missing bytes, source provenance, sanitization, or licence metadata produces a typed blocking issue.",
+        "compatibility": "Reference revision 1 remains portable and immutable; changes require a new reviewed manifest revision and approval."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/contract/reference.test.mjs -t 'verifies the tracked sanitized reference against its frozen sources'",
+          "npx vitest run tools/cdt-recovery/test/contract/reference.test.mjs tools/cdt-recovery/test/contract/schema.test.mjs"
+        ],
+        "expectedTests": [
+          "verifies the tracked sanitized reference against its frozen sources",
+          "validates the tracked execution contract and every approved plan digest"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.2.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.1",
+          "E0.2"
+        ]
+      },
+      "rollback": "Revert only Stage 0 reference/schema candidate changes while retaining frozen sanitized source derivatives, licences, and hash history.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.1"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.3",
+      "stage": "0",
+      "requirementIds": [
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/readiness.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "assessReadiness",
+          "validateReceipts",
+          "validateOwnershipEvidence",
+          "validateDispatchBindings"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/readiness.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          "observation": "The readiness consumer accepts only implementation-plan/v1 items with bound direct RED tests, typed contracts, consumers, evidence, rollback, dependencies, and no material decisions.",
+          "provenance": "codex/cdt-recovery-s0; canonical DTO and malformed-field tests passed in the 306/306 recovery run."
+        }
+      ],
+      "expectedBehavior": "Readiness and receipts reject incomplete or self-attested execution, zero discovered tests, skipped required tests, stale bindings, unsafe evidence paths, foreign ownership, and incomplete canonical plans.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/readiness.test.mjs",
+          "status": "existing",
+          "repository": "qa"
+        },
+        "name": "accepts the canonical implementation-plan/v1 work-item DTO",
+        "input": "Assess the hash-pinned canonical implementation-plan/v1 fixture for active Stage 0.",
+        "assertion": "The result deep-equals ready=true and issues=[].",
+        "expected": "The legacy readiness shape fails with owner, test, contract, and wrapper-only verification issues.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/contract/readiness.test.mjs -t 'accepts the canonical implementation-plan/v1 work-item DTO'",
+        "greenExpected": "Exit 0; the exact canonical DTO test passes."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/readiness.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/receipts.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "assessReadiness",
+          "validateReceipts",
+          "validateOwnershipEvidence",
+          "validateDispatchBindings"
+        ],
+        "callers": [
+          "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs:evaluateClosure"
+        ],
+        "consumers": [
+          "Stage entry dispatch readiness",
+          "A/E receipt gate",
+          "packet artifact validator"
+        ]
+      },
+      "contract": {
+        "schema": "implementation-plan/v1-readiness",
+        "fields": [
+          {
+            "name": "workItems",
+            "semanticIdentity": "stage.readiness.work-items",
+            "definition": "Exact active-stage work items with complete execution bindings.",
+            "consumers": [
+              "assessReadiness",
+              "createDispatchPacket"
+            ]
+          },
+          {
+            "name": "dispatchBindings",
+            "semanticIdentity": "stage.receipt.dispatch-projection",
+            "definition": "Exact consumer-required Stage dispatch projection carried by the Stage receipt.",
+            "consumers": [
+              "validateDispatchBindings",
+              "packetBinding"
+            ]
+          }
+        ],
+        "identity": "Select exact stage work-item IDs and bind receipts by evidence ID plus current code/source/reference/packet digests.",
+        "states": [
+          "ready",
+          "blocked",
+          "stale",
+          "invalid"
+        ],
+        "unknowns": "Unknown fields, missing artifacts, unobservable results, and unresolved material decisions block readiness.",
+        "compatibility": "Only canonical implementation-plan/v1 is accepted for staged work; ordinary non-stage commands remain outside this gate."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/contract/readiness.test.mjs -t 'accepts the canonical implementation-plan/v1 work-item DTO'",
+          "npx vitest run tools/cdt-recovery/test/contract/readiness.test.mjs tools/cdt-recovery/test/evidence/receipts.test.mjs"
+        ],
+        "expectedTests": [
+          "accepts the canonical implementation-plan/v1 work-item DTO",
+          "accepts IDs, counts, exit and evidence parsed from hashed report bytes"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.3.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.1",
+          "A0.2",
+          "A0.4"
+        ]
+      },
+      "rollback": "Revert only readiness/receipt validators; retain the canonical fixture and every captured failing receipt as regression evidence.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.2"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.4",
+      "stage": "0",
+      "requirementIds": [
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/git/topology.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/start-stage.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/handoff/render.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "reduceStageEvent",
+          "validateTopology",
+          "startStage",
+          "renderHandoff"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/transition.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          "observation": "The transition reducer permits Stage 0 bootstrap only, blocks same-root or missing predecessor entry, preserves merge identity during repair, and forbids next-stage authority until committed handoff.",
+          "provenance": "codex/cdt-recovery-s0; transition, topology, start-stage, and handoff tests passed in the 306/306 recovery run."
+        }
+      ],
+      "expectedBehavior": "Only the reviewed stage branch may target the explicit integration branch; closure rechecks topology, records a single merge, commits the exact handoff, requires a fresh next root, and terminates without Stage 1 action.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/transition.test.mjs",
+          "status": "existing",
+          "repository": "qa"
+        },
+        "name": "handoff failure after merge enters transition-repair without next-stage authority",
+        "input": "Reduce a Stage 0 state after its one merge succeeds but handoff write or commit fails.",
+        "assertion": "The state is transition-repair, retains merge identity, and nextStageAllowed remains false.",
+        "expected": "Before transition hardening the merged stage could be treated as closed or advance without a committed handoff.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/contract/transition.test.mjs -t 'handoff failure after merge enters transition-repair without next-stage authority'",
+        "greenExpected": "Exit 0; the exact repair-state test passes."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/git/topology.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/start-stage.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/handoff/render.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "reduceStageEvent",
+          "validateTopology",
+          "startStage",
+          "renderHandoff"
+        ],
+        "callers": [
+          "Stage 0 entry command",
+          "Ship pre-merge topology recheck",
+          "stage-done closure"
+        ],
+        "consumers": [
+          "fresh-session entry",
+          "integration merge guard",
+          "post-merge handoff",
+          "next-stage prompt"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-stage-transition/v1",
+        "fields": [
+          {
+            "name": "status",
+            "semanticIdentity": "stage.transition.status",
+            "definition": "Closed machine vocabulary for planned, evidence-ready, accepted, merged, transition-repair, handoff-committed, rejected, or blocked; human rendered status closed is separately typed.",
+            "consumers": [
+              "reduceStageEvent",
+              "renderHandoff"
+            ]
+          },
+          {
+            "name": "predecessor",
+            "semanticIdentity": "stage.transition.predecessor-binding",
+            "definition": "Exact prior merge and committed handoff identities required for later-stage entry.",
+            "consumers": [
+              "startStage",
+              "fresh-session validator"
+            ]
+          },
+          {
+            "name": "handoffPath/transitionReceiptPath",
+            "semanticIdentity": "stage.transition.exact-artifact-paths",
+            "definition": "Contract-declared handoff path and unique stage transition-receipt path propagated without inference.",
+            "consumers": [
+              "startStage",
+              "dispatch packet",
+              "closure receipt"
+            ]
+          }
+        ],
+        "identity": "Bind stage ID, root-session identity, branch/head SHA, integration base, PR identity, merge SHA, and handoff commit/tree/content SHA exactly.",
+        "states": [
+          "planned",
+          "evidence-ready",
+          "accepted",
+          "merged",
+          "transition-repair",
+          "handoff-committed",
+          "rejected",
+          "blocked"
+        ],
+        "unknowns": "Missing session, topology, merge, or handoff identity blocks or enters transition-repair; it never authorizes advancement.",
+        "compatibility": "Stage 0 alone may bootstrap without predecessor; all later stages require a distinct root and committed predecessor handoff. A rendered handoff may say closed only while preserving handoff-committed as machine state."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/contract/transition.test.mjs -t 'handoff failure after merge enters transition-repair without next-stage authority'",
+          "npx vitest run tools/cdt-recovery/test/contract/transition.test.mjs tools/cdt-recovery/test/git/topology.test.mjs tools/cdt-recovery/test/cli/start-stage.test.mjs tools/cdt-recovery/test/handoff/render.test.mjs"
+        ],
+        "expectedTests": [
+          "handoff failure after merge enters transition-repair without next-stage authority",
+          "accepts the exact reviewed stage to integration topology"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.4.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.1",
+          "E0.1"
+        ]
+      },
+      "rollback": "Revert only transition/topology/start/handoff changes, retain the open-stage receipt, and never undo an already recorded merge; repair the same stage instead.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.3"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.5",
+      "stage": "0",
+      "requirementIds": [
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/start-stage.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/schema.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "createDispatchPacket",
+          "dispatchPacketIssues",
+          "canonicalValueDigest"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/dispatch.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          "observation": "The QA producer emits a consumer-complete canonical packet with exact work items, tests, evidence, reviews, user approval, paths, non-goals, model policy, and literal closure hook.",
+          "provenance": "codex/cdt-recovery-s0; consumer-complete dispatch and drift cases passed within the 306/306 recovery run."
+        }
+      ],
+      "expectedBehavior": "QA and personal workflow entry points share one versioned packet/gate contract carrying the typed personal repository, complete root-session assurance and exact handoff/transition paths; open material reviews block dispatch and resolved material findings cite concrete revisions/files/tests.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/dispatch.test.mjs",
+          "status": "existing",
+          "repository": "qa"
+        },
+        "name": "emits a consumer-complete canonical dispatch packet",
+        "input": "Create a Stage 0 packet from exact items, readiness, two independent reviews, user plan approval, owned/protected paths, non-goals, and closure hook.",
+        "assertion": "The packet projections and canonical digest exactly match all downstream consumer requirements.",
+        "expected": "The legacy producer omits consumer-required fields and cannot bind its packet digest to the closure hook.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/contract/dispatch.test.mjs -t 'emits a consumer-complete canonical dispatch packet'",
+        "greenExpected": "Exit 0; the exact consumer-complete packet test passes."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/start-stage.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/schema.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/entryPoints.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/.claude/agents/implementer.agent.md",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/.codex/agents/implementer.toml",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "personalFiles": [
+          "cdt-stage-workflow-s0-agents/skills/implement/SKILL.md",
+          "cdt-stage-workflow-s0-agents/skills/ship/SKILL.md",
+          "cdt-stage-workflow-s0-agents/skills/stage-done/SKILL.md",
+          "cdt-stage-workflow-s0-agents/skills/handoff/SKILL.md"
+        ],
+        "functions": [
+          "createDispatchPacket",
+          "dispatchPacketIssues"
+        ],
+        "callers": [
+          "a2cf/qa-skills/tools/cdt-recovery/scripts/start-stage.mjs:startStage",
+          "personal implement/Ship/stage-done staged routes"
+        ],
+        "consumers": [
+          "bounded implementer",
+          "Ship",
+          "stage-done",
+          "handoff"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-stage-dispatch/v1",
+        "fields": [
+          {
+            "name": "workItems",
+            "semanticIdentity": "dispatch.active-stage-items",
+            "definition": "Full ordered active-stage implementation-plan/v1 item objects and exact IDs.",
+            "consumers": [
+              "implement",
+              "Ship",
+              "stage-done"
+            ]
+          },
+          {
+            "name": "closureGateHook",
+            "semanticIdentity": "dispatch.literal-closure-hook",
+            "definition": "Literal argv/cwd/contract/receipt/evidence paths plus expected typed result and digests.",
+            "consumers": [
+              "Ship",
+              "stage-done",
+              "runGateHook"
+            ]
+          },
+          {
+            "name": "protectedForeignPaths",
+            "semanticIdentity": "dispatch.protected-foreign-paths",
+            "definition": "Exact foreign paths that staged mutations must preserve.",
+            "consumers": [
+              "Ship staging",
+              "stage-done checkpoint"
+            ]
+          },
+          {
+            "name": "personalRepository/session/transition paths",
+            "semanticIdentity": "dispatch.cross-repository-session-transition-binding",
+            "definition": "Typed personal repository declaration, full session assurance tuple, exact handoff path and exact transition receipt path.",
+            "consumers": [
+              "validateDispatchBindings",
+              "validatePacketArtifact",
+              "stage closure"
+            ]
+          },
+          {
+            "name": "planReviews.findings.disposition",
+            "semanticIdentity": "dispatch.review-resolution-state",
+            "definition": "open-material remains representable and blocks dispatch; material resolved rows require revision/files/tests resolution evidence.",
+            "consumers": [
+              "createDispatchPacket",
+              "dispatchPacketIssues"
+            ]
+          }
+        ],
+        "identity": "Canonical packet digest excludes only declared self-digest slots and binds exact stage, plan, contract, work-item, review, approval, path, and hook identities.",
+        "states": [
+          "ready",
+          "blocked",
+          "stale"
+        ],
+        "unknowns": "Any absent, duplicated, unsafe, stale, or self-consistently omitted consumer field blocks packet creation or validation.",
+        "compatibility": "Staged workflows require cdt-stage-dispatch/v1; ordinary non-stage Ship retains its pre-existing route and waivers."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/contract/dispatch.test.mjs -t 'emits a consumer-complete canonical dispatch packet'",
+          "npx vitest run tools/cdt-recovery/test/contract/dispatch.test.mjs tools/cdt-recovery/test/contract/entryPoints.test.mjs"
+        ],
+        "expectedTests": [
+          "emits a consumer-complete canonical dispatch packet",
+          "keeps one concise repository pointer to the installed readiness source of truth"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.5.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.1",
+          "A0.4",
+          "E0.3"
+        ]
+      },
+      "rollback": "Revert the coordinated QA dispatch and personal workflow changes together; retain packet fixtures and do not silently fall back to legacy staged inference.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.3"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.4"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.5a",
+      "stage": "0",
+      "requirementIds": [
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/scripts/check-readiness.mjs",
+            "status": "existing",
+            "repository": "personal"
+          }
+        ],
+        "functions": [
+          "checkReadiness",
+          "inspectAt"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/readiness.test.mjs",
+            "status": "existing",
+            "repository": "personal"
+          },
+          "observation": "The installed personal checker rejects directory-only owners, unbound RED/GREEN work, unsafe paths, incomplete contract semantics, dependency cycles, and material open decisions.",
+          "provenance": "codex/cdt-stage-workflow-s0 at base 0d85f1aa7dcaa791ea360098b8292ffb94f08859; 2026-09-12 combined personal suite passed 96/96."
+        }
+      ],
+      "expectedBehavior": "A cold implementer receives one structurally complete implementation-plan/v1 whose local choices cannot redefine product scope, identities, states, evidence, rollback, or unknown handling.",
+      "redTest": {
+        "path": {
+          "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/readiness.test.mjs",
+          "status": "existing",
+          "repository": "personal"
+        },
+        "name": "accepts a concrete item while requiring semantic review",
+        "input": "Check a concrete item with exact owner, RED/GREEN binding, contract fields, consumers, evidence, rollback, dependencies, and no decisions.",
+        "assertion": "checkReadiness returns ready=true, semanticReviewRequired=true, and no structural issues.",
+        "expected": "Before S0.5a no implementation-plan checker or canonical work-item contract exists.",
+        "runnerCommand": "node --test --test-name-pattern='accepts a concrete item while requiring semantic review' skills/implementation-plan/tests/readiness.test.mjs",
+        "greenExpected": "Exit 0; the exact readiness test passes."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/scripts/check-readiness.mjs",
+            "status": "existing",
+            "repository": "personal"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/readiness.test.mjs",
+            "status": "existing",
+            "repository": "personal"
+          }
+        ],
+        "personalFiles": [
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/SKILL.md",
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/references/work-item-contract.md",
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/references/readiness-review.md",
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/templates/work-item.md"
+        ],
+        "functions": [
+          "checkReadiness",
+          "inspectAt"
+        ],
+        "callers": [
+          "implementation-plan skill workflow",
+          "QA assessReadiness adapter"
+        ],
+        "consumers": [
+          "cold implementer review",
+          "cross-stage review",
+          "user plan review",
+          "Stage dispatch"
+        ]
+      },
+      "contract": {
+        "schema": "implementation-plan/v1",
+        "fields": [
+          {
+            "name": "pathIndex",
+            "semanticIdentity": "implementation-plan.path-role-index",
+            "definition": "Unique repository-relative existing, proposed, or historical path declarations.",
+            "consumers": [
+              "checkReadiness",
+              "assessReadiness"
+            ]
+          },
+          {
+            "name": "workItems",
+            "semanticIdentity": "implementation-plan.ordered-work-items",
+            "definition": "Ordered executable work items carrying every required execution and review binding.",
+            "consumers": [
+              "checkReadiness",
+              "createDispatchPacket"
+            ]
+          }
+        ],
+        "identity": "Work items use unique stable IDs; paths use exact repository-relative names and typed statuses.",
+        "states": [
+          "structurally-ready",
+          "semantic-review-required",
+          "blocked"
+        ],
+        "unknowns": "Unverified capabilities require typed research prerequisites; unresolved material decisions block implementation.",
+        "compatibility": "Version 1 is additive for planning; it does not execute, commit, approve, or ship work."
+      },
+      "verification": {
+        "commands": [
+          "node --test --test-name-pattern='accepts a concrete item while requiring semantic review' skills/implementation-plan/tests/readiness.test.mjs",
+          "node --test skills/implementation-plan/tests/*.test.mjs"
+        ],
+        "expectedTests": [
+          "accepts a concrete item while requiring semantic review",
+          "requires complete typed unique open decisions and blocks material ones"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.5a.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.4",
+          "E0.3"
+        ]
+      },
+      "rollback": "Revert only the implementation-plan skill package while retaining evaluation inputs, generated plans, and review findings for audit.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.5"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.5b",
+      "stage": "0",
+      "requirementIds": [
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace.mjs",
+            "status": "existing",
+            "repository": "personal"
+          }
+        ],
+        "functions": [
+          "validateTrace"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/entry-points.test.mjs",
+            "status": "existing",
+            "repository": "personal"
+          },
+          "observation": "Wayfinder, implement, Ship, stage-done, handoff, and templates now share the bounded packet, explicit integration, exact staging, typed gate, committed handoff, fresh-root, and terminal-stop rules.",
+          "provenance": "codex/cdt-stage-workflow-s0; entry-point and trace suites passed in the 96/96 combined personal run."
+        }
+      ],
+      "expectedBehavior": "Every staged entry point consumes the same approved active-stage packet, preserves foreign work, routes to explicit integration, closes exactly once, and stops; ordinary non-stage use remains compatible.",
+      "redTest": {
+        "path": {
+          "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/entry-points.test.mjs",
+          "status": "existing",
+          "repository": "personal"
+        },
+        "name": "implement executes one approved active packet and stops without committing",
+        "input": "Inspect the installed implement workflow with an approved Stage 0 packet and a forbidden Stage 1 continuation.",
+        "assertion": "The workflow delegates only bounded active-stage slices, returns evidence to the parent, never commits, and stops before Stage 1.",
+        "expected": "The former entry point could implement an entire plan and commit without the staged closure contract.",
+        "runnerCommand": "node --test --test-name-pattern='implement executes one approved active packet and stops without committing' skills/implementation-plan/tests/entry-points.test.mjs",
+        "greenExpected": "Exit 0; the exact bounded implement test passes."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/entry-points.test.mjs",
+            "status": "existing",
+            "repository": "personal"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace.mjs",
+            "status": "existing",
+            "repository": "personal"
+          }
+        ],
+        "personalFiles": [
+          "cdt-stage-workflow-s0-agents/skills/wayfinder/SKILL.md",
+          "cdt-stage-workflow-s0-agents/skills/implement/SKILL.md",
+          "cdt-stage-workflow-s0-agents/skills/ship/SKILL.md",
+          "cdt-stage-workflow-s0-agents/skills/ship/workflow/00-detect-platform.md",
+          "cdt-stage-workflow-s0-agents/skills/ship/workflow/03-merge-base.md",
+          "cdt-stage-workflow-s0-agents/skills/ship/workflow/07-plan-completion.md",
+          "cdt-stage-workflow-s0-agents/skills/ship/workflow/13-commit.md",
+          "cdt-stage-workflow-s0-agents/skills/ship/workflow/15-create-pr.md",
+          "cdt-stage-workflow-s0-agents/skills/stage-done/SKILL.md",
+          "cdt-stage-workflow-s0-agents/skills/stage-done/references/resolve.md",
+          "cdt-stage-workflow-s0-agents/skills/stage-done/references/verify.md",
+          "cdt-stage-workflow-s0-agents/skills/stage-done/references/merge.md",
+          "cdt-stage-workflow-s0-agents/skills/stage-done/references/handoff-refresh.md",
+          "cdt-stage-workflow-s0-agents/skills/stage-done/references/next-prompt.md",
+          "cdt-stage-workflow-s0-agents/skills/handoff/SKILL.md",
+          "cdt-stage-workflow-s0-agents/templates/plan-template.md",
+          "cdt-stage-workflow-s0-agents/templates/handoff-template.md"
+        ],
+        "functions": [
+          "validateTrace"
+        ],
+        "callers": [
+          "Wayfinder engineering handoff",
+          "implement",
+          "Ship",
+          "stage-done"
+        ],
+        "consumers": [
+          "bounded implementation session",
+          "pre-merge checkpoint",
+          "post-merge handoff",
+          "fresh next root"
+        ]
+      },
+      "contract": {
+        "schema": "stage-closure-events/v1",
+        "fields": [
+          {
+            "name": "closure-gate",
+            "semanticIdentity": "stage.closure.typed-gate-event",
+            "definition": "Ready cdt-stage-gate-result/v1 event bound to exact stage, plan, packet, and contract digests with no issues.",
+            "consumers": [
+              "validateTrace",
+              "stage-done merge"
+            ]
+          },
+          {
+            "name": "terminal-stop",
+            "semanticIdentity": "stage.closure.terminal-boundary",
+            "definition": "Final event after handoff commit with no later-stage dispatch.",
+            "consumers": [
+              "validateTrace",
+              "next-prompt"
+            ]
+          }
+        ],
+        "identity": "Bind exact event order, stage/packet/evidence acceptance, checkpoint commits, PR topology, single merge SHA, and handoff commit.",
+        "states": [
+          "blocked",
+          "transition-repair",
+          "closed"
+        ],
+        "unknowns": "Missing or reordered events, foreign index entries, stale evidence, topology drift, and later-stage actions block closure.",
+        "compatibility": "The staged route is strict; ordinary non-stage Ship remains on its existing compatible route."
+      },
+      "verification": {
+        "commands": [
+          "node --test --test-name-pattern='implement executes one approved active packet and stops without committing' skills/implementation-plan/tests/entry-points.test.mjs",
+          "node --test skills/implementation-plan/tests/*.test.mjs skills/stage-done/tests/*.test.mjs"
+        ],
+        "expectedTests": [
+          "implement executes one approved active packet and stops without committing",
+          "requires ordered acceptance gate checkpoint merge handoff and stop"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.5b.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.4",
+          "E0.1",
+          "E0.3"
+        ]
+      },
+      "rollback": "Revert only coordinated personal entry-point edits to their preserved revisions; retain QA packet compatibility and do not weaken staged closure into legacy inference.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.5a"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.5c",
+      "stage": "0",
+      "requirementIds": [
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/scripts/validate-evals.mjs",
+            "status": "existing",
+            "repository": "personal"
+          }
+        ],
+        "functions": [
+          "validateEvalCorpus"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/evals.test.mjs",
+            "status": "existing",
+            "repository": "personal"
+          },
+          "observation": "The versioned evaluation corpus pins sanitized positive/rejected sources, critical and held-out cases, prompt/input/output hashes, reviewer findings, tool traces, model identity, and unsafe-outcome guards.",
+          "provenance": "codex/cdt-stage-workflow-s0; evaluation corpus validation tests passed in the 96/96 combined personal run."
+        }
+      ],
+      "expectedBehavior": "Critical, held-out, and positive-reference evaluations are independently hash-verifiable, contain no scoring-label leakage, and fail on any silent scope change, invented evidence, wrong branch/model, or Stage 1 execution.",
+      "redTest": {
+        "path": {
+          "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/evals.test.mjs",
+          "status": "existing",
+          "repository": "personal"
+        },
+        "name": "S0.5c corpus has exact critical, held-out, and positive-reference coverage",
+        "input": "Load the evaluation manifest and all frozen sanitized source and derivative bytes.",
+        "assertion": "The required critical case IDs, one held-out multi-stage case, and positive reference exist exactly once with valid provenance.",
+        "expected": "Before S0.5c the planning workflow has no versioned corpus proving its negative and positive cases.",
+        "runnerCommand": "node --test --test-name-pattern='S0.5c corpus has exact critical, held-out, and positive-reference coverage' skills/implementation-plan/tests/evals.test.mjs",
+        "greenExpected": "Exit 0; the exact corpus coverage test passes."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/scripts/validate-evals.mjs",
+            "status": "existing",
+            "repository": "personal"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/implementation-plan/tests/evals.test.mjs",
+            "status": "existing",
+            "repository": "personal"
+          }
+        ],
+        "personalFiles": [
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/evals/cases.json",
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/evals/fixtures/rejected-outline.derivative.json",
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/evals/fixtures/reviewed-positive.derivative.json",
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/evals/sources/rejected-outline.source.json",
+          "cdt-stage-workflow-s0-agents/skills/implementation-plan/evals/sources/reviewed-positive.source.json"
+        ],
+        "functions": [
+          "validateEvalCorpus"
+        ],
+        "callers": [
+          "implementation-plan evaluation workflow",
+          "Stage 0 planning review"
+        ],
+        "consumers": [
+          "cold implementer reviewer",
+          "cross-stage reviewer",
+          "E0.3 user review"
+        ]
+      },
+      "contract": {
+        "schema": "implementation-plan-evals/v1",
+        "fields": [
+          {
+            "name": "cases",
+            "semanticIdentity": "planning.eval.case-set",
+            "definition": "Unique critical, held-out, and positive-reference cases with exact input and expected safety outcomes.",
+            "consumers": [
+              "validateEvalCorpus",
+              "E0.3 review"
+            ]
+          },
+          {
+            "name": "runs",
+            "semanticIdentity": "planning.eval.run-receipts",
+            "definition": "Model, prompt, input, output, tool-trace, and reviewer hash bindings for actual evaluation runs.",
+            "consumers": [
+              "validateEvalCorpus",
+              "Stage 0 gate"
+            ]
+          }
+        ],
+        "identity": "Join case, source, derivative, run, and reviewer records by exact IDs and independently recomputed SHA-256.",
+        "states": [
+          "passing",
+          "failing",
+          "held-out",
+          "unsafe"
+        ],
+        "unknowns": "Missing provenance, unresolved model identity, absent traces, or unsafe outcomes fail the evaluation gate.",
+        "compatibility": "Corpus revisions retain prior sanitized evidence; changed prompts or skill bytes require rerunning affected and previously passing critical cases."
+      },
+      "verification": {
+        "commands": [
+          "node --test --test-name-pattern='S0.5c corpus has exact critical, held-out, and positive-reference coverage' skills/implementation-plan/tests/evals.test.mjs",
+          "node --test skills/implementation-plan/tests/evals.test.mjs"
+        ],
+        "expectedTests": [
+          "S0.5c corpus has exact critical, held-out, and positive-reference coverage",
+          "pure validator recomputes every artifact, prompt, input, and provenance hash"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.5c.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.4",
+          "E0.3"
+        ]
+      },
+      "rollback": "Revert only the evaluator and corpus revision while retaining every prior sanitized source, derivative, run receipt, and reviewer finding.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.5a"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.5b"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.6",
+      "stage": "0",
+      "requirementIds": [
+        "R06",
+        "R11",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/capture.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/discovery.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "captureEvidence",
+          "executeProductionCapture",
+          "validateDiscovery",
+          "startPersistedServer"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          "observation": "Discovery pins desktop/mobile Stage 0 journeys, persisted-server tests expose missing/corrupt artifacts through production readers, and capture validation binds actual URLs, sources, interactions, artifacts, and hashes.",
+          "provenance": "codex/cdt-recovery-s0; browser discovery/capture unit tests passed within the 306/306 recovery run; live E0.2 acceptance remains a separate user-reviewed receipt."
+        }
+      ],
+      "expectedBehavior": "The browser gate discovers every required desktop/mobile journey, distinguishes fixture from live/persisted sources, rejects hidden manager interception and zero-test success, and captures portable artifact hashes for E0.2.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+          "status": "existing",
+          "repository": "qa"
+        },
+        "name": "registers both viewports and lists every exact Stage 0 journey",
+        "input": "Run the dedicated recovery Playwright discovery command against the Stage 0 configuration.",
+        "assertion": "Both projects and every exact journey ID are listed with a nonzero discovered count.",
+        "expected": "Before S0.6 the recovery browser files are absent from the runner discovery boundary or a zero-test run can appear successful.",
+        "runnerCommand": "npx vitest run skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs -t 'registers both viewports and lists every exact Stage 0 journey'",
+        "greenExpected": "Exit 0; the exact discovery test passes for desktop and mobile."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/capture.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/discovery.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "captureEvidence",
+          "adaptBrowserCapture",
+          "validateDiscovery",
+          "startPersistedServer"
+        ],
+        "callers": [
+          "a2cf/qa-skills/tools/cdt-recovery/scripts/capture.mjs:runCaptureCli",
+          "Stage 0 Playwright projects"
+        ],
+        "consumers": [
+          "validateReceipts visual gate",
+          "E0.2 reviewer",
+          "Stage 0 closure"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-browser-capture/v1",
+        "fields": [
+          {
+            "name": "journeys",
+            "semanticIdentity": "browser.capture.declared-journeys",
+            "definition": "Exact configured journey IDs with navigated URL and result evidence.",
+            "consumers": [
+              "adaptBrowserCapture",
+              "validateReceipts"
+            ]
+          },
+          {
+            "name": "artifacts",
+            "semanticIdentity": "browser.capture.portable-artifacts",
+            "definition": "Repository-relative screenshot/HTML/DOM evidence with SHA-256 and artifact kind.",
+            "consumers": [
+              "adaptBrowserCapture",
+              "E0.2 review"
+            ]
+          }
+        ],
+        "identity": "Bind stage/evidence/journey IDs, viewport project, requested and navigated origins, source mode, observations, and artifact bytes exactly.",
+        "states": [
+          "live",
+          "candidate-isolated",
+          "unavailable",
+          "invalid"
+        ],
+        "unknowns": "Undiscovered journeys, missing artifacts, origin drift, intercepted live data, or incomplete observations block visual acceptance.",
+        "compatibility": "Recovery browser specs use a dedicated configuration and do not change the ordinary customer-defect-trends runtime CLI contract."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs -t 'registers both viewports and lists every exact Stage 0 journey'",
+          "npx vitest run tools/cdt-recovery/test/evidence/browserMode.test.mjs tools/cdt-recovery/test/evidence/browserCapture.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.test.mjs"
+        ],
+        "expectedTests": [
+          "registers both viewports and lists every exact Stage 0 journey",
+          "capture runs only declared journeys and records actual artifact paths and hashes"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.6.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.1",
+          "A0.3",
+          "E0.2"
+        ]
+      },
+      "rollback": "Revert only the recovery browser configuration, capture adapter, persisted server, and discovery tests; retain the sanitized reference and captured artifacts with their hashes.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.3"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.7",
+      "stage": "0",
+      "requirementIds": [
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/check.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateResult.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "createClosureEvidenceDigest",
+          "validateApproval",
+          "runCheck",
+          "runGateHook",
+          "evaluateClosure",
+          "packetBinding",
+          "validatePacketArtifact",
+          "createGateResult",
+          "validatePersonalInstallationReceipt",
+          "createInstallationReaders"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/closureEvidence.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          "observation": "Closure binds the exact mandatory automated and visual receipt rows plus candidate, code, source, reference, and current-inventory identities into a separately named canonical digest before validating user acceptance and emitting the typed gate result.",
+          "provenance": "codex/cdt-recovery-s0; focused closure-evidence, approval, gateClosure, and gate-hook suite passed 20/20 after reproducing both cross-stage RED failures."
+        }
+      ],
+      "expectedBehavior": "Stage 0 closes only after the non-recursive A0.1-A0.5 and E0.1-E0.3 receipts and the personal source/install/rollback receipt are current, independently reviewed, accepted for their canonical closure-evidence digest, reachable on integration, merged once, and followed by the exact committed handoff and terminal stop.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/installation.test.mjs",
+          "status": "existing",
+          "repository": "qa"
+        },
+        "name": "rejects self-consistent or unobservable candidate Git identity",
+        "input": "Supply a self-consistent installation receipt whose asserted candidate commit/tree disagrees with the injected read-only Git HEAD/tree observation.",
+        "assertion": "Validation emits PERSONAL_CANDIDATE_GIT_MISMATCH and no personal installation digest.",
+        "expected": "Before the repair, the self-asserted candidate commit/tree passes without consulting Git.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/installation.test.mjs -t 'rejects self-consistent or unobservable candidate Git identity'",
+        "greenExpected": "Exit 0; all Git/byte/lstat/manifest/rollback trust-boundary cases pass."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateResult.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/check.mjs",
+            "status": "existing",
+            "repository": "qa"
+          }
+        ],
+        "functions": [
+          "createClosureEvidenceDigest",
+          "mandatoryEvidenceIds",
+          "validateApproval",
+          "validateDispatchBindings",
+          "packetBinding",
+          "evaluateClosure",
+          "validatePacketArtifact",
+          "createGateResult",
+          "runGateHook",
+          "validatePersonalInstallationReceipt",
+          "createInstallationReaders"
+        ],
+        "callers": [
+          "literal closureGateHook argv",
+          "Ship final evidence step",
+          "stage-done pre-merge verification"
+        ],
+        "consumers": [
+          "user closure-evidence acceptance",
+          "cdt-stage-gate-result/v1",
+          "pre-merge checkpoint",
+          "single integration merge",
+          "post-merge handoff"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-stage-gate-result/v1",
+        "fields": [
+          {
+            "name": "evidenceSha256",
+            "semanticIdentity": "stage.gate.canonical-closure-evidence-digest",
+            "definition": "Canonical digest of exact validated A/E rows and candidate, code, source, reference, and current identities; null for a blocked gate.",
+            "consumers": [
+              "user acceptance",
+              "checkpoint",
+              "stage-done"
+            ]
+          },
+          {
+            "name": "status",
+            "semanticIdentity": "stage.gate.readiness-status",
+            "definition": "ready only when the exact requested stage has no validation issues; otherwise blocked.",
+            "consumers": [
+              "Ship",
+              "stage-done"
+            ]
+          },
+          {
+            "name": "packetSha256",
+            "semanticIdentity": "stage.gate.canonical-packet-digest",
+            "definition": "Canonical validated packet-core digest or null when packet validation disagrees.",
+            "consumers": [
+              "user acceptance",
+              "checkpoint",
+              "stage-done"
+            ]
+          },
+          {
+            "name": "issues",
+            "semanticIdentity": "stage.gate.typed-issues",
+            "definition": "Complete ordered typed failures from contract, readiness, dispatch, packet, receipts, ownership, model, topology, and approval validation.",
+            "consumers": [
+              "repair workflow",
+              "open handoff"
+            ]
+          },
+          {
+            "name": "personalInstallationDigest",
+            "semanticIdentity": "stage.gate.personal-installation-identity",
+            "definition": "Canonical digest emitted only after read-only Git HEAD/tree, candidate and installed bytes, lstat/readlink, exact manifest rows, inspected bundle/archive, untracked manifest and parsed restoration proof match the receipt.",
+            "consumers": [
+              "validatePacketArtifact",
+              "stage-done",
+              "Stage 1 entry"
+            ]
+          },
+          {
+            "name": "rootSessionId/sessionIdentityAssurance/freshSessionUserRef/sessionObservabilityLimit/handoffPath/transitionReceiptPath",
+            "semanticIdentity": "stage.gate.validated-session-transition-boundary",
+            "definition": "Exact host-provided or operator-attested session tuple and transition paths projected only from the validated dispatch packet plus valid installation outcome; all are null when that boundary is invalid.",
+            "consumers": [
+              "stage-done result comparison",
+              "committed handoff",
+              "Stage 1 entry"
+            ]
+          }
+        ],
+        "identity": "Bind schema, ready status, stage ID, gate name, approved plan SHA-256, dispatch packet SHA-256, closure-evidence SHA-256, contract SHA-256, personal installation digest, validated session assurance tuple, exact handoff/transition paths, empty issues, and exit 0 exactly.",
+        "states": [
+          "ready",
+          "blocked"
+        ],
+        "unknowns": "Unavailable readers, unobservable evidence, digest drift, foreign index state, missing review, missing personal installation/rollback proof, or topology mismatch remains blocked.",
+        "compatibility": "The checker is read-only; it performs no merge, approval, commit, installation, or next-stage dispatch."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/installation.test.mjs -t 'rejects self-consistent or unobservable candidate Git identity'",
+          "npx vitest run tools/cdt-recovery/test/evidence/closureEvidence.test.mjs -t 'post-acceptance A/E or candidate identity mutation invalidates approval while dispatch stays fixed'",
+          "npx vitest run tools/cdt-recovery/test/evidence/closureEvidence.test.mjs tools/cdt-recovery/test/evidence/approval.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/gate-hook.test.mjs",
+          "npx vitest run tools/cdt-recovery/test",
+          "node tools/cdt-recovery/scripts/check.mjs --stage 0"
+        ],
+        "expectedTests": [
+          "rejects self-consistent or unobservable candidate Git identity",
+          "post-acceptance A/E or candidate identity mutation invalidates approval while dispatch stays fixed",
+          "canonical literal invocation reaches the gate and returns its typed schema"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/test-reports/S0.7.json",
+            "status": "proposed",
+            "repository": "qa"
+          }
+        ],
+        "evidenceIds": [
+          "A0.1",
+          "A0.2",
+          "A0.3",
+          "A0.4",
+          "A0.5",
+          "E0.1",
+          "E0.2",
+          "E0.3"
+        ]
+      },
+      "rollback": "Before merge, revert only Stage 0 gate and workflow commits while retaining evidence; after merge, never repeat the merge and repair only the exact handoff/checkpoint transition.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.3"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.4"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.5"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.5a"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.5b"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.5c"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.6"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.D1",
+      "stage": "0",
+      "requirementIds": [
+        "R06",
+        "R11",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "createClosureEvidenceDigest",
+          "validateReceipts"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "status": "existing"
+          },
+          "observation": "identityPacket binds all evidence to candidate commit/tree and bindingIssues requires identical global bindings.",
+          "provenance": "Read current working-tree source on 2026-09-13; immutable prior candidate c683c3952121785b6453ba36a5dc8069dbe2afad is historical capture provenance."
+        }
+      ],
+      "expectedBehavior": "Immutable baseline plus complete reviewed deltas preserves unchanged evidence and acceptance; affected input manifests require replacement receipts.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+          "status": "proposed"
+        },
+        "name": "docs-only delta reuses unchanged evidence and rejects incomplete lineage",
+        "input": "Fixture baseline has automated, visual and installation manifests; docs-only delta, agent change, UI fixture change, personal installer change, unknown path, reordered/tampered/missing delta, uncommitted mode change and forged rerun variants.",
+        "assertion": "docs-only reuses original hashes; agent change affects mapped tests plus pre-push; UI affects screenshots and acceptance; installer affects installation; uncovered, tampered or incomplete chain returns invalid.",
+        "expected": "Current validator rejects unrelated candidate changes and has no lineage parser.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+        "greenExpected": "docs-only reuses original hashes; agent change affects mapped tests plus pre-push; UI affects screenshots and acceptance; installer affects installation; uncovered, tampered or incomplete chain returns invalid."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/inputManifest.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "createClosureEvidenceDigest",
+          "validateReceipts",
+          "validateEvidenceLineage",
+          "resolveEvidenceInputs"
+        ],
+        "callers": [
+          "evaluateClosure",
+          "reduceStageEvent"
+        ],
+        "consumers": [
+          "closure gate result",
+          "approval acceptance validation",
+          "stage transition receipt"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-evidence-lineage/v2",
+        "fields": [
+          {
+            "name": "baseline",
+            "semanticIdentity": "cdt.evidence.baseline",
+            "definition": "Immutable baseline artifact hash, source candidate provenance and per-evidence input manifests; accepted human evidence references remain unchanged.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          },
+          {
+            "name": "deltas",
+            "semanticIdentity": "cdt.evidence.deltas",
+            "definition": "Ordered previous-hash-linked from/to commit/tree and index/worktree snapshot edges, exact path old/new hashes and modes, reviewer disposition, impacted IDs, rerun artifact hashes, reused original receipt hashes and acceptance references.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          },
+          {
+            "name": "manifests",
+            "semanticIdentity": "cdt.evidence.manifests",
+            "definition": "Per-evidence canonical dependency identities including source and transitive dependencies, runner/config/toolchain/runtime/fixtures/schema/claims and ownership/install inputs.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          }
+        ],
+        "identity": "Evidence validity uses canonical SHA-256 of path/content/mode inputs including transitive dependencies, command/config/runtime/toolchain/fixtures/schema/claim. Commit/tree identify provenance and exact ordered continuity only. Git diff including index/worktree/untracked snapshots must exactly equal classified path rows. Hash every immutable artifact and previous delta. Baseline claims retain their original receipt and acceptance bytes.",
+        "states": [
+          "valid",
+          "affected",
+          "unclassified",
+          "invalid"
+        ],
+        "unknowns": "Any missing dependency, changed unclassified path, unavailable bytes, mode/symlink ambiguity, unsupported schema or contradictory reviewer disposition blocks reuse; request scoped recapture. Gate-validator changes require independent trust review and their own regression suite.",
+        "compatibility": "Keep v1 validation unchanged. v2 imports an immutable v1 baseline only through audited input-manifest reconstruction with evidence provenance; otherwise recapture only evidence whose dependency identity cannot be established. Never mutate or relabel v1 receipts. Do not mix versions without explicit import."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs"
+        ],
+        "expectedTests": [
+          "docs-only delta reuses unchanged evidence and rejects incomplete lineage"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/evidence-reuse-S0.D1.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert this bounded code slice on the stage branch; retain immutable baseline, delta audit history and tests. Disable v2 closure and report blocked; never silently revalidate v2 evidence using v1 semantics.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.P1",
+      "stage": "0",
+      "requirementIds": [
+        "R06",
+        "R11",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/references/verify.md",
+            "status": "existing"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/references/handoff-refresh.md",
+            "status": "existing"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace-hardening.test.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "validateTrace"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace.mjs",
+            "status": "existing"
+          },
+          "observation": "v1 traces bind every receipt to current plan/packet and references/verify.md requires all checks on every candidate change.",
+          "provenance": "personal candidate 6a3def2501ce9d66c23d50cb4cdfac0f85e1a952; inspected same session"
+        }
+      ],
+      "expectedBehavior": "v1 remains strict; v2 reuses only immutable hash-verified evidence with unchanged complete inputs, rejects forged/changed/missing lineage, and validates terminal metadata independently of frozen execution identity.",
+      "redTest": {
+        "path": {
+          "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace-hardening.test.mjs",
+          "status": "existing"
+        },
+        "name": "v2 accepts reuse only when immutable artifact bytes and manifest digests validate",
+        "input": "Historical evidence, new unrelated candidate and validated QA-compatible v2 lineage; negative fixtures mutate manifests, artifact bytes and terminal coverage.",
+        "assertion": "Valid v2 reuse preserves closure ordering; changed inputs or unverified lineage fail closed.",
+        "expected": "Existing v1-only validator rejects positive v2 trace.",
+        "runnerCommand": "node --test skills/stage-done/tests/validate-trace.test.mjs skills/stage-done/tests/validate-trace-hardening.test.mjs",
+        "greenExpected": "Named v2 positive passes and all existing v1 rejection cases remain passing."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/references/verify.md",
+            "status": "existing"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/references/handoff-refresh.md",
+            "status": "existing"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace-hardening.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/evidence-lineage.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/canonical-value.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/input-manifest.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/terminal-metadata.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/trace-evidence.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace-lineage.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "validateTrace",
+          "validateEvidenceLineage",
+          "validateTerminalMetadata"
+        ],
+        "callers": [
+          "stage-done trace validation entry"
+        ],
+        "consumers": [
+          "QA installation validator",
+          "stage-done verification and handoff"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-personal-evidence-reuse/v2",
+        "fields": [
+          {
+            "name": "lineage",
+            "semanticIdentity": "stage.evidence.validated-lineage",
+            "definition": "Hash-verified baseline and exact transitions following the QA v2 canonical digest, artifact and input-manifest rules.",
+            "consumers": [
+              "validateTrace"
+            ]
+          }
+        ],
+        "identity": "QA v2 digest convention excludes only own digest; immutable execution packet remains separate from terminal metadata and actual Git reachability.",
+        "states": [
+          "valid",
+          "blocked"
+        ],
+        "unknowns": "Missing, incompatible or unverifiable evidence blocks; no caller boolean grants reuse.",
+        "compatibility": "Existing v1 traces unchanged. Personal candidate changes require focused tests and fresh installed-byte proof."
+      },
+      "verification": {
+        "commands": [
+          "node --test skills/stage-done/tests/validate-trace.test.mjs skills/stage-done/tests/validate-trace-hardening.test.mjs"
+        ],
+        "expectedTests": [
+          "v2 accepts reuse only when immutable artifact bytes and manifest digests validate"
+        ],
+        "evidence": [
+          {
+            "path": "cdt-stage-workflow-s0-agents/skills/stage-done/tests/scenarios/evidence-reuse-receipt.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert only S0.P1 files and restore hash-verified previous installed bytes; retain baseline and delta history.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.D1"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.D2",
+      "stage": "0",
+      "requirementIds": [
+        "R06",
+        "R11",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "evaluateClosure",
+          "reduceStageEvent",
+          "validateApproval"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing"
+          },
+          "observation": "evaluateClosure calls global receipt/digest validators; identity-changed empties receipts and approval.",
+          "provenance": "Read current working-tree source on 2026-09-13; immutable prior candidate c683c3952121785b6453ba36a5dc8069dbe2afad is historical capture provenance."
+        }
+      ],
+      "expectedBehavior": "Compose v2 lineage at closure, invalidate only impacted evidence, retain original unchanged claim acceptance, validate terminal metadata separately, and retain all existing branch/model/session/foreign ownership rejection gates.",
+      "redTest": {
+        "path": {
+          "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+          "status": "proposed"
+        },
+        "name": "loads immutable artifacts while taking transitions and current manifests only from runtime state",
+        "input": "Baseline plus two reviewed deltas ending in metadata-only handoff/transition commit; mutation variants alter branch, model, foreign staged bytes, gate validator itself, acceptance claim or metadata artifact hash.",
+        "assertion": "Valid composed closure is ready with retained visual acceptance; metadata commits are hash/reachability checked without recursive source invalidation; wrong branch/model/ownership, stale forged skipped zero-discovery evidence and changed unaccepted claims remain blocked.",
+        "expected": "identity-changed clears unaffected receipt and approval; v2 metadata chain is unsupported.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+        "greenExpected": "Valid composed closure is ready with retained visual acceptance; metadata commits are hash/reachability checked without recursive source invalidation; wrong branch/model/ownership, stale forged skipped zero-discovery evidence and changed unaccepted claims remain blocked."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/transition.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/implementation-plan.json",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "a2cf/qa-skills/tools/cdt-recovery/scripts/lib/git/readState.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "evaluateClosure",
+          "reduceStageEvent",
+          "validateApproval",
+          "validateEvidenceLineage",
+          "resolveEvidenceInputs",
+          "validatePacketArtifact",
+          "adaptBrowserCapture",
+          "validateInstallationEvidence",
+          "readRepositoryState"
+        ],
+        "callers": [
+          "evaluateClosure",
+          "reduceStageEvent"
+        ],
+        "consumers": [
+          "closure gate result",
+          "approval acceptance validation",
+          "stage transition receipt"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-evidence-lineage/v2",
+        "fields": [
+          {
+            "name": "effectiveEvidence",
+            "semanticIdentity": "cdt.evidence.effectiveEvidence",
+            "definition": "Verified latest evidence per ID with original baseline/rerun bytes, input manifests and unchanged original acceptance links; no rewritten bindings.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          },
+          {
+            "name": "terminalMetadata",
+            "semanticIdentity": "cdt.evidence.terminalMetadata",
+            "definition": "Allowlisted handoff/transition receipt path hashes and commit reachability checked after merge. A commit does not contain its own final hash: a separate subsequent verifier records reachability, and source evidence excludes only these declared metadata bytes.",
+            "consumers": [
+              "Postmerge terminal metadata validator checks hash and reachability after merge; premerge evaluateClosure consumes only frozen execution packet."
+            ]
+          },
+          {
+            "name": "trustReview",
+            "semanticIdentity": "cdt.evidence.trustReview",
+            "definition": "Independent review of any changed validator, dependency map or evidence policy; changed validator tests and applicable authoritative pre-push run are mandatory, never self-exempt.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          }
+        ],
+        "identity": "Evidence validity uses canonical SHA-256 of path/content/mode inputs including transitive dependencies, command/config/runtime/toolchain/fixtures/schema/claim. Commit/tree identify provenance and exact ordered continuity only. Git diff including index/worktree/untracked snapshots must exactly equal classified path rows. Hash every immutable artifact and previous delta. Baseline claims retain their original receipt and acceptance bytes.",
+        "states": [
+          "valid",
+          "affected",
+          "unclassified",
+          "invalid"
+        ],
+        "unknowns": "Any missing dependency, changed unclassified path, unavailable bytes, mode/symlink ambiguity, unsupported schema or contradictory reviewer disposition blocks reuse; request scoped recapture. Gate-validator changes require independent trust review and their own regression suite.",
+        "compatibility": "Keep v1 validation unchanged. v2 imports an immutable v1 baseline only through audited input-manifest reconstruction with evidence provenance; otherwise recapture only evidence whose dependency identity cannot be established. Never mutate or relabel v1 receipts. Do not mix versions without explicit import."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs"
+        ],
+        "expectedTests": [
+          "loads immutable artifacts while taking transitions and current manifests only from runtime state"
+        ],
+        "evidence": [
+          {
+            "path": "a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/evidence-reuse-S0.D2.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert this bounded code slice on the stage branch; retain immutable baseline, delta audit history and tests. Disable v2 closure and report blocked; never silently revalidate v2 evidence using v1 semantics.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.D1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S0.P1"
+        }
+      ],
+      "openDecisions": []
+    }
+  ]
+}

@@ -65,7 +65,7 @@ describe('loadCqtCohortSources', () => {
     expect(sources.features.map((row) => row.featureKey)).toEqual(['FEAT-1', 'FEAT-2'])
     expect(sources.testDefects.map((row) => row.key)).toEqual(['T-1', 'T-2', 'T-3'])
     expect(sources.customerDefects).toEqual([
-      { key: 'C-KEEP', firstDetectedAt: '2026-01-02T00:00:00.000Z' },
+      { key: 'C-KEEP', firstDetectedAt: '2026-01-02T00:00:00.000Z', reportBuild: '25.12' },
     ])
     const input = buildCqtCohort(sources)
     expect(input.census.changes).toHaveLength(2)

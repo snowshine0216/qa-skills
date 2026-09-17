@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { computeAnalytics } from '../../lib/analytics/compute.mjs'
 import { describeTwoByTwo } from '../../lib/analytics/findings.mjs'
 import { goldenTwoByTwoRows } from '../analytics/fixtures/contrasts.mjs'
@@ -15,7 +16,9 @@ import { createTrendsServer } from '../../lib/http/server.mjs'
 import { createInvestigationHandlers, dispatchInvestigationRead } from '../../lib/http/investigation.mjs'
 import { buildDriverDossier } from '../../lib/investigation/dossier.mjs'
 import { runRefresh } from '../../lib/refresh/coordinator.mjs'
-import { readCurrent } from '../../lib/refresh/pointer.mjs'
+import { publishReleaseBundle } from '../../lib/refresh/releaseBundle.mjs'
+import { readCurrent, writeCurrent } from '../../lib/refresh/pointer.mjs'
+import { snapshotDir } from '../../lib/refresh/store.mjs'
 import { baseRefresh, tempRoot } from '../refresh/harness.mjs'
 
 const LEAKAGE = /Acme Fixture Co|INC\d+|SN\d+|customfield_10355|hasServiceNowCase/
@@ -64,6 +67,109 @@ afterEach(async () => {
 })
 
 describe('GET /api/investigation same-snapshot pin', () => {
+  it('selected release list and detail serve three claim collections from the persisted findings envelope', async () => {
+    const outputRoot = tempRoot(dirs)
+    const bundleVersion = 'bundle-findings-v2'
+    const findingEnvelope = {
+      schemaVersion: 'customer-defect-trends-findings/v2',
+      readiness: {
+        sourceObservations: { status: 'captured', reason: null, sourceDigests: [] },
+        associations: { status: 'captured', reason: null, sourceDigests: [] },
+        caseMechanisms: { status: 'captured', reason: null, sourceDigests: [] },
+      },
+      sourceObservations: [{
+        findingId: 'source-observation:25.12:earlier-release',
+        claimKind: 'source-observation',
+        supportedCount: 6,
+        total: 67,
+      }],
+      associations: [{
+        findingId: 'association:golden-scope',
+        familyId: 'FAM-ASSOCIATION',
+        claimKind: 'association',
+        table: { n11: 1, n10: 1, n01: 1, n00: 1, riskDifference: 0, riskRatio: 1 },
+      }],
+      caseMechanisms: [{
+        findingId: 'introduction:CASE-1',
+        familyId: 'FAM-1',
+        caseKey: 'CASE-1',
+        claimKind: 'introduction',
+        proofStatus: 'proven',
+        evidenceRefs: ['sha256:proof-one'],
+      }],
+    }
+    const artifacts = {
+      'analytics.json': {
+        metrics: [],
+        investigation: {
+          dossiers: [{ familyId: 'FAM-1', claimKind: 'association', proofStatus: 'absent' }],
+        },
+      },
+      'features.json': { release: '25.12', features: [] },
+      'prs.json': { features: [] },
+      'pr-evidence.json': [],
+      'metric-reconciliation.json': {},
+      'evidence-ledgers.json': {},
+      'evidence-attempts.json': {},
+      'findings.json': findingEnvelope,
+      'prevention.json': {},
+    }
+    await publishReleaseBundle({
+      snapshotRoot: snapshotDir(outputRoot, SNAPSHOT),
+      release: '25.12',
+      version: bundleVersion,
+      availability: 'full-inventory',
+      artifacts,
+      cohort: {
+        snapshotId: SNAPSHOT,
+        attributionRevision: 'lineage-findings-v2',
+        definitionPolicy: 'policy-findings-v2',
+        sourceDigests: { features: 'source-findings-v2' },
+        observationWindow: { asOf: '2026-09-16T00:00:00.000Z', days: 90 },
+      },
+    })
+    await writeCurrent(outputRoot, {
+      snapshotId: SNAPSHOT,
+      reviewRevision: 5,
+      publishedAt: '2026-09-16T00:00:00.000Z',
+    })
+    const { base } = await listen(createTrendsHttpOptions({ outputRoot }))
+
+    const list = await json(base, `/api/investigation?release=25.12&bundleVersion=${bundleVersion}`)
+    expect(list.response.status).toBe(200)
+    expect(list.body).toMatchObject({
+      snapshotId: SNAPSHOT,
+      sourceObservations: [{ claimKind: 'source-observation', supportedCount: 6 }],
+      findings: [{ claimKind: 'association', familyId: 'FAM-ASSOCIATION' }],
+      caseMechanisms: [{
+        claimKind: 'introduction',
+        familyId: 'FAM-1',
+        proofStatus: 'proven',
+        evidenceRefs: ['sha256:proof-one'],
+      }],
+      claimReadiness: {
+        sourceObservations: { status: 'captured' },
+        associations: { status: 'captured' },
+        caseMechanisms: { status: 'captured' },
+      },
+    })
+    expect(list.text).not.toMatch(LEAKAGE)
+    const detail = await json(base, `/api/investigation/FAM-1?release=25.12&bundleVersion=${bundleVersion}`)
+    expect(detail.body).toMatchObject({
+      snapshotId: SNAPSHOT,
+      familyId: 'FAM-1',
+      claimKind: 'introduction',
+      proofStatus: 'proven',
+    })
+    expect(detail.text).not.toMatch(LEAKAGE)
+    const missing = await json(base, `/api/investigation/FAM-MISSING?release=25.12&bundleVersion=${bundleVersion}`)
+    expect(missing.body).toEqual({ error: 'investigation_missing' })
+    const stale = await json(base, '/api/investigation/FAM-1?release=25.12&bundleVersion=stale-version')
+    expect(stale.body).toEqual({ error: 'stale_release_selection' })
+    const staleList = await json(base, '/api/investigation?release=25.12&bundleVersion=stale-version')
+    expect(staleList.body).toEqual({ error: 'stale_release_selection' })
+  })
+
   it('uses the selected release bundle for colliding finding keys', async () => {
     const seen = []
     const handlers = createInvestigationHandlers({
@@ -107,7 +213,9 @@ describe('GET /api/investigation same-snapshot pin', () => {
     expect(list.body.reviewRevision).toBe(4)
     expect(list.body.snapshotId).toBe(metrics.body.snapshotId)
     expect(list.body.reviewRevision).toBe(metrics.body.reviewRevision)
-    expect(list.body.findings.some((row) => row.familyId === 'fam-width')).toBe(true)
+    expect(list.body.findings).toEqual([
+      expect.objectContaining({ claimKind: 'association', riskDifference: 25, riskRatio: 6 }),
+    ])
     expect(list.body.batch.selected.value).toBe(1)
     expect(list.text).not.toMatch(LEAKAGE)
     const detail = await json(base, '/api/investigation/fam-width')

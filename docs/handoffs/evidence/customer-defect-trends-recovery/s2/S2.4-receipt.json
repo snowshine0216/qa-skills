@@ -1,0 +1,225 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "2",
+  "workItemId": "S2.4",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": ["R06", "R07", "R08", "R14"],
+  "packetDigest": "ed19dce73b9b851ca21136369689a9b94910f52ae9313624dd160c793c2f0318",
+  "planApproval": "user-message:2026-09-14-implement-stage2-plan",
+  "navigationDecision": {
+    "id": "D-NAV-01",
+    "status": "approved",
+    "destinations": ["Statistics", "Customer origins", "Released changes", "Investigation"],
+    "default": "Statistics"
+  },
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/observations.mjs",
+      "sha256": "6cdbe9ae7cfdc989ca942296f55a363b4ade45aa45b981c48f6372978817c9c7"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/sourceObservations.mjs",
+      "sha256": "a88895c378542f9e01778ee8a4883d1a1526e341ccae37cdb55889edca23731a"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+      "sha256": "18aa7f31fa1cafc432ee6a35772cad6b2a81e7da089169e619977b9faf74114e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+      "sha256": "90ab7f854b4512d4c4899d7a54db34b80383e3d3f7a5393c25cee2210ff71e18"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/features.mjs",
+      "sha256": "c61b9805d9f7c64e384c68c59f9348fdf55e6874166ba3b2418cf96d47655a85"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/cqtCohortRead.mjs",
+      "sha256": "c73a7b914c2c831f48fdfab5e26d6c86c60804a5d84730f1a06fbe33e3496845"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseCohortRead.mjs",
+      "sha256": "75c84c93e7c6894bbf957250524892ac82523b96f0a720f762c52901bdebed0f"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/observations.mjs",
+      "sha256": "7baa98beb77e0150a7a46d19eaae780952ff68ca89f2c9ad30f6144bbc9eea37"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/generations.mjs",
+      "sha256": "95c143b0e463d58cbf3671a06e73610512c50f681141eb84bdecd835082a762e"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/events.mjs",
+      "sha256": "3756c714b8afa62fe8ec0a344d73f5bb42eed1d3f2d41a4ec4afc813d502047a"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-findings.mjs",
+      "sha256": "7104d14544d09f45ce45e28b040537b59e4a711dc9edeae31a567a685cca9f4a"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/app.js",
+      "sha256": "484a12ac7f8ad399bbd8135f0210d3773183bd90fb09968c0f8803ec02517c50"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+      "sha256": "02690c324de9fc54fe2257182b9888cc0da4af55999255aedc430033b85520b0"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+      "sha256": "1af22e84d58a8fdb550a189af93337b5c6467eabe920c103e499d4707391455b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+      "sha256": "e273cf91fa3c02ad587bded84a8b60eb0d23f06151b938301bfaa883c5bb76b4"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+      "sha256": "b58aeb40e9c19b1997675aa1608443f39dcb3cd7560c99e1c35b95786579b82b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/releaseCohortRead.test.mjs",
+      "sha256": "48e2706f6e9d93d2eced3d7e9ffed22deb5fbd23040519f3bba527e49abba9b1"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/cqtCohortRead.test.mjs",
+      "sha256": "de4e6caa5b53f445f0c3260f360c303473c73c67d157e56bc44b73e5e434ab97"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/origins/observations.test.mjs",
+      "sha256": "b53e8163d82c6b19151dcdc80f2b1725c946354a75426a489a1d24d498478ce0"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs",
+      "sha256": "dde90405622b37dcdda5487984b975956886e26cc098d64ed14efc60c79dd90e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+      "sha256": "8f1adbdb33a7b80e60789277e34341c88c3dd4c82a3b3a5b680f722f5593b2a6"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.4-receipt.json"
+    }
+  ],
+  "functions": [
+    "buildSourceObservation",
+    "projectSourceObservations",
+    "projectQuantitative",
+    "listPayload",
+    "projectFeatures",
+    "customerFromRecord",
+    "customerSources",
+    "renderSourceObservations",
+    "renderFindings",
+    "loadOrigins",
+    "loadOriginMembers",
+    "loadPinnedCasePreview",
+    "createPublishedInvestigationReaders",
+    "deriveOriginSourceObservations",
+    "bumpGeneration",
+    "shouldCommit"
+  ],
+  "redEvidence": {
+    "commands": [
+      "npx vitest run skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+      "npx vitest run skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+      "npx vitest run skills/customer-defect-trends/scripts/test/http/investigation.test.mjs -t \"default investigation exposes origin observations\""
+    ],
+    "failingTitles": [
+      "source observation survives with no contrasts or dossiers",
+      "source observation contributors reject incompatible scope",
+      "preserves explicit population knownOrigin and reviewed from raw contributors",
+      "Feature customerSources retain non Feature kinds without report-build fallback",
+      "default investigation exposes origin observations without persisted dossiers"
+    ],
+    "excerpts": [
+      {
+        "kind": "behavioral",
+        "title": "preserves explicit population knownOrigin and reviewed from raw contributors",
+        "excerpt": "AssertionError: expected { …(10) } to match object { …(7) }\n-   \"knownOrigin\": 9,\n-   \"reviewed\": 10,\nHEAD buildSourceObservation dropped knownOrigin/reviewed; total stayed 67 only because input.total was explicit."
+      },
+      {
+        "kind": "behavioral",
+        "title": "source observation survives with no contrasts or dossiers",
+        "excerpt": "AssertionError: expected [] to deeply equal [ 'sha256:containment' ]\nexpect(fromRaw.sourceObservations[0].supportingEvidence).toEqual(['sha256:containment'])\nProducer/DTO dropped supportingEvidence. Against HEAD projectQuantitative, sourceObservations is undefined so toHaveLength(1) also fails."
+      },
+      {
+        "kind": "behavioral",
+        "title": "source observation contributors reject incompatible scope",
+        "excerpt": "AssertionError: expected false to be true\nexpect(quantitative.sourceObservations.every((row) => row.status === 'unavailable'))\nNested scope.populationIds without top-level populationIds left ZZZZ-1 supported. Against HEAD, sourceObservations is undefined (Cannot read properties of undefined (reading 'every'))."
+      },
+      {
+        "kind": "behavioral",
+        "title": "Feature customerSources retain non Feature kinds without report-build fallback",
+        "excerpt": "AssertionError: expected undefined to deeply equal [ ObjectContaining{…}, …(2) ]\nexpect(result.features.customerSources).toEqual([...])\nHEAD projectFeatures dropped sidecar customerSources."
+      },
+      {
+        "kind": "behavioral",
+        "title": "default investigation exposes origin observations without persisted dossiers",
+        "excerpt": "AssertionError: expected false to be true\nexpect(Array.isArray(list.body.sourceObservations)).toBe(true)\nHEAD listPayload omitted sourceObservations and did not call the origin read adapter."
+      }
+    ]
+  },
+  "greenEvidence": {
+    "commands": [
+      "npx vitest run skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseCohortRead.test.mjs skills/customer-defect-trends/scripts/test/analytics/cqtCohortRead.test.mjs skills/customer-defect-trends/scripts/test/browser/origins/observations.test.mjs",
+      "env PLAYWRIGHT_JSON_OUTPUT_FILE=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/races/report.json npx playwright test skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs --project=chromium --output=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/races/artifacts --reporter=list,json",
+      "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/origins npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs"
+    ],
+    "passCounts": {
+      "unit": {
+        "testFiles": 7,
+        "discovered": 41,
+        "executed": 41,
+        "passed": 41,
+        "failed": 0
+      },
+      "playwrightOrigins": {
+        "testFiles": 1,
+        "projects": ["recovery-desktop", "recovery-mobile"],
+        "discovered": 12,
+        "executed": 12,
+        "passed": 12,
+        "failed": 0
+      },
+      "playwrightRaces": {
+        "testFiles": 1,
+        "projects": ["chromium"],
+        "discovered": 6,
+        "executed": 6,
+        "passed": 6,
+        "failed": 0
+      }
+    },
+    "discoveredTitles": [
+      "keeps findings claimKind association unless the input already has another kind and never upgrades to causal wording",
+      "source observation survives with no contrasts or dossiers",
+      "source observation contributors reject incompatible scope",
+      "Feature customerSources retain non Feature kinds without report-build fallback",
+      "preserves explicit population knownOrigin and reviewed from raw contributors",
+      "preserves explicit population knownOrigin and reviewed from normalized contributorIds",
+      "rejects declared totals that do not match populationIds",
+      "default investigation exposes origin observations without persisted dossiers",
+      "selected bundle observation survives absent comparative evidence",
+      "does not fill missing report-build from the selected Feature release",
+      "delayed origin members cannot overwrite the selected report build",
+      "delayed case detail cannot overwrite the selected case",
+      "Feature switching preserves the active origin request",
+      "keeps the newest release when older manager responses finish out of order",
+      "ignores a superseded failure and reports the current release failure",
+      "pins metric drilldowns to the bundle painted by the selected release",
+      "source-only observation is visible@recovery-desktop",
+      "source-only observation is visible@recovery-mobile"
+    ]
+  },
+  "unresolvedClaims": [
+    "projection/releaseBundle.mjs is unchanged; selected sidecar customerSources flow through projectFeatures only. Old immutable bundles are not rewritten.",
+    "http/serve.mjs sha256 remains 3be4937e777cc614c10fc1addb23fe4137852e26da8fe967a929c39a8ef2de53 from S2.2 (readOriginSources already on createTrendsHttpOptions). static/api.js sha256 remains 2191310d7fed63b020f05c48f0562de8af2159208a0bf2efc5910199565cea82 from S2.3. static/navigation/events.mjs was not edited in S2.4.",
+    "Independent monotonically increasing generations live in static/origins/generations.mjs so origins/events.mjs (196) and app.js (190) stay under 200 lines.",
+    "Default GET /api/investigation derives observations from the pinned origin adapter with reportBuild null (all-population). The 67-customer fixture is all 25.12, so origins-view totals match. sourceObservations never enter analytics.findings.",
+    "67/9/58/10 is the synthetic fixture illustration, not a live invariant. No Stage 6 caseMechanisms, family IDs, or risk ratios were invented.",
+    "Race tests use page.route transport interception only; production-success origin/case routes continue to the persisted server. Existing comparative claims test remains.",
+    "Stage 2 is not complete. S2.5 was not started. This receipt is not stage acceptance, merge, recrawl, or CURRENT.json authority.",
+    "accept.test.mjs assertions now allow additive reportBuildState."
+  ]
+}

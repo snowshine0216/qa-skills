@@ -6,6 +6,7 @@ import { releaseCohortId } from '../analytics/releaseCohort.mjs'
 import { isReleaseToken } from '../analytics/releaseJql.mjs'
 import { displayFeatureOutcome } from '../introduction/display.mjs'
 import { readReleaseBundle } from '../refresh/releaseBundle.mjs'
+import { readableInventory } from '../analytics/releaseReadiness.mjs'
 
 const GLOSSARY =
   'unresolved means no Feature↔customer link yet; it is not no-known-escape.'
@@ -72,6 +73,25 @@ const withDisplayOutcome = (row, drafts) => ({
   }),
 })
 
+const LEGACY_SCOPE = 'legacy-unverified'
+
+function sourceEvidenceRow(row) {
+  const reportBuild = typeof row?.reportBuild === 'string' && row.reportBuild !== '' ? row.reportBuild : null
+  return {
+    key: row.key,
+    reportBuild,
+    reportBuildState: reportBuild == null ? 'unknown' : (row.reportBuildState ?? 'known'),
+    source: row.source == null ? null : { ...row.source },
+    state: row.state ?? null,
+    scopeStatus: LEGACY_SCOPE,
+  }
+}
+
+function selectedCustomerSources(selected) {
+  const rows = Array.isArray(selected?.customerSources) ? selected.customerSources : []
+  return rows.filter((row) => typeof row?.key === 'string' && row.key !== '').map(sourceEvidenceRow)
+}
+
 export function projectFeatures(sidecars = [], pointer = {}, introductionDrafts = []) {
   const valid = (Array.isArray(sidecars) ? sidecars : [])
     .filter((sidecar) => sidecar != null && isReleaseToken(sidecar.release))
@@ -96,6 +116,7 @@ export function projectFeatures(sidecars = [], pointer = {}, introductionDrafts 
     majority: measured.majority,
     rows,
     releases,
+    customerSources: selectedCustomerSources(selected),
   }
 }
 
@@ -114,7 +135,7 @@ async function readCohortSidecar(dir, name) {
 
 async function readBundleSidecar(snapshotRoot, release) {
   const bundle = await readReleaseBundle(snapshotRoot, release)
-  if (bundle.version == null || bundle.availability !== 'full-inventory') return null
+  if (bundle.version == null || !readableInventory(bundle)) return null
   const features = bundle.artifacts['features.json']
   if (features == null || !isReleaseToken(features.release)) return null
   const byKey = prRowByKey(bundle.artifacts['prs.json'])

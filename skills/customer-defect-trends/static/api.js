@@ -86,6 +86,41 @@ export const loadPrevention = () => getJson('/api/prevention')
 export const loadPreventionAction = (actionId, release, bundleVersion) =>
   getJson(`/api/prevention/${encodeURIComponent(actionId)}${releaseQuery(release, bundleVersion)}`)
 
+export function originsQuery({ reportBuild, bucket, sourceRelease, context, key } = {}) {
+  const params = new URLSearchParams()
+  if (reportBuild) params.set('reportBuild', reportBuild)
+  if (bucket) params.set('bucket', bucket)
+  if (sourceRelease) params.set('sourceRelease', sourceRelease)
+  if (context) params.set('context', JSON.stringify(context))
+  if (key) params.set('key', key)
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export const loadOrigins = (scope = {}) => getJson(`/api/origins${originsQuery(scope)}`)
+export const loadOriginMembers = (query = {}) => getJson(`/api/origins/members${originsQuery(query)}`)
+
+export function casesQuery({ reportBuild, context } = {}) {
+  const params = new URLSearchParams()
+  if (reportBuild) params.set('reportBuild', reportBuild)
+  if (context) params.set('context', JSON.stringify(context))
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export const loadCases = (scope = {}) => getJson(`/api/cases${casesQuery(scope)}`)
+export const loadCase = (key, scope = {}) => getJson(
+  `/api/cases/${encodeURIComponent(key)}${casesQuery(scope)}`,
+)
+
+export function loadTestMatrix({ release, context, bundleVersion } = {}) {
+  const params = new URLSearchParams()
+  if (release) params.set('release', release)
+  if (bundleVersion) params.set('bundleVersion', bundleVersion)
+  if (context) params.set('context', JSON.stringify(context))
+  return getJson(`/api/test-matrix?${params}`)
+}
+
 export const listenProjectionRefresh = (load) => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') load()

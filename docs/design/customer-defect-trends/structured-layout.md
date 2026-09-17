@@ -67,11 +67,11 @@ skills/customer-defect-trends/
     │   ├── runtime/{outputRoot,cliDispatch,ingestCohort,introductions}.mjs
     │   ├── source/{jql,fields,search,fixture,refresh,receipts}.mjs
     │   ├── clock/{firstToDone,leadTime,changelog,mapping,parse,timing,timingSchema}.mjs
-    │   ├── refresh/{pointer,store,lock,membership,status,digest,previous,optional,stageWrite,resume,start,coordinator,resolve,evidenceWrite,assess,analyticsWrite}.mjs
+    │   ├── refresh/{pointer,store,lock,membership,status,digest,previous,optional,stageWrite,resume,start,coordinator,resolve,evidenceWrite,assess,analyticsWrite,caseEvidence}.mjs
     │   ├── series/{defectRelease,buildNumber}.mjs
     │   ├── record/{schema,persist,snapshot}.mjs
     │   ├── projection/{strip,rank,release,rca,split,membership,project,write,withDrafts,health,quantitative,deliveryCalendar,features}.mjs
-    │   ├── http/{constants,security,listen,static,reads,overlayReads,overlayReview,writes,router,server,serve,issueDetail,pin,metrics,investigation,prevention}.mjs
+    │   ├── http/{constants,security,listen,static,reads,overlayReads,overlayReview,writes,router,server,serve,issueDetail,pin,metrics,investigation,prevention,origins,originContext,originSources,originSanitize,publishedReaders,cases,caseContext}.mjs
     │   ├── sanitize/{credentials,pii,gist,draftSource}.mjs
     │   ├── overlay/{accept,registries,queue,draftSchema,spawn,spawnTask,rcaLabels,feedback}.mjs
     │   ├── introduction/{schema,draftSchema,spawn,spawnLoad,spawnTask,accept,stamps,display,source,lineage}.mjs
@@ -81,7 +81,7 @@ skills/customer-defect-trends/
     │   ├── classification/{schema,confidence,digest,evidenceFacts,evidenceRules,assessmentValidate,assess,batch,effectiveDecision,readerState,assessmentTask,spawn}.mjs
     │   ├── review/{schema,family,sampling,bounds,qualification,adjudication,authorization,withdrawal,metrics,events}.mjs
     │   ├── analytics/{schema,metric,families,ratios,cohorts,surfaces,outcomes,outcomeRecords,coverage,matrix,predictors,contrasts,eligibility,findings,models,paths,summarize,assemble,compute,write,cqtCohort,cqtCohortRead,releaseJql,releaseCohort,releaseCohortRead,introductionDefects,prDiscovery,prHarvest,githubAdapter,churnMajority,prDiffs}.mjs
-    │   ├── investigation/{schema,hypotheses,cda,containment,proof,select,batch,assemble,paths,dossier,write}.mjs
+    │   ├── investigation/{schema,hypotheses,cda,containment,proof,select,batch,assemble,paths,dossier,write,casePacket,caseProjection}.mjs
     │   ├── prevention/{schema,gapMiner,approval,verify,trial,revise,withdraw,adoption,evaluate,paths,dossier,write,assemble,metrics,recommend}.mjs
     │   ├── delivery/{schema,census,roles,artifact,coverage,churn,deployment,digest,sanitize,identityMap,diff}.mjs
     │   └── migration/{schema,paths,provenance,axes,attribute,events,shadow,cutover,rollback,report}.mjs
@@ -132,13 +132,20 @@ This skill does not import `skills/customer-defect-triage/**`, `tools/knowledge-
 ├── lineage/<KEY>/current.json       # pointer to the accepted/proposed/unknown current edge revision
 ├── lineage/<KEY>/revisions/<sha256>.json # immutable source-edge history; corrections supersede, never rewrite
 ├── runs/pending.json           # unpublished staging pointer (outside CURRENT)
+├── runs/<runId>/evidence-acquisition/
+│   ├── manifest.json           # pinned keys, repositories, budgetDigest; written before any provider request
+│   ├── source-index.json       # contentDigest, representation, byteLength, wireBytesDigest:null
+│   ├── receipts/<receiptId>.json
+│   └── source/<family>/<digest>  # private canonical-provider-json/v1 or gh-api-json/v1 bytes; never served to the browser
 ├── snapshots/<snapshotId>/
 │   ├── population.json
 │   ├── refresh-manifest.json
 │   ├── records/<KEY>.json      # ACTIVE keys only
 │   ├── history/records/<KEY>.json
 │   ├── timing/<KEY>.json
-│   ├── evidence/<KEY>.json     # Stage 3 lookup sidecar per active key
+│   ├── evidence/<KEY>.json     # lookup v1 sidecar per active key; do not replace with case packets
+│   ├── evidence/cases/<KEY>/current.json            # case-current-pointer/v1 (caseRevision + artifactDigest)
+│   ├── evidence/cases/<KEY>/versions/<hex64>.json  # immutable customer-defect-trends-case/v1
 │   ├── assessments/<KEY>.json  # Stage 4 terminal assessment per active key
 │   ├── receipts/search.json
 │   ├── receipts/optional.json  # array; may be empty
@@ -186,6 +193,22 @@ availability/retrieval timestamps. Fields unavailable at acceptance are explicit
 the versioned pointer when present. A correction appends a deterministic revision
 with `supersedes`, and any downstream acceptance failure restores both the pointer
 and complete history to their prior bytes.
+
+Versioned investigation packets are `customer-defect-trends-case/v1` files under
+`snapshots/<snapshotId>/evidence/cases/<key>/versions/<hex64>.json`, selected by
+`case-current-pointer/v1` at `current.json`. `caseRevision` is the SHA-256 of the
+canonical packet excluding `context.caseRevision`; `artifactDigest` independently
+hashes the exact written bytes. Failed publication retains the previous pointer and
+every version file. Existing lookup sidecars at `evidence/<key>.json` stay untouched.
+
+Bounded complaint/source acquisition writes under `runs/<runId>/evidence-acquisition/`.
+The run manifest pins repositories, source keys, and the versioned budget before any
+provider request. `--dry-run` emits that manifest only. Captures are content-addressed
+by SHA-256 of the persisted representation (`canonical-provider-json/v1` for complete
+Jira objects, `gh-api-json/v1` for complete `gh api` stdout). `wireBytesDigest` is
+unavailable; sanitized browser derivatives use a separate digest. Resume reuses an
+index entry only when source identity, requested version, representation, and bytes
+verify. Acquisition never writes `CURRENT.json`.
 
 
 `refresh` rebuilds `live/customer-index.json` from Affected Customers (`customfield_10355`) and ServiceNow Case (`customfield_10454`), and `live/issue-preview.json` from Jira `summary`, `status.name`, and the same brace-parsed customer display names. Those fields never land on `records/<KEY>.json`. `refresh` copies Jira Build Number (`customfield_10044`) onto the Trends record as raw `reportBuild` (schema `customer-defect-trends-record/v2`). Calendar tokens are derived at project time; they are not stored. Tracked calendar-shaped Defect Release is `YY.MM` on or after `25.10` through `26.10`, with no `.01` patch, excluding `26.12`. `project` folds the index into `projections/manager.json` so the standing Customer ranking can render, and merges matching `drafts/<KEY>.json` into Delivery surface / Capability / RCA until stamp. Stamp rebuilds `manager.json`. Overlay accept is human. `manager.json` may contain display names (output/, gitignored). Export and the Trends record do not. A missing index does not call Jira from `serve`. Do not put customer names, ServiceNow ids, summary, `hasServiceNowCase`, or derived Fix lead time on the Trends record.

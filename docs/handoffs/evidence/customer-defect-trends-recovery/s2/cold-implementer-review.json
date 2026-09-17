@@ -1,0 +1,326 @@
+{
+  "schemaVersion": "implementation-plan-readiness-review/v1",
+  "reviewType": "cold-implementer",
+  "reviewer": "/root/stage2_cold_review",
+  "reviewedAt": "2026-09-14",
+  "status": "ready-for-user-review",
+  "implementationApproved": false,
+  "bindings": {
+    "planPath": "docs/plans/customer-defect-trends-recovery/stage2-plan.md",
+    "planSha256": "2ca163820463bc704ceca3f9e1406c5f9cf52bdb80404ec53d8645038429cbb8",
+    "indexPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/implementation-plan.json",
+    "indexSha256": "03deaaedd98b7baae1dc068af7bfe58f9604085868d9e2f3e80bfcd910127632",
+    "sourceCommit": "d4a494f0a",
+    "worktree": "/Users/xuyin/.codex/worktrees/cdt-recovery-s2/qa-skills"
+  },
+  "scope": [
+    "S2.1",
+    "S2.2",
+    "S2.3",
+    "S2.4",
+    "S2.5"
+  ],
+  "method": "Independent source inspection plus full proposed plan/index trace: current owners; RED fixture/result and literal runner; GREEN functions/callers/consumers; identity/DTO/failure handling; dependency order and rollback. No product implementation or new test execution claimed.",
+  "findings": [
+    {
+      "issueId": "COLD-S2-01",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.2",
+        "S2.3",
+        "S2.4"
+      ],
+      "unresolvedDecisionOrContradiction": "Existing issue endpoint does not accept origin pin and can read a newer publication than selected origin members.",
+      "sourceEvidence": [
+        "skills/customer-defect-trends/scripts/lib/http/reads.mjs:createReadHandlers.issue",
+        "skills/customer-defect-trends/scripts/lib/http/serve.mjs:diskReaders",
+        "skills/customer-defect-trends/static/api.js:loadIssue"
+      ],
+      "materiality": "material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final plan S2.2/S2.3 binds optional key filter to GET /api/origins/members with full context; case click reuses pinned row; direct URL loads origin list then pinned member; existing Statistics issue endpoint preserved.",
+        "Index S2.2 proposed test pinned case preview rejects changed origin context and S2.3 case consumer loadPinnedCasePreview."
+      ]
+    },
+    {
+      "issueId": "COLD-S2-02",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.2",
+        "S2.3"
+      ],
+      "unresolvedDecisionOrContradiction": "Existing live issue-preview summary is raw Jira text; calling it sanitized does not establish a safe origin response.",
+      "sourceEvidence": [
+        "skills/customer-defect-trends/scripts/lib/source/refresh.mjs:previewEntryFromIssue",
+        "skills/customer-defect-trends/scripts/lib/customer/preview.mjs:validateIssuePreview",
+        "skills/customer-defect-trends/scripts/lib/sanitize/pii.mjs:stripPii",
+        "skills/customer-defect-trends/scripts/lib/sanitize/credentials.mjs:redactCredentials"
+      ],
+      "materiality": "material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.2 owns proposed http/originSanitize.mjs:sanitizeOriginRow; boundary-local preview customer names, existing PII/credential sanitizers, path/URL withholding, logical sha256 evidence references, explicit unavailable summary.",
+        "Proposed real HTTP test origin summary sanitizes customer names credentials and paths; consumer member drawer and case preview use sanitized row."
+      ]
+    },
+    {
+      "issueId": "COLD-S2-03",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.1",
+        "S2.2"
+      ],
+      "unresolvedDecisionOrContradiction": "Report-build invalid parser output and absent-scope zero certification lacked exact source-to-state algorithm.",
+      "sourceEvidence": [
+        "skills/customer-defect-trends/scripts/lib/series/buildNumber.mjs:parseBuildNumber",
+        "skills/customer-defect-trends/scripts/lib/refresh/stageWrite.mjs:writePopulation/writeManifest/writeReceipts",
+        "skills/customer-defect-trends/scripts/lib/source/receipts.mjs:jiraSourceReceipt",
+        "skills/customer-defect-trends/scripts/lib/refresh/status.mjs:isFullRefreshComplete"
+      ],
+      "materiality": "material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.1 maps parser empty calendar to null/unknown, uses population.json.activeKeys and validates unique record coverage, full refresh manifest, complete search receipt and itemCount.",
+        "Observed acquired scopes can certify empty source cells; absent report-build remains not-evaluated/null unless explicit digest-bound optional receipts/origin-scope.json provides scope coverage. Malformed inputs unavailable, unsupported legacy coverage unknown.",
+        "Proposed not evaluated is not zero and unknown report build differs from an unacquired report build preserve count versus member assertions."
+      ]
+    },
+    {
+      "issueId": "COLD-S2-04",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.1",
+        "S2.2",
+        "S2.3"
+      ],
+      "unresolvedDecisionOrContradiction": "Source inventory availability could vary under an unchanged origin context or force Feature identity into origins.",
+      "sourceEvidence": [
+        "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs:descriptorFor/descriptorsFor",
+        "skills/customer-defect-trends/scripts/lib/http/releaseContext.mjs:buildReleaseContext"
+      ],
+      "materiality": "material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final matrix contract emits source availability not-checked; independently pinned Released changes descriptor owns inventory availability. Origin digest excludes Feature bundles and source label does not prove inventory.",
+        "Proposed origin pin is independent of Feature bundle revision covers preservation."
+      ]
+    },
+    {
+      "issueId": "COLD-S2-05",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.3"
+      ],
+      "unresolvedDecisionOrContradiction": "Moving existing panels left prevention destination unspecified despite preservation requirement.",
+      "sourceEvidence": [
+        "skills/customer-defect-trends/static/app.js:paint",
+        "skills/customer-defect-trends/static/render-shell.mjs:renderShell",
+        "skills/customer-defect-trends/static/render-prevention.mjs:renderPrevention"
+      ],
+      "materiality": "material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.3 retains prevention actions/drilldown under Customer origins Findings, visibly scoped to independent selected Feature release; Statistics owners and clerk retained.",
+        "Existing browser quantitative panel regressions retain assertions with destination navigation adjustments."
+      ]
+    },
+    {
+      "issueId": "COLD-S2-06",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.5"
+      ],
+      "unresolvedDecisionOrContradiction": "Capture runner only supports Stage 0, hardcodes candidate mode, and constructs served identity from local index; Stage2 needed executable input and dispatch contract.",
+      "sourceEvidence": [
+        "tools/cdt-recovery/scripts/capture.mjs:executeProductionCapture/runPlaywright/parseCliArgs",
+        "tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs:adaptBrowserCapture",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs"
+      ],
+      "materiality": "material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.5 owns stage2Capture adapter and dedicated two-journey desktop/mobile spec; Stage2 requires explicit mode, primary output root and parent-owned expected identity JSON.",
+        "Actual served bytes plus API origin/member context are checked against expectation; no fixture-as-live or live startup/write; unavailable live receipt leaves E2.1 open. Stage0 behavior remains unchanged.",
+        "Proposed capture dispatch test is bound to exact Vitest runner and capture CLI tests preserve regression boundary."
+      ]
+    },
+    {
+      "issueId": "COLD-S2-07",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.3",
+        "S2.4",
+        "S2.5"
+      ],
+      "unresolvedDecisionOrContradiction": "S2.3 GREEN runner executed source-observation journey implemented by downstream S2.4; fixture ownership overlapped S2.5.",
+      "sourceEvidence": [
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s2/implementation-plan.json initial S2.3 verification and S2.4/S2.5 dependencies",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs:startPersistedServer"
+      ],
+      "materiality": "material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.3 owns initial seedOriginFixture and persisted-server opt-in; runs first five journeys with exact grep-invert (ten project executions).",
+        "S2.4 owns source-only sixth journey and runs all six (twelve); S2.5 consumes fixture, owns capture-only additions. Dependency DAG S2.1 -> S2.2 -> S2.3 -> S2.4 -> S2.5 is executable."
+      ]
+    },
+    {
+      "issueId": "COLD-S2-08",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.4"
+      ],
+      "unresolvedDecisionOrContradiction": "Observation producer/reader path and normalized denominator metadata must reach a named consumer without requiring comparative evidence.",
+      "sourceEvidence": [
+        "skills/customer-defect-trends/scripts/lib/investigation/observations.mjs:buildSourceObservation",
+        "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs:projectQuantitative",
+        "skills/customer-defect-trends/scripts/lib/http/investigation.mjs:listPayload/createPublishedInvestigationReaders",
+        "skills/customer-defect-trends/scripts/lib/projection/features.mjs:projectFeatures",
+        "skills/customer-defect-trends/scripts/lib/analytics/cqtCohortRead.mjs:customerFromRecord",
+        "skills/customer-defect-trends/scripts/lib/analytics/releaseCohortRead.mjs:customerSources"
+      ],
+      "materiality": "material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.4 preserves explicit 67-member denominator, six contributors, nine known and ten reviewed; raw contributors normalized once.",
+        "Default investigation composes pinned origin observations through production reader; selected bundle uses validated nested sourceObservation independent of comparative availability. Existing writer remains unchanged; sourceObservationContext names independent context.",
+        "Exact proposed HTTP producer/projection/consumer tests and race tests have per-path bindings. Legacy findingsOf precedence stays, with Stage6 mechanism separation deferred."
+      ]
+    },
+    {
+      "issueId": "COLD-S2-N01",
+      "type": "cold-implementer",
+      "affectedWorkItemIds": [
+        "S2.3"
+      ],
+      "unresolvedDecisionOrContradiction": "S2.3 verification.testBindings repeats Statistics survives navigation once.",
+      "sourceEvidence": [
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s2/implementation-plan.json workItems[S2.3].verification.testBindings"
+      ],
+      "materiality": "non-material",
+      "authority": "Stage 2 requirement baseline R06-R09/R14/R15 and parent-approved planning scope; implementation-plan author fixes proposed execution contract, user approves final plan/navigation",
+      "disposition": "non-material",
+      "resolutionEvidence": [
+        "Non-material: expectedTests contains five distinct S2.3 identities and exact runner excludes only downstream sixth journey; duplicate explanatory binding does not add or suppress execution."
+      ]
+    }
+  ],
+  "openMaterialTechnicalFindings": [],
+  "separateExecutionGates": [
+    {
+      "id": "D-NAV-01",
+      "owner": "user",
+      "state": "pending-user-decision",
+      "meaning": "Approve final four-destination navigation and concrete plan; reviewer/structural success cannot grant authority."
+    },
+    {
+      "id": "S2-DISPATCH-BINDING",
+      "owner": "parent",
+      "state": "pending-after-user-approval",
+      "meaning": "Amend revision-9 ownership/tests/capture args and bind actual final approval, index, reviews, contract and packet hashes before implementer dispatch."
+    },
+    {
+      "id": "E2.1",
+      "owner": "parent and user",
+      "state": "live-instance-unavailable-at-preparation",
+      "meaning": "A candidate isolated test cannot close real-instance acceptance; preserve typed unavailable receipt until declared server and evidence exist."
+    }
+  ],
+  "workItemAssessment": [
+    {
+      "id": "S2.1",
+      "readiness": "ready-for-user-review",
+      "ownerAndConsumerTrace": "verified by source inspection and final index",
+      "redStatus": "proposed; exact named tests must be authored and discovered before behavioral RED/GREEN receipts",
+      "failureAndRollback": "decided in final focused specification; read/presentation rollback retains source history and publication",
+      "dependencies": []
+    },
+    {
+      "id": "S2.2",
+      "readiness": "ready-for-user-review",
+      "ownerAndConsumerTrace": "verified by source inspection and final index",
+      "redStatus": "proposed; exact named tests must be authored and discovered before behavioral RED/GREEN receipts",
+      "failureAndRollback": "decided in final focused specification; read/presentation rollback retains source history and publication",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        }
+      ]
+    },
+    {
+      "id": "S2.3",
+      "readiness": "ready-for-user-review",
+      "ownerAndConsumerTrace": "verified by source inspection and final index",
+      "redStatus": "proposed; exact named tests must be authored and discovered before behavioral RED/GREEN receipts",
+      "failureAndRollback": "decided in final focused specification; read/presentation rollback retains source history and publication",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        }
+      ]
+    },
+    {
+      "id": "S2.4",
+      "readiness": "ready-for-user-review",
+      "ownerAndConsumerTrace": "verified by source inspection and final index",
+      "redStatus": "proposed; exact named tests must be authored and discovered before behavioral RED/GREEN receipts",
+      "failureAndRollback": "decided in final focused specification; read/presentation rollback retains source history and publication",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.3"
+        }
+      ]
+    },
+    {
+      "id": "S2.5",
+      "readiness": "ready-for-user-review",
+      "ownerAndConsumerTrace": "verified by source inspection and final index",
+      "redStatus": "proposed; exact named tests must be authored and discovered before behavioral RED/GREEN receipts",
+      "failureAndRollback": "decided in final focused specification; read/presentation rollback retains source history and publication",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.3"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.4"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "No Stage 2 product code/tests changed by reviewer.",
+    "No test-count or passing implementation claim.",
+    "Copied authority inputs remain untracked prerequisites; this review does not authorize committing them.",
+    "Readiness is proposal quality only; user navigation/plan approval and packet binding remain mandatory."
+  ]
+}

@@ -1,0 +1,25 @@
+[data-page="manager"][data-view="changes"] {
+  overflow-x: hidden;
+}
+[data-feature-details],
+[data-test-matrix] {
+  max-width: 100%;
+  min-width: 0;
+}
+[data-test-matrix] {
+  position: relative;
+  border-top: 1px solid var(--line, #cfc4b4);
+  padding: 12px 0 24px;
+  overflow-wrap: anywhere;
+}
+[data-test-matrix] h2,
+[data-matrix-cell] {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+[data-feature-details] [data-feature-table] {
+  max-width: 100%;
+  overflow-x: auto;
+}

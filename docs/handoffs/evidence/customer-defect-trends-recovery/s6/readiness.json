@@ -1,0 +1,38 @@
+{
+  "ready": true,
+  "semanticReviewRequired": true,
+  "issues": [],
+  "reviewItems": [],
+  "command": [
+    "node",
+    "/Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs",
+    "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+    "--root",
+    "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills"
+  ],
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+  "verificationKind": "planning-only",
+  "approvalRef": "user-message:2026-09-16-accept-the-proposed-decisions",
+  "contractRevision": 16,
+  "planningRevision": 2,
+  "openMaterialDecisions": [],
+  "reviews": {
+    "cold-implementer": "docs/plans/customer-defect-trends-recovery/stage6/cold-implementer-review.json",
+    "cross-stage": "docs/plans/customer-defect-trends-recovery/stage6/cross-stage-contract-review.json",
+    "reviewedPlanSha256": "6605497d0edcaad0ed74171dce680eb73a7290ddaeee814e5d2dafef059056c4",
+    "reconciledInPlanSha256": "6ae5dcfc7e3728543e881251de23552968bddafe083fbb766556da884101c326"
+  },
+  "planSha256": "eaef9b5f05f78c824f00c5b9895564c20452297596a349aace9a07ba0e5b4266",
+  "workItemIds": [
+    "S6.1",
+    "S6.2",
+    "S6.3",
+    "S6.4",
+    "S6.5"
+  ],
+  "approvedDecisions": [
+    "D6-DEST",
+    "D6-PROOF",
+    "D6-SKIPS"
+  ]
+}

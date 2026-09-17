@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { digestOf } from '../../lib/delivery/digest.mjs'
 import {
-  RELEASE_AVAILABILITY,
   RELEASE_BUNDLE_SCHEMA_VERSION,
+  RELEASE_AVAILABILITY,
   createReleaseBundleManifest,
   contentDerivedBundleVersion,
   migrateReleaseBundleManifest,
@@ -12,14 +12,9 @@ import {
   releaseBundleVersionDir,
   validateReleaseBundleManifest,
 } from '../../lib/analytics/releaseBundle.mjs'
+import { releaseBundleFixture } from './fixtures/releaseBundle.mjs'
 
-const root = '/tmp/customer-defect-trends/snapshots/snap-1'
-const artifacts = {
-  'features.json': [{ key: 'FEAT-1' }],
-  'analytics.json': { metrics: [] },
-  'prs.json': {}, 'pr-evidence.json': [], 'metric-reconciliation.json': {}, 'evidence-ledgers.json': {},
-  'evidence-attempts.json': {}, 'findings.json': {}, 'prevention.json': {},
-}
+const { root, artifacts } = releaseBundleFixture()
 
 describe('release bundle paths', () => {
   it('keeps derived bundles versioned within their release subtree', () => {
@@ -95,6 +90,66 @@ describe('release bundle manifest', () => {
         'artifact digest mismatch: features.json',
       ]),
     })
+  })
+
+  const validEnvelope = {
+    schemaVersion: 'customer-defect-trends-findings/v2',
+    readiness: {
+      sourceObservations: { status: 'not-collected', reason: 'no-input', sourceDigests: [] },
+      associations: { status: 'not-collected', reason: 'no-contrast-input', sourceDigests: [] },
+      caseMechanisms: { status: 'not-collected', reason: 'no-classified-mechanisms', sourceDigests: [] },
+    },
+    sourceObservations: [],
+    associations: [],
+    caseMechanisms: [],
+  }
+  function findingsPublicationCandidate(findings) {
+    const candidateArtifacts = { ...artifacts, 'findings.json': findings }
+    const candidateManifest = createReleaseBundleManifest({
+      release: '25.12',
+      version: 'bundle-findings',
+      availability: 'full-inventory',
+      cohort: {
+        snapshotId: 'snap-1',
+        attributionRevision: 'lineage-r2',
+        definitionPolicy: 'policy-v1',
+        sourceDigests: { features: 'abc123' },
+        observationWindow: { asOf: '2026-09-11T00:00:00.000Z', days: 90 },
+      },
+      artifacts: candidateArtifacts,
+    })
+    return { candidateArtifacts, candidateManifest }
+  }
+
+  it('rejects a findings envelope with unknown schema version duplicate finding ids or non-array collections before publication', () => {
+    const valid = findingsPublicationCandidate(validEnvelope)
+    expect(validateReleaseBundleManifest(valid.candidateManifest, valid.candidateArtifacts))
+      .toEqual({ valid: true, errors: [] })
+
+    const corruptions = [
+      { ...validEnvelope, schemaVersion: 'customer-defect-trends-findings/v9' },
+      {
+        ...validEnvelope,
+        associations: [
+          { findingId: 'association:duplicate', claimKind: 'association' },
+          { findingId: 'association:duplicate', claimKind: 'association' },
+        ],
+      },
+      { ...validEnvelope, caseMechanisms: {} },
+    ]
+    for (const corruption of corruptions) {
+      const candidate = findingsPublicationCandidate(corruption)
+      const result = validateReleaseBundleManifest(candidate.candidateManifest, candidate.candidateArtifacts)
+      expect(result.valid).toBe(false)
+      expect(result.errors.some((error) => error.includes('findings.json'))).toBe(true)
+    }
+
+    const drifted = {
+      ...valid.candidateArtifacts,
+      'findings.json': { ...validEnvelope, associations: [{ findingId: 'association:drift' }] },
+    }
+    expect(validateReleaseBundleManifest(valid.candidateManifest, drifted).errors)
+      .toContain('artifact digest mismatch: findings.json')
   })
 
   it('requires non-empty source digests for new full-inventory manifests while accepting legacy v1', () => {

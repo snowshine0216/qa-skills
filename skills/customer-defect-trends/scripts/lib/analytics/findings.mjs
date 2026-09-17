@@ -29,6 +29,24 @@ const censusUncertainty = () => ({
   riskRatio: null,
 })
 
+const INFERENCE_INELIGIBLE = Object.freeze({
+  status: 'not-evaluable',
+  reason: 'inference-not-eligible',
+})
+
+function inferenceEligibility(inferenceDesign) {
+  if (inferenceDesign?.independentBernoulli === true && inferenceDesign?.samplingOrRepeatedProcess === true) {
+    return { status: 'eligible', reason: null }
+  }
+  return INFERENCE_INELIGIBLE
+}
+
+function withEligibility(uncertainty, inferenceDesign) {
+  const eligibility = inferenceEligibility(inferenceDesign)
+  const decorated = { ...uncertainty, eligibility }
+  return { uncertainty: decorated, comparison: { uncertainty: decorated } }
+}
+
 const differenceInterval = (left, right, scale = 1) => {
   if (left == null || right == null) return null
   return { lo: (left.lo - right.hi) * scale, hi: (left.hi - right.lo) * scale }
@@ -57,15 +75,17 @@ const counterexamplesOf = (rows) => ({
   factorAbsentEscape: idsWhere(rows, (row) => row.factor !== true && row.outcome === true),
 })
 
-export function describeTwoByTwo({ rows, interval } = {}) {
+export function describeTwoByTwo({ rows, interval, inferenceDesign } = {}) {
   const table = twoByTwo({ rows })
+  const { uncertainty, comparison } = withEligibility(twoByTwoUncertainty(table, interval), inferenceDesign)
   return {
     schemaVersion: FINDING_SCHEMA_VERSION,
     claimKind: 'association',
     table,
     nEligible: (rows ?? []).length,
     counterexamples: counterexamplesOf(rows),
-    uncertainty: twoByTwoUncertainty(table, interval),
+    uncertainty,
+    comparison,
   }
 }
 
@@ -91,13 +111,15 @@ function twoFactorUncertainty(table, interval) {
   return { method: 'wilson-score', groups, additiveContrast: additiveInterval(groups) }
 }
 
-export function describeTwoFactor({ rows, interval } = {}) {
+export function describeTwoFactor({ rows, interval, inferenceDesign } = {}) {
   const table = twoFactorInteraction({ rows })
+  const { uncertainty, comparison } = withEligibility(twoFactorUncertainty(table, interval), inferenceDesign)
   return {
     schemaVersion: FINDING_SCHEMA_VERSION,
     claimKind: 'association',
     table,
     nEligible: (rows ?? []).length,
-    uncertainty: twoFactorUncertainty(table, interval),
+    uncertainty,
+    comparison,
   }
 }

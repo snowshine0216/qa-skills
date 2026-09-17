@@ -1,0 +1,36 @@
+{
+  "schema": "cdt-stage7-provenance-red-green/v1",
+  "stageId": "7",
+  "workItemId": "S7.4-R2",
+  "requirementIds": ["R06", "R15"],
+  "historicalS71ReceiptMutated": false,
+  "reproducedDefects": [
+    {
+      "title": "J-END-07 candidate-isolated manager exposes truthful candidate revision",
+      "assertionExcerpt": "identityObservation.candidateRevision matches /^[a-f0-9]{64}$/ and differs from bundleVersion",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/end-to-end.spec.mjs",
+      "preSha256": "b84e04db84bb85e17900d8441e050604c5fe622e8e6f2d6fcc063c069e9da39c",
+      "postSha256": "b25af54def7d909f9a595a30b98c224bb5299358e5f72e6d1d4510321008f40e"
+    }
+  ],
+  "red": {
+    "command": "env CDT_RECOVERY_CAPTURE_MODE=candidate-isolated CDT_RECOVERY_TARGET_URL=http://127.0.0.1:4327/ CDT_RECOVERY_BROWSER_OUTPUT=<red-root> npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs --project=recovery-desktop --grep 'J-END-07' --reporter=list",
+    "exitCode": 1,
+    "actual": "identityObservation.candidateRevision was null after all J-END-07 conflict UI and manager assertions passed",
+    "log": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/red-j-end-07-actual.log",
+    "reviewedCommandCorrections": [
+      "The reviewed repository-relative spec argument produced No tests found because testDir is the recovery directory.",
+      "The reviewed anchored grep produced No tests found because Playwright matches the fully qualified title; the unanchored exact token selected one J-END-07 test."
+    ]
+  },
+  "green": {
+    "candidateRevision": "eb461ab9960bd0eaf0e73c303391526b986cc22df29ac3a7d1b22e7fd09e6c06",
+    "bundleVersion": "s6-findings-complete",
+    "jEnd07Log": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/review-fix-green-j-end-07.log",
+    "captureLog": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/review-fix-capture-16-final.log",
+    "browserCapture": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/isolated-capture-v2/browser-capture.json",
+    "journeyRows": 16,
+    "realInstanceAcceptance": false,
+    "e71Accepted": false
+  }
+}

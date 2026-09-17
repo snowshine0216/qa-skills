@@ -1,0 +1,172 @@
+{
+  "schema": "cdt-gate-format-extension-test-receipt/v1",
+  "stageId": "1",
+  "workItemId": "S1.G1",
+  "requirementIds": [
+    "R15"
+  ],
+  "authority": {
+    "plan": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-plan.md",
+      "sha256": "d51095a73fdcf3d74a781a24b37baf51305aa411de9ef21642cbc49138525839"
+    },
+    "workItems": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-work-items.json",
+      "fileSha256": "41bc70f778a502901430547e6993c00f2d6403976372645613e4bce2bcf32dc8",
+      "approvedCanonicalSha256": "0eefd6a689b3b564c1f893dfd1454f11b76801ba37dbc05ac0f9a3cd698f4312"
+    },
+    "approval": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-13-stage1/s1/metadata-refresh/2026-09-13T11-50-56-178Z/gate-format-extension-approval.json",
+      "sha256": "54c9d78e350f5b4d366274afee4e16cf0635a83b51f7077f8fdbb7e0a912ed32",
+      "ref": "user-message:2026-09-13-approve-s1-g1"
+    }
+  },
+  "contract": {
+    "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+    "revision": 8,
+    "sha256": "5f92b8a37d9e2d35e38a0d822e8833aec6a049dd80e12fd60e539ce91cc9a395"
+  },
+  "canonicalStage1Plan": {
+    "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json",
+    "fileSha256": "9cfdcfde959f13deb91bb3a944c8007c0315ce1de6e08328916db61bd87e3346",
+    "canonicalSha256": "f642d5cf13182c4d26495e78fec1cd0dc1ac49a5febb32c771ba23fdb4ce6654",
+    "readiness": {
+      "ready": true,
+      "issues": []
+    }
+  },
+  "red": [
+    {
+      "claim": "the primary test depended on mutable worktree handoff bytes instead of deterministic fixture bytes",
+      "exitCode": 1,
+      "expectedFixtureSha256": "a7dffc40fab943952a47f227931a30bd64a83d51041b80f57e62100cf6e4505e",
+      "actualWorktreeSha256": "46504648faf7384dd2f20ce68b3c2d3185c888ff145a23f15fda0203e73f8c58",
+      "artifact": {
+        "path": "gate-extension-implementation/red-primary-worktree-dependency.raw.txt",
+        "sha256": "dd0cc385006570c9ab802b7a7f60e6a0c5420f5e362c0c75177876707aebf786"
+      }
+    },
+    {
+      "claim": "self-digested structurally incomplete inventories entered a two-transition chain",
+      "exitCode": 1,
+      "issueCodes": [],
+      "artifact": {
+        "path": "gate-extension-implementation/red-malformed-inventory-chain.raw.txt",
+        "sha256": "efb4c3fc1a22c746bfdeb1f1a105ab0d5ea6aaa4a84f048ff27751c143b5c0c5"
+      }
+    },
+    {
+      "claim": "an exact inventory ref duplicated across registry and endpoint-local sources was accepted",
+      "exitCode": 1,
+      "issueCodes": [],
+      "artifact": {
+        "path": "gate-extension-implementation/red-cross-source-inventory.raw.txt",
+        "sha256": "de7300d6fbe54755faa874f3520079a98986fa59e28faf32b29d2b88439fdffe"
+      }
+    },
+    {
+      "claim": "missing baseline coverage blocks metadata-only handoff",
+      "exitCode": 1,
+      "issueCodes": [
+        "INVALID_IMPACT_DISPOSITION"
+      ],
+      "artifact": {
+        "path": "gate-extension-implementation/red-metadata-only.raw.txt",
+        "sha256": "7df6eca753394e70a265bab31563bb4607db55664912ddab8127176f56563b2f"
+      }
+    },
+    {
+      "claim": "top-level registry inventories are not resolved",
+      "exitCode": 1,
+      "artifact": {
+        "path": "gate-extension-implementation/red-inventory-registry.raw.txt",
+        "sha256": "51fecf64d74b11422852a1f5989b455ecdf84123286c2403b1e29e59ff620cfc"
+      }
+    }
+  ],
+  "green": [
+    {
+      "kind": "primary",
+      "testFiles": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 6,
+      "exitCode": 0,
+      "artifact": {
+        "path": "gate-extension-implementation/green-primary.txt",
+        "sha256": "7059ac107130df5a72e84df3718451619eed1283bd7f446df9d7e2f4c9b3a94c"
+      }
+    },
+    {
+      "kind": "approved-focused",
+      "testFiles": 7,
+      "passed": 130,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "artifact": {
+        "path": "gate-extension-implementation/green-focused.txt",
+        "sha256": "84cd7c068d37d0d617f1fe5df9305156035de921128b7a66b5ed6bf6a84793fd"
+      }
+    },
+    {
+      "kind": "full-recovery-suite",
+      "testFiles": 27,
+      "passed": 378,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "artifact": {
+        "path": "gate-extension-implementation/green-full-suite.txt",
+        "sha256": "b8ff359b696c5964d4efa84fd23b3444671d96771027c653233d2a716ebdef81"
+      }
+    }
+  ],
+  "changedPaths": [
+    "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json",
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-test-receipt.json",
+    "tools/cdt-recovery/scripts/start-stage.mjs",
+    "tools/cdt-recovery/scripts/lib/contract/schema.mjs",
+    "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+    "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+    "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+    "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+    "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+    "tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
+    "tools/cdt-recovery/test/contract/schema.test.mjs",
+    "tools/cdt-recovery/test/contract/dispatch.test.mjs",
+    "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+    "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+    "tools/cdt-recovery/test/evidence/runtime.test.mjs",
+    "tools/cdt-recovery/test/evidence/packet.test.mjs"
+  ],
+  "moduleLineCounts": {
+    "start-stage.mjs": 200,
+    "schema.mjs": 200,
+    "dispatch.mjs": 197,
+    "evidenceLineage.mjs": 200,
+    "gateClosure.mjs": 200,
+    "runtime.mjs": 163,
+    "receipts.mjs": 200,
+    "packet.mjs": 99
+  },
+  "acceptedBaselineMutated": false,
+  "acceptedDeltaMutated": false,
+  "closureGateRun": false,
+  "aggregateMetadataRefreshed": false,
+  "liveCampaignMutated": false,
+  "stage2Started": false,
+  "committed": false,
+  "codeReviewRemediation": {
+    "inventoryStructure": "Centralized ownership-grade inventory shape and row validation across ownership, registry loading, and runtime chain construction.",
+    "primaryTest": "Uses real accepted baseline, accepted delta 1, reviewed sequence-2 metadata-only delta, real manifests/receipts, real runtime state derivation, and real lineage validation against a temporary repository containing deterministic metadata fixture bytes.",
+    "primaryFixture": {
+      "path": "docs/handoffs/2026-09-13-customer-defect-trends-stage1-preparation.md",
+      "sha256": "a7dffc40fab943952a47f227931a30bd64a83d51041b80f57e62100cf6e4505e",
+      "source": "temporary repository fixture",
+      "cleanup": "afterEach recursive removal"
+    },
+    "duplicateSources": "Rejects exact registry-versus-endpoint duplicates and semantic duplicates via distinct cross-source refs while retaining exact endpoint-local continuity repeats."
+  }
+}

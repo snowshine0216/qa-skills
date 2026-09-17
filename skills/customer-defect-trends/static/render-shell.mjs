@@ -13,28 +13,27 @@ export function renderSplit(split) {
 }
 
 export function renderShell({
-  strip, health = '', split, ranks, releases, rca, metrics = '', features = '',
-  findings = '', prevention = '', drawer,
+  strip, health = '', split, ranks = '', releases = '', rca = '', metrics = '', features = '',
+  findings = '', prevention = '', drawer = '', navigation = '', alert = '', main = null,
+  view = 'statistics',
 }) {
+  const body = main ?? `${ranks}${releases}${rca}${metrics}${features}${findings}${prevention}`
+  const census = view !== 'investigation'
   return `
-    <div data-page="manager">
+    <div data-page="manager" data-view="${escapeHtml(view)}">
       <a class="skip-link" href="#main">Skip to content</a>
       <header class="masthead">
+        ${navigation}
         <p class="eyebrow">Night-shift foundry ledger</p>
         <h1>Customer Defect Trends</h1>
-        <p class="lede">Full Customer Defect population — open and Done, every Defect Release.</p>
-        ${strip}
-        ${health}
-        ${renderSplit(split)}
+        ${census ? '<p class="lede">Full Customer Defect population — open and Done, every Defect Release.</p>' : ''}
+        ${census ? strip : ''}
+        ${census ? health : ''}
+        ${view === 'statistics' ? renderSplit(split) : ''}
+        ${alert}
       </header>
       <main id="main">
-        ${ranks}
-        ${releases}
-        ${rca}
-        ${metrics}
-        ${features}
-        ${findings}
-        ${prevention}
+        ${body}
       </main>
       ${drawer}
     </div>

@@ -1,0 +1,117 @@
+{
+  "workItemId": "S6.3",
+  "packetDigest": "244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee",
+  "stageId": "6",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+  "branch": "codex/cdt-recovery-s6",
+  "head": "981bcd1f991feda87cd4e573bba663c9bb6bfd76",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs",
+  "filesChanged": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/hypothesisTables.mjs",
+      "status": "new",
+      "sha256": "3dc75b8fac8ace3f047ec0d3735c0674754ee1c3707300a834779fcf25897a4d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/compute.mjs",
+      "status": "changed",
+      "sha256": "d44dbfc3814c432f2f5429508ad0d7becf5127c046650a94831b4c08eec67c69"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/metrics/comparisons.mjs",
+      "status": "changed",
+      "sha256": "68f3b4f72c3b2e5023b2fe02bf5fe76bbb618139a035a487f67b134d6e4fec17"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs",
+      "status": "new",
+      "sha256": "c6ab4c6f184ddc4f8874ed6bd022416ff24a27f62e10bdb159b19813ee1aa3a6"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs",
+      "status": "new",
+      "sha256": "7652066541cfacb6080d4e3678c40b526e4fefc1ff1df1472d1626565da78287"
+    }
+  ],
+  "titles": [
+    {
+      "name": "four hypothesis tables exclude unknown factors unresolved outcomes immature windows and selected-only controls",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/analytics/hypothesisTables.mjs' imported from skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "buildHypothesisTables > four hypothesis tables exclude unknown factors unresolved outcomes immature windows and selected-only controls",
+        "pass": true
+      }
+    },
+    {
+      "name": "upgrade path hypothesis uses the labelled alternate outcome without pooling when exposure is absent",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/analytics/hypothesisTables.mjs' imported from skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "buildHypothesisTables > upgrade path hypothesis uses the labelled alternate outcome without pooling when exposure is absent",
+        "pass": true
+      }
+    },
+    {
+      "name": "comparison cards show hypothesis gate reason exclusions exact members and the exploratory label",
+      "path": "skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected '' to match /data-comparison-exploratory=\"true\"[^>]*>Exploratory/"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "renderComparisons hypothesis tables > comparison cards show hypothesis gate reason exclusions exact members and the exploratory label",
+        "pass": true
+      }
+    },
+    {
+      "name": "comparison rows reconcile four cells and exclude purposive pilot controls",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "hypothesis comparison inputs > comparison rows reconcile four cells and exclude purposive pilot controls",
+        "pass": true
+      }
+    },
+    {
+      "name": "exact binomial simultaneous bounds retain multiplicity and unbounded ratios",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "exact binomial simultaneous bounds > exact binomial simultaneous bounds retain multiplicity and unbounded ratios",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs --reporter=verbose",
+    "exit": 0,
+    "testFiles": 5,
+    "tests": 13,
+    "failed": 0,
+    "skipped": 0,
+    "stdoutExcerpt": "Test Files  5 passed (5) | Tests  13 passed (13)"
+  },
+  "unresolvedClaims": []
+}

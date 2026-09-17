@@ -1,0 +1,143 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "3",
+  "workItemId": "S3.4",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": ["R06", "R10", "R11"],
+  "packetDigest": "ef42d3f8124989285b7ba9df3749af2181bb3af81725c7d3858f8aa04044e100",
+  "planApproval": "user-message:2026-09-14-approve-stage3-plan",
+  "contractRevision": {
+    "revision": 11,
+    "sha256": "fa95ed1f599478533952f45b4ff747fb722a58af95d9dbc465af71b95156e767"
+  },
+  "changedFiles": [
+    { "path": "skills/customer-defect-trends/static/investigation/state.mjs", "sha256": "ebf5e8160347170009f572af7354cc9c297919c18db2e8feb74714d969dd72dc" },
+    { "path": "skills/customer-defect-trends/static/investigation/queue.mjs", "sha256": "7b1c58cf15e079f5d79acfe7fb95c2287bf3e060a7d2dfa1d3695c1185f41c04" },
+    { "path": "skills/customer-defect-trends/static/investigation/node.mjs", "sha256": "e1033bf87df1efe52d80b5002d97ec87c387f583d33a01939331225311656e09" },
+    { "path": "skills/customer-defect-trends/static/investigation/detail.mjs", "sha256": "f27d0c66bc444ecd91a980c6a23ae32507f604a805fe6b810a8a01bf214ab262" },
+    { "path": "skills/customer-defect-trends/static/investigation/render.mjs", "sha256": "2af3ee160032a841629d921e54194065e64138d9f18da29d3cb251c1044ed56c" },
+    { "path": "skills/customer-defect-trends/static/investigation/events.mjs", "sha256": "bb9db160fbf576468ed6b1179a0ba6d1148ec370ca6ca13d3e18863ce7b39b7a" },
+    { "path": "skills/customer-defect-trends/static/investigation/investigation.css", "sha256": "668d5277248cca5b8b968691dfeced2e36153133c31b7d1c678534681bf3c01b" },
+    { "path": "skills/customer-defect-trends/static/api.js", "sha256": "6aadd90bc4a9e54dff6f71f6ef3f60eab422b6dd407cf8eb95f32fa62fbac090" },
+    { "path": "skills/customer-defect-trends/static/app.js", "sha256": "f3bed19c18b2406e8d294a3520bbe08d673bc73f9dd4525eb3b47b2f8280d26d" },
+    { "path": "skills/customer-defect-trends/static/render-shell.mjs", "sha256": "09860d431b409e69c37f96be0027774b2c2b9cdb8cc6bab2333be07e58bc928a" },
+    { "path": "skills/customer-defect-trends/static/navigation/state.mjs", "sha256": "c767b7ba9a5c999504996e078c71fc0b38e62ee96e34275c9938011ea965290c" },
+    { "path": "skills/customer-defect-trends/static/origins/events.mjs", "sha256": "214277d5c782a46db85404d54462b1f339b0c7bbb7fb9c751dbd539632781934" },
+    { "path": "skills/customer-defect-trends/static/index.html", "sha256": "0b35fde506e5886767e87bd44805e3f9b8fcbd4d1dc5a8b968c055758fc15661" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/investigation/state.test.mjs", "sha256": "f6a7bc5d9feefd3c99dd7ceb665be9c9f1d75c0609063cd1a3235d91a224c08c" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs", "sha256": "064b15554a29bb4c96ef7e88553c0e0f7f64959f9b86dc9a347936d2a28216e8" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs", "sha256": "1a4ab0692b8e1f7f9e5144a09ff219fe840fe7141509773a8364fd275ce97da1" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs", "sha256": "7f831b5778fc5dff3cfdd0fda9d1c31dc07d6dc523a321aea79b21d71898263f" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs", "sha256": "13378f87d214017a76b49121e6301045ecf7c3aa57489a7a203c11e5bccf3076" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/investigation.mjs", "sha256": "9a3a97371e98146bb8a2375e880c1855853442d229a9f1138ba4d01720f1fe7b" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/investigation/manifest.json", "sha256": "f3406f3db7538e2118d649244c97e58705ef7919969aa3a8e9af424f1b2005fd" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/manifest.json", "sha256": "3ff353913ccf97dc2ce34777bf6336673679c81e0ec8c589dba9eb604b842c00" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs", "sha256": "75dd64c5ed641c229e5767dabdfd53c6f127374e8165aa51f1e87ce4d8fe5293" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.4-receipt.json" }
+  ],
+  "functions": [
+    "renderInvestigation",
+    "renderCaseQueue",
+    "renderInvestigationNode",
+    "renderCaseDetail",
+    "initialInvestigationState",
+    "transitionInvestigation",
+    "loadCaseQueue",
+    "loadSelectedCase",
+    "attachInvestigationEvents",
+    "loadCases",
+    "loadCase",
+    "viewMain",
+    "runLoads",
+    "paint",
+    "renderShell",
+    "transitionView",
+    "requiredReads",
+    "startPersistedServer",
+    "seedInvestigationFixture"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/investigation/state.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+    "failingTitles": [],
+    "excerpts": [
+      {
+        "kind": "setup-missing-module",
+        "title": "six nodes are present and ordered for every ticket",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../../../static/investigation/render.mjs' imported from .../scripts/test/browser/investigation/render.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "node detail and browser back retain case selection and queue position",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../../../static/investigation/state.mjs' imported from .../scripts/test/browser/investigation/state.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "superseded case response cannot overwrite selected ticket",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../../../static/investigation/events.mjs' imported from .../scripts/test/browser/investigation/api.test.mjs"
+      }
+    ]
+  },
+  "greenEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/investigation/state.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+    "passCounts": {
+      "testFiles": 3,
+      "discovered": 17,
+      "executed": 17,
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    },
+    "discoveredTitles": [
+      "six nodes are present and ordered for every ticket",
+      "customer key opens a dossier without familyId",
+      "source ticket kind is retained",
+      "fix record is not automatically introducing code",
+      "same source capture supports separate complaint judgments",
+      "PR link alone leaves artifact applicability unresolved",
+      "unknown after bounded search differs from never searched",
+      "node detail and browser back retain case selection and queue position",
+      "case versions are pinned across publication",
+      "current case read failure retains explicit stale identity",
+      "superseded case response cannot overwrite selected ticket",
+      "direct investigation reload resolves queue and selected case without origin filters",
+      "investigation mobile preserves queue dossier support action order without page overflow"
+    ],
+    "compatibility": {
+      "unit": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs skills/customer-defect-trends/scripts/test/browser/origins/observations.test.mjs",
+        "passed": 7,
+        "failed": 0
+      },
+      "playwrightInvestigation": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/deterministic npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs investigation.spec.mjs",
+        "passed": 26,
+        "failed": 0,
+        "projects": ["recovery-desktop", "recovery-mobile"]
+      },
+      "playwrightOrigins": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/navigation npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs origin-observations.spec.mjs",
+        "passed": 14,
+        "failed": 0
+      }
+    }
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/deterministic",
+    "files": [
+      "six-nodes-recovery-desktop.png",
+      "six-nodes-recovery-mobile.png",
+      "mobile-order-recovery-desktop.png",
+      "mobile-order-recovery-mobile.png"
+    ]
+  },
+  "unresolvedClaims": [
+    "Recovery fixture manifest.json was updated only to match the new index.html digest after linking investigation.css. Frozen recovery-reference bytes were not modified.",
+    "navigation/events.mjs did not need edits; popstate already forwards history.state into transitionView.",
+    "Playwright superseded-title asserts sequential selection plus unit-tested generation guards. Successful /api/cases responses were never rewritten.",
+    "Visual screenshots were saved under the deterministic Playwright output root. This is not a human frozen-reference side-by-side acceptance review.",
+    "Stage 3 is not complete. S3.5 was not started. This receipt is not stage acceptance, merge, or CURRENT.json authority."
+  ]
+}

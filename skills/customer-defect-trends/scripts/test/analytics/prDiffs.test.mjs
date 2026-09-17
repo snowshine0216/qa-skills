@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { harvestReleaseDiffs } from '../../lib/analytics/prDiffs.mjs'
+import { filesFromDiff, harvestReleaseDiffs } from '../../lib/analytics/prDiffs.mjs'
 import {
   createFixtureGithubAdapter,
   createLiveGithubAdapter,
+  filesFromView,
 } from '../../lib/analytics/githubAdapter.mjs'
+import { measureChangeSpread, measureRepeatedModification } from '../../lib/delivery/churn.mjs'
 
 const pr = (owner, repo, number) => ({
   url: `https://github.com/${owner}/${repo}/pull/${number}`,
@@ -226,21 +228,87 @@ describe('github adapters fetchPullRequestDiff', () => {
     expect(Number.isInteger(calls[0].options.timeout)).toBe(true)
   })
 
-  it('synthesizes one source file when gh files are missing or empty', async () => {
+  it('PR aggregate fallback retains LOC without fabricating a source file', async () => {
     const github = createLiveGithubAdapter({
       minIntervalMs: 0,
-      execFile: async () => ({
-        stdout: JSON.stringify({ additions: 6, deletions: 1, files: [] }),
-      }),
+      execFile: async (_command, args) => {
+        if (args[0] === 'api') throw Object.assign(new Error('files unavailable'), { code: 'ECONNRESET' })
+        return { stdout: JSON.stringify({ additions: 6, deletions: 1, files: [] }) }
+      },
     })
     const diff = await github.fetchPullRequestDiff({
       owner: 'mstr-kiai',
       repo: 'web-dossier',
       number: 7,
     })
-    expect(diff.files).toEqual([
-      { path: 'pr', kind: 'source', additions: 6, deletions: 1 },
-    ])
+    expect(filesFromView({ additions: 6, deletions: 1, files: [] })).toEqual([])
+    expect(filesFromDiff(diff)).toEqual([])
+    expect(diff.files).toEqual([])
+    expect(diff.measurementKind).toBe('captured-pr-sum')
+    expect(diff.fileInventoryStatus).toMatchObject({ status: 'unknown' })
+    const harvested = await harvestReleaseDiffs({
+      github: { fetchPullRequestDiff: async () => diff },
+      sidecar: sidecarOf([{ key: 'FEAT-1', prs: [pr('mstr-kiai', 'web-dossier', 7)] }]),
+    })
+    expect(harvested.features[0].prs[0].loc).toBe(7)
+    expect(harvested.evidenceReceipts[0].capture.files).toEqual([])
+    expect(harvested.evidenceReceipts[0].measurementKind).toBe('captured-pr-sum')
+    expect(harvested.evidenceReceipts[0].fileInventoryStatus.status).toBe('unknown')
+    const legacy = [{ path: 'pr', kind: 'source', additions: 6, deletions: 1, added: 6, deleted: 1 }]
+    expect(measureChangeSpread({ files: legacy }).fileCount).toBe(0)
+    expect(measureChangeSpread({
+      files: diff.files,
+      fileInventoryStatus: diff.fileInventoryStatus,
+    }).fileCount).toBeNull()
+    expect(measureRepeatedModification({
+      files: legacy,
+      canonicalChangeIdsByFile: { pr: ['c1', 'c2'] },
+    }).eligibleCount).toBe(0)
+    expect(measureChangeSpread({
+      files: [{ path: 'pr', kind: 'source', sha: 'real-sha', status: 'added', additions: 1, deletions: 0 }],
+    }).fileCount).toBe(1)
+  })
+
+  it('complete zero file response differs from unavailable file inventory', async () => {
+    const harvested = await harvestReleaseDiffs({
+      github: {
+        fetchPullRequestDiff: async ({ number }) => (
+          number === 1
+            ? {
+              additions: 0,
+              deletions: 0,
+              files: [],
+              completeness: { status: 'complete', reason: null, pagination: 'fixture' },
+            }
+            : {
+              additions: 6,
+              deletions: 1,
+              files: [],
+              completeness: { status: 'failed', reason: 'file-pagination-failed', pagination: 'gh-api-paginate' },
+            }
+        ),
+      },
+      sidecar: sidecarOf([{
+        key: 'FEAT-1',
+        prs: [pr('mstr-kiai', 'web-dossier', 1), pr('mstr-kiai', 'web-dossier', 2)],
+      }]),
+    })
+    const zero = harvested.evidenceReceipts.find((row) => row.pr.number === 1)
+    const unavailable = harvested.evidenceReceipts.find((row) => row.pr.number === 2)
+    expect(zero.measurementKind).toBe('captured-file-sum')
+    expect(zero.fileInventoryStatus).toMatchObject({ status: 'complete', itemCount: 0 })
+    expect(measureChangeSpread({
+      files: zero.capture.files,
+      fileInventoryStatus: zero.fileInventoryStatus,
+    }).fileCount).toBe(0)
+    expect(unavailable.measurementKind).toBe('captured-pr-sum')
+    expect(unavailable.fileInventoryStatus.status).toBe('unknown')
+    expect(measureChangeSpread({
+      files: unavailable.capture.files,
+      fileInventoryStatus: unavailable.fileInventoryStatus,
+    }).fileCount).toBeNull()
+    expect(harvested.features[0].prs[0].loc).toBe(0)
+    expect(harvested.features[0].prs[1].loc).toBe(7)
   })
 
   it('keeps PR revisions when paginated file capture fails and marks completeness failed', async () => {

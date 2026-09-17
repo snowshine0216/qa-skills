@@ -1,9 +1,7 @@
 import { classifyCoverage } from '../delivery/coverage.mjs'
+import { cellHasApplicablePass, cellHasCompleted } from '../evidence/coveragePass.mjs'
 import { buildMetricRecord, withholdMetric } from './metric.mjs'
 import { filterPreReleasePredictors } from './predictors.mjs'
-
-const COMPLETED = new Set(['passed', 'failed', 'pass', 'fail'])
-const PASSED = new Set(['passed', 'pass'])
 
 const BASE_FIELDS = {
   populationPolicy: 'applicable-requirement-inventory',
@@ -14,42 +12,8 @@ const BASE_FIELDS = {
   unit: 'share',
 }
 
-const checkId = (check) => check.scenarioId ?? check.id
-const checkResult = (check) => String(check.result ?? check.status ?? '').toLowerCase()
-const isCompleted = (check) => COMPLETED.has(checkResult(check))
-const isPassing = (check) => PASSED.has(checkResult(check))
-const isApplicableCheck = (check) => check.applicable !== false
 const cellId = (cell, index) => cell.id ?? cell.scenarioId ?? `cell-${index}`
 const membership = (ids) => ({ ids: [...ids], count: ids.length })
-
-const timeMs = (value) => {
-  if (value == null) return null
-  const ms = Date.parse(value)
-  return Number.isNaN(ms) ? null : ms
-}
-
-const checkMatchesCell = (check, cell) => {
-  const id = checkId(check)
-  return id === cell.id || id === cell.scenarioId
-}
-
-const relatedChecks = (cell, checks) =>
-  checks.filter((check) => isApplicableCheck(check) && checkMatchesCell(check, cell))
-
-const contradictionCounts = (check, cutoffAt) => {
-  const at = timeMs(check.contradictoryFailureAt)
-  if (at == null) return false
-  const cutoff = timeMs(cutoffAt)
-  return !(cutoff != null && at > cutoff)
-}
-
-const cellHasCompleted = (cell, checks) => relatedChecks(cell, checks).some(isCompleted)
-
-const cellHasApplicablePass = (cell, checks, cutoffAt) => {
-  const related = relatedChecks(cell, checks)
-  if (!related.some(isPassing)) return false
-  return !related.some((check) => contradictionCounts(check, cutoffAt))
-}
 
 function behavioralShares(behavioral) {
   const A = behavioral.numerator ?? 0
@@ -179,10 +143,23 @@ function changedCodeMetric(context, classified) {
   })
 }
 
+function censusIds(input) {
+  const listed = Array.isArray(input.requirementCensus?.ids) ? input.requirementCensus.ids : []
+  return [...new Set(listed.filter(Boolean))]
+}
+
+function cellsForInventory(input) {
+  const cells = Array.isArray(input.requirementCells) ? input.requirementCells : []
+  if (input.requirementCensus == null) return cells
+  const byId = new Map(cells.map((cell, index) => [cellId(cell, index), cell]))
+  return censusIds(input).map((id) => byId.get(id) ?? { id, status: 'unknown' })
+}
+
 export function partitionCoverage(input = {}) {
-  const classified = classifyCoverage(input)
+  const requirementCells = cellsForInventory(input)
+  const classified = classifyCoverage({ ...input, requirementCells })
   const shares = behavioralShares(classified.behavioral)
-  const partitioned = partitionCells(input.requirementCells, input.executedChecks, input.cutoffAt)
+  const partitioned = partitionCells(requirementCells, input.executedChecks, input.cutoffAt)
   const context = metricContext(input)
   return {
     behavioral: shares,

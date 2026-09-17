@@ -1,0 +1,71 @@
+{
+  "workItemId": "S7.3",
+  "packetDigest": "fe1109947db1bb91ba1b3f83ff293b58ffe49a763df846fd4de5ce62ef320737",
+  "stageId": "7",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills",
+  "branch": "codex/cdt-recovery-s7",
+  "head": "af151747b5c359477dadf5912953dec0f1036adc",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+  "filesChanged": [
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Ledger.mjs",
+      "status": "new",
+      "sha256": "6851f453f23acca421778340ba0462638858dba0d3c6e7ce0d9f63eb81a1552a"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+      "status": "new",
+      "sha256": "34ad6e7224f93ff9805fe1e250da077d83ba61bb39e21de6ddd44c574fa80191"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs",
+      "status": "changed",
+      "sha256": "3190eabf12158522ebb29801d17a192a317296b09a63b2bc7ec6c5503b399206"
+    }
+  ],
+  "titles": [
+    {
+      "name": "Stage7 ledger rejects open missing and unaccepted-limit rows",
+      "path": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '/tools/cdt-recovery/scripts/lib/evidence/stage7Ledger.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills/tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs > Stage7 ledger rejects open missing and unaccepted-limit rows",
+        "pass": true
+      }
+    },
+    {
+      "name": "Stage7 ledger accepts fifteen rows with accepted-with-evidence-limit only when userDecisionRef and sourceLimitation cite a receipt",
+      "path": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '/tools/cdt-recovery/scripts/lib/evidence/stage7Ledger.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills/tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs > Stage7 ledger accepts fifteen rows with accepted-with-evidence-limit only when userDecisionRef and sourceLimitation cite a receipt",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+    "exit": 0,
+    "testFiles": 1,
+    "tests": 2,
+    "failed": 0,
+    "skipped": 0,
+    "stdoutExcerpt": "Test Files  1 passed (1)\n      Tests  2 passed (2)"
+  },
+  "reproducedDefects": [],
+  "unresolvedClaims": []
+}

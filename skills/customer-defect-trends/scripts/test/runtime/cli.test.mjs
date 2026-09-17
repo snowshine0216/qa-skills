@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url'
 import { main, parseArgs, usage } from '../../cli.mjs'
 import { buildCqtCohort } from '../../lib/analytics/cqtCohort.mjs'
 import { analyticsMetricsPath } from '../../lib/analytics/paths.mjs'
-import { readReleaseBundle } from '../../lib/refresh/releaseBundle.mjs'
+import { publishReleaseBundle, readReleaseBundle } from '../../lib/refresh/releaseBundle.mjs'
 import { writeCustomerIndex } from '../../lib/customer/index.mjs'
+import { publicationInput } from '../refresh/fixtures/releaseBundle.mjs'
 import { shadowReportPath } from '../../lib/migration/paths.mjs'
 import { MANAGER_SCHEMA_VERSION } from '../../lib/projection/project.mjs'
 import { snapshotDir } from '../../lib/refresh/store.mjs'
@@ -353,7 +354,17 @@ describe('cli', () => {
       capturedPrChurn: expect.objectContaining({ receiptCount: 0, churn: 0 }),
       metrics: expect.arrayContaining([expect.objectContaining({ metricId: 'delivered-code-churn' })]),
     })
-    expect(bundle.artifacts['findings.json']).toEqual({ availability: 'not-collected', digests: [] })
+    expect(bundle.artifacts['findings.json']).toEqual({
+      schemaVersion: 'customer-defect-trends-findings/v2',
+      readiness: {
+        sourceObservations: { status: 'not-collected', reason: 'no-input', sourceDigests: [] },
+        associations: { status: 'not-collected', reason: 'no-contrast-input', sourceDigests: [] },
+        caseMechanisms: { status: 'not-collected', reason: 'no-classified-mechanisms', sourceDigests: [] },
+      },
+      sourceObservations: [],
+      associations: [],
+      caseMechanisms: [],
+    })
     expect(JSON.stringify(bundle.artifacts['findings.json'])).not.toContain('DHIN-1638')
     expect(bundle.artifacts['prevention.json']).toEqual({ availability: 'not-collected', digests: [] })
     const projection = JSON.parse(readFileSync(join(snapshotRoot, 'projections', 'manager.json'), 'utf8'))
@@ -362,12 +373,49 @@ describe('cli', () => {
     expect(projection.features).toBeNull()
     const churn = metrics.find((metric) => metric.metricId === 'delivered-code-churn')
     expect(churn.status).toBe('withheld')
-    expect(churn.reason).toBe('minority-prs-captured')
+    expect(churn.reason).toBe('missing-delivery-evidence')
     expect(churn.value).toBeNull()
     expect(churn.value).not.toBe(0)
     const stdout = logs.join('')
     expect(stdout).toContain('ingested cohort jira-release-25.12 (2 features, 3 test, 2 customer)\n')
     expect(stdout).toContain(`wrote ${join(snapshotRoot, 'projections', 'manager.json')}`)
+  })
+
+  it('refresh publishes a not-collected findings envelope without customer text when no contrast or observation input exists', async () => {
+    const outputRoot = tempRoot()
+    expect(await main(
+      ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE],
+      { stdout: () => {} },
+    )).toBe(0)
+    const current = currentOf(outputRoot)
+    expect(await main(
+      [
+        'ingest-cohort',
+        '--release',
+        '25.12',
+        '--output-dir',
+        outputRoot,
+        '--jira-fixture',
+        RELEASE_COHORT_FIXTURE,
+      ],
+      { stdout: () => {} },
+    )).toBe(0)
+    const bundle = await readReleaseBundle(snapshotDir(outputRoot, current.snapshotId), '25.12')
+    const findings = bundle.artifacts['findings.json']
+
+    expect(findings).toEqual({
+      schemaVersion: 'customer-defect-trends-findings/v2',
+      readiness: {
+        sourceObservations: { status: 'not-collected', reason: 'no-input', sourceDigests: [] },
+        associations: { status: 'not-collected', reason: 'no-contrast-input', sourceDigests: [] },
+        caseMechanisms: { status: 'not-collected', reason: 'no-classified-mechanisms', sourceDigests: [] },
+      },
+      sourceObservations: [],
+      associations: [],
+      caseMechanisms: [],
+    })
+    expect(JSON.stringify(findings)).not.toContain('DHIN-1638')
+    expect(bundle.artifacts['prevention.json']).toEqual({ availability: 'not-collected', digests: [] })
   })
 
   it('ingest-cohort without --release exits 2', async () => {
@@ -663,5 +711,40 @@ describe('cli', () => {
     expect(existsSync(path)).toBe(true)
     expect(logs.join('')).toContain(`wrote ${path}`)
     expect(JSON.parse(readFileSync(path, 'utf8')).canAutoAccept).toBe(false)
+  })
+
+  it('CLI lists and dispatches release-bundle-rollback without rewriting CURRENT.json', async () => {
+    expect(usage()).toMatch(/release-bundle-rollback/)
+    expect(usage()).toMatch(/--version/)
+    expect(parseArgs([
+      'release-bundle-rollback', '--output-dir', '/tmp/out', '--release', '25.12', '--version', 'r1',
+    ])).toMatchObject({
+      verb: 'release-bundle-rollback', outputDir: '/tmp/out', release: '25.12', version: 'r1',
+    })
+    const outputRoot = tempRoot()
+    expect(await main(
+      ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE],
+      { stdout: () => {} },
+    )).toBe(0)
+    const currentPath = join(outputRoot, 'CURRENT.json')
+    const currentBytes = readFileSync(currentPath)
+    const snapshotRoot = snapshotDir(outputRoot, currentOf(outputRoot).snapshotId)
+    const first = publicationInput(snapshotRoot, '25.12', 'r1', 12)
+    await publishReleaseBundle(first)
+    await publishReleaseBundle({
+      ...first, version: 'r2',
+      artifacts: { ...first.artifacts, 'analytics.json': { metrics: [{ metricId: 'volume', value: 99 }] } },
+    })
+    const logs = []
+    const code = await main(
+      ['release-bundle-rollback', '--output-dir', outputRoot, '--release', '25.12', '--version', 'r1'],
+      { stdout: (text) => logs.push(text), stderr: (text) => logs.push(text) },
+    )
+    expect(code).toBe(0)
+    expect(readFileSync(currentPath).equals(currentBytes)).toBe(true)
+    await expect(readReleaseBundle(snapshotRoot, '25.12')).resolves.toMatchObject({
+      version: 'r1', artifacts: { 'analytics.json': { metrics: [{ value: 12 }] } },
+    })
+    expect(logs.join('')).toMatch(/r1/)
   })
 })

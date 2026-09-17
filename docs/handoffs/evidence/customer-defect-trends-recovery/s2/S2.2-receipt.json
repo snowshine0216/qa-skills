@@ -1,0 +1,148 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "2",
+  "workItemId": "S2.2",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": ["R06", "R07", "R09"],
+  "packetDigest": "ed19dce73b9b851ca21136369689a9b94910f52ae9313624dd160c793c2f0318",
+  "planApproval": "user-message:2026-09-14-implement-stage2-plan",
+  "navigationDecision": {
+    "id": "D-NAV-01",
+    "status": "approved",
+    "destinations": ["Statistics", "Customer origins", "Released changes", "Investigation"],
+    "default": "Statistics"
+  },
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/origins.mjs",
+      "sha256": "d9a7014aee2e9802aaf440b99a77a41e19e469c825216b483789a50bbc634e50"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/originContext.mjs",
+      "sha256": "897c3f1e4771c30096a6081238980f2c89b073569d88562b2a69fc639812ddb5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/originSources.mjs",
+      "sha256": "15e6761f0da2c71086cf37e0847d955d8968f1e2d8194c9c04863e6fed51defa"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/originSanitize.mjs",
+      "sha256": "a7b1790b4b5902eb3bae3f822755ab27d59062fb22fa8de46969fb2c7f382aa5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/introduction/originHistory.mjs",
+      "sha256": "1c58ad098fa1485b615ad8a3296ceda0b5aa52ed81b612fe825f66aef7ee2cba"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/serve.mjs",
+      "sha256": "3be4937e777cc614c10fc1addb23fe4137852e26da8fe967a929c39a8ef2de53"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+      "sha256": "e56784663e3e5ff6d4697bda6d1033caa3d21916709acb8ee24676030db72090"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+      "sha256": "eea77e143b0b9e5cd7689cfb29071e48c14cefb1c85da650b533aad98eb80264"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/introduction/originHistory.test.mjs",
+      "sha256": "373b2863c785f009e6e89d953b404b7cd251bda1680e8a3be7e7fa8e4808c7eb"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.2-receipt.json"
+    }
+  ],
+  "functions": [
+    "createOriginHandlers",
+    "dispatchOriginRead",
+    "parseOriginRequest",
+    "buildOriginContext",
+    "readOriginSources",
+    "readOriginHistory",
+    "sanitizeOriginRow",
+    "createTrendsHttpOptions",
+    "handleRequest",
+    "errorStatus"
+  ],
+  "redEvidence": {
+    "commands": [
+      "npx vitest run skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+      "npx vitest run skills/customer-defect-trends/scripts/test/introduction/originHistory.test.mjs"
+    ],
+    "failingTitles": [
+      "origin members require the list context",
+      "origin members reject stale context and conflicting filters",
+      "missing history revision is origin source unavailable",
+      "canonical edge digest mismatch is origin source unavailable",
+      "origin summary sanitizes customer names credentials and paths"
+    ],
+    "excerpts": [
+      {
+        "kind": "setup-missing-route",
+        "title": "origin members require the list context",
+        "excerpt": "AssertionError: expected 404 to be 400\nexpect(missing.response.status).toBe(400)"
+      },
+      {
+        "kind": "behavioral",
+        "title": "origin members reject stale context and conflicting filters",
+        "excerpt": "AssertionError: expected 404 to be 200\nexpect(list.response.status).toBe(200)\nGET /api/origins?reportBuild=25.12 after the members route existed but list/members still returned not_found"
+      },
+      {
+        "kind": "setup-missing-export",
+        "title": "missing history revision is origin source unavailable",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/introduction/originHistory.mjs' imported from .../scripts/test/introduction/originHistory.test.mjs"
+      },
+      {
+        "kind": "behavioral",
+        "title": "origin summary sanitizes customer names credentials and paths",
+        "excerpt": "AssertionError: expected 'password: [REDACTED]' to contain 'dashboard'\npassword redaction consumed trailing fixture tokens until dashboard was placed before credentials"
+      }
+    ]
+  },
+  "greenEvidence": {
+    "commands": [
+      "npx vitest run skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+      "npx vitest run skills/customer-defect-trends/scripts/test/introduction/originHistory.test.mjs"
+    ],
+    "passCounts": {
+      "http": {
+        "testFiles": 1,
+        "discovered": 10,
+        "executed": 10,
+        "passed": 10,
+        "failed": 0
+      },
+      "history": {
+        "testFiles": 1,
+        "discovered": 4,
+        "executed": 4,
+        "passed": 4,
+        "failed": 0
+      }
+    },
+    "discoveredTitles": [
+      "origin members require the list context",
+      "origin members reject stale context and conflicting filters",
+      "origin list reads publication records and campaign lineage consistently",
+      "history-only reviewed unknown and proposed supersession retain correct counts",
+      "corrupt origin source returns 503 without empty success",
+      "unknown report build differs from an unacquired report build",
+      "origin pin is independent of Feature bundle revision",
+      "origin response exposes no raw evidence paths",
+      "pinned case preview rejects changed origin context",
+      "origin summary sanitizes customer names credentials and paths",
+      "missing history revision is origin source unavailable",
+      "cyclic history is origin source unavailable",
+      "canonical edge digest mismatch is origin source unavailable",
+      "discovers a history-only key directory without a legacy file"
+    ]
+  },
+  "unresolvedClaims": [
+    "HTTP titles 3–9 passed on the first execution after title 2 GREEN because the production reader already joined publication records, campaign lineage, stamps, digest pinning, 503, and sanitization.",
+    "cyclic history is origin source unavailable exercises originChainOf with in-memory mutual supersedes; a canonical on-disk mutual cycle cannot be constructed because revision hashes include supersedes.",
+    "Introduction drafts are strictly validated and included in lineageRevision but are never passed as acceptedDecisions or proposals.",
+    "Stage 2 is not complete. S2.3–S2.5 were not started. This receipt is not stage acceptance, merge, or CURRENT.json authority."
+  ]
+}

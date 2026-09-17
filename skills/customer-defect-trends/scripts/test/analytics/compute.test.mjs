@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { completeMetricSet } from '../../lib/analytics/assemble.mjs'
 import { computeAnalytics } from '../../lib/analytics/compute.mjs'
 import { METRIC_IDS } from '../../lib/analytics/schema.mjs'
 import { digestOf } from '../../lib/delivery/digest.mjs'
@@ -539,5 +540,33 @@ describe('computeAnalytics delivered-code-churn', () => {
     expect(unknownRole['delivered-code-churn'].reason).toBe('role-unknown')
     expect(missingArtifact['delivered-code-churn'].reason).toBe('artifact-missing')
     expect(missingPredecessor['delivered-code-churn'].reason).toBe('predecessor-unknown')
+  })
+
+  it('canonical delivered churn cannot be replaced by a captured PR proxy', () => {
+    const deliveryChurn = Object.freeze({
+      predecessor: Object.freeze({ files: Object.freeze([{ path: 'a', loc: 10 }]), memberIds: Object.freeze(['old']) }),
+      delivered: Object.freeze({ files: Object.freeze([{ path: 'a', added: 2 }]), memberIds: Object.freeze(['new']) }),
+      roleEvidence: Object.freeze({}),
+    })
+    const churnFeatures = Object.freeze([
+      Object.freeze({ key: 'PR-1', loc: 60 }),
+      Object.freeze({ key: 'PR-2', loc: 40 }),
+    ])
+    const result = computeAnalytics(goldenInput({ deliveryChurn, churnFeatures }))
+    const canonical = byMetricId(result.metrics)['delivered-code-churn']
+    expect(canonical.value).toBeNull()
+    expect(canonical.status).toBe('withheld')
+    expect(canonical.measurementKind).not.toBe('captured-pr-sum')
+    const proxy = (result.inventoryFacts ?? []).find((row) => row.measurementKind === 'captured-pr-sum')
+    expect(proxy).toMatchObject({ status: 'computed', value: 100, measurementKind: 'captured-pr-sum' })
+    expect(canonical.metricId).toBe('delivered-code-churn')
+    const duplicate = completeMetricSet([
+      { metricId: 'delivered-code-churn', status: 'computed', value: 15, unit: 'loc' },
+      { metricId: 'delivered-code-churn', status: 'computed', value: 100, unit: 'loc' },
+    ], { snapshotId: SNAPSHOT, sourceDigests: SOURCE_DIGESTS })
+    const conflict = duplicate.find((row) => row.metricId === 'delivered-code-churn')
+    expect(conflict.status).toBe('withheld')
+    expect(conflict.value).toBeNull()
+    expect(conflict.reason).toBe('duplicate-canonical-metric')
   })
 })

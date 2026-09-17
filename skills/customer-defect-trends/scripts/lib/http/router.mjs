@@ -1,10 +1,14 @@
+import { createCaseHandlers, dispatchCaseRead } from './cases.mjs'
 import { createInvestigationHandlers, dispatchInvestigationRead } from './investigation.mjs'
 import { createMetricsHandlers, dispatchMetricsRead } from './metrics.mjs'
+import { createOriginHandlers, dispatchOriginRead } from './origins.mjs'
 import { createOverlayReadHandlers, dispatchOverlayRead } from './overlayReads.mjs'
 import { createPreventionHandlers, dispatchPreventionRead } from './prevention.mjs'
 import { createReadHandlers } from './reads.mjs'
+import { parseReleaseRequest } from './releaseContext.mjs'
 import { writeError, writeJson } from './security.mjs'
 import { serveStatic } from './static.mjs'
+import { createTestMatrixHandlers, dispatchTestMatrixRead } from './testMatrix.mjs'
 import { createOverlayWriteHandlers, dispatchDraftHalt, dispatchOverlayWrite } from './writes.mjs'
 
 const ISSUE = /^\/api\/issue\/([^/]+)$/
@@ -43,7 +47,11 @@ function parseClick(params) {
 async function dispatchRead(handlers, request) {
   if (request.method !== 'GET') return null
   const url = parseUrl(request)
-  if (url.pathname === '/api/manager') return handlers.manager(url.searchParams.get('release') ?? undefined)
+  if (url.pathname === '/api/manager') {
+    const selection = parseReleaseRequest(url)
+    if (selection.error) return selection
+    return handlers.manager(selection.release, selection.bundleVersion, selection.context)
+  }
   if (url.pathname === '/api/manager/bucket') {
     const click = parseClick(url.searchParams)
     if (click.error) return click
@@ -54,21 +62,50 @@ async function dispatchRead(handlers, request) {
   return null
 }
 
+const errorStatus = (error) => {
+  if (error === 'invalid_query') return 400
+  if (error === 'stale_context' || error === 'stale_release_selection' || error === 'case_revision_unavailable') {
+    return 409
+  }
+  if (error === 'origin_source_unavailable' || error === 'case_materialization_corrupt') return 503
+  return 404
+}
+
+const jsonErrors = new Set([
+  'stale_context', 'origin_source_unavailable', 'case_revision_unavailable', 'case_materialization_corrupt',
+])
+
+const writeResultError = (response, result) => {
+  const status = errorStatus(result.error)
+  if (jsonErrors.has(result.error)) return writeJson(response, status, result)
+  return writeError(response, status, result.error)
+}
+
 export async function handleRequest(request, response, options) {
   const reads = createReadHandlers(options)
   const metrics = createMetricsHandlers(options)
+  const origins = createOriginHandlers(options)
+  const cases = createCaseHandlers(options)
   const investigation = createInvestigationHandlers(options)
   const prevention = createPreventionHandlers(options)
   const overlayReads = createOverlayReadHandlers(options)
   const overlayWrites = createOverlayWriteHandlers(options)
   try {
     const read = await dispatchRead(reads, request)
-    if (read?.error === 'invalid_query') return writeError(response, 400, 'invalid_query')
-    if (read?.error) return writeError(response, 404, read.error)
+    if (read?.error) return writeResultError(response, read)
     if (read) return writeJson(response, 200, read)
     const metricsRead = await dispatchMetricsRead(metrics, request)
-    if (metricsRead?.error) return writeError(response, 404, metricsRead.error)
+    if (metricsRead?.error) return writeResultError(response, metricsRead)
     if (metricsRead) return writeJson(response, 200, metricsRead)
+    const originRead = await dispatchOriginRead(origins, request)
+    if (originRead?.error) return writeResultError(response, originRead)
+    if (originRead) return writeJson(response, 200, originRead)
+    const caseRead = await dispatchCaseRead(cases, request)
+    if (caseRead?.error) return writeResultError(response, caseRead)
+    if (caseRead) return writeJson(response, 200, caseRead)
+    const matrix = await dispatchTestMatrixRead(createTestMatrixHandlers(options), request)
+    if (matrix?.error) return writeResultError(response, matrix)
+    if (matrix) return writeJson(response, 200, matrix)
     const investigationRead = await dispatchInvestigationRead(investigation, request)
     if (investigationRead?.error) return writeError(response, 404, investigationRead.error)
     if (investigationRead) return writeJson(response, 200, investigationRead)

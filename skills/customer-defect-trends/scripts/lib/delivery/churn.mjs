@@ -17,6 +17,10 @@ const isEligible = (file, policy) => !(policy.excludeKinds ?? []).includes(file.
 const countedForChurn = (file, policy) =>
   isEligible(file, policy) && !(policy.excludeMerges === true && file.isMerge === true)
 
+export function isAggregatePlaceholder(file) {
+  return file?.path === 'pr' && file?.kind === 'source' && file?.sha == null && file?.status == null
+}
+
 const sum = (files, key) => files.reduce((total, file) => total + (Number(file[key]) || 0), 0)
 
 export function measureDeliveredChurn({ predecessor, delivered, policy } = {}) {
@@ -68,9 +72,14 @@ export function measureDevelopmentChurn({ changes, policy } = {}) {
   return { added, deleted, churn: added + deleted }
 }
 
-export function measureChangeSpread({ files, components, contracts } = {}) {
+export function measureChangeSpread({ files, components, contracts, fileInventoryStatus } = {}) {
+  const eligible = filesOf(files).filter((file) => !isAggregatePlaceholder(file))
+  const inventory = fileInventoryStatus?.status
+  const fileCount = eligible.length === 0 && inventory != null && inventory !== 'complete'
+    ? null
+    : distinctCount(eligible)
   return {
-    fileCount: distinctCount(files),
+    fileCount,
     componentCount: distinctCount(components),
     contractCount: distinctCount(contracts),
   }
@@ -83,7 +92,9 @@ export function measureRepeatedModification({
   policy,
 } = {}) {
   const resolved = resolvePolicy(policy)
-  const eligible = filesOf(files).filter((file) => isEligible(file, resolved))
+  const eligible = filesOf(files).filter((file) => (
+    isEligible(file, resolved) && !isAggregatePlaceholder(file)
+  ))
   const repeated = eligible.filter((file) => {
     const ids = new Set(canonicalChangeIdsByFile?.[file.path] ?? [])
     return ids.size >= threshold

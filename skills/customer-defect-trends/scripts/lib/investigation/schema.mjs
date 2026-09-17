@@ -1,6 +1,7 @@
 export const INVESTIGATION_SCHEMA_VERSION = 'customer-defect-trends-investigation/v1'
 export const HYPOTHESIS_REGISTRY_VERSION = 'customer-defect-trends-hypothesis-registry/v1'
 export const FINDING_SCHEMA_VERSION = 'customer-defect-trends-driver-finding/v1'
+export const FINDINGS_ENVELOPE_VERSION = 'customer-defect-trends-findings/v2'
 export const BATCH_POLICY_VERSION = 'customer-defect-trends-investigation-batch/v1'
 export const CDA_ADAPTER_VERSION = 'customer-defect-trends-cda-adapter/v1'
 

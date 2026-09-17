@@ -1,0 +1,313 @@
+{
+  "workItemId": "S5.2",
+  "packetDigest": "8ce96954f38b4efeb89959707d2f9cb58ce0a9294204b06ba63eead670f0fb7d",
+  "stageId": "5",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+  "branch": "codex/cdt-recovery-s5",
+  "head": "b7edd0db2435bdb69081882e24219f6774d3f513",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+  "filesChanged": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/compute.mjs",
+      "status": "changed",
+      "sha256": "838afc37fba4b293269a2db066e5c1100e67f5fb9130dff9fb9b307cbef7802c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/assemble.mjs",
+      "status": "changed",
+      "sha256": "deb10ee8bad5cac43c44b5231138fbf3d221d8b519aeb9a7d70b1f0099ffb161"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/executionMetrics.mjs",
+      "status": "changed",
+      "sha256": "78786a487c16759e8089981a7d232e157d770769f3afba509a39cd8037b645da"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/families.mjs",
+      "status": "changed",
+      "sha256": "ba2560c4606c3f6ad4493d8442a300353c6b330858a3b5f0111153628ed8dcc2"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/outcomes.mjs",
+      "status": "changed",
+      "sha256": "ad92bcead1f9533ade85c5537d8e0e3b4f2426a5eb580c6e8ab8e73e2193b1f5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/outcomeRecords.mjs",
+      "status": "changed",
+      "sha256": "07d690592769c1199367c194c958b92b1534771638bd12eb80b3978d120f44ea"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/eligibility.mjs",
+      "status": "changed",
+      "sha256": "c06a1ee8676ade7abd9b2bc2e3ac85484f61a8d95b9595e496958cc2cf89e0c5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/findings.mjs",
+      "status": "changed",
+      "sha256": "9ce60f778b8fbc168adb1b644ae9222b13989e672823c8e688f88641539bc2c7"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/schema.mjs",
+      "status": "changed",
+      "sha256": "98169dd3762ef13b87cda6c0ff7e67b9d816b86732f21f6a8674f1d77b1682f6"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/hypothesisInputs.mjs",
+      "status": "new",
+      "sha256": "be605191baee4672745eacc3bf37f5a3b8e8b1bb8e39f2e860754cfeae0c062a"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/uncertainty.mjs",
+      "status": "new",
+      "sha256": "d93ee6f8d0c8fbf8661093608e6bd1a8429ccd01eab5e86f4339f201bab0bb4d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs",
+      "status": "changed",
+      "sha256": "2a3ec36a4d05e9e708b0f39c6627523013ebc93c251dda54c5d14a95363c5948"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/ratios.mjs",
+      "status": "changed",
+      "sha256": "ae93ed720eb5da9e9e3356fe9ea64804af628729c950ea9933ed1057c84df095"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs",
+      "status": "changed",
+      "sha256": "9e197dba2967aa5560cbe40edcbc955601f5acbe2822ce3ffad8c95e16fb87c3"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/delivery/diff.mjs",
+      "status": "changed",
+      "sha256": "78183918ad2e1249717590f2403d845ad9faf13e42a1b1e1893b771a600fb905"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/executionMetrics.test.mjs",
+      "status": "changed",
+      "sha256": "7129b781719355c3ba04c3c0242b778e1eee97a3032c6826248a4ec22bfd1bbc"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/compute.test.mjs",
+      "status": "changed",
+      "sha256": "955f69cba207b0dcc8183341b035bf793a372f7931de3793f4649f6e4e4058a2"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/outcomes.test.mjs",
+      "status": "changed",
+      "sha256": "a114c1406f17c3b5f126941d20cf8393c4672706e701ddfac778e4b1688f5862"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/eligibility.test.mjs",
+      "status": "changed",
+      "sha256": "91f1bb30d27ba0eab1eeb2e17fd868c286ee591a26659946e08cd13d64e24382"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+      "status": "changed",
+      "sha256": "02498b14dddc0735e8876924bd1140378601a6117413bb51f1d10049240cbd5d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs",
+      "status": "new",
+      "sha256": "862c4ad217209aca0a75e237c79f75077ad70efd93044642e1df6923159f4352"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs",
+      "status": "new",
+      "sha256": "e7051cb563fa6449fab0da64c08855fefd7b22bad688b6cdea31b790d37b1c3b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/ratios.test.mjs",
+      "status": "changed",
+      "sha256": "960c545a6db8474305e38211f0e53e406010f4b269f4d06716df08bdc5513be3"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs",
+      "status": "changed",
+      "sha256": "785475f1329933a53abb899953bbffc91eccadf192c1e8f4a59bc6bc75af0b54"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/findings.test.mjs",
+      "status": "changed",
+      "sha256": "686bc4643c652fb971a94ba2ef503c3150ef0677ea9da020bf363dcbd949ab39"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs",
+      "status": "changed",
+      "sha256": "25b1429e0d1fec12caf3eb2ffea493382b523f48cd7c00948621d22c88a0d720"
+    }
+  ],
+  "titles": [
+    {
+      "name": "infrastructure denominator includes actual blocked attempts while detection uses applicable completed attempts",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/executionMetrics.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/executionMetrics.test.mjs -t \"infrastructure denominator includes actual blocked attempts while detection uses applicable completed attempts\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "expected { …(25) } to match object { status: 'computed', …(3) }\n-     \"count\": 4,\n+     \"count\": 3,\n        \"a1\",\n        \"a2\",\n        \"a3\",\n-       \"a4\",\n-     \"count\": 1,\n+     \"count\": 0,\n-   \"value\": 0.25,\n+   \"value\": 0,"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "S4 execution metrics > infrastructure denominator includes actual blocked attempts while detection uses applicable completed attempts",
+        "pass": true
+      }
+    },
+    {
+      "name": "canonical delivered churn cannot be replaced by a captured PR proxy",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/compute.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/compute.test.mjs -t \"canonical delivered churn cannot be replaced by a captured PR proxy\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected undefined to match object { Object (status, value, ...) }\n+ Received:\nundefined"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "computeAnalytics delivered-code-churn > canonical delivered churn cannot be replaced by a captured PR proxy",
+        "pass": true
+      }
+    },
+    {
+      "name": "accepted introducing label without valid CDA receipt contributes no proven family",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/outcomes.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/outcomes.test.mjs -t \"accepted introducing label without valid CDA receipt contributes no proven family\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected 1 to be +0 // Object.is equality\n- 0\n+ 1\n ❯ skills/customer-defect-trends/scripts/test/analytics/outcomes.test.mjs:299:39\n    expect(labelOnly.numerator.count).toBe(0)"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "buildOutcomeMetrics > accepted introducing label without valid CDA receipt contributes no proven family",
+        "pass": true
+      }
+    },
+    {
+      "name": "unknown factor outcome or scope never becomes a nonescape control",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/eligibility.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/eligibility.test.mjs -t \"unknown factor outcome or scope never becomes a nonescape control\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected [ 'valid-exposed', …(4) ] to deeply equal [ 'valid-control', 'valid-exposed' ]\n+   \"valid-exposed\",\n    \"valid-control\",\n+   \"null-factor\",\n+   \"unknown-outcome\",\n+   \"mixed-surface\","
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "selectEligibleContrastUnits > unknown factor outcome or scope never becomes a nonescape control",
+        "pass": true
+      }
+    },
+    {
+      "name": "late change share withholds without complete ancestry and applicable cutoff",
+      "path": "skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs -t \"late change share withholds without complete ancestry and applicable cutoff\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected 'computed' to be 'withheld' // Object.is equality\nExpected: \"withheld\"\nReceived: \"computed\""
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "measureLateChangeShare > late change share withholds without complete ancestry and applicable cutoff",
+        "pass": true
+      }
+    },
+    {
+      "name": "exact binomial simultaneous bounds retain multiplicity and unbounded ratios",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/analytics/uncertainty.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills/skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "exact binomial simultaneous bounds > exact binomial simultaneous bounds retain multiplicity and unbounded ratios",
+        "pass": true
+      }
+    },
+    {
+      "name": "comparison rows reconcile four cells and exclude purposive pilot controls",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/analytics/hypothesisInputs.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills/skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "hypothesis comparison inputs > comparison rows reconcile four cells and exclude purposive pilot controls",
+        "pass": true
+      }
+    },
+    {
+      "name": "canonical overlap members produce union five without mixed scope pooling",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/ratios.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/ratios.test.mjs -t \"canonical overlap members produce union five without mixed scope pooling\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected 'computed' to be 'withheld' // Object.is equality\nExpected: \"withheld\"\nReceived: \"computed\""
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "canonical overlap and mixed scope > canonical overlap members produce union five without mixed scope pooling",
+        "pass": true
+      }
+    },
+    {
+      "name": "independent requirement census keeps A2 G1 U2 denominator five",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs -t \"independent requirement census keeps A2 G1 U2 denominator five\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected 3 to be 5 // Object.is equality\n- 5\n+ 3\n ❯ skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs:270:38\n    expect(partitioned.behavioral.Q).toBe(5)"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "independent requirement census > independent requirement census keeps A2 G1 U2 denominator five",
+        "pass": true
+      }
+    },
+    {
+      "name": "inference ineligibility preserves a computed descriptive table",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/findings.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/findings.test.mjs -t \"inference ineligibility preserves a computed descriptive table\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "TypeError: Cannot read properties of undefined (reading 'uncertainty')\n ❯ skills/customer-defect-trends/scripts/test/analytics/findings.test.mjs:177:31\n    expect(finding.comparison.uncertainty.eligibility).toEqual({"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "inference eligibility axis > inference ineligibility preserves a computed descriptive table",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+    "exit": 0,
+    "testFiles": 38,
+    "tests": 248,
+    "failed": 0,
+    "skipped": 0,
+    "mandatoryTitlesDiscovered": 10,
+    "mandatoryTitlesPassed": 10,
+    "mandatorySkips": 0,
+    "allTenTitlesPass": true,
+    "stdoutExcerpt": "Test Files  38 passed (38)\n      Tests  248 passed (248)"
+  },
+  "unresolvedClaims": [
+    "coverage.mjs was required by the owned coverage.test.mjs independent-Q contract but was omitted from the slice lib list; schema.test.mjs was updated only to pin definition v3 / calculation v2.",
+    "HTTP metric fixtures still hardcode customer-defect-trends-metric/v2; they were outside this verification command and remain S5.3/S5.4.",
+    "Synthetic fixtures only; real source attempts and UI identity remain S5.5. Subagent completion is not Stage 5 acceptance. S5.3–S5.5 were not started."
+  ]
+}

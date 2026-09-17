@@ -1,0 +1,695 @@
+{
+  "schemaVersion": "cdt-stage6-contract-amendment-proposal/v1",
+  "status": "applied",
+  "baseRevision": 15,
+  "baseContractSha256": "27e0980c8ad133bb2755befcf0abcc32dc7ec6aada0c857f140b88eef464ce36",
+  "stageId": "6",
+  "replacementStage": {
+    "milestone": "Supported findings lead into case investigations and reviewed action proposals, with proof, action application and later effectiveness kept distinct.",
+    "branch": "codex/cdt-recovery-s6",
+    "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+    "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/transition-receipt.json",
+    "dependencies": [
+      "5"
+    ],
+    "workItems": [
+      "S6.1",
+      "S6.2",
+      "S6.3",
+      "S6.4",
+      "S6.5"
+    ],
+    "ownedChanges": [
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/compute.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/hypothesisInputs.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/hypothesisTables.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseBundle.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/investigation/findingsEnvelope.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/investigation/observations.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/investigation/schema.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/prevention/assemble.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/prevention/dossier.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/prevention/lifecycle.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/prevention/trial.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/projection/findings.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/projection/releaseBundle.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/caseProofSearch.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/caseProofSearchConfig.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/ingestBundle.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/search-case-proof.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/applicability.spec.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions-capture.spec.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions.spec.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/findings.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/manifest.json",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origin-observations.spec.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage6-capture-helpers.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/prevention/approval.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/prevention/evaluate.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/prevention/lifecycle.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/prevention/trial.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/projection/findings.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/caseProofSearch.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/app.js",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/investigation/linked-action.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/investigation/render.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/manager-events.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/metrics/comparisons.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/render-drawer.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/render-findings.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/render-prevention.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/capture.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Capture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Fulfillment.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Identity.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Journeys.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/prepare-stage6-capture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/stage6Capture.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs",
+        "disposition": "proposed"
+      }
+    ],
+    "metadataOnlyChanges": [
+      "docs/plans/customer-defect-trends-recovery/stage6-plan.md",
+      "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+      "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+      "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json",
+      "docs/plans/customer-defect-trends-recovery/stage6/cold-implementer-review.json",
+      "docs/plans/customer-defect-trends-recovery/stage6/cross-stage-contract-review.json",
+      "docs/plans/customer-defect-trends-recovery/stage6/readiness.json",
+      "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/implementation-plan.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/readiness.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/cold-implementer-review.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/cross-stage-contract-review.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/transition-receipt.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.1-red-green.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.2-red-green.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.3-red-green.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.4-red-green.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.5-red-green.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6-parent-verification.json"
+    ],
+    "automated": [
+      {
+        "id": "A6.1",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs",
+          "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs",
+          "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+          "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs",
+          "skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "findings envelope keeps a supported source observation when contrasts and dossiers are empty and never treats legacy absence as zero findings",
+          "release bundle persists a findings v2 envelope whose digest and observation survive the persisted reader round-trip",
+          "rejects a findings envelope with unknown schema version duplicate finding ids or non-array collections before publication",
+          "discloses 6 earlier sources, 58 unknown outcomes, scope, limits, and exact contributors",
+          "refresh publishes a not-collected findings envelope without customer text when no contrast or observation input exists"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 5
+        }
+      },
+      {
+        "id": "A6.2",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/projection/findings.test.mjs",
+          "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+          "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+          "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "one observation one association and one proven case coexist as separate typed collections with exact members",
+          "projectFindings adapts a legacy contrast-only artifact without inventing observations or mechanisms",
+          "selected release list and detail serve three claim collections from the persisted findings envelope",
+          "renders source observation descriptive association and case mechanism with distinct kind labels member links and named acquisition gaps",
+          "finding drawer shows claim kind proof status and mechanism evidence refs without causal wording for associations",
+          "keeps findings claimKind association unless the input already has another kind and never upgrades to causal wording"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 6
+        }
+      },
+      {
+        "id": "A6.3",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs",
+          "skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs",
+          "skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs",
+          "skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "four hypothesis tables exclude unknown factors unresolved outcomes immature windows and selected-only controls",
+          "upgrade path hypothesis uses the labelled alternate outcome without pooling when exposure is absent",
+          "comparison cards show hypothesis gate reason exclusions exact members and the exploratory label",
+          "comparison rows reconcile four cells and exclude purposive pilot controls",
+          "exact binomial simultaneous bounds retain multiplicity and unbounded ratios"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 5
+        }
+      },
+      {
+        "id": "A6.4",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/prevention",
+          "skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs",
+          "skills/customer-defect-trends/scripts/test/http/prevention.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "recordImplementation requires an approved digest-bound action and an implementation locator revision and leaves verification unverified",
+          "approved candidate without declared execution authority cannot start a trial",
+          "verified action with an empty adoption denominator labels inconclusive adoption-denominator-empty",
+          "cards show action state verification trial and effectiveness as separate labels",
+          "action slot shows linked proposal state without implying approval or implementation and keeps six node order",
+          "linkedActionFor joins by case key or mechanism finding id and reports ambiguity instead of first match",
+          "QNT-14 Sole-user approval binds exact proposal/version/evidence; self-review cannot satisfy independent automatic-field qualification"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 7
+        }
+      },
+      {
+        "id": "A6.5",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "tools/cdt-recovery/test/evidence/stage6Capture.test.mjs",
+          "tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs",
+          "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+          "tools/cdt-recovery/test/cli/capture.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "Stage6 fulfillment rejects unattempted proof search unlabelled synthetic lifecycle and claim rows missing from the served API",
+          "Stage6 capture rejects expected identity as observation synthetic journey as live and fixture as live",
+          "Stage6 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 3
+        }
+      },
+      {
+        "id": "A6.6",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/runtime/caseProofSearch.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "case proof search reads only the manifest allowlist through node fs records typed dispositions and never publishes"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 1
+        }
+      },
+      {
+        "id": "A6.7",
+        "argv": [
+          "env",
+          "CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions",
+          "npx",
+          "playwright",
+          "test",
+          "--config",
+          "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+          "findings-actions.spec.mjs",
+          "--reporter=list"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "source-observation-survives-empty-contrast",
+          "all-claim-kinds-retain-member-links",
+          "later-test-is-not-historical-proof",
+          "proposed-action-is-not-approved",
+          "restored-C-layout-remains-unchanged"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 5
+        }
+      },
+      {
+        "id": "A6.8",
+        "argv": [
+          "env",
+          "CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/regression",
+          "npx",
+          "playwright",
+          "test",
+          "--config",
+          "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+          "origins.spec.mjs",
+          "origin-observations.spec.mjs",
+          "investigation.spec.mjs",
+          "applicability.spec.mjs",
+          "metrics.spec.mjs",
+          "--reporter=list"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "six nodes are present and ordered for every ticket",
+          "renders-all-24-metric-dispositions",
+          "case tests and Released changes open the same pinned auditable matrix",
+          "selected report-build observations use the pinned origin population"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 4
+        }
+      }
+    ],
+    "visual": [
+      {
+        "id": "E6.1",
+        "urlState": "http://127.0.0.1:4320/?view=origins",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "actions": [
+          "open the 6/67 source observation and its members",
+          "follow BCIN-6936 evidence into the C investigation and its tests node with the later 26.09 run",
+          "open the proposed action and inspect its state labels",
+          "open the labelled synthetic lifecycle case",
+          "repeat at 390x844"
+        ],
+        "expectedVisibleClaims": [
+          "counts scope and limitations for the observation",
+          "observation association and mechanism labelled as distinct kinds with member links",
+          "later test shown as later evidence not historical proof",
+          "proposed approved implemented verified and effectiveness shown as separate states with no approval implied",
+          "C queue six node order and slots unchanged",
+          "synthetic evidence labelled synthetic and candidate-isolated never relabelled live"
+        ],
+        "artifactKinds": [
+          "html",
+          "png-desktop",
+          "png-mobile",
+          "proof-search-receipts",
+          "fulfillment-receipt"
+        ]
+      }
+    ],
+    "mandatorySourceAttempts": [
+      "hypothesis eligibility",
+      "case proof search",
+      "action evidence"
+    ],
+    "decisionRefs": [],
+    "rollback": "Revert Stage 6 presentation, adapters, capture and closure handlers; preserve review, proposal, trial event history, proof-search receipts and prior bundle pointers."
+  },
+  "supplementalVerification": [
+    {
+      "argv": [
+        "npm",
+        "test"
+      ],
+      "cwd": ".",
+      "expectedExitCode": 0,
+      "note": "Whole-repository row; only the Stage 4/5 approved exact hash-bound skip census may be skipped (D6-SKIPS)."
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "cwd": ".",
+      "expectedExitCode": 0
+    }
+  ],
+  "reason": "Exact Stage 6 code/test/capture ownership and discovered-or-proposed test titles; E6.1 urlState corrected from the unserved /findings route to the approved Customer origins destination (D6-DEST); mandatory attempts bound to a read-only retained-evidence proof search (D6-PROOF); preserve all other stages, milestone, branch and integration target.",
+  "requiredApprovals": [
+    "Stage6 implementation-plan",
+    "D6-DEST",
+    "D6-LIVE-ACTION",
+    "D6-PROOF first bounded read-only pass only",
+    "D6-SKIPS exact retained census"
+  ],
+  "protectedPriorReceiptPolicy": "No Stage 0-5 receipt, source capture, bundle pointer or transition hash rewritten.",
+  "captureBindings": {
+    "argv": [
+      "node",
+      "tools/cdt-recovery/scripts/capture.mjs",
+      "--stage",
+      "6",
+      "--url",
+      "http://127.0.0.1:4320/?view=origins",
+      "--mode",
+      "live",
+      "--output-root",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/live-capture",
+      "--identity",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/capture-identity.json"
+    ],
+    "isolatedArgv": [
+      "node",
+      "tools/cdt-recovery/scripts/capture.mjs",
+      "--stage",
+      "6",
+      "--url",
+      "http://127.0.0.1:4326/?view=origins",
+      "--mode",
+      "candidate-isolated",
+      "--output-root",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/isolated-capture",
+      "--identity",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/capture-identity.json"
+    ],
+    "modeRule": "One sourceMode per capture run (live | candidate-isolated), as in stage5Capture. Journeys declare requiredMode; a receipt containing a journey outside its requiredMode set is a typed issue. Fulfillment requires both receipts: the live receipt (even when unavailable or predating the candidate) and the candidate-isolated receipt with all four required journey ids.",
+    "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+    "prepareArgv": [
+      "node",
+      "tools/cdt-recovery/scripts/prepare-stage6-capture.mjs",
+      "--fulfillment",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/fulfillment/stage6-fulfillment.json",
+      "--proof-search",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/proof-search/case-dispositions.json",
+      "--output",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/capture-identity.json"
+    ],
+    "declaredUrls": [
+      "http://127.0.0.1:4320/?view=origins",
+      "http://127.0.0.1:4320/?view=investigation"
+    ],
+    "isolatedUrlRule": "candidate-isolated: hostname 127.0.0.1|localhost, explicit port != 4320, pathname /, query view=origins|investigation; the persisted fixture server is started by findings-actions-capture.spec.mjs at the requested port with seedFindings:true.",
+    "journeys": {
+      "S6-FINDINGS-ACTIONS-LIVE": {
+        "evidenceId": "E6.1",
+        "synthetic": false,
+        "requiredMode": [
+          "live",
+          "candidate-isolated"
+        ],
+        "assertions": "6/67 observation visible with counts/scope/limitations; BCIN-6936 evidence and tests open; later 26.09 run shown as later evidence not historical proof; proposed action visible with state proposed and no approval; C six node order and layout unchanged."
+      },
+      "S6-SYNTHETIC-LIFECYCLE": {
+        "evidenceId": "E6.1",
+        "synthetic": true,
+        "requiredMode": [
+          "candidate-isolated"
+        ],
+        "assertions": "Clearly labelled synthetic case: proven introduction mechanism with CDA receipt, approved -> implemented -> verified -> trial -> evaluation shown as distinct states; never presented as pilot achievement."
+      }
+    },
+    "projects": [
+      "recovery-desktop",
+      "recovery-mobile"
+    ],
+    "requiredJourneyIds": [
+      "S6-FINDINGS-ACTIONS-LIVE@recovery-desktop",
+      "S6-FINDINGS-ACTIONS-LIVE@recovery-mobile",
+      "S6-SYNTHETIC-LIFECYCLE@recovery-desktop",
+      "S6-SYNTHETIC-LIFECYCLE@recovery-mobile"
+    ],
+    "urlRule": "Stage 6 owns its own declaredUrls rule (not a literal stage5Capture mirror): live mode accepts exactly the two declared URLs above (host 127.0.0.1, port 4320, pathname '/', query view=origins|investigation); candidate-isolated mode accepts a localhost URL with port != 4320 and the same pathname/query set; any other host, port, pathname or query is UNDECLARED_BROWSER_URL. parseCaptureArgv gains stage 6 in its --mode/--output-root/--identity flag set.",
+    "identityRule": "Expected identity prepared independently from retained bytes (fulfillment + proof dispositions); observed identity only from actual responses/assets; failed 4320 captured separately; candidate-isolated names the actual URL and keeps real-instance-acceptance open."
+  },
+  "proofSearchProposal": {
+    "path": "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json",
+    "sha256": "26d89317a5949cc91c0c5c08d71fd217de1ad6f7d94fa65c5bd60bf35a8b6c97",
+    "note": "Bound after user approval of D6-PROOF (first read-only pass)."
+  },
+  "appliedRevision": 16,
+  "appliedContractSha256": "d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083",
+  "approvalRef": "user-message:2026-09-16-accept-the-proposed-decisions",
+  "appliedAt": "2026-09-16T06:21:11.557Z"
+}

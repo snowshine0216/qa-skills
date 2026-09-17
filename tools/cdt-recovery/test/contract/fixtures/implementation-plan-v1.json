@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "tools/cdt-recovery/scripts/lib/contract/readiness.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/contract/readiness.test.mjs", "status": "existing" },
+    { "path": "output/customer-defect-trends/recovery/s0/readiness-report.json", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "S0.3",
+      "stage": "0",
+      "requirementIds": ["R15"],
+      "currentOwner": {
+        "paths": [
+          { "path": "tools/cdt-recovery/scripts/lib/contract/readiness.mjs", "status": "existing" }
+        ],
+        "functions": ["assessReadiness"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "tools/cdt-recovery/test/contract/readiness.test.mjs", "status": "existing" },
+          "observation": "The prior readiness validator accepts a legacy work-item shape that is not the installed implementation-plan/v1 DTO.",
+          "provenance": "codex/cdt-recovery-s0:FCR-001 RED test accepts the canonical implementation-plan/v1 work-item DTO"
+        }
+      ],
+      "expectedBehavior": "The Stage 0 gate accepts only a complete canonical implementation-plan/v1 work item and rejects unbound RED/GREEN claims.",
+      "redTest": {
+        "path": { "path": "tools/cdt-recovery/test/contract/readiness.test.mjs", "status": "existing" },
+        "name": "accepts the canonical implementation-plan/v1 work-item DTO",
+        "input": "Load this hash-pinned canonical fixture and assess Stage 0 readiness.",
+        "assertion": "The readiness result deep-equals ready=true with no issues.",
+        "expected": "The legacy validator reports OWNER_NOT_FILE, MISSING_EXISTING_TEST, MISSING_REGRESSION, UNDECLARED_CONTRACT_POLICY, and WRAPPER_ONLY_VERIFICATION.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/contract/readiness.test.mjs -t 'accepts the canonical implementation-plan/v1 work-item DTO'",
+        "greenExpected": "The command exits 0 and the exact discovered test passes."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "tools/cdt-recovery/scripts/lib/contract/readiness.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/contract/readiness.test.mjs", "status": "existing" }
+        ],
+        "functions": ["assessReadiness"],
+        "callers": ["tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs:closureIssues"],
+        "consumers": ["Stage 0 evidence gate readiness result"]
+      },
+      "contract": {
+        "schema": "implementation-plan/v1",
+        "fields": [
+          {
+            "name": "workItems",
+            "semanticIdentity": "implementation-plan.work-item-set",
+            "definition": "Ordered canonical work items selected by exact stage work-item IDs.",
+            "consumers": ["assessReadiness stage selection"]
+          }
+        ],
+        "identity": "A work item is identified by its unique trimmed id and selected by exact contract stage workItems membership.",
+        "states": ["ready", "blocked"],
+        "unknowns": "Missing, malformed, conflicting, or unbound values produce typed blocking issues.",
+        "compatibility": "Only implementation-plan/v1 is accepted; legacy work-item shapes require an explicit separately tested translation."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/contract/readiness.test.mjs -t 'accepts the canonical implementation-plan/v1 work-item DTO'",
+          "npx vitest run tools/cdt-recovery/test/contract/readiness.test.mjs"
+        ],
+        "expectedTests": ["accepts the canonical implementation-plan/v1 work-item DTO"],
+        "evidence": [
+          { "path": "output/customer-defect-trends/recovery/s0/readiness-report.json", "status": "proposed" }
+        ]
+      },
+      "rollback": "Revert the canonical readiness adapter while retaining this fixture and RED evidence.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

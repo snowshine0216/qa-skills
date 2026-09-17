@@ -15,6 +15,11 @@ const laneOf = (actionId, trial) =>
 
 const effectivenessOf = (row) => row?.effectiveness?.label ?? 'not-evaluable'
 
+const actionStateOf = (row) => row?.actionState ?? row?.state ?? 'proposed'
+const verificationStatusOf = (row) => row?.verificationStatus ?? 'unverified'
+const trialStatusOf = (row, trial) =>
+  row?.trialStatus ?? (trial?.activeId === row?.actionId ? 'active' : 'backlog')
+
 const clearanceHtml = () =>
   '<span data-clearance>Automatic release clearance: no</span>'
 
@@ -23,6 +28,9 @@ const benefitHtml = (row) => (
     ? '<span data-completion-not-benefit>Completion is not customer benefit.</span>'
     : ''
 )
+const syntheticHtml = (row) => row?.synthetic === true
+  ? '<span data-synthetic-label>Synthetic</span>'
+  : ''
 
 const unmetHtml = (conditions) => {
   const rows = Array.isArray(conditions) ? conditions : []
@@ -46,13 +54,22 @@ function renderCard(row, trial) {
   const decision = row.decision ?? ''
   const label = effectivenessOf(row)
   const lane = laneOf(row.actionId, trial)
+  const actionState = actionStateOf(row)
+  const verificationStatus = verificationStatusOf(row)
+  const trialStatus = trialStatusOf(row, trial)
   return `
-    <button type="button" class="plate prevention-card" data-action-id="${escapeHtml(row.actionId ?? '')}" data-decision="${escapeHtml(decision)}" data-lane="${escapeHtml(lane)}">
+    <button type="button" class="plate prevention-card" data-action-id="${escapeHtml(row.actionId ?? '')}" data-decision="${escapeHtml(decision)}" data-lane="${escapeHtml(lane)}"
+      data-action-state="${escapeHtml(actionState)}" data-verification-status="${escapeHtml(verificationStatus)}"
+      data-trial-status="${escapeHtml(trialStatus)}" data-effectiveness="${escapeHtml(label)}">
       <span class="eyebrow">${escapeHtml(lane)}</span>
+      ${syntheticHtml(row)}
       <strong>${escapeHtml(humanize(decision))}</strong>
+      <span data-action-state-label>${escapeHtml(actionState)}</span>
+      <span data-verification-label>${escapeHtml(verificationStatus)}</span>
+      <span data-trial-label>${escapeHtml(trialStatus)}</span>
       <span data-unmet>${unmetHtml(row.unmetConditions)}</span>
       ${costsHtml(row.costs)}
-      <span data-effectiveness="${escapeHtml(label)}">${escapeHtml(label)}</span>
+      <span data-effectiveness-label>${escapeHtml(label)}</span>
       ${benefitHtml(row)}
       ${clearanceHtml()}
     </button>

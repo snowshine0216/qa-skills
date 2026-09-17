@@ -1,0 +1,238 @@
+{
+  "schemaVersion": "implementation-plan-review/v1",
+  "reviewerId": "/root/stage2_cross_review",
+  "reviewType": "cross-stage",
+  "planSha256": "2ca163820463bc704ceca3f9e1406c5f9cf52bdb80404ec53d8645038429cbb8",
+  "workItemsSha256": "03deaaedd98b7baae1dc068af7bfe58f9604085868d9e2f3e80bfcd910127632",
+  "workItemIds": [
+    "S2.1",
+    "S2.2",
+    "S2.3",
+    "S2.4",
+    "S2.5"
+  ],
+  "decision": "ready-for-user-review",
+  "implementationAuthorized": false,
+  "technicalMaterialUnresolved": false,
+  "materialUnresolved": false,
+  "summary": "Final proposed Stage 2 plan resolves the inspected cross-stage producer, context, history, case-handoff, discovery and capture contradictions. It is ready for user plan/navigation review only; D-NAV-01, the declared execution-contract amendment and packet-bound user approval remain required before dispatch.",
+  "reviewer": {
+    "independent": true,
+    "authoredReviewedChanges": false,
+    "identity": "/root/stage2_cross_review"
+  },
+  "reviewScope": {
+    "reviewedAt": "2026-09-14T04:23:45.266241+00:00",
+    "sourceRevision": "d4a494f0ac48cae2dcd2da24f213f435ec22282b",
+    "executionContractRevision": 9,
+    "artifactDigestDomain": "SHA-256 of exact file bytes",
+    "reviewedArtifacts": [
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/stage2-plan.md",
+        "sha256": "2ca163820463bc704ceca3f9e1406c5f9cf52bdb80404ec53d8645038429cbb8"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/implementation-plan.json",
+        "sha256": "03deaaedd98b7baae1dc068af7bfe58f9604085868d9e2f3e80bfcd910127632"
+      },
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+        "sha256": "d15d2d0cee411979e6d333d57719aa6668b045b38daabbd3cee7602c77416e5b"
+      },
+      {
+        "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md",
+        "sha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db"
+      },
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/data-and-ui-implementation.md",
+        "sha256": "81e0d7c8f5d43e567cb4fae18f19a5c8d1c3b1afe627869d52a90b8bc968b4cc"
+      },
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md",
+        "sha256": "0d0559b0dc909f9ab65ac306080ee455d9911784fddd6d097897f61127b30ffb"
+      }
+    ],
+    "productCodeChangedByReviewer": false
+  },
+  "readinessCheck": {
+    "command": "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/handoffs/evidence/customer-defect-trends-recovery/s2/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s2/qa-skills",
+    "exitCode": 0,
+    "result": {
+      "ready": true,
+      "semanticReviewRequired": true,
+      "issues": [],
+      "reviewItems": []
+    }
+  },
+  "pendingExecutionGates": [
+    "User D-NAV-01 and final plan approval",
+    "Reviewed Stage 2 execution-contract ownership/test/capture amendment",
+    "Packet bindings to final index/reviews/readiness/contract and actual user approval"
+  ],
+  "findings": [
+    {
+      "issueId": "XS2-HISTORY-UNKNOWN",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.1",
+        "S2.2"
+      ],
+      "decision": "Current legacy lineage reader cannot establish reviewed unknown or preserve acceptance beneath newer proposals.",
+      "evidence": [
+        "introduction/lineage.mjs readLineage requires a legacy source file and projects the current edge; history.mjs supports source:null and supersedes; persist.mjs writes lineage to campaign root and stamps to publication root."
+      ],
+      "materiality": true,
+      "authority": "Stage 2 plan owner under recovery R06-R09/R14; subject to user plan approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.1/S2.2 owns strict history-only discovery, canonical supersedes traversal, terminal accepted/unknown precedence, separate proposals and explicit conflict, joining the correct roots. Named HTTP history-only and projection numerator tests preserve known=9/reviewed=10/unknown=58."
+      ]
+    },
+    {
+      "issueId": "XS2-ORIGIN-CONTEXT",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.1",
+        "S2.2",
+        "S2.3"
+      ],
+      "decision": "Origin membership must not inherit Feature attribution/bundle identity or acquire a zero from absent customer scope.",
+      "evidence": [
+        "http/releaseContext.mjs buildReleaseContext binds lineageRevision to Feature cohort attributionRevision; publishedReaders.mjs resolves selected Feature bundles; data-and-ui shared DTO requires operation-specific pins."
+      ],
+      "materiality": true,
+      "authority": "Stage 2 plan owner under recovery R06-R09/R14; subject to user plan approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.1/S2.2 defines a separate seven-field origin identity with null Feature/bundle/case fields and hashes population, strict active records, source receipts, previews, stamps and campaign history/proposals; before/after manifests reject mixed reads with409. Matrix inventory availability remains not-checked, separate Feature descriptors remain independently pinned. Explicit source coverage is required for known-zero; absent build coverage remains not-evaluated."
+      ]
+    },
+    {
+      "issueId": "XS2-OBSERVATION-PRODUCER",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.4"
+      ],
+      "decision": "Raw contributors and normalized contributorIds differ, and the existing producer loses population/known/reviewed metadata.",
+      "evidence": [
+        "investigation/observations.mjs buildSourceObservation defaults total to contributorIds.length+unknownIds.length and omits populationIds/knownOrigin/reviewed; assemble.mjs invokes it before projection."
+      ],
+      "materiality": true,
+      "authority": "Stage 2 plan owner under recovery R06-R09/R14; subject to user plan approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.4 owns producer and projection adapters with raw/normalized tests, explicit populationIds denominator and preserved total67/known9/reviewed10. Six earlier contributors plus58 unknown do not exhaust the67 population; invalid scope/counts become unavailable rather than repaired."
+      ]
+    },
+    {
+      "issueId": "XS2-OBSERVATION-PERSISTENCE",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.4"
+      ],
+      "decision": "Adding listPayload output alone cannot expose source-only observations through the default persisted investigation API.",
+      "evidence": [
+        "analytics/write.mjs writeAnalyticsSnapshot and readAnalyticsSnapshot delegate to investigation/write.mjs; investigationSnapshotBundle/writeInvestigationSnapshot/readInvestigationSnapshot omit sourceObservation; http/investigation.mjs default reader uses that snapshot."
+      ],
+      "materiality": true,
+      "authority": "Stage 2 plan owner under recovery R06-R09/R14; subject to user plan approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.4 explicitly derives default sourceObservations from the same pinned origin reader and returns sourceObservationContext. Selected release reads hash-valid nested analytics.json observation independently of comparative readiness. Named production HTTP tests cover default without persisted dossiers and selected bundle without comparative evidence. No new default snapshot writer or Stage6 envelope is claimed."
+      ]
+    },
+    {
+      "issueId": "XS2-CLAIM-COMPATIBILITY",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.4"
+      ],
+      "decision": "Stage 2 must add observations without prematurely implementing Stage6 mechanism/envelope semantics.",
+      "evidence": [
+        "projection/quantitative.mjs findingsOf gives current dossiers precedence; quantitative-implementation.md Stage6 owns findings/v2 envelope, separate caseMechanisms and precedence refactor."
+      ],
+      "materiality": true,
+      "authority": "Stage 2 plan owner under recovery R06-R09/R14; subject to user plan approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Parent scope decision and final S2.4 compatibility preserve current dossier-first legacy behavior while ensuring new observations never enter that array. Empty contrasts/dossiers leaves findings[]. Stage6 retains its explicit precedence refactor, envelope and caseMechanisms obligations; this review does not claim those already satisfied."
+      ]
+    },
+    {
+      "issueId": "XS2-CASE-PIN",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.2",
+        "S2.3",
+        "S2.4"
+      ],
+      "decision": "Existing unpinned issue-detail fetch could display current ticket bytes under an older origin context.",
+      "evidence": [
+        "static/api.js loadIssue accepts only key; existing issue-detail path is not a case-context reader. Stage3 focused specification reserves pinned six-node case packets for Stage3."
+      ],
+      "materiality": true,
+      "authority": "Stage 2 plan owner under recovery R06-R09/R14; subject to user plan approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.3 uses the already-pinned sanitized origin member row and key-filtered member request for URL restoration. It preserves case/reportBuild/source selection, validates context and shows dossier-not-collected. Stage3 owns full C packet/queue rendering; Stage2 introduces no prototype dossier or unpinned issue fetch."
+      ]
+    },
+    {
+      "issueId": "XS2-DISCOVERY-ORDER",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.3",
+        "S2.4",
+        "S2.5"
+      ],
+      "decision": "Browser titles, actual runner discovery and work-item integration order must agree.",
+      "evidence": [
+        "Root vitest.config.js excludes recovery/*.spec.mjs but discovers nested .test.mjs; recovery/playwright.config.mjs matches *.spec.mjs on recovery-desktop/mobile; root playwright.config.mjs chromium only includes the two legacy CDT specs."
+      ],
+      "materiality": true,
+      "authority": "Stage 2 plan owner under recovery R06-R09/R14; subject to user plan approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final index testBindings names exact proposed paths/titles; S2.3 owns its fixture and first five journeys with grep-invert, S2.4 adds observation journey and runs all six, S2.5 consumes the fixture. Contract amendment must replace placeholders with actual discovery; A2.1 requires12 executions. Tests are proposed, not passing/discovered claims."
+      ]
+    },
+    {
+      "issueId": "XS2-CAPTURE-ADAPTER",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.5"
+      ],
+      "decision": "Revision9 E2.1 references a capture invocation that currently has only Stage0 registry/spec support.",
+      "evidence": [
+        "tools/cdt-recovery/scripts/capture.mjs executeProductionCapture defaults registry to0 and runPlaywright hardcodes STAGE0_SPEC; old CLI only parses stage/url and stamps candidate-isolated."
+      ],
+      "materiality": true,
+      "authority": "Stage 2 plan owner under recovery R06-R09/R14; subject to user plan approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "Final S2.5 owns stage2Capture module/test and minimal CLI wiring, explicit Stage2 journeys, required mode/output-root/identity, independently supplied expected runtime identity and browser-observed asset/API identity. Typed unavailable never claims live acceptance; Stage0 behavior remains unchanged. Exact ownership and E2.1 argv require the declared pre-dispatch execution-contract amendment."
+      ]
+    },
+    {
+      "issueId": "XS2-NAVIGATION-APPROVAL",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S2.1",
+        "S2.2",
+        "S2.3",
+        "S2.4",
+        "S2.5"
+      ],
+      "decision": "D-NAV-01 and final plan/contract/dispatch approval are still required before implementation.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json decisionGates D-NAV-01 status pending-user-decision requiredBeforeStage2; start-stage.mjs calls assessDecisionRefs; lib/contract/dispatch.mjs calls approvalIssues."
+      ],
+      "materiality": false,
+      "authority": "User; enforced by actual execution-contract decision gate and dispatch planApproval",
+      "disposition": "non-material",
+      "resolutionEvidence": [
+        "Fixed proposed four-destination design is concrete for user review. Pending approval is recorded in stageBinding and actual decisionGate; it is not an unresolved implementer design choice. This receipt supplies no user approval and does not resolve or mutate the gate."
+      ]
+    }
+  ]
+}

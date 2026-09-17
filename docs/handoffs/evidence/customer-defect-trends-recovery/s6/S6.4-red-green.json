@@ -1,0 +1,211 @@
+{
+  "workItemId": "S6.4",
+  "packetDigest": "244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee",
+  "stageId": "6",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+  "branch": "codex/cdt-recovery-s6",
+  "head": "981bcd1f991feda87cd4e573bba663c9bb6bfd76",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs",
+  "filesChanged": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/prevention/lifecycle.mjs",
+      "status": "new",
+      "sha256": "60a1c2079b33e2a8a600342d5fedefd580a3f1f3213f26366cd573aa90ab33d2"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/prevention/trial.mjs",
+      "status": "changed",
+      "sha256": "1a645ce1d16521aa3e6fb71d8eadadf815a1bef38dcdd100d4cfcf6ca85081d6"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/prevention/dossier.mjs",
+      "status": "changed",
+      "sha256": "10e4e6c3e9dc015ac3fad075be27913f706b4ee2963379288d77a4155b1ba775"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/prevention/assemble.mjs",
+      "status": "changed",
+      "sha256": "0ae4e86751dfb541aabde6de8de5280d2f366799e27c5a505f69ba917a0552c0"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/linked-action.mjs",
+      "status": "new",
+      "sha256": "8bc172c43b1dbe342e2dd37cae5443a668c3c26e67e7df92b00e3ec9d992532b"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/render.mjs",
+      "status": "changed",
+      "sha256": "40a8018c8b4bc92c4fa1d78a618aa72078414aac8a1c5a05a8a1109c83191b18"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-prevention.mjs",
+      "status": "changed",
+      "sha256": "51855887fd63271c600d6db85f6d3af2df447f1fa5f85256f904bc1a1c9a4a44"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/prevention/lifecycle.test.mjs",
+      "status": "new",
+      "sha256": "e8dc94625f6728e9a829033688551b1bf4bbdfbc0cb6e8846ddd8240ece25eb5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs",
+      "status": "new",
+      "sha256": "6153f495725b7335c18d829cbf5a4279ea26a5d57969f559d3725d99c814b07d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/prevention/trial.test.mjs",
+      "status": "changed",
+      "sha256": "16b4cc14623132d22363cdbe8660fbdd49da28872c923def7ee90354d9b27278"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/prevention/evaluate.test.mjs",
+      "status": "changed",
+      "sha256": "14168640084a29bb7bbb5f59596791645ad68c9a7e6c27822c63eee3b6fdaccb"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs",
+      "status": "changed",
+      "sha256": "c6a49a833fc4d279749e972f124ba33b805f1d89a82ecf4f8192b640854e6bc2"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+      "status": "changed",
+      "sha256": "00e1935bce10b0b1310a61d0fcc1eef6ea40eeeaf5d4ad3deec7b3a8489f78c5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/prevention/assemble.test.mjs",
+      "status": "changed",
+      "sha256": "0eaf6a5a8c812196caa5f99d99e86c871dd87b27f6afa6e00721ce49b81bbdb1"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/prevention/dossier.test.mjs",
+      "status": "changed",
+      "sha256": "78665d306a3f62c6ba680a0fb2c63e55d0852e8c554e9957692c5d5936fb6262"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/prevention/revise.test.mjs",
+      "status": "changed",
+      "sha256": "edf2f5de46a8a6c92026c894a19e2afb6695f4f94a9d0e96eced72b5469335df"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/prevention/write.test.mjs",
+      "status": "changed",
+      "sha256": "e89f0298def4691ed14dd7008e865f384ead5228d776c586b9445419d86d8c66"
+    }
+  ],
+  "titles": [
+    {
+      "name": "recordImplementation requires an approved digest-bound action and an implementation locator revision and leaves verification unverified",
+      "path": "skills/customer-defect-trends/scripts/test/prevention/lifecycle.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/prevention/lifecycle.mjs' imported from lifecycle.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "recordImplementation > recordImplementation requires an approved digest-bound action and an implementation locator revision and leaves verification unverified",
+        "pass": true
+      }
+    },
+    {
+      "name": "approved candidate without declared execution authority cannot start a trial",
+      "path": "skills/customer-defect-trends/scripts/test/prevention/trial.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected started:true to deeply equal started:false with reason authority-unavailable and recommendation:true"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "trial lifecycle > approved candidate without declared execution authority cannot start a trial",
+        "pass": true
+      }
+    },
+    {
+      "name": "verified action with an empty adoption denominator labels inconclusive adoption-denominator-empty",
+      "path": "skills/customer-defect-trends/scripts/test/prevention/evaluate.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "RED identity gap: the exact title was absent before authoring; existing labelEffectiveness behavior passed on first execution."
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "QNT-15 Completion and zero recurrence with insufficient exposure/immaturity cannot be labelled effective > verified action with an empty adoption denominator labels inconclusive adoption-denominator-empty",
+        "pass": true
+      }
+    },
+    {
+      "name": "cards show action state verification trial and effectiveness as separate labels",
+      "path": "skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected approved card HTML to match /data-action-state=\"approved\"/; card exposed only decision, lane, and effectiveness."
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "renderPrevention > cards show action state verification trial and effectiveness as separate labels",
+        "pass": true
+      }
+    },
+    {
+      "name": "action slot shows linked proposal state without implying approval or implementation and keeps six node order",
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected action slot HTML to match /data-action-state=\"proposed\"/; received hard-coded not approved · not implemented text."
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "investigation workspace render > action slot shows linked proposal state without implying approval or implementation and keeps six node order",
+        "pass": true
+      }
+    },
+    {
+      "name": "linkedActionFor joins by case key or mechanism finding id and reports ambiguity instead of first match",
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../../../static/investigation/linked-action.mjs' imported from linked-action.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "linkedActionFor > linkedActionFor joins by case key or mechanism finding id and reports ambiguity instead of first match",
+        "pass": true
+      }
+    },
+    {
+      "name": "QNT-14 Sole-user approval binds exact proposal/version/evidence; self-review cannot satisfy independent automatic-field qualification",
+      "path": "skills/customer-defect-trends/scripts/test/prevention/approval.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "approveAction > QNT-14 Sole-user approval binds exact proposal/version/evidence; self-review cannot satisfy independent automatic-field qualification",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+    "exit": 0,
+    "testFiles": 20,
+    "tests": 92,
+    "failed": 0,
+    "skipped": 0,
+    "stdoutExcerpt": "Test Files 20 passed (20); Tests 92 passed (92)"
+  },
+  "unresolvedClaims": []
+}

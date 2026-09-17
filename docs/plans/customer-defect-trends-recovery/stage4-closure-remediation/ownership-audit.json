@@ -1,0 +1,375 @@
+{
+  "schema": "cdt-stage4-remediation-ownership-projection/v1",
+  "sourceSha256": "25effb169fcae96e0aa699d8af2765f082676f96ba9e262761b1dea22d2bc53a",
+  "sourceArtifact": "primary output/customer-defect-trends/recovery/2026-09-15-stage4/s4/continuation-2026-09-15/ownership-audit.json",
+  "contractRevision": 12,
+  "paths": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageCellStatus.mjs",
+      "workItem": "S4.4",
+      "classification": "routine-module-split",
+      "reason": "Coverage planning/execution/pass status helpers already required by S4.4.",
+      "consumers": [
+        "skills/customer-defect-trends/scripts/lib/evidence/coverageCells.mjs",
+        "skills/customer-defect-trends/scripts/lib/evidence/coverageAnalytics.mjs"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/evidence/coverageCells.test.mjs",
+        "skills/customer-defect-trends/scripts/test/evidence/coverageAnalytics.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": "??",
+      "sha256": "eff30e5196fb14772c2db3edc7383a160788fbfa4081cce7f3731a4f38b6da0b",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coveragePass.mjs",
+      "workItem": "S4.4",
+      "classification": "routine-module-split",
+      "reason": "Moves applicable completed/pass calculation into focused helper; function cellHasApplicablePass explicitly planned.",
+      "consumers": [
+        "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": "??",
+      "sha256": "603a61e0dc016d14711f29ff196e5f95867e3f4e4495d614778aa7b479f9833f",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/laterEvidence.mjs",
+      "workItem": "S4.3",
+      "classification": "routine-module-split",
+      "reason": "Retains later planner/attempt rows and source-text release label required by historical/later separation; also used by S4.4/S4.5.",
+      "consumers": [
+        "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs",
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs",
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/evidence/laterEvidence.test.mjs",
+        "skills/customer-defect-trends/scripts/test/evidence/lookupLaterEvidence.test.mjs",
+        "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": "??",
+      "sha256": "c6fca5597d5047d73eb809fef473625d2e7b95fafa17dfe2e3099ac51a777927",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/requirementInventoryParse.mjs",
+      "workItem": "S4.4",
+      "classification": "routine-module-split",
+      "reason": "Independent requirement table extraction supporting approved requirementInventory.",
+      "consumers": [
+        "skills/customer-defect-trends/scripts/lib/evidence/requirementInventory.mjs"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/evidence/requirementInventory.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": "??",
+      "sha256": "97e6dd610162c8cb84b373d5b4c8f4e78c1e372f1f368ef37df6bea83cc54369",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs",
+      "workItem": "S4.5",
+      "classification": "approved-runtime-wiring",
+      "reason": "Binds S4.3 original execution history to actual acquisition runtime; normalizes parent-of-skill versus skill execution roots.",
+      "consumers": [
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs",
+        "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": "??",
+      "sha256": "3e170f82927ab9862357490c37d96e0f1c75b822848d53edcaf441ab4d310609",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalFamilyReceipts.mjs",
+      "workItem": "S4.5",
+      "classification": "approved-runtime-wiring",
+      "reason": "Persistence of the five planned source-family outcomes per pilot; implementation has contract deviations listed separately.",
+      "consumers": [
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": "??",
+      "sha256": "cd21790c95b81bb2b18c42a6378715700a3d99fff586ad1db9d97cd71d784eca",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/render.mjs",
+      "workItem": "S4.5",
+      "classification": "approved-ui-integration",
+      "reason": "Imports/renders the planned matrix drawer in existing investigation composition.",
+      "consumers": [
+        "skills/customer-defect-trends/static/app.js"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/applicability.spec.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": " M",
+      "sha256": "30ac401fc36bec0343d9a4e6b2bd83cd154e38563373df6477b5e65e0f0aa61e",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage4ObservedIdentity.mjs",
+      "workItem": "S4.6",
+      "classification": "routine-module-split",
+      "reason": "Projects capture identity used by Stage4 evidence/capture; expected-to-observed fallback requires correction.",
+      "consumers": [
+        "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs",
+        "tools/cdt-recovery/scripts/lib/evidence/stage4Evidence.mjs"
+      ],
+      "existingTests": [
+        "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+        "tools/cdt-recovery/test/evidence/stage4Identity.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": "??",
+      "sha256": "449ab4898363fc41e42ff86f4be9256485ccbae42dc1d8529afd4cbe6a30f3bd",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "workItem": "S4.6",
+      "classification": "approved-cli-integration",
+      "reason": "Shared parseCaptureArgv must accept Stage4 mode/output-root/identity arguments; no Stage2 behavior change.",
+      "consumers": [
+        "tools/cdt-recovery/scripts/capture.mjs"
+      ],
+      "existingTests": [
+        "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+        "tools/cdt-recovery/test/evidence/stage2Capture.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": " M",
+      "sha256": "ad34e036bc03f488613daffd1b76d12325c2b190a33d0639e4c43463c0ce8668",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/fixtures/lookup.mjs",
+      "workItem": "S4.4",
+      "classification": "approved-test-fixture-alignment",
+      "reason": "Fixture adds independently admitted behavioral requirement inventory needed by tightened classification gates.",
+      "consumers": [
+        "skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs",
+        "skills/customer-defect-trends/scripts/test/classification/assess.test.mjs",
+        "skills/customer-defect-trends/scripts/test/classification/batch.test.mjs",
+        "skills/customer-defect-trends/scripts/test/classification/digest.test.mjs",
+        "skills/customer-defect-trends/scripts/test/classification/effectiveDecision.test.mjs",
+        "skills/customer-defect-trends/scripts/test/refresh/assessmentFinalization.test.mjs",
+        "skills/customer-defect-trends/scripts/test/refresh/assessmentConflict.test.mjs",
+        "skills/customer-defect-trends/scripts/test/refresh/assessmentPersistence.test.mjs",
+        "skills/customer-defect-trends/scripts/test/refresh/fixtures/assessment.mjs"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": " M",
+      "sha256": "65b85bd73810d9b764c98aa608d78e387e0b3bf987f597e962807d3aa216ae57",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs",
+      "workItem": "S4.3",
+      "classification": "approved-test-alignment",
+      "reason": "Replaces bare equivalence flag with explicit relevant-content proof; rejects incomplete proof per approved S4.3 applicability contract.",
+      "consumers": [
+        "vitest A4.12/A4.13 discovery"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "gitStatus": " M",
+      "sha256": "87a77e8870fedefa8ba4511a72340ab47c56292a951c9e32705abdd00e5bdc41",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/test-evidence/events.test.mjs",
+      "workItem": "S4.5",
+      "classification": "approved-test-split",
+      "reason": "Failed-fetch matrix remains visible.",
+      "consumers": [
+        "vitest A4.12/A4.13 directory discovery"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/browser/test-evidence/events.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "testImports": [
+        "skills/customer-defect-trends/static/test-evidence/events.mjs",
+        "skills/customer-defect-trends/static/test-evidence/matrix.mjs"
+      ],
+      "gitStatus": "??",
+      "sha256": "05589420b3076737fa319027d265463a264bd4ed43665f97d7c68fcab22d48ae",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/test-evidence/matrix.test.mjs",
+      "workItem": "S4.5",
+      "classification": "approved-test-split",
+      "reason": "Request, empty, and closed matrix drawer rendering.",
+      "consumers": [
+        "vitest A4.12/A4.13 directory discovery"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/browser/test-evidence/matrix.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "testImports": [
+        "skills/customer-defect-trends/static/test-evidence/matrix.mjs",
+        "skills/customer-defect-trends/static/test-evidence/state.mjs"
+      ],
+      "gitStatus": "??",
+      "sha256": "067223012f3dfdfe3b4ab89f392c92e7d764ba3e1de21cf9c7978bb5b84a2749",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/laterEvidence.test.mjs",
+      "workItem": "S4.3",
+      "classification": "approved-test-split",
+      "reason": "Source-text 26.09 label retained without mtime inference.",
+      "consumers": [
+        "vitest A4.12/A4.13 directory discovery"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/evidence/laterEvidence.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "testImports": [
+        "skills/customer-defect-trends/scripts/lib/evidence/laterEvidence.mjs"
+      ],
+      "gitStatus": "??",
+      "sha256": "da703d6769d5e19ca2252d8e93126a48791408add9a00bc8c4c439eb4a7d786d",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/lookupLaterEvidence.test.mjs",
+      "workItem": "S4.3",
+      "classification": "approved-test-split",
+      "reason": "Post-cutoff planner remains later evidence and historical plan stays selected.",
+      "consumers": [
+        "vitest A4.12/A4.13 directory discovery"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/evidence/lookupLaterEvidence.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "testImports": [
+        "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs"
+      ],
+      "gitStatus": "??",
+      "sha256": "739f8386d4a5d91ce3ca97a5765ee0df01ed3f2dafa849cac40587db288da04a",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs",
+      "workItem": "S4.5",
+      "classification": "approved-test-split",
+      "reason": "Real adapter consumes v3 journal, preserves later identity and persists five family outcomes.",
+      "consumers": [
+        "vitest A4.12/A4.13 directory discovery"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "testImports": [
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs",
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalFamilyReceipts.mjs"
+      ],
+      "gitStatus": "??",
+      "sha256": "1d714371f2cfee0eabddbca1baab5c7ccae4a00924bbc3462170f0d184d3d80b",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs",
+      "workItem": "S4.5",
+      "classification": "approved-test-split",
+      "reason": "Execution root normalization avoids duplicated skill directory.",
+      "consumers": [
+        "vitest A4.12/A4.13 directory discovery"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs"
+      ],
+      "disposition": "amend-owned-paths",
+      "testImports": [
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs"
+      ],
+      "gitStatus": "??",
+      "sha256": "d2f0e94a441316c2bfabc373aeaa61be67d109b7f6975a23ba1bf7f7ec9246d7",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs",
+      "workItem": "predecessor-S3",
+      "classification": "predecessor-test-drift",
+      "reason": "HEAD navigation/state.mjs already returns caseQueue:false; three old exact-object expectations omit it. No Stage4 navigation production change.",
+      "consumers": [
+        "vitest A4.12/A4.13 discovery"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs"
+      ],
+      "disposition": "exclude-from-routine-S4-amendment; explicitly own prerequisite regression repair if retaining",
+      "gitStatus": " M",
+      "sha256": "440009ded9b94f01c2ddf901aec8f2dd3ccdd9317f1cc36e6f8ed36feddbfb38",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/manifest.json",
+      "workItem": "predecessor-S3",
+      "classification": "predecessor-fixture-drift",
+      "reason": "Old index hash does not match HEAD. New digest 0b35fde506e5886767e87bd44805e3f9b8fcbd4d1dc5a8b968c055758fc15661 matches unchanged HEAD and working-tree static/index.html.",
+      "consumers": [
+        "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs"
+      ],
+      "existingTests": [
+        "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/origin-observations.spec.mjs"
+      ],
+      "disposition": "exclude-from-routine-S4-amendment; explicitly own prerequisite regression repair if retaining",
+      "gitStatus": " M",
+      "sha256": "3ff353913ccf97dc2ce34777bf6336673679c81e0ec8c589dba9eb604b842c00",
+      "inContractOwnedChanges": false,
+      "inPacketOwnedPaths": false
+    }
+  ],
+  "status": "proposed-amendment-not-applied"
+}

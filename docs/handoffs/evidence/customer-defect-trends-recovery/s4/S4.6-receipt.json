@@ -1,0 +1,174 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "4",
+  "workItemId": "S4.6",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": [
+    "R02",
+    "R03",
+    "R04",
+    "R10",
+    "R11",
+    "R06",
+    "R15"
+  ],
+  "packetDigest": "deef2f1c3cfe03165e58b792d628cee053a1bbbbdb00355ed0c31307689985b7",
+  "planApproval": "user-message:2026-09-15-approve-stage4-plan",
+  "contractRevision": {
+    "revision": 12,
+    "sha256": "676ee7c4a89a0c83b9441bb23b166d33bc3f5de2c7b90e6127c7d670672e587c"
+  },
+  "implementationPlanSha256": "6acd9f5eb0af3c733553e512a998e3b61fd3353ac837c75ef0cd7336893fa9ee",
+  "model_source": "parent_attested_runtime",
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/applicability-capture.spec.mjs",
+      "sha256": "219206ddb9e9f1f94b4132fba7d103005d3e398dd5c89f4a3ce2ee8a5a642aec"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage4-capture-helpers.mjs",
+      "sha256": "6263b5c2a9aad273138382879732e1284b5e05dfd8d8fdb0f4cda58def6e2ff8"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/capture.mjs",
+      "sha256": "3402055a5ef8e5c09bfc8ff1b2f724e7953cfbdec530c1f51ff22d94b77e7f0d"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "sha256": "ad34e036bc03f488613daffd1b76d12325c2b190a33d0639e4c43463c0ce8668"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs",
+      "sha256": "009d678ea6a5ed7f8d3cdc2bec4820182b14fe274eacb5fa0fd7f31535c224f9"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Evidence.mjs",
+      "sha256": "8743f6e8928bbf4c901ee823f27c825c385aa85fb35a02950b6ac1953063aade"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Journeys.mjs",
+      "sha256": "d0ef53af1cea2088f9e6fe50f798a97e7a86371db58601daff02bf502572b7f7"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+      "sha256": "ab5597b55624abf298e5147ddaf61cbe16ba7540ec21cc28e6713a257c1af651"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/fixtures/stage4CaptureFixture.mjs",
+      "sha256": "8268cea589028823b75d8f1e5baee005d5e342cecbd1421bd731f5005ee785fa"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/prepare-stage4-capture.mjs",
+      "sha256": "efec756c43df9ac3d398983c4be8afff2880f001b5ac3453032292f1d5dc6f4b"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Identity.mjs",
+      "sha256": "129d890d599fd1691c17dc70a93bfc3ebd982f784c1f527912ee4454a63a88f8"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage4Identity.test.mjs",
+      "sha256": "cc4bb519e1e1fbc1136c92c958c254678f7f0c1125b5fd84e1432b847914df03"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/capture-verification.json",
+      "sha256": "84753127321c5c741b2d177a11ba59bf4dab606a86c1d7831db144c166af94e1",
+      "primarySha256": "84753127321c5c741b2d177a11ba59bf4dab606a86c1d7831db144c166af94e1"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.6-receipt.json"
+    }
+  ],
+  "functions": [
+    "runStage4Capture",
+    "validateStage4JourneyEvidence",
+    "runStage4Playwright",
+    "executeProductionCapture",
+    "prepareStage4CaptureIdentity",
+    "validateStage4CaptureIdentity",
+    "parseCaptureArgv"
+  ],
+  "redEvidence": {
+    "groups": [
+      {
+        "id": "a411",
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage4Capture.test.mjs tools/cdt-recovery/test/evidence/stage4Identity.test.mjs",
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.6-a411-red-stdout.txt",
+        "exitCode": 1
+      }
+    ],
+    "failingTitles": [
+      "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+      "Stage4 capture preserves isolated limitation and validates original negative evidence",
+      "capture identity is independently built from retained pins and rejects drift"
+    ]
+  },
+  "greenEvidence": {
+    "groups": [
+      {
+        "id": "a411",
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage4Capture.test.mjs tools/cdt-recovery/test/evidence/stage4Identity.test.mjs",
+        "exitCode": 0,
+        "passCounts": {
+          "testFiles": 2,
+          "discovered": 3,
+          "executed": 3,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0
+        },
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.6-a411-green-stdout.txt"
+      }
+    ],
+    "discoveredTitles": [
+      "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+      "Stage4 capture preserves isolated limitation and validates original negative evidence",
+      "capture identity is independently built from retained pins and rejects drift"
+    ],
+    "requiredTitles": [
+      "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+      "Stage4 capture preserves isolated limitation and validates original negative evidence",
+      "capture identity is independently built from retained pins and rejects drift"
+    ],
+    "requiredTitlesDiscovered": true,
+    "skipped": 0
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data",
+    "files": [
+      "S4.6-a411-red-stdout.txt",
+      "S4.6-a411-red-vitest.json",
+      "S4.6-a411-green-stdout.txt",
+      "S4.6-a411-green-vitest.json",
+      "capture-verification.json"
+    ],
+    "trackedProjections": [
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/capture-verification.json",
+        "sha256": "84753127321c5c741b2d177a11ba59bf4dab606a86c1d7831db144c166af94e1",
+        "primarySha256": "84753127321c5c741b2d177a11ba59bf4dab606a86c1d7831db144c166af94e1"
+      }
+    ]
+  },
+  "lineCounts": {
+    "skills/customer-defect-trends/scripts/test/browser/recovery/applicability-capture.spec.mjs": 153,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/stage4-capture-helpers.mjs": 127,
+    "tools/cdt-recovery/scripts/capture.mjs": 198,
+    "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs": 169,
+    "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs": 159,
+    "tools/cdt-recovery/scripts/lib/evidence/stage4Evidence.mjs": 182,
+    "tools/cdt-recovery/scripts/lib/evidence/stage4Journeys.mjs": 79,
+    "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs": 171,
+    "tools/cdt-recovery/test/evidence/fixtures/stage4CaptureFixture.mjs": 220,
+    "tools/cdt-recovery/scripts/prepare-stage4-capture.mjs": 39,
+    "tools/cdt-recovery/scripts/lib/evidence/stage4Identity.mjs": 179,
+    "tools/cdt-recovery/test/evidence/stage4Identity.test.mjs": 186
+  },
+  "unresolvedClaims": [
+    "Live six-pilot acquisition and E4.1 were not started by this child. Subagent completion is not stage acceptance, merge, or commit.",
+    "Isolated capture is not production-instance acceptance; real-instance-acceptance-open remains unresolved until parent live 4320 evidence.",
+    "Host could not dispatch gpt-5.6-sol-high. This receipt records model_source parent_attested_runtime and does not claim GPT-5.6 Sol runtime.",
+    "No global CURRENT.json was written by this slice.",
+    "Title-only execution joins remain candidates only.",
+    "tools/cdt-recovery/test/evidence/fixtures/stage4CaptureFixture.mjs is 220 lines (test fixture). Product modules remain <=200."
+  ]
+}

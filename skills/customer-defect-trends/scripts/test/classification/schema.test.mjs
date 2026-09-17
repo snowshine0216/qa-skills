@@ -6,7 +6,9 @@ import { RCA_CLASSES } from '../../lib/record/schema.mjs'
 import {
   ASSESSMENT_FIELDS,
   ASSESSMENT_SCHEMA_VERSION,
+  DECISION_CONTEXT_SCHEMA_VERSION,
   DECISION_STATES,
+  PERSISTED_ASSESSMENT_SCHEMA_VERSION,
   RCA_PRECEDENCE,
   TERMINAL_OUTCOMES,
   TESTING_GAP_SUBTYPES,
@@ -18,6 +20,12 @@ describe('classification schema', () => {
     expect(ASSESSMENT_SCHEMA_VERSION).not.toBe('customer-defect-trends-draft/v1')
     expect(ASSESSMENT_FIELDS).toEqual(['deliverySurface', 'capability', 'rca'])
     expect(Object.isFrozen(ASSESSMENT_FIELDS)).toBe(true)
+  })
+
+  it('keeps refresh-owned persisted context versioned separately from drafter v1', () => {
+    expect(PERSISTED_ASSESSMENT_SCHEMA_VERSION).toBe('customer-defect-trends-assessment/v2')
+    expect(DECISION_CONTEXT_SCHEMA_VERSION).toBe('customer-defect-trends-decision-context/v1')
+    expect(PERSISTED_ASSESSMENT_SCHEMA_VERSION).not.toBe(ASSESSMENT_SCHEMA_VERSION)
   })
 
   it('reuses closed RCA classes and frozen precedence', () => {

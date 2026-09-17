@@ -1,3 +1,7 @@
+import { assembleEvidenceAnalyticsInput } from '../analytics/evidenceInput.mjs'
+import { deriveAcquisitionReadiness } from '../analytics/acquisitionReadiness.mjs'
+import { buildMetricScope, validateAnalyticsInput } from '../analytics/inputContract.mjs'
+import { stampMetricDelivery } from '../analytics/compatibility.mjs'
 import { churnFeaturesFromSidecar } from '../analytics/churnMajority.mjs'
 import { computeAnalytics } from '../analytics/compute.mjs'
 import { CALCULATION_VERSION, METRIC_DEFINITION_VERSION } from '../analytics/schema.mjs'
@@ -6,7 +10,7 @@ import { contentDerivedBundleVersion } from '../analytics/releaseBundle.mjs'
 import { releaseCohortId } from '../analytics/releaseCohort.mjs'
 import { releaseCohortSidecar } from '../analytics/releaseCohortRead.mjs'
 import { digestOf } from '../delivery/digest.mjs'
-
+import { buildAnalyticsFindingsEnvelope } from '../investigation/assemble.mjs'
 const notCollectedArtifact = Object.freeze({ availability: 'not-collected', digests: [] })
 
 const definitionFingerprint = (config) => digestOf({
@@ -20,7 +24,6 @@ const artifactOrNotCollected = (value) => (
     ? value
     : notCollectedArtifact
 )
-
 const failedDiffCount = (prs) => (prs?.evidenceReceipts ?? [])
   .filter((receipt) => receipt.capture?.status === 'failed').length
 
@@ -71,12 +74,72 @@ const cohortForBundle = ({ snapshotId, release, config, sources, lineage, introd
   observationWindow: sources.input.census?.window ?? null,
 })
 
-const analyticsForBundle = ({ sources, prs, release, bundleRevision }) => computeAnalytics({
-  ...sources.input,
-  churnFeatures: churnFeaturesFromSidecar(prs),
-  cohortId: releaseCohortId(release),
-  ...(bundleRevision == null ? {} : { bundleRevision }),
-})
+const assembledOf = (sources) => (
+  sources.captures == null
+    ? null
+    : assembleEvidenceAnalyticsInput(sources.captures, sources.policy ?? sources.captures.policy ?? {})
+)
+
+const assembledFields = (assembled) => {
+  if (assembled == null) return {}
+  const input = assembled.input
+  return {
+    coverage: input.coverage,
+    coverageScopes: input.coverageScopes,
+    aggregateCoverageStatus: input.aggregateCoverageStatus,
+    matrixCells: input.matrixCells,
+    sourceFieldMap: input.sourceFieldMap,
+    populationPolicy: input.populationPolicy,
+    productScope: input.productScope,
+    surfacePolicy: input.surfacePolicy,
+    surfaceMemberships: input.surfaceMemberships,
+    window: input.window,
+    definitionVersion: input.definitionVersion,
+  }
+}
+
+const computeInputForBundle = ({ sources, prs, release, bundleRevision }) => {
+  const assembled = assembledOf(sources)
+  const input = sources.input ?? {}
+  const merged = {
+    ...input,
+    ...assembledFields(assembled),
+    census: input.census,
+    findings: input.findings,
+    execution: input.execution,
+    deliveryChurn: input.deliveryChurn ?? sources.captures?.deliveryChurn ?? {},
+    churnFeatures: churnFeaturesFromSidecar(prs),
+    snapshotId: input.snapshotId,
+    sourceDigests: { ...(input.sourceDigests ?? {}), ...(assembled?.input.sourceDigests ?? {}) },
+    cohortId: releaseCohortId(release),
+    ...(bundleRevision == null ? {} : { bundleRevision }),
+  }
+  validateAnalyticsInput(merged)
+  return { assembled, merged, scope: buildMetricScope(merged) }
+}
+
+const sourceIdsOf = (fields) => [...new Set((fields ?? []).map((row) => row.sourceId).filter(Boolean))]
+
+const readinessOf = ({ sources, assembled, metrics }) => deriveAcquisitionReadiness(
+  sources.captures?.receipts ?? sources.receipts ?? [],
+  { fields: assembled?.input.sourceFieldMap ?? [], metrics },
+).input.readiness
+
+const analyticsForBundle = ({ sources, prs, release, bundleRevision }) => {
+  const { assembled, merged, scope } = computeInputForBundle({ sources, prs, release, bundleRevision })
+  const analytics = computeAnalytics(merged)
+  const readiness = readinessOf({ sources, assembled, metrics: analytics.metrics })
+  const sourceFieldMap = assembled?.input.sourceFieldMap ?? []
+  const stamp = { readiness, scopeDigest: scope.scopeDigest, sourceIds: sourceIdsOf(sourceFieldMap) }
+  return {
+    ...analytics,
+    metrics: analytics.metrics.map((metric) => stampMetricDelivery(metric, stamp)),
+    readiness,
+    scopeDigest: scope.scopeDigest,
+    sourceFieldMap,
+    exclusions: [...(assembled?.exclusions ?? []), ...(analytics.exclusions ?? [])],
+  }
+}
 
 const versionForBundle = ({ sources, prs, lineage, introductions, config, analytics, features }) => (
   contentDerivedBundleVersion({
@@ -91,15 +154,24 @@ const versionForBundle = ({ sources, prs, lineage, introductions, config, analyt
 
 const artifactsForBundle = ({ sources, prs, analytics, features, release }) => {
   const prEvidence = prs.evidenceReceipts ?? []
+  const investigation = analytics.investigation ?? {}
   return {
     'analytics.json': analytics,
     'features.json': features,
     'prs.json': prs,
     'pr-evidence.json': prEvidence,
-    'metric-reconciliation.json': buildMetricReconciliation({ release, metrics: analytics.metrics, prEvidence }),
+    'metric-reconciliation.json': buildMetricReconciliation({
+      release, metrics: analytics.metrics, prEvidence, memberships: analytics.memberships,
+    }),
     'evidence-ledgers.json': sources.input.evidenceLedgers ?? notCollectedArtifact,
     'evidence-attempts.json': sources.input.evidenceAttempts ?? notCollectedArtifact,
-    'findings.json': artifactOrNotCollected(analytics.investigation?.findings),
+    'findings.json': buildAnalyticsFindingsEnvelope({
+      sourceObservation: investigation.sourceObservation,
+      findings: investigation.findings,
+      dossiers: investigation.dossiers,
+      hypothesisTables: analytics.hypothesisTables,
+      claims: investigation.claims,
+    }),
     'prevention.json': artifactOrNotCollected(analytics.prevention),
   }
 }

@@ -22,8 +22,12 @@ function defectKeysByParent(testDefects) {
   }, {})
 }
 
+const reportBuildOf = (row) => (
+  typeof row?.reportBuild === 'string' && row.reportBuild !== '' ? row.reportBuild : null
+)
+
 const sourceState = (source, reportBuild) => {
-  if (source == null) return 'unknown'
+  if (source == null || reportBuild == null) return 'unknown'
   if (source.release == null) return 'source-release-unknown'
   if (source.release < reportBuild) return 'earlier-release'
   if (source.release > reportBuild) return 'later-label'
@@ -36,16 +40,17 @@ const sourceByCustomerKey = (lineage) => new Map(
     .map((row) => [row.key, row.source ?? null]),
 )
 
-function customerSources(customerDefects, lineage, release) {
+function customerSources(customerDefects, lineage) {
   const sources = sourceByCustomerKey(lineage)
   return (Array.isArray(customerDefects) ? customerDefects : [])
     .filter((row) => typeof row?.key === 'string' && row.key !== '')
     .map((row) => {
-      const reportBuild = row.reportBuild ?? row.release ?? release
+      const reportBuild = reportBuildOf(row)
       const source = sources.get(row.key) ?? null
       return {
         key: row.key,
         reportBuild,
+        reportBuildState: reportBuild == null ? 'unknown' : 'known',
         source: source == null ? null : { ...source },
         state: sourceState(source, reportBuild),
       }
@@ -100,7 +105,7 @@ export function releaseCohortSidecar({
       defectKeys: grouped[feature.key] ?? [],
       outcome: outcomes[feature.key] ?? 'unresolved',
     })),
-    customerSources: customerSources(attributionCustomerDefects ?? customerDefects, lineage, release),
+    customerSources: customerSources(attributionCustomerDefects ?? customerDefects, lineage),
   }
 }
 

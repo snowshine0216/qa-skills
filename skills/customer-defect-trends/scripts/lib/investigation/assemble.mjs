@@ -3,18 +3,26 @@ import { selectEligibleContrastUnits } from '../analytics/eligibility.mjs'
 import { describeTwoByTwo, describeTwoFactor } from '../analytics/findings.mjs'
 import { fitDriverModel } from '../analytics/models.mjs'
 import { summarizeBatch } from './batch.mjs'
+import { buildFindingsEnvelope } from './findingsEnvelope.mjs'
 import { freezeRegistry, gateHypothesis } from './hypotheses.mjs'
 import { classifyDriverClaim } from './proof.mjs'
 import { buildSourceObservation } from './observations.mjs'
 
 const asOutcomeFlag = (value) => value === true || value === 'escape'
 
+const knownFactor = (value) => value === true || value === false
+const knownOutcomeFlag = (value) => (
+  value === true || value === false || value === 'escape' || value === 'no-known-escape'
+)
+
 export function eligibleContrastRows(eligibility) {
-  return (eligibility?.eligible ?? []).map((row) => ({
-    id: row.id,
-    factor: row.factor === true,
-    outcome: asOutcomeFlag(row.outcome),
-  }))
+  return (eligibility?.eligible ?? [])
+    .filter((row) => knownFactor(row.factor) && knownOutcomeFlag(row.outcome))
+    .map((row) => ({
+      id: row.id,
+      factor: row.factor === true,
+      outcome: asOutcomeFlag(row.outcome),
+    }))
 }
 
 export function resolveContrastInput(input, timing = {}) {
@@ -67,16 +75,71 @@ function hypothesesOf(spec) {
   return frozen
 }
 
-function claimsOf(input, findings) {
+const identityOf = (row) => ({
+  caseKey: row.caseKey ?? row.ledger?.caseKey ?? null,
+  familyId: row.familyId ?? row.finding?.familyId ?? null,
+})
+
+export function claimsOf(input, findings) {
   const ledgers = input.investigation?.ledgers
   if (!Array.isArray(ledgers)) return null
-  return ledgers.map((row) => classifyDriverClaim({
-    finding: row.finding ?? findings.twoByTwo,
-    ledger: row.ledger ?? row,
-    linkedChanges: row.linkedChanges,
-    cdaReuse: row.cdaReuse,
-    applicabilityEvidence: row.applicabilityEvidence,
+  return ledgers.map((row) => ({
+    ...classifyDriverClaim({
+      finding: row.finding ?? findings.twoByTwo,
+      ledger: row.ledger ?? row,
+      linkedChanges: row.linkedChanges,
+      cdaReuse: row.cdaReuse,
+      applicabilityEvidence: row.applicabilityEvidence,
+    }),
+    ...identityOf(row),
   }))
+}
+
+function dossierFor(claim, dossiers) {
+  if (claim.familyId == null) return null
+  const matches = dossiers.filter((row) => row?.familyId === claim.familyId)
+  if (matches.length > 1) throw new Error(`mechanism-dossier-ambiguous:${claim.familyId}`)
+  return matches[0] ?? null
+}
+
+function mechanismsWithDossiers(claims, dossiers) {
+  return (claims ?? []).map((claim) => {
+    const identity = claim.caseKey ?? claim.familyId
+    if (identity == null) throw new Error('mechanism-identity-required')
+    return { ...claim, dossier: dossierFor(claim, dossiers) }
+  })
+}
+
+const mechanismFindingId = (row) => `${row.claimKind}:${row.caseKey ?? row.familyId}`
+
+export function caseMechanismsOf({ claims, dossiers } = {}) {
+  return mechanismsWithDossiers(
+    Array.isArray(claims) ? claims : [],
+    Array.isArray(dossiers) ? dossiers : [],
+  ).map((row) => ({ ...row, findingId: mechanismFindingId(row) }))
+}
+
+export function buildAnalyticsFindingsEnvelope({
+  sourceObservation,
+  findings,
+  hypothesisTables,
+  claims,
+  dossiers,
+} = {}) {
+  const classifiedMechanisms = caseMechanismsOf({ claims, dossiers })
+  const envelope = buildFindingsEnvelope({
+    sourceObservation,
+    findings,
+    hypothesisTables,
+    classifiedMechanisms,
+  })
+  return {
+    ...envelope,
+    caseMechanisms: envelope.caseMechanisms.map((row) => ({
+      ...row,
+      findingId: mechanismFindingId(row),
+    })),
+  }
 }
 
 function batchOf(input) {

@@ -191,6 +191,24 @@ describe('QNT-16 Adoption denominator includes every eligible subsequent artifac
 })
 
 describe('QNT-15 Completion and zero recurrence with insufficient exposure/immaturity cannot be labelled effective', () => {
+  it('verified action with an empty adoption denominator labels inconclusive adoption-denominator-empty', () => {
+    const result = labelEffectiveness({
+      verification: { status: 'verified' },
+      adoption: {
+        eligibleIds: [],
+        adoptedIds: [],
+        denominator: { ids: [], count: 0 },
+      },
+      recurrence: { status: 'computed', value: 1 },
+    })
+
+    expect(result).toEqual({
+      label: 'inconclusive',
+      reason: 'adoption-denominator-empty',
+    })
+    expect(result.label).not.toBe('observed-association')
+  })
+
   it('QNT-15 missing exposure and immature observation stay inconclusive, never effective or prevented', () => {
     const frozen = freezeEvaluation(evaluationSpec())
     const occurrences = freeze([])

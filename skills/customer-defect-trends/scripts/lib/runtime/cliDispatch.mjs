@@ -16,21 +16,21 @@ import { resolvePublishedRoot } from '../refresh/resolve.mjs'
 import { resolveTrendsOutputRoot } from './outputRoot.mjs'
 import { dispatchIngestCohort } from './ingestCohort.mjs'
 import { dispatchAcceptIntroduction, dispatchTagIntroductions } from './introductions.mjs'
+import { dispatchAcquireCaseEvidence } from './acquireCaseEvidence.mjs'
+import { dispatchReleaseBundleRollback } from '../refresh/releaseBundleRollback.mjs'
+import { runMigrateRelease } from './migrateRelease.mjs'
 import { loadAnalyticsInput } from '../analytics/cqtCohortRead.mjs'
 import { loadFixtureAdapter } from '../source/fixture.mjs'
 import { loadSourceConfig } from '../source/jql.mjs'
 import { createLiveAdapter } from '../source/search.mjs'
-
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const SOURCE_CONFIG = join(SKILL_DIR, 'config', 'jira-source.json')
 const resolvePath = (value) => (value && !isAbsolute(value) ? resolve(value) : value)
-
 function refreshStdout(result) {
   const label = result.refreshStatus === 'published' ? 'published snapshot' : `${result.refreshStatus} snapshot`
   const suffix = result.fullRefreshComplete ? 'full refresh complete' : 'assessment pending; full refresh incomplete'
   return `${label} ${result.snapshotId} (${result.written} records); ${suffix}\n`
 }
-
 async function dispatchRefresh(args, io) {
   const fixturePath = resolvePath(args.jiraFixture)
   const analyticsPath = resolvePath(args.analyticsInput)
@@ -45,7 +45,6 @@ async function dispatchRefresh(args, io) {
   io.stdout(refreshStdout(result))
   return result.fullRefreshComplete || result.refreshStatus === 'published' ? 0 : 1
 }
-
 async function dispatchProject(args, io) {
   const outputRoot = resolveTrendsOutputRoot({ outputDir: args.outputDir })
   const { publishedRoot, current } = await resolvePublishedRoot(outputRoot)
@@ -67,18 +66,15 @@ async function dispatchProject(args, io) {
   io.stdout(`wrote ${result.path} (${result.projection.strip.population} records)\n`)
   return 0
 }
-
 async function dispatchServe(argv, io, runtime) {
   const result = await runTrendsServe({ args: argv, runtime })
   io.stdout(result.stdout)
   return result.exitCode
 }
-
 const overlayJiraFor = (args) => {
   const fixturePath = resolvePath(args.jiraFixture)
   return fixturePath ? { adapter: loadFixtureAdapter(fixturePath), jiraConfig: {} } : { adapter: createLiveAdapter(), jiraConfig: getJiraConfig() }
 }
-
 async function dispatchDraftOverlays(args, io) {
   const outputRoot = resolveTrendsOutputRoot({ outputDir: args.outputDir })
   if (args.resume) {
@@ -102,7 +98,6 @@ async function dispatchDraftOverlays(args, io) {
   io.stdout(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
   return 0
 }
-
 async function dispatchAcceptOverlay(args, io) {
   if (!args.key || args.overlay == null) {
     io.stderr('accept-overlay requires --key and --overlay\n')
@@ -120,13 +115,21 @@ async function dispatchAcceptOverlay(args, io) {
   io.stdout(`accepted overlay for ${record.key}\n`)
   return 0
 }
-
 async function dispatchExportTestPlanning(args, io) {
   const path = await writeTestPlanningExport(resolveTrendsOutputRoot({ outputDir: args.outputDir }))
   io.stdout(`wrote ${path}\n`)
   return 0
 }
-
+async function dispatchMigrateRelease(args, io) {
+  const result = await runMigrateRelease({
+    outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
+    release: args.release,
+    publish: args.publish === true,
+  })
+  const { artifacts: ignored, ...candidate } = result.candidate ?? {}
+  io.stdout(`${JSON.stringify({ ...result, candidate: result.candidate ? candidate : null })}\n`)
+  return 0
+}
 async function dispatchShadowMigrate(args, io) {
   if (!args.baselineDir) {
     io.stderr('shadow-migrate requires --baseline-dir\n')
@@ -139,45 +142,25 @@ async function dispatchShadowMigrate(args, io) {
   io.stdout(`wrote ${result.reportPath}\n`)
   return 0
 }
-
-async function dispatchCutover(args, io) {
-  if (!args.from || !args.to) {
-    io.stderr('cutover requires --from and --to\n')
+async function dispatchSnapshot(args, io, { needFrom }) {
+  if ((needFrom && !args.from) || !args.to) {
+    io.stderr(needFrom ? 'cutover requires --from and --to\n' : 'rollback requires --to\n')
     return 2
   }
   try {
-    const result = await cutover({
-      outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
-      fromSnapshotId: args.from,
-      toSnapshotId: args.to,
-      authorization: null,
-    })
-    io.stdout(`pointed CURRENT at ${result.current.snapshotId}\n`)
+    const outputRoot = resolveTrendsOutputRoot({ outputDir: args.outputDir })
+    const result = needFrom
+      ? await cutover({ outputRoot, fromSnapshotId: args.from, toSnapshotId: args.to, authorization: null })
+      : await rollback({ outputRoot, toSnapshotId: args.to })
+    io.stdout(needFrom
+      ? `pointed CURRENT at ${result.current.snapshotId}\n`
+      : `rolled back CURRENT to ${result.current.snapshotId}\n`)
     return 0
   } catch (error) {
     io.stderr(`${error.message}\n`)
     return 1
   }
 }
-
-async function dispatchRollback(args, io) {
-  if (!args.to) {
-    io.stderr('rollback requires --to\n')
-    return 2
-  }
-  try {
-    const result = await rollback({
-      outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
-      toSnapshotId: args.to,
-    })
-    io.stdout(`rolled back CURRENT to ${result.current.snapshotId}\n`)
-    return 0
-  } catch (error) {
-    io.stderr(`${error.message}\n`)
-    return 1
-  }
-}
-
 const VERBS = {
   refresh: (args, io) => dispatchRefresh(args, io),
   project: (args, io) => dispatchProject(args, io),
@@ -188,9 +171,12 @@ const VERBS = {
   'tag-introductions': (args, io) => dispatchTagIntroductions(args, io),
   'accept-introduction': (args, io) => dispatchAcceptIntroduction(args, io),
   'export-test-planning': (args, io) => dispatchExportTestPlanning(args, io),
+  'migrate-release': (args, io) => dispatchMigrateRelease(args, io),
   'shadow-migrate': (args, io) => dispatchShadowMigrate(args, io),
-  cutover: (args, io) => dispatchCutover(args, io),
-  rollback: (args, io) => dispatchRollback(args, io),
+  cutover: (args, io) => dispatchSnapshot(args, io, { needFrom: true }),
+  rollback: (args, io) => dispatchSnapshot(args, io, { needFrom: false }),
+  'release-bundle-rollback': (args, io) => dispatchReleaseBundleRollback(args, io),
+  'acquire-case-evidence': (args, io, argv, runtime) => dispatchAcquireCaseEvidence(args, io, argv, runtime),
 }
 export async function dispatchCli(args, io, argv, runtime) {
   const run = VERBS[args.verb]

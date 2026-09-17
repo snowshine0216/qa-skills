@@ -1,0 +1,232 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "2",
+  "workItemId": "S2.3",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": ["R07", "R08", "R09"],
+  "packetDigest": "ed19dce73b9b851ca21136369689a9b94910f52ae9313624dd160c793c2f0318",
+  "planApproval": "user-message:2026-09-14-implement-stage2-plan",
+  "navigationDecision": {
+    "id": "D-NAV-01",
+    "status": "approved",
+    "destinations": ["Statistics", "Customer origins", "Released changes", "Investigation"],
+    "default": "Statistics"
+  },
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/static/navigation/state.mjs",
+      "sha256": "1169486828e284c27ce1558d48f2b1beb15b796552b6f71c903952f5ec66fe49"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/navigation/render.mjs",
+      "sha256": "d5b3e54093e1bd01e42cca0b1d9733fbcd657a26cbf902df76b9398072fd3b9c"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/navigation/events.mjs",
+      "sha256": "d902a8902511f9cd62f32627d42b022b5db05a48dd883c8930589dbde2f750f9"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/render.mjs",
+      "sha256": "5f41e389e2f517d001cd78e0ecf4110efd22782b7b39b62ac3c47e76b844bcab"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/matrix.mjs",
+      "sha256": "e9a0fe6c7738b1e28528a547d756d550cd0264d3dd6a2d5349923e67df79adeb"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/events.mjs",
+      "sha256": "7864389f90eaa3e961d164fb2b81e0abe72ca0a361e8c53e3ab9929c8e8794d5"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/focus.mjs",
+      "sha256": "ec4c5b60b71cecb75ede157106d1a1e7da7fb8e934793cf9147872deee6b3573"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/origins.css",
+      "sha256": "58e49b57857090f5ea73678f235cbd9cacf1b4c32f03ea5af3a7f5eadd14a6ab"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/app.js",
+      "sha256": "8b51bc8ddeb4c7f722e090f642535a4a6b9c011931da80bd6789c0f81937d89b"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/state.mjs",
+      "sha256": "c58a1ab93697c13d9f77d6b83575aa997716711b5b36332e7864f88846f0ca22"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/manager-events.mjs",
+      "sha256": "8013f6f9b5d469b2557254c25660c6056e62b0e6eb3b124d3754fcb3068f8056"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/api.js",
+      "sha256": "2191310d7fed63b020f05c48f0562de8af2159208a0bf2efc5910199565cea82"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-shell.mjs",
+      "sha256": "e9b70e01d33f0049be08a0d4e2e19efb5d7c09c446b0742fcc9e942e18a4caca"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/index.html",
+      "sha256": "2454db47800ec37ec9fd80ddd584a0135f5f08a96bfe454ae7b657a3859e745f"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/responsive.css",
+      "sha256": "d37769dfeaeeb5e41d9e9a72047c2c0834a47c9e08020b8f7955209db9bdfbfa"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs",
+      "sha256": "fcbaa346a60860f89c857c5b005c98562d055a6edae966f6a6598d7d499fe34a"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+      "sha256": "ea701a65eb534686b067be8dde59b565fa6faf2c4e66e95c663e83b5a7aa4c05"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/origins.mjs",
+      "sha256": "385052bf76361140822983a0c0dd0862ea7e188ad232790d9136fbdb2ce65cf3"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+      "sha256": "bcdfbdff745a205b83651a1cb54bed684141ff93b643702c2ff97ffbc2fb17a5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/origins/focus.test.mjs",
+      "sha256": "c07632d7fecd3be2c93ca92a6f1085fd84bc7a973af9ef3c50227c2fd239879a"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs",
+      "sha256": "d2b1b0333ba13e9ab318f33be9366a4879049eaa54d35802512592ec1e62d902"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/release-data.spec.mjs",
+      "sha256": "794da21ad95dbd9a05f57b576d420e18b9c3949baf4e654c008b4a0bb24ca561"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/manifest.json",
+      "sha256": "cf1183827738af90565ba45d7659b7b06808597bab52b3d2e366c3fcbda9ab05"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.3-receipt.json"
+    }
+  ],
+  "functions": [
+    "parseViewLocation",
+    "serializeViewLocation",
+    "transitionView",
+    "renderNavigation",
+    "attachNavigationEvents",
+    "renderOrigins",
+    "renderOriginMatrix",
+    "attachOriginEvents",
+    "paint",
+    "originDrawerCloseFocusTarget",
+    "restoreOriginDrawerFocus",
+    "initialState",
+    "loadOrigins",
+    "loadOriginMembers",
+    "renderShell",
+    "seedOriginFixture",
+    "loadPinnedCasePreview"
+  ],
+  "redEvidence": {
+    "commands": [
+      "npx vitest run skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs",
+      "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/origins npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs --grep-invert \"source-only observation is visible\""
+    ],
+    "failingTitles": [
+      "URL round trip",
+      "Statistics survives navigation@recovery-desktop",
+      "earlier bucket to matrix to ticket@recovery-mobile",
+      "independent release controls@recovery-mobile",
+      "mobile and keyboard@recovery-desktop",
+      "mobile and keyboard@recovery-mobile"
+    ],
+    "excerpts": [
+      {
+        "kind": "setup-missing-export",
+        "title": "URL round trip",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../../../static/navigation/state.mjs' imported from .../scripts/test/browser/navigation/state.test.mjs"
+      },
+      {
+        "kind": "behavioral",
+        "title": "Statistics survives navigation",
+        "excerpt": "Error: expect(locator).toHaveAttribute(expected) failed\nLocator: getByRole('tab', { name: 'Statistics' })\nelement(s) not found"
+      },
+      {
+        "kind": "behavioral",
+        "title": "Statistics survives navigation",
+        "excerpt": "strict mode violation: locator('[data-report-build=\"25.12\"]') resolved to 8 elements (report-build chips and matrix cells shared the same attribute)"
+      },
+      {
+        "kind": "behavioral",
+        "title": "Statistics survives navigation",
+        "excerpt": "Error: expect(locator).toHaveAttribute(expected) failed\nLocator: locator('[data-feature-release=\"25.11\"]')\nelement(s) not found until manager projection stamped featureRelease 25.12"
+      },
+      {
+        "kind": "behavioral",
+        "title": "mobile and keyboard@recovery-desktop",
+        "excerpt": "Error: expect(locator).toBeFocused() failed\nLocator: locator('[data-origin-bucket=\"earlier-release\"]')\nExpected: focused\nReceived: inactive\ncloseOriginDrawer emptied returnFocus before restore"
+      },
+      {
+        "kind": "behavioral",
+        "title": "earlier bucket to matrix to ticket@recovery-mobile",
+        "excerpt": "locator('[data-origin-cell][data-source-release=\"25.08\"][data-report-build=\"25.12\"]').click()\n<aside role=\"dialog\" data-origin-drawer data-open=\"true\"> intercepts pointer events"
+      },
+      {
+        "kind": "behavioral",
+        "title": "mobile and keyboard@recovery-mobile",
+        "excerpt": "Error: expect(locator).toBeVisible() failed\nLocator: locator('[data-origin-drawer][data-open=\"true\"]')\nEnter on earlier-release before report-build load finished; paint replaced the focused bucket"
+      }
+    ]
+  },
+  "greenEvidence": {
+    "commands": [
+      "npx vitest run skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs",
+      "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/origins npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs --grep-invert \"source-only observation is visible\""
+    ],
+    "passCounts": {
+      "unit": {
+        "testFiles": 1,
+        "discovered": 4,
+        "executed": 4,
+        "passed": 4,
+        "failed": 0
+      },
+      "playwright": {
+        "testFiles": 1,
+        "projects": ["recovery-desktop", "recovery-mobile"],
+        "discovered": 10,
+        "executed": 10,
+        "passed": 10,
+        "failed": 0
+      }
+    },
+    "discoveredTitles": [
+      "URL round trip",
+      "sourceRelease and origin are exclusive and feature release is independent",
+      "invalid selection never requests origins or cases",
+      "boot replaces, user actions push, popstate does not push",
+      "Statistics survives navigation@recovery-desktop",
+      "earlier bucket to matrix to ticket@recovery-desktop",
+      "independent release controls@recovery-desktop",
+      "URL round trip@recovery-desktop",
+      "mobile and keyboard@recovery-desktop",
+      "Statistics survives navigation@recovery-mobile",
+      "earlier bucket to matrix to ticket@recovery-mobile",
+      "independent release controls@recovery-mobile",
+      "URL round trip@recovery-mobile",
+      "mobile and keyboard@recovery-mobile"
+    ]
+  },
+  "unresolvedClaims": [
+    "Unit titles 2–4 passed on the first execution after navigation/state.mjs existed because parse/serialize/exclusivity/history were implemented together with URL round trip; the suite-level RED was the missing module.",
+    "Playwright title 1 HTTP success routes are production /api/manager, /api/origins, and /api/origins/members via startPersistedServer({ seedOrigins: true }); browser mocks never fulfill those routes.",
+    "67/9/58/10 (population/knownOrigin/unknownOrigin/reviewed) is the synthetic fixture illustration, not a live invariant.",
+    "scripts/test/browser/recovery/fixtures/manifest.json index.html sha256 was updated to 2454db47800ec37ec9fd80ddd584a0135f5f08a96bfe454ae7b657a3859e745f so verifiedManifest accepts the origins.css link; default startPersistedServer() without seedOrigins remains the Stage 0/1 path.",
+    "Existing chromium [data-metrics]/[data-feature-details] assertions now open Released changes first; findings/prevention assertions open Customer origins. release-switch-race.spec.mjs was not edited.",
+    "source-only observation is visible is not in origins.spec.mjs; S2.4 owns that sixth title.",
+    "A2.1 later-paint Close focus: paint() restores [data-origin-drawer-close] when the origin drawer is open and the previous active element is gone (body / disconnected / outside the new drawer); it does not steal a still-connected control inside the open drawer. mobile and keyboard keeps 6 titles × 2 projects by asserting Close stays focused after an independent Feature release chip click. Stage 2 is not complete.",
+    "Stage 2 is not complete. S2.4 and S2.5 were not started. This receipt is not stage acceptance, merge, or CURRENT.json authority."
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "cdt-recovery-browser-fixture/v1",
+  "sources": [
+    {
+      "path": "skills/customer-defect-trends/scripts/test/source/fixtures/population.json",
+      "sha256": "f091117de9f73144ad9da58e9c494bff3751e083384ff6688165c24c80e4c100"
+    }
+  ],
+  "derivatives": [
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/release-artifacts.json",
+      "sha256": "cbe24c448b7c3e54737b01793f59b2c0c3de02d6bc92943668b916fef5653662"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/index.html",
+      "sha256": "0b35fde506e5886767e87bd44805e3f9b8fcbd4d1dc5a8b968c055758fc15661"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/recovery-reference/index.html",
+      "sha256": "fc2e1430cd2f8a65b073a3dbe4b64672581f94eaedcfd42a2376bed682e1aba2"
+    }
+  ],
+  "release": {
+    "id": "25.12",
+    "bundleVersion": "stage0-fixture-v1",
+    "snapshotIdRequired": true,
+    "reviewRevision": 0
+  },
+  "journeys": ["S0-PERSISTED-SOURCE", "S0-REFERENCE-PARITY"],
+  "assertions": {
+    "population": 8,
+    "availability": "full-inventory",
+    "referenceCases": ["BCIN-6936", "BCIN-6968", "BCDA-9507"],
+    "referenceEvidenceNodes": 6,
+    "writesAllowedOnlyBelowInjectedOutputRoot": true,
+    "managerProjectionSource": "persisted-reader"
+  }
+}

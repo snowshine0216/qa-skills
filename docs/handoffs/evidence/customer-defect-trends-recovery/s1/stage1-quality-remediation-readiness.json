@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "implementation-plan-readiness/v1",
+  "checkedAt": "2026-09-13T23:23:10Z",
+  "command": "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-work-items.json --root /Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+  "root": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+  "plan": {
+    "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-plan.md",
+    "sha256": "7fd9c72e8405dfd493bca255ae2ea7b71051c62735ee0653fb5d50139b66d746"
+  },
+  "workItems": {
+    "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-work-items.json",
+    "sha256": "59dc8c4b0f9e72f3090e8ca43a9838e0dd4d2c0eec787324d9a26ca9a9c2da12"
+  },
+  "planningInputs": [
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-test-title-census.json",
+      "sha256": "b11e308351b65499e02db88ba56a54f004a385c828592bd41d1de88f756cd8ae"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-pr-candidate-policy.json",
+      "sha256": "e2a2b700494d66c5b2d806db0ed07024d0c811e298b8db875e21800bcf7b8357"
+    }
+  ],
+  "result": {
+    "ready": true,
+    "semanticReviewRequired": true,
+    "issues": [],
+    "reviewItems": []
+  },
+  "implementationAuthorized": false,
+  "note": "Structural readiness is not semantic approval or user authorization. Independent reviews of this completion bind the plan/index hashes above and report no open-material finding."
+}

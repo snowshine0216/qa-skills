@@ -1,0 +1,126 @@
+{
+  "workItemId": "S5.1",
+  "packetDigest": "8ce96954f38b4efeb89959707d2f9cb58ce0a9294204b06ba63eead670f0fb7d",
+  "stageId": "5",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+  "branch": "codex/cdt-recovery-s5",
+  "head": "b7edd0db2435bdb69081882e24219f6774d3f513",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+  "filesChanged": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/inputContract.mjs",
+      "status": "new",
+      "sha256": "2861165505bb58cc2da8a6ae9efaaa666d6324b6502d6d39ad38d6a5a0a645a9"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/evidenceInput.mjs",
+      "status": "new",
+      "sha256": "8f8305266b47d150964c37156bc1c978a95fb772a27a9ef49cbf3db86f18406b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/acquisitionReadiness.mjs",
+      "status": "new",
+      "sha256": "2901a3f2043832fdd8a6ecf236b888f4393cdca9c0044f0ab3c2d99ccd4d4e3c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+      "status": "changed",
+      "sha256": "3b9def6e2ebff74b65942c5f7336c803a6c9b6585e3f6fb2605d48cdd3328cfd"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs",
+      "status": "new",
+      "sha256": "8d3d93f76eecc6d39c579dad8cf0ecc2719a371f2dbad158ce19bdf1ece3de5e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs",
+      "status": "new",
+      "sha256": "2becfaa8facbf463fa2a3686303743c9675fd8678b8f24f8290859b95c934f7f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs",
+      "status": "new",
+      "sha256": "37292871f6bdb48a58da0d8a0e6238c6eb527efe6ab104873218eaaa0982ad0f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+      "status": "changed",
+      "sha256": "31ca0227af64e649fe7ba63764227f64dcc1567248806860376d2283b64cb01c"
+    }
+  ],
+  "titles": [
+    {
+      "name": "mixed product window and duplicate identities cannot certify metric scope",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/analytics/inputContract.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills/skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "analytics input contract > mixed product window and duplicate identities cannot certify metric scope",
+        "pass": true
+      }
+    },
+    {
+      "name": "retained evidence maps to calculator fields without inventing an independent census",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/analytics/evidenceInput.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills/skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "evidence analytics input > retained evidence maps to calculator fields without inventing an independent census",
+        "pass": true
+      }
+    },
+    {
+      "name": "metric readiness preserves limiting source attempts and original receipt digests",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/analytics/acquisitionReadiness.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills/skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "acquisition readiness > metric readiness preserves limiting source attempts and original receipt digests",
+        "pass": true
+      }
+    },
+    {
+      "name": "instrumentation and exposure receipts preserve canonical v1 history",
+      "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "FAIL  skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs > canonical acquisition receipts > instrumentation and exposure receipts preserve canonical v1 history\nError: invalid kind or status"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "canonical acquisition receipts > instrumentation and exposure receipts preserve canonical v1 history",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+    "exit": 0,
+    "testFiles": 4,
+    "tests": 7,
+    "failed": 0,
+    "skipped": 0,
+    "allFourTitlesPass": true,
+    "stdoutExcerpt": "Test Files  4 passed (4)\n      Tests  7 passed (7)"
+  },
+  "unresolvedClaims": []
+}

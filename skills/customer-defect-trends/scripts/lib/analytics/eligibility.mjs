@@ -27,19 +27,37 @@ const exclusionReason = (measure) => (
 
 const bucketExclusions = (rows, reason) => rows.map((row) => ({ id: row.id, reason }))
 
-function decideMature(unit, { allowed, measuresById }) {
+const knownBoolean = (value) => value === true || value === false
+
+const knownOutcome = (value) => (
+  value === true || value === false || value === 'escape' || value === 'no-known-escape'
+)
+
+function scopeMatches(unit, scope) {
+  if (scope == null) return true
+  if (scope.surface != null && unit.surface != null && unit.surface !== scope.surface) return false
+  if (scope.artifact != null && unit.artifact != null && unit.artifact !== scope.artifact) return false
+  if (scope.product != null && unit.product != null && unit.product !== scope.product) return false
+  return true
+}
+
+function decideMature(unit, { allowed, measuresById, scope }) {
   const measure = measureFor(unit, measuresById)
-  if (allowed.has(unit.id)) {
-    return {
-      eligible: true,
-      entry: {
-        id: unit.id,
-        factor: measure.factor ?? unit.factor,
-        outcome: unit.outcome,
-      },
-    }
+  if (!allowed.has(unit.id)) {
+    return { eligible: false, entry: { id: unit.id, reason: exclusionReason(measure) } }
   }
-  return { eligible: false, entry: { id: unit.id, reason: exclusionReason(measure) } }
+  const factor = measure.factor ?? unit.factor
+  if (!knownBoolean(factor)) return { eligible: false, entry: { id: unit.id, reason: 'unknown-factor' } }
+  if (!knownOutcome(unit.outcome)) return { eligible: false, entry: { id: unit.id, reason: 'unknown-outcome' } }
+  if (!scopeMatches(unit, scope)) return { eligible: false, entry: { id: unit.id, reason: 'incompatible-scope' } }
+  return {
+    eligible: true,
+    entry: {
+      id: unit.id,
+      factor,
+      outcome: unit.outcome,
+    },
+  }
 }
 
 function contrastResult(eligible, excluded, matureCount) {
@@ -62,6 +80,7 @@ export function selectEligibleContrastUnits({
   cutoffAt,
   proofCoverage,
   overlapStatus,
+  scope,
 } = {}) {
   if ((proofCoverage ?? SELECTED_ONLY) === SELECTED_ONLY) return selectedOnlyResult()
   if (overlapStatus === 'unknown') return { status: 'not-evaluable', reason: 'unknown-overlap', eligible: [], excluded: [] }
@@ -75,7 +94,7 @@ export function selectEligibleContrastUnits({
   })
   const allowed = predictorIdSet(measures, cutoffAt)
   const measuresById = new Map(measures.map((row) => [row.id, row]))
-  const decided = mature.map((unit) => decideMature(unit, { allowed, measuresById }))
+  const decided = mature.map((unit) => decideMature(unit, { allowed, measuresById, scope }))
   const eligible = decided.filter((row) => row.eligible).map((row) => row.entry)
   const excluded = [
     ...bucketExclusions(immature, 'immature'),

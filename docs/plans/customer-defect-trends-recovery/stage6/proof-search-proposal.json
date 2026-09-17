@@ -1,0 +1,198 @@
+{
+  "schemaVersion": "cdt-stage6-proof-search-proposal/v1",
+  "status": "proposed-awaiting-user-approval",
+  "decisionId": "D6-PROOF",
+  "stageId": "6",
+  "purpose": "Bounded, read-only, first-pass case-proof search over retained hash-verified Stage 3/4/5 bytes for the six pilot cases. Determines per case whether artifact identity, reproduction and discriminating-experiment evidence exist for a CDA proof, and records typed dispositions for the three mandatory Stage 6 attempts. Never a population denominator; never proof by itself.",
+  "caseKeys": [
+    "BCIN-6936",
+    "BCIN-6968",
+    "BCDA-9507",
+    "BCDA-8065",
+    "BCFR-4871",
+    "BCED-4942"
+  ],
+  "mandatoryAttempts": [
+    "hypothesis eligibility",
+    "case proof search",
+    "action evidence"
+  ],
+  "allowedRoots": [
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3/data/acquisition/",
+      "contains": "Stage 3 acquisition ledgers (six cases), receipts.json, budget and summary",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/",
+      "contains": "Stage 3 captured source bodies referenced by receipt digests",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/acquisition/family-receipts/",
+      "contains": "Stage 4 per-case family receipts (confluence-page, execution-source, planner-plan, portal-plan, xmind-attachment)",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/acquisition/family-receipts-r13/",
+      "contains": "Stage 4 r13 re-acquisition receipts",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/2026-09-15-stage4-historical/",
+      "contains": "Stage 4 historical test evidence bodies",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/registry/",
+      "contains": "Stage 5 registry source index and attempt log",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/fulfillment/",
+      "contains": "Stage 5 fulfillment sources (hash-named bodies), members, comparisons, limitations",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/assessments/",
+      "files": [
+        "BCIN-6936.json",
+        "BCIN-6968.json",
+        "BCDA-9507.json",
+        "BCDA-8065.json",
+        "BCFR-4871.json",
+        "BCED-4942.json"
+      ],
+      "contains": "Published snapshot assessments for the six pilot cases only (exact file list; other issues excluded)",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/evidence/",
+      "files": [
+        "BCIN-6936.json",
+        "BCIN-6968.json",
+        "BCDA-9507.json",
+        "BCDA-8065.json",
+        "BCFR-4871.json",
+        "BCED-4942.json"
+      ],
+      "contains": "Published snapshot evidence for the six pilot cases only (exact file list; other issues excluded)",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/records/",
+      "files": [
+        "BCIN-6936.json",
+        "BCIN-6968.json",
+        "BCDA-9507.json",
+        "BCDA-8065.json",
+        "BCFR-4871.json",
+        "BCED-4942.json"
+      ],
+      "contains": "Published snapshot records for the six pilot cases only (exact file list; other issues excluded)",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/timing/",
+      "files": [
+        "BCIN-6936.json",
+        "BCIN-6968.json",
+        "BCDA-9507.json",
+        "BCDA-8065.json",
+        "BCFR-4871.json",
+        "BCED-4942.json"
+      ],
+      "contains": "Published snapshot timing for the six pilot cases only (exact file list; other issues excluded)",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/cohorts/25.12/introductions/",
+      "files": [
+        "BCIN-6936.json",
+        "BCIN-6968.json",
+        "BCDA-9507.json",
+        "BCDA-8065.json",
+        "BCFR-4871.json",
+        "BCED-4942.json"
+      ],
+      "contains": "Published 25.12 introduction cohort rows for the six pilot cases",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/analytics/",
+      "files": [
+        "families.json",
+        "metrics.json"
+      ],
+      "contains": "Published family and metric analytics (metrics.json.s2.bak excluded)",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/delivery/",
+      "files": [
+        "census.json"
+      ],
+      "contains": "Published delivery census",
+      "access": "node:fs readFile only"
+    },
+    {
+      "root": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/",
+      "files": [
+        "population.json"
+      ],
+      "contains": "Published population pin",
+      "access": "node:fs readFile only"
+    }
+  ],
+  "fileCountAtProposal": {
+    "directoryRoots": 318,
+    "pinnedSnapshotFiles": 34,
+    "total": 352,
+    "countedOn": "2026-09-16",
+    "note": "Directory roots: stage3 acquisition 10, stage3 run bodies 44, stage4 family receipts 30 + 31, stage4 historical 1, stage5 registry 5, stage5 fulfillment 197. Any root listing more than its counted files at run time is recorded as drift and the run stops with exit 3."
+  },
+  "allowlistRule": "A root with a files[] list admits exactly those file names; a root without files[] admits every regular file directly or recursively below it. Symlinks are not followed. Anything else is outside the allowlist and exits 2 before I/O.",
+  "hashPolicy": "Every file is SHA-256 hashed before use; digests are recorded in proof-search/receipts.json; a file whose digest differs from a retained receipt digest is recorded as drift and excluded from proof, never silently used.",
+  "remoteReads": {
+    "allowed": false,
+    "note": "Zero Jira/GitHub/Confluence/Jenkins reads in this pass. A later exact locator (for example BCIN-9122 fix artifacts) is recorded in proof-search/discovery-checkpoint.json and requires a separate bounded approval before any read."
+  },
+  "budget": {
+    "maxFiles": 400,
+    "maxBytes": 268435456,
+    "elapsedMsCeiling": 600000
+  },
+  "outputRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/proof-search",
+  "outputs": [
+    "receipts.json",
+    "case-dispositions.json",
+    "discovery-checkpoint.json"
+  ],
+  "dispositionVocabulary": [
+    "captured-complete",
+    "captured-partial",
+    "unavailable-after-search",
+    "not-attempted",
+    "blocked",
+    "deferred"
+  ],
+  "closureRule": "Any not-attempted disposition blocks closure. unavailable-after-search requires an explicit user acceptance reference recorded in the Stage 6 handoff Deviations before the closure gate can pass.",
+  "dryRunArgv": [
+    "node",
+    "skills/customer-defect-trends/scripts/search-case-proof.mjs",
+    "--manifest",
+    "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json",
+    "--output-root",
+    "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/proof-search",
+    "--dry-run"
+  ],
+  "argv": [
+    "node",
+    "skills/customer-defect-trends/scripts/search-case-proof.mjs",
+    "--manifest",
+    "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json",
+    "--output-root",
+    "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/proof-search"
+  ],
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills"
+}

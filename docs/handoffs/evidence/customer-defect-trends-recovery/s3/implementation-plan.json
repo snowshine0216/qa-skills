@@ -1,0 +1,2581 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "stageBinding": {
+    "stageId": "3",
+    "contractRevision": 10,
+    "proposedContractRevision": 11,
+    "baseCommit": "f60d590be0f7639e5f8fb2c0aba77a7ac3fe70f3",
+    "branch": "codex/cdt-recovery-s3",
+    "integration": "codex/cdt-recovery",
+    "milestone": "Each pilot ticket opens the restored six-step investigation layout with evidence-backed introducing-source, code and affected-artifact relationships or a specific unresolved reason.",
+    "approvalState": "proposed; final focused plan and Stage3 ownership/verification amendment await user approval",
+    "evidenceRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3",
+    "freshSessionUserRef": "user-message:2026-09-14-start-stage3"
+  },
+  "pathIndex": [
+    {
+      "path": "docs/agents/skill-layout.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/recovery-reference/README.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/recovery-reference/app.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/recovery-reference/index.html",
+      "status": "existing"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/recovery-reference/manifest.json",
+      "status": "existing"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/recovery-reference/styles.css",
+      "status": "existing"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/structured-layout.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.4-receipt.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.5-receipt.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/acquisition-budget-and-scope.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/acquisition-red-green.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/case-api-byte-reconciliation.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/case-contract-red-green.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/code-artifact-red-green.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/pr-capture-dispositions.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/data-and-ui-implementation.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/cli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/prDiffs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/delivery/artifact.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/delivery/churn.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/delivery/identityMap.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/caseContext.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/cases.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/originContext.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/originSources.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/introduction/history.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/introduction/lineage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/casePacket.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/cda.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/codeEvidence.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/containment.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/caseEvidence.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/evidenceWrite.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/lock.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionBudget.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionSources.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/outputRoot.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/source/search.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/prDiffs.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/prHarvest.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/state.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/investigation.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/investigation/manifest.json",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture.spec.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/navigation-capture.spec.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage3-capture-helpers.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/cases.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/codeEvidence.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/containment.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/api.js",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/app.js",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/index.html",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/detail.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/events.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/investigation.css",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/node.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/queue.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/render.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/state.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/navigation/events.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/navigation/state.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/events.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/render.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-shell.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/capture.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Evidence.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Journeys.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Capture.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Evidence.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Journeys.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/fixtures/stage3CaptureFixture.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage3Capture.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs",
+      "status": "proposed"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S3.1",
+      "stage": "3",
+      "requirementIds": [
+        "R06",
+        "R10",
+        "R11"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/originSources.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/originContext.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/refresh/lock.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/history.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/cda.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "createInvestigationHandlers.detail",
+          "handleRequest",
+          "readOriginSources",
+          "buildOriginContext",
+          "withRefreshLock",
+          "buildLineageEdge",
+          "consumeCdaProof"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+            "status": "existing"
+          },
+          "observation": "The detail route selects dossier.familyId from a quantitative investigation bundle; there is no independent customer-key case route.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider assertion and no proposed-test passing claim."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/http/originSources.mjs",
+            "status": "existing"
+          },
+          "observation": "readOriginSources hashes population, manifest, records, stamps, drafts, preview and full lineage history into originInputDigest and compares every seven-field context value; a non-null caseRevision passed unchanged always mismatches.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider assertion and no proposed-test passing claim."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+            "status": "existing"
+          },
+          "observation": "Router recognizes origins/investigation/issue, maps origin_source_unavailable to503 and stale_context to409; no case dispatch/unavailable mapping exists.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider assertion and no proposed-test passing claim."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/refresh/lock.mjs",
+            "status": "existing"
+          },
+          "observation": "withRefreshLock takes one campaign refresh.lock and releases it finally; publication must reuse this boundary without recursively acquiring it.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider assertion and no proposed-test passing claim."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/cda.mjs",
+            "status": "existing"
+          },
+          "observation": "consumeCdaProof validates existing causal proof; the case producer must preserve its proof statuses instead of inferring proof from accepted lineage.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider assertion and no proposed-test passing claim."
+        }
+      ],
+      "expectedBehavior": "The active customer queue and case detail are readable without familyId or a release Feature census. Every packet has exactly customer/change/artifact/tests/investigation/action in that order. Non-Feature accepted source kinds and reviewed unknown remain explicit. One immutable packet revision supplies all detail nodes/edges; unavailable pinned revision returns409, corrupt materialized bytes503, valid absent active key404 and malformed key/context400. An uncollected active case returns a read-only six-node shell with not-collected availability and no forged acquisition. Historical case bytes and raw sources survive failed publication and rollback.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/http/cases.test.mjs",
+          "status": "proposed"
+        },
+        "name": "customer key opens a dossier without familyId",
+        "input": "Real createTrendsServer disk readers with temporary completed snapshot, complete population receipt, preview, accepted defect/other/unknown lineage shapes and no quantitative family. Publish case A then B; request A; remove/tamper retained A; race lineage after assembly. All fixture keys/content synthetic.",
+        "assertion": "GET /api/cases returns unknown-source active ticket; GET /api/cases/TEST-4871 using exact context returns all six ordered nodes and source:null instead of family missing. Wrong revision returns409; corrupted current materialization returns503; no read writes files.",
+        "expected": "Current /api/cases endpoints return404 because router has no case dispatch.",
+        "runnerCommand": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs skills/customer-defect-trends/scripts/test/http/cases.test.mjs skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+        "greenExpected": "All nine named tests pass; the unknown-source response is200 with exactly six nodes and no familyId; stale409/corrupt503/missing404/invalid400 fixtures have exact typed errors and unchanged captured file hashes."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/casePacket.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/refresh/caseEvidence.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/cases.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/caseContext.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "docs/design/customer-defect-trends/structured-layout.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/cases.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "buildCasePacket",
+          "validateCasePacket",
+          "projectCasePacket",
+          "publishCasePacket",
+          "readCasePacket",
+          "createCaseHandlers",
+          "dispatchCaseRead",
+          "parseCaseRequest",
+          "originContextForCase",
+          "createPublishedReadOptions",
+          "handleRequest"
+        ],
+        "callers": [
+          "createTrendsServer\u2192createPublishedReadOptions\u2192createCaseHandlers",
+          "handleRequest\u2192dispatchCaseRead",
+          "runCaseEvidenceAcquisition\u2192buildCasePacket\u2192publishCasePacket"
+        ],
+        "consumers": [
+          "S3.4 api.js queue/detail loaders and investigation render/queue/node modules",
+          "S3.2 acquisition publisher",
+          "Stage4 historical evidence enrichment reads existing case v1 and adds versioned ledgers without replacing lookup v1",
+          "Stage5 bundle inputs reference exact caseRevision/artifactDigest dependencies"
+        ]
+      },
+      "contract": {
+        "schema": "customer-defect-trends-case/v1 + customer-defect-trends-case-queue/v1 + case-current-pointer/v1",
+        "fields": [
+          {
+            "name": "schemaVersion",
+            "semanticIdentity": "cdt.case.schemaVersion",
+            "definition": "Discriminator: direct detail customer-defect-trends-case/v1; queue customer-defect-trends-case-queue/v1.",
+            "consumers": [
+              "validateCasePacket",
+              "S3.4 loadCase/loadQueue"
+            ]
+          },
+          {
+            "name": "caseKey",
+            "semanticIdentity": "cdt.case.caseKey",
+            "definition": "Exact active customer issue key. Queue rows use caseKey, not the Stage2 row.key alias.",
+            "consumers": [
+              "createCaseHandlers",
+              "S3.4 queue selection"
+            ]
+          },
+          {
+            "name": "context",
+            "semanticIdentity": "cdt.publication.context",
+            "definition": "Seven fields snapshotId, reviewRevision, lineageRevision, featureRelease, bundleVersion, caseRevision, definitionVersion. Queue pins caseRevision=null; case detail carries selected revision or null only for read-only uncollected shell. featureRelease/bundleVersion remain null and definitionVersion remains customer-origins/v1. lineageRevision remains Stage2 full originInputDigest. originContextForCase sets only caseRevision=null before readOriginSources; resolve actual packet revision separately.",
+            "consumers": [
+              "readOriginSources via originContextForCase",
+              "readCasePacket",
+              "S3.4 race guards"
+            ]
+          },
+          {
+            "name": "availability",
+            "semanticIdentity": "cdt.case.availability",
+            "definition": "Packet captured|not-collected; queue row captured|not-collected|stale|unavailable. Stale row preserves retained revision and reason; incompatible detail read returns409 instead of mixing context. Unreadable bytes are503 and not a not-collected shell.",
+            "consumers": [
+              "S3.4 queue badges/node rendering",
+              "createCaseHandlers"
+            ]
+          },
+          {
+            "name": "complaint",
+            "semanticIdentity": "cdt.case.complaint",
+            "definition": "Sanitized summary, reportBuild and behaviorContract with provenance references; reportBuild is customer cohort and never source release. A missing behaviorContract is null with a limitation.",
+            "consumers": [
+              "S3.4 customer node",
+              "Stage4 buildComplaintContext"
+            ]
+          },
+          {
+            "name": "source",
+            "semanticIdentity": "cdt.case.source",
+            "definition": "Null for reviewed unknown, otherwise {kind:feature|defect|other,id,release,decisionState,proofStatus,evidenceIds}. Empty source id invalid. Decision evidence points to exact source edge/stamp artifact separately from context.lineageRevision. proofStatus copied only from consumeCdaProof enum absent/reused/proven/contradicted/inconclusive/blocked/failed-counterfactual/unverified; absent proof defaults absent.",
+            "consumers": [
+              "validateCasePacket",
+              "S3.4 change node"
+            ]
+          },
+          {
+            "name": "nodes",
+            "semanticIdentity": "cdt.case.nodes",
+            "definition": "Exactly six ordered rows {id,status,evidenceIds,reason,nextAction}; id customer/change/artifact/tests/investigation/action, status supported|unknown|not-attempted|not-applicable|conflict. Unknown/unattempted/conflict need specific reason and nextAction; untouched tests/action cannot claim searched exhaustion.",
+            "consumers": [
+              "validateCasePacket",
+              "S3.4 render/node"
+            ]
+          },
+          {
+            "name": "edges",
+            "semanticIdentity": "cdt.case.edges",
+            "definition": "Rows {id,from,to,relation,status,evidenceIds,reviewer}; endpoints are node IDs, relation accepted-source-link|candidate-pr-link|introducing-change|fixing-change|exposing-change|artifact-inclusion|customer-deployment|configuration-activation|predecessor. Supported role/inclusion requires resolved immutable role-specific evidence, and support never means CDA proven. Unknown/conflict has reason and nextAction. reviewer is sanitized identity reference or null, never invented.",
+            "consumers": [
+              "validateCasePacket",
+              "S3.4 evidence detail",
+              "Stage4 applicability"
+            ]
+          },
+          {
+            "name": "evidence",
+            "semanticIdentity": "cdt.case.evidence",
+            "definition": "Rows {id,kind,locator,digest,availableAt,retrievedAt,role,productIdentity}. Approved issue/PR/file URLs only; PR identity includes configured host, owner/repo and PR number; file URL bound to captured base/head/merge revision with role selecting appropriate side, removed path uses base. digest references raw capture bytes; availableAt may null and retrievedAt is actual capture time, never historical proof. productIdentity is exact component/version/digest/sourceRevision or null.",
+            "consumers": [
+              "projectCasePacket",
+              "S3.4 code/artifact link renderer",
+              "Stage4 evidence lookup"
+            ]
+          },
+          {
+            "name": "acquisitionReceiptIds",
+            "semanticIdentity": "cdt.case.acquisitionReceiptIds",
+            "definition": "Canonical acquisition receipt IDs resolving in immutable source index, each digest verified before publication; every case keeps its own dependent context despite shared raw source.",
+            "consumers": [
+              "publishCasePacket",
+              "S3.4 acquisition detail",
+              "Stage5 readiness"
+            ]
+          },
+          {
+            "name": "limitations",
+            "semanticIdentity": "cdt.case.limitations",
+            "definition": "Explicit rows {code,message,nodeId,receiptIds,nextAction} covering missing identity, incomplete capture, stale source or conflicting evidence; text sanitized.",
+            "consumers": [
+              "validateCasePacket",
+              "S3.4 unresolved reason"
+            ]
+          },
+          {
+            "name": "rows",
+            "semanticIdentity": "cdt.caseQueue.rows",
+            "definition": "Queue row fields caseKey,summary,reportBuild,source,availability,caseRevision,artifactDigest,reason; caseRevision/artifactDigest null only when absent. No per-case publication writes during listing. Sorted deterministically by caseKey; count equals returned active scope rows when source membership evaluated, otherwise null with scope reason.",
+            "consumers": [
+              "S3.4 loadQueue/queue"
+            ]
+          },
+          {
+            "name": "scope",
+            "semanticIdentity": "cdt.caseQueue.scope",
+            "definition": "Queue {kind:report-build,reportBuild,reportBuildState}; scoped by existing authoritative active customer population/report-build semantics, never source release inventory. Queue API accepts optional reportBuild YY.MM|unknown and origin context JSON.",
+            "consumers": [
+              "createCaseHandlers.list",
+              "S3.4 queue"
+            ]
+          },
+          {
+            "name": "currentPointer",
+            "semanticIdentity": "cdt.case.currentPointer",
+            "definition": "{caseRevision,artifactDigest,snapshotId,lineageRevision,reviewRevision}; semantic revision SHA256 canonical packet excluding context.caseRevision, then final byte artifactDigest independently validates serialized immutable file. Hex64 SHA format; digest prefix normalized at boundary where Stage2 sha256: tokens are consumed.",
+            "consumers": [
+              "publishCasePacket",
+              "readCasePacket",
+              "future bundle manifest consumer"
+            ]
+          }
+        ],
+        "identity": "Source\u2192raw immutable digest\u2192typed evidence IDs/role edges\u2192canonical case semantic revision\u2192final artifact digest\u2192pointer\u2192direct API DTO\u2192S3.4 nodes. Do not hash a projected/redacted DTO as raw evidence. Packet revision hashes presentation-safe complete packet, never self-hashes. All edge/evidence joins resolve within packet or hash-pinned allowed source index. Required context validation runs before and immediately within publication lock. Detail loads immutable pinned packet and verifies origin pins; if current origin material no longer reconstructs expected context,409 rather than reinterpret history.",
+        "states": [
+          "captured",
+          "not-collected",
+          "stale",
+          "unavailable",
+          "supported",
+          "unknown",
+          "not-attempted",
+          "not-applicable",
+          "conflict"
+        ],
+        "unknowns": "Queue membership cannot be silently empty on origin read error. Missing materialization returns six explicit nodes only for valid active key with readable origin inputs, and no caseRevision. Missing demanded history/conflicting pins409; raw/source/packet hash mismatch503 and failed publication receipt. CDA proof remains absent/unknown according to existing validator. Link sanitization withholds unsafe locator and explains reason, never exposes raw filesystem paths.",
+        "compatibility": "Keep /api/issue/:key and /api/investigation/:familyId behavior unchanged. Existing snapshots/<id>/evidence/<key>.json lookup v1 is untouched. New cases live snapshots/<id>/evidence/cases/<key>/versions/<hex64>.json and current.json. Raw capture source index lives separate acquisition runs. Retained versions never overwritten. Bundle consumers must pin both revision and artifactDigest when later stages introduce dependency refs; Stage3 does not rebuild metric denominators."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs skills/customer-defect-trends/scripts/test/http/cases.test.mjs skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs"
+        ],
+        "expectedTests": [
+          "customer key opens a dossier without familyId",
+          "six nodes are present and ordered for every ticket",
+          "source ticket kind is retained",
+          "case versions are pinned across publication",
+          "failed case refresh preserves previous packet",
+          "case publication validates semantic revision and final bytes independently",
+          "case context projects origin pins without changing the Stage 2 digest",
+          "uncollected case reads six nodes without persisting a packet",
+          "case evidence links allow approved revision URLs and redact private paths"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/case-contract-red-green.json",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/case-api-byte-reconciliation.json",
+            "status": "proposed"
+          }
+        ],
+        "dataEvidence": "Record temporary source/packet/pointer hashes before/after failed refresh, semantic revision vs final bytes and exact API node/edge membership for synthetic defect/other/shared/unknown shapes. Raw captures stay primary output; tracked summaries sanitized. Proposed tests become discovered identities only after written and run."
+      },
+      "rollback": "Revert case reader/router and producer code together or select prior validated per-case pointer under refresh lock after context check; retain every versions/<sha>.json, acquisition receipt, raw capture, lineage and failed attempt. Never repoint global CURRENT or modify accepted source decisions.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S3.2",
+      "stage": "3",
+      "requirementIds": [
+        "R06",
+        "R10",
+        "R11"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/refresh/evidenceWrite.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/source/search.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/cli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/outputRoot.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/lineage.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "complaintFromIssue",
+          "lookupForRecord",
+          "createLiveAdapter",
+          "fetchComments",
+          "dispatchCli",
+          "parseArgs",
+          "resolveTrendsOutputRoot",
+          "listLineage"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/refresh/evidenceWrite.mjs",
+            "status": "existing"
+          },
+          "observation": "complaintFromIssue retains only key and featureKey; unknownLookup uses missing-feature-id and no full behavior/comments/lineage context. Stage4 owns replacing legacy lookup call; Stage3 introduces standalone case producer so existing lookup bytes stay stable.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider or proposed-test success assertion."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/source/search.mjs",
+            "status": "existing"
+          },
+          "observation": "createLiveAdapter exposes adapter.request=jiraRequest for explicit REST pages. getIssueComments(config, issueKey) hardcodes the first maxResults=100 page and has no offset argument; bounded acquisition must use adapter.request for comments, never loop getIssueComments.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider or proposed-test success assertion."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+            "status": "existing"
+          },
+          "observation": "No acquire-case-evidence verb exists; runtime resolves authoritative output root via resolveTrendsOutputRoot.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider or proposed-test success assertion."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/lineage.mjs",
+            "status": "existing"
+          },
+          "observation": "listLineage exposes accepted source links separately from code role/causal validation; read-only producer may consume but not accept or stamp them.",
+          "provenance": "Read current source at origin/codex/cdt-recovery f60d590be on 2026-09-14; no live provider or proposed-test success assertion."
+        }
+      ],
+      "expectedBehavior": "A versioned explicit budget/manifest bounds read-only acquisition for six pilots and their enumerated source/code scopes. Capture full issue/available complete comments using existing Jira primitives with every page counted; preserve truncated status at limits. Construct full complaint contexts without Feature coercion. Shared source digests reused once while each complaint gets own behavior/applicability/next check. Publish only S3.1 validated packets under original pins. Real unavailable receipt reflects actual bounded query; absent adapter or unattempted node remains not-attempted. Dry run emits reviewable manifest only, no provider request or current pointer. Capture representation is explicit: Jira source captures use canonical-provider-json/v1, UTF-8 canonical serialization of the COMPLETE parsed provider object returned by jiraRequest, before field extraction or sanitization. contentDigest hashes those exact persisted capture bytes, not HTTP wire bytes; wireBytesDigest is null/unavailable. GitHub bounded gh api calls retain complete stdout UTF-8 bytes before JSON.parse/projection as gh-api-json/v1; contentDigest hashes stored stdout. Source-index entries carry representation, contentDigest, byteLength and wireBytesDigest:null, and separate sanitizedDerivativeDigest when a browser-safe derivative is produced. Immutable originals stay private under primary output; raw fields never enter the browser. Reuse requires matching source identity, requested/resolved version, representation and verified digest. createCaseAcquisitionSources uses adapter.getIssue(config,key) for complete issue metadata and adapter.request(config, GET, /rest/api/3/issue/<encoded-key>/comment?maxResults=100&startAt=N) for each individual comment page. N starts at zero and advances by observed page comments length; validate returned startAt/maxResults/total and nonempty progress when more remains. getIssueComments has no offset support and must not be called for this loop. Every adapter.request is charged before call and its COMPLETE page object captured in canonical-provider-json/v1. Stop at observed total, page ceiling3, request/time ceiling or repeated/empty nonterminal page; retain continuation and incomplete reason. Duplicate page/comment IDs cannot masquerade as complete. Preserve comment101 from the actual second page; never claim completeness if total/continuation is missing.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs",
+          "status": "proposed"
+        },
+        "name": "same source capture supports separate complaint judgments",
+        "input": "Two synthetic complaints share same accepted source issue and PR but differ behavior/configuration; injected counting Jira/GitHub providers, immutable source fixture digests, zero/mid-page/time budget, retryable failure, no product-manifest provider and resume crash after capture before publication.",
+        "assertion": "One raw source capture is fetched and hashed once; two distinct packet complaint contexts/edges are retained. Fixing-only receipt never yields introducing proof. Missing manifest identity leaves artifact/tests unknown. Every request counted, continuation retained at budget stop and no repeated capture on resume.",
+        "expected": "No runtime/acquireCaseEvidence.mjs or evidence/complaint.mjs exists, so test import fails before any provider calls.",
+        "runnerCommand": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs",
+        "greenExpected": "All eleven named tests pass with exact provider-call counts, shared raw SHA equality, distinct per-case judgments, no unauthorized extra requests, no read-side writes, and prior current pointer unchanged after invalid publication."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionBudget.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionSources.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/cli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "docs/design/customer-defect-trends/structured-layout.md",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildComplaintContext",
+          "buildAcquisitionReceipt",
+          "validateAcquisitionReceipt",
+          "runCaseEvidenceAcquisition",
+          "validateCaseAcquisitionBudget",
+          "buildCaseAcquisitionManifest",
+          "createCaseAcquisitionSources",
+          "dispatchCli",
+          "parseArgs",
+          "captureProviderPayload",
+          "captureGithubResponse",
+          "searchCasePullRequestsPage",
+          "fetchCaseCommentPage"
+        ],
+        "callers": [
+          "CLI acquire-case-evidence\u2192runCaseEvidenceAcquisition",
+          "runCaseEvidenceAcquisition\u2192buildComplaintContext\u2192source capture\u2192buildCasePacket\u2192publishCasePacket"
+        ],
+        "consumers": [
+          "S3.1 case packet assembly",
+          "S3.4 acquisition/limitations panel",
+          "S3.5 real pilot capture receipts",
+          "Stage4 complaint/historical evidence integration",
+          "Stage5 deriveAcquisitionReadiness consumes identical canonical receipts",
+          "source-index representation and contentDigest consumed by publishCasePacket source verification and resume reuse"
+        ]
+      },
+      "contract": {
+        "schema": "customer-defect-trends-complaint/v1 + customer-defect-trends-acquisition-receipt/v1 + customer-defect-trends-case-acquisition-budget/v1",
+        "fields": [
+          {
+            "name": "complaint.key",
+            "semanticIdentity": "cdt.complaint.key",
+            "definition": "Original customer key, never shared source key.",
+            "consumers": [
+              "buildCasePacket",
+              "Stage4 lookupHistoricalEvidence"
+            ]
+          },
+          {
+            "name": "complaint.sourceKind/sourceId/sourceRelease",
+            "semanticIdentity": "cdt.complaint.source",
+            "definition": "Accepted feature/defect/other source identity or null with provenance; source release separate from reportBuild.",
+            "consumers": [
+              "buildCasePacket",
+              "source scope enumeration"
+            ]
+          },
+          {
+            "name": "complaint.reportBuild",
+            "semanticIdentity": "cdt.complaint.reportBuild",
+            "definition": "Customer observed build cohort and raw-label provenance.",
+            "consumers": [
+              "buildCasePacket",
+              "S3.4 customer node"
+            ]
+          },
+          {
+            "name": "complaint.behaviorContract",
+            "semanticIdentity": "cdt.complaint.behaviorContract",
+            "definition": "Complaint-specific observed vs expected behavior with evidence pointers; unknown fields null rather than inferred from shared source.",
+            "consumers": [
+              "buildCasePacket",
+              "Stage4 plan matching"
+            ]
+          },
+          {
+            "name": "complaint.planLinks/qaKeys/predecessors/sharedSuites",
+            "semanticIdentity": "cdt.complaint.discovery",
+            "definition": "Discovery leads from issue/complete comments and explicitly supplied sourceRefs, each carries provenance and is not proof or automatic acquisition scope expansion.",
+            "consumers": [
+              "Stage4 plan discovery",
+              "buildCasePacket limitations"
+            ]
+          },
+          {
+            "name": "complaint.surface/configuration/affectedArtifact",
+            "semanticIdentity": "cdt.complaint.productScope",
+            "definition": "Only observed scope/product identities and provenance; null with reason if not supplied. A PR or fix containment alone cannot fill affectedArtifact.",
+            "consumers": [
+              "S3.3 identity mapper",
+              "Stage4 applicability"
+            ]
+          },
+          {
+            "name": "complaint.provenance",
+            "semanticIdentity": "cdt.complaint.provenance",
+            "definition": "Each populated field references source digest plus bounded field/comment locator; comments complete/partial declaration preserved.",
+            "consumers": [
+              "validateCasePacket",
+              "Stage4 complaint context"
+            ]
+          },
+          {
+            "name": "schemaVersion",
+            "semanticIdentity": "cdt.acquisition.schemaVersion",
+            "definition": "Literal customer-defect-trends-acquisition-receipt/v1.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "receiptId",
+            "semanticIdentity": "cdt.acquisition.receiptId",
+            "definition": "Stable SHA256 canonical receipt identity, never a sequential ID reused across changed content.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "sourceKind",
+            "semanticIdentity": "cdt.acquisition.sourceKind",
+            "definition": "jira-issue|jira-comments|github-search|github-pr|github-files|lineage|fix-containment|product-manifest|feature-pr-inventory.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "sourceLocator",
+            "semanticIdentity": "cdt.acquisition.sourceLocator",
+            "definition": "Approved original locator or null with reason; raw private path is not sent to browser.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "scope",
+            "semanticIdentity": "cdt.acquisition.scope",
+            "definition": "Exact case/source keys, repository/PR/release scope, complete boolean and missingDimensions array. complete refers only to declared required scope; does not certify cause or test applicability.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "query",
+            "semanticIdentity": "cdt.acquisition.query",
+            "definition": "Exact executed source query parameters without credentials; null for not-attempted.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "requestedVersion",
+            "semanticIdentity": "cdt.acquisition.requestedVersion",
+            "definition": "Explicit requested Jira/update, PR revision, containment or manifest version identity; null when not available.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "resolvedVersion",
+            "semanticIdentity": "cdt.acquisition.resolvedVersion",
+            "definition": "Actually retrieved version/revision identity; no substitution with latest under historical label.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "startedAt",
+            "semanticIdentity": "cdt.acquisition.startedAt",
+            "definition": "Actual injected clock start.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "finishedAt",
+            "semanticIdentity": "cdt.acquisition.finishedAt",
+            "definition": "Actual injected clock finish.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "status",
+            "semanticIdentity": "cdt.acquisition.status",
+            "definition": "captured|not-found-in-scope|permission-denied|unreachable|truncated|historical-version-unavailable|unsupported-format|identity-unresolved|not-attempted.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "reason",
+            "semanticIdentity": "cdt.acquisition.reason",
+            "definition": "Specific typed reason; absent adapter remains adapter-unavailable/not-attempted.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "pageCount",
+            "semanticIdentity": "cdt.acquisition.pageCount",
+            "definition": "Observed page responses only, never inferred count.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "itemCount",
+            "semanticIdentity": "cdt.acquisition.itemCount",
+            "definition": "Observed unique captured member count; empty is not complete by itself.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "serverHasMore",
+            "semanticIdentity": "cdt.acquisition.serverHasMore",
+            "definition": "Observed server continuation boolean or null if not supplied.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "truncated",
+            "semanticIdentity": "cdt.acquisition.truncated",
+            "definition": "True for ceiling hit or more available; false only with recorded observations.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "limits",
+            "semanticIdentity": "cdt.acquisition.limits",
+            "definition": "Numeric requestCeiling, elapsedMs, retryCeiling plus pageSize/pageCeiling and provider ceilings copied from approved budget; immutable original limits retained.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "contentDigests",
+            "semanticIdentity": "cdt.acquisition.contentDigests",
+            "definition": "SHA256 of actual persisted source-capture bytes in the declared representation; never claim HTTP wire-byte identity for canonical provider JSON. Original complete provider object fields survive the private capture; sanitized projections have separate hashes.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "dependentCaseKeys",
+            "semanticIdentity": "cdt.acquisition.dependentCaseKeys",
+            "definition": "Exact consumers of shared source capture; duplicate source reused once, complaint judgments not reused.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "adapterVersion",
+            "semanticIdentity": "cdt.acquisition.adapterVersion",
+            "definition": "Local adapter implementation revision/hash used for acquisition.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "nextAction",
+            "semanticIdentity": "cdt.acquisition.nextAction",
+            "definition": "Concrete next source/request or null only when no next action is needed.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "requestCount",
+            "semanticIdentity": "cdt.acquisition.requestCount",
+            "definition": "Count of every real provider request including pagination and retries, charged before sending.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "continuation",
+            "semanticIdentity": "cdt.acquisition.continuation",
+            "definition": "Actual resume/cursor identity and remaining scope; null only if none observed; absence cannot prove completeness.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "resultingFields",
+            "semanticIdentity": "cdt.acquisition.resultingFields",
+            "definition": "Explicit case field IDs supported by this capture; discovered PR link alone cannot list affectedArtifact or causalProof.",
+            "consumers": [
+              "validateAcquisitionReceipt",
+              "buildCasePacket acquisition index",
+              "S3.4 acquisition detail",
+              "Stage5 deriveAcquisitionReadiness"
+            ]
+          },
+          {
+            "name": "budget",
+            "semanticIdentity": "cdt.caseAcquisition.budget",
+            "definition": "Versioned numeric file: exact pilot keys BCIN-6936,BCIN-6968,BCDA-9507,BCDA-8065,BCFR-4871,BCED-4942; requestCeiling90; elapsedMs900000; concurrency1; retryCeiling1; Jira ceiling48; GitHub ceiling42; commentPageSize100/commentPageCeiling3 per issue; max6 unique accepted/discovered source issues; max12 unique PR captures; GitHub filePageSize100/filePageCeiling2 per PR. Retry/pagination consume totals, ceiling is upper bound not promised completeness. Max12 issue metadata plus max36 comment pages yields Jira48; PR metadata/files maximum36 plus at most6 explicit-key PR searches yields GitHub42 before retries. A retry displaces remaining work. No provider request before persistent run manifest. GitHub searchPageSize100/searchPageCeiling1, max6 exact-key scoped search page calls; incomplete_results=true, total_count above captured count, absent total or ceiling reached cannot certify complete search. Every page/retry consumes GitHub42 and global90; no implicit continuation.",
+            "consumers": [
+              "validateCaseAcquisitionBudget",
+              "createCaseAcquisitionSources",
+              "S3.5 acquisition"
+            ]
+          },
+          {
+            "name": "manifest",
+            "semanticIdentity": "cdt.caseAcquisition.manifest",
+            "definition": "runId, expectedContext, budgetDigest, startedAt, adapter revisions, enumerated pilot/source keys, accepted lineage references, source scopes, allowlisted repositories/locators, local Feature-linked PR inventory digests and canonical PR dispositions, cost estimate and continuation. Build from current pinned local inputs before requests; proposed cap becomes actual request budget only after parent approval of stage packet. --dry-run emits manifest; --publish acquires/publishes; --resume same runId validates same manifest/context/budget and hashes.",
+            "consumers": [
+              "runCaseEvidenceAcquisition",
+              "S3.5 receipt review"
+            ]
+          },
+          {
+            "name": "sourceIndex",
+            "semanticIdentity": "cdt.caseAcquisition.sourceIndex",
+            "definition": "Immutable entries {sourceKind,sourceIdentity,requestedVersion,resolvedVersion,contentDigest,receiptIds,dependentCaseKeys}. Capture path is content addressed below owning source family in runs/<runId>/evidence-acquisition/source/<family>/; source-index.json and append-only receipts/ ledger support resume. Cross-run reuse requires digest verification and identical requested source identity, never source title. Include representation and byteLength; distinguish captured artifact integrity from unavailable wire-byte equality, and use a separate sanitizedDerivativeDigest.",
+            "consumers": [
+              "buildCasePacket",
+              "publishCasePacket",
+              "resume loader"
+            ]
+          },
+          {
+            "name": "captureRepresentation",
+            "semanticIdentity": "source-capture-representation/v1",
+            "definition": "Capture representation is explicit: Jira source captures use canonical-provider-json/v1, UTF-8 canonical serialization of the COMPLETE parsed provider object returned by jiraRequest, before field extraction or sanitization. contentDigest hashes those exact persisted capture bytes, not HTTP wire bytes; wireBytesDigest is null/unavailable. GitHub bounded gh api calls retain complete stdout UTF-8 bytes before JSON.parse/projection as gh-api-json/v1; contentDigest hashes stored stdout. Source-index entries carry representation, contentDigest, byteLength and wireBytesDigest:null, and separate sanitizedDerivativeDigest when a browser-safe derivative is produced. Immutable originals stay private under primary output; raw fields never enter the browser. Reuse requires matching source identity, requested/resolved version, representation and verified digest.",
+            "consumers": [
+              "captureProviderPayload",
+              "publishCasePacket",
+              "runCaseEvidenceAcquisition resume",
+              "Stage3 expected-identity builder"
+            ]
+          },
+          {
+            "name": "jiraCommentPaging",
+            "semanticIdentity": "case-jira-comment-page/v1",
+            "definition": "createCaseAcquisitionSources uses adapter.getIssue(config,key) for complete issue metadata and adapter.request(config, GET, /rest/api/3/issue/<encoded-key>/comment?maxResults=100&startAt=N) for each individual comment page. N starts at zero and advances by observed page comments length; validate returned startAt/maxResults/total and nonempty progress when more remains. getIssueComments has no offset support and must not be called for this loop. Every adapter.request is charged before call and its COMPLETE page object captured in canonical-provider-json/v1. Stop at observed total, page ceiling3, request/time ceiling or repeated/empty nonterminal page; retain continuation and incomplete reason. Duplicate page/comment IDs cannot masquerade as complete. Preserve comment101 from the actual second page; never claim completeness if total/continuation is missing.",
+            "consumers": [
+              "createCaseAcquisitionSources",
+              "buildComplaintContext",
+              "acquisitionReceipt pageCount/completeness"
+            ]
+          }
+        ],
+        "identity": "Pinned local origin inputs\u2192complaint contexts\u2192declared source inventory/cost manifest\u2192charged provider calls\u2192immutable raw bytes/digests/canonical receipts\u2192separate complaint-specific case transforms\u2192S3.1 validator/publisher. Product manifest/fix record inputs require explicit existing mapping in manifest; no broad filesystem crawl. Scope includes declared Feature-linked PRs enumerated from captured release sidecars independently of complaint pairs; same PR canonical ID counted once and dependent Feature/customer IDs retained. Per-PR included/excluded/deferred/duplicate dispositions explain every enumerated candidate.",
+        "states": [
+          "captured",
+          "not-found-in-scope",
+          "permission-denied",
+          "unreachable",
+          "truncated",
+          "historical-version-unavailable",
+          "unsupported-format",
+          "identity-unresolved",
+          "not-attempted"
+        ],
+        "unknowns": "Current code has no live release-manifest reader: pure mapArtifactIdentity/resolveArtifactApplicability are not acquisition capabilities. With no configured explicit manifest input, record inspected local mapping absence as not-attempted/adapter-unavailable and affected-artifact identity unknown; do not claim historical source exhausted. Unknown pilot still performs permitted actual issue/comment and exact-key repository search, retaining query/response/limit receipt. Tests/action remain not-attempted until Stage4/authorized action. Any source outside approved inventory is deferred with scope-excluded reason; no implicit expansion.",
+        "compatibility": "Standalone acquisition does not replace snapshots/<id>/evidence/<key>.json or change refresh lookup behavior in this stage. CLI extends existing parser/dispatch, uses mandatory env/config and outputRoot helpers, and keeps served requests read-only. Raw sources/canonical receipts retained under authoritative primary output. All tests use temporary output and synthetic bytes. Receipt vocabulary is canonical for Stage5, no parallel attempt schema. Stage4 later wires buildComplaintContext into legacy lookup owner through its own stage."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs"
+        ],
+        "expectedTests": [
+          "same source capture supports separate complaint judgments",
+          "fix record is not automatically introducing code",
+          "PR link alone leaves artifact applicability unresolved",
+          "unknown after bounded search differs from never searched",
+          "bounded acquisition records every actual request and stops before ceiling",
+          "resume reuses verified source bytes without repeating successful requests",
+          "CLI dry run emits bounded manifest and never publishes or calls providers",
+          "canonical acquisition receipts preserve conflicting completeness and missing scopes",
+          "complaint context preserves non Feature source and complete comment provenance",
+          "provider capture preserves complete JSON representation before projection",
+          "Jira second comment page captures comment 101 with counted explicit offset"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/acquisition-red-green.json",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/acquisition-budget-and-scope.json",
+            "status": "proposed"
+          }
+        ],
+        "dataEvidence": "Capture exact fixture request journal, source hashes, counters before/after retry/resume, immutable source index, per-case resulting field mappings and failed-attempt/previous-pointer reconciliation. Live six-pilot receipts are separate S3.5 deliverables; these deterministic tests cannot establish live adapter availability.",
+        "testBindings": [
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs",
+            "status": "proposed",
+            "name": "provider capture preserves complete JSON representation before projection"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs",
+            "status": "proposed",
+            "name": "Jira second comment page captures comment 101 with counted explicit offset"
+          }
+        ]
+      },
+      "rollback": "Disable new CLI dispatch and revert producer modules; retain raw captures, canonical receipts, source indexes and all immutable case versions. Restore prior per-case pointer only via S3.1 context check; no accepted lineage, test decision, historical lookup or global snapshot rewrite.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S3.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S3.3"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S3.3",
+      "stage": "3",
+      "requirementIds": [
+        "R06",
+        "R10",
+        "R11"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/prDiffs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/containment.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/delivery/artifact.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/delivery/identityMap.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/delivery/churn.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "createLiveGithubAdapter",
+          "viewGhPullRequestDiff",
+          "filesFromView",
+          "harvestReleaseDiffs",
+          "filesFromDiff",
+          "receiptFor",
+          "readContainment",
+          "interpretContainment",
+          "resolveArtifactApplicability",
+          "mapArtifactIdentity",
+          "measureChangeSpread",
+          "measureRepeatedModification"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs",
+            "status": "existing"
+          },
+          "observation": "Live adapter already captures base/head/merge, mergedAt/state and paginated file metadata including per-file SHA. gh api --paginate --slurp hides request count. Empty file result falls back to view then fabricated path pr; page failures retain revisions and failed completeness.",
+          "provenance": "Read current source and existing tests at origin/codex/cdt-recovery f60d590be on 2026-09-14. Existing test identities inspected; new tests below proposed, not yet passing."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/prDiffs.mjs",
+            "status": "existing"
+          },
+          "observation": "harvestReleaseDiffs deduplicates fetches by owner/repo#number but keeps Feature attribution; receiptFor makes role/artifact/predecessor unconditional unknown; filesFromDiff synthesizes pr for aggregate totals. Existing test synthesizes one source file when gh files are missing or empty explicitly asserts behavior to replace.",
+          "provenance": "Read current source and existing tests at origin/codex/cdt-recovery f60d590be on 2026-09-14. Existing test identities inspected; new tests below proposed, not yet passing."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/containment.mjs",
+            "status": "existing"
+          },
+          "observation": "readContainment extracts terminal WAR/image and selected commit hop; interpretContainment delegates deployment label. This is a fix-record reader, not an introduction or customer-activation proof source.",
+          "provenance": "Read current source and existing tests at origin/codex/cdt-recovery f60d590be on 2026-09-14. Existing test identities inspected; new tests below proposed, not yet passing."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/delivery/identityMap.mjs",
+            "status": "existing"
+          },
+          "observation": "mapArtifactIdentity delegates pure identity/applicability comparison; it does not locate/acquire product manifests. resolveArtifactApplicability requires exact digests or supported equivalence, otherwise unknown.",
+          "provenance": "Read current source and existing tests at origin/codex/cdt-recovery f60d590be on 2026-09-14. Existing test identities inspected; new tests below proposed, not yet passing."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/delivery/churn.mjs",
+            "status": "existing"
+          },
+          "observation": "measureChangeSpread counts distinct path identity and repeated modification counts canonical changes by path without pseudo-file exclusion; producer must mark aggregate evidence and consumers reject aggregate pseudo entries.",
+          "provenance": "Read current source and existing tests at origin/codex/cdt-recovery f60d590be on 2026-09-14. Existing test identities inspected; new tests below proposed, not yet passing."
+        }
+      ],
+      "expectedBehavior": "Keep actual revision/file evidence and scoped role evidence through normalized receipts into case code/artifact nodes. A canonical PR is captured once but attributed to every declared Feature/customer consumer. Fixing/exposing/introduction/artifact-inclusion/deployment/activation/predecessor relationships have separate evidence and unresolved states. Aggregate-only PR retains additions/deletions/churn with measurementKind captured-pr-sum and unknown file inventory; it contributes no fabricated file spread or repeated path. Complete empty response is a measured zero-file inventory. Bounded partial pagination remains partial, never inventory complete. In bounded case-acquisition mode, replace gh search prs and gh pr view with explicit single-request gh api calls: search/issues using --method GET and query q=<exact key plus is:pr and allowlisted repo> per_page=100 page=1; repos/<owner>/<repo>/pulls/<number> for full PR metadata; repos/<owner>/<repo>/pulls/<number>/files?per_page=100&page=N for individual file pages. Never use --paginate, --slurp or GraphQL nested file collections in this mode. Obtain configured hostname from the allowlisted source manifest; never infer it from a result URL. Charge request/elapsed/retry budgets before each exec, capture complete stdout before parsing, retain search total_count/incomplete_results and PR changed_files, and mark partial/unknown when completeness cannot be observed. Once a search/file/request ceiling is reached, emit a continuation/limit receipt and issue no next request. Existing unbounded default consumers retain their signatures and legacy behavior unless separately covered; the bounded mode is explicit via injected request budget and source-capture sink.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/analytics/prDiffs.test.mjs",
+          "status": "existing"
+        },
+        "name": "PR aggregate fallback retains LOC without fabricating a source file",
+        "input": "Synthetic PR metadata additions6/deletions1 with absent/failed file provider; separate complete empty-page PR; two explicit pages followed by continuation; shared PR across two Features/two complaints; independently evidenced fixing relation and manifest without product digest; aggregate legacy pseudo-pr record.",
+        "assertion": "Aggregate churn7 retained, files[] and fileInventoryStatus unknown, no pseudo-pr path counted by spread/repeated churn. Complete empty yields fileCount0 only from complete scope. Role defaults unknown without exact evidence; fix containment does not fill introducing or affected artifact.",
+        "expected": "Current filesFromView/filesFromDiff returns [{path:'pr',kind:'source',...}] and spread reports1; existing fallback test must be replaced with this new failing assertion.",
+        "runnerCommand": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/prDiffs.test.mjs skills/customer-defect-trends/scripts/test/investigation/codeEvidence.test.mjs skills/customer-defect-trends/scripts/test/investigation/containment.test.mjs skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs skills/customer-defect-trends/scripts/test/analytics/prHarvest.test.mjs",
+        "greenExpected": "All eleven planned or existing named tests pass, including exact captured-pr-sum churn7 with zero eligible pseudo paths, preserved partial-page metadata, one fetch per canonical shared PR and separate supported role/inclusion states without deployment inference."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/prDiffs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/codeEvidence.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/containment.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/delivery/churn.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/analytics/prDiffs.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/investigation/codeEvidence.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/investigation/containment.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "viewGhPullRequestDiff",
+          "filesFromView",
+          "filesFromDiff",
+          "receiptFor",
+          "harvestReleaseDiffs",
+          "buildCodeEvidence",
+          "enumerateCasePrInventory",
+          "readContainment",
+          "measureChangeSpread",
+          "measureRepeatedModification",
+          "searchGhPullRequestsPage",
+          "viewGhPullRequestPage",
+          "readGhPullRequestFilesPage",
+          "captureGithubResponse"
+        ],
+        "callers": [
+          "S3.2 createCaseAcquisitionSources\u2192createLiveGithubAdapter",
+          "runCaseEvidenceAcquisition\u2192enumerateCasePrInventory\u2192harvestReleaseDiffs\u2192buildCodeEvidence",
+          "existing cohort ingestion\u2192harvestReleaseDiffs"
+        ],
+        "consumers": [
+          "S3.1 buildCasePacket edges/evidence",
+          "S3.4 code/artifact detail URLs",
+          "existing PR LOC charts retain descriptive totals",
+          "Stage5 activity/spread/repeated churn inputs and independent delivered census readiness"
+        ]
+      },
+      "contract": {
+        "schema": "customer-defect-trends-pr-capture/v1 and case code/artifact evidence edges",
+        "fields": [
+          {
+            "name": "pr",
+            "semanticIdentity": "cdt.codeEvidence.pr",
+            "definition": "Configured host + owner/repository + positive PR number canonical identity; original approved PR URL retained. Deduplicate transport by identity plus resolved revision, keep all dependent Feature/customer attribution separately.",
+            "consumers": [
+              "harvestReleaseDiffs",
+              "S3.2 source cache",
+              "S3.4 PR link"
+            ]
+          },
+          {
+            "name": "revisions",
+            "semanticIdentity": "cdt.codeEvidence.revisions",
+            "definition": "Exact base/head/merge OIDs, mergedAt and state from captured provider response; unknown explicit when absent. File links target captured source revision; deleted file path targets base, additions target head, merge-qualified links require merge OID.",
+            "consumers": [
+              "buildCodeEvidence",
+              "S3.4 file link renderer",
+              "Stage5 revision comparison"
+            ]
+          },
+          {
+            "name": "files",
+            "semanticIdentity": "cdt.codeEvidence.files",
+            "definition": "Only real file rows {path,previousPath,status,sha,kind,additions,deletions,changes}; no synthesized pr or file path. Empty array with unknown completeness is not zero file census. File SHA is provider object identity; original response SHA256 remains separate content integrity.",
+            "consumers": [
+              "buildCodeEvidence",
+              "measureChangeSpread",
+              "measureRepeatedModification"
+            ]
+          },
+          {
+            "name": "measurementKind",
+            "semanticIdentity": "cdt.codeEvidence.measurementKind",
+            "definition": "captured-file-sum when details substantiate file measurement; captured-pr-sum when only provider aggregate totals available. Existing pr.loc remains descriptive PR aggregate LOC for compatibility; readiness labels survive projection.",
+            "consumers": [
+              "existing LOC analytics",
+              "Stage5 churn policy",
+              "S3.4 code evidence"
+            ]
+          },
+          {
+            "name": "fileInventoryStatus",
+            "semanticIdentity": "cdt.codeEvidence.fileInventoryStatus",
+            "definition": "complete|partial|unknown|failed, with scope, reason, pageCount, itemCount, serverHasMore and continuation. Complete requires provider count/continuation agreement, not simply missing cursor. Zero-file exact API response differs from absent/malformed provider.",
+            "consumers": [
+              "S3.2 canonical receipt mapping",
+              "Stage5 spread/repeated readiness"
+            ]
+          },
+          {
+            "name": "capture",
+            "semanticIdentity": "cdt.codeEvidence.capture",
+            "definition": "Original additions/deletions totals, status and failure reason retained independently of file-detail availability. Keep usable aggregate when pages fail. page requests accept optional bounded request/clock dependency; no nested uncounted gh pagination for case acquisition.",
+            "consumers": [
+              "harvestReleaseDiffs locFromDiff",
+              "S3.2 request ledger",
+              "S3.4 code evidence"
+            ]
+          },
+          {
+            "name": "role",
+            "semanticIdentity": "cdt.codeEvidence.role",
+            "definition": "{role:introducing|fixing|exposing|unknown,status:supported|unknown|conflict,evidenceIds,reason}; support only from explicit hash-bound relation evidence naming same PR/revision and complaint/source scope. PR title/timestamp/link alone never infers role or CDA proof.",
+            "consumers": [
+              "buildCodeEvidence",
+              "S3.1 edges",
+              "S3.4 relation labels"
+            ]
+          },
+          {
+            "name": "artifact",
+            "semanticIdentity": "cdt.codeEvidence.artifact",
+            "definition": "{status,identity,relation,evidenceIds,reason} exact component/version/digest/sourceRevision and artifact-inclusion relation; distinguish fixing artifact from affected customer artifact. mapArtifactIdentity/resolveArtifactApplicability only compare captured identities and do not constitute provider acquisition.",
+            "consumers": [
+              "buildCodeEvidence",
+              "Stage4 applicability",
+              "S3.4 artifact node"
+            ]
+          },
+          {
+            "name": "predecessor",
+            "semanticIdentity": "cdt.codeEvidence.predecessor",
+            "definition": "Exact predecessor identity/revision with evidenceIds and status or unknown reason. No inference from PR base branch alone that customer used this predecessor.",
+            "consumers": [
+              "buildCodeEvidence",
+              "Stage5 delivered-change denominator"
+            ]
+          },
+          {
+            "name": "deploymentActivation",
+            "semanticIdentity": "cdt.codeEvidence.deploymentActivation",
+            "definition": "Separate deployment and configuration-activation relation rows; inclusion in release/fix image proves neither. Keep customer environment/config scope and independent evidence IDs.",
+            "consumers": [
+              "S3.1 case edges",
+              "Stage4 product scope",
+              "S3.4 artifact details"
+            ]
+          },
+          {
+            "name": "inventory",
+            "semanticIdentity": "cdt.codeEvidence.inventory",
+            "definition": "Enumerate local captured release Feature\u2192PR lists for declared source releases independently of six complaint pairs. Bind sidecar digests and release/bundle identities. One row per canonical PR with dependentFeatureKeys/dependentCaseKeys and disposition included|excluded|deferred|duplicate plus reason. Bound capture to max12 unique PRs total from approved manifest, not a latest repository crawl; over-budget/unmapped release rows remain declared limitations. Independent artifact change census remains unknown unless an explicit captured manifest provides it.",
+            "consumers": [
+              "S3.2 acquisition manifest",
+              "Stage5 census-readiness",
+              "S3.5 reconciliation"
+            ]
+          },
+          {
+            "name": "boundedProviderRequests",
+            "semanticIdentity": "case-provider-request-accounting/v1",
+            "definition": "In bounded case-acquisition mode, replace gh search prs and gh pr view with explicit single-request gh api calls: search/issues using --method GET and query q=<exact key plus is:pr and allowlisted repo> per_page=100 page=1; repos/<owner>/<repo>/pulls/<number> for full PR metadata; repos/<owner>/<repo>/pulls/<number>/files?per_page=100&page=N for individual file pages. Never use --paginate, --slurp or GraphQL nested file collections in this mode. Obtain configured hostname from the allowlisted source manifest; never infer it from a result URL. Charge request/elapsed/retry budgets before each exec, capture complete stdout before parsing, retain search total_count/incomplete_results and PR changed_files, and mark partial/unknown when completeness cannot be observed. Once a search/file/request ceiling is reached, emit a continuation/limit receipt and issue no next request. Existing unbounded default consumers retain their signatures and legacy behavior unless separately covered; the bounded mode is explicit via injected request budget and source-capture sink.",
+            "consumers": [
+              "runCaseEvidenceAcquisition",
+              "caseAcquisitionBudget",
+              "acquisitionReceipt requestCount/completeness"
+            ]
+          }
+        ],
+        "identity": "Captured configured-host PR metadata/files\u2192immutable raw SHA256/revision\u2192normalized real file or PR aggregate measurements\u2192explicit role/identity evidence joins\u2192case edges and future metric inputs. Source ticket kind never changes PR canonical identity. Supported change-role evidence requires matching source/customer + canonical PR/revision; conflicting assertions retained with conflict status. Link rendering consumes configured host/repository and captured revision, not arbitrary URL from unsanitized comments.",
+        "states": [
+          "captured",
+          "complete",
+          "partial",
+          "unknown",
+          "failed",
+          "supported",
+          "conflict",
+          "included",
+          "excluded",
+          "deferred",
+          "duplicate"
+        ],
+        "unknowns": "No live product manifest provider currently exists in these owners. Optional explicit source mapping may supply a captured manifest; absent mapping remains not-attempted/adapter-unavailable in S3.2 and unknown artifact/predecessor/deployment fields. Do not invoke unbounded manifest searches or invent independent delivered census. Preserve failed file receipt alongside valid PR metadata and totals. Legacy pseudo-path entries are excluded explicitly as aggregate placeholders, but a real provider file named pr is valid when captured as actual file row with provenance.",
+        "compatibility": "Existing ingest/analytics retain pr.loc semantics and shared Feature attribution; new measurement/readiness metadata clarifies aggregate totals without changing quantitative denominators. Old receipts without fileInventoryStatus remain unknown; distinguish known legacy fallback by missing real-file provenance and explicitly recorded legacy normalization, never delete their raw bytes. Case acquisition uses bounded page options; existing general release ingestion behavior remains compatible with truthful completeness. No source record or human acceptance edits."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-trends/scripts/test/analytics/prDiffs.test.mjs skills/customer-defect-trends/scripts/test/investigation/codeEvidence.test.mjs skills/customer-defect-trends/scripts/test/investigation/containment.test.mjs skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs skills/customer-defect-trends/scripts/test/analytics/prHarvest.test.mjs"
+        ],
+        "expectedTests": [
+          "PR aggregate fallback retains LOC without fabricating a source file",
+          "complete zero file response differs from unavailable file inventory",
+          "bounded file pagination preserves revisions and truthful completeness",
+          "typed role evidence distinguishes introducing fixing and exposing changes",
+          "artifact inclusion does not establish customer deployment or activation",
+          "Feature PR inventory records every exclusion and deduplicates shared captures",
+          "fetches a shared PR once while retaining it for every Feature",
+          "INT-01 v3 manifest without env_build_identity is unknown; v2 matching identity can apply",
+          "bounded search charges every page and stops before the next request",
+          "bounded PR metadata capture has no hidden file requests",
+          "GitHub source capture hashes complete stdout before normalization"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/code-artifact-red-green.json",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/data/pr-capture-dispositions.json",
+            "status": "proposed"
+          }
+        ],
+        "dataEvidence": "Record fixture metadata/file raw hashes, actual page count and continuation, aggregate vs file measurements, exact canonical PR dedup/member rows and per-role product-identity edge evidence. Live source navigation and actual absent manifest mapping require separate S3.5 receipts; fixture tests alone are not acquisition proof.",
+        "testBindings": [
+          {
+            "path": "skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs",
+            "status": "proposed",
+            "name": "bounded search charges every page and stops before the next request"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs",
+            "status": "proposed",
+            "name": "bounded PR metadata capture has no hidden file requests"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs",
+            "status": "proposed",
+            "name": "GitHub source capture hashes complete stdout before normalization"
+          }
+        ]
+      },
+      "rollback": "Revert adapter enrichment, typed measurement policy and its direct consumers together; keep raw PR metadata/file pages, explicit exclusions/dedup receipts, fix containment and artifact manifests. Existing aggregate loc remains available. Retained case versions preserve old contract and unavailable scopes; do not erase contradictory evidence.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S3.4",
+      "stage": "3",
+      "requirementIds": [
+        "R06",
+        "R10",
+        "R11"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/static/app.js",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/render-shell.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/events.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/render.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/navigation/state.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/api.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "viewMain",
+          "paint",
+          "renderShell",
+          "loadPinnedCasePreview",
+          "renderPinnedCase",
+          "transitionView",
+          "requiredReads",
+          "loadOriginMembers"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/static/app.js",
+            "status": "existing"
+          },
+          "observation": "viewMain investigation delegates to renderPinnedCase(state); runLoads uses casePreview via origin member loader, not a customer case packet/queue API.",
+          "provenance": "Read-only source inspection at Stage3 base f60d590be, 2026-09-14. New test names are planned identities; author and discover them before behavioral RED, not an executed-test claim."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/static/render-shell.mjs",
+            "status": "existing"
+          },
+          "observation": "renderShell always includes strip and health in masthead for investigation as well as Statistics. Only chart split is view-gated; restored C must not inherit this population summary above its queue.",
+          "provenance": "Read-only source inspection at Stage3 base f60d590be, 2026-09-14. New test names are planned identities; author and discover them before behavioral RED, not an executed-test claim."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/static/navigation/state.mjs",
+            "status": "existing"
+          },
+          "observation": "transitionView supports view=investigation and case URL already; requiredReads currently ties selected case to origins and casePreview, and no node-detail state or queue context exists.",
+          "provenance": "Read-only source inspection at Stage3 base f60d590be, 2026-09-14. New test names are planned identities; author and discover them before behavioral RED, not an executed-test claim."
+        },
+        {
+          "source": {
+            "path": "docs/design/customer-defect-trends/recovery-reference/app.mjs",
+            "status": "existing"
+          },
+          "observation": "Frozen visual derivative has case queue left, selected six-node chain center, supporting readiness and proposed learning right. Detail/back retains case; three hardcoded prototype cases are reference-only.",
+          "provenance": "Read-only source inspection at Stage3 base f60d590be, 2026-09-14. New test names are planned identities; author and discover them before behavioral RED, not an executed-test claim."
+        },
+        {
+          "source": {
+            "path": "docs/design/customer-defect-trends/recovery-reference/styles.css",
+            "status": "existing"
+          },
+          "observation": "Frozen grid uses .72fr 1.4fr .78fr columns, paper/teal/amber palette and Source Serif/Source Sans; <=900px stacks regions and locally scrolls queue.",
+          "provenance": "Read-only source inspection at Stage3 base f60d590be, 2026-09-14. New test names are planned identities; author and discover them before behavioral RED, not an executed-test claim."
+        }
+      ],
+      "expectedBehavior": "Opening C directly or from Origin members loads a pinned customer queue and selected case through /api/cases. Every selected ticket renders exactly customer/change/artifact/tests/investigation/action in reference order, customer/source relationship identity, code/artifact links or specific reasons, supporting evidence and proposed action. No top investigation or population summary, new filter redesign, family gate, or demo fallback. Desktop uses three reference regions; mobile uses local queue scroll then dossier then support/action. Every detail and browser-back action preserves selection/context/queue position; unknown and stale data remain explicit.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+          "status": "proposed"
+        },
+        "name": "six nodes are present and ordered for every ticket",
+        "input": "Start real persisted fixture server seeded with six sanitized source-backed pilot cases and provenance manifest via production case publisher. Navigate C and select each queue row on both configured viewports; response success is never intercepted.",
+        "assertion": "For each selected row, inspect queue selected caseKey and dossier context; node data-node-id list equals [customer,change,artifact,tests,investigation,action], with supporting-evidence and proposed-action regions after dossier in DOM; no top summary/strip/health in C, and visible sources/statuses equal the pinned case API.",
+        "expected": "Current C is a single dossier-not-collected preview, has no queue or ordered nodes, and retains Statistics masthead strip/health; locator/count/order assertions fail.",
+        "runnerCommand": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/deterministic npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs investigation.spec.mjs",
+        "greenExpected": "All six cases pass exact ordered-node/queue/dossier/support/action assertions on recovery-desktop and recovery-mobile with real persisted-reader responses; command exits 0."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/static/investigation/render.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/investigation/queue.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/investigation/node.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/investigation/events.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/investigation/state.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/investigation/detail.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/investigation/investigation.css",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/api.js",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/app.js",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/render-shell.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/navigation/state.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/navigation/events.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/events.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/index.html",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/investigation/state.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/investigation.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/investigation/manifest.json",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "renderInvestigation",
+          "renderCaseQueue",
+          "renderInvestigationNode",
+          "renderCaseDetail",
+          "initialInvestigationState",
+          "transitionInvestigation",
+          "loadCaseQueue",
+          "loadSelectedCase",
+          "attachInvestigationEvents",
+          "loadCases",
+          "loadCase",
+          "viewMain",
+          "runLoads",
+          "paint",
+          "renderShell",
+          "transitionView",
+          "requiredReads",
+          "startPersistedServer",
+          "seedInvestigationFixture"
+        ],
+        "callers": [
+          "app.js boot/goTo/popstate flow and Origin member click",
+          "queue selection and six node-detail buttons",
+          "detail close/Escape/back and explicit retry controls",
+          "persisted-server stage3 fixture lane"
+        ],
+        "consumers": [
+          "C investigation destination",
+          "node evidence detail and approved revision URL links",
+          "S3.5 browser capture/API reconciliation",
+          "existing Statistics/origins/changes navigation regression"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-investigation-workspace/v1",
+        "fields": [
+          {
+            "name": "queue",
+            "semanticIdentity": "cdt.ui.case-queue",
+            "definition": "GET /api/cases?reportBuild=YY.MM|unknown&context=<seven-field JSON origin pin> returns {schemaVersion:customer-defect-trends-case-queue/v1,context,scope,rows,count}; rows use caseKey (never key), summary, reportBuild, source, availability, caseRevision, artifactDigest, reason. Queue context has null featureRelease/bundleVersion/caseRevision and definitionVersion customer-origins/v1. Entering directly bootstraps queue without requiring origin members; coming from B sends its pinned origin context.",
+            "consumers": [
+              "loadCaseQueue",
+              "renderCaseQueue"
+            ]
+          },
+          {
+            "name": "selection",
+            "semanticIdentity": "cdt.ui.case-selection",
+            "definition": "selectedCase is URL case; reportBuild stays complaint scope and sourceRelease/origin remain return-navigation scope. When case absent select first returned queue row explicitly and replace URL; empty queue shows bounded empty scope with no invented ticket. When requested case absent, keep its identity with 404 reason instead of silently selecting first.",
+            "consumers": [
+              "transitionInvestigation",
+              "loadSelectedCase",
+              "renderInvestigation"
+            ]
+          },
+          {
+            "name": "packet",
+            "semanticIdentity": "cdt.ui.case-packet",
+            "definition": "GET /api/cases/KEY?context=<queue context plus row.caseRevision> returns direct customer-defect-trends-case/v1 packet with caseKey/context/complaint/source/nodes/edges/evidence/acquisitionReceiptIds/limitations/availability. Never invoke legacy family API for these reads.",
+            "consumers": [
+              "loadSelectedCase",
+              "renderInvestigationNode",
+              "renderCaseDetail"
+            ]
+          },
+          {
+            "name": "nodeDetails",
+            "semanticIdentity": "cdt.ui.node-detail",
+            "definition": "Selected node ID is one of exact six IDs. Open detail is local/history state owned by selected case/context and keeps queue scroll offset + activating element. Evidence IDs resolve only within the same pinned packet or pinned source index; bounded list displays locator, digest/revision, role, relation status, availableAt/retrievedAt distinction, reason and nextAction. Approved evidence URL comes from projected packet; no manufactured revision links or executable/unapproved URL schemes.",
+            "consumers": [
+              "renderCaseDetail",
+              "attachInvestigationEvents"
+            ]
+          },
+          {
+            "name": "requestIdentity",
+            "semanticIdentity": "cdt.ui.case-request-identity",
+            "definition": "Independent queue and detail generations plus selection/context equality ignore superseded successes and failures. Read context is copied immutably; every detail uses row caseRevision. Existing displayed packet may survive loading/error only labelled stale with its original caseKey, while requested key is separate.",
+            "consumers": [
+              "loadCaseQueue",
+              "loadSelectedCase",
+              "renderInvestigation"
+            ]
+          },
+          {
+            "name": "layout",
+            "semanticIdentity": "cdt.ui.restored-c-layout",
+            "definition": "Reference hierarchy queue/selected dossier/ordered six nodes/supporting evidence/proposed-action area; no new summary panel. C shell keeps shared destination navigation/title and report/source explanatory line but suppresses global strip/health/split. Scoping CSS to C preserves Statistics; source fonts available locally.",
+            "consumers": [
+              "renderShell",
+              "renderInvestigation",
+              "investigation.css"
+            ]
+          },
+          {
+            "name": "evidenceReadiness",
+            "semanticIdentity": "cdt.ui.case-evidence-readiness",
+            "definition": "Optional supported node count is evidence readiness only, located in right support region, never causal-completion. Action panel reads actual action node state/reason; no copied prototype proposed action when not-attempted. Source accepted label is not introducing PR, deployed artifact, historical tests or proof.",
+            "consumers": [
+              "renderInvestigation",
+              "renderInvestigationNode"
+            ]
+          }
+        ],
+        "identity": "Case queue row caseKey + immutable queue context + optional row caseRevision identify one request. Compare response caseKey and full context before paint; packet context includes semantic caseRevision, while artifactDigest comes from queue row/validated publisher. Cross-case shared evidence digest does not merge complaint decisions. Browser detail/back may reuse same pinned packet without network; a read for changed context returns A or 409, never mixed A/B. Before origin source reads strip caseRevision to null and use the complete origin context with definitionVersion customer-origins/v1; then resolve case revision and recompose detail context separately. lineageRevision is S2 originInputDigest, not individual source edge revision. source.proofStatus preserves consumeCdaProof enum absent/reused/proven/contradicted/inconclusive/blocked/failed-counterfactual/unverified; renderer displays those actual states without unsupported not-established enum.",
+        "states": [
+          "idle",
+          "loading",
+          "ready",
+          "not-collected",
+          "stale",
+          "unavailable",
+          "error",
+          "detail-open"
+        ],
+        "unknowns": "Null source stays reviewed unknown. Not-collected detail still has six nodes and null caseRevision; no fabricated immutable version. Unknown artifact leaves tests applicability unknown, not untested. Stale 409 renders explicit refresh-needed state and requires explicit user retry to resolve fresh queue context. 404 keeps requested ticket visible, 503/unreachable keeps its reason and original stale display identity. No data-dependent fallback to frozen cases.",
+        "compatibility": "Preserve view/reportBuild/release/sourceRelease/origin/case URL grammar and Statistics drawer/history. Existing /api/issue and /api/investigation family consumers remain unchanged. Extend investigation history state for node detail and queue scroll without treating old histories as invalid. Do not modify frozen reference bytes or version10 execution contract. No source publication from UI."
+      },
+      "verification": {
+        "commands": [
+          "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/deterministic npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs investigation.spec.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test/browser/investigation/state.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test/browser/navigation-state.test.mjs skills/customer-defect-trends/scripts/test/browser/origins/observations.test.mjs",
+          "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/navigation npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs origin-observations.spec.mjs"
+        ],
+        "expectedTests": [
+          "six nodes are present and ordered for every ticket",
+          "customer key opens a dossier without familyId",
+          "source ticket kind is retained",
+          "fix record is not automatically introducing code",
+          "same source capture supports separate complaint judgments",
+          "PR link alone leaves artifact applicability unresolved",
+          "unknown after bounded search differs from never searched",
+          "node detail and browser back retain case selection and queue position",
+          "case versions are pinned across publication",
+          "current case read failure retains explicit stale identity",
+          "superseded case response cannot overwrite selected ticket",
+          "direct investigation reload resolves queue and selected case without origin filters",
+          "investigation mobile preserves queue dossier support action order without page overflow"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.4-receipt.json",
+            "status": "proposed"
+          }
+        ],
+        "testBindings": [
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "six nodes are present and ordered for every ticket"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "customer key opens a dossier without familyId"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "source ticket kind is retained"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "fix record is not automatically introducing code"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "same source capture supports separate complaint judgments"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "PR link alone leaves artifact applicability unresolved"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "unknown after bounded search differs from never searched"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "node detail and browser back retain case selection and queue position"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "case versions are pinned across publication"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "current case read failure retains explicit stale identity"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "superseded case response cannot overwrite selected ticket"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "direct investigation reload resolves queue and selected case without origin filters"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+            "status": "proposed",
+            "name": "investigation mobile preserves queue dossier support action order without page overflow"
+          }
+        ],
+        "visualEvidence": "Save before/after desktop1440x1000/mobile390x844 PNGs for BCIN-6936/BCDA-9507 plus unknown/later-label, node details and error/stale states below primary output/playwright/customer-defect-trends-recovery/s3. Read each image locally and record hierarchy/spacing/clipping/overflow/focus/queue order observations. Compare frozen reference served unchanged side-by-side. Capture actual browser actions/API pins/HTML/trace, not screenshots alone."
+      },
+      "rollback": "Revert S3.4 UI modules/integration together, retaining all source captures, versioned case packets and existing routes. Old C preview remains honest dossier-not-collected; never reset packet/source pointers from UI. Restore only item-scoped stylesheet/shell changes, retain Statistics behavior.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S3.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S3.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S3.3"
+        }
+      ],
+      "openDecisions": [],
+      "testStatus": "Proposed test identities; implementer authors/discovers named tests before recording RED and GREEN.",
+      "behaviorBindings": [
+        "Origin member click \u2192 view investigation + selectedCase + preserved reportBuild/context \u2192 pinned /api/cases then /api/cases/KEY \u2192 queue row selected and six-node packet matches API.",
+        "Queue click \u2192 selectedCase/history + cleared old detail + generation bump \u2192 detail GET with queue row revision \u2192 only matching response paints; unknown returns visible reason.",
+        "Node click \u2192 detail-open with same packet/context and saved focus/scroll \u2192 read-only local evidence (no write) \u2192 bounded node evidence/relations shown; close/Escape/browser back restores same selected ticket/focus/queue offset.",
+        "Publication A\u2192B while A displayed \u2192 unchanged pin sent for later detail \u2192 immutable A or 409 \u2192 no mixed nodes or relabelled stale ticket."
+      ]
+    },
+    {
+      "id": "S3.5",
+      "stage": "3",
+      "requirementIds": [
+        "R06",
+        "R10",
+        "R11",
+        "R14",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tools/cdt-recovery/scripts/capture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Journeys.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Evidence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/navigation-capture.spec.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "executeProductionCapture",
+          "validateBrowserMode",
+          "captureEvidence",
+          "parseCaptureArgv",
+          "runStage2Capture",
+          "readStage2CaptureEvidence",
+          "runStage2Playwright"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/capture.mjs",
+            "status": "existing"
+          },
+          "observation": "executeProductionCapture explicitly delegates only stage2, otherwise default registry contains stage0. Stage3 is UNDECLARED_BROWSER_STAGE. blockedApi checks only /api/manager and /api/origins; cases must join the forbidden success-interception set.",
+          "provenance": "Read-only source inspection at Stage3 base f60d590be, 2026-09-14. New test names are planned identities; author and discover them before behavioral RED, not an executed-test claim."
+        },
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+            "status": "existing"
+          },
+          "observation": "Only stage2 permits mode/output-root/identity CLI flags. Stage2 validates authoritative output root, independent expected identity JSON, live4320 vs isolated localhost URL and typed unavailable; identity fields exclude case pins.",
+          "provenance": "Read-only source inspection at Stage3 base f60d590be, 2026-09-14. New test names are planned identities; author and discover them before behavioral RED, not an executed-test claim."
+        },
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Journeys.mjs",
+            "status": "existing"
+          },
+          "observation": "Current journey evidence reads manager/origin captures and exact desktop/mobile Stage2 IDs. No six pilot source ledgers or per-case artifact/semantic revision reconciliation.",
+          "provenance": "Read-only source inspection at Stage3 base f60d590be, 2026-09-14. New test names are planned identities; author and discover them before behavioral RED, not an executed-test claim."
+        }
+      ],
+      "expectedBehavior": "Stage3 capture executes declared C parity and pilot-link browser journeys using observed candidate/live APIs, records all six real acquisition ledgers with bounded outcomes, exact queue/case/API/artifact/served identities and frozen-C comparisons. Known BCDA-9507 PR20507 is navigable when actual evidence supports it; unavailable artifact identity is specific and honest. Live accepted only on exact matching observed instance and complete required source attempts; fixture success and missing live server cannot substitute. Stage3 packet provides reviewable sanitized E3.1 evidence for parent stage closure; no next stage starts.",
+      "redTest": {
+        "path": {
+          "path": "tools/cdt-recovery/test/evidence/stage3Capture.test.mjs",
+          "status": "proposed"
+        },
+        "name": "stage 3 capture dispatches six-case investigation journeys without stage 0 fallback",
+        "input": "Invoke executeProductionCapture for stage3 with mode, absolute authoritative outputRoot and independently supplied expected identity; inject process/file boundary for unit fixture with two declared journey IDs times both projects and six case pins/ledgers. Separate tests remove one ledger, change revision, insert /api/cases response fulfillment or simulate unavailable4320.",
+        "assertion": "Stage3 selects investigation-capture.spec.mjs and exact S3-INVESTIGATION-PARITY/S3-PILOT-LINKS desktop/mobile IDs; emits E3.1 capture only when scope/identity/source receipt validation succeeds, with unavailable realInstanceAcceptance false.",
+        "expected": "Current registry returns UNDECLARED_BROWSER_STAGE for stage3, and CLI rejects Stage3 mode/output-root/identity flags.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/stage3Capture.test.mjs tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+        "greenExpected": "Stage3 dispatches declared spec/IDs and valid exact evidence; missing ledger/mixed pin/intercepted case responses/unavailable live produce named failure dispositions; unit command exits 0."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tools/cdt-recovery/scripts/capture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Capture.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Journeys.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Evidence.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage3Capture.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/fixtures/stage3CaptureFixture.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture.spec.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage3-capture-helpers.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "parseCaptureArgv",
+          "executeProductionCapture",
+          "validateBrowserMode",
+          "runStage3Capture",
+          "runStage3Playwright",
+          "readStage3CaptureEvidence",
+          "validateStage3JourneyEvidence",
+          "validatePilotAcquisitionEvidence",
+          "observedStage3Identity"
+        ],
+        "callers": [
+          "node tools/cdt-recovery/scripts/capture.mjs --stage 3 --url URL --mode live|candidate-isolated --output-root ABSOLUTE --identity ABSOLUTE_JSON",
+          "Stage3 direct automated browser verification",
+          "parent Stage3 E3.1 capture and stage-done closure"
+        ],
+        "consumers": [
+          "cdt-browser-capture/v1 receipt",
+          "E3.1 investigation-parity HTML and six-case evidence manifest",
+          "parent human review and stage closure gate"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-stage3-browser-evidence/v1",
+        "fields": [
+          {
+            "name": "journeyIds",
+            "semanticIdentity": "cdt.s3.capture.journeys",
+            "definition": "Exactly S3-INVESTIGATION-PARITY and S3-PILOT-LINKS expanded in existing desktop/mobile project order; primary parity starts declared URL and navigates to C through actual UI. Every journey has actions, observations, report, trace, HTML and PNG artifacts.",
+            "consumers": [
+              "runStage3Playwright",
+              "validateStage3JourneyEvidence",
+              "captureEvidence"
+            ]
+          },
+          {
+            "name": "expectedIdentity",
+            "semanticIdentity": "cdt.s3.capture.expected-identity",
+            "definition": "Independent identity JSON binds candidate revision, served asset-set hashes, manager snapshot/bundle/review, origin or queue context, plus six caseKey\u2192caseRevision/artifactDigest mappings. Expected input is supplied before capture; not copied from observed API after run.",
+            "consumers": [
+              "runStage3Capture",
+              "validateStage3JourneyEvidence"
+            ]
+          },
+          {
+            "name": "observedIdentity",
+            "semanticIdentity": "cdt.s3.capture.observed-identity",
+            "definition": "Read response bytes and hash actual served assets including changed investigation JS/CSS, queue response and each direct packet. Compare manager/source context and all six case pins with independent expected values; verify packet semantic revision against artifact digest through approved reader validation, retain response-body digests as capture artifacts.",
+            "consumers": [
+              "observedStage3Identity",
+              "validateStage3JourneyEvidence",
+              "E3.1 review"
+            ]
+          },
+          {
+            "name": "pilotAcquisition",
+            "semanticIdentity": "cdt.s3.capture.pilot-acquisition",
+            "definition": "Exactly BCIN-6936,BCIN-6968,BCDA-9507,BCDA-8065,BCFR-4871,BCED-4942 each maps to run/ledger/receipt IDs, source hashes, attempted scopes, numeric budget/cost/outcome, limitations and next action. Shared capture digest reused but each case judgment and dependentCaseKeys retained. Required attempts need actual captured or bounded searched outcome; missing adapter/not-attempted remains open rather than exhausted search.",
+            "consumers": [
+              "validatePilotAcquisitionEvidence",
+              "S3-PILOT-LINKS",
+              "E3.1 reviewer"
+            ]
+          },
+          {
+            "name": "realInstanceAcceptance",
+            "semanticIdentity": "cdt.s3.capture.live-acceptance",
+            "definition": "True only for declared live4320, observed exact candidate/source/case pins, no successful manager/origin/case response interception and all required journey/acquisition validation. Candidate isolated stays false; unavailable/mismatched4320 records explicit limitation and never restarts/repoints server.",
+            "consumers": [
+              "runStage3Capture",
+              "parent stage-done"
+            ]
+          },
+          {
+            "name": "referenceComparison",
+            "semanticIdentity": "cdt.s3.capture.reference-comparison",
+            "definition": "Frozen reference manifest/source hashes unchanged. Actual BCIN-6936 and BCDA-9507 production/reference screenshots on both viewports plus unknown/later-label cases demonstrate hierarchy, node details, navigable evidence and reasons; reviewer records inspection of each image.",
+            "consumers": [
+              "S3-INVESTIGATION-PARITY",
+              "E3.1 reviewer"
+            ]
+          }
+        ],
+        "identity": "Stage3-specific validated observation nests into unchanged cdt-browser-capture/v1 journey observations/servedIdentity. Runtime registry declares stage3 E3.1 under the separately approved Stage3 ownership/verification amendment; revision10 remains unchanged during planning. Evidence filenames alone do not establish provenance; all receipt/source/artifact hashes and caseKey mappings resolve. Immutable fixture provenance and current production acquisition are distinct source modes.",
+        "states": [
+          "live-observed",
+          "candidate-isolated",
+          "unavailable",
+          "identity-mismatch",
+          "incomplete-acquisition",
+          "invalid"
+        ],
+        "unknowns": "Six real outcomes may include permission-denied/unreachable/truncated/historical-version-unavailable/identity-unresolved with actual reason/scope/request cost; incomplete budget attempts are explicit limitations, not success. Not-attempted required source lane blocks evidence acceptance until attempted or explicitly dispositioned by authorized stage review; untouched future-stage tests/actions remain honestly not-attempted. Unknown PR role/artifact/deployment/activation/proof is not coerced to unsupported certainty.",
+        "compatibility": "Preserve Stage0/2 IDs, flags and capture behavior. Extend case interception detection while keeping fixture-only transport race tests outside live acceptance. Stage3-specific observation contract supplements canonical acquisition receipt and cdt-browser-capture/v1 rather than inventing parallel receipt format. No contract revision amendment, raw source publication, production pointer mutation or server restart."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/stage3Capture.test.mjs tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+          "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/discovery npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs investigation-capture.spec.mjs --list",
+          "npx vitest run tools/cdt-recovery/test/evidence/browserMode.test.mjs tools/cdt-recovery/test/evidence/stage2Capture.test.mjs tools/cdt-recovery/test/evidence/stage2CaptureValidation.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs"
+        ],
+        "expectedTests": [
+          "stage 3 capture dispatches six-case investigation journeys without stage 0 fallback",
+          "stage 3 capture rejects case response fulfillment in live mode",
+          "stage 3 capture rejects mixed case revisions and missing acquisition ledgers",
+          "stage 3 unavailable live server never becomes real instance acceptance",
+          "S3-INVESTIGATION-PARITY",
+          "S3-PILOT-LINKS"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.5-receipt.json",
+            "status": "proposed"
+          }
+        ],
+        "testBindings": [
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage3Capture.test.mjs",
+            "status": "proposed",
+            "name": "stage 3 capture dispatches six-case investigation journeys without stage 0 fallback"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs",
+            "status": "proposed",
+            "name": "stage 3 capture rejects case response fulfillment in live mode"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs",
+            "status": "proposed",
+            "name": "stage 3 capture rejects mixed case revisions and missing acquisition ledgers"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs",
+            "status": "proposed",
+            "name": "stage 3 unavailable live server never becomes real instance acceptance"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture.spec.mjs",
+            "status": "proposed",
+            "name": "S3-INVESTIGATION-PARITY"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture.spec.mjs",
+            "status": "proposed",
+            "name": "S3-PILOT-LINKS"
+          }
+        ],
+        "captureExecution": "After acquisition and candidate publication, create expected-identity.json under primary output/customer-defect-trends/recovery/2026-09-14-stage3/s3 independently from served browser responses. Execute node tools/cdt-recovery/scripts/capture.mjs --stage 3 --url http://127.0.0.1:4320/ --mode live --output-root /Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s3/live --identity /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3/expected-identity.json. If exact candidate differs or unavailable, preserve live limitation then start exact candidate via repository server with actual source root on isolated port chosen from available localhost socket, record URL and invoke same CLI --mode candidate-isolated and separate output; no fixed guessed port or auto live restart.",
+        "dataEvidence": "Six per-case source-acquisition ledgers plus shared content-addressed source receipt index; queue/case JSON, member reconciliation, code/artifact locator/digest pins, actual numeric acquisition budget and cost, HTML/PNG/trace, and before/after frozen C comparison. Browser capture does not perform acquisition or publish case packets. Capture adapters must read source receipt locators from approved expected-identity evidence index; no current-pointer race."
+      },
+      "rollback": "Revert Stage3 capture registration/modules together while preserving Stage0/2 support and every captured ledger/receipt/source version. Retain explicit live limitation and failed attempts. Parent selects previous compatible packet pointers only under S3.1 publication contract; capture never writes pointers. Closure and integration remain parent workflow.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S3.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S3.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S3.3"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S3.4"
+        }
+      ],
+      "openDecisions": [],
+      "testStatus": "Planned test identities; discovery is not execution and unit fixtures are not real acquisition acceptance.",
+      "pilotRequirements": [
+        {
+          "caseKey": "BCIN-6936",
+          "source": "BCIN-9122 Feature 25.11",
+          "required": "Actual accepted lineage + source issue/comments and discovered PR/code/artifact search scope; shared capture reused with 6968, distinct complaint behavior; later26.09 evidence not historical25.11 coverage."
+        },
+        {
+          "caseKey": "BCIN-6968",
+          "source": "BCIN-9122 Feature 25.11",
+          "required": "Same source hash may be shared with6936 but independent complaint judgment/next checks, actual bounded source/PR/artifact outcome."
+        },
+        {
+          "caseKey": "BCDA-9507",
+          "source": "DE332316 Defect 25.08",
+          "required": "Actual source/PR20507 metadata/diff/revision/file receipts and navigable approved PR link; artifact/tests unknown absent exact product identity, fix role not automatic introduction."
+        },
+        {
+          "caseKey": "BCDA-8065",
+          "source": "BCDA-6766 Feature 25.12",
+          "required": "Actual accepted same-release lineage and bounded relevant PR/code/artifact lookup receipts, separate role/inclusion/deployment/activation status."
+        },
+        {
+          "caseKey": "BCFR-4871",
+          "source": null,
+          "required": "Reviewed unknown origin remains null; real bounded source/code/artifact discovery search ledgers and specific unresolved reason, never family404 or no-search rewritten exhausted."
+        },
+        {
+          "caseKey": "BCED-4942",
+          "source": "NDE-iframe Other label26.02",
+          "required": "Actual non-Feature source/PR/code/artifact search receipts; retain later label26.02 and complaint report-build independently, no Feature coercion or historical availability inference."
+        }
+      ]
+    }
+  ],
+  "reviewResolutionNotes": {
+    "revision": "stage3-plan-review-r3",
+    "issues": [
+      "counted GitHub search and metadata transport",
+      "explicit source capture representation",
+      "S3.3 shared-PR test runner discovery",
+      "Jira explicit offset pages through adapter.request instead of first-page getIssueComments"
+    ],
+    "libraryEvidence": "Local gh api --help inspected 2026-09-14: individual API request default; --paginate explicitly requests additional pages; --method GET preserves query semantics."
+  }
+}

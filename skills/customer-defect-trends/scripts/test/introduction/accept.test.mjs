@@ -230,12 +230,14 @@ describe('acceptIntroduction', () => {
     expect(bundle.artifacts['features.json'].features).toContainEqual(
       expect.objectContaining({ key: 'FEAT-1', outcome: 'escape' }),
     )
-    expect(bundle.artifacts['features.json'].customerSources).toContainEqual({
-      key: C1,
-      reportBuild: RELEASE,
-      source: { kind: 'feature', id: 'FEAT-1', release: RELEASE },
-      state: 'same-release',
-    })
+    expect(bundle.artifacts['features.json'].customerSources).toContainEqual(
+      expect.objectContaining({
+        key: C1,
+        reportBuild: RELEASE,
+        source: { kind: 'feature', id: 'FEAT-1', release: RELEASE },
+        state: 'same-release',
+      }),
+    )
   })
 
   it('rebuilds a source-release bundle offline when acceptance adds cross-release lineage', async () => {
@@ -265,12 +267,14 @@ describe('acceptIntroduction', () => {
     expect(sourceBundle.artifacts['features.json'].features).toContainEqual(
       expect.objectContaining({ key: 'BCIN-9122', outcome: 'escape' }),
     )
-    expect(sourceBundle.artifacts['features.json'].customerSources).toContainEqual({
-      key: C1,
-      reportBuild: RELEASE,
-      source: { kind: 'feature', id: 'BCIN-9122', release: '25.11' },
-      state: 'earlier-release',
-    })
+    expect(sourceBundle.artifacts['features.json'].customerSources).toContainEqual(
+      expect.objectContaining({
+        key: C1,
+        reportBuild: RELEASE,
+        source: { kind: 'feature', id: 'BCIN-9122', release: '25.11' },
+        state: 'earlier-release',
+      }),
+    )
     expect(sourceBundle.cohort.sourceDigests.customerDefects).toBe(digestOf(['BCIN-C003']))
     const ratio = sourceBundle.artifacts['analytics.json'].metrics
       .find((metric) => metric.metricId === 'test-customer-defect-ratio')

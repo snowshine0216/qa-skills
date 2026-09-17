@@ -274,4 +274,71 @@ describe('buildOutcomeMetrics', () => {
     expect(proven.value).toBeNull()
     expect(proven.value).not.toBe(0)
   })
+
+  it('accepted introducing label without valid CDA receipt contributes no proven family', () => {
+    const introducingId = OUTCOME_CHANGE_IDS.escape
+    const census = freezeCensus({
+      ...outcomeCensus(),
+      changes: outcomeCensus().changes.map((row) => (
+        row.changeId === introducingId ? { ...row, role: 'introducing' } : row
+      )),
+    })
+    const labelOnlyFindings = freezeFamilies(joinDefectFamilies([
+      customerFinding({
+        id: 'C-LABEL',
+        linkedChangeIds: [introducingId],
+        firstDetectedAt: '2026-02-20T00:00:00.000Z',
+      }),
+    ]))
+    const labelOnly = byMetricId(buildOutcomeMetrics({
+      ...outcomeContext,
+      census,
+      families: labelOnlyFindings,
+      proofCoverage: 'census',
+    }))['proven-introduction-share']
+    expect(labelOnly.numerator.count).toBe(0)
+    expect(labelOnly.numerator.ids).toEqual([])
+    expect(labelOnly.reason ?? labelOnly.missingness.reason).toBe('not-cda-proof')
+
+    const proofFindings = [
+      customerFinding({
+        id: 'C-ALIAS',
+        aliases: ['C-PROOF'],
+        aliasEvidence: 'supported',
+        linkedChangeIds: [introducingId],
+      }),
+      {
+        ...customerFinding({
+          id: 'C-PROOF',
+          aliases: ['C-ALIAS'],
+          aliasEvidence: 'supported',
+          linkedChangeIds: [introducingId],
+        }),
+        cdaProof: {
+          status: 'proven',
+          claim: 'introduction',
+          applicable: true,
+          receiptId: 'cda-scoped-1',
+          scope: { artifact: 'Library', product: 'Library' },
+        },
+      },
+    ]
+    const joined = joinDefectFamilies(proofFindings)
+    expect(joined).toHaveLength(1)
+    expect(joined[0].cdaProof).toMatchObject({
+      status: 'proven',
+      claim: 'introduction',
+      receiptId: 'cda-scoped-1',
+    })
+    const proven = byMetricId(buildOutcomeMetrics({
+      ...outcomeContext,
+      census,
+      families: freezeFamilies(joined),
+      proofCoverage: 'census',
+    }))['proven-introduction-share']
+    expect(proven.status).toBe('computed')
+    expect(proven.numerator.count).toBe(1)
+    expect(proven.numerator.ids).toEqual([joined[0].familyId])
+    expect(proven.value).toBe(1)
+  })
 })

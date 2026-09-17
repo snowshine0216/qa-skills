@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-plan.md", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-work-items.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-readiness.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-cold-review.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-cross-stage-review.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-test-receipt.json", "status": "proposed" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json", "status": "existing" },
+    { "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/start-stage.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/contract/schema.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/packet.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/contract/schema.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/contract/dispatch.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/evidence/runtime.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/evidence/receipts.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/evidence/packet.test.mjs", "status": "existing" }
+  ],
+  "workItems": [
+    {
+      "id": "S1.G1",
+      "stage": "1",
+      "requirementIds": ["R15"],
+      "currentOwner": {
+        "paths": [
+          { "path": "tools/cdt-recovery/scripts/start-stage.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/contract/schema.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/packet.mjs", "status": "existing" }
+        ],
+        "functions": ["validateStage", "createDispatchPacket", "validateDispatchBindings", "validatePacketArtifact", "validateEvidenceLineage", "validateLineageClosure", "evaluateClosure", "readEvidenceLineageState"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs", "status": "existing" },
+          "observation": "Inventory discovery reads only baseline/delta endpoint references and reparses through a second unbound read; accepted delta 1 has no intermediate reference.",
+          "provenance": "Independently reproduced as INVALID_LINEAGE_INVENTORY_CHAIN at HEAD 66c04fb676abe68b83ad795639195b7bdf4b2ece."
+        },
+        {
+          "source": { "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs", "status": "existing" },
+          "observation": "Impact validation requires an exact baseline coverage row even when derived and declared evidence ID sets are empty.",
+          "provenance": "Independently reproduced as INVALID_IMPACT_DISPOSITION at HEAD 66c04fb676abe68b83ad795639195b7bdf4b2ece."
+        }
+      ],
+      "expectedBehavior": "The Stage 1 closure gate accepts a uniquely resolved, hash-verified append-only inventory registry and an exact contract/packet-bound, independently reviewed metadata-only handoff disposition while preserving accepted baseline/delta bytes. Every ambiguous, undeclared, manifest-affecting, covered-path override, missing, tampered, or unsafe case remains blocked.",
+      "redTest": {
+        "path": { "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs", "status": "existing" },
+        "name": "closure gate accepts explicitly declared metadata-only delta through a lineage inventory registry",
+        "input": "Accepted baseline and delta 1 unchanged; top-level registry containing intermediate/current inventories; sequence 2 changes only the exact Stage 1 handoff; contract and dispatch bind the metadata-only declaration.",
+        "assertion": "Closure resolves both inventories from once-verified bytes, validates exact metadata-only authority, reuses no stale manifest, and emits neither INVALID_LINEAGE_INVENTORY_CHAIN nor INVALID_IMPACT_DISPOSITION.",
+        "expected": "Before implementation the fixture reports both blocking issue codes.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs -t \"closure gate accepts explicitly declared metadata-only delta through a lineage inventory registry\"",
+        "greenExpected": "The named test passes with accepted baseline and delta-1 bytes/digests unchanged and no gate issues."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json", "status": "existing" },
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/start-stage.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/contract/schema.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/packet.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/contract/schema.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/contract/dispatch.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/evidence/runtime.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/evidence/receipts.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/evidence/packet.test.mjs", "status": "existing" }
+        ],
+        "functions": ["validateStage", "createDispatchPacket", "dispatchPacketIssues", "validateDispatchBindings", "validatePacketArtifact", "artifactRows", "readLineageArtifacts", "lineageInventories", "validateLineageClosure", "dispositionIssues", "validateEvidenceLineage", "readEvidenceLineageState"],
+        "callers": ["start-stage dispatch construction", "runCheck via evaluateClosure", "Stage 1 exact closure hook"],
+        "consumers": ["immutable dispatch/packet trust chain", "readEvidenceLineageState inventoriesByDigest", "validateEvidenceLineage impact coverage", "Stage 1 aggregate gate result"]
+      },
+      "contract": {
+        "schema": "cdt-evidence-lineage/v2-compatible-extension",
+        "fields": [
+          {
+            "name": "stages.<id>.metadataOnlyChanges",
+            "semanticIdentity": "cdt.stage.metadata-only-authority",
+            "definition": "Optional unique safe exact repository paths frozen through dispatch/packet and authorized to bypass only a missing historical coverage row when no evidence manifest depends on the path.",
+            "consumers": ["createDispatchPacket", "validateDispatchBindings", "validatePacketArtifact", "validateLineageClosure", "validateEvidenceLineage"]
+          },
+          {
+            "name": "evidenceLineage.inventoryArtifacts",
+            "semanticIdentity": "cdt.lineage.inventory-registry",
+            "definition": "Optional unique hash-bound inventory references loaded once and used to resolve transition endpoints without mutating accepted delta objects.",
+            "consumers": ["readLineageArtifacts", "lineageInventories", "readEvidenceLineageState"]
+          },
+          {
+            "name": "delta.dispositions[].classification",
+            "semanticIdentity": "cdt.lineage.disposition-classification",
+            "definition": "Literal metadata-only classification signed by the independent delta review and valid only for a missing baseline coverage row, exact stage declaration, zero evidence IDs, and no manifest dependency.",
+            "consumers": ["dispositionIssues", "independent delta review digest"]
+          }
+        ],
+        "identity": "Each registry ref has a unique safe path and SHA-256; its once-verified bytes parse as cdt-git-inventory/v1 with matching internal digest. Semantic inventory digests are unique across registry and endpoint-local refs, each endpoint resolves exactly once, and inventory.head equals endpoint.commit. Metadata-only identity is exact path equality across stage declaration, dispatch/packet, authoritative change, and reviewed disposition.",
+        "states": ["legacy-endpoint-references", "registry-resolved", "metadata-only-authorized", "blocked"],
+        "unknowns": "Malformed/tampered/missing/changing-reader inventories, duplicate path or semantic digest, endpoint head mismatch, unsafe/duplicate declarations, unknown classifications, wrong-stage declarations, existing coverage overrides, nonempty evidence IDs, or any active/current manifest dependency block closure.",
+        "compatibility": "Absent new fields preserve revision-7 and legacy v2 behavior. Endpoint-local refs remain supported. Accepted baseline/delta objects are never rewritten; rebuilt lineage/packet/aggregate receive new digests and fresh acceptance."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs -t \"closure gate accepts explicitly declared metadata-only delta through a lineage inventory registry\"",
+          "npx vitest run tools/cdt-recovery/test/contract/schema.test.mjs tools/cdt-recovery/test/contract/dispatch.test.mjs tools/cdt-recovery/test/evidence/receipts.test.mjs tools/cdt-recovery/test/evidence/packet.test.mjs tools/cdt-recovery/test/evidence/runtime.test.mjs tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+          "npx vitest run tools/cdt-recovery/test"
+        ],
+        "expectedTests": [
+          "closure gate accepts explicitly declared metadata-only delta through a lineage inventory registry",
+          "rejects undeclared wrong-stage unknown-classification covered-path and manifest-affecting metadata-only dispositions",
+          "rejects unsafe tampered changing-reader duplicate and head-mismatched inventory registry entries",
+          "validates and freezes unique safe metadata-only stage paths",
+          "keeps revision-7 absent fields and legacy endpoint-local inventory references compatible"
+        ],
+        "evidence": [
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-test-receipt.json", "status": "proposed" }
+        ]
+      },
+      "rollback": "Before any accepted lineage uses the extension, revert only S1.G1 code/tests/contract/index metadata and retain all blocked/accepted evidence. After adoption, retain registry read support as a compatibility obligation; disable new metadata-only declarations rather than reverting the reader.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

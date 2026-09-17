@@ -1,0 +1,116 @@
+{
+  "schema": "cdt-stage4-observed-identity-remediation/v1",
+  "itemId": "S4.R1",
+  "stage": "4",
+  "activeStageIds": ["S4.1", "S4.2", "S4.3", "S4.4", "S4.5", "S4.6"],
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+  "committed": false,
+  "issueCodes": {
+    "missingObservedAsset": "SERVED_ASSET_SET_MISMATCH",
+    "unexpectedObservedAsset": "SERVED_ASSET_SET_MISMATCH",
+    "conflictingObservedHash": "SERVED_ASSET_HASH_CONFLICT"
+  },
+  "filesChanged": [
+    "tools/cdt-recovery/scripts/lib/evidence/stage4ObservedIdentity.mjs",
+    "tools/cdt-recovery/scripts/lib/evidence/stage4Evidence.mjs",
+    "tools/cdt-recovery/test/evidence/stage4ObservedIdentity.test.mjs",
+    "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+    "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/observed-identity-verification.json"
+  ],
+  "filesUnchanged": [
+    "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs"
+  ],
+  "requiredTitles": [
+    "observed asset projection never fills missing observed assets from expected identity",
+    "Stage4 production capture rejects a missing observed asset despite a complete expected identity",
+    "Stage4 production capture rejects conflicting observed hashes for one required asset",
+    "Stage4 production capture retains unexpected observed assets and rejects exact-set mismatch"
+  ],
+  "red": {
+    "commands": [
+      {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage4ObservedIdentity.test.mjs",
+        "exitCode": 1,
+        "counts": { "testFiles": 1, "failed": 1, "passed": 0, "total": 1 },
+        "failingTitles": [
+          "observed asset projection never fills missing observed assets from expected identity"
+        ],
+        "observation": "projectObservedAssetSet substituted the frozen expected index/scripts/styles when observed was absent, so the projection equaled the complete expected set instead of remaining undefined."
+      },
+      {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+        "exitCode": 1,
+        "counts": { "testFiles": 1, "failed": 3, "passed": 2, "total": 5 },
+        "failingTitles": [
+          "Stage4 production capture rejects a missing observed asset despite a complete expected identity",
+          "Stage4 production capture rejects conflicting observed hashes for one required asset",
+          "Stage4 production capture retains unexpected observed assets and rejects exact-set mismatch"
+        ],
+        "passingTitles": [
+          "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+          "Stage4 capture preserves isolated limitation and validates original negative evidence"
+        ],
+        "observation": "executeProductionCapture returned valid=true for missing, extra, and last-wins conflicting observed assets because projectObservedAssetSet filled or collapsed the served set onto the complete expected identity."
+      }
+    ]
+  },
+  "green": {
+    "commands": [
+      {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage4ObservedIdentity.test.mjs",
+        "exitCode": 0,
+        "counts": { "testFiles": 1, "failed": 0, "passed": 1, "total": 1 },
+        "passingTitles": [
+          "observed asset projection never fills missing observed assets from expected identity"
+        ]
+      },
+      {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage4Capture.test.mjs tools/cdt-recovery/test/evidence/stage4Identity.test.mjs",
+        "exitCode": 0,
+        "counts": { "testFiles": 2, "failed": 0, "passed": 6, "total": 6 },
+        "passingTitles": [
+          "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+          "Stage4 capture preserves isolated limitation and validates original negative evidence",
+          "Stage4 production capture rejects a missing observed asset despite a complete expected identity",
+          "Stage4 production capture rejects conflicting observed hashes for one required asset",
+          "Stage4 production capture retains unexpected observed assets and rejects exact-set mismatch",
+          "capture identity is independently built from retained pins and rejects drift"
+        ]
+      }
+    ]
+  },
+  "noValidReceiptProof": {
+    "harness": "executeProductionCapture via runCapture({ mutate }) with processAdapter mutating journey servedAssets",
+    "assertions": [
+      "result.valid === false",
+      "result.receipt === null",
+      "outputRoot/browser-capture.json is not written"
+    ],
+    "cases": [
+      {
+        "title": "Stage4 production capture rejects a missing observed asset despite a complete expected identity",
+        "mutation": "omit /investigation/render.mjs from observed scripts",
+        "issueCode": "SERVED_ASSET_SET_MISMATCH",
+        "valid": false,
+        "receipt": null,
+        "writtenSuccessReceipt": false
+      },
+      {
+        "title": "Stage4 production capture rejects conflicting observed hashes for one required asset",
+        "mutation": "prepend /investigation/events.mjs with a conflicting sha256 so last-wins would keep the expected hash",
+        "issueCode": "SERVED_ASSET_HASH_CONFLICT",
+        "valid": false,
+        "receipt": null,
+        "writtenSuccessReceipt": false
+      },
+      {
+        "title": "Stage4 production capture retains unexpected observed assets and rejects exact-set mismatch",
+        "mutation": "append /unrelated-extra.js to observed scripts",
+        "issueCode": "SERVED_ASSET_SET_MISMATCH",
+        "valid": false,
+        "receipt": null,
+        "writtenSuccessReceipt": false
+      }
+    ]
+  }
+}

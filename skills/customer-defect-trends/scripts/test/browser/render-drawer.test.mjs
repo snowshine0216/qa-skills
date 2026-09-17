@@ -34,6 +34,41 @@ const customers = [
 ]
 
 describe('renderDrawer', () => {
+  it('finding drawer shows claim kind proof status and mechanism evidence refs without causal wording for associations', () => {
+    const mechanism = renderDrawer({
+      open: true,
+      kind: 'finding',
+      finding: {
+        findingId: 'introduction:CASE-1',
+        familyId: 'FAM-1',
+        caseKey: 'CASE-1',
+        claimKind: 'introduction',
+        proofStatus: 'proven',
+        evidenceRefs: ['sha256:proof-one', 'sha256:proof-two'],
+      },
+    })
+    expect(mechanism).toMatch(/Claim kind/)
+    expect(mechanism).toMatch(/introduction/)
+    expect(mechanism).toMatch(/Proof status/)
+    expect(mechanism).toMatch(/proven/)
+    expect(mechanism).toMatch(/Mechanism evidence refs/)
+    expect(mechanism).toMatch(/sha256:proof-one/)
+    expect(mechanism).toMatch(/sha256:proof-two/)
+
+    const association = renderDrawer({
+      open: true,
+      kind: 'finding',
+      finding: {
+        findingId: 'association:golden-scope',
+        familyId: 'FAM-ASSOCIATION',
+        claimKind: 'association',
+        proofStatus: null,
+      },
+    })
+    expect(association).toMatch(/association/)
+    expect(association).not.toMatch(/caused|causal/i)
+  })
+
   it('keeps Keys as the default view with Summary, Customer, and Status columns', () => {
     const html = renderDrawer({
       open: true,
