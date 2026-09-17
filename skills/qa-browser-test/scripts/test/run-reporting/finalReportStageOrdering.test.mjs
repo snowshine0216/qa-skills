@@ -76,6 +76,37 @@ describe('runFinalReport — guard ordering', () => {
     expect(existsSync(join(runDir, 'cost_report.json'))).toBe(true)
   }))
 
+  // S5.3: the campaign rollup is written from the resume branch's IN-MEMORY completed state
+  // (XS-1) — the dispatcher persists task.json only after the handler returns, so a rollup
+  // that re-read disk would show this run as in_progress forever (the completed
+  // short-circuit never re-enters the branch). Pinned at the stage level, not just the seam.
+  it('the resume completion writes the campaign rollup at the feature root with the completed in-memory state', () => withRunDir(async (tmp) => {
+    const featureRoot = join(tmp, 'FR-ORD')
+    const runDir = join(featureRoot, 'runs', '20260917T060000Z-ffffffff')
+    mkdirSync(runDir, { recursive: true })
+    writeFileSync(join(runDir, 'final_report.md'), '# report\n')
+    const state = makeState(runDir, { stageStatus: 'in_progress' })
+    const { returned, error } = await capture(state, { runDir })
+    expect(error).toBeNull()
+    expect(returned.task.stages.final_report.status).toBe('completed')
+    const model = JSON.parse(readFileSync(join(featureRoot, 'campaign_report.json'), 'utf8'))
+    expect(model.runs).toEqual([expect.objectContaining({ run_id: '20260917T060000Z-ffffffff', task_status: 'completed' })])
+    expect(model.runs[0].finalized_at).toEqual(expect.any(String))
+    // Still in_progress on disk: the seam did not persist, the dispatcher will.
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).stages.final_report.status).toBe('in_progress')
+    expect(existsSync(join(featureRoot, 'campaign_report.md'))).toBe(true)
+  }))
+
+  it('the completed short-circuit never writes the campaign rollup', () => withRunDir(async (tmp) => {
+    const featureRoot = join(tmp, 'FR-ORD')
+    const runDir = join(featureRoot, 'runs', '20260917T060000Z-ffffffff')
+    mkdirSync(runDir, { recursive: true })
+    const state = makeState(runDir, { stageStatus: 'completed' })
+    const { error } = await capture(state, { runDir })
+    expect(error).toBeNull()
+    expect(existsSync(join(featureRoot, 'campaign_report.json'))).toBe(false)
+  }))
+
   it('regenerates a missing findings summary before a resumed report can complete', () => withRunDir(async (runDir) => {
     writeFileSync(join(runDir, 'final_report.md'), '# report\n')
     const state = makeState(runDir, { stageStatus: 'in_progress' })

@@ -152,7 +152,8 @@ from how it is worded. A scenario whose block carries a sentence instead of a ta
 that sentence VERBATIM rather than being dropped or reworded — "no verification was
 recorded" (it ran and recorded nothing) and "not executed" (it never ran) are different
 findings about different people, and collapsing them into one is the misreport this
-distinction exists to prevent. A reader uses this section to decide whether to trust the
+distinction exists to prevent. Units excluded by the frozen execution scope have no block here — they are listed once under "Excluded by scope" and must not be reported as "not executed".
+A reader uses this section to decide whether to trust the
 matrix, so an omitted check is what makes it worse than absent.)
 `
 

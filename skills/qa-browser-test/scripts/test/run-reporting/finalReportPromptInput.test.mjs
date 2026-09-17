@@ -80,6 +80,28 @@ describe('buildFinalReportPromptInput (pure)', () => {
     expect(build().scenarioResults).toBe(TALLY.allScenarioResults)
   })
 
+  // S5.1: the collapse of excluded units happens in RENDERING (finalReportScopeRows), never
+  // by filtering the tally — the identity above is what guarantees the Summary counts stay.
+  it('passes the tally\'s families through, and null for a legacy tally without the key', () => {
+    const families = { unit_families: { 'scenario-01': 'scenario-01' }, family_titles: {}, unit_titles: {} }
+    expect(build({ tally: { ...TALLY, families } }).families).toBe(families)
+    expect(build().families).toBeNull()
+    expect(build().scenarioResults).toBe(TALLY.allScenarioResults)
+  })
+
+  // S5.2: the stage hands over collectReportEnrichment's table load result; the prompt
+  // input projects its markdown (or null when absent/empty) so buildFinalReportPrompt
+  // embeds a string and a legacy caller without the field is unchanged.
+  it('projects the Test objects table markdown, and null when the enrichment carries none', () => {
+    const markdown = '## Test objects\n\n| Scenario | Alias | Role | Title | Object id | Folder | Open |\n|---|---|---|---|---|---|---|\n| u-1 | A | base (created) | A | X | /F | — |\n'
+    expect(build({ testObjectsTable: { rows: [{ unit_id: 'u-1' }], unresolved_aliases: [], inventory_lookup: 'ok', markdown } }).testObjectsTable).toBe(markdown)
+    expect(build({ testObjectsTable: { rows: [], unresolved_aliases: [], inventory_lookup: 'skipped', markdown: '' } }).testObjectsTable).toBeNull()
+    expect(build({ testObjectsTable: markdown }).testObjectsTable).toBe(markdown)
+    expect(build({ testObjectsTable: null }).testObjectsTable).toBeNull()
+    expect(build().testObjectsTable).toBeNull()
+    expect(buildFinalReportPrompt(build({ testObjectsTable: { markdown }, coverage: { coverageStatus: null, checkResults: [], gateWaivers: [] } }))).toContain(markdown)
+  })
+
   it('projects the committed capture-failure count without changing the status summary', () => {
     const input = build()
 

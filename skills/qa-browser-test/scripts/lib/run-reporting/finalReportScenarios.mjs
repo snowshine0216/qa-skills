@@ -13,6 +13,7 @@ import { resolveScenarioStatus, SCENARIO_RESULT_STATUSES } from '../scenario-exe
 import { isSchedulingBlocked } from '../coverage-contract/unitScheduling.mjs'
 import { assertScenarioResultShape } from './scenarioResultShape.mjs'
 import { resolvePlannedScenarios } from './plannedScenarios.mjs'
+import { buildReportFamilies } from './reportFamilies.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { filterCurrentGenerationResults } from '../unit-commit/currentGenerationFence.mjs'
 
@@ -178,5 +179,7 @@ export async function collectScenarioTally({ runDir, taskScenarios, coverageMani
     allScenarioResults,
     counts: countScenarioStatuses(allScenarioResults),
     captureFailureCount: countCaptureFailures(scenarioResults),
+    // S5.1 (qbt-report-families/v1): pure, from values already read — no new I/O.
+    families: buildReportFamilies({ coverageManifest, plannedScenarios }),
   }
 }

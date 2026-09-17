@@ -291,4 +291,29 @@ describe('collectScenarioTally — manifest-driven denominators (fix A1, Task 2)
     expect(tally.allScenarioResults).toHaveLength(2)
     expect(tally.counts).toEqual({ pass: 1, fail: 1, blocked: 0, unsupported: 0, conditional: 0, out_of_scope: 0 })
   }))
+
+  // S5.1 (qbt-report-families/v1): the family/title projection the final report's
+  // Excluded-by-scope block and per-unit headings read is computed here, purely, from
+  // the manifest and planned set the tally already resolved — no new read, and the four
+  // existing keys are untouched.
+  it('collectScenarioTally exposes families beside the existing four keys', () => withRunDir(async (runDir) => {
+    writeTwoUnitResults(runDir)
+    const tally = await collectScenarioTally({ runDir, taskScenarios: TRUNCATED, coverageManifest: V2_MANIFEST })
+    expect(Object.keys(tally).sort()).toEqual(['allScenarioResults', 'captureFailureCount', 'counts', 'families', 'scenarioResults'])
+    expect(tally.families).toEqual({
+      unit_families: { 'unit-A': 'scenario-01', 'unit-B': 'scenario-01', 'unit-C': 'scenario-01' },
+      family_titles: { 'scenario-01': 'Metric formatting' },
+      unit_titles: { 'unit-A': 'Metric formatting', 'unit-B': 'Metric formatting', 'unit-C': 'Metric formatting' },
+    })
+  }))
+
+  it('falls back to planned titles and first-segment families for a v1 run (no manifest)', () => withRunDir(async (runDir) => {
+    writeTwoUnitResults(runDir)
+    const tally = await collectScenarioTally({ runDir, taskScenarios: TRUNCATED, coverageManifest: null })
+    expect(tally.families).toEqual({
+      unit_families: { 'unit-A': 'unit-A', 'unit-B': 'unit-B' },
+      family_titles: { 'unit-A': 'M', 'unit-B': 'M' },
+      unit_titles: { 'unit-A': 'M', 'unit-B': 'M' },
+    })
+  }))
 })

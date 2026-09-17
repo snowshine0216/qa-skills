@@ -53,6 +53,13 @@ const LAZY_VERBS = Object.freeze({
     const { runInvalidateCli } = await import('../run-context/runInvalidationCli.mjs')
     await runInvalidateCli(opts)
   },
+  // Feature-level rollup (S5.3, OD-S5-3). The positional is the FEATURE ROOT, not a run
+  // dir: it loads no run state, mints nothing, and must not be refused by an invalidated
+  // latest run — which dispatching here, before refuseIfInvalidated, guarantees.
+  'campaign-report': async (opts) => {
+    const { runCampaignReportCli } = await import('../run-reporting/campaignReportCli.mjs')
+    await runCampaignReportCli(opts)
+  },
   // Deterministic batch-preparation verb (Task 6, checklist 3, A5/A8) — bypasses the
   // task.json/run.json stage-handler dance entirely (like reconcile/ensure-lanes-authed
   // above): prepBatch.mjs does its own read-only-except-prepared_batch.json I/O and never

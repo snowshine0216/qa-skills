@@ -14,9 +14,16 @@ export function deriveKnowledgeSaveSkipped(task) {
 }
 
 // Pure: the complete buildFinalReportPrompt input.
+// S5.2: the stage hands over collectReportEnrichment's table load result ({ rows, markdown, … })
+// or, for a direct caller, the markdown itself; the prompt embeds a string or nothing.
+const testObjectsMarkdown = (table) => {
+  const markdown = typeof table === 'string' ? table : table?.markdown
+  return markdown ? markdown : null
+}
+
 export function buildFinalReportPromptInput({
   task, runDir, reportPath, tally, snapshots, coverage,
-  findingsSection, strategyTestRunDir, costReportAvailable, executionScope = null,
+  findingsSection, strategyTestRunDir, costReportAvailable, executionScope = null, testObjectsTable = null,
 }) {
   return {
     runId: task.run_id,
@@ -38,5 +45,10 @@ export function buildFinalReportPromptInput({
     knowledgeSaveSkipped: deriveKnowledgeSaveSkipped(task),
     promotionSummary: task.stages?.knowledge_save?.promotion_summary ?? null,
     executionScope,
+    // S5.1: family keys/titles for the Excluded-by-scope block and per-unit headings; a
+    // legacy tally without the key yields null (headings keep today's shape).
+    families: tally.families ?? null,
+    // S5.2: the pre-rendered `## Test objects` table (markdown) the summarizer copies verbatim.
+    testObjectsTable: testObjectsMarkdown(testObjectsTable),
   }
 }
