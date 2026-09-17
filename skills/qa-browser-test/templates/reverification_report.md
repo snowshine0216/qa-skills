@@ -2,7 +2,8 @@
 
 Stage 8.6 (`qa-repro-reporter`) writes this file from `reverification_data.json` (the join
 sidecar) + `final_report.md`. The deterministic `reproReportBuilder.mjs` builds the sidecar;
-the agent writes this prose. Covers every **failed and blocked** scenario only.
+the agent writes this prose. Dossiers cover every **failed and blocked** scenario only; the
+`## Test objects (all scenarios)` table (sidecar `test_objects[]`, S5.2) covers every admitted unit.
 
 ## Format
 
@@ -21,12 +22,19 @@ the agent writes this prose. Covers every **failed and blocked** scenario only.
 | C3 | Intelligent Cube browse/filter model diverges from normal report | 11 | Product divergence | P1 |
 | C8 | Environment / engine / fixture blocks (reachable arm passed) | 79, 80, 84, 85, 87 | Environment block — not product | — |
 
+## Test objects (all scenarios)
+
+| Scenario | Alias | Role | Title | Object id | Folder | Open |
+|---|---|---|---|---|---|---|
+| scenario-36--Library-Report--authoring | RPT_NormalObjectPrompt__x36 | clone of RPT_NormalObjectPrompt (clone) | RPT_NormalObjectPrompt__x36 | 00000000000000000000000000000036 | /Shared Reports/BCIN-9446 | [open](<open_url>) |
+| scenario-37--Library-Report--consumption | RPT_TemplatePrompt | base (inventory) | RPT_TemplatePrompt | 21FCCB81… | /Shared Reports/BCIN-9446 | — |
+
 ### <scenario-id> — <title>
 **Priority:** P1 · **Status:** ❌ FAIL (2/5) · **Cluster:** C3 · **Codes:** OPERATION_ABSENT, UI_CONTROL_ABSENT
 
 **Setup / Preconditions**
 - **Env:** <url> · **User:** <user>
-- **Object under test:** `<name>` → `<object_type>`, id `<object_id>` (`<target_location>`)
+- **Object under test:** `<alias>` (<role>, <source>) → type `<object_type>`, id `<object_id>`, at `<folder_path>`
 - **Knowledge needed:** <knowledge_required>
 
 **Reproduce**
@@ -62,6 +70,8 @@ the agent writes this prose. Covers every **failed and blocked** scenario only.
 | Evidence | sidecar `evidence` | Inline markdown images, run-relative paths so the viewer renders them. `evidence.key` shots tagged **KEY**; gallery = `evidence.galleryDir`. |
 | Clusters | `final_report.md` | Reuse the `### Code:` + `**Root cause: ...**` groupings; fall back to sidecar `codes` only if the final report is absent. |
 | Blocked dossiers | sidecar | Same shape; Conclusion states env/engine/fixture block + names the reachable arm that passed. |
+| Test objects (all scenarios) | sidecar `test_objects[]` | One row per entry, in sidecar order, columns `Scenario \| Alias \| Role \| Title \| Object id \| Folder \| Open` from `unit_id`, `alias`, `<role> (<source>)`, `title`, `object_id`, `folder_path`, `open_url`. Open = `[open](<open_url>)` when non-null, `—` only when null — the URL is live, never redacted (OD-S5-2). `object_id`/`folder_path` null → `—`. Omit the section only when `test_objects` is empty. |
+| Object under test | sidecar `uses[]` | **Object under test:** for each `uses` entry → `<alias>` (<role>, <source>) → type `<object_type>`, id `<object_id>`, at `<folder_path>`; unresolved entries as plain names; never invent an id or URL. Bindings-resolved entries come first; legacy `**Uses:**` tokens follow. |
 
 ## coverage-contract v2 (Task 8) — per-(dimension, value) evidence
 

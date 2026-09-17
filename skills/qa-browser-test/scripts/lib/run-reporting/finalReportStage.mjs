@@ -22,7 +22,7 @@ import { writeFindingsSummaryArtifact } from './findingsSummaryArtifact.mjs'
 import { closeOnceIfNeeded } from '../browser-session/sharedSession.mjs'
 import { collectScenarioTally } from './finalReportScenarios.mjs'
 import { loadCoverageStatus } from './finalReportCoverage.mjs'
-import { materializeFinalReportSnapshots } from './finalReportSnapshots.mjs'
+import { collectReportEnrichment } from './reportEnrichment.mjs'
 import { buildFinalReportPromptInput } from './finalReportPromptInput.mjs'
 import { countFinalReportSpawns, assertSpawnBudgetAvailable, dispatchFinalReportSpawn } from './finalReportDispatch.mjs'
 import { recordObservedOutputs } from '../trace/observedIo.mjs'
@@ -134,11 +134,11 @@ export async function runFinalReport(state, opts) {
   const findingsSummary = await writeReconciledFindingsSummary(opts.runDir)
   const findingsSection = formatFindingsSummary(findingsSummary)
   const coverage = await loadCoverageStatus({ runDir: opts.runDir, coverageManifest, scenarioResults: tally.scenarioResults })
-  const snapshots = await materializeFinalReportSnapshots(opts.runDir)
+  const enrichment = await collectReportEnrichment({ runDir: opts.runDir, coverageManifest, tally })
 
   const { buildFinalReportPrompt } = await import('./finalReportBuilder.mjs')
   const prompt = buildFinalReportPrompt(buildFinalReportPromptInput({
-    task, runDir: opts.runDir, reportPath, tally, snapshots, coverage, findingsSection, strategyTestRunDir,
+    task, runDir: opts.runDir, reportPath, tally, snapshots: enrichment.snapshots, testObjectsTable: enrichment.testObjectsTable, coverage, findingsSection, strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
     executionScope: run.execution_scope ?? null,
   }))

@@ -72,6 +72,29 @@ describe('buildFinalReportPrompt', () => {
     expect(prompt).toContain('never classify excluded cases as blocked')
   })
 
+  // S5.2 (R3): the pre-rendered Test objects table is embedded verbatim, immediately before
+  // `## Per-Object Outcomes`, with a copy-verbatim instruction; a null/empty table renders
+  // nothing (R6 compatibility — a v1 run's prompt is unchanged).
+  it('embeds the pre-rendered Test objects table before Per-Object Outcomes and omits it when null', () => {
+    const table = '## Test objects\n\n| Scenario | Alias | Role | Title | Object id | Folder | Open |\n|---|---|---|---|---|---|---|\n| u-1 | RPT_A | base (inventory) | RPT_A | AAAA | /Shared Reports/T | [open](https://h/app/P/AAAA) |\n'
+    const base = {
+      runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+      scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+    }
+    const withTable = buildFinalReportPrompt({ ...base, testObjectsTable: table })
+    const without = buildFinalReportPrompt(base)
+    const note = '(The Test objects table above is pre-resolved from manifest bindings — copy it verbatim; never invent ids or URLs.)'
+
+    expect(withTable).toContain(`\n${table}\n${note}\n## Per-Object Outcomes`)
+    expect(withTable.match(/^## Test objects$/gm)).toHaveLength(1)
+    expect(withTable.indexOf('## Test objects')).toBeGreaterThan(withTable.indexOf('## Verification Detail'))
+    expect(withTable.indexOf('## Test objects')).toBeLessThan(withTable.indexOf('## Per-Object Outcomes'))
+    expect(without).not.toContain('## Test objects')
+    expect(without).not.toContain(note)
+    expect(buildFinalReportPrompt({ ...base, testObjectsTable: '' })).toBe(without)
+    expect(buildFinalReportPrompt({ ...base, testObjectsTable: null })).toBe(without)
+  })
+
   // S5.1 (R1/R2): excluded units render ONCE, as the Excluded-by-scope block, and never as
   // a per-unit block in either the raw-input or the verification-evidence section (CI-1);
   // a unit whose title is known carries it in its raw-input heading.

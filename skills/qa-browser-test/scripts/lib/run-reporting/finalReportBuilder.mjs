@@ -114,7 +114,7 @@ export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
   coverageStatus = null, checkResults = [], gateWaivers = [], knowledgeSaveSkipped = null,
   promotionSummary = null, capture_failure_count = 0,
-  executionScope = null, families = null,
+  executionScope = null, families = null, testObjectsTable = null,
   progressSnapshotPath = null, objectsSnapshotPath = null, reviewSnapshotPath = null,
 }) {
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
@@ -194,7 +194,7 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
 ## Per-Scenario Detail
 (condensed per-scenario block: title, status, knowledge_required, key observations)
 ${VERIFICATION_SECTION_SPEC}
-## Per-Object Outcomes
+${testObjectsTable ? `\n${testObjectsTable}\n(The Test objects table above is pre-resolved from manifest bindings — copy it verbatim; never invent ids or URLs.)\n` : ''}## Per-Object Outcomes
 
 (Using only the immutable objects-manifest snapshot, for every Stage 5 object with status partial or failed, list:
  the object name, status, the count of errors[], and a one-line summary of the most

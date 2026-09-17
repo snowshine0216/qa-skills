@@ -50,7 +50,10 @@ Do NOT write `<runDir>/cost_report.json` or `<runDir>/cost_report.md`.
 7. `## Aggregated Product Findings` — 3-7 top-level findings synthesized from `lessons_out` across scenarios. Deduplicate.
 8. `## Lessons for Future Runs` — operational lessons (selectors, login flow, gotchas) that belong in the strategy-knowledge wiki
 9. `## Per-Scenario Detail` — condensed block per scenario (title, status, key observations, lesson summaries)
-10. `## Verification Detail` — one subsection per scenario, in the matrix's order, rendered from
+10. `## Test objects` — copied verbatim from the prompt when present (omit when the prompt has no such table);
+   the table is pre-resolved from manifest bindings — never invent object ids or URLs, and keep each
+   `[open](<url>)` link exactly as given
+11. `## Verification Detail` — one subsection per scenario, in the matrix's order, rendered from
    the orchestrator's "Verification evidence per scenario" block, which is GROUND TRUTH computed
    from each `result.json`. Keep its columns: check / step | method | expected | observed | status |
    evidence. State the method exactly as recorded — where it reads `method not recorded`, say so;
