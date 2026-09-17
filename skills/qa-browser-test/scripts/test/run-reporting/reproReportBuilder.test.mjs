@@ -9,6 +9,7 @@ import {
 } from '../../lib/run-reporting/reproReportBuilder.mjs'
 import { buildReproManifest, runReproReport } from '../../lib/run-reporting/reproReportBuilder.mjs'
 import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
+import { initializeInventory } from '../../../../strategy-object-inventory/scripts/lib/inventoryRepository.mjs'
 
 describe('selectFailedBlocked', () => {
   it('keeps fail and blocked, drops pass/skipped/pending, preserves order', () => {
@@ -362,6 +363,37 @@ describe('buildSidecar', () => {
     expect(JSON.stringify(sidecar)).not.toContain('[REDACTED')
     expect(sidecar.environment.password).toBe('pw-fixture')
     expect(Array.isArray(sidecar.scenarios[0].derived_objects)).toBe(true)
+    // S5.2: a sidecar built without a Test objects table still carries the key, empty.
+    expect(sidecar.test_objects).toEqual([])
+  })
+
+  // S5.2 (OD-S5-2): `test_objects[]` covers EVERY admitted scenario (not just fail/blocked)
+  // and each dossier's uses[] is bindings-first in the live run-output sidecar.
+  it('carries test_objects[] for all admitted scenarios alongside live report evidence', () => {
+    const labUrl = 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA/906D1E304A42A1F05BAE2A93BB4907DE'
+    const row = (unit_id) => ({
+      unit_id, source_scenario_id: unit_id, alias: 'RPT_IntelligentCube', role: 'base', kind: 'strategy_object', object_type: 'report',
+      title: 'RPT_IntelligentCube', object_id: '906D1E304A42A1F05BAE2A93BB4907DE', folder_path: '/Shared Reports/BCIN-8099',
+      open_url: labUrl, source: 'created', identity_source: 'object_result', decision: null, status: 'created', resolved: true,
+    })
+    const sidecar = buildSidecar({
+      runId: 'BCIN-8099',
+      env: { url: 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary', user: 'mstr1' },
+      taskScenarios: [{ id: 'scenario-02', status: 'fail' }, { id: 'scenario-01', status: 'pass' }],
+      parsedById: new Map([['scenario-02', { id: 'scenario-02', title: 't', priority: 'P1', uses: [], steps: [{ action: 'a' }], expected: 'e' }]]),
+      resultsById: new Map([['scenario-02', { scenario_id: 'scenario-02', status: 'fail', steps_total: 1, steps_pass: 0, observations: ['leak ?authToken=SECRET123'], errors: [] }]]),
+      objects: OBJECTS_FIXTURE,
+      attemptsDirsById: new Map([['scenario-02', []]]),
+      testObjects: { rows: [row('scenario-01'), row('scenario-02')] },
+    })
+    expect(sidecar.test_objects.map((r) => r.unit_id)).toEqual(['scenario-01', 'scenario-02'])
+    expect(sidecar.test_objects.every((r) => r.open_url === labUrl)).toBe(true)
+    expect(sidecar.scenarios).toHaveLength(1)
+    expect(sidecar.scenarios[0].uses).toHaveLength(1)
+    expect(sidecar.scenarios[0].uses[0]).toMatchObject({ name: 'RPT_IntelligentCube', resolved: true, open_url: labUrl, source: 'created', identity_source: 'object_result', target_location: '/Shared Reports/BCIN-8099' })
+    expect(sidecar.scenarios[0].uses[0].components).toBeDefined()
+    expect(sidecar.environment.url).toBe('https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary')
+    expect(sidecar.scenarios[0].observations).toEqual(['leak ?authToken=SECRET123'])
   })
 })
 
@@ -576,6 +608,71 @@ describe('runReproReport (edge I/O)', () => {
     expect(caught.code).toBe('OBJECTS_LAYOUT_AMBIGUOUS')
     // Never silently degraded to a zero-objects report.
     expect(existsSync(join(runDir, 'reverification_data.json'))).toBe(false)
+  })
+
+  // S5.2 (R3/R4, OD-S5-2): a v2 run whose scaffold wrote `**Fixture:**` and never a
+  // `**Uses:**` block used to yield `uses: []` on every dossier (plan F5). The sidecar now
+  // resolves from coverage_execution_manifest.checks[].fixture_name → aggregate/manifest →
+  // env inventory (QA_STRATEGY_TEST_REPO_ROOT), and covers ALL admitted scenarios in
+  // test_objects[] while retaining the live run-output environment context.
+  it('runReproReport writes test_objects[] for every admitted scenario and bindings-resolved uses[] on fail/blocked dossiers for a v2 run whose progress has no Uses block', async () => {
+    const runDir = makeRunDirFixture(dir, {
+      runId: 'BCIN-8099', scenarios: [{ id: 'scenario-01', status: 'pass' }, { id: 'scenario-11', status: 'fail' }],
+    })
+    const progress = readFileSync(join(runDir, 'test_progress.md'), 'utf8').split('\n').filter((l) => !l.startsWith('**Uses:**')).join('\n')
+    expect(progress).not.toContain('**Uses:**')
+    writeFileSync(join(runDir, 'test_progress.md'), progress, 'utf8')
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+      coverage_contract_version: 2,
+      source_scenarios: [{ id: 'scenario-01', title: 'A passing scenario' }, { id: 'scenario-11', title: 'Cube parity' }],
+      execution_units: [{ id: 'scenario-01', source_scenario_id: 'scenario-01' }, { id: 'scenario-11', source_scenario_id: 'scenario-11' }],
+      checks: [
+        { check_id: 'c1', unit_id: 'scenario-01', fixture_name: 'RPT_IntelligentCube' },
+        { check_id: 'c2', unit_id: 'scenario-11', fixture_name: 'RPT_IntelligentCube' },
+      ],
+    }), 'utf8')
+    writeFileSync(join(runDir, 'context', 'inventory_reuse_manifest.json'), JSON.stringify({ status: 'valid', env_id: 'tec-l-test' }), 'utf8')
+    const staleId = '11111111111111111111111111111111'
+    const createdId = '22222222222222222222222222222222'
+    const sourceId = '33333333333333333333333333333333'
+    const labUrl = `https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/${createdId}`
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{ name: 'RPT_IntelligentCube', object_type: 'report', target_location: '/Shared Reports/BCIN-8099', object_id: staleId, result_path: 'objects/RPT_IntelligentCube/result.json' }],
+      standalone_files: [],
+    }), 'utf8')
+    mkdirSync(join(runDir, 'objects', 'RPT_IntelligentCube'), { recursive: true })
+    writeFileSync(join(runDir, 'objects', 'RPT_IntelligentCube', 'result.json'), JSON.stringify({ object_id: createdId, open_url: labUrl, folder_path: 'Shared Reports/BCIN-8099', source_oid: sourceId }), 'utf8')
+    writeFileSync(join(runDir, 'test_objects_manifest.json'), JSON.stringify({ rows: [{
+      alias: 'RPT_IntelligentCube', kind: 'clone', clone_of: 'RPT_Source', object_type: 'report',
+      current: { object_id: staleId, folder_path: 'Shared Reports/BCIN-8099' }, target: { folder_path: 'Shared Reports/BCIN-8099' }, candidates: [],
+    }] }), 'utf8')
+    const repoRoot = join(dir, 'repo')
+    mkdirSync(repoRoot, { recursive: true })
+    await initializeInventory(repoRoot, 'tec-l-test', {
+      env: { id: 'tec-l-test' }, scan_roots: [], last_scanned_at: null,
+      objects: [],
+    })
+    const previous = process.env.QA_STRATEGY_TEST_REPO_ROOT
+    process.env.QA_STRATEGY_TEST_REPO_ROOT = repoRoot
+    try {
+      await runReproReport({ runId: 'BCIN-8099', runDir })
+    } finally {
+      if (previous === undefined) delete process.env.QA_STRATEGY_TEST_REPO_ROOT
+      else process.env.QA_STRATEGY_TEST_REPO_ROOT = previous
+    }
+    const raw = await readFile(join(runDir, 'reverification_data.json'), 'utf8')
+    const sidecar = JSON.parse(raw)
+
+    expect(sidecar.test_objects.map((r) => r.unit_id)).toEqual(['scenario-01', 'scenario-11'])
+    expect(sidecar.test_objects.every((r) => r.open_url === labUrl)).toBe(true)
+    expect(sidecar.test_objects[0]).toMatchObject({ alias: 'RPT_IntelligentCube', role: 'clone of RPT_Source', object_id: createdId, folder_path: '/Shared Reports/BCIN-8099', open_url: labUrl, identity_source: 'object_result', resolved: true })
+    expect(sidecar.scenarios.map((s) => s.scenario_id)).toEqual(['scenario-11'])
+    expect(sidecar.scenarios[0].uses).toHaveLength(1)
+    expect(sidecar.scenarios[0].uses[0]).toMatchObject({ name: 'RPT_IntelligentCube', resolved: true, object_id: createdId, open_url: labUrl, target_location: '/Shared Reports/BCIN-8099', source_oid: sourceId, role: 'clone of RPT_Source', identity_source: 'object_result' })
+    expect(sidecar.environment.url).toBe('https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary')
+    expect(raw).toContain('LEAKME')
+    expect(raw).toContain('authToken=LEAKME')
+    expect(raw.split('labs.microstrategy.com').length - 1).toBe(5) // environment, dossier env, two test_objects rows, and one uses entry
   })
 
   // F5: blocked scenario is recorded correctly

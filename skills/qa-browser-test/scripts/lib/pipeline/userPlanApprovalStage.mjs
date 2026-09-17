@@ -23,15 +23,18 @@
 
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
+import { saveState } from '../run-context/workflowState.mjs'
 import { runProgressApprovalStage } from './progressApprovalStage.mjs'
+import { runTestObjectDecisionsGate } from './testObjectDecisionsGate.mjs'
 import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
 
 export async function runUserPlanApprovalStage(state, opts) {
+  const gated = await runTestObjectDecisionsGate({ state, runDir: opts.runDir, saveState })
   const manifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
   if (manifest?.coverage_contract_version === 3) {
     assertV3RolloutMode()
     const { runV3ApprovalStage } = await import('./v3ApprovalStage.mjs')
-    return runV3ApprovalStage(state, opts)
+    return runV3ApprovalStage(gated, opts)
   }
-  return runProgressApprovalStage(state, opts)
+  return runProgressApprovalStage(gated, opts)
 }

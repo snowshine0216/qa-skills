@@ -10,7 +10,7 @@ import { STAGE_HANDLERS, stageHandlerFor } from '../../lib/pipeline/stageDispatc
 import { DIRECT_VERB_STAGES } from '../../lib/pipeline/directVerbs.mjs'
 
 describe('STAGE_HANDLERS', () => {
-  it('wires all thirteen stages to real functions', () => {
+  it('wires all fourteen stages to real functions', () => {
     expect(Object.keys(STAGE_HANDLERS).sort()).toEqual([
       'dependency_classification',
       'execution',
@@ -23,6 +23,7 @@ describe('STAGE_HANDLERS', () => {
       'repro_report',
       'review',
       'suggestion_generation',
+      'test_objects_manifest',
       'test_plan',
       'user_plan_approval',
     ])

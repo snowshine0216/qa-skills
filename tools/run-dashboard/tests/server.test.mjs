@@ -1734,12 +1734,12 @@ describe('which report you are looking at', () => {
 
     const recompute = async () => (await get(`/api/run/qa-browser-test/${FEATURE}/${RUN2}`)).json()
 
-    it('reserves all 13 phases instead of rendering an empty ledger', async () => {
+    it('reserves all 14 phases instead of rendering an empty ledger', async () => {
       const body = await recompute()
       expect(body.source).toBe('recomputed_absent')
       expect(body.notice).toBeNull()
-      expect(body.detail.phases).toHaveLength(13)
-      expect(body.detail.headline.phases_total).toBe(13)
+      expect(body.detail.phases).toHaveLength(14)
+      expect(body.detail.headline.phases_total).toBe(14)
     })
 
     it('reads its attempts from events.jsonl, so a stage that ran is not reported not_run', async () => {
@@ -1747,7 +1747,7 @@ describe('which report you are looking at', () => {
       const init = detail.phases.find((row) => row.stage === 'init')
       expect(init.disposition).toBe('closed_clean')
       // And the ones that genuinely did not run still say so.
-      expect(detail.phases.filter((row) => row.disposition === 'not_run')).toHaveLength(12)
+      expect(detail.phases.filter((row) => row.disposition === 'not_run')).toHaveLength(13)
     })
 
     it('serves the manifest version as the authoritative execution contract', async () => {
@@ -1854,11 +1854,11 @@ describe('skillProfile', () => {
 
   // qa-browser-test owns a SECOND pipeline and names its cost channel
   // differently. Both facts have to be registered together: a pipeline with the
-  // wrong channel reserves all 13 rows and then reports every one of them
+  // wrong channel reserves all 14 rows and then reports every one of them
   // `not_run`, which is a worse answer than the empty ledger it replaces.
   it('carries the qa-browser-test pipeline, post-completion stages included', () => {
     const profile = skillProfile('qa-browser-test')
-    expect(profile.pipeline).toHaveLength(13)
+    expect(profile.pipeline).toHaveLength(14)
     expect(profile.pipeline.filter((row) => row.post_completion).map((row) => row.stage))
       .toEqual(['repro_report', 'suggestion_generation', 'github_issues'])
   })

@@ -14,7 +14,7 @@ You are the re-verification reporter. You turn an already-structured join sideca
 
 # Inputs (your task prompt names absolute paths for these)
 
-- `reverification_data.json` (the **join sidecar**) — read THIS for all per-scenario data. Shape: `{ run_id, environment: { url, user, password, pass_env, project_id }, counts: { failed, blocked }, scenarios: [ { scenario_id, title, priority, status, steps_total, steps_pass, codes, knowledge_required, env, uses: [ { name, object_type, object_id, open_url, folder_path, source_oid, project_id, role, identity_source } ], derived_objects: [ { name, object_id, kind, source_object_id, open_url, provenance } ], steps, expected, where_broke, no_structured_error, observations, evidence: { key, galleryDir } } ] }`. Copy sidecar strings as stored; do not mask hosts, tokens, or passwords.
+- `reverification_data.json` (the **join sidecar**) — read THIS for all per-scenario data. Shape: `{ run_id, environment: { url, user, password, pass_env, project_id }, counts: { failed, blocked }, scenarios: [ { scenario_id, title, priority, status, steps_total, steps_pass, codes, knowledge_required, env, uses, derived_objects, steps, expected, where_broke, no_structured_error, observations, evidence: { key, galleryDir } } ], test_objects: [ { unit_id, alias, role, title, object_id, folder_path, open_url, source } ] }`. `uses[]` is bindings-first; use its resolved object fields and `derived_objects[]` only as stored. The sidecar is live run-output evidence: copy hosts, tokens, and passwords verbatim.
 - `final_report.md` — read its **`### Code: <CODE>`** headings and the **`**Root cause: <text> (scenario-N, scenario-M)**`** bold lines beneath them. These are your defect clusters. Reuse them so the two reports agree. Blocked failures appear under `### Blocked — Code: DEPENDENCY_BLOCKED`.
 
 # What to write (to the output_file named in your task, via the Write tool)
@@ -29,11 +29,7 @@ Output ONLY the markdown body — no commentary, no fences. Mirror `skills/qa-br
 - One-line legend: `✅ pass · ❌ fail · 🚫 blocked · ⚠️ mixed`.
 
 ## (b) Test objects (all scenarios)
-A markdown table: `| Scn | Role | Title (search Reports tab) | Object id | Folder | Open |`.
-- Generate the union from every sidecar scenario's `uses[]` then `derived_objects[]`.
-- Scn is the scenario number from `scenario_id`. Role is `uses[].role` or `derived_objects[].kind`. Title is `uses[].name` or `derived_objects[].name`. Folder is `folder_path` (else `target_location`). Open is `[open](<open_url>)` when `open_url` is present.
-- Object id is `object_id`; `identity_source` `manifest_only` → `oid not recorded`.
-- `provenance: inferred` appends ` (inferred from evidence)` to the title.
+A `## Test objects (all scenarios)` section — one markdown table `| Scenario | Alias | Role | Title | Object id | Folder | Open |` with one row per sidecar `test_objects[]` entry, in sidecar order: `unit_id`, `alias`, `<role> (<source>)`, `title`, `object_id` (or `—` when null), `folder_path` (or `—` when null), and Open = `[open](<open_url>)` when non-null, `—` only when null. Omit the section only when `test_objects` is empty.
 
 ## (c) Defect Clusters (re-verify once per cluster)
 A markdown table: `| Cluster | Root cause | Scenarios | Type | Priority |`.
@@ -50,8 +46,9 @@ One dossier per scenario in the sidecar, cross-referencing its cluster. Every do
 
 **Setup / Preconditions**
 - **Env:** copy `environment.url`, `user`, `password`, and `project_id` as **Env:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id> (same Password-null rule as the header).
+- **Object under test:** for each `uses` entry → `<alias>` (<role>, <source>) → type `<object_type>`, id `<object_id>`, at `<folder_path>`; unresolved entries as plain names; never invent an id or URL.
 - **Objects for this scenario**
-  Table `| Role | Title (search Reports tab) | Object id | Folder | Open |` from this scenario's `uses[]` in order, then `derived_objects[]`. Same Object id / inferred-suffix / Open rules as the run-level table. When a `uses` entry has `source_oid`, add a `Do not touch` row whose Object id is that `source_oid`. When `derived_objects` is empty or missing, write `No Save As copy / overwrite target was recorded for this scenario` after the uses rows. Unresolved `uses` entries (no `resolved: true`) get Title = name and Object id `oid not recorded`.
+  Table `| Role | Title (search Reports tab) | Object id | Folder | Open |` from this scenario's `uses[]` in order, then `derived_objects[]`. Append ` (inferred from evidence)` to a derived title with `provenance: inferred`. When a `uses` entry has `source_oid`, add a `Do not touch` row whose Object id is that `source_oid`. When `derived_objects` is empty or missing, write `No Save As copy / overwrite target was recorded for this scenario` after the uses rows. Unresolved `uses` entries (no `resolved: true`) get Title = name and Object id `oid not recorded`.
 - **Knowledge needed:** <knowledge_required>
 
 **Reproduce**

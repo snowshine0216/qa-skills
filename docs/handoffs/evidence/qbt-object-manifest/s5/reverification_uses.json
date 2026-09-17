@@ -1,0 +1,29 @@
+[
+  {
+    "name": "RPT_NormalObjectPrompt__x36",
+    "resolved": true,
+    "object_type": "report",
+    "target_location": "/Shared Reports/BCIN-9446",
+    "object_id": "00000000000000000000000000000036",
+    "components": [
+      {
+        "component_id": "RPT_NormalObjectPrompt__x36",
+        "status": "unverified",
+        "verification": null
+      }
+    ],
+    "advisory": [
+      {
+        "field": "object_id",
+        "value": "00000000000000000000000000000036",
+        "reason": "no_live_evidence"
+      }
+    ],
+    "alias": "RPT_NormalObjectPrompt__x36",
+    "role": "clone of RPT_NormalObjectPrompt",
+    "folder_path": "/Shared Reports/BCIN-9446",
+    "open_url": "https://library.example.test/MicroStrategyLibrary/app/PROJ1234/00000000000000000000000000000036",
+    "source": "clone",
+    "identity_source": "manifest_current"
+  }
+]

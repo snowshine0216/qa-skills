@@ -13,15 +13,17 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { readJson } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { maybeWriteDerivedRunUsage } from './derivedRunUsage.mjs'
 import { formatFindingsSummary } from '../unit-commit/findingsSummary.mjs'
 import { writeFindingsSummaryArtifact } from './findingsSummaryArtifact.mjs'
 import { closeOnceIfNeeded } from '../browser-session/sharedSession.mjs'
+import { closeReportedRun } from './finalReportClose.mjs'
 import { collectScenarioTally } from './finalReportScenarios.mjs'
 import { loadCoverageStatus } from './finalReportCoverage.mjs'
-import { materializeFinalReportSnapshots } from './finalReportSnapshots.mjs'
+import { collectReportEnrichment } from './reportEnrichment.mjs'
 import { buildFinalReportPromptInput } from './finalReportPromptInput.mjs'
 import { countFinalReportSpawns, assertSpawnBudgetAvailable, dispatchFinalReportSpawn } from './finalReportDispatch.mjs'
 import { recordObservedOutputs } from '../trace/observedIo.mjs'
@@ -113,13 +115,16 @@ export async function runFinalReport(state, opts) {
   if (stage?.status === 'in_progress' && existsSync(reportPath)) {
     await writeReconciledFindingsSummary(opts.runDir)
     await recordReportArtifacts(opts.runDir)
-    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
-    await maybeWriteDerivedRunUsage(opts.runDir)
-    return await closeOnceIfNeeded({ ...state, task: completedTask, run: completedRun }, opts)
+    const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', {
+      runDir: opts.runDir, attempt: stageAttemptFor(task, 'final_report'),
+    })
+    return await closeReportedRun({ ...state, task: completedTask, run: completedRun }, opts)
   }
 
   // Read spawn events once — used for the retry guard here and the attempt number below.
-  const frSpawnCount = countFinalReportSpawns(await readEvents(opts.runDir))
+  const frSpawnCount = countFinalReportSpawns(await readEvents(opts.runDir), {
+    since: task.continuation?.opened_at,
+  })
   assertSpawnBudgetAvailable(stage, frSpawnCount)
 
   // Read the frozen manifest once, up-front, so the scenario tally (fix A1) and the
@@ -129,11 +134,11 @@ export async function runFinalReport(state, opts) {
   const findingsSummary = await writeReconciledFindingsSummary(opts.runDir)
   const findingsSection = formatFindingsSummary(findingsSummary)
   const coverage = await loadCoverageStatus({ runDir: opts.runDir, coverageManifest, scenarioResults: tally.scenarioResults })
-  const snapshots = await materializeFinalReportSnapshots(opts.runDir)
+  const enrichment = await collectReportEnrichment({ runDir: opts.runDir, coverageManifest, tally })
 
   const { buildFinalReportPrompt } = await import('./finalReportBuilder.mjs')
   const prompt = buildFinalReportPrompt(buildFinalReportPromptInput({
-    task, runDir: opts.runDir, reportPath, tally, snapshots, coverage, findingsSection, strategyTestRunDir,
+    task, runDir: opts.runDir, reportPath, tally, snapshots: enrichment.snapshots, testObjectsTable: enrichment.testObjectsTable, coverage, findingsSection, strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
     executionScope: run.execution_scope ?? null,
   }))

@@ -10,6 +10,7 @@
 
 import { loadState, saveState } from '../run-context/workflowState.mjs'
 import { runProfileCollection } from '../environment/profileCollectionStage.mjs'
+import { runTestObjectManifest } from './testObjectManifestStage.mjs'
 import { parseArgs } from './cliArgs.mjs'
 import { shouldRetrySkipped, liftSkippedToPending } from './resumePolicy.mjs'
 import { runInit } from './initStage.mjs'
@@ -31,11 +32,13 @@ import { buildStageOpts } from './stageOptsBuilder.mjs'
 import { describeStageTrace, endStageTrace, openStageTrace, runStageTraced } from '../trace/stageTrace.mjs'
 import { completePostCompletionLifecycle, preparePostCompletionLifecycle } from '../run-reporting/postCompletionLifecycle.mjs'
 import { resolveFrozenScenarioExpression } from '../scenario-execution/executionScope.mjs'
+import { refuseIfInvalidated } from './stageInvalidationGuard.mjs'
 
 export const STAGE_HANDLERS = {
   init: runInit,
   dependency_classification: runDependencyClassification,
   profile_collection: runProfileCollection,
+  test_objects_manifest: runTestObjectManifest,
   test_plan: runTestPlan,
   review: runReview,
   user_plan_approval: runUserPlanApprovalStage,
@@ -116,6 +119,7 @@ export async function main() {
     console.error(`Unknown stage: ${opts.stage}`)
     process.exit(1)
   }
+  await refuseIfInvalidated(opts)
 
   await preparePostCompletionLifecycle(opts.runDir, opts.stage)
 

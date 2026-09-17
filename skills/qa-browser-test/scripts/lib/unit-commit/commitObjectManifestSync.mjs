@@ -9,6 +9,7 @@
 // OBJECTS_MIGRATION_REQUIRED and propagates as this commit's failure.
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { updateObjectStatusLocked, updateEntryStatus } from '../object-provisioning/objectsManifest.mjs'
+import { findNamedEntry, mergeCloneCommitFields, overlayNamedEntry } from '../object-provisioning/cloneRecipe.mjs'
 import { unitRelativePaths } from './unitContainer.mjs'
 
 /**
@@ -46,7 +47,13 @@ export async function mirrorObjectStatus({ runDir, unitId, result, objectStatus,
     unitId, result, objectStatus, canonicalErrors, attempt, hasComponents,
     lastAttemptAt: result.completed_at ?? nowIso(),
   })
-  await updateObjectStatusLocked(runDir, (manifest) => updateEntryStatus(manifest, unitId, fields))
+  await updateObjectStatusLocked(runDir, (manifest) => {
+    const next = updateEntryStatus(manifest, unitId, fields)
+    const entry = findNamedEntry(next, unitId)
+    if (!entry) return next
+    const patch = mergeCloneCommitFields({ entry, result, fields: {} })
+    return Object.keys(patch).length === 0 ? next : overlayNamedEntry(next, unitId, patch)
+  })
 }
 
 /** Records the knowledge files this object's findings sync produced. */

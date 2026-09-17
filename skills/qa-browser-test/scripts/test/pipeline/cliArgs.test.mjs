@@ -140,6 +140,13 @@ describe('parseArgs — value coercion', () => {
     expect(opts.qaPlan).toBe('/tmp/qa_plan_final.md')
   })
 
+  it('parses --reason-file as a raw path and --check as a valueless flag for the invalidate verb', () => {
+    const opts = parseArgs(['invalidate', '/run', '--reason-file', '/r.md', '--check', '--qa-plan', '/plan.md'])
+    expect(opts.reasonFile).toBe('/r.md')
+    expect(opts.checkOnly).toBe(true)
+    expect(opts.qaPlan).toBe('/plan.md')
+  })
+
   it('threads named profile overrides into the stage options shape', () => {
     const opts = parseArgs(['profile_collection', '/run',
       '--profile-role', 'mobile-test=mobile',

@@ -1,10 +1,15 @@
-const identity = (row) => `${String(row?.object_type ?? '').trim().toLowerCase()}:${String(row?.name ?? '').trim().toLowerCase()}`
+// Pure: the lower-cased `${object_type}:${name}` key every inventory join uses.
+// Exported for the test-object manifest (testObjectManifest.mjs), which must
+// match candidates by the exact same identity this module reconciles with.
+export const entryIdentity = (row) => `${String(row?.object_type ?? '').trim().toLowerCase()}:${String(row?.name ?? '').trim().toLowerCase()}`
+const identity = entryIdentity
 const selectedByIdentity = (manifest) => new Map(
   (manifest?.selected ?? []).filter((row) => row?.decision === 'reuse' && row.name && row.object_type)
     .map((row) => [identity(row), row]),
 )
 
 const reuseEntry = (entry, selected) => {
+  if (entry?.source === 'clone') return entry
   const inventory = selected.get(identity(entry))
   if (!inventory) return { ...entry }
   return {
@@ -34,6 +39,7 @@ export function reconcileInventoryReuseManifest(aggregate, manifest) {
     .map((row) => [identity(row), row]))
   const entries = [...(aggregate?.standalone_files ?? []), ...(aggregate?.strategy_objects ?? [])]
   const selected = new Map(entries.flatMap((entry) => {
+    if (entry?.source === 'clone') return []
     const key = identity(entry)
     const candidate = candidates.get(key)
     if (!candidate || (!candidate.reuse_eligible && entry.reused_from_inventory !== true)) return []

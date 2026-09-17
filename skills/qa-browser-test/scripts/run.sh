@@ -74,6 +74,12 @@ Optional:
   --resume <ISSUE_KEY>             Resume an interrupted run
   --resume-run-id <RUN_ID>         Name one run when --resume finds two unfinalized
                                    (--run-id above names the FEATURE, not the run)
+  --continue <ISSUE_KEY>           Continue a completed run with a new --scenario.
+                                   Mutually exclusive with --resume and --qa-plan.
+  --invalidate <ISSUE_KEY>         Mark the latest finalized run invalidated in place.
+                                   Mutually exclusive with --qa-plan, --resume and --continue.
+  --reason-file <path>             Required with --invalidate. SHA-256 is of the file's exact bytes.
+  --campaign-report <KEY>   Regenerate <KEY>/campaign_report.md across all runs (no run is resolved or minted)
   --scenario <selector>            Freeze execution to comma-separated IDs or priority:P0.
                                    Resumes inherit the scope and reject conflicting selectors.
   --status <RUN_ID>                Print run status and exit
@@ -152,6 +158,7 @@ Batch orchestration:
 Debug:
   --debug                          Enable debug logging (writes debug.md to run dir)
   --dry-run                        Run Stages 1-5 only; skip execution
+  --objects-manifest-only          Write Stage 2.7 test object manifest and exit
   --skip-confirm                   Skip user review gate (for CI/automation)
 
 Breaking changes since v1:
@@ -175,6 +182,9 @@ Examples:
 
   # Resume failed run, single scenario, non-headless browser
   bash run.sh --resume BCIN-2681 --scenario scenario-05 --no-headless --debug
+
+  # Continue a completed run with an additional scenario
+  bash run.sh --continue BCIN-9446 --scenario scenario-36--Library-Report--consumption
 USAGE_EOF
 }
 
@@ -248,6 +258,7 @@ if [[ "${1:-}" == "--repro-report" ]]; then
     log_error "No run found at ${REPRO_DIR}"
     exit 1
   fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" invalidate "${REPRO_DIR}" --check || exit $?
   rm -f "${REPRO_DIR}/reverification_report.md"
   log_info "=== Re-verification report backfill: ${REPRO_RUN_ID} ==="
   export RUN_ID="${REPRO_RUN_ID}"
@@ -466,11 +477,16 @@ NO_HEADLESS=""
 SCENARIO_TIMEOUT="10"
 BATCH_SIZE="8"
 RESUME_KEY=""
+CONTINUE_KEY=""
+INVALIDATE_KEY=""
+REASON_FILE=""
+CAMPAIGN_REPORT_KEY=""
 # Names one specific run directory. Only needed when a feature has TWO
 # unfinalized runs, where --resume alone cannot say which and refuses.
 RUN_ID_OVERRIDE=""
 DEBUG_FLAG=""
 DRY_RUN=""
+OBJECTS_MANIFEST_ONLY=""
 SKIP_CONFIRM=""
 SCENARIO_FILTER=""
 RUN_FLAG_NAMES=()
@@ -594,6 +610,42 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
+    --continue)
+      shift
+      CONTINUE_KEY="${1:-}"
+      if [[ -z "${CONTINUE_KEY}" ]]; then
+        printf 'Error: --continue requires an ISSUE_KEY\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --invalidate)
+      shift
+      INVALIDATE_KEY="${1:-}"
+      if [[ -z "${INVALIDATE_KEY}" ]]; then
+        printf 'Error: --invalidate requires an ISSUE_KEY\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --reason-file)
+      shift
+      REASON_FILE="${1:-}"
+      if [[ -z "${REASON_FILE}" ]]; then
+        printf 'Error: --reason-file requires a path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --campaign-report)
+      shift
+      CAMPAIGN_REPORT_KEY="${1:-}"
+      if [[ -z "${CAMPAIGN_REPORT_KEY}" ]]; then
+        printf 'Error: --campaign-report requires an ISSUE_KEY\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --resume-run-id)
       shift
       RUN_ID_OVERRIDE="${1:-}"
@@ -605,6 +657,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --debug) DEBUG_FLAG="true" ;;
     --dry-run) DRY_RUN="true" ;;
+    --objects-manifest-only) OBJECTS_MANIFEST_ONLY=1 ;;
     --skip-confirm) SKIP_CONFIRM="true" ;;
     --reconcile-progress) RECONCILE_PROGRESS="1" ;;
     --scenario)
@@ -662,6 +715,60 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+if [[ -n "${CONTINUE_KEY}" && -n "${RESUME_KEY}" ]]; then
+  printf 'Error: --continue cannot be combined with --resume\n\n' >&2
+  usage >&2
+  exit 1
+fi
+if [[ -n "${CONTINUE_KEY}" && -n "${QA_PLAN}" ]]; then
+  printf 'Error: --continue cannot be combined with --qa-plan\n\n' >&2
+  usage >&2
+  exit 1
+fi
+if [[ -n "${CONTINUE_KEY}" && -z "${SCENARIO_FILTER}" ]]; then
+  printf 'Error: --continue requires --scenario\n\n' >&2
+  usage >&2
+  exit 1
+fi
+
+# --campaign-report: the feature-level rollup over EVERY run under the key (S5.3). Takes
+# the feature root via feature_dir — never latest_run_dir, which for BCIN-9446 resolves to
+# the hand-renamed invalidated runs/strategy-test — so no run is resolved, minted or refused
+# on the way. Placed ahead of --invalidate so the combination is refused here rather than
+# silently stamping a run.
+if [[ -n "${CAMPAIGN_REPORT_KEY}" ]]; then
+  if [[ -n "${QA_PLAN}" || -n "${RESUME_KEY}" || -n "${CONTINUE_KEY}" || -n "${INVALIDATE_KEY}" ]]; then
+    printf 'Error: --campaign-report cannot be combined with --qa-plan, --resume, --continue or --invalidate\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" campaign-report "$(feature_dir "${CAMPAIGN_REPORT_KEY}")"
+  exit $?
+fi
+
+if [[ -n "${INVALIDATE_KEY}" ]]; then
+  if [[ -n "${QA_PLAN}" || -n "${RESUME_KEY}" || -n "${CONTINUE_KEY}" ]]; then
+    printf 'Error: --invalidate cannot be combined with --qa-plan, --resume or --continue\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ -z "${REASON_FILE}" ]]; then
+    printf 'Error: --invalidate requires --reason-file\n' >&2
+    exit 1
+  fi
+  if [[ ! -f "${REASON_FILE}" ]]; then
+    printf 'Error: --reason-file not found: %s\n' "${REASON_FILE}" >&2
+    exit 1
+  fi
+  if [[ -n "${RUN_ID_OVERRIDE}" ]]; then
+    RUN_DIR="$(resolve_run_dir "${INVALIDATE_KEY}" --run-id "${RUN_ID_OVERRIDE}")" || exit $?
+  else
+    RUN_DIR="$(latest_run_dir "${INVALIDATE_KEY}")" || exit $?
+  fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" invalidate "${RUN_DIR}" --reason-file "${REASON_FILE}"
+  exit $?
+fi
+
 # Handle resume mode — env args are still required so we can re-export passwords for subagents.
 if [[ -n "${RESUME_KEY}" ]]; then
   RUN_ID="${RESUME_KEY}"
@@ -670,6 +777,14 @@ if [[ -n "${RESUME_KEY}" ]]; then
   # can say which — its stderr carries the exact command.
   RUN_DIR="$(resolve_run_dir "${RUN_ID}" --resume ${RUN_ID_OVERRIDE:+--run-id "${RUN_ID_OVERRIDE}"})" || exit $?
   log_info "=== Resuming qa-browser-test: ${RUN_ID} (${RUN_DIR##*/}) ==="
+elif [[ -n "${CONTINUE_KEY}" ]]; then
+  RUN_ID="${CONTINUE_KEY}"
+  if [[ -n "${RUN_ID_OVERRIDE}" ]]; then
+    RUN_DIR="$(resolve_run_dir "${RUN_ID}" --run-id "${RUN_ID_OVERRIDE}")" || exit $?
+  else
+    RUN_DIR="$(latest_run_dir "${RUN_ID}")" || exit $?
+  fi
+  log_info "=== Continuing qa-browser-test: ${RUN_ID} (${RUN_DIR}) ==="
 else
   # Validate required args
   if [[ -z "${QA_PLAN}" ]]; then
@@ -692,6 +807,10 @@ else
   # left six hand-made backup directories on disk.
   RUN_DIR="$(resolve_run_dir "${RUN_ID}")" || exit $?
   log_info "=== qa-browser-test: ${RUN_ID} (${RUN_DIR##*/}) ==="
+fi
+
+if [[ -n "${RESUME_KEY}" ]]; then
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" invalidate "${RUN_DIR}" --check || exit $?
 fi
 
 # Reconcile progress: replay step-tick + status-summary writes against existing
@@ -728,7 +847,7 @@ if [[ -n "${BROWSER_PROXY}" ]]; then
   export QA_BROWSER_PROXY_SERVER="${BROWSER_PROXY}"
 fi
 export QA_BROWSER_PLAYWRIGHT_CONFIG="${RUN_DIR}/context/playwright.config.json"
-if [[ -z "${DRY_RUN}" ]]; then
+if [[ -z "${DRY_RUN}" && -z "${OBJECTS_MANIFEST_ONLY}" ]]; then
   node "${SCRIPT_DIR}/lib/browser-session/prepareBrowserConnectivityCli.mjs" \
     "${RUN_DIR}" "${QA_APP_URL}" "${QA_BROWSER_PROXY_SERVER:-}"
 fi
@@ -758,7 +877,7 @@ export QA_PLAN
 export SCENARIO_TIMEOUT
 export BATCH_SIZE
 export QA_BROWSER_RUN_FLAGS="${RUN_FLAG_NAMES[*]}"
-if [[ -n "${SCENARIO_FILTER}" ]]; then
+if [[ -n "${SCENARIO_FILTER}" && -z "${CONTINUE_KEY}" ]]; then
   export SCENARIO_FILTER
   log_info "Scenario filter: ${SCENARIO_FILTER}"
 fi
@@ -825,6 +944,11 @@ if [[ -n "${PROFILES_DELETE}" ]]; then
   exit 0
 fi
 
+if [[ -n "${CONTINUE_KEY}" ]]; then
+  log_info "--- Continue ---"
+  run_stage continue --scenario-filter "$SCENARIO_FILTER"
+fi
+
 log_info "--- Stage 1: Init ---"
 run_stage init --qa-plan "${QA_PLAN:-}" ${OBJECTS_TO_CREATE:+--objects-to-create "${OBJECTS_TO_CREATE}"}
 
@@ -836,6 +960,14 @@ run_stage profile_collection \
   ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"} \
   ${PROFILE_NAME:+--profile "${PROFILE_NAME}"} \
   ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"}
+
+log_info "--- Stage 2.7: Test Object Manifest ---"
+run_stage test_objects_manifest
+
+if [[ -n "${OBJECTS_MANIFEST_ONLY}" ]]; then
+  log_info "=== Test object manifest written: ${RUN_DIR}/test_objects_manifest.md ==="
+  exit 0
+fi
 
 log_info "--- Stage 3: Test Plan Creation ---"
 run_stage test_plan ${REUSE_PLAN_FROM:+--reuse-plan-from "${REUSE_PLAN_FROM}"}

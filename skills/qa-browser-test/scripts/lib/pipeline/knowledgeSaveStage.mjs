@@ -17,6 +17,7 @@ import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { assertStrategyTestRunUsable, resolveStrategyTestRunDir } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { classifyFinalizeResult, unusableBindingReason } from './knowledgeFinalizeOutcome.mjs'
@@ -25,7 +26,9 @@ import { readPromotionSummary } from './knowledgePromotionSummary.mjs'
 // I/O: the two terminal transitions, each written out three times before. `skipped`
 // carries a reason; `completed` never does. Neither persists — the caller saves.
 const finishAs = async (state, task, run, opts, extra) => {
-  const { task: t, run: r } = await finishStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir, ...extra })
+  const { task: t, run: r } = await finishStageWithEvent(task, run, 'knowledge_save', {
+    runDir: opts.runDir, ...extra, attempt: stageAttemptFor(task, 'knowledge_save'),
+  })
   return { ...state, task: t, run: r }
 }
 const skipStage = (state, task, run, opts, skipped_reason) =>
@@ -65,7 +68,9 @@ export async function runKnowledgeSave(state, opts) {
     return skipStage(state, task, run, opts, unusableBindingReason(err))
   }
 
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir })
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'knowledge_save', {
+    runDir: opts.runDir, attempt: stageAttemptFor(task, 'knowledge_save'),
+  })
 
   const spawnFinalize = opts.spawnFinalize ?? (() => spawnSync(
     process.execPath,

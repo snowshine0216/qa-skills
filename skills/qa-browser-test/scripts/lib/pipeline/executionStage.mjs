@@ -17,6 +17,7 @@
 // coverage-contract/v3ExecutionDispatch.mjs (and v2SchedulerSideEffects.mjs).
 import { join } from 'node:path'
 import { beginStageWithEvent } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { readJson } from '../../../../../lib/json-io.mjs'
 import { hasReopenableBlockedUnit } from '../coverage-contract/eligibilityInputs.mjs'
 import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
@@ -86,7 +87,9 @@ async function beginScopedLegacyExecution({ consumedTask, run, runDir, opts, sce
     sourceDigest: coverageManifest?.content_hash ?? null,
   })
   const task = { ...consumedTask, scenarios: projectScenariosToScope(consumedTask.scenarios, scope) }
-  const started = await beginStageWithEvent(task, { ...run, execution_scope: scope }, 'execution', { runDir })
+  const started = await beginStageWithEvent(task, { ...run, execution_scope: scope }, 'execution', {
+    runDir, attempt: stageAttemptFor(task, 'execution'),
+  })
   return { scope, scopedTask: task, ...started }
 }
 

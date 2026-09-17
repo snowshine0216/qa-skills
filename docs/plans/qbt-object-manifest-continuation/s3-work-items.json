@@ -1,0 +1,723 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "plan": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md",
+  "stage": "S3",
+  "revision": 3,
+  "revisionNote": "Revision 3 (2026-09-16): OD-1 (defer), OD-2 (null finalized_at) and OD-5 (fresh strategy-test run per segment) APPROVED by the operator — recommendations adopted verbatim, material flags cleared; no other change. Revision 2 (2026-09-16) folds in the cold-implementer review CI-1..CI-14 and the cross-stage review (see s3-readiness-review.md): OD-5 (per-segment strategy-test run, CI-1) and the reopenedAttempt / strategyTestRun shared contracts are new; knowledge_save joins the reopened set; testObjectManifestMd's parser moves to testObjectDecisionsMd.mjs with an optional Scope column; the cross-stage review adds the continuation/pending/ gate-block staging set (XS-3), the unconditional created-entry guard (XS-6), expectedUsageKeys not-applicable classification for deferred clones (XS-4), added_scenario_ids on the segment record (XS-11) and the single-PR integration note (XS-19). Plan-text amendments (XS-20) are listed in s3-readiness-review.md for stage close. Revision 1, written 2026-09-16 on fix/qbt-object-manifest-continuation-s3 (branched from integration head b8a62bed7, which contains the PR #879 merge 6a7e3b61f). The plan's Stage 3 index names two items (S3.1 scope segments, S3.2 `--continue` CLI + dispatch). This packet keeps S3.1 and splits the plan's S3.2 into S3.2 (scope-deferred clone provisioning at Stages 2.7 / 4.5 / 5), S3.3 (`continue` verb) and S3.4 (union execution, report regeneration, end-to-end proof) because they have separately verifiable boundaries and different owners. Two material decisions (OD-1 deferral, OD-2 finalized_at) are recorded with recommendations; the packet is written to the recommendations and blocks implementation until the operator decides, exactly as S2 rev 1 did for its OD-1/OD-2.",
+  "requirements": {
+    "R1": "`--continue <KEY> --scenario <expr>` on a completed run appends exactly one segment to execution_scope.json (`segments[]`), rewrites the top-level scope fields to the union projection, sets task.flags.scenario_filter to the union expression, and re-enters the same run directory; no new run is minted.",
+    "R2": "Prior results are untouched: every file under scenarios/, test_progress/ and check-journal paths that existed before the continuation is byte-identical afterwards, every previously selected unit keeps its status in task.json, and the union execution dispatches only units that were never selected before (existing reopen-on-resume of structured-blocked units is unchanged and out of scope).",
+    "R3": "The test-object manifest gate re-opens only for aliases new to the union: clone rows whose owner scenario was outside the frozen scope are `deferred` and never block Stage 4.5; on continuation the rows that become `selected` are the only rows evaluated, an `unresolved` one blocks with the existing `test_objects_decision` spawn manifest before anything is persisted, and rows already decided are never re-asked.",
+    "R4": "Stage 5 provisions only new clones: clone entries owned by out-of-scope scenarios carry status `out_of_scope` with status_reason code EXECUTION_SCOPE_DEFERRED and are never dispatched, and are not expected usage keys while deferred; the continuation flips exactly the delta's clones back to `pending`; created entries are never re-dispatched and a carried-forward decision never modifies a created or partial entry, even when it diverges from the entry's implied decision (the divergence is a warning, not a stamp).",
+    "R5": "final_report.md and reverification_report.md are regenerated over the union in the same run directory; the superseded versions are archived under continuation/segment-<k>/ together with the pre-continuation execution_scope.json, test_objects_manifest.json and task.json snapshots.",
+    "R6": "A continuation whose current plan bytes or environment identity differ from the run's recorded values refuses with reason `plan_sha256_mismatch` or `env_build_identity_mismatch`; other refusals are named (`run_not_found`, `run_not_completed`, `source_invalidated`, `execution_scope_invalid`, `continuation_adds_nothing`, `unsupported_coverage_contract_version`); a bare `--scenario` conflict on `--resume` still fails closed with the existing conflict message.",
+    "R7": "Runs never continued behave as today: a legacy execution_scope.json without `segments` validates as one implicit segment, a run without `--scenario` defers nothing and its objects_to_create / test_objects_manifest rows (modulo the additive `scope` fields) / frozen manifest are unchanged, and `--resume` semantics are unchanged (after a continuation, `--resume KEY` without `--scenario` re-enters the live run exactly as before; `--resume KEY --scenario <expr>` compares against the frozen UNION expression, so the operator's original `priority:P0` now fails closed with the existing conflict message — documented in cli-flags.md, XS-8)."
+  },
+  "sharedContracts": {
+    "scopeSegments": "execution_scope.json stays schema_version 1 and gains an additive `segments[]` (qbt-execution-scope-segment/v1): { index (1-based, contiguous), expression (normalized requested expression or null for all), selector, selected_ids (this segment's own selection, candidate order), added_ids (ids new to the union at append time; equals selected_ids for index 1), added_scenario_ids (sorted unique scenarioIdOfUnitId over added_ids — the scenario-level provenance S5.3's campaign rollup needs without joining run.continuations[], XS-11), created_at, request_sha256: sha256Bytes(canonicalLeanJson({ expression, selected_ids })), source_digest }. buildExecutionScope emits segments:[segment 1]. Top-level expression / selector / selected_ids / excluded_ids / selected_priorities are ALWAYS the union projection: with one segment they are exactly today's values; after a continuation they are rebuilt by buildExecutionScope({ expression: unionExpression, candidates, sourceDigest }) where unionExpression = canonical sorted union ids joined by ',' (selector kind 'ids'), so validateExecutionScope's recomputation still holds and every existing reader (expectedUsageKeys.mjs, planReuseCollect.scopeExpressionFrom, finalReportBuilder, executionStage's selectExecutionBatch filter) sees the union without change. normalizeScopeSegments(scope) treats a scope without `segments` as [{ index:1, expression: scope.expression, selector: scope.selector, selected_ids: scope.selected_ids, added_ids: scope.selected_ids, created_at: scope.created_at, request_sha256: <computed>, source_digest: scope.source_digest }] and is the only reader of the legacy shape. validateExecutionScope additionally requires, when segments is present: an array, indices 1..n contiguous, every segment selected_ids ⊆ candidate ids, and union(segments[].selected_ids) set-equal to top-level selected_ids.",
+    "scenarioIdsForExpression": "scenarioIdsForExpression({ expression, scenarios }) (pure, scopeScenarioIds.mjs) → null for the 'all' selector (empty / null expression), else a sorted string[] of plan scenario ids: for `priority:P<n>` every scenario whose priority (trim, upper) equals P<n>; for an id list every token mapped through scenarioIdOfUnitId(token) = token.split('--')[0] (frozen unit ids are `<scenario-id>--<surface>--<mode>`, manifestBuilder.mjs unit.id; a bare scenario id maps to itself). Unknown ids are kept verbatim (Stage 6's buildExecutionScope is still the place that rejects them, as today). It is the scenario projection of the SAME selectorOf(expression) executionScope.mjs uses, so Stage 2.7 / 4.5 / 5 (pre-freeze, flag-derived) and Stage 6 (frozen) agree by construction.",
+    "deferral": "Only clone entries (source 'clone') are ever deferred; base entries and standalone files keep today's behaviour (OD-1). deferredCloneAliases({ aggregate, scenarioIds }) = names of strategy_objects with source 'clone' whose clone_owner.scenario_id ∉ scenarioIds (empty when scenarioIds is null). deferOutOfScopeEntries({ aggregate, deferredAliases, deferredAt }) stamps each such entry that is not created (created !== true and status ∉ {created, partial, failed, blocked}) with status 'out_of_scope', created false, status_reason { code:'EXECUTION_SCOPE_DEFERRED', detail:'clone owner <scenario_id> is outside the frozen execution scope' }, deferred_at; idempotent (already-stamped entries reference-equal; no owners deferred → input aggregate reference-equal). undeferEntries({ aggregate, scenarioIds, undeferredAt, segment }) flips entries with status 'out_of_scope' AND status_reason.code 'EXECUTION_SCOPE_DEFERRED' whose clone_owner.scenario_id ∈ scenarioIds to status 'pending', drops status_reason, adds undeferred_by { segment, at }. 'out_of_scope' is already in objectsManifest.STATUSES and objectPendingSelection.TERMINAL_STATUSES, so Stage 5 selection, completion counting and the final-report objects section need no change. applyScopeToManifest({ manifest, scenarioIds }) adds manifest.scope = { expression, scenario_ids: string[]|null, deferred_aliases: string[] } and rows[].scope = 'selected'|'deferred' (deferred iff kind 'clone' and clone_owner.scenario_id ∉ scenarioIds; every other row 'selected'); the digest (testObjectManifestDigest) covers these fields like any other — no digest literal is pinned anywhere in scripts/test, so this is additive.",
+    "gateScope": "evaluateDecisionsGate gains optional requiredAliases (string[]|null). Stale check is unchanged. Unresolved check considers only decisions whose alias ∈ requiredAliases when provided. runTestObjectDecisionsGate passes requiredAliases = manifest.rows.filter(row => row.scope !== 'deferred').map(row => row.alias) (a manifest without row.scope — pre-S3 — yields every alias, today's behaviour). applyTestObjectDecisions' assertPreconditions ignores `unresolved` decisions whose manifest row has scope 'deferred'; applyEntries skips (a) entries whose status is 'out_of_scope' with status_reason.code EXECUTION_SCOPE_DEFERRED and (b) UNCONDITIONALLY every entry with created === true or status ∈ {created, partial} — regardless of whether the carried decision equals impliedDecisionOf(entry); a divergence is recorded as changes.warnings[] { code:'DECISION_IGNORED_CREATED_ENTRY', alias, decision, implied } and never stamped, because stampCreateNew (testObjectDecisionsApply.mjs 67-72) would otherwise flip a created entry back to created:false (XS-6). Decision-carry-forward: carryForwardDecisions({ previous, manifest }) (pure, continuationManifestDelta.mjs) → { decisions: { schema_version:1, manifest_sha256: testObjectManifestDigest(manifest), decided_by: previous.decided_by, decided_at: previous.decided_at, carried_from_sha256: previous.manifest_sha256, decisions: rows.map(row => ({ alias, decision: previousByAlias.get(alias)?.decision ?? row.decision })) }, deltaAliases: rows whose alias had scope 'deferred' in the previous manifest (or was absent) and scope 'selected' now }. It is persisted to test_objects_decisions.json ONLY when a decisions file already existed (operator-decided runs); default-decided runs keep defaults in the manifest (S1 XS-1/R5 stays true for Stage 2.7, which still never writes the decisions file — the continue verb is the only new writer).",
+    "continuationRecord": "run.json gains additive continuations[]: { segment (= the new segment index), requested_at, expression, added_ids, added_scenario_ids, undeferred_aliases, delta_aliases, plan_sha256, env_identity_sha256, superseded_finalized_at, reopened_stages: ['object_creation','execution','knowledge_save','final_report'], previous_strategy_test_run_dir, strategy_test_run_dir (the segment's fresh binding, OD-5), archived: ['continuation/segment-<k>/final_report.md', ...] }. events.jsonl gains one { kind:'continuation_opened', stage:'continue', attempt: segment, id: request_sha256, segment, expression, added_ids, timestamp } appended via eventsLogger.appendEvent AFTER the state write (crash before it leaves a consistent state and a missing event, never the reverse). task.json: stages.object_creation / execution / knowledge_save / final_report reset via resetStage (knowledge_save is reopened because it finalizes the segment's OWN strategy-test run — CI-3; its cost_report.json short-circuit reads the NEW binding, so it does run); task.status 'in_progress'; task.flags.scenario_filter = union expression; task.continuation = { segment, opened_at } (read by countFinalReportSpawns' caller, S3.4). run.finalized_at is set to null while the continuation is live and the prior value kept in continuations[k].superseded_finalized_at (OD-2); finishStage's stampFinalization re-stamps it when final_report completes again.",
+    "identity": "plan_sha256 (recorded) = objects_to_create aggregate.source_plan_sha256 (stamped by classifierPromotion as sha256(context/qa_plan_input.md) on every v2 run — dependencyClassificationStage.mjs 14-31 runs the classifier even when --objects-to-create seeds the aggregate, so seeded runs are stamped too); there is NO fallback: v2 coverage_execution_manifest carries no plan_sha256 (freeze keys are coverage_contract_version, source_scenarios, execution_units, checks, fixture_groups, dependencies, expected_counts, warnings, env_build_identity, content_hash, manifest_schema_version) and v3 runs are refused under OD-3, so an aggregate that predates the stamp refuses `plan_sha256_unavailable` (CI-8); plan_sha256 (current) = hashPlanBytes(readFile(<runDir>/context/qa_plan_input.md)) (planReuseFingerprint.hashPlanBytes, the verifyPlanDigest dialect). env identity (recorded) = collectEnvBuildIdentity(runDir) (planReuseCollect.mjs: coverage_execution_manifest.env_build_identity when the key exists, else context/environment.json); env identity (current) = the continuation's parsed QA_BROWSER_ENVS_JSON. Comparison is envIdentitySha256(identity) = sha256Bytes(canonicalLeanJson(identity?.envs ?? identity ?? null)) on BOTH sides — only the `envs` block (urls, user slots) counts; `project` (= run_id) and `headless` are deliberately excluded: task.flags.headless and task.envs are seeded once by init (stageStateSeed.mjs 37, initScaffold.mjs 45) and init returns early on the continuation, so a continuation INHERITS the original run's headless mode and env slots — the current QA_BROWSER_ENVS_JSON is compared, never applied (XS-9; reference/continuation.md says so). Segment-2 results are stamped with the frozen manifest's env_build_identity (scenarioRunner.mjs 511) because test_plan is not reopened — manifestFreeze.carryForwardResults / checkResult.canCarryForwardCheck therefore compare like with like (XS-10). When the continuation supplies no envs (parseEnvsJson → null) the verb refuses `env_build_identity_unavailable` — run.sh already requires env args for every entry, so this is a defensive arm. The RECORDED side fails closed the same way: collectEnvBuildIdentity returns null when the frozen manifest has env_build_identity null and context/environment.json is absent (the bcin9446 freeze-after-clones evidence has env_build_identity null), so a run without either refuses `env_build_identity_unavailable` rather than comparing sha(null); every S3.3/S3.4 test run dir therefore seeds context/environment.json = buildEnvironmentData(task) (CI-9).",
+    "refusals": "The verb prints exactly one line `CONTINUATION_REFUSED (<reason>): <detail>` to stderr and exits 3 (run.sh's refusal code, distinct from crash 1 and usage 2). Reasons, in evaluation order: run_not_found (no task.json/run.json in the resolved dir), unsupported_coverage_contract_version (coverage_execution_manifest.coverage_contract_version === 3; OD-3), run_not_completed (isRunCompleted(task) false → detail names `--resume`), source_invalidated (planReuseFingerprint.sourceIsInvalidated over { run, task, extraMarkerNames }; Stage 4 will strengthen this), plan_sha256_unavailable, plan_sha256_mismatch, env_build_identity_unavailable, env_build_identity_mismatch (both name recorded vs current sha and point to `--reuse-plan-from`), execution_scope_missing (no execution_scope.json), execution_scope_invalid (validateExecutionScope threw; detail is its message), source_digest_mismatch (scope.source_digest ≠ coverage_execution_manifest.content_hash when both non-null), scenario_selector_invalid (buildExecutionScope threw: unknown id / matched nothing), continuation_adds_nothing (added_ids empty). A manifest-gate block is NOT a refusal: it writes spawn_manifest_test_objects.json ({ type:'test_objects_decision', code:'TEST_OBJECTS_UNRESOLVED', unresolved_aliases, manifest_md_path, manifest_json_path, decisions_path, continuation: { expression, delta_aliases } }) via the same writer the 4.5 gate uses, prints `SPAWN_MANIFEST: <path>` on stdout and exits 0 with NOTHING persisted (the operator resolves the rows and re-runs the identical `--continue` command).",
+    "archive": "continuation/segment-<k>/ (k = number of segments before the append, zero-padded to 2 digits) receives, when present: final_report.md, reverification_report.md, reverification_data.json (moved), and copies of execution_scope.json, test_objects_manifest.json, task.json (pre-mutation snapshots). findings_summary.json, run_usage.json, cost_report.json and cost_report.md are NOT archived because runFinalReport's pending path rebuilds them unconditionally from disk before the spawn (finalReportStage.mjs 103-132: maybeWriteDerivedRunUsage, writeReconciledFindingsSummary, materializeFinalReportSnapshots) and the summarizer overwrites final_report.md; nothing else caches the previous report (CI-14). improvement_suggestions.md and github_issues_filed.json are NOT archived, so suggestion_generation and github_issues remain no-ops (rewriteWhenOutputReady) — re-filing issues for segment-1 failures is the failure mode this avoids (OD-4). Moves are rename(2) within the run dir; the archive directory is created before any state write.",
+    "strategyTestRun": "OD-5 (CI-1). knowledge_save finalizes the bound strategy-test run (knowledgeSaveStage.mjs 70-74 → `strategy-test-run finalize`; runStateStore.STATUSES.FINALIZED), and every Stage 5/6 dispatcher re-asserts the binding is `active` (lib/strategy-test/runBinding.mjs assertStrategyTestRunUsable 63-92, called from objectSpawnManifest.mjs 124, objectMatrixDispatch.mjs 90, depClassifierDispatch.mjs 47, v3ExecutionDispatch.mjs 178, reviewSpawnDispatch.mjs 67, testPlanV1Dispatch.mjs 45, captureFindingCommand.mjs 28-31), so a continuation that only reset task stages would throw STRATEGY_TEST_RUN_UNUSABLE at the first object dispatch or finding capture. Contract: applyContinuation begins ONE fresh strategy-test run per segment BEFORE any mutation — beginStrategyTestRun({ runDir, featureKey: task.run_id, env: { ...process.env, QA_STRATEGY_TEST_RUNS_ROOT: join(runDir, 'strategy-test', `segment-${kk}`) } }) (strategyTestBegin.mjs 31-35 honours the env override; `begin` is keyed on <runsRoot>/<featureKey> and refuses RUN_DIR_EXISTS on a non-empty dir, sessionRunner.mjs 89, hence the segment-scoped runs root) — and is idempotent: when <runDir>/strategy-test/segment-<kk>/<KEY>/run_state.json already exists with status 'active' (a previous apply crashed after begin) it is reused instead of re-begun. reopenForContinuation then rebinds run.json via bindStrategyTestRun(run, { runDir, repoRoot }) and records previous_strategy_test_run_dir in the continuation record. Accepted consequences: (1) knowledge_save is in reopened_stages and finalizes the segment run (promotion dedup across segments is findingsSync's existing promoted_at accounting; a finding captured again in segment 2 that was already promoted is reported under already_promoted, not re-inserted); (2) final_report's costReportAvailable / nested cost lines (finalReportStage.mjs 137, costReportPromptLines.mjs) describe the SEGMENT's strategy-test run only — the archived final_report.md keeps segment 1's; (3) the segment-1 strategy-test tree stays where it is (finalized, read-only). Alternatives rejected: reopening a FINALIZED strategy-test run needs a new status transition plus a finalize-checkpoint reset inside lib/strategy-test (shared library, out of this skill's boundary; closed_stages would also make finalize a no-op); refusing when the bound run is finalized would refuse EVERY completed run, because knowledge_save always finalizes before final_report.",
+    "reopenedAttempt": "CI-6. beginStageWithEvent / finishStageWithEvent default attempt = 1 (workflowState.mjs 274, 290) and eventsLogger.appendEvent dedupes on kind::stage::attempt (eventsLogger.mjs 14-18), so a reopened stage would emit NO new start/end, stageAttempt.mjs would answer 1, run.sh would append to <stage>-r1.log (run.sh 800-812) and the trace completeness gate would join both segments on stage::1. Contract: continuationState.stageAttemptFor(task, stage) (pure) = task.continuation?.segment when stage ∈ task.continuation.reopened_stages, else 1 (segment is the NEW segment's 1-based index, so the first continuation runs its reopened stages as attempt 2); every beginStageWithEvent / finishStageWithEvent call in objectCreationStage, executionStage (and executionStageLifecycle), knowledgeSaveStage and finalReportStage passes { attempt: stageAttemptFor(task, <stage>) }. Consequences: stageAttempt.mjs answers k for reopened stages (new <stage>-r<k>.log, trace records keyed stage::k); dispatchFinalReportSpawn's spawn attempt numbering (frSpawnCount + 1, bounded by S3.4's since-boundary count) and every UNIT-level attempt (scenario_start / object_start, unit lifecycle ownership) are unchanged — they are per unit, not per stage. task.continuation gains reopened_stages for this lookup.",
+    "cliShape": "run.sh: `--continue <ISSUE_KEY>` (mutually exclusive with --resume and --qa-plan; requires --scenario; accepts --resume-run-id <RUN_ID> to name the run). Run dir: `latest_run_dir KEY` (READ path, never mints) unless --resume-run-id, then `resolve_run_dir KEY --run-id ID` (explicit reuse, never mints, refuses RUN_ID_NOT_FOUND). run.sh then calls `run_stage continue --scenario-filter \"$SCENARIO_FILTER\"` WITHOUT exporting SCENARIO_FILTER — the unconditional `export SCENARIO_FILTER` at run.sh 764-767 becomes conditional on CONTINUE_KEY being empty, and runShContinue.test.mjs pins that by static source check in the style of runShEmptyProfileArgs.test.mjs (CI-2; the stage loop must not receive the delta expression: loadTracedStageState would throw the frozen-conflict error), and on success runs the ordinary stage sequence from Stage 1 (every completed stage returns early on its own status) down to github_issues. Node: `continue` is a LAZY_VERBS direct verb (directVerbs.mjs) served by continuationCli.runContinueCli(opts) — it does its own loadState/saveState like reset-dependency-classification — so DIRECT_VERB_STAGES grows to twenty and directVerbs.test.mjs's 'is exactly the nineteen verbs both tables serve' pin is updated to twenty."
+  },
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionScope.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scopeSegments.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scopeScenarioIds.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionBatchSelection.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStatePreparation.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageStateSeed.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/knowledgeSaveStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/strategyTestBegin.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStageLifecycle.mjs", "status": "existing" },
+    { "path": "lib/strategy-test/runBinding.mjs", "status": "existing" },
+    { "path": "lib/strategy-test/runStateStore.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/runShEmptyProfileArgs.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/continuation/helpers/seedCompletedV2Run.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/trace/stageAttempt.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/cliArgs.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/userPlanApprovalStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/initScaffold.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-context/runIdentity.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-context/continuationState.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationManifestDelta.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationApply.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCli.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/scopeDeferral.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestRows.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsMd.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisions.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectPendingSelection.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsManifest.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/exclusiveCloneApply.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestBuilder.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestGeneration.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportDispatch.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportScenarios.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/postCompletionStages.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/postCompletionLifecycle.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/expectedUsageKeys.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/run-reporting/expectedUsageKeys.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/templates/objects_to_create.md", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageLimits.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/common.sh", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
+    { "path": "lib/run-trace/resolveRunDir.mjs", "status": "existing" },
+    { "path": "lib/run-trace/runResolution.mjs", "status": "existing" },
+    { "path": "lib/run-trace/cli/resolveRunDir.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/SKILL.md", "status": "existing" },
+    { "path": "skills/qa-browser-test/reference/cli-flags.md", "status": "existing" },
+    { "path": "skills/qa-browser-test/reference/continuation.md", "status": "proposed" },
+    { "path": "docs/handoffs/evidence/qbt-object-manifest/s2/freeze-after-clones.json", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/objects_aggregate.json", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/scenarios.json", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/scenario-execution/executionScope.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/scenario-execution/scopeSegments.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/scenario-execution/scopeScenarioIds.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/object-provisioning/scopeDeferral.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisionsApply.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/pipeline/stageResumeGuards.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/run-context/continuationState.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/continuation/continuationManifestDelta.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/continuation/continuationApply.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/continuation/continuationCli.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/runShContinue.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportDispatch.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/coverageContractE2E.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs", "status": "existing" },
+    { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/execution_scope.json", "status": "proposed" },
+    { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/run.json", "status": "proposed" },
+    { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/test_objects_manifest.md", "status": "proposed" },
+    { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/vitest-stage3.txt", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "S3.1",
+      "stage": "S3",
+      "requirementIds": ["R1", "R2", "R6", "R7"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionScope.mjs", "status": "existing" }
+        ],
+        "functions": [
+          "resolveFrozenScenarioExpression",
+          "buildExecutionScope",
+          "validateExecutionScope",
+          "resolveExecutionScope",
+          "projectScenariosToScope",
+          "scopeV3Runtime"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionScope.mjs", "status": "existing" },
+          "observation": "165 lines. buildExecutionScope (lines 51-69) returns { schema_version:1, expression, selector, selected_ids, excluded_ids, selected_priorities, source_digest, created_at } — no segments. validateExecutionScope (81-117) requires schema_version === 1 and recomputes the partition from `expression`. resolveExecutionScope (119-135) reads the frozen file, validates, and throws `--scenario \"<requested>\" conflicts with frozen execution scope \"<expression>\" in <path>` when sameRequestedScope is false; resolveFrozenScenarioExpression (26-37) throws `--scenario \"<requested>\" conflicts with frozen execution scope request \"<frozen>\"` for a different selector. projectScenariosToScope (137-151) stamps every unselected scenario status 'out_of_scope', testable false, status_reason { code:'EXECUTION_SCOPE_EXCLUDED' } and never restores a previously stamped scenario that is selected now. selectorOf (12-18) knows 'all' | 'priority' | 'ids'; expressionOf(ids) joins the canonical sorted ids with ','.",
+          "provenance": "Read on fix/qbt-object-manifest-continuation-s3 (head b8a62bed7) 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/test/scenario-execution/executionScope.test.mjs", "status": "existing" },
+          "observation": "Eight tests, including 'persists the first scope, inherits it without a flag, and rejects a conflicting resume' (asserts /conflicts with frozen execution scope/ and that the on-disk file toEqual(first)) and 'fails closed on a corrupt frozen scope: %s' (seven corruptions incl. 'missing digest'). Candidates in the file are unit-shaped { id:'C1:master', priority:'P0' }; real frozen unit ids are `<scenario-id>--<surface>--<mode>` (docs/handoffs/evidence/qbt-object-manifest/s2/freeze-after-clones.json execution_units[0].id = 'scenario-01--Library-Report--consumption'; manifestBuilder.mjs lines 82-84 emit unit_id: unit.id).",
+          "provenance": "Read 2026-09-16; node inspection of the S2 evidence freeze."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs", "status": "existing" },
+          "observation": "beginScopedLegacyExecution (80-91) resolves the expression via resolveFrozenScenarioExpression(task.flags.scenario_filter, opts.scenarioFilter), calls resolveExecutionScope with candidates = prepared scenarios and sourceDigest = coverageManifest.content_hash, projects task.scenarios, and stores run.execution_scope. selectExecutionBatch (143-147) receives scenarioFilter = scope.selected_ids.join(',') when scope.expression is set. Readers of selected_ids elsewhere: run-reporting/expectedUsageKeys.mjs 33-43, run-reporting/finalReportBuilder.mjs 95 ('Selected execution units: N'), test-plan/planReuseCollect.mjs 23-31 (scope.expression first), coverage-contract/v3ExecutionDispatch.mjs 113-120.",
+          "provenance": "rg 'execution_scope|selected_ids|projectScenariosToScope' over scripts/lib 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "(a) New pure module scopeScenarioIds.mjs exports scenarioIdOfUnitId and scenarioIdsForExpression per sharedContracts.scenarioIdsForExpression. (b) New pure module scopeSegments.mjs exports segmentRequestSha256, normalizeScopeSegments, validateScopeSegments (returns string[] reasons), unionExpression(ids), and resolveScopeContinuation({ existing, expression, candidates, sourceDigest, now }) → { ok:true, scope, segment, addedIds } | { ok:false, reason:'execution_scope_invalid'|'scenario_selector_invalid'|'continuation_adds_nothing', detail } where scope = { ...buildExecutionScope({ expression: unionExpression(union), candidates, sourceDigest }), created_at: existing.created_at, segments: [...normalizeScopeSegments(existing), segment] } and segment follows sharedContracts.scopeSegments (added_ids = new selection minus the existing union, in candidate order). Drift reasons are NOT decided here (S3.3 owns identity). (c) executionScope.mjs: buildExecutionScope emits segments:[segment 1] (request_sha256 computed, added_ids = selected_ids); validateExecutionScope accepts a missing `segments` (legacy) and otherwise appends validateScopeSegments' reasons to its EXECUTION_SCOPE_INVALID list; resolveExecutionScope, resolveFrozenScenarioExpression and their messages are byte-identical; projectScenariosToScope restores a selected scenario whose status is 'out_of_scope' with status_reason.code 'EXECUTION_SCOPE_EXCLUDED' to { ...scenario, status:'pending', testable:true } without status_reason and leaves every other selected scenario reference-equal — a pure guarantee for callers that feed task.scenarios directly; on the real Stage 6 path the restoration is already implied, because executionStatePreparation's rebuild (executionScenarioRebuild.rebuildScenarioEntry keeps status_reason only for scheduling-blocked entries, and parseTestProgress.TERMINAL excludes out_of_scope) drops the out_of_scope status before projection, so newly selected units arrive pending either way (CI-10). executionScope.mjs stays under 200 lines by importing from scopeSegments.mjs.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/scenario-execution/scopeSegments.test.mjs", "status": "proposed" },
+        "name": "resolveScopeContinuation appends a second segment whose union keeps the first selection and adds only the new ids",
+        "input": "candidates = 6 unit-shaped ids over scenario-01..03 on two modes, e.g. 'scenario-01--Library-Report--consumption', 'scenario-01--Library-Report--authoring', … 'scenario-03--Library-Report--authoring', priorities P0/P0/P1/P1/P2/P2; existing = buildExecutionScope({ expression:'priority:P0', candidates, sourceDigest:'abc' }) written as a legacy scope (segments removed); expression = 'scenario-02--Library-Report--consumption,scenario-01--Library-Report--consumption' (one id already selected).",
+        "assertion": "result.ok === true; result.scope.segments.length === 2; segments[0] equals the normalized legacy segment (index 1, expression 'priority:P0', added_ids = the two P0 ids); segments[1] has index 2, expression 'scenario-01--Library-Report--consumption,scenario-02--Library-Report--consumption', selected_ids of length 2, added_ids deep-equal ['scenario-02--Library-Report--consumption'], a 64-hex request_sha256 equal to segmentRequestSha256({ expression, selected_ids }); result.addedIds deep-equal segments[1].added_ids; scope.selected_ids deep-equal the three ids in candidate order; scope.selector deep-equal { kind:'ids', value: canonical sorted union }; scope.expression === scope.selector.value.join(','); scope.created_at === existing.created_at; validateExecutionScope(result.scope, { candidates, sourceDigest:'abc' }) does not throw; a second resolveScopeContinuation with the same expression over result.scope returns { ok:false, reason:'continuation_adds_nothing' }; 'priority:P9' returns reason 'scenario_selector_invalid'.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '<abs>/skills/qa-browser-test/scripts/lib/scenario-execution/scopeSegments.mjs' imported from <abs>/skills/qa-browser-test/scripts/test/scenario-execution/scopeSegments.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/executionScope.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/scopeSegments.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/scopeScenarioIds.test.mjs",
+        "greenExpected": "All three files pass; the 14 pre-existing executionScope cases (7 `it` plus the 7-row corrupt-scope `it.each`) pass unchanged (the conflict message and the corrupt-scope matrix are untouched), plus: a fresh buildExecutionScope carries segments.length === 1; a legacy file without segments still resolves; a scope whose segments union ≠ selected_ids fails closed with /EXECUTION_SCOPE_INVALID/; projectScenariosToScope restores a previously excluded, now-selected scenario to pending/testable."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionScope.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scopeSegments.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scopeScenarioIds.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/scenario-execution/executionScope.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/scenario-execution/scopeSegments.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/scenario-execution/scopeScenarioIds.test.mjs", "status": "proposed" }
+        ],
+        "functions": [
+          "buildExecutionScope",
+          "validateExecutionScope",
+          "projectScenariosToScope",
+          "normalizeScopeSegments",
+          "validateScopeSegments",
+          "segmentRequestSha256",
+          "unionExpression",
+          "resolveScopeContinuation",
+          "scenarioIdOfUnitId",
+          "scenarioIdsForExpression"
+        ],
+        "callers": [
+          "executionStage.beginScopedLegacyExecution and v3ExecutionDispatch (unchanged call sites) read the union through resolveExecutionScope",
+          "continuationApply (S3.3) calls resolveScopeContinuation and writes the returned scope",
+          "testObjectManifestStage (S3.2) and continuationCollect (S3.3) call scenarioIdsForExpression"
+        ],
+        "consumers": [
+          "execution_scope.json readers: expectedUsageKeys.mjs (selected_ids), planReuseCollect.scopeExpressionFrom (expression), finalReportBuilder (selected_ids count), executionStage/selectExecutionBatch (selected_ids join)",
+          "segments[] read by continuationApply (append), by the S3.4 report line, and by Stage 5's campaign rollup (plan S5.3)"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-execution-scope/v1 + additive segments[] (qbt-execution-scope-segment/v1)",
+        "fields": [
+          { "name": "segments[].index", "semanticIdentity": "qbt.scope.segment.index", "definition": "1-based contiguous position of the segment in append order.", "consumers": ["validateScopeSegments", "continuationApply archive naming (S3.3)", "S5.3 campaign rollup"] },
+          { "name": "segments[].expression", "semanticIdentity": "qbt.scope.segment.expression", "definition": "The normalized requested `--scenario` expression for this segment (null for the 'all' selector).", "consumers": ["finalReportBuilder segments line (S3.4)", "E1 evidence"] },
+          { "name": "segments[].selected_ids", "semanticIdentity": "qbt.scope.segment.selected-ids", "definition": "Unit ids this segment's selector selects, in candidate order (may overlap earlier segments).", "consumers": ["validateScopeSegments union check", "S5.3 campaign rollup provenance"] },
+          { "name": "segments[].added_ids", "semanticIdentity": "qbt.scope.segment.added-ids", "definition": "Unit ids new to the union when the segment was appended; equals selected_ids for index 1.", "consumers": ["continuationApply → run.continuations[].added_ids", "continuationCollect → added scenario ids for undeferral (S3.2/S3.3)"] },
+          { "name": "segments[].request_sha256", "semanticIdentity": "qbt.scope.segment.request-sha256", "definition": "sha256Bytes(canonicalLeanJson({ expression, selected_ids })) — the request identity.", "consumers": ["continuation_opened event id (S3.3)", "E1 evidence"] },
+          { "name": "segments[].created_at", "semanticIdentity": "qbt.scope.segment.created-at", "definition": "ISO timestamp of the append.", "consumers": ["S5.3 campaign rollup ordering"] },
+          { "name": "expression / selector / selected_ids / excluded_ids / selected_priorities", "semanticIdentity": "qbt.scope.union-projection", "definition": "The union of all segments, in the exact shape today's single-segment scope has; after a continuation the selector is kind 'ids' over the canonical sorted union.", "consumers": ["every existing execution_scope.json reader listed above"] }
+        ],
+        "identity": "Segment identity is request_sha256; scope identity is (source_digest, union selected_ids). Legacy scopes normalize to one implicit segment on read and are never rewritten until a continuation appends.",
+        "states": ["single-segment (today)", "multi-segment (after --continue)", "invalid (EXECUTION_SCOPE_INVALID)"],
+        "unknowns": "A segments array that is not contiguous, selects an id outside the candidates, or whose union differs from selected_ids fails closed with EXECUTION_SCOPE_INVALID naming the reason. An expression that adds nothing is refused by resolveScopeContinuation (never persisted). A selector that matches nothing or names an unknown id keeps buildExecutionScope's existing messages, surfaced as reason 'scenario_selector_invalid'.",
+        "compatibility": "Additive. schema_version stays 1. A run never continued differs from today only by the segments:[one segment] field written at Stage 6; all readers ignore it. --resume semantics (same scope, conflict fails closed) are unchanged."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/executionScope.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/scopeSegments.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/scopeScenarioIds.test.mjs"
+        ],
+        "expectedTests": [
+          "resolveScopeContinuation appends a second segment whose union keeps the first selection and adds only the new ids",
+          "resolveScopeContinuation refuses continuation_adds_nothing when every requested id is already selected",
+          "resolveScopeContinuation surfaces buildExecutionScope failures as scenario_selector_invalid",
+          "normalizeScopeSegments reads a legacy scope as one implicit segment",
+          "validateExecutionScope accepts the legacy { expression } scope shape planReuseCopy.test.mjs writes",
+          "buildExecutionScope emits a single segment equal to its own selection",
+          "validateExecutionScope fails closed when the segments union does not match selected_ids",
+          "projectScenariosToScope restores a previously excluded scenario that the union now selects",
+          "persists the first scope, inherits it without a flag, and rejects a conflicting resume",
+          "scenarioIdsForExpression maps unit ids and priorities to plan scenario ids and returns null for all"
+        ],
+        "evidence": [
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/vitest-stage3.txt", "status": "proposed" }
+        ]
+      },
+      "rollback": "Delete scopeSegments.mjs / scopeScenarioIds.mjs and revert executionScope.mjs; scopes written meanwhile carry an ignored `segments` field and still validate under the reverted validator (schema_version unchanged).",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S3.2",
+      "stage": "S3",
+      "requirementIds": ["R3", "R4", "R7"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs", "status": "existing" }
+        ],
+        "functions": [
+          "runTestObjectManifest",
+          "applyClonesToStore",
+          "shouldSkipForDownstreamProgress",
+          "evaluateDecisionsGate",
+          "runTestObjectDecisionsGate",
+          "applyTestObjectDecisions",
+          "buildTestObjectManifest",
+          "renderTestObjectManifestMd",
+          "parseTestObjectDecisions"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs", "status": "existing" },
+          "observation": "120 lines. runTestObjectManifest (92-120) reads the whole plan (readPlanScenarios, 42-49) and applies exclusive clones for EVERY mutating scenario (applyClonesToStore 64-90, via updateObjectsManifest + an exclusive_clones_minted event) regardless of task.flags.scenario_filter; the flag is never read here. The manifest is built over the whole aggregate; every row is decidable at 4.5. Stage 5 therefore provisions all 33 clones of the 9446 shape even when `--scenario` selects scenarios 01-33 only (clones __x34..__x53 are owned by scenarios outside that scope). Minting cannot be scoped instead: the frozen coverage_execution_manifest (test_plan stage, manifestGeneration.mjs 62-74) consumes the rewritten bindings once and is immutable afterwards (content_hash is the scope's source_digest), so a clone minted at continuation time would never reach the frozen checks[].fixture_name — deferral of PROVISIONING is the only scope-aware point.",
+          "provenance": "Read 2026-09-16; S2 packet sharedContracts.byteStability."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs", "status": "existing" },
+          "observation": "evaluateDecisionsGate (61-72) blocks TEST_OBJECTS_DECISIONS_STALE on digest mismatch and TEST_OBJECTS_UNRESOLVED when ANY decision is 'unresolved'; there is no notion of a required subset. runTestObjectDecisionsGate (135-151) returns state untouched when user_plan_approval is completed/skipped (line 136). blockApproval (112-125) writes spawn_manifest_test_objects.json { type:'test_objects_decision', code, unresolved_aliases, manifest_md_path, manifest_json_path, decisions_path, iteration } and throws spawnSignal.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs", "status": "existing" },
+          "observation": "assertPreconditions (152-165) throws TEST_OBJECTS_UNRESOLVED for any unresolved decision. applyEntries (130-150) has no created-entry guard: applyCloneDecision (107-128) rewrites creation_steps / depends_on / source_object_id on a clone entry even when it is already created, and stampCreateNew (67-82) resets status to 'pending' and created to false whenever the entry still carries reuse markers. impliedDecisionOf (26-33) returns clone_from_inventory for a Save-As clone, reuse_inventory for reuse-marked entries, operator_provided for created operator entries, else create_new.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs", "status": "existing" },
+          "observation": "buildRow (82-113) emits per row: alias, kind, (clone rows) source 'clone', clone_of, clone_owner { scenario_id, surface }, object_type, access, isolation fields, bound_units [{ source_scenario_id, kind, dimension?, value?, surface? }], bound_scenario_count, mutating_scenario_count, candidates, current, target, evidence_status, default_decision, decision, decision_source, warnings. No scope field. testObjectManifestDigest (155-157) hashes the whole document (generated_at included), so every rebuild yields a new digest; no test pins a literal digest (rg over scripts/test finds only STALE_SHA as a mismatch constant in testObjectDecisionsGate.test.mjs:97).",
+          "provenance": "Read + rg 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectPendingSelection.mjs", "status": "existing" },
+          "observation": "TERMINAL_STATUSES (line 14) = created | partial | failed | blocked | out_of_scope; isPendingObject (62-65) never selects a terminal entry; anyItemTerminal (85-87) counts out_of_scope as done. objectsManifest.STATUSES (line 11) lists out_of_scope; objectCreationStage.plannedPending (70-100) treats out_of_scope as priorAttemptFinished. finalReportBuilder.mjs 206-211 already instructs the summarizer that out_of_scope objects are 'correctly descoped'. So a clone stamped out_of_scope is skipped by Stage 5 and reported as descoped without any change to those modules.",
+          "provenance": "Read + rg 'out_of_scope' over scripts/lib 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "(a) New pure module scopeDeferral.mjs exports deferredCloneAliases, deferOutOfScopeEntries, undeferEntries and applyScopeToManifest per sharedContracts.deferral. (b) runTestObjectManifest reads scenarioIds = scenarioIdsForExpression({ expression: state.task.flags?.scenario_filter, scenarios }) after readPlanScenarios; applyClonesToStore's updateObjectsManifest transform becomes applyExclusiveClones(...).aggregate → deferOutOfScopeEntries({ aggregate, deferredAliases: deferredCloneAliases({ aggregate, scenarioIds }), deferredAt }) (one lock, one write; a null scenarioIds defers nothing and the aggregate is reference-equal — R7); the exclusive_clones_minted event gains deferred: [aliases]; the manifest written is applyScopeToManifest({ manifest, scenarioIds }); stageDetails gains deferred count. shouldSkipForDownstreamProgress is unchanged (continuation does not re-run Stage 2.7 — S3.3 rebuilds the manifest itself). (c) renderTestObjectManifestMd renders a 'Scope' column (selected | deferred) after Kind; parseTestObjectDecisions accepts the column and round-trips a deferred row's decision unchanged; a manifest without row.scope renders and parses exactly as today (column shows 'selected'). (d) evaluateDecisionsGate accepts requiredAliases per sharedContracts.gateScope; runTestObjectDecisionsGate passes the selected aliases; a deferred row's 'unresolved' never blocks and the spawn manifest's unresolved_aliases contains only required aliases. (e) applyTestObjectDecisions: assertPreconditions ignores unresolved decisions whose manifest row has scope 'deferred'; applyEntries skips EXECUTION_SCOPE_DEFERRED entries and created entries whose implied decision equals the decision (no change recorded); a deferred entry is therefore never flipped to pending by a carried default create_new. (f) Over the bcin9446 fixture with expression 'scenario-01--Library-Report--consumption,…' covering scenarios 01-33 only (the 3bf060bd shape): 33 clone rows exist, exactly the clones owned by scenarios 34-53 are deferred (owner set from the fixture's 37 mutating ids intersected with 34-53 = 19 owners → 19 deferred clone aliases, 14 selected clone aliases for 01,06,07,08 and their surfaces — the implementer records the exact counts from the fixture in the test and evidence), base rows all 'selected', summary.unresolved unchanged.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/object-provisioning/scopeDeferral.test.mjs", "status": "proposed" },
+        "name": "deferOutOfScopeEntries stamps only clones owned by out-of-scope scenarios and undeferEntries flips exactly the delta back to pending",
+        "input": "The bcin9446 objects_aggregate.json with exclusive clones applied (applyExclusiveClones over scenarios.json, buildCreationSteps stubbed to () => 'stub'); scenarioIds A = ids of scenarios 01-33 (as scenarioIdsForExpression returns them for a comma list of their consumption unit ids); scenarioIds B = A ∪ { 'scenario-36', 'scenario-37' }.",
+        "assertion": "deferredCloneAliases({ aggregate, scenarioIds: A }) contains 'RPT_NormalObjectPrompt__x36' and no alias owned by scenarios ≤ 33 and no base alias; deferOutOfScopeEntries stamps each listed entry status 'out_of_scope', created false, status_reason.code 'EXECUTION_SCOPE_DEFERRED', leaves every other entry reference-equal, and is idempotent (second call JSON-identical); with scenarioIds null the returned aggregate is reference-equal to the input; undeferEntries({ aggregate: deferred, scenarioIds: B }) flips exactly the entries owned by scenario-36 and scenario-37 to status 'pending' without status_reason and with undeferred_by { segment: 2 }, leaving the other deferred entries and every created entry untouched; applyScopeToManifest over buildTestObjectManifest of the deferred aggregate marks rows 'deferred' for exactly deferredCloneAliases and 'selected' for every other row, and manifest.scope.deferred_aliases equals the sorted deferred list.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '<abs>/skills/qa-browser-test/scripts/lib/object-provisioning/scopeDeferral.mjs' imported from <abs>/skills/qa-browser-test/scripts/test/object-provisioning/scopeDeferral.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/scopeDeferral.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisionsApply.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs skills/qa-browser-test/scripts/test/run-reporting/expectedUsageKeys.test.mjs",
+        "greenExpected": "All eight files pass. testObjectManifestStage.test.mjs additionally proves: with task.flags.scenario_filter naming only the non-mutating scenario's unit, the single minted clone RPT_NormalObjectPrompt__x36 is stamped out_of_scope/EXECUTION_SCOPE_DEFERRED in the store, the manifest row is scope 'deferred', the event lists deferred ['RPT_NormalObjectPrompt__x36']; without a scenario_filter the store, event and rows are as before (row.scope 'selected', scope.scenario_ids null). testObjectDecisionsGate.test.mjs proves an 'unresolved' deferred row does not block while an 'unresolved' selected row still blocks under skip_confirm with only the selected alias in the spawn manifest. testObjectDecisionsApply.test.mjs proves a created clone with a carried clone_from_inventory decision is returned reference-equal with no change entry, and a deferred entry with decision create_new stays out_of_scope."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/scopeDeferral.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsMd.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/expectedUsageKeys.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/templates/objects_to_create.md", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/run-reporting/expectedUsageKeys.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/object-provisioning/scopeDeferral.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisionsApply.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs", "status": "existing" }
+        ],
+        "functions": [
+          "deferredCloneAliases",
+          "deferOutOfScopeEntries",
+          "undeferEntries",
+          "applyScopeToManifest",
+          "runTestObjectManifest",
+          "applyClonesToStore",
+          "evaluateDecisionsGate",
+          "runTestObjectDecisionsGate",
+          "applyTestObjectDecisions",
+          "renderTestObjectManifestMd",
+          "parseTestObjectDecisions",
+          "partitionUnitEntries (expectedUsageKeys.mjs)"
+        ],
+        "callers": [
+          "STAGE_HANDLERS.test_objects_manifest (stageDispatch.mjs) → runTestObjectManifest",
+          "runUserPlanApprovalStage → runTestObjectDecisionsGate",
+          "objectCreationStage.applyDecisionsOnce → applyTestObjectDecisions",
+          "continuationApply (S3.3) → undeferEntries, applyScopeToManifest; continuationManifestDelta (S3.3) → evaluateDecisionsGate with requiredAliases = delta aliases"
+        ],
+        "consumers": [
+          "objects_to_create entries with status out_of_scope: objectPendingSelection (skipped), objectCreationStage.plannedPending (finished), finalReportBuilder objects section (descoped)",
+          "test_objects_manifest.json rows[].scope and manifest.scope: renderTestObjectManifestMd (Scope column), runTestObjectDecisionsGate (required aliases), continuationManifestDelta (delta rows), E1 evidence",
+          "XS-14: templates/objects_to_create.md documents the full status enum (pending | in_progress | created | partial | failed | blocked | out_of_scope), a status_reason.code table that separates v3 freshness reconcile's out_of_scope from EXECUTION_SCOPE_DEFERRED, and the S3 fields deferred_at / undeferred_by; the template is documentation only (no parser reads it)",
+          "CI-5: testObjectManifestMd.mjs is 196 lines, so the parser half (extractTable, parseDecisionRow, parseNote, validateDecisionForRow, parseTestObjectDecisions, decisionsDifferFromDefaults, TEST_OBJECTS_DECISION_INVALID) moves to new object-provisioning/testObjectDecisionsMd.mjs and testObjectManifestMd.mjs re-exports those names so testObjectDecisionsGate.mjs and every test keep their imports; extractTable stops matching the header by exact COLUMNS equality (line 108) and instead builds `columns` from the header row it finds — Alias, Decision and Note are required, Scope is optional — so a test_objects_manifest.md rendered before this change (no Scope column) still parses; the Scope cell renders row.scope ?? 'selected' and is never read back into a decision"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-test-objects-manifest/v1 additive scope fields + objects_to_create entry status_reason EXECUTION_SCOPE_DEFERRED",
+        "fields": [
+          { "name": "rows[].scope", "semanticIdentity": "qbt.test-objects.row-scope", "definition": "'selected' when the row must be decided for the frozen scope, 'deferred' for a clone whose owner scenario is outside it; absent on pre-S3 manifests (treated as selected).", "consumers": ["runTestObjectDecisionsGate requiredAliases", "renderTestObjectManifestMd Scope column", "continuationManifestDelta.deltaAliases (S3.3)", "applyTestObjectDecisions.assertPreconditions"] },
+          { "name": "scope", "semanticIdentity": "qbt.test-objects.manifest-scope", "definition": "{ expression, scenario_ids: string[]|null, deferred_aliases: string[] } — the flag-derived scenario projection the rows were scoped with.", "consumers": ["continuationManifestDelta (previous vs current)", "E1 evidence"] },
+          { "name": "entry.status = 'out_of_scope' + status_reason.code = 'EXECUTION_SCOPE_DEFERRED'", "semanticIdentity": "qbt.objects.deferred-by-scope", "definition": "A clone entry Stage 5 must not provision because its owner scenario is outside the frozen scope; distinguishable from v3 reconcile's out_of_scope by the status_reason code.", "consumers": ["objectPendingSelection.isPendingObject (terminal)", "undeferEntries (flips back)", "applyTestObjectDecisions (skips)", "final report objects section", "expectedUsageKeys.partitionUnitEntries → notApplicableKeys (XS-4: today status is ignored, expectedUsageKeys.mjs 50-60, so a deferred clone would land in runUsageAggregator missing_keys and trip pilotUsageGate; the S3.2 change classifies status 'out_of_scope' as not_applicable — an undeferred, later-created clone becomes expected again)"] },
+          { "name": "entry.undeferred_by", "semanticIdentity": "qbt.objects.undeferred-by", "definition": "{ segment, at } stamped when a continuation returns the entry to pending.", "consumers": ["run.continuations[].undeferred_aliases (S3.3)", "S5.3 rollup provenance"] },
+          { "name": "evaluateDecisionsGate.requiredAliases", "semanticIdentity": "qbt.test-objects.gate-required-aliases", "definition": "Optional alias subset whose 'unresolved' decisions block; null means every alias (today).", "consumers": ["runTestObjectDecisionsGate (selected rows)", "continuationManifestDelta (delta rows)"] }
+        ],
+        "identity": "Rows keyed by alias as in S1; deferral keyed by clone_owner.scenario_id ∈ scenarioIdsForExpression(task.flags.scenario_filter).",
+        "states": ["selected", "deferred", "undeferred (pending again, undeferred_by set)"],
+        "unknowns": "A clone entry without clone_owner is never deferred (warning code CLONE_OWNER_MISSING on the manifest). A scenario_filter naming an unknown scenario defers every clone not owned by a known selected scenario, exactly mirroring what Stage 6 would exclude; Stage 6 still rejects the unknown id. A pre-S3 manifest (no row.scope) is gated over every alias as today.",
+        "compatibility": "Additive. Runs without --scenario: no entry stamped, event unchanged apart from deferred: [], rows carry scope 'selected', digest changes only because new fields exist (no literal pin). Stage 2.7 still never writes test_objects_decisions.json."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/scopeDeferral.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisionsApply.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs skills/qa-browser-test/scripts/test/run-reporting/expectedUsageKeys.test.mjs"
+        ],
+        "expectedTests": [
+          "deferOutOfScopeEntries stamps only clones owned by out-of-scope scenarios and undeferEntries flips exactly the delta back to pending",
+          "applyScopeToManifest marks deferred clone rows and leaves base rows selected",
+          "runTestObjectManifest defers the clone owned by a scenario outside task.flags.scenario_filter and records it on the exclusive_clones_minted event",
+          "runTestObjectManifest without a scenario_filter defers nothing and keeps the store byte-identical",
+          "evaluateDecisionsGate ignores an unresolved deferred row and still blocks on an unresolved selected row",
+          "renders a Scope column and round-trips a deferred row's decision",
+          "parseTestObjectDecisions accepts a pre-S3 table without the Scope column",
+          "deriveUnitCoverage classifies out_of_scope entries as not applicable and an undeferred created clone as expected",
+          "applyTestObjectDecisions never stamps a created or partial entry and records a divergent carried decision as a warning",
+          "applyTestObjectDecisions leaves a created clone with a matching carried decision reference-equal",
+          "applyTestObjectDecisions never flips an EXECUTION_SCOPE_DEFERRED entry back to pending"
+        ],
+        "evidence": [
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/test_objects_manifest.md", "status": "proposed" },
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/vitest-stage3.txt", "status": "proposed" }
+        ]
+      },
+      "rollback": "Revert the five modules and delete scopeDeferral.mjs; entries already stamped out_of_scope/EXECUTION_SCOPE_DEFERRED on disk stay terminal (Stage 5 skips them) and can be returned to pending by hand; manifests carry ignored scope fields.",
+      "dependencies": [
+        { "type": "work-item", "itemId": "S3.1" }
+      ],
+      "openDecisions": [
+        {
+          "id": "OD-1",
+          "owner": "operator (xuyin)",
+          "material": false,
+          "decision": "APPROVED by operator (xuyin) 2026-09-16 17:21 (+08:00) — recommendation adopted (`confirm`).",
+          "question": "Scope-aware provisioning: should Stage 2.7 stamp clones owned by out-of-scope scenarios `out_of_scope` (deferred) so that Stage 4.5 gates and Stage 5 provisions only the frozen scope's clones, with `--continue` un-deferring the delta (this packet) — or keep today's whole-plan behaviour, where every clone is decided and Save-As-provisioned in the first segment and the continuation's manifest-gate / Stage 5 steps are no-ops by idempotency?",
+          "recommendation": "Defer (this packet), clones only. Minting cannot be scoped (the frozen manifest must see every clone binding), but provisioning can: on the 9446 shape a `--scenario` run over scenarios 01-33 would otherwise Save-As 19 clones for the Save/Save As family nobody asked for yet, and the plan's milestone words ('re-opens the manifest gate only for aliases new to the union', 'provisions only new clones') are only non-vacuous under deferral. Bases are not deferred because their alias-collapse semantics (physical_base / aliases[]) make partial provisioning risky and they are mostly inventory-reused. Reversal cost: medium — the alternative removes S3.2 entirely and S3.3's un-defer / delta-gate steps become guards over an always-empty delta."
+        }
+      ]
+    },
+    {
+      "id": "S3.3",
+      "stage": "S3",
+      "requirementIds": ["R1", "R2", "R3", "R5", "R6"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-context/runIdentity.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs", "status": "existing" }
+        ],
+        "functions": [
+          "resolve_run_dir",
+          "latest_run_dir",
+          "run_stage",
+          "dispatchDirectVerb",
+          "lazyVerbFor",
+          "main",
+          "loadTracedStageState",
+          "stopBeforeHandler",
+          "isCompletedShortCircuit",
+          "isRunCompleted",
+          "resetStage",
+          "beginStage",
+          "stampFinalization",
+          "hashPlanBytes",
+          "sourceIsInvalidated",
+          "collectPlanReuseContext"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
+          "observation": "886 lines. `--resume <ISSUE_KEY>` (590-598) resolves via resolve_run_dir KEY --resume (674); lib/run-trace/runResolution.mjs decideRunResolution (48-69) refuses NOTHING_TO_RESUME when every run is finalized (formatRefusal 97-100: 'Nothing to resume — every run of <feature> is finalized.'), so a completed run cannot be re-entered by --resume; `--run-id <id>` (resolveExplicit 36-40) reuses a named run regardless of finalization; `--latest` (cli/resolveRunDir.mjs 48-56 → resolveLatestRunDir 122-136) prints the `latest` pointer, else the newest finalized run, else the newest run, else the flat feature root, and never mints. `--scenario` (613-620) lands in SCENARIO_FILTER and is exported for every stage (764-767); cliArgs.mjs line 46 reads it into opts.scenarioFilter. The v3 admin verbs are forwarded to runStage.mjs before argument parsing (443-459). run_stage (797-817) exits 0 when the stage prints `SPAWN_MANIFEST:` and propagates any non-zero exit. The stage sequence (832-886) runs init … github_issues; there is no continue arm (rg 'continue' matches nothing).",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing" },
+          "observation": "main (103-151): dispatchDirectVerb (112) runs before the handler lookup and before any state read; loadTracedStageState (69-85) freezes task.flags.scenario_filter through resolveFrozenScenarioExpression, so a delta expression passed to any tracked stage of a frozen run throws the conflict error; stopBeforeHandler (87-97) prints `Run <run_id> is already completed.` and returns when isCompletedShortCircuit(task, stage) — stageResumeGuards.mjs 50-52: isRunCompleted(task) && !POST_COMPLETION_STAGES.has(stage); workflowState.isRunCompleted (165-168) is `stages.final_report.status ∈ {completed, skipped}`. beginStage (171-188) and finishStage (194-214) keep task.status 'completed' sticky once set; resetStage (217-225) returns a stage to fresh pending. runIdentity.stampFinalization (50-53) never moves an existing finalized_at.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/knowledgeSaveStage.mjs", "status": "existing" },
+          "observation": "runKnowledgeSave (41-83) returns early on completed/skipped (44), marks completed WITHOUT re-running when <bound run>/cost_report.json exists (55-57), otherwise asserts the binding is active (62) and spawns `strategy-test-run finalize` (70-74), which leaves run_state.json status 'finalized' (lib/strategy-test/sessionRunner.mjs 459). assertStrategyTestRunUsable (lib/strategy-test/runBinding.mjs 63-92) throws STRATEGY_TEST_RUN_UNUSABLE for any status other than 'active' and is called at every Stage 5/6 dispatch boundary (objectSpawnManifest.mjs 124, objectMatrixDispatch.mjs 90, depClassifierDispatch.mjs 47, v3ExecutionDispatch.mjs 178) and by capture-finding (captureFindingCommand.mjs 28-31). initStage (44-52) begins the run via beginStrategyTestRun({ runDir, featureKey: task.run_id }) → `strategy-test-run begin <KEY> --runs-root <runDir>/strategy-test` (strategyTestBegin.mjs 31-46; env.QA_STRATEGY_TEST_RUNS_ROOT overrides the root) and binds it with bindStrategyTestRun (runBinding.mjs 27-33); beginRun refuses RUN_DIR_EXISTS when <runsRoot>/<KEY> is non-empty (sessionRunner.mjs 89). A completed run therefore always holds a finalized binding, and re-opening object_creation/execution alone would throw at the first dispatch.",
+          "provenance": "Read 2026-09-16 (CI-1)."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs", "status": "existing" },
+          "observation": "LAZY_VERBS (33-107) holds twelve dynamic-import verbs incl. reset-dependency-classification, which 'DOES touch task.json/run.json … via the standard state helpers' (97-106) — the precedent for a state-mutating direct verb. DIRECT_VERB_STAGES (122-124) is pinned by directVerbs.test.mjs:67 'is exactly the nineteen verbs both tables serve'.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs", "status": "existing" },
+          "observation": "collectEnvBuildIdentity (84-88) returns coverage_execution_manifest.env_build_identity when the key exists else context/environment.json; the frozen manifest's env_build_identity IS context/environment.json at freeze time (manifestGeneration.mjs 66 → manifestBuilder.mjs 190), whose shape is buildEnvironmentData(task) = { envs, project, headless } (initScaffold.mjs 41-47). planReuseFingerprint.hashPlanBytes (26-28) is sha256 over plan bytes; sourceIsInvalidated (56-62) recognises run.invalidated / task.invalidated / invalidated_reason / status_note /invalid/ / invalidated-review-* dirs. The objects aggregate carries source_plan_sha256 = sha256(context/qa_plan_input.md) (classifierPromotion.test.mjs:255; bcin9446 fixture objects_aggregate.json line 524).",
+          "provenance": "Read + rg 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/run-reporting/postCompletionStages.mjs", "status": "existing" },
+          "observation": "runReproReport (41-57) and runSuggestionGeneration / runGithubIssues return immediately when rewriteWhenOutputReady finds the stage output (postCompletionLifecycle.OUTPUT_NAMES 15-19: reverification_report.md, improvement_suggestions.md, github_issues_filed.json; hasPostCompletionOutput 29-37 = size > 0). They are NOT rebuilt unconditionally: the report must be moved away for repro_report to regenerate. finalReportStage.runFinalReport (96-140): status completed → closeOnceIfNeeded; in_progress + final_report.md present → completes; pending → builds the prompt and spawns (the summarizer overwrites final_report.md).",
+          "provenance": "Read 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "(a) run.sh gains `--continue <ISSUE_KEY>` per sharedContracts.cliShape (usage text under the Resume block; errors: missing key / missing --scenario / combined with --resume or --qa-plan → exit 1). In continue mode it resolves RUN_DIR (latest_run_dir, or resolve_run_dir --run-id with --resume-run-id), logs `=== Continuing qa-browser-test: KEY (<dir>) ===`, runs `run_stage continue --scenario-filter \"$SCENARIO_FILTER\"` with SCENARIO_FILTER NOT exported, then the unchanged stage sequence. (b) directVerbs.LAZY_VERBS gains 'continue' → continuationCli.runContinueCli(opts); DIRECT_VERB_STAGES is twenty and the pin is updated. (c) continuationCollect.collectContinuationContext({ runDir, envs }) (I/O) gathers { task, run, scope, aggregate, manifest, pending: readPendingContinuation(runDir) (the continuation/pending/ staging set — test_objects_manifest.json/.md and test_objects_decisions.json — or null), decisionsJson, coverageManifest, scenarios (parseQaPlan of context/qa_plan_input.md), recorded: { planSha256, envIdentity }, current: { planSha256, envIdentity }, extraMarkerNames, contractVersion }. (d) continuationPreconditions.decideContinuation(context, { expression, now }) (pure) evaluates sharedContracts.refusals in order, calls resolveScopeContinuation, computes addedScenarioIds = scenarioIdsForExpression over the union minus over the previous union (via the plan scenarios), and returns { ok:true, plan: { scope, segment, addedIds, addedScenarioIds } } | { ok:false, reason, detail }. (e) continuationManifestDelta (pure): rebuildScopedManifest({ aggregate: undeferEntries(...), inventoryManifest, scenarios, runId, generatedAt, scenarioIds: unionScenarioIds }) → manifest with scope; deltaAliases(previousManifest, manifest); carryForwardDecisions per sharedContracts.gateScope, with previous = pending.decisions when pending.manifest's digest equals the rebuilt manifest's digest (an operator edit from the last block), else decisionsJson; gateDelta({ manifest, decisions, manifestMd: pending?.manifestMd ?? null, deltaAliases }) → evaluateDecisionsGate with requiredAliases = deltaAliases. The run-root test_objects_manifest.md is NEVER passed as manifestMd — its rows were decided against the pre-continuation digest (S1: regenerating the manifest invalidates decisions) and, on a pre-S3 run, its header has no Scope column (XS-2). A stale pending set (digest ≠ rebuilt) is discarded and overwritten. (f) continuationApply.applyContinuation({ runDir, context, plan, manifest, decisions, now }) (I/O, only after gate 'resolved'): mkdir continuation/segment-<k>/, move/copy per sharedContracts.archive, updateObjectsManifest with undeferEntries, write test_objects_manifest.{json,md} (from the rebuilt manifest, replacing the pending copies), write test_objects_decisions.json whenever a decisions file existed before OR the gate was resolved from operator input (pending .md edits or a pending JSON — the same persist rule as the S1.4 gate, so an md-derived resolution is never dropped, XS-3), remove continuation/pending/, writeJsonAtomic execution_scope.json (plan.scope), saveState with continuationState.reopenForContinuation(task, run, { segment, expression, addedIds, ... }) (pure, run-context/continuationState.mjs: resetStage × object_creation/execution/knowledge_save/final_report, task.status 'in_progress', flags.scenario_filter = scope.expression, task.continuation = { segment, opened_at, reopened_stages }, run rebound to the segment's strategy-test run per sharedContracts.strategyTestRun, run.finalized_at null + run.continuations push per sharedContracts.continuationRecord), then appendEvent continuation_opened. Order inside applyContinuation: begin (or reuse) the segment strategy-test run FIRST — a begin failure throws before anything in the run dir has moved — then archive, then the objects/manifest/scope writes, then saveState, then the event. continuationState.mjs also exports stageAttemptFor per sharedContracts.reopenedAttempt (consumed by S3.4's stage handlers). (g) continuationCli.runContinueCli: validates opts.scenarioFilter present (usage exit 1), parses envs from QA_BROWSER_ENVS_JSON via parseEnvsJson, runs collect → decide; on refusal prints `CONTINUATION_REFUSED (<reason>): <detail>` to stderr and process.exitCode = 3 writing nothing; on gate block writes the rebuilt test_objects_manifest.{json,md} and the carried decisions to continuation/pending/ (XS-3: the rebuilt manifest exists nowhere else, so this is the .md the operator edits and the digest a JSON must target), writes spawn_manifest_test_objects.json with manifest_md_path / manifest_json_path / decisions_path pointing INTO continuation/pending/, prints `SPAWN_MANIFEST: <path>` and exits 0 — nothing under the run root other than those files changes; the operator (or the test_objects_decision subagent) edits the pending .md and re-runs the identical --continue, whose collect step reads the pending set as decision input; on success applies and prints `CONTINUATION_OPENED segment=<k> added_units=<n> undeferred_clones=<m>`. (h) reference/cli-flags.md gains a `--continue` section beside `--resume` (semantics, refusal reasons, archive layout, 'never re-runs suggestion_generation / github_issues'); new reference/continuation.md holds the segment / continuation-record schemas, the gate-block staging flow (continuation/pending/), the complete list of files the verb writes (execution_scope.json, test_objects_manifest.*, test_objects_decisions.json, objects_to_create/**, task.json, run.json, events.jsonl, continuation/**, strategy-test/segment-<kk>/**) with a note that the stage legend covers pipeline stages only and direct verbs are listed here (XS-16), that a continuation inherits the original run's headless mode and env slots (XS-9), that segment results carry the frozen manifest's env_build_identity (XS-10), and that a continued run's reusable selector for --reuse-plan-from is its union id list (XS-7); cli-flags.md's --resume entry gains 'after a continuation the frozen expression is the union id list, so --scenario on --resume must repeat it or be omitted' (XS-8); SKILL.md gains ONE line in the flags summary pointing at the reference (skillMdLineCount ≤ 620 — SKILL.md is 614 lines today, so no more than six lines may be added).",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs", "status": "proposed" },
+        "name": "decideContinuation refuses plan_sha256_mismatch and env_build_identity_mismatch by name and otherwise plans the delta",
+        "input": "A literal context: completed task (stages.final_report completed), run { finalized_at:'2026-09-16T00:00:00Z', strategy_test_run_dir:'x' }, legacy scope over 'priority:P0' of six unit candidates (as in S3.1's test), aggregate with source_plan_sha256 'a'.repeat(64), coverageManifest { coverage_contract_version:2, content_hash:'abc', env_build_identity:{ envs:{ library:{ urls:{ default:'https://library.example.test' }, users:{ default:{ user:'qa', pass_env:'X' } } } }, project:'K', headless:true } }, current.planSha256 'a'.repeat(64) / 'b'.repeat(64), current.envIdentity equal / with a different url, expression naming one new P1 unit.",
+        "assertion": "Equal plan + equal envs → { ok:true, plan.segment.index === 2, plan.addedIds.length === 1, plan.addedScenarioIds deep-equal ['scenario-02'] }; plan sha 'b'… → { ok:false, reason:'plan_sha256_mismatch', detail matching /recorded a{8}.*current b{8}/ and /--reuse-plan-from/ }; changed url → reason 'env_build_identity_mismatch'; task with final_report pending → 'run_not_completed' and detail matching /--resume/; run.invalidated true → 'source_invalidated'; coverageManifest.coverage_contract_version 3 → 'unsupported_coverage_contract_version'; expression 'priority:P0' → 'continuation_adds_nothing'; content_hash 'zzz' → 'source_digest_mismatch'; envs null on the current side → 'env_build_identity_unavailable'; headless false on the current side with equal envs → ok:true (headless excluded).",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '<abs>/skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs' imported from <abs>/skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/continuation skills/qa-browser-test/scripts/test/run-context/continuationState.test.mjs skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs skills/qa-browser-test/scripts/test/pipeline/stageResumeGuards.test.mjs skills/qa-browser-test/scripts/test/runShContinue.test.mjs skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs",
+        "greenExpected": "All files pass. continuationState.test.mjs: reopenForContinuation resets exactly object_creation / execution / knowledge_save / final_report to { status:'pending', started_at:null, completed_at:null }, leaves the other seven stages untouched, sets task.status 'in_progress', flags.scenario_filter to the union expression, task.continuation.reopened_stages to those four names, run.strategy_test_run_dir to the supplied segment run dir with continuations[0].previous_strategy_test_run_dir equal to the prior binding, run.finalized_at null with continuations[0].superseded_finalized_at equal to the prior stamp; isCompletedShortCircuit(reopened.task, 'execution') is false; stageAttemptFor(reopened.task, 'execution') is 2 and stageAttemptFor(reopened.task, 'init') is 1. continuationManifestDelta.test.mjs: deltaAliases over previous (x36 deferred) vs current (x36 selected) is ['RPT_NormalObjectPrompt__x36']; carryForwardDecisions keeps an operator 'create_new' on a base row, gives the delta row its default, and stamps carried_from_sha256; gateDelta blocks only when a delta alias is unresolved. continuationApply.test.mjs (temp run dir whose seeded strategy-test run carries run_state.json status 'finalized' + cost_report.json): archive files exist under continuation/segment-01/, reverification_report.md is gone from the run root, execution_scope.json has two segments, the REAL assertStrategyTestRunUsable(run, { repoRoot, stage:'object_creation' }) resolves to <runDir>/strategy-test/segment-02/<KEY> (no stub — CI-1), re-running applyContinuation after a simulated crash between begin and saveState reuses that run instead of failing RUN_DIR_EXISTS, the x36 clone is pending with undeferred_by.segment 2, task/run match reopenForContinuation, events.jsonl's last line is continuation_opened with id = segment request_sha256, and every pre-existing file under scenarios/ and test_progress/ has an unchanged sha256. continuationCli.test.mjs: refusal path writes nothing (run dir sha-map unchanged) and exits 3 with the one stderr line; gate-block path writes only spawn_manifest_test_objects.json plus continuation/pending/{test_objects_manifest.json,test_objects_manifest.md,test_objects_decisions.json} (spawn manifest paths point into pending/) and prints SPAWN_MANIFEST:; editing the pending .md to resolve the delta alias and re-running the identical --continue opens the segment, persists test_objects_decisions.json with decided_by 'operator' and removes continuation/pending/. runShContinue.test.mjs: `bash run.sh --continue KEY` without --scenario exits 1 with 'requires --scenario'; with both --continue and --resume exits 1. directVerbs pin reads twenty."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-context/continuationState.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationManifestDelta.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationApply.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCli.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/reference/cli-flags.md", "status": "existing" },
+          { "path": "skills/qa-browser-test/reference/continuation.md", "status": "proposed" },
+          { "path": "skills/qa-browser-test/SKILL.md", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/continuation/continuationManifestDelta.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/continuation/continuationApply.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/continuation/continuationCli.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/run-context/continuationState.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/runShContinue.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs", "status": "existing" }
+        ],
+        "functions": [
+          "runContinueCli",
+          "collectContinuationContext",
+          "decideContinuation",
+          "envIdentitySha256",
+          "rebuildScopedManifest",
+          "deltaAliases",
+          "carryForwardDecisions",
+          "gateDelta",
+          "applyContinuation",
+          "reopenForContinuation",
+          "stageAttemptFor",
+          "beginStrategyTestRun (existing, called with a segment-scoped QA_STRATEGY_TEST_RUNS_ROOT)",
+          "bindStrategyTestRun (existing)",
+          "writeTestObjectsSpawnManifest",
+          "lazyVerbFor",
+          "DIRECT_VERB_STAGES"
+        ],
+        "callers": [
+          "run.sh continue mode → runStage.mjs continue <runDir> --scenario-filter <expr> → dispatchDirectVerb → runContinueCli",
+          "runContinueCli → collectContinuationContext → decideContinuation → rebuildScopedManifest/deltaAliases/carryForwardDecisions/gateDelta → applyContinuation",
+          "testObjectDecisionsGate.blockApproval and continuationCli both call the extracted writeTestObjectsSpawnManifest"
+        ],
+        "consumers": [
+          "task.json (status, flags.scenario_filter, stages, continuation) read by stageDispatch.loadTracedStageState / stopBeforeHandler and every re-opened stage handler",
+          "run.json continuations[] and finalized_at read by lib/run-trace listRuns (finalizedAt) and the S3.4 evidence; execution_scope.json segments read by Stage 6 (S3.1) and S3.4",
+          "continuation/segment-<k>/ read by the operator and the S5.3 campaign rollup",
+          "events.jsonl continuation_opened read by S3.4's countFinalReportSpawns and the run-trace dashboard"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-continuation/v1 (run.json.continuations[], task.continuation, continuation_opened event, CONTINUATION_REFUSED reasons, archive layout)",
+        "fields": [
+          { "name": "run.continuations[]", "semanticIdentity": "qbt.continuation.record", "definition": "One record per appended segment per sharedContracts.continuationRecord.", "consumers": ["S3.4 evidence run.json", "S5.3 campaign rollup", "run-trace dashboard (opaque)"] },
+          { "name": "run.finalized_at", "semanticIdentity": "qbt.run.finalized-at", "definition": "null while a continuation is live (prior value in continuations[k].superseded_finalized_at); re-stamped by stampFinalization when final_report completes (OD-2).", "consumers": ["lib/run-trace runResolution.isUnfinalized (--resume finds the live continuation)", "resolveLatestRunDir newestFinalized"] },
+          { "name": "task.continuation", "semanticIdentity": "qbt.task.continuation", "definition": "{ segment, opened_at, reopened_stages } of the latest continuation.", "consumers": ["finalReportStage → countFinalReportSpawns since continuation (S3.4)", "stageAttemptFor in objectCreationStage / executionStage / knowledgeSaveStage / finalReportStage (S3.4)"] },
+          { "name": "task.flags.scenario_filter", "semanticIdentity": "qbt.task.scenario-filter", "definition": "Frozen expression; after a continuation the union expression (ids joined by ',').", "consumers": ["stageDispatch.loadTracedStageState (resolveFrozenScenarioExpression)", "executionStage.beginScopedLegacyExecution", "testObjectManifestStage (S3.2 scenarioIds)", "planReuseCollect.scopeExpressionFrom"] },
+          { "name": "continuation_opened event", "semanticIdentity": "qbt.event.continuation-opened", "definition": "{ kind, stage:'continue', attempt: segment, id: request_sha256, segment, expression, added_ids, timestamp }.", "consumers": ["S3.4 countFinalReportSpawns boundary", "run-trace events readers (unknown kinds are passed through)"] },
+          { "name": "CONTINUATION_REFUSED reason", "semanticIdentity": "qbt.continuation.refusal-reason", "definition": "Closed enum per sharedContracts.refusals; one stderr line; exit 3; nothing written.", "consumers": ["operator", "run.sh (propagates exit code)", "S3.3 tests"] },
+          { "name": "continuation/segment-<k>/", "semanticIdentity": "qbt.continuation.archive", "definition": "Superseded reports and pre-mutation snapshots per sharedContracts.archive.", "consumers": ["operator", "S5.3 campaign rollup", "E1 evidence"] }
+        ],
+        "identity": "A continuation is identified by its segment index and request_sha256 (the S1.1 pointer naming test_objects_manifest.source.objects_sha256 as the S3 delta-detection input is stale — the delta is rows[].scope previous-vs-current; corrected in the S1 handoff pointer at stage close, XS-18); the run keeps run_id / run_key. Recorded identity = (aggregate.source_plan_sha256, envIdentitySha256(recorded env identity)); current identity = (hashPlanBytes(context/qa_plan_input.md), envIdentitySha256({ envs: parsed QA_BROWSER_ENVS_JSON })).",
+        "states": ["refused (nothing written)", "gate-blocked (spawn manifest + continuation/pending/ staging set only)", "opened (segment appended, stages re-opened, reports archived)", "live (run in_progress, finalized_at null)", "re-finalized"],
+        "unknowns": "A continuation/pending/ set whose manifest digest differs from the rebuilt manifest (plan of a previous, different --continue expression) is discarded and overwritten on the next block. Missing task.json/run.json → run_not_found. A v3 run → unsupported_coverage_contract_version (OD-3). A missing execution_scope.json on a completed run (Stage 6 never ran, e.g. --dry-run) → execution_scope_missing. A crash between saveState and appendEvent leaves a consistent state with a missing event; re-running the identical --continue then refuses continuation_adds_nothing, which is the signal to inspect events.jsonl. An interrupted live continuation is re-entered with `--resume KEY` (no --scenario), not with --continue.",
+        "compatibility": "Additive to run.json/task.json; older readers ignore continuations/continuation. --resume, --reuse-plan-from and all direct verbs are unchanged. Stage 4 (--invalidate) will replace sourceIsInvalidated's heuristics with the run.json.invalidated marker and add `source_invalidated` to --resume/--reuse-plan-from; this item already refuses under the same reason name."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/continuation skills/qa-browser-test/scripts/test/run-context/continuationState.test.mjs skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs skills/qa-browser-test/scripts/test/pipeline/stageResumeGuards.test.mjs skills/qa-browser-test/scripts/test/runShContinue.test.mjs skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs",
+          "bash -n skills/qa-browser-test/scripts/run.sh"
+        ],
+        "expectedTests": [
+          "decideContinuation refuses plan_sha256_mismatch and env_build_identity_mismatch by name and otherwise plans the delta",
+          "decideContinuation refuses run_not_completed, source_invalidated, unsupported_coverage_contract_version, source_digest_mismatch and continuation_adds_nothing in that order",
+          "reopenForContinuation resets object_creation, execution, knowledge_save and final_report, reopens the task, rebinds the strategy-test run and parks finalized_at",
+          "stageAttemptFor answers the segment index for reopened stages and 1 otherwise",
+          "applyContinuation begins a segment-scoped strategy-test run that the real assertStrategyTestRunUsable accepts and reuses it on re-entry",
+          "run.sh exports SCENARIO_FILTER only outside continue mode (static source check)",
+          "deltaAliases and carryForwardDecisions surface only rows that became selected and keep operator decisions",
+          "applyContinuation archives the superseded reports, appends the segment, undefers the delta clones and leaves prior results byte-identical",
+          "runContinueCli writes nothing and exits 3 on a refusal",
+          "runContinueCli writes only the test_objects spawn manifest and prints SPAWN_MANIFEST when a delta alias is unresolved",
+          "run.sh --continue requires --scenario and rejects --resume in the same invocation",
+          "is exactly the twenty verbs both tables serve",
+          "stays between 200 and 620 lines (per-unit rework + shared-session + Stage 6 parallel-dispatch protocol + coverage-contract v2 docs + ADR 0027 canonical run artifacts & migration + operator recovery verbs)"
+        ],
+        "evidence": [
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/run.json", "status": "proposed" },
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/vitest-stage3.txt", "status": "proposed" }
+        ]
+      },
+      "integrationNote": "XS-19: S3.1–S3.4 merge to fix/qbt-object-manifest-continuation as ONE pull request; S3.2's deferral is never live on the integration branch without S3.3's undefer path. Within the branch the commit order is S3.1 → S3.2 → S3.3 → S3.4.",
+        "rollback": "Remove the run.sh arm, the LAZY_VERBS entry and the continuation/ modules; a run already continued keeps its archived segment directory, its segment strategy-test run (bound in run.json, active until knowledge_save finalizes it) and its appended scope (valid under S3.1) and completes as an ordinary in-progress run.",
+      "dependencies": [
+        { "type": "work-item", "itemId": "S3.1" },
+        { "type": "work-item", "itemId": "S3.2" }
+      ],
+      "openDecisions": [
+        {
+          "id": "OD-5",
+          "owner": "operator (xuyin)",
+          "material": false,
+          "decision": "APPROVED by operator (xuyin) 2026-09-16 17:21 (+08:00) — recommendation adopted (`confirm`).",
+          "question": "The bound strategy-test run is FINALIZED once knowledge_save completes, and every Stage 5/6 dispatcher refuses a non-active binding (CI-1). Should a continuation begin a fresh strategy-test run per segment under <runDir>/strategy-test/segment-<kk>/ and rebind run.json to it (reopening knowledge_save so the segment run is finalized too) — or reopen the finalized run inside lib/strategy-test — or refuse `--continue` whenever the bound run is finalized?",
+          "recommendation": "Fresh run per segment (sharedContracts.strategyTestRun). It reuses strategyTestBegin.mjs and bindStrategyTestRun unchanged, keeps one directory per qa-browser-test run (the segment tree folds under it, Decision 5 of the run-trace plan), and gives segment 2 its own capture-finding / finalize / cost report. Reopening a finalized run means a new status transition plus a finalize-checkpoint reset in the shared lib/strategy-test library, whose closed_stages would otherwise turn the second finalize into a no-op; refusing on a finalized binding refuses every completed run, since knowledge_save always finalizes before final_report. Reversal cost: medium — the rebind is one field in reopenForContinuation plus the begin call in applyContinuation, but archived segment runs would need re-homing. If the operator prefers reopening the original run instead, S3.3 gains a lib/strategy-test change (STATUSES transition + checkpoint reset) and knowledge_save's cost_report.json short-circuit must be keyed per segment."
+        },
+        {
+          "id": "OD-2",
+          "owner": "operator (xuyin)",
+          "material": false,
+          "decision": "APPROVED by operator (xuyin) 2026-09-16 17:21 (+08:00) — recommendation adopted (`confirm`).",
+          "question": "While a continuation is live, should run.finalized_at be set to null (prior value preserved in run.continuations[k].superseded_finalized_at, re-stamped when final_report completes again) — or left in place?",
+          "recommendation": "Null it. lib/run-trace's run boundary keys on finalizedAt: with the stamp cleared, an interrupted continuation is resumed by the ordinary `--resume KEY` (the run is the unique unfinalized one) and dashboards classify it in flight; with the stamp kept, `--resume` refuses NOTHING_TO_RESUME and the only re-entry is another `--continue`, which refuses continuation_adds_nothing. runIdentity's 'never moves an existing stamp' rule concerns stampFinalization on resume; the continuation verb is a deliberate operator action recorded in continuations[]. Reversal cost: low (one field in reopenForContinuation)."
+        },
+        {
+          "id": "OD-3",
+          "owner": "operator (xuyin)",
+          "material": false,
+          "question": "Should `--continue` support coverage-contract v3 runs in Stage 3?",
+          "recommendation": "No — refuse `unsupported_coverage_contract_version` for coverage_contract_version 3 and record a follow-up. The scope module (S3.1) already serves v3 (v3ExecutionDispatch uses resolveExecutionScope / scopeV3Runtime), but v3's approval stage, journal ingestion and campaign accounting would each need their own re-open semantics and the operator's BCIN-9446 runs are v2-shaped."
+        },
+        {
+          "id": "OD-4",
+          "owner": "operator (xuyin)",
+          "material": false,
+          "question": "Should the continuation also regenerate improvement_suggestions.md and re-run github_issues?",
+          "recommendation": "No. Only final_report.md and reverification_report.md are archived and regenerated (the milestone's two reports); suggestion_generation and github_issues see their outputs present and stay no-ops, so segment-1 failures are never re-filed as duplicate GitHub issues. An operator who wants fresh suggestions deletes improvement_suggestions.md before continuing (documented in cli-flags.md)."
+        }
+      ]
+    },
+    {
+      "id": "S3.4",
+      "stage": "S3",
+      "requirementIds": ["R1", "R2", "R4", "R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportDispatch.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs", "status": "existing" }
+        ],
+        "functions": [
+          "runExecution",
+          "beginScopedLegacyExecution",
+          "runFinalReport",
+          "countFinalReportSpawns",
+          "assertSpawnBudgetAvailable",
+          "buildFinalReportPrompt"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportDispatch.mjs", "status": "existing" },
+          "observation": "countFinalReportSpawns (17-19) counts every kind:'spawn' stage:'final_report' event of the run; assertSpawnBudgetAvailable (25-28) throws once an in_progress final_report has spawnCount ≥ MAX_SPAWN_ATTEMPTS (stageLimits.mjs:8 = 3). A run whose first segment spent one or two spawns therefore has one or zero retries left for every later segment.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs", "status": "existing" },
+          "observation": "Lines 95-98 render '- Selected execution units: <selected_ids.length>' and 'Cite execution_scope.json as the authoritative frozen scope.' from run.execution_scope; nothing mentions segments. finalReportScenarios.mjs 90-93 synthesizes out_of_scope placeholders for excluded units (plan Stage 5 collapses them; unchanged here).",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs", "status": "existing" },
+          "observation": "runExecutionClaimed (112-161): shouldReopenCompletedExecution (76-78) admits a pending stage; beginScopedLegacyExecution stores the resolved scope on run.execution_scope; selectExecutionBatch receives the union ids joined and selectEligibleUnits skips units with terminal statuses (executionBatchSelection.mjs 60-70 via buildEligibilityInputs). No Stage 6 code change is expected for the union; this item PROVES it end-to-end.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/test/coverageContractE2E.test.mjs", "status": "existing" },
+          "observation": "1226 lines; its 'Gap A live-dispatch proof' block (599-780) — whose helpers and constants are module-private, so the continuation E2E cannot import them and instead gets its own seed helper scripts/test/continuation/helpers/seedCompletedV2Run.mjs (CI-11; the helper duplicates the minimal manifest/progress shapes rather than exporting them from coverageContractE2E.test.mjs) — drives runExecution against a temp run built from a real parsed v2 test_progress.md and a frozen manifest (mkdtempSync 'live-'), which is the fixture recipe the continuation e2e reuses. The plan's A5 names this file; adding ~150 lines there is rejected by size — the e2e lives in a new file that imports the same helpers.",
+          "provenance": "rg over the file 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "(a) finalReportDispatch.countFinalReportSpawns(events, { since } = {}) counts only spawn events at or after the latest continuation_opened event when task.continuation is set (finalReportStage passes since = task.continuation?.opened_at); without a continuation the count is byte-identical to today. (a2) sharedContracts.reopenedAttempt: objectCreationStage, executionStage / executionStageLifecycle, knowledgeSaveStage and finalReportStage pass { attempt: stageAttemptFor(task, <stage>) } to every beginStageWithEvent / finishStageWithEvent call (import from run-context/continuationState.mjs, S3.3); a run without task.continuation passes 1, byte-identical to today. (b) finalReportBuilder renders one extra line under the scope block when executionScope.segments?.length > 1: '- Scope segments: <n> (latest added <added_ids.length> units on <created_at>); every segment is listed in execution_scope.json'. (c) New e2e continuationE2E.test.mjs: builds a temp v2 run through scripts/test/continuation/helpers/seedCompletedV2Run.mjs (its own copy of the Gap-A shapes — the Gap-A helpers are module-private, CI-11) with two source scenarios (one mutating, owning one clone), a context/environment.json, and a strategy-test tree at <runDir>/strategy-test/<KEY>/ carrying run_state.json { status:'finalized' } plus cost_report.json (what knowledge_save leaves behind); runs Stage 2.7 with scenario_filter = scenario-01's unit, asserts the clone is deferred; drives Stage 6 to completion for scenario-01 with stubbed dispatch (result files written by the test), completes final_report with a stubbed summarizer file and repro_report output; snapshots sha256 of every file under scenarios/ and test_progress/; runs runContinueCli with the scenario-02 unit; then re-runs the stage handlers in STAGE_ORDER order (each completed one returns early) and asserts: one run dir; execution_scope.json has 2 segments and union selected_ids; task.stages.execution re-dispatches ONLY the scenario-02 unit (spawn manifest names only it); the clone is pending then created by Stage 5 whose ONLY stub is the subagent (the object spawn manifest is written by the real objectSpawnManifest path, which runs the real assertStrategyTestRunUsable against the segment-02 run — CI-1) and the objects dispatch names only the clone; run.strategy_test_run_dir points at <runDir>/strategy-test/segment-02/<KEY> and knowledge_save ran again (its start/end events carry attempt 2); events.jsonl holds start/end for object_creation, execution, knowledge_save and final_report at attempt 2 and stageAttemptFrom(events, 'execution') is 2 while stageAttemptFrom(events, 'init') stays 1; final_report prompt input's executionScope has 2 segments and tally covers both units; continuation/segment-01/final_report.md and reverification_report.md exist; every snapshotted sha256 is unchanged; run.finalized_at is re-stamped after final_report completes and run.continuations[0].superseded_finalized_at equals the original stamp. (d) E1 evidence: the e2e writes its final execution_scope.json, run.json and test_objects_manifest.md to docs/handoffs/evidence/qbt-object-manifest/s3/ when QBT_S3_EVIDENCE_DIR is set (the orchestrator sets it once to capture evidence; the default run writes nothing outside tmp).",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs", "status": "proposed" },
+        "name": "a completed v2 run continued with a second scenario keeps segment-1 results byte-identical, dispatches only the new unit, provisions only the undeferred clone and regenerates both reports over the union",
+        "input": "Temp run dir per expectedBehavior (c): two-scenario v2 plan (scenario-01 read-only, scenario-02 Save As on fixture RPT_A), canonical objects_to_create store with base RPT_A and clone RPT_A__x02, context/environment.json, frozen manifest via generateCoverageExecutionManifest, test_progress via runProgressPlanningStage recipe; QA_BROWSER_ENVS_JSON equal to the recorded envs.",
+        "assertion": "After the continuation and the second pass: readdirSync of the feature dir has one run; scope.segments.length === 2; scope.selected_ids includes both units; the execution spawn manifest lists exactly ['scenario-02--Library-Report--authoring']; Stage 5 dispatch lists exactly ['RPT_A__x02']; sha256 map of scenarios/** and test_progress/** captured before --continue deep-equals the map after final_report; continuation/segment-01/{final_report.md,reverification_report.md} exist and equal the segment-1 bytes; the regenerated reports are non-empty and the final_report prompt's scope block reads 'Scope segments: 2'; run.finalized_at is a string again and continuations[0].superseded_finalized_at equals the first stamp; run.strategy_test_run_dir ends with 'strategy-test/segment-02/<KEY>' and the segment-01 tree is byte-identical; readEvents shows exactly one start and one end per reopened stage at attempt 2 and none at attempt 3.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '<abs>/skills/qa-browser-test/scripts/lib/continuation/continuationCli.mjs' imported from <abs>/skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportDispatch.test.mjs skills/qa-browser-test/scripts/test/coverageContractE2E.test.mjs",
+        "greenExpected": "All three files pass; coverageContractE2E.test.mjs is unchanged and green; finalReportDispatch.test.mjs proves countFinalReportSpawns with since counts only spawns after the boundary and equals today's count without one."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportDispatch.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStageLifecycle.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/knowledgeSaveStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/continuation/helpers/seedCompletedV2Run.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/trace/stageAttempt.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportDispatch.test.mjs", "status": "existing" }
+        ],
+        "functions": [
+          "countFinalReportSpawns",
+          "runFinalReport",
+          "buildFinalReportPrompt",
+          "runObjectCreationClaimed / runExecution / runKnowledgeSave / runFinalReport beginStageWithEvent + finishStageWithEvent call sites (attempt: stageAttemptFor)"
+        ],
+        "callers": [
+          "runFinalReport → countFinalReportSpawns(events, { since: task.continuation?.opened_at })",
+          "runFinalReport → buildFinalReportPrompt(buildFinalReportPromptInput({ …, executionScope: run.execution_scope }))"
+        ],
+        "consumers": [
+          "final_report.md (summarizer output) shows the segments line; the operator reads it",
+          "E1 evidence files under docs/handoffs/evidence/qbt-object-manifest/s3/"
+        ]
+      },
+      "contract": {
+        "schema": "final_report prompt scope block (additive line) + spawn-budget boundary",
+        "fields": [
+          { "name": "Scope segments line", "semanticIdentity": "qbt.final-report.scope-segments", "definition": "One bullet naming the segment count, the latest segment's added unit count and timestamp, present only when segments.length > 1.", "consumers": ["final_report.md readers", "E1 evidence"] },
+          { "name": "countFinalReportSpawns since", "semanticIdentity": "qbt.final-report.spawn-budget-boundary", "definition": "ISO timestamp; spawns before it are not charged to the current final_report pass.", "consumers": ["assertSpawnBudgetAvailable"] }
+        ],
+        "identity": "Boundary = task.continuation.opened_at (S3.3).",
+        "states": ["single segment (line absent, count unchanged)", "multi segment (line present, count since boundary)"],
+        "unknowns": "A continuation_opened event without task.continuation (crash window) falls back to the whole-run count — conservative, never over-permissive.",
+        "compatibility": "Additive; runs without a continuation render and count exactly as today."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportDispatch.test.mjs skills/qa-browser-test/scripts/test/coverageContractE2E.test.mjs",
+          "QBT_S3_EVIDENCE_DIR=docs/handoffs/evidence/qbt-object-manifest/s3 npx vitest run skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs"
+        ],
+        "expectedTests": [
+          "a completed v2 run continued with a second scenario keeps segment-1 results byte-identical, dispatches only the new unit, provisions only the undeferred clone and regenerates both reports over the union",
+          "countFinalReportSpawns charges only spawns after the continuation boundary",
+          "reopened stages record start and end lifecycle events at the segment attempt and leave attempt-1 records untouched"
+        ],
+        "evidence": [
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/execution_scope.json", "status": "proposed" },
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/run.json", "status": "proposed" },
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/test_objects_manifest.md", "status": "proposed" },
+          { "path": "docs/handoffs/evidence/qbt-object-manifest/s3/vitest-stage3.txt", "status": "proposed" }
+        ]
+      },
+      "rollback": "Revert the three run-reporting edits and delete the e2e; S3.1-S3.3 remain functional (the spawn budget simply counts whole-run spawns again).",
+      "dependencies": [
+        { "type": "work-item", "itemId": "S3.3" }
+      ],
+      "openDecisions": []
+    }
+  ]
+}

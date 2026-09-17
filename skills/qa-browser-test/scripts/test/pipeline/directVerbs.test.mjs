@@ -64,12 +64,15 @@ describe('table lookups do not see Object.prototype', () => {
 })
 
 describe('DIRECT_VERB_STAGES', () => {
-  it('is exactly the nineteen verbs both tables serve', () => {
+  it('is exactly the twenty-two verbs both tables serve', () => {
     expect(DIRECT_VERB_STAGES).toEqual([
       'advance-dispatch-pool',
+      'campaign-report',
       'commit-batch',
+      'continue',
       'dispatch-batch',
       'ensure-lanes-authed',
+      'invalidate',
       'mark-object-dispatched',
       'mark-scenario-dispatched',
       'prep-batch',
@@ -97,6 +100,15 @@ describe('DIRECT_VERB_STAGES', () => {
 
   it('makes isUnresumableRun\'s "write-meta" arm unreachable through main', () => {
     expect(DIRECT_VERB_STAGES).toContain('write-meta')
+  })
+
+  it('serves campaign-report as a lazy verb, so the feature-root positional is never refused by an invalidated latest run', () => {
+    // main dispatches direct verbs BEFORE refuseIfInvalidated; the verb's positional is a
+    // feature root, not a run dir, so it must never reach loadState either (S5.3, OD-S5-3).
+    const verb = lazyVerbFor('campaign-report')
+    expect(verb).toBeTypeOf('function')
+    expect(verb.constructor.name).toBe('AsyncFunction')
+    expect(subCommandHandlerFor('campaign-report')).toBeNull()
   })
 })
 

@@ -7,6 +7,8 @@
 
 import { isRunCompleted } from '../run-context/workflowState.mjs'
 
+export { invalidatedRunMessage } from '../run-context/runInvalidation.mjs'
+
 export const UNRESUMABLE_RUN_MESSAGE =
   `runStage: this run was created before the strategy-test delegation refactor (run.json.strategy_test_run_dir is null).\n` +
   `  Resuming is not supported. Start a fresh run with: bash skills/qa-browser-test/scripts/run.sh --qa-plan <path> ...\n`
@@ -49,4 +51,8 @@ export const POST_COMPLETION_STAGES = Object.freeze(new Set(['repro_report', 'su
  */
 export function isCompletedShortCircuit(task, stage) {
   return isRunCompleted(task) && !POST_COMPLETION_STAGES.has(stage)
+}
+
+export function isInvalidatedRun(classification) {
+  return classification?.state === 'invalidated' || classification?.state === 'invalidated_legacy'
 }

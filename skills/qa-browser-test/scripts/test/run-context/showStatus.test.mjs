@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -685,5 +685,95 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage).toBeNull()
     } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+})
+
+const TWO_SPAWN_BUDGET_MS = 85000
+const MINTED = '20260916T100000Z-abcdef12'
+const REVIEW_DIR = 'invalidated-review-20260910T004319Z-395414fb'
+
+function seedFeatureInvalidationLayout(tmp) {
+  const featureRoot = join(tmp, 'BCIN-S4')
+  const mintedDir = join(featureRoot, 'runs', MINTED)
+  mkdirSync(mintedDir, { recursive: true })
+  writeFileSync(join(mintedDir, 'task.json'), JSON.stringify(makeTask({ run_id: 'BCIN-S4', status: 'completed' })))
+  writeFileSync(join(mintedDir, 'run.json'), JSON.stringify({
+    ...defaultRun('BCIN-S4'), finalized_at: '2026-09-16T09:00:00.000Z',
+  }))
+  const strategyDir = join(featureRoot, 'runs', 'strategy-test')
+  mkdirSync(strategyDir, { recursive: true })
+  writeFileSync(join(strategyDir, 'task.json'), JSON.stringify({ run_id: 'BCIN-S4', status: 'completed' }))
+  writeFileSync(join(strategyDir, 'run.json'), JSON.stringify({
+    run_id: 'BCIN-S4',
+    finalized_at: '2026-09-16T09:00:00.000Z',
+    strategy_test_run_dir: '/x/runs/20260910T023603Z-b2889212/strategy-test/BCIN-S4',
+  }))
+  const legacyDir = join(featureRoot, 'runs', 'legacy-BCIN-S4')
+  mkdirSync(legacyDir, { recursive: true })
+  writeFileSync(join(legacyDir, 'task.json'), JSON.stringify({ run_id: 'BCIN-S4', status: 'completed' }))
+  writeFileSync(join(legacyDir, 'run.json'), JSON.stringify({
+    run_id: 'BCIN-S4',
+    finalized_at: '2026-09-16T09:00:00.000Z',
+    strategy_test_run_dir: 'output/strategy-test/runs/BCIN-S4',
+  }))
+  mkdirSync(join(featureRoot, REVIEW_DIR), { recursive: true })
+  writeFileSync(join(featureRoot, REVIEW_DIR, 'MOVED.md'), 'moved\n')
+  return { featureRoot, mintedDir }
+}
+
+describe('showStatus invalidation', () => {
+  it('prints an Invalidated runs section listing legacy dirs apart from the current run, omits migration-minted legacy-* runs, and lists them in --json', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ss-inv-list-'))
+    const { mintedDir } = seedFeatureInvalidationLayout(tmp)
+    const plain = spawnResilient(NODE, [SHOW_STATUS_PATH, mintedDir], {
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+    })
+    expect(plain.status, plain.stderr).toBe(0)
+    expect(plain.stdout).toMatch(/Invalidated runs:/)
+    expect(plain.stdout).toMatch(/strategy-test\s+invalidated \(legacy\)\s+renamed_run_dir/)
+    expect(plain.stdout).toMatch(/invalidated-review-20260910T004319Z-395414fb\s+invalidated \(legacy\)\s+moved_md/)
+    expect(plain.stdout).not.toMatch(/legacy-BCIN-S4/)
+    expect(plain.stdout).not.toMatch(/Invalidated: /)
+
+    const json = spawnResilient(NODE, [SHOW_STATUS_PATH, mintedDir, '--json'], {
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+    })
+    expect(json.status).toBe(0)
+    const parsed = JSON.parse(json.stdout)
+    expect(parsed.invalidation.state).toBe('active')
+    expect(parsed.invalidated_runs).toHaveLength(2)
+  })
+
+  it('flags the shown run as invalidated in the banner and --json invalidation and stays read-only', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ss-inv-flag-'))
+    const featureRoot = join(tmp, 'BCIN-S4')
+    const runDir = join(featureRoot, 'runs', MINTED)
+    mkdirSync(runDir, { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask({
+      run_id: 'BCIN-S4', status: 'invalidated', invalidated_at: '2026-09-16T10:00:00.000Z',
+    })))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      ...defaultRun('BCIN-S4'),
+      finalized_at: '2026-09-16T09:00:00.000Z',
+      invalidated: {
+        at: '2026-09-16T10:00:00.000Z', reason: 'revised', sha256: 'ab', reason_file: 'reason.md',
+      },
+    }))
+    writeFileSync(join(runDir, 'INVALIDATED.md'), '# Run invalidated\n')
+    const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], {
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+    })
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toMatch(/Invalidated: yes — marker/)
+    expect(result.stdout).toMatch(/Invalidated runs:/)
+    expect(result.stdout).toMatch(new RegExp(`${MINTED}\\s+invalidated\\s+marker`))
+    expect(existsSync(join(runDir, 'run_usage.json'))).toBe(false)
+    const json = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], {
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+    })
+    expect(json.status).toBe(0)
+    const parsed = JSON.parse(json.stdout)
+    expect(parsed.invalidation).toMatchObject({ state: 'invalidated', source: 'marker' })
+    expect(existsSync(join(runDir, 'run_usage.json'))).toBe(false)
   })
 })

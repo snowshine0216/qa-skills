@@ -11,6 +11,7 @@
 // final report. WARNING only: partial/failed objects are legitimate terminal states and are
 // NOT flagged. Works for both legacy and sub-object-v1 (matrix) manifests.
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { incompleteObjectsAtHandoff, partialObjectsComponentGaps } from './objectsManifest.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 import { objectCreationMode } from '../trace/stageExecutionMode.mjs'
@@ -81,9 +82,10 @@ export async function finishObjectCreation(state, { runDir, anyCreated, skippedR
   const observedCalls = creatorCalls ?? []
   const stageDetails = objectCompletionMode({ creatorCalls: observedCalls, reuseOnly })
   const effectiveCreated = reuseOnly ? false : anyCreated
+  const attempt = stageAttemptFor(state.task, 'object_creation')
   const started = state.task.stages.object_creation.started_at
     ? { task: state.task, run: state.run }
-    : await beginStageWithEvent(state.task, state.run, 'object_creation', { runDir, stageDetails })
+    : await beginStageWithEvent(state.task, state.run, 'object_creation', { runDir, stageDetails, attempt })
   const { task, run } = await finishStageWithEvent(
     started.task,
     started.run,
@@ -91,6 +93,7 @@ export async function finishObjectCreation(state, { runDir, anyCreated, skippedR
     {
       ...stageFinishOptions({ runDir, anyCreated: effectiveCreated, skippedReason }),
       stageDetails,
+      attempt,
     },
   )
   return { ...state, task, run }

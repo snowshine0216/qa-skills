@@ -41,6 +41,13 @@ bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan <path> --library-url <url> --library-user mstr1:123456 \
   --debug --dry-run
 
+# Test object manifest only (Stage 2.7 then exit; no browser preflight)
+bash skills/qa-browser-test/scripts/run.sh \
+  --qa-plan <path> --library-url <url> --library-user mstr1:123456 \
+  --objects-manifest-only
+# or resume a prepared run:
+bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681 --objects-manifest-only
+
 # Migrate a legacy run's monolithic artifacts to the canonical sharded layout (ADR 0027)
 bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-browser-test/BCIN-2681
 ```
@@ -61,23 +68,29 @@ bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-brows
 
 | Flag | Description | Required |
 |------|-------------|----------|
-| `--qa-plan <path>` | Path to `qa_plan_final.md` | Yes (unless `--resume`) |
+| `--qa-plan <path>` | Path to `qa_plan_final.md` | Yes (unless `--resume` or `--continue`) |
 | `--legacy-plan` | Permit absence of adjacent `qa_clarification_closure.json` (old plans). Present-invalid never falls back. Env: `QA_CLARIFICATION_LEGACY=1`. | No |
 | `--objects-to-create <path>` | Pre-existing `objects_to_create.json` to seed Stage 2 (accepts the rich qa-plan-orchestrator schema). Env-var equivalent: `QA_BROWSER_OBJECTS_TO_CREATE`. Flag wins on conflict. | No |
-| `--reuse-plan-from <runDir>` | Copy frozen Stage 3/4 artifacts (`coverage_execution_manifest.json`, canonical `test_progress/`, `reviews/test-plan/`) from a named prior run dir iff a complete fingerprint matches. Invalidated runs are ineligible. Omit for today's generate path. | No |
+| `--reuse-plan-from <runDir>` | Copy frozen Stage 3/4 artifacts (`coverage_execution_manifest.json`, canonical `test_progress/`, `reviews/test-plan/`) from a named prior run dir iff a complete fingerprint matches. Refuses `source_invalidated` (marker / `task.status` invalidated / `INVALIDATED.md` / `MOVED.md` / `invalidated-*` names / hand-renamed minted runs under `runs/`) and copies nothing. Omit for today's generate path. | No |
 | `--request-file <path>` | A file holding the operator's **verbatim** request. Captured at Stage 1 into `run.json`'s `operator_request` beside its `sha256`, where `run_report.json` and the run-trace dashboard read it. A file, not an inline argument, because a real request is multi-line and full of quotes and URLs. Captured once — a resume skips Stage 1, and a later differing request is recorded as an amendment rather than replacing the original. Env-var equivalent: `QA_BROWSER_REQUEST_FILE`. | No, but pass it — without it the run records no reason for existing |
 | `--run-id <id>` | Run identifier (default: Jira key in filename, or parent dir name) | No |
 | `--no-headless` | Show browser window | No |
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |
 | `--batch-size <n>` | Scenarios per execution batch (default: 8) | No |
 | `--browser-proxy <url>` | Configurable browser fallback proxy; overrides `QA_BROWSER_PROXY_SERVER`. The run first probes Library directly with proxy inheritance disabled and uses this proxy only after direct failure. The measured choice is persisted in `context/browser_preflight.json`. | No |
-| `--scenario <selector>` | Freeze Stage 6 to comma-separated scenario IDs or a priority selector such as `priority:P0`. Resumes inherit `execution_scope.json`; a conflicting selector fails closed. | No |
-| `--resume <KEY>` | Resume an interrupted run | No |
+| `--scenario <selector>` | Freeze Stage 6 to comma-separated scenario IDs or a priority selector such as `priority:P0`. Resumes inherit `execution_scope.json`; a conflicting selector fails closed. After a continuation the frozen expression is the union id list, so `--scenario` on `--resume` must repeat that union or be omitted. | No |
+| `--resume <KEY>` | Resume an interrupted run. After a continuation, `--resume KEY` without `--scenario` re-enters the live run; `--resume KEY --scenario <expr>` compares against the frozen union id list. An invalidated run (marker / `task.status` invalidated / `INVALIDATED.md` / `MOVED.md` / `invalidated-*` names / hand-renamed minted runs under `runs/`) is refused with `RUN_REFUSED (source_invalidated)`, exit 3, before anything is written or deleted. | No |
+| `--continue <KEY>` | Append a scope segment to a completed run. Requires `--scenario`. Mutually exclusive with `--resume` and `--qa-plan`. See [continuation.md](continuation.md). Refuses `source_invalidated` for marker / `task.status` invalidated / `INVALIDATED.md` / `MOVED.md` / `invalidated-*` names / hand-renamed minted runs under `runs/`. | No |
+| `--invalidate <KEY>` | Mark the feature's latest finalized run invalidated in place (nothing is moved). Requires `--reason-file`. `--resume-run-id` is required to target an unfinalized run. `NO_RUN_FOUND` / `RUN_ID_NOT_FOUND` pass through as exit 3 (not mapped to 1 like `--status`). Mutually exclusive with `--qa-plan`, `--resume` and `--continue`. | No |
+| `--reason-file <path>` | UTF-8 reason for `--invalidate`. The marker's `sha256` is of the file's exact bytes. | With `--invalidate` |
+| `--campaign-report <KEY>` | Regenerate `output/qa-browser-test/<KEY>/campaign_report.md` (+ `.json`) across every `runs/<id>/` under the key — one row per source-scenario family with the latest status and its `<run-id> · segment <k>` provenance; invalidated runs listed apart. Takes the FEATURE ROOT (`feature_dir`), so no run is resolved, minted or refused — an invalidated latest run cannot block it. Also regenerated best-effort when a run's final_report completes and after `--invalidate`. Mutually exclusive with `--qa-plan`, `--resume`, `--continue` and `--invalidate`. See [campaign-report.md](campaign-report.md). | No |
 | `--debug` | Enable debug logging (`debug.md` in run dir) | No |
 | `--dry-run` | Run Stages 1–4 only; skip Stage 4.5 and execution | No |
+| `--objects-manifest-only` | Write Stage 2.7 `test_objects_manifest.{json,md}` and exit; works with a fresh run or `--resume`; implies no browser preflight (same as `--dry-run`) | No |
 | `--skip-confirm` | Skip Stage 4.5 user plan approval gate (for CI/automation) | No |
 | `--reconcile-progress` | Replay step-ticks against existing `scenario_result_*.json`; lifts `skipped` stages to `pending` | No |
-| `--status <RUN_ID>` | Print run status and exit | No |
+| `--status <RUN_ID>` | Print run status and exit. Lists invalidated runs separately. | No |
+| `--repro-report <ISSUE_KEY>` | Rebuild `reverification_report.md` for a completed run (backfill, no tests re-run). An invalidated run is refused with `RUN_REFUSED (source_invalidated)`, exit 3, before anything is written or deleted. | No |
 
 ## Migration Verb
 
@@ -124,6 +137,8 @@ Explicit, attributed repairs for a run that would otherwise be stuck or silently
 | `reingest-unit <runDir> --unit-id <unit_id>` | Force re-ingestion of ONE already-terminal v3 unit, appending a corrective event to `coverage_v3_unit_journal.json` from the current `scenarios/<unit_id>/result.json`. The journal is append-only last-event-wins, so a corrective event is always legal; this verb is the supported alternative to hand-appending one. Ordinary ingestion already re-ingests automatically when a unit's on-disk `meta.json` `attempt` EXCEEDS the attempt in its latest journal event — reach for this verb only when a correction was made at the same attempt number. Refuses a unit that is not in the frozen manifest, and a run with no frozen v3 manifest. Prints the status transition (`blocked -> pass`). |
 | `strategy-test-run rebind <qaRunDir> --run-dir <path> [--repo-root <path>]` | (From `bin/strategy-test-run`, not runStage.) Re-point a qa-browser-test run's `run.json` at a LIVE strategy-test run directory, and record the checkout it was rebound from. Use when the binding is stranded — most often because the git worktree the run began in was deleted, taking `output/strategy-test/runs/<ID>` with it. Validates the target exactly as a stage boundary does (directory exists, readable `run_state.json`, status `active`), so a rebind can never swap one dead path for another; a finalized run is refused. Preserves every other `run.json` field. Without this, `capture-finding` degrades to a silent no-op and the run keeps executing while recording nothing. |
 | `reset-dependency-classification <runDir>` | Reset Stage 2 (`dependency_classification`) to `pending` so re-running it regenerates `objects_to_create` restamped with the current plan's `source_plan_sha256`. Use when Stage 5 refuses with `OBJECTS_TO_CREATE_STALE` — the plan moved out from under Stage 2's original classification. Resets stage status only: the stale `objects_to_create/` directory is left in place, so Stage 2 will refuse to overwrite it with `OBJECTS_ALREADY_EXISTS` unless it is removed first. Without removing that directory too, the run stays wedged on the same staleness error. |
+| `invalidate <runDir> --reason-file <path>` \| `--check` | Stamp `run.json.invalidated` + `INVALIDATED.md` + `task.status invalidated` in place (never moves the dir). Success: `RUN_INVALIDATED <runDir> sha256=<sha> finalized_at=stamped\|kept`. Same-sha re-run: `RUN_ALREADY_INVALIDATED` exit 0. `--check` is the read-only pre-flight used by `run.sh` before `--repro-report`'s delete and the `--resume` writes: `RUN_ACTIVE` exit 0 or `RUN_REFUSED (source_invalidated)` exit 3, no writes. Refusals: `INVALIDATE_REFUSED (<reason>): <detail>` exit 3 (`run_not_found`, `run_state_unreadable`, `reason_file_unreadable`, `reason_empty`, `already_invalidated`). Legacy hand-moved dirs stay readable; `--invalidate` may still stamp them. After the stamp the feature-level `campaign_report.{md,json}` is regenerated best-effort (a lost rollup prints one `campaign_report skipped: <reason>` warning and never changes the exit code). |
+| `campaign-report <featureRoot>` | Regenerate `<featureRoot>/campaign_report.json` then `campaign_report.md` from every `runs/<id>/` under the key (`run.sh --campaign-report <KEY>` passes `feature_dir KEY`). The positional is the FEATURE ROOT, not a run dir: nothing is resolved, minted, reconciled or traced, and the verb runs before the invalidated-run refusal. Success: `CAMPAIGN_REPORT_WRITTEN <featureRoot>/campaign_report.md runs=<n> scenarios=<m> invalidated=<k>` exit 0. Refusal: `CAMPAIGN_REPORT_REFUSED (feature_root_not_found): <path>` exit 3 when `<featureRoot>/runs` is not a directory. Model and ordering rules in [campaign-report.md](campaign-report.md). |
 
 ## P0 Pilot Trace Verifier
 
@@ -213,6 +228,16 @@ see SKILL.md's **Coverage Contract v2**).
   a prior plan revision, or an on-disk result whose id the manifest never declared) is never
   silently dropped — it is persisted to `quarantined_scenarios.json` at the run-dir root for a
   human to inspect, keyed by id, most-recent evidence wins.
+
+## `--continue`
+
+`--continue <ISSUE_KEY> --scenario <expr>` re-enters a **completed** run (the source is finalized, so this is not `--resume`) and appends one execution-scope segment. Env flags are still required so identity can be compared; `--qa-plan` is not used and a new run is never minted. `--resume-run-id` names a specific run; otherwise `latest_run_dir` is used.
+
+Refusals print `CONTINUATION_REFUSED (<reason>): <detail>` and exit 3 without writing. Named reasons: `run_not_found`, `unsupported_coverage_contract_version` (v3), `run_not_completed` (use `--resume`), `source_invalidated`, `plan_sha256_unavailable` / `plan_sha256_mismatch`, `env_build_identity_unavailable` / `env_build_identity_mismatch`, `execution_scope_missing` / `execution_scope_invalid`, `source_digest_mismatch`, `scenario_selector_invalid`, `continuation_adds_nothing`. `source_invalidated` covers a Stage 4 object marker, `task.status` invalidated, `INVALIDATED.md` / `MOVED.md`, `invalidated-*` names, and hand-renamed minted runs under `runs/`; `--resume`, `--continue` and `--reuse-plan-from` all refuse those sources. Identity compares plan bytes and the `envs` block only (`project` / `headless` excluded). An unresolved delta alias is **not** a refusal: it writes `spawn_manifest_test_objects.json` plus `continuation/pending/` and prints `SPAWN_MANIFEST:`.
+
+Superseded `final_report.md` and `reverification_report.md` are archived under `continuation/segment-<k>/`. `suggestion_generation` and `github_issues` stay no-ops (their outputs remain, so segment-1 failures are not re-filed). Delete `improvement_suggestions.md` first if you want a fresh suggestions pass.
+
+See [continuation.md](continuation.md) for segment records, the pending gate-block flow, and the files the verb writes.
 
 ## Breaking Changes (v1 → v2)
 

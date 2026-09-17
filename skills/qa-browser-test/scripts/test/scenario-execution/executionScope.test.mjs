@@ -7,7 +7,9 @@ import {
   projectScenariosToScope,
   resolveExecutionScope,
   scopeV3Runtime,
+  validateExecutionScope,
 } from '../../lib/scenario-execution/executionScope.mjs'
+import { normalizeScopeSegments } from '../../lib/scenario-execution/scopeSegments.mjs'
 import { ingestV3Results } from '../../lib/coverage-contract/v3ExecutionRuntime.mjs'
 
 const candidates = [
@@ -69,6 +71,72 @@ describe('execution scope', () => {
     await expect(resolveExecutionScope({
       runDir, expression: null, candidates, sourceDigest: 'abc',
     })).rejects.toThrow(/EXECUTION_SCOPE_INVALID/)
+  })
+
+  it('buildExecutionScope emits a single segment equal to its own selection', () => {
+    const scope = buildExecutionScope({ expression: 'priority:P0', candidates, sourceDigest: 'abc' })
+    expect(scope.segments).toHaveLength(1)
+    expect(scope.segments[0]).toMatchObject({
+      index: 1,
+      expression: scope.expression,
+      selector: scope.selector,
+      selected_ids: scope.selected_ids,
+      added_ids: scope.selected_ids,
+      created_at: scope.created_at,
+      source_digest: 'abc',
+    })
+    expect(scope.segments[0].added_scenario_ids).toEqual(['C1:canary', 'C1:master'])
+  })
+
+  it('validateExecutionScope accepts the legacy { expression } scope shape planReuseCopy.test.mjs writes', () => {
+    const { segments: _ignored, ...legacy } = buildExecutionScope({
+      expression: 'priority:P0',
+      candidates,
+      sourceDigest: 'abc',
+    })
+    expect(() => validateExecutionScope(legacy, { candidates, sourceDigest: 'abc' })).not.toThrow()
+    const fingerprint = { expression: 'priority:P0' }
+    expect(() => normalizeScopeSegments(fingerprint)).not.toThrow()
+    const [segment] = normalizeScopeSegments(fingerprint)
+    expect(segment).toMatchObject({ index: 1, expression: 'priority:P0', added_ids: [] })
+    expect(() => validateExecutionScope(fingerprint, { candidates, sourceDigest: 'abc' }))
+      .toThrow(/EXECUTION_SCOPE_INVALID/)
+  })
+
+  it('validateExecutionScope fails closed when the segments union does not match selected_ids', () => {
+    const scope = buildExecutionScope({ expression: 'priority:P0', candidates, sourceDigest: 'abc' })
+    const corrupt = {
+      ...scope,
+      segments: [{ ...scope.segments[0], selected_ids: [scope.selected_ids[0]] }],
+    }
+    expect(() => validateExecutionScope(corrupt, { candidates, sourceDigest: 'abc' }))
+      .toThrow(/EXECUTION_SCOPE_INVALID/)
+  })
+
+  it('projectScenariosToScope restores a previously excluded scenario that the union now selects', () => {
+    const pending = { id: 'C1:master', priority: 'P0' }
+    const excluded = {
+      id: 'C1:canary',
+      priority: 'P0',
+      status: 'out_of_scope',
+      testable: false,
+      status_reason: { code: 'EXECUTION_SCOPE_EXCLUDED', detail: 'Excluded by frozen execution scope priority:P0' },
+    }
+    const deferred = {
+      id: 'C2:master',
+      priority: 'P1',
+      status: 'out_of_scope',
+      testable: false,
+      status_reason: { code: 'EXECUTION_SCOPE_DEFERRED' },
+    }
+    const projected = projectScenariosToScope(
+      [pending, excluded, deferred],
+      { selected_ids: ['C1:master', 'C1:canary', 'C2:master'] },
+    )
+    expect(projected[0]).toBe(pending)
+    expect(projected[1]).toEqual({ id: 'C1:canary', priority: 'P0', status: 'pending', testable: true })
+    expect(projected[1]).not.toHaveProperty('status_reason')
+    expect(projected[2]).toBe(deferred)
   })
 
   it('projects excluded task scenarios explicitly as out_of_scope', () => {

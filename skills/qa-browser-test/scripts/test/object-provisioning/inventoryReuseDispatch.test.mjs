@@ -38,4 +38,38 @@ describe('inventory reuse dispatch', () => {
     expect(reconciled.selected).toEqual([])
     expect(applyInventoryReuse(aggregate, reconciled).strategy_objects[0]).toMatchObject({ created: false })
   })
+
+  it('applyInventoryReuse and reconcileInventoryReuseManifest leave a source clone entry unchanged even when inventory lists its alias', () => {
+    const clone = {
+      name: 'RPT_NormalObjectPrompt__x36',
+      object_type: 'report',
+      source: 'clone',
+      created: false,
+      status: 'pending',
+      folder_path: 'Shared Reports/BCIN-9446',
+    }
+    const aggregate = { standalone_files: [], strategy_objects: [clone] }
+    const manifest = {
+      status: 'valid', selected: [], rejected: [],
+      candidates: [{
+        name: clone.name, object_type: 'report', object_id: 'abc',
+        folder_path: 'Shared Reports/BCIN-9446', reuse_eligible: true,
+      }],
+    }
+    const reconciled = reconcileInventoryReuseManifest(aggregate, manifest)
+    expect(reconciled.selected).toEqual([])
+    expect(applyInventoryReuse(aggregate, reconciled).strategy_objects[0]).toEqual(clone)
+
+    const listed = {
+      status: 'valid',
+      selected: [{
+        name: clone.name, object_type: 'report', object_id: 'abc',
+        folder_path: 'Shared Reports/BCIN-9446', decision: 'reuse',
+      }],
+    }
+    const forced = applyInventoryReuse(aggregate, listed).strategy_objects[0]
+    expect(forced).toMatchObject({ source: 'clone', created: false, status: 'pending' })
+    expect(forced.reused_from_inventory).not.toBe(true)
+    expect(forced.object_id).toBeUndefined()
+  })
 })

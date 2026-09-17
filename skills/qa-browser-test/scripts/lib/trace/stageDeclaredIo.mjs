@@ -47,11 +47,9 @@ import { declaredOutputsFor } from './stageDeclaredOutputs.mjs'
 // input every stage genuinely shares, and the reason no stage should ever again
 // render with an empty input set.
 const STATE_FILES = ['task.json', 'run.json']
-
 // init CREATES the state files. On a fresh run they are absent when it opens,
 // which is the normal shape rather than a missing input.
 const OPTIONAL_STATE_STAGES = new Set(['init'])
-
 const optionalSeedInput = (runDir, activations = {}) => activations.seedOmitted === true
   ? {
       path: join(runDir, 'objects_to_create.seed.json'),
@@ -62,7 +60,6 @@ const optionalSeedInput = (runDir, activations = {}) => activations.seedOmitted 
       impact: 'dependency classification uses the QA plan and inventory instead',
     }
   : { path: join(runDir, 'objects_to_create.seed.json'), declared: false }
-
 // Per-stage reads the state files do not cover, in the order the stage performs
 // them. Every stage the dispatcher serves has an entry — an empty one where the
 // state files are the whole story — because Object.hasOwn over THIS table is
@@ -88,6 +85,11 @@ const STAGE_INPUTS = {
   ],
   // Its objects-manifest read is the boundary-owned one described in the header.
   profile_collection: () => [],
+  test_objects_manifest: (runDir) => [
+    { path: join(runDir, 'objects_to_create', 'manifest.json'), declared: false },
+    { path: join(runDir, 'context', 'inventory_reuse_manifest.json'), declared: false },
+    { path: join(runDir, 'context', 'qa_plan_input.md'), declared: true },
+  ],
   // coverage-contract/manifestGeneration.mjs, which runTestPlan calls before any
   // arm: :48 existsSync + :55 readFile of the plan (absent -> no manifest at
   // all), :57 the existing frozen manifest, :66 the env build identity, :67 the
@@ -134,7 +136,6 @@ const STAGE_INPUTS = {
     { path: join(runDir, 'context', 'environment.json'), declared: true },
     { path: join(runDir, 'events.jsonl'), declared: false },
   ],
-  // Its one read is the strategy-test cost_report.json described in the header.
   knowledge_save: () => [],
   // run-reporting/finalReportStage.mjs:45 existsSync on the report itself (the
   // resume arm: the subagent already wrote it), :51 readEvents for the spawn
@@ -157,7 +158,6 @@ const STAGE_INPUTS = {
     { path: join(runDir, 'context', 'environment.json'), declared: true },
     { path: join(runDir, 'final_report.md'), declared: false },
   ],
-  // Its one read is the strategy-test cost_report.json described in the header.
   suggestion_generation: () => [],
   // defect-detection/githubIssuesStage.mjs:33 readDefects + :40 existsSync — a
   // run that found no product defect never writes the store, which is the

@@ -17,6 +17,14 @@
 export const APPLIES_TO_RE = /^Applies to:\s*/
 export const ITERATES_RE = /^Iterates:\s*/
 export const RISK_REFS_RE = /^Risk refs:\s*/i
+export const FIXTURE_ISOLATION_RE = /^Fixture isolation:\s*(exclusive|shared)\s*$/i
+
+// Pure: 'exclusive'|'shared' from a Fixture isolation leaf, else null (lenient:
+// any other value is not a declaration and falls through as a step).
+export function parseFixtureIsolationLine(leaf) {
+  const match = String(leaf ?? '').match(FIXTURE_ISOLATION_RE)
+  return match ? match[1].toLowerCase() : null
+}
 const BULLET_LINE_RE = /^\s*[-*]\s+(.*)$/
 
 // Task 2 (upstream fixture capability grammar, B1/B2): `Fixture:` /

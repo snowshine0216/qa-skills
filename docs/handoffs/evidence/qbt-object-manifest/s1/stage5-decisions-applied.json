@@ -1,0 +1,210 @@
+{
+  "kind": "test_object_decisions_applied",
+  "stage": "object_creation",
+  "changes": [
+    {
+      "alias": "RPT_NormalObjectPrompt",
+      "from": "reuse_inventory",
+      "to": "create_new"
+    }
+  ],
+  "stamped": {
+    "aliases": [],
+    "covers_iterates": [
+      {
+        "dimension": "persisted-consumption-state",
+        "values": [
+          "Prompt answers",
+          "View filters",
+          "keep only/exclude",
+          "add attributes",
+          "sort",
+          "Show totals",
+          "Page-by selections",
+          "view filter updates",
+          "display attribute forms",
+          "Advanced Sort on Columns",
+          "move to columns or rows",
+          "number format",
+          "remove action",
+          "undo/redo cleared"
+        ]
+      },
+      {
+        "dimension": "settings-persistence",
+        "values": [
+          "changed setting persisted across reopen",
+          "default setting"
+        ]
+      },
+      {
+        "dimension": "save-outcome",
+        "values": [
+          "save-over",
+          "discard",
+          "Save As new report",
+          "save-over via Pause",
+          "Save and View reattach",
+          "save-over Set as template",
+          "Save As Set as template",
+          "save-over certify report",
+          "Save As certify report",
+          "save-over SQL view",
+          "Save As SQL view",
+          "close authoring with x",
+          "Save",
+          "Save and View",
+          "Save as a new report",
+          "Save As existing name overwrite confirmed"
+        ]
+      },
+      {
+        "dimension": "shortcut-type",
+        "values": [
+          "report shortcut"
+        ]
+      },
+      {
+        "dimension": "report-type",
+        "values": [
+          "normal report"
+        ]
+      },
+      {
+        "dimension": "structure-permutation",
+        "values": [
+          "flat grid"
+        ]
+      },
+      {
+        "dimension": "edit-entry-path",
+        "values": [
+          "URL append /edit",
+          "click Edit without dropdown",
+          "non-seamless editor open",
+          "Edit with current selections"
+        ]
+      },
+      {
+        "dimension": "prompt-kind",
+        "values": [
+          "object prompt"
+        ]
+      },
+      {
+        "dimension": "shortcut-owner",
+        "values": [
+          "current user shortcut",
+          "other user shortcut"
+        ]
+      },
+      {
+        "dimension": "detach-attach-flag",
+        "values": [
+          "attach omitted",
+          "attach 1"
+        ]
+      },
+      {
+        "dimension": "prompt-save-flags",
+        "values": [
+          "Keep this report prompted and use current answers as default",
+          "Keep this report prompted and discard current answers",
+          "optional prompt made required"
+        ]
+      },
+      {
+        "dimension": "editor-manipulation",
+        "values": [
+          "add report filter",
+          "modify report filter",
+          "create derived metric",
+          "update prompt answer",
+          "update prompt in report filter",
+          "update prompt in drop zones",
+          "update view filter",
+          "update report limits",
+          "update theme"
+        ]
+      },
+      {
+        "dimension": "library-placement",
+        "values": [
+          "in My Library"
+        ]
+      }
+    ],
+    "created": false,
+    "creation_profile": "admin-shared",
+    "creation_steps": "OPERATOR DECISION create_new: ignore any reuse instruction that follows and create this object fresh according to its spec. Reuse operator-confirmed Save As copy RPT_NormalObjectPrompt (0C8EF0EE9F4988A505BC08B2A2E1D2DD) in Shared Reports/BCIN-9446, cloned from normal report, object prompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+    "env_info": {},
+    "feasibility": {
+      "creation_route": "create",
+      "evidence_refs": [],
+      "execution_route": "browser",
+      "status": "unverified"
+    },
+    "folder_path": "Shared Reports/BCIN-9446",
+    "kind": "strategy_object",
+    "name": "RPT_NormalObjectPrompt",
+    "object_id": null,
+    "object_type": "report",
+    "physical_base": "RPT_NormalObjectPrompt",
+    "remediation": "Operator-confirmed Save As copy RPT_NormalObjectPrompt (0C8EF0EE9F4988A505BC08B2A2E1D2DD) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+    "reused_from_inventory": false,
+    "scenarios": [
+      "[happy-path] Edit with current selections keeps prompt answers",
+      "[interruption] Discard of Edit with current selections leaves the shortcut untouched",
+      "[error-recovery] Session timeout during Edit with current selections returns to Library home after login",
+      "URL append /edit opens a new Report Editor instance on the saved base definition",
+      "click Edit without dropdown opens a new Report Editor instance on the saved base definition",
+      "[negative] Seamless editing after instance create marks answers loaded and unpauses data retrieval",
+      "View filters remain visible after Edit with current selections",
+      "keep only/exclude remain visible after Edit with current selections",
+      "add attributes remain visible after Edit with current selections",
+      "sort remains visible after Edit with current selections",
+      "Undo and redo are cleared after Edit with current selections",
+      "View filter updates remain after Edit with current selections",
+      "Move to columns or move to rows remains after Edit with current selections",
+      "Number format remains after Edit with current selections",
+      "Remove action remains after Edit with current selections",
+      "Object prompt answers remain visible after Edit with current selections",
+      "Save keeps the named editor manipulation on the same in-library report",
+      "Save and View re-executes consumption with the named editor manipulation",
+      "Save as a new report keeps the named manipulation on the copy and leaves the original untouched",
+      "Save As existing name with overwrite confirmed replaces the target and leaves the original untouched",
+      "Plain-edit save does not run shortcut cleanup",
+      "Save via Pause detaches then cleans the current user shortcut",
+      "Save keeps the report prompted and uses current answers as default",
+      "Incomplete prompt-save flags re-prompt on the next consumption run",
+      "Save with Set as template keeps the saved definition as a template",
+      "Save as a new report with Set as template leaves the original shortcut untouched",
+      "Save with certify report certifies the original shortcut",
+      "Save as a new report with certify report leaves the original shortcut untouched",
+      "Detach from consumption omits attach and keeps the live editor instance",
+      "Discard keeps in-memory prompt answers and manipulations",
+      "Closing authoring with x without save leaves the shortcut untouched",
+      "Other user shortcut is not rewritten after save-over",
+      "isSeamlessEditing true versus false mutation",
+      "[ANALOG-GATE] BCED-6531 ordinary Edit does not empty the page or 404",
+      "[ANALOG-GATE] BCED-6429 repeated consumption-edit-consumption does not return a server error",
+      "Save-over cleanup modifies only the current user shortcut",
+      "Edit with current selections does not create a new instance or re-execute",
+      "Covering trc_1a456f40",
+      "Covering trc_30876ef6",
+      "Covering trc_6776404c",
+      "Covering trc_73d2e46f",
+      "Covering trc_ee5b5633"
+    ],
+    "source": "seed",
+    "status": "pending",
+    "target_location": "/Shared Reports/BCIN-9446/",
+    "verified_capabilities": [],
+    "when_to_use": "CS-2 consume-then-edit persist of object-prompt answers plus view filter, keep-only or exclude, added attribute, sort, totals, and page-by on a normal report shortcut.",
+    "creation_steps_before_decision": "Reuse operator-confirmed Save As copy RPT_NormalObjectPrompt (0C8EF0EE9F4988A505BC08B2A2E1D2DD) in Shared Reports/BCIN-9446, cloned from normal report, object prompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+    "operator_decision": {
+      "decision": "create_new",
+      "decided_at": "2026-09-16T12:00:00.000Z"
+    }
+  }
+}

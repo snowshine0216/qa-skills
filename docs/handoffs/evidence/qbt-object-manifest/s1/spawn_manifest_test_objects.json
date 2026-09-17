@@ -1,0 +1,11 @@
+{
+  "type": "test_objects_decision",
+  "code": "TEST_OBJECTS_UNRESOLVED",
+  "unresolved_aliases": [
+    "RPT_NormalObjectPrompt"
+  ],
+  "manifest_md_path": "<runDir>/test_objects_manifest.md",
+  "manifest_json_path": "<runDir>/test_objects_manifest.json",
+  "decisions_path": "<runDir>/test_objects_decisions.json",
+  "iteration": 0
+}

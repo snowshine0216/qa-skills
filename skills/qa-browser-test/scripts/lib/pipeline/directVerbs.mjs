@@ -46,6 +46,20 @@ const LAZY_VERBS = Object.freeze({
     const { runEnsureLanesAuthedCli } = await import('../browser-session/ensureLanesAuthed.mjs')
     await runEnsureLanesAuthedCli(opts)
   },
+  // First-class run invalidation (Stage 4). Bypasses STAGE_HANDLERS so it can
+  // refuse a missing run without loadState creating defaults, and so --check
+  // writes nothing (no trace bracket).
+  invalidate: async (opts) => {
+    const { runInvalidateCli } = await import('../run-context/runInvalidationCli.mjs')
+    await runInvalidateCli(opts)
+  },
+  // Feature-level rollup (S5.3, OD-S5-3). The positional is the FEATURE ROOT, not a run
+  // dir: it loads no run state, mints nothing, and must not be refused by an invalidated
+  // latest run — which dispatching here, before refuseIfInvalidated, guarantees.
+  'campaign-report': async (opts) => {
+    const { runCampaignReportCli } = await import('../run-reporting/campaignReportCli.mjs')
+    await runCampaignReportCli(opts)
+  },
   // Deterministic batch-preparation verb (Task 6, checklist 3, A5/A8) — bypasses the
   // task.json/run.json stage-handler dance entirely (like reconcile/ensure-lanes-authed
   // above): prepBatch.mjs does its own read-only-except-prepared_batch.json I/O and never
@@ -103,6 +117,13 @@ const LAZY_VERBS = Object.freeze({
   'reset-dependency-classification': async (opts) => {
     const { runResetDependencyClassificationCli } = await import('../coverage-contract/v3AdminCli.mjs')
     await runResetDependencyClassificationCli(opts)
+  },
+  // Same-run continuation: mutates task.json/run.json via collect/decide/apply,
+  // like reset-dependency-classification, and is a direct verb because it is
+  // served from opts alone before STAGE_HANDLERS and the completed-run short-circuit.
+  continue: async (opts) => {
+    const { runContinueCli } = await import('../continuation/continuationCli.mjs')
+    await runContinueCli(opts)
   },
 })
 
