@@ -161,6 +161,14 @@ describe('run invalidation CLI', () => {
       run, task, entryNames: ['INVALIDATED.md'], dirName: RUN_ID, underRuns: true,
     })).toMatchObject({ state: 'invalidated', source: 'marker' })
 
+    // S5.3: the stamp regenerates the feature-level rollup best-effort, from the in-memory
+    // stamped state, so the run is listed apart on the first write.
+    const campaign = readFileSync(join(featureRoot, 'campaign_report.md'), 'utf8')
+    expect(campaign).toMatch(/^## Invalidated runs$/m)
+    expect(campaign).toContain(`- ${RUN_ID} — invalidated (marker)`)
+    expect(JSON.parse(readFileSync(join(featureRoot, 'campaign_report.json'), 'utf8')).runs[0])
+      .toMatchObject({ run_id: RUN_ID, task_status: 'invalidated', invalidation: { state: 'invalidated', source: 'marker' } })
+
     seedLegacySiblings(featureRoot)
     copyS4Evidence({ runDir, featureRoot })
   })

@@ -20,6 +20,7 @@ import { maybeWriteDerivedRunUsage } from './derivedRunUsage.mjs'
 import { formatFindingsSummary } from '../unit-commit/findingsSummary.mjs'
 import { writeFindingsSummaryArtifact } from './findingsSummaryArtifact.mjs'
 import { closeOnceIfNeeded } from '../browser-session/sharedSession.mjs'
+import { closeReportedRun } from './finalReportClose.mjs'
 import { collectScenarioTally } from './finalReportScenarios.mjs'
 import { loadCoverageStatus } from './finalReportCoverage.mjs'
 import { collectReportEnrichment } from './reportEnrichment.mjs'
@@ -117,8 +118,7 @@ export async function runFinalReport(state, opts) {
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', {
       runDir: opts.runDir, attempt: stageAttemptFor(task, 'final_report'),
     })
-    await maybeWriteDerivedRunUsage(opts.runDir)
-    return await closeOnceIfNeeded({ ...state, task: completedTask, run: completedRun }, opts)
+    return await closeReportedRun({ ...state, task: completedTask, run: completedRun }, opts)
   }
 
   // Read spawn events once — used for the retry guard here and the attempt number below.

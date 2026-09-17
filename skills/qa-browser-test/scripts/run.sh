@@ -79,6 +79,7 @@ Optional:
   --invalidate <ISSUE_KEY>         Mark the latest finalized run invalidated in place.
                                    Mutually exclusive with --qa-plan, --resume and --continue.
   --reason-file <path>             Required with --invalidate. SHA-256 is of the file's exact bytes.
+  --campaign-report <KEY>   Regenerate <KEY>/campaign_report.md across all runs (no run is resolved or minted)
   --scenario <selector>            Freeze execution to comma-separated IDs or priority:P0.
                                    Resumes inherit the scope and reject conflicting selectors.
   --status <RUN_ID>                Print run status and exit
@@ -479,6 +480,7 @@ RESUME_KEY=""
 CONTINUE_KEY=""
 INVALIDATE_KEY=""
 REASON_FILE=""
+CAMPAIGN_REPORT_KEY=""
 # Names one specific run directory. Only needed when a feature has TWO
 # unfinalized runs, where --resume alone cannot say which and refuses.
 RUN_ID_OVERRIDE=""
@@ -635,6 +637,15 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
+    --campaign-report)
+      shift
+      CAMPAIGN_REPORT_KEY="${1:-}"
+      if [[ -z "${CAMPAIGN_REPORT_KEY}" ]]; then
+        printf 'Error: --campaign-report requires an ISSUE_KEY\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --resume-run-id)
       shift
       RUN_ID_OVERRIDE="${1:-}"
@@ -718,6 +729,21 @@ if [[ -n "${CONTINUE_KEY}" && -z "${SCENARIO_FILTER}" ]]; then
   printf 'Error: --continue requires --scenario\n\n' >&2
   usage >&2
   exit 1
+fi
+
+# --campaign-report: the feature-level rollup over EVERY run under the key (S5.3). Takes
+# the feature root via feature_dir — never latest_run_dir, which for BCIN-9446 resolves to
+# the hand-renamed invalidated runs/strategy-test — so no run is resolved, minted or refused
+# on the way. Placed ahead of --invalidate so the combination is refused here rather than
+# silently stamping a run.
+if [[ -n "${CAMPAIGN_REPORT_KEY}" ]]; then
+  if [[ -n "${QA_PLAN}" || -n "${RESUME_KEY}" || -n "${CONTINUE_KEY}" || -n "${INVALIDATE_KEY}" ]]; then
+    printf 'Error: --campaign-report cannot be combined with --qa-plan, --resume, --continue or --invalidate\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" campaign-report "$(feature_dir "${CAMPAIGN_REPORT_KEY}")"
+  exit $?
 fi
 
 if [[ -n "${INVALIDATE_KEY}" ]]; then

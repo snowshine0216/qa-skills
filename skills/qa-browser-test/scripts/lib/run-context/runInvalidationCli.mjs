@@ -12,6 +12,7 @@ import {
   renderInvalidatedMd,
 } from './runInvalidation.mjs'
 import { readRunInvalidation } from './runInvalidationIo.mjs'
+import { writeCampaignReportBestEffort } from '../run-reporting/campaignReportIo.mjs'
 
 function usageError(message) {
   console.error(message)
@@ -73,6 +74,9 @@ async function writeInvalidation({ runDir, snapshot, reasonFile, bytes }) {
   })
   const stamp = applied.stampedFinalizedAt ? 'stamped' : 'kept'
   console.log(`RUN_INVALIDATED ${runDir} sha256=${marker.sha256} finalized_at=${stamp}`)
+  // S5.3: the feature-level rollup lists this run apart from now on. Best-effort — a lost
+  // rollup never changes this verb's exit code — and from the stamped state in memory.
+  await writeCampaignReportBestEffort({ runDir, current: { runDir, task: applied.task, run } })
 }
 
 export async function runInvalidateCli(opts) {
