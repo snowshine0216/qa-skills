@@ -3,7 +3,7 @@
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
 - Machine transition state: `active`
 - Human handoff Status: `open`
-- Updated: `2026-09-17T00:56:29Z`
+- Updated: `2026-09-17T02:36:11Z`
 
 ## Goal
 
@@ -55,6 +55,14 @@ implementation in progress.**
 | Evidence tree | `docs/handoffs/evidence/qbt-object-manifest/s4/` | `a787a3dbe0375e43d4364f3d3aecdf67717493080e8a1e688435199487a62599` | sorted path+file SHA-256 | bound through gate/checkpoint/receipt | `user-message:confirm and /stage-done` |
 | Packet readiness (S4) | `docs/plans/qbt-object-manifest-continuation/s4-work-items.json` | `3b4af5ebce5416d29d6a724cfaf1cd8e600644d38d47f98c31421b91c7be2647` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s4-work-items.json --root .` | `ready: true`, `issues: []` | `user-message:confirm and /stage-done` |
 | Packet readiness (S5 rev 4) | `docs/plans/qbt-object-manifest-continuation/s5-work-items.json` | `0392ff317ca0856149a174557d873447e046d0925abef9591fca21a626bfe3f0` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s5-work-items.json --root .` | `ready: true`, `issues: []`, `reviewItems: []` | `user-message:confirm OD-S5-3` |
+| S5.1 runner + domain | (stdout) | — | `npx vitest run skills/qa-browser-test/scripts/test/run-reporting skills/qa-browser-test/scripts/test/agentRunSummarizerScopeClause.test.mjs test-support/tests/qbtRatchetGate.test.mjs` | 30 files / 425 tests, exit 0; `generate-codex-agents.mjs --check` exit 0 | `user-message:confirm OD-S5-3` |
+| S5.2 domain | (stdout) | — | `npx vitest run …/test/run-reporting …/test/pipeline …/agentReportersTestObjectsClause.test.mjs …/agentRunSummarizerScopeClause.test.mjs test-support/tests/qbtRatchetGate.test.mjs` | 62 files / 785 tests, exit 0; `--check` exit 0 | `user-message:confirm OD-S5-3` |
+| S5.3 domain + run.sh | (stdout) | — | `bash -n skills/qa-browser-test/scripts/run.sh && npx vitest run …/run-reporting …/pipeline …/run-context …/runShCampaignReport.test.mjs …/runShInvalidate.test.mjs …/runShDryRun.test.mjs test-support/tests/qbtRatchetGate.test.mjs` | 77 files / 960 tests, exit 0 | `user-message:confirm OD-S5-3` |
+| E1 final report slice | `docs/handoffs/evidence/qbt-object-manifest/s5/final_report_scenarios.md` | `9fdfa88f0cf69dd8ae170134c97774274e6d5bb2a01da2d09e9e1677e733440a` | `QBT_S5_EVIDENCE_DIR=… npx vitest run …/finalReportScopeRows.test.mjs` | 373 lines (< 400); 35 raw + 35 verification headings; one `## Excluded by scope`; 86 family bullets = 127 units; zero `EXECUTION_SCOPE_EXCLUDED` | pending eyeball |
+| E2 test objects table | `docs/handoffs/evidence/qbt-object-manifest/s5/test-objects-table.md` | `481b502b746884063b8e62c093b808bf67db5dca4cee84f74a70fd95bc850b5b` | `QBT_S5_EVIDENCE_DIR=… npx vitest run …/testObjectsTable.test.mjs` | operator's columns (Scenario, Alias, Role, Title, Object id, Folder, Open); inventory-reused rows resolved; clone oid-substituted live link | pending eyeball |
+| E2 sidecar uses | `docs/handoffs/evidence/qbt-object-manifest/s5/reverification_uses.json` | `a0be7bf1fe7eb536f69461ea9bc5b8e5008111e3a85ba9217f9eb5d7355c6e35` | same | bindings-first `uses[]` with `open_url` | pending eyeball |
+| E-campaign | `docs/handoffs/evidence/qbt-object-manifest/s5/campaign_report.md` | `603213460b75825ed75800a1ea2564d418e4edce4d48b623f73a7f3051a3ebdc` | `QBT_S5_EVIDENCE_DIR=… npx vitest run …/campaignReport.test.mjs` | 2 active runs + 1 segment → 3 family rows with latest status/provenance; invalidated + legacy runs listed apart | pending eyeball |
+| Umbrella | `docs/handoffs/evidence/qbt-object-manifest/s5/vitest-stage5.txt` | `9ad5f4bec4f1a3d80890613742819ab02bf1b7eb633caef1832c23cb85b18679` | `npx vitest run skills/qa-browser-test test-support/tests/qbtRatchetGate.test.mjs` | 449 files / 6378 tests pass; 6 files / 8 tests pre-existing failures (see Deviations) | `user-message:confirm OD-S5-3` |
 | S5 readiness review | `docs/plans/qbt-object-manifest-continuation/s5-readiness-review.md` | `640d3c8f2b0bf24d8b00d9f5e8477fda0c2554ced6a1662c6deff3acce631562` | cold-implementer + cross-stage subagent reviews, re-verified by orchestrator | 16 CI + 9 XS findings dispositioned in rev 2; OD-S5-2 decided in rev 3; OD-S5-3 confirmed in rev 4 | `user-message:for OD-S5-2 -> the reverification sidecar needn't redact…` |
 
 ## Merge receipt
@@ -124,15 +132,23 @@ redact, so lab-host URLs render same as the final report -> shows a live link"):
 
 ## Awaiting human confirmation
 
-- none (implementation authorized; `/stage-done` will need operator sign-off on E1/E2 evidence)
+- Eyeball E1 (`final_report_scenarios.md`), E2 (`test-objects-table.md`, `reverification_uses.json`) and E-campaign (`campaign_report.md`) under `docs/handoffs/evidence/qbt-object-manifest/s5/`, review + merge the Stage 5 PR, then `/stage-done`.
 
 ## Remaining (ordered)
 
-1. [x] Operator confirmed OD-S5-3 → packet rev 4, `check-readiness.mjs` `ready: true`, `issues: []`; committed.
-2. [ ] Implement S5.1 (scope collapse + titles) → S5.2 (Test objects table, `preserveOpenUrls`, agent contracts) → S5.3 (campaign report) via `implementer` subagents, TDD per packet RED/GREEN, ratchet gate green.
-3. [ ] Capture E1/E2 evidence under `docs/handoffs/evidence/qbt-object-manifest/s5/`; PR into `fix/qbt-object-manifest-continuation` (never `main`); `/stage-done`.
+1. [x] Operator confirmed OD-S5-3 → packet rev 4, `check-readiness.mjs` `ready: true`, `issues: []`; committed (`77b04f797`).
+2. [x] S5.1 implemented + committed `9df875739`; S5.2 `25e6c94e5`; S5.3 `cf451289f` (implementer subagents, RED→GREEN per packet, ratchet gate green after each).
+3. [x] E1/E2/E-campaign evidence + umbrella `vitest-stage5.txt` captured under `docs/handoffs/evidence/qbt-object-manifest/s5/`.
+4. [ ] PR `fix/qbt-object-manifest-continuation-s5` → `fix/qbt-object-manifest-continuation` (never `main`); operator eyeball + merge; `/stage-done`.
+5. [ ] Follow-up (outside the S5 packet, pre-existing on integration since S4 `a88e29ddf`): `scripts/test/trace/silentFailureInventory.test.mjs` still lists `run-context/showStatus.mjs:EMPTY_OR_COMMENT_ONLY` although the catch moved to `showStatusInvalidation.mjs` — relocate the accepted entry (one-line test change) in its own PR.
 
 ## Deviations
+
+- **S5.1** `familyKeyCompare` test named for the contract's actual behaviour (`localeCompare({ numeric: true })` sorts `campaign_*` before `scenario-*`); the packet's `expectedTests` name said "campaign keys after scenario keys" — contract definition wins. The `## Excluded by scope` block additionally asserts it does not contain `scope.expression`.
+- **S5.2** `sourceOf` treats the legacy boolean `created: true` as `status: 'created'` (the `objectPendingSelection.mjs` back-compat convention) so legacy aggregates render `created`, not `unresolved`. `legacyUses` duplicates `resolveUses`'s rule inside `testObjectsTable.mjs` instead of importing it (avoids the forbidden `reproReportBuilder` cycle).
+- **S5.3** `run.sh --campaign-report` dispatch sits immediately BEFORE the `--invalidate` block (the packet said after it and before `load_node_runtime`, but `load_node_runtime` precedes arg parsing in the source and the `--invalidate` block resolves a run dir); intent preserved — no run is resolved or minted.
+- Full-repo `npx vitest run` (quality gate) after S5.3: two S5-caused failures fixed in a follow-up commit — `runShCampaignReport.test.mjs` split so no `it` exceeds the spawn-timeout budget (`SPAWN_MS × MAX_ATTEMPTS`, `lib/tests/spawn-timeout-budget.test.mjs`), and `skills/qa-artifact-map/targets/qa-browser-test/stages.mjs` re-copied verbatim from the SKILL.md Pipeline table (Stage 8 row changed by S5; the Stage 2.7 row drift pre-dated S5). Remaining full-suite failures are pre-existing: `tools/knowledge-dashboard/test/glossaryApi.test.mjs` (untracked `knowledge/_catalog.json` missing on this host), the 6 `cp -Rpc` fixture files, and the 2 `silentFailureInventory` S4 drift cases. NOTE: the full run rewrites tracked `docs/handoffs/evidence/qpo-clarification/**` files — `git checkout -- docs/handoffs/evidence/qpo-clarification` afterwards.
+- Umbrella `vitest-stage5.txt`: 449 files / 6378 tests passed; 6 files / 8 tests fail, all pre-existing and outside S5 (2 × `silentFailureInventory` S4 drift above; 6 × `cp -Rpc` strategy-test repo-fixture template copies, deterministic on this host — accepted since Stage 1). S5 domain runs (`run-reporting` + `pipeline` + `run-context` + run.sh static tests + ratchet gate): 77 files / 960 tests, exit 0.
 
 - Packet regex `/invalidated \((marker|…)\)/` does not match the specified continue detail `source run is invalidated and cannot be continued (<source>)`. Tests match `/invalidated and cannot be continued \((marker|task_status|invalidated_md|renamed_run_dir)\)/`.
 - `invalidatedRunMessage` lives in `runInvalidation.mjs` and is re-exported from `stageResumeGuards.mjs` (packet named the latter).
@@ -162,18 +178,17 @@ redact, so lab-host URLs render same as the final report -> shows a live link"):
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch fix/qbt-object-manifest-continuation-s5 && node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s5-work-items.json --root .
+cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch fix/qbt-object-manifest-continuation-s5 && gh pr view --json url,state,mergeCommit
 ```
 
 ## Fresh-session prompt (paste verbatim)
 
-> Stage 5 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is planned but NOT
-> approved. Read `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`,
-> `docs/plans/qbt-object-manifest-continuation/s5-work-items.json` (rev 3) and
-> `s5-readiness-review.md`. Worktree `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`,
-> branch `fix/qbt-object-manifest-continuation-s5`. One material decision is open: OD-S5-3
-> (campaign report trigger / verb). Present it to the operator; on `confirm` (or override) write
-> packet rev 4, run `check-readiness.mjs` until `ready: true`, commit, then implement S5.1 → S5.2 →
-> S5.3 with `implementer` subagents following the packet's RED/GREEN items. PR target is
-> `fix/qbt-object-manifest-continuation`, never `main`. Do not touch other worktrees or
-> `output/qa-browser-test/BCIN-9446/**`.
+> Stage 5 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is IMPLEMENTED on
+> `fix/qbt-object-manifest-continuation-s5` (S5.1 `9df875739`, S5.2 `25e6c94e5`, S5.3
+> `cf451289f`; packet rev 4 approved, checker `ready: true`). Read
+> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` first. Worktree
+> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`. If the Stage 5 PR into
+> `fix/qbt-object-manifest-continuation` (never `main`) is merged, run `/stage-done` for Stage 5
+> using the evidence receipts in the handoff; otherwise address review comments on the PR. Do not
+> touch other worktrees or `output/qa-browser-test/BCIN-9446/**`. Stage 5 is the last stage of the
+> plan.
