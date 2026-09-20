@@ -3,7 +3,6 @@ import { lstat, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { digest, jsonBytes, readJsonBytes, syncDirectory, writeBytesExclusiveDurable, writeJsonAtomic } from './io.mjs'
 import { publishImmutableArchive, readRegularNoFollow } from './safeArchive.mjs'
-export { withVerificationLock } from './verificationLock.mjs'
 
 const journalPath = (root) => join(root, '.verification-transaction.json')
 const STAGE_RE = /^\.verification-stage-[a-f0-9]{64}-[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i

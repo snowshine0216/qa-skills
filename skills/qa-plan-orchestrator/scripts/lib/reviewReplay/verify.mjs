@@ -16,8 +16,9 @@ import { digest, jsonBytes, readJsonBytes } from './io.mjs'
 import { publishImmutableArchive } from './safeArchive.mjs'
 import { verifyFrozenFiles } from './evidence.mjs'
 import { stageOriginalPlanForReviewer } from './reviewerEvidence.mjs'
+import { withVerificationLock } from './verificationLock.mjs'
 import { assertVerificationJournalSafe, commitVerification, createVerificationStage, discardVerificationStage, recoverVerificationTransaction,
-  withVerificationLock, writeStagedFile } from './verificationTransaction.mjs'
+  writeStagedFile } from './verificationTransaction.mjs'
 
 const receiptPath = (root) => join(root, 'verification.json')
 
