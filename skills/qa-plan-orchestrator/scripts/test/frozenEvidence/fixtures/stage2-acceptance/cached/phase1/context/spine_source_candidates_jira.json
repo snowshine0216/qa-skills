@@ -1,0 +1,39 @@
+{
+  "sources": [
+    {
+      "source_id": "jira:BCVE-6124",
+      "path": "context/jira_issue_BCVE-6124.md",
+      "sha256": "8a767b280fa5fa66191d9263698f32101862eedbf308ea0697e6505261aefb7f",
+      "extraction_status": "captured",
+      "reviewer_disposition": "included"
+    },
+    {
+      "source_id": "jira:related:BCVE-6124",
+      "path": "context/jira_related_issues_BCVE-6124.md",
+      "sha256": "71b0476d28b3631d827d77983f842ed2331edf28e9e1170cd9565a8f52877d80",
+      "extraction_status": "captured",
+      "reviewer_disposition": "included"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "obl-c1c9a97daad2258a8ca013a6",
+      "kind": "operation",
+      "variant_key": "active-search-folder-switch",
+      "source_refs": [
+        {
+          "source_id": "jira:BCVE-6124",
+          "sha256": "8a767b280fa5fa66191d9263698f32101862eedbf308ea0697e6505261aefb7f",
+          "locator": "line:9",
+          "quote": "Switching folders while search results are active renders the new folder contents."
+        }
+      ],
+      "required_client_journey": {
+        "status": "required",
+        "surfaces": [
+          "Library-Report/authoring"
+        ]
+      }
+    }
+  ]
+}

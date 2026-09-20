@@ -1,3 +1,15 @@
+## [0.18.0.7] - 2026-09-20
+
+### Added
+
+- **QA-plan review replay freezes hash-bound evidence and emits verified review projections.** Rebuilt briefs, repaired spines, scenario identities, mappings, and derived sidecars remain isolated from production run state.
+
+### Fixed
+
+- **QA-plan coverage now preserves source obligations through spine resolution and publication.** Strict receipts reject drift, incomplete bindings, parser loss, and stale clarification authority.
+- **Executable scenarios require canonical hierarchy and concrete action/outcome pairs.** Generic actions, duplicate titles, hidden scenarios, and consumer mismatches fail before classification, archive, refine, or sidecar writes.
+- **Clarification, refine, and replay recovery are atomic and resumable.** Decision-scoped applicability, paired spine updates, crash-safe verification locks, immutable history, and confined evidence reads prevent stale or mixed authority from being published.
+
 ## [0.18.0.6] - 2026-09-17
 
 ### Fixed

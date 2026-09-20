@@ -102,8 +102,8 @@ describe('dynamic-template-v5 prompts', () => {
     expect(prompt).toContain('/run/coverage_brief.json')
     expect(prompt).toContain('/run/qa-plan-coverage-boilerplate.md')
     expect(prompt).toContain('/run/qa_plan_final.md')
-    expect(prompt).toContain('- Clarification covering')
-    expect(prompt).toContain('* <P3> Covering <claim_key>')
+    expect(prompt).toMatch(/descriptively titled behavioral covering/)
+    expect(prompt).toMatch(/claim_key.*trace comment/)
     expect(prompt).toContain('renderTriggerAction')
     expect(prompt).toContain('renderExpected')
     expect(prompt).toContain('When a Clarification covering occupancy table is prepended, copy those action/expected bytes exactly.')
@@ -171,5 +171,40 @@ describe('dynamic-template-v5 prompts', () => {
     expect(refactor).toContain('/run/review_findings.md')
     expect(refactor).toContain('/run/qa_plan_refactored.md')
     expect(refactor).toContain('clear every deterministic validation gap')
+  })
+
+  it('requires executable scenario review even when deterministic gaps are empty', async () => {
+    const { buildDraftPrompt, buildReviewPrompt, buildRefactorPrompt } = await loadSubject()
+    const draft = buildDraftPrompt({
+      snapshot,
+      briefPath: '/run/coverage_brief.json',
+      templatePath: '/run/qa-plan-coverage-boilerplate.md',
+      templateSha256: 'template-sha-123',
+      outputPath: '/run/qa_plan_final.md',
+    })
+    const review = buildReviewPrompt({
+      briefPath: '/run/coverage_brief.json',
+      planPath: '/run/qa_plan_final.md',
+      validationPath: '/run/empty-gap-validation.json',
+      outputPath: '/run/review_findings.md',
+    })
+    const refactor = buildRefactorPrompt({
+      briefPath: '/run/coverage_brief.json',
+      planPath: '/run/qa_plan_final.md',
+      validationPath: '/run/empty-gap-validation.json',
+      reviewPath: '/run/review_findings.md',
+      outputPath: '/run/qa_plan_refactored.md',
+    })
+
+    for (const prompt of [draft, review, refactor]) {
+      expect(prompt).toContain('0/4/8/12/16')
+      expect(prompt).toMatch(/setup.*object.*role.*state/i)
+      expect(prompt).toMatch(/concrete operation/i)
+      expect(prompt).toMatch(/observable outcome/i)
+    }
+    expect(review).toMatch(/every executable scenario/i)
+    expect(review).toMatch(/even when.*deterministic.*gaps.*empty/i)
+    expect(review).toContain('Exercise the source-backed change on the named product surface with the applicable fixture and supported user.')
+    expect(review).toMatch(/BLOCKING_FINDING.*execution gap/i)
   })
 })

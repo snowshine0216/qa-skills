@@ -15,6 +15,7 @@ import { saveState } from '../workflowState/runStateIO.mjs'
 import { reconcileEvidenceStateFromArtifact } from '../risk/evidenceStateArtifactIO.mjs'
 import { rawDiffDirName, reconcileRawDiffIndex, recordRawDiffArtifacts } from '../evidence/rawDiffLedger.mjs'
 import { recordStep } from '../trace/stepTrace.mjs'
+import { validateSpineSourceCandidateArtifacts } from '../spineEvidence/candidateArtifacts.mjs'
 
 export const RAW_DIFF_STEP = 'github_raw_diff_capture'
 
@@ -171,8 +172,9 @@ export async function postValidatePhase1(state) {
   })
   const supportingContext = await validateSupportingContextArtifacts(state.task, runDir)
   const traceabilityFailures = await validateGithubTraceabilityRows(runDir, state.task.feature_id)
+  const spineCandidateFailures = await validateSpineSourceCandidateArtifacts(runDir, requestedSourceFamilies)
 
-  const failures = [...spawnPolicy.failures, ...completeness.failures, ...supportingContext.failures, ...traceabilityFailures]
+  const failures = [...spawnPolicy.failures, ...completeness.failures, ...supportingContext.failures, ...traceabilityFailures, ...spineCandidateFailures]
   if (failures.length > 0) throwWithRemediation(failures, requestedSourceFamilies, spawnHistory)
 
   await reconcileEvidenceStateArtifacts(runDir, state.task.feature_id, requestedSourceFamilies)

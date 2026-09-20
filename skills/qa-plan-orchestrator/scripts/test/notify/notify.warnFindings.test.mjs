@@ -9,8 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderFindings } from '../../lib/changeImpact/renderFindings.mjs'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
-const XMINDMARK_FIXTURE_PLAN = readFileSync(
-  join(TEST_DIR, '..', 'fixtures', 'xmindmark', 'qa_plan_final.md'), 'utf8',
+const PUBLICATION_FIXTURE_PLAN = readFileSync(
+  join(TEST_DIR, '..', 'fixtures', 'publication', 'qa_plan_final.md'), 'utf8',
 )
 
 const postAdaptiveCard = vi.fn(async () => ({ ok: true }))
@@ -54,7 +54,7 @@ function seedRunDir({ planSuffix, generator = 'simplified' } = {}) {
   const runDir = mkdtempSync(join(tmpdir(), 'fqpo-phase7-warn-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
   mkdirSync(join(runDir, 'drafts'), { recursive: true })
-  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), `${XMINDMARK_FIXTURE_PLAN}\n\n${planSuffix}`)
+  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), `${PUBLICATION_FIXTURE_PLAN}\n\n${planSuffix}`)
   writeFileSync(join(runDir, 'context', `request_fulfillment_${FEATURE_ID}.json`), JSON.stringify({ requirements: [] }))
   writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), '# Jira Issue\n\nSummary: test fixture\n')
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ dimensions: [] }))

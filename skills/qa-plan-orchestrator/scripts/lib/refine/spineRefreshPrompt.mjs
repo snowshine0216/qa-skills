@@ -23,12 +23,15 @@ export function buildRefineSpineResolvePrompt({ featureId, runDir, decision, cap
     `  - ${join(runDir, 'coverage_spine.json')} (the prior spine — extend/refresh it against new evidence, do not drop confirmed rows without contradicting evidence)`,
     `  - ${join(runDir, 'context', `jira_issue_${featureId}.md`)}`,
     `  - ${join(runDir, 'context', `confluence_design_${featureId}.md`)}`,
+    `  - ${join(runDir, 'context', 'spine_source_obligations.json')} (accepted source obligation universe)`,
+    `  - ${join(runDir, 'context', 'spine_source_review.json')} (independent source review)`,
     `  - ${join(runDir, 'context')} (scan for newly-arrived files — late Figma captures, operator supplements)`,
     ...capabilityCitationLines({ capabilityMatrixPaths, capabilitySlug }),
     `  - ${join(getSkillRoot(), 'references', 'surface-coordinates.md')} (Surface-coordinate registry — select {token, modes, def} verbatim)`,
     `  - ${join(getSkillRoot(), 'references', 'interrogation-taxonomy.md')} (backstop axes/values)`,
     '',
     `Write the refreshed coverage spine (same schema as coverage_spine.json) to: ${resolutionPath}`,
+    `Write refreshed exact obligation bindings to: ${join(runDir, 'context', 'spine_obligation_bindings.review-attempt.json')}`,
   ].join('\n')
 }
 

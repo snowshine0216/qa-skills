@@ -3,7 +3,9 @@
 // ledger, but they are explanations rather than runnable scenarios.
 import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
 
-const isOutOfScope = (scenario) => /\bout of scope\b/i.test(String(scenario?.category || ''))
+const isDispositionLayer = (scenario) => (
+  /\bout of scope\b|\bassumptions\b/i.test(String(scenario?.category || ''))
+)
 const ROUTE_LINE_RE = /(?:^|\n)\s*[-*]?\s*Route:\s*\S+/i
 
 const hasExecutionShape = (scenario) => (
@@ -14,6 +16,6 @@ const hasExecutionShape = (scenario) => (
 
 export const executionScenariosFromPlan = (planText) => (
   parseQaPlan(String(planText)).scenarios.filter(
-    (scenario) => !isOutOfScope(scenario) && hasExecutionShape(scenario),
+    (scenario) => !isDispositionLayer(scenario) && hasExecutionShape(scenario),
   )
 )

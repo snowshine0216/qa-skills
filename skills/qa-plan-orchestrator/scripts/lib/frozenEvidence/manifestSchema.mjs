@@ -18,6 +18,10 @@ export const FROZEN_EVIDENCE_FAMILIES = Object.freeze([
 const allowedFamilies = new Set(FROZEN_EVIDENCE_FAMILIES)
 const sha256Pattern = /^[0-9a-f]{64}$/
 const commitPattern = /^[0-9a-f]{40}$/
+const reservedControlTargets = new Set([
+  'coverage_spine.json',
+  'spine_mapping.json',
+])
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const nonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0
@@ -43,6 +47,11 @@ function isSafeRelativePath(value) {
   const segments = value.split('/')
   return segments.every((segment) => segment.length > 0 && segment !== '.' && segment !== '..')
     && posix.normalize(value) === value
+}
+
+function isReservedControlTarget(value) {
+  return reservedControlTargets.has(value)
+    || /^context\/(?:spine_[^/]+|plan_spine_coverage)\.json$/.test(value)
 }
 
 function validateRoot(document, manifestPath, failures) {
@@ -72,6 +81,7 @@ function validateFileRow({ family, row, index, targets, failures }) {
   }
   if (!isSafeRelativePath(row.source_path)) failures.push(`${label}.source_path must be a safe relative path`)
   if (!isSafeRelativePath(row.target_path)) failures.push(`${label}.target_path must be a safe relative run path`)
+  if (isReservedControlTarget(row.target_path)) failures.push(`${label}.target_path is reserved for orchestrator control artifacts`)
   if (!Number.isSafeInteger(row.byte_size) || row.byte_size < 0) failures.push(`${label}.byte_size must be a non-negative integer`)
   if (!sha256Pattern.test(row.sha256 || '')) failures.push(`${label}.sha256 must be lowercase SHA-256`)
   if (targets.has(row.target_path)) failures.push(`duplicate target_path ${JSON.stringify(row.target_path)}`)

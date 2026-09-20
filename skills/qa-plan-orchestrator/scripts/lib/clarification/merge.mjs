@@ -75,6 +75,9 @@ function startGroup(proposal, identity, featureId) {
     spine_row_status: proposal.spine_row_status ?? null,
     provisional_executable: Boolean(proposal.provisional_executable),
     declared_affected_property: declaredAffectedProperty(proposal),
+    spine_obligation_id: proposal.spine_obligation_id ?? null,
+    spine_source_refs: (proposal.spine_source_refs ?? []).map((ref) => ({ ...ref })),
+    required_client_journey: proposal.required_client_journey ? { ...proposal.required_client_journey } : null,
   }
 }
 

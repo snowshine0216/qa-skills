@@ -20,6 +20,13 @@ const layers = [
   'Out of Scope / Assumptions', 'Platform', 'Upgrade', 'UI Responsive', 'Pendo',
 ]
 
+const layerScenarioSteps = (layer) => layer === 'Out of Scope / Assumptions'
+  ? ['            - Not an executable scenario: this coverage layer is deferred.']
+  : [
+    '            - Open the saved Library report and select Snapshot delivery.',
+    '                - The subscription editor displays Snapshot as the selected delivery type.',
+  ]
+
 export const validPlan = (templateSha) => [
   'Feature QA Plan (BCIN-8194)',
   `<!-- template_sha256: ${templateSha} -->`,
@@ -30,8 +37,7 @@ export const validPlan = (templateSha) => [
     `- ${layer}`,
     '    - Coverage disposition',
     `        * <P2> ${index === 0 ? 'Snapshot happy path' : `${layer} disposition`}`,
-    '            - Perform the evidence-backed check',
-    '                - The observable result matches the cited contract',
+    ...layerScenarioSteps(layer),
     `            <!-- RISK-001; lens:${lensIds[index % lensIds.length]}; source:jira:AC2 -->`,
   ]),
   '## Coverage Lens Dispositions',

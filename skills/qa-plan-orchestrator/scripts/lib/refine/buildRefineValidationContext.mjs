@@ -11,6 +11,8 @@
 import { readCapabilityMatrixArticle } from '../capability/capabilityArticle.mjs'
 import { readSpineContractInputs } from '../spine/spineResolverInputs.mjs'
 import { finalizeSpineContract } from '../spine/finalizeSpineContract.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
+import { join } from 'node:path'
 
 export async function buildRefineValidationContext({ featureId, runDir, decisionContext, resolved, staleSpine }) {
   const { decision, mapEntry, capabilityMatrixPaths } = decisionContext
@@ -25,7 +27,7 @@ export async function buildRefineValidationContext({ featureId, runDir, decision
     throw new Error(`REFINE_CAPABILITY_ARTICLE_${article.readStatus.toUpperCase()}: ${capabilityMatrixPaths[0]} (${article.diagnostics.map((d) => d.code).join(', ')})`)
   }
 
-  const { sourceInputs, taxonomyAxisValues } = await readSpineContractInputs({
+  const { sourceInputs, taxonomyAxisValues, spineEvidenceInputs } = await readSpineContractInputs({
     featureId,
     runDir,
     decision,
@@ -34,6 +36,7 @@ export async function buildRefineValidationContext({ featureId, runDir, decision
     stanzas: article.stanzas,
     dimensions: resolved.dimensions,
   })
+  const task = await readJson(join(runDir, 'task.json'), {})
 
   const result = finalizeSpineContract({
     candidateSpine: resolved,
@@ -44,6 +47,9 @@ export async function buildRefineValidationContext({ featureId, runDir, decision
     siblingManifest: sourceInputs.sibling,
     taxonomy: { ...sourceInputs.taxonomy, axisValues: taxonomyAxisValues },
     mode: 'refine',
+    obligationLedger: spineEvidenceInputs.obligations.value,
+    obligationBindings: spineEvidenceInputs.bindings.value,
+    strictSpineEvidence: task.spine_coverage_contract_version === 1,
   })
 
   // Gap 4: the refine leg credits by the SAME contextual proof as the fresh leg,

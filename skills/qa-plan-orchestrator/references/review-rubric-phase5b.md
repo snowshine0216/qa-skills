@@ -50,12 +50,12 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 ## Required Checkpoints
 
 - `Checkpoint 1` Requirements Traceability
-- `Checkpoint 2` Black-Box Behavior Validation — do not fail dedicated covering pairs that match `renderExpected`; those pairs are the publication projection, not overlay stubs, and Phase 5b must not rewrite them.
+- `Checkpoint 2` Black-Box Behavior Validation — review every executable scenario, even when deterministic gaps are empty. Require a resolvable setup with the object, role, and starting state, a concrete operation, and an observable outcome. Reject generic actions such as “Exercise the source-backed change on the named product surface with the applicable fixture and supported user.” with a blocking finding. Do not fail dedicated covering pairs that match `renderExpected`; those pairs are the publication projection, not overlay stubs, and Phase 5b must not rewrite their exact action/expected bytes or authoritative coordinates.
 - `Checkpoint 3` Integration Validation
 - `Checkpoint 4` Environment Fidelity
 - `Checkpoint 5` Regression Impact
 - `Checkpoint 6` Non-Functional Quality
-- `Checkpoint 7` Test Data Quality
+- `Checkpoint 7` Test Data Quality — verify every fixture or shared setup reference resolves to a named object role and starting state. Treat proposed fixtures as uncreated specifications unless inventory evidence proves they exist. Return the draft when “applicable”, “supported”, or similar placeholders hide a required input branch.
 - `Checkpoint 8` Exploratory Testing
 - `Checkpoint 9` Auditability
 - `Checkpoint 10` AI Hallucination Check

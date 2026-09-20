@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { markerSequence } from '../cliMatrix.markerTrace.mjs'
+import { seedStrictSourceEvidence } from './collapseGateStrictFixture.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
@@ -58,10 +59,12 @@ const PARITY_SPINE = {
 }
 
 function seedTask(runDir, featureId) {
-  mkdirSync(join(runDir, 'context'), { recursive: true })
+  const context = join(runDir, 'context')
+  mkdirSync(context, { recursive: true })
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId, current_phase: 'phase_2_artifact_index' }))
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({}))
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ ...PARITY_SPINE, feature_key: featureId }))
+  seedStrictSourceEvidence(runDir, featureId)
 }
 
 function runPhase25(featureId, runDir, parityMapDir, collapseMapDir, extraEnv = {}) {

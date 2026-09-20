@@ -38,7 +38,7 @@ function unique(values) {
 
 export function validatePhase4aFragment(fragment, options = {}) {
   const structural = validatePhase4aSubcategoryDraft(fragment)
-  const executable = validateExecutableSteps(fragment, options)
+  const executable = validateExecutableSteps(fragment, { ...options, scenarioActionQuality: false })
   const usage = validateNoDraftUsageSection(fragment)
   const failures = unique([
     ...structural.failures,

@@ -17,7 +17,7 @@
 // emitObjectsManifest takes its documented no-agent early-return path,
 // keeping the whole test deterministic and offline.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -37,18 +37,9 @@ import { CLOSURE_FILENAME } from '../../lib/clarification/closure.mjs'
 const FEATURE_ID = 'BCIN-9001'
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(TEST_DIR, '..', '..', '..')
-const PLAN_BODY = [
-  '# LLM-generated title (must be stripped)',
-  '',
-  'Feature QA Plan',
-  '- EndToEnd',
-  '    * <P1> scenario one',
-  '',
-  '## Pre-Requisites',
-  '',
-  'No additional fixtures required.',
-  '',
-].join('\n')
+const PLAN_BODY = readFileSync(
+  join(TEST_DIR, '..', 'fixtures', 'publication', 'qa_plan_final.md'), 'utf8',
+)
 
 function makeRunDir() {
   const runDir = mkdtempSync(join(tmpdir(), 'phase7-plan-promotion-'))
@@ -127,7 +118,11 @@ describe('promoteAndWriteFinalPlan', () => {
       '## Coverage Draft',
       '',
       '- EndToEnd',
-      '    * <P1> scenario one',
+      '    - Saved report access',
+      '        * <P1> Open the saved report from Library',
+      '            - Applies to: Library-Report/consumption',
+      '            - Open the saved report from the Library content list.',
+      '                - The report canvas appears with its saved title and initial data.',
       '',
     ].join('\n')
     writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), v5Body)
@@ -192,6 +187,45 @@ describe('promoteAndWriteFinalPlan', () => {
 
     expect(result.sourcePath).toBe(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'))
     expect(readFileSync(result.finalPath, 'utf8')).toContain('Feature QA Plan')
+  })
+
+  it('refuses a generic action before classification archive or final sidecar writes', async () => {
+    runDir = makeRunDir()
+    const genericPlan = [
+      'Feature QA Plan',
+      '- Core Functional Flows',
+      '    - Save filter',
+      '        * <P0> Save a selected qualification',
+      '            - Exercise the source-backed change on the named product surface with the applicable fixture and supported user.',
+      '                - The saved filter contains the selected qualification.',
+      '',
+      '## Pre-Requisites',
+      '',
+      'No additional fixtures required.',
+      '',
+    ].join('\n')
+    const sentinels = {
+      final: '# existing final sentinel\n',
+      automation: '{"sentinel":"automation"}\n',
+      closure: '{"sentinel":"closure"}\n',
+    }
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), genericPlan)
+    writeFileSync(join(runDir, 'qa_plan_final.md'), sentinels.final)
+    writeFileSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME), sentinels.automation)
+    writeFileSync(join(runDir, CLOSURE_FILENAME), sentinels.closure)
+
+    await expect(promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      state: baseState({ generator: 'simplified' }),
+      pendingReview: null,
+    })).rejects.toThrow(/PLAN_ACTION_QUALITY[\s\S]*GENERIC_ACTION/)
+
+    expect(readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')).toBe(sentinels.final)
+    expect(readFileSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME), 'utf8')).toBe(sentinels.automation)
+    expect(readFileSync(join(runDir, CLOSURE_FILENAME), 'utf8')).toBe(sentinels.closure)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expect(readdirSync(runDir).some((name) => /^qa_plan_final_.*\.md$/.test(name))).toBe(false)
   })
 })
 
@@ -296,8 +330,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     '        - <P0> Toggle hierarchical sort and apply',
     '            - Applies to: Library-Report/authoring; Library-Dashboard/consumption',
     `            - Risk refs: ${riskId}`,
-    '            - From Common Setup CS-su-p2-3',
-    '            - Toggle the hierarchical checkbox and apply',
+    '            - From Common Setup CS-su-p2-3, toggle the hierarchical checkbox and apply.',
     '                - Grid rows re-sort by the saved definition',
     '',
     '## Pre-Requisites',
@@ -336,6 +369,35 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     state: baseState(),
     pendingReview: null,
     classifyFn: classifyFormB,
+  })
+
+  it('proves action quality runs before classifier dispatch with a comprehensive positive control', async () => {
+    const genericRiskPlan = RISK_PLAN_BODY.replace(
+      '            - From Common Setup CS-su-p2-3, toggle the hierarchical checkbox and apply.',
+      '            - Exercise the source-backed change on the named product surface with the applicable fixture and supported user.',
+    )
+    makeRiskRunDir({ planBody: genericRiskPlan })
+    let classifyCalls = 0
+    const countingClassifier = async (args) => {
+      classifyCalls += 1
+      return classifyFormB(args)
+    }
+    const promoteWithCounter = () => promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      state: baseState(),
+      pendingReview: null,
+      classifyFn: countingClassifier,
+    })
+
+    await expect(promoteWithCounter()).rejects.toThrow(/PLAN_ACTION_QUALITY[\s\S]*GENERIC_ACTION/)
+    expect(classifyCalls).toBe(0)
+    expectNoPromotionArtifacts(runDir)
+
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), RISK_PLAN_BODY)
+    await expect(promoteWithCounter()).resolves.toBeTruthy()
+    expect(classifyCalls).toBeGreaterThan(0)
+    expectMatchingAutomationSidecar(runDir, FEATURE_ID)
   })
 
   it('legacy-inert: a run without risk machinery promotes as before and writes NO sidecar', async () => {
@@ -408,8 +470,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     '        - <P0> Toggle hierarchical sort and apply',
     '            - Applies to: Library-Report/authoring; Library-Dashboard/consumption',
     `            - Risk refs: ${riskId}`,
-    '            - From Common Setup CS-su-p2-3',
-    '            - Toggle the hierarchical checkbox and apply',
+    '            - From Common Setup CS-su-p2-3, toggle the hierarchical checkbox and apply.',
     '                - Grid rows re-sort by the saved definition',
     '',
     '## Pre-Requisites',
@@ -721,7 +782,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
         '',
       ].join('\n'),
     })
-    await expect(promote()).rejects.toThrow(/zero checks/)
+    await expect(promote()).rejects.toThrow(/PLAN_ACTION_QUALITY[\s\S]*MISSING_ACTION_ORACLE/)
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
   })
 
@@ -771,7 +832,7 @@ describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
       featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
     })
     const sidecar = expectMatchingAutomationSidecar(runDir, FEATURE_ID)
-    expect(sidecar.requirements).toEqual([])
+    expect(sidecar.requirements).toHaveLength(1)
   })
 
   it('still writes the automation sidecar for a simplified generator and still skips the execution contract', async () => {
@@ -792,7 +853,7 @@ describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
     writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PURPOSE_ONLY_BODY)
     await expect(promoteAndWriteFinalPlan({
       featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
-    })).rejects.toThrow(/automation requirements invalid/)
+    })).rejects.toThrow(/PLAN_ACTION_QUALITY[\s\S]*MISSING_ACTION_ORACLE/)
     expectNoPromotionArtifacts(runDir)
   })
 
@@ -804,7 +865,6 @@ describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
       '    - Hierarchical sorting',
       '        - <P0> Toggle hierarchical sort and apply',
       '            - Applies to: Library-Report/authoring; Library-Dashboard/consumption',
-      '            - From Common Setup CS-su-p2-3',
       '            - Toggle the hierarchical checkbox and apply',
       '                - Grid rows re-sort by the saved definition',
       '',
@@ -861,8 +921,9 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
     '- Cross-client execution',
     '    - Accountable gated routes',
     `        - <P1> ${scenarioTitles[0]}`,
-    '            - Route: api',
     `            - Risk refs: ${risks[0].id}`,
+    '            - Route: api',
+    '                - The API route is selected for this campaign.',
     '            - POST an invalid snapshot subscription definition',
     '                - The API returns the documented validation error',
     `        - <P1> ${scenarioTitles[1]}`,
@@ -881,8 +942,9 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
     '            - Edit the snapshot delivery settings in the native editor',
     '                - The saved definition retains the selected snapshot settings',
     `        - <P1> ${scenarioTitles[4]}`,
-    '            - Route: manual',
     `            - Risk refs: ${risks[4].id}`,
+    '            - Route: manual',
+    '                - The manual route is selected for this campaign.',
     '            - Inspect the exported subscription package',
     '                - The package contains the documented snapshot metadata',
     '',
@@ -1115,7 +1177,7 @@ const FORM_A_PLAN_BODY = [
   '',
   'Feature QA Plan',
   '- EndToEnd',
-  '    * <P1> scenario one',
+  '    - scenario one',
   '',
   '## Pre-Requisites',
   '',

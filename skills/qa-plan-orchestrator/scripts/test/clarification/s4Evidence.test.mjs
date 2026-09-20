@@ -25,6 +25,7 @@ function coveringPlan() {
     '        * <P1> Clock label appears',
     '            - Applies to: Overlay-Canvas/compose',
     '            - Widget is open',
+    '                - The widget canvas and its controls are visible.',
     '            - Open the widget',
     `                - ${CORE_EXPECTED}`,
     '',

@@ -35,7 +35,7 @@ function includeCheckIds(runDir, featureId, task) {
   }
 }
 
-function closureClaims(claims, coverings) {
+export function closureClaims(claims, coverings) {
   const byKey = new Map(coverings.map((row) => [row.claim_key, row]))
   return claims.map((claim) => {
     const covering = byKey.get(claim.claim_key)

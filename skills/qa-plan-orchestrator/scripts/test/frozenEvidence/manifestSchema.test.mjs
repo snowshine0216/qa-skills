@@ -53,6 +53,29 @@ describe('validateFrozenManifest', () => {
     expect(result.failures.join('\n')).toMatch(/missing family.*deep_research/i)
   })
 
+  it.each([
+    'context/spine_source_candidates_jira.json',
+    'context/spine_source_manifest.json',
+    'context/spine_source_obligations.json',
+    'context/spine_source_review.json',
+    'context/spine_obligation_bindings.json',
+    'context/spine_obligation_review.json',
+    'context/spine_decision_snapshot.json',
+    'context/spine_coverage_receipt.json',
+    'context/plan_spine_coverage.json',
+    'coverage_spine.json',
+  ])('rejects frozen source authority over reserved control target %s', (targetPath) => {
+    const document = validDocument()
+    document.families.jira.files[0].target_path = targetPath
+
+    const result = validateFrozenManifest(document, { manifestPath: MANIFEST_PATH })
+
+    expect(result.ok).toBe(false)
+    expect(result.failures).toContain(
+      'families.jira.files[0].target_path is reserved for orchestrator control artifacts',
+    )
+  })
+
   it('returns an independent deeply immutable manifest and failures projection', () => {
     const document = validDocument()
     const valid = validateFrozenManifest(document, { manifestPath: MANIFEST_PATH })

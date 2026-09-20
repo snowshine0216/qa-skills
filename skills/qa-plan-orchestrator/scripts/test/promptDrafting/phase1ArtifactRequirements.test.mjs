@@ -11,6 +11,17 @@ describe('phase1ArtifactRequirements.mjs (batch-5 leaf)', () => {
   })
 })
 
+describe('phase1ArtifactRequirements.mjs — spine source candidates', () => {
+  it('requires every evidence family to emit a source-accounting candidate', () => {
+    const github = buildPhase1ArtifactRequirements('github', 'BCIN-1', '/run', false)
+    const confluence = buildPhase1ArtifactRequirements('confluence', 'BCIN-1', '/run', false)
+    expect(github).toContain('/run/context/spine_source_candidates_github.json')
+    expect(github).toMatch(/raw diff (?:index|parts)/i)
+    expect(confluence).toContain('/run/context/spine_source_candidates_confluence.json')
+    expect(confluence).toMatch(/linked implementation-design pages/i)
+  })
+})
+
 describe('phase1ArtifactRequirements.mjs — provided local Figma frames', () => {
   const text = buildPhase1ArtifactRequirements('figma', 'BCIN-8194', '/run', false, false, {
     providedFigmaFramesManifest: 'context/figma_frames_manifest_BCIN-8194.json',

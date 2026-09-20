@@ -12,8 +12,9 @@ import {
 
 const VALID_DRAFT = `
 - Topic
+    - Main behavior
         - <P1> Do the thing
-            - Perform the relevant interaction.
+            - Open the named report and choose the documented menu command.
                 - The expected result renders correctly.
 `
 
@@ -31,7 +32,8 @@ describe('validateExecutableSteps', () => {
   it('does not reject ordinary prose that merely mentions an expected result', () => {
     const result = validateExecutableSteps([
       '- Delivery',
-      '    * <P1> preserve the contract',
+      '    - Contract behavior',
+      '        * <P1> preserve the contract',
       '            - Read the documented expected-result note.',
       '                - The rendered value matches the note labelled Expected: in the source.',
     ].join('\n'))
@@ -46,8 +48,9 @@ describe('validateExecutableSteps', () => {
   it('does not flag an allow-listed product name at action-step depth', () => {
     const draft = `
 - Topic
-        - Sign in to Library Mobile on iPhone as the owner.
-            - Perform the relevant interaction.
+    - Mobile behavior
+        - <P1> Sign in to Library Mobile on iPhone as the owner.
+            - Open Library Mobile and sign in as the owner.
                 - The expected result renders correctly.
 `
     const camelFailures = validateExecutableSteps(draft).failures.filter((f) => f.includes('Implementation-heavy wording'))

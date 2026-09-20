@@ -36,6 +36,30 @@ const DECISION_CONTEXT = {
   mapEntry: null, capabilitySlug: null, capabilityMatrixPaths: [],
 }
 
+function seedAuthorityTransaction(runDir, currentSpine = '{ malformed promoted spine') {
+  const transactionDir = join(runDir, '.staging', 'refine-authority-transaction')
+  mkdirSync(transactionDir, { recursive: true })
+  const prior = {
+    spine: '{"marker":"prior-spine"}\n',
+    bindings: '{"marker":"prior-bindings"}\n',
+    receipt: '{"status":"accepted","marker":"prior-receipt"}\n',
+  }
+  writeFileSync(join(transactionDir, 'prior_coverage_spine.json'), prior.spine)
+  writeFileSync(join(transactionDir, 'prior_spine_obligation_bindings.json'), prior.bindings)
+  writeFileSync(join(transactionDir, 'prior_spine_coverage_receipt.json'), prior.receipt)
+  writeFileSync(join(transactionDir, 'active.json'), '{}\n')
+  writeFileSync(join(runDir, 'coverage_spine.json'), currentSpine)
+  writeFileSync(join(runDir, 'context', 'spine_obligation_bindings.json'), '{"marker":"promoted-bindings"}\n')
+  writeFileSync(join(runDir, 'context', 'spine_coverage_receipt.json'), '{"status":"accepted","marker":"promoted-receipt"}\n')
+  return prior
+}
+
+function expectAuthorityRestored(runDir, prior) {
+  expect(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8')).toBe(prior.spine)
+  expect(readFileSync(join(runDir, 'context', 'spine_obligation_bindings.json'), 'utf8')).toBe(prior.bindings)
+  expect(readFileSync(join(runDir, 'context', 'spine_coverage_receipt.json'), 'utf8')).toBe(prior.receipt)
+}
+
 describe('assembleRefinedPlan', () => {
   let runDir, savedEnv
   afterEach(() => {
@@ -68,6 +92,7 @@ describe('assembleRefinedPlan', () => {
     writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
       dispositions: [{ scenario_title: '<P1> Existing scenario A', disposition: 'delete', reason: 'x' }],
     }, null, 2))
+    const prior = seedAuthorityTransaction(runDir)
 
     const finalPath = join(runDir, 'qa_plan_final.md')
 
@@ -75,6 +100,7 @@ describe('assembleRefinedPlan', () => {
       featureId: FEATURE_ID, runDir, finalPath, baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
       clarificationProposals: [],
     })).rejects.toThrow(/REFINE_DISPOSITIONS_INVALID/)
+    expectAuthorityRestored(runDir, prior)
   })
 
   it('a resolved no-change disposition set applies cleanly and returns {plan, auditSidecar, dispositionsPath}', async () => {
@@ -242,6 +268,7 @@ describe('assembleRefinedPlan', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-gate-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(overlaySpine(['compose', 'consume'])))
+    const prior = seedAuthorityTransaction(runDir, JSON.stringify(overlaySpine(['compose', 'consume'])))
     writeFileSync(join(runDir, 'refine_spine_resolution.json'), '{}\n')
     const dispositionsPath = join(runDir, 'refine_dispositions.json')
     await expect(assembleRefinedPlan({
@@ -253,5 +280,6 @@ describe('assembleRefinedPlan', () => {
       clarificationProposals: [proposal({ proposed_closing_values: [] })],
     })).rejects.toMatchObject({ code: 9 })
     expect(existsSync(dispositionsPath)).toBe(false)
+    expectAuthorityRestored(runDir, prior)
   })
 })

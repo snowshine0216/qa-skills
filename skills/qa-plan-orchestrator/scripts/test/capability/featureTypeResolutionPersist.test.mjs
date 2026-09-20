@@ -23,7 +23,7 @@ import { isFeatureTypeResolutionPersistable, persistFeatureTypeResolution } from
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(TEST_DIR, '..', '..', '..')
-const XMINDMARK_FIXTURE_PLAN = readFileSync(join(TEST_DIR, '..', 'fixtures', 'xmindmark', 'qa_plan_final.md'), 'utf8')
+const PUBLICATION_FIXTURE_PLAN = readFileSync(join(TEST_DIR, '..', 'fixtures', 'publication', 'qa_plan_final.md'), 'utf8')
 
 // Task 4.6 Step 5 — runPhase7 gate: only a T0-decided or a T3-answered
 // (type_unconfirmed:false) resolution accretes into the parity map. ADR 0025
@@ -185,7 +185,7 @@ describe('runPhase7 wiring (subprocess, real CLI entrypoint)', () => {
     mkdirSync(join(runDir, 'context'), { recursive: true })
     mkdirSync(join(runDir, 'drafts'), { recursive: true })
 
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), XMINDMARK_FIXTURE_PLAN)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PUBLICATION_FIXTURE_PLAN)
     writeFileSync(join(runDir, 'context', `request_fulfillment_${featureId}.json`), JSON.stringify({ requirements: [] }))
     writeFileSync(join(runDir, 'context', `jira_issue_${featureId}.md`), '# Jira Issue\n\nSummary: test fixture\n')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ dimensions: [] }))

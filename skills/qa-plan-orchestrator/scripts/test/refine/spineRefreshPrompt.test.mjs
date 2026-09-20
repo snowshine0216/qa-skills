@@ -55,4 +55,10 @@ describe('buildRefineSpineResolvePrompt', () => {
     expect(prompt).toContain(join(getSkillRoot(), 'references', 'surface-coordinates.md'))
     expect(prompt).toContain(join(getSkillRoot(), 'references', 'interrogation-taxonomy.md'))
   })
+
+  it('writes refreshed bindings to the review attempt path', () => {
+    const prompt = buildRefineSpineResolvePrompt(BASE_ARGS)
+    expect(prompt).toContain('spine_obligation_bindings.review-attempt.json')
+    expect(prompt).not.toMatch(/Write refreshed exact obligation bindings to: .*spine_obligation_bindings\.json$/m)
+  })
 })

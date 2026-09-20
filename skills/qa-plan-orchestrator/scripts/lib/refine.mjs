@@ -126,10 +126,10 @@ export async function runRefine(featureId, runDir) {
     featureId, runDir, finalPath, baseline, decisionContext,
   })
   if (!assembled) return
-  const { plan, auditSidecar, dispositionsPath } = assembled
+  const { plan, auditSidecar, dispositionsPath, spineTransaction } = assembled
   // Commit phase (spec §5 steps 5-6): from here on we write.
   await commitRefinedRound({
-    runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state,
+    runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state, spineTransaction,
     captureArrived, pendingReview, lifecycleHashes, manifestPath,
     buildRefineEvidenceManifest, writeXmindmarkCompanion,
     prepareExecutionContractFn: prepareExecutionContract,

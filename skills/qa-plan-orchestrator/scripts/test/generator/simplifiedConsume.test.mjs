@@ -11,7 +11,12 @@ import { riskVectorSemanticId } from '../../lib/risk/semanticId.mjs'
 import { validPlan } from '../../../benchmarks/dynamic-template-v5/test/fixtures.mjs'
 
 const FEATURE_ID = 'BCIN-9001'
-const V5_ALIASED_DRAFT = validPlan('v5-aliased-test-sha').replaceAll('BCIN-8194', FEATURE_ID)
+const V5_ALIASED_DRAFT = validPlan('v5-aliased-test-sha')
+  .replaceAll('BCIN-8194', FEATURE_ID)
+  .replaceAll(
+    'Perform the evidence-backed check',
+    'Open the named report and complete the documented workflow',
+  )
 
 const RISK = {
   kind: 'state-transition',
@@ -33,8 +38,7 @@ const RISK_PLAN_BODY = [
   '        - <P0> Toggle hierarchical sort and apply',
   '            - Applies to: Library-Report/authoring; Library-Dashboard/consumption',
   `            - Risk refs: ${riskId}`,
-  '            - From Common Setup CS-su-p2-3',
-  '            - Toggle the hierarchical checkbox and apply',
+  '            - From Common Setup CS-su-p2-3, toggle the hierarchical checkbox and apply.',
   '                - Grid rows re-sort by the saved definition',
   '',
   '## Pre-Requisites',

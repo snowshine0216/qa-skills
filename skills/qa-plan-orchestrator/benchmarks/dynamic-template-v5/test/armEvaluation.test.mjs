@@ -38,7 +38,7 @@ describe('evaluateOutput draft extra validators', () => {
     const runDir = await mkdtemp(join(tmpdir(), 'qpo-v5-eval-e2e-'))
     await seed(runDir)
     const plan = validPlan(SHA).replace(
-      '            - Perform the evidence-backed check',
+      '            - Open the saved Library report and select Snapshot delivery.',
       '            - Perform the EndToEnd evidence-backed check',
     )
     const evaluation = await evaluateOutput(runDir, 'draft', plan, RUN, FAMILIES)

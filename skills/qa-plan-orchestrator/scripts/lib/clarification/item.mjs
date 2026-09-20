@@ -42,6 +42,9 @@ function buildAskedItem(group, classification) {
     ),
     coverage_coordinates: (group.coverage_coordinates || []).map((entry) => ({ ...entry })),
     evidence_refs: classification.evidenceRefs.map((ref) => ({ ...ref })),
+    spine_obligation_id: group.spine_obligation_id ?? null,
+    spine_source_refs: (group.spine_source_refs ?? []).map((ref) => ({ ...ref })),
+    required_client_journey: group.required_client_journey ? { ...group.required_client_journey } : null,
     contradiction_pairs: classification.kind === 'contradictory_evidence'
       ? classification.contradictionPairs
       : [],

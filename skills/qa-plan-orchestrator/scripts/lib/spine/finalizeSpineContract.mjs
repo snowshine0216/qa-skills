@@ -32,6 +32,7 @@ import { deriveSourceAccounting } from './spineSourceAccounting.mjs'
 import { carryForwardOrchestratorOwnedFields } from './spineCoveragePreservation.mjs'
 import { stampPendingReviewIfPresent } from './spinePendingReviewStamp.mjs'
 import { validateSpineShape } from './spineShapeValidator.mjs'
+import { applySpineObligationResult } from '../spineEvidence/applySpineObligationResult.mjs'
 
 // Pure: the decision fields that travel on the spine (mirrors runPhase2_5.mjs's
 // pre-extraction `spineDecisionFields`, which stamped these unconditionally —
@@ -168,6 +169,8 @@ const emptyResult = (errors) => ({
 export function finalizeSpineContract({
   candidateSpine, priorSpine, operatorOverrides, decisionContext,
   capabilityArticle = {}, siblingManifest = {}, taxonomy = {}, mode, siblingFeedbackAttempted = false, siblingPlansOff = true,
+  obligationLedger = null, obligationBindings = null, strictSpineEvidence = false,
+  allowPendingClarification = false,
 }) {
   // Guard first: a null/non-object candidate can't be merged/sanitized (every
   // pipeline step below assumes an object) — mirror validateSpineShape's own
@@ -189,5 +192,6 @@ export function finalizeSpineContract({
   const withAccounting = attachAccounting({ spine: reconciled, mode, sourceAccounting })
   const finalSpine = stampPendingReviewIfPresent({ spine: withAccounting, decisionContext, consumed: capability.consumed })
 
-  return buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sibling, siblingManifest, capability, decisionContext, sourceAccounting, siblingFeedbackAttempted, siblingPlansOff })
+  const base = buildFinalResult({ finalSpine, decision, capabilityEntry, taxonomy, sibling, siblingManifest, capability, decisionContext, sourceAccounting, siblingFeedbackAttempted, siblingPlansOff })
+  return applySpineObligationResult({ base, spine: finalSpine, obligationLedger, obligationBindings, strict: strictSpineEvidence, allowPendingClarification })
 }

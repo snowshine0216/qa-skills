@@ -3,8 +3,12 @@ import { join } from 'node:path'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { overlayAcceptedApplicability } from './overlay.mjs'
 import { decisionsPath } from './roundPaths.mjs'
+import { spineCoverageAttemptPath } from '../spineEvidence/spineCoverageAttempt.mjs'
 
 export function coverageSpinePath(runDir) {
+  const receipt = loadJsonIfPresent(join(runDir, 'context', 'spine_coverage_receipt.json'), null)
+  const attempt = spineCoverageAttemptPath(runDir)
+  if (receipt?.status === 'pending_clarification' && existsSync(attempt)) return attempt
   return join(runDir, 'coverage_spine.json')
 }
 

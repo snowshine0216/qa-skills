@@ -85,6 +85,17 @@ describe('scoreFindings', () => {
     })
   })
 
+  it('allows one concrete scenario to cover multiple minted atoms', () => {
+    const scored = scoreFindings(reducedAtoms(), coveringLeaves)
+    const coordinate = bySubject(scored, 'named-coordinate-drop', 'Library-Report/authoring')
+    const fallback = bySubject(scored, 'unexercised-fallback', 'pause mode still returns before that branch')
+
+    expect(coordinate.status).toBe('covered')
+    expect(fallback.status).toBe('covered')
+    expect(coordinate.covers).toContain(PAUSE)
+    expect(fallback.covers).toBe(PAUSE)
+  })
+
   it('does not oos kinds other than named-coordinate-drop', () => {
     const scored = scoreFindings([
       { change_id: 'PR-9', kind: 'unexercised-fallback', subject: 'iServer', mint: 'changed_condition', state: 'merged' },

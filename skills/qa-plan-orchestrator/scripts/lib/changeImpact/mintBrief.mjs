@@ -13,7 +13,7 @@ export function renderMintBrief(atoms) {
   return [
     '# Change-impact mint brief',
     '',
-    'Write covering `* <P#>` scenarios for each minted atom. Named-coordinate-drop may use a justified Out of Scope leaf that names that coordinate with `not-this-feature`, `unsupported-execution-unit`, or `operator-override`.',
+    'Bind each atom to existing concrete behavior first. Multiple atoms may share one scenario when the evidence supports the same trigger and observable outcome. Add a standalone scenario only for a distinct trigger or oracle. Named-coordinate-drop may use a justified Out of Scope leaf that names that coordinate with `not-this-feature`, `unsupported-execution-unit`, or `operator-override`.',
     '',
     '| change_id | kind | subject | mint |',
     '| --- | --- | --- | --- |',

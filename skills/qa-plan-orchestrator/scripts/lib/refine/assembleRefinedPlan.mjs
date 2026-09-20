@@ -31,6 +31,7 @@ import { applyRefine } from './applyRefine.mjs'
 import { deriveAutomationSuggestionsForRun } from './deriveAutomationSuggestions.mjs'
 import { deriveChangeImpactForRun } from './deriveChangeImpact.mjs'
 import { lintRefinedPlan } from './lintRefinedPlan.mjs'
+import { rollbackRefineAuthorityTransaction } from './refineAuthorityTransaction.mjs'
 
 // I/O (no try/catch around runSingleAgent — see SIGNAL PROTOCOL above): load
 // this round's cached dispositions, or dispatch qa-refine-diff and re-read
@@ -103,36 +104,29 @@ export async function assembleRefinedPlan({
   // Task 5.5b (spec §5 step 2): rerun the spine resolver on new evidence only, before
   // the diff-agent leg — a spine failure never blocks --refine, it only keeps the
   // stale-spine warning visible.
-  const spineResolution = await resolveRefineSpine(featureId, runDir, decisionContext)
-  if (!spineResolution.refreshed) {
-    console.log(buildRefineSpineStaleMessage(spineResolution.status, spineResolution.spineMalformed))
+  const spineResolution = await resolveRefineSpine(featureId, runDir, decisionContext, undefined, undefined, { trackTransaction: true })
+  try {
+    if (!spineResolution.refreshed) {
+      console.log(buildRefineSpineStaleMessage(spineResolution.status, spineResolution.spineMalformed))
+    }
+    await runRefineClarificationGate({ featureId, runDir, clarificationProposals })
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const dispositions = await obtainRefineDispositions({ featureId, finalPath, runDir, dispositionsPath, spineStatus: spineResolution.status })
+    const shapeCheck = validateRefineDispositionsShape(dispositions)
+    if (!shapeCheck.ok) {
+      throw new Error(`REFINE_DISPOSITIONS_INVALID: ${shapeCheck.errors.join('; ')}\nExpected at ${dispositionsPath}; feature ${featureId}; re-run with --resume after the diff agent produces a corrected file.`)
+    }
+    const { plan: applied, auditSidecar } = applyRefine({ baseline, dispositions })
+    validateAppliedPlan({ applied, baseline, auditSidecar, finalPath })
+    const withCif = await deriveChangeImpactForRun({ plan: applied, runDir, featureId })
+    const plan = await deriveAutomationSuggestionsForRun({ plan: withCif, runDir, featureId })
+    const dupCandidates = findDuplicateCandidates(parseDraftScenarioEntries(applied))
+    if (dupCandidates.length > 0) {
+      console.log(`REFINE_DUPLICATE_CANDIDATES: ${dupCandidates.map((p) => `"${p.a}" ~ "${p.b}" (${p.ratio.toFixed(2)})`).join('; ')} — hints only, review before the next refine`)
+    }
+    return { plan, auditSidecar, dispositionsPath, spineTransaction: spineResolution.spineTransaction ?? null }
+  } catch (error) {
+    await rollbackRefineAuthorityTransaction(runDir)
+    throw error
   }
-
-  await runRefineClarificationGate({ featureId, runDir, clarificationProposals })
-
-  const dispositionsPath = join(runDir, 'refine_dispositions.json')
-  const dispositions = await obtainRefineDispositions({ featureId, finalPath, runDir, dispositionsPath, spineStatus: spineResolution.status })
-
-  const shapeCheck = validateRefineDispositionsShape(dispositions)
-  if (!shapeCheck.ok) {
-    throw new Error(`REFINE_DISPOSITIONS_INVALID: ${shapeCheck.errors.join('; ')}\nExpected at ${dispositionsPath}; feature ${featureId}; re-run with --resume after the diff agent produces a corrected file.`)
-  }
-
-  // applyRefine throws REFINE_APPLY_{NO_MATCH,AMBIGUOUS_TITLE,UNKNOWN_DISPOSITION}
-  // (binding handoff item 2) — propagates unchanged, baseline untouched.
-  const { plan: applied, auditSidecar } = applyRefine({ baseline, dispositions })
-  // Preserve/lint the applied Coverage Draft *before* derived CIF/Automation
-  // headings. parseDraftScenarioEntries folds later ## lines into the last
-  // scenario block, which would false-fail merge-into as a silent regression.
-  validateAppliedPlan({ applied, baseline, auditSidecar, finalPath })
-  const withCif = await deriveChangeImpactForRun({ plan: applied, runDir, featureId })
-  const plan = await deriveAutomationSuggestionsForRun({ plan: withCif, runDir, featureId })
-  // Duplicate gate (spec §5 step 4): hints only — reported, never blocking, since
-  // --refine has no reviewer round.
-  const dupCandidates = findDuplicateCandidates(parseDraftScenarioEntries(applied))
-  if (dupCandidates.length > 0) {
-    console.log(`REFINE_DUPLICATE_CANDIDATES: ${dupCandidates.map((p) => `"${p.a}" ~ "${p.b}" (${p.ratio.toFixed(2)})`).join('; ')} — hints only, review before the next refine`)
-  }
-
-  return { plan, auditSidecar, dispositionsPath }
 }

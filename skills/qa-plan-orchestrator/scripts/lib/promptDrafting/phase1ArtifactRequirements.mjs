@@ -111,13 +111,32 @@ function buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisio
    — After writing, verify the file exists before returning.`
 }
 
+function spineSourceCandidateRequirement(sourceFamily, runDir) {
+  const path = `${runDir}/context/spine_source_candidates_${sourceFamily}.json`
+  const familyDetail = sourceFamily === 'github'
+    ? 'Inspect the raw diff index and every selected raw diff part; enumerate each evidenced fixture/input variant, branch, validation boundary, outcome, and interaction.'
+    : sourceFamily === 'confluence'
+      ? 'Account for the seed page and linked implementation-design pages whenever material: each is captured, excluded with authority, or unavailable.'
+      : 'Account for every captured source in this family, even when it contributes no new semantic obligation.'
+  return `
+
+Spine source accounting (required):
+   — Write ${path} using the qpo spine-source candidate contract.
+   — ${familyDetail}
+   — Every obligation needs exact source identity, file hash, locator, quoted span, stable variant key, and required-client-journey status. A prose summary cannot substitute for these rows.`
+}
+
+function withSpineCandidate(sourceFamily, runDir, requirements) {
+  return `${requirements}${spineSourceCandidateRequirement(sourceFamily, runDir)}`
+}
+
 // Pure: dispatches to the per-source-family artifact requirements text used in the
 // phase-1 subagent prompt. Batch-5 split of the original single 125-line function.
 export function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional = false, { linkedKeys = [], backtestExclusions = null, providedFigmaFramesManifest = null } = {}) {
   const normalized = String(sourceFamily || '').trim().toLowerCase()
-  if (normalized === 'jira') return buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts, backtestExclusions)
-  if (normalized === 'confluence') return buildConfluencePhase1ArtifactRequirements(featureId, runDir)
-  if (normalized === 'github') return buildGithubPhase1ArtifactRequirements(featureId, runDir, linkedKeys, backtestExclusions)
-  if (normalized === 'figma') return buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional, providedFigmaFramesManifest)
+  if (normalized === 'jira') return withSpineCandidate(normalized, runDir, buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts, backtestExclusions))
+  if (normalized === 'confluence') return withSpineCandidate(normalized, runDir, buildConfluencePhase1ArtifactRequirements(featureId, runDir))
+  if (normalized === 'github') return withSpineCandidate(normalized, runDir, buildGithubPhase1ArtifactRequirements(featureId, runDir, linkedKeys, backtestExclusions))
+  if (normalized === 'figma') return withSpineCandidate(normalized, runDir, buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional, providedFigmaFramesManifest))
   return 'Save required artifacts under context/ per the context-coverage-contract.'
 }

@@ -33,8 +33,12 @@ const validPlan = (templateSha) => [
     `- ${layer}`,
     '    - Coverage disposition',
     `        * <P2> ${index === 0 ? 'Snapshot happy path' : `${layer} disposition`}`,
-    '            - Perform the evidence-backed check',
-    '                - The observable result matches the cited contract',
+    ...(layer === 'Out of Scope / Assumptions'
+      ? ['            - Not an executable scenario: this coverage layer is deferred.']
+      : [
+        '            - Open the saved Library report and select Snapshot delivery.',
+        '                - The subscription editor displays Snapshot as the selected delivery type.',
+      ]),
     `            <!-- RISK-001; lens:${lensIds[index % lensIds.length]}; source:jira:AC2 -->`,
   ]),
   '## Coverage Lens Dispositions',

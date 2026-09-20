@@ -1,0 +1,43 @@
+{
+  "bindings": [
+    {
+      "obligation_id": "obl-c1c9a97daad2258a8ca013a6",
+      "disposition": "represented",
+      "targets": [
+        {
+          "dimension_id": "folder-switch-state",
+          "value": "search results active"
+        }
+      ],
+      "evidence_refs": [
+        "jira:BCVE-6124:line:9"
+      ]
+    },
+    {
+      "obligation_id": "obl-7d4cb9059b98cf5a21130ddc",
+      "disposition": "represented",
+      "targets": [
+        {
+          "dimension_id": "folder-switch-state",
+          "value": "search results active"
+        }
+      ],
+      "evidence_refs": [
+        "confluence:BCVE-6124:line:5"
+      ]
+    },
+    {
+      "obligation_id": "obl-bf6b097f91ddfcd56efcc0be",
+      "disposition": "represented",
+      "targets": [
+        {
+          "dimension_id": "folder-switch-state",
+          "value": "search results active"
+        }
+      ],
+      "evidence_refs": [
+        "github:traceability:line:5"
+      ]
+    }
+  ]
+}
