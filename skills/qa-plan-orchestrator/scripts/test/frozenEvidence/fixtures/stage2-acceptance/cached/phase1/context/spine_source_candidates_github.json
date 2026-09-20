@@ -1,0 +1,53 @@
+{
+  "sources": [
+    {
+      "source_id": "github:diff",
+      "path": "context/github_diff_BCVE-6124.md",
+      "sha256": "70201f4f0a8fb5362c543579d5189b84cd334d0bf094d730991a7610a2ece089",
+      "extraction_status": "captured",
+      "reviewer_disposition": "included"
+    },
+    {
+      "source_id": "github:traceability",
+      "path": "context/github_traceability_BCVE-6124.md",
+      "sha256": "c856e963bddca7f2bb012b3f36f793db0133600bae99443d5ad9f06e02922cc3",
+      "extraction_status": "captured",
+      "reviewer_disposition": "included"
+    },
+    {
+      "source_id": "github:raw-index",
+      "path": "context/github_raw_diff_BCVE-6124/index.md",
+      "sha256": "bbf28e486d98c8e0bcf6f62aee5e9d68422f6975e0a9c2f1f9b0c03f1f088997",
+      "extraction_status": "captured",
+      "reviewer_disposition": "included"
+    },
+    {
+      "source_id": "github:PR-10",
+      "path": "context/github_raw_diff_BCVE-6124/PR-10.patch",
+      "sha256": "eb0985ea60a1752daeed71af413aeb1ec0c868cdc0824c66b77e918801260759",
+      "extraction_status": "captured",
+      "reviewer_disposition": "included"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "obl-bf6b097f91ddfcd56efcc0be",
+      "kind": "interaction",
+      "variant_key": "rapid-repeat-folder-switch",
+      "source_refs": [
+        {
+          "source_id": "github:traceability",
+          "sha256": "c856e963bddca7f2bb012b3f36f793db0133600bae99443d5ad9f06e02922cc3",
+          "locator": "line:5",
+          "quote": "| PR-10 | pull_request | merged | folder tree | search results active | report authoring | switch folder | rapid repeat | Library-Report/authoring | new folder contents render |"
+        }
+      ],
+      "required_client_journey": {
+        "status": "required",
+        "surfaces": [
+          "Library-Report/authoring"
+        ]
+      }
+    }
+  ]
+}

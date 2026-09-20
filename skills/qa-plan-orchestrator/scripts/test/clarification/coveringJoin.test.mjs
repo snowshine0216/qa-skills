@@ -18,12 +18,12 @@ const CONSUME_KEY = claimKeyFor({
   affected_property: 'clock_label',
 })
 
-function coveringPlan({ expected = CORE_EXPECTED, action = 'Open the widget' } = {}) {
+function coveringPlan({ expected = CORE_EXPECTED, action = 'Open the widget', title = 'Clock label appears' } = {}) {
   return [
     `${FEATURE} Clock`,
     '- Widget',
     '    - Compose',
-    '        * <P1> Clock label appears',
+    `        * <P1> ${title}`,
     '            - Applies to: Overlay-Canvas/compose',
     '            - Widget is open',
     `            - ${action}`,
@@ -103,6 +103,22 @@ describe('joinCoverings', () => {
     }))
     expect(joined.coverings[0].covering_ids.every((id) => id.startsWith('req_'))).toBe(true)
     expect(joined.coverings[0].covering_ids).toHaveLength(1)
+  })
+
+  it('joins a descriptively titled covering without changing action expected or coordinates', () => {
+    const claims = claimsFromProposals(closedCoreProposals(), {}, FEATURE)
+    const joined = joinCoverings({
+      featureId: FEATURE,
+      planText: coveringPlan({ title: 'Opening a widget shows its clock label' }),
+      claims,
+    })
+
+    expect(joined.ok).toBe(true)
+    expect(joined.coverings[0]).toEqual(expect.objectContaining({
+      claim_key: COMPOSE_KEY,
+      action: 'Open the widget',
+      expected: CORE_EXPECTED,
+    }))
   })
 
   it('refuses a dropped covering and a swapped expected', () => {

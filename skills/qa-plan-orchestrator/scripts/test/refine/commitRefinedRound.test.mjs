@@ -26,6 +26,7 @@ import {
   planSha256,
 } from '../../lib/automationRequirements/schema.mjs'
 import { validateAutomationRequirements } from '../../lib/automationRequirements/validate.mjs'
+import { buildSpineCoverageReceipt } from '../../lib/spineEvidence/spineCoverageReceipt.mjs'
 
 const FEATURE_ID = 'BCIN-COMMIT1'
 
@@ -61,6 +62,64 @@ function fakeManifestFns(calls) {
       writeFileSync(xmindmarkPath, 'xmindmark stub')
     },
   }
+}
+
+function seedAcceptedEmptySpineEvidence(runDir, mapping) {
+  const json = (value) => `${JSON.stringify(value, null, 2)}\n`
+  const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+  const manifest = { schema: 'qpo-spine-source-manifest/v1', feature_id: FEATURE_ID, sources: [] }
+  const values = {
+    source_manifest: json(manifest),
+    obligations: json({ schema: 'qpo-spine-source-obligations/v1', feature_id: FEATURE_ID, source_manifest_sha256: digest(json(manifest)), sources: [], obligations: [] }),
+    bindings: json({ bindings: [] }),
+    spine: json({ feature_key: FEATURE_ID, dimensions: [], interactions: [], platform_matrix: [] }),
+    decision_snapshot: json({ presence: 'absent', decisions: {} }),
+  }
+  values.source_review = json({
+    feature_id: FEATURE_ID, status: 'accepted', source_manifest_sha256: digest(values.source_manifest),
+    obligations_sha256: digest(values.obligations), source_dispositions: [], missing_families: [], findings: [],
+  })
+  const spineReview = { feature_id: FEATURE_ID, status: 'accepted' }
+  for (const [role, bytes] of Object.entries(values)) {
+    spineReview[`${role === 'decision_snapshot' ? 'decisions' : role}_sha256`] = digest(bytes)
+  }
+  values.spine_review = json(spineReview)
+  const paths = {
+    source_manifest: 'context/spine_source_manifest.json', obligations: 'context/spine_source_obligations.json',
+    bindings: 'context/spine_obligation_bindings.json', spine: 'coverage_spine.json',
+    decision_snapshot: 'context/spine_decision_snapshot.json', source_review: 'context/spine_source_review.json',
+    spine_review: 'context/spine_obligation_review.json',
+  }
+  const artifacts = Object.fromEntries(Object.entries(paths).map(([role, path]) => [role, { path, bytes: values[role] }]))
+  for (const row of Object.values(artifacts)) writeFileSync(join(runDir, row.path), row.bytes)
+  writeFileSync(join(runDir, 'context', 'spine_coverage_receipt.json'), json(buildSpineCoverageReceipt({ featureId: FEATURE_ID, artifacts })))
+  writeFileSync(join(runDir, 'spine_mapping.json'), json(mapping))
+}
+
+function priorSpineTransaction() {
+  const json = (value) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
+  return {
+    priorAuthority: {
+      spineBytes: json({ feature_key: FEATURE_ID, marker: 'prior-accepted-spine' }),
+      bindingsBytes: json({ bindings: [], marker: 'prior-accepted-bindings' }),
+    },
+    priorReceipt: json({ status: 'accepted', marker: 'prior-accepted-receipt' }),
+  }
+}
+
+function expectPriorAuthorityRestored(runDir, transaction) {
+  expect(readFileSync(join(runDir, 'coverage_spine.json'))).toEqual(transaction.priorAuthority.spineBytes)
+  expect(readFileSync(join(runDir, 'context', 'spine_obligation_bindings.json'))).toEqual(transaction.priorAuthority.bindingsBytes)
+  expect(readFileSync(join(runDir, 'context', 'spine_coverage_receipt.json'))).toEqual(transaction.priorReceipt)
+}
+
+function seedPersistedAuthorityTransaction(runDir, transaction) {
+  const transactionDir = join(runDir, '.staging', 'refine-authority-transaction')
+  mkdirSync(transactionDir, { recursive: true })
+  writeFileSync(join(transactionDir, 'prior_coverage_spine.json'), transaction.priorAuthority.spineBytes)
+  writeFileSync(join(transactionDir, 'prior_spine_obligation_bindings.json'), transaction.priorAuthority.bindingsBytes)
+  writeFileSync(join(transactionDir, 'prior_spine_coverage_receipt.json'), transaction.priorReceipt)
+  writeFileSync(join(transactionDir, 'active.json'), '{}\n')
 }
 
 describe('commitRefinedRound — archive ordering (plan -> dispositions -> spine-resolution -> state -> xmindmark -> manifest)', () => {
@@ -356,10 +415,222 @@ describe('commitRefinedRound — automation requirements promotion boundary', ()
       auditSidecar: { removed: [] },
       state: baseState(runDir), captureArrived: false, pendingReview: null,
       lifecycleHashes: {}, manifestPath, buildRefineEvidenceManifest, writeXmindmarkCompanion,
-    })).rejects.toThrow(/automation requirements invalid/)
+    })).rejects.toThrow(/PLAN_ACTION_QUALITY/)
 
     expect(readFileSync(finalPath, 'utf8')).toBe('OLD PLAN')
     expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
     expect(existsSync(dispositionsPath)).toBe(true)
+  })
+
+  it('refuses generic refine actions before any publication write', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan',
+      '- Cat',
+      '    - Sub',
+      '        * <P1> Generic refine output',
+      '            - Applies to: Library-Report/authoring',
+      '                - Exercise the source-backed change on the named product surface with the applicable fixture and supported user.',
+      '                    - The saved report keeps the selected metric filter and displays the expected rows.',
+    ].join('\n')
+
+    await expect(commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir), captureArrived: false, pendingReview: null,
+      lifecycleHashes: {}, manifestPath, buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })).rejects.toThrow(/PLAN_ACTION_QUALITY/)
+
+    expect(readFileSync(finalPath, 'utf8')).toBe('OLD PLAN')
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+    expect(existsSync(join(runDir, 'context', 'clarification_closure.json'))).toBe(false)
+    expect(existsSync(dispositionsPath)).toBe(true)
+  })
+
+  it('refuses missing strict spine mapping before publication writes', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan',
+      '- Cat',
+      '    - Sub',
+      '        * <P1> Concrete refine output',
+      '            - Applies to: Library-Report/authoring',
+      '                - Open the report editor, add metric Revenue to the filter, and save the report.',
+      '                    - The saved report retains the Revenue filter and displays the matching rows.',
+    ].join('\n')
+
+    await expect(commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir, { task: { feature_id: FEATURE_ID, provisional: [], spine_coverage_contract_version: 1 } }),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })).rejects.toThrow(/spine_mapping\.json|ENOENT/)
+
+    expect(readFileSync(finalPath, 'utf8')).toBe('OLD PLAN')
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+    expect(existsSync(join(runDir, 'context', 'clarification_closure.json'))).toBe(false)
+    expect(existsSync(dispositionsPath)).toBe(true)
+  })
+
+  it('refuses a stale strict spine mapping before publication writes', async () => {
+    runDir = seedRunDir()
+    seedAcceptedEmptySpineEvidence(runDir, { stale_row: 'Removed scenario title' })
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan', '- Cat', '    - Sub', '        * <P1> Concrete refine output',
+      '            - Applies to: Library-Report/authoring',
+      '                - Open the report editor, add metric Revenue to the filter, and save the report.',
+      '                    - The saved report retains the Revenue filter and displays the matching rows.',
+    ].join('\n')
+
+    await expect(commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir, { task: { feature_id: FEATURE_ID, provisional: [], spine_coverage_contract_version: 1 } }),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })).rejects.toThrow(/PLAN_SPINE_COVERAGE_INVALID.*Removed scenario title/)
+
+    expect(readFileSync(finalPath, 'utf8')).toBe('OLD PLAN')
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+    expect(existsSync(join(runDir, 'context', 'clarification_closure.json'))).toBe(false)
+    expect(existsSync(dispositionsPath)).toBe(true)
+  })
+
+  it('restores prior accepted authority when a generic plan fails after accepted refresh', async () => {
+    runDir = seedRunDir()
+    seedAcceptedEmptySpineEvidence(runDir, {})
+    const spineTransaction = priorSpineTransaction()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan', '- Cat', '    - Sub', '        * <P1> Generic refine output',
+      '            - Applies to: Library-Report/authoring',
+      '                - Exercise the source-backed change on the named product surface with the applicable fixture and supported user.',
+      '                    - The saved report retains its filter and displays the expected rows.',
+    ].join('\n')
+
+    await expect(commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan, spineTransaction,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir, { task: { feature_id: FEATURE_ID, provisional: [], spine_coverage_contract_version: 1 } }),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })).rejects.toThrow(/PLAN_ACTION_QUALITY/)
+
+    expectPriorAuthorityRestored(runDir, spineTransaction)
+    expect(readFileSync(finalPath, 'utf8')).toBe('OLD PLAN')
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+    expect(existsSync(join(runDir, 'context', 'clarification_closure.json'))).toBe(false)
+    expect(existsSync(dispositionsPath)).toBe(true)
+  })
+
+  it.each([
+    ['missing', null, /spine_mapping\.json|ENOENT/],
+    ['stale', { stale_row: 'Removed scenario title' }, /PLAN_SPINE_COVERAGE_INVALID.*Removed scenario title/],
+  ])('restores prior accepted authority when %s mapping fails after accepted refresh', async (_label, mapping, expected) => {
+    runDir = seedRunDir()
+    seedAcceptedEmptySpineEvidence(runDir, mapping ?? {})
+    if (mapping === null) rmSync(join(runDir, 'spine_mapping.json'))
+    const spineTransaction = priorSpineTransaction()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan', '- Cat', '    - Sub', '        * <P1> Concrete refine output',
+      '            - Applies to: Library-Report/authoring',
+      '                - Open the report editor, add metric Revenue to the filter, and save the report.',
+      '                    - The saved report retains the Revenue filter and displays the matching rows.',
+    ].join('\n')
+
+    await expect(commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan, spineTransaction,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir, { task: { feature_id: FEATURE_ID, provisional: [], spine_coverage_contract_version: 1 } }),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })).rejects.toThrow(expected)
+
+    expectPriorAuthorityRestored(runDir, spineTransaction)
+    expect(readFileSync(finalPath, 'utf8')).toBe('OLD PLAN')
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+    expect(existsSync(join(runDir, 'context', 'clarification_closure.json'))).toBe(false)
+    expect(existsSync(dispositionsPath)).toBe(true)
+  })
+
+  it('restores prior accepted authority when execution preparation fails before plan commit', async () => {
+    runDir = seedRunDir()
+    seedAcceptedEmptySpineEvidence(runDir, {})
+    const spineTransaction = priorSpineTransaction()
+    seedPersistedAuthorityTransaction(runDir, spineTransaction)
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan', '- Cat', '    - Sub', '        * <P1> Concrete refine output',
+      '            - Applies to: Library-Report/authoring',
+      '                - Open the report editor and save the report.',
+      '                    - The saved report reopens with its configuration intact.',
+    ].join('\n')
+
+    await expect(commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan, spineTransaction,
+      auditSidecar: { removed: [] }, state: baseState(runDir),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+      prepareExecutionContractFn: async () => { throw new Error('injected execution preparation failure') },
+    })).rejects.toThrow(/injected execution preparation failure/)
+
+    expectPriorAuthorityRestored(runDir, spineTransaction)
+    expect(readFileSync(finalPath, 'utf8')).toBe('OLD PLAN')
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+    expect(existsSync(join(runDir, 'context', 'clarification_closure.json'))).toBe(false)
+    expect(existsSync(dispositionsPath)).toBe(true)
+  })
+
+  it('retains refreshed authority and closes its transaction after successful plan commit', async () => {
+    runDir = seedRunDir()
+    seedAcceptedEmptySpineEvidence(runDir, {})
+    const refreshedSpine = readFileSync(join(runDir, 'coverage_spine.json'))
+    const spineTransaction = priorSpineTransaction()
+    seedPersistedAuthorityTransaction(runDir, spineTransaction)
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan', '- Cat', '    - Sub', '        * <P1> Concrete refine output',
+      '            - Applies to: Library-Report/authoring',
+      '                - Open the report editor and save the report.',
+      '                    - The saved report reopens with its configuration intact.',
+    ].join('\n')
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan, spineTransaction,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir, { task: { feature_id: FEATURE_ID, provisional: [], spine_coverage_contract_version: 1 } }),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })
+
+    expect(readFileSync(finalPath, 'utf8')).toBe(plan)
+    expect(readFileSync(join(runDir, 'coverage_spine.json'))).toEqual(refreshedSpine)
+    expect(existsSync(join(runDir, '.staging', 'refine-authority-transaction'))).toBe(false)
   })
 })

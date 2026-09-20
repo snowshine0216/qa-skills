@@ -24,6 +24,7 @@ function normalizeCoordinate(entry) {
   if (entry.kind === 'platform') return { kind: 'platform', token: entry.token, mode: entry.mode }
   if (entry.kind === 'dimension') return { kind: 'dimension', id: entry.id, value: entry.value }
   if (entry.kind === 'interaction') return { kind: 'interaction', name: entry.name }
+  if (entry.kind === 'spine_pending') return { kind: 'spine_pending', obligation_id: entry.obligation_id }
   return null
 }
 

@@ -1,12 +1,4 @@
-// Phase-5b post-validation, extracted out of runPhase.mjs (batch-8, postValidate
-// domain seam). Depends on the shared postValidate infra already physically
-// homed: resolveDraftPath/resolvePreviousDraftPath/findLatestPhaseDraftPath,
-// requestFulfillmentTracking (batch-8 step 4), coverage-ledger/spine mapping
-// (batch-8 step 7), draftBoundaryHelpers (batch-8 step 13),
-// auditSidecarShapeCheck + reviewDispositionParsing (batch-8 step 15),
-// runValidations (batch-8 step 1), readRequiredText (batch-8 step 2).
-// Split into postValidatePhase5b, runPhase5bValidations, and reconcilePhase5b
-// — the try/catch is lifted whole into reconcilePhase5b, never re-nested.
+// Phase-5b post-validation and reconciliation acceptance boundary.
 import { resolvePreviousDraftPath, resolveDraftPath, findLatestPhaseDraftPath } from '../draftPaths/draftPathResolver.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import {
@@ -43,6 +35,13 @@ import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mj
 import { buildPhase5bCompletionState } from './reviewCompletionState.mjs'
 import { assertPhase5FoundationReadyUnlessSimplified } from '../generator/phase5FoundationGate.mjs'
 import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
+import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
+import { resolveAcceptedPhase5bDraftPath } from './phase5bDraftSelection.mjs'
+import {
+  assertReconciledPhase5bDraft,
+  detachedPhase5bReconciliationState,
+} from './reconciledPhase5bDraftValidation.mjs'
+export { resolveAcceptedPhase5bDraftPath }
 async function runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath }) {
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
@@ -67,6 +66,9 @@ async function runPhase5bValidations(featureId, runDir, state, { checkpointAudit
   ], {
     failedOutputFiles: [...Object.values(roundPaths), ...repairOutputs],
   })
+  if (state.task.spine_coverage_contract_version === 1) {
+    await assertCurrentPlanSpineCoverage({ runDir, planPath: draftPath, planText: afterContent })
+  }
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const unsatisfiedBlockingRequirements = collectUnsatisfiedBlockingRequirements(requestFulfillment)
   if (unsatisfiedBlockingRequirements.length > 0) {
@@ -112,7 +114,7 @@ async function reconcilePhase5b(featureId, runDir, state, draftPath, checkpointD
   try {
     const result = await runPhase5bReconciliation(featureId, runDir, {
       draftPath,
-      state,
+      state: detachedPhase5bReconciliationState(state),
       phase5aMergesSidecar,
       checkpointDeltaPath,
     })
@@ -121,12 +123,6 @@ async function reconcilePhase5b(featureId, runDir, state, draftPath, checkpointD
     console.warn(`[phase5b-reconcile] non-fatal error: ${err && err.message ? err.message : err}; proceeding with un-reconciled draft.`)
     return draftPath
   }
-}
-export function resolveAcceptedPhase5bDraftPath({
-  draftPath,
-  reconciledDraftPath,
-}) {
-  return String(reconciledDraftPath || '').trim() || draftPath
 }
 async function enforcePhase5bDraftChange({
   beforeContent,
@@ -177,6 +173,9 @@ export async function postValidatePhase5b(featureId, runDir, state) {
 
   const validatedOutputFiles = await runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath })
   const reconciledDraftPath = await reconcilePhase5b(featureId, runDir, state, draftPath, checkpointDeltaPath)
+  await assertReconciledPhase5bDraft({
+    featureId, runDir, state, draftPath, reconciledDraftPath,
+  })
 
   const transition = decideReviewTransition({
     currentPhase: 'phase5b',

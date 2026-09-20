@@ -42,6 +42,17 @@ describe('deleted routing-inference helpers (ADR 0025 — pinned as gone)', () =
 })
 
 describe('buildSpineResolverPrompt (pure)', () => {
+  it('explicitly supplies the reviewed source-obligation packet and raw evidence index', () => {
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-1', runDir: '/run', decision: {} })
+    expect(prompt).toContain('/run/context/spine_source_manifest.json')
+    expect(prompt).toContain('/run/context/spine_source_obligations.json')
+    expect(prompt).toContain('/run/context/spine_source_review.json')
+    expect(prompt).toMatch(/needs_clarification.*typed unresolved applicability/i)
+    expect(prompt).toMatch(/Preserve every typed unresolved applicability obligation/i)
+    expect(prompt).toContain('/run/context/github_raw_diff_BCIN-1/index.md')
+    expect(prompt).toContain('/run/context/design_contracts_BCIN-1.md')
+    expect(prompt).toContain('/run/context/jira_related_issues_BCIN-1.md')
+  })
   it('names the feature decision and the context/reference inputs, and forbids re-deciding it', () => {
     const decision = { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Workstation', source: 'operator-declaration' }
     const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-9007', runDir: '/tmp/run-9007', decision })

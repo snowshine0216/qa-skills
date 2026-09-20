@@ -20,6 +20,7 @@ import {
   isImplementationTokenSheltered,
   hasAllCapsAcronymToken,
 } from './executableStepsWordingLint.mjs';
+import { validateScenarioActionQuality } from './scenarioActionQuality.mjs';
 
 function collectImplementationHeavyWordingFailures(content, designVocab) {
   const failures = [];
@@ -42,7 +43,7 @@ function collectImplementationHeavyWordingFailures(content, designVocab) {
 }
 
 export function validateExecutableSteps(content, options = {}) {
-  const { designVocab = null } = options;
+  const { designVocab = null, scenarioActionQuality = true } = options;
   const failures = [];
   if (/^\s*[-*]\s+Setup:/im.test(content)) {
     failures.push('Setup sections are not allowed in script-driven XMindMark plans.');
@@ -77,6 +78,10 @@ export function validateExecutableSteps(content, options = {}) {
   });
   if (genericExpecteds.length > 0) {
     failures.push(`Generic expected-result wording found: ${genericExpecteds[0].trim()}`);
+  }
+
+  if (scenarioActionQuality) {
+    failures.push(...validateScenarioActionQuality(content).failures);
   }
 
   return { ok: failures.length === 0, failures, warnings: [] };

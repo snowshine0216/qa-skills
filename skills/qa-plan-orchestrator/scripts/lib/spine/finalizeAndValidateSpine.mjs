@@ -1,10 +1,4 @@
-// Finalize + validate the candidate spine (batch-6). Extracted out of
-// runPhase2_5.mjs: the merge -> sanitize -> expand -> provenance ->
-// accounting -> stamp -> validate sequence lives in the ONE shared finalizer
-// (finalizeSpineContract.mjs) both this leg and --refine call, so persisted
-// bytes cannot drift between them (revision 13). The throw-vs-degrade POLICY
-// below is phase2.5's own, layered on top of finalizeSpineContract's return —
-// it never throws on a business-rule failure itself.
+// Shared pure finalization plus phase 2.5's throw-versus-degrade policy.
 import { readSpineContractInputs } from './spineResolverInputs.mjs'
 import { finalizeSpineContract } from './finalizeSpineContract.mjs'
 import { siblingPlansDisabled } from './spineResolverPromptBlocks.mjs'
@@ -102,13 +96,14 @@ async function buildFinalizerInputs({ spine, capabilitySlug, featureId, runDir, 
       taxonomyInputs: {},
     }
   }
-  const { sourceInputs, taxonomyAxisValues } = await readSpineContractInputs({
+  const { sourceInputs, taxonomyAxisValues, spineEvidenceInputs } = await readSpineContractInputs({
     featureId, runDir, decision, parityMapEntry: mapEntry, capabilityMatrixPaths, stanzas, dimensions: spine.dimensions, env,
   })
   return {
     capabilityArticleInputs: sourceInputs.capability,
     siblingManifestInputs: sourceInputs.sibling,
     taxonomyInputs: { ...sourceInputs.taxonomy, axisValues: taxonomyAxisValues },
+    spineEvidenceInputs,
   }
 }
 
@@ -169,6 +164,7 @@ function enforceSpineFinalizationPolicy(diagnostics, { degradeV2, spinePath, fea
 export async function finalizeAndValidateSpineResult({
   spine, stanzas, featureId, runDir, decision, mapEntry, capabilityMatrixPaths, capabilitySlug, env,
   decisionContext, pendingReview, freshAuthoring, degradeV2, spinePath, siblingFeedbackAttempted = false,
+  spineCoverageContractVersion = null,
 }) {
   const inputs = await buildFinalizerInputs({ spine, capabilitySlug, featureId, runDir, decision, mapEntry, capabilityMatrixPaths, stanzas, env })
 
@@ -187,6 +183,10 @@ export async function finalizeAndValidateSpineResult({
     mode: freshAuthoring ? 'fresh' : 'refine',
     siblingFeedbackAttempted,
     siblingPlansOff: siblingPlansDisabled(env),
+    obligationLedger: inputs.spineEvidenceInputs?.obligations?.value,
+    obligationBindings: inputs.spineEvidenceInputs?.bindings?.value,
+    strictSpineEvidence: spineCoverageContractVersion === 1,
+    allowPendingClarification: spineCoverageContractVersion === 1,
   })
 
   reportSpineDiagnostics(result.diagnostics)

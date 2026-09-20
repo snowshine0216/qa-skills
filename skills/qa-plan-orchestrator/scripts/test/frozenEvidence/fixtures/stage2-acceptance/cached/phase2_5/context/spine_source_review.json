@@ -1,0 +1,38 @@
+{
+  "feature_id": "BCVE-6124",
+  "status": "accepted",
+  "source_manifest_sha256": "c38eb71170f8ab63b63571107082f643c4df622905786bb18a84c38989f355d6",
+  "obligations_sha256": "264b368d4c3bd5d0807e7d904c1a8e2c13eea92d16ca835d1c2a03333a3a74a5",
+  "source_dispositions": [
+    {
+      "source_id": "jira:BCVE-6124",
+      "disposition": "accepted"
+    },
+    {
+      "source_id": "jira:related:BCVE-6124",
+      "disposition": "accepted"
+    },
+    {
+      "source_id": "confluence:BCVE-6124",
+      "disposition": "accepted"
+    },
+    {
+      "source_id": "github:diff",
+      "disposition": "accepted"
+    },
+    {
+      "source_id": "github:traceability",
+      "disposition": "accepted"
+    },
+    {
+      "source_id": "github:raw-index",
+      "disposition": "accepted"
+    },
+    {
+      "source_id": "github:PR-10",
+      "disposition": "accepted"
+    }
+  ],
+  "missing_families": [],
+  "findings": []
+}

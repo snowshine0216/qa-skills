@@ -5,6 +5,8 @@ import { parseFindings } from '../changeImpact/parseFindings.mjs'
 import { apiEvidenceClientJourneyGaps } from '../spine/apiEvidenceClientJourney.mjs'
 import { implementationTokenSpineValueFailures } from '../spine/spineValueProductLanguage.mjs'
 import { singletonIteratesGaps } from './singletonIteratesGaps.mjs'
+import { validatePlanSpineCoverage } from '../spineEvidence/planSpineCoverage.mjs'
+import { validateScenarioActionQuality } from '../reviewContracts/scenarioActionQuality.mjs'
 
 const SPINE_MODES = new Set(['authoring', 'consumption'])
 
@@ -50,12 +52,17 @@ function withGithubPrFamilyAlias(text, gaps) {
 
 export function livePlanContract(text, recordedOptions = {}, liveOptions = {}) {
   const recorded = validateDynamicPlan(text, recordedOptions)
+  const strictProof = liveOptions.spineEvidence
+    ? validatePlanSpineCoverage({ planText: text, spine: liveOptions.spine ?? {}, ...liveOptions.spineEvidence })
+    : null
   const extra = [
     ...liveChangeImpactGaps(text, liveOptions.platformMatrix ?? []),
     ...liveAutomationGaps(text),
     ...apiEvidenceClientJourneyGaps(text, liveOptions.spine ?? {}),
     ...singletonIteratesGaps(text),
     ...implementationTokenSpineValueFailures(liveOptions.spine ?? {}),
+    ...(strictProof?.failures ?? []),
+    ...validateScenarioActionQuality(text).failures,
   ]
   const blocking_gaps = withGithubPrFamilyAlias(text, [...new Set([...recorded.blocking_gaps, ...extra])])
   return {

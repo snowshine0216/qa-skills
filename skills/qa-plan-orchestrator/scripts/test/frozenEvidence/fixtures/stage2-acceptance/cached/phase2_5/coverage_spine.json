@@ -1,15 +1,81 @@
 {
   "feature_key": "__FEATURE_ID__",
-  "dimensions": [],
+  "dimensions": [
+    {
+      "id": "folder-switch-state",
+      "priority": "P0",
+      "values": [
+        {
+          "value": "search results active",
+          "authorable": true,
+          "feasibility": {
+            "status": "verified",
+            "routes": [
+              "browser"
+            ],
+            "authoring_surfaces": [
+              "Library-Report"
+            ],
+            "evidence_ids": [
+              "PR-10"
+            ]
+          },
+          "observability": {
+            "status": "verified",
+            "oracle_kind": "state-transition",
+            "required_probe": "rendered_contents",
+            "threshold": 1,
+            "preflight_evidence_ref": "PR-10"
+          },
+          "evidence_ids": [
+            "obl-c1c9a97daad2258a8ca013a6",
+            "obl-7d4cb9059b98cf5a21130ddc",
+            "obl-bf6b097f91ddfcd56efcc0be"
+          ]
+        }
+      ]
+    }
+  ],
+  "interactions": [],
   "platform_matrix": [
-    { "token": "Library-Report", "modes": ["authoring"], "def": "Frozen report authoring surface" }
+    {
+      "token": "Library-Report",
+      "modes": [
+        "authoring"
+      ],
+      "def": "Frozen report authoring surface"
+    }
   ],
   "taxonomy_dispositions": [
-    { "axis": "data-type", "disposition": "not-applicable", "reason": "fixture" },
-    { "axis": "object-type", "disposition": "not-applicable", "reason": "fixture" },
-    { "axis": "structure-permutation", "disposition": "not-applicable", "reason": "fixture" },
-    { "axis": "render-mode", "disposition": "not-applicable", "reason": "fixture" },
-    { "axis": "settings-persistence", "disposition": "not-applicable", "reason": "fixture" },
-    { "axis": "platform-leg", "disposition": "not-applicable", "reason": "fixture" }
+    {
+      "axis": "data-type",
+      "disposition": "not-applicable",
+      "reason": "fixture"
+    },
+    {
+      "axis": "object-type",
+      "disposition": "not-applicable",
+      "reason": "fixture"
+    },
+    {
+      "axis": "structure-permutation",
+      "disposition": "not-applicable",
+      "reason": "fixture"
+    },
+    {
+      "axis": "render-mode",
+      "disposition": "not-applicable",
+      "reason": "fixture"
+    },
+    {
+      "axis": "settings-persistence",
+      "disposition": "not-applicable",
+      "reason": "fixture"
+    },
+    {
+      "axis": "platform-leg",
+      "disposition": "not-applicable",
+      "reason": "fixture"
+    }
   ]
 }

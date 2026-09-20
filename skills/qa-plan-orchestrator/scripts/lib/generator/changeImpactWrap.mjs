@@ -22,7 +22,14 @@ export async function loadMintInputs(runDir) {
   const spine = await readJson(join(runDir, 'coverage_spine.json'), {})
   const platformMatrix = Array.isArray(spine.platform_matrix) ? spine.platform_matrix : []
   const atoms = mintFindings(generatorVisibleTraceabilityRows(traceText), platformMatrix)
-  return { featureId, platformMatrix, atoms, spine }
+  const strict = task.spine_coverage_contract_version === 1
+  const spineEvidence = strict ? {
+    mapping: await readJson(join(runDir, 'spine_mapping.json'), {}),
+    obligationLedger: await readJson(join(runDir, 'context', 'spine_source_obligations.json'), {}),
+    bindings: await readJson(join(runDir, 'context', 'spine_obligation_bindings.json'), {}),
+    receipt: await readJson(join(runDir, 'context', 'spine_coverage_receipt.json'), {}),
+  } : null
+  return { featureId, platformMatrix, atoms, spine, spineEvidence }
 }
 
 export async function prependMintBrief(runDir, pending) {
@@ -69,8 +76,8 @@ async function persistLiveGaps(runDir, requiredFamilies, liveOptions) {
 
 export async function applyChangeImpactComplete({ runDir, action, requiredFamilies }) {
   if (!MINT_ACTIONS.has(action)) return null
-  const { atoms, platformMatrix, spine } = await loadMintInputs(runDir)
+  const { atoms, platformMatrix, spine, spineEvidence } = await loadMintInputs(runDir)
   await rewritePlans(runDir, atoms)
   await rewriteAutomationPlans(runDir)
-  return persistLiveGaps(runDir, requiredFamilies, { platformMatrix, spine })
+  return persistLiveGaps(runDir, requiredFamilies, { platformMatrix, spine, spineEvidence })
 }

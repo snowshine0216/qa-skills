@@ -23,6 +23,8 @@ import {
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { writeXmindmarkCompanion } from './xmindmarkCompanion.mjs'
 import { stripV5DraftPreamble } from './stripV5DraftPreamble.mjs'
+import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
+import { assertScenarioActionQuality } from './assertScenarioActionQuality.mjs'
 
 // I/O: resolve the source draft to promote at phase 7. Newest-phase-first scan.
 // phase4_5 (XF audit) sits between phase5a and phase4b in the pipeline, so it
@@ -94,6 +96,10 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
   const sourcePath = await selectPromotionSource(runDir, state.task)
   const finalPath = join(runDir, 'qa_plan_final.md')
   const finalContent = await assembleFinalPlanContent({ featureId, runDir, state, pendingReview, sourcePath })
+  assertScenarioActionQuality(finalContent)
+  if (state.task.spine_coverage_contract_version === 1) {
+    await assertCurrentPlanSpineCoverage({ runDir, planPath: sourcePath, planText: finalContent })
+  }
   const assertion = await assertPublicationClosure({
     featureId, planText: finalContent, runDir, task: state.task,
   })

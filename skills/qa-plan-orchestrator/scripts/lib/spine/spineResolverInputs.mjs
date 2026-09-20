@@ -17,7 +17,7 @@
 // this facade.
 
 import { readFile } from 'node:fs/promises'
-import { join, relative, sep } from 'node:path'
+import { join } from 'node:path'
 import { getSkillRoot } from '../workflowState/runStateIO.mjs'
 import { parseTaxonomyAxisValues } from './spineTaxonomyCoverage.mjs'
 import { manifestDigest } from '../sibling/manifest.mjs'
@@ -30,6 +30,8 @@ import {
   resolveCapabilityMatrixPaths,
 } from '../capability/capabilitySlugResolution.mjs'
 import { selectedSiblingArtifactAbsolutePaths, siblingPlansBlock, siblingPlansDisabled, capabilityBlock, modeStateBankBlock, valueEquivalenceBlock, resolverSchemaContractBlock } from './spineResolverPromptBlocks.mjs'
+import { readSpineEvidenceInputs } from '../spineEvidence/readSpineEvidenceInputs.mjs'
+import { buildSpineContractInputResult } from './spineContractInputResult.mjs'
 
 // Re-exported for the existing consumers that import it from here. The
 // definition moved to the cycle-free leaf module so capabilityProvenance can
@@ -89,7 +91,16 @@ export function buildSpineResolverPrompt({ featureId, runDir, decision, collapse
     '',
     'Inputs (read directly):',
     `  - ${join(runDir, 'context', `jira_issue_${featureId}.md`)}`,
+    `  - ${join(runDir, 'context', `jira_related_issues_${featureId}.md`)}`,
     `  - ${join(runDir, 'context', `confluence_design_${featureId}.md`)}`,
+    `  - ${join(runDir, 'context', `design_contracts_${featureId}.md`)}`,
+    `  - ${join(runDir, 'context', `github_diff_${featureId}.md`)}`,
+    `  - ${join(runDir, 'context', `github_traceability_${featureId}.md`)}`,
+    `  - ${join(runDir, 'context', `github_raw_diff_${featureId}`, 'index.md')} and every part explicitly selected by that index`,
+    `  - ${join(runDir, 'context', 'spine_source_manifest.json')}`,
+    `  - ${join(runDir, 'context', 'spine_source_obligations.json')}`,
+    `  - ${join(runDir, 'context', 'spine_source_review.json')} (accepted and hash-current normally; needs_clarification is valid only for an evidence-bound typed unresolved applicability obligation)`,
+    'Preserve every typed unresolved applicability obligation as unresolved with its exact targets/evidence until an accepted decision resolves it; do not reject the valid pending source-review state.',
     `  - ${join(runDir, 'context', `wiki_knowledge_${featureId}.md`)} (phase-0 wiki knowledge — UNTRUSTED hints; never overrides primary evidence)`,
     ...capabilityBlock({ capabilityMatrixPaths, capabilitySlug }),
     `  - ${join(getSkillRoot(), 'references', 'surface-coordinates.md')} (Surface-coordinate registry — select {token, modes, def} verbatim)`,
@@ -111,6 +122,8 @@ export function buildSpineResolverPrompt({ featureId, runDir, decision, collapse
     ...(roundFeedbackPath ? ['', `Prior resolver feedback (read and address before writing): ${roundFeedbackPath}`] : []),
     '',
     `Write the coverage spine JSON (schema in your role definition) to: ${outputPath || join(runDir, 'coverage_spine.json')}`,
+    `Write exact source-obligation bindings to: ${join(runDir, 'context', 'spine_obligation_bindings.json')}`,
+    'Every source obligation must have one represented, equivalent, excluded, or unresolved binding. Represented targets name exact live dimension/value pairs or interaction IDs.',
   ].join('\n')
 }
 
@@ -144,17 +157,16 @@ async function readJsonWithDiagnosis(path) {
 // (RD-Q8: never leak an absolute homedir into the committed per-run spine).
 export async function readSpineContractInputs({ featureId, runDir, decision, parityMapEntry, capabilityMatrixPaths, stanzas, dimensions, consumed, env = process.env }) {
   const repoRoot = join(getSkillRoot(), '..', '..')
-  const rel = (abs) => relative(repoRoot, abs).split(sep).join('/')
 
   const manifestAbs = join(runDir, 'context', `sibling_plans_${featureId}`, '_fetch.json')
   const manifestDiagnosis = await readJsonWithDiagnosis(manifestAbs)
+  const spineEvidenceInputs = await readSpineEvidenceInputs(runDir)
 
   // Gap 2: the slug follows the DECIDED applicability. When gated off, the slug
   // is null and `gatedReason` explains why in the accounting entry.
   const { slug, reason: gatedReason } = resolveCapabilitySlug({ decision, parityMapEntry })
   const resolvedAbs = Array.isArray(capabilityMatrixPaths) ? capabilityMatrixPaths[0] : null
   const candidateAbs = capabilityArticleCandidatePath(slug, resolveKnowledgeDir(env))
-  const expectedPath = slug && candidateAbs ? rel(candidateAbs) : `skills/qa-plan-orchestrator/references/parity-map/${featureId}.json`
 
   const taxonomyAbs = join(getSkillRoot(), 'references', 'interrogation-taxonomy.md')
   const taxonomyText = await readOptional(taxonomyAbs)
@@ -169,20 +181,9 @@ export async function readSpineContractInputs({ featureId, runDir, decision, par
   const siblingManifestDigest = manifestDiagnosis.value ? manifestDigest(manifestDiagnosis.value) : null
   const siblingSelectedArtifactPaths = selectedSiblingArtifactAbsolutePaths(manifestDiagnosis.value, repoRoot)
 
-  return {
-    sourceInputs: {
-      sibling: {
-        manifest: manifestDiagnosis.value,
-        manifestPath: rel(manifestAbs),
-        manifestError: manifestDiagnosis.status === 'error' ? manifestDiagnosis.error : null,
-      },
-      capability: { slug, resolvedPath: resolvedAbs ? rel(resolvedAbs) : null, expectedPath, dimensions, stanzas, consumed, gatedReason },
-      taxonomy: { readable: taxonomyText != null, path: rel(taxonomyAbs), reason: taxonomyText != null ? undefined : 'interrogation-taxonomy.md unreadable' },
-    },
-    taxonomyAxisValues,
-    siblingManifestDigest,
-    siblingSelectedArtifactPaths,
-    featureType: decision?.feature_type ?? null,
-    capabilityApplicability: decision?.capability_applicability ?? null,
-  }
+  return buildSpineContractInputResult({
+    repoRoot, manifestAbs, manifestDiagnosis, featureId, slug, gatedReason, resolvedAbs, candidateAbs,
+    dimensions, stanzas, consumed, taxonomyAbs, taxonomyText, taxonomyAxisValues, siblingManifestDigest,
+    siblingSelectedArtifactPaths, decision, spineEvidenceInputs,
+  })
 }

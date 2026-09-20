@@ -37,7 +37,9 @@ const BASELINE_PLAN = [
   '- Cat',
   '    - Sub',
   '        - <P1> Existing scenario A',
-  '            - step one',
+  '            - Applies to: Library-Report/authoring',
+  '                - Open the report editor and save scenario A.',
+  '                    - The saved report retains scenario A configuration.',
 ].join('\n')
 
 function hashOf(content) {

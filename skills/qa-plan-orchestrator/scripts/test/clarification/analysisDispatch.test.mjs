@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { loadOrDispatchClarificationProposals } from '../../lib/clarification/analysisDispatch.mjs'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
 import { proposal } from './fixtures.mjs'
+import { keepProposals } from '../../lib/clarification/filter.mjs'
+import { buildClarificationPacket } from '../../lib/clarification/packet.mjs'
 
 const FEATURE = 'WIDGET-1'
 const dirs = []
@@ -93,6 +95,36 @@ describe('loadOrDispatchClarificationProposals', () => {
     const manifest = JSON.parse(readFileSync(signal.manifestPath, 'utf8'))
     expect(manifest.requests[0].dispatch.agentName).toBe('qa-clarification-analyzer')
     expect(manifest.requests[0].dispatch.args.output_file).toBe(claimsPath(dir))
+  })
+
+  it('adds an evidence-bound spine bridge when existing proposals omit a pending obligation', async () => {
+    const dir = runDir()
+    writeFileSync(claimsPath(dir), `${JSON.stringify([proposal({ proposed_closing_values: [] })])}\n`)
+    isolateEnv('TEST_SPAWN_OUTPUT_MODE')
+    const loaded = await loadOrDispatchClarificationProposals({
+      runDir: dir,
+      env: {},
+      featureId: FEATURE,
+      pendingSpineObligations: [{ obligation_id: 'o-new', source_refs: [{ source_id: 'jira', sha256: 'abc', locator: 'line:1', quote: 'pending' }],
+        required_client_journey: { status: 'unresolved', surfaces: [], source_refs: [] } }],
+    })
+    expect(loaded.some((row) => row.spine_obligation_id === 'o-new')).toBe(true)
+    expect(existsSync(claimsPath(dir))).toBe(true)
+  })
+
+  it('replaces a raw ID-only malformed spine proposal with a canonical bridge that survives filter and packet', async () => {
+    const dir = runDir()
+    writeFileSync(claimsPath(dir), `${JSON.stringify([{ kind: 'requirement_gap', spine_obligation_id: 'o-malformed',
+      implicated_property: null, coverage_coordinates: [], evidence_refs: [] }])}\n`)
+    const pending = [{ obligation_id: 'o-malformed', source_refs: [{ source_id: 'jira', sha256: 'abc', locator: 'line:1', quote: 'pending' }],
+      required_client_journey: { status: 'unresolved', surfaces: [], source_refs: [] } }]
+    const loaded = await loadOrDispatchClarificationProposals({ runDir: dir, env: {}, featureId: FEATURE, pendingSpineObligations: pending })
+    const kept = keepProposals(loaded)
+    expect(kept).toHaveLength(1)
+    expect(kept[0].coverage_coordinates).toEqual([{ kind: 'spine_pending', obligation_id: 'o-malformed' }])
+    const { packet } = buildClarificationPacket({ featureId: FEATURE, askedAt: '2026-09-20T00:00:00Z', proposals: loaded, spine: {} })
+    expect(packet.items).toHaveLength(1)
+    expect(packet.items[0].spine_obligation_id).toBe('o-malformed')
   })
 
   it('prompt names observation and remain-visible and omits product tokens', async () => {

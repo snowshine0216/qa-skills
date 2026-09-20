@@ -19,6 +19,13 @@ const ITERATES_LOOP_ONLY_RULE = [
   'Do not park implementation identifiers (SetTemplate, editInLibraryWeb, editInMstrWeb) on Iterates: to dodge wording lint; spine values must be product language.',
 ].join(' ')
 
+const EXECUTABLE_SCENARIO_RULE = [
+  'Use canonical XMindMark indentation 0/4/8/12/16 for layer/subcategory/scenario/action/expected.',
+  'For every executable scenario, author a resolvable setup naming the object, role, and starting state; a concrete operation; and an observable outcome.',
+  'Resolve shared setup references explicitly. Enumerate or split distinct alternatives when their operations or outcomes differ.',
+  'Use concise unique behavioral titles such as "Saving a selected qualification creates a reusable filter".',
+].join(' ')
+
 const coverageSpineLine = (spinePath) => (
   spinePath
     ? `Coverage spine: ${spinePath} — read this path; do not inline the JSON.`
@@ -66,8 +73,9 @@ export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSh
     'Preserve every RISK-### ID, lens disposition, source-family trace, canonical layer, and Journey Synthesis row required by the boilerplate.',
     CLIENT_JOURNEY_RULE,
     ITERATES_LOOP_ONLY_RULE,
+    EXECUTABLE_SCENARIO_RULE,
     'When evidence does not support a scenario, write an explicit source-backed exclusion under Out of Scope / Assumptions; do not speculate.',
-    'Write a - Clarification covering subcategory with one * <P3> Covering <claim_key> per in-scope clarification claim.',
+    'Write one descriptively titled behavioral covering per in-scope clarification claim; keep claim_key in a nearby trace comment, not in the title, and do not duplicate an existing product scenario.',
     'Each covering pair uses action = renderTriggerAction and expected = core renderExpected (`Label: relation referent`).',
     'When a Clarification covering occupancy table is prepended, copy those action/expected bytes exactly.',
     'Do not copy untyped other_payload onto expected. Do not replace product P0/P1 persist leaves with covering bytes.',
@@ -82,6 +90,10 @@ export function buildReviewPrompt({ briefPath, planPath, validationPath, outputP
     `Candidate plan: ${planPath}`,
     `Deterministic validation: ${validationPath}`,
     'Every deterministic validation gap is blocking for this experiment. Emit one actionable line beginning `BLOCKING_FINDING` for each gap.',
+    EXECUTABLE_SCENARIO_RULE,
+    'Review every executable scenario for this semantic contract even when deterministic validation gaps are empty.',
+    'The action "Exercise the source-backed change on the named product surface with the applicable fixture and supported user." is a generic anti-example, not a tester instruction.',
+    'Emit `BLOCKING_FINDING execution gap` for any scenario missing its resolvable setup, concrete operation, or observable outcome.',
     'Do not dismiss parser-required serialization as a false positive. If a gap also exposes a validator defect, note it separately but still require contract-compatible output.',
     'Do not invent unsupported behavior.',
     `Write only the review findings to ${outputPath}.`,
@@ -99,6 +111,8 @@ export function buildRefactorPrompt({ briefPath, planPath, validationPath, revie
     'Preserve supported scenarios and source traceability. Resolve unsupported requirements with source-backed exclusions, never speculation.',
     CLIENT_JOURNEY_RULE,
     ITERATES_LOOP_ONLY_RULE,
+    EXECUTABLE_SCENARIO_RULE,
+    'Repair every reported execution gap while preserving supported behavior, exact clarification action/expected bytes, and authoritative coordinates.',
     `Write only the refactored final plan to ${outputPath}.`,
   ].join('\n\n')
 }

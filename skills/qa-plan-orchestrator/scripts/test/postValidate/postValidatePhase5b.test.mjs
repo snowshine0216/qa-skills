@@ -233,7 +233,6 @@ describe('postValidatePhase5b — foundation gate follows the generator stamp', 
     writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), executableDraft)
     writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}.md`), ACCEPTING_CHECKPOINT_AUDIT)
     writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), ACCEPTING_CHECKPOINT_DELTA)
-
     try {
       await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
         .resolves.toBeUndefined()
@@ -243,6 +242,36 @@ describe('postValidatePhase5b — foundation gate follows the generator stamp', 
     } finally {
       logSpy.mockRestore()
     }
+  })
+
+  it('cannot accept generic actions through a passing checkpoint audit', async () => {
+    const featureId = 'TEST-5B-GENERIC-ACTION'
+    runDir = mkdtempSync(join(tmpdir(), 'phase5b-generic-action-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: featureId,
+      generator: 'simplified',
+    }))
+    const genericDraft = [
+      '- Core Functional Flows',
+      '    - Save filter',
+      '        - <P1> Save a selected qualification',
+      '            - Exercise the source-backed change on the named product surface with the applicable fixture and supported user.',
+      '                - The saved filter contains the selected qualification.',
+      '',
+    ].join('\n')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), genericDraft)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), genericDraft)
+    writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}.md`), ACCEPTING_CHECKPOINT_AUDIT)
+    writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), ACCEPTING_CHECKPOINT_DELTA)
+    writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}_phase5b_r1.md`), ACCEPTING_CHECKPOINT_AUDIT)
+    writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}_phase5b_r1.md`), ACCEPTING_CHECKPOINT_DELTA)
+    writeFileSync(join(runDir, 'phase5b_review_output_r1.md'), '## Review Complete\n')
+    writeFileSync(join(runDir, 'phase5b_refactor_output_r1.md'), '## Refactor Complete\n')
+
+    await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
+      .rejects.toThrow(/phase5b executable steps.*GENERIC_ACTION/)
   })
 })
 

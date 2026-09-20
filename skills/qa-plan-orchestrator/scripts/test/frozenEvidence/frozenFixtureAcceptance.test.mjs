@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveFrozenProviderInventory } from '../../lib/frozenEvidence/phaseAdapters.mjs'
 import { readFrozenRuntime } from '../../lib/frozenEvidence/runtime.mjs'
@@ -11,6 +12,53 @@ import {
   withFixtureEnv,
 } from './frozenFixtureBuilders.mjs'
 const PHASES = [...FIXTURE_PHASE_IDS]
+const SOURCE_OBLIGATION_IDS = [
+  'obl-7d4cb9059b98cf5a21130ddc',
+  'obl-bf6b097f91ddfcd56efcc0be',
+  'obl-c1c9a97daad2258a8ca013a6',
+]
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
+
+function json(value) { return `${JSON.stringify(value, null, 2)}\n` }
+
+function strictFinalSpine(input) {
+  const candidate = JSON.parse(readFileSync(join(input.cacheRoot, 'phase2_5', 'coverage_spine.json'), 'utf8'))
+  const siblingPath = join(input.runDir, 'context', `sibling_plans_${input.featureId}`, '_fetch.json')
+  return {
+    ...candidate, feature_key: input.featureId,
+    feature_type: 'net-new', legacy_reference: null, capability_applicability: 'not-applicable',
+    operator_overrides: { added: [], excluded: [] }, spine_contract_version: 2,
+    source_accounting: [
+      { source: 'capability_matrix', outcome: 'not-applicable', evidence: `skills/qa-plan-orchestrator/references/parity-map/${input.featureId}.json`, reason: 'capability_applicability "not-applicable" (feature_type net-new) — capability lane not required' },
+      { source: 'sibling_plans', evidence: relative(REPO_ROOT, siblingPath).split(sep).join('/'), outcome: 'not-applicable', reason: 'phase-1 produced no sibling manifest (grandfathered/pre-lane run)' },
+      { source: 'taxonomy_backstop', outcome: 'used', evidence: 'skills/qa-plan-orchestrator/references/interrogation-taxonomy.md' },
+    ],
+  }
+}
+
+function seedStrictSpineReview(input) {
+  const context = join(input.cacheRoot, 'phase2_5', 'context')
+  mkdirSync(context, { recursive: true })
+  const sourceReview = readFileSync(join(context, 'spine_source_review.json'), 'utf8')
+  const bindings = readFileSync(join(context, 'spine_obligation_bindings.json'), 'utf8')
+  const candidates = ['jira', 'confluence', 'github'].map((family) => ({
+    ...JSON.parse(readFileSync(join(input.cacheRoot, 'phase1', 'context', `spine_source_candidates_${family}.json`), 'utf8')),
+    source_family: family,
+  }))
+  const sources = candidates.flatMap((row) => row.sources.map((source) => ({ ...source, source_family: row.source_family })))
+  const obligationRows = candidates.flatMap((row) => row.obligations)
+  const sourceManifest = json({ schema: 'qpo-spine-source-manifest/v1', feature_id: input.featureId, sources })
+  const obligations = json({
+    schema: 'qpo-spine-source-obligations/v1', feature_id: input.featureId,
+    source_manifest_sha256: digest(sourceManifest), sources, obligations: obligationRows,
+  })
+  writeFileSync(join(context, 'spine_obligation_review.json'), json({
+    feature_id: input.featureId, status: 'accepted',
+    source_manifest_sha256: digest(sourceManifest), obligations_sha256: digest(obligations),
+    bindings_sha256: digest(bindings), spine_sha256: digest(json(strictFinalSpine(input))),
+    decisions_sha256: digest(json({ presence: 'absent', decisions: {} })), source_review_sha256: digest(sourceReview),
+  }))
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -37,6 +85,7 @@ describe('frozen fixture acceptance', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-08-08T12:00:00.000Z'))
     const input = archivedFixture()
+    seedStrictSpineReview(input)
     const liveNetwork = vi.fn(() => { throw new Error('LIVE_NETWORK_TOUCHED') })
     vi.stubGlobal('fetch', liveNetwork)
     const stdout = vi.spyOn(process.stdout, 'write')
@@ -58,12 +107,20 @@ describe('frozen fixture acceptance', () => {
     expect(process.env.EVAL_FIXTURES_DIR).toBe('/ambient-eval-fixtures')
     expect(result.phaseRows.map((row) => row.stage)).toEqual(PHASES)
     expect(result.binding.materialized).toHaveLength(12)
+    expect(result.binding.materialized.map((row) => relative(input.runDir, row.targetPath).split(sep).join('/'))
+      .filter((path) => String(path).includes('spine_'))).toEqual([])
     expect(result.siblingPlans).toEqual({ enabled: false, outcome: 'disabled' })
     expect(result.githubCatalog.map((entry) => entry.id)).toEqual(['PR-10'])
     expect(result.githubExcludedLedger.map((entry) => entry.id)).toEqual(['PR-11', 'PR-12'])
     expect(result.sideEffects.wikiCompileStamp)
       .toBe(join(input.knowledgeDir, 'raw', 'qa-plan-orchestrator', 'BCVE-6124', '.compiled_from.json'))
     expect(existsSync(result.sideEffects.wikiCompileStamp)).toBe(true)
+    expect(JSON.parse(readFileSync(join(input.runDir, 'context', 'spine_coverage_receipt.json'), 'utf8')))
+      .toMatchObject({ status: 'accepted', unresolved_obligation_ids: [] })
+    const obligations = JSON.parse(readFileSync(join(input.runDir, 'context', 'spine_source_obligations.json'), 'utf8'))
+    expect(obligations.obligations.map((row) => row.obligation_id).sort()).toEqual(SOURCE_OBLIGATION_IDS)
+    const bindings = JSON.parse(readFileSync(join(input.runDir, 'context', 'spine_obligation_bindings.json'), 'utf8'))
+    expect(bindings.bindings.map((row) => row.obligation_id).sort()).toEqual(SOURCE_OBLIGATION_IDS)
     expect(existsSync(join(
       input.runDir, '.staging', 'wiki', 'qa-plan-orchestrator', 'BCVE-6124', '.compiled_from.json',
     ))).toBe(false)
@@ -74,7 +131,7 @@ describe('frozen fixture acceptance', () => {
     expect(log.mock.calls.flat().join('')).toContain('[wiki][compile] Compile skipped: article_already_current')
     expect(JSON.parse(readFileSync(join(input.runDir, 'task.json'), 'utf8')).current_phase).toBe('phase_7_finalization')
     const run = JSON.parse(readFileSync(join(input.runDir, 'run.json'), 'utf8'))
-    expect(run.validation_history.reduce((count, row) => count + row.validators.length, 0)).toBe(70)
+    expect(run.validation_history.reduce((count, row) => count + row.validators.length, 0)).toBe(71)
     expect(run.unsatisfied_request_requirements).toEqual([])
     const traceRows = readFileSync(join(input.runDir, 'trace.jsonl'), 'utf8').trim().split('\n')
       .map((line) => JSON.parse(line))

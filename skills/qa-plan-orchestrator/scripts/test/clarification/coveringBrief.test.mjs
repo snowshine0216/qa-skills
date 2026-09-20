@@ -91,13 +91,23 @@ describe('renderCoveringBrief', () => {
   it('renders the occupancy heading, copy instruction, and compose row', () => {
     const brief = renderCoveringBrief(closedClaims())
     expect(brief).toContain('# Clarification covering occupancy')
-    expect(brief).toContain('Write a `- Clarification covering` subcategory with one `* <P3> Covering <claim_key>` per row.')
-    expect(brief).toContain('Copy action and expected bytes exactly. Applies to: <applies_to>.')
+    expect(brief).toMatch(/unique descriptive behavioral title/)
+    expect(brief).toMatch(/copy action and expected bytes exactly/i)
+    expect(brief).toContain('Applies to: <applies_to>')
     expect(brief).toContain('Do not replace product P0/P1 persist leaves.')
     expect(brief).toContain('Do not copy untyped other_payload.')
     expect(brief).toContain('| claim_key | applies_to | action | expected |')
     expect(brief).toContain('| --- | --- | --- | --- |')
     expect(brief).toContain(`| ${COMPOSE_KEY} | Overlay-Canvas/compose | Open the widget | ${CORE_EXPECTED} |`)
+  })
+
+  it('requires a descriptive covering title while preserving trace bytes and coordinates', () => {
+    const brief = renderCoveringBrief(closedClaims())
+
+    expect(brief).toMatch(/descriptive.*behavioral title/i)
+    expect(brief).toMatch(/trace comment.*claim_key/i)
+    expect(brief).toMatch(/do not.*duplicate.*scenario/i)
+    expect(brief).toMatch(/action.*expected.*coordinates.*exact/i)
   })
 
   it('omits untyped other_payload from the expected column', () => {

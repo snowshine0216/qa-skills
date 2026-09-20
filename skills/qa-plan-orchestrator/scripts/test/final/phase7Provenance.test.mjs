@@ -19,18 +19,9 @@ async function promoteThenFinalize(runDir, state) {
 }
 
 const FEATURE_ID = 'BCIN-9001'
-const PLAN_BODY = [
-  '# LLM-generated title (must be stripped)',
-  '',
-  'Feature QA Plan',
-  '- EndToEnd',
-  '    * <P1> scenario one',
-  '',
-  '## Pre-Requisites',
-  '',
-  'No additional fixtures required.',
-  '',
-].join('\n')
+const PLAN_BODY = readFileSync(
+  new URL('../fixtures/publication/qa_plan_final.md', import.meta.url), 'utf8',
+)
 
 let sandbox
 

@@ -10,6 +10,9 @@ import { loadClarificationDecisions, overlayLiveSpine } from './overlayIo.mjs'
 import { runWithRecapture } from './recapture.mjs'
 import { reopenClarificationQuestions } from './reask.mjs'
 import { decisionsPath, outstandingPath } from './roundPaths.mjs'
+import { loadSpineClarificationCoverage, pendingSpineObligations, spineClarificationCoveragePath, validateSpineClarificationCoverage, validateSpineClarificationResolutionRequest } from '../spineEvidence/spineClarificationCoverage.mjs'
+import { resealCurrentSpineCoverage } from '../spineEvidence/resealCurrentSpineCoverage.mjs'
+import { bindSpinePendingQuestions } from './spinePendingBridge.mjs'
 
 export function clarificationUnresolvedError(haltText) {
   const error = new Error(haltText)
@@ -52,10 +55,12 @@ async function recaptureAndIngest({
 
 async function packetForGate({ featureId, runDir, env, proposals, askedAt, now, spine, decisions }) {
   const liveSpine = await overlayLiveSpine(runDir, decisions, spine)
+  let pending = pendingSpineObligations(runDir)
   const loaded = await loadOrDispatchClarificationProposals({
     proposals, runDir, env, featureId,
     featureType: env.FQPO_FEATURE_TYPE || null,
     legacyReference: env.FQPO_LEGACY_REFERENCE || null,
+    pendingSpineObligations: pending,
   })
   const built = buildClarificationPacket({
     featureId,
@@ -65,6 +70,23 @@ async function packetForGate({ featureId, runDir, env, proposals, askedAt, now, 
     featureType: env.FQPO_FEATURE_TYPE || null,
     legacyReference: env.FQPO_LEGACY_REFERENCE || null,
   })
+  let coverageArtifact = loadSpineClarificationCoverage(runDir)
+  if (pending.length > 0) {
+    const boundCoverage = bindSpinePendingQuestions(coverageArtifact, pending, built.packet)
+    await writeJsonAtomic(spineClarificationCoveragePath(runDir), boundCoverage)
+    coverageArtifact = loadSpineClarificationCoverage(runDir)
+  }
+  if ((coverageArtifact?.mappings ?? []).some((row) => row.disposition === 'source_resolution')) {
+    const request = validateSpineClarificationResolutionRequest({ coverage: coverageArtifact, pending })
+    if (!request.ok) throw new Error(`SPINE_CLARIFICATION_COVERAGE_MISSING: ${request.failures.join('; ')}`)
+    await resealCurrentSpineCoverage({ featureId, runDir, env })
+    pending = pendingSpineObligations(runDir)
+    coverageArtifact = loadSpineClarificationCoverage(runDir)
+  }
+  const coverage = validateSpineClarificationCoverage({
+    coverage: coverageArtifact, pending, packet: built.packet,
+  })
+  if (!coverage.ok) throw new Error(`SPINE_CLARIFICATION_COVERAGE_MISSING: ${coverage.failures.join('; ')}`)
   return {
     packet: { ...built.packet, items: keepAskedItems(built.packet.items, decisions) },
     proposals: loaded,

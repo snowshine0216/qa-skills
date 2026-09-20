@@ -37,7 +37,7 @@ export function renderCoveringBrief(claims) {
   return [
     '# Clarification covering occupancy',
     '',
-    'Write a `- Clarification covering` subcategory with one `* <P3> Covering <claim_key>` per row. Copy action and expected bytes exactly. Applies to: <applies_to>. Do not replace product P0/P1 persist leaves. Do not copy untyped other_payload.',
+    'Integrate each row into one scenario with a unique descriptive behavioral title. Keep a nearby trace comment with `claim_key` rather than putting it in the title. Do not duplicate an existing product scenario. Keep action, expected, and coordinates exact: copy action and expected bytes exactly and write `Applies to: <applies_to>`. Do not replace product P0/P1 persist leaves. Do not copy untyped other_payload.',
     '',
     '| claim_key | applies_to | action | expected |',
     '| --- | --- | --- | --- |',

@@ -5,6 +5,7 @@ import { clearPhaseHalt, persistPhaseHalt } from '../workflowState/phaseHaltPers
 import { runClarificationGate } from './gate.mjs'
 import { recaptureAuthoringEvidence } from './recaptureAuthoring.mjs'
 import { parseReaskIds } from './reask.mjs'
+import { resealCurrentSpineCoverage } from '../spineEvidence/resealCurrentSpineCoverage.mjs'
 
 const PHASE_ID = 'phase_clarification'
 
@@ -23,6 +24,7 @@ export async function runPhaseClarification(featureId, runDir, env = process.env
       askedAt: nowIso(),
       frozenBound: isFrozenBoundTask(state.task),
     })
+    await resealCurrentSpineCoverage({ featureId, runDir, env })
   } catch (error) {
     await persistPhaseHalt({ featureId, runDir, phaseId: PHASE_ID, state, error })
     throw error

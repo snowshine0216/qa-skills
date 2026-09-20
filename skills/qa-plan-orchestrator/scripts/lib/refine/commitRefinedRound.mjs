@@ -48,6 +48,8 @@ import {
   assertPublicationClosure,
   writeClarificationClosure,
 } from '../clarification/publication.mjs'
+import { assertRefinePublicationReady } from './refinePublicationPreflight.mjs'
+import { completeRefineAuthorityTransaction, rollbackRefineAuthorityTransaction } from './refineAuthorityTransaction.mjs'
 
 // I/O: figma-header re-render (conditional on willClearFigmaPending) + the
 // pending-review notice re-derivation (always) — the two things that can
@@ -152,6 +154,7 @@ async function commitPlanAndSidecars({
     plan: plannedCommit,
     fsOps: { writeFile, copyFile, rename },
   })
+  await completeRefineAuthorityTransaction(runDir)
   if (executionContract) await writeExecutionContractSidecarFn(runDir, executionContract)
   await writeAutomationRequirementsSidecarFn(runDir, automationRequirements)
   await writeClarificationClosure(runDir, assertion.closure)
@@ -164,30 +167,32 @@ async function commitPlanAndSidecars({
 export async function commitRefinedRound({
   runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state,
   captureArrived, pendingReview, lifecycleHashes, manifestPath,
+  spineTransaction = null,
   buildRefineEvidenceManifest, writeXmindmarkCompanion, recordRelocationFn = recordRelocation,
   prepareExecutionContractFn = null, writeExecutionContractSidecarFn = writeExecutionContractSidecar,
   writeAutomationRequirementsSidecarFn = writeAutomationRequirementsSidecar,
 }) {
-  const ts = nowCompactTimestamp()
-  const { willClearFigmaPending, taskWithMarker, taskAfterClear } = deriveFigmaPendingClear(state.task, captureArrived)
-  const plannedCommit = await buildCommitPlanText({
-    runDir, featureId, plan, willClearFigmaPending, taskWithMarker, taskAfterClear, run: state.run, pendingReview,
-  })
-  await commitPlanAndSidecars({
-    runDir, featureId, finalPath, plannedCommit, ts, state,
-    prepareExecutionContractFn, writeExecutionContractSidecarFn, writeAutomationRequirementsSidecarFn,
-  })
-  const relocations = await archiveRoundArtifacts({ runDir, ts, dispositionsPath })
-  for (const [from, to] of relocations) await recordRelocationFn(runDir, 'refine', from, to)
-  state.task = withPendingReviewMirrored(taskAfterClear, pendingReview)
-  await saveState(state)
-  await writeXmindmarkCompanion(
-    join(runDir, 'qa_plan_final.xmindmark'),
-    finalPath,
-    join(runDir, 'context', `finalization_record_${featureId}.md`),
-    ts,
-    runDir,
-  )
-  await writeJson(manifestPath, await buildRefineEvidenceManifest(runDir, lifecycleHashes))
-  console.log(`REFINE_APPLIED: ${featureId} — ${auditSidecar.removed.length} scenario(s) merged/superseded, qa_plan_final.md updated`)
+  try {
+    const ts = nowCompactTimestamp()
+    const { willClearFigmaPending, taskWithMarker, taskAfterClear } = deriveFigmaPendingClear(state.task, captureArrived)
+    const plannedCommit = await buildCommitPlanText({
+      runDir, featureId, plan, willClearFigmaPending, taskWithMarker, taskAfterClear, run: state.run, pendingReview,
+    })
+    await assertRefinePublicationReady({ runDir, plannedCommit, task: state.task, spineTransaction })
+    await commitPlanAndSidecars({
+      runDir, featureId, finalPath, plannedCommit, ts, state,
+      prepareExecutionContractFn, writeExecutionContractSidecarFn, writeAutomationRequirementsSidecarFn,
+    })
+    const relocations = await archiveRoundArtifacts({ runDir, ts, dispositionsPath })
+    for (const [from, to] of relocations) await recordRelocationFn(runDir, 'refine', from, to)
+    state.task = withPendingReviewMirrored(taskAfterClear, pendingReview)
+    await saveState(state)
+    await writeXmindmarkCompanion(join(runDir, 'qa_plan_final.xmindmark'), finalPath,
+      join(runDir, 'context', `finalization_record_${featureId}.md`), ts, runDir)
+    await writeJson(manifestPath, await buildRefineEvidenceManifest(runDir, lifecycleHashes))
+    console.log(`REFINE_APPLIED: ${featureId} — ${auditSidecar.removed.length} scenario(s) merged/superseded, qa_plan_final.md updated`)
+  } catch (error) {
+    await rollbackRefineAuthorityTransaction(runDir)
+    throw error
+  }
 }

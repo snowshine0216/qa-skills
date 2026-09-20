@@ -1,13 +1,10 @@
-// Edge (I/O): spec §5 step 2 — rerun the spine resolver on new evidence only. Reuses
-// runPhase2_5.mjs's dispatch/resume machinery (runSingleAgent, agentName
-// qa-spine-resolver) and hands the raw resolver output to the SAME shared
+// Edge (I/O): rerun the spine resolver on new evidence and hand its output to the shared
 // finalizer (finalizeSpineContract.mjs, Item 4.4) the fresh leg uses. Idempotent
 // across repeated resume invocations: resolutionPath is left on disk for the
 // caller (runRefine's commit phase) to archive only once the whole round
 // succeeds, so a retry after a downstream failure re-merges the same
 // already-resolved output instead of re-dispatching the agent.
 //
-// Returns { refreshed: true, status: 'refreshed' } once a validated,
 // override-merged spine has been written back to coverage_spine.json.
 // `refreshed: false` covers THREE outcomes the caller (buildRefineDiffPrompt /
 // buildRefineSpineStaleMessage) must tell apart: 'absent' — no
@@ -49,10 +46,18 @@
 // propagates up uncaught, exactly as before.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeJson } from '../../../../../lib/json-io.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
 import { runSingleAgent } from '../spawnAgents.mjs'
 import { buildRefineSpineResolvePrompt } from './spineRefreshPrompt.mjs'
 import { buildRefineValidationContext } from './buildRefineValidationContext.mjs'
+import {
+  activateSpineCoverageBindingsAttempt,
+  captureAcceptedSpineAuthority,
+  captureCurrentSpineAuthority,
+  restoreAcceptedSpineAuthority,
+} from '../spineEvidence/spineCoverageAttempt.mjs'
+import { malformedSpineOutcome, staleSpineOutcome } from './refineSpineOutcomes.mjs'
+import { applyRefineSpineResult, strictStaleError } from './refineSpineAcceptance.mjs'
 
 // Round-scoped resolver output — deliberately NOT coverage_spine.json itself. That
 // path already holds stale content every round, which would fool runSingleAgent's
@@ -131,67 +136,51 @@ async function buildSpineResultOrDegrade(contextBuilder, args) {
   }
 }
 
-// Gap 4 / Task 6 policy: a spoofed/invalid capability citation, or a
-// `required` decision with nothing consumed, must NOT overwrite the last
-// valid spine — fresh hard-fails; refine retains prior bytes (revision 3 /
-// ADR 0025 §3). Every other outcome either writes the refreshed spine or
-// stays stale with the rejection reasons printed.
-async function applySpineResultPolicy(spinePath, featureId, result) {
-  if (result.diagnostics.capabilityErrors.length > 0) {
-    for (const e of result.diagnostics.capabilityErrors) console.warn(`[refine] spine re-resolution rejected: dimension "${e.dimensionId}" cites ${e.token} but ${e.reason}`)
-    return { refreshed: false, status: 'stale' }
-  }
-  // Task 6: unlike the capabilityErrors branch above (a spoofed/invalid
-  // citation — that stale-retain policy stays alone), a `required` decision
-  // with nothing consumed is the ONE case that hard-blocks --refine, matching
-  // runPhase2_5.mjs's fresh + finalized-re-entry legs. Acceptable only because
-  // the remedy is in-band and reachable: re-declare
-  // capability_applicability=not-applicable via FQPO_FEATURE_TYPE (or supply
-  // the missing evidence) on the next --refine invocation — proven by
-  // refine.spineResolve.test.mjs's remedy case. error.code=6 matches
-  // runPhase2_5.mjs's exit code for the identical gate.
-  if (result.diagnostics.requiredConsumption) {
-    const error = new Error(
-      `REFINE_SPINE_INVALID: ${result.diagnostics.requiredConsumption.code} — ${result.diagnostics.requiredConsumption.message}\n` +
-      `feature ${featureId}; clear the halt by re-declaring capability_applicability=not-applicable via FQPO_FEATURE_TYPE ` +
-      '(--refine ... --feature-type "...capability_applicability=not-applicable") if the capability lane genuinely does not apply, ' +
-      'or supply the missing evidence and re-run --refine.',
-    )
-    error.code = 6
-    throw error
-  }
-
-  for (const warning of result.diagnostics.warnings) console.warn(`[refine] ${warning}`)
-  if (!result.ok) {
-    // Fix round 2, Finding 3: the errors were silently discarded here,
-    // leaving a reason-less REFINE_SPINE_STALE — surface each rejection
-    // reason on the same warn channel before falling back to the stale spine.
-    for (const err of result.diagnostics.errors) console.warn(`[refine] spine re-resolution rejected: ${err}`)
-    return { refreshed: false, status: 'stale' }
-  }
-
-  await writeJson(spinePath, result.spine)
-  return { refreshed: true, status: 'refreshed' }
-}
-
-export async function resolveRefineSpine(featureId, runDir, decisionContext, contextBuilder = buildRefineValidationContext) {
+export async function resolveRefineSpine(
+  featureId, runDir, decisionContext, contextBuilder = buildRefineValidationContext,
+  reviewAttemptFn, { trackTransaction = false } = {},
+) {
   const spinePath = join(runDir, 'coverage_spine.json')
+  const task = await readJson(join(runDir, 'task.json'), {})
+  const strict = task.spine_coverage_contract_version === 1
   const spineDiagnosis = await loadSpineWithDiagnosis(spinePath)
-  if (spineDiagnosis.status === 'absent') return { refreshed: false, status: 'absent' }
+  if (spineDiagnosis.status === 'absent') {
+    if (strict) throw strictStaleError(['coverage spine is absent'])
+    return { refreshed: false, status: 'absent' }
+  }
   if (spineDiagnosis.status === 'malformed') {
     // Treated as 'stale' (refine proceeds degraded, same as a valid-but-unrefreshed
     // spine) — but the caller must print the distinct REFINE_SPINE_MALFORMED message,
     // never the generic stale wording, so the parse error + path stay visible.
-    return { refreshed: false, status: 'stale', spineMalformed: { path: spinePath, error: spineDiagnosis.error } }
+    if (strict) throw strictStaleError([`coverage spine is malformed: ${spineDiagnosis.error}`])
+    return malformedSpineOutcome(spinePath, spineDiagnosis.error)
   }
   const staleSpine = spineDiagnosis.value
 
   const resolutionPath = join(runDir, SPINE_RESOLUTION_FILENAME)
   const resolved = await dispatchOrLoadSpineResolution(featureId, runDir, decisionContext, resolutionPath)
-  if (!resolved) return { refreshed: false, status: 'stale' }
+  if (!resolved) {
+    if (strict) throw strictStaleError(['refreshed spine resolver output is missing or invalid'])
+    return staleSpineOutcome()
+  }
 
-  const built = await buildSpineResultOrDegrade(contextBuilder, { featureId, runDir, decisionContext, resolved, staleSpine })
-  if (!built.ok) return { refreshed: false, status: 'stale' }
+  const authority = strict
+    ? await captureAcceptedSpineAuthority(runDir)
+    : await captureCurrentSpineAuthority(runDir)
+  if (strict && !authority.spineBytes) throw strictStaleError(['accepted spine receipt is missing'])
+  let built
+  try {
+    await activateSpineCoverageBindingsAttempt(runDir)
+    built = await buildSpineResultOrDegrade(contextBuilder, { featureId, runDir, decisionContext, resolved, staleSpine })
+  } finally {
+    await restoreAcceptedSpineAuthority(runDir, authority)
+  }
+  if (!built.ok) {
+    if (strict) throw strictStaleError(['refreshed spine validation context failed'])
+    return staleSpineOutcome()
+  }
 
-  return applySpineResultPolicy(spinePath, featureId, built.result)
+  return applyRefineSpineResult({
+    spinePath, featureId, runDir, result: built.result, strict, authority, reviewAttemptFn, trackTransaction,
+  })
 }

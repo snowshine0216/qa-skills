@@ -33,4 +33,16 @@ describe('executionScenariosFromPlan', () => {
       'Snapshot contract remains compatible through the API',
     ])
   })
+
+  it('excludes disposition content under an assumptions-only layer', () => {
+    const assumptionsPlan = `BCIN-8194 QA Plan
+
+- Explicit assumptions
+    - Execution boundary
+        * <P2> Desktop host remains excluded
+            - Not an executable scenario: the desktop host is out of scope.
+`
+
+    expect(executionScenariosFromPlan(assumptionsPlan)).toEqual([])
+  })
 })

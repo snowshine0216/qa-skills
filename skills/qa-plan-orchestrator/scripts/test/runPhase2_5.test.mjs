@@ -5,9 +5,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runPhase2_5 } from '../lib/runPhase2_5.mjs'
+import { runPhase2_5 as runPhase2_5Production } from '../lib/runPhase2_5.mjs'
 import { manifestDigest } from '../lib/sibling/manifest.mjs'
 import { hashCapabilityReference } from '../lib/featureRouting/referenceHashing.mjs'
+import { stageSpineCoverageBindingsAttempt } from '../lib/spineEvidence/spineCoverageAttempt.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const REPO_ROOT = resolve(SKILL_ROOT, '..', '..')
@@ -63,11 +64,43 @@ const NOT_APPLICABLE_DECL = 'feature_type=parity-port legacy_reference=Workstati
 const writeShard = (featureId, entry) =>
   writeFileSync(join(mapDir, `${featureId}.json`), JSON.stringify({ schema_version: 1, feature_key: featureId, entry }))
 
+const jsonBytes = (value) => `${JSON.stringify(value, null, 2)}\n`
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+async function writeAcceptedSpineReview({ featureId, paths, digests, expectedReviewStatus }) {
+  writeFileSync(paths.spine_review, jsonBytes({ feature_id: featureId, status: expectedReviewStatus, ...digests }))
+}
+
+const runPhase2_5 = (featureId, runDir, phaseEnv) => {
+  const spinePath = join(runDir, 'coverage_spine.json')
+  if (existsSync(spinePath)) {
+    try {
+      const spine = JSON.parse(readFileSync(spinePath, 'utf8'))
+      if (spine.feature_key === 'X') writeFileSync(spinePath, JSON.stringify({ ...spine, feature_key: featureId }))
+    } catch { /* malformed-spine tests intentionally keep invalid bytes */ }
+  }
+  return runPhase2_5Production(featureId, runDir, phaseEnv, { beforeSpineCoverageReview: writeAcceptedSpineReview })
+}
+
 function makeRunDir(base, featureId, task = {}) {
   const runDir = join(base, featureId)
   mkdirSync(runDir, { recursive: true })
-  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId, current_phase: 'phase_2_artifact_index', ...task }))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+    feature_id: featureId,
+    current_phase: 'phase_2_artifact_index',
+    requested_source_families: ['jira'],
+    ...task,
+  }))
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: featureId }))
+  const manifest = { schema: 'qpo-spine-source-manifest/v1', feature_id: featureId, sources: [] }
+  const ledger = { schema: 'qpo-spine-source-obligations/v1', feature_id: featureId,
+    source_manifest_sha256: digest(jsonBytes(manifest)), sources: [], obligations: [] }
+  writeFileSync(join(runDir, 'context', 'spine_source_candidates_jira.json'), jsonBytes({ sources: [], obligations: [] }))
+  writeFileSync(join(runDir, 'context', 'spine_source_review.json'), jsonBytes({ feature_id: featureId, status: 'accepted',
+    source_manifest_sha256: ledger.source_manifest_sha256, obligations_sha256: digest(jsonBytes(ledger)),
+    source_dispositions: [], missing_families: [], findings: [] }))
+  writeFileSync(join(runDir, 'context', 'spine_obligation_bindings.json'), jsonBytes({ bindings: [] }))
   return runDir
 }
 
@@ -137,6 +170,23 @@ describe('runPhase2_5 gate + state', () => {
     expect(logs.some((l) => /PHASE_ALREADY_COMPLETE: phase2_5/.test(l))).toBe(true)
   })
 
+  it.each([null, 0])('stamps fresh legacy marker %s to strict contract v1 before any halt', async (version) => {
+    const runDir = makeRunDir(base, `BCIN-VERSION-${String(version)}`, { spine_coverage_contract_version: version })
+    await expect(runPhase2_5(`BCIN-VERSION-${String(version)}`, runDir, env())).rejects.toMatchObject({ code: 5 })
+    expect(readTask(runDir).spine_coverage_contract_version).toBe(1)
+  })
+
+  it('rejects an unsupported active contract version', async () => {
+    const runDir = makeRunDir(base, 'BCIN-VERSION-2', { spine_coverage_contract_version: 2 })
+    await expect(runPhase2_5('BCIN-VERSION-2', runDir, env())).rejects.toThrow(/SPINE_COVERAGE_CONTRACT_UNSUPPORTED.*2/)
+  })
+
+  it('fails closed when a fresh strict run persists no requested source families', async () => {
+    const runDir = makeRunDir(base, 'BCIN-NO-FAMILIES', { requested_source_families: [] })
+    await expect(runPhase2_5('BCIN-NO-FAMILIES', runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL })))
+      .rejects.toThrow(/SOURCE_FAMILIES|CANDIDATES_MISSING/i)
+  })
+
   it('persists both decision fields from a declaration and stamps no type_unconfirmed guess', async () => {
     const runDir = makeRunDir(base, 'BCIN-U2')
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(BASELINE_SPINE))
@@ -168,6 +218,7 @@ describe('runPhase2_5 gate + state', () => {
     const error = await runPhase2_5('BCIN-U3', runDir, env()).catch((caught) => caught)
     expect(error).toMatchObject({ code: 5 })
     expect(error.message).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
+    expect(readTask(runDir)).toMatchObject({ spine_coverage_contract_version: 1 })
     expect(readTask(runDir).feature_type).toBeUndefined()
   })
 
@@ -1007,11 +1058,36 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     writeFileSync(join(dir, '_fetch.json'), '{ not valid json')
     const originalSpine = { ...BASELINE_SPINE, feature_key: featureId, spine_contract_version: 2, sibling_manifest_digest: 'sha256:whatever' }
     writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(originalSpine))
+    const acceptedBindings = { bindings: [{ obligation_id: 'accepted-binding' }] }
+    const acceptedReceipt = { status: 'accepted', feature_id: featureId, marker: 'accepted-receipt' }
+    writeFileSync(join(runDir, 'context', 'spine_obligation_bindings.json'), jsonBytes(acceptedBindings))
+    writeFileSync(join(runDir, 'context', 'spine_coverage_receipt.json'), jsonBytes(acceptedReceipt))
+    await stageSpineCoverageBindingsAttempt(runDir, { bindings: [{ obligation_id: 'attempt-binding' }] })
 
     await expect(runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL })))
       .rejects.toThrow(/PHASE_2_5_SIBLING_MANIFEST_MALFORMED/)
 
     expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(originalSpine)
+    expect(JSON.parse(readFileSync(join(runDir, 'context', 'spine_obligation_bindings.json'), 'utf8'))).toEqual(acceptedBindings)
+    expect(JSON.parse(readFileSync(join(runDir, 'context', 'spine_coverage_receipt.json'), 'utf8'))).toEqual(acceptedReceipt)
+  })
+
+  it('restores canonical bindings and receipt when review preparation fails after activation', async () => {
+    const featureId = 'BCIN-BINDING-TX'
+    const runDir = makeRunDir(base, featureId)
+    const spine = { ...BASELINE_SPINE, feature_key: featureId }
+    const acceptedBindings = { marker: 'accepted', bindings: [] }
+    const acceptedReceipt = { status: 'accepted', feature_id: featureId, marker: 'accepted-receipt' }
+    writeFileSync(join(runDir, 'coverage_spine.json'), jsonBytes(spine))
+    writeFileSync(join(runDir, 'context', 'spine_obligation_bindings.json'), jsonBytes(acceptedBindings))
+    writeFileSync(join(runDir, 'context', 'spine_coverage_receipt.json'), jsonBytes(acceptedReceipt))
+    await stageSpineCoverageBindingsAttempt(runDir, { marker: 'attempt', bindings: [] })
+
+    await expect(runPhase2_5Production(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }), {
+      beforeSpineCoverageReview: async () => { throw new Error('injected review failure') },
+    })).rejects.toThrow('injected review failure')
+    expect(JSON.parse(readFileSync(join(runDir, 'context', 'spine_obligation_bindings.json'), 'utf8'))).toEqual(acceptedBindings)
+    expect(JSON.parse(readFileSync(join(runDir, 'context', 'spine_coverage_receipt.json'), 'utf8'))).toEqual(acceptedReceipt)
   })
 
   // I3 (adversarial review): test (c) above already proves the sibling-

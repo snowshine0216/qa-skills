@@ -35,5 +35,4 @@
 - Explicit assumptions
     - Frozen fixture scope
         - <P2> Record the fixture-only evidence boundary
-            - Review the frozen manifest provenance before execution
-                - The manifest identifies the fixed evidence date and fixture-only lane
+            - Not an executable scenario: the fixture-only evidence boundary is deferred to the frozen manifest provenance.

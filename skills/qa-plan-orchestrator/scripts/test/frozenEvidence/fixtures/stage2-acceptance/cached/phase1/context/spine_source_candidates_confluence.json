@@ -1,0 +1,32 @@
+{
+  "sources": [
+    {
+      "source_id": "confluence:BCVE-6124",
+      "path": "context/confluence_design_BCVE-6124.md",
+      "sha256": "d367bbc360214b446bffc4f5c1901cef231026d1b7ca1c684b61ecd89f391b67",
+      "extraction_status": "captured",
+      "reviewer_disposition": "included"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "obl-7d4cb9059b98cf5a21130ddc",
+      "kind": "outcome",
+      "variant_key": "selected-folder-contents",
+      "source_refs": [
+        {
+          "source_id": "confluence:BCVE-6124",
+          "sha256": "d367bbc360214b446bffc4f5c1901cef231026d1b7ca1c684b61ecd89f391b67",
+          "locator": "line:5",
+          "quote": "keeps search active while the user switches folders and renders the selected folder contents"
+        }
+      ],
+      "required_client_journey": {
+        "status": "required",
+        "surfaces": [
+          "Library-Report/authoring"
+        ]
+      }
+    }
+  ]
+}
