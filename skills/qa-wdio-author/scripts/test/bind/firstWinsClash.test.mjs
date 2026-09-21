@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runSkill } from '../../lib/pipeline/runDriver.mjs'
 import { loadContractFixture } from '../contract/loadFixture.mjs'
-import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import { createGitOrigin, seedHookStatusInstaller } from '../author/fixtures/gitOrigin.mjs'
 import {
   DECLARED_BIND_MAP,
   pipelineEnv,
@@ -28,6 +28,7 @@ describe('Stage 2 first-wins clash on invalid --bind-map', () => {
   beforeEach(() => {
     mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s2-first-wins-'))
     origin = createGitOrigin()
+    seedHookStatusInstaller(origin.originRoot)
   })
 
   afterEach(() => {

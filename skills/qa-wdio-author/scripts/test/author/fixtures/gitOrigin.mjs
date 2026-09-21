@@ -61,3 +61,40 @@ export function createGitOrigin(prefix = 'qa-wdio-origin-') {
     ...snapshotOrigin(originRoot),
   }
 }
+
+export function seedHookStatusInstaller(originRoot) {
+  const policyDir = join(originRoot, 'tests/wdio/scripts/spec-architecture')
+  mkdirSync(policyDir, { recursive: true })
+  writeFileSync(join(policyDir, 'installHook.mjs'), `#!/usr/bin/env node
+import { join } from 'node:path'
+const hook = join(process.cwd(), '.git', 'hooks', 'pre-commit')
+process.stdout.write(JSON.stringify({
+  ok: true,
+  status: 'installed',
+  hook,
+  backup: hook + '.wdio-spec-architecture-backup',
+}) + '\\n')
+`)
+  writeFileSync(join(policyDir, 'check.mjs'), `#!/usr/bin/env node
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+const args = process.argv.slice(2)
+const specs = args.flatMap((arg, index) => arg === '--spec' ? [args[index + 1]] : [])
+const files = specs.map((path) => ({
+  path,
+  sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
+}))
+process.stdout.write(JSON.stringify({
+  schemaVersion: 'wdio-spec-architecture/v1',
+  ok: true,
+  issues: [],
+  files,
+  sourceMode: 'worktree',
+}) + '\\n')
+`)
+  git(originRoot, 'add', '-A')
+  git(originRoot, 'commit', '-qm', 'policy fixture')
+  const head = git(originRoot, 'rev-parse', 'HEAD')
+  git(originRoot, 'update-ref', 'refs/remotes/origin/m2021', head)
+  return head
+}

@@ -10,6 +10,7 @@ import {
   authorReceiptPath,
 } from './artifactPaths.mjs'
 import { fillImplementerTask } from './fillImplementerTask.mjs'
+import { reuseEvidencePath } from '../../../../../lib/wdio/reuse/readReuseEvidence.mjs'
 
 export { AUTHOR_SPAWN_MANIFEST, AUTHOR_SPAWN_RECEIPT, authorReceiptPath }
 
@@ -23,6 +24,7 @@ export function buildAuthorManifest({
     contract,
     qaPlanPath,
     inventoryPath: sourceInventoryPath(runDir),
+    reuseEvidencePath: reuseEvidencePath(runDir),
     contractPath: contractPath(runDir),
     receiptPath: outputFile,
     coverageReceiptPath: authorCoverageReceiptPath(runDir),

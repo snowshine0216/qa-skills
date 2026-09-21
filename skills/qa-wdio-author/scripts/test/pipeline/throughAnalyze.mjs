@@ -1,7 +1,9 @@
-import { copyFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeDraft } from '../analyze/writeDraft.mjs'
+import { writeReuseEvidence } from '../analyze/writeReuseEvidence.mjs'
+import { git } from '../author/fixtures/gitOrigin.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -26,6 +28,15 @@ export function writeRequestFile(dir, text) {
   const dest = join(dir, 'request.txt')
   writeFileSync(dest, `${text}\n`, 'utf8')
   return dest
+}
+
+export function seedSqlViewOrigin(originRoot) {
+  cpSync(join(SQL_VIEW_CHECKOUT, 'tests'), join(originRoot, 'tests'), { recursive: true })
+  git(originRoot, 'add', '-A')
+  git(originRoot, 'commit', '-qm', 'sql-view fixture')
+  const head = git(originRoot, 'rev-parse', 'HEAD')
+  git(originRoot, 'update-ref', 'refs/remotes/origin/m2021', head)
+  return head
 }
 
 export function sqlViewArgv(mainRoot, extras = []) {
@@ -78,6 +89,7 @@ export async function throughAnalyze({ runSkill, argv, env, draft }) {
   const first = await runSkill({ argv, env })
   if (isSpawnStdout(first)) {
     await writeDraft(first.runDir, draft)
+    await writeReuseEvidence(first.runDir, env.WEB_DOSSIER_ROOT)
     return runSkill({
       argv: [
         argv[0],

@@ -13,9 +13,11 @@ import { fileURLToPath } from 'node:url'
 import { contractDigest, contractPath, automationPlanPath } from '../../lib/contract/paths.mjs'
 import { loadContractFixture } from '../contract/loadFixture.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
-import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import { writeReuseEvidence } from '../analyze/writeReuseEvidence.mjs'
+import { createGitOrigin, seedHookStatusInstaller } from '../author/fixtures/gitOrigin.mjs'
 import {
   pipelineEnv,
+  seedSqlViewOrigin,
   spawnManifestPath,
   sqlViewArgv,
 } from '../pipeline/throughAnalyze.mjs'
@@ -60,6 +62,8 @@ describe('run.sh Stage 2 plan A2', () => {
   beforeEach(() => {
     mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s2-runsh-'))
     origin = createGitOrigin()
+    seedSqlViewOrigin(origin.originRoot)
+    seedHookStatusInstaller(origin.originRoot)
   })
 
   afterEach(() => {
@@ -75,6 +79,7 @@ describe('run.sh Stage 2 plan A2', () => {
 
     const runDir = soleRunDir(mainRoot, 'BCIN-9122')
     await writeDraft(runDir, TC_DRAFT)
+    await writeReuseEvidence(runDir, origin.originRoot)
 
     const resumed = spawnRun(['BCIN-9122', '--resume'], mainRoot, origin)
     expect(resumed.status, describeSpawn(resumed)).toBe(5)

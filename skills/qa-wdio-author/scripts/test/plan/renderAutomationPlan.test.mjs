@@ -174,6 +174,46 @@ describe('renderAutomationPlan Skips', () => {
   })
 })
 
+describe('renderAutomationPlan page-object reuse', () => {
+  it('renders the reviewed owner decision beside its canonical step ref', () => {
+    const markdown = renderAutomationPlan({
+      ...TC_INPUT,
+      reuseEvidence: {
+        sourceRevision: 'a'.repeat(40),
+        operations: [{
+          id: 'open-filter',
+          caseStepRefs: ['TC81200_1#1'],
+          decision: 'extend_existing',
+          ownerPath: 'tests/wdio/pageObjects/report/reportFilter/ReportFilter.js',
+          method: 'openExpressionByIndex',
+          minimalChange: 'Add click-only behavior to the existing owner',
+          newSurfaceReason: '',
+          behavior: 'Open the expression',
+          searches: ['rg -n openExpression tests/wdio/specs'],
+          similarSpecs: [{ path: 'tests/wdio/specs/example.spec.js', line: 42 }],
+          candidates: [{
+            path: 'tests/wdio/pageObjects/report/reportFilter/ReportFilter.js',
+            method: 'getExpressionByIndex',
+            sourceSha256: 'b'.repeat(64),
+            compatibility: 'Same panel owner; needs click-only behavior',
+          }],
+        }],
+      },
+    })
+    const section = markdown.split('## Page-object reuse')[1].split('## Declared changes')[0]
+    expect(section).toContain('`TC81200_1#1`')
+    expect(section).toContain('`extend_existing`')
+    expect(section).toContain('ReportFilter.js')
+    expect(section).toContain('openExpressionByIndex')
+    expect(section).toContain('a'.repeat(40))
+    expect(section).toContain('rg -n openExpression')
+    expect(section).toContain('example.spec.js:42')
+    expect(section).toContain('b'.repeat(64))
+    expect(section).toContain('Same panel owner')
+    expect(markdown).toContain('canonical contract and page-object reuse digests')
+  })
+})
+
 describe('renderAutomationPlan secrets and identity', () => {
   it('never emits GUIDs, password values, or a Jenkins hostname', () => {
     const markdown = renderAutomationPlan(TC_INPUT)

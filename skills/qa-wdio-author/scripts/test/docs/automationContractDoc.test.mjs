@@ -38,6 +38,14 @@ describe('references/automation-contract.md', () => {
     expect(doc).toMatch(/at least one|non-empty/)
   })
 
+  it('documents the generated binding destination boundary', () => {
+    expect(doc).toContain('tests/wdio/specs/')
+    expect(doc).toMatch(/exactly one.*\.js/i)
+    expect(doc).toMatch(/create.*modify/i)
+    expect(doc).toMatch(/page.object/i)
+    expect(doc).toMatch(/delete/i)
+  })
+
   it('leaves SKILL.md as the router and halt.md as the feedback authority', () => {
     expect(skill).toContain('references/automation-contract.md')
     expect(skill).not.toContain('"oracle_refs"')

@@ -11,6 +11,7 @@ import {
   sourceInventoryPath,
 } from '../contract/paths.mjs'
 import { classifyRequest } from './classifyRequest.mjs'
+import { reuseEvidencePath } from '../../../../../lib/wdio/reuse/readReuseEvidence.mjs'
 import { fillPlannerTask } from './fillPlannerTask.mjs'
 import {
   buildPlannerManifest,
@@ -76,6 +77,7 @@ function plannerTaskText({ runDir, parsed, task, checkoutRoot, outputFile }) {
     extractPath: e2eSuggestionsExtractPath(runDir),
     checkoutRoot: checkoutRootOf(checkoutRoot),
     inventoryPath: sourceInventoryPath(runDir),
+    reuseEvidencePath: reuseEvidencePath(runDir),
     draftPath: outputFile,
     requirementsPath: automationRequirementsPath(runDir),
     ...revisionPaths(runDir, task),

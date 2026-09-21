@@ -4,6 +4,11 @@ import { exactKeyErrors } from './validateKeys.mjs'
 import { wdioPathError } from './validatePaths.mjs'
 
 const BINDING_KEY = /^[A-Za-z][A-Za-z0-9_]*$/
+const BINDING_ROOT = 'tests/wdio/specs/'
+const BINDING_ACTIONS = Object.freeze(['create', 'modify'])
+
+export const BINDING_DESTINATION_ERROR =
+  'binding_requirements requires exactly one declared_changes create/modify .js path under tests/wdio/specs/ that is not a spec file'
 
 function roleItemErrors(item, index) {
   const prefix = `user_roles[${index}]`
@@ -57,22 +62,27 @@ export function bindingRequirementErrors(requirements) {
   return requirements.flatMap((item, index) => bindingItemErrors(item, index))
 }
 
+function isBindingDestination(item, specs) {
+  const path = item?.path
+  return typeof path === 'string'
+    && BINDING_ACTIONS.includes(item?.action)
+    && path.startsWith(BINDING_ROOT)
+    && path.endsWith('.js')
+    && !path.endsWith('.spec.js')
+    && !specs.has(path)
+    && !wdioPathError(path, 'path')
+}
+
 export function declaredBindingJsPaths({ declaredChanges, specPaths } = {}) {
   const specs = new Set(Array.isArray(specPaths) ? specPaths : [])
-  return (Array.isArray(declaredChanges) ? declaredChanges : [])
-    .map((item) => item?.path)
-    .filter((path) => (
-      typeof path === 'string'
-      && path.endsWith('.js')
-      && !specs.has(path)
-      && !wdioPathError(path, 'path')
-    ))
+  const paths = (Array.isArray(declaredChanges) ? declaredChanges : [])
+    .filter((item) => isBindingDestination(item, specs))
+    .map((item) => item.path)
+  return [...new Set(paths)]
 }
 
 export function bindingDeclaredPathErrors(requirements, declaredChanges, specPaths) {
   if (!Array.isArray(requirements) || requirements.length === 0) return []
   if (declaredBindingJsPaths({ declaredChanges, specPaths }).length === 1) return []
-  return [
-    'binding_requirements requires exactly one declared_changes .js path under tests/wdio/ that is not listed in spec_paths',
-  ]
+  return [BINDING_DESTINATION_ERROR]
 }

@@ -28,6 +28,8 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const DECLARED_BIND_MAP = join(HERE, '..', 'bind', 'fixtures', 'declared-bind-map.json')
 const BINDING_JS = 'tests/wdio/specs/regression/filters/objects.js'
 const USERS_JS = 'tests/wdio/specs/regression/filters/users.js'
+const FILTER_PANEL_JS = 'tests/wdio/pageObjects/report/ReportFilterPanel.js'
+const SAVE_AS_EDITOR_JS = 'tests/wdio/pageObjects/report/SaveAsEditor.js'
 const FEATURE = 'FEAT-SYN'
 const RUN_ID = '20260826T000000Z-author-bind'
 
@@ -70,6 +72,48 @@ describe('writeBindingModule', () => {
     expect(text).toContain('export const targetFolder')
     expect(text).toContain('export const folderPath')
     expect(existsSync(join(worktreePath, USERS_JS))).toBe(false)
+  })
+
+  it('writes only binding data when page-object changes are declared', async () => {
+    writeFileSync(bindMapDest(runDir), readFileSync(DECLARED_BIND_MAP))
+    const contract = proseContract()
+    contract.declared_changes.push(
+      { path: FILTER_PANEL_JS, action: 'modify' },
+      { path: SAVE_AS_EDITOR_JS, action: 'modify' },
+    )
+    const pageObjects = [FILTER_PANEL_JS, SAVE_AS_EDITOR_JS]
+    const original = 'export const sentinel = "page object";\n'
+    for (const path of pageObjects) {
+      mkdirSync(dirname(join(worktreePath, path)), { recursive: true })
+      writeFileSync(join(worktreePath, path), original)
+    }
+
+    const result = await writeBindingModule({ worktreePath, runDir, contract })
+
+    expect(result).toMatchObject({ written: true, path: join(worktreePath, BINDING_JS), errors: [] })
+    expect(readFileSync(result.path, 'utf8')).toContain('export const targetFolder')
+    for (const path of pageObjects) {
+      expect(readFileSync(join(worktreePath, path), 'utf8')).toBe(original)
+    }
+  })
+
+  it('never treats a page-object file as a binding destination', async () => {
+    writeFileSync(bindMapDest(runDir), readFileSync(DECLARED_BIND_MAP))
+    const contract = proseContract()
+    contract.declared_changes = contract.declared_changes.map((row) => (
+      row.path === BINDING_JS ? { ...row, path: FILTER_PANEL_JS, action: 'modify' } : row
+    ))
+    const destination = join(worktreePath, FILTER_PANEL_JS)
+    const original = 'export const sentinel = "page object";\n'
+    mkdirSync(dirname(destination), { recursive: true })
+    writeFileSync(destination, original)
+
+    const result = await writeBindingModule({ worktreePath, runDir, contract })
+
+    expect(result.written).toBe(false)
+    expect(result.path).toBeNull()
+    expect(result.errors).not.toEqual([])
+    expect(readFileSync(destination, 'utf8')).toBe(original)
   })
 
   it('no-ops on empty binding_requirements', async () => {

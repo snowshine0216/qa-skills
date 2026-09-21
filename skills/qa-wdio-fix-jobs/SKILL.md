@@ -49,22 +49,22 @@ still names the skill. Read `SKILL.md` from the primary qa-skills checkout
 
 **Two CWDs (do not mix):**
 
-| Work | CWD |
-|---|---|
-| `jenkins.mjs` / extract / CI `build` | primary qa-skills checkout (`QA_SKILLS_MAIN_ROOT`) so `.env` and `skills/jenkins` resolve |
-| WDIO spec/page-object edits + local `HEADLESS=1 npx wdio` | the current web-dossier worktree `tests/wdio` |
+| Work                                                      | CWD                                                                                       |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `jenkins.mjs` / extract / CI `build`                      | primary qa-skills checkout (`QA_SKILLS_MAIN_ROOT`) so `.env` and `skills/jenkins` resolve |
+| WDIO spec/page-object edits + local `HEADLESS=1 npx wdio` | the current web-dossier worktree `tests/wdio`                                             |
 
 `bin/qa-skills link` makes the slash command available from web-dossier; linked
-skills inherit the *other* repo CWD, so still `cd` to qa-skills for Jenkins HTTP.
+skills inherit the _other_ repo CWD, so still `cd` to qa-skills for Jenkins HTTP.
 Never curl Jenkins.
 
 ## When to use
 
-| Use | Do not use |
-|---|---|
-| Failed Library WDIO Jenkins jobs whose oracles froze inventory, leaked objects, or photographed the live grid | Product UI bugs (fix the app, not the test) |
-| Human pasted job names/URLs and typed this skill | `LibraryE2E_Language_WDIO` unless the human named it |
-| | `qa-wdio-author` — writing new WDIO coverage |
+| Use                                                                                                           | Do not use                                           |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Failed Library WDIO Jenkins jobs whose oracles froze inventory, leaked objects, or photographed the live grid | Product UI bugs (fix the app, not the test)          |
+| Human pasted job names/URLs and typed this skill                                                              | `LibraryE2E_Language_WDIO` unless the human named it |
+|                                                                                                               | `qa-wdio-author` — writing new WDIO coverage         |
 
 All Jenkins HTTP goes through `skills/jenkins/scripts/jenkins.mjs` (never curl).
 Use `--ci web_dossier_ci`. Dry-parse a saved console with:
@@ -75,6 +75,17 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh extract --console-file <path>
 
 Run root is the primary checkout (`QA_SKILLS_MAIN_ROOT` override):
 `output/qa-wdio-fix-jobs/<job>/`.
+
+At setup and every resumed session, verify the selected web checkout's repository
+guard from the primary qa-skills checkout:
+
+```
+bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status --worktree <web-dossier-path>
+```
+
+If status is missing, run the same command with `hook install`, then require a
+passing status. The hook protects ordinary commits; the fresh `validate` command
+below remains mandatory at each gate.
 
 ## 1. Extract
 
@@ -97,21 +108,34 @@ Record `Branch`, `ConfigFile`, `ExtraArgs`, `webServerUsername`, `MaxRetry`,
 
 For each failed TC, read the spec purpose and assertion; if there is a
 screenshot, inspect Spectre. Classify `isolation leak` | `frozen inventory/catalog`
-| `redundant snapshot` | `real wait/auth`. Fill the four-column table. Do not
+| `redundant snapshot` | `real wait/auth`. Then read the WDIO instructions and
+write `context/source_inventory.json` with `checkout_root` and `wdio_paths` for
+the inspected specs, page objects, and page-builder/import wiring. Use that
+inventory as the bounded input for owner discovery. Record `reuse_existing`
+when an owner method already fits, `extend_existing` for the smallest addition
+to that owner, and `new_surface` only with evidence that the UI surface itself
+is new. Write those reviewed decisions to `context/page_object_reuse.json`,
+grounded in the inventoried paths. Fill the diagnosis and reuse tables. Do not
 implement yet.
 
-**Done when:** every failed TC has a row with purpose, failure reason, snapshot
-need, and a proposed stable oracle.
+**Done when:** `source_inventory.json` records the checkout and inspected WDIO
+paths, `page_object_reuse.json` grounds every reuse decision in that inventory,
+and every failed TC has a row with purpose, failure reason, snapshot need, and a
+proposed stable oracle.
 
 ## 3. Plan halt
 
-Write `work/fix_plan.md` from [references/plan-template.md](references/plan-template.md).
+Write `work/fix_plan.md` and `work/fix_plan.json` from
+[references/plan-template.md](references/plan-template.md).
 It must include the local HEADLESS command with extracted `baseUrl` + tester +
 `tcList`, and the CI retrigger with `Branch=<web-dossier fix branch>`, the same
-`tcList`, and stored `ExtraArgs`. STOP until a human approves.
+`tcList`, and stored `ExtraArgs`. Render the reuse table with the human plan.
+STOP until a human approves both. After that approval, record the current
+`authorization_digest`, `human_plan_sha256`, and `reuse_digest` in
+`fix_plan.json`; an approval flag without matching digests has no authority.
 
-**Done when:** `work/fix_plan.md` exists with the diagnosis table, local command,
-and CI retrigger table, and a human has approved it.
+**Done when:** both plan files and `page_object_reuse.json` exist, their permitted
+paths/operations and canonical steps agree, and the human-approved digests match.
 
 ## 4. Implement
 
@@ -119,12 +143,27 @@ Approved oracle/isolation only. Isolation by target id. Oracles are probe
 behavior, never `count === N` of the whole library. Snapshots only for
 chrome/panels, never the live item grid.
 
+Before implementation completion or any commit or push, run:
+
+```
+bash skills/qa-wdio-fix-jobs/scripts/run.sh validate \
+  --worktree <web-dossier-path> \
+  --spec <repo-relative-spec> \
+  --reuse-evidence <run-dir>/context/page_object_reuse.json \
+  --plan <run-dir>/work/fix_plan.json
+```
+
+Repeat `--spec` for every approved spec. Exit 0 is required. This checks the
+current source, actual changed path operations, approved reuse owners, hook
+status, and the checkout-local repository checker.
+
 **Done when:** the diff matches the approved table and nothing else.
 
 ## 5. Local green
 
 From web-dossier `tests/wdio`, run the extracted `tcList` at least twice against
-the extracted `baseUrl`. Pass = those TCs `👉✅`.
+the extracted `baseUrl`. Run the fresh `run.sh validate` command before each
+local run. Pass = those TCs `👉✅`.
 
 **Done when:** two consecutive local runs show `👉✅` for every extracted TC.
 
@@ -132,7 +171,8 @@ the extracted `baseUrl`. Pass = those TCs `👉✅`.
 
 Push the web-dossier branch. `jenkins.mjs build` each job with `Branch` +
 `tcList` + `ExtraArgs` (empty string if the stored default is empty); watch
-`SUCCESS`; retrigger once more.
+`SUCCESS`; retrigger once more. Run fresh validation before each CI trigger and
+before commit or push; a prior receipt cannot authorize later source changes.
 
 **Done when:** two consecutive Jenkins builds are `SUCCESS` with that
 ParametersAction identity.

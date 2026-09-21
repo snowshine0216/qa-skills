@@ -3,6 +3,8 @@ import { buildLocalRunCommand } from './buildLocalRunCommand.mjs'
 import { evaluateLocalGreen } from './evaluateLocalGreen.mjs'
 import { runWdio } from './runWdio.mjs'
 import { writeLocalRunReceipt } from './writeReceipt.mjs'
+import { readAuthorChangedPaths } from '../author/writeAuthorDiff.mjs'
+import { verifyCurrentPolicy } from '../policy/currentPolicy.mjs'
 
 const present = (value) => String(value ?? '').trim()
 
@@ -23,9 +25,44 @@ function caseIdsOf(contract) {
   return selected.map((row) => row?.id).filter(Boolean)
 }
 
+async function verifyBeforeLocal(fields) {
+  const { worktreePath, contract, task, runDir, verifyPolicyFn, changedPathsFn } = fields
+  return verifyPolicyFn({
+    worktreePath,
+    runDir,
+    contract,
+    task,
+    changedPaths: changedPathsFn(worktreePath, contract.base),
+  })
+}
+
+function blockedLocalResult(policy) {
+  return {
+    command: null,
+    receiptPath: null,
+    exitCode: null,
+    stdout: '',
+    policy,
+    verdict: { green: false, reason: policy.errors.join('; ') },
+  }
+}
+
 export async function confirmLocalRun({
-  worktreePath, contract, baseUrl, username, roleEnv, runDir, env,
+  worktreePath,
+  contract,
+  task,
+  baseUrl,
+  username,
+  roleEnv,
+  runDir,
+  env,
+  verifyPolicyFn = verifyCurrentPolicy,
+  changedPathsFn = readAuthorChangedPaths,
 }) {
+  const policy = await verifyBeforeLocal({
+    worktreePath, contract, task, runDir, verifyPolicyFn, changedPathsFn,
+  })
+  if (!policy.ok) return blockedLocalResult(policy)
   const command = buildLocalRunCommand({
     worktreePath,
     configPath: configPathOf(contract),
@@ -40,6 +77,7 @@ export async function confirmLocalRun({
     receiptPath,
     exitCode: result.exitCode,
     stdout: result.stdout,
+    policy,
     verdict: evaluateLocalGreen({
       exitCode: result.exitCode,
       stdout: result.stdout,

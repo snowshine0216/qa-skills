@@ -7,6 +7,11 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — WDIO POM reuse and architecture guard (v0.18.0.8)
+
+- [ ] **Push the exact post-commit SHA that passed policy validation.** A concurrent local commit or amend between the symbolic `HEAD` check and `pushHead` can otherwise push bytes that were never checked.
+- [ ] **Limit reusable page-object method discovery to exported owner methods.** Recursive definition scanning can currently admit a nested same-named function that callers cannot invoke on the page object.
+
 ## Followups — GitHub issue tracker recipes (v0.18.0.5)
 
 - [ ] **Claim is still racy.** Two sessions can both `--add-assignee @me` on an unassigned child before either sees the other; sole-assignee is a check after the write, not a lock.

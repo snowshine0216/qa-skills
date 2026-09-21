@@ -10,16 +10,21 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import {
+  reuseEvidenceDigest,
+  reuseEvidencePath,
+} from '../../../../../lib/wdio/reuse/readReuseEvidence.mjs'
 import { driveAnalyze } from '../../lib/analyze/driveAnalyze.mjs'
 import { driveAuthor } from '../../lib/author/driveAuthor.mjs'
 import { authorReceiptPath } from '../../lib/author/artifactPaths.mjs'
-import { contractPath } from '../../lib/contract/paths.mjs'
+import { contractDigest, contractPath } from '../../lib/contract/paths.mjs'
 import { driveLocalRun } from '../../lib/local-run/driveLocalRun.mjs'
 import { drivePlan } from '../../lib/pipeline/driveStages.mjs'
 import { defaultTask, saveState } from '../../lib/pipeline/runState.mjs'
 import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
 import { writeExtract } from '../analyze/writeExtract.mjs'
+import { writeReuseEvidence } from '../analyze/writeReuseEvidence.mjs'
 import { createGitOrigin, git } from '../author/fixtures/gitOrigin.mjs'
 import { authorClosed } from '../local-run/fixtures/pipeline.mjs'
 import { localRunSuites } from '../local-run/fixtures/suites.mjs'
@@ -95,17 +100,21 @@ describe('contract_validation via driveAnalyze', () => {
 describe('plan_approval via drivePlan', () => {
   let runDir
   let task
+  let fixture
 
   beforeEach(async () => {
     runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-gate-plan-'))
     mkdirSync(join(runDir, 'ledger'), { recursive: true })
     mkdirSync(join(runDir, 'work'), { recursive: true })
     await writeJsonAtomic(contractPath(runDir), cloneJson(CONTRACT))
+    fixture = createGitOrigin()
+    await writeReuseEvidence(runDir, fixture.originRoot)
     task = defaultTask(FEATURE, { env: 'pq2sm' }, { runId: RUN_ID })
   })
 
   afterEach(() => {
     rmSync(runDir, { recursive: true, force: true })
+    rmSync(fixture.sandbox, { recursive: true, force: true })
   })
 
   const save = async (next) => {
@@ -161,7 +170,22 @@ describe('author_completion via driveAuthor', () => {
     mkdirSync(join(runDir, 'work'), { recursive: true })
     await writeJsonAtomic(contractPath(runDir), cloneJson(CONTRACT))
     await writeJsonAtomic(authorReceiptPath(runDir), { ok: true })
+    await writeReuseEvidence(runDir, fixture.originRoot)
     let task = defaultTask(FEATURE, {}, { runId: RUN_ID })
+    const digest = contractDigest(CONTRACT)
+    const evidence = JSON.parse(readFileSync(reuseEvidencePath(runDir), 'utf8'))
+    const reuseDigest = reuseEvidenceDigest(evidence)
+    task = {
+      ...task,
+      plan_digest: digest,
+      plan_reuse_digest: reuseDigest,
+      plan_approval: {
+        approved: true,
+        digest,
+        reuse_digest: reuseDigest,
+        approved_at: '2026-09-21T00:00:00.000Z',
+      },
+    }
     const save = async (next) => {
       task = next
     }
@@ -175,6 +199,7 @@ describe('author_completion via driveAuthor', () => {
         WEB_DOSSIER_ROOT: fixture.originRoot,
         QA_WDIO_WORKTREE: fixture.worktreePath,
       },
+      policyFn: async () => ({ ok: true, errors: [] }),
     })
     expect(result.task.stages.author.status).toBe('completed')
     expect(gatesOf(runDir, 'author_completion')).toEqual([
@@ -227,6 +252,8 @@ describe('local_green via driveLocalRun', () => {
         QA_WDIO_RUNNER: stubs.wdio,
         QA_WDIO_RUNNER_SPY: stubs.wdioSpy,
       },
+      verifyPolicyFn: async () => ({ ok: true, errors: [] }),
+      changedPathsFn: () => [],
     })
     expect(result.fail).toBeUndefined()
     expect(result.task.stages.local_run.status).toBe('completed')

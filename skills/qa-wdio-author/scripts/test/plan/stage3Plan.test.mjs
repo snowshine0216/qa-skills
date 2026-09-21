@@ -19,8 +19,13 @@ import {
 } from '../../lib/contract/paths.mjs'
 import { planDigest } from '../../lib/plan/planDigest.mjs'
 import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
-import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
-import { pipelineEnv, sqlViewArgv, throughAnalyze } from '../pipeline/throughAnalyze.mjs'
+import { createGitOrigin, seedHookStatusInstaller } from '../author/fixtures/gitOrigin.mjs'
+import {
+  pipelineEnv,
+  seedSqlViewOrigin,
+  sqlViewArgv,
+  throughAnalyze,
+} from '../pipeline/throughAnalyze.mjs'
 
 const GUIDS = Object.freeze([
   '0123456789ABCDEF0123456789ABCDEF',
@@ -64,6 +69,8 @@ describe('Stage 2 digest-bound plan approval (A2)', () => {
   beforeEach(() => {
     mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s2-plan-'))
     origin = createGitOrigin()
+    seedSqlViewOrigin(origin.originRoot)
+    seedHookStatusInstaller(origin.originRoot)
   })
 
   afterEach(() => {

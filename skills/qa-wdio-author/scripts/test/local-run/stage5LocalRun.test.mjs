@@ -10,6 +10,7 @@ import { readSpy, writeStage5Stubs } from './fixtures/stubBinaries.mjs'
 
 const SQL_XML = '--xml=specs/regression/config/reportEditor/reportSqlView.config.xml'
 const FEATURE = 'BCIN-9122'
+const passingPolicy = async () => ({ ok: true, errors: [] })
 
 describe('local_run pipeline (contract command, no halt)', () => {
   let root
@@ -67,6 +68,8 @@ describe('local_run pipeline (contract command, no halt)', () => {
       task,
       save,
       env: envFor(stubs),
+      verifyPolicyFn: passingPolicy,
+      changedPathsFn: () => [],
     })
     expect(result.fail.stderr).toBeTruthy()
     expect(result.fail.stderr).not.toContain('HALT_REASON:')
@@ -101,6 +104,8 @@ describe('local_run pipeline (contract command, no halt)', () => {
       task,
       save,
       env: envFor(stubs),
+      verifyPolicyFn: passingPolicy,
+      changedPathsFn: () => [],
     })
     expect(result.fail.stderr).not.toContain('HALT_REASON:')
     const saved = readJson(join(runDir, 'task.json'))
@@ -117,6 +122,8 @@ describe('local_run pipeline (contract command, no halt)', () => {
       task,
       save,
       env: envFor(stubs),
+      verifyPolicyFn: passingPolicy,
+      changedPathsFn: () => [],
     })
 
     const receipt = readFileSync(join(runDir, 'local-run-command.txt'), 'utf8')

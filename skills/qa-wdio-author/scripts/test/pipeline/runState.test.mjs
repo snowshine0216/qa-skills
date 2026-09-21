@@ -10,6 +10,7 @@ describe('defaultTask', () => {
   it('includes stable plan_digest and plan_approval keys', () => {
     const task = defaultTask('FEAT-A', { env: 'u6btx', envUrl: 'https://example/' })
     expect(task.plan_digest).toBeNull()
+    expect(task.plan_reuse_digest).toBeNull()
     expect(task.plan_approval).toBeNull()
     expect(task.plan_feedback_round).toBeNull()
     expect(task.pr_url).toBeNull()

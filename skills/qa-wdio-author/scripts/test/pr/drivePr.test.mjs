@@ -11,6 +11,7 @@ import { STUB_PR_URL, readSpy, writeStage5Stubs } from '../local-run/fixtures/st
 
 const FEATURE = 'BCIN-9122'
 const { sqlView } = localRunSuites()
+const passingPolicy = async () => ({ ok: true, errors: [] })
 
 function readJsonl(path) {
   return readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -69,6 +70,7 @@ describe('drivePr', () => {
     const stubs = writeStage5Stubs(root, { gh: { head: sqlView.head } })
     const result = await drivePr({
       runDir, runId: 'pr-green', task: await plantedTask(), save, env: envFor(stubs),
+      verifyPolicyFn: passingPolicy, changedPathsFn: () => [],
     })
     expect(result.fail).toBeUndefined()
     expect(result.task.stages.pr.status).toBe('completed')
@@ -106,6 +108,8 @@ describe('drivePr', () => {
       task: await plantedTask(),
       save,
       env: envFor(stubs, { QA_WDIO_GIT_FAIL: 'push' }),
+      verifyPolicyFn: passingPolicy,
+      changedPathsFn: () => [],
     })
     expect(result.fail.stderr).toBeTruthy()
     expect(result.fail.stderr).not.toContain('HALT_REASON:')

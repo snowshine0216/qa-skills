@@ -3,7 +3,12 @@ import {
   validateContractEnvelope,
   validateContract,
 } from '../../lib/contract/validate.mjs'
+import { declaredBindingJsPaths } from '../../lib/contract/validateBindings.mjs'
 import { cloneJson, loadContractFixture } from './loadFixture.mjs'
+
+const BINDING_JS = 'tests/wdio/specs/regression/filters/objects.js'
+const FILTER_PANEL_JS = 'tests/wdio/pageObjects/report/ReportFilterPanel.js'
+const SAVE_AS_EDITOR_JS = 'tests/wdio/pageObjects/report/SaveAsEditor.js'
 
 describe('validateContractEnvelope', () => {
   it('accepts a minimal envelope with the pinned version', () => {
@@ -68,8 +73,25 @@ describe('validateContract success', () => {
       { key: 'folderPath', kind: 'string_array' },
     ])
     expect(result.value.declared_changes.map((row) => row.path)).toContain(
-      'tests/wdio/specs/regression/filters/objects.js',
+      BINDING_JS,
     )
+  })
+
+  it('accepts binding data alongside declared page-object changes', () => {
+    const input = cloneJson(loadContractFixture('prose-shape'))
+    input.declared_changes.push(
+      { path: FILTER_PANEL_JS, action: 'modify' },
+      { path: SAVE_AS_EDITOR_JS, action: 'modify' },
+      { path: BINDING_JS, action: 'modify' },
+    )
+
+    const result = validateContract(input, { feature: 'FEAT-SYN' })
+
+    expect(result.ok).toBe(true)
+    expect(declaredBindingJsPaths({
+      declaredChanges: input.declared_changes,
+      specPaths: input.spec_paths,
+    })).toEqual([BINDING_JS])
   })
 })
 
@@ -189,6 +211,39 @@ describe('validateContract failures', () => {
     expect(result.errors.some((error) => (
       error.includes('binding_requirements') && error.includes('declared_changes')
     ))).toBe(true)
+  })
+
+  it('rejects deleted and outside-spec binding destinations', () => {
+    const deleted = cloneJson(loadContractFixture('prose-shape'))
+    deleted.declared_changes = deleted.declared_changes.map((row) => (
+      row.path === BINDING_JS ? { ...row, action: 'delete' } : row
+    ))
+    expect(validateContract(deleted, { feature: 'FEAT-SYN' }).ok).toBe(false)
+
+    const outsideSpecs = cloneJson(loadContractFixture('prose-shape'))
+    outsideSpecs.declared_changes = outsideSpecs.declared_changes.map((row) => (
+      row.path === BINDING_JS ? { ...row, path: FILTER_PANEL_JS } : row
+    ))
+    expect(validateContract(outsideSpecs, { feature: 'FEAT-SYN' }).ok).toBe(false)
+  })
+
+  it('rejects ambiguous binding destinations and ignores unregistered specs', () => {
+    const input = cloneJson(loadContractFixture('prose-shape'))
+    input.declared_changes.push(
+      { path: 'tests/wdio/specs/regression/filters/other.js', action: 'create' },
+      { path: 'tests/wdio/specs/regression/filters/Unregistered.spec.js', action: 'create' },
+    )
+
+    const paths = declaredBindingJsPaths({
+      declaredChanges: input.declared_changes,
+      specPaths: input.spec_paths,
+    })
+
+    expect(paths).toEqual([
+      BINDING_JS,
+      'tests/wdio/specs/regression/filters/other.js',
+    ])
+    expect(validateContract(input, { feature: 'FEAT-SYN' }).ok).toBe(false)
   })
 
   it('rejects the wrong head when feature is provided', () => {

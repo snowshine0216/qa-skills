@@ -56,20 +56,35 @@ describe('confirmPr', () => {
     ...extra,
   })
 
-  const runConfirm = (stubs, extra = {}) => confirmPr({
-    worktreePath, runDir, contract, env: envFor(stubs, extra),
-  })
-
-  it('throws PrError under VITEST when git/gh binaries are blank', async () => {
-    await expect(confirmPr({
+  const runConfirm = (stubs, extra = {}, overrides = {}) =>
+    confirmPr({
       worktreePath,
       runDir,
       contract,
-      env: { ...process.env, VITEST: 'true', QA_WDIO_GIT: '', QA_WDIO_GH: '' },
-    })).rejects.toBeInstanceOf(PrError)
+      task: { plan_approval: { approved: true } },
+      verifyPolicyFn: async () => ({ ok: true, errors: [] }),
+      changedPathsFn: () => [],
+      env: envFor(stubs, extra),
+      ...overrides,
+    })
+
+  it('throws PrError under VITEST when git/gh binaries are blank', async () => {
+    await expect(
+      confirmPr({
+        worktreePath,
+        runDir,
+        contract,
+        env: {
+          ...process.env,
+          VITEST: 'true',
+          QA_WDIO_GIT: '',
+          QA_WDIO_GH: '',
+        },
+      }),
+    ).rejects.toBeInstanceOf(PrError)
   })
 
-  it('git-adds only existing declared/config/spec paths', async () => {
+  it('git-adds only declared/config/spec paths with deletion-aware staging', async () => {
     touch(worktreePath, contract.config_path)
     touch(worktreePath, contract.spec_paths[0])
     touch(worktreePath, 'featureMapping.json')
@@ -79,7 +94,7 @@ describe('confirmPr', () => {
     const stubs = writeStage5Stubs(root, { gh: { head: identity.head } })
     await runConfirm(stubs)
     const add = readSpy(stubs.gitSpy).find((entry) => entry.argv[0] === 'add')
-    expect(add.argv.slice(2)).toEqual([contract.config_path, contract.spec_paths[0]])
+    expect(add.argv.slice(1)).toEqual(['-A', '--', contract.config_path, contract.spec_paths[0]])
     const added = add.argv.join(' ')
     expect(added).not.toContain('constants/library.js')
     expect(added).not.toContain('featureMapping.json')
@@ -141,6 +156,27 @@ describe('confirmPr', () => {
     expect(flagValue(edit.argv, '--body')).toBe(renderPrBody(contract))
     expect(gh.some((entry) => entry.argv.includes('create'))).toBe(false)
   })
+
+  it('refuses push after source changes invalidate policy', async () => {
+    const stubs = writeStage5Stubs(root, { gh: { head: identity.head } })
+    await expect(
+      confirmPr({
+        worktreePath,
+        runDir,
+        contract,
+        task: { plan_approval: { approved: true } },
+        env: envFor(stubs),
+        verifyPolicyFn: async () => ({
+          ok: false,
+          errors: ['repository checker digest changed after author validation'],
+        }),
+        changedPathsFn: () => [contract.spec_paths[0]],
+      }),
+    ).rejects.toThrow(/digest changed after author validation/)
+    expect(readSpy(stubs.gitSpy)).toEqual([])
+    expect(readSpy(stubs.ghSpy)).toEqual([])
+  })
+
 })
 
 describe('renderPrBody', () => {

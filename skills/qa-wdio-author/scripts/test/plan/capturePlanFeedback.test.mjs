@@ -35,6 +35,7 @@ function haltedTask(overrides = {}) {
   return {
     feature: FEATURE,
     plan_digest: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    plan_reuse_digest: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
     plan_approval: {
       approved: true,
       digest: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -149,6 +150,7 @@ describe('capturePlanFeedback', () => {
     expect(existsSync(contractDraftPath(runDir))).toBe(false)
     expect(result.task.plan_approval).toBeNull()
     expect(result.task.plan_digest).toBeNull()
+    expect(result.task.plan_reuse_digest).toBeNull()
     expect(result.task.plan_feedback_round).toBe(1)
     expect(result.task.analyze_attempt).toBe(0)
     expect(result.task.stages.analyze.status).toBe('pending')

@@ -9,6 +9,7 @@ Feature `BCIN-9122`, mode `refactor`, suite slug `report-sql-view`.
 - Approved contract `/tmp/qa-wdio-author-s3-evidence/run/ledger/automation_contract.json`
 - QA plan `/tmp/qa_plan_final.md`
 - Source inventory `/tmp/qa-wdio-author-s3-evidence/run/context/source_inventory.json`
+- Approved page-object reuse evidence `/tmp/qa-wdio-author-s3-evidence/run/context/page_object_reuse.json`
 
 ## Permitted paths
 
@@ -36,6 +37,9 @@ Mechanical helper writes the declared binding `.js` from `/tmp/qa-wdio-author-s3
 ## Requirements
 
 - Require TDD: write a failing test before production.
+- Follow every approved `reuse_existing`, `extend_existing`, `new_surface`, and `not-applicable` decision. Reuse the named existing method first; add only the approved minimal method to an existing owner.
+- Keep selectors, direct element actions, waits, and DOM execution inside page objects. Run the repository-owned WDIO architecture checker on every changed spec before writing the receipt.
+- If the required owner or permitted path differs from the approved evidence, stop for a plan revision. A missing method does not authorize a new page object.
 - Do not create objects or users.
 - Never write passwords, credentials, or secret values.
 - Forbid edits outside the permitted path set.

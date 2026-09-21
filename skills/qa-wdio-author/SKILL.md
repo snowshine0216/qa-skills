@@ -2,6 +2,7 @@
 name: qa-wdio-author
 disable-model-invocation: true
 description: Author Library WDIO from a QA plan into a skill-managed web-dossier worktree via an approved automation contract, with halt/resume and local+CI gates.
+version: 0.1.0
 command: bash skills/qa-wdio-author/scripts/run.sh
 ---
 
@@ -21,7 +22,8 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 Authors Library WDIO from a QPO `qa_plan_final.md` into a **skill-managed**
 web-dossier worktree (`WEB_DOSSIER_ROOT` / `QA_WDIO_WORKTREE`), never a
 Documents checkout. The machine authority is the approved
-`ledger/automation_contract.json`. Halt/resume is CLI.
+`ledger/automation_contract.json` plus `context/page_object_reuse.json`.
+Halt/resume is CLI.
 
 - Halt taxonomy: [references/halt.md](references/halt.md)
 - Stage legend (`GENERIC_V2_PIPELINE`): [references/stage-legend.md](references/stage-legend.md)
@@ -73,20 +75,22 @@ halts `inputs-unconfirmed`. Schema:
 [references/automation-contract.md](references/automation-contract.md).
 
 May print `SPAWN_MANIFEST:` for `qa-wdio-planner` and exit 0 with cost open.
-The planner writes `context/source_inventory.json` and
-`ledger/automation_contract.draft.json`. Agent label is `analyze-wdio-r${round}`.
-Bounded retry, then halt `analysis-unconfirmed`.
+The planner writes three JSON outputs: source inventory at
+`context/source_inventory.json`, reuse evidence at
+`context/page_object_reuse.json`, and the contract draft at
+`ledger/automation_contract.draft.json`. Agent label is
+`analyze-wdio-r${round}`. Bounded retry, then halt `analysis-unconfirmed`.
 
 ### Plan
 
-Done when `--approve-plan` matches the contract digest of
-`ledger/automation_contract.json`.
+Done when `--approve-plan` matches the contract digest and page-object reuse digest
+that were displayed together.
 
 Writes the human projection `work/automation_plan.md`. Halt `plan-unconfirmed`
 until that digest matches. `--plan-feedback FEEDBACK_FILE` archives the prior
 contract/plan, persists verbatim feedback, and re-enters analyze; it never
-approves. Attestation is the contract digest, not the markdown bytes. Mutating
-the contract JSON invalidates a previous approval. Feedback:
+approves. Attestation covers both canonical JSON artifacts, not the markdown
+bytes. Mutating either artifact invalidates approval. Feedback:
 [references/halt.md](references/halt.md).
 
 ### Bind
@@ -109,6 +113,12 @@ Receipt present and gate fail → exit **3**, author stays `in_progress` for
 helpers create `config_path` only when absent; they never wholesale-replace
 an existing ConfigFile and never generate spec bodies.
 
+Before author dispatch or helper writes, require the repository WDIO pre-commit hook installed
+and the approved reuse identities to match. Run the direct
+repository checker independently against each existing spec. A missing spec is
+allowed only on the first approved create dispatch; it must exist and pass before
+author completion. An old receipt cannot replace a fresh source check.
+
 ### Local, PR, CI, finalize
 
 Done when local-green, the authored-repo PR, CI-green, and finalize each close
@@ -116,6 +126,11 @@ as in [references/local-green.md](references/local-green.md) and
 [references/ci-green.md](references/ci-green.md). Halt `ci-job-unconfirmed`
 until `--ci-job` names a matching leaf. Local-red / CI-red are exit **3**
 (no `HALT_REASON:`). Password env is a name on `task.role_env`.
+
+Author completion, local execution, and PR creation each repeat hook status,
+the direct repository checker, approved reuse identity, and actual changed-path
+validation. Local execution and `addCommitPush` stop before side effects on any
+failure.
 
 Inputs halt `inputs-unconfirmed` until `--qa-plan` and `--automation-user`
 (and `--ineligible-user` when the plan requires it) are confirmed, and until
@@ -148,6 +163,8 @@ left open.
 ├── ledger/automation_contract.json
 ├── ledger/history/
 ├── context/automation_requirements.json
+├── context/source_inventory.json
+├── context/page_object_reuse.json
 ├── context/plan_feedback/
 ├── work/automation_plan.md
 ├── spawn_manifest_analyze.json
@@ -156,6 +173,7 @@ left open.
     ├── author.prompt.txt
     ├── author_spawn_receipt.json
     ├── author_coverage_receipt.json
+    ├── reuse_preedit.json
     ├── author-diff.txt
     └── author-validation.json
 ```

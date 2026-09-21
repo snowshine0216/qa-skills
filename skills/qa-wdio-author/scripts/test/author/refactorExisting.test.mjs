@@ -156,6 +156,7 @@ describe('fillImplementerTask for BCIN-9122 SQL View', () => {
       contract: cloneJson(CONTRACT),
       qaPlanPath: join(runDir, 'qa_plan_final.md'),
       inventoryPath: sourceInventoryPath(runDir),
+      reuseEvidencePath: join(runDir, 'context', 'page_object_reuse.json'),
       contractPath: contractPath(runDir),
       receiptPath: authorReceiptPath(runDir),
       coverageReceiptPath: authorCoverageReceiptPath(runDir),
