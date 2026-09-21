@@ -1,7 +1,7 @@
 # Handoff — WDIO POM reuse and spec-selector hook
 
 - Handoff path: `docs/handoffs/2026-09-21-wdio-pom-reuse-and-spec-hook.md`
-- Machine transition state: `shipping` — both repositories are committed and pushed; PR checks/merges remain
+- Machine transition state: `shipping` — qa-skills is merged; web-dossier PR checks/review remain
 - Human handoff Status: `open`
 - Updated: `2026-09-21T22:56:45Z`
 - Durable copy: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-fix-jobs/PR-24921/runs/20260921-locator-review/work/HANDOFF.md`
@@ -30,10 +30,10 @@ Authoritative plan: [fix_plan.md](/Users/xuyin/Documents/Repository/qa-skills/ou
 
 | Repository | Kept worktree | Execution branch | HEAD |
 |---|---|---|---|
-| qa-skills | `/Users/xuyin/.codex/worktrees/98aa/qa-skills` | `codex/wdio-spec-architecture-guard` | `4425dd1b9100dfc4d40ca91699f16013f73f0e5a` |
+| qa-skills | `/Users/xuyin/.codex/worktrees/98aa/qa-skills` | `main` via PR 895 | `41d25a6e4b517cba5b4e4cbcdf9ddc83454f64d4` |
 | web-dossier | `/Users/xuyin/.codex/worktrees/web-dossier/BCIN-9123-save-standalone-filter` | `codex/wdio-spec-hook` | `356ed6bf8f6b62634290cd6e01663283d4b91405` |
 
-The web commits were pushed to the existing [PR 24921](https://github.com/mstr-kiai/web-dossier/pull/24921) head `codex/bcin-9123-report-save-filter` with base `m2021`. The qa-skills commits were pushed to [PR 895](https://github.com/xuyin_mstr/qa-skills/pull/895) with base `main`. Neither PR has merged yet. The pre-existing `drafts/inbox.md` edit remains unstaged and uncommitted.
+The web commits were pushed to the existing [PR 24921](https://github.com/mstr-kiai/web-dossier/pull/24921) head `codex/bcin-9123-report-save-filter` with base `m2021`; required review and WDIO E2E status remain. [qa-skills PR 895](https://github.com/xuyin_mstr/qa-skills/pull/895) merged to `main` as `41d25a6e4b517cba5b4e4cbcdf9ddc83454f64d4`. The pre-existing `drafts/inbox.md` edit remains unstaged and uncommitted.
 
 ## Done (with evidence)
 
@@ -97,21 +97,20 @@ The B-E1 domain preview is at QA `work/reuse-preview-fixture/preview.md`, with r
 
 ## Remaining (ordered)
 
-1. Wait for required checks on web PR 24921 and qa-skills PR 895, then merge PR 24921 to `m2021` and PR 895 to `main` as authorized by the user.
+1. Wait for required review and the pending WDIO E2E check on web PR 24921. The requested WDIO route ends at the existing PR; do not merge it under this handoff.
 2. If investigating the intermittent screenshot further, capture computed outline/border/shadow plus viewport and element images at the exact screenshot seam. Do not update the baseline from the current evidence.
 3. Track the nonblocking review risks: utility imports can bypass spec analysis, hook installation is not crash-atomic, post-commit validation is not bound to the pushed SHA, recursive method discovery can admit nested functions, and destination selection uses only the leaf folder.
 
 ## Awaiting human confirmation
 
-No further implementation decision is required. The user authorized both shipping routes and the final merges; only required PR checks remain.
+No further implementation decision is required. The requested qa-skills merge is complete; web PR review/checks remain external.
 
 ## Transition repair
 
-None. Both pushes and PR identities were verified; no merge is represented as complete.
+None. qa-skills PR 895 is recorded with exact merge SHA `41d25a6e4b517cba5b4e4cbcdf9ddc83454f64d4`; web PR 24921 remains open and is not represented as merged.
 
 ## Next command to run
 
 ```bash
 gh pr checks 24921 --repo mstr-kiai/web-dossier
-gh pr checks 895 --repo xuyin_mstr/qa-skills
 ```
