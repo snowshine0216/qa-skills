@@ -1,10 +1,11 @@
 // PURE: human projection of ledger/automation_contract.json. No I/O, no hashing,
-// no GUIDs, no password values. Approval attests the contract digest, not these bytes.
+// no GUIDs, no password values. Approval attests contract and reuse digests, not these bytes.
 import { posix } from 'node:path'
 import {
   renderCoverageReconciliation,
   renderSelectedCases,
 } from './renderSelectedCases.mjs'
+import { renderReuseEvidence } from './renderReuseEvidence.mjs'
 
 const present = (value) => String(value ?? '').trim()
 
@@ -22,7 +23,10 @@ function primaryUsername(contract, task) {
   return present(primary?.username) || present(task?.automation_user)
 }
 
-function renderTitle({ feature, contract }) {
+function renderTitle({ feature, contract, reuseEvidence }) {
+  const approvalIdentity = reuseEvidence
+    ? 'canonical contract and page-object reuse digests'
+    : 'canonical contract digest'
   return [
     `# Automation plan — ${feature}`,
     '',
@@ -31,7 +35,7 @@ function renderTitle({ feature, contract }) {
     `Mode: \`${contract.mode}\``,
     'Status: awaiting `--approve-plan`',
     '',
-    '`--approve-plan` attests the **canonical contract digest**, not these markdown bytes.',
+    `\`--approve-plan\` attests the **${approvalIdentity}**, not these markdown bytes.`,
   ].join('\n')
 }
 
@@ -136,9 +140,11 @@ function renderOutOfScope() {
  * @param {{ contract: object, task?: object, parsed?: object, skips?: object[] }} input
  * @returns {string}
  */
-export function renderAutomationPlan({ contract = {}, task = {}, parsed = {}, skips = [] } = {}) {
+export function renderAutomationPlan({
+  contract = {}, reuseEvidence, task = {}, parsed = {}, skips = [],
+} = {}) {
   const feature = featureName({ parsed, task })
-  const input = { feature, contract, task }
+  const input = { feature, contract, reuseEvidence, task }
   return [
     renderTitle(input),
     renderEnvironment(input),
@@ -146,6 +152,7 @@ export function renderAutomationPlan({ contract = {}, task = {}, parsed = {}, sk
     renderCoverageReconciliation(contract),
     renderSkips(skips),
     renderBindings(contract),
+    renderReuseEvidence(reuseEvidence),
     renderDeclaredChanges(contract),
     renderSpecPaths(contract),
     renderConfigPath(contract),

@@ -45,6 +45,9 @@ describe('confirmLocalRun', () => {
       roleEnv: { primary: PASSWORD_ENV },
       runDir,
       env: envFor(stubs),
+      task: { plan_approval: { approved: true } },
+      verifyPolicyFn: async () => ({ ok: true, errors: [] }),
+      changedPathsFn: () => [],
     }
   }
 
@@ -76,5 +79,20 @@ describe('confirmLocalRun', () => {
     expect(result.verdict.green).toBe(false)
     expect(readFileSync(join(runDir, 'local-run-command.txt'), 'utf8')).toContain('HEADLESS=1')
     expect(readFileSync(join(runDir, 'local-run-command.txt'), 'utf8')).toContain(SQL_XML)
+  })
+
+  it('blocks runtime when current architecture or reuse policy fails', async () => {
+    const { sqlView } = localRunSuites()
+    const stubs = writeStage5Stubs(root, { wdio: { caseIds: sqlView.caseIds, exitCode: 0 } })
+    const result = await confirmLocalRun({
+      ...sqlArgs(stubs),
+      verifyPolicyFn: async () => ({
+        ok: false,
+        errors: ['wdio-no-raw-selector changed after author validation'],
+      }),
+    })
+    expect(result.verdict.green).toBe(false)
+    expect(result.verdict.reason).toContain('wdio-no-raw-selector')
+    expect(readFileSync(stubs.wdioSpy, 'utf8')).toBe('')
   })
 })

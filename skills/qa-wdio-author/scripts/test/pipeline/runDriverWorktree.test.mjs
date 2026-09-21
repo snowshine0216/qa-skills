@@ -8,6 +8,7 @@ import { headBranch } from '../../lib/contract/paths.mjs'
 import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
 import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
+import { writeReuseEvidence } from '../analyze/writeReuseEvidence.mjs'
 import { isSpawnStdout } from './throughAnalyze.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -62,7 +63,9 @@ describe('runSkill WorktreeError', () => {
       env,
     })
     expect(isSpawnStdout(first)).toBe(true)
-    await writeDraft(first.runDir, contractFor(FEATURE))
+    const contract = contractFor(FEATURE)
+    await writeDraft(first.runDir, contract)
+    await writeReuseEvidence(first.runDir, origin.originRoot, contract)
 
     const halted = await runSkill({
       argv: [FEATURE, '--resume', '--run-id', first.runId],

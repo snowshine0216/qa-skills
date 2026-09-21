@@ -25,6 +25,8 @@ import {
   sourceInventoryPath,
 } from '../contract/paths.mjs'
 import { LOCAL_RUN_RECEIPT } from '../local-run/writeReceipt.mjs'
+import { reuseEvidencePath } from '../../../../../lib/wdio/reuse/readReuseEvidence.mjs'
+import { reusePreeditPath } from '../../../../../lib/wdio/reuse/reuseAuthorization.mjs'
 
 function row(direction, path, declared) {
   if (!path) return null
@@ -47,6 +49,7 @@ function analyzeRows(runDir, task) {
     row('in', automationRequirementsPath(runDir), true),
     row('out', contractDraftPath(runDir), true),
     row('out', sourceInventoryPath(runDir), true),
+    row('out', reuseEvidencePath(runDir), true),
     row('out', plannerManifestPath(runDir), false),
     row('out', contractValidationPath(runDir), false),
   ].filter(Boolean)
@@ -56,6 +59,7 @@ function planRows(runDir, task) {
   const round = feedbackRound(task)
   return [
     row('in', contractPath(runDir), true),
+    row('in', reuseEvidencePath(runDir), true),
     row('out', automationPlanPath(runDir), true),
     ...(round > 0 ? [
       row('in', planFeedbackMarkdownPath(runDir, round), true),
@@ -77,6 +81,8 @@ function authorRows(runDir) {
   return [
     row('in', contractPath(runDir), true),
     row('in', sourceInventoryPath(runDir), true),
+    row('in', reuseEvidencePath(runDir), true),
+    row('out', reusePreeditPath(runDir), true),
     row('out', authorManifestPath(runDir), true),
     row('out', authorPromptPath(runDir), true),
     row('out', authorReceiptPath(runDir), true),

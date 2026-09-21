@@ -3,7 +3,10 @@ import { join } from 'node:path'
 import { fileExists, readJsonOrFailure, writeFileAtomic } from '../../../../../lib/json-io.mjs'
 import { bindMapDest } from '../bind/confirmBind.mjs'
 import { validateBindMap } from '../bind/validateBindMap.mjs'
-import { declaredBindingJsPaths } from '../contract/validateBindings.mjs'
+import {
+  BINDING_DESTINATION_ERROR,
+  declaredBindingJsPaths,
+} from '../contract/validateBindings.mjs'
 
 function listed(value) {
   return Array.isArray(value) ? value : []
@@ -46,9 +49,7 @@ function bindingPathOf(contract) {
   if (paths.length === 1) return { path: paths[0], errors: [] }
   return {
     path: null,
-    errors: [
-      'binding_requirements requires exactly one declared_changes .js path under tests/wdio/ that is not listed in spec_paths',
-    ],
+    errors: [BINDING_DESTINATION_ERROR],
   }
 }
 

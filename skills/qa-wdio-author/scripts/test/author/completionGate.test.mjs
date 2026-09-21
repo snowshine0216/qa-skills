@@ -33,7 +33,13 @@ import { confirmAuthor } from '../../lib/author/confirmAuthor.mjs'
 import { driveAuthor } from '../../lib/author/driveAuthor.mjs'
 import { ensureWorktree, WorktreeError } from '../../lib/author/ensureWorktree.mjs'
 import { contractPath } from '../../lib/contract/paths.mjs'
+import { contractDigest } from '../../lib/contract/paths.mjs'
 import { defaultTask } from '../../lib/pipeline/runState.mjs'
+import {
+  reuseEvidenceDigest,
+  reuseEvidencePath,
+} from '../../../../../lib/wdio/reuse/readReuseEvidence.mjs'
+import { reusePreeditPath } from '../../../../../lib/wdio/reuse/reuseAuthorization.mjs'
 import { createGitOrigin, git, snapshotOrigin } from './fixtures/gitOrigin.mjs'
 
 const CONTRACT = loadContractFixture('tc-shape')
@@ -262,7 +268,15 @@ function envFor(fixture) {
   })
 }
 
-function makeRun(fixture) {
+const passingPolicy = async () => ({
+  ok: true,
+  errors: [],
+  architecture: { ok: true, issues: [], files: [], sourceMode: 'worktree' },
+  hook: { ok: true, errors: [] },
+  reuse: { ok: true, errors: [] },
+})
+
+function makeRun(fixture, { policyFn = passingPolicy } = {}) {
   const runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-author-gate-'))
   let task = defaultTask(FEATURE, {}, { runId: RUN_ID })
   const save = async (next) => {
@@ -281,13 +295,39 @@ function makeRun(fixture) {
       task: current,
       save,
       env,
+      policyFn,
     }),
   }
 }
 
-async function primedRun(fixture) {
-  const run = makeRun(fixture)
-  await writeJsonAtomic(contractPath(run.runDir), cloneJson(CONTRACT))
+async function primedRun(fixture, options) {
+  const run = makeRun(fixture, options)
+  const contract = cloneJson(CONTRACT)
+  const evidence = {
+    version: 'wdio-page-object-reuse/v1',
+    sourceRevision: git(fixture.originRoot, 'rev-parse', 'HEAD'),
+    newPageObjectFiles: [],
+    operations: [],
+  }
+  await writeJsonAtomic(contractPath(run.runDir), contract)
+  await writeJsonAtomic(join(run.runDir, 'context', 'source_inventory.json'), {
+    checkout_root: fixture.originRoot,
+    wdio_paths: [],
+  })
+  await writeJsonAtomic(reuseEvidencePath(run.runDir), evidence)
+  const digest = contractDigest(contract)
+  const reuseDigest = reuseEvidenceDigest(evidence)
+  await run.save({
+    ...run.task,
+    plan_digest: digest,
+    plan_reuse_digest: reuseDigest,
+    plan_approval: {
+      approved: true,
+      digest,
+      reuse_digest: reuseDigest,
+      approved_at: '2026-09-21T00:00:00.000Z',
+    },
+  })
   return run
 }
 
@@ -349,11 +389,122 @@ describe('driveAuthor / confirmAuthor', () => {
       authorReceiptPath(run.runDir),
     )
     expect(dispatchOf(manifest.requests[0]).args.output_file).toContain('/work/')
+    expect(existsSync(reusePreeditPath(run.runDir))).toBe(true)
+  })
+
+  it('rejects forbidden spec selectors even when checksOk is true', async () => {
+    const run = await primedRun(fixture, {
+      policyFn: async () => ({
+        ok: false,
+        errors: [`wdio-no-raw-selector ${SPEC}:1:1 raw selector call`],
+        architecture: {
+          ok: false,
+          issues: [{
+            ruleId: 'wdio-no-raw-selector',
+            path: SPEC,
+            line: 1,
+            column: 1,
+            message: 'raw selector call',
+          }],
+          files: [],
+          sourceMode: 'worktree',
+        },
+        hook: { ok: true, errors: [] },
+        reuse: { ok: true, errors: [] },
+      }),
+    })
+    runDir = run.runDir
+    await writeJsonAtomic(authorReceiptPath(run.runDir), { ok: true })
+    const result = await run.drive()
+    expect(result.spawn).toBeUndefined()
+    expect(result.fail.stderr).toContain('wdio-no-raw-selector')
+    expect(result.task.stages.author.status).not.toBe('completed')
+  })
+
+  it('allows first dispatch to repair an approved existing architecture violation', async () => {
+    const repairPolicy = async () => ({
+      ok: false,
+      errors: [`${SPEC}:1:1 wdio-no-raw-selector raw selector call`],
+      preEditOk: true,
+      preEditErrors: [],
+      architecture: {
+        ok: false,
+        issues: [{
+          ruleId: 'wdio-no-raw-selector', path: SPEC,
+          line: 1, column: 1, message: 'raw selector call',
+        }],
+        files: [],
+        sourceMode: 'worktree',
+      },
+      hook: { ok: true, errors: [] },
+      reuse: { ok: true, errors: [] },
+    })
+    const run = await primedRun(fixture, { policyFn: repairPolicy })
+    runDir = run.runDir
+    const result = await run.drive()
+    expect(result.spawn).toBeDefined()
+    expect(result.task.stages.author.status).toBe('in_progress')
+
+    await writeJsonAtomic(authorReceiptPath(run.runDir), { ok: true })
+    const completion = await run.drive(result.task)
+    expect(completion.spawn).toBeUndefined()
+    expect(completion.fail.stderr).toContain('wdio-no-raw-selector')
+  })
+
+  it('blocks first author dispatch when hook setup fails', async () => {
+    const run = await primedRun(fixture, {
+      policyFn: async () => ({
+        ok: false,
+        errors: ['repository WDIO pre-commit hook is not installed'],
+        architecture: null,
+        hook: { ok: false, errors: ['repository WDIO pre-commit hook is not installed'] },
+        reuse: { ok: true, errors: [] },
+      }),
+    })
+    runDir = run.runDir
+    const result = await run.drive()
+    expect(result.spawn).toBeUndefined()
+    expect(result.fail.stderr).toMatch(/pre-commit hook is not installed/)
+  })
+
+  it('verifies reuse before any author helper write', async () => {
+    const run = await primedRun(fixture)
+    runDir = run.runDir
+    rmSync(reuseEvidencePath(run.runDir))
+    const original = readFileSync(join(fixture.originRoot, CONFIG), 'utf8')
+    const result = await run.drive()
+    expect(result.spawn).toBeUndefined()
+    expect(result.fail.stderr).toMatch(/page_object_reuse\.json.*required/)
+    expect(readFileSync(join(fixture.worktreePath, CONFIG), 'utf8')).toBe(original)
+    expect(existsSync(reusePreeditPath(run.runDir))).toBe(false)
+  })
+
+  it('resume rejects missing pre-edit receipt rather than inventing success', async () => {
+    const run = await primedRun(fixture)
+    runDir = run.runDir
+    ensureWorktree({
+      originRoot: fixture.originRoot,
+      worktreePath: fixture.worktreePath,
+      branch: CONTRACT.head,
+      base: CONTRACT.base,
+      env: envFor(fixture),
+    })
+    writeFileSync(join(fixture.worktreePath, SPEC), `describe ${CASE_ID}\n// pre-existing edit\n`)
+    const result = await run.drive()
+    expect(result.spawn).toBeUndefined()
+    expect(result.fail.stderr).toMatch(/reuse_preedit\.json.*missing.*pre-existing author changes/i)
+    expect(existsSync(reusePreeditPath(run.runDir))).toBe(false)
   })
 
   it('stays open with validation errors when a selected TC is missing after receipt', async () => {
     const run = await primedRun(fixture)
     runDir = run.runDir
+    await confirmAuthor({
+      runDir: run.runDir,
+      env: envFor(fixture),
+      task: run.task,
+      policyFn: passingPolicy,
+    })
     ensureWorktree({
       originRoot: fixture.originRoot,
       worktreePath: fixture.worktreePath,
@@ -442,7 +593,12 @@ describe('driveAuthor / confirmAuthor', () => {
     const run = await primedRun(fixture)
     runDir = run.runDir
     await writeJsonAtomic(authorReceiptPath(run.runDir), { ok: true })
-    const confirmed = await confirmAuthor({ runDir: run.runDir, env: envFor(fixture) })
+    const confirmed = await confirmAuthor({
+      runDir: run.runDir,
+      env: envFor(fixture),
+      task: run.task,
+      policyFn: passingPolicy,
+    })
     expect(confirmed.evaluation.ok).toBe(true)
     expect(existsSync(authorDiffPath(run.runDir))).toBe(true)
     expect(existsSync(authorValidationPath(run.runDir))).toBe(true)

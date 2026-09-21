@@ -9,6 +9,7 @@ Feature `{{FEATURE}}`, mode `{{MODE}}`, suite slug `{{SUITE_SLUG}}`.
 - Approved contract `{{CONTRACT_PATH}}`
 - QA plan `{{QA_PLAN_PATH}}`
 - Source inventory `{{INVENTORY_PATH}}`
+- Approved page-object reuse evidence `{{REUSE_EVIDENCE_PATH}}`
 
 ## Permitted paths
 
@@ -35,6 +36,9 @@ Mechanical helper writes the declared binding `.js` from `{{BIND_MAP_PATH}}`. Im
 ## Requirements
 
 - Require TDD: write a failing test before production.
+- Follow every approved `reuse_existing`, `extend_existing`, `new_surface`, and `not-applicable` decision. Reuse the named existing method first; add only the approved minimal method to an existing owner.
+- Keep selectors, direct element actions, waits, and DOM execution inside page objects. Run the repository-owned WDIO architecture checker on every changed spec before writing the receipt.
+- If the required owner or permitted path differs from the approved evidence, stop for a plan revision. A missing method does not authorize a new page object.
 - Do not create objects or users.
 - Never write passwords, credentials, or secret values.
 - Forbid edits outside the permitted path set.

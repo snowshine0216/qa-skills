@@ -32,6 +32,7 @@ export function defaultTask(feature, parsed = {}, { runId, profile } = {}) {
     role_env: { ...(parsed.passwordEnv || {}) },
     bind_map: null,
     plan_digest: null,
+    plan_reuse_digest: null,
     plan_approval: null,
     plan_feedback_round: null,
     ci_job: null,

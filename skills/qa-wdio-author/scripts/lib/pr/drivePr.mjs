@@ -7,7 +7,9 @@ import { confirmPr } from './confirmPr.mjs'
 import { PrError } from './prError.mjs'
 import { recordGate } from '../trace/stageEvidence.mjs'
 
-export async function drivePr({ runDir, runId, task, save, env }) {
+export async function drivePr({
+  runDir, runId, task, save, env, verifyPolicyFn, changedPathsFn,
+}) {
   if (task.stages?.pr?.status === 'completed' && task.pr_url) return { task }
   const opened = await ensureStageOpen({ runDir, runId, stage: 'pr', task })
   try {
@@ -17,6 +19,9 @@ export async function drivePr({ runDir, runId, task, save, env }) {
       runDir,
       env,
       contract,
+      task: opened.task,
+      verifyPolicyFn,
+      changedPathsFn,
     })
     await recordGate({
       runDir,

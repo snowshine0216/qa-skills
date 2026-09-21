@@ -45,6 +45,9 @@ async function confirmCreate(suite) {
         QA_WDIO_GH_SPY: stubs.ghSpy,
         QA_WDIO_GH_LIST: 'empty',
       },
+      task: {},
+      verifyPolicyFn: async () => ({ ok: true, errors: [] }),
+      changedPathsFn: () => [],
     })
     const gh = readSpy(stubs.ghSpy)
     const list = gh.find((entry) => entry.argv.includes('list'))

@@ -23,10 +23,19 @@ Coverage Draft, EndToEnd, Change-impact findings, and `### Unit-coverage suggest
 
 ## Write these files
 
-Write JSON only at the two paths below. The orchestrator materializes them from this numbered list.
+Write JSON only at the three paths below. The orchestrator materializes them from this numbered list.
 
 1. `{{INVENTORY_PATH}}` — context/source_inventory.json listing the WDIO paths and TCs actually read
-2. `{{DRAFT_PATH}}` — ledger/automation_contract.draft.json matching contract schema {{CONTRACT_SCHEMA_VERSION}}
+2. `{{REUSE_EVIDENCE_PATH}}` — context/page_object_reuse.json matching `wdio-page-object-reuse/v1`
+3. `{{DRAFT_PATH}}` — ledger/automation_contract.draft.json matching contract schema {{CONTRACT_SCHEMA_VERSION}}
+
+## Page-object reuse
+
+For every procedure step, search pertinent similar specs by behavior and method names. Trace their actual calls and page-builder/import wiring, then read the candidate owner and inherited methods. Record the exact search, similar-spec line, candidate method, source SHA-256, and compatibility finding.
+
+Write `sourceRevision`, `newPageObjectFiles`, and `operations`. Use canonical step refs `<case-id>#<one-based-step-index>`. Choose `reuse_existing` when an existing method fits. Choose `extend_existing` only for a minimal method in an existing owner and add that owner as a declared `modify`. Choose `new_surface` only when the UI surface itself is new, the rejected candidates are recorded, and the new owner is a declared `create`. Use `not-applicable` explicitly for API/data-only steps. A new scenario is not a new surface.
+
+Each operation has exact fields `id`, `caseStepRefs`, `behavior`, `searches`, `similarSpecs`, `candidates`, `decision`, `ownerPath`, `method`, `minimalChange`, and `newSurfaceReason`. Every candidate method must resolve at `sourceRevision`; the proposed method for `extend_existing` may be absent. Every procedure step must be covered.
 
 ## Contract draft
 

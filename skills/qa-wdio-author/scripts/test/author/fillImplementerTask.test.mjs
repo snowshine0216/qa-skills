@@ -20,6 +20,7 @@ const TOKENS = Object.freeze([
   '{{CONTRACT_PATH}}',
   '{{QA_PLAN_PATH}}',
   '{{INVENTORY_PATH}}',
+  '{{REUSE_EVIDENCE_PATH}}',
   '{{PERMITTED_PATHS}}',
   '{{SELECTED_CASES}}',
   '{{USER_ROLES}}',
@@ -34,6 +35,7 @@ const FILL_INPUT = Object.freeze({
   contract: CONTRACT,
   qaPlanPath: '/tmp/qa_plan_final.md',
   inventoryPath: '/tmp/source_inventory.json',
+  reuseEvidencePath: '/tmp/page_object_reuse.json',
   contractPath: '/tmp/automation_contract.json',
   receiptPath: '/tmp/author_spawn_receipt.json',
   bindMapPath: '/tmp/bind_map.json',
@@ -69,11 +71,15 @@ describe('fillImplementerTask', () => {
     expect(filled).toContain(FILL_INPUT.contractPath)
     expect(filled).toContain(FILL_INPUT.qaPlanPath)
     expect(filled).toContain(FILL_INPUT.inventoryPath)
+    expect(filled).toContain(FILL_INPUT.reuseEvidencePath)
     expect(filled).toContain(FILL_INPUT.receiptPath)
     expect(filled).toContain(FILL_INPUT.bindMapPath)
     expect(filled).toMatch(/mechanical helper/i)
     expect(filled).toMatch(/never paste GUIDs/i)
     expect(filled).toMatch(/empty .*no map/i)
+    expect(filled).toMatch(/reuse_existing.*extend_existing.*new_surface/i)
+    expect(filled).toMatch(/repository-owned.*checker/i)
+    expect(filled).toMatch(/plan revision/i)
     expect(filled).toContain(CONTRACT.config_path)
     expect(filled).toContain(CONTRACT.spec_paths[0])
     expect(filled).toContain(CONTRACT.selected_cases[0].id)

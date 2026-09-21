@@ -31,6 +31,10 @@ Both versions are JSON objects with:
 
 A synthetic `FEAT-SYN` FolderFilter suite is a `create` example: new spec and config files, with binding keys only when the target needs a named object or a folder-path string array. A refactor of an existing suite leaves `declared_changes` and `binding_requirements` empty.
 
+### Generated binding destination
+
+When `binding_requirements` is non-empty, `declared_changes` must contain exactly one unique `create` or `modify` `.js` path beneath `tests/wdio/specs/` that is not a registered spec or any `.spec.js` file. `delete` entries and files outside that directory do not qualify. This keeps generated binding data in a spec-side module such as `objects.js`; page-object, utility, API, configuration, and shared constants files are never binding destinations. Missing or ambiguous destinations block generation before any file is written. Empty `binding_requirements` writes nothing.
+
 ## v1 cases
 
 Each `selected_cases` row is `{ id, spec_path, purpose, objects }`. `purpose` is a non-empty string. `objects` is named objects (never 32-char hex GUIDs; empty array allowed). v1 has no `requirements`, `coverage_map`, or `procedure`.

@@ -83,10 +83,10 @@ async function spawnAuthor({ runDir, runId, task, save, attempt, worktreePath })
   return { task: paused.task, spawn: { manifestPath: written.path } }
 }
 
-export async function driveAuthor({ runDir, runId, task, save, env }) {
+export async function driveAuthor({ runDir, runId, task, save, env, policyFn }) {
   if (task.stages?.author?.status === 'completed') return { task }
   const opened = await ensureStageOpen({ runDir, runId, stage: STAGE, task })
-  const confirmed = await confirmAuthor({ runDir, env })
+  const confirmed = await confirmAuthor({ runDir, env, task: opened.task, policyFn })
   if (!confirmed.receiptMissing) {
     await completeAuthorCall({ runDir, runId, attempt: opened.attempt })
     await recordGate({
@@ -105,7 +105,8 @@ export async function driveAuthor({ runDir, runId, task, save, env }) {
     })
   }
   const helperFailed = listed(confirmed.helperErrors).length > 0
-  if (confirmed.receiptMissing && !helperFailed) {
+  const authorizationFailed = listed(confirmed.authorizationErrors).length > 0
+  if (confirmed.receiptMissing && !helperFailed && !authorizationFailed) {
     return spawnAuthor({
       runDir, runId, task: opened.task, save, attempt: opened.attempt,
       worktreePath: confirmed.worktreePath,

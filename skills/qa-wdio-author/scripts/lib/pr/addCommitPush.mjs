@@ -22,12 +22,35 @@ export function existingDeclaredPaths(worktreePath, contract) {
   return declaredAddPaths(contract).filter((relative) => existsSync(join(worktreePath, relative)))
 }
 
+function pendingAddPaths(env, worktreePath, contract) {
+  const deletions = new Set(
+    (Array.isArray(contract?.declared_changes) ? contract.declared_changes : [])
+      .filter((change) => change?.action === 'delete')
+      .map((change) => present(change.path)),
+  )
+  return declaredAddPaths(contract).filter((relative) => {
+    if (!deletions.has(relative) || existsSync(join(worktreePath, relative))) return true
+    const tracked = runGit(env, worktreePath, ['cat-file', '-e', `HEAD:${relative}`], {
+      allowFail: true,
+    })
+    return tracked.status === 0
+  })
+}
+
 export function addCommitPush(env, worktreePath, identity, contract) {
-  const paths = existingDeclaredPaths(worktreePath, contract)
-  if (paths.length > 0) runGit(env, worktreePath, ['add', '--', ...paths])
+  commitDeclaredChanges(env, worktreePath, identity, contract)
+  pushHead(env, worktreePath, identity)
+}
+
+export function commitDeclaredChanges(env, worktreePath, identity, contract) {
+  const paths = pendingAddPaths(env, worktreePath, contract)
+  if (paths.length > 0) runGit(env, worktreePath, ['add', '-A', '--', ...paths])
   const status = runGit(env, worktreePath, ['status', '--porcelain'])
   if (String(status.stdout || '').trim()) {
     runGit(env, worktreePath, ['commit', '-m', identity.title])
   }
+}
+
+export function pushHead(env, worktreePath, identity) {
   runGit(env, worktreePath, ['push', '-u', 'origin', identity.head])
 }

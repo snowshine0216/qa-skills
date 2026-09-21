@@ -16,7 +16,11 @@ import { driveAuthor } from '../../lib/author/driveAuthor.mjs'
 import { defaultTask } from '../../lib/pipeline/runState.mjs'
 import { createGitOrigin } from './fixtures/gitOrigin.mjs'
 import { seedSqlView } from './fixtures/seedSqlView.mjs'
-import { envFor } from './fixtures/authorHarness.mjs'
+import {
+  envFor,
+  passingPolicy,
+  seedAuthorApproval,
+} from './fixtures/authorHarness.mjs'
 
 const CONTRACT = loadContractFixture('tc-shape')
 const FEATURE = 'BCIN-9122'
@@ -79,17 +83,20 @@ describe('author-stage work/ artifacts never persist secrets', () => {
     })
     let task = {
       ...defaultTask(FEATURE, { passwordEnv: { primary: PASSWORD_ENV } }, { runId: RUN_ID }),
+      ...await seedAuthorApproval({ fixture, runDir, contract: CONTRACT }),
       qa_plan: join(runDir, 'qa_plan_final.md'),
       password: SECRET,
     }
     const save = async (next) => {
       task = next
     }
-    const spawned = await driveAuthor({ runDir, runId: RUN_ID, task, save, env })
+    const spawned = await driveAuthor({
+      runDir, runId: RUN_ID, task, save, env, policyFn: passingPolicy,
+    })
     expect(spawned.spawn).toBeDefined()
     await writeJsonAtomic(authorReceiptPath(runDir), { ok: true })
     const closed = await driveAuthor({
-      runDir, runId: RUN_ID, task: spawned.task, save, env,
+      runDir, runId: RUN_ID, task: spawned.task, save, env, policyFn: passingPolicy,
     })
     expect(closed.task.stages.author.status).toBe('completed')
 

@@ -1,48 +1,34 @@
 // I/O: contract-driven author close gate. Marker strings are not part of it.
 import { execFileSync } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { fileExists, readJson, readJsonOrFailure } from '../../../../../lib/json-io.mjs'
-import { contractPath } from '../contract/paths.mjs'
-import { requiredExistingPaths, approvedPathAllowlist } from './approvedPaths.mjs'
-import { authorCoverageReceiptPath, authorReceiptPath } from './artifactPaths.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
+import { ensureReusePreedit } from '../../../../../lib/wdio/reuse/reuseAuthorization.mjs'
+import { contractDigest, contractPath } from '../contract/paths.mjs'
+import { verifyCurrentPolicy } from '../policy/currentPolicy.mjs'
+import { approvedPathAllowlist } from './approvedPaths.mjs'
+import {
+  changedAuthorPaths,
+  gatherAuthorInput,
+  listed,
+  readAuthorReceipt,
+} from './authorInput.mjs'
 import { applyAuthorHelpers } from './applyAuthorHelpers.mjs'
 import { ensureWorktree } from './ensureWorktree.mjs'
 import { evaluateAuthorCompletion } from './evaluateAuthorCompletion.mjs'
 import { persistAuthorValidation } from './persistAuthorValidation.mjs'
 import { writeAuthorDiff } from './writeAuthorDiff.mjs'
 
-const GIT_TIMEOUT_MS = 4000
-
-function git(cwd, args, timeout = GIT_TIMEOUT_MS) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', timeout }).trim()
-}
-
-function listed(value) {
-  return Array.isArray(value) ? value : []
+function gitBranch(cwd) {
+  return execFileSync(
+    'git', ['branch', '--show-current'],
+    { cwd, encoding: 'utf8', timeout: 4000 },
+  ).trim()
 }
 
 function mergeHelperEvaluation(evaluation, helperErrors) {
   const extra = listed(helperErrors)
-  if (extra.length === 0) return evaluation
-  return { ok: false, errors: [...extra, ...listed(evaluation?.errors)] }
-}
-
-function changedNames(diffText) {
-  return String(diffText ?? '').split('\n').map((line) => line.trim()).filter(Boolean)
-}
-
-function unique(values) {
-  return [...new Set(values.filter((value) => String(value ?? '').trim() !== ''))]
-}
-
-function textPaths(contract) {
-  return unique([
-    contract.config_path,
-    ...listed(contract.spec_paths),
-    ...listed(contract.selected_cases).map((item) => item?.spec_path),
-    ...approvedPathAllowlist(contract),
-  ])
+  return extra.length === 0
+    ? evaluation
+    : { ok: false, errors: [...extra, ...listed(evaluation?.errors)] }
 }
 
 async function loadContract(runDir) {
@@ -51,89 +37,112 @@ async function loadContract(runDir) {
   return contract
 }
 
-async function readReceipt(runDir) {
-  const path = authorReceiptPath(runDir)
-  if (!await fileExists(path)) return { exists: false, value: null }
-  const { value, failure } = await readJsonOrFailure(path)
-  if (failure) return { exists: true, value: null }
-  return { exists: true, value }
-}
-
-async function existingOf(worktreePath, paths) {
-  const found = await Promise.all(paths.map(async (relative) => {
-    if (!relative) return null
-    return await fileExists(join(worktreePath, relative)) ? relative : null
-  }))
-  return found.filter(Boolean)
-}
-
-async function textsOf(worktreePath, paths) {
-  const unique = [...new Set(paths.filter(Boolean))]
-  const entries = await Promise.all(unique.map(async (relative) => {
-    const full = join(worktreePath, relative)
-    if (!await fileExists(full)) return null
-    return [relative, await readFile(full, 'utf8')]
-  }))
-  return Object.fromEntries(entries.filter(Boolean))
-}
-
-async function readCoverageReceipt(runDir) {
-  const path = authorCoverageReceiptPath(runDir)
-  if (!await fileExists(path)) return null
-  const { value, failure } = await readJsonOrFailure(path)
-  if (failure) return null
-  return value
-}
-
-async function gatherInput({ runDir, worktreePath, contract, changedPaths, checksOk }) {
-  const receipt = await readReceipt(runDir)
+function policyDecision(policy, allowRepair) {
+  if (!allowRepair) return { ok: policy.ok, errors: policy.errors }
   return {
-    receipt,
-    evaluationInput: {
-      receipt: receipt.value,
-      coverageReceipt: await readCoverageReceipt(runDir),
-      existingPaths: await existingOf(worktreePath, requiredExistingPaths(contract)),
-      fileTexts: await textsOf(worktreePath, textPaths(contract)),
-      changedPaths,
-      branch: git(worktreePath, ['branch', '--show-current']),
-      contract,
-      checksOk,
-    },
+    ok: policy.preEditOk ?? policy.ok,
+    errors: policy.preEditErrors ?? policy.errors,
   }
 }
 
-export async function confirmAuthor({ runDir, env, checksOk = true } = {}) {
-  const contract = await loadContract(runDir)
-  const { worktreePath } = ensureWorktree({
-    env,
-    branch: contract.head,
-    base: contract.base,
-  })
-  const helpers = await applyAuthorHelpers({ worktreePath, runDir, contract })
-  const helperErrors = listed(helpers.binding?.errors)
-  const diff = await writeAuthorDiff({ worktreePath, runDir, base: contract.base })
-  const changedPaths = changedNames(diff.text)
-  const gathered = await gatherInput({
-    runDir,
-    worktreePath,
-    contract,
-    changedPaths,
-    checksOk,
-  })
-  const evaluation = mergeHelperEvaluation(
-    evaluateAuthorCompletion(gathered.evaluationInput),
-    helperErrors,
-  )
+async function rejectPolicy(fields) {
+  const { runDir, contract, changedPaths, errors, worktreePath, policy } = fields
+  const evaluation = { ok: false, errors }
   await persistAuthorValidation({
-    runDir,
-    evaluation,
-    changedPaths,
-    allowlist: approvedPathAllowlist(contract),
+    runDir, evaluation, changedPaths,
+    allowlist: approvedPathAllowlist(contract), policy,
   })
   return {
     worktreePath,
     evaluation,
-    receiptMissing: !gathered.receipt.exists,
+    receiptMissing: true,
+    helperErrors: [],
+    authorizationErrors: errors,
+  }
+}
+
+async function preflight(fields) {
+  const { runDir, worktreePath, contract, task, policyFn } = fields
+  const diff = await writeAuthorDiff({ worktreePath, runDir, base: contract.base })
+  const changedPaths = changedAuthorPaths(diff.text)
+  const receipt = await readAuthorReceipt(runDir)
+  const reuse = await ensureReusePreedit({
+    runDir, contract, contractDigest: contractDigest(contract), task,
+    worktreePath, changedPaths,
+  })
+  if (!reuse.ok) return { ok: false, errors: reuse.errors, changedPaths }
+  const policy = await policyFn({
+    worktreePath, runDir, contract, task, changedPaths,
+    allowMissingSpecs: !receipt.exists,
+  })
+  const decision = policyDecision(policy, !receipt.exists)
+  return { ...decision, changedPaths, policy, receipt }
+}
+
+async function postHelperPolicy(fields) {
+  const { worktreePath, runDir, contract, task, policyFn, allowMissingSpecs } = fields
+  const diff = await writeAuthorDiff({ worktreePath, runDir, base: contract.base })
+  const changedPaths = changedAuthorPaths(diff.text)
+  const policy = await policyFn({
+    worktreePath, runDir, contract, task, changedPaths, allowMissingSpecs,
+  })
+  return {
+    changedPaths,
+    policy,
+    decision: policyDecision(policy, allowMissingSpecs),
+  }
+}
+
+async function evaluateAfterHelpers(fields) {
+  const { runDir, worktreePath, contract, checksOk, changedPaths, helperErrors } = fields
+  const gathered = await gatherAuthorInput({
+    runDir, worktreePath, contract, changedPaths,
+    checksOk, branch: gitBranch(worktreePath),
+  })
+  const evaluation = mergeHelperEvaluation(
+    evaluateAuthorCompletion(gathered.evaluationInput), helperErrors,
+  )
+  return { gathered, evaluation }
+}
+
+export async function confirmAuthor(options = {}) {
+  const { runDir, env, task = {}, checksOk = true } = options
+  const policyFn = options.policyFn ?? verifyCurrentPolicy
+  const contract = await loadContract(runDir)
+  const { worktreePath } = ensureWorktree({ env, branch: contract.head, base: contract.base })
+  const before = await preflight({ runDir, worktreePath, contract, task, policyFn })
+  if (!before.ok) {
+    return rejectPolicy({
+      runDir, contract, changedPaths: before.changedPaths,
+      errors: before.errors, worktreePath, policy: before.policy,
+    })
+  }
+  const helpers = await applyAuthorHelpers({ worktreePath, runDir, contract })
+  const after = await postHelperPolicy({
+    worktreePath, runDir, contract, task, policyFn,
+    allowMissingSpecs: !before.receipt.exists,
+  })
+  if (!after.decision.ok) {
+    return rejectPolicy({
+      runDir, contract, changedPaths: after.changedPaths,
+      errors: after.decision.errors, worktreePath, policy: after.policy,
+    })
+  }
+  const helperErrors = listed(helpers.binding?.errors)
+  const checked = await evaluateAfterHelpers({
+    runDir, worktreePath, contract, checksOk,
+    changedPaths: after.changedPaths, helperErrors,
+  })
+  await persistAuthorValidation({
+    runDir, evaluation: checked.evaluation, changedPaths: after.changedPaths,
+    allowlist: approvedPathAllowlist(contract), policy: after.policy,
+  })
+  return {
+    worktreePath,
+    evaluation: checked.evaluation,
+    receiptMissing: !checked.gathered.receipt.exists,
     helperErrors,
+    authorizationErrors: [],
+    policy: after.policy,
   }
 }

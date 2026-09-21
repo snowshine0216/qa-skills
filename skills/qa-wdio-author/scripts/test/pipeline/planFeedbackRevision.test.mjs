@@ -21,7 +21,14 @@ import {
 import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
 import { writeSourceRequirements } from '../analyze/writeSourceRequirements.mjs'
-import { isSpawnStdout, pipelineEnv, sqlViewArgv } from './throughAnalyze.mjs'
+import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import { writeReuseEvidence } from '../analyze/writeReuseEvidence.mjs'
+import {
+  isSpawnStdout,
+  pipelineEnv,
+  seedSqlViewOrigin,
+  sqlViewArgv,
+} from './throughAnalyze.mjs'
 
 const FEATURE = 'BCIN-9122'
 const V2 = loadContractFixture('v2-actionable')
@@ -79,16 +86,20 @@ function writeFeedback(dir, name, text) {
 
 describe('plan feedback revision loop', () => {
   let mainRoot
+  let origin
 
   beforeEach(() => {
     mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-plan-feedback-rev-'))
+    origin = createGitOrigin()
+    seedSqlViewOrigin(origin.originRoot)
   })
 
   afterEach(() => {
     rmSync(mainRoot, { recursive: true, force: true })
+    rmSync(origin.sandbox, { recursive: true, force: true })
   })
 
-  const envFor = () => pipelineEnv({ mainRoot })
+  const envFor = () => pipelineEnv({ mainRoot, origin })
 
   async function haltAtPlan(draft = V2) {
     const argv = sqlViewArgv(mainRoot)
@@ -99,6 +110,7 @@ describe('plan feedback revision loop', () => {
     const seeded = withSourceRequirements(draft, source.requirements)
     await writeSourceRequirements(first.runDir, source.requirements)
     await writeDraft(first.runDir, seeded)
+    await writeReuseEvidence(first.runDir, origin.originRoot, seeded)
     const halted = await runSkill({
       argv: [FEATURE, '--resume', '--run-id', first.runId],
       env,

@@ -14,11 +14,12 @@ import { GENERIC_V2_STAGE_ORDER } from '../../lib/pipeline/stagePipeline.mjs'
 import { validateBindMap } from '../../lib/bind/validateBindMap.mjs'
 import { deriveBindRequirements } from '../../lib/bind/bindRequirements.mjs'
 import { loadContractFixture } from '../contract/loadFixture.mjs'
-import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import { createGitOrigin, seedHookStatusInstaller } from '../author/fixtures/gitOrigin.mjs'
 import {
   DECLARED_BIND_MAP,
   pipelineEnv,
   proseArgv,
+  seedSqlViewOrigin,
   sqlViewArgv,
   throughAnalyze,
 } from '../pipeline/throughAnalyze.mjs'
@@ -56,6 +57,8 @@ describe('Stage 2 bind after approved plan (A3)', () => {
   beforeEach(() => {
     mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s2-bind-'))
     origin = createGitOrigin()
+    seedSqlViewOrigin(origin.originRoot)
+    seedHookStatusInstaller(origin.originRoot)
   })
 
   afterEach(() => {

@@ -11,6 +11,7 @@ import { writeStage5Stubs, readSpy } from './fixtures/stubBinaries.mjs'
 
 const SQL_XML = '--xml=specs/regression/config/reportEditor/reportSqlView.config.xml'
 const FEATURE = 'BCIN-9122'
+const passingPolicy = async () => ({ ok: true, errors: [] })
 
 function readJsonl(path) {
   return readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -69,6 +70,8 @@ describe('driveLocalRun', () => {
       task: await plantedTask({ sqlView }),
       save,
       env: envFor(stubs),
+      verifyPolicyFn: passingPolicy,
+      changedPathsFn: () => [],
     })
     expect(result.fail).toBeUndefined()
     expect(result.task.stages.local_run.status).toBe('completed')
@@ -96,6 +99,8 @@ describe('driveLocalRun', () => {
       task: await plantedTask({ sqlView }),
       save,
       env: envFor(stubs),
+      verifyPolicyFn: passingPolicy,
+      changedPathsFn: () => [],
     })
     expect(result.fail.stderr).toBeTruthy()
     expect(result.fail.stderr).not.toContain('HALT_REASON:')

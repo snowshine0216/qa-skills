@@ -6,18 +6,23 @@ import { ensureStageOpen, failStage, finishStage } from '../pipeline/stageLifecy
 import { confirmLocalRun } from './confirmLocalRun.mjs'
 import { recordGate } from '../trace/stageEvidence.mjs'
 
-export async function driveLocalRun({ runDir, runId, task, save, env }) {
+export async function driveLocalRun({
+  runDir, runId, task, save, env, verifyPolicyFn, changedPathsFn,
+}) {
   if (task.stages?.local_run?.status === 'completed') return { task }
   const opened = await ensureStageOpen({ runDir, runId, stage: 'local_run', task })
   const contract = await readJson(contractPath(runDir), null)
   const result = await confirmLocalRun({
     worktreePath: resolveWdioWorktree(env),
     contract,
+    task: opened.task,
     baseUrl: task.env_url,
     username: task.automation_user,
     roleEnv: task.role_env,
     runDir,
     env,
+    verifyPolicyFn,
+    changedPathsFn,
   })
   await recordGate({
     runDir,

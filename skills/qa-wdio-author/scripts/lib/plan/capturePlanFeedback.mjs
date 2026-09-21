@@ -40,6 +40,7 @@ function reopenTask(task, round) {
   const cleared = {
     ...withAnalyzeAttempt(task, 0),
     plan_digest: null,
+    plan_reuse_digest: null,
     plan_approval: null,
     plan_feedback_round: round,
   }

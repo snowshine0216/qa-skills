@@ -21,6 +21,7 @@ import {
   sourceInventoryPath,
 } from '../../lib/contract/paths.mjs'
 import { CONTRACT_SCHEMA_VERSION } from '../../lib/contract/schema.mjs'
+import { reuseEvidencePath } from '../../../../../lib/wdio/reuse/readReuseEvidence.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CHECKOUT = join(
@@ -40,6 +41,7 @@ describe('buildPlannerManifest', () => {
   const outputFile = contractDraftPath(runDir)
   const inventoryPath = sourceInventoryPath(runDir)
   const extractPath = e2eSuggestionsExtractPath(runDir)
+  const reusePath = reuseEvidencePath(runDir)
   const taskText = fillPlannerTask({
     feature: 'FEAT-SYN',
     requestText: 'add a folder-filter suite',
@@ -49,6 +51,7 @@ describe('buildPlannerManifest', () => {
     extractPath,
     checkoutRoot: CHECKOUT,
     inventoryPath,
+    reuseEvidencePath: reusePath,
     draftPath: outputFile,
     requirementsPath: automationRequirementsPath(runDir),
   })
@@ -79,7 +82,7 @@ describe('buildPlannerManifest', () => {
 
   it('numbers inventory and draft paths so materialize can write them', () => {
     const paths = requiredOutputPaths(taskText)
-    expect(paths).toEqual([inventoryPath, outputFile])
+    expect(paths).toEqual([inventoryPath, reusePath, outputFile])
     expect(taskText).toContain(CHECKOUT)
     expect(taskText).toContain(extractPath)
     expect(taskText).toContain(automationRequirementsPath(runDir))
@@ -87,6 +90,9 @@ describe('buildPlannerManifest', () => {
     expect(taskText).toContain(CONTRACT_SCHEMA_VERSION)
     expect(taskText).toContain('add a folder-filter suite')
     expect(taskText).toMatch(/MAY add a requirement/i)
+    expect(taskText).toContain('wdio-page-object-reuse/v1')
+    expect(taskText).toMatch(/similar specs.*actual calls.*wiring/i)
+    expect(taskText).toMatch(/reuse_existing.*extend_existing.*new_surface/i)
     expect(taskText).not.toContain(LIVE_WEB_DOSSIER)
     expect(taskText).not.toMatch(/password\s*[:=]\s*\S+/i)
     expect(taskText).not.toMatch(/\{\{[A-Z_]+\}\}/)
@@ -102,6 +108,7 @@ describe('buildPlannerManifest', () => {
       extractPath,
       checkoutRoot: CHECKOUT,
       inventoryPath,
+      reuseEvidencePath: reusePath,
       draftPath: outputFile,
       requirementsPath: automationRequirementsPath(runDir),
       priorContractPath: historyContractPath(runDir, 1),
@@ -139,6 +146,7 @@ describe('references/planner-task.md and automation-contract.md', () => {
     '{{EXTRACT_PATH}}',
     '{{CHECKOUT_ROOT}}',
     '{{INVENTORY_PATH}}',
+    '{{REUSE_EVIDENCE_PATH}}',
     '{{DRAFT_PATH}}',
     '{{CONTRACT_SCHEMA_VERSION}}',
     '{{AUTOMATION_REQUIREMENTS_PATH}}',
@@ -152,7 +160,8 @@ describe('references/planner-task.md and automation-contract.md', () => {
       expect(planner, token).toContain(token)
     }
     expect(planner).toMatch(/^1\. `\{\{INVENTORY_PATH\}\}` —/m)
-    expect(planner).toMatch(/^2\. `\{\{DRAFT_PATH\}\}` —/m)
+    expect(planner).toMatch(/^2\. `\{\{REUSE_EVIDENCE_PATH\}\}` —/m)
+    expect(planner).toMatch(/^3\. `\{\{DRAFT_PATH\}\}` —/m)
     for (const needle of FORBIDDEN) {
       expect(planner, needle).not.toContain(needle)
       expect(contract, needle).not.toContain(needle)

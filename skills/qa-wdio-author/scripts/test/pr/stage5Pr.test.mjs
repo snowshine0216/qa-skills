@@ -10,6 +10,7 @@ import { readSpy, STUB_PR_URL, writeStage5Stubs } from '../local-run/fixtures/st
 
 const FEATURE = 'BCIN-9122'
 const { sqlView } = localRunSuites()
+const passingPolicy = async () => ({ ok: true, errors: [] })
 
 function flagValue(argv, name) {
   const index = argv.indexOf(name)
@@ -72,6 +73,8 @@ describe('pr pipeline (contract identity, no ci_job)', () => {
       task: await plantLocalRunCompleted(),
       save,
       env: envFor(stubs),
+      verifyPolicyFn: passingPolicy,
+      changedPathsFn: () => [],
     })
     expect(result.fail).toBeUndefined()
     expect(result.task.stages.pr.status).toBe('completed')
@@ -97,6 +100,8 @@ describe('pr pipeline (contract identity, no ci_job)', () => {
       task: await plantLocalRunCompleted(),
       save,
       env: envFor(stubs),
+      verifyPolicyFn: passingPolicy,
+      changedPathsFn: () => [],
     })
     const gh = readSpy(stubs.ghSpy)
     const allArgv = gh.flatMap((entry) => entry.argv)

@@ -63,6 +63,8 @@ describe('buildAuthorManifest', () => {
     expect(task).toContain(CONTRACT.suite_slug)
     expect(task).toContain(CONTRACT.config_path)
     expect(task).toContain(CONTRACT.spec_paths[0])
+    expect(task).toContain(join(runDir, 'context', 'page_object_reuse.json'))
+    expect(task).toMatch(/reuse_existing.*extend_existing.*new_surface/i)
     expect(task).not.toContain(LIVE_WEB_DOSSIER)
     expect(task).not.toMatch(/\{\{[A-Z_]+\}\}/)
     expect(task).not.toContain('objectDescription.js')
