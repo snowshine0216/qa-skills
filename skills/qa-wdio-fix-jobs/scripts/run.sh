@@ -6,12 +6,25 @@ SCRIPT_DIR="$(dirname "$0")"
 source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
 load_node_runtime
 
-if [ "${1:-}" = "extract" ]; then
-  shift
-  node "$SCRIPT_DIR/lib/extract/parseFailedBuild.mjs" "$@"
-else
-  echo "Usage:
+case "${1:-}" in
+  extract)
+    shift
+    node "$SCRIPT_DIR/lib/extract/parseFailedBuild.mjs" "$@"
+    ;;
+  validate)
+    shift
+    node "$SCRIPT_DIR/lib/validation/validateSpecs.mjs" "$@"
+    ;;
+  hook)
+    shift
+    node "$SCRIPT_DIR/lib/validation/hookCommand.mjs" "$@"
+    ;;
+  *)
+    echo "Usage:
   bash skills/qa-wdio-fix-jobs/scripts/run.sh extract --console-file <path>
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh validate --worktree <path> --spec <path> [--spec <path>...] --reuse-evidence <path> --plan <path>
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status|install --worktree <path>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh --help" >&2
-  exit 1
-fi
+    exit 1
+    ;;
+esac
