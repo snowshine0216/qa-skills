@@ -1,3 +1,17 @@
+## [0.18.0.8] - 2026-09-22
+
+### Added
+
+- **WDIO specs are protected by a repository-owned architecture checker and staged hook.** Raw selectors, DOM mechanics, waits, and direct actions stay behind existing page-object owners across worktree, index, and revision validation.
+
+### Changed
+
+- **WDIO authoring and fix-job plans bind page-object discovery to source-verified evidence.** Approved reuse, owner paths, source inventory, generated bindings, and post-commit validation must remain digest-consistent through local, PR, and CI gates.
+
+### Fixed
+
+- **Staged and post-commit WDIO checks fail closed on partial staging, changed operations, stale owner evidence, and unvalidated selected specs.** New-surface owners are probed at the approved source revision without treating their expected absence as an error.
+
 ## [0.18.0.7] - 2026-09-20
 
 ### Added
