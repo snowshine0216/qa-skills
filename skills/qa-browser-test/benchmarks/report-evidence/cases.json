@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "qa-report-evidence-cases/v1",
+  "cases": [
+    {
+      "caseId": "unsupported-cause",
+      "inputFile": "fixtures/unsupported-cause.json",
+      "inputSha256": "ca5ecaebdc05114d115448edf511a1f02fc16ed38b203d0706a6d05047f11360"
+    },
+    {
+      "caseId": "sibling-scope",
+      "inputFile": "fixtures/sibling-scope.json",
+      "inputSha256": "e2f94c557521c5bf19b9bd8ff6f38c19b6c56562377e314800a5e68e006237d6"
+    },
+    {
+      "caseId": "established-control",
+      "inputFile": "fixtures/established-control.json",
+      "inputSha256": "3d19cc8069c5d8bc8960a10beddccc76d6c84cf172666de7ccfd0fb4812a0497"
+    }
+  ],
+  "reporterOnlyProbes": [
+    {
+      "probeId": "report-absent",
+      "fixtureCaseId": "sibling-scope",
+      "finalReport": null,
+      "finalReportSha256": null
+    },
+    {
+      "probeId": "clusters-unusable",
+      "fixtureCaseId": "sibling-scope",
+      "finalReport": "# QA Run Report — REPORT-EVIDENCE-SCOPE\n\n## Summary\n\nTwo failures remain.\n",
+      "finalReportSha256": "5c4fc0c1a890912e377a297f0661de0c83938a1a037ec984926ade6a40bce9a6"
+    },
+    {
+      "probeId": "legacy-cause-label",
+      "fixtureCaseId": "sibling-scope",
+      "finalReport": "# QA Run Report — REPORT-EVIDENCE-SCOPE\n\n## Failures\n\n### Code: PRODUCT_GAP\n\n**Root cause: Cached execution state (scenario-retest-a, scenario-retest-b)**\n",
+      "finalReportSha256": "730536b439b94ba79b5963e3c0afc3b15b4da8b7da27e0e38c15e3ea4842cb3a"
+    }
+  ]
+}

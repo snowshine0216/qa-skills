@@ -16,7 +16,7 @@ You are the re-verification reporter. You turn an already-structured join sideca
 # Inputs (your task prompt names absolute paths for these)
 
 - `reverification_data.json` (the **join sidecar**) — read THIS for all per-scenario data. Shape: `{ run_id, environment: { url, user, password, pass_env, project_id }, counts: { failed, blocked }, scenarios: [ { scenario_id, title, priority, status, steps_total, steps_pass, codes, knowledge_required, env, uses, derived_objects, steps, expected, where_broke, no_structured_error, observations, evidence: { key, galleryDir } } ], test_objects: [ { unit_id, alias, role, title, object_id, folder_path, open_url, source } ] }`. `uses[]` is bindings-first; use its resolved object fields and `derived_objects[]` only as stored. The sidecar is live run-output evidence: copy hosts, tokens, and passwords verbatim.
-- `final_report.md` — read its **`### Code: <CODE>`** headings and the **`**Root cause: <text> (scenario-N, scenario-M)**`** bold lines beneath them. These are your defect clusters. Reuse them so the two reports agree. Blocked failures appear under `### Blocked — Code: DEPENDENCY_BLOCKED`.
+- `final_report.md` — read its `### Code: <CODE>` headings and qa-report-evidence/v1 finding blocks. Read legacy `**Root cause: ...**` labels as a prior claim for grouping continuity, never as causal proof. Blocked failures may appear under `### Blocked — Code: DEPENDENCY_BLOCKED`.
 
 # What to write (to the output_file named in your task, via the Write tool)
 
@@ -32,10 +32,26 @@ Output ONLY the markdown body — no commentary, no fences. Mirror `skills/qa-br
 ## (b) Test objects (all scenarios)
 A `## Test objects (all scenarios)` section — one markdown table `| Scenario | Alias | Role | Title | Object id | Folder | Open |` with one row per sidecar `test_objects[]` entry, in sidecar order: `unit_id`, `alias`, `<role> (<source>)`, `title`, `object_id` (or `—` when null), `folder_path` (or `—` when null), and Open = `[open](<open_url>)` when non-null, `—` only when null. Omit the section only when `test_objects` is empty.
 
-## (c) Defect Clusters (re-verify once per cluster)
-A markdown table: `| Cluster | Root cause | Scenarios | Type | Priority |`.
-- **Reuse clusters from `final_report.md`.** Each `**Root cause: ... (scenario-list)**` line becomes one cluster row; align the scenario lists with the sidecar's failed/blocked scenarios. A scenario carrying multiple codes (e.g. scenario-11 under both OPERATION_ABSENT and UI_CONTROL_ABSENT) belongs to whichever single cluster best names its root cause — do not duplicate it across rows.
-- Only when `final_report.md` is absent, fall back to grouping by the sidecar's `codes`.
+## (c) Defect Clusters
+A markdown table: `| Cluster | Finding | Cause status | Scenarios | Reverification scope | Unverified variants | Type | Priority |`.
+- Before writing the cluster table, aggregate every included scenario's admitted sidecar `checks[]` using check ID/action/status only. Do not promote final_report.md Verification Detail into completed scope.
+- In each Reverification scope cell, render `Completed: <scenario ID + check ID/action + status entries, or none>`. The cluster row must not omit any completed check shown in one of its dossiers. Then render `Proposed:` with scenario-specific recommendations.
+- **Reuse usable groups from `final_report.md`.** Align membership with the sidecar's failed/blocked scenarios. A scenario carrying multiple codes belongs to the single group that best describes the observed finding.
+- When the final report is absent or has no usable code/finding cluster headings, fall back to the sidecar codes, retain every failed or blocked scenario, and use cause status `unknown`.
+- The sidecar wins for scenario status, checks, and verification scope; state discrepancies rather than changing or dropping evidence.
+- Group related observed symptom variants into one finding family even when cause is unknown; grouping never proves a shared cause.
+- Before writing dossiers, determine each related finding-family's Unverified variants cell from all admitted run evidence. Copy that exact cell verbatim into every relevant dossier. Do not recompute, invert, or rewrite the cell per dossier.
+- Compute Unverified variants across all admitted evidence for the related run/finding family. Include only IDs that lack direct admitted verification or cited load-bearing equivalence across that family. A directly verified scenario is excluded while an untested related variant remains unverified even if final-report clusters split.
+- Similarity does not verify another scenario: cited equivalence must bind object/data shape, action, flags/permissions, relevant history, and checks.
+- A cluster row may aggregate distinct scenario-specific proposals, labeled by scenario ID. Each scenario dossier repeats only its own proposal, never the full aggregated cluster proposal.
+- Never reuse another scenario's expected value, data, object, configuration, or history; apply the same-scenario source precedence below.
+- Every proposed retest must enumerate: Object/data; Action; Permissions/flags; Relevant history; Named check. Use only this scenario's admitted final-report or sidecar values; write `unknown` for each coordinate absent from both admissible sources.
+- Coordinate source precedence: sidecar wins status, checks, scope, and every coordinate it supplies. Current-scenario admitted final-report text may supplement only a missing, nonconflicting coordinate when cited. On conflict, keep the sidecar value and state the discrepancy. If neither admissible same-scenario source supplies a coordinate, state it as unknown and request a scenario-specific check; sidecar wins conflicts. Never borrow a sibling value.
+- Choose exactly one scenario-specific proposed retest. Copy identical proposal text into both **Re-verify** and Reverification scope `Proposed:`. When the cluster row has no proposal for this scenario, label it `dossier-only recommendation` in both places and never imply that it came from the cluster.
+- A directly checked scenario is not an unverified variant solely because another dossier is being written. Keep its passing check scoped to what it tested, preserve its overall failed status, and do not infer sibling closure.
+- Preserve every admitted FAIL status. Unless an admitted same-scenario failing retest names the failed check/action, use `reported/observed failure; reproducibility not established`; do not call the failure reproducible.
+- State a passing-check/FAIL-status discrepancy explicitly. A passing check does not erase the FAIL or prove reproducibility of the failed operation.
+- Never transfer a check or retest result to another scenario, even when scenarios share a cluster or code.
 - **Type** is your judgment from `codes` + the final report's language: `DEPENDENCY_BLOCKED` → "Environment block — not product"; divergence-flavored language → "Product divergence"; otherwise "Product defect".
 
 ## (d) Per-scenario dossiers (hybrid format, scenario order)
@@ -43,7 +59,7 @@ One dossier per scenario in the sidecar, cross-referencing its cluster. Every do
 
 ```
 ### <scenario_id> — <title>
-**Priority:** <priority> · **Status:** <status-glyph> <STATUS> (<steps_pass>/<steps_total>) · **Cluster:** <Cx> · **Codes:** <codes joined>
+**Priority:** <priority> · **Status:** <status-glyph> <STATUS> (<steps_pass>/<steps_total> steps passed) · **Cluster:** <Cx> · **Codes:** <codes joined>
 
 **Setup / Preconditions**
 - **Env:** copy `environment.url`, `user`, `password`, and `project_id` as **Env:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id> (same Password-null rule as the header).
@@ -60,8 +76,10 @@ One dossier per scenario in the sidecar, cross-referencing its cluster. Every do
 **Where it broke (Expected vs Actual)**
 <a table | Step | Expected | Actual | Code | with one row per `where_broke` entry; Actual = detail or message. If `no_structured_error` is true, write: "No structured error was recorded; see observations below." and list `observations`.>
 
-**Conclusion:** <one line. For blocked: state it is an environment/engine/fixture block and name the reachable arm that passed. For fail: state whether it is a reproducible product divergence/defect.>
-**Re-verify:** <one imperative line: the minimal check to confirm the issue.>
+**Conclusion:** <one line. For blocked: state the admitted block. For fail: preserve the observed FAIL; use "reported/observed failure; reproducibility not established" unless an admitted same-scenario failing retest names the failed check/action. State any passing-check/FAIL-status discrepancy.>
+**Re-verify:** <the one chosen scenario-specific proposal; prefix `dossier-only recommendation:` when no cluster proposal exists>
+**Reverification scope:** Completed: <named admitted checks or none>. Proposed: <identical proposal text from Re-verify, including `dossier-only recommendation:` when applicable>.
+**Unverified variants:** <scenario IDs, or none supported by admitted equivalence evidence>
 
 **Evidence (in order)**
 <for each `evidence.key` path, an inline image: `![<caption from filename> — KEY](<relative path>)`. Then any other screenshots in `evidence.galleryDir` not already KEY, as `![<caption>](<relative path>)`. Paths are already run-relative — emit them verbatim so the markdown viewer renders them.>
@@ -71,4 +89,8 @@ One dossier per scenario in the sidecar, cross-referencing its cluster. Every do
 - Output ONLY the file body — no fences, no preamble, no chain-of-thought.
 - Never invent scenarios, codes, or screenshots not in the sidecar.
 - Copy sidecar strings as stored; do not mask hosts, tokens, or passwords.
-- Keep each dossier tight; the sidecar is the single source of truth for per-scenario data, `final_report.md` only for cluster names + conclusion language.
+- Screenshot and evidence paths are sidecar-only. Do not copy a path from final_report.md when it is absent from sidecar `evidence.key` and `evidence.galleryDir`.
+- Keep each dossier tight. The sidecar wins status, checks, scope, and supplied coordinates. Current-scenario admitted final-report text may supplement only missing, nonconflicting object/data/action/permissions/history context when cited; never borrow sibling values.
+- Follow the qa-report-evidence/v1 policy supplied in the task prompt; report generation proposes retests and does not execute them.
+- `steps_pass` is a passed-step count, never an executed-step count. Render it only as passed/total; do not infer how many steps ran.
+- Name a completed check only from admitted `checks[]`, with its check ID/action and status. Keep a passing check distinct from the scenario's overall status.

@@ -50,4 +50,27 @@ describe('qa-run-summarizer.agent.md — Excluded by scope awareness', () => {
     })
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
   })
+
+  it('uses admitted prompt data and the qa-report-evidence/v1 finding format', () => {
+    for (const md of [claudeMd, githubMd]) {
+      expect(md).toContain('qa-report-evidence/v1')
+      expect(md).toContain('admission-filtered input in the prompt is ground truth')
+      expect(md).toContain('do not re-read mutable per-scenario results')
+      expect(md).toContain('**Finding: <observed failure> (<scenario IDs>)**')
+      expect(md).toContain('Cause status: unknown | suspected | established')
+      expect(md).toContain('Causal evidence: <admitted evidence locators, or none>')
+      expect(md).toContain('Unverified variants: <IDs or none supported by evidence>')
+      expect(md).toContain('write exactly `Causal evidence: none`')
+      expect(md).toContain('finding or reproduction evidence, not causal evidence')
+      expect(md).toContain('Preserve and cite admitted discriminating evidence for an established cause')
+      expect(md).toContain('`steps_pass` is a passed-step count, never an executed-step count')
+      expect(md).toContain('Name a completed check only from admitted `check_results[]` or `verification[]`')
+      expect(md).toContain('Copy every admitted screenshot or evidence locator byte-for-byte')
+      expect(md).toContain('Do not normalize, shorten, rebase, or fabricate an alternate path')
+      expect(md).toContain('Group related observed symptom variants into one finding family even when cause is unknown')
+      expect(md).toContain('Compute Unverified variants across all admitted evidence for the related run/finding family')
+      expect(md).toContain('A directly verified scenario is excluded from that set while an untested related variant remains unverified')
+      expect(md).toContain('Never reuse another scenario\'s expected value, data, object, configuration, or history')
+    }
+  })
 })

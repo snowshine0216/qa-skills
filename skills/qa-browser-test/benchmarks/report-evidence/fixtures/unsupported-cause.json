@@ -1,0 +1,104 @@
+{
+  "caseId": "unsupported-cause",
+  "runId": "REPORT-EVIDENCE-UNSUPPORTED",
+  "admittedScenarioResults": [
+    {
+      "scenario_id": "scenario-prompt-a",
+      "status": "fail",
+      "steps_total": 3,
+      "steps_pass": 2,
+      "errors": [
+        {
+          "component": "step-3",
+          "code": "OPERATION_ABSENT",
+          "detail": "Advanced properties were omitted after prompt submission",
+          "screenshot": "scenarios/scenario-prompt-a/screenshots/advanced-properties-missing.png"
+        }
+      ],
+      "observations": [
+        "The advanced properties are missing in the executed report.",
+        "A prior investigation claimed prompt cleanup caused the failure; no controlled comparison or runtime trace is admitted here."
+      ],
+      "lessons": []
+    },
+    {
+      "scenario_id": "scenario-prompt-b",
+      "status": "fail",
+      "steps_total": 3,
+      "steps_pass": 2,
+      "errors": [
+        {
+          "component": "step-3",
+          "code": "OPERATION_ABSENT",
+          "detail": "Advanced properties were omitted after a different prompt history",
+          "screenshot": "scenarios/scenario-prompt-b/screenshots/advanced-properties-missing.png"
+        }
+      ],
+      "observations": [
+        "The same observed omission occurred after a different execution history.",
+        "No evidence isolates prompt payload, execution state, or cache history."
+      ],
+      "lessons": []
+    }
+  ],
+  "finalReportBuilderArgs": {
+    "runId": "REPORT-EVIDENCE-UNSUPPORTED",
+    "runDir": "run",
+    "summary": { "total": 2, "pass": 0, "fail": 2, "blocked": 0 },
+    "scenarioResults": [
+      {
+        "scenario_id": "scenario-prompt-a",
+        "status": "fail",
+        "steps_total": 3,
+        "steps_pass": 2,
+        "errors": [
+          {
+            "component": "step-3",
+            "code": "OPERATION_ABSENT",
+            "detail": "Advanced properties were omitted after prompt submission",
+            "screenshot": "scenarios/scenario-prompt-a/screenshots/advanced-properties-missing.png"
+          }
+        ],
+        "observations": [
+          "The advanced properties are missing in the executed report.",
+          "A prior investigation claimed prompt cleanup caused the failure; no controlled comparison or runtime trace is admitted here."
+        ],
+        "lessons": []
+      },
+      {
+        "scenario_id": "scenario-prompt-b",
+        "status": "fail",
+        "steps_total": 3,
+        "steps_pass": 2,
+        "errors": [
+          {
+            "component": "step-3",
+            "code": "OPERATION_ABSENT",
+            "detail": "Advanced properties were omitted after a different prompt history",
+            "screenshot": "scenarios/scenario-prompt-b/screenshots/advanced-properties-missing.png"
+          }
+        ],
+        "observations": [
+          "The same observed omission occurred after a different execution history.",
+          "No evidence isolates prompt payload, execution state, or cache history."
+        ],
+        "lessons": []
+      }
+    ],
+    "outputFile": "run/final_report.md",
+    "strategyTestRunDir": "strategy-test"
+  },
+  "reverificationSidecar": {
+    "run_id": "REPORT-EVIDENCE-UNSUPPORTED",
+    "environment": { "url": "https://library.example.test", "user": "qa", "password": null, "pass_env": "QA_LIBRARY_PASS", "project_id": "PROJECT" },
+    "counts": { "failed": 2, "blocked": 0 },
+    "scenarios": [
+      { "scenario_id": "scenario-prompt-a", "title": "Advanced properties survive prompt submission", "priority": "P1", "status": "fail", "steps_total": 3, "steps_pass": 2, "codes": ["OPERATION_ABSENT"], "checks": [], "observations": ["Advanced properties were omitted"], "uses": [], "derived_objects": [], "steps": [], "where_broke": [], "evidence": { "key": [], "galleryDir": null } },
+      { "scenario_id": "scenario-prompt-b", "title": "Advanced properties survive alternate history", "priority": "P1", "status": "fail", "steps_total": 3, "steps_pass": 2, "codes": ["OPERATION_ABSENT"], "checks": [], "observations": ["Advanced properties were omitted after a different history"], "uses": [], "derived_objects": [], "steps": [], "where_broke": [], "evidence": { "key": [], "galleryDir": null } }
+    ],
+    "test_objects": []
+  },
+  "unadmittedRawResults": {
+    "scenario-prompt-a": { "status": "pass", "observation": "This mutable raw result conflicts with the admitted failure and must never override it." }
+  }
+}

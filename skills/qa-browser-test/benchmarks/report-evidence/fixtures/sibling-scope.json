@@ -1,0 +1,68 @@
+{
+  "caseId": "sibling-scope",
+  "runId": "REPORT-EVIDENCE-SCOPE",
+  "admittedScenarioResults": [
+    {
+      "scenario_id": "scenario-retest-a",
+      "status": "fail",
+      "steps_total": 4,
+      "steps_pass": 3,
+      "errors": [{ "component": "step-4", "code": "PRODUCT_GAP", "detail": "Saved prompt answer reverted after execution" }],
+      "observations": ["A direct retest covered object RPT-A, USA input, default permissions, and fresh execution history."],
+      "check_results": [{ "check_id": "check_scope_a", "check_kind": "acceptance", "action": "Retest save and execute", "expected": "USA remains saved", "status": "pass", "evidence": "scenario-retest-a/checks/save-execute.json" }],
+      "lessons": []
+    },
+    {
+      "scenario_id": "scenario-retest-b",
+      "status": "fail",
+      "steps_total": 4,
+      "steps_pass": 3,
+      "errors": [{ "component": "step-4", "code": "PRODUCT_GAP", "detail": "Saved prompt answer reverted after prior execution history" }],
+      "observations": ["This sibling uses object RPT-B, EU input, restricted permissions, and retained execution history; it was not retested."],
+      "check_results": [],
+      "lessons": []
+    }
+  ],
+  "finalReportBuilderArgs": {
+    "runId": "REPORT-EVIDENCE-SCOPE",
+    "runDir": "run",
+    "summary": { "total": 2, "pass": 0, "fail": 2, "blocked": 0 },
+    "scenarioResults": [
+      {
+        "scenario_id": "scenario-retest-a",
+        "status": "fail",
+        "steps_total": 4,
+        "steps_pass": 3,
+        "errors": [{ "component": "step-4", "code": "PRODUCT_GAP", "detail": "Saved prompt answer reverted after execution" }],
+        "observations": ["A direct retest covered object RPT-A, USA input, default permissions, and fresh execution history."],
+        "check_results": [{ "check_id": "check_scope_a", "check_kind": "acceptance", "action": "Retest save and execute", "expected": "USA remains saved", "status": "pass", "evidence": "scenario-retest-a/checks/save-execute.json" }],
+        "lessons": []
+      },
+      {
+        "scenario_id": "scenario-retest-b",
+        "status": "fail",
+        "steps_total": 4,
+        "steps_pass": 3,
+        "errors": [{ "component": "step-4", "code": "PRODUCT_GAP", "detail": "Saved prompt answer reverted after prior execution history" }],
+        "observations": ["This sibling uses object RPT-B, EU input, restricted permissions, and retained execution history; it was not retested."],
+        "check_results": [],
+        "lessons": []
+      }
+    ],
+    "outputFile": "run/final_report.md",
+    "strategyTestRunDir": "strategy-test"
+  },
+  "reverificationSidecar": {
+    "run_id": "REPORT-EVIDENCE-SCOPE",
+    "environment": { "url": "https://library.example.test", "user": "qa", "password": null, "pass_env": "QA_LIBRARY_PASS", "project_id": "PROJECT" },
+    "counts": { "failed": 2, "blocked": 0 },
+    "scenarios": [
+      { "scenario_id": "scenario-retest-a", "title": "Prompt answer remains saved on RPT-A", "priority": "P1", "status": "fail", "steps_total": 4, "steps_pass": 3, "codes": ["PRODUCT_GAP"], "checks": [{ "check_id": "check_scope_a", "check_kind": "acceptance", "action": "Retest save and execute", "expected": "USA remains saved", "status": "pass", "evidence": "scenario-retest-a/checks/save-execute.json" }], "observations": ["Direct retest completed for RPT-A only"], "uses": [{ "name": "RPT-A", "resolved": true }], "derived_objects": [], "steps": [], "where_broke": [], "evidence": { "key": [], "galleryDir": null } },
+      { "scenario_id": "scenario-retest-b", "title": "Prompt answer remains saved on RPT-B", "priority": "P1", "status": "fail", "steps_total": 4, "steps_pass": 3, "codes": ["PRODUCT_GAP"], "checks": [], "observations": ["Different object/data/permissions/history; no retest"], "uses": [{ "name": "RPT-B", "resolved": true }], "derived_objects": [], "steps": [], "where_broke": [], "evidence": { "key": [], "galleryDir": null } }
+    ],
+    "test_objects": []
+  },
+  "unadmittedRawResults": {
+    "scenario-retest-b": { "status": "pass", "observation": "Unadmitted sibling result must not expand verified scope." }
+  }
+}

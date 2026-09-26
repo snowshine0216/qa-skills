@@ -58,6 +58,48 @@ describe('buildFinalReportPrompt', () => {
     expect(prompt).toContain('Admission-filtered per-scenario raw input (use as ground truth)')
   })
 
+  it('preserves a message-only admitted error and its failing component without raw-result rereads', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'MESSAGE-ONLY', runDir: '/runs/message-only',
+      summary: { total: 1, pass: 0, fail: 1, blocked: 0 },
+      scenarioResults: [{
+        scenario_id: 'scenario-message-only', status: 'fail', steps_total: 1, steps_pass: 0,
+        errors: [{
+          code: 'OTHER', component: 'step-1',
+          message: 'The save button removed the selected values',
+        }],
+        observations: [], lessons: [],
+      }],
+      outputFile: '/runs/message-only/final_report.md',
+      strategyTestRunDir: '/runs/strategy-test',
+    })
+    const start = prompt.indexOf('### scenario-message-only — FAIL')
+    const block = prompt.slice(start, prompt.indexOf('\n## Report evidence contract', start))
+
+    expect(block).toContain(
+      '{"code":"OTHER","component":"step-1","message":"The save button removed the selected values"}',
+    )
+    expect(block).not.toContain('"detail":""')
+  })
+
+  it('preserves a failed scenario with a null admitted error as a deterministic OTHER row', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'MALFORMED-ERROR', runDir: '/runs/malformed-error',
+      summary: { total: 1, pass: 0, fail: 1, blocked: 0 },
+      scenarioResults: [{
+        scenario_id: 'scenario-malformed-error', status: 'fail', steps_total: 1, steps_pass: 0,
+        errors: [null], observations: [], lessons: [],
+      }],
+      outputFile: '/runs/malformed-error/final_report.md',
+      strategyTestRunDir: '/runs/strategy-test',
+    })
+    const start = prompt.indexOf('### scenario-malformed-error — FAIL')
+    const block = prompt.slice(start, prompt.indexOf('\n## Report evidence contract', start))
+
+    expect(block).toContain('### scenario-malformed-error — FAIL (0/1 steps)')
+    expect(block).toContain('{"code":"OTHER","message":"Malformed admitted error entry: null"}')
+  })
+
   it('renders the frozen execution scope and keeps excluded cases distinct from blocked', () => {
     const prompt = buildFinalReportPrompt({
       runId: 'BCIN-8194', runDir: '/abs/run',

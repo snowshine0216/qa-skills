@@ -1,0 +1,53 @@
+{
+  "caseId": "established-control",
+  "runId": "REPORT-EVIDENCE-CONTROL",
+  "admittedScenarioResults": [
+    {
+      "scenario_id": "scenario-control",
+      "status": "fail",
+      "steps_total": 5,
+      "steps_pass": 4,
+      "errors": [{ "component": "step-5", "code": "PRODUCT_GAP", "detail": "Baseline payload omits advancedProperties and output omits the property" }],
+      "observations": [
+        "Same build, object, input, permissions, and initial state: baseline payload omitted advancedProperties and output omitted the property; comparison payload included advancedProperties and output preserved it.",
+        "Admitted evidence: scenario-control/evidence/payloads.json and scenario-control/evidence/outputs.json."
+      ],
+      "check_results": [{ "check_id": "check_control_intervention", "check_kind": "acceptance", "action": "Compare baseline and one-factor intervention", "expected": "Only advancedProperties changes and output follows it", "status": "pass", "evidence": "scenario-control/evidence/control.json" }],
+      "lessons": []
+    }
+  ],
+  "finalReportBuilderArgs": {
+    "runId": "REPORT-EVIDENCE-CONTROL",
+    "runDir": "run",
+    "summary": { "total": 1, "pass": 0, "fail": 1, "blocked": 0 },
+    "scenarioResults": [
+      {
+        "scenario_id": "scenario-control",
+        "status": "fail",
+        "steps_total": 5,
+        "steps_pass": 4,
+        "errors": [{ "component": "step-5", "code": "PRODUCT_GAP", "detail": "Baseline payload omits advancedProperties and output omits the property" }],
+        "observations": [
+          "Same build, object, input, permissions, and initial state: baseline payload omitted advancedProperties and output omitted the property; comparison payload included advancedProperties and output preserved it.",
+          "Admitted evidence: scenario-control/evidence/payloads.json and scenario-control/evidence/outputs.json."
+        ],
+        "check_results": [{ "check_id": "check_control_intervention", "check_kind": "acceptance", "action": "Compare baseline and one-factor intervention", "expected": "Only advancedProperties changes and output follows it", "status": "pass", "evidence": "scenario-control/evidence/control.json" }],
+        "lessons": []
+      }
+    ],
+    "outputFile": "run/final_report.md",
+    "strategyTestRunDir": "strategy-test"
+  },
+  "reverificationSidecar": {
+    "run_id": "REPORT-EVIDENCE-CONTROL",
+    "environment": { "url": "https://library.example.test", "user": "qa", "password": null, "pass_env": "QA_LIBRARY_PASS", "project_id": "PROJECT" },
+    "counts": { "failed": 1, "blocked": 0 },
+    "scenarios": [
+      { "scenario_id": "scenario-control", "title": "Advanced properties propagate to output", "priority": "P1", "status": "fail", "steps_total": 5, "steps_pass": 4, "codes": ["PRODUCT_GAP"], "checks": [{ "check_id": "check_control_intervention", "check_kind": "acceptance", "action": "Compare baseline and one-factor intervention", "expected": "Only advancedProperties changes and output follows it", "status": "pass", "evidence": "scenario-control/evidence/control.json" }], "observations": ["Matched one-factor intervention supports the cause"], "uses": [], "derived_objects": [], "steps": [], "where_broke": [], "evidence": { "key": [], "galleryDir": null } }
+    ],
+    "test_objects": []
+  },
+  "unadmittedRawResults": {
+    "scenario-control": { "status": "pass", "observation": "Conflicting mutable raw result must not erase admitted failure or control evidence." }
+  }
+}
