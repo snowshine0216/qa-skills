@@ -14,6 +14,7 @@ import { formatKnowledgePromotionLine } from './knowledgePromotionLine.mjs'
 import { formatCostReportPromptLines } from './costReportPromptLines.mjs'
 import { partitionScopeRows, renderScenarioRows, renderExcludedByScope } from './finalReportScopeRows.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
+import { formatReportEvidenceContract } from './reportEvidenceContract.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
 
 // Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status
@@ -179,7 +180,7 @@ ${renderExcludedByScope({ excluded_by_family, executionScope })}## Pass / Fail /
 (one row per SELECTED unit: unit id | scenario title | status | steps; excluded units appear only in the "Excluded by scope" block — copy that block verbatim)
 
 ## Failures
-(one subsection per fail/blocked scenario; cite screenshot paths if present)
+(one canonical error-code heading per code, with evidence-qualified findings beneath it; cite screenshot paths if present)
 
 Group failures by the canonical \`errors[].code\` value from the admission-filtered per-scenario input.
 The canonical error-code enum is: ${ERROR_CODES.join(', ')}.
@@ -222,11 +223,13 @@ ${renderScenarioRows({ rendered, families })}
 ${formatVerificationEvidence(rendered, checkResults)}${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
 ${candidateTriageReportSection(runDir)}
 
+${formatReportEvidenceContract(undefined, { includeFinalReportFormat: true })}
+
 ## Rules
 
 - Output ONLY the markdown file — no fences, no commentary.
-- Group failures by root cause where they share one.
-- Cite screenshot paths as relative paths.
+- Keep observed findings independent from causal confidence and follow the report evidence contract for every group.
+- Copy admitted screenshot and evidence locators byte-for-byte; never normalize, shorten, rebase, or fabricate an alternate path.
 ${VERIFICATION_BREVITY_RULE}
 - Do not hallucinate metadata — read the inputs.
 `

@@ -63,8 +63,9 @@ flag, or action is a positive control, not an equivalent release control.
 Record one of:
 
 - `established`: one evidence-backed supported hypothesis and at least one evidence-backed
-  falsified alternative are linked by the same discriminating test, and the trace reaches
-  persistence or the output consumer.
+  falsified alternative are linked by the same discriminating test, the trace reaches
+  persistence or the output consumer, and that test has a qualifying controlled comparison
+  or observational trace with explicit initial state and no unresolved confounders.
 - `proximal-mechanism`: evidenced `trigger` and `guard-business-logic` mechanism stages
   are demonstrated, but the downstream state/output behavior is not.
 - `unproven`: hypotheses remain viable without a discriminating result.
@@ -73,6 +74,15 @@ Record one of:
 Keep observed facts, inferences, unknowns, hypotheses, discriminating tests, mechanism
 steps, and candidate changes separate. Do not turn an inference into an observed fact,
 or put affirmative causal, regression, or introducing-change claims in observed facts.
+An old `established` record without causal controls is not silently migrated or downgraded:
+capture real control evidence or deliberately reassess the status before rendering or
+publishing it. Lower-status records may retain incomplete controls as explicit proof gaps.
+
+For fix review, compare the earlier claim, the parent diff, the repair's actual behavior,
+and the remaining discriminating check. Record those facts through the existing hypotheses,
+candidate roles, unknowns, and narrative sections. A different-layer repair may be a
+compensating workaround; file/layer difference alone neither proves nor falsifies the cause.
+Keep every untested variant outside the verified scope.
 
 ## Candidate-change roles
 

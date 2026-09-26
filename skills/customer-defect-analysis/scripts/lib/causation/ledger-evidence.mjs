@@ -9,6 +9,12 @@ export function isSubstantive(value) {
   return isSubstantiveEvidenceValue(value)
 }
 
+export function isSafeCausalText(value) {
+  return isSubstantive(value)
+    && !/[\u0000-\u001f\u007f]/.test(value)
+    && !/^\s*#{1,6}(?:\s|$)/.test(value)
+}
+
 export function hasEvidence(value) {
   return hasEvidenceLocator(value)
 }

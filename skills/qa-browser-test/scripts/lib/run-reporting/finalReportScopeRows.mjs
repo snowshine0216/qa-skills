@@ -51,6 +51,35 @@ const scenarioHeading = (r, families) => {
   return title ? `### ${r.scenario_id} — ${title} — ${outcome}` : `### ${r.scenario_id} — ${outcome}`
 }
 
+const supplied = (name, value) => value === undefined ? {} : { [name]: value }
+
+const malformedAdmittedError = (error) => ({
+  code: 'OTHER',
+  message: `Malformed admitted error entry: ${JSON.stringify(error) ?? 'undefined'}`,
+})
+
+const admittedError = (error) => {
+  if (error === null || typeof error !== 'object' || Array.isArray(error)) {
+    return malformedAdmittedError(error)
+  }
+  const { code, component, message, detail, screenshot } = error
+  return {
+    ...supplied('code', code),
+    ...supplied('component', component),
+    ...supplied('message', message),
+    ...supplied('detail', detail),
+    ...supplied('screenshot', screenshot),
+  }
+}
+
+const admittedErrors = (errors) => (errors || []).map(admittedError)
+
+const renderAdmittedErrors = (errors) => {
+  const rows = admittedErrors(errors)
+  if (rows.length === 0) return ''
+  return `  - Errors (admitted code/component/message/detail/screenshot):\n${rows.map((row) => `    - ${JSON.stringify(row)}`).join('\n')}`
+}
+
 // The raw-input per-unit blocks; observations/lessons rendering moved verbatim from
 // finalReportBuilder.buildFinalReportPrompt.
 export function renderScenarioRows({ rendered = [], families = null } = {}) {
@@ -63,6 +92,7 @@ export function renderScenarioRows({ rendered = [], families = null } = {}) {
       return [
         scenarioHeading(r, families),
         r.knowledge_required ? `  - Knowledge required: ${r.knowledge_required}` : '',
+        renderAdmittedErrors(r.errors),
         obsList ? `  - Observations:\n${obsList}` : '',
         lessons ? `  - Lessons:\n${lessons}` : '',
       ].filter(Boolean).join('\n')

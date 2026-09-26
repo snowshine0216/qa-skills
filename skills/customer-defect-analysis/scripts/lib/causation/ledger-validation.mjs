@@ -11,8 +11,10 @@ import {
 import {
   canonicalHypothesisId,
   hypothesisIdCounts,
+  isSafeCausalText,
   isSubstantive,
 } from './ledger-evidence.mjs'
+import { validateControlShape } from './control-validation.mjs'
 import { validateCausalProof } from './proof-validation.mjs'
 
 function validateVocabulary(ledger) {
@@ -82,12 +84,6 @@ function validateEvidenceFields(ledger) {
     : []
 }
 
-function isSafeRenderedText(value) {
-  return isSubstantive(value)
-    && !/[\u0000-\u001f\u007f]/.test(value)
-    && !/^\s*#{1,6}(?:\s|$)/.test(value)
-}
-
 function displayedTextValues(ledger) {
   return [
     ...(ledger.observedFacts ?? []).flatMap((item) => [item?.id, item?.statement]),
@@ -100,12 +96,12 @@ function displayedTextValues(ledger) {
 
 function unknownIsQuestion(value) {
   const statement = value?.statement ?? value
-  return isSafeRenderedText(statement)
+  return isSafeCausalText(statement)
     && (/^(?:whether|which|what|how|if)\b/i.test(statement.trim()) || /\?\s*$/.test(statement))
 }
 
 function isHttpUrl(value) {
-  if (!isSafeRenderedText(value)) return false
+  if (!isSafeCausalText(value)) return false
   try {
     const url = new URL(value)
     return url.protocol === 'http:' || url.protocol === 'https:'
@@ -116,7 +112,7 @@ function isHttpUrl(value) {
 
 function validateRendererInputs(ledger) {
   return [
-    ...(displayedTextValues(ledger).some((value) => !isSafeRenderedText(value))
+    ...(displayedTextValues(ledger).some((value) => !isSafeCausalText(value))
       ? ['rendered statements and gaps must be single-line text without heading or control injection']
       : []),
     ...((ledger.unknowns ?? []).some((unknown) => !unknownIsQuestion(unknown))
@@ -195,6 +191,7 @@ export function validateCausationLedger(ledger) {
     ...validateResolvedScope(ledger),
     ...validateHypotheses(ledger),
     ...validateDiscriminatingReferences(ledger),
+    ...(ledger.discriminatingTests ?? []).flatMap(validateControlShape),
     ...validateRendererInputs(ledger),
     ...validateCausalProof(ledger),
   ]

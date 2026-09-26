@@ -52,6 +52,30 @@ export function provenRegressionLedger(overrides = {}) {
         hypothesisIds: ['hyp-1', 'hyp-2'],
         outcome: 'Reverting PR 10 restores saved width with settings unchanged.',
         evidence: ['tests/revert-pr-10.txt'],
+        controls: {
+          method: 'controlled-comparison',
+          changedVariables: [{
+            name: 'code-version',
+            baseline: 'PR 10 active',
+            comparison: 'PR 10 reverted',
+            evidence: ['tests/revert-pr-10.txt'],
+          }],
+          heldConstants: [{
+            name: 'server-settings',
+            value: 'Unchanged between runs',
+            evidence: ['tests/setting-control.txt'],
+          }],
+          initialState: [{
+            dimension: 'input-fixture',
+            applicability: 'relevant',
+            baseline: 'Saved-width fixture A',
+            comparison: 'Saved-width fixture A',
+            evidence: ['tests/revert-pr-10.txt'],
+          }],
+          unresolvedConfounders: [],
+          rationale: 'The revert changes only the candidate code while preserving the input and server settings.',
+          traceEvidence: [],
+        },
       },
     ],
     mechanismChain: [

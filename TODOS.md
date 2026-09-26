@@ -7,6 +7,11 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — diagnosis repair hardening (v0.18.0.9)
+
+- [ ] **Bind legacy reverification retests to canonical sidecar checks.** Some `verification[]` retests are not represented in the unchanged QBT sidecar `checks[]`; decide the migration contract before treating them as completed checks.
+- [ ] **Give code-less failed scenarios a stable report fallback.** A failed scenario without an admitted error code may lack a useful error label even though the failed status remains visible.
+
 ## Followups — WDIO POM reuse and architecture guard (v0.18.0.8)
 
 - [ ] **Push the exact post-commit SHA that passed policy validation.** A concurrent local commit or amend between the symbolic `HEAD` check and `pushHead` can otherwise push bytes that were never checked.

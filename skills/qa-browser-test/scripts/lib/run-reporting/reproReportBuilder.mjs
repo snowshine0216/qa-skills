@@ -18,6 +18,7 @@ import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
 import { summarizeEnv, envWithProjectId } from './reproEnvSummary.mjs'
 import { derivedObjectsForUnit } from './derivedObjects.mjs'
+import { formatReportEvidenceContract } from './reportEvidenceContract.mjs'
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 export const isBlockCode = (code) => code === 'DEPENDENCY_BLOCKED'
 
@@ -223,6 +224,8 @@ export function buildReproManifest({ runDir, sidecarPath }) {
     `## Output`,
     `Write the re-verification report to \`${outputFile}\` via the Write tool. Output ONLY the file body — no commentary, no fences.`,
     `Follow the format in \`${templatePath}\`.`,
+    '',
+    formatReportEvidenceContract(undefined, { includeReproDossierRules: true }),
   ].join('\n')
   return {
     requests: [

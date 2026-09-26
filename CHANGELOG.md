@@ -1,3 +1,15 @@
+## [0.18.0.9] - 2026-09-26
+
+### Added
+
+- **Causal findings record controlled comparisons or observational traces.** Validation binds changed variables, held constants, initial state, and unresolved confounders before a cause can be marked established.
+- **QA browser reports carry a shared evidence and retest-scope contract.** Final and reverification reports distinguish admitted failures, passing checks, and sibling scenario scope.
+
+### Fixed
+
+- **Publication rejects established causes without qualifying control proof.** Legacy lower-status records remain readable, while renderers show incomplete proof instead of asserting unsupported facts.
+- **Malformed admitted report errors preserve the failed scenario status.** The final report renders a safe fallback entry without dropping the failure.
+
 ## [0.18.0.8] - 2026-09-22
 
 ### Added
