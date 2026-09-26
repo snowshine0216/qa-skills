@@ -412,6 +412,59 @@ distinct supported and falsified hypotheses. IDs and discriminating references m
 exactly match lowercase `[a-z][a-z0-9]*(?:-[a-z0-9]+)*`; whitespace, uppercase,
 punctuation, and Unicode-hyphen variants are rejected:
 
+An established cause also requires at least one linked discriminating test with explicit
+`controls`. Use `method: "controlled-comparison"` for an intervention that changes exactly
+one evidenced variable while holding evidenced constants and relevant initial state fixed.
+Use `method: "observational-trace"` when a correlated runtime trace excludes an alternative
+without claiming an intervention; leave `changedVariables` empty and capture the trace in
+`traceEvidence`. Both methods require a substantive `rationale`, at least one relevant
+evidenced `initialState` row, and no `unresolvedConfounders`. Names and dimensions use the
+same lowercase hyphenated grammar as hypothesis IDs.
+
+```json
+{
+  "id": "test-1",
+  "hypothesisIds": ["prompt-state", "server-setting"],
+  "outcome": "Changing only the prompt answer changes the emitted request and output.",
+  "evidence": ["tests/prompt-comparison.md"],
+  "controls": {
+    "method": "controlled-comparison",
+    "changedVariables": [{
+      "name": "prompt-answer",
+      "baseline": "All elements",
+      "comparison": "Single element",
+      "evidence": ["tests/prompt-comparison.md"]
+    }],
+    "heldConstants": [{
+      "name": "execution-history",
+      "value": "Fresh report with no prior execution",
+      "evidence": ["tests/history-control.md"]
+    }],
+    "initialState": [{
+      "dimension": "cache-state",
+      "applicability": "relevant",
+      "baseline": "Empty",
+      "comparison": "Empty",
+      "evidence": ["tests/cache-control.md"]
+    }],
+    "unresolvedConfounders": [],
+    "rationale": "The matched comparison distinguishes prompt propagation from server settings.",
+    "traceEvidence": []
+  }
+}
+```
+
+For `initialState`, a relevant row needs baseline, comparison, and evidence. A
+`not-applicable` row needs a substantive reason. A controlled comparison must keep every
+relevant dimension matched unless that dimension is the one deliberate changed variable;
+it also cannot name a variable as both changed and held constant. An observational trace
+may record different before/after state and may have no held constants, but it must include
+an evidenced input or runtime state plus `traceEvidence` explaining the correlated path.
+Incomplete, well-typed controls may remain on `unproven`, `unresolved`, or
+`proximal-mechanism` records and render as proof gaps. Malformed supplied controls are
+rejected at every status. Do not upgrade an old strong claim by backfilling assumed
+controls: add real evidence or deliberately reassess `causalStatus`.
+
 ```json
 {
   "schemaVersion": 2,
@@ -469,6 +522,14 @@ regression. Publish validates the JSON ledger, draft headings, axes projection, 
 captured evidence artifact. These mechanical checks establish structure, existence, and
 readability—not semantic truth; final approval must inspect the generated evidence mapping
 and the source artifacts.
+
+When a later repair or duplicate fix exists, reconcile it against the earlier diagnosis
+without treating file proximity as causal proof. Record the earlier claim and the repair's
+actual changed behavior in hypotheses and candidate roles, keep unsupported variants in
+`unknowns`, and run a matched control or evidenced trace that distinguishes compensation
+from correction of the original cause. A repair at another layer can compensate for a
+supported cause; a repair aligned with the symptom does not by itself validate the earlier
+explanation or broaden the verified scenario.
 
 ## 8. Secrets
 

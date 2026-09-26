@@ -1,4 +1,6 @@
 import {
+  chmodSync,
+  existsSync,
   linkSync,
   mkdirSync,
   mkdtempSync,
@@ -25,6 +27,7 @@ import { renderRecommendedOwnership } from '../../lib/routing/team-routing.mjs'
 const temps = []
 const PREFLIGHT = fileURLToPath(new URL('../../lib/publish/causation-preflight.mjs', import.meta.url))
 const EVIDENCE_FILES = fileURLToPath(new URL('../../lib/publish/evidence-files.mjs', import.meta.url))
+const PUBLISH = fileURLToPath(new URL('../../lib/publish/attach-and-comment.sh', import.meta.url))
 
 function tempDir(prefix = 'cda-preflight-') {
   const dir = mkdtempSync(join(tmpdir(), prefix))
@@ -71,6 +74,16 @@ function writeArtifacts(root, ledger) {
   writeFileSync(findingsPath, reproducedCommentDraft(ledger))
   writeFileSync(causationPath, JSON.stringify(ledger, null, 2))
   return { findingsPath, causationPath }
+}
+
+function writeRecordingCurl(root, logPath) {
+  const mockCurl = join(root, 'recording-curl')
+  writeFileSync(mockCurl, `#!/usr/bin/env bash
+printf 'called\n' >> '${logPath}'
+exit 0
+`)
+  chmodSync(mockCurl, 0o755)
+  return mockCurl
 }
 
 afterEach(() => {
@@ -358,6 +371,85 @@ describe('preflightPaths evidence boundary', () => {
 
     expect(() => preflightPaths({ ...writeArtifacts(root, ledger), runRoot: root }))
       .toThrow(/discriminating and counterfactual evidence cannot be the causation ledger/)
+  })
+
+  it.each([
+    {
+      name: 'missing',
+      locator: 'tests/missing-control.txt',
+      error: /missing evidence artifact/,
+    },
+    {
+      name: 'self-referential',
+      locator: 'analysis/causation.json',
+      error: /discriminating and counterfactual evidence cannot be the causation ledger/,
+    },
+    {
+      name: 'outside the run',
+      locator: '../outside-control.txt',
+      error: /evidence locator escapes the run root/,
+    },
+  ])('rejects nested control evidence that is $name', ({ locator, error }) => {
+    const root = tempDir()
+    const current = provenRegressionLedger()
+    const controls = {
+      ...current.discriminatingTests[0].controls,
+      changedVariables: [{
+        ...current.discriminatingTests[0].controls.changedVariables[0],
+        evidence: [locator],
+      }],
+    }
+    const ledger = {
+      ...current,
+      discriminatingTests: [{ ...current.discriminatingTests[0], controls }],
+    }
+    materializeProvenEvidence(root)
+
+    expect(() => preflightPaths({ ...writeArtifacts(root, ledger), runRoot: root }))
+      .toThrow(error)
+  })
+
+  it.each(['--dry-run', 'live'])('blocks missing nested control evidence before external writes in %s publish mode', (mode) => {
+    const root = tempDir()
+    const current = provenRegressionLedger()
+    const controls = {
+      ...current.discriminatingTests[0].controls,
+      changedVariables: [{
+        ...current.discriminatingTests[0].controls.changedVariables[0],
+        evidence: ['tests/missing-control.txt'],
+      }],
+    }
+    const ledger = {
+      ...current,
+      discriminatingTests: [{ ...current.discriminatingTests[0], controls }],
+    }
+    materializeProvenEvidence(root)
+    const paths = writeArtifacts(root, ledger)
+    const curlLog = join(root, 'curl.log')
+    const args = [
+      PUBLISH,
+      '--issue', 'BCFR-5960',
+      '--findings', paths.findingsPath,
+      '--causation', paths.causationPath,
+    ]
+    if (mode === '--dry-run') args.push('--dry-run')
+
+    const result = spawnSync('bash', args, {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS,
+      env: {
+        ...process.env,
+        CDA_CURL: writeRecordingCurl(root, curlLog),
+        JIRA_API_TOKEN: 'test-token',
+        JIRA_BASE_URL: 'https://example.atlassian.net',
+        JIRA_USER_EMAIL: 'qa@example.com',
+      },
+    })
+
+    expect(result.status).toBe(1)
+    expect(`${result.stdout}${result.stderr}`).toMatch(/missing evidence artifact: tests\/missing-control\.txt/)
+    expect(existsSync(curlLog)).toBe(false)
   })
 
   it('rejects an empty evidence artifact', () => {

@@ -26,6 +26,13 @@ named `analysis`; the run root is exactly that directory's parent. An explicit r
 cannot relax this identity check. Discriminating and counterfactual evidence must be
 independent artifacts, not the causation ledger itself.
 
+Evidence nested under discriminating-test `controls` uses the same boundary. Changed-variable,
+held-constant, initial-state, and observational `traceEvidence` locators must resolve to
+nonempty local captures, cannot escape the run, and cannot cite the findings or causation
+artifacts. Remote-only nested proof is rejected. Current render, dry-run, and live publish
+reject an `established` ledger unless one linked test has qualifying controls. Archived
+bytes remain unchanged; there is no automatic downgrade or backfill.
+
 Artifact existence and readability are necessary controls, not semantic proof. Before
 approval, the human must inspect the generated evidence mapping and source artifacts to
 confirm that each artifact actually supports the statement attached to it. No mechanical

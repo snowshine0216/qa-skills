@@ -1,5 +1,6 @@
 import { isSubstantive } from './ledger-evidence.mjs'
 import { validateCausationLedger } from './ledger-validation.mjs'
+import { renderControlEvidence } from './control-renderer.mjs'
 
 const INTRODUCING_PROOF_FIELDS = Object.freeze([
   ['first-bad-window', 'firstBadWindowEvidence'],
@@ -44,9 +45,14 @@ function hypothesisLines(hypotheses) {
 }
 
 function discriminatingTestLines(tests) {
-  return mappedLines('Discriminating tests', tests, (test) => (
-    `\`${test.id}\` [${test.hypothesisIds.join(', ')}] ${test.outcome} — evidence: ${formatEvidence(test.evidence)}`
-  ))
+  if (tests.length === 0) return ['- Discriminating tests: none recorded.']
+  return [
+    '- Discriminating tests:',
+    ...tests.flatMap((test) => [
+      `  - \`${test.id}\` [${test.hypothesisIds.join(', ')}] ${test.outcome} — evidence: ${formatEvidence(test.evidence)}`,
+      ...renderControlEvidence(test),
+    ]),
+  ]
 }
 
 function mechanismLines(mechanismChain) {

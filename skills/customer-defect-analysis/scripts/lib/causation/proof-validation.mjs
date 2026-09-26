@@ -1,4 +1,5 @@
 import { CANDIDATE_ROLES } from './ledger-contract.mjs'
+import { qualifiesControlledProof } from './control-validation.mjs'
 import {
   canonicalHypothesisId,
   evidenceSetsAreDistinct,
@@ -37,14 +38,17 @@ function establishedHypotheses(ledger) {
   return { falsifiedIds: evidenced('falsified'), supportedIds: evidenced('supported') }
 }
 
-function hasDiscriminatingTest(ledger, { falsifiedIds, supportedIds }) {
+function hasDiscriminatingTest(ledger, { falsifiedIds, supportedIds }, requireControls = true) {
   return ledger.discriminatingTests?.some((item) => {
     const ids = (item?.hypothesisIds ?? []).map(canonicalHypothesisId).filter(Boolean)
     const linksAlternatives = ids.some((supportedId) => (
       supportedIds.has(supportedId)
         && ids.some((falsifiedId) => falsifiedId !== supportedId && falsifiedIds.has(falsifiedId))
     ))
-    return linksAlternatives && isSubstantive(item.outcome) && hasEvidence(item.evidence)
+    return linksAlternatives
+      && isSubstantive(item.outcome)
+      && hasEvidence(item.evidence)
+      && (!requireControls || qualifiesControlledProof(item))
   })
 }
 
@@ -61,12 +65,16 @@ function validateEstablishedCause(ledger) {
     hypothesisEvidence(ledger, 'supported'),
     hypothesisEvidence(ledger, 'falsified'),
   )
+  const hasLinkedTest = hasDiscriminatingTest(ledger, hypotheses, false)
   return [
     ...(hypotheses.supportedIds.size === 0
       ? ['established root cause requires a supported hypothesis with evidence']
       : []),
-    ...(!hasDiscriminatingTest(ledger, hypotheses)
+    ...(!hasLinkedTest
       ? ['established root cause requires a discriminating test linking distinct valid supported and falsified hypotheses']
+      : []),
+    ...(hasLinkedTest && !hasDiscriminatingTest(ledger, hypotheses)
+      ? ['established root cause requires one fully qualifying controlled-comparison or observational-trace; supply real control evidence or deliberately reassess causalStatus']
       : []),
     ...(!distinctEvidence
       ? ['established root cause requires distinct supported and falsified evidence artifacts']
