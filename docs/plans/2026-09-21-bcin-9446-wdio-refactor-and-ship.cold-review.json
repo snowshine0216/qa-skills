@@ -1,0 +1,43 @@
+{
+  "schema": "implementation-plan-review/v1",
+  "reviewType": "cold-implementer",
+  "planPath": "docs/plans/2026-09-21-bcin-9446-wdio-refactor-and-ship.md",
+  "workItemsPath": "docs/plans/2026-09-21-bcin-9446-wdio-refactor-and-ship.work-items.json",
+  "reviewedWorkItemIds": [
+    "S1.2"
+  ],
+  "status": "ready",
+  "openMaterialFindings": [],
+  "resolvedFindings": [
+    {
+      "issueId": "COLD-S12-001",
+      "disposition": "resolved",
+      "resolutionEvidence": "Folder API exact-name lookup is injected into LibraryPage.resolveReplacementReportIdentity; zero, unchanged, and ambiguous candidates throw."
+    },
+    {
+      "issueId": "COLD-S12-002",
+      "disposition": "resolved",
+      "resolutionEvidence": "Failure-isolated teardown deletes every exact-name report and continues after close/assertion errors."
+    },
+    {
+      "issueId": "COLD-S12-003",
+      "disposition": "resolved",
+      "resolutionEvidence": "One pipefail tsx runner imports ReportPage and emits durable TAP; resolver cases have an explicit injected lookup seam."
+    },
+    {
+      "issueId": "COLD-S12-004",
+      "disposition": "resolved",
+      "resolutionEvidence": "Focused 05/07 WDIO remains a blocking discriminating gate with unchanged product assertions."
+    },
+    {
+      "issueId": "COLD-S12-005",
+      "disposition": "resolved",
+      "resolutionEvidence": "Receipt v1 separates pre-case, pre-cleanup, and post-cleanup inventories; the live folder API may omit the superseded old ID, so the parser validates the replacement and any listed exact-name matches, requires 204 outcomes for both known IDs and all listed matches, then proves zero matches and restored count."
+    },
+    {
+      "issueId": "COLD-S12-006",
+      "disposition": "resolved",
+      "resolutionEvidence": "RP4 binds implementation to operator approval of successor contract digest 3457117c654eceff93da9c6b5c577fe7f6ab5bc90b8ef093c952d9ad9ca89f93."
+    }
+  ]
+}
