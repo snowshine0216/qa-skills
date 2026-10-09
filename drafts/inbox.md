@@ -1,5 +1,12 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-09-21 — WDIO page-object reuse and spec locator enforcement
+
+- User correction for PR 24921: search analogous specs and trace their existing page-object methods before planning new UI helpers. Reuse existing methods first, then enhance the existing owning page object. A new page-object file is justified only for a genuinely new page/surface with no suitable existing owner.
+- For this refactor, create no page-object files; enhance existing ReportFilterPanel, ReportFilter and SaveAsEditor as needed.
+- Enforce the prohibition on `$` and `$$` calls in spec files with a repository check/hook, including bracket notation, and make reusable page-object discovery an explicit authoring/repair step.
+- Source: user feedback in the PR 24921 locator review task. Draft capture only; implementation and permanent skill-rule changes remain part of the review plan.
+
 ## 2026-08-07 — knowledge-inventory review and processing lifecycle
 
 - The dashboard must show exactly these visible knowledge statuses: `Draft`, `Needs review`,
@@ -1822,3 +1829,13 @@ User-supplied direction, draft capture only:
 
 - User reports that the September 16 addition allowing users to click a standalone filter in Report Filters and view its contents has not yet been verified. Give this viewer detailed, prioritized coverage in the feature risk assessment.
 - This is user-supplied verification status, captured as a draft; PR merge or component-test status must not be treated as proof of completed browser verification.
+
+
+## 2026-10-03 — tec-l-1183620 proxy (operator)
+
+- User instruction: when visiting tec-l-1183620, use proxy10.27.7.110:8080. Captured as a draft domain fact, not promoted to permanent skill instructions.
+- Fresh browser validation through http://10.27.7.110:8080 reached Library, logged in as DEFAULT/mstr1, and opened RPT_AdvancedSort with32rows/3columns. Direct TCP had timed out. Evidence: /Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test-enhancement/BCIN-9446/runs/20260930-stage-3/reports/continuation/inventory-source-lookup-20261003T093104Z/report.md
+
+## 2026-10-04 user-supplied BI configuration fact (draft)
+
+For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as configured Library. User explicitly authorized this relationship. All visits require proxy10.27.7.110:8080. Credential values belong only in gitignored.env; this draft contains none.

@@ -1,0 +1,1389 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "plan": "docs/plans/2026-09-21-bcin-9446-wdio-refactor-and-ship.md",
+  "baseRevision": "da1f33c21fc",
+  "requirements": {
+    "R1": "Move enterSeamless, confirmPromptOptions, saveAndViewWithPrompt, saveWithPromptThenClose, saveToBoundFolder, duplicateCurrentReport, saveAsNewReport, and overwriteCreatedReport out of the BCIN-9446 spec and into the related page objects.",
+    "R2": "Keep all eight BCIN-9446 case IDs, action/expected/cleanup anchors, object bindings, XML registration, and operator-approved behavior unchanged during the refactor.",
+    "R3": "Specs remain declarative: no bare $, $$, browser.pause, browser.waitUntil, value-aware polling, folder traversal, prompt-dialog orchestration, or URL identity parsing remains in the spec.",
+    "R4": "Before shipping, all eight selected cases pass the local-green gate on PQ2SM. Cases 01 and 06 remain product prerequisites; cases 05 and 07 use the separately approved S1.2 automation identity and cleanup remediation without changing their product assertions.",
+    "R5": "After local green, ship one web-dossier PR to m2021 with commit and PR title prefixed `QAC-569;`, then run the existing Library_web_report_SeamlessEditing Jenkins leaf and require CI green.",
+    "R6": "No product expectation is weakened, no case is skipped, and no red result is waived to obtain a PR.",
+    "R7": "Every report created by BCIN-9446 cases 03 through 07 is recoverable by an exact name registered before creation; teardown deletes all exact-name reports, including both the original duplicate and any replacement created by Save As, then proves zero matches and restores the pre-case folder count."
+  },
+  "pathIndex": [
+    {
+      "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/objects.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/specs/regression/config/reportEditor/root.config.xml",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/pageObjects/report/reportPage.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/pageObjects/common/SaveAsEditor.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/pageObjects/library/LibraryPage.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/pageObjects/library/LibraryAuthoringPage.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/pageObjects/dossier/DossierPage.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/pageObjects/dossier/DossierAuthoringPage.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/d2756106-6943-4039-82bc-df04e1b72663-result.json",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/60ad6f0a-ea36-4689-9db9-1ac4050e6672-attachment.png",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/803c80d7-633b-49e9-80ad-8ef001a75b27-result.json",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/c0a5dd0b-0d81-453f-90e4-1fd79cbca138-result.json",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/4d7ff95a-8066-4d07-a321-c7f8299b80d1-result.json",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/44625f32-204d-48e7-a8e2-70399ab096e5-result.json",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/df473e41-140a-47d7-acc1-c9b273745676-attachment.png",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/29fa9cf1-8cd0-46da-b16b-c0b8b40fca56-result.json",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/fb0f8b2e-a667-40ff-9cad-fe75f224ba1a-attachment.png",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/469576f3-e721-4f7c-b13b-637ab12e95eb-result.json",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/47d24d23-553c-4082-85c3-69707c436c14-attachment.png",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/allure-raw/7ac17b28-f954-494f-8d4a-1c97d1d7748c-result.json",
+      "status": "historical"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-helper-ownership.tap",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-green-cases.log",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/ship/BCIN-9446-local-green.log",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/ship/BCIN-9446-ci-green.json",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-overwrite-identity.tap",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-cases-05-07.log",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-folder-count.json",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/api/objectManagement/search-objects-by-folder.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/api/objectManagement/delete-objects-by-folder.js",
+      "status": "existing"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-created-report-cleanup.tap",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-cases-03-07-cleanup.log",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-created-report-cleanup.json",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/refactor/BCIN-9446-case-06-cleanup.log",
+      "status": "proposed"
+    },
+    {
+      "path": "tests/wdio/reports/ship/BCIN-9446-local-green-cleanup.json",
+      "status": "proposed"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S1.1",
+      "stage": "S1",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/common/SaveAsEditor.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/library/LibraryPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/library/LibraryAuthoringPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/dossier/DossierPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/dossier/DossierAuthoringPage.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "ReportEditor_seamlessEditing.spec.js::enterSeamless",
+          "ReportEditor_seamlessEditing.spec.js::confirmPromptOptions",
+          "ReportEditor_seamlessEditing.spec.js::saveAndViewWithPrompt",
+          "ReportEditor_seamlessEditing.spec.js::saveWithPromptThenClose",
+          "ReportEditor_seamlessEditing.spec.js::saveToBoundFolder",
+          "ReportEditor_seamlessEditing.spec.js::duplicateCurrentReport",
+          "ReportEditor_seamlessEditing.spec.js::saveAsNewReport",
+          "ReportEditor_seamlessEditing.spec.js::overwriteCreatedReport"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          "observation": "Lines 42-107 contain eight local workflow helpers. They call DossierPage.clickEditWithCurrentSelection, ReportPage.waitForReportLoading, DossierAuthoringPage prompt-option locators, ReportToolbar save controls, SaveAsEditor folder search/save operations, and LibraryPage.currentURL. The spec therefore owns cross-page interaction and URL parsing that the WDIO CLAUDE.md assigns to page objects.",
+          "provenance": "web-dossier da1f33c21fc plus uncommitted BCIN-9446 authoring diff; inspected 2026-09-21."
+        },
+        {
+          "source": {
+            "path": "tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js",
+            "status": "existing"
+          },
+          "observation": "ReportToolbar already owns modern save split-button actions and consumption landing (openSaveMenu, clickSave, clickSaveAndView, waitForConsumptionLanding at lines 402-443), while DossierAuthoringPage owns Prompt Options locators but its prompt-aware save methods use the old shell selector that failed live.",
+          "provenance": "Live PQ2SM runs in qa-wdio-author run 20260920T035234Z-35940667; old-shell selector failures were reproduced before spec-local modern helpers were added."
+        }
+      ],
+      "expectedBehavior": "The spec declares cases and assertions only. ReportPage.enterSeamless({dossierPage}) performs the consumption-to-authoring transition. DossierAuthoringPage.confirmPromptOptions({timeout}) owns the optional Prompt Options dialog. ReportToolbar.saveAndViewWithPrompt({promptOptionsOwner}) and saveWithPromptThenClose({promptOptionsOwner, reportPage}) own modern save orchestration. SaveAsEditor.saveToBoundFolder({name, folderPath, promptOptionsOwner}) owns nested-folder traversal and save. DossierPage.duplicateCurrentReport({caseId, folderPath, saveAsEditor, libraryPage, promptOptionsOwner}) creates `${caseId}_${Date.now()}`, waits for save completion, and returns LibraryPage.currentObjectIdentity(name). ReportPage.saveAsNewReport({caseId, folderPath, reportMenubar, libraryPage, promptOptionsOwner}) creates the same deterministic-per-run name shape and returns the created identity. ReportPage.overwriteCreatedReport({createdIdentity, folderPath, reportMenubar, promptOptionsOwner}) searches by createdIdentity.name, overwrites that exact report, and returns the unchanged identity. The spec retains only test-scoped `createdObject` cleanup state, resets it in beforeEach, and assigns it from these return values. LibraryPage.currentObjectIdentity(name) owns URL parsing. Existing callers keep their current methods; all new APIs are additive.",
+      "redTest": {
+        "path": {
+          "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+          "status": "existing"
+        },
+        "name": "BCIN-9446 seamless workflow helpers are owned by page objects and absent from the spec",
+        "input": "Read the BCIN-9446 spec and the seven related page-object modules from the current checkout.",
+        "assertion": "The spec contains no local declarations for the eight named helpers; each named helper is present on its assigned page-object class; LibraryPage.currentObjectIdentity is present; no new page-object method is duplicated under another owner.",
+        "expected": "Fails because all eight helpers are declared in the spec and the page-object methods do not exist.",
+        "runnerCommand": "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification && cd tests/wdio && npx tsx --test utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/overwrite-identity.tap'",
+        "greenExpected": "The named test passes with zero failures and reports all eight helpers under their assigned page-object owners."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/common/SaveAsEditor.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/library/LibraryPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/dossier/DossierPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/dossier/DossierAuthoringPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "ReportPage.enterSeamless",
+          "DossierAuthoringPage.confirmPromptOptions",
+          "ReportToolbar.saveAndViewWithPrompt",
+          "ReportToolbar.saveWithPromptThenClose",
+          "SaveAsEditor.saveToBoundFolder",
+          "DossierPage.duplicateCurrentReport",
+          "ReportPage.saveAsNewReport",
+          "ReportPage.overwriteCreatedReport",
+          "LibraryPage.currentObjectIdentity"
+        ],
+        "callers": [
+          "ReportEditor_seamlessEditing.spec.js cases BCIN-9446_01 through BCIN-9446_08"
+        ],
+        "consumers": [
+          "WDIO Report Editor regression suite",
+          "qa-wdio-author local_run",
+          "Library_web_report_SeamlessEditing Jenkins job"
+        ]
+      },
+      "contract": {
+        "schema": "report-seamless-page-object-workflow/v1",
+        "fields": [
+          {
+            "name": "object",
+            "semanticIdentity": "mstr.report.bound-object",
+            "definition": "Bound report identity with id and name; no literal GUID is introduced outside the generated binding module.",
+            "consumers": [
+              "LibraryPage.openReportByUrl",
+              "resetReportState",
+              "deleteObject cleanup"
+            ]
+          },
+          {
+            "name": "folderPath",
+            "semanticIdentity": "mstr.library.folder-path-segments",
+            "definition": "Ordered folder-name segments from Shared Reports to the destination; every segment is selected or searched exactly.",
+            "consumers": [
+              "SaveAsEditor.saveToBoundFolder",
+              "duplicate and Save As workflows"
+            ]
+          },
+          {
+            "name": "createdIdentity",
+            "semanticIdentity": "mstr.report.created-identity",
+            "definition": "Created report identity {id,name,projectId,url} parsed from the current Library URL after duplication or Save As.",
+            "consumers": [
+              "overwriteCreatedReport",
+              "deleteObject cleanup",
+              "reopen assertions"
+            ]
+          },
+          {
+            "name": "promptOptionsState",
+            "semanticIdentity": "mstr.report.prompt-options-state",
+            "definition": "Optional Prompt Options dialog state: absent or confirmed; absence is a valid no-op and an unclickable present dialog throws.",
+            "consumers": [
+              "ReportToolbar prompt-aware save workflows",
+              "SaveAsEditor prompted Save As"
+            ]
+          }
+        ],
+        "identity": "Created identity is parsed from /app/<projectId>/<objectId>; duplicate and Save As helpers return that identity only after the save dialog and optional prompt/user-comment dialogs settle.",
+        "states": [
+          "consumption",
+          "authoring",
+          "prompt-options-absent",
+          "prompt-options-confirmed",
+          "saved",
+          "consumption-landed",
+          "failure"
+        ],
+        "unknowns": "Missing folder segment, malformed current URL, absent expected save control, or a present dialog that cannot be confirmed throws with the action and object name; helpers never swallow an action failure.",
+        "compatibility": "All APIs are additive. Existing page-object methods and callers retain their behavior; only the BCIN-9446 spec migrates in this stage."
+      },
+      "verification": {
+        "commands": [
+          "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification && cd tests/wdio && npx tsx --test utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/overwrite-identity.tap'",
+          "npx --offline --prefix /Users/xuyin/Documents/Repository/web-dossier/tests/wdio eslint tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/objects.js tests/wdio/pageObjects/report/reportPage.js tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js tests/wdio/pageObjects/common/SaveAsEditor.js tests/wdio/pageObjects/library/LibraryPage.js tests/wdio/pageObjects/dossier/DossierPage.js tests/wdio/pageObjects/dossier/DossierAuthoringPage.js tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+          "bash -lc 'cd tests/wdio && HEADLESS=1 npx wdio wdio.conf.ts --baseUrl https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --specKind regression --tcList BCIN-9446_02,BCIN-9446_03,BCIN-9446_04,BCIN-9446_08 --params.credentials.username=tqmsuser --params.credentials.password='",
+          "git diff --check"
+        ],
+        "expectedTests": [
+          "BCIN-9446 seamless workflow helpers are owned by page objects and absent from the spec",
+          "[BCIN-9446_02] re-prompts object prompt and restores discarded consumption state",
+          "[BCIN-9446_03] saves a re-prompted duplicate back to consumption",
+          "[BCIN-9446_04] persists removed view filter in a newly saved report",
+          "[BCIN-9446_08] drills without reopening prompts and restores the original report on Back"
+        ],
+        "evidence": [
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-helper-ownership.tap",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-green-cases.log",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert only the additive page-object methods, ownership test, and spec call-site rewrite; retain the current authored spec/config/object bindings and all Allure evidence. No object or environment mutation is part of the refactor.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.2",
+      "stage": "S1",
+      "requirementIds": [
+        "R2",
+        "R3",
+        "R4",
+        "R6"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/library/LibraryPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/api/objectManagement/search-objects-by-folder.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/api/objectManagement/delete-objects-by-folder.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/objects.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "ReportPage.overwriteCreatedReport",
+          "LibraryPage.resolveReplacementReportIdentity",
+          "searchObjectsByFolder",
+          "deleteObject",
+          "ReportEditor_seamlessEditing afterEach",
+          "BCIN-9446_05",
+          "BCIN-9446_07"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          "observation": "overwriteCreatedReport saves under createdIdentity.name and returns createdIdentity unchanged, even when Save As replaces the object ID.",
+          "provenance": "2026-09-21 focused cases 05/07 diagnosis correlated stale reopened IDs with replacement models."
+        },
+        {
+          "source": {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          "observation": "Cases 05 and 07 assign the stale return value, reopen the earlier duplicate alias, and afterEach deletes createdObject.id.",
+          "provenance": "Current uncommitted successor worktree plus diagnosis folder inventories and REST 204/404 evidence."
+        }
+      ],
+      "expectedBehavior": "ReportPage.overwriteCreatedReport accepts libraryPage plus credentials/folderId, performs Save As overwrite, and asks LibraryPage.resolveReplacementReportIdentity to query the folder API for exact-name report matches, exclude the pre-overwrite ID, require exactly one replacement, and return {id,name,projectId,url}. Cases 05 and 07 assign and reopen that replacement. Teardown runs even if close or a later assertion fails, queries the same folder for every exact-name match, attempts deletion of both the pre-overwrite and replacement IDs, verifies zero exact-name matches remain, and reports accumulated cleanup errors. The focused gate records old ID, replacement ID, exact name, pre-case inventory, pre-cleanup exact-name inventory (the live API may already omit the superseded old ID), post-cleanup inventory, both delete outcomes, and restoration to the pre-case folder count.",
+      "redTest": {
+        "path": {
+          "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+          "status": "existing"
+        },
+        "name": "BCIN-9446 overwrite resolves a distinct replacement and cleanup removes every exact-name report",
+        "input": "Under tsx, instantiate ReportPage without its constructor; inject LibraryPage.resolveReplacementReportIdentity with a findReportsByFolder function returning zero, unchanged-only, one distinct, or multiple distinct exact-name rows; inspect the case 05/07 teardown contract.",
+        "assertion": "The helper returns the distinct folder-resolved replacement; unchanged/missing/ambiguous identities throw; both cases reopen the returned identity; teardown is isolated from close failure and deletes every exact-name match before asserting none remain.",
+        "expected": "Fails because overwriteCreatedReport returns the stale input identity, cases reopen duplicate aliases, and teardown deletes only one ID.",
+        "runnerCommand": "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification && cd tests/wdio && npx tsx --test utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/overwrite-identity.tap'",
+        "greenExpected": "The named regression passes with zero failures under tsx and the focused browser gate emits cleanup receipts for both IDs/names."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/library/LibraryPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/objects.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "ReportPage.overwriteCreatedReport",
+          "LibraryPage.resolveReplacementReportIdentity({ findReportsByFolder = searchObjectsByFolder })",
+          "BCIN-9446 exact-name cleanup teardown",
+          "BCIN-9446_05 overwrite/reopen call site",
+          "BCIN-9446_07 overwrite/reopen call site",
+          "replacement identity regression test"
+        ],
+        "callers": [
+          "ReportEditor_seamlessEditing.spec.js cases BCIN-9446_05 and BCIN-9446_07"
+        ],
+        "consumers": [
+          "case 05/07 reopen",
+          "failure-safe exact-name teardown",
+          "focused cases 05/07 WDIO gate",
+          "full eight-case ship gate"
+        ]
+      },
+      "contract": {
+        "schema": "report-seamless-overwrite-identity/v2",
+        "fields": [
+          {
+            "name": "preOverwriteIdentity",
+            "semanticIdentity": "mstr.report.created-identity-before-overwrite",
+            "definition": "The unique duplicate identity before File > Save As; retained as one cleanup candidate.",
+            "consumers": [
+              "ReportPage.overwriteCreatedReport input",
+              "exact-name cleanup receipt"
+            ]
+          },
+          {
+            "name": "replacementIdentity",
+            "semanticIdentity": "mstr.report.created-identity-after-overwrite",
+            "definition": "The single exact-name report returned by the folder API after excluding preOverwriteIdentity.id; includes id,name,projectId,url.",
+            "consumers": [
+              "case 05/07 reopen",
+              "createdObject current identity",
+              "cleanup receipt"
+            ]
+          },
+          {
+            "name": "cleanupName",
+            "semanticIdentity": "mstr.report.generated-exact-name",
+            "definition": "The case-unique generated report name used to query and delete every report created by the test, including both old and replacement IDs.",
+            "consumers": [
+              "folder API lookup",
+              "afterEach delete loop",
+              "zero-match assertion"
+            ]
+          },
+          {
+            "name": "folderInventory",
+            "semanticIdentity": "mstr.library.folder-object-inventory",
+            "definition": "Before/after report rows for the exact target folder with total count and exact-name matches.",
+            "consumers": [
+              "focused cleanup gate",
+              "durable inventory receipt"
+            ]
+          }
+        ],
+        "identity": "The stable workflow key is the case-unique generated name. The target-folder API is authoritative: replacement is the only exact-name type-3 object whose ID differs from the pre-overwrite ID; zero or multiple replacement candidates throws. URL is constructed from the resolved projectId/id and is not inferred from the current browser URL.",
+        "states": [
+          "duplicate-created",
+          "overwrite-saving",
+          "replacement-resolved",
+          "replacement-reopened",
+          "cleanup-running",
+          "all-name-matches-deleted",
+          "failure"
+        ],
+        "unknowns": "Zero or multiple replacement candidates, unchanged replacement ID, name mismatch, any delete rejection, any surviving exact-name match, or unequal total folder counts fails the gate. Teardown continues through close/delete/reset/open errors and reports them after all cleanup attempts.",
+        "compatibility": "The helper adds explicit LibraryPage identity-resolver dependencies and the bindings module adds the already diagnosed folder ID. Only cases 05 and 07 migrate their reopen/cleanup flow; all approved product assertions and other APIs remain unchanged."
+      },
+      "verification": {
+        "commands": [
+          "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification && cd tests/wdio && npx tsx --test utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/overwrite-identity.tap'",
+          "npx --offline --prefix /Users/xuyin/Documents/Repository/web-dossier/tests/wdio eslint tests/wdio/pageObjects/report/reportPage.js tests/wdio/pageObjects/library/LibraryPage.js tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/objects.js tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+          "mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification",
+          "bash -o pipefail -lc 'cd tests/wdio && HEADLESS=1 npx wdio wdio.conf.ts --baseUrl https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --specKind regression --tcList BCIN-9446_05,BCIN-9446_07 --params.credentials.username=tqmsuser --params.credentials.password= 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/cases-05-07.log'",
+          "node -e \"const fs=require('fs');const p='/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/cases-05-07.log';const out='/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/folder-cleanup.json';const rows=fs.readFileSync(p,'utf8').split(/\\n/).filter(l=>l.includes('BCIN9446_CLEANUP_RECEIPT ')).map(l=>JSON.parse(l.slice(l.indexOf('{'))));const ids=new Set(rows.map(r=>r.caseId));const hex=v=>/^[A-F0-9]{32}$/i.test(v||'');const bad=rows.length!==2||!ids.has('BCIN-9446_05')||!ids.has('BCIN-9446_07')||rows.some(r=>!r.exactName||!r.exactName.startsWith(r.caseId+'_')||!hex(r.oldId)||!hex(r.replacementId)||r.oldId===r.replacementId||!r.preCaseInventory||!Number.isInteger(r.preCaseInventory.totalCount)||!r.preCleanupInventory||!Array.isArray(r.preCleanupInventory.exactNameMatches)||!r.preCleanupInventory.exactNameMatches.some(x=>x.id===r.replacementId)||!Array.isArray(r.deleteOutcomes)||!r.deleteOutcomes.some(d=>d.id===r.oldId&&d.status===204)||!r.deleteOutcomes.some(d=>d.id===r.replacementId&&d.status===204)||!r.preCleanupInventory.exactNameMatches.every(x=>r.deleteOutcomes.some(d=>d.id===x.id&&d.status===204))||!r.afterInventory||!Array.isArray(r.afterInventory.exactNameMatches)||r.afterInventory.exactNameMatches.length!==0||r.afterInventory.totalCount!==r.preCaseInventory.totalCount||r.remainingExactNameMatches!==0);if(bad)process.exit(1);fs.writeFileSync(out,JSON.stringify({schema:'bcin-9446-cleanup-receipts/v1',contractNote:'The folder API may omit the superseded old ID at teardown; cleanup unions known old/replacement IDs with every exact-name match.',rows},null,2)+'\\n')\"",
+          "git diff --check",
+          "mkdir -p tests/wdio/reports/refactor && cp /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/overwrite-identity.tap tests/wdio/reports/refactor/BCIN-9446-overwrite-identity.tap && cp /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/cases-05-07.log tests/wdio/reports/refactor/BCIN-9446-cases-05-07.log && cp /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/folder-cleanup.json tests/wdio/reports/refactor/BCIN-9446-folder-count.json"
+        ],
+        "expectedTests": [
+          "BCIN-9446 overwrite resolves a distinct replacement and cleanup removes every exact-name report",
+          "[BCIN-9446_05] persists Page-by and prompted report-filter state",
+          "[BCIN-9446_07] persists a shortcut metric through overwrite and reopen"
+        ],
+        "evidence": [
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-overwrite-identity.tap",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-cases-05-07.log",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-folder-count.json",
+            "status": "proposed"
+          }
+        ],
+        "evidencePolicy": "The schema-required repo-relative files are ignored scratch projections. Stage closure consumes the exact durableEvidence files under the primary qa-skills run output; the final copy command produces the projections only for local inspection.",
+        "durableEvidence": [
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/overwrite-identity.tap",
+            "schema": "node-test-tap"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/cases-05-07.log",
+            "schema": "wdio-log-with-bcin9446-cleanup-receipt-lines"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/folder-cleanup.json",
+            "schema": "bcin-9446-cleanup-receipts/v1"
+          }
+        ],
+        "cleanupReceiptSchema": {
+          "schema": "bcin-9446-cleanup-receipts/v1",
+          "rowFields": {
+            "caseId": "BCIN-9446_05 or BCIN-9446_07",
+            "exactName": "caseId_timestamp generated name",
+            "oldId": "32-hex pre-overwrite ID",
+            "replacementId": "distinct 32-hex replacement ID",
+            "preCaseInventory": "{totalCount} captured before duplicate creation",
+            "preCleanupInventory": "{totalCount,exactNameMatches:[{id,name,type}]} captured after overwrite and containing the replacement plus any still-listed old match",
+            "deleteOutcomes": "[{id,status}] containing successful status 204 for the known old ID, replacement ID, and every other exact-name match",
+            "afterInventory": "{totalCount,exactNameMatches:[]} with totalCount equal to preCaseInventory.totalCount",
+            "remainingExactNameMatches": "0"
+          }
+        }
+      },
+      "rollback": "Revert only the S1.2 resolver, folder binding, two call sites, failure-safe cleanup, and regression test while retaining S1.1 and diagnosis evidence. On any failed focused run, execute the exact-name cleanup path and require zero matches before leaving the stage; never delete the eight pre-existing differently named residuals.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.1"
+        },
+        {
+          "type": "research-prerequisite",
+          "id": "RP3",
+          "capability": "The existing folder API returns both same-name type-3 reports after overwrite and supports exact-name exclusion of the pre-overwrite ID.",
+          "evidenceRequired": "The 2026-09-21 before/after inventories and replacement model correlation showing one old and one replacement ID under each generated name."
+        },
+        {
+          "type": "research-prerequisite",
+          "id": "RP4",
+          "capability": "An operator-approved qa-wdio-author successor contract includes S1.2 identity/cleanup semantics while retaining the exact 11-path/head/title/CI scope.",
+          "evidenceRequired": "Approved successor automation_contract.json digest and plan approval timestamp."
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.3",
+      "stage": "S1",
+      "requirementIds": [
+        "R7"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tests/wdio/pageObjects/dossier/DossierPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/library/LibraryPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "DossierPage.duplicateCurrentReport",
+          "ReportPage.saveAsNewReport",
+          "LibraryPage.reportFolderInventory",
+          "LibraryPage.cleanupExactNameReports",
+          "ReportEditor_seamlessEditing afterEach",
+          "BCIN-9446_03",
+          "BCIN-9446_04",
+          "BCIN-9446_05",
+          "BCIN-9446_06",
+          "BCIN-9446_07"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tests/wdio/pageObjects/dossier/DossierPage.js",
+            "status": "existing"
+          },
+          "observation": "duplicateCurrentReport generates the exact name internally, creates the duplicate, and only then returns currentObjectIdentity; callers cannot register cleanup before a partial post-save failure.",
+          "provenance": "Current uncommitted BCIN-9446 worktree inspected on 2026-09-21."
+        },
+        {
+          "source": {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          "observation": "saveAsNewReport generates the exact name internally and returns it only after Save As and URL parsing complete.",
+          "provenance": "Current uncommitted BCIN-9446 worktree inspected on 2026-09-21."
+        },
+        {
+          "source": {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          "observation": "Cases 03/04/06 use direct single-ID cleanup after helper return; only 05/07 use exact-name discovery and restored-count verification.",
+          "provenance": "Current spec audit plus diagnostics/20260921-recheck/folder-inventory-before.json, which contains a BCIN-9446_04 residual."
+        }
+      ],
+      "expectedBehavior": "Before cases 03, 04, 05, 06, or 07 can create a report, LibraryPage prepares a case-unique exact name and records the target folder's total count. Duplicate and Save As helpers receive that exact name instead of generating it internally. The test stores reportCleanup before invoking the create action, enriches it with oldId and replacementId when those identities become available, and always runs cleanupExactNameReports from afterEach. Cleanup unions known IDs with every exact-name report discovered by the folder API and attempts every deletion despite earlier failures. When no initial created ID was returned, discovery polls every 500 ms for up to 30 seconds until an exact-name report appears. Immediately before cases 05/07 invoke overwriteCreatedReport, the spec records replacementExpectedFromId=oldId; if overwrite throws before returning replacementId, discovery polls until an exact-name type-3 report whose ID differs from oldId appears. A discovery timeout is an explicit cleanup error. After deletion, verification polls every 500 ms for up to 30 seconds and requires two consecutive observations with zero exact-name matches and the pre-case folder total before declaring cleanup stable. A create helper that throws after the server created the report still leaves enough state for exact-name teardown.",
+      "redTest": {
+        "path": {
+          "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+          "status": "existing"
+        },
+        "name": "BCIN-9446 all report-creating cases pre-register exact-name cleanup",
+        "input": "Use injected folder inventory, clock, and wait sources at the LibraryPage public seam; inspect the five report-creating case call sites; simulate (a) no initial ID with two empty reads before a delayed row, (b) oldId plus replacementExpectedFromId with old-only reads before a delayed distinct row, (c) timeout for the distinct row, and (d) failure before overwrite starts with no replacement expectation.",
+        "assertion": "Preparation returns the caseId_timestamp name and baseline before creation; cases 03-07 pass that exact name into their create helper and share exact-name teardown; initial cleanup polls through empty reads; overwrite cleanup polls for a row distinct from replacementExpectedFromId only after overwrite begins; cleanup deletes every candidate and requires a stable restored inventory.",
+        "expected": "Fails because the name is generated inside the create helpers, cases 03/04/06 do not establish exact-name cleanup, and their teardown depends on one returned ID.",
+        "runnerCommand": "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening && cd tests/wdio && npx tsx --test utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/created-report-cleanup.tap'",
+        "greenExpected": "The named regression passes with zero failures and proves delayed initial and replacement recovery, distinct-ID timeout behavior, no false replacement wait before overwrite, and stable post-delete verification."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tests/wdio/pageObjects/dossier/DossierPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/library/LibraryPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "LibraryPage.prepareExactNameReportCleanup",
+          "LibraryPage.cleanupExactNameReports",
+          "DossierPage.duplicateCurrentReport",
+          "ReportPage.saveAsNewReport",
+          "ReportEditor_seamlessEditing afterEach",
+          "BCIN-9446_03 through BCIN-9446_07 call sites",
+          "created-report cleanup regression test",
+          "S1.3 five-case cleanup receipt validation command"
+        ],
+        "callers": [
+          "ReportEditor_seamlessEditing.spec.js cases BCIN-9446_03 through BCIN-9446_07"
+        ],
+        "consumers": [
+          "failure-safe report teardown",
+          "focused report-creating WDIO gate",
+          "full eight-case local gate",
+          "Library_web_report_SeamlessEditing Jenkins job"
+        ]
+      },
+      "contract": {
+        "schema": "report-seamless-created-report-cleanup/v1",
+        "fields": [
+          {
+            "name": "exactName",
+            "semanticIdentity": "mstr.report.generated-exact-name",
+            "definition": "The case-unique caseId_timestamp name generated and stored before any report creation action.",
+            "consumers": [
+              "duplicateCurrentReport or saveAsNewReport",
+              "folder API exact-name discovery",
+              "cleanup receipt"
+            ]
+          },
+          {
+            "name": "preCaseInventory",
+            "semanticIdentity": "mstr.library.folder-object-inventory-before-case",
+            "definition": "The target folder total captured before the create action begins.",
+            "consumers": [
+              "cleanup count verification",
+              "cleanup receipt parser"
+            ]
+          },
+          {
+            "name": "oldId",
+            "semanticIdentity": "mstr.report.initial-created-identity",
+            "definition": "The duplicate or newly saved report ID when identity capture succeeds; optional when creation partially succeeds before identity capture.",
+            "consumers": [
+              "known cleanup candidate union",
+              "case 05/07 replacement resolution",
+              "cleanup receipt"
+            ]
+          },
+          {
+            "name": "replacementExpectedFromId",
+            "semanticIdentity": "mstr.report.replacement-attempt-source-identity",
+            "definition": "The oldId recorded immediately before cases 05/07 start overwrite Save As; its presence requires discovery of an exact-name report with a distinct ID if replacementId is not returned.",
+            "consumers": [
+              "replacement discovery predicate",
+              "cleanup receipt parser",
+              "cases 05/07 teardown"
+            ]
+          },
+          {
+            "name": "replacementId",
+            "semanticIdentity": "mstr.report.created-identity-after-overwrite",
+            "definition": "The distinct same-name replacement produced by File > Save As in cases 05/07; absent in cases 03/04/06.",
+            "consumers": [
+              "case 05/07 reopen",
+              "known cleanup candidate union",
+              "cleanup receipt"
+            ]
+          },
+          {
+            "name": "cleanupReceipt",
+            "semanticIdentity": "mstr.report.exact-name-cleanup-receipt",
+            "definition": "The discovery attempts, pre-cleanup exact-name inventory, deletion outcomes, post-cleanup stability observations, zero-match result, and restored-count result for one generated name.",
+            "consumers": [
+              "focused cleanup parser",
+              "S1.3 acceptance evidence",
+              "full local and CI diagnostics"
+            ]
+          }
+        ],
+        "identity": "The generated exact name is the stable recovery key established before creation. Known object IDs improve deletion attempts but are not required to discover a partially created object. Folder API rows with exact name and report type 3 are authoritative. A missing returned ID triggers bounded exact-name discovery rather than a one-shot read. replacementExpectedFromId is present only after overwrite Save As begins and changes discovery from any exact-name row to one whose ID differs from oldId.",
+        "states": [
+          "cleanup-prepared",
+          "creation-started",
+          "initial-identity-recorded",
+          "replacement-creation-started",
+          "replacement-identity-recorded",
+          "cleanup-running",
+          "cleanup-discovery-polling",
+          "all-name-matches-deleted",
+          "post-cleanup-stabilizing",
+          "failure"
+        ],
+        "unknowns": "Inventory failure before creation aborts without creating a report. Creation or identity-capture failure still proceeds to exact-name discovery every 500 ms for at most 30 seconds. If replacementExpectedFromId is present and replacementId is absent, discovery requires an exact-name type-3 row whose ID differs from that source ID; failures before overwrite starts do not wait for a replacement. Failure to observe the required initial or distinct replacement candidate before the deadline, any delete rejection, or failure to observe two consecutive zero-match/restored-count inventories within the post-delete 30-second deadline is accumulated and fails teardown after all cleanup attempts.",
+        "compatibility": "The creation helpers replace caseId input with an exact prepared name only for the new BCIN-9446 callers in this uncommitted branch. Existing S1.2 oldId/replacementId receipt fields and parsers remain valid; all product assertions remain unchanged."
+      },
+      "verification": {
+        "commands": [
+          "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening && cd tests/wdio && npx tsx --test utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/created-report-cleanup.tap'",
+          "npx --offline --prefix /Users/xuyin/Documents/Repository/web-dossier/tests/wdio eslint tests/wdio/pageObjects/dossier/DossierPage.js tests/wdio/pageObjects/report/reportPage.js tests/wdio/pageObjects/library/LibraryPage.js tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+          "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening && cd tests/wdio && HEADLESS=1 npx wdio wdio.conf.ts --baseUrl https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --specKind regression --tcList BCIN-9446_03,BCIN-9446_04,BCIN-9446_05,BCIN-9446_07 --params.credentials.username=tqmsuser --params.credentials.password= 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/cases-03-07-cleanup.log'",
+          "bash -o pipefail -lc 'set +e; mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening; cd tests/wdio; HEADLESS=1 npx wdio wdio.conf.ts --baseUrl https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --specKind regression --tcList BCIN-9446_06 --params.credentials.username=tqmsuser --params.credentials.password= 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/case-06-cleanup.log; code=${PIPESTATUS[0]}; printf '%s\\n' \"$code\" > /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/case-06-wdio-exit.txt; exit 0'",
+          "node -e \"const fs=require('fs');const d='/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening';const files=['cases-03-07-cleanup.log','case-06-cleanup.log'];const rows=files.flatMap(f=>fs.readFileSync(d+'/'+f,'utf8').split(/\\n/).filter(l=>l.includes('BCIN9446_CLEANUP_RECEIPT ')).map(l=>JSON.parse(l.slice(l.indexOf('{')))));const expected=['BCIN-9446_03','BCIN-9446_04','BCIN-9446_05','BCIN-9446_06','BCIN-9446_07'];const singles=['BCIN-9446_03','BCIN-9446_04','BCIN-9446_06'];const overwrites=['BCIN-9446_05','BCIN-9446_07'];const hex=v=>/^[A-F0-9]{32}$/i.test(v||'');const ids=new Set(rows.map(r=>r.caseId));const outcome=(r,id)=>r.deleteOutcomes.some(o=>o.id===id&&o.status===204);const badRow=r=>{if(!r.exactName||!r.exactName.startsWith(r.caseId+'_')||!r.preCaseInventory||!Number.isInteger(r.preCaseInventory.totalCount)||!r.preCleanupInventory||!Array.isArray(r.preCleanupInventory.exactNameMatches)||!Array.isArray(r.deleteOutcomes)||r.deleteOutcomes.some(o=>o.status!==204)||!r.afterInventory||!Array.isArray(r.afterInventory.exactNameMatches)||r.afterInventory.exactNameMatches.length!==0||r.afterInventory.totalCount!==r.preCaseInventory.totalCount||r.remainingExactNameMatches!==0||!r.cleanupDiscovery||r.cleanupDiscovery.timedOut===true||!r.postCleanupVerification||r.postCleanupVerification.stable!==true||!r.preCleanupInventory.exactNameMatches.every(x=>outcome(r,x.id)))return true;if(singles.includes(r.caseId))return !hex(r.oldId)||Boolean(r.replacementExpectedFromId)||Boolean(r.replacementId)||!outcome(r,r.oldId);if(overwrites.includes(r.caseId))return !hex(r.oldId)||r.replacementExpectedFromId!==r.oldId||!hex(r.replacementId)||r.oldId===r.replacementId||!outcome(r,r.oldId)||!outcome(r,r.replacementId);return true;};const bad=rows.length!==5||ids.size!==5||expected.some(id=>!ids.has(id))||rows.some(badRow);if(bad)process.exit(1);const case06WdioExit=Number(fs.readFileSync(d+'/case-06-wdio-exit.txt','utf8').trim());const out={schema:'bcin-9446-created-report-cleanup/v1',case06WdioExit,rows};fs.writeFileSync(d+'/created-report-cleanup.json',JSON.stringify(out,null,2)+'\\n')\"",
+          "git diff --check"
+        ],
+        "expectedTests": [
+          "BCIN-9446 all report-creating cases pre-register exact-name cleanup",
+          "[BCIN-9446_03] saves a re-prompted duplicate back to consumption",
+          "[BCIN-9446_04] persists removed view filter in a newly saved report",
+          "[BCIN-9446_05] persists Page-by and prompted report-filter state",
+          "[BCIN-9446_07] persists a shortcut metric through overwrite and reopen",
+          "[BCIN-9446_06] persists report-filter removal and disables prompting"
+        ],
+        "evidence": [
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-created-report-cleanup.tap",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-cases-03-07-cleanup.log",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-case-06-cleanup.log",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/refactor/BCIN-9446-created-report-cleanup.json",
+            "status": "proposed"
+          }
+        ],
+        "evidencePolicy": "Durable acceptance evidence is written under the primary qa-skills output root. Proposed repo-relative report paths are optional ignored projections for local inspection.",
+        "durableEvidence": [
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/created-report-cleanup.tap",
+            "schema": "node-test-tap"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/cases-03-07-cleanup.log",
+            "schema": "wdio-log-with-bcin9446-cleanup-receipt-lines"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/case-06-cleanup.log",
+            "schema": "wdio-log-with-bcin9446-cleanup-receipt-line-and-independent-product-verdict"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/cleanup-hardening/created-report-cleanup.json",
+            "schema": "bcin-9446-created-report-cleanup/v1"
+          }
+        ],
+        "cleanupReceiptSchema": {
+          "schema": "bcin-9446-created-report-cleanup/v1",
+          "rowFields": {
+            "caseId": "Exactly one row for each BCIN-9446_03 through BCIN-9446_07",
+            "exactName": "caseId_timestamp registered before creation",
+            "oldId": "32-hex initial created ID for every successful duplicate/save-as",
+            "replacementId": "Distinct 32-hex replacement only for 05/07",
+            "cleanupDiscovery": "Attempt count, mode (initial or distinct-replacement), and timedOut:false; polling lasts at most 30 seconds at 500 ms",
+            "postCleanupVerification": "stable:true only after two consecutive zero-match/restored-count observations within 30 seconds",
+            "remainingExactNameMatches": "0",
+            "afterInventory": "totalCount equals preCaseInventory.totalCount and exactNameMatches is empty",
+            "replacementExpectedFromId": "For 05/07, equals oldId and is recorded immediately before overwrite Save As; absent for 03/04/06"
+          }
+        }
+      },
+      "rollback": "Revert only S1.3 name preparation, helper input changes, universal exact-name teardown, and its regression test. Retain S1.1 page-object ownership, S1.2 replacement identity repair, existing evidence, and all approved product assertions. If a live verification run fails, execute exact-name cleanup for every generated name from that run and require zero matches before leaving the stage.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.2"
+        },
+        {
+          "type": "research-prerequisite",
+          "id": "RP5",
+          "capability": "The target folder API eventually exposes an exact-name report after a create helper fails before returning its browser identity.",
+          "evidenceRequired": "The 2026-09-21 BCIN-9446_04 residual proves eventual discoverability; the S1.3 RED test establishes bounded polling over initially empty reads and explicit timeout behavior."
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S2.1",
+      "stage": "S2",
+      "requirementIds": [
+        "R2",
+        "R4",
+        "R6",
+        "R7"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "BCIN-9446_01",
+          "BCIN-9446_05",
+          "BCIN-9446_06",
+          "BCIN-9446_07"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          "observation": "The unchanged approved assertions currently leave cases 01 and 06 red; cases 05 and 07 are reclassified as automation identity faults by the durable 2026-09-21 diagnosis.",
+          "provenance": "Current spec plus /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/diagnostics/20260921-recheck/diagnosis.md."
+        }
+      ],
+      "expectedBehavior": "The exact current spec and approved oracles remain unchanged. After product remediation reaches PQ2SM, cases 01 and 06 pass; cases 02, 03, 04, 05, 07, and 08 remain green; the full eight-case XML run exits 0 and emits one passing marker per case.",
+      "redTest": {
+        "path": {
+          "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+          "status": "existing"
+        },
+        "name": "[BCIN-9446_01] keeps system-prompt grid state and disables Re-Prompt",
+        "input": "PQ2SM New MicroStrategy Tutorial with the five bound source reports, tqmsuser, and the current eight-case config XML.",
+        "assertion": "Cases 01 and 06 assert the approved prompt/filter/shortcut persistence states; the qa-wdio-author parser requires a passing marker for all eight case IDs.",
+        "expected": "Current corrected-automation prerequisite remains red until cases BCIN-9446_01 and _06 pass on the attested PQ2SM deployment.",
+        "runnerCommand": "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship && cd tests/wdio && HEADLESS=1 npm run regression -- --xml=specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tqmsuser --params.credentials.password= 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/local-green.log'",
+        "greenExpected": "Command exits 0 with passing markers for BCIN-9446_01 through BCIN-9446_08 and no skipped/excluded selected case."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "Approved assertions for BCIN-9446_01 through BCIN-9446_08 remain unchanged"
+        ],
+        "callers": [
+          "/ship local verification after product deployment"
+        ],
+        "consumers": [
+          "ship prerequisite",
+          "Library_web_report_SeamlessEditing Jenkins job"
+        ]
+      },
+      "contract": {
+        "schema": "wdio-author-local-green/v1",
+        "fields": [
+          {
+            "name": "casePassMarkers",
+            "semanticIdentity": "qa-wdio.selected-case-pass-set",
+            "definition": "At least one passing marker for every selected case ID 01 through 08, WDIO exit 0, and no selected case skipped or excluded.",
+            "consumers": [
+              "qa-wdio-author local-green evaluator",
+              "ship prerequisite"
+            ]
+          },
+          {
+            "name": "productDeploymentIdentity",
+            "semanticIdentity": "microstrategy.pq2sm.deployment",
+            "definition": "Operator/deployment-owner-attested pq2sm-deployment-identity/v1 record containing environment_url, build_label, deployed_at, source, and attested_by.",
+            "consumers": [
+              "reverification evidence",
+              "PR test section"
+            ]
+          }
+        ],
+        "identity": "Case identity is the bracketed BCIN-9446_NN title registered in both config XML files; deployment identity must be captured before the green rerun.",
+        "states": [
+          "blocked-on-product",
+          "running",
+          "green",
+          "red"
+        ],
+        "unknowns": "A changed expectation, removed case, skip, or retry-only pass is not green; missing deployment identity keeps the result blocked.",
+        "compatibility": "No automation expectation migration. Product remediation may be in another repository, but this automation branch is unchanged except for the approved S1 refactor."
+      },
+      "verification": {
+        "commands": [
+          "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship && cd tests/wdio && HEADLESS=1 npm run regression -- --xml=specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tqmsuser --params.credentials.password= 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/local-green.log'",
+          "node -e \"const fs=require('fs');const d='/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship';const files=['local-green.log'];const rows=files.flatMap(f=>fs.readFileSync(d+'/'+f,'utf8').split(/\\n/).filter(l=>l.includes('BCIN9446_CLEANUP_RECEIPT ')).map(l=>JSON.parse(l.slice(l.indexOf('{')))));const expected=['BCIN-9446_03','BCIN-9446_04','BCIN-9446_05','BCIN-9446_06','BCIN-9446_07'];const singles=['BCIN-9446_03','BCIN-9446_04','BCIN-9446_06'];const overwrites=['BCIN-9446_05','BCIN-9446_07'];const hex=v=>/^[A-F0-9]{32}$/i.test(v||'');const ids=new Set(rows.map(r=>r.caseId));const outcome=(r,id)=>r.deleteOutcomes.some(o=>o.id===id&&o.status===204);const badRow=r=>{if(!r.exactName||!r.exactName.startsWith(r.caseId+'_')||!r.preCaseInventory||!Number.isInteger(r.preCaseInventory.totalCount)||!r.preCleanupInventory||!Array.isArray(r.preCleanupInventory.exactNameMatches)||!Array.isArray(r.deleteOutcomes)||r.deleteOutcomes.some(o=>o.status!==204)||!r.afterInventory||!Array.isArray(r.afterInventory.exactNameMatches)||r.afterInventory.exactNameMatches.length!==0||r.afterInventory.totalCount!==r.preCaseInventory.totalCount||r.remainingExactNameMatches!==0||!r.cleanupDiscovery||r.cleanupDiscovery.timedOut===true||!r.postCleanupVerification||r.postCleanupVerification.stable!==true||!r.preCleanupInventory.exactNameMatches.every(x=>outcome(r,x.id)))return true;if(singles.includes(r.caseId))return !hex(r.oldId)||Boolean(r.replacementExpectedFromId)||Boolean(r.replacementId)||!outcome(r,r.oldId);if(overwrites.includes(r.caseId))return !hex(r.oldId)||r.replacementExpectedFromId!==r.oldId||!hex(r.replacementId)||r.oldId===r.replacementId||!outcome(r,r.oldId)||!outcome(r,r.replacementId);return true;};const bad=rows.length!==5||ids.size!==5||expected.some(id=>!ids.has(id))||rows.some(badRow);if(bad)process.exit(1);const out={schema:'bcin-9446-created-report-cleanup/v1',rows};fs.writeFileSync(d+'/local-green-cleanup.json',JSON.stringify(out,null,2)+'\\n')\""
+        ],
+        "expectedTests": [
+          "[BCIN-9446_01] keeps system-prompt grid state and disables Re-Prompt",
+          "[BCIN-9446_02] re-prompts object prompt and restores discarded consumption state",
+          "[BCIN-9446_03] saves a re-prompted duplicate back to consumption",
+          "[BCIN-9446_04] persists removed view filter in a newly saved report",
+          "[BCIN-9446_05] persists Page-by and prompted report-filter state",
+          "[BCIN-9446_06] persists report-filter removal and disables prompting",
+          "[BCIN-9446_07] persists a shortcut metric through overwrite and reopen",
+          "[BCIN-9446_08] drills without reopening prompts and restores the original report on Back"
+        ],
+        "evidence": [
+          {
+            "path": "tests/wdio/reports/ship/BCIN-9446-local-green.log",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/ship/BCIN-9446-local-green-cleanup.json",
+            "status": "proposed"
+          }
+        ],
+        "evidencePolicy": "Stage closure consumes the durableEvidence path; the repo-relative ignored report path is a compatibility projection only.",
+        "durableEvidence": [
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/local-green.log",
+            "schema": "wdio-eight-case-local-green/v1"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/local-green-cleanup.json",
+            "schema": "bcin-9446-created-report-cleanup/v1"
+          }
+        ]
+      },
+      "rollback": "This item changes no automation code. Product owners retain their own rollback; preserve both red and later green Allure bundles with deployment identities.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S1.3"
+        },
+        {
+          "type": "research-prerequisite",
+          "id": "RP1",
+          "capability": "PQ2SM contains product fixes for the approved behaviors in BCIN-9446_01 and _06.",
+          "evidenceRequired": "Exact product build/deployment identity plus a targeted green run of those two unchanged cases."
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S3.1",
+      "stage": "S3",
+      "requirementIds": [
+        "R2",
+        "R4",
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/objects.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/config/reportEditor/root.config.xml",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "ship workflow",
+          "qa-wdio-author pr",
+          "qa-wdio-author ci_job",
+          "qa-wdio-author ci_run",
+          "qa-wdio-author finalize"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tests/wdio/specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml",
+            "status": "existing"
+          },
+          "observation": "The branch is codex/bcin-9446-report-seamless-editing with uncommitted authored WDIO files. No commit, push, or PR exists because qa-wdio-author local_run is red. The Jenkins leaf already exists with ConfigFile ReportEditor_seamlessEditing.config.xml, Branch m2021, empty tcList, report pipeline script, PQ2SM URL, and tqmsuser.",
+          "provenance": "git status/log and redacted Jenkins verification script inspected 2026-09-21; qa-wdio-author task run 20260920T035234Z-35940667."
+        }
+      ],
+      "expectedBehavior": "After S1 and S2 gates, merge current origin/m2021, rerun static and full local checks, complete pre-landing and adversarial reviews, commit with `QAC-569; add report seamless editing WDIO coverage`, push codex/bcin-9446-report-seamless-editing, create a PR to m2021 whose title starts `QAC-569;`, verify the existing Jenkins leaf matches the contract, trigger exactly one build for the branch, require SUCCESS with matching ConfigFile and empty tcList; the authoring-only successor remains stopped before external PR/CI stages and the final handoff records the ship receipts.",
+      "redTest": {
+        "path": {
+          "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+          "status": "existing"
+        },
+        "name": "[BCIN-9446_01] keeps system-prompt grid state and disables Re-Prompt",
+        "input": "Full eight-case local command on the final branch after merging origin/m2021.",
+        "assertion": "The ship workflow refuses commit/push/PR unless the full local command exits 0 and the staged packet has no unfinished gate.",
+        "expected": "Currently red: cases 01 and 06 still require product remediation; no PR exists.",
+        "runnerCommand": "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship && cd tests/wdio && HEADLESS=1 npm run regression -- --xml=specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tqmsuser --params.credentials.password= 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/local-green.log'",
+        "greenExpected": "Full local command exits 0; ship completes and returns one open PR URL targeting m2021."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/objects.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/specs/regression/config/reportEditor/root.config.xml",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/report/reportPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/common/SaveAsEditor.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/library/LibraryPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/dossier/DossierPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/pageObjects/dossier/DossierAuthoringPage.js",
+            "status": "existing"
+          },
+          {
+            "path": "tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "ship workflow"
+        ],
+        "callers": [
+          "operator-approved ship request with QAC-569 prefix"
+        ],
+        "consumers": [
+          "mstr-kiai/web-dossier PR",
+          "Library_web_report_SeamlessEditing Jenkins build",
+          "final handoff and durable ship receipts"
+        ]
+      },
+      "contract": {
+        "schema": "bcin-9446-ship-contract/v1",
+        "fields": [
+          {
+            "name": "base",
+            "semanticIdentity": "git.pull-request.base",
+            "definition": "m2021",
+            "consumers": [
+              "git merge",
+              "gh pr create"
+            ]
+          },
+          {
+            "name": "head",
+            "semanticIdentity": "git.pull-request.head",
+            "definition": "codex/bcin-9446-report-seamless-editing",
+            "consumers": [
+              "git push",
+              "Jenkins Branch"
+            ]
+          },
+          {
+            "name": "titlePrefix",
+            "semanticIdentity": "git.pull-request.title-prefix",
+            "definition": "QAC-569;",
+            "consumers": [
+              "commit subject",
+              "PR title"
+            ]
+          },
+          {
+            "name": "configFile",
+            "semanticIdentity": "jenkins.wdio.config-file",
+            "definition": "ReportEditor_seamlessEditing.config.xml",
+            "consumers": [
+              "Jenkins stored ConfigFile",
+              "completed build ParametersAction"
+            ]
+          },
+          {
+            "name": "ciJob",
+            "semanticIdentity": "jenkins.job.full-name",
+            "definition": "Library_web_report_SeamlessEditing",
+            "consumers": [
+              "qa-wdio-author ci_job",
+              "ci_run"
+            ]
+          }
+        ],
+        "identity": "PR and CI both use the exact head branch; CI green is this one trigger's SUCCESS plus ConfigFile match and empty tcList.",
+        "states": [
+          "local-green",
+          "reviewed",
+          "committed",
+          "pushed",
+          "pr-open",
+          "ci-green",
+          "finalized"
+        ],
+        "unknowns": "Any merge conflict, review P0, local red, job mismatch, non-SUCCESS CI result, or changed ParametersAction blocks the next state; no retrigger and no merge to m2021.",
+        "compatibility": "web-dossier has no VERSION, CHANGELOG.md, or TODOS.md at repository root, so those ordinary ship mutations are skipped; test-only WDIO changes target m2021."
+      },
+      "verification": {
+        "commands": [
+          "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification && cd tests/wdio && npx tsx --test utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/refactor-verification/overwrite-identity.tap'",
+          "npx --offline --prefix /Users/xuyin/Documents/Repository/web-dossier/tests/wdio eslint tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/ReportEditor_seamlessEditing.spec.js tests/wdio/specs/regression/reportEditor/reportSeamlessEditing/objects.js tests/wdio/pageObjects/report/reportPage.js tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js tests/wdio/pageObjects/common/SaveAsEditor.js tests/wdio/pageObjects/library/LibraryPage.js tests/wdio/pageObjects/dossier/DossierPage.js tests/wdio/pageObjects/dossier/DossierAuthoringPage.js tests/wdio/utils/__tests__/reportSeamlessEditingPageObjectOwnership.test.js",
+          "xmllint --noout tests/wdio/specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml tests/wdio/specs/regression/config/reportEditor/root.config.xml",
+          "git diff --check",
+          "bash -o pipefail -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship && cd tests/wdio && HEADLESS=1 npm run regression -- --xml=specs/regression/config/reportEditor/ReportEditor_seamlessEditing.config.xml --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tqmsuser --params.credentials.password= 2>&1 | tee /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/local-green.log'",
+          "node -e \"const fs=require('fs');const d='/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship';const files=['local-green.log'];const rows=files.flatMap(f=>fs.readFileSync(d+'/'+f,'utf8').split(/\\n/).filter(l=>l.includes('BCIN9446_CLEANUP_RECEIPT ')).map(l=>JSON.parse(l.slice(l.indexOf('{')))));const expected=['BCIN-9446_03','BCIN-9446_04','BCIN-9446_05','BCIN-9446_06','BCIN-9446_07'];const singles=['BCIN-9446_03','BCIN-9446_04','BCIN-9446_06'];const overwrites=['BCIN-9446_05','BCIN-9446_07'];const hex=v=>/^[A-F0-9]{32}$/i.test(v||'');const ids=new Set(rows.map(r=>r.caseId));const outcome=(r,id)=>r.deleteOutcomes.some(o=>o.id===id&&o.status===204);const badRow=r=>{if(!r.exactName||!r.exactName.startsWith(r.caseId+'_')||!r.preCaseInventory||!Number.isInteger(r.preCaseInventory.totalCount)||!r.preCleanupInventory||!Array.isArray(r.preCleanupInventory.exactNameMatches)||!Array.isArray(r.deleteOutcomes)||r.deleteOutcomes.some(o=>o.status!==204)||!r.afterInventory||!Array.isArray(r.afterInventory.exactNameMatches)||r.afterInventory.exactNameMatches.length!==0||r.afterInventory.totalCount!==r.preCaseInventory.totalCount||r.remainingExactNameMatches!==0||!r.cleanupDiscovery||r.cleanupDiscovery.timedOut===true||!r.postCleanupVerification||r.postCleanupVerification.stable!==true||!r.preCleanupInventory.exactNameMatches.every(x=>outcome(r,x.id)))return true;if(singles.includes(r.caseId))return !hex(r.oldId)||Boolean(r.replacementExpectedFromId)||Boolean(r.replacementId)||!outcome(r,r.oldId);if(overwrites.includes(r.caseId))return !hex(r.oldId)||r.replacementExpectedFromId!==r.oldId||!hex(r.replacementId)||r.oldId===r.replacementId||!outcome(r,r.oldId)||!outcome(r,r.replacementId);return true;};const bad=rows.length!==5||ids.size!==5||expected.some(id=>!ids.has(id))||rows.some(badRow);if(bad)process.exit(1);const out={schema:'bcin-9446-created-report-cleanup/v1',rows};fs.writeFileSync(d+'/local-green-cleanup.json',JSON.stringify(out,null,2)+'\\n')\"",
+          "bash -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship && gh pr view --json url,state,baseRefName,headRefName,title > /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/pr.json && jq -e '\"'\"'.state==\"OPEN\" and .baseRefName==\"m2021\" and .headRefName==\"codex/bcin-9446-report-seamless-editing\" and (.title|startswith(\"QAC-569;\"))'\"'\"' /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/pr.json >/dev/null'",
+          "bash -lc 'set -euo pipefail; ship_dir=/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship; mkdir -p \"$ship_dir\"; bash /Users/xuyin/Documents/Repository/qa-skills/skills/jenkins/scripts/run.sh --ci web_dossier_ci build --job Library_web_report_SeamlessEditing --params '\"'\"'{\"Branch\":\"codex/bcin-9446-report-seamless-editing\",\"ConfigFile\":\"ReportEditor_seamlessEditing.config.xml\",\"tcList\":\"\"}'\"'\"' > \"$ship_dir/ci-trigger.json\"; queue_url=$(jq -er .queueUrl \"$ship_dir/ci-trigger.json\"); bash /Users/xuyin/Documents/Repository/qa-skills/skills/jenkins/scripts/run.sh --ci web_dossier_ci queue-item --url \"$queue_url\" > \"$ship_dir/ci-queue.json\"; build_number=$(jq -er .executable.number \"$ship_dir/ci-queue.json\"); while true; do bash /Users/xuyin/Documents/Repository/qa-skills/skills/jenkins/scripts/run.sh --ci web_dossier_ci status --job Library_web_report_SeamlessEditing --build \"$build_number\" > \"$ship_dir/ci-status.tmp.json\"; if jq -e '\"'\"'.building==false'\"'\"' \"$ship_dir/ci-status.tmp.json\" >/dev/null; then mv \"$ship_dir/ci-status.tmp.json\" \"$ship_dir/ci-green.json\"; break; fi; sleep 30; done; jq -e '\"'\"'def param($n): first(.actions[]?.parameters[]? | select(.name==$n) | .value); .result==\"SUCCESS\" and param(\"Branch\")==\"codex/bcin-9446-report-seamless-editing\" and param(\"ConfigFile\")==\"ReportEditor_seamlessEditing.config.xml\" and param(\"tcList\")==\"\"'\"'\"' \"$ship_dir/ci-green.json\" >/dev/null'"
+        ],
+        "expectedTests": [
+          "BCIN-9446 seamless workflow helpers are owned by page objects and absent from the spec",
+          "BCIN-9446 all report-creating cases pre-register exact-name cleanup",
+          "[BCIN-9446_01] keeps system-prompt grid state and disables Re-Prompt",
+          "[BCIN-9446_02] re-prompts object prompt and restores discarded consumption state",
+          "[BCIN-9446_03] saves a re-prompted duplicate back to consumption",
+          "[BCIN-9446_04] persists removed view filter in a newly saved report",
+          "[BCIN-9446_05] persists Page-by and prompted report-filter state",
+          "[BCIN-9446_06] persists report-filter removal and disables prompting",
+          "[BCIN-9446_07] persists a shortcut metric through overwrite and reopen",
+          "[BCIN-9446_08] drills without reopening prompts and restores the original report on Back"
+        ],
+        "evidence": [
+          {
+            "path": "tests/wdio/reports/ship/BCIN-9446-local-green.log",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/ship/BCIN-9446-ci-green.json",
+            "status": "proposed"
+          },
+          {
+            "path": "tests/wdio/reports/ship/BCIN-9446-local-green-cleanup.json",
+            "status": "proposed"
+          }
+        ],
+        "evidencePolicy": "Stage closure consumes the durableEvidence paths under the primary qa-skills run output; ignored target-worktree report paths are local projections only.",
+        "durableEvidence": [
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/local-green.log",
+            "schema": "wdio-eight-case-local-green/v1"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/pr.json",
+            "schema": "github-pr-identity/v1"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/ci-green.json",
+            "schema": "jenkins-branch-build/v1"
+          },
+          {
+            "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/local-green-cleanup.json",
+            "schema": "bcin-9446-created-report-cleanup/v1"
+          }
+        ],
+        "externalReceiptProducers": {
+          "pr": {
+            "command": "bash -lc 'mkdir -p /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship && gh pr view --json url,state,baseRefName,headRefName,title > /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/pr.json && jq -e '\"'\"'.state==\"OPEN\" and .baseRefName==\"m2021\" and .headRefName==\"codex/bcin-9446-report-seamless-editing\" and (.title|startswith(\"QAC-569;\"))'\"'\"' /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship/pr.json >/dev/null'",
+            "schema": {
+              "required": [
+                "url",
+                "state",
+                "baseRefName",
+                "headRefName",
+                "title"
+              ],
+              "expected": {
+                "state": "OPEN",
+                "baseRefName": "m2021",
+                "headRefName": "codex/bcin-9446-report-seamless-editing",
+                "titlePrefix": "QAC-569;"
+              }
+            }
+          },
+          "ci": {
+            "command": "bash -lc 'set -euo pipefail; ship_dir=/Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author/BCIN-9446/runs/20260920T224406Z-45a9357f/work/ship; mkdir -p \"$ship_dir\"; bash /Users/xuyin/Documents/Repository/qa-skills/skills/jenkins/scripts/run.sh --ci web_dossier_ci build --job Library_web_report_SeamlessEditing --params '\"'\"'{\"Branch\":\"codex/bcin-9446-report-seamless-editing\",\"ConfigFile\":\"ReportEditor_seamlessEditing.config.xml\",\"tcList\":\"\"}'\"'\"' > \"$ship_dir/ci-trigger.json\"; queue_url=$(jq -er .queueUrl \"$ship_dir/ci-trigger.json\"); bash /Users/xuyin/Documents/Repository/qa-skills/skills/jenkins/scripts/run.sh --ci web_dossier_ci queue-item --url \"$queue_url\" > \"$ship_dir/ci-queue.json\"; build_number=$(jq -er .executable.number \"$ship_dir/ci-queue.json\"); while true; do bash /Users/xuyin/Documents/Repository/qa-skills/skills/jenkins/scripts/run.sh --ci web_dossier_ci status --job Library_web_report_SeamlessEditing --build \"$build_number\" > \"$ship_dir/ci-status.tmp.json\"; if jq -e '\"'\"'.building==false'\"'\"' \"$ship_dir/ci-status.tmp.json\" >/dev/null; then mv \"$ship_dir/ci-status.tmp.json\" \"$ship_dir/ci-green.json\"; break; fi; sleep 30; done; jq -e '\"'\"'def param($n): first(.actions[]?.parameters[]? | select(.name==$n) | .value); .result==\"SUCCESS\" and param(\"Branch\")==\"codex/bcin-9446-report-seamless-editing\" and param(\"ConfigFile\")==\"ReportEditor_seamlessEditing.config.xml\" and param(\"tcList\")==\"\"'\"'\"' \"$ship_dir/ci-green.json\" >/dev/null'",
+            "schema": {
+              "required": [
+                "number",
+                "result",
+                "building",
+                "actions.ParametersAction"
+              ],
+              "expected": {
+                "result": "SUCCESS",
+                "building": false,
+                "Branch": "codex/bcin-9446-report-seamless-editing",
+                "ConfigFile": "ReportEditor_seamlessEditing.config.xml",
+                "tcList": ""
+              }
+            }
+          }
+        }
+      },
+      "rollback": "Before merge, close the PR and delete only the remote feature branch while retaining the local worktree and evidence. After any bad CI result, do not retrigger the same run; fix on the same branch and create a fresh qa-wdio-author successor run before every new CI trigger, regardless of whether the branch identity changed.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        },
+        {
+          "type": "research-prerequisite",
+          "id": "RP2",
+          "capability": "The external Jenkins leaf Library_web_report_SeamlessEditing still matches libraryTest/Jenkinsfile_web_report.groovy, stored Branch m2021, ConfigFile ReportEditor_seamlessEditing.config.xml, empty tcList, PQ2SM, and tqmsuser.",
+          "evidenceRequired": "Redacted read-back from the Jenkins skill immediately before the one allowed CI trigger."
+        }
+      ],
+      "openDecisions": []
+    }
+  ]
+}

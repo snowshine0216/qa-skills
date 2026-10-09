@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-9446",
+  "entry": {
+    "design_ingestion": "ingest",
+    "seed_confluence_url": "https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/6663274606/BCIN-9446+Support+Seamless+editing+for+Report?xpis=eyJicmlkZ2UiOiJzZWFyY2hQYWdlIiwiaWQiOiIxNzg5ODY1OTQ0OTM2Iiwic291cmNlIjoiY29uZmx1ZW5jZSJ9",
+    "decided_by": "xuyin@microstrategy.com",
+    "decided_at": "2026-09-20T01:00:17.649Z"
+  }
+}
