@@ -1,3 +1,10 @@
+## [0.18.0.11] - 2026-10-09
+
+### Docs
+
+- **BCIN-9446/9123 plans, handoffs, and strategy-knowledge articles are in the repo.** They were only on a local main checkout.
+- **Strategy-test records Library cube replace and an unauthenticated deploy-timestamp probe.**
+
 ## [0.18.0.10] - 2026-10-09
 
 ### Docs

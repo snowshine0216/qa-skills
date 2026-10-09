@@ -384,6 +384,10 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Author TC presence is substring.** `evaluateAuthorCompletion` uses `specText.includes(id)`, so `TC81200_1` matches `TC81200_10`.
 - [ ] **Production `confirmAuthor` still defaults `checksOk: true`.** Real WDIO lint is deferred; the close gate does not run it.
 
+## Followups — local knowledge capture (v0.18.0.11)
+
+- [ ] **Do not treat the captured BCIN-9446 case 06 WDIO command as a gate.** The stored script ends with `exit 0`, so a product failure can look green and the recorded exit code can be corrupted.
+
 ## Followups — qa-wdio-author proving run (v0.17.1.24)
 
 - [ ] **Jenkinsfile `properties {}` resets stored ConfigFile** after the pipeline starts. Skill still does not pass ConfigFile; operator must restore `ItemInfo_Description.config.xml` before `--ci-job` and before any retrigger. Documented in `references/proving-run-blockers.md`.
