@@ -1,3 +1,9 @@
+## [0.18.0.10] - 2026-10-09
+
+### Docs
+
+- **Report derived-element knowledge for BCIN-152.** Domain and testing articles record the Web object, how it is created, and the Library persistence, overlap, and export cases.
+
 ## [0.18.0.9] - 2026-09-26
 
 ### Added
