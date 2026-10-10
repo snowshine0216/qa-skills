@@ -1,0 +1,18 @@
+.others-section { margin-top: 2rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
+.others-heading { display: flex; gap: 1.5rem; align-items: baseline; margin-bottom: 0.8rem; }
+.others-heading h2 { flex-shrink: 0; }
+.others-heading .hint { max-width: 60rem; color: var(--muted); }
+.others-board { display: grid; gap: 0.65rem; }
+.others-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem;
+  padding: 1rem; border: 1px solid var(--rule); border-left: 3px solid var(--muted); background: var(--panel); }
+.others-type { display: inline-block; margin-left: 0.7rem; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+.others-identity .summary { margin-top: 0.45rem; }
+.others-verdict { color: var(--amber); font-weight: 700; }
+.others-verdict[data-scope-verdict="out-of-scope"] { color: var(--muted); }
+.others-reason { margin-top: 0.3rem; }
+.others-identity, .others-assessment { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .others-heading { display: block; }
+  .others-heading .hint { margin-top: 0.4rem; }
+  .others-row { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+}

@@ -1,3 +1,5 @@
+import { readIntakeMode } from './intake-preflight.mjs'
+import { assertEnhancementReview } from './enhancement-preflight.mjs'
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { assertCandidateHunt } from '../diagnosis/candidate-hunt.mjs'
@@ -10,7 +12,6 @@ import { assertAttachmentEvidenceFiles } from '../intake/attachment-evidence-fil
 import { validateAttachmentReviewLedger } from '../intake/attachment-review.mjs'
 import { extractJiraAttachments } from '../intake/jira-attachments.mjs'
 import { assertComplaintIdentityArtifacts } from '../intake/complaint-identity.mjs'
-import { decideIntakeMode, validateCapturedEvidenceLocators } from '../intake/mode-routing.mjs'
 import { buildObjectSelection, canCreateObject, hasAdequacyRationale } from '../reproduction/object-selection.mjs'
 import { renderRecommendedOwnership, validateTeamRouting } from '../routing/team-routing.mjs'
 import { isEvidenceLocator } from '../causation/evidence-values.mjs'
@@ -82,19 +83,6 @@ function validatedRouting({ analysisDir, markdown }) {
   }
 }
 
-function readMode(analysisDir) {
-  const decision = readJson(join(analysisDir, 'intake-decision.json'), 'intake decision')
-  const evidenceValidation = validateCapturedEvidenceLocators({ signals: decision?.evidence })
-  if (!evidenceValidation.valid) throw new Error(`intake evidence is invalid:\n- ${evidenceValidation.errors.join('\n- ')}`)
-  const recomputed = decideIntakeMode({ signals: decision?.evidence })
-  if (decision?.mode !== recomputed.mode
-    || decision?.rationale !== recomputed.rationale
-    || JSON.stringify(decision?.ambiguity) !== JSON.stringify(recomputed.ambiguity)) {
-    throw new Error('intake decision must exactly match deterministic routing evidence, rationale, and ambiguity')
-  }
-  assertLocalEvidence({ root: analysisRoot(analysisDir), locators: Object.values(decision.evidence ?? {}).flat(), label: 'intake evidence' })
-  return decision.mode
-}
 
 function reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }) {
   const selection = readJson(join(analysisDir, 'object-selection.json'), 'object selection')
@@ -182,6 +170,7 @@ function assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus }) {
 }
 
 export function assertWorkflowArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }) {
+  assertEnhancementReview({ analysisDir, ledger, markdown })
   const markers = [join(analysisDir, 'workflow-schema.json'), join(analysisDir, '.cda-v2-init')]
   const siblings = ['intake-decision.json', 'attachment-review.json', 'team-routing.json', 'object-selection.json', 'runtime-evidence.json', 'failure-layer.json']
   const v2Workspace = markers.some(existsSync) || siblings.some((name) => existsSync(join(analysisDir, name)))
@@ -192,7 +181,7 @@ export function assertWorkflowArtifacts({ analysisDir, ledger, markdown, publish
   assertComplaintIdentityArtifacts({ runRoot: root, analysisDir, readJson })
   assertLockedInvestigationResult({ analysisDir, markdown, ledger })
   validatedRouting({ analysisDir, markdown })
-  const mode = readMode(analysisDir)
+  const mode = readIntakeMode({ analysisDir, root, readJson, assertLocalEvidence, stable })
   assertDraftMode({ markdown, mode })
   if (mode === ARTIFACT_ONLY && ledger.failureLayer !== 'unresolved') throw new Error('artifact-only mode requires causation failureLayer: unresolved')
   if (mode === REPRODUCE) reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles })

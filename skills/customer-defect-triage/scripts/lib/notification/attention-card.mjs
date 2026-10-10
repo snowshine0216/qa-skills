@@ -27,7 +27,8 @@ const statusText = (view) => {
   return joined([view.priority, view.status, latest])
 }
 
-const factsOf = (view, row) => factSet()
+const factsOf = (view, row) => {
+  const facts = factSet()
   .add('Company / customers', joined([view.company, view.affectedCustomers]))
   .add('Priority / status', statusText(view))
   .add('Current assignee', view.currentAssignee?.displayName || 'Unassigned')
@@ -35,7 +36,11 @@ const factsOf = (view, row) => factSet()
   .add('Last update', view.lastUpdate?.at ?? '—')
   .add('Category', joined([view.membershipLabel, view.category]))
   .add('AI proposal', proposalText(view.proposal, row))
-  .build()
+  return (view.scopeAssessment
+    ? facts.add('Issue type', joined([view.issueType, view.customerIssueKind === 'enhancement' ? 'Customer enhancement' : null]))
+      .add('Scope Verdict', `${view.scopeAssessment.verdict}: ${view.scopeAssessment.reason}`)
+    : facts).build()
+}
 
 const titleOf = (view) => `[${view.issueKey}](${view.jiraUrl}) — ${view.summary ?? ''}`
 

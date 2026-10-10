@@ -1,3 +1,4 @@
+import { biFixture } from './bi-fixture.mjs'
 import { createTriageServer } from '../../lib/http/server.mjs'
 import { applyAssignment, liveSnapshot, pendingSnapshot } from './fixtures.mjs'
 import {
@@ -12,6 +13,9 @@ const createAssignHold = () => {
 }
 
 export const startFixtureServer = async () => {
+  const biSnapshot = await biFixture()
+  const othersEmptySnapshot = await biFixture({ empty: true })
+  const othersManagedSnapshot = await biFixture({ resolved: true })
   let snapshot = liveSnapshot()
   let assignMode = 'complete'
   let held = null
@@ -62,7 +66,10 @@ export const startFixtureServer = async () => {
       assignMode = 'complete'
     },
     use(name) {
-      if (name === 'pending') snapshot = pendingSnapshot()
+      if (name === 'bi') snapshot = biSnapshot
+      else if (name === 'others-empty') snapshot = othersEmptySnapshot
+      else if (name === 'others-managed') snapshot = othersManagedSnapshot
+      else if (name === 'pending') snapshot = pendingSnapshot()
       else if (name === 'no-progress-comments') snapshot = noProgressCommentsSnapshot()
       else if (name === 'incomplete') snapshot = noProgressIncompleteSnapshot()
       else if (name === 'refresh-needed') snapshot = noProgressRefreshNeededSnapshot()

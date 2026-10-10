@@ -1,4 +1,5 @@
 import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { atomicJson } from '../biIntake/store.mjs'
 import { join } from 'node:path'
 
 const HOUR_RUN_ID = /^run-\d{4}-\d{2}-\d{2}T\d{2}(?:-\d{2})?$/
@@ -128,21 +129,21 @@ export function refreshResultPayload({
   }
 }
 
-export async function writeHourArtifacts({ hourDir, projection, ranking, rebuild }) {
+export async function writeHourArtifacts({ hourDir, projection, ranking, rebuild, io }) {
   await mkdir(hourDir, { recursive: true })
   const projectionPath = join(hourDir, 'projection.json')
-  await writeFile(projectionPath, `${JSON.stringify(projection)}\n`)
   await writeFile(join(hourDir, 'ranking-summary.json'), `${JSON.stringify(ranking, null, 2)}\n`)
   await writeFile(join(hourDir, 'rebuild-summary.json'), `${JSON.stringify(rebuild, null, 2)}\n`)
+  await atomicJson(projectionPath, projection, io)
   return projectionPath
 }
 
-export async function persistResolvedHour({ hoursRoot, runId, resolved, ranking, rebuild }) {
+export async function persistResolvedHour({ hoursRoot, runId, resolved, ranking, rebuild, io }) {
   if (resolved.reused) return resolved.projectionPath
   return writeHourArtifacts({
     hourDir: join(hoursRoot, runId),
     projection: resolved.projection,
     ranking,
-    rebuild,
+    rebuild, io,
   })
 }

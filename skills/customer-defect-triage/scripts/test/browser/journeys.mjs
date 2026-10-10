@@ -5,7 +5,7 @@ import { expect } from '@playwright/test'
 import { STAGE6_JOURNEYS } from '../../lib/stageTrust/registry.mjs'
 import { DIRECTORY, OPERATOR_VERSION, XUYIN } from './fixtures.mjs'
 
-export const CAPTURE_DIR = resolve('output/playwright/customer-defect-triage')
+export const CAPTURE_DIR = resolve(process.env.CDT_BROWSER_OUTPUT_DIR ?? 'output/playwright/customer-defect-triage')
 export const ACCESSIBILITY_PATH = resolve(CAPTURE_DIR, 'accessibility.json')
 export const COLUMNS = Object.freeze([
   'Issue / company', 'Key / project', 'Priority / status', 'Current assignee', 'Latest comment',
@@ -119,6 +119,10 @@ export const writeAccessibility = async () => {
   const ordered = STAGE6_JOURNEYS.map((journey) => scans.find((scan) => scan.journey === journey))
     .filter(Boolean)
   await mkdir(dirname(ACCESSIBILITY_PATH), { recursive: true })
+  await writeFile(resolve(CAPTURE_DIR, 'bi-accessibility.json'), `${JSON.stringify({
+    schemaVersion: 'customer-defect-triage/playwright-axe-scans/v1',
+    scans: scans.filter((scan) => scan.journey.startsWith('bi-') || scan.journey.startsWith('others-')),
+  }, null, 2)}\n`)
   await writeFile(ACCESSIBILITY_PATH, `${JSON.stringify({
     schemaVersion: 'customer-defect-triage/playwright-axe-scans/v1',
     scans: ordered,
