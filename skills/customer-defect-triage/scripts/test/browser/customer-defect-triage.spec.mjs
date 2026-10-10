@@ -1,3 +1,4 @@
+import { registerOthersJourneys } from './others-journey.mjs'
 import { test, expect } from '@playwright/test'
 import { PCHEN, XUYIN, YAOLLI } from './fixtures.mjs'
 import { startFixtureServer } from './fixture-server.mjs'
@@ -288,10 +289,12 @@ for (const [device, viewport] of [
     await expect(bi.getByRole('button', { name: /Assign/ })).toBeDisabled()
     await expect(bi.getByText(/No roster candidate is authorized/)).toBeVisible()
     await expect(bi.locator('a').first()).toHaveAttribute('href', /browse\/BI-1$/)
-    await expect(row(page, 'BI-2')).toHaveCount(0)
-    await expect(row(page, 'BI-3')).toHaveCount(0)
+    await expect(page.locator('.triage-board [data-issue="BI-2"]')).toHaveCount(0)
+    await expect(page.locator('.triage-board [data-issue="BI-3"]')).toHaveCount(0)
     await expect(page.locator('form.filters select[name="project"] option[value="BI"]')).toHaveCount(1)
     await assertNoClip(page)
     await finishJourney(page, `bi-normal-${device}`)
   })
 }
+
+registerOthersJourneys(test, () => harness)

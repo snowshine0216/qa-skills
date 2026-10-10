@@ -1,3 +1,4 @@
+import { assertScopeNotice } from './others-fixtures.mjs'
 import { readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { searchJqlPages } from '../../../../../lib/jira/client.mjs'
@@ -66,6 +67,8 @@ it('does not advance the legacy cursor when a presentation-only source is quaran
 it('preserves the joined snapshot when BI page two fails after returning a partial keyset', async () => {
   const h = await harness([bundle('BI-1'), bundle('BI-2', { components: [] })])
   const first = await refreshHour(h.options)
+  assertScopeNotice(h.posted, first.projection.rows.find((row) => row.issueKey === 'BI-2'), 'Needs scope review')
+  const scopeQueue = await readFile(first.notification.scope.path, 'utf8')
   const pointer = await readFile(join(h.outputDir, 'bi-intake/current.json'), 'utf8')
   const reads = { ...h.options.jiraReads, searchJqlPages: (config, body) => {
     if (!body.jql.includes('project = BI')) return h.options.jiraReads.searchJqlPages(config, body)
@@ -79,7 +82,8 @@ it('preserves the joined snapshot when BI page two fails after returning a parti
   expect(repeat.projection.rows).toEqual(first.projection.rows)
   expect(repeat.notification.skipped).toBe('incomplete_lanes')
   expect(await readFile(join(h.outputDir, 'bi-intake/current.json'), 'utf8')).toBe(pointer)
-  expect(h.posted).toHaveLength(1)
+  expect(h.posted).toHaveLength(2)
+  expect(await readFile(first.notification.scope.path, 'utf8')).toBe(scopeQueue)
 })
 
 it('does not commit a BI cursor when outside ownership source metadata requires quarantine', async () => {

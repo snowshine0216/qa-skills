@@ -14,6 +14,8 @@ const createAssignHold = () => {
 
 export const startFixtureServer = async () => {
   const biSnapshot = await biFixture()
+  const othersEmptySnapshot = await biFixture({ empty: true })
+  const othersManagedSnapshot = await biFixture({ resolved: true })
   let snapshot = liveSnapshot()
   let assignMode = 'complete'
   let held = null
@@ -65,6 +67,8 @@ export const startFixtureServer = async () => {
     },
     use(name) {
       if (name === 'bi') snapshot = biSnapshot
+      else if (name === 'others-empty') snapshot = othersEmptySnapshot
+      else if (name === 'others-managed') snapshot = othersManagedSnapshot
       else if (name === 'pending') snapshot = pendingSnapshot()
       else if (name === 'no-progress-comments') snapshot = noProgressCommentsSnapshot()
       else if (name === 'incomplete') snapshot = noProgressIncompleteSnapshot()

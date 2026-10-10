@@ -1,3 +1,4 @@
+import { assertScopeNotice } from './others-fixtures.mjs'
 import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 import { refreshHour } from '../../../deploy/refresh-hour.mjs'
@@ -11,12 +12,13 @@ it('scans all pages before scope or lifecycle filtering, deduplicates and restar
   const firstSearch = h.requests.find((body) => body.jql.includes('project = BI'))
   expect(firstSearch.jql).not.toMatch(/Release|Escalation|updated >=/)
   expect(first.bi.queryEvidence.openPages).toBe(2)
-  expect(h.posted).toHaveLength(2)
+  assertScopeNotice(h.posted, first.projection.rows.find((row) => row.issueKey === 'BI-11'), 'Needs scope review')
+  expect(h.posted).toHaveLength(3)
   const repeat = await refreshHour({ ...h.options, runId: 'run-2026-10-10T04', now: '2026-10-10T04:00:00.000Z' })
   expect(repeat.bi.queryEvidence.changedPages).toBe(2)
   expect(h.hydrated.filter((key) => key === 'BI-10')).toHaveLength(2)
   expect(repeat.projection.rows.map((row) => row.issueKey)).toEqual(['BI-10', 'BI-11', 'BI-12'])
-  expect(h.posted).toHaveLength(2)
+  expect(h.posted).toHaveLength(3)
   expect(await readFile(first.bi.snapshotPath, 'utf8')).toContain('BI-11')
 })
 
@@ -47,7 +49,8 @@ it('keeps in-scope inactive and escalation rules distinct from outside and confl
   expect(byKey['BI-5']).toBeUndefined()
   expect(buildTriageViewModel({ projection: result.projection }).rows.map((row) => row.issueKey).sort())
     .toEqual(['BI-2', 'BI-3'])
-  expect(h.posted).toHaveLength(1)
+  expect(h.posted).toHaveLength(2)
+  assertScopeNotice(h.posted, byKey['BI-4'], 'Needs scope review')
   expect(JSON.stringify(h.posted[0])).toContain('BI-3')
 })
 

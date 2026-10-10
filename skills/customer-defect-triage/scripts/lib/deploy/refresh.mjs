@@ -1,3 +1,4 @@
+import { notifyScopeHour } from '../scopeNotices/hour.mjs'
 import { join } from 'node:path'
 import { getJiraConfig } from '../../../../../lib/env.mjs'
 import { approveLiveEligibleRoster } from '../owner/liveRoster.mjs'
@@ -45,6 +46,9 @@ export async function runHourRefresh({ outputDir, now, runId, currentCommit,
       mentionApproval: mentionApproval ?? await loadMentionApproval(
         join(outputDir, 'runtime/approvals/teams-mention-directory.json')),
     })
+  const scopeNotification = resolved.reused ? { receipts: [], skipped: 'reused_projection' }
+    : await notifyScopeHour({ hoursRoot, previousProjection, nextProjection: projection, now, clients, env })
   return { result: legacy.result, state: legacy.state, projection, projectionPath,
-    notification, bi, reused: resolved.reused }
+    notification: { ...notification, receipts: [...notification.receipts, ...scopeNotification.receipts],
+      scope: scopeNotification }, bi, reused: resolved.reused }
 }

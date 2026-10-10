@@ -1,3 +1,4 @@
+import { buildOthersRows } from './others.mjs'
 import { isNoProgressRow } from '../lifecycle/noProgressComment.mjs'
 import { noProgressEvidenceFrom } from '../lifecycle/noProgressEvidence.mjs'
 import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
@@ -69,6 +70,7 @@ export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
     sourceProjects: sourceProjectsOf(projection?.sourceProjects),
     roster: Object.freeze((projection?.roster ?? []).map((item) => Object.freeze({ ...item }))),
     noProgressEvidence: noProgressEvidenceFrom(projection),
+    othersRows: buildOthersRows(projection, filters),
     rows: Object.freeze(visible),
     attentionRows: Object.freeze(qeLens ? [] : visible.filter((row) => row.needsAttention)),
     otherRows: Object.freeze(qeLens ? [] : visible.filter((row) => !row.needsAttention)),

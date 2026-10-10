@@ -1,3 +1,4 @@
+import { assertScopeNotice } from './others-fixtures.mjs'
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { refreshHour } from '../../../deploy/refresh-hour.mjs'
@@ -43,7 +44,7 @@ describe('connected hourly Jira refresh', () => {
     const view = buildTriageViewModel({ projection: persisted })
     expect(view.rows.map((row) => row.issueKey).sort()).toEqual(['BCFR-10', 'BI-1'])
     expect(view.rows.find((row) => row.issueKey === 'BI-1').projectKey).toBe('BI')
-    expect(h.posted).toHaveLength(2)
+    expect(h.posted).toHaveLength(4)
     const card = h.posted.find((payload) => JSON.stringify(payload).includes('BI-1'))
     expect(JSON.stringify(card)).toContain('in-scope')
     expect(JSON.stringify(card)).toContain('Defect')
@@ -51,7 +52,9 @@ describe('connected hourly Jira refresh', () => {
     const entities = card.attachments[0].content.msteams.entities
     expect(entities).toHaveLength(1)
     expect(JSON.stringify(entities)).toContain('yaolli@microstrategy.com')
-    expect(JSON.stringify(h.posted)).not.toContain('BI-2')
+    assertScopeNotice(h.posted, byKey['BI-2'], 'Out of scope')
+    assertScopeNotice(h.posted, byKey['BI-3'], 'Needs scope review')
+    expect(view.othersRows.map((row) => row.issueKey)).toEqual(['BI-2', 'BI-3'])
     const snapshot = await readJson(result.bi.snapshotPath)
     expect(snapshot.records.map((record) => record.issueKey)).toEqual(['BI-1', 'BI-2', 'BI-3'])
     expect(snapshot.records[0].scopeAssessment).toEqual(byKey['BI-1'].scopeAssessment)
