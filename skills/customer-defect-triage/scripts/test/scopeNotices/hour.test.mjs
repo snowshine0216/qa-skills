@@ -61,6 +61,38 @@ it('retries a durable failed notice after unchanged refresh and suppresses deliv
   expect(h.posted).toHaveLength(1)
 })
 
+it('ignores presentation-only summary whitespace but announces meaningful summary and type changes', async () => {
+  const source = bundle('BI-2', { components: [], summary: 'Customer enhancement request', issuetype: { name: 'Story' } })
+  const h = await harness([source])
+  const first = await refreshHour(h.options)
+  expect(first.notification.scope.receipts.map((receipt) => receipt.status)).toEqual(['success'])
+  expect(h.posted).toHaveLength(1)
+  expect(JSON.stringify(h.posted[0])).toContain('Story')
+
+  source.issue.fields.summary += ' '
+  source.issue.fields.updated = '2026-10-10T04:00:00.000Z'
+  const whitespaceOnly = await refreshHour({ ...h.options, now: source.issue.fields.updated, runId: 'run-2026-10-10T04' })
+  expect(whitespaceOnly.notification.scope.receipts).toEqual([])
+  expect(h.posted).toHaveLength(1)
+  const retained = JSON.parse(await readFile(whitespaceOnly.notification.scope.path, 'utf8'))
+  expect(retained.items).toHaveLength(1)
+  expect(retained.items[0]).toMatchObject({ status: 'delivered' })
+
+  source.issue.fields.summary = 'Customer enhancement request revised'
+  source.issue.fields.updated = '2026-10-10T05:00:00.000Z'
+  const meaningfulSummary = await refreshHour({ ...h.options, now: source.issue.fields.updated, runId: 'run-2026-10-10T05' })
+  expect(meaningfulSummary.notification.scope.receipts.map((receipt) => receipt.status)).toEqual(['success'])
+  expect(h.posted).toHaveLength(2)
+  expect(JSON.stringify(h.posted[1])).toContain('Customer enhancement request revised')
+
+  source.issue.fields.issuetype.name = 'Defect'
+  source.issue.fields.updated = '2026-10-10T06:00:00.000Z'
+  const materialType = await refreshHour({ ...h.options, now: source.issue.fields.updated, runId: 'run-2026-10-10T06' })
+  expect(materialType.notification.scope.receipts.map((receipt) => receipt.status)).toEqual(['success'])
+  expect(h.posted).toHaveLength(3)
+  expect(JSON.stringify(h.posted[2])).toContain('Defect')
+})
+
 it('replaces an undelivered obsolete verdict with the current material ownership change', async () => {
   const source = bundle('BI-2', { components: [] })
   const h = await harness([source])

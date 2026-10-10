@@ -1,13 +1,13 @@
 import { canonicalJson } from '../canonical-json.mjs'
 import { sha256 } from '../sha256.mjs'
-import { isOthersRow, othersRow } from '../biIntake/others.mjs'
+import { isOthersRow, othersRow, scopeText } from '../biIntake/others.mjs'
 
 const disposition = (row) => row ? {
   verdict: row.scopeAssessment?.verdict, reason: row.scopeAssessment?.reason,
   managedProject: row.scopeAssessment?.managedProject,
   policyVersion: row.scopeAssessment?.policyVersion,
   evidenceRefs: [...(row.scopeAssessment?.evidenceRefs ?? [])].toSorted(),
-  issueType: row.issueType, customerIssueKind: row.customerIssueKind, summary: row.summary,
+  issueType: row.issueType, customerIssueKind: row.customerIssueKind, summary: scopeText(row.summary),
 } : null
 
 export const scopeDeltas = (previous, next, now) => {
