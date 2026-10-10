@@ -18,6 +18,7 @@ export default defineConfig({
       // Playwright reject test.use() before either runner can collect a test.
       '**/*.browser.test.mjs',
       'skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs',
+      'skills/customer-defect-triage/scripts/test/browser/T4-stateful.spec.mjs',
       'skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs',
       'skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs',
       '**/scripts/test/browser/recovery/*.spec.mjs',

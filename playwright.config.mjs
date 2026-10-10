@@ -39,6 +39,7 @@ export default defineConfig({
       testDir: '.',
       testMatch: [
         'skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs',
+        'skills/customer-defect-triage/scripts/test/browser/T4-stateful.spec.mjs',
         'skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs',
         'skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs',
       ],
