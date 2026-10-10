@@ -1,3 +1,16 @@
+## [0.19.0.0] - 2026-10-10
+
+### Added
+
+- **BI customer Defects and enhancement Stories join operational triage.** Initial current-open discovery, incremental updates and tracked reconciliation retain actual project and issue type alongside the existing child projects.
+- **Others shows customer issues outside managed scope or awaiting ownership evidence.** Dashboard rows and outgoing verdict cards share the stored reason and exclude assignment controls and people mentions.
+- **Individual BI enhancement analysis preserves enhancement semantics.** Drafts and publication retain existing approval and reproduction gates.
+
+### Fixed
+
+- **Incomplete BI captures retain the last good snapshot and pending notices.** Required capture validation runs before membership filtering, while explicit empty customer values still remove membership normally.
+- **Publication recovery and notification retries preserve durable state.** Ownership evidence stays case-consistent, unchanged or cosmetic refreshes remain silent, and actual BI restrictions apply before QE proposals and assignment.
+
 ## [0.18.0.11] - 2026-10-09
 
 ### Docs
