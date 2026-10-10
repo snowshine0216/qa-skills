@@ -1,0 +1,10 @@
+{
+  "policyVersion": "customer-bi-live-v1",
+  "issueTypes": ["Defect"],
+  "managedProjects": ["BCFR", "BCED", "BCDA", "BCVE", "BCIN", "BCSA", "QAC"],
+  "ownershipFieldNames": ["Owning Team", "Team", "Owning Project", "Product Team"],
+  "managedComponentNames": {
+    "BCFR": "BCFR", "BCED": "BCED", "BCDA": "BCDA", "BCVE": "BCVE",
+    "BCIN": "BCIN", "BCSA": "BCSA", "QAC": "QAC"
+  }
+}

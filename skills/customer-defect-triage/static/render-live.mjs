@@ -1,3 +1,4 @@
+import { biScopeHtml } from './render-bi-scope.mjs'
 import { assignControls, comparisonCopy, formatWhen } from './state.mjs'
 import { assignDialogHtml, assignmentReasonHtml } from './render-assign-modal.mjs'
 import { renderFilters } from './render-filters.mjs'
@@ -92,6 +93,7 @@ export const renderRow = (row, roster, operator, draft, view) => {
     ${cell('scope', 'Key / project', `
       <p data-field="key-trail">${escape(keyTrail(row))}</p>
       <p>${escape(row.projectName ?? row.projectKey ?? '—')}</p>
+      ${biScopeHtml(row)}
       <p>${escape(row.affectedCustomers ?? '—')}</p>
     `)}
     ${cell('status', 'Priority / status', `

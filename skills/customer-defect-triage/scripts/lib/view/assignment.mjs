@@ -36,6 +36,7 @@ export const recentStateOf = (row) => overlayOf(row)?.visible ? overlayOf(row).p
 export const POLICY_EXCEPTION = 'qe_poc_not_applicable_policy_exception'
 
 export const assignmentPolicyOf = (row) => {
+  if (row?.assignmentPolicy?.allowed === false) return Object.freeze({ ...row.assignmentPolicy })
   if (row?.movedOutOfScope) {
     return Object.freeze({
       allowed: false,
