@@ -31,7 +31,7 @@ Conservative unknowns need source ownership metadata, not a guessed QE owner.
 Only confirmed managed, operationally eligible BI records enter normal triage and
 existing attention delivery. Out-of-scope and needs-scope-review records persist
 but are hidden from normal views, proposals and tagged attention cards; their
-Others presentation and untagged delivery belong to T3. Lifecycle-inactive
+Others presentation and untagged delivery share the stored assessment. Lifecycle-inactive
 managed records retain their in-scope assessment, independently of grouping.
 
 Candidate restrictions apply to actual Jira project BI before ranking. The
@@ -53,8 +53,28 @@ It publishes only after both lanes are complete and durable. On fetch/hydration
 or write failure, the last good rows remain available with degraded health and no
 new announcements. Projection publication is atomic. An unchanged refresh does
 not announce again. A missing initial prior projection is a silent baseline;
-an existing empty prior projection allows normal attention entries. Durable
-notification retry reconciliation is the subsequent T4 contract.
+an existing empty prior projection allows normal attention entries. Normal and scope cards have durable queues at
+`runtime/hours/attention-notices.json` and `runtime/hours/scope-notices.json`.
+Both queues are prepared before joined publication; only then can delivery start.
+Unchanged successful refreshes and same-hour resumes retry pending work and retain
+successful receipts. Obsolete pending notices are dropped when current scope or
+attention eligibility changes. A later meaningful transition has its own persistent
+occurrence sequence, even when Jira source revision is unchanged.
+
+A serialized publication journal at `runtime/hour-publication/` snapshots both
+lanes' mutable source data, the current BI pointer/keyset, the hourly legacy state,
+and both delivery queues. The atomic joined-projection rename is the commit point.
+A failed attempt restores these before publishing degraded last-good health; a
+process interruption is recovered before the next discovery starts. An incomplete
+legacy run retains a failed-state audit with no unsafe cursor and is rebuilt on
+retry. Legacy run cursors remain run-specific; they are not converted into a new
+cross-hour discovery policy. Health status stays available from `/health`, while
+the dashboard retains the last complete Jira freshness and rows.
+
+Human comment evidence and meaningful progress remain visible on BI issues.
+The current actual-project roster restriction also governs roster-derived
+processing membership: a comment alone does not synthesize BI authorization or
+an approved QE-processing attribution.
 
 Tests inject only boundary reads/transport/clock and use actual temporary storage.
 Rollback to the earlier driver leaves additive BI snapshots and historical

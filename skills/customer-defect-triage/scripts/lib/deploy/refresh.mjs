@@ -1,4 +1,4 @@
-import { notifyScopeHour } from '../scopeNotices/hour.mjs'
+import { atomicJson } from '../biIntake/store.mjs'
 import { join } from 'node:path'
 import { getJiraConfig } from '../../../../../lib/env.mjs'
 import { approveLiveEligibleRoster } from '../owner/liveRoster.mjs'
@@ -6,10 +6,14 @@ import { rankingSummary, rebuildSummary } from './hourSummaries.mjs'
 import { LIVE_SOURCE_PROJECTS } from '../source-scope.mjs'
 import { attachNoProgressEvidence } from '../lifecycle/noProgressEvidence.mjs'
 import { persistResolvedHour, resolveHourProjection } from './hourProjection.mjs'
-import { loadMentionApproval, notifyAttentionHour, readPreviousHourProjection } from '../notification/attention-hour.mjs'
+import { loadMentionApproval, prepareAttentionHour, deliverAttentionHour,
+  readPreviousHourProjection } from '../notification/attention-hour.mjs'
+import { prepareScopeHour, deliverScopeHour } from '../scopeNotices/hour.mjs'
 import { ingestBi } from '../biIntake/intake.mjs'
 import { buildProjection } from './buildHour.mjs'
 import { legacyHour } from './legacyHour.mjs'
+import { fallbackHour } from './fallbackHour.mjs'
+import { withHourPublication } from './publication.mjs'
 import liveRosterDoc from '../../../config/live-eligible-roster.json' with { type: 'json' }
 import mentionDoc from '../../../config/teams-mention-directory.json' with { type: 'json' }
 
@@ -22,9 +26,8 @@ async function joinedProjection({ legacy, bi, outputDir, runId, now }) {
   })
 }
 
-export async function runHourRefresh({ outputDir, now, runId, currentCommit,
-  jiraConfig = getJiraConfig(), jiraReads = {}, biIO, clients = {},
-  mentionDirectory = mentionDoc, mentionApproval, env = process.env } = {}) {
+async function prepareHour(options, publicationId) {
+  const { outputDir, runId, now, currentCommit, jiraConfig, jiraReads, biIO, hourIO } = options
   const hoursRoot = join(outputDir, 'runtime/hours')
   const previousProjection = await readPreviousHourProjection(hoursRoot)
   const legacy = await legacyHour({ outputDir, runId, now, currentCommit, jiraConfig, jiraReads })
@@ -33,22 +36,39 @@ export async function runHourRefresh({ outputDir, now, runId, currentCommit,
     rosterPolicy: approveLiveEligibleRoster(liveRosterDoc),
   }) : null
   const resolved = await resolveHourProjection({ hoursRoot, ...legacy,
-    buildProjection: () => joinedProjection({ legacy, bi, outputDir, runId, now }),
+    buildProjection: async () => ({ ...await joinedProjection({ legacy, bi, outputDir, runId, now }), publicationId }),
   })
-  const projectionPath = await persistResolvedHour({ hoursRoot, runId, resolved,
+  const noticeInput = { ...options, hoursRoot, previousProjection, nextProjection: resolved.projection }
+  const attention = await prepareAttentionHour(noticeInput)
+  const scope = await prepareScopeHour(noticeInput)
+  const projectionPath = await persistResolvedHour({ hoursRoot, runId, resolved, io: hourIO,
     ranking: rankingSummary(resolved.projection),
     rebuild: rebuildSummary({ runId, now, ingested: legacy.ingested, projection: resolved.projection }),
   })
-  const projection = resolved.projection
-  const notification = resolved.reused ? { receipts: [], skipped: 'reused_projection' }
-    : await notifyAttentionHour({ previousProjection, nextProjection: projection, now,
-      mentionDirectory, clients, env,
-      mentionApproval: mentionApproval ?? await loadMentionApproval(
-        join(outputDir, 'runtime/approvals/teams-mention-directory.json')),
-    })
-  const scopeNotification = resolved.reused ? { receipts: [], skipped: 'reused_projection' }
-    : await notifyScopeHour({ hoursRoot, previousProjection, nextProjection: projection, now, clients, env })
-  return { result: legacy.result, state: legacy.state, projection, projectionPath,
+  if (resolved.reused) await atomicJson(projectionPath,
+    { ...resolved.projection, publicationId }, hourIO)
+  return { legacy, bi, resolved, projectionPath, attention, scope }
+}
+
+async function finishHour(options, prepared) {
+  const { outputDir, mentionApproval } = options
+  const { legacy, bi, resolved, projectionPath, attention, scope } = prepared
+  const notification = await deliverAttentionHour({ ...options, prepared: attention,
+    nextProjection: resolved.projection,
+    mentionApproval: mentionApproval ?? await loadMentionApproval(
+      join(outputDir, 'runtime/approvals/teams-mention-directory.json')),
+  })
+  const scopeNotification = await deliverScopeHour({ ...options, prepared: scope })
+  return { result: legacy.result, state: legacy.state, projection: resolved.projection, projectionPath,
     notification: { ...notification, receipts: [...notification.receipts, ...scopeNotification.receipts],
       scope: scopeNotification }, bi, reused: resolved.reused }
+}
+
+export async function runHourRefresh({ jiraConfig = getJiraConfig(), jiraReads = {},
+  clients = {}, mentionDirectory = mentionDoc, env = process.env, ...input } = {}) {
+  const options = { ...input, jiraConfig, jiraReads, clients, mentionDirectory, env }
+  return withHourPublication(options, async (publicationId) => {
+    const prepared = await prepareHour(options, publicationId)
+    return finishHour(options, prepared)
+  }, (error) => fallbackHour({ ...options, error }))
 }
