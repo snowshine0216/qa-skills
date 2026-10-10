@@ -7,9 +7,9 @@ const latestWatermark = (revisions, now) => {
     Date.parse(revision) >= Date.parse(latest) ? revision : latest)
 }
 
-const sourceWriteOf = (rows, now) => rows.some((row) => row.path == null)
+const sourceWriteOf = (rows, now, cursorRows) => rows.some((row) => row.path == null)
   ? { durable: false }
-  : { durable: true, cursor: { watermark: latestWatermark(rows.map((row) => row.sourceRevision), now) } }
+  : { durable: true, cursor: { watermark: latestWatermark(cursorRows.map((row) => row.sourceRevision), now) } }
 
 const decisionRow = (row) => ({
   issueKey: row.issueKey,
@@ -20,7 +20,7 @@ const decisionRow = (row) => ({
 export function ingestResultOf(rows, at) {
   const operationalRows = operationalRowsOf(rows)
   return {
-    sourceWrite: sourceWriteOf(operationalRows, at),
+    sourceWrite: sourceWriteOf(rows, at, operationalRows),
     issues: rows,
     eligibleFingerprints: operationalRows.filter((row) => row.eligible).map((row) => row.fingerprint),
     decisions: operationalRows.filter((row) => !row.eligible).map(decisionRow),

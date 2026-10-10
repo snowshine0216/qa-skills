@@ -27,13 +27,16 @@ const assigneeOf = (row) => {
 
 export const buildTriageRow = (row, jiraBaseUrl) => Object.freeze({
   issueKey: row.issueKey,
+  issueType: row.issueType ?? null,
+  customerIssueKind: row.customerIssueKind ?? null,
+  scopeAssessment: row.scopeAssessment ?? null,
   originIssueKey: row.originIssueKey ?? row.issueKey,
   currentIssueKey: row.currentIssueKey ?? row.issueKey,
   movedOutOfScope: row.movedOutOfScope === true,
   jiraUrl: issueUrl(jiraBaseUrl, row.currentIssueKey ?? row.issueKey),
   company: row.company ?? null,
   projectName: row.projectName ?? named(row.project),
-  projectKey: named(row.project),
+  projectKey: row.project?.key === 'BI' ? 'BI' : named(row.project),
   summary: row.summary ?? null,
   affectedCustomers: affectedCustomersText(row.affectedCustomers),
   latestStatus: latestStatusText(row.latestStatus),

@@ -272,3 +272,26 @@ test('no-progress tab explains last-comment age and preserves the live view', as
   await expect(row(page, EMPTY_OLD_KEY)).toHaveCount(0)
   await expect(row(page, OLD_COMMENT_KEY)).toBeVisible()
 })
+
+
+for (const [device, viewport] of [
+  ['desktop', { width: 1440, height: 1000 }], ['mobile', { width: 390, height: 844 }],
+]) {
+  test(`bi-normal-${device}`, async ({ page }) => {
+    harness.use('bi')
+    await page.setViewportSize(viewport)
+    await openView(page, harness.url)
+    const bi = row(page, 'BI-1')
+    await expect(bi).toBeVisible()
+    await expect(bi.getByText('Defect', { exact: true })).toBeVisible()
+    await expect(bi.locator('[data-scope-verdict]')).toHaveText(/in-scope/)
+    await expect(bi.getByRole('button', { name: /Assign/ })).toBeDisabled()
+    await expect(bi.getByText(/No roster candidate is authorized/)).toBeVisible()
+    await expect(bi.locator('a').first()).toHaveAttribute('href', /browse\/BI-1$/)
+    await expect(row(page, 'BI-2')).toHaveCount(0)
+    await expect(row(page, 'BI-3')).toHaveCount(0)
+    await expect(page.locator('form.filters select[name="project"] option[value="BI"]')).toHaveCount(1)
+    await assertNoClip(page)
+    await finishJourney(page, `bi-normal-${device}`)
+  })
+}

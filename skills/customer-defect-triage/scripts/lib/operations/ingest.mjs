@@ -45,7 +45,7 @@ const membershipPolicyFrom = (sourceConfig) => ({
   ...liveOverlayMembershipFields(sourceConfig.projects),
 })
 
-const processedByOf = ({ record, rosterPolicy, now, derive, buildRows }) => {
+export const processedByOf = ({ record, rosterPolicy, now, derive, buildRows }) => {
   if (!rosterPolicy?.approved) return []
   const rows = (buildRows ?? buildCommentRows)({
     issueKey: record.issueKey,

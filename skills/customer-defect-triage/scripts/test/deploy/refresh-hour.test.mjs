@@ -10,7 +10,8 @@ import { attachLiveSourceProjects, notifyAttentionHour } from '../../../deploy/r
 import { LIVE_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
 
 const deployDir = join(dirname(fileURLToPath(import.meta.url)), '../../../deploy')
-const source = readFileSync(join(deployDir, 'refresh-hour.mjs'), 'utf8')
+const source = ['refresh-hour.mjs', '../scripts/lib/deploy/refresh.mjs', '../scripts/lib/deploy/buildHour.mjs', '../scripts/lib/deploy/legacyHour.mjs']
+  .map((path) => readFileSync(join(deployDir, path), 'utf8')).join('\n')
 
 describe('refresh-hour live seven ingest', () => {
   it('ingests LIVE_SOURCE_PROJECTS instead of the sealed five', () => {
@@ -35,7 +36,7 @@ describe('refresh-hour live seven ingest', () => {
 
   it('imports skill modules relative to this worktree', () => {
     expect(source).toMatch(/from ['"]\.\.\/scripts\//)
-    expect(source).toMatch(/from ['"]\.\.\/config\//)
+    expect(source).toMatch(/from ['"](?:\.\.\/)+config\//)
     expect(source).not.toContain(
       '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage',
     )
@@ -49,7 +50,7 @@ describe('refresh-hour live seven ingest', () => {
 
   it('carries summaryArchive from the latest hour instead of a pinned run', () => {
     expect(source).toContain('readLatestSummaryArchive')
-    expect(source).toContain("join(OUTPUT_DIR, 'runtime/hours')")
+    expect(source).toContain("join(outputDir, 'runtime/hours')")
     expect(source).not.toContain('run-2026-08-15T15')
     expect(source).not.toContain('PRIOR_PROJECTION')
   })
@@ -94,7 +95,7 @@ describe('refresh-hour live seven ingest', () => {
 
   it('opts hourly ingest into combined fetch without wrapping fetchStaleIssues', () => {
     expect(source).toContain('fetchLiveCandidateUnion')
-    expect(source).toContain('captureFetch(fetchLiveCandidateUnion, captured, ingestReceipt)')
+    expect(source).toContain('fetchLiveCandidateUnion(config, source, options, jiraReads), captured, receipt)')
     expect(source).not.toMatch(/fetchStaleIssues:\s*captureFetch/)
     expect(source).not.toContain('fetchStaleIssues')
   })
