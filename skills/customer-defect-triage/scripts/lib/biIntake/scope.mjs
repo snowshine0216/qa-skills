@@ -9,11 +9,12 @@ const bodyText = (body) => typeof body === 'string' ? body : adfToText(body)
 const projectId = (value) => value !== 'BI' && /^[A-Z][A-Z0-9]{1,}$/.test(value)
 
 function metadataSignals(issue, ownershipFields, policy) {
-  const owners = ownershipFields.flatMap(({ id }) => valuesOf(issue.fields[id])
-    .map((value) => ({ value, ref: `${issue.key}:fields.${id}` })))
+  const owners = ownershipFields.flatMap(({ id, name }) => valuesOf(issue.fields[id])
+    .map((value) => ({ value, kind: policy.ownershipProjectFieldNames.includes(name) ? 'project' : 'team',
+      ref: `${issue.key}:fields.${id}` })))
   const components = (issue.fields.components ?? []).flatMap((component) => {
     const mapped = policy.managedComponentNames[component.name]
-    return mapped ? [{ value: mapped, ref: `${issue.key}:fields.components` }] : []
+    return mapped ? [{ value: mapped, kind: 'component', ref: `${issue.key}:fields.components` }] : []
   })
   return [...owners, ...components]
 }
@@ -28,17 +29,19 @@ function complaintSignals(bundle, sourceConfig) {
       ref: `${key}:comment.${String(comment.id ?? '').replace(/[^a-zA-Z0-9-]/g, '')}` })),
   ]
   return sources.flatMap(({ text, ref }) => [...text.matchAll(/\b(?:Owning|Managed) project\s*:\s*([A-Z][A-Z0-9]{1,})\b/g)]
-    .map((match) => ({ value: match[1], ref })))
+    .map((match) => ({ value: match[1], kind: 'project', ref })))
 }
 
 export function assessBiScope({ bundle, ownershipFields, policy, sourceConfig }) {
   const issue = bundle.issue
   const signals = [...metadataSignals(issue, ownershipFields, policy), ...complaintSignals(bundle, sourceConfig)]
-  const managed = [...new Set(signals.map((signal) => signal.value)
+    .map((signal) => ({ ...signal, project: signal.kind === 'team'
+      ? policy.managedComponentNames[signal.value] ?? null : signal.value }))
+  const managed = [...new Set(signals.map((signal) => signal.project)
     .filter((value) => policy.managedProjects.includes(value)))]
-  const outside = signals.filter((signal) => projectId(signal.value)
-    && !policy.managedProjects.includes(signal.value))
-  const unresolved = signals.some((signal) => !projectId(signal.value))
+  const outside = signals.filter((signal) => signal.kind === 'project' && projectId(signal.project)
+    && !policy.managedProjects.includes(signal.project))
+  const unresolved = signals.some((signal) => !signal.project || !projectId(signal.project))
   const conflict = managed.length > 1 || (managed.length > 0 && outside.length > 0)
   const verdict = conflict || unresolved || signals.length === 0 ? 'needs-scope-review'
     : managed.length === 1 ? 'in-scope' : 'out-of-scope'
@@ -50,6 +53,7 @@ export function assessBiScope({ bundle, ownershipFields, policy, sourceConfig })
   return {
     verdict, managedProject: verdict === 'in-scope' ? managed[0] : null,
     reason: redactText(reason).text, evidenceRefs: [...new Set(signals.map((signal) => signal.ref))],
+    ownershipEvidence: signals.map(({ kind, value, ref }) => ({ kind, value: redactText(value).text, ref })),
     sourceRevision: issue.fields.updated, policyVersion: policy.policyVersion,
   }
 }

@@ -6,6 +6,11 @@ shows the Jira link, summary, original issue type, and evidence-based scope reas
 Project and search filters apply to this section. Ownership uncertainty is not a
 technical root-cause conclusion, and a Story remains an enhancement.
 
+Confirmed outside ownership requires explicit owning-project evidence. Team field
+provenance stays distinct: an unmapped named team remains Needs scope review even
+when uppercase spelling resembles a Jira project key. Both verdicts consume the
+same persisted evidence as the final Teams notice.
+
 Others does not contribute to active triage summaries, QE proposals, or assignment
 controls. The existing **Other tickets** grouping continues to hold in-scope
 non-attention rows. Scheduled or previously processed managed issues, and managed

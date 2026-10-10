@@ -46,7 +46,7 @@ it('keeps sanitized real enhancement examples unresolved without invented owners
   const h = await harness([
     story('BI-1420', { components: [], summary: 'Library folder-navigation enhancement' }),
     story('BI-1421', { components: [], summary: 'Grouped visualizations in Google Sheets add-in', description: 'Support reproduced the currently unavailable requested grouping behavior' }),
-    story('BI-12', { components: [], customfield_team: { value: 'EXTERNAL' } }),
+    story('BI-12', { components: [], customfield_project: { value: 'EXTERNAL' } }),
     story('BI-13', { [fields.affectedCustomers.fieldId]: '' }),
     story('BI-14', { components: [], customfield_team: { value: 'BCIN' }, summary: 'Google Sheets add-in enhancement' }),
     story('BI-15', { [fields.release.fieldId]: { name: 'Scheduled' } }),

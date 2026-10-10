@@ -7,7 +7,7 @@ import { bundle, fields, harness } from './fixtures.mjs'
 it('publishes captured BI ownership verdicts to Others and matching untagged final Teams cards', async () => {
   const h = await harness([
     bundle('BCFR-10'), bundle('BI-1'),
-    bundle('BI-2', { components: [], customfield_team: { value: 'EXTERNAL' },
+    bundle('BI-2', { components: [], customfield_project: { value: 'EXTERNAL' },
       summary: 'Outside <at>Person</at> request', [fields.release.fieldId]: { name: 'Scheduled' } }),
     bundle('BI-3', { components: [], summary: 'Unclear <at>Person</at> request' }),
     bundle('BI-4', { [fields.affectedCustomers.fieldId]: '' }),

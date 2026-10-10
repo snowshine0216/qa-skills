@@ -89,7 +89,7 @@ it('preserves the joined snapshot when BI page two fails after returning a parti
 it('does not commit a BI cursor when outside ownership source metadata requires quarantine', async () => {
   const h = await harness([
     bundle('BI-1'), bundle('BI-2', { components: [],
-      project: { key: 'BI', name: 'password=fixture-secret' }, customfield_team: { value: 'EXTERNAL' },
+      project: { key: 'BI', name: 'password=fixture-secret' }, customfield_project: { value: 'EXTERNAL' },
     }),
   ])
   const result = await refreshHour(h.options)

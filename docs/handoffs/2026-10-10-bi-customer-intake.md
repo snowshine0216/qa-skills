@@ -8,11 +8,24 @@ Approved parent [#915](https://github.com/xuyin_mstr/qa-skills/issues/915),
 T1 intake, T2 enhancement identity and T3 Others presentation/delivery were
 integrated before T4 at `de5d618976876dc5afe8bca3dfac831c5c04e676`.
 
-Integration remains coordinator-owned on `codex/bi915-integration`. T4 uses
+Integration remains coordinator-owned on `codex/bi915-integration`. T4 used
 `codex/bi915-t4` in `/Users/xuyin/Documents/Repository/qa-skills-worktrees/bi915-t4`,
 owner `bi915-t4-owner`, run `bi915-20261010`. Its exact final SHA, checks and routing
 observations are in the canonical run's `reports/T4-result.json`; the worker does
 not finish ownership or integrate its branch.
+
+Round-1 review repair R1 starts from integrated candidate
+`35153fd908268269f99d544c75b7539a9d29a1f7` on `codex/bi915-review-fix`, checkout
+`/Users/xuyin/Documents/Repository/qa-skills-worktrees/bi915-review-fix`, owner
+`bi915-r1-owner`, same run. Exact repair SHA and executed acceptance/checks are in
+the canonical run's `reports/R1-result.json`; coordinator owns finish/integration
+and independent re-reviews. R1 repairs STD-1/SPEC-1 publication acquisition,
+SPEC-2 ownership provenance, SPEC-3 incremental discovery, and STD-2 guide pointers.
+
+For BI customer admission, incremental discovery, ownership or publication retry,
+read [BI intake](../../skills/customer-defect-triage/references/bi-intake.md).
+For Others verdict rows, scope transitions or untagged notices, read
+[Others](../../skills/customer-defect-triage/references/others.md).
 
 ## Evidence and decisions
 
@@ -42,6 +55,14 @@ occurrences with persistent sequences. Null initial baselines remain silent;
 existing empty projections permit initial notices. Closed tracked and no-longer-
 customer records leave active triage/open Others without historical closed census.
 
+R1 retains the initial broad open census, then uses only incremental changes plus
+tracked hydration. Team/project/component provenance persists with scope evidence;
+unknown named teams remain unresolved at any casing. Confirmed outside fixtures
+use explicit Owning Project evidence. Publication prepares its unique owner marker
+before atomic acquisition; failed writes and interruption cannot create an
+ownerless held lock. Recovery unlinks only abandoned observed markers, preserving
+live exclusion and concurrent recovery. Empty older locks remain recoverable.
+
 Canonical evidence root:
 `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/bi-project-intake/runs/20261010-implement-spec`.
 
@@ -68,8 +89,9 @@ are implementation evidence, not a release or review-completion claim.
 
 ## Resume
 
-Coordinator verifies the exact T4 result/commit and protected-path proof, integrates
-through the existing owned-worktree helper, reruns integrated checks, and completes
+Coordinator verifies the exact R1 result/commit and protected-path proof, finishes
+and integrates its registered worker through the existing owned-worktree helper,
+reruns integrated checks, and completes
 independent Standards and Spec review plus final full-suite evidence. The parent
 retains any unrelated baseline failures under the accepted exception.
 

@@ -41,8 +41,8 @@ export async function customerJourney(type) {
   return { h, refresh }
 }
 
-export const managed = { components: [{ name: 'BCFR' }], customfield_team: undefined }
-export const outside = { components: [], customfield_team: { value: 'EXTERNAL' } }
-export const unclear = { components: [], customfield_team: undefined }
+export const managed = { components: [{ name: 'BCFR' }], customfield_team: undefined, customfield_project: undefined }
+export const outside = { components: [], customfield_project: { value: 'EXTERNAL' }, customfield_team: undefined }
+export const unclear = { components: [], customfield_team: undefined, customfield_project: undefined }
 export const closed = { status: { name: 'Closed', statusCategory: { key: 'done' } } }
 export const open = { status: { name: 'Open', statusCategory: { key: 'new' } } }

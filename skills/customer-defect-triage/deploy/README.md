@@ -4,6 +4,17 @@ Production artifacts stay under
 `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`.
 `QA_SKILLS_HOME` for both `run-once` and `serve` is that same primary checkout.
 
+## Live BI branches
+
+- **BI intake:** For customer Defects or enhancement Stories, initial discovery,
+  incremental refresh, ownership evidence, or retry/recovery, read
+  [Live BI customer issue intake](../references/bi-intake.md).
+- **Others:** For Out of scope or Needs scope review rows, grouping transitions,
+  or untagged Teams verdict notices, read [Others scope verdicts](../references/others.md).
+
+These guides describe the additive live lane; activation and delivery authority
+remain governed by the host operations below.
+
 ## Ports
 
 | Process | Bind | How it is started |

@@ -22,6 +22,12 @@ async function serve(journey) {
 
 async function verifyGrouping(page, journey, name) {
   await expect(others(page).getByText('Needs scope review', { exact: true })).toBeVisible()
+  await expect(issue(page).getByText('Named owning team needs a confirmed managed project mapping')).toBeVisible()
+  await journey.refresh({ components: [], customfield_team: { value: 'INTEGRATIONS' } })
+  await page.reload()
+  await expect(others(page).getByText('Needs scope review', { exact: true })).toBeVisible()
+  await expect(others(page).getByRole('button')).toHaveCount(0)
+  await finishJourney(page, `${name}-unknown-team`)
   await journey.refresh(managed, { deliveryFailure: true })
   await page.reload()
   await expect(normal(page)).toBeVisible()
@@ -43,8 +49,8 @@ async function verifyGrouping(page, journey, name) {
 }
 
 async function verifyFailureAndClosure(page, journey, name) {
-  const result = await refreshHour({ ...journey.h.options, runId: 'run-2026-10-10T08',
-    now: '2026-10-10T08:00:00.000Z', jiraReads: { ...journey.h.options.jiraReads,
+  const result = await refreshHour({ ...journey.h.options, runId: 'run-2026-10-10T09',
+    now: '2026-10-10T09:00:00.000Z', jiraReads: { ...journey.h.options.jiraReads,
       getIssue: async () => { throw new Error('fixture partial hydration') },
     } })
   expect(result.projection.health.status).toBe('degraded')
@@ -69,11 +75,11 @@ test.beforeAll(prepareCaptureDir)
 test.afterAll(writeAccessibility)
 for (const type of ['Defect', 'Story']) {
   for (const [device, viewport] of [['desktop', { width: 1440, height: 1000 }], ['mobile', { width: 390, height: 844 }]]) {
-    test(`bi-T4-${type}-${device}`, async ({ page }) => {
+    test(`bi-R1-${type}-${device}`, async ({ page }) => {
       test.setTimeout(120_000)
-      const name = `bi-T4-${type}-${device}`
+      const name = `bi-R1-${type}-${device}`
       const journey = await customerJourney(type)
-      await journey.refresh()
+      await journey.refresh({ customfield_team: { value: 'LIBRARY' } })
       const app = await serve(journey)
       try {
         await page.setViewportSize(viewport)

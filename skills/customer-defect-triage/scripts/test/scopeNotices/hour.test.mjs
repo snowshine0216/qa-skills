@@ -17,7 +17,7 @@ const hostile = (row) => ({ ...row, issueType: 'Story', customerIssueKind: 'enha
 })
 
 it('consumer preserves admitted Story identity and neutralizes source mentions for both stored verdicts', async () => {
-  const h = await harness([bundle('BI-2', { components: [], customfield_team: { value: 'EXTERNAL' } }),
+  const h = await harness([bundle('BI-2', { components: [], customfield_project: { value: 'EXTERNAL' } }),
     bundle('BI-3', { components: [] })], { baseline: false })
   const result = await refreshHour(h.options)
   const projection = { ...result.projection, rows: result.projection.rows.map(hostile) }
@@ -41,7 +41,7 @@ it('consumer preserves admitted Story identity and neutralizes source mentions f
 })
 
 it('retries a durable failed notice after unchanged refresh and suppresses delivered repeats', async () => {
-  const h = await harness([bundle('BI-2', { components: [], customfield_team: { value: 'EXTERNAL' } })])
+  const h = await harness([bundle('BI-2', { components: [], customfield_project: { value: 'EXTERNAL' } })])
   let fails = true
   const post = h.options.clients.postAdaptiveCard
   h.options.clients = { postAdaptiveCard: async (...args) => {
@@ -67,7 +67,7 @@ it('replaces an undelivered obsolete verdict with the current material ownership
   const post = h.options.clients.postAdaptiveCard
   h.options.clients = { postAdaptiveCard: async () => { throw new Error('503 unavailable') } }
   await refreshHour(h.options)
-  source.issue.fields.customfield_team = { value: 'EXTERNAL' }
+  source.issue.fields.customfield_project = { value: 'EXTERNAL' }
   source.issue.fields.updated = '2026-10-10T04:00:00.000Z'
   h.options.clients = { postAdaptiveCard: post }
   const next = await refreshHour({ ...h.options, now: '2026-10-10T04:00:00.000Z', runId: 'run-2026-10-10T04' })
@@ -95,7 +95,7 @@ it('announces each recurring material transition once but ignores source revisio
   const h = await harness([source])
   await refreshHour(h.options)
   for (const [hour, team] of [['04', 'EXTERNAL'], ['05', undefined], ['06', 'EXTERNAL']]) {
-    source.issue.fields.customfield_team = team ? { value: team } : undefined
+    source.issue.fields.customfield_project = team ? { value: team } : undefined
     source.issue.fields.updated = `2026-10-10T${hour}:00:00.000Z`
     await refreshHour({ ...h.options, runId: `run-2026-10-10T${hour}`, now: source.issue.fields.updated })
   }

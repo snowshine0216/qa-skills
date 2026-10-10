@@ -13,7 +13,7 @@ it('cannot publish a new projection without durable normal and scope delivery in
   const before = await readBiSnapshot(join(h.outputDir, 'bi-intake'))
   const queue = await readFile(first.notification.scope.path, 'utf8')
   normal.issue.fields.components = [{ name: 'BCFR' }]
-  outside.issue.fields.customfield_team = { value: 'EXTERNAL' }
+  outside.issue.fields.customfield_project = { value: 'EXTERNAL' }
   const options = { ...h.options, runId: 'run-2026-10-10T04', now: '2026-10-10T04:00:00.000Z' }
   let writes = 0
   const failed = await refreshHour({ ...options, noticeIO: { rename: async (from, to) => {
