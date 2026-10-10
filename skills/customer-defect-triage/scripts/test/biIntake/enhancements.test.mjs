@@ -7,6 +7,7 @@ import { story, enhancementHarness as harness } from './enhancement-fixtures.mjs
 import { buildTriageViewModel } from '../../lib/view/triage.mjs'
 import { decideIntakeMode } from '../../../../customer-defect-analysis/scripts/lib/intake/mode-routing.mjs'
 import { renderRow } from '../../../static/render-live.mjs'
+import { assertScopeNotice } from './others-fixtures.mjs'
 
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
 
@@ -67,7 +68,10 @@ it('keeps sanitized real enhancement examples unresolved without invented owners
   expect(h.requests.find((r) => !r.jql.includes('project = BI')).jql).toContain('issuetype = "Defect"')
   expect(snapshot.records.map((r) => r.issueKey)).toEqual(['BI-12', 'BI-14', 'BI-1420', 'BI-1421', 'BI-15'])
   expect(snapshot.cursor.watermark).toBe(h.options.now)
-  expect(JSON.stringify(h.posted)).not.toMatch(/BI-1420|BI-1421|BI-12|BI-13|BI-15|BCFR-16/)
+  expect(h.posted).toHaveLength(4)
+  for (const key of ['BI-1420', 'BI-1421']) assertScopeNotice(h.posted, rows[key], 'Needs scope review')
+  assertScopeNotice(h.posted, rows['BI-12'], 'Out of scope')
+  expect(JSON.stringify(h.posted)).not.toMatch(/BI-13|BI-15|BCFR-16/)
   const view = buildTriageViewModel({ projection })
   expect(view.rows.map((r) => r.issueKey)).toEqual(['BI-14'])
 })
@@ -92,12 +96,16 @@ it('retains the Story projection, full admitted keyset and cursor when hydration
   const pointer = await readFile(join(h.outputDir, 'bi-intake/current.json'), 'utf8')
   const records = await readJson(first.bi.snapshotPath)
   expect(records.trackedKeys).toEqual(['BI-30', 'BI-31'])
+  expect(h.posted).toHaveLength(2)
+  assertScopeNotice(h.posted, first.projection.rows.find((row) => row.issueKey === 'BI-31'), 'Needs scope review')
+  const firstPosted = JSON.stringify(h.posted)
   const repeat = await refreshHour({ ...h.options, runId: 'run-2026-10-10T04', now: '2026-10-10T04:00:00.000Z',
     jiraReads: { ...h.options.jiraReads, getIssue: async () => { throw new Error('fixture incomplete hydration') } } })
   expect(repeat.projection.rows).toEqual(first.projection.rows)
   expect(repeat.projection.health.status).toBe('degraded')
   expect(await readFile(join(h.outputDir, 'bi-intake/current.json'), 'utf8')).toBe(pointer)
-  expect(h.posted).toHaveLength(1)
+  expect(h.posted).toHaveLength(2)
+  expect(JSON.stringify(h.posted)).toBe(firstPosted)
 })
 it('reconciles a tracked closed Story without an additional notification', async () => {
   const b = story('BI-40')

@@ -29,7 +29,7 @@ export const registerOthersJourneys = (test, getHarness) => {
       await expect(section.getByRole('button')).toHaveCount(0)
       await expect(section.getByText('Defect', { exact: true })).toHaveCount(2)
       await expect(row(page, 'BI-1')).toBeVisible()
-      await expect(page.locator('[data-summary="All tickets"] .count')).toHaveText('1')
+      await expect(page.locator('[data-summary="All tickets"] .count')).toHaveText('2')
       await assertNewTabLink(page, 'BI-2')
       await verifyJiraNavigation(page, section)
       await page.getByLabel('Project', { exact: true }).selectOption('BCFR')
@@ -53,7 +53,7 @@ export const registerOthersJourneys = (test, getHarness) => {
       await page.reload()
       await expect(section.locator('[data-issue]')).toHaveCount(1)
       await expect(page.locator('.triage-board [data-issue="BI-3"]')).toBeVisible()
-      await expect(page.locator('[data-summary="All tickets"] .count')).toHaveText('2')
+      await expect(page.locator('[data-summary="All tickets"] .count')).toHaveText('3')
       await finishJourney(page, `others-refresh-${device}`)
     })
   }
