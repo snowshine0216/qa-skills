@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
+import { ORCHESTRATOR_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { decideIntakeMode } from '../../lib/intake/mode-routing.mjs'
 import { decideDiagnosis } from '../../lib/diagnosis/rca-gate.mjs'
 import { assertWorkflowArtifacts } from '../../lib/publish/workflow-preflight.mjs'
@@ -36,7 +37,8 @@ describe('BI individual enhancement analysis', () => {
     try {
       const script = new URL('../../run.sh', import.meta.url).pathname
       const run = () => spawnSync('bash', [script, 'init', 'BI-1421'], {
-        encoding: 'utf8', env: { ...process.env, CDA_OUTPUT_ROOT: root } })
+        encoding: 'utf8', timeout: ORCHESTRATOR_TIMEOUT_MS,
+        env: { ...process.env, CDA_OUTPUT_ROOT: root } })
       expect(run().status).toBe(0)
       const path = join(root, 'BI-1421/analysis/jira-comment.md')
       const draft = '# BI-1421 customer enhancement review'
@@ -44,7 +46,8 @@ describe('BI individual enhancement analysis', () => {
       expect(run().status).toBe(0)
       expect(readFileSync(path, 'utf8')).toBe(draft)
     } finally { rmSync(root, { recursive: true, force: true }) }
-  })
+  // Two whole run.sh children need 2 x 120s plus the policy's 5s setup headroom.
+  }, ORCHESTRATOR_TIMEOUT_MS * 2 + 5000)
   it('rejects causal claims for a captured enhancement even from an older ledger', () => {
     const root = workspace()
     try {

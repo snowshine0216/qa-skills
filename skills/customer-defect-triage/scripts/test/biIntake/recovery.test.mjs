@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { refreshHour } from '../../../deploy/refresh-hour.mjs'
 import { readBiSnapshot } from '../../lib/biIntake/store.mjs'
 import { readPreviousHourProjection } from '../../lib/deploy/hourProjection.mjs'
@@ -15,7 +16,9 @@ it('recovers durable source and queue state before discovery after a process exi
   const scopePath = first.notification.scope.path
   const queue = await readFile(scopePath, 'utf8')
   const script = fileURLToPath(new URL('./crash-fixture.mjs', import.meta.url))
-  const child = spawnSync(process.execPath, [script, h.outputDir], { encoding: 'utf8' })
+  const child = spawnSync(process.execPath, [script, h.outputDir], {
+    encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+  })
   expect(child.status, child.stderr).toBe(23)
   expect((await readPreviousHourProjection(join(h.outputDir, 'runtime/hours'))).rows).toEqual(first.projection.rows)
   expect(h.posted).toHaveLength(2)
