@@ -1,11 +1,20 @@
+import { issueIdentityOf, isEnhancement } from './issue-identity.mjs'
+
 const ARTIFACT_ONLY = 'artifact-only'
 const REPRODUCE_AND_DIAGNOSE = 'reproduce-and-diagnose'
 
-export function decideIntakeMode({ signals }) {
+export function decideIntakeMode({ signals, issue }) {
   const { invalidEvidence, invalidShapes, normalizedSignals } = normalizeSignals(signals)
   if (invalidShapes.length > 0) throw new Error(`intake evidence is invalid:\n- ${invalidShapes.join('\n- ')}`)
+  const issueIdentity = issueIdentityOf(issue)
+  if (isEnhancement(issueIdentity)) return {
+    mode: ARTIFACT_ONLY, issueIdentity, evidence: normalizedSignals,
+    rationale: 'Customer enhancement Story requires artifact review; technical defect RCA is not started.',
+    ambiguity: invalidEvidence,
+  }
   const skipsInHouse = hasEvidence(normalizedSignals.configuration) || hasEvidence(normalizedSignals.mobile)
   return {
+    ...(issueIdentity ? { issueIdentity } : {}),
     mode: skipsInHouse ? ARTIFACT_ONLY : REPRODUCE_AND_DIAGNOSE,
     evidence: normalizedSignals,
     rationale: rationaleFor(skipsInHouse),

@@ -1,3 +1,4 @@
+import { enhancementJourney } from './bi-enhancement-journey.mjs'
 import { test, expect } from '@playwright/test'
 import { PCHEN, XUYIN, YAOLLI } from './fixtures.mjs'
 import { startFixtureServer } from './fixture-server.mjs'
@@ -293,5 +294,11 @@ for (const [device, viewport] of [
     await expect(page.locator('form.filters select[name="project"] option[value="BI"]')).toHaveCount(1)
     await assertNoClip(page)
     await finishJourney(page, `bi-normal-${device}`)
+  })
+}
+
+for (const device of ['desktop', 'mobile']) {
+  test(`bi-enhancement-${device}`, async ({ page }) => {
+    await enhancementJourney({ page, harness, device })
   })
 }

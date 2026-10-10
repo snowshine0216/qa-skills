@@ -2,7 +2,7 @@
 **Related:** [../SKILL.md](../SKILL.md), [./inspect.md](./inspect.md), [./jira-comment.md](./jira-comment.md)
 
 Authoring-editor product defects stay `reproduce-and-diagnose` on the editor
-surface. `artifact-only` remains customer-configuration / native-mobile skip
+surface. `artifact-only` also covers [customer enhancement review](enhancements.md). For defects it remains customer-configuration / native-mobile skip
 only; do not route an editor product defect to artifact-only. Confirmed
 reproduction and diagnosis-only RCA require v2 `surface` and `objectKind` to
 match the locked primary. A consumption field-group Submit against an

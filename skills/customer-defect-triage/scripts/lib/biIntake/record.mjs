@@ -38,7 +38,7 @@ export function biRecord({ bundle, sourceConfig, rosterPolicy, ownershipFields, 
   const operational = hourRow(tagged, bundle, now)
   const row = {
     ...operational,
-    issueType: bundle.issue.fields.issuetype.name, customerIssueKind: 'defect', scopeAssessment,
+    issueType: bundle.issue.fields.issuetype.name, customerIssueKind: policy.issueKinds[bundle.issue.fields.issuetype.name], scopeAssessment,
     operationalMember: managed,
     liveViewMember: managed && (decision.eligible || membership.escalated),
     inTriage: managed && (decision.eligible || membership.escalated),
