@@ -19,4 +19,3 @@ export function readIntakeMode({ analysisDir, root, readJson, assertLocalEvidenc
   assertLocalEvidence({ root, locators: Object.values(decision.evidence ?? {}).flat(), label: 'intake evidence' })
   return decision.mode
 }
-

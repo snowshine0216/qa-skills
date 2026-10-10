@@ -109,4 +109,3 @@ it('reconciles a tracked closed Story without an additional notification', async
   expect(closed.projection.rows).toEqual([])
   expect(h.posted).toHaveLength(1)
 })
-
