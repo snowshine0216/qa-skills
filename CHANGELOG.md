@@ -1,3 +1,14 @@
+## [0.19.0.1] - 2026-10-10
+
+### Changed
+
+- **Others notices use the attention-card layout.** The heading is the Scope Verdict, Issue type replaces Category, and the Scope Verdict with its short reason replaces the AI proposal. There is no Assign action.
+- **A Defect Others notice mentions only the assignee's mapped CSS lead.** A Story stays untagged. Mention-shaped Jira text is not turned into a Teams mention.
+
+### Fixed
+
+- **A human comment blocks an Others notice, including BI-1346 and a later verdict, type, or summary change.** A Jira Integration comment does not. Delivered notices stay in the channel, reason-only changes stay silent, and a failed notice retries until a human comment drops it.
+
 ## [0.19.0.0] - 2026-10-10
 
 ### Added
