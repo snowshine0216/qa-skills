@@ -773,6 +773,22 @@ _Avoid_: phase (QPO dual vocabulary), halt stage, local_green / ci_green as pipe
 
 ### Customer defects
 
+**BI Customer Issue**:
+A customer-reported issue recorded in Jira project `BI`, which may describe a defect or an enhancement request. Its project alone does not establish ownership by an in-scope product team.
+_Avoid_: Customer Defect as a blanket synonym, every BI work item as a customer issue.
+
+**Customer Enhancement**:
+A customer request for new or changed product behavior. It is distinct from a defect in existing expected behavior, even when the request identifies a capability gap.
+_Avoid_: Proven regression, confirmed defect solely because support reproduced the current behavior.
+
+**Scope Verdict**:
+An assessment of whether a customer issue belongs to the managed product/team scope, supported by the available ownership evidence. Unclear ownership is distinct from confirmed exclusion.
+_Avoid_: Root cause, regression verdict, Jira project membership as proof of ownership.
+
+**Others**:
+The group of customer issues confirmed outside the managed product/team scope or whose scope remains unclear. An unclear issue is not a confirmed exclusion.
+_Avoid_: Internal BI backlog, confirmed out-of-scope as a synonym for all Others.
+
 **Customer Defect**:
 A Jira Defect in `BCFR`, `BCED`, `BCDA`, `BCVE`, or `BCIN` whose Affected Customers field is not empty. Open vs Done and Release are dimensions of a Customer Defect, not part of its identity.
 _Avoid_: Customer issue, customer ticket, Product defect (that is a qa-browser-test finding, not a Jira customer ticket), treating Done as “not a customer defect.”
@@ -790,7 +806,7 @@ The share of Customer Defects in a Defect Release bucket whose Regression field 
 _Avoid_: Done-only rate, Attention-set rate, treating rate as Fix lead time.
 
 **In Triage**:
-The operational membership Customer Defect Triage uses: an open Customer Defect that is Escalated, or Unscheduled with only support-account comments. A strict subset of Customer Defects. Trends does not use In Triage as its population.
+The operational membership Customer Defect Triage uses: an open, in-scope Customer Defect or BI Customer Issue that is Escalated, or Unscheduled with only support-account comments. Others is separate, and Trends does not use In Triage as its population.
 _Avoid_: In Triage as a synonym for all Customer Defects.
 
 **Defect Release**:
