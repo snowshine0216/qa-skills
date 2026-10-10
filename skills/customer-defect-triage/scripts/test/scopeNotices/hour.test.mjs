@@ -244,6 +244,33 @@ it('sends when the only comment is Jira Integration, mentions Qiong\'s CSS lead,
   expect(defect.attachments[0].content.actions).toBeUndefined()
 })
 
+it('mentions yaolli for a Mengyuan Guan defect and does not mention sxiong', async () => {
+  const h = await harness([
+    bundle('BI-1284', { components: [], assignee: { accountId: 'css-mengyuan', displayName: 'Mengyuan Guan' } }),
+  ])
+  const result = await refreshHour(h.options)
+  expect(result.notification.scope.receipts.map((receipt) => receipt.status)).toEqual(['success'])
+  expect(h.posted).toHaveLength(1)
+  const blob = JSON.stringify(h.posted[0])
+  expect(blob).toContain('yaolli@microstrategy.com')
+  expect(blob).not.toContain('sxiong@')
+})
+
+it('mentions only the CSS lead on a defect and never a proposed QE', async () => {
+  const h = await harness([
+    bundle('BI-1283', { components: [] }),
+    bundle('BCFR-10'),
+  ])
+  const result = await refreshHour(h.options)
+  expect(result.notification.scope.receipts.map((receipt) => receipt.status)).toEqual(['success'])
+  const defect = h.posted.find((payload) => JSON.stringify(payload).includes('BI-1283'))
+  const emails = (defect.attachments[0].content.msteams?.entities ?? []).map((entity) => entity.mentioned.id)
+  expect(emails).toEqual(['yaolli@microstrategy.com'])
+  const proposed = result.projection.rows.find((row) => row.issueKey === 'BCFR-10')?.proposedQePOC
+  expect(proposed?.displayName).toBe('lizhu')
+  expect(JSON.stringify(defect)).not.toContain('lizhu@')
+})
+
 it('withholds a later verdict, issue type, or summary change after a human comment', async () => {
   const source = bundle('BI-1346', { components: [], summary: 'Original summary' }, [humanComment])
   const h = await harness([source])
