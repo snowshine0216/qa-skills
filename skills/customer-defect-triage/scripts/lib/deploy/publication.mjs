@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { atomicJson } from '../biIntake/store.mjs'
 import { readPreviousHourProjection } from './hourProjection.mjs'
+import { acquireHourLock } from './publicationLock.mjs'
 
 const readJson = async (path) => {
   try { return JSON.parse(await readFile(path, 'utf8')) }
@@ -12,27 +13,6 @@ const readJson = async (path) => {
 const exists = async (path) => {
   try { await stat(path); return true }
   catch (error) { if (error.code === 'ENOENT') return false; throw error }
-}
-
-const alive = (pid) => {
-  try { process.kill(pid, 0); return true }
-  catch (error) { return error.code !== 'ESRCH' }
-}
-
-async function acquire(root) {
-  await mkdir(root, { recursive: true })
-  const lock = join(root, 'lock')
-  try { await mkdir(lock) }
-  catch (error) {
-    if (error.code !== 'EEXIST') throw error
-    const owner = await readJson(join(lock, 'owner.json'))
-    if (!owner || alive(owner.pid)) throw Object.assign(
-      new Error('Hour publication is held by a live owner'), { code: 'HOUR_PUBLICATION_BUSY' })
-    await rm(lock, { recursive: true })
-    await mkdir(lock)
-  }
-  await atomicJson(join(lock, 'owner.json'), { pid: process.pid })
-  return lock
 }
 
 const mutablePaths = (runId) => [
@@ -78,9 +58,9 @@ async function settle(outputDir, root, journal) {
 
 // The joined projection's atomic rename is the commit point. Interrupted attempts
 // restore prepared source cursors/records/queues before another discovery starts.
-export async function withHourPublication({ outputDir, runId }, publish, onFailure) {
+export async function withHourPublication({ outputDir, runId, publicationIO }, publish, onFailure) {
   const root = join(outputDir, 'runtime/hour-publication')
-  const lock = await acquire(root)
+  const release = await acquireHourLock(root, publicationIO)
   try {
     const pending = await readJson(join(root, 'pending.json'))
     if (pending) await settle(outputDir, root, pending)
@@ -95,6 +75,6 @@ export async function withHourPublication({ outputDir, runId }, publish, onFailu
     await settle(outputDir, root, journal)
     return result
   } finally {
-    await rm(lock, { recursive: true, force: true })
+    await release()
   }
 }

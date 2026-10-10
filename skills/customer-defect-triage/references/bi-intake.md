@@ -9,7 +9,10 @@ contract; this companion describes additive hourly discovery.
 The customer-bi-live-v1 BI policy admits open Defects and enhancement Stories with
 nonempty Affected Customers, mapping their kinds to defect and enhancement. The initial
 scan has no escalation or release restriction: it discovers customer issues
-before deciding ownership or lifecycle. Closed historical issues and internal
+before deciding ownership or lifecycle. After the first durable census, later
+refreshes search changes since the committed cursor and hydrate those keys plus
+the tracked keyset, retaining unchanged rows and reconciling closure or removed
+customer membership without another broad open census. Closed historical issues and internal
 work are excluded. Original Jira key, actual project, type and assignee are kept.
 Stories retain original type and explicit enhancement wording in the normal dashboard
 and eligible cards. Internal Stories without customer evidence remain excluded, and
@@ -20,9 +23,11 @@ retains all existing defect reproduction/proof and approve-to-post controls.
 
 One versioned Scope Assessment follows each admitted BI record into its durable
 snapshot, projection, dashboard and eligible attention card. Explicit managed
-project identifiers in Jira ownership metadata or mapped components establish
+project identifiers in Owning Project metadata or mapped components establish
 managed scope. Explicit owning-project identifiers outside the managed set establish outside
-ownership. Named teams without a confirmed mapping remain Needs scope review,
+ownership. Team fields retain team provenance; existing mapped managed identifiers
+are recognized, while named teams without a confirmed mapping remain Needs scope review
+regardless of capitalization (including Library/LIBRARY and Integrations/INTEGRATIONS),
 as do missing or conflicting evidence. Explicit owning-project declarations in
 complaints/status/comments are retained as signals; wording alone is not a guess.
 Text mentioning Google Sheets or the BI prefix alone does not decide ownership.
@@ -70,6 +75,13 @@ legacy run retains a failed-state audit with no unsafe cursor and is rebuilt on
 retry. Legacy run cursors remain run-specific; they are not converted into a new
 cross-hour discovery policy. Health status stays available from `/health`, while
 the dashboard retains the last complete Jira freshness and rows.
+
+Publication prepares a unique process-owner marker before atomically acquiring
+the lock directory. A failed owner write leaves no acquired lock; an interrupted
+preparation cannot block refresh. Empty older acquisition locks and abandoned
+owner markers recover before discovery. Live owners still exclude other refreshes;
+simultaneous recovery removes only observed abandoned markers, preserving a new
+owner's unique marker and nonempty directory.
 
 Human comment evidence and meaningful progress remain visible on BI issues.
 The current actual-project roster restriction also governs roster-derived

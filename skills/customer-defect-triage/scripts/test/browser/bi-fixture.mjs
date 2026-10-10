@@ -7,7 +7,7 @@ export async function biFixture({ empty = false, resolved = false } = {}) {
     bundle('BI-1'),
     bundle('BI-10', { issuetype: { name: 'Story' }, summary: 'Customer folder navigation enhancement' }),
     ...(empty ? [] : [
-      bundle('BI-2', { components: [], customfield_team: { value: 'EXTERNAL' } }),
+      bundle('BI-2', { components: [], customfield_project: { value: 'EXTERNAL' } }),
       bundle('BI-3', { components: resolved ? [{ name: 'BCFR' }] : [] }),
     ]),
   ])

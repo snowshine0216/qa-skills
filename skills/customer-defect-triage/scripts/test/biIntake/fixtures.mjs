@@ -10,6 +10,11 @@ import mentions from '../../../config/teams-mention-directory.json' with { type:
 export const NOW = '2026-10-10T03:00:00.000Z'
 export const REVISION = '2026-10-09T02:00:00.000Z'
 export const fields = defaults.requiredFields
+const catalog = async () => [
+  ...Object.values(fields).map((item) => ({ id: item.fieldId, name: item.catalogName })),
+  { id: 'customfield_team', name: 'Owning Team' },
+  { id: 'customfield_project', name: 'Owning Project' },
+]
 export const bundle = (key, overrides = {}, comments = []) => ({
   issue: { key, fields: {
     summary: 'Library folder navigation', description: 'password=private-value',
@@ -59,10 +64,7 @@ export async function harness(bundles = [], { baseline = true, fail, candidateOn
     outputDir, runId: 'run-2026-10-10T03', now: NOW, currentCommit: () => execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     jiraConfig: { baseUrl: 'https://strategyagile.atlassian.net' },
     jiraReads: {
-      getJiraFields: async () => [
-        ...Object.values(fields).map((item) => ({ id: item.fieldId, name: item.catalogName })),
-        { id: 'customfield_team', name: 'Owning Team' },
-      ],
+      getJiraFields: catalog,
       searchJqlPages: (config, body) => searchJqlPages(config, body, { request }),
       getIssue: async (_config, key) => readKey(key).issue,
       getAllIssueComments: async (_config, key) => bundles.find((b) => b.issue.key === key).comments,

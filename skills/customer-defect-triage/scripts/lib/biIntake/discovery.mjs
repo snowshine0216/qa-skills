@@ -11,7 +11,8 @@ export async function discoverBi({ jiraConfig, sourceConfig, policy, cursor, tra
   const deps = sourceReads(reads)
   const catalog = await deps.getJiraFields(jiraConfig)
   resolveRequiredFields(catalog, sourceConfig.requiredFields)
-  const open = await deps.searchJqlPages(jiraConfig, searchRequest(biOpenJql(policy, sourceConfig)))
+  const open = cursor?.watermark ? { issues: [], pageCount: 0 }
+    : await deps.searchJqlPages(jiraConfig, searchRequest(biOpenJql(policy, sourceConfig)))
   const changed = cursor?.watermark
     ? await deps.searchJqlPages(jiraConfig, searchRequest(
       `project = BI AND updated >= ${quoteJql(cursor.watermark.slice(0, 16).replace('T', ' '))} ORDER BY updated ASC, key ASC`,
