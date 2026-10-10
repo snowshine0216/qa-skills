@@ -1,4 +1,5 @@
 import { assignIssue, loadJournal, loadOperators, loadSummaries, loadSummary, loadTriage } from './api.js'
+import { renderOthers } from './others.mjs'
 import { renderJournal } from './render-journal.mjs'
 import { renderLive } from './render-live.mjs'
 import { renderShell } from './render-shell.mjs'
@@ -49,7 +50,7 @@ const paintMain = () => {
       operator: state.operator,
       operators: state.operators.operators,
       drafts: state.drafts,
-    })
+    }) + (state.query.view === 'live' ? renderOthers(state.triage) : '')
   }
 }
 
