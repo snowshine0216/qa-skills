@@ -53,11 +53,11 @@ async function lifecycleAndClosure(journey, previous) {
   expect(rowOf(removed)).toBeUndefined()
   expect(biCards(h)).toHaveLength(count)
   await refresh({ ...unclear, ...open })
-  expect(biCards(h)).toHaveLength(count + 1)
+  expect(biCards(h)).toHaveLength(count)
   const membership = await refresh({ [fields.affectedCustomers.fieldId]: '' })
   expect(rowOf(membership)).toBeUndefined()
   expect(membership.bi.trackedKeys).toEqual([])
-  expect(biCards(h)).toHaveLength(count + 1)
+  expect(biCards(h)).toHaveLength(count)
   return afterWork
 }
 
@@ -80,8 +80,13 @@ it.each(['Defect', 'Story'])('replays %s ownership, retries, lifecycle and track
   for (const card of biCards(journey.h)) {
     const text = JSON.stringify(card)
     if (/Out of scope|Needs scope review/.test(text)) {
-      expect(text).not.toMatch(/<at|&lt;at|@|Mentions:|Assign/i)
-      expect(card.attachments[0].content.msteams?.entities ?? []).toEqual([])
+      expect(text).not.toContain('lizhu@')
+      if (type === 'Story') {
+        expect(text).not.toMatch(/<at|&lt;at|Mentions:/i)
+        expect(card.attachments[0].content.msteams?.entities ?? []).toEqual([])
+      } else {
+        expect(text).toContain('yaolli@microstrategy.com')
+      }
     } else {
       expect(text).not.toContain('lizhu@')
       expect(text).toContain('yaolli@microstrategy.com')

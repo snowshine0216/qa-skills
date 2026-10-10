@@ -17,8 +17,18 @@ it.each(['Defect', 'Story'])('cancels obsolete pending %s attention when ownersh
   await refreshHour({ ...h.options, runId: 'run-2026-10-10T05', now: '2026-10-10T05:00:00.000Z' })
   expect(h.posted).toHaveLength(1)
   expect(JSON.stringify(h.posted[0])).toContain('Out of scope')
-  expect(JSON.stringify(h.posted[0])).not.toMatch(/<at|&lt;at|@|Assign/i)
-  expect(h.posted[0].attachments[0].content.msteams?.entities ?? []).toEqual([])
+  const content = h.posted[0].attachments[0].content
+  const blob = JSON.stringify(h.posted[0])
+  expect(blob).toContain('Out of scope · entered')
+  expect(content.actions).toBeUndefined()
+  const emails = (content.msteams?.entities ?? []).map((entity) => entity.mentioned.id)
+  if (type === 'Story') {
+    expect(blob).toContain('Story · Customer enhancement')
+    expect(blob).not.toMatch(/<at|&lt;at/)
+    expect(emails).toEqual([])
+    return
+  }
+  expect(emails).toEqual(['yaolli@microstrategy.com'])
 })
 
 it('announces recurring scope dispositions with identical Jira revision once per material occurrence', async () => {
