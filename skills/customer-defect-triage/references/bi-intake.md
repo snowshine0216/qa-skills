@@ -1,4 +1,4 @@
-# Live BI customer Defect intake
+# Live BI customer issue intake
 
 The hourly driver composes the existing live seven child projects (BCFR, BCED,
 BCDA, BCVE, BCIN, BCSA, QAC) with an independent BI customer lane. Historical
@@ -6,11 +6,17 @@ five-project source contracts, approvals and the separate Customer Defect Trends
 population remain frozen. The protected SKILL.md describes the earlier source
 contract; this companion describes additive hourly discovery.
 
-BI currently admits open Defects with nonempty Affected Customers. The initial
+The customer-bi-live-v1 BI policy admits open Defects and enhancement Stories with
+nonempty Affected Customers, mapping their kinds to defect and enhancement. The initial
 scan has no escalation or release restriction: it discovers customer issues
 before deciding ownership or lifecycle. Closed historical issues and internal
 work are excluded. Original Jira key, actual project, type and assignee are kept.
-Stories are the subsequent T2 slice.
+Stories retain original type and explicit enhancement wording in the normal dashboard
+and eligible cards. Internal Stories without customer evidence remain excluded, and
+child-project discovery remains Defect-only. BI-1420/BI-1421 are sanitized enhancement
+examples, not confirmed ownership evidence. Individual investigation uses
+[enhancement review](../../customer-defect-analysis/references/enhancements.md) and
+retains all existing defect reproduction/proof and approve-to-post controls.
 
 One versioned Scope Assessment follows each admitted BI record into its durable
 snapshot, projection, dashboard and eligible attention card. Explicit managed

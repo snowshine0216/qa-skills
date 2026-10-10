@@ -11,7 +11,7 @@ usage() {
   cat <<'USAGE'
 customer-defect-analysis
 
-Gated investigation of one customer Jira defect: repro, inspect, draft, then approve before publish.
+Gated review of one customer Jira issue: enhancement review or defect investigation, then approve before publish.
 
 Usage:
   bash skills/customer-defect-analysis/scripts/run.sh --help
@@ -23,6 +23,8 @@ Usage:
 init creates ticket/attachments, analysis/network, analysis/console, and a fact-free
 Jira-comment scaffold. Review every Jira attachment in the ledger, then record either
 artifact-only (configuration/mobile) or reproduce-and-diagnose in intake-decision.json.
+BI customer Stories retain Story/enhancement identity and supplied Scope Verdict;
+use artifact-only enhancement review without automatically starting defect RCA.
 The default in-house environment is tec-l-1183620. Query object inventory before create
 or import. After confirmed reproduction, capture network and console evidence, determine
 failureLayer, then use diagnosing-bugs in diagnosis-only mode. Record a recommended team.

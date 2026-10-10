@@ -37,7 +37,7 @@ it('keeps in-scope inactive and escalation rules distinct from outside and confl
     bundle('BI-2', { [fields.executiveEscalation.fieldId]: { value: 'Yes' } }),
     bundle('BI-3', { components: [{ name: 'BCIN' }], summary: 'Google Sheets connector fails' }),
     bundle('BI-4', { customfield_team: { value: 'Other Team' } }),
-    bundle('BI-5', { issuetype: { name: 'Story' } }),
+    bundle('BI-5', { issuetype: { name: 'Story' }, [fields.affectedCustomers.fieldId]: '' }),
   ])
   const result = await refreshHour(h.options)
   const byKey = Object.fromEntries(result.projection.rows.map((row) => [row.issueKey, row]))

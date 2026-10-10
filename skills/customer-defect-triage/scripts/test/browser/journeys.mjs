@@ -121,7 +121,7 @@ export const writeAccessibility = async () => {
   await mkdir(dirname(ACCESSIBILITY_PATH), { recursive: true })
   await writeFile(resolve(CAPTURE_DIR, 'bi-accessibility.json'), `${JSON.stringify({
     schemaVersion: 'customer-defect-triage/playwright-axe-scans/v1',
-    scans: scans.filter((scan) => scan.journey.startsWith('bi-normal-') || scan.journey.startsWith('others-')),
+    scans: scans.filter((scan) => scan.journey.startsWith('bi-') || scan.journey.startsWith('others-')),
   }, null, 2)}\n`)
   await writeFile(ACCESSIBILITY_PATH, `${JSON.stringify({
     schemaVersion: 'customer-defect-triage/playwright-axe-scans/v1',

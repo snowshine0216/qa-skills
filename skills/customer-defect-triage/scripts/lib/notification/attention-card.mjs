@@ -37,7 +37,7 @@ const factsOf = (view, row) => {
   .add('Category', joined([view.membershipLabel, view.category]))
   .add('AI proposal', proposalText(view.proposal, row))
   return (view.scopeAssessment
-    ? facts.add('Issue type', view.issueType)
+    ? facts.add('Issue type', joined([view.issueType, view.customerIssueKind === 'enhancement' ? 'Customer enhancement' : null]))
       .add('Scope Verdict', `${view.scopeAssessment.verdict}: ${view.scopeAssessment.reason}`)
     : facts).build()
 }
