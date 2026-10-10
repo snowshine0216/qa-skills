@@ -35,8 +35,10 @@ Conservative unknowns need source ownership metadata, not a guessed QE owner.
 
 Only confirmed managed, operationally eligible BI records enter normal triage and
 existing attention delivery. Out-of-scope and needs-scope-review records persist
-but are hidden from normal views, proposals and tagged attention cards; their
-Others presentation and untagged delivery share the stored assessment. Lifecycle-inactive
+but are hidden from normal views and proposals. Their Others presentation and
+Teams notice share the stored assessment. A Story notice has no mention. A Defect
+notice mentions only the assignee's CSS lead when the directory lists that lead.
+A human comment suppresses the notice. Lifecycle-inactive
 managed records retain their in-scope assessment, independently of grouping.
 
 Candidate restrictions apply to actual Jira project BI before ranking. The

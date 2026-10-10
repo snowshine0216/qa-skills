@@ -33,10 +33,13 @@ it('consumer preserves admitted Story identity and neutralizes source mentions f
   expect(sent.receipts.map((item) => item.status)).toEqual(['success', 'success'])
   expect(h.posted).toHaveLength(2)
   for (const payload of h.posted) {
-    expect(JSON.stringify(payload)).toContain('Story')
-    expect(JSON.stringify(payload)).not.toMatch(/<at|&lt;at|@|accountid|confidence|Assign/i)
+    const blob = JSON.stringify(payload)
+    expect(blob).toContain('Story · Customer enhancement')
+    expect(blob).toContain('Scope verdict')
+    expect(blob).not.toContain('AI proposal')
+    expect(blob).not.toMatch(/<at|&lt;at|@|accountid|confidence|Action\./i)
     expect(payload.attachments[0].content.msteams?.entities ?? []).toEqual([])
-    expect(payload.attachments[0].content.actions).toEqual([expect.objectContaining({ type: 'Action.OpenUrl' })])
+    expect(payload.attachments[0].content.actions).toBeUndefined()
   }
 })
 
@@ -135,4 +138,122 @@ it('announces each recurring material transition once but ignores source revisio
   source.issue.fields.updated = '2026-10-10T07:00:00.000Z'
   await refreshHour({ ...h.options, runId: 'run-2026-10-10T07', now: source.issue.fields.updated })
   expect(h.posted).toHaveLength(4)
+})
+
+const humanComment = {
+  id: 'c-human',
+  author: { accountId: 'human-1', displayName: 'Xiaoning Cui', accountType: 'atlassian' },
+  created: '2026-10-09T23:21:30.688-0400',
+  body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Already looked' }] }] },
+}
+
+it('does not send a defect or story that a human has already commented on', async () => {
+  const h = await harness([
+    bundle('BI-1346', { components: [] }, [humanComment]),
+    bundle('BI-993', { components: [], issuetype: { name: 'Story' } }, [humanComment]),
+    bundle('BI-1283', { components: [], assignee: { accountId: 'css-9', displayName: 'Mohamed Diakite Pineda' } }),
+  ])
+  const result = await refreshHour(h.options)
+  const keys = h.posted.map((payload) => JSON.stringify(payload))
+  expect(keys.some((blob) => blob.includes('BI-1346'))).toBe(false)
+  expect(keys.some((blob) => blob.includes('BI-993'))).toBe(false)
+  const sent = h.posted.find((payload) => JSON.stringify(payload).includes('BI-1283'))
+  expect(sent).toBeDefined()
+  expect(JSON.stringify(sent)).toContain('Defect')
+  expect(JSON.stringify(sent)).toContain('Needs scope review · entered')
+  expect(sent.attachments[0].content.msteams?.entities ?? []).toEqual([])
+  expect(result.notification.scope.receipts.map((receipt) => receipt.status)).toEqual(['success'])
+})
+
+it('mentions the CSS lead on a defect and keeps a story silent', async () => {
+  const h = await harness([
+    bundle('BI-1283', { components: [] }),
+    bundle('BI-993', { components: [], issuetype: { name: 'Story' } }),
+  ])
+  await refreshHour(h.options)
+  const defect = h.posted.find((payload) => JSON.stringify(payload).includes('BI-1283'))
+  const story = h.posted.find((payload) => JSON.stringify(payload).includes('BI-993'))
+  expect(JSON.stringify(defect.attachments[0].content.msteams.entities)).toContain('yaolli@microstrategy.com')
+  expect(JSON.stringify(defect)).not.toContain('lizhu@')
+  expect(JSON.stringify(story)).toContain('Story · Customer enhancement')
+  expect(story.attachments[0].content.msteams?.entities ?? []).toEqual([])
+})
+
+it('stays silent when only the scope reason changes', async () => {
+  const source = bundle('BI-2', { components: [] })
+  const h = await harness([source])
+  await refreshHour(h.options)
+  expect(h.posted).toHaveLength(1)
+  source.issue.fields.customfield_team = { value: 'LIBRARY' }
+  source.issue.fields.updated = '2026-10-10T04:00:00.000Z'
+  const next = await refreshHour({ ...h.options, now: source.issue.fields.updated, runId: 'run-2026-10-10T04' })
+  expect(next.projection.rows.find((row) => row.issueKey === 'BI-2').scopeAssessment).toMatchObject({
+    verdict: 'needs-scope-review',
+    reason: 'Named owning team needs a confirmed managed project mapping',
+  })
+  expect(next.notification.scope.receipts).toEqual([])
+  expect(h.posted).toHaveLength(1)
+})
+
+it('drops a failed notice once a human comments, instead of retrying it', async () => {
+  const source = bundle('BI-1346', { components: [] })
+  const h = await harness([source])
+  h.options.clients = { postAdaptiveCard: async () => { throw new Error('503 unavailable') } }
+  await refreshHour(h.options)
+  source.comments.push(humanComment)
+  source.issue.fields.updated = '2026-10-10T04:00:00.000Z'
+  const next = await refreshHour({ ...h.options, now: source.issue.fields.updated, runId: 'run-2026-10-10T04' })
+  expect(next.notification.scope.receipts).toEqual([])
+  expect(h.posted).toEqual([])
+  const later = await refreshHour({ ...h.options, now: '2026-10-10T05:00:00.000Z', runId: 'run-2026-10-10T05' })
+  expect(later.notification.scope.receipts).toEqual([])
+  expect(h.posted).toEqual([])
+})
+
+const jiraIntegrationComment = {
+  id: 'c-integration',
+  author: {
+    accountId: '712020:82dc7a64-83b7-48c8-9fe6-ce896a320b6c',
+    displayName: 'Jira Integration',
+    accountType: 'app',
+  },
+  created: '2026-10-09T23:21:30.688-0400',
+  body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Automated watch <at>CSS</at>' }] }] },
+}
+
+it('sends when the only comment is Jira Integration, mentions Qiong\'s CSS lead, and leaves a Story untagged', async () => {
+  const h = await harness([
+    bundle('BI-993', { components: [], issuetype: { name: 'Story' } }, [jiraIntegrationComment]),
+    bundle('BI-1283', { components: [], assignee: { accountId: 'css-9', displayName: 'Qiong' } }, [jiraIntegrationComment]),
+  ])
+  const result = await refreshHour(h.options)
+  expect(result.notification.scope.receipts.map((receipt) => receipt.status)).toEqual(['success', 'success'])
+  const story = h.posted.find((payload) => JSON.stringify(payload).includes('BI-993'))
+  const defect = h.posted.find((payload) => JSON.stringify(payload).includes('BI-1283'))
+  const storyBlob = JSON.stringify(story)
+  const defectBlob = JSON.stringify(defect)
+  expect(storyBlob).toContain('Story · Customer enhancement')
+  expect(storyBlob).not.toContain('Mentions:')
+  expect(story.attachments[0].content.msteams?.entities ?? []).toEqual([])
+  expect(defectBlob).toContain('Needs scope review · entered')
+  expect(defectBlob).toContain('Needs scope review: Missing confirmed managed product/team ownership evidence')
+  expect(defectBlob).toContain('10/09/2026 02:00:00')
+  expect(defectBlob).toContain('sxiong@microstrategy.com')
+  expect(defectBlob).not.toContain('yaolli@')
+  expect(defectBlob).not.toContain('<at>CSS</at>')
+  expect(defect.attachments[0].content.actions).toBeUndefined()
+})
+
+it('withholds a later verdict, issue type, or summary change after a human comment', async () => {
+  const source = bundle('BI-1346', { components: [], summary: 'Original summary' }, [humanComment])
+  const h = await harness([source])
+  await refreshHour(h.options)
+  expect(h.posted).toEqual([])
+  source.issue.fields.summary = 'Revised summary'
+  source.issue.fields.issuetype = { name: 'Story' }
+  source.issue.fields.customfield_project = { value: 'EXTERNAL' }
+  source.issue.fields.updated = '2026-10-10T04:00:00.000Z'
+  const next = await refreshHour({ ...h.options, now: source.issue.fields.updated, runId: 'run-2026-10-10T04' })
+  expect(next.notification.scope.receipts).toEqual([])
+  expect(h.posted).toEqual([])
 })

@@ -32,8 +32,13 @@ it.each(['Library', 'LIBRARY', 'Integrations', 'INTEGRATIONS', 'Other Team', 'EX
         const text = JSON.stringify(card)
         expect(text).toContain('Needs scope review')
         expect(text).not.toContain('Out of scope')
-        expect(text).not.toMatch(/<at|&lt;at|@|Mentions:|Assign/i)
-        expect(card.attachments[0].content.msteams?.entities ?? []).toEqual([])
+        expect(text).not.toMatch(/<at>QE<\/at>|@CSS|lizhu@/i)
+        if (text.includes('Story · Customer enhancement')) {
+          expect(text).not.toMatch(/<at|&lt;at|Mentions:/i)
+          expect(card.attachments[0].content.msteams?.entities ?? []).toEqual([])
+        } else {
+          expect(text).toContain('<at>yaolli@microstrategy.com</at>')
+        }
       }
     } finally { await rm(h.outputDir, { recursive: true, force: true }) }
   })

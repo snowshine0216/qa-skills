@@ -789,6 +789,10 @@ _Avoid_: Root cause, regression verdict, Jira project membership as proof of own
 The group of customer issues confirmed outside the managed product/team scope or whose scope remains unclear. An unclear issue is not a confirmed exclusion.
 _Avoid_: Internal BI backlog, confirmed out-of-scope as a synonym for all Others.
 
+**Others notice**:
+A Teams card for one Others issue. Its heading is that issue's Scope Verdict: Out of scope, or Needs scope review.
+_Avoid_: Out-of-scope notification as the name for every Others card, In Triage attention card.
+
 **Customer Defect**:
 A Jira Defect in `BCFR`, `BCED`, `BCDA`, `BCVE`, or `BCIN` whose Affected Customers field is not empty. Open vs Done and Release are dimensions of a Customer Defect, not part of its identity.
 _Avoid_: Customer issue, customer ticket, Product defect (that is a qa-browser-test finding, not a Jira customer ticket), treating Done as “not a customer defect.”
