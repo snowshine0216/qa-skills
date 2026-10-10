@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { refreshHour } from '../../../deploy/refresh-hour.mjs'
 import { bundle, harness } from './fixtures.mjs'
 
@@ -23,7 +24,9 @@ it.each(['before-owner', 'owner-write'])('recovers a hard acquisition interrupti
   const h = await harness([bundle('BI-1')])
   try {
     const script = fileURLToPath(new URL('./acquisition-crash-fixture.mjs', import.meta.url))
-    const child = spawnSync(process.execPath, [script, h.outputDir, stage], { encoding: 'utf8' })
+    const child = spawnSync(process.execPath, [script, h.outputDir, stage], {
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+    })
     expect(child.status, child.stderr).toBe(24)
     const recovered = await refreshHour(h.options)
     expect(recovered.bi.trackedKeys).toEqual(['BI-1'])
@@ -50,7 +53,7 @@ it.each(['ownerless', 'dead-legacy'])('excludes simultaneous %s recovery without
   const lock = join(h.outputDir, 'runtime/hour-publication/lock')
   await mkdir(lock, { recursive: true })
   if (stage === 'dead-legacy') {
-    const child = spawnSync(process.execPath, ['-e', 'process.exit(0)'])
+    const child = spawnSync(process.execPath, ['-e', 'process.exit(0)'], { timeout: NODE_TIMEOUT_MS })
     await writeFile(join(lock, 'owner.json'), JSON.stringify({ pid: child.pid }))
   }
   let enter, release
