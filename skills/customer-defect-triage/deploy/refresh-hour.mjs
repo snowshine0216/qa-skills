@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { hourlyRunId } from '../scripts/lib/operations/schedule.mjs'
-import { fallbackHour } from '../scripts/lib/deploy/fallbackHour.mjs'
 import { runHourRefresh } from '../scripts/lib/deploy/refresh.mjs'
 export { attachLiveSourceProjects } from '../scripts/lib/deploy/buildHour.mjs'
 export { notifyAttentionHour, readPreviousHourProjection } from '../scripts/lib/notification/attention-hour.mjs'
@@ -40,11 +39,7 @@ export async function refreshHour(options = {}) {
   const now = options.now ?? new Date().toISOString()
   const runId = options.runId ?? await unusedRunId(now, outputDir)
   if (!/^run-\d{4}-\d{2}-\d{2}T\d{2}(?:-\d{2})?$/.test(runId)) throw new Error('Invalid hourly run ID')
-  try {
-    return await runHourRefresh({ currentCommit, ...options, outputDir, now, runId })
-  } catch (error) {
-    return fallbackHour({ outputDir, runId, now, error })
-  }
+  return runHourRefresh({ currentCommit, ...options, outputDir, now, runId })
 }
 
 const main = async () => {

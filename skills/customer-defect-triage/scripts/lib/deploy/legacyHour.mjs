@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { bindCompletenessRuntime } from '../completeness/from-state.mjs'
 import { fetchLiveCandidateUnion } from '../source/noProgressCandidates.mjs'
@@ -37,6 +37,11 @@ export async function legacyHour({ outputDir, runId, now, currentCommit, jiraCon
       return result
     }, now: () => now, currentCommit,
   })
+  const priorPath = join(outputDir, 'runs', runId)
+  try {
+    const prior = JSON.parse(await readFile(join(priorPath, 'state.json'), 'utf8'))
+    if (prior.hourPublicationFailed) await rm(priorPath, { recursive: true })
+  } catch (error) { if (error.code !== 'ENOENT') throw error }
   const result = await runOnce(legacyInput({ outputDir, runId, now, currentCommit }), runtime)
   const state = JSON.parse(await readFile(join(outputDir, 'runs', runId, 'state.json'), 'utf8'))
   if ((state.ingestedIssues ?? []).some((row) => row.path == null)) {
