@@ -1,8 +1,10 @@
-import { readFile, rm } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { searchJqlPages } from '../../../../../lib/jira/client.mjs'
 import { refreshHour } from '../../../deploy/refresh-hour.mjs'
+import { canonicalJson } from '../../lib/canonical-json.mjs'
+import { sha256 } from '../../lib/sha256.mjs'
 import { bundle, harness, fields } from './fixtures.mjs'
 
 it('uses one initial census then paged incremental discovery plus tracked closure and membership reconciliation', async () => {
@@ -11,6 +13,8 @@ it('uses one initial census then paged incremental discovery plus tracked closur
   try {
     const first = await refreshHour(h.options)
     expect(first.bi.queryEvidence.openPages).toBe(2)
+    expect(JSON.parse(await readFile(first.bi.snapshotPath, 'utf8')).cursor.bound)
+      .toBe('jira-account-zone')
     const initialQueries = h.requests.filter((body) => body.jql.includes('project = BI'))
     expect(initialQueries.every((body) => body.jql.includes('statusCategory != Done'))).toBe(true)
     sources[1].issue.fields.status = { name: 'Closed', statusCategory: { key: 'done' } }
@@ -46,5 +50,52 @@ it('uses one initial census then paged incremental discovery plus tracked closur
     })
     expect(JSON.parse(await readFile(join(h.outputDir, 'bi-intake/current.json'), 'utf8')).runId).toBe(next.bi.runId)
     expect(h.posted).toHaveLength(5)
+  } finally { await rm(h.outputDir, { recursive: true, force: true }) }
+})
+
+const pagedBiSearch = (fallback, keys) => (config, body) => {
+  if (!body.jql.includes('project = BI') || !body.jql.includes('updated >=')) return fallback(config, body)
+  return searchJqlPages(config, body, { request: async (_config, _method, _path, request) =>
+    request.nextPageToken ? { issues: keys.map((key) => ({ key })) }
+      : { issues: [{ key: keys[0] }], nextPageToken: 'next' } })
+}
+
+it('admits an account-zone update that a UTC minute watermark would miss', async () => {
+  const sources = [bundle('BI-1')]
+  const h = await harness(sources)
+  const jiraConfig = { ...h.options.jiraConfig, timeZone: 'America/New_York' }
+  try {
+    await refreshHour({ ...h.options, jiraConfig, now: '2026-10-12T04:00:05.987Z', runId: 'run-2026-10-12T04' })
+    sources.push(bundle('BI-1425', { updated: '2026-10-12T00:03:07.050-0400' }))
+    const queries = []
+    const searchJqlPages = (config, body) => {
+      queries.push(body)
+      return pagedBiSearch(h.options.jiraReads.searchJqlPages, ['BI-1425'])(config, body)
+    }
+    const next = await refreshHour({ ...h.options, jiraConfig, jiraReads: { ...h.options.jiraReads, searchJqlPages },
+      runId: 'run-2026-10-12T05', now: '2026-10-12T05:00:00.000Z' })
+    const biQueries = queries.filter((body) => body.jql.includes('project = BI'))
+    expect(biQueries).toHaveLength(1)
+    expect(biQueries[0].jql).toContain('updated >= "2026-10-12 00:00"')
+    expect(next.bi.queryEvidence.openPages).toBe(0)
+    expect(next.bi.trackedKeys).toContain('BI-1425')
+  } finally { await rm(h.outputDir, { recursive: true, force: true }) }
+})
+
+it('reopens the BI census when a stored watermark has no account-zone bound', async () => {
+  const h = await harness([bundle('BI-1')])
+  try {
+    const first = await refreshHour(h.options)
+    const snapshot = JSON.parse(await readFile(first.bi.snapshotPath, 'utf8'))
+    const unbound = { ...snapshot, cursor: { watermark: snapshot.cursor.watermark } }
+    await writeFile(first.bi.snapshotPath, `${JSON.stringify(unbound)}\n`)
+    await writeFile(join(h.outputDir, 'bi-intake/current.json'), `${JSON.stringify({
+      runId: unbound.runId, sha256: sha256(canonicalJson(unbound)),
+    })}\n`)
+    const next = await refreshHour({ ...h.options, runId: 'run-2026-10-10T04', now: '2026-10-10T04:00:00.000Z' })
+    expect(next.bi.queryEvidence.openPages).toBeGreaterThanOrEqual(1)
+    const marked = await refreshHour({ ...h.options, runId: 'run-2026-10-10T05', now: '2026-10-10T05:00:00.000Z' })
+    expect(marked.bi.queryEvidence.openPages).toBe(0)
+    expect(marked.bi.queryEvidence.changedPages).toBeGreaterThanOrEqual(1)
   } finally { await rm(h.outputDir, { recursive: true, force: true }) }
 })

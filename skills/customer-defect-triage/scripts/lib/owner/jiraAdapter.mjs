@@ -18,6 +18,7 @@ const refuseWrite = (method, path) => {
 }
 
 const boundReads = (request) => ({
+  request,
   getJiraFields: (config) => getJiraFields(config, { request }),
   searchJqlPages: (config, body) => searchJqlPages(config, body, { request }),
   getIssue: (config, issueKey) => request(config, 'GET', `/rest/api/3/issue/${issueKey}`),
@@ -37,7 +38,7 @@ export const createReadOnlyJiraAdapter = (deps = {}) => {
       const reads = boundReads(request)
       return options?.issueKeys
         ? hydrateIssuesByKeys(jiraConfig, options.issueKeys, reads)
-        : fetchCompleteIssues(jiraConfig, sourceConfig, options, reads)
+        : fetchCompleteIssues(jiraConfig, sourceConfig, options, { ...reads, request })
     },
     addComment: async () => {
       throw new Error(WRITE_ERROR)

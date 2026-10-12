@@ -1,3 +1,4 @@
+import { resolveJiraAccountZone } from '../jiraSource/accountZone.mjs'
 import { declareAsOf } from '../jiraSource/asOf.mjs'
 import { hydrateKeys } from '../jiraSource/hydrate.mjs'
 import {
@@ -78,12 +79,13 @@ function queryEvidenceOf({
 
 export async function fetchLiveCandidateUnion(jiraConfig, sourceConfig, options, overrides = {}) {
   const asOf = declareAsOf({ asOf: options.asOf, now: overrides.now })
+  const zoned = await resolveJiraAccountZone({ jiraConfig, request: overrides.request })
   const deps = sourceReads(overrides)
   const jiraFields = await deps.getJiraFields(jiraConfig)
   const fieldIds = resolveRequiredFields(jiraFields, sourceConfig.requiredFields)
   const open = await searchScope(jiraConfig, buildOpenScopeJql(sourceConfig), deps)
   const changed = await searchScope(
-    jiraConfig, buildChangedScopeJql(sourceConfig, options.since), deps,
+    jiraConfig, buildChangedScopeJql(sourceConfig, options.since, zoned.timeZone), deps,
   )
   const extra = options.extraJql
     ? await searchScope(jiraConfig, options.extraJql, deps)

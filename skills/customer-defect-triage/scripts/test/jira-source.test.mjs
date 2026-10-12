@@ -5,6 +5,7 @@ import {
   buildStaleScopeJql,
   fetchCompleteIssues,
   fetchStaleIssues,
+  formatJiraMinute,
   JIRA_HYDRATE_CONCURRENCY,
   resolveRequiredFields,
 } from '../lib/jira-source.mjs'
@@ -35,6 +36,21 @@ const SOURCE = {
   },
   unscheduledRelease: 'Unscheduled',
 }
+
+describe('formatJiraMinute', () => {
+  it('floors a UTC instant to the Jira account minute', () => {
+    expect(formatJiraMinute('2026-10-12T04:00:05.987Z', 'America/New_York')).toBe('2026-10-12 00:00')
+    expect(formatJiraMinute('2026-10-12T04:00:05.987Z', 'UTC')).toBe('2026-10-12 04:00')
+    expect(formatJiraMinute('2026-01-15T05:00:05.000Z', 'America/New_York')).toBe('2026-01-15 00:00')
+  })
+
+  it('rejects a missing, blank, invalid timezone or an invalid timestamp', () => {
+    expect(() => formatJiraMinute('2026-10-12T04:00:05.987Z')).toThrow()
+    expect(() => formatJiraMinute('2026-10-12T04:00:05.987Z', '')).toThrow()
+    expect(() => formatJiraMinute('2026-10-12T04:00:05.987Z', 'Not/AZone')).toThrow()
+    expect(() => formatJiraMinute('not-a-timestamp', 'UTC')).toThrow()
+  })
+})
 
 describe('resolveRequiredFields', () => {
   const jiraFields = [
@@ -98,8 +114,14 @@ describe('source JQL', () => {
     )
   })
 
+  it('formats the changed-scope watermark in the Jira account zone', () => {
+    const result = buildChangedScopeJql(SOURCE, '2026-10-12T04:00:05.987Z', 'America/New_York')
+
+    expect(result).toContain('updated >= "2026-10-12 00:00"')
+  })
+
   it('includes Done and all release values in the deterministic changed scope', () => {
-    const result = buildChangedScopeJql(SOURCE, '2026-08-03T00:00:59.000Z')
+    const result = buildChangedScopeJql(SOURCE, '2026-08-03T00:00:59.000Z', 'UTC')
 
     expect(result).toBe(
       'issuetype = "Defect" ' +
@@ -130,7 +152,7 @@ describe('source JQL', () => {
 
   it.each([
     ['open', (config) => buildOpenScopeJql(config)],
-    ['changed', (config) => buildChangedScopeJql(config, '2026-08-03T00:00:59.000Z')],
+    ['changed', (config) => buildChangedScopeJql(config, '2026-08-03T00:00:59.000Z', 'UTC')],
     ['stale', (config) => buildStaleScopeJql(config, { days: 14 })],
   ])('includes BCSA and QAC once in the live-seven %s scope', (_label, buildJql) => {
     const live = { ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }
@@ -158,12 +180,36 @@ describe('source JQL', () => {
     )
     expect(five).not.toContain('QAC')
     expect(five).not.toContain('Urgent Research')
-    expect(buildChangedScopeJql({ ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }, '2026-08-03T00:00:59.000Z'))
+    expect(buildChangedScopeJql({ ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }, '2026-08-03T00:00:59.000Z', 'UTC'))
       .not.toContain('Urgent Research')
   })
 })
 
 describe('fetchCompleteIssues', () => {
+  it('resolves a missing account zone from myself before the changed-scope query', async () => {
+    const request = vi.fn(async () => ({ timeZone: 'America/New_York' }))
+    const search = vi.fn()
+      .mockResolvedValueOnce({ issues: [], pageCount: 1 })
+      .mockResolvedValueOnce({ issues: [], pageCount: 1 })
+    await fetchCompleteIssues({ baseUrl: 'https://jira.example' }, SOURCE, {
+      since: '2026-10-12T04:00:05.987Z',
+    }, {
+      request,
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: 'Affected Customers' }, { id: 'latest', name: 'Latest Status' },
+        { id: 'release', name: 'Release' }, { id: 'escalation', name: 'Executive Escalation' },
+      ]),
+      searchJqlPages: search,
+      getIssue: vi.fn(),
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })
+    expect(request).toHaveBeenCalledWith(
+      { baseUrl: 'https://jira.example' }, 'GET', '/rest/api/3/myself',
+    )
+    expect(search.mock.calls[1][1].jql).toContain('updated >= "2026-10-12 00:00"')
+  })
+
   it('exhausts search, comment, and changelog pages before handing a hydrated issue to normalization', async () => {
     const events = []
     const request = vi.fn(async (_config, method, path, body) => {
@@ -176,7 +222,7 @@ describe('fetchCompleteIssues', () => {
       if (path.includes('/changelog?startAt=0')) return { total: 2, values: [{ id: 'h1' }] }
       return { total: 2, values: [{ id: 'h2' }] }
     })
-    const result = await fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+    const result = await fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
       getJiraFields: async () => [
         { id: 'customers', name: 'Affected Customers' }, { id: 'latest', name: 'Latest Status' }, { id: 'release', name: 'Release' },
         { id: 'escalation', name: 'Executive Escalation' },
@@ -224,7 +270,7 @@ describe('fetchCompleteIssues', () => {
       getAllIssueChangelog: getChangelog,
     }
 
-    const result = await fetchCompleteIssues({}, SOURCE, {
+    const result = await fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, {
       since: '2026-08-03T00:00:00.000Z',
       trackedOpenKeys: ['BCDA-3', 'BCDA-4', 'BCDA-4'],
     }, deps)
@@ -265,7 +311,7 @@ describe('fetchCompleteIssues', () => {
       getAllIssueChangelog: vi.fn(async () => []),
     }
 
-    const extra = await fetchCompleteIssues({}, SOURCE, {
+    const extra = await fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, {
       since: '2026-08-03T00:00:00.000Z',
       extraJql: buildStaleScopeJql(SOURCE, { days: 14 }),
       additionalKeys: ['BCVE-9312'],
@@ -280,7 +326,7 @@ describe('fetchCompleteIssues', () => {
     search
       .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
       .mockResolvedValueOnce({ issues: [{ key: 'BCDA-2' }], pageCount: 1 })
-    const baseline = await fetchCompleteIssues({}, SOURCE, {
+    const baseline = await fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, {
       since: '2026-08-03T00:00:00.000Z',
     }, deps)
     expect(search).toHaveBeenCalledTimes(2)
@@ -300,7 +346,7 @@ describe('fetchCompleteIssues', () => {
         resolve({ key, fields: { updated: '2026-08-03T01:00:00.000Z' } })
       })
     }))
-    const pending = fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+    const pending = fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
       getJiraFields: vi.fn(async () => [
         { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
         { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
@@ -343,7 +389,7 @@ describe('fetchCompleteIssues', () => {
       .mockRejectedValueOnce(rateLimited)
       .mockResolvedValueOnce({ key: 'BCDA-1', fields: { updated: '2026-08-03T01:00:00.000Z' } })
 
-    const result = await fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+    const result = await fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
       getJiraFields: vi.fn(async () => [
         { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
         { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
@@ -374,7 +420,7 @@ describe('fetchCompleteIssues', () => {
       .mockRejectedValueOnce(rateLimited)
       .mockResolvedValueOnce({ key: 'BCDA-1', fields: { updated: '2026-08-03T01:00:00.000Z' } })
 
-    await fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+    await fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
       getJiraFields: vi.fn(async () => [
         { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
         { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
@@ -406,7 +452,7 @@ describe('fetchCompleteIssues', () => {
       .mockRejectedValueOnce(rateLimited)
       .mockResolvedValueOnce({ key: 'BCDA-1', fields: { updated: '2026-08-03T01:00:00.000Z' } })
 
-    await fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+    await fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
       getJiraFields: vi.fn(async () => [
         { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
         { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
@@ -438,7 +484,7 @@ describe('fetchCompleteIssues', () => {
       throw rateLimited
     })
 
-    await expect(fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+    await expect(fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
       getJiraFields: vi.fn(async () => [
         { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
         { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
@@ -470,7 +516,7 @@ describe('fetchCompleteIssues', () => {
       throw notFound
     })
 
-    await expect(fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+    await expect(fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
       getJiraFields: vi.fn(async () => [
         { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
         { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
@@ -492,7 +538,7 @@ describe('fetchCompleteIssues', () => {
 
   it('records the declared asOf on queryEvidence and hydrates a revision at that cutoff', async () => {
     const asOf = '2026-08-03T12:00:00.000Z'
-    const result = await fetchCompleteIssues({}, SOURCE, {
+    const result = await fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, {
       since: '2026-08-03T00:00:00.000Z',
       asOf,
     }, {
@@ -517,7 +563,7 @@ describe('fetchCompleteIssues', () => {
 
   it('rejects a hydrated revision strictly after asOf', async () => {
     const asOf = '2026-08-03T12:00:00.000Z'
-    await expect(fetchCompleteIssues({}, SOURCE, {
+    await expect(fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, {
       since: '2026-08-03T00:00:00.000Z',
       asOf,
     }, {
@@ -554,14 +600,14 @@ describe('fetchCompleteIssues', () => {
       getAllIssueComments: vi.fn(async () => []),
       getAllIssueChangelog: vi.fn(async () => []),
     }
-    await expect(fetchCompleteIssues({}, SOURCE, {
+    await expect(fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, {
       since: '2026-08-03T00:00:00.000Z',
       asOf,
     }, {
       ...deps,
       getIssue: vi.fn(async () => ({ key: 'BCDA-1', fields: {} })),
     })).rejects.toThrow(/BCDA-1/)
-    await expect(fetchCompleteIssues({}, SOURCE, {
+    await expect(fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, {
       since: '2026-08-03T00:00:00.000Z',
       asOf,
     }, {
@@ -575,7 +621,7 @@ describe('fetchCompleteIssues', () => {
 
   it('rejects an invalid options.asOf before searching', async () => {
     const searchJqlPages = vi.fn()
-    await expect(fetchCompleteIssues({}, SOURCE, {
+    await expect(fetchCompleteIssues({ timeZone: 'UTC' }, SOURCE, {
       since: '2026-08-03T00:00:00.000Z',
       asOf: 'not-a-timestamp',
     }, {

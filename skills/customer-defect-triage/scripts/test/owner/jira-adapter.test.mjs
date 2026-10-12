@@ -31,7 +31,7 @@ describe('createReadOnlyJiraAdapter', () => {
       return { total: 0, comments: [], values: [] }
     })
     const adapter = createReadOnlyJiraAdapter({ request })
-    const result = await adapter.fetchCompleteIssues({}, sourceConfig, {
+    const result = await adapter.fetchCompleteIssues({ timeZone: 'UTC' }, sourceConfig, {
       since: '2026-08-03T00:00:00.000Z',
     })
 

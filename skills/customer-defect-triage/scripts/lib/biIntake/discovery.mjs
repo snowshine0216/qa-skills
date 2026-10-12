@@ -1,5 +1,8 @@
-import { sourceReads, resolveRequiredFields, distinctKeys, searchRequest, quoteJql } from '../jira-source.mjs'
+import { sourceReads, resolveRequiredFields, distinctKeys, searchRequest, quoteJql, formatJiraMinute } from '../jira-source.mjs'
 import { hydrateKeys } from '../jiraSource/hydrate.mjs'
+
+const ACCOUNT_ZONE_BOUND = 'jira-account-zone'
+const emptySearch = () => ({ issues: [], pageCount: 0 })
 
 export function biOpenJql(policy, sourceConfig) {
   const types = policy.issueTypes.map(quoteJql).join(', ')
@@ -7,17 +10,21 @@ export function biOpenJql(policy, sourceConfig) {
   return `project = BI AND issuetype IN (${types}) AND statusCategory != Done AND ${customer} IS NOT EMPTY ORDER BY updated ASC, key ASC`
 }
 
+const needsOpenCensus = (cursor) => !cursor?.watermark || cursor.bound !== ACCOUNT_ZONE_BOUND
+
+const changedJql = (watermark, timeZone) =>
+  `project = BI AND updated >= ${quoteJql(formatJiraMinute(watermark, timeZone))} ORDER BY updated ASC, key ASC`
+
 export async function discoverBi({ jiraConfig, sourceConfig, policy, cursor, trackedKeys, now, reads }) {
   const deps = sourceReads(reads)
   const catalog = await deps.getJiraFields(jiraConfig)
   resolveRequiredFields(catalog, sourceConfig.requiredFields)
-  const open = cursor?.watermark ? { issues: [], pageCount: 0 }
-    : await deps.searchJqlPages(jiraConfig, searchRequest(biOpenJql(policy, sourceConfig)))
+  const open = needsOpenCensus(cursor)
+    ? await deps.searchJqlPages(jiraConfig, searchRequest(biOpenJql(policy, sourceConfig)))
+    : emptySearch()
   const changed = cursor?.watermark
-    ? await deps.searchJqlPages(jiraConfig, searchRequest(
-      `project = BI AND updated >= ${quoteJql(cursor.watermark.slice(0, 16).replace('T', ' '))} ORDER BY updated ASC, key ASC`,
-    ))
-    : { issues: [], pageCount: 0 }
+    ? await deps.searchJqlPages(jiraConfig, searchRequest(changedJql(cursor.watermark, jiraConfig.timeZone)))
+    : emptySearch()
   const keys = distinctKeys(open.issues, changed.issues, trackedKeys ?? [])
   const issues = await hydrateKeys(jiraConfig, keys, deps, { asOf: now })
   const ownershipFields = catalog.filter((field) => policy.ownershipFieldNames.includes(field.name))

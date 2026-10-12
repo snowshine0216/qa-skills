@@ -62,7 +62,7 @@ export async function harness(bundles = [], { baseline = true, fail, candidateOn
   }
   const options = {
     outputDir, runId: 'run-2026-10-10T03', now: NOW, currentCommit: () => execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-    jiraConfig: { baseUrl: 'https://strategyagile.atlassian.net' },
+    jiraConfig: { baseUrl: 'https://strategyagile.atlassian.net', timeZone: 'UTC' },
     jiraReads: {
       getJiraFields: catalog,
       searchJqlPages: (config, body) => searchJqlPages(config, body, { request }),

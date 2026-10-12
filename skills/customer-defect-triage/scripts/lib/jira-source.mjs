@@ -5,6 +5,7 @@ import {
   getJiraFields,
   searchJqlPages,
 } from '../../../../lib/jira/client.mjs'
+import { resolveJiraAccountZone } from './jiraSource/accountZone.mjs'
 import { declareAsOf } from './jiraSource/asOf.mjs'
 import { hydrateKeys } from './jiraSource/hydrate.mjs'
 import { hasLiveSourceScope, requireAllowedSourceScope } from './source-scope.mjs'
@@ -19,10 +20,33 @@ const projectValue = (project) => /^[A-Z][A-Z0-9]+$/.test(project) ? project : q
 export const projectClause = ({ projects }) =>
   `project IN (${requireAllowedSourceScope(projects).map(projectValue).join(', ')})`
 
-const formatJiraMinute = (value) => {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) throw new Error(`Invalid changed-since timestamp: ${value}`)
-  return date.toISOString().slice(0, 16).replace('T', ' ')
+const jiraZone = (timeZone) => {
+  if (typeof timeZone !== 'string' || timeZone.trim() === '') {
+    throw new Error(`Invalid Jira timezone: ${timeZone}`)
+  }
+  try {
+    Intl.DateTimeFormat('en-CA', { timeZone })
+  } catch {
+    throw new Error(`Invalid Jira timezone: ${timeZone}`)
+  }
+  return timeZone
+}
+
+const jiraMinuteText = (instant, timeZone) => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(instant)
+  const value = (type) => parts.find((part) => part.type === type)?.value
+  const hour = value('hour') === '24' ? '00' : value('hour')
+  return `${value('year')}-${value('month')}-${value('day')} ${hour}:${value('minute')}`
+}
+
+export const formatJiraMinute = (instant, timeZone) => {
+  const zone = jiraZone(timeZone)
+  const date = new Date(instant)
+  if (Number.isNaN(date.getTime())) throw new Error(`Invalid changed-since timestamp: ${instant}`)
+  return jiraMinuteText(date, zone)
 }
 
 export const resolveRequiredFields = (jiraFields, requiredNames) =>
@@ -66,11 +90,11 @@ export const buildOpenScopeJql = (config) => [
   'ORDER BY updated ASC, key ASC',
 ].join(' AND ').replace(' AND ORDER BY', ' ORDER BY')
 
-export const buildChangedScopeJql = (config, since) => [
+export const buildChangedScopeJql = (config, since, timeZone) => [
   `issuetype = ${quoteJql(config.issueType)}`,
   `${quoteJql(jqlFieldName(config.requiredFields.affectedCustomers))} IS NOT EMPTY`,
   projectClause(config),
-  `updated >= ${quoteJql(formatJiraMinute(since))}`,
+  `updated >= ${quoteJql(formatJiraMinute(since, timeZone))}`,
   'ORDER BY updated ASC, key ASC',
 ].join(' AND ').replace(' AND ORDER BY', ' ORDER BY')
 
@@ -98,13 +122,14 @@ export const sourceReads = (overrides) => ({
 
 export async function fetchCompleteIssues(jiraConfig, sourceConfig, options, overrides = {}) {
   const asOf = declareAsOf({ asOf: options.asOf, now: overrides.now })
+  const zoned = await resolveJiraAccountZone({ jiraConfig, request: overrides.request })
   const deps = sourceReads(overrides)
   const jiraFields = await deps.getJiraFields(jiraConfig)
   const fieldIds = resolveRequiredFields(jiraFields, sourceConfig.requiredFields)
   const open = await deps.searchJqlPages(jiraConfig, searchRequest(buildOpenScopeJql(sourceConfig)))
   const changed = await deps.searchJqlPages(
     jiraConfig,
-    searchRequest(buildChangedScopeJql(sourceConfig, options.since)),
+    searchRequest(buildChangedScopeJql(sourceConfig, options.since, zoned.timeZone)),
   )
   const extra = options.extraJql
     ? await deps.searchJqlPages(jiraConfig, searchRequest(options.extraJql))
