@@ -1,3 +1,9 @@
+## [0.19.0.2] - 2026-10-12
+
+### Fixed
+
+- **BI incremental discovery uses the Jira account timezone.** A stored UTC watermark is no longer sent as a bare local datetime, so new customer issues such as BI-1425 are not skipped. The next refresh reruns the open BI census once for cursors saved before this bound, then returns to incremental search. A missing account timezone still publishes a degraded hour when a previous projection exists.
+
 ## [0.19.0.1] - 2026-10-10
 
 ### Changed
