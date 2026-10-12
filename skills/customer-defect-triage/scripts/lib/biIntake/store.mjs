@@ -35,7 +35,7 @@ export async function readBiSnapshot(root) {
 export async function persistBiSnapshot({ root, runId, records, queryEvidence, now, io }) {
   const snapshot = {
     schemaVersion: BI_SNAPSHOT_SCHEMA, runId, records, queryEvidence,
-    cursor: { watermark: now }, trackedKeys: records.map((record) => record.issueKey),
+    cursor: { watermark: now, bound: 'jira-account-zone' }, trackedKeys: records.map((record) => record.issueKey),
   }
   const snapshotPath = join(root, 'runs', runId, 'source/snapshot.json')
   await atomicJson(snapshotPath, snapshot, io)
