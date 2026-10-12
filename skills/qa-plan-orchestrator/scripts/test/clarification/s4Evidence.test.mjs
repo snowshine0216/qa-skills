@@ -6,11 +6,9 @@ import { promoteAndWriteFinalPlan } from '../../lib/final/phase7PlanPromotion.mj
 import { CLOSURE_FILENAME } from '../../lib/clarification/closure.mjs'
 import { AUTOMATION_REQUIREMENTS_FILENAME, planSha256 } from '../../lib/automationRequirements/schema.mjs'
 import { closedCoreProposals, proposal } from './fixtures.mjs'
-import { repoRoot } from '../../../../../test-support/testRoots.mjs'
 
 const FEATURE = 'WIDGET-1'
 const CORE_EXPECTED = 'Clock label: appear Clock label'
-const EVIDENCE_DIR = join(repoRoot(), 'docs', 'handoffs', 'evidence', 'qpo-clarification', 's4')
 const dirs = []
 
 afterEach(() => {
@@ -68,6 +66,8 @@ function copySanitized(from, to, runDir) {
 
 describe('Stage 4 eyeball evidence', () => {
   it('captures closed publication artifacts and an unresolved run dir', async () => {
+    const EVIDENCE_DIR = mkdtempSync(join(tmpdir(), 'qpo-clarification-evidence-'))
+    dirs.push(EVIDENCE_DIR)
     const closedDir = seedRun({ proposals: closedCoreProposals(), plan: coveringPlan() })
     await promoteAndWriteFinalPlan({
       featureId: FEATURE,

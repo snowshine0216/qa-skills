@@ -1211,7 +1211,7 @@
         ],
         "publication": {
           "generator": "simplified",
-          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Widget is open\n            - Open the widget\n                - Clock label: appear Clock label\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: appear Clock label\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
         }
       },
       "expected": {
@@ -1350,7 +1350,7 @@
         ],
         "publication": {
           "generator": "simplified",
-          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Widget is open\n            - Open the widget\n                - Clock label: hide Clock label\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: hide Clock label\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
         }
       },
       "expected": {
@@ -1766,7 +1766,7 @@
         ],
         "publication": {
           "generator": "simplified",
-          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Widget is open\n            - Open the widget\n                - Clock label: appear Clock label\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: appear Clock label\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
         }
       },
       "expected": {

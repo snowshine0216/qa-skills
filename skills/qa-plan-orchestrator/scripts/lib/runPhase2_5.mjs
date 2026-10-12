@@ -92,6 +92,7 @@ async function executePhase2_5({ featureId, runDir, env, state, decisionContext,
       featureId, runDir, requestedFamilies,
     })
   }
+  // The capability-fetch lane is default-on; operators can explicitly opt out.
   const evidenceState = await prepareCapabilityEvidence({ decisionContext, runDir, featureId, env })
   const spinePath = join(runDir, 'coverage_spine.json')
   const currentAuthority = await captureCurrentSpineAuthority(runDir)

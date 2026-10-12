@@ -1,3 +1,4 @@
+import { seedEmptySourcePacket, resumeEmptySpineReview } from './spineEvidence/fixtures/emptySourcePacket.mjs'
 // The phase-2.5 DECISION gate (ADR 0025, plan Item 1) — supersedes ADR 0014's
 // G4 parity-signal predicate and every tier behavior this file used to pin.
 //
@@ -175,7 +176,8 @@ describe('ask-once: a declaration decides, persists, and suppresses the next hal
     // A pre-existing valid spine so the phase reaches its saveState — this test
     // is about what gets stamped, not about resolver dispatch.
     writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify(validSpine('BCIN-9987')))
-    const res = runPhase('BCIN-9987', dir, mapDir, { FQPO_FEATURE_TYPE: 'net-new' })
+    seedEmptySourcePacket(dir, 'BCIN-9987')
+    const res = resumeEmptySpineReview(() => runPhase('BCIN-9987', dir, mapDir, { FQPO_FEATURE_TYPE: 'net-new' }), 'BCIN-9987')
     expect(out(res)).toContain('PHASE_2_5_COMPLETE')
     const task = readTask(dir)
     expect(task).toMatchObject({ feature_type: 'net-new', capability_applicability: 'not-applicable' })

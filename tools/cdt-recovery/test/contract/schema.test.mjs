@@ -1,3 +1,4 @@
+import { readRecoveredAuthorityBytes } from '../cli/fixtures/recoveredAuthority.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,13 +9,13 @@ import { expectContractIssue, fixtureSourceSha, makeRecoveryContract, repoRoot }
 describe('validateContract', () => {
   it('validates the tracked execution contract and every approved plan digest', () => {
     const contract = JSON.parse(readFileSync(join(repoRoot, 'docs/plans/customer-defect-trends-recovery/execution-contract.json')));
-    const digestFile = (path) => createHash('sha256').update(readFileSync(join(repoRoot, path))).digest('hex');
+    const digestFile = (path) => createHash('sha256').update(readRecoveredAuthorityBytes(path)).digest('hex');
     const actualPlanDigests = contract.approvedPlan.digestSet.map(({ path }) => ({ path, sha256: digestFile(path) }));
     expect(validateContract(contract)).toEqual({ valid: true, issues: [] });
     expect(actualPlanDigests).toEqual(contract.approvedPlan.digestSet.map(({ path, sha256 }) => ({ path, sha256 })));
     expect(digestFile(contract.reference.manifestPath)).toBe(contract.reference.sha256);
     expect(digestFile('.codex/agents/implementer.toml')).toBe(contract.modelPolicy.configurationDigest);
-    const sourceText = readFileSync(join(repoRoot, contract.requirementBaseline.sourcePath), 'utf8');
+    const sourceText = readRecoveredAuthorityBytes(contract.requirementBaseline.sourcePath).toString('utf8');
     expect(verifyRequirementBaselineSource({ contract, sourceText })).toEqual({ valid: true, issues: [] });
     const sourceRows = sourceText.split('\n')
       .filter((line) => /^\| R\d{2} \|/.test(line)).map((line) => { const cells = line.split('|'); return { id: cells[1].trim(), acceptanceText: cells[3].trim() }; });

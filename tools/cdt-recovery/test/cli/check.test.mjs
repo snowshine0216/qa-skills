@@ -1,3 +1,4 @@
+import { readRecoveredAuthorityBytes } from './fixtures/recoveredAuthority.mjs'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -181,7 +182,7 @@ describe('runCheck', () => {
       argv: ['--stage', '0', '--contract', 'alternate.json', '--receipts', 'receipt.json'],
       repositoryRoot: process.cwd(),
       readJson: async path => path === 'alternate.json' ? alternate : base.readJson(path),
-      readText: path => readFile(path, 'utf8'),
+      readText: async path => readRecoveredAuthorityBytes(path).toString('utf8'),
       validators: { ...base.validators, verifyRequirementBaselineSource },
     })
     expect(result.exitCode).toBe(4)

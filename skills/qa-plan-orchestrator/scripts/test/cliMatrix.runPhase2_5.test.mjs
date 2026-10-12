@@ -1,3 +1,4 @@
+import { seedEmptySourcePacket } from './spineEvidence/fixtures/emptySourcePacket.mjs'
 // WS0-4a: compatibility oracle for runPhase2_5.mjs's CLI exit-code matrix and
 // marker-order trace, driven ONLY through `runPhase.mjs phase2_5 ...` —
 // runPhase2_5.mjs has no main guard of its own (confirmed: running it
@@ -49,6 +50,7 @@ function runPhase25(featureId, runDir, mapDir, extraEnv = {}) {
 
 function seedTask(runDir, featureId, task = {}) {
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  seedEmptySourcePacket(runDir, featureId)
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId, current_phase: 'phase_2_artifact_index', ...task }))
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({}))
 }

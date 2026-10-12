@@ -1,3 +1,4 @@
+import { readRecoveredAuthorityBytes } from '../cli/fixtures/recoveredAuthority.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -63,7 +64,7 @@ describe('verifyReference', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     expect(verifyReference({
       manifest,
-      readBytes: (path) => readFileSync(join(repoRoot, path)),
+      readBytes: readRecoveredAuthorityBytes,
     })).toEqual({ valid: true, issues: [] });
   });
   it('retains restored-C detail, PR, and later-test evidence interactions', () => {

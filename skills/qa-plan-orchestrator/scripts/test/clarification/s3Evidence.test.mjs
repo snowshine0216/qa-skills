@@ -9,7 +9,6 @@ import { CONSUME, overlaySpine, proposal } from './fixtures.mjs'
 
 const REPO_ROOT = repoRoot()
 const RUN_SH = join(REPO_ROOT, 'skills', 'qa-plan-orchestrator', 'scripts', 'run.sh')
-const EVIDENCE_DIR = join(REPO_ROOT, 'docs', 'handoffs', 'evidence', 'qpo-clarification', 's3')
 const dirs = []
 
 afterEach(() => {
@@ -67,6 +66,8 @@ function seedRun(featureId) {
 
 describe('Stage 3 eyeball evidence', () => {
   it('captures halt stdout, outstanding.json, and overlaid spine from a real run.sh halt', { timeout: 70_000 }, () => {
+    const EVIDENCE_DIR = mkdtempSync(join(tmpdir(), 'qpo-clarification-evidence-'))
+    dirs.push(EVIDENCE_DIR)
     const featureId = 'WIDGET-S3'
     const runDir = seedRun(featureId)
     const result = spawnSync('bash', [RUN_SH, featureId, '--resume', '--dry-run'], {

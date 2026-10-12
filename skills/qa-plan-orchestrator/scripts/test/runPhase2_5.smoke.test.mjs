@@ -1,3 +1,4 @@
+import { seedEmptySourcePacket, resumeEmptySpineReview } from './spineEvidence/fixtures/emptySourcePacket.mjs'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
@@ -12,6 +13,8 @@ const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
 function makeRunDir(base, task) {
   const runDir = join(base, task.feature_id)
   mkdirSync(runDir, { recursive: true })
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  seedEmptySourcePacket(runDir, task.feature_id)
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ current_phase: 'phase_2_artifact_index', ...task }))
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: task.feature_id }))
   return runDir
@@ -54,12 +57,12 @@ describe('phase2_5 (subprocess smoke)', () => {
       unconfirmed: [{ id: 'parity-gap', reason: 'no capability evidence for this fixture' }],
       operator_overrides: { added: [], excluded: [] },
     }))
-    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-2', runDir], {
+    const res = resumeEmptySpineReview(() => spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', 'BCIN-P25-2', runDir], {
       timeout: NODE_TIMEOUT_MS,
       cwd: SKILL_ROOT,
       encoding: 'utf8',
       env: { ...process.env, SPAWN_BRIDGE: 'orchestrator', FQPO_FEATURE_TYPE: 'feature_type=parity-port legacy_reference=Workstation capability_applicability=not-applicable' },
-    })
+    }), 'BCIN-P25-2')
     expect(res.status).toBe(0)
     // Anchored: measured stdout is exactly "PHASE_2_5_COMPLETE\n" on this path
     // (verified via a direct subprocess run) — an unanchored /PHASE_2_5_COMPLETE/

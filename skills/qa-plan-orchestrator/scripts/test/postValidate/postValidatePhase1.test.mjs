@@ -28,6 +28,9 @@ function jiraSpawnHistoryEntry(featureId) {
 async function buildFixture(featureId, taskOverrides, runOverrides = {}) {
   const runDir = mkdtempSync(join(tmpdir(), 'phase1-supporting-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  for (const family of taskOverrides.requested_source_families ?? []) {
+    writeFileSync(join(runDir, 'context', `spine_source_candidates_${family}.json`), JSON.stringify({ sources: [], obligations: [] }))
+  }
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId, ...taskOverrides }, null, 2))
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...runOverrides }, null, 2))
   return runDir

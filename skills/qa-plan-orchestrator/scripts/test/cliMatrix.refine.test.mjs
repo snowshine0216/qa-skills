@@ -81,7 +81,8 @@ const BASELINE_PLAN = [
   '- Cat',
   '    - Sub',
   '        - <P1> Existing scenario A',
-  '            - step one',
+  '            - Open the existing scenario',
+  '                - The existing scenario renders',
 ].join('\n')
 
 describe('refine.mjs — exit 5 (decisionContext halt, no prior coverage anywhere in this directory)', () => {

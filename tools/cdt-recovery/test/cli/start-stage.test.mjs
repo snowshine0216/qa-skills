@@ -1,3 +1,4 @@
+import { readRecoveredAuthorityBytes } from './fixtures/recoveredAuthority.mjs'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
@@ -62,7 +63,7 @@ const revisionThreeAllowedChanges = () => JSON.parse(readFileSync(
 const stageTwoOptions = mutate => { const value = realContract(); mutate(value)
   return options({ contract: value, stageId: '2', rootSessionId: 'root-B', predecessor: predecessor({ stageId: '1' }),
     readRepositoryState: async () => ({ headBranch: value.stages['2'].branch, headSha: head, pr: null }),
-    readRepositoryBytes: async path => readFileSync(new URL(path, repositoryRoot)),
+    readRepositoryBytes: async path => readRecoveredAuthorityBytes(path),
   }) }
 describe('startStage', () => {
   test('emits one bounded Stage 0 packet after read-only bootstrap validation', async () => {
@@ -209,7 +210,7 @@ describe('startStage', () => {
     const result = await (await loadStart()).startStage(options({
       contract: value,
       ownedPaths: authorizedPlanEdits,
-      readRepositoryBytes: async path => readFileSync(new URL(path, repositoryRoot)),
+      readRepositoryBytes: async path => readRecoveredAuthorityBytes(path),
     }))
     expect(result.issues).toEqual([])
     expect(result.packet).toMatchObject({ ownedPaths: authorizedPlanEdits })

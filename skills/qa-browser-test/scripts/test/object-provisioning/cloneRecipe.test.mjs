@@ -198,13 +198,13 @@ describe('cloneRecipe', () => {
 
   it('clone creator prompt renders the Clone of section and non-clone prompts are byte-identical', () => {
     expect(cloneSection(nonCloneObj)).toBe('')
-    const nonClonePrompt = buildObjectCreatorPrompt(nonCloneObj, '/runs/R', { strategyTestRunDir: '/st' })
+    const nonClonePrompt = buildObjectCreatorPrompt(nonCloneObj, '/runs/R', { strategyTestRunDir: '/st', sessionOwnerDir: '/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills' })
     expect(nonClonePrompt).toBe(SNAPSHOT)
     expect(createHash('sha256').update(nonClonePrompt).digest('hex'))
       .toBe('ed46e0e9ddedc49ddbd8551b59634263486b681fa8d17902f769abe4793a9da0')
 
     const cloneEntry = cloneFor()
-    const clonePrompt = buildObjectCreatorPrompt(cloneEntry, '/runs/R', { strategyTestRunDir: '/st' })
+    const clonePrompt = buildObjectCreatorPrompt(cloneEntry, '/runs/R', { strategyTestRunDir: '/st', sessionOwnerDir: '/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills' })
     expect(clonePrompt).toContain(`## Clone of ${BASE_NAME}`)
     expect(cloneSection(cloneEntry)).toContain(`## Clone of ${BASE_NAME}`)
   })

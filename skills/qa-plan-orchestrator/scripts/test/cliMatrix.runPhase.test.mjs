@@ -118,6 +118,7 @@ describe('runPhase.mjs — marker-order traces', () => {
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TSTP1-104', current_phase: 'phase_0_5_ux_preflight', requested_source_families: ['jira'], supporting_issue_keys: [] }))
     writeFileSync(join(runDir, 'run.json'), '{}')
     writeFileSync(join(runDir, 'phase1_jira_output.md'), 'dummy jira output')
+    writeFileSync(join(runDir, 'context', 'spine_source_candidates_jira.json'), JSON.stringify({ sources: [], obligations: [] }))
     const res = runPhase(['phase1', 'TSTP1-104', runDir], { SPAWN_BRIDGE: 'orchestrator' })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     // Measured (finding 6): sibling-plan + PHASE_1_ARTIFACT_WARNING (the stub
