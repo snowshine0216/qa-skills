@@ -1,3 +1,9 @@
+## [0.19.0.3] - 2026-10-12
+
+### Fixed
+
+- **An automatic supportsnow ServiceNow link note does not block a scope alert.** A BI Others row whose only comment is “Linked to Strategy Service case …” is still shown and posted to Teams. Rows already in the projection but missing from the scope-notice queue are alerted once on the next refresh.
+
 ## [0.19.0.2] - 2026-10-12
 
 ### Fixed

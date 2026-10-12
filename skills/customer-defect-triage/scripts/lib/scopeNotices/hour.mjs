@@ -9,8 +9,9 @@ import { scopeQueue } from './queue.mjs'
 export async function prepareScopeHour({ hoursRoot, previousProjection, nextProjection, now, noticeIO }) {
   if (previousProjection == null) return { receipts: [], skipped: 'no_previous_projection' }
   const path = join(hoursRoot, 'scope-notices.json')
-  const deltas = scopeDeltas(previousProjection, nextProjection, now)
-  const outbox = scopeQueue(await readNoticeQueue(path), deltas, nextProjection, now)
+  const queue = await readNoticeQueue(path)
+  const deltas = scopeDeltas(previousProjection, nextProjection, now, queue)
+  const outbox = scopeQueue(queue, deltas, nextProjection, now)
   await persistNoticeQueue(path, outbox, noticeIO)
   return { outbox, path }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import reviewedPolicy from '../../../config/comment-author-policy.json' with { type: 'json' }
-import { humanLookedIn, needsAttention } from '../../lib/view/attention.mjs'
+import { humanLookedIn, needsAttention, rowHumanLookedIn } from '../../lib/view/attention.mjs'
 import {
   JIRA_INTEGRATION, botOnlyRow, humanLookedRow, processor, sourceRow, XUYIN,
 } from './fixtures.mjs'
@@ -22,6 +22,37 @@ describe('humanLookedIn', () => {
         accountType: 'atlassian',
       },
     }], reviewedPolicy)).toBe(true)
+  })
+
+  it('ignores the automatic supportsnow link note and still counts a real later comment', () => {
+    const supportsnow = {
+      accountId: '712020:c545fd1f-ab0a-436a-a3d7-166a8f45d54f',
+      displayName: 'supportsnow',
+      accountType: 'atlassian',
+    }
+    const link = 'Linked to Strategy Service case CS10001416. Case details are on this ticket\'s fields'
+    const note = { author: supportsnow, excerpt: link }
+    const reproduced = { author: supportsnow, excerpt: 'I reproduced this' }
+    const human = {
+      author: { accountId: 'person-xiaoning', displayName: 'Xiaoning Cui', accountType: 'atlassian' },
+    }
+    expect(humanLookedIn([note], reviewedPolicy)).toBe(false)
+    expect(humanLookedIn([reproduced], reviewedPolicy)).toBe(true)
+    expect(humanLookedIn([note, human], reviewedPolicy)).toBe(true)
+    expect(humanLookedIn([note, reproduced], reviewedPolicy)).toBe(true)
+    const hourNote = {
+      comments: [{ author: supportsnow }],
+      latestComment: { authorDisplayName: 'supportsnow', excerpt: link },
+    }
+    expect(rowHumanLookedIn(hourNote, reviewedPolicy)).toBe(false)
+    expect(rowHumanLookedIn({
+      ...hourNote,
+      latestComment: { authorDisplayName: 'supportsnow', excerpt: 'I reproduced this' },
+    }, reviewedPolicy)).toBe(true)
+    expect(rowHumanLookedIn({
+      comments: [note, human],
+      latestComment: { authorDisplayName: 'Xiaoning Cui', excerpt: 'Already looked' },
+    }, reviewedPolicy)).toBe(true)
   })
 })
 

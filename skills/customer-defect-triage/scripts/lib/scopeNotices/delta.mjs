@@ -10,16 +10,27 @@ const disposition = (row) => row ? {
   summary: scopeText(row.summary),
 } : null
 
-export const scopeDeltas = (previous, next, now) => {
+const noticeKeys = (queue) => new Set(
+  (queue?.items ?? []).flatMap((item) => typeof item?.issueKey === 'string' ? [item.issueKey] : []),
+)
+
+const scopeDelta = (row, from, to, now, jiraBaseUrl) => ({
+  kind: 'attention-entry', issueKey: row.issueKey, material: true, at: now,
+  actionId: sha256(canonicalJson({ kind: 'scope-notice', issueKey: row.issueKey, from, to })),
+  notice: scopeNotice(row, jiraBaseUrl),
+})
+
+const suppressUnchanged = (same, queue, noticed, issueKey) =>
+  same && (queue == null || noticed.has(issueKey))
+
+export const scopeDeltas = (previous, next, now, queue = null) => {
   if (previous == null || next == null) return []
   const prior = new Map((previous.rows ?? []).map((row) => [row.issueKey, row]))
+  const noticed = noticeKeys(queue)
   return (next.rows ?? []).filter(isOthersRow).filter((row) => !rowHumanLookedIn(row)).flatMap((row) => {
     const from = disposition(prior.get(row.issueKey))
     const to = disposition(row)
-    if (canonicalJson(from) === canonicalJson(to)) return []
-    return [{ kind: 'attention-entry', issueKey: row.issueKey, material: true, at: now,
-      actionId: sha256(canonicalJson({ kind: 'scope-notice', issueKey: row.issueKey, from, to })),
-      notice: scopeNotice(row, next.jiraBaseUrl),
-    }]
+    if (suppressUnchanged(canonicalJson(from) === canonicalJson(to), queue, noticed, row.issueKey)) return []
+    return [scopeDelta(row, from, to, now, next.jiraBaseUrl)]
   })
 }
