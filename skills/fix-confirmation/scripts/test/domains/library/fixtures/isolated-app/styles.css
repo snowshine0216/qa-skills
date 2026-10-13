@@ -1,0 +1,11 @@
+:root { font-family: system-ui, sans-serif; color: #182536; background: #f1f4f7; }
+body { margin: 0; padding: 24px; }
+main { max-width: 760px; margin: auto; }
+.notice { color: #674918; background: #fff3d6; padding: 16px; border-radius: 8px; }
+section { background: white; padding: 24px; margin: 20px 0; border: 1px solid #cad3de; border-radius: 10px; }
+label, output { display: block; margin: 12px 0; }
+input { box-sizing: border-box; width: 100%; padding: 10px; font: inherit; }
+button { padding: 10px 14px; margin: 12px 8px 0 0; font: inherit; border: 1px solid #51677d; border-radius: 5px; background: #eff5fc; }
+button:disabled { color: #57616c; background: #e4e8ec; }
+output { font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 500px) { body { padding: 12px; } section { padding: 16px; } }
