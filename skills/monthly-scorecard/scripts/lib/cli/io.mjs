@@ -30,8 +30,9 @@ export async function publishArtifacts(result, artifactRoot) {
   if (result.snapshot.phase === 'awaiting-authoring') {
     return { context, manifest: await immutableWrite(join(root, 'manifest.json'), JSON.stringify(result.manifest, null, 2) + '\n') }
   }
-  return { context, monthly: await immutableWrite(join(root, 'monthly.md'), result.documents.monthly.markdown),
-    detail: await immutableWrite(join(root, 'detail.md'), result.documents.detail.markdown) }
+  const documents = result.snapshot.documents
+  return { context, monthly: await immutableWrite(join(root, 'monthly.md'), documents.monthly.markdown),
+    detail: await immutableWrite(join(root, 'detail.md'), documents.detail.markdown) }
 }
 export async function loadAuthoredFiles(authored, artifactRoot) {
   const documents = await Promise.all(['monthly', 'detail'].map(async kind => {
