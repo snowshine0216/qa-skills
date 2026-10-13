@@ -3,11 +3,12 @@ import { spawnSync } from 'node:child_process'
 import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
 import { input, target, hash } from './fixtures.mjs'
 
-const worker = resolve('skills/fix-confirmation/scripts/test/domains/confirmation/fixtures/process-worker.mjs')
+const worker = fileURLToPath(new URL('./fixtures/process-worker.mjs', import.meta.url))
 const observations = () => Object.fromEntries(input().checks.map(check => {
   const content = 'Sanitized ' + check.id
   return [check.id, { status: 'pass', observed: 'Expected prompt behavior', target,

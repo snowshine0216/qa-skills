@@ -1,7 +1,7 @@
 import { appendRecord } from '../../../../../../lib/q4-workflow/evidence/records.mjs'
 import { SCHEMA } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { assertSafeContent } from '../../../../../../lib/q4-workflow/evidence/safety.mjs'
-import { prepareWork } from './continuation.mjs'
+import { prepareRecoverableWork } from '../recovery/preparation.mjs'
 import { checkpointAttempt } from './attempts.mjs'
 import { validateInput } from './contract.mjs'
 import { executeChecks } from './execution.mjs'
@@ -15,7 +15,7 @@ export async function runFixConfirmation(input, dependencies = {}) {
   if (!store?.append || !store?.read || typeof executor !== 'function') return failedResponse(new Error('Missing dependency'), { exitCode: 2 })
   let state = null, saved = null, pending = null
   try {
-    const prepared = await prepareWork(supplied, { store, source, clock, evidenceReader })
+    const prepared = await prepareRecoverableWork(supplied, { store, source, clock, evidenceReader })
     if (prepared.result) return prepared.result
     state = prepared.state
     saved = prepared.saved

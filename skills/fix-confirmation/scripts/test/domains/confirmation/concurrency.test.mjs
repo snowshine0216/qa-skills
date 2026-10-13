@@ -3,13 +3,14 @@ import { spawn } from 'node:child_process'
 import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { runFixConfirmation } from '../../../lib/domains/confirmation/workflow.mjs'
 import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
 import { input, target, hash } from './fixtures.mjs'
 
 const invoke = (file, root) => new Promise((resolveResult, reject) => {
-  const process = spawn(globalThis.process.execPath, [resolve('skills/fix-confirmation/scripts/test/domains/confirmation/fixtures/process-worker.mjs'), file, root], { timeout: NODE_TIMEOUT_MS })
+  const process = spawn(globalThis.process.execPath, [fileURLToPath(new URL('./fixtures/process-worker.mjs', import.meta.url)), file, root], { timeout: NODE_TIMEOUT_MS })
   let stdout = '', stderr = ''
   process.stdout.on('data', data => { stdout += data })
   process.stderr.on('data', data => { stderr += data })

@@ -4,6 +4,7 @@ import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/
 import { validateInput } from './contract.mjs'
 import { runFixConfirmation } from './workflow.mjs'
 import { failedResponse } from './failure.mjs'
+import { recoverUnsavedIntake } from '../recovery/failure.mjs'
 
 function parseArguments(args) {
   const allowed = ['--input', '--fixture-root']
@@ -30,5 +31,5 @@ export async function runCli(args, { storeFactory = createEvidenceStore, readInp
     const executor = async check => bundle.observations[check.id] ?? { status: 'not-run', target: bundle.input?.target ?? null,
       limitations: ['No supplied observation for this check'] }
     return await runFixConfirmation(bundle.input, { store, executor, clock })
-  } catch (error) { return failedResponse(error) }
+  } catch (error) { return recoverUnsavedIntake(error, bundle.input, { clock, storeOperation: 'create' }) }
 }
