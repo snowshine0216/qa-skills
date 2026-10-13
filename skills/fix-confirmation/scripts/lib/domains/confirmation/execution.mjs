@@ -14,12 +14,12 @@ async function observe(check, state, { executor, clock }) {
 }
 
 export async function executeChecks(state, dependencies, save) {
-  let saved = await save(state, null, 'intake')
-  for (const check of state.checks) {
+  let saved = await save(state, dependencies.expectedRevision ?? null, 'intake')
+  for (const check of state.checks.filter(check => state.outstandingChecks.includes(check.id))) {
     try {
       const observation = await observe(check, state, dependencies)
       saved = await save({ ...saved.snapshot, observations: [...saved.snapshot.observations, observation],
-        outstandingChecks: saved.snapshot.outstandingChecks.filter(id => id !== check.id) }, saved.revisionId, check.id)
+        outstandingChecks: saved.snapshot.outstandingChecks.filter(id => id !== check.id) }, saved.revisionId, 'check/' + check.id)
     } catch (error) {
       if (error.name !== 'AbortError') throw error
       return closeoutCard(await save({ ...saved.snapshot, lifecycle: 'interrupted', verdict: null }, saved.revisionId, 'interrupted'), 3)

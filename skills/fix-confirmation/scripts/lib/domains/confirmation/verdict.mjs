@@ -1,5 +1,7 @@
 import { digestBytes, digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 
+import { checkFingerprint } from './compatibility.mjs'
+
 export const meaningful = value => typeof value === 'string' && value.trim().length > 0
 export const hasExactTargetIdentity = target => Boolean(target) &&
   ['artifact', 'environment', 'configuration'].every(field => meaningful(target[field]))
@@ -13,7 +15,7 @@ export function bindObservation(check, observation, context) {
     return { ...evidence, evidenceId: 'evidence-' + digestValue([context.attemptId, check.id, index]),
       accessible, integrity, matchingTarget }
   })
-  return { ...observation, fingerprint: digestValue({ target: context.target, scope: context.scope, check, symptom: context.symptom }), checkId: check.id, attemptId: context.attemptId,
+  return { ...observation, compatibilityFingerprint: checkFingerprint(check, context), fingerprint: digestValue({ target: context.target, scope: context.scope, check, symptom: context.symptom }), checkId: check.id, attemptId: context.attemptId,
     resultId: 'result-' + digestValue([context.attemptId, check.id]), expected: check.oracle,
     purpose: check.purpose, required: check.required, applicable: check.applicable,
     evidence: references, matchingTarget: matches(observation.target, context.target) }

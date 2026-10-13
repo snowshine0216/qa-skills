@@ -1,8 +1,8 @@
 ---
 name: fix-confirmation
 disable-model-invocation: true
-description: Manually verify explicitly supplied FC observations and automatically persist unreviewed exact-target evidence.
-version: 0.1.0
+description: Verify supplied FC observations, resume saved work, and persist unreviewed exact-target evidence.
+version: 0.2.0
 command: bash skills/fix-confirmation/scripts/run.sh
 ---
 
@@ -39,6 +39,13 @@ JSON-compatible bytes only; never place credentials or restricted customer raw
 content in the bundle. Tests may explicitly inject an isolated temporary root
 with `--fixture-root`; this is scratch proof, not operational persistence.
 
+To resume, read the saved work revision and snapshot digest and invoke the same
+command with an explicit resume bundle. Present its saved-revision summary,
+source-read coverage and outstanding checks before continuing. Use a new source
+key for each new attempt; exact request replay creates no attempt. Changed target,
+environment or material scope creates related work. Read the manual contract for
+resume, compatibility and reconciliation details.
+
 No live FC, source mutation, Jira change, stakeholder send, scheduling, dot
-activation, observation campaign or release action is performed. Resume, review,
-import and live adapters are later approved tickets consuming the public seam.
+activation, observation campaign or release action is performed. Review, import and live adapters remain separate approved slices consuming the
+public seam.

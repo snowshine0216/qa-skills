@@ -12,6 +12,7 @@ export const target = { artifact: 'test-build-1', environment: 'test-library', c
 export const input = () => ({ apiVersion: 'q4-workflow/v1', sourceKey: 'supplied:case-1', actor: 'operator',
   permitted: true, taskKind: 'customer-defect', jiraKey: 'TEST-1', symptom: 'Prompt fails',
   expectedBehavior: 'Prompt succeeds', scope: 'authorized prompt checks', target,
+  executionFingerprint: 'supplied-executor/v1', evidenceFingerprint: 'sanitized-retained-text/v1',
   checks: ['repro', 'regression-1', 'regression-2'].map((id, index) => ({ id,
     purpose: index === 0 ? 'original-symptom' : 'regression', required: true, applicable: true,
     oracle: 'Prompt succeeds', applicabilitySource: 'supplied agreed scope' })) })

@@ -10,7 +10,7 @@ export function initialState(input, sourceResult, recordedAt) {
     nextOwner: input.nextOwner ?? { state: 'unknown', reason: 'Next owner not selected' },
     neededDecision: input.neededDecision ?? { state: 'known', value: 'Review exact revision', source: 'workflow' },
     dueTime: input.dueTime ?? { state: 'unknown', reason: 'No due time supplied' },
-    observations: [], outstandingChecks: input.checks.map(check => check.id), review: { state: 'pending' },
+    intakeGaps: input.gaps ?? [], observations: [], outstandingChecks: input.checks.map(check => check.id), review: { state: 'pending' },
     relatedIdentities: input.relatedIdentities ?? [], trackedFixes: input.trackedFixes ?? [],
     goalLinks: input.goalLinks ?? [], sourceKind: input.sourceKind ?? 'imported-manual',
     intakeAt: { value: recordedAt, provenance: 'injected-clock', timezone: 'offset-in-value' },
@@ -23,10 +23,12 @@ export function initialState(input, sourceResult, recordedAt) {
 export function closeoutCard(saved, exitCode = 0) {
   const state = saved.snapshot
   return { apiVersion: 'q4-workflow/v1', exitCode, workId: state.workId, attemptId: state.attemptId,
-    revisionId: saved.revisionId, lifecycle: state.lifecycle, verdict: state.verdict,
+    revisionId: saved.revisionId, snapshotDigest: saved.digest, lifecycle: state.lifecycle, verdict: state.verdict,
     review: state.review, save: saved.receipt, target: state.target, scope: state.scope,
     effort: state.effort, usage: state.usage, limitations: state.limitations ?? [],
     residualRisk: state.residualRisk, nextOwner: state.nextOwner, dueTime: state.dueTime,
-    gaps: state.gaps ?? [], nextAction: state.lifecycle !== 'completed' ? 'Continue outstanding checks from saved work' :
+    gaps: state.gaps ?? [], outstandingChecks: state.outstandingChecks, completedChecks: state.observations.map(item => item.checkId),
+    attemptCount: state.attempts?.length ?? 1, resumedFrom: state.resumedFrom ?? null, relatedIdentities: state.relatedIdentities,
+    sourceReceipt: state.sources.at(-1), nextAction: state.lifecycle !== 'completed' ? 'Continue outstanding checks from saved work' :
       'Review exact revision: accept, correct, reject or defer', historyAvailable: true }
 }

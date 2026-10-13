@@ -14,6 +14,7 @@ export function failedResponse(error, { exitCode = 3, state = null, saved = null
     ...(pending ? { export: { schema: SCHEMA, disposition: 'pending-import', id: state.workId,
       kind: 'fc-work', expectedRevision: pending.expectedRevision, sourceKey: pending.sourceKey,
       actor: pending.actor, recordedAt: pending.recordedAt, revision: pending.revision, snapshot: pending.payload } } : {}),
-    checkpoint: saved ? { revisionId: saved.revisionId, digest: saved.digest, save: saved.receipt, lifecycle: saved.snapshot.lifecycle } : null,
+    checkpoint: saved ? { revisionId: saved.revisionId, digest: saved.digest, save: saved.receipt, lifecycle: saved.snapshot.lifecycle,
+      outstandingChecks: saved.snapshot.outstandingChecks, completedChecks: saved.snapshot.observations?.map(item => item.checkId) ?? [] } : null,
     gaps: [safeCode], nextAction: 'Reconcile prerequisites, source or persistence failure before continuing' }
 }
