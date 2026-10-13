@@ -1,0 +1,41 @@
+{
+  "base": "ac8df57f20eb380a6d58e21626ac1e3899ad0394",
+  "recapture": "retained/unchanged-weekly-red/state",
+  "files": [
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-pending-publication-expanded-focused/retained/unchanged-weekly-red/state/authoring/weekly-fixture/revision-a10d9bae3025e2a1343d4af18439af2ad6af8ba05b98eaa724e32e35a93d42b7/manifest.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/weekly-alignment/scripts/test/cli/fixtures/pending-publication/ac8/records/authoring/weekly-fixture/revision-a10d9bae3025e2a1343d4af18439af2ad6af8ba05b98eaa724e32e35a93d42b7/manifest.json",
+      "sha256": "fd912e644fff429c938d8398910d166f287c8325236ddc56cc75a9525a42a77b",
+      "bytes": 36430,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-pending-publication-expanded-focused/retained/unchanged-weekly-red/state/authoring/weekly-fixture/revision-a10d9bae3025e2a1343d4af18439af2ad6af8ba05b98eaa724e32e35a93d42b7/projection.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/weekly-alignment/scripts/test/cli/fixtures/pending-publication/ac8/records/authoring/weekly-fixture/revision-a10d9bae3025e2a1343d4af18439af2ad6af8ba05b98eaa724e32e35a93d42b7/projection.json",
+      "sha256": "cd127d676c7ee650ccf142e5308558970108a262d50836e1c1df8e6d62634534",
+      "bytes": 52498,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-pending-publication-expanded-focused/retained/unchanged-weekly-red/state/goals-fixture.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/weekly-alignment/scripts/test/cli/fixtures/pending-publication/ac8/records/goals-fixture.json",
+      "sha256": "95d08ec5f2e3547131bb525f9841db85c34a579da022162a94070cfff09072ef",
+      "bytes": 10434,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-pending-publication-expanded-focused/retained/unchanged-weekly-red/state/inputs/request.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/weekly-alignment/scripts/test/cli/fixtures/pending-publication/ac8/records/inputs/request.json",
+      "sha256": "2d74c872ace2235d4fb71e080742875bd97bdf51b64bd1e6be93cdac43813736",
+      "bytes": 571,
+      "mode": "0o644"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-pending-publication-expanded-focused/retained/unchanged-weekly-red/state/weekly-fixture.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/weekly-alignment/scripts/test/cli/fixtures/pending-publication/ac8/records/weekly-fixture.json",
+      "sha256": "21bd0b52fe70a9b59e90beb4dea026ef2b3a9b611a13e02b10c5fe10270335b8",
+      "bytes": 31542,
+      "mode": "0o600"
+    }
+  ]
+}

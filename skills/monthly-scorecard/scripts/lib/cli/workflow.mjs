@@ -3,7 +3,7 @@ import { runMonthlyScorecard, continueMonthlyScorecard, readMonthlyScorecard, re
 import { authoringManifest } from '../../../../../lib/q4-workflow/reporting/shared/authoring.mjs'
 import { reviewFailure } from '../../../../../lib/q4-workflow/review/failure.mjs'
 import { parseArguments } from './arguments.mjs'
-import { readInput, cliDependencies, publishArtifacts, loadAuthoredFiles } from './io.mjs'
+import { readInput, cliDependencies, publishArtifacts, loadAuthoredFiles, retainPendingManifest } from './io.mjs'
 
 const operations = { start: runMonthlyScorecard, resume: continueMonthlyScorecard, read: readMonthlyScorecard,
   review: reviewMonthlyScorecard, correct: correctMonthlyScorecard, import: importMonthlyScorecard }
@@ -17,9 +17,10 @@ export async function runCli(argv, injected) {
     if (result.exitCode !== 0) return result
     const complete = result.snapshot?.phase === 'awaiting-authoring' && !result.manifest ?
       { ...result, manifest: authoringManifest(result.snapshot, 'monthly') } : result
-    const artifacts = await publishArtifacts(complete, dependencies.artifactRoot)
+    const publication = await retainPendingManifest(complete, dependencies.artifactRoot)
+    const artifacts = await publishArtifacts(publication, dependencies.artifactRoot)
     if (artifacts.manifest) (dependencies.emit ?? (line => process.stdout.write(line + '\n')))(`SPAWN_MANIFEST: ${artifacts.manifest}`)
-    return { ...complete, artifacts }
+    return { ...publication, artifacts }
   } catch (error) {
     return { ...reviewFailure(error), ...(result?.save ? { save: result.save, outputStatus: 'failed' } : {}) }
   }
