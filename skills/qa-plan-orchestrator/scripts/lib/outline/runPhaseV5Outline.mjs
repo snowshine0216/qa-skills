@@ -20,6 +20,7 @@ import { checkOutline, renderOutlineHalt } from './outlineGate.mjs'
 import { collectOutlineEvidence } from './outlineEvidence.mjs'
 import { OUTLINE_PHASE, OUTLINE_PROPOSAL_FILE, PLAN_OUTLINE_FILE, outlineTreeOptions } from './outlineContext.mjs'
 import { buildOutlinePrompt } from './outlinePrompt.mjs'
+import { runXfSelectionBeforeOutline } from '../xfAudit/xfSelectionBeforeOutline.mjs'
 
 export const OUTLINE_GATE_EXIT_CODE = 11
 export const OUTLINE_AGENT = 'qa-coverage-mapper'
@@ -42,9 +43,13 @@ async function materializeOutline({ featureId, runDir, task, outlinePath, env })
   await writeFile(outlinePath, buildOutlineMarkdown({ featureId, ...options, evidence, proposal }), 'utf8')
 }
 
-export async function runPhaseV5Outline(featureId, runDir, env = process.env) {
+export async function runPhaseV5Outline(featureId, runDir, env = process.env, dependencies = {}) {
   const state = await loadState(featureId, runDir)
   const outlinePath = join(runDir, PLAN_OUTLINE_FILE)
+  // #963: XF patterns are selected BEFORE the outline so they are planned items.
+  if (!(await fileExists(outlinePath)) && state.task.generator === 'simplified') {
+    await runXfSelectionBeforeOutline({ featureId, runDir, state, env, dependencies: dependencies.xf ?? {} })
+  }
   if (!(await fileExists(outlinePath))) await materializeOutline({ featureId, runDir, task: state.task, outlinePath, env })
   const markdown = await readFile(outlinePath, 'utf8')
   const result = checkOutline(markdown, outlineTreeOptions(state.task))

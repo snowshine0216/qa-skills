@@ -76,7 +76,7 @@ resolver now has a following clarification gate.
 ### Dynamic-template-v5 (`simplified`)
 
 `0 → 0.5 → 1 → 2 → 2.5 → clarification → v5-analyze → v5-outline →` Dynamic-template-v5 draft / review / refactor
-`→ 4.5 → 5b → 7`. Phases 3, 4a, 4c, 4b, 5a, and 6 do not run.
+`→ 4.5 → 5b → 7`. Phases 3, 4a, 4c, 4b, 5a, and 6 do not run. XF pattern selection runs before v5-outline, so 4.5 on this path is a pass-through (no post-draft XF insertion).
 
 | Phase | Name | Description |
 |-------|------|-------------|
@@ -91,7 +91,7 @@ resolver now has a following clarification gate.
 | v5-draft | Dynamic-template-v5 draft | Draft that replaces Current QPO 4a / 4c / 4b |
 | v5-review | Dynamic-template-v5 review | **Conditional** review. Dispatched only when the v5 draft has blocking gaps. Reserved so a no-review run shows `not_run` |
 | v5-refactor | Dynamic-template-v5 refactor | **Conditional** refactor. Dispatched only when review requires a rewrite. Replaces Current QPO 5a / 6 |
-| 4.5 | XF Audit | Audit the v5 draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs after v5 refactor and before 5b |
+| 4.5 | XF Audit | ADR 0037 / #963: on `simplified`, XF retrieval and the `qa-xf-auditor` selection run **before v5-outline** (inside that step, against the coverage brief) and write `xf_audit.json`, `xf_audit_summary.json` and `context/xf_selection_<KEY>.json`; each selected pattern becomes an assignable outline item (`XF:<pattern_id>`, normally under X-Func), and an unassigned one trips the outline gate. This 4.5 slot then only carries the draft through unchanged — it never creates a section or inserts a scenario after drafting. `comprehensive` keeps the post-draft audit |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` and always-emitted `qa_clarification_closure.json`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 

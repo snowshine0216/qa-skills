@@ -28,9 +28,9 @@ export function seedOutlineRun(featureId = FEATURE) {
   return runDir
 }
 
-const run = (runDir) => {
+const run = (runDir, extraEnv = {}) => {
   const res = spawnSync(process.execPath, [RUN_PHASE, 'phase_v5_outline', FEATURE, runDir], {
-    timeout: NODE_TIMEOUT_MS, encoding: 'utf8', env: { ...process.env, TEST_SPAWN_OUTPUT_MODE: 'materialize', SPAWN_BRIDGE: 'stub' },
+    timeout: NODE_TIMEOUT_MS, encoding: 'utf8', env: { ...process.env, TEST_SPAWN_OUTPUT_MODE: 'materialize', SPAWN_BRIDGE: 'stub', FQPO_XF_AUDIT_ENABLED: 'false', ...extraEnv },
   })
   return { status: res.status, out: `${res.stdout}${res.stderr}` }
 }
