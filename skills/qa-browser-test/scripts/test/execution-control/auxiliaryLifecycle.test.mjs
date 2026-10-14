@@ -90,6 +90,8 @@ describe('auxiliary lifecycle', () => {
       const usage = (await readFile(join(files.runDir, 'control', 'auxiliary_usage.jsonl'), 'utf8'))
         .trim().split('\n')
       expect(usage).toHaveLength(1)
+      // Legacy replay stays compatible; budget refunds require the genuine exact receipt.
+      await json(join(files.runDir, 'auxiliary', frozen.aux_id, 'attempts', '1', 'terminal_actor_receipt.json'), terminalReceipt)
       const retried = JSON.parse(cli(['prepare-auxiliary', files.runDir, '--auxiliary-file', files.input]).stdout)
       expect(retried.generation).toBe(2)
       expect(cli(['mark-auxiliary-dispatched', files.runDir, '--aux-id', retried.aux_id, '--attempt', '2', '--subagent', 'qa-scenario-executor',

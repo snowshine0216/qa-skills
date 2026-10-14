@@ -12,12 +12,13 @@ import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
 import { assertKnownAuxiliary, publishAuxiliaryEffect } from './auxiliaryLifecycle.mjs'
 import { assertExistingTerminalPublications, assertFreshTerminalPublications, collectAuxiliaryUsage, readExplorationCancellationAuthority, screenshotPublicationReceipts,
   validateExplorationTerminalResult } from './auxiliaryUsage.mjs'
-import { finalizeExplorationTerminal, readSettledExplorationManifest } from './auxiliaryTerminalLifecycle.mjs'
+import { finalizeAuxiliaryTerminal, readSettledExplorationManifest } from './auxiliaryTerminalLifecycle.mjs'
 import { appendControllerEvent, readControllerEvents } from './controllerRepository.mjs'
 import { reprobeRequestAuthority } from './auxiliaryWork.mjs'
 import { projectBehavioralCandidates } from '../exploration/behavioralCandidate.mjs'
 import { canonicalResultSha256 } from '../unit-commit/currentGenerationFence.mjs'
 import { terminateInFlightActionPermit } from '../exploration/actionBudget.mjs'
+import { assertPassedAuxiliaryAuthority } from './auxiliaryReadinessAuthority.mjs'
 const OUTCOMES = new Set(['passed', 'failed', 'blocked', 'inconclusive', 'cancelled', 'budget_exhausted']), fail = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
 async function confinedEvidence(runDir, auxId, generation, refs) {
   const root = await realpath(join(runDir, 'auxiliary', auxId, 'attempts', String(generation)))
@@ -28,14 +29,6 @@ async function confinedEvidence(runDir, auxId, generation, refs) {
       throw fail('AUXILIARY_EVIDENCE_INVALID', `invalid evidence ${ref}`)
     }
   }
-}
-function assertPassedAuthority(manifest, result) {
-  if (!['readiness', 'reprobe'].includes(manifest.subtype) || result.outcome !== 'passed') return
-  if (result.source_fingerprint === manifest.source_fingerprint
-      && canonicalLeanJson(result.oracle) === canonicalLeanJson(manifest.body.oracle)) return
-  const code = manifest.subtype === 'reprobe'
-    ? 'AUXILIARY_REPROBE_AUTHORITY_INVALID' : 'AUXILIARY_READINESS_AUTHORITY_INVALID'
-  throw fail(code, 'pass must match frozen fingerprint and oracle')
 }
 async function validateResult(runDir, manifest, result, auxId, generation, cancellation) {
   if (result?.schema_version !== 'qbt-auxiliary-result/v1' || result.run_id !== manifest.run_id
@@ -50,10 +43,11 @@ async function validateResult(runDir, manifest, result, auxId, generation, cance
   const canonicalTimes = Number.isFinite(started) && Number.isFinite(finished)
     && new Date(started).toISOString() === result.started_at
     && new Date(finished).toISOString() === result.finished_at && finished >= started
-  const measured = result.active_seconds
+  const reservation = await readJson(join(runDir, 'auxiliary', auxId, 'attempts', String(generation), 'attempt.json'), null)
+  const measured = result.active_seconds, limit = reservation?.budget_provenance?.reserved_active_seconds ?? manifest.budgets.max_active_seconds
   const activeValid = measured === null
     ? result.active_seconds_provenance === 'unavailable'
-    : Number.isFinite(measured) && measured >= 0 && measured <= manifest.budgets.max_active_seconds
+    : Number.isFinite(measured) && measured >= 0 && measured <= limit
       && measured * 1000 <= finished - started
   const usageValid = result.usage === null
     ? result.usage_provenance === 'unavailable'
@@ -61,7 +55,6 @@ async function validateResult(runDir, manifest, result, auxId, generation, cance
       && ['input_tokens', 'output_tokens', 'usd_estimate'].every((key) => (
         result.usage[key] === undefined || (Number.isFinite(result.usage[key]) && result.usage[key] >= 0)
       ))
-  const reservation = await readJson(join(runDir, 'auxiliary', auxId, 'attempts', String(generation), 'attempt.json'), null)
   if (!canonicalTimes || !activeValid || !usageValid) throw fail(
     'AUXILIARY_RESULT_INVALID', 'timestamps, active time, usage, and null provenance must be valid')
   if (!reservation?.deadline || (finished > Date.parse(reservation.deadline)
@@ -74,7 +67,7 @@ async function validateResult(runDir, manifest, result, auxId, generation, cance
   if (result.outcome === 'passed' && result.evidence_refs.length === 0) {
     throw fail('AUXILIARY_EVIDENCE_INVALID', 'a passed readiness or reprobe needs evidence')
   }
-  assertPassedAuthority(manifest, result)
+  await assertPassedAuxiliaryAuthority(runDir, manifest, result)
   await confinedEvidence(runDir, auxId, generation, result.evidence_refs)
   const projected = projectBehavioralCandidates(result, {
     runId: manifest.run_id, unitKind: 'auxiliary', unitId: auxId, generation,
@@ -176,12 +169,12 @@ export async function commitAuxiliaryResult({ runDir, auxId, generation, resultF
         if (!recovered) throw fail('AUXILIARY_TERMINAL_RECEIPT_MISMATCH', 'exploration commit authority differs from terminal receipt'); await assertExistingTerminalPublications(runDir, result, existingReceipt) }
       await publishAuxiliaryEffect(runDir, manifest, result, commitClaim)
       await publishReprobeResolution(runDir, result, authority, commitClaim)
-      await finalizeExplorationTerminal({ runDir, manifest, result, terminalReceipt: existingReceipt, commitClaim, publishDisposition })
+      await finalizeAuxiliaryTerminal({ runDir, manifest, result, terminalReceipt: existingReceipt, commitClaim, publishDisposition })
       return { status: 'already_committed', aux_id: auxId, generation }
     }
     const dispatch = await exactDispatch(runDir, auxId, generation), owner = dispatch.session_owner_dir ?? sessionOwnerDir
     if (manifest.subtype === 'exploration') await assertFreshTerminalPublications(runDir, result)
-    if (!existing) await writeFileAtomic(canonical, canonicalLeanJson(result))
+    if (!existing || existing.generation !== generation) await writeFileAtomic(canonical, canonicalLeanJson(result))
     const screenshots = await publishScreenshots({ runDir, auxId, sessionOwnerDir: owner })
     await appendTerminalEventOnce(runDir, result, commitClaim)
     await publishUsage(runDir, auxId, result)
@@ -194,7 +187,7 @@ export async function commitAuxiliaryResult({ runDir, auxId, generation, resultF
     await _afterTerminalReceipt?.(terminalReceipt)
     await publishAuxiliaryEffect(runDir, manifest, result, commitClaim)
     await publishReprobeResolution(runDir, result, authority, commitClaim)
-    await finalizeExplorationTerminal({ runDir, manifest, result, terminalReceipt, commitClaim, publishDisposition })
+    await finalizeAuxiliaryTerminal({ runDir, manifest, result, terminalReceipt, commitClaim, publishDisposition })
     return { status: 'committed', aux_id: auxId, generation, outcome: result.outcome }
   })
 }

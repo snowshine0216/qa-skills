@@ -7,6 +7,12 @@ import { projectCharterDisposition,
   appendCharterDisposition } from '../exploration/charterJournal.mjs'
 import { exactExplorationCommitAuthority } from '../exploration/admissionAuthority.mjs'
 import { readCommittedExecutionPolicy } from './policyRepository.mjs'
+import { settleAuxiliaryBudget } from './auxiliaryBudget.mjs'
+
+export function finalizeAuxiliaryTerminal(input) {
+  return input.manifest.subtype === 'exploration' ? finalizeExplorationTerminal(input)
+    : settleAuxiliaryBudget(input.runDir, input.manifest, input.result.generation)
+}
 
 export async function finalizeExplorationTerminal({
   runDir, manifest, result, terminalReceipt, commitClaim, publishDisposition,

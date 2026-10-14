@@ -1,7 +1,7 @@
 import { appendFile, lstat, mkdir, readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, normalize, parse } from 'node:path'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
-import { readJson } from '../../../../../lib/json-io.mjs'
+import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
 import { validateDispatchIdentity } from '../dispatch-control/dispatchAttemptIdentity.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
@@ -46,6 +46,8 @@ export async function collectAuxiliaryUsage(runDir, result) {
   const record = { schema_version: 'qbt-auxiliary-usage/v1', aux_id: result.aux_id,
     generation: result.generation, active_seconds: result.active_seconds, usage: result.usage }
   const existing = await readFile(path, 'utf8').catch((error) => { if (error.code === 'ENOENT') return ''; throw error })
+  await writeJsonAtomic(join(runDir, 'auxiliary', result.aux_id, 'attempts',
+    String(result.generation), 'usage_record.json'), record)
   const duplicate = existing.split('\n').filter(Boolean).map(JSON.parse)
     .some((entry) => entry.aux_id === result.aux_id && entry.generation === result.generation)
   if (duplicate) return record
@@ -159,7 +161,7 @@ export async function assertFreshTerminalPublications(runDir, result) {
   const logged = usageRows?.some((row) => row.aux_id === result.aux_id && row.generation === result.generation)
   if (ended || usage !== null || usageRows === null || logged) throw Object.assign(new Error('AUXILIARY_TERMINAL_RECEIPT_MISMATCH: fresh terminal publications already exist'), { code: 'AUXILIARY_TERMINAL_RECEIPT_MISMATCH' })
 }
-export async function assertExistingTerminalPublications(runDir, result, receipt) {
+export async function assertExistingTerminalPublications(runDir, result, receipt, { historical = false } = {}) {
   const [dispatches, attempt, events, usage, usageLog] = await Promise.all([readStageDispatches(runDir, 'execution'),
     readJson(join(runDir, 'auxiliary', result.aux_id, 'attempts', String(result.generation), 'attempt.json'), null),
     readEvents(runDir), readJson(join(runDir, 'auxiliary', result.aux_id, 'usage.json'), null),
@@ -173,7 +175,13 @@ export async function assertExistingTerminalPublications(runDir, result, receipt
   const expectedLog = { schema_version: 'qbt-auxiliary-usage/v1', aux_id: result.aux_id, generation: result.generation, active_seconds: result.active_seconds, usage: result.usage }
   let usageRows = []; try { usageRows = usageLog.split('\n').filter(Boolean).map(JSON.parse) } catch { usageRows = [] }
   const matchingUsage = usageRows.filter((row) => row.aux_id === result.aux_id && row.generation === result.generation)
-  const usagePublished = canonicalLeanJson(usage) === canonicalLeanJson(expectedUsage)
+  const archivedUsage = historical ? await readJson(join(runDir, 'auxiliary', result.aux_id,
+    'attempts', String(result.generation), 'usage_record.json'), null) : null
+  const latest = historical ? await readJson(join(runDir, 'auxiliary', result.aux_id, 'result.json'), null) : result
+  const archiveExact = !archivedUsage || canonicalLeanJson(archivedUsage) === canonicalLeanJson(expectedLog)
+  const currentExact = latest?.generation === result.generation && canonicalLeanJson(latest) === canonicalLeanJson(result)
+    && canonicalLeanJson(usage) === canonicalLeanJson(expectedUsage)
+  const usagePublished = archiveExact && (currentExact || (historical && archivedUsage && latest?.generation > result.generation))
     && matchingUsage.length === 1 && canonicalLeanJson(matchingUsage[0]) === canonicalLeanJson(expectedLog)
   const screenshots = await screenshotPublicationReceipts(runDir, result.aux_id, receipt.screenshot_basenames).catch(() => null)
   const exact = dispatch.length === 1 && canonicalLeanJson(receipt.dispatch_identity) === canonicalLeanJson(dispatch[0].dispatch_identity) && canonicalLeanJson(receipt.actor) === canonicalLeanJson(attempt?.actor ?? null)
