@@ -234,6 +234,10 @@ allowed, and there is no `top_layer_exception` escape hatch.
   `comprehensive`. `non_user_facing` features may omit EndToEnd, i18n, and
   Accessibility, as before.
 
+### Outline lock (ADR 0037, #964)
+
+On `simplified`, the approved `plan_outline.md` is locked from drafting through publishing. v5-draft receives the outline in its prompt and writes scenarios only into its subcategories. After drafting, the shared layer-tree check compares the draft's tree with the outline (same layers, same subcategories, same order; code-injected notices under Out of Scope are ignored). A mismatch is redrafted once automatically (output set aside as `*.outline-mismatch-*`); a second identical mismatch is a **Stall**. v5-refactor, Phase 5b and Phase 7 may change scenarios but are refused with `PLAN_TREE_LOCKED` (exit 12) when the tree changes; the refused output is set aside and the previous draft is kept.
+
 ## Stall rule (ADR 0037)
 
 A **Stall** is a retry that fails exactly like the attempt before it. QPO fingerprints every failed attempt as *phase + reason code + the sorted set of failing finding/checkpoint IDs* (`scripts/lib/stall/stallRule.mjs`, ledger `<runDir>/stall_ledger.json`). When a retry's fingerprint equals the previous attempt's, the phase stops retrying and halts with `HALT_STALL` (exit 10): an operator-ask halt (`HALT_REASON: stall`) that lists the failing IDs and asks ONE `QUESTION:` naming the decision needed. A different fingerprint keeps going under the existing caps; a success clears the record.

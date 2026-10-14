@@ -27,6 +27,7 @@ import { stripV5DraftPreamble } from './stripV5DraftPreamble.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { assertScenarioActionQuality } from './assertScenarioActionQuality.mjs'
 import { assertPlanTree } from '../layeringContracts/planTreeCheck.mjs'
+import { assertOutlineLock } from '../outline/outlineLock.mjs'
 import { buildCanonicalCompletenessContext } from '../postValidate/featureClassificationContext.mjs'
 
 // I/O: resolve the source draft to promote at phase 7. Newest-phase-first scan.
@@ -117,7 +118,9 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
   })
 
   // ADR 0037 / #957: both generators — a plan whose layer tree fails is never published.
+  // #964: when the run has an approved outline, the published tree must equal it.
   assertPlanTree(finalContent, { optionalLayers: buildCanonicalCompletenessContext(state.task).skipLayers })
+  await assertOutlineLock({ runDir, task: state.task, content: finalContent, phaseId: 'phase7', detail: 'Phase 7 refuses to publish.' })
 
   const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {

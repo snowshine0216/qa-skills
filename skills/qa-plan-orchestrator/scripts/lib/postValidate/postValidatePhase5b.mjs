@@ -39,6 +39,7 @@ import { clearStall, recordFailedAttempt } from '../stall/stallRule.mjs'
 import { stallQuestion } from '../stall/stallQuestions.mjs'
 import { failingCheckpointIds } from '../stall/checkpointFailures.mjs'
 import { isBlockingCheckpoint, residualAdvanceTransition } from '../stall/phase5bResiduals.mjs'
+import { assertOutlineLock } from '../outline/outlineLock.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { resolveAcceptedPhase5bDraftPath } from './phase5bDraftSelection.mjs'
 import {
@@ -191,6 +192,9 @@ export async function postValidatePhase5b(featureId, runDir, state) {
     readRequiredText(draftPath),
   ])
   const afterContent = await applyPendingReviewNoticeAtBoundary(draftPath, rawAfterContent, state.task, featureId)
+  // #964 outline lock: 5b may change scenarios, never the approved tree. The
+  // round is refused before any state is saved, so the previous draft is kept.
+  await assertOutlineLock({ runDir, task: state.task, content: afterContent, phaseId: 'phase5b', detail: `Refused ${draftPath}; the previous draft is kept.` })
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
   await enforcePhase5bDraftChange({
     beforeContent, afterContent, checkpointDeltaContent, checkpointAuditPath,

@@ -9,6 +9,7 @@ import { prependCoveringBrief } from '../clarification/coveringBriefIo.mjs'
 import { applyChangeImpactComplete, prependMintBrief } from './changeImpactWrap.mjs'
 import { verifySpineCoverageReceipt } from '../spineEvidence/spineCoverageReceipt.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
+import { appendOutlineContract, enforceV5OutlineLock } from './v5OutlineLock.mjs'
 
 const liveOptions = (requiredFamilies) => ({ requiredFamilies, skipReportRefresh: true })
 
@@ -35,6 +36,7 @@ export async function dispatchV5Spawn({ runDir, phaseId, requiredFamilies }) {
   await prependMintBrief(runDir, pending)
   await prependCoveringBrief(runDir, pending)
   if (strict) await appendMappingRequirement(runDir, pending)
+  await appendOutlineContract(runDir, pending)
   const prompt = await readFile(pending.prompt_path, 'utf8')
   return runSingleAgent(pending.action, prompt, pending.output_path, {
     phaseId,
@@ -44,6 +46,7 @@ export async function dispatchV5Spawn({ runDir, phaseId, requiredFamilies }) {
 }
 
 export async function completeV5Action({ runDir, action, requiredFamilies }) {
+  await enforceV5OutlineLock({ runDir, action })
   const strict = await assertStrictSpineAuthority(runDir)
   if (strict && ['draft', 'refactor'].includes(action)) {
     const task = await readJson(join(runDir, 'task.json'), {})

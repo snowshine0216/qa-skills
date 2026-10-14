@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { postValidatePhase5b } from '../../lib/postValidate/postValidatePhase5b.mjs'
 import { Phase5bReviewReturn } from '../../lib/postValidate/phase5bCompletionPolicy.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 const BEFORE = [
   '- Sorting', '    - Ascending',
@@ -84,5 +86,21 @@ describe('phase 5b residual rule', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     await expect(round(featureId, 1, [1, 2, 7])).rejects.toBeInstanceOf(Phase5bReviewReturn)
     await expect(round(featureId, 2, [1, 7])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+  })
+})
+
+describe('phase 5b outline lock (#964)', () => {
+  it('refuses a 5b round whose tree differs from the approved outline and keeps the previous draft', async () => {
+    const featureId = 'TEST-5B-LOCK'
+    seed(featureId)
+    const outline = '# Plan outline\n\n- Sorting\n    - Descending\n'
+    writeFileSync(join(runDir, 'plan_outline.md'), outline)
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ ...task, plan_outline: { path: join(runDir, 'plan_outline.md'), sha256: createHash('sha256').update(outline).digest('hex') } }))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await expect(round(featureId, 1, [7])).rejects.toThrow(/PLAN_TREE_LOCKED: phase5b[\s\S]*previous draft is kept/)
+    const after = (await loadState(featureId, runDir)).task
+    expect(after.current_phase).not.toBe('phase_5b_checkpoint_refactor')
+    expect(after.review_transition).toBeUndefined()
   })
 })
