@@ -15,6 +15,11 @@ visible after every scenario was written. We decided:
   writes `plan_outline.md`: layers, subcategories, intents, assigned evidence,
   and shared setups — no scenarios. XF pattern selection moves before it, so
   selected patterns are outline entries instead of post-draft insertions.
+  The step dispatches the existing `qa-coverage-mapper` role (sonnet tier)
+  with an outline-specific prompt rather than a new role: the mapper already
+  turns spine/brief evidence into layered coverage, and a separate role would
+  duplicate its agent definition and Codex mirror with no different tools or
+  tier. Split it out if the outline prompt and the mapper's own prompt diverge.
 - **The outline gate asks the operator only on a problem.** A clean outline
   continues; a problem halts with the outline path, the operator edits that
   file, and `--resume` re-gates it.
