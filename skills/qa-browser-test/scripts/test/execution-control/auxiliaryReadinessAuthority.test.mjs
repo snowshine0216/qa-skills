@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { join } from 'node:path'
-import { fixture, prepare, proposal, approvedProbe, terminal, read, json, installPolicy, scope } from './auxiliaryAuthorityFixtures.mjs'
+import { fixture, prepare, proposal, approvedProbe, terminal, json, installPolicy, scope } from './auxiliaryAuthorityFixtures.mjs'
 import { assertUnitAdmission } from '../../lib/execution-control/scopedAdmission.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
 import { commitAuxiliaryResult } from '../../lib/execution-control/auxiliaryCommit.mjs'
@@ -62,10 +62,8 @@ describe('policy-bound readiness authority through public dispatch', () => {
       body: { ...approvedProbe, oracle: { kind: 'exists', expected: true } } })
     const first = await prepare(runDir, weak)
     await terminal(runDir, first, 1, { outcome: 'passed', oracle: weak.body.oracle })
-    // Restore the authoritative policy snapshot beside a previously accepted legacy outcome.
-    const source = await fixture({ policy: true })
-    await json(join(runDir, 'coverage_execution_manifest.json'), await read(join(source, 'coverage_execution_manifest.json')))
-    await json(join(runDir, 'context', 'execution_policy_commit.json'), await read(join(source, 'context', 'execution_policy_commit.json')))
+    // Adopt the authoritative policy inside this legacy run after its outcome was recorded.
+    await installPolicy(runDir)
     await expect(commitAuxiliaryResult({ runDir, auxId: first.aux_id, generation: 1, resultFile: first.output_path }))
       .rejects.toThrow('AUXILIARY_READINESS_AUTHORITY_INVALID')
     await expect(markPlanned(runDir)).rejects.toThrow('PREREQUISITE_HELD')
