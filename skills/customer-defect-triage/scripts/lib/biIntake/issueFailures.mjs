@@ -5,8 +5,10 @@
 // still fail the whole hour (fatal classes, too many isolated transport
 // failures, a failure with no key, every candidate failing).
 
-/** Alert once a key has failed this many hours in a row (and every N hours after). */
+/** Alert once a key has failed this many hours in a row. */
 export const BI_ISSUE_ALERT_AFTER_HOURS = 3
+/** While it keeps failing, re-alert a key at most this often. */
+export const BI_ISSUE_REALERT_MS = 24 * 60 * 60 * 1000
 /** More isolated transport failures than this many keys fails the hour. */
 export const BI_TRANSPORT_FAILURE_MAX_KEYS = 3
 /** More isolated transport failures than this share of keys fails the hour. */
@@ -25,7 +27,10 @@ export function hourFailure(message, issueFailures) {
 /** Pure: throw when isolated transport failures exceed the hour's budget. */
 export function assertTransportBudget(failures, keyCount) {
   if (failures.length === 0) return
-  if (failures.length > BI_TRANSPORT_FAILURE_MAX_KEYS || failures.length / Math.max(keyCount, 1) > BI_TRANSPORT_FAILURE_MAX_RATIO) {
+  // A single failure never trips the ratio, so small batches (1-4 keys) stay partial.
+  const ratio = failures.length / Math.max(keyCount, 1)
+  if (failures.length > BI_TRANSPORT_FAILURE_MAX_KEYS
+    || (failures.length >= 2 && ratio > BI_TRANSPORT_FAILURE_MAX_RATIO)) {
     throw hourFailure(`BI hydration failed for ${failures.length} of ${keyCount} keys (limit ${BI_TRANSPORT_FAILURE_MAX_KEYS} keys or ${BI_TRANSPORT_FAILURE_MAX_RATIO * 100}%): ${failures.map((f) => f.issueKey).join(', ')}`, failures)
   }
 }
@@ -40,10 +45,15 @@ export function withStreaks(failures, previousFailures = [], now) {
   })
 }
 
-/** Pure: the failures that are due a health alert this hour. */
-export const alertsDue = (failures) => failures
-  .filter((failure) => failure.consecutiveHours >= BI_ISSUE_ALERT_AFTER_HOURS
-    && failure.consecutiveHours % BI_ISSUE_ALERT_AFTER_HOURS === 0)
+/**
+ * Pure: the failures due a health alert this hour. A key is due from hour
+ * BI_ISSUE_ALERT_AFTER_HOURS of its streak until an alert is recorded for it,
+ * then again BI_ISSUE_REALERT_MS after that alert.
+ */
+export const alertsDue = (failures, alertedAt = {}, now) => failures
+  .filter((failure) => failure.consecutiveHours >= BI_ISSUE_ALERT_AFTER_HOURS)
+  .filter((failure) => !alertedAt[failure.issueKey]
+    || Date.parse(now) - Date.parse(alertedAt[failure.issueKey]) >= BI_ISSUE_REALERT_MS)
 
 /** Pure: the previous record for a failed key, marked stale since its first failure. */
 export function staleRecord(previous, failure, now) {

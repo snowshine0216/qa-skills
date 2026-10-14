@@ -114,10 +114,18 @@ A failed issue keeps its previous record, marked `stale: true` with `staleSince`
 on the first failed hour, kept while it keeps failing, gone after the next success);
 the row in the projection carries the same fields. The key stays in `trackedKeys`, even
 when it had no previous record, so every hour retries it. Each failure records
-`firstFailedAt` and `consecutiveHours`. When a key has failed
-`BI_ISSUE_ALERT_AFTER_HOURS` (3) hours in a row, and every 3 hours after, a health alert
-naming it is posted to the Teams webhook (`notification.healthAlert`); a failed alert
-post does not fail the hour.
+`firstFailedAt` and `consecutiveHours`; the projection's `health.staleKeys` lists every
+key served from a kept stale record, including one failing for the first time.
+
+When a key reaches `BI_ISSUE_ALERT_AFTER_HOURS` (3) failed hours in a row, a health alert
+naming it is posted to the Teams webhook (`notification.healthAlert`). Its `alertedAt` is
+stored per key in `runtime/hours/bi-issue-alerts.json`; while the key keeps failing it is
+re-alerted at most every `BI_ISSUE_REALERT_MS` (24 hours). `alertedAt` is written only
+after a successful post, so a failed post is retried the next hour and never fails the
+hour; a key that recovers is dropped from the file. Without an injected client nothing
+is posted under a test runner (`VITEST` or `NODE_ENV=test`). A fully failed hour
+(`hour_refresh_incomplete`) writes no BI snapshot, so it neither counts toward nor
+breaks a key's streak: the next published hour continues from the last snapshot.
 
 The whole hour still degrades (`hour_refresh_incomplete`, with `issueKeys` where known)
 when:
@@ -125,6 +133,7 @@ when:
 - any issue needs quarantine (secrets in source metadata);
 - a fetch fails with 401, 403 or 429 (after retries), a connection, DNS or TLS error,
   or any unclassified error;
-- isolatable transport failures exceed `BI_TRANSPORT_FAILURE_MAX_KEYS` (3) keys or
-  `BI_TRANSPORT_FAILURE_MAX_RATIO` (20%) of the hour's keys;
+- isolatable transport failures exceed `BI_TRANSPORT_FAILURE_MAX_KEYS` (3) keys, or at
+  least 2 fail and they are more than `BI_TRANSPORT_FAILURE_MAX_RATIO` (20%) of the
+  hour's keys (one failure in a small batch stays partial);
 - a failure has no issue key (it could not be tracked or retried).

@@ -1,9 +1,11 @@
 // One bad BI issue must not block the hour: it is reported by key and the
 // other issues are still ingested and notified. Only an all-bad hour degrades,
 // and then hour_refresh_incomplete names every failing key.
-import { rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { deliverIssueHealthAlert } from '../../lib/deploy/issueHealth.mjs'
 import { refreshHour } from '../../../deploy/refresh-hour.mjs'
 import { readBiSnapshot } from '../../lib/biIntake/store.mjs'
 import { bundle, fields, harness } from './fixtures.mjs'
@@ -149,4 +151,69 @@ it.each([
     expect(result.projection.health).toMatchObject({ status: 'degraded', reason: 'hour_refresh_incomplete' })
     expect(result.failure.issueKeys).toEqual([...bad].sort())
   } finally { await cleanup(h) }
+})
+
+it.each([2, 3, 4])('keeps a small batch (%i keys) partial on one 503', async (count) => {
+  const h = await harness(bundlesOf(count))
+  try {
+    const result = await refreshHour({ ...h.options, jiraReads: failWith(h.options.jiraReads, ['BI-2'], httpError(503)) })
+    expect(result.result.status).toBe('partial')
+    expect(result.failure.issueKeys).toEqual(['BI-2'])
+  } finally { await cleanup(h) }
+})
+
+it('lists a first-time failing key with a previous record in staleKeys', async () => {
+  const h = await harness(bundlesOf(3))
+  try {
+    await refreshHour(h.options)
+    const result = await refreshHour({ ...h.options, ...hourAt(1), jiraReads: breakKeys(h.options.jiraReads, ['BI-3']) })
+    expect(result.failure.issues[0].consecutiveHours).toBe(1)
+    expect(result.projection.health.staleKeys).toEqual(['BI-3'])
+  } finally { await cleanup(h) }
+})
+
+describe('health alert dedupe', () => {
+  const at = (hours) => new Date(Date.parse('2026-10-10T00:00:00.000Z') + hours * 3600_000).toISOString()
+  const failing = (hours) => [{ issueKey: 'BI-9', code: 'bi_issue_ingest_failed', message: 'x', firstFailedAt: at(0), consecutiveHours: hours }]
+  const env = { TEAMS_WEBHOOK_URL: 'https://example.invalid/fixture' }
+  let dir
+  const deliver = (hours, post) => deliverIssueHealthAlert({ outputDir: dir, issueFailures: failing(hours), now: at(hours), env,
+    clients: post ? { postAdaptiveCard: post } : {} })
+
+  it('alerts at hour 3, not again until 24h later, then again', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'bi-alert-'))
+    const post = vi.fn(async () => {})
+    try {
+      expect((await deliver(2, post)).keys).toEqual([])
+      expect(await deliver(3, post)).toMatchObject({ keys: ['BI-9'], sent: true })
+      for (const hours of [4, 10, 26]) expect((await deliver(hours, post)).keys).toEqual([])
+      expect(await deliver(27, post)).toMatchObject({ keys: ['BI-9'], sent: true })
+      expect(post).toHaveBeenCalledTimes(2)
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('retries next hour when the post fails (no alertedAt recorded)', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'bi-alert-'))
+    try {
+      expect(await deliver(3, async () => { throw new Error('503 fixture') })).toMatchObject({ sent: false, error: '503 fixture' })
+      const post = vi.fn(async () => {})
+      expect(await deliver(4, post)).toMatchObject({ keys: ['BI-9'], sent: true })
+      expect((await deliver(5, post)).keys).toEqual([])
+      expect(post).toHaveBeenCalledTimes(1)
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  })
+
+  it('never posts for real under a test runner without an injected client', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'bi-alert-'))
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    try {
+      expect(await deliver(3)).toMatchObject({ keys: ['BI-9'], sent: false, skipped: 'test_environment' })
+      expect(fetchSpy).not.toHaveBeenCalled()
+      // still due next hour: nothing was recorded
+      expect((await deliver(4)).keys).toEqual(['BI-9'])
+    } finally {
+      fetchSpy.mockRestore()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })
