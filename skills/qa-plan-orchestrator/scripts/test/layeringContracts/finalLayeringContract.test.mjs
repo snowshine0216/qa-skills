@@ -17,10 +17,16 @@ describe('validateFinalLayering', () => {
     expect(result.failures).toContain('Final draft top layer "EndToEnd" must preserve the subcategory layer and scenario layer.')
   })
 
-  it('flags a non-canonical top layer with no exception comment', () => {
+  it('flags a non-canonical top layer', () => {
     const content = '- Custom Non-Canonical\n    * Sub\n        - <P1> Scenario'
     const result = validateFinalLayering(content)
-    expect(result.failures).toContain('Final draft uses non-canonical top-layer label without exception comment: Custom Non-Canonical')
+    expect(result.failures).toContain('Final draft uses non-canonical top-layer label: Custom Non-Canonical')
+  })
+
+  it('no longer lets a top_layer_exception comment excuse a non-canonical top layer (ADR 0037)', () => {
+    const content = '<!-- top_layer_exception: legacy -->\n- Custom Non-Canonical\n    * Sub\n        - <P1> Scenario'
+    const result = validateFinalLayering(content)
+    expect(result.failures).toContain('Final draft uses non-canonical top-layer label: Custom Non-Canonical')
   })
 
   it('enforces a minimum scenario count per canonical layer', () => {
@@ -44,5 +50,13 @@ describe('validateFinalLayering', () => {
     const coverageLedger = { candidates: [{ knowledge_pack_row_id: 'BCIN-7', row_type: 'analog_gate', required_gate: true }] }
     const result = validateFinalLayering(content, { coverageLedger })
     expect(result.failures.some((f) => f.includes('BCIN-7'))).toBe(false)
+  })
+})
+
+describe('validateFinalLayering — empty canonical layer with a written reason (ADR 0037)', () => {
+  it('accepts it even with a minimum scenario count', () => {
+    const content = '- EndToEnd\n    * Sub\n        - <P1> Scenario\n- X-Func\n    - Not applicable: no cross-function interaction\n'
+    const result = validateFinalLayering(content, { minScenariosPerCanonical: 1 })
+    expect(result.failures).toEqual([])
   })
 })
