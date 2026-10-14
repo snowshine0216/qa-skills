@@ -9,6 +9,8 @@ import { dispatchAuxiliaryWork } from './auxiliaryLifecycle.mjs'
 import { auxiliaryProposalDigest } from './auxiliaryIdentity.mjs'
 import { latestBlockerRequestResolution } from './auxiliaryWork.mjs'
 import { withCommitLock } from '../unit-commit/commitLock.mjs'
+import { validateAuxiliaryWork } from './auxiliaryWork.mjs'
+import { resolutionReprobeEnvelope } from './recovery.mjs'
 
 const output = (value) => { console.log(JSON.stringify(value)); return value }
 
@@ -34,19 +36,15 @@ export async function recordBlockerResolutionCli(opts) {
     if (!source) throw new Error('BLOCKER_ID_UNKNOWN')
     const requestId = resolutionRequestId({ blockerId: opts.blockerId, evidenceRef: rel,
       requestIndex: events.filter((row) => row.type === 'blocker_resolution_requested').length + 1 })
-    const envelope = {
-      schema_version: 'qbt-auxiliary/v1', run_id: source.run_id, subtype: 'reprobe',
-      scope: source.blocker_candidate.scope, reset_epoch: source.blocker_candidate.reset_epoch,
-      parent_planned_ids: [source.unit_id],
-      body: { blocker_id: opts.blockerId, request_id: requestId,
-        steps: source.blocker_candidate.reprobe_steps ?? ['Verify prerequisite'],
-        oracle: source.blocker_candidate.oracle ?? { kind: 'prerequisite_ready', expected: true },
-        required_evidence: [rel], reset_recipe: source.blocker_candidate.reset_recipe ?? [] },
-      budgets: { max_active_seconds: 300, max_attempts: 2 },
-      lease_requirements: source.blocker_candidate.lease_requirements ?? {},
-    }
-    const auxiliary = await dispatchAuxiliaryWork(opts.runDir, {
+    const envelope = resolutionReprobeEnvelope(source, opts.blockerId, requestId, rel)
+    const work = validateAuxiliaryWork({
       ...envelope, proposal_digest: auxiliaryProposalDigest(envelope),
+    })
+    const auxiliary = await dispatchAuxiliaryWork(opts.runDir, work,
+      { retireReprobe: true, commitClaim, _afterRetirement: opts._afterRetirement }).catch((error) => {
+      if (error.code !== 'AUXILIARY_BUDGET_EXHAUSTED'
+        || !error.message.includes('unresolved reservation is held')) throw error
+      return { status: 'awaiting_settlement', aux_id: work.aux_id, auxiliary_work: work }
     })
     await appendControllerEvent(opts.runDir, {
       schema_version: 'qbt-controller-event/v1', type: 'blocker_resolution_requested',

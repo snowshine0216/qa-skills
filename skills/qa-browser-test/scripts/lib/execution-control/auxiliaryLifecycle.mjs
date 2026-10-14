@@ -8,7 +8,7 @@ import { buildAuxiliaryPrompt } from './auxiliaryPrompt.mjs'
 import { stampDispatchAttempt } from '../dispatch-control/dispatchRequestIdentity.mjs'
 import { screenshotHopPaths } from '../unit-commit/screenshotHop.mjs'
 import { appendControllerEvent, readControllerEvents } from './controllerRepository.mjs'
-import { withNamedRunLock } from '../unit-commit/commitLock.mjs'
+import { withNamedRunLock, withCommitLock } from '../unit-commit/commitLock.mjs'
 import { readAuxiliaryBudget, auxiliaryAttemptBudget } from './auxiliaryBudget.mjs'
 import { readReadinessAuthority } from './auxiliaryReadinessAuthority.mjs'
 import { assertExplorationAdmission } from '../exploration/admissionControl.mjs'
@@ -52,7 +52,24 @@ export function dispatchAuxiliaryWork(runDir, input, options = {}) {
     : withNamedRunLock(runDir, '.auxiliary-budget.lock', prepare, { preserveLiveOwner: true })
 }
 
-async function prepareAuxiliaryWork(runDir, input, { sessionOwnerDir } = {}) {
+export function withReservedAuxiliaryBooking(runDir, auxiliary, generation, commitClaim, book) {
+  if (!commitClaim) throw fail('AUXILIARY_BOOKING_CLAIM_REQUIRED', 'active commit claim required')
+  return withCommitLock(runDir, () => withNamedRunLock(runDir, '.auxiliary-budget.lock', async () => {
+    const budget = await readAuxiliaryBudget(runDir, auxiliary, await readManifestLog(runDir))
+      .catch((error) => {
+        if (error.message.includes('retired preparation cannot be replayed')) {
+          throw fail('AUXILIARY_ATTEMPT_NOT_RESERVED', 'preparation was retired')
+        }
+        throw error
+      })
+    if (!budget.attempt || budget.generation !== generation) {
+      throw fail('AUXILIARY_ATTEMPT_NOT_RESERVED', 'exact live reservation required')
+    }
+    return book()
+  }, { preserveLiveOwner: true }), { claim: commitClaim })
+}
+
+async function prepareAuxiliaryWork(runDir, input, { sessionOwnerDir, retireReprobe, commitClaim, _afterRetirement } = {}) {
   const exploration = input?.subtype === 'exploration'
   const proposed = exploration ? validateExplorationAuxiliaryWork(input) : validateAuxiliaryWork(input)
   const rows = await readManifestLog(runDir)
@@ -72,7 +89,8 @@ async function prepareAuxiliaryWork(runDir, input, { sessionOwnerDir } = {}) {
     runDir, frozen).catch(() => { throw fail('AUXILIARY_SUBTYPE_UNSUPPORTED',
       'exploration lacks committed publication authority') }) : null
   if (exploration) await assertExplorationAdmission(runDir, explorationAuthority.pointer.base_policy_digest)
-  const cumulative = exploration ? null : await readAuxiliaryBudget(runDir, frozen, existing ? rows : [...rows, frozen])
+  const cumulative = exploration ? null : await readAuxiliaryBudget(runDir, frozen,
+    existing ? rows : [...rows, frozen], { retireReprobe, commitClaim, _afterRetirement })
   const generation = explorationAuthority?.generation ?? cumulative.generation
   const charter = explorationAuthority?.charter
   if (exploration && (charter?.charter_id !== frozen.aux_id || charter.generation !== generation

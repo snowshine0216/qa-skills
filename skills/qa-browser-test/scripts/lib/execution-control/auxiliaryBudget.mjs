@@ -5,6 +5,7 @@ import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { validateDispatchIdentity } from '../dispatch-control/dispatchAttemptIdentity.mjs'
 import { assertExistingTerminalPublications } from './auxiliaryUsage.mjs'
+import { readReservationRetirement, retireNeverBookedReservation } from './auxiliaryBudgetRetirement.mjs'
 
 const same = (left, right) => canonicalLeanJson(left) === canonicalLeanJson(right)
 const fail = (detail) => Object.assign(new Error(`AUXILIARY_BUDGET_EXHAUSTED: ${detail}`),
@@ -79,6 +80,8 @@ async function terminalCharge(runDir, reservation) {
 }
 
 async function inspectReservation(runDir, reservation) {
+  const retirement = await readReservationRetirement(runDir, reservation)
+  if (retirement) return { ...reservation, retirement, charged: 0 }
   const settlement = await terminalCharge(runDir, reservation)
   const previous = reservation.attempt.budget_settlement
   if (previous && (!settlement || !same(previous, settlement))) throw fail('terminal settlement authority differs')
@@ -94,7 +97,7 @@ export async function settleAuxiliaryBudget(runDir, manifest, generation) {
   return inspectReservation(runDir, reservation)
 }
 
-export async function readAuxiliaryBudget(runDir, frozen, rows) {
+export async function readAuxiliaryBudget(runDir, frozen, rows, { retireReprobe = false, commitClaim, _afterRetirement } = {}) {
   const manifests = rows.filter((row) => sameTuple(row, frozen))
   const reservations = (await Promise.all(manifests.map((manifest) => reservationsFor(runDir, manifest)))).flat()
   const events = await readEvents(runDir)
@@ -103,15 +106,28 @@ export async function readAuxiliaryBudget(runDir, frozen, rows) {
   if (starts.some((start) => !reservations.some(({ attempt }) => attempt.aux_id === start.object_name
       && attempt.generation === start.attempt))) throw fail('started attempt has no reservation')
   const inspected = await Promise.all(reservations.map((reservation) => inspectReservation(runDir, reservation)))
-  const pending = inspected.filter((reservation) => !reservation.settlement)
+  if (inspected.some((row) => row.retirement && row.manifest.aux_id === frozen.aux_id)) {
+    throw fail('retired preparation cannot be replayed')
+  }
+  const live = inspected.filter((row) => !row.retirement)
+  if (retireReprobe) {
+    for (const row of live.filter((row) => !row.settlement)) {
+      const retirement = await retireNeverBookedReservation(runDir, row, frozen, commitClaim)
+      if (retirement) {
+        await _afterRetirement?.(retirement)
+        return readAuxiliaryBudget(runDir, frozen, rows, { retireReprobe, commitClaim, _afterRetirement })
+      }
+    }
+  }
+  const pending = live.filter((reservation) => !reservation.settlement)
   if (pending.length) {
     const own = pending.find(({ attempt }) => attempt.aux_id === frozen.aux_id)
     if (pending.length !== 1 || !own) throw fail('unresolved reservation is held')
     return { generation: own.attempt.generation, attempt: own.attempt, seconds: own.seconds }
   }
-  const remaining = frozen.budgets.max_active_seconds - inspected.reduce((sum, row) => sum + row.charged, 0)
-  if (remaining <= 0 || reservations.length >= frozen.budgets.max_attempts) throw fail('tuple allowance exhausted')
-  return { generation: reservations.length + 1, attempt: null, seconds: remaining }
+  const remaining = frozen.budgets.max_active_seconds - live.reduce((sum, row) => sum + row.charged, 0)
+  if (remaining <= 0 || live.length >= frozen.budgets.max_attempts) throw fail('tuple allowance exhausted')
+  return { generation: live.length + 1, attempt: null, seconds: remaining }
 }
 
 export async function auxiliaryAttemptBudget(runDir, seconds) {

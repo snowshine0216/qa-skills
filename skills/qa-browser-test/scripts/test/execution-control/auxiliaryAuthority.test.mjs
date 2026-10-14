@@ -9,7 +9,7 @@ import { readStageDispatches } from '../../lib/dispatch-control/stageDispatchLed
 import { installRuntimeBinding } from '../dispatch-control/terminationLifecycleFixtures.mjs'
 import { appendControllerEvent, readControllerEvents } from '../../lib/execution-control/controllerRepository.mjs'
 const ENTRY = join(process.cwd(), 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs')
-const TWENTY_ONE_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 21 + 5000, TEN_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 10 + 5000
+const TWENTY_ONE_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 21 + 5000, FIFTEEN_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 15 + 5000
 const SIX_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 6 + 5000, THREE_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 3 + 5000
 const json = (path, value) => writeFile(path, `${JSON.stringify(value)}\n`)
 const digest = (value) => sha256Bytes(canonicalLeanJson(Object.fromEntries(Object.entries(value).filter(
@@ -84,7 +84,7 @@ describe('auxiliary authority', () => {
       expect((await readControllerEvents(files.runDir)).some((event) => ['blocker_resolved', 'reprobe_superseded'].includes(event.type))).toBe(false)
     }
   })
-  it('enforces time attempt and lease authority while preserving unknown provenance', { timeout: TEN_SPAWN_BUDGET_MS }, async () => {
+  it('enforces time attempt and lease authority while preserving unknown provenance', { timeout: FIFTEEN_SPAWN_BUDGET_MS }, async () => {
     const files = await fixture('readiness', { session: 'qa-owned' })
     const owner = join(files.runDir, 'owned-session')
     const prepared = JSON.parse(cli(['prepare-auxiliary', files.runDir, '--auxiliary-file',
@@ -114,22 +114,45 @@ describe('auxiliary authority', () => {
     expect(JSON.parse(await readFile(join(files.runDir, 'auxiliary', prepared.aux_id,
       'usage.json'), 'utf8'))).toMatchObject({ duration_ms: null,
       duration_provenance: 'unavailable', usage_provenance: 'unavailable' })
-    const original = JSON.parse(await readFile(files.input, 'utf8'))
+    const unknownRetry = cli(['prepare-auxiliary', files.runDir, '--auxiliary-file', files.input])
+    expect(unknownRetry.stderr).toContain('AUXILIARY_BUDGET_EXHAUSTED')
+    const measured = await fixture('readiness', { session: 'qa-owned' })
+    const measuredOwner = join(measured.runDir, 'owned-session')
+    const first = JSON.parse(cli(['prepare-auxiliary', measured.runDir, '--auxiliary-file', measured.input,
+      '--session-owner-dir', measuredOwner]).stdout)
+    expect(cli(['mark-auxiliary-dispatched', measured.runDir, '--aux-id', first.aux_id, '--attempt', '1',
+      '--subagent', 'qa-scenario-executor', '--manifest-path', first.manifest_path,
+      '--session', 'qa-owned', '--session-owner-dir', measuredOwner]).status).toBe(0)
+    await installRuntimeBinding(measured.runDir, (await readStageDispatches(measured.runDir, 'execution'))[0])
+    const measuredRef = `auxiliary/${first.aux_id}/attempts/1/evidence/probe.json`
+    await mkdir(join(measured.runDir, measuredRef, '..'), { recursive: true })
+    await json(join(measured.runDir, measuredRef), { ready: true })
+    await json(first.output_path, passResult(first, measuredRef))
+    expect(commit(measured, first).status).toBe(0)
+    const original = JSON.parse(await readFile(measured.input, 'utf8'))
     const changed = (expected) => ({ ...original, body: { ...original.body,
       oracle: { kind: 'exists', expected } } })
     const secondInput = changed('second')
-    await json(files.input, { ...secondInput, proposal_digest: digest(secondInput) })
-    const second = JSON.parse(cli(['prepare-auxiliary', files.runDir,
-      '--auxiliary-file', files.input, '--session-owner-dir', owner]).stdout)
+    await json(measured.input, { ...secondInput, proposal_digest: digest(secondInput) })
+    const second = JSON.parse(cli(['prepare-auxiliary', measured.runDir,
+      '--auxiliary-file', measured.input, '--session-owner-dir', measuredOwner]).stdout)
     expect(second.generation).toBe(2)
-    expect(cli(['mark-auxiliary-dispatched', files.runDir, '--aux-id', second.aux_id,
+    expect(cli(['mark-auxiliary-dispatched', measured.runDir, '--aux-id', second.aux_id,
       '--attempt', '2', '--subagent', 'qa-scenario-executor', '--manifest-path', second.manifest_path,
-      '--session', 'qa-owned', '--session-owner-dir', owner]).status).toBe(0)
+      '--session', 'qa-owned', '--session-owner-dir', measuredOwner]).status).toBe(0)
+    await installRuntimeBinding(measured.runDir, (await readStageDispatches(measured.runDir, 'execution'))
+      .find(row => row.unit_id === second.aux_id))
+    const secondRef = `auxiliary/${second.aux_id}/attempts/2/evidence/probe.json`
+    await mkdir(join(measured.runDir, secondRef, '..'), { recursive: true })
+    await json(join(measured.runDir, secondRef), { ready: true })
+    await json(second.output_path, passResult(second, secondRef, { generation: 2,
+      oracle: secondInput.body.oracle }))
+    expect(commit(measured, second).status).toBe(0)
     const thirdInput = changed('third')
-    await json(files.input, { ...thirdInput, proposal_digest: digest(thirdInput) })
-    const exhausted = cli(['prepare-auxiliary', files.runDir, '--auxiliary-file', files.input])
+    await json(measured.input, { ...thirdInput, proposal_digest: digest(thirdInput) })
+    const exhausted = cli(['prepare-auxiliary', measured.runDir, '--auxiliary-file', measured.input])
     expect(exhausted.status).toBe(1)
-    expect(exhausted.stderr).toContain('AUXILIARY_BUDGET_EXHAUSTED')
+    expect(exhausted.stderr).toContain('AUXILIARY_BUDGET_EXHAUSTED: tuple allowance exhausted')
   })
   it('rejects readiness pass with forged oracle fingerprint generation scope or evidence', { timeout: SIX_SPAWN_BUDGET_MS }, async () => {
     const files = await fixture('readiness')

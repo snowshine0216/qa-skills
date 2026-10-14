@@ -10,8 +10,7 @@ import { blockerId } from '../../lib/execution-control/scopedAdmission.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { withCommitLock } from '../../lib/unit-commit/commitLock.mjs'
 const TWO_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 2 + 5000
-const TEN_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 10 + 5000
-const ELEVEN_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 11 + 5000
+const TWELVE_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 12 + 5000
 const ENTRY = join(process.cwd(), 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs')
 const cli = (...args) => spawnSync(process.execPath, [ENTRY, ...args], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 const cliAsync = (args) => new Promise((resolve, reject) => {
@@ -23,8 +22,8 @@ const cliAsync = (args) => new Promise((resolve, reject) => {
 const requestResolution = (runDir, id, evidence) => JSON.parse(cli('record-blocker-resolution', runDir, '--blocker-id', id, '--evidence-file', evidence).stdout)
 const commitAux = (runDir, prepared) => cli('commit-auxiliary', runDir, '--aux-id', prepared.aux_id,
   '--attempt', String(prepared.generation), '--result-file', prepared.output_path)
-async function passReprobe(runDir, prepared) {
-  expect(cli('mark-auxiliary-dispatched', runDir, '--aux-id', prepared.aux_id,
+async function passReprobe(runDir, prepared, { booked = false } = {}) {
+  if (!booked) expect(cli('mark-auxiliary-dispatched', runDir, '--aux-id', prepared.aux_id,
     '--attempt', String(prepared.generation), '--subagent', 'qa-scenario-executor',
     '--manifest-path', prepared.manifest_path).status).toBe(0)
   const evidenceRef = `auxiliary/${prepared.aux_id}/attempts/${prepared.generation}/evidence/probe.json`
@@ -71,7 +70,7 @@ describe('selective recovery', () => {
     expect(cli('resume-affected', runDir, '--blocker-id', id).stderr)
       .toContain('BLOCKER_REPROBE_REQUIRED')
   })
-  it('binds recovery and resume to the latest public CLI request', { timeout: TEN_SPAWN_BUDGET_MS }, async () => {
+  it('binds recovery and resume to the latest public CLI request', { timeout: TWELVE_SPAWN_BUDGET_MS }, async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'qbt-recovery-'))
     const evidence = join(runDir, 'repair.json')
     await writeFile(evidence, '{}\n')
@@ -96,31 +95,30 @@ describe('selective recovery', () => {
     expect(firstManifest.body).toMatchObject({ blocker_id: id, request_id: first.request_id })
     await passReprobe(runDir, first.auxiliary)
     expect(cli('resume-affected', runDir, '--blocker-id', id).stderr).toContain('BLOCKER_REPROBE_REQUIRED')
-    await appendControllerEvent(runDir, { type: 'blocker_resolved', blocker_id: id, scope,
-      request_id: first.request_id, reset_epoch: 'epoch-1', successful: true })
+    expect(commitAux(runDir, first.auxiliary).status).toBe(0)
     const second = requestResolution(runDir, id, evidence)
     expect(second.request_id).not.toBe(first.request_id)
     await passReprobe(runDir, second.auxiliary)
+    expect(cli('resume-affected', runDir, '--blocker-id', id).stderr).toContain('BLOCKER_REPROBE_REQUIRED')
+    expect(commitAux(runDir, second.auxiliary).status).toBe(0)
     const exhausted = cli('record-blocker-resolution', runDir,
       '--blocker-id', id, '--evidence-file', evidence)
     expect(exhausted.stderr).toContain('AUXILIARY_BUDGET_EXHAUSTED')
     const latestRequest = (await readControllerEvents(runDir)).filter((event) => event.type === 'blocker_resolution_requested').at(-1)
     expect(latestRequest.request_id).toBe(second.request_id)
-    expect(cli('resume-affected', runDir, '--blocker-id', id).stderr)
-      .toContain('BLOCKER_REPROBE_REQUIRED')
-    await appendControllerEvent(runDir, { type: 'blocker_resolved', blocker_id: id, scope,
-      request_id: second.request_id, reset_epoch: 'epoch-1', successful: true })
+    expect(latestRequest.request_id).toBe(second.request_id)
     expect(JSON.parse(cli('resume-affected', runDir, '--blocker-id', id).stdout).status).toBe('released')
   })
-  it('settles superseded reprobes and replays exact missing resolution publication', { timeout: ELEVEN_SPAWN_BUDGET_MS }, async () => {
+  it('settles superseded reprobes and replays exact missing resolution publication', { timeout: TWELVE_SPAWN_BUDGET_MS }, async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'qbt-reprobe-binding-'))
     const evidence = join(runDir, 'repair.json')
     await writeFile(evidence, '{}\n')
     const scope = { environment_build: 'e', surface: 'library', fixture_id: 'F' }
-    const candidate = (prerequisiteId) => ({ prerequisite_id: prerequisiteId, scope,
+    const scopeB = { ...scope, fixture_id: 'G' }
+    const candidate = (prerequisiteId) => ({ prerequisite_id: prerequisiteId, scope: prerequisiteId === 'B' ? scopeB : scope,
       reset_epoch: 'epoch-1' })
     const idA = blockerId({ runId: 'r', scope, prerequisiteId: 'A', resetEpoch: 'epoch-1' })
-    const idB = blockerId({ runId: 'r', scope, prerequisiteId: 'B', resetEpoch: 'epoch-1' })
+    const idB = blockerId({ runId: 'r', scope: scopeB, prerequisiteId: 'B', resetEpoch: 'epoch-1' })
     await appendControllerEvent(runDir, { run_id: 'r', unit_id: 'source-A',
       observation_kind: 'prerequisite_failure', evidence_refs: ['repair.json'],
       blocker_candidate: candidate('A') })
@@ -129,10 +127,10 @@ describe('selective recovery', () => {
       blocker_candidate: candidate('B') })
     const request = (id) => requestResolution(runDir, id, evidence)
     const oldA = request(idA)
-    const currentA = request(idA)
-    const currentB = request(idB)
     await passReprobe(runDir, oldA.auxiliary)
-    await passReprobe(runDir, currentA.auxiliary)
+    const currentA = request(idA)
+    expect(currentA.auxiliary.status).toBe('awaiting_settlement')
+    const currentB = request(idB)
     expect(commitAux(runDir, oldA.auxiliary).status).toBe(0)
     let events = await readControllerEvents(runDir)
     const oldReceipt = JSON.parse(await readFile(join(runDir, 'auxiliary',
@@ -152,7 +150,11 @@ describe('selective recovery', () => {
     events = await readControllerEvents(runDir)
     expect(events).toContainEqual(expect.objectContaining({ type: 'reprobe_superseded',
       blocker_id: idA, request_id: oldA.request_id, credit: false }))
-    expect(commitAux(runDir, currentA.auxiliary).status).toBe(0)
+    const currentInput = join(runDir, 'current-auxiliary.json')
+    await writeFile(currentInput, JSON.stringify(currentA.auxiliary.auxiliary_work))
+    const currentPrepared = JSON.parse(cli('prepare-auxiliary', runDir, '--auxiliary-file', currentInput).stdout)
+    await passReprobe(runDir, currentPrepared)
+    expect(commitAux(runDir, currentPrepared).status).toBe(0)
     events = await readControllerEvents(runDir)
     expect(events.filter((event) => event.type === 'blocker_resolved')).toEqual([
       expect.objectContaining({ blocker_id: idA, request_id: currentA.request_id }),
@@ -162,7 +164,7 @@ describe('selective recovery', () => {
     await writeFile(join(runDir, 'control', 'events.jsonl'), events
       .filter((event) => event.type !== 'blocker_resolved')
       .map((event) => `${JSON.stringify(event)}\n`).join(''))
-    const replay = commitAux(runDir, currentA.auxiliary)
+    const replay = commitAux(runDir, currentPrepared)
     expect(JSON.parse(replay.stdout).status).toBe('already_committed')
     events = await readControllerEvents(runDir)
     expect(events).toContainEqual(expect.objectContaining({ type: 'blocker_resolved',
