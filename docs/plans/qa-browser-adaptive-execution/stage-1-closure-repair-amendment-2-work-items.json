@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "tools/run-dashboard/static/core/live-refresh.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/static/views/live-execution.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/static/views/run-detail.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs", "status": "existing" },
+    { "path": "output/playwright/qbt-adaptive-execution/s1-repair/desktop.png", "status": "proposed" },
+    { "path": "output/playwright/qbt-adaptive-execution/s1-repair/mobile.png", "status": "proposed" },
+    { "path": "output/playwright/qbt-adaptive-execution/s1-repair/stale-desktop.png", "status": "proposed" },
+    { "path": "output/playwright/qbt-adaptive-execution/s1-repair/stale-mobile.png", "status": "proposed" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "SR5",
+      "stage": "S1.3 closure repair",
+      "requirementIds": ["R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "tools/run-dashboard/static/core/live-refresh.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/static/views/live-execution.mjs", "status": "existing" }
+        ],
+        "functions": ["fail", "apply", "start", "liveExecutionNode", "renderLiveExecution"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": { "path": "tools/run-dashboard/static/views/run-detail.mjs", "status": "existing" },
+        "observation": "After a timeout, live-refresh fail renders stale only into the current DOM. A phase-filter or artifact action calls renderL2, which recreates liveExecutionNode(ctx, view.live_progress) with default stale:false, removing the warning without new data.",
+        "provenance": "Independent SR3 implementation review on 2026-09-23 inspected live-refresh.mjs:55-59 and run-detail.mjs:19,35,73; existing focused Vitest passed 5/5 but omitted rerender."
+      }],
+      "expectedBehavior": "A failed or timed-out live request leaves the last accepted snapshot visibly stale across same-run detail rerenders; a later accepted live response or new run start clears the client stale flag. Server freshness and source timestamps remain unchanged.",
+      "redTest": {
+        "path": { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" },
+        "name": "keeps a timed-out live snapshot stale across detail rerender until accepted refresh",
+        "input": "Start one live run, make ctx.fetch never settle, advance a finite timeout, then recreate the card with liveExecutionNode(ctx, state.detail.live_progress) and no explicit stale option; test explicit stale:false precedence, then accept a successful current response and rerender again; dispose and start a different run.",
+        "assertion": "After timeout liveRefresh.stale is true and the default recreated card has is-stale plus stale signal; an explicit stale:false option wins; accepted current response clears the flag; a different run/new navigation starts fresh and cannot inherit the prior flag.",
+        "expected": "Existing code keeps no stale state and the recreated card drops is-stale, so the new test is RED.",
+        "runnerCommand": "node_modules/.bin/vitest run tools/run-dashboard/tests/liveExecution.test.mjs",
+        "greenExpected": "All discovered liveExecution tests pass, including the named rerender regression."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "tools/run-dashboard/static/core/live-refresh.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/static/views/live-execution.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs", "status": "existing" }
+        ],
+        "functions": ["fail", "apply", "start", "liveExecutionNode", "renderLiveExecution", "browser stale rerender flow"],
+        "callers": ["refreshLiveExecution", "renderL2 phase filter", "artifact rerender", "startLiveRefresh"],
+        "consumers": ["current-execution stale class and signal", "manual refresh", "desktop/mobile browser evidence"]
+      },
+      "contract": {
+        "schema": "dashboard live refresh presentation state",
+        "fields": [
+          { "name": "liveRefresh.stale", "semanticIdentity": "client-live-transport-staleness", "definition": "Boolean set after a failed or timed-out current request and cleared only after accepted current data or new run start", "consumers": ["liveExecutionNode", "renderLiveExecution"] },
+          { "name": "detail.live_progress", "semanticIdentity": "last-accepted-live-snapshot", "definition": "Server-derived snapshot retained unchanged while client transport is stale", "consumers": ["liveExecutionNode", "renderL2"] }
+        ],
+        "identity": "The flag belongs to the current run and navigation token; fail/apply may update it only for the owned request. A new start resets it and disposal removes it.",
+        "states": ["fresh", "stale", "disposed"],
+        "unknowns": "A hung/rejected request with lastValid data is stale; no lastValid remains unavailable. Late responses and other-run responses cannot clear or render the flag.",
+        "compatibility": "No API payload or persisted data schema changes; liveExecutionNode's explicit stale option still wins when supplied. Default reads current liveRefresh.stale only for same-run detail rerenders."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run tools/run-dashboard/tests/liveExecution.test.mjs",
+          "QBT_LIVE_SCREENSHOT_DIR=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/qbt-adaptive-execution/s1-repair node_modules/.bin/playwright test tools/run-dashboard/tests/liveExecution.browser.test.mjs --project=compatibility --workers=1 --reporter=list --output=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/qbt-adaptive-execution/s1-repair/test-results",
+          "git diff --check"
+        ],
+        "expectedTests": ["keeps a timed-out live snapshot stale across detail rerender until accepted refresh"],
+        "evidence": [
+          { "path": "output/playwright/qbt-adaptive-execution/s1-repair/desktop.png", "status": "proposed" },
+          { "path": "output/playwright/qbt-adaptive-execution/s1-repair/mobile.png", "status": "proposed" },
+          { "path": "output/playwright/qbt-adaptive-execution/s1-repair/stale-desktop.png", "status": "proposed" },
+          { "path": "output/playwright/qbt-adaptive-execution/s1-repair/stale-mobile.png", "status": "proposed" },
+          { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" }
+        ]
+      },
+      "rollback": "Revert the client stale presentation change while retaining server snapshots and existing run history; no data migration is needed.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

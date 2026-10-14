@@ -7,6 +7,7 @@ import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { normalizeErrors } from '../defect-detection/errorCodes.mjs'
 import { attemptScratchDir, unitResultPath, unitCheckJournalPath } from './unitContainer.mjs'
 import { extendResultWithChecks, pendingRequiredCheckIds } from '../coverage-contract/checkResult.mjs'
+import { projectBehavioralCandidates } from '../exploration/behavioralCandidate.mjs'
 
 /**
  * Pure. The `ORIGINAL→CANONICAL, ...` summary for the codes coerced on THIS pass, or `null`
@@ -78,11 +79,10 @@ export function canonicalizeUnitErrors(result, unitId) {
 // so v1 result.json shape is preserved exactly. deriveCheckResults/extendResultWithChecks
 // (checkResult.mjs) already default un-journaled checks sanely, so an empty/missing journal
 // is fine here.
-async function extendWithUnitChecks({ runDir, containerDir, kind, unitId, projected }) {
-  const coverageManifest = kind === 'scenario'
-    ? await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-    : null
-  const unitChecks = (coverageManifest?.checks || []).filter((c) => c.unit_id === unitId)
+async function extendWithUnitChecks({ runDir, containerDir, kind, unitId, projected, authorityManifest }) {
+  const coverageManifest = kind !== 'scenario' ? null
+    : authorityManifest ?? await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
+  const unitChecks = (coverageManifest?.checks ?? []).filter((c) => c.unit_id === unitId)
   if (unitChecks.length === 0) return projected
 
   const journal = await readJson(unitCheckJournalPath(containerDir), [])
@@ -106,9 +106,24 @@ async function extendWithUnitChecks({ runDir, containerDir, kind, unitId, projec
  * reconcileFromDisk and auditScreenshots see canonical codes without churning result.json
  * on every re-commit.
  */
-export async function projectAndPersistResult({ runDir, containerDir, kind, unitId, generation, result, canonicalErrors }) {
+export async function projectAndPersistResult({
+  runDir, containerDir, kind, unitId, generation, result, canonicalErrors, behavioralAuthority,
+}) {
+  const nonemptyBehavioral = Array.isArray(result?.behavioral_candidates)
+    && result.behavioral_candidates.length > 0
+  if (nonemptyBehavioral && !behavioralAuthority) {
+    throw Object.assign(new Error('BEHAVIORAL_CANDIDATE_INVALID: preflight authority is required'), {
+      code: 'BEHAVIORAL_CANDIDATE_INVALID',
+    })
+  }
+  const behavior = projectBehavioralCandidates(result, {
+    runId: behavioralAuthority?.runId, unitKind: kind, unitId, generation,
+    sourceFingerprint: behavioralAuthority?.sourceFingerprint,
+    requireExecutionAuthority: nonemptyBehavioral,
+  })
   const withChecks = await extendWithUnitChecks({
-    runDir, containerDir, kind, unitId, projected: applyCanonicalErrors(result, canonicalErrors),
+    runDir, containerDir, kind, unitId, projected: applyCanonicalErrors(behavior, canonicalErrors),
+    authorityManifest: behavioralAuthority?.manifest,
   })
   const absenceProjection = kind === 'scenario'
     ? await readJson(join(attemptScratchDir(runDir, kind, unitId, generation), 'proven_absence_projection.json'), null)

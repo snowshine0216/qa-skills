@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { runCandidateTriage } from '../../lib/defect-detection/candidateTriageRun.mjs'
 import { readDefects } from '../../lib/defect-detection/productDefectStore.mjs'
 
@@ -28,6 +29,18 @@ beforeEach(() => {
 afterEach(() => rmSync(runDir, { recursive: true, force: true }))
 
 describe('runCandidateTriage', () => {
+  it('binds a successful behavioral scan to the exact typed-store bytes and cursor', async () => {
+    const store = `${JSON.stringify({ prior: true })}\n${JSON.stringify({ current: true })}\n`
+    writeFileSync(join(runDir, 'behavioral_findings.jsonl'), store)
+
+    await runCandidateTriage({ runDir })
+
+    const report = JSON.parse(readFileSync(join(runDir, 'defect_candidates_triage.json'), 'utf8'))
+    expect(report.behavioral_triage).toMatchObject({
+      status: 'succeeded', store_sha256: sha256Bytes(store), store_cursor: 2,
+    })
+  })
+
   it('writes nothing when no unit emitted a candidate — an absent store is the normal shape', async () => {
     writeResult('scenarios/scenario-01', { scenario_id: 'scenario-01', status: 'pass' })
     const summary = await runCandidateTriage({ runDir })

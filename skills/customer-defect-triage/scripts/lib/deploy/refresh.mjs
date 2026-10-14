@@ -1,6 +1,7 @@
 import { atomicJson } from '../biIntake/store.mjs'
 import { join } from 'node:path'
 import { getJiraConfig } from '../../../../../lib/env.mjs'
+import { resolveJiraAccountZone } from '../jiraSource/accountZone.mjs'
 import { approveLiveEligibleRoster } from '../owner/liveRoster.mjs'
 import { rankingSummary, rebuildSummary } from './hourSummaries.mjs'
 import { LIVE_SOURCE_PROJECTS } from '../source-scope.mjs'
@@ -64,11 +65,20 @@ async function finishHour(options, prepared) {
       scope: scopeNotification }, bi, reused: resolved.reused }
 }
 
+export { resolveJiraAccountZone }
+
+async function publishZonedHour(options, publicationId) {
+  const zonedConfig = await resolveJiraAccountZone({
+    jiraConfig: options.jiraConfig, request: options.jiraReads.request,
+  })
+  const zoned = { ...options, jiraConfig: zonedConfig }
+  const prepared = await prepareHour(zoned, publicationId)
+  return finishHour(zoned, prepared)
+}
+
 export async function runHourRefresh({ jiraConfig = getJiraConfig(), jiraReads = {},
   clients = {}, mentionDirectory = mentionDoc, env = process.env, ...input } = {}) {
   const options = { ...input, jiraConfig, jiraReads, clients, mentionDirectory, env }
-  return withHourPublication(options, async (publicationId) => {
-    const prepared = await prepareHour(options, publicationId)
-    return finishHour(options, prepared)
-  }, (error) => fallbackHour({ ...options, error }))
+  return withHourPublication(options, (publicationId) => publishZonedHour(options, publicationId),
+    (error) => fallbackHour({ ...options, error }))
 }

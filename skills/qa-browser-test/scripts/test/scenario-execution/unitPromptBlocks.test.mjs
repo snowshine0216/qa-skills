@@ -362,3 +362,18 @@ describe('executionInstructionsBlock — proven-missing operations', () => {
     expect(block).toContain('UI_CONTROL_ABSENT')
   })
 })
+
+describe('executionInstructionsBlock — active execution control', () => {
+  it('binds checkpoint and safe-stop acknowledgement instructions to the frozen attempt', () => {
+    const block = executionInstructionsBlock({
+      policy: { schema_version: 'qbt-execution-policy/v1', mode: 'enforce' },
+      attempt: { run_id: 'run-1', unit_id: 'S-1', kind: 'scenario', generation: 2 },
+    })
+    expect(block).toContain('record-checkpoint')
+    expect(block).toContain('before each browser interaction')
+    expect(block).toContain('generation 2')
+    expect(block).toContain('stop_safe')
+    expect(block).toContain('ack-control')
+    expect(block).toContain('heartbeat may omit evidence')
+  })
+})

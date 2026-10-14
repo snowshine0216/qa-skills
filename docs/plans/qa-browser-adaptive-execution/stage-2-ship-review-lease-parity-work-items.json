@@ -1,0 +1,205 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/publicationAdmission.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/leaseAvailability.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/publicationLaneAdmission.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/parentLeaseAuthority.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/publicationLaneFixture.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/parentLeaseFixture.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitUnitEvents.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-lease-parity/pl-r7-red-green.md",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-lease-parity/evidence-packet.md",
+      "status": "proposed"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "PL-R7",
+      "stage": "Stage 2 ship-review exploration lease parity repair",
+      "requirementIds": [
+        "R1",
+        "R3",
+        "R4"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/publicationAdmission.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "assertExplorationLeaseAvailable",
+          "isTerminal"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/publicationAdmission.mjs",
+            "status": "existing"
+          },
+          "observation": "Lease check reads only execution rows and accepts either terminal kind with matching unit ID and generation. Active execution_v3 scenarios are invisible, and an unrelated same-ID object_end releases a scenario.",
+          "provenance": "2026-09-29 independent stage-wide public exported-function reproductions in primary output/.../ship-review-void-proof/final-prelanding-review.md, SHA-256 3ac8f09b6ba541e8661ef4ffa80b6d949d347d4e86009e5e35835ff4e0f55c76; current staged 213-path patch SHA-256 e4e439386e6e13f3a6ff8113cb496df1454ada2a67af1fda2ffd43ecb764c155."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+            "status": "existing"
+          },
+          "observation": "V3 planned scenarios are persisted with stage execution_v3 while unit commit emits scenario_end with stage execution.",
+          "provenance": "2026-09-29 source review v3ExecutionDispatch.mjs:49-55 and commitUnitEvents.mjs:45-56."
+        }
+      ],
+      "expectedBehavior": "Public charter publication and booking recheck reject matching active execution and execution_v3 scenario leases with EXPLORATION_LEASE_BUSY. A foreign same-ID object_end or wrong generation/stage cannot release a scenario. An exact matching scenario_end with normalized execution stage can release it. Existing classic and nonconflicting admissions remain allowed.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/exploration/publicationLaneAdmission.test.mjs",
+          "status": "existing"
+        },
+        "name": "holds publication while an account-only planned actor may occupy the logical lease",
+        "input": "Use the existing committed-policy/public-charter fixture; record a matching active execution_v3 scenario dispatch. Separately record an execution scenario and append only a same-ID object_end at object_creation or a scenario_end with matching scenario_id but conflicting id. Call public publishExplorationCharter; use the published booking fixture and markAuxiliaryDispatchedCli for v3 and foreign/conflicting-terminal cases. Positive controls append a real scenario_end at execution for the execution_v3 dispatch, an exact classic scenario_end, a valid auxiliary object_end with unit_kind auxiliary and both identity fields, and use a different fixture/account. After RED, extract the existing fixtures into two mirrored fixture modules to make room for these public cases.",
+        "assertion": "Both public publication and booking reject active v3 and false-terminal collisions with EXPLORATION_LEASE_BUSY before new charter/booking artifacts; exact v3/classic scenario and auxiliary terminal controls release and nonconflicting controls succeed.",
+        "expected": "Current code admits the v3 case, the execution scenario with foreign same-ID object_end, and a scenario_end whose scenario_id matches but id conflicts.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/publicationLaneAdmission.test.mjs skills/qa-browser-test/scripts/test/exploration/parentLeaseAuthority.test.mjs",
+        "greenExpected": "All named tests pass with nonzero discovery; public publication/booking refuse colliding leases for v3 and foreign/conflicting terminals while exact v3 scenario_end at execution, classic scenario_end and auxiliary object_end release only their matching leases."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/publicationAdmission.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/leaseAvailability.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/publicationLaneAdmission.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/parentLeaseAuthority.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/publicationLaneFixture.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/parentLeaseFixture.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "assertExplorationLeaseAvailable",
+          "isTerminal",
+          "resolvedDispatchLease",
+          "sameLease"
+        ],
+        "callers": [
+          "publishExplorationCharter",
+          "markAuxiliaryDispatchedCli"
+        ],
+        "consumers": [
+          "exploration charter publication",
+          "auxiliary booking recheck",
+          "fixture lease exclusivity"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-exploration-lease-admission/v1-cross-version",
+        "fields": [
+          {
+            "name": "active_dispatches",
+            "semanticIdentity": "qbt.exploration.active-logical-lease",
+            "definition": "All nonterminal dispatch rows in execution and execution_v3; a scenario remains active until exact scenario_end with id and scenario_id both matching, positive attempt/generation and normalized execution stage. Auxiliary object_end requires id, object_name and unit_kind auxiliary.",
+            "consumers": [
+              "publishExplorationCharter",
+              "markAuxiliaryDispatchedCli"
+            ]
+          },
+          {
+            "name": "lease_conflict",
+            "semanticIdentity": "qbt.exploration.logical-lease-conflict",
+            "definition": "Existing account/fixture/reset-epoch comparison across active rows in both execution stages.",
+            "consumers": [
+              "assertExplorationLeaseAvailable"
+            ]
+          }
+        ],
+        "identity": "Read both execution and execution_v3 dispatch rows. A scenario terminal must be scenario_end with id and scenario_id both matching the record unit ID, positive matching attempt/generation, and event stage execution after normalization of the v3 record stage; missing unit_kind on scenario_end is valid. An auxiliary terminal must be object_end with id and object_name both matching, unit_kind auxiliary, positive matching attempt/generation and stage execution. Any other object-like execution row requires its matching object kind and both identity fields. A same-ID object_end at object_creation, conflicting id/scenario_id or id/object_name, missing kind-specific identity, wrong stage or generation is never terminal. Unknown identity retains the lease.",
+        "states": [
+          "active_matching_lease",
+          "terminal_matching_lease",
+          "foreign_terminal",
+          "nonconflicting_lease"
+        ],
+        "unknowns": "Missing, conflicting, malformed, stage-less or cross-kind terminal evidence cannot prove release; retain busy status. Do not infer completion from one same-ID field.",
+        "compatibility": "No persisted field or schema changes. Valid classic and v3 scenario_end events release their booked lease, including execution_v3 dispatch with execution terminal. Exact auxiliary object_end remains terminal. Existing account-only conservative comparison remains."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/publicationLaneAdmission.test.mjs skills/qa-browser-test/scripts/test/exploration/parentLeaseAuthority.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration skills/qa-browser-test/scripts/test/execution-control skills/qa-browser-test/scripts/test/run-reporting skills/qa-browser-test/scripts/test/defect-detection",
+          "npm run ratchet:qbt",
+          "git diff --check && git diff --cached --check",
+          "npm test"
+        ],
+        "expectedTests": [
+          "holds publication while an account-only planned actor may occupy the logical lease",
+          "holds publication for an active v3 scenario lease",
+          "holds booking for an active v3 scenario lease",
+          "foreign same-ID object terminal cannot release scenario lease",
+          "conflicting id and scenario_id or object_name cannot release lease",
+          "execution_v3 scenario is released by exact scenario_end at execution",
+          "valid auxiliary object_end releases auxiliary lease",
+          "nonconflicting fixture lease remains available"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-lease-parity/pl-r7-red-green.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Drain new exploration admissions, preserve dispatch/event/lease history, and restore prior code only after active conflicting actors settle. Do not erase planned or charter records or synthesize a terminal event to free a lease.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

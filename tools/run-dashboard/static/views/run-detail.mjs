@@ -8,6 +8,7 @@ import { executionContractBanner, headlineCallout, healthBanner, noticeBanner, p
 import { runRecordCard } from './run-record-card.mjs'
 import { findingsSummaryCard, operatorRequestCard, runtimeEvidenceCard } from './run-record.mjs'
 import { completenessCard, metricsCard } from './run-summary.mjs'
+import { liveExecutionNode } from './live-execution.mjs'
 
 const phaseFilters = (ctx) => {
   const filters = el(ctx, 'div', { cls: 'filters' })
@@ -69,6 +70,7 @@ export function renderL2(ctx) {
     provenanceBanner(ctx, ctx.state.detailProvenance),
     executionContractBanner(ctx, view.execution_contract),
     headlineCallout(ctx, view.headline),
+    ...(view.live_progress ? [liveExecutionNode(ctx, view.live_progress)] : []),
     detailGrid(ctx, view, openAnnotation),
   ]))
   renderPhases(ctx, openAnnotation)

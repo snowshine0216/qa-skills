@@ -76,7 +76,21 @@ If the error persists after one retry, record it as a real finding (not a transi
 
 // Pure: the per-step execution protocol. Static text — lifted verbatim out of
 // buildScenarioPrompt (#374 I7), which was 173 lines against the plan's <=50 bar.
-export function executionInstructionsBlock() {
+export function executionInstructionsBlock(executionControl = null) {
+  const control = executionControl?.policy?.mode && executionControl.policy.mode !== 'off'
+    ? `
+
+## Active execution control
+
+This attempt is bound to run ${executionControl.attempt.run_id}, unit ${executionControl.attempt.unit_id},
+generation ${executionControl.attempt.generation}. Use the registered \`record-checkpoint\` command at
+meaningful checks, prerequisite failures, changed hypotheses, and before long waits. A heartbeat may omit evidence;
+every blocker or assertion needs a run-confined evidence reference. The checkpoint source fingerprint is
+\`${executionControl.policy.manifest_digest ?? 'unavailable'}\`. Read this generation's
+\`control_response.json\` before each browser interaction. On \`stop_safe\`, stop at the next safe boundary and
+use \`ack-control\` with the exact decision identity and safe-stop state before returning. Never treat a checkpoint
+or acknowledgement as a terminal scenario result.`
+    : ''
   return `## Instructions
 
 For each step:
@@ -90,7 +104,7 @@ For each step:
    d. If not recovered: record FAIL or BLOCKED.
 5. If a step is marked blocking=true and fails: stop the scenario and record all remaining steps as BLOCKED.
 6. If a step is blocking=false and fails: record FAIL for that step and continue.
-7. After a control is already proved absent in this same surface/mode/object/permissions/build context, do not repeat that missing operation. Keep the required failed check as UI_CONTROL_ABSENT and continue remaining steps.`
+7. After a control is already proved absent in this same surface/mode/object/permissions/build context, do not repeat that missing operation. Keep the required failed check as UI_CONTROL_ABSENT and continue remaining steps.${control}`
 }
 
 // Pure: the destination path for the serialize recipe + `--from-file` argument used by

@@ -61,12 +61,13 @@ export function normalizedResult(result) {
 // lands on, so the unit's own later result (attempt >= 1) supersedes it and ingestV3Results
 // will re-ingest. That is what makes a falsely-propagated block self-correcting instead of
 // permanent.
-export function appendDerived(events, event, sourceUnitId) {
+export function appendDerived(events, event, sourceUnitId, blockerId) {
   return appendUnitEvent(events, {
     ...event,
     attempt: 0,
     ...(V3_SCHEDULING_TERMINAL.has(event.status) && event.evidence == null
-      ? { evidence: { derived_from: sourceUnitId, reason: event.reason } }
+      ? { evidence: { derived_from: sourceUnitId, reason: event.reason,
+        ...(blockerId ? { blocker_id: blockerId } : {}) } }
       : {}),
   })
 }
@@ -97,6 +98,18 @@ function recordOrderSensitivity(document, unitId, failureKind, sparedUnitIds) {
   }
 }
 
+function withPauseCause(document, unit, result, failureKind, pauseRun, derivedHoldIds) {
+  if (!pauseRun) return document
+  const blockerId = result.blocker_id ?? `legacy_unattributed:${unit.unit_id}:${failureKind}`
+  const existing = document.pause_causes ?? []
+  if (existing.some((cause) => cause.blocker_id === blockerId)) return { ...document, paused: true }
+  return { ...document, paused: true, pause_causes: [...existing, {
+    blocker_id: blockerId, source_unit_id: unit.unit_id, failure_kind: failureKind,
+    provenance: result.blocker_id ? 'controller' : 'legacy_unattributed', state: 'confirmed',
+    derived_hold_ids: derivedHoldIds,
+  }] }
+}
+
 /**
  * I/O-free: the journal document after one unit's result has had its consequences applied —
  * the kind's declared propagation, then reachability closure, then the order-sensitivity
@@ -107,6 +120,11 @@ export function applyFailurePropagation(view, document, unit, result) {
   const { status, failureKind } = normalizedResult(result)
   if (status === 'pass') return document
 
+  const sourceBlockerId = result.blocker_id ?? `legacy_unattributed:${unit.unit_id}:${failureKind}`
+  if ((document.pause_cause_history ?? []).some((entry) => (
+    entry.type === 'pause_cause_resolved' && entry.blocker_id === sourceBlockerId
+  ))) return document
+
   const propagated = propagationEventsForFailure(view, deriveUnitStatuses(view, eventsForView(view, document.events)), {
     unit_id: unit.unit_id,
     failure_kind: failureKind,
@@ -116,15 +134,16 @@ export function applyFailurePropagation(view, document, unit, result) {
     fixture_block_scope: result.fixture_block_scope,
   })
   const propagatedEvents = propagated.events.reduce(
-    (all, event) => appendDerived(all, event, unit.unit_id),
+    (all, event) => appendDerived(all, event, unit.unit_id, sourceBlockerId),
     document.events,
   )
   const events = unreachableUnitEvents(view, deriveUnitStatuses(view, eventsForView(view, propagatedEvents))).reduce(
-    (all, event) => appendDerived(all, event, unit.unit_id),
+    (all, event) => appendDerived(all, event, unit.unit_id, sourceBlockerId),
     propagatedEvents,
   )
   return recordOrderSensitivity(
-    { ...document, events, paused: document.paused || propagated.pauseRun },
+    withPauseCause({ ...document, events }, unit, result, failureKind, propagated.pauseRun,
+      [...new Set(events.slice(document.events.length).map((event) => event.unit_id))]),
     unit.unit_id,
     failureKind,
     propagated.orderSensitive ?? [],

@@ -13,103 +13,16 @@ import { candidateTriageInputLine, candidateTriageReportSection } from './candid
 import { formatKnowledgePromotionLine } from './knowledgePromotionLine.mjs'
 import { formatCostReportPromptLines } from './costReportPromptLines.mjs'
 import { partitionScopeRows, renderScenarioRows, renderExcludedByScope } from './finalReportScopeRows.mjs'
+import {
+  formatCaptureFailureLines,
+  formatCoverageStatusSection,
+  formatExecutionScopeSection,
+  formatGateWaiverSection,
+  formatKnowledgeSaveSection,
+} from './finalReportPromptSections.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { formatReportEvidenceContract } from './reportEvidenceContract.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
-
-// Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status
-// (statusAggregate.mjs) as its own report section, distinct from the plain pass/fail
-// counts above. `coverageStatus` is a buildCoverageSummary()/aggregateStatus() result
-// ({status, counts, review_waived}); a falsy value means a v1 run — no section at all.
-function formatCoverageStatusSection(coverageStatus) {
-  if (!coverageStatus) return ''
-  const { status, counts: c, review_waived } = coverageStatus
-  const waiverNote = review_waived
-    ? '\n> **Review waiver in effect** — a qualitative review finding was waived (proceed-at-risk, never a deterministic coverage violation). See `review_waiver.json`.'
-    : ''
-  return `
-
-## Coverage Status
-
-**Overall:** ${status}${waiverNote}
-
-- Source scenarios: ${c.source_scenarios}
-- Browser execution units: ${c.browser_units}  ·  Unsupported (non-browser) units: ${c.unsupported_units}
-- Master checks: ${c.master_pass}/${c.master_checks} pass
-- Parity canaries: ${c.parity_canaries_pass}/${c.parity_canaries} pass
-- Conditional/activated diagnostics: ${c.conditional_activated_pass}/${c.conditional_activated} pass (of ${c.conditional_total} predeclared)
-- Setup steps: ${c.setup_steps_done ?? 0}/${c.setup_steps_total ?? 0}
-
-Render \`pass_with_parity\` and \`partial\` distinctly from a bare \`pass\` wherever status appears in this report — never collapse them to the same label.
-`
-}
-
-// Phase 2a (BCIN-8194): a run that completed only because a human waived a run-accounting
-// gate must never read like a run that satisfied it. Every applied waiver is rendered in
-// the report with its gate, its reason and the person who approved it. No waivers => the
-// section is absent entirely, so an ordinary run's report is unchanged.
-function formatGateWaiverSection(gateWaivers) {
-  const applied = gateWaivers ?? []
-  if (applied.length === 0) return ''
-  const rows = applied
-    .map((w) => `- \`${w.gate}\` — ${w.reason} (approved by ${w.approved_by}${w.waived_at ? ` on ${w.waived_at}` : ''})`)
-    .join('\n')
-  return [
-    '',
-    '### Waived Gates',
-    'This run did NOT satisfy the following run-accounting gates; it completed under an',
-    'explicit, recorded waiver. State this plainly — do not present a waived gate as passed.',
-    rows,
-    '',
-  ].join('\n')
-}
-
-// Phase 1c (BCIN-8194): a skipped knowledge_save means this run captured NOTHING durable —
-// exactly the failure that went unnoticed for days because the skip was a silent 40ms no-op.
-// When it happens, the report says so at the top, with the reason.
-function formatKnowledgeSaveSection(reason) {
-  if (!reason) return ''
-  return [
-    '',
-    '### Knowledge Capture — NOT SAVED',
-    `This run did not persist its knowledge: ${reason}`,
-    'Findings recorded during execution may be lost. Say so plainly; do not present this run',
-    'as having contributed knowledge.',
-    '',
-  ].join('\n')
-}
-
-function formatCaptureFailureLines(count) {
-  const normalized = Number.isInteger(count) && count >= 0 ? count : 0
-  return [
-    `- Capture failures (instrumentation only): ${normalized}`,
-    '- Capture failures are evidence-collection problems; they never change scenario status.',
-    '',
-  ].join('\n')
-}
-
-function formatScopeSegmentsLine(scope) {
-  const segments = scope.segments
-  if (!Array.isArray(segments) || segments.length <= 1) return []
-  const latest = segments[segments.length - 1]
-  const added = Array.isArray(latest?.added_ids) ? latest.added_ids.length : 0
-  return [`- Scope segments: ${segments.length} (latest added ${added} units on ${latest.created_at}); every segment is listed in execution_scope.json`]
-}
-
-function formatExecutionScopeSection(scope) {
-  if (!scope) return ''
-  return [
-    '',
-    '### Execution Scope',
-    `- Selector: \`${scope.expression ?? 'all'}\``,
-    `- Selected execution units: ${(scope.selected_ids ?? []).length}`,
-    `- Out of scope: ${(scope.excluded_ids ?? []).length}`,
-    '- Preserve `out_of_scope` as a distinct non-failure outcome; never classify excluded cases as blocked.',
-    '- Cite `execution_scope.json` as the authoritative frozen scope.',
-    ...formatScopeSegmentsLine(scope),
-    '',
-  ].join('\n')
-}
 
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
@@ -150,7 +63,7 @@ export function buildFinalReportPrompt({
 ## Inputs (already on disk)
 
 - \`task.json\` and \`run.json\` under ${runDir} — workflow state and run metadata
-- The admission-filtered \`Per-scenario raw input\` embedded below — authoritative per-scenario fields: status, step counts/details, errors[], observations[], and lessons; do not re-read mutable \`scenarios/<scenario-id>/result.json\` files; must never read or treat defect_candidates[] as authoritative
+- The admission-filtered \`Per-scenario raw input\` embedded below — authoritative per-scenario fields: status, step counts/details, errors[], observations[], and lessons; do not re-read mutable \`scenarios/<scenario-id>/result.json\` files; must never read or treat defect_candidates[] as authoritative; must never read or treat behavioral_candidates[] as authoritative
 - \`scenarios/<scenario-id>/screenshots/\` — referenceable screenshots
 - ${objectsInputLine}; snapshot entries carry commit-synchronized status + errors[]
 ${candidateTriageInputLine(runDir)}

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralCandidateEvidence.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralReport.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralCandidateEvidence.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-t1-red-green.md", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "PL-T1",
+      "stage": "S2",
+      "requirementIds": ["R3"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralCandidateEvidence.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralReport.test.mjs", "status": "existing" }
+        ],
+        "functions": ["recommits only with exact terminal and evidence digests and rejects replaced bytes", "rejects tampered staged screenshot before canonical evidence copy", "keeps triaged behavioral findings report-only through Stage 9 and final report"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralCandidateEvidence.test.mjs", "status": "existing" },
+          "observation": "Two existing assertions reject exact pin replay when staging changes or the terminal event is deleted after complete commit; the latter does not model the real receipt-before-terminal crash boundary.",
+          "provenance": "PL-S4 broad behavioral test run: 66 passed, 3 failed; two failures in this file, reported by the PL-S4 implementer on 2026-09-26."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralReport.test.mjs", "status": "existing" },
+          "observation": "The fixture sets manifest_digest to a literal string and has no frozen manifest, so strict Stage 8 triage does not write a candidate store.",
+          "provenance": "PL-S4 broad behavioral test run: report case failed reading absent behavioral_findings.jsonl; source lines 45-50 checked 2026-09-26."
+        }
+      ],
+      "expectedBehavior": "A complete exact pin manifest and receipt permit staging-independent replay. An injected crash after receipt but before terminal event is repaired to exactly one terminal; changed admitted result, pin/canonical bytes or receipt fail closed. A digest-valid frozen scenario fixture produces one report-only Stage 8 candidate consumed by Stage 9/final without C3 filing contamination.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralCandidateEvidence.test.mjs", "status": "existing" },
+        "name": "recommits only with exact terminal and evidence digests and rejects replaced bytes",
+        "input": "Run the two existing behavioral test files on final PL-S2/PL-S4 source: remove the terminal after full commit, alter staging after pinning, and stage a report fixture with manifest_digest:'manifest'.",
+        "assertion": "The old tests show two screenshot replay expectation failures and one missing Stage 8 behavioral store. GREEN replaces post hoc terminal deletion with an injected `_appendUnitEndEvent` crash before terminal/meta/usage, counts one repaired terminal, renames the staged-replacement case, retains negative pin/result/receipt checks, and constructs a digest-bound frozen manifest.",
+        "expected": "Exactly the three named old expectation/fixture cases fail on approved PL-S2/PL-S4 production while their focused production gates pass.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/behavioralCandidateEvidence.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralReport.test.mjs",
+        "greenExpected": "Both test files pass; an actual receipt-before-terminal crash repairs one exact terminal, changed staging after completion does not override pins, and report-only authority uses a valid frozen manifest."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralCandidateEvidence.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralReport.test.mjs", "status": "existing" }
+        ],
+        "functions": ["recommits only with exact terminal and evidence digests and rejects replaced bytes", "replays pinned screenshot despite later staged replacement", "writeScenarioAuthority"],
+        "callers": ["PL-T1 Vitest runner"],
+        "consumers": ["behavioralCandidateEvidence.preflightBehavioralCandidates", "behavioralTriage.runBehavioralTriage", "finalReportStage.runFinalReport"]
+      },
+      "contract": {
+        "schema": "qbt-prelanding-behavioral-test-authority/v1",
+        "fields": [
+          { "name": "pin_manifest_digest", "semanticIdentity": "qbt.behavioral.pin-manifest", "definition": "Exact attempt-local screenshot pin manifest and byte hashes retained across replay.", "consumers": ["behavioralCandidateEvidence replay test"] },
+          { "name": "frozen_manifest_digest", "semanticIdentity": "qbt.behavioral.frozen-manifest", "definition": "Canonical digest of the report fixture's frozen execution manifest, matched by committed policy, bindings and candidate execution.", "consumers": ["behavioralReport Stage 8 fixture"] }
+        ],
+        "identity": "Same run, scenario, generation, admitted result and pin bytes authorize replay; same canonical frozen manifest digest joins policy, bindings and candidate execution for report triage.",
+        "states": ["pinned", "receipt_published", "terminal_repaired", "candidate", "inconclusive"],
+        "unknowns": "Changed pin, receipt, result, generation or committed manifest authority fails closed; missing terminal alone can be repaired only from exact retained pin/receipt evidence.",
+        "compatibility": "Existing completed receipt and v1/v2/v3 scenario authority remain readable; only stale test assertions and fixture bytes change."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/behavioralCandidateEvidence.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralReport.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/unit-commit/behavioralCandidateCommit.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs",
+          "npm run ratchet:qbt",
+          "git diff --check"
+        ],
+        "expectedTests": ["recommits only with exact terminal and evidence digests and rejects replaced bytes", "replays pinned screenshot despite later staged replacement", "keeps triaged behavioral findings report-only through Stage 9 and final report"],
+        "evidence": [
+          { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-t1-red-green.md", "status": "proposed" }
+        ]
+      },
+      "rollback": "Revert these two test migrations only together with PL-S2/PL-S4 contract rollback, retaining prior result and behavioral store history; never restore mutable staging or invalid manifest acceptance to satisfy tests.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

@@ -84,6 +84,12 @@ export async function completeExecutionWithNoSelection({
 }) {
   const events = await readEvents(runDir)
   await persistNoSelectionWait(runDir, blocked, { last_progress_or_spawn_at: lastProgressOrSpawnAt(events) })
+  const held = [...blocked.values()].filter((reason) => reason?.code === 'PREREQUISITE_HELD')
+  if (held.length > 0) {
+    const pausedRun = { ...stagedRun, control_state: 'paused_blocker' }
+    await saveState({ ...state, task, run: pausedRun })
+    return { ...state, task, run: pausedRun }
+  }
   const taskWithBlockedReasons = await persistBlockedReasons({ task, runDir, blocked, coverageManifest })
 
   const { task: completedTask, run: completedRun } =

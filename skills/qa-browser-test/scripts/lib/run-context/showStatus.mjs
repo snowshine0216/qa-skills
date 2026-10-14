@@ -11,16 +11,15 @@ import { join } from 'node:path'
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
 import { STAGE_ORDER } from './workflowState.mjs'
 import { listInvalidatedRuns, readRunInvalidation } from './runInvalidationIo.mjs'
-import {
-  formatInvalidationBanner, formatInvalidatedRuns,
-  reconcileUnlessInvalidated, rewriteUsageUnlessInvalidated,
-} from './showStatusInvalidation.mjs'
+import { formatInvalidationBanner, formatInvalidatedRuns } from './showStatusInvalidation.mjs'
 import { aggregateStatus } from '../coverage-contract/statusAggregate.mjs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { readProgress } from '../progress-tracking/progressRepository.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { diagnoseProjection, materializeProjection } from '../coverage-contract/manifestReconcile.mjs'
-
+import { readLiveProgress } from '../execution-control/liveProgressRepository.mjs'
+import { formatLiveProgress } from '../execution-control/liveProgress.mjs'
+import { buildV3CoverageSummary } from '../execution-control/versionAdapters.mjs'
 // ---------------------------------------------------------------------------
 // Pure helpers
 // ---------------------------------------------------------------------------
@@ -111,8 +110,10 @@ export function buildScenarioTotals({ manifest, taskScenarios = [] } = {}) {
 // plus setup-step progress (Task 4's v2 projection), for a single run. Returns null when there
 // is no v2 manifest for this run (a v1 run never produced coverage_execution_manifest.json),
 // so v1 --json output is completely unaffected by this field's presence.
-export function buildCoverageSummary({ manifest, checkResults, setupSteps = null, reviewWaiver = null } = {}) {
+export function buildCoverageSummary({ manifest, checkResults, setupSteps = null, reviewWaiver = null, unitJournal = null } = {}) {
   if (!manifest) return null
+  const v3 = buildV3CoverageSummary({ manifest, unitJournal, setupSteps, reviewWaiver })
+  if (v3) return v3
   const aggregate = aggregateStatus(manifest, checkResults || [], reviewWaiver)
   return {
     ...aggregate,
@@ -135,7 +136,7 @@ export function buildCoverageSummary({ manifest, checkResults, setupSteps = null
 // scenarios[] array — and therefore its length — reflects the manifest's browser-unit
 // count rather than a possibly-truncated raw task.scenarios. Omitted (v1 callers, or a
 // v1 run with no manifest) is byte-identical to before this fix.
-export function buildStatusJson(task, run, metas, checkResultsById = {}, coverage = null, manifest = null, invalidation = { current: null, runs: [] }) {
+export function buildStatusJson(task, run, metas, checkResultsById = {}, coverage = null, manifest = null, invalidation = { current: null, runs: [] }, liveProgress = null) {
   const stages = STAGE_ORDER.map((name) => ({
     name,
     ...(task.stages?.[name] ?? { status: 'pending' }),
@@ -171,6 +172,7 @@ export function buildStatusJson(task, run, metas, checkResultsById = {}, coverag
     coverage,
     invalidation: invalidation.current,
     invalidated_runs: invalidation.runs,
+    live_progress: liveProgress,
   }
 }
 
@@ -252,7 +254,9 @@ async function loadCoverageSummary(runDir, checkResultsById) {
   const setupSteps = await loadSetupSteps(runDir)
 
   const checkResults = Object.values(checkResultsById || {}).flat()
-  return buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
+  const unitJournal = coverageManifest.coverage_contract_version === 3
+    ? readJsonSync(join(runDir, 'coverage_v3_unit_journal.json')) : null
+  return buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver, unitJournal })
 }
 
 function printCoverageSummary(coverage) {
@@ -264,6 +268,10 @@ function printCoverageSummary(coverage) {
   const c = coverage.counts
   console.log(`\nCoverage: ${coverage.status}${coverage.review_waived ? ' (review_waived: true)' : ''}`)
   console.log(`  source_scenarios: ${c.source_scenarios}  browser_units: ${c.browser_units}  unsupported_units: ${c.unsupported_units}`)
+  if (coverage.version === 3) {
+    console.log(`  unit_statuses: ${JSON.stringify(c.unit_statuses)}`)
+    return
+  }
   console.log(`  master_checks: ${c.master_checks} (${c.master_pass} pass)  parity_canaries: ${c.parity_canaries} (${c.parity_canaries_pass} pass)  conditional_activated: ${c.conditional_activated} (${c.conditional_activated_pass} pass)`)
   console.log(`  setup_steps: ${c.setup_steps_done}/${c.setup_steps_total}`)
 }
@@ -313,7 +321,6 @@ async function main() {
   }
 
   const current = await readRunInvalidation(runDir)
-  await reconcileUnlessInvalidated({ runDir, classification: current.classification })
 
   const taskPath = join(runDir, 'task.json')
   const task = readJsonSync(taskPath)
@@ -347,7 +354,7 @@ async function main() {
   if (jsonMode) {
     console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById, coverage, coverageManifestForTotals, {
       current: current.classification, runs: rows ?? [],
-    }), null, 2))
+    }, readLiveProgress(runDir)), null, 2))
     return
   }
 
@@ -374,6 +381,7 @@ async function main() {
   if (invalidatedSection) console.log(`\n${invalidatedSection}`)
 
   printCoverageSummary(coverage)
+  console.log(`\n${formatLiveProgress(readLiveProgress(runDir))}`)
 
   // Best-effort, like every other optional sidecar this module reads (see
   // loadCoverageSummary above) — a missing or unreadable objects manifest degrades to
@@ -391,7 +399,6 @@ async function main() {
     console.log('\nObjects:')
     console.log(formatObjectsTable(manifest, objectMetas))
   }
-  await rewriteUsageUnlessInvalidated({ runDir, classification: current.classification })
   const usage = readJsonSync(join(runDir, 'run_usage.json'))
   printUsage(usage)
 

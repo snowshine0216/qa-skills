@@ -1,0 +1,270 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryAuthority.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/advanceDispatchPoolCli.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/findingsSyncQueue.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/findingsSyncSupervisor.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/unit-commit/findingsSyncRunner.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/findingsSyncIsolation.test.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/static/core/live-refresh.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/static/core/api.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" },
+    { "path": "output/playwright/qbt-adaptive-execution/s1-repair/desktop.png", "status": "proposed" },
+    { "path": "output/playwright/qbt-adaptive-execution/s1-repair/mobile.png", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "SR1",
+      "stage": "S1.2 closure repair",
+      "requirementIds": ["R1", "R4"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs", "status": "existing" }
+        ],
+        "functions": ["validateResult", "publishReprobeResolution", "commitAuxiliaryResult", "recordBlockerResolutionCli", "resumeAffectedCli", "validateAuxiliaryWork"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs", "status": "existing" },
+        "observation": "At accepted baseline a9a7a72ee plus uncommitted Stage 1 implementation, passed reprobe skips frozen fingerprint/oracle comparison and resolution chooses the newest request with the same scope and reset epoch. Existing auxiliaryAuthority and recovery tests do not exercise these forgeries.",
+        "provenance": "Independent ship review on 2026-09-23; source lines 70-74 and 128-138 inspected in the implementation checkout."
+      }],
+      "expectedBehavior": "A passed reprobe with a forged fingerprint/oracle is rejected; a valid current reprobe resolves exactly its frozen request for one blocker. A valid superseded probe settles its terminal actor/lease as non-credit without releasing the newer request, even when another blocker shares scope and epoch.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryAuthority.test.mjs", "status": "existing" },
+        "name": "rejects forged reprobe pass and resolves only its frozen blocker request",
+        "input": "Two blockers A/B with the same scope/reset epoch; start A's reprobe then request B's. Repeat a request for A before old A's result. Submit forged and valid results with confined evidence; force resolution publication failure after a terminal receipt, then retry. Also roundtrip unchanged readiness/diagnosis proposals.",
+        "assertion": "Forged passes fail before terminal writes. A valid superseded pass writes its terminal receipt plus a non-credit supersession event and leaves the hold; current A resolves A alone; resume B remains blocked; duplicate current A commit repairs missing resolution; readiness/diagnosis identity remains stable.",
+        "expected": "Existing code accepts forged A and selects the latest request B, so the new test is RED.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/auxiliaryAuthority.test.mjs skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs",
+        "greenExpected": "All discovered tests pass, including the exact two-blocker recovery regression."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryAuthority.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs", "status": "existing" }
+        ],
+        "functions": ["validateResult", "publishReprobeResolution", "commitAuxiliaryResult", "recordBlockerResolutionCli", "resumeAffectedCli", "validateAuxiliaryWork"],
+        "callers": ["commit-auxiliary CLI", "record-blocker-resolution CLI"],
+        "consumers": ["controller blocker_resolved or reprobe_superseded event", "resumeAffectedCli", "scoped admission", "auxiliary terminal lifecycle", "existing readiness/diagnosis auxiliary preparation"]
+      },
+      "contract": {
+        "schema": "qbt-auxiliary/v1 reprobe request binding",
+        "fields": [
+          { "name": "body.blocker_id", "semanticIdentity": "blocker-id", "definition": "Exact confirmed blocker selected by the operator for this reprobe and included in the existing body digest", "consumers": ["publishReprobeResolution", "resumeAffectedCli", "auxiliary prompt"] },
+          { "name": "body.request_id", "semanticIdentity": "resolution-request-id", "definition": "Unique identity of the latest recorded blocker resolution request frozen into the existing body digest", "consumers": ["publishReprobeResolution", "resumeAffectedCli", "auxiliary prompt"] },
+          { "name": "source_fingerprint", "semanticIdentity": "frozen-auxiliary-source", "definition": "Digest of the validated frozen auxiliary manifest", "consumers": ["validateResult"] },
+          { "name": "oracle", "semanticIdentity": "frozen-reprobe-oracle", "definition": "Expected success assertion from the frozen reprobe body", "consumers": ["validateResult"] }
+        ],
+        "identity": "Only reprobe body gains blocker_id/request_id; proposalEnvelope already digests body. Readiness/diagnosis top-level request_id remains outside that digest. Preflight request existence and exact blocker/scope/epoch before terminal writes. A valid older request settles terminally with reprobe_superseded; only the latest same-blocker request can publish blocker_resolved. Resume joins on the exact latest request_id. Duplicate commit replays missing resolution/supersession publication.",
+        "states": ["requested", "passed", "failed", "superseded", "resolved"],
+        "unknowns": "Missing or conflicting request identity fails closed before terminal writes. A known superseded request records non-credit terminal history and never releases coverage.",
+        "compatibility": "Readiness/diagnosis digests stay byte-stable. Previously frozen reprobes without a request binding retain history but cannot newly release a blocker; operator must issue a current bound reprobe."
+      },
+      "verification": {
+        "commands": ["node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/auxiliaryAuthority.test.mjs skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs"],
+        "expectedTests": ["rejects forged reprobe pass and resolves only its frozen blocker request"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" }]
+      },
+      "rollback": "Revert only SR1 code after retaining original controller history and require a fresh reprobe before any release.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "SR2",
+      "stage": "S1.2 closure repair",
+      "requirementIds": ["R4"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/advanceDispatchPoolCli.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/findingsSyncQueue.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/unit-commit/findingsSyncRunner.mjs", "status": "existing" }
+        ],
+        "functions": ["advanceDispatchPoolOnDisk", "serviceFindingsSyncIntents", "runFindingsSyncAsync"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/advanceDispatchPoolCli.mjs", "status": "existing" },
+        "observation": "The dispatch CLI starts serviceFindingsSyncIntents without awaiting it; its child and timer are unrefed, so CLI exit can prevent the completion callback from writing the terminal queue state. Output read errors in a close callback can escape.",
+        "provenance": "Independent ship review on 2026-09-23; source lines 109-113 and findingsSyncRunner lines 54-67 inspected in the implementation checkout."
+      }],
+      "expectedBehavior": "A short dispatch tick returns while slow sync continues, and an independent bounded owner records completed or needs_attention after the parent CLI exits; a second tick cannot duplicate work on the same source.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/execution-control/findingsSyncIsolation.test.mjs", "status": "existing" },
+        "name": "persists slow findings sync after dispatch CLI exits",
+        "input": "Enqueue a generation/digest-bound finding, run advance-dispatch-pool in a child process with a slow test sync executable, let the CLI exit, and wait for bounded supervisor completion. Force spawn failure, ok:false, output-read failure, and supervisor death while its child remains live; attempt explicit retry before and after proven child exit.",
+        "assertion": "CLI exits promptly; queue reaches completed or durable needs_attention without another tick; no second child launches for the same source; live orphan blocks retry until exact child exit; errors cannot crash an unrelated process.",
+        "expected": "Current fire-and-forget service loses completion when the CLI exits; new test is RED.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/findingsSyncIsolation.test.mjs",
+        "greenExpected": "All discovered sync tests pass with terminal queue state observed after CLI exit."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/advanceDispatchPoolCli.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/findingsSyncQueue.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/findingsSyncSupervisor.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/unit-commit/findingsSyncRunner.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/findingsSyncIsolation.test.mjs", "status": "existing" }
+        ],
+        "functions": ["advanceDispatchPoolOnDisk", "serviceFindingsSyncIntents", "isFindingsSyncProcessAlive", "retryFindingsSyncIntent", "runFindingsSyncAsync", "runFindingsSyncSupervisor"],
+        "callers": ["advance-dispatch-pool CLI", "unit commit findings enqueue"],
+        "consumers": ["control/findings_sync_queue.json", "next dispatch control tick", "operator status"]
+      },
+      "contract": {
+        "schema": "qbt-findings-sync-queue/v1 process ownership",
+        "fields": [
+          { "name": "intent_id", "semanticIdentity": "findings-sync-intent", "definition": "Generation and source-digest bound request for one sync attempt", "consumers": ["serviceFindingsSyncIntents", "operator status"] },
+          { "name": "process_identity", "semanticIdentity": "sync-process-owner", "definition": "Persisted supervisor PID/token and child PID/token identity for the active attempt", "consumers": ["serviceFindingsSyncIntents", "restart reconciliation", "retryFindingsSyncIntent"] },
+          { "name": "status", "semanticIdentity": "sync-attempt-status", "definition": "pending, running, completed, or needs_attention result of one attempt", "consumers": ["operator status", "next dispatch control tick"] }
+        ],
+        "identity": "Supervisor starts in its own process, claims under commit lock, then starts/awaits a bounded child without holding execution locks. Only one active attempt per shared source. Completion compares intent, generation, digest, attempt, supervisor token, and child token. Retry checks both supervisor and child identity; a live orphan child remains running with a warning.",
+        "states": ["pending", "running", "completed", "needs_attention"],
+        "unknowns": "Spawn/read/timeout/ok:false failures become needs_attention. Dead supervisor with live child remains running with an orphan warning, never retried; once exact child exit is proven, needs_attention permits explicit retry. Uncertain PID/token cannot prove exit and blocks duplicate launch. Persistence failure exits supervisor nonzero for later reconciliation.",
+        "compatibility": "Existing pending/running queue files remain readable; old uncertain running attempts require existing explicit retry semantics."
+      },
+      "verification": {
+        "commands": ["node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/findingsSyncIsolation.test.mjs"],
+        "expectedTests": ["persists slow findings sync after dispatch CLI exits"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" }]
+      },
+      "rollback": "Stop launching new supervisor processes while retaining queue files and active child ownership; settle or explicitly retry outstanding intents before reverting code.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "SR3",
+      "stage": "S1.3 closure repair",
+      "requirementIds": ["R5"],
+      "currentOwner": {
+        "paths": [{ "path": "tools/run-dashboard/static/core/live-refresh.mjs", "status": "existing" }],
+        "functions": ["api", "refresh", "finish", "schedule"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": { "path": "tools/run-dashboard/static/core/live-refresh.mjs", "status": "existing" },
+        "observation": "A never-settling fetch leaves inflight non-null forever; scheduling and manual refresh both decline to issue another request.",
+        "provenance": "Independent ship review on 2026-09-23; source lines 60-66 inspected in the implementation checkout."
+      }],
+      "expectedBehavior": "A bounded live request marks prior data stale on timeout, clears the in-flight slot, and permits later manual/scheduled refresh without changing annotation or navigation state.",
+      "redTest": {
+        "path": { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" },
+        "name": "times out a hung live request and permits the next refresh",
+        "input": "The first ctx.fetch ignores AbortSignal and resolves only after a finite live timeout; advance fake time, complete a second current fetch, then resolve the first after timeout and navigation.",
+        "assertion": "The first request is aborted and stale-marked; its late completion cannot overwrite newer or navigated state; the next manual/scheduled fetch renders current state.",
+        "expected": "Current inflight promise never settles, so new test is RED.",
+        "runnerCommand": "node_modules/.bin/vitest run tools/run-dashboard/tests/liveExecution.test.mjs",
+        "greenExpected": "All discovered dashboard live refresh tests pass, including hung request recovery."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "tools/run-dashboard/static/core/live-refresh.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/static/core/api.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs", "status": "existing" }
+        ],
+        "functions": ["api", "refresh", "finish", "schedule"],
+        "callers": ["startLiveRefresh", "refreshLiveExecution", "visibilitychange handler"],
+        "consumers": ["dashboard live execution region", "manual refresh action", "browser evidence capture"]
+      },
+      "contract": {
+        "schema": "dashboard live refresh request lifecycle",
+        "fields": [
+          { "name": "inflight", "semanticIdentity": "live-request-ownership", "definition": "One request token that owns rendering until completion, timeout, navigation, or disposal", "consumers": ["refresh", "finish", "schedule"] },
+          { "name": "lastValid", "semanticIdentity": "last-accepted-live-snapshot", "definition": "Most recent valid live progress shown stale after request failure or timeout", "consumers": ["renderLiveExecution"] }
+        ],
+        "identity": "api(ctx,path,{signal}) adds an optional signal argument without changing existing callers. Each live request owns an AbortController, a finite timeout race, and a per-request token. Run identity, navigation generation, session token, and request token must match before applying a response.",
+        "states": ["idle", "inflight", "stale", "complete"],
+        "unknowns": "Hung/rejected responses show stale lastValid; late responses after timeout/navigation are ignored.",
+        "compatibility": "No API payload or stored schema changes; timeout applies only to live refresh. The browser test accepts QBT_LIVE_SCREENSHOT_DIR so repair runs write new captures and preserve accepted s1 images."
+      },
+      "verification": {
+        "commands": ["node_modules/.bin/vitest run tools/run-dashboard/tests/liveExecution.test.mjs"],
+        "expectedTests": ["times out a hung live request and permits the next refresh"],
+        "evidence": [
+          { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" },
+          { "path": "output/playwright/qbt-adaptive-execution/s1-repair/desktop.png", "status": "proposed" },
+          { "path": "output/playwright/qbt-adaptive-execution/s1-repair/mobile.png", "status": "proposed" }
+        ]
+      },
+      "rollback": "Revert the live-only timeout while retaining prior lastValid snapshots; no persisted data migration is required.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "SR4",
+      "stage": "S1.2/S1.3 closure repair",
+      "requirementIds": ["R1", "R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs", "status": "existing" }
+        ],
+        "functions": ["blockersFrom", "blockerAction", "reprobeRequestAuthority", "resumeAffectedCli", "evaluateScopedAdmission", "collectLiveProgressInputs"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": { "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs", "status": "existing" },
+        "observation": "After an A1 blocker_resolved event followed by a newer A2 blocker_resolution_requested event for the same blocker/scope/epoch, evaluateScopedAdmission still admits the dependent unit because it accepts any historical success. The live projection also chooses an old success and shows resolved/continue while resumeAffectedCli refuses A2.",
+        "provenance": "Independent SR1 implementation review on 2026-09-23; reviewer ran a pure-node public evaluateScopedAdmission probe yielding admitted pending work and read scopedAdmission.mjs:12 plus liveProgressRepository.mjs:52."
+      }],
+      "expectedBehavior": "A newer unresolved request keeps matching work held and live state visibly reprobe_requested; independent work remains admitted. Only a successful resolution bound to the latest exact request releases the hold. A legacy resolution with no request remains compatible until a new request exists.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs", "status": "existing" },
+        "name": "keeps admission held after a newer reprobe request despite an older success",
+        "input": "One confirmed shared blocker for A/B, independent D, A1 request and exact resolution, then A2 request without result; project the same journal into the v3 live status fixture and finally append A2's exact success. Add a forged newest request carrying the same blocker ID but a different scope or reset epoch, plus a matching forged resolution. Add no-request legacy resolution fixtures with blocker ID but missing scope/epoch, and with exact scope/epoch.",
+        "assertion": "A/B are held and D admitted during A2; status shows paused_blocker, reprobe_requested, run_reprobe; after exact A2 success A/B release. A conflicting request and resolution cannot release the source blocker or show resolved. With no request, admission still requires blocker/scope/epoch, live status still accepts blocker ID alone, and recovery CLI still requires an explicit request.",
+        "expected": "Existing admission treats A1's historical success as current, and status renders resolved/continue; the new tests are RED.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+        "greenExpected": "All three discovered test files pass with the named current-request regression and unchanged legacy compatibility tests."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs", "status": "existing" }
+        ],
+        "functions": ["latestBlockerRequestResolution", "resumeAffectedCli", "blockersFrom", "blockerAction", "evaluateScopedAdmission", "collectLiveProgressInputs"],
+        "callers": ["resume-affected CLI", "assertUnitAdmission", "filterUnitsByScopedAdmission", "readLiveProgress", "persistLiveProgress"],
+        "consumers": ["dispatch booking", "batch/v3 unit selection", "controller tick", "status CLI", "dashboard current execution card"]
+      },
+      "contract": {
+        "schema": "qbt-controller-event/v1 latest blocker request projection",
+        "fields": [
+          { "name": "blocker_id", "semanticIdentity": "blocker-id", "definition": "Stable identity of one prerequisite failure for one scope and reset epoch", "consumers": ["latestBlockerRequestResolution", "evaluateScopedAdmission", "collectLiveProgressInputs"] },
+          { "name": "request_id", "semanticIdentity": "resolution-request-id", "definition": "Identity of the latest resolution request for this blocker", "consumers": ["latestBlockerRequestResolution", "blockerAction", "resumeAffectedCli"] },
+          { "name": "successful", "semanticIdentity": "exact-reprobe-success", "definition": "True only for a successful resolution event bound to the latest request", "consumers": ["evaluateScopedAdmission", "collectLiveProgressInputs"] }
+        ],
+        "identity": "The shared pure predicate derives blocker_id, scope, and reset_epoch from the source prerequisite_failure. It selects the latest blocker_resolution_requested by blocker_id, requires that request's scope/reset_epoch to equal the source coordinates, and requires blocker_resolved to match the latest request_id, blocker_id, scope, and reset_epoch. A newer or conflicting request invalidates older success in every consumer. Only when no request exists, a caller-supplied legacy policy preserves admission's blocker/scope/epoch match, live status's historical blocker-ID-only match, and recovery CLI's requirement for an explicit request.",
+        "states": ["confirmed", "diagnosing", "reprobe_requested", "resolved"],
+        "unknowns": "Missing or conflicting request identity leaves the blocker open and held; corrupt required journal input remains unavailable/needs_attention in the existing read-only projection.",
+        "compatibility": "No-request legacy events keep each reader's prior behavior: strict scope/epoch for admission, blocker ID only for live display, and no release through recovery CLI without a request. No stored schema migration; SR4 changes current derivation from the append-only journal."
+      },
+      "verification": {
+        "commands": ["node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs"],
+        "expectedTests": ["keeps admission held after a newer reprobe request despite an older success"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" }]
+      },
+      "rollback": "Revert the shared current-request projection only after disabling new dispatch admission; retain controller history and require exact current recovery before re-enabling work.",
+      "dependencies": [{ "type": "work-item", "itemId": "SR1" }],
+      "openDecisions": []
+    }
+  ]
+}

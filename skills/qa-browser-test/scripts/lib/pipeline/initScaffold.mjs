@@ -3,8 +3,9 @@
 // QA plan and its contract sidecar land in, and the directories and files every later
 // stage assumes already exist. Everything here is create-if-absent, so a resume that
 // re-enters init re-runs it harmlessly.
-import { cp, mkdir } from 'node:fs/promises'
+import { cp, mkdir, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
@@ -17,7 +18,26 @@ export async function prepareContextDir(opts) {
   const contextDir = join(opts.runDir, 'context')
   await mkdir(contextDir, { recursive: true })
   if (opts.qaPlan) {
-    await cp(opts.qaPlan, join(contextDir, 'qa_plan_input.md'))
+    const target = join(contextDir, 'qa_plan_input.md')
+    if (opts.executionPolicyMode && !existsSync(target) && opts.expectedSourceSha256) {
+      const offered = await readFile(opts.qaPlan)
+      const offeredDigest = createHash('sha256').update(offered).digest('hex')
+      if (offeredDigest !== opts.expectedSourceSha256) {
+        throw Object.assign(new Error('QA_PLAN_INPUT_IMMUTABLE: offered plan differs from frozen receipt'),
+          { code: 'QA_PLAN_INPUT_IMMUTABLE' })
+      }
+    }
+    if (opts.executionPolicyMode && existsSync(target)) {
+      const [offered, frozen] = await Promise.all([readFile(opts.qaPlan), readFile(target)])
+      if (!offered.equals(frozen)) {
+        throw Object.assign(new Error('QA_PLAN_INPUT_IMMUTABLE: opt-in source plan already frozen'),
+          { code: 'QA_PLAN_INPUT_IMMUTABLE' })
+      }
+    } else if (!existsSync(target)) {
+      await cp(opts.qaPlan, target)
+    } else if (!opts.executionPolicyMode) {
+      await cp(opts.qaPlan, target)
+    }
     // Task 7 (coverage-contract v3): the planner writes qa_execution_contract.json
     // ATOMICALLY next to qa_plan_final.md — when it exists beside the supplied
     // plan, carry it into the run's context so the rollout gate

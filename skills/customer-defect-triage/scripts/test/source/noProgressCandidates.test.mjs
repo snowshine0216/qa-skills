@@ -123,7 +123,7 @@ const hydrateDeps = (search) => {
   }
 }
 
-const fetchUnion = (deps) => fetchLiveCandidateUnion({}, SOURCE_CONFIG, {
+const fetchUnion = (deps) => fetchLiveCandidateUnion({ timeZone: 'UTC' }, SOURCE_CONFIG, {
   since: OPEN_UPDATED, asOf: AS_OF,
 }, deps)
 
@@ -324,7 +324,7 @@ describe('no-progress candidate union', () => {
     const deps = hydrateDeps(searchByScope())
     const staleFetch = vi.fn(async () => ({ issues: [] }))
     const ingest = createDefaultIngest({
-      fetchCompleteIssues: (_jira, config, options) => fetchLiveCandidateUnion({}, config, options, deps),
+      fetchCompleteIssues: (_jira, config, options) => fetchLiveCandidateUnion({ timeZone: 'UTC' }, config, options, deps),
       sourceConfig: SOURCE_CONFIG,
       jiraConfig: {},
     })

@@ -2,10 +2,7 @@ import { join } from 'node:path'
 import { nowIso, readJson, writeJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
-import {
-  loadV3Runtime, ingestV3Results, collectV3FeedbackAttempts,
-  syncV3TaskScenarios, v3Completion, appliedGateWaivers,
-} from './v3ExecutionRuntime.mjs'
+import { loadV3Runtime, ingestV3Results, collectV3FeedbackAttempts, syncV3TaskScenarios, v3Completion, appliedGateWaivers } from './v3ExecutionRuntime.mjs'
 import { selectV3Runnable, exhaustedUnitMessage } from './v3RunnableSelection.mjs'
 import { assertV3RunMayComplete, formatAppliedWaiver } from './v3CompletionGates.mjs'
 import { classifyIdleDispatch, deadlockMessage, awaitingInflightMessage } from './v3IdleDispatch.mjs'
@@ -22,21 +19,21 @@ import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { saveState, beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { recordGateOutcome } from '../trace/gateTrace.mjs'
 import { eventsForView } from './scopedJournal.mjs'
-import {
-  projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioExpression, scopeV3Runtime,
-} from '../scenario-execution/executionScope.mjs'
+import { projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioExpression, scopeV3Runtime } from '../scenario-execution/executionScope.mjs'
 import { prepareV3InventoryLaneDispatch } from './v3InventoryLaneDispatch.mjs'
 import { planV3PoolLaunches, resolveV3LaneLimit } from './v3PoolSelection.mjs'
 import { laneAccountsFromAuth } from './producerAccount.mjs'
 import { readStageDispatches, recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
-import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
 import { ensureScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
 import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
-import { dispatchAggregateForClaim, underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
 import { v3DispatchEntries } from './v3DispatchEntries.mjs'
 import { applyV3ProvenAbsences } from './v3ProvenAbsenceDisposition.mjs'
+import { readCommittedExecutionPolicy } from '../execution-control/policyRepository.mjs'
+import { filterUnitsByScopedAdmission } from '../execution-control/scopedAdmission.mjs'
+import { applyV3ScopedAdmission } from '../execution-control/v3Recovery.mjs'
+import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
 export { resolveV3LaneLimit, selectV3PoolLaunches } from './v3PoolSelection.mjs'
 export { v3DispatchEntries, applyV3ProvenAbsences }
 function accountForEntry(entry, lanePreparation) {
@@ -86,7 +83,9 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
     ? (pool.laneSessions ?? laneSessionNames(opts.runDir, batch.length)).slice(0, batch.length)
     : null
   const sessionOwnerDir = opts.sessionOwnerDir ?? SESSION_OWNER_DIR
-  const entries = v3DispatchEntries(batch, lanePreparation.envInfo, run, opts, events, laneSessions)
+  const executionControl = await readCommittedExecutionPolicy(opts.runDir)
+  const entries = v3DispatchEntries(batch, lanePreparation.envInfo, run,
+    { ...opts, executionControl, coverageManifest: frozenManifest }, events, laneSessions)
   const manifest = parallel
     ? buildScenarioBatchManifest(opts.runDir, entries, { laneCount: entries.length, laneSessions })
     : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, {
@@ -105,7 +104,6 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
   await saveState({ ...state, task, run })
   throw spawnSignal(manifestPath)
 }
-
 async function prepareScopedRuntime({ state, opts, frozenManifest, runtime }) {
   const expression = resolveFrozenScenarioExpression(
     state.task.flags?.scenario_filter, opts.scenarioFilter,
@@ -119,7 +117,6 @@ async function prepareScopedRuntime({ state, opts, frozenManifest, runtime }) {
   const synced = syncV3TaskScenarios(state.task.scenarios, ingested)
   return { scope, runtime: ingested, scenarios: projectScenariosToScope(synced, scope) }
 }
-
 async function completeV3Execution({ state, opts, frozenManifest, runtime, stagedTask, stagedRun }) {
   const gateWaiver = await readGateWaiver(opts.runDir)
   const completion = v3Completion(runtime, gateWaiver)
@@ -143,12 +140,10 @@ async function completeV3Execution({ state, opts, frozenManifest, runtime, stage
   const completed = await finishStageWithEvent(stagedTask, stagedRun, 'execution', { runDir: opts.runDir })
   return { ...state, task: completed.task, run: completed.run }
 }
-
 async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   const { run } = state
-  const advance = opts.advanceDispatchFences ?? advanceAllDispatchLifecycles
-  const lifecycle = await dispatchAggregateForClaim(opts.runDir, opts.dispatchAdvanceClaim,
-    opts.aggregateDispatchOutcome, () => advance({ runDir: opts.runDir, sessionOwnerDir: opts.sessionOwnerDir }))
+  const lifecycle = opts.aggregateDispatchOutcome
+  if (!lifecycle) throw new Error('DISPATCH_LIFECYCLE_AGGREGATE_REQUIRED')
   if ((lifecycle.termination_required ?? []).length > 0) {
     await persistTerminationWait(opts.runDir, { now: opts.now })
     return state
@@ -165,6 +160,9 @@ async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   const events = await readEvents(opts.runDir)
   const selected = selectV3Runnable(scenarios, runtime, { ...opts, scenarioFilter: null }, events)
   let { runnable } = selected
+  const controlled = await applyV3ScopedAdmission({ runDir: opts.runDir, runnable, state,
+    stagedTask, stagedRun, filter: filterUnitsByScopedAdmission, save: saveState })
+  if (controlled.pausedState) return controlled.pausedState; runnable = controlled.runnable
   const { exhausted } = selected
   if (runnable.length > 0) {
     const disposition = await applyV3ProvenAbsences({
@@ -192,6 +190,8 @@ async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   return completeV3Execution({ state, opts, frozenManifest, runtime, stagedTask, stagedRun })
 }
 export function runV3Execution(state, opts, frozenManifest) {
-  return underDispatchAdvanceLock(opts.runDir, opts.dispatchAdvanceClaim, (claim) =>
-    runV3ExecutionClaimed(state, { ...opts, dispatchAdvanceClaim: claim }, frozenManifest))
+  return runAfterLifecycleEffects({ ...opts, observedAt: opts.now }, (claim, aggregate) => (
+    runV3ExecutionClaimed(state, { ...opts, dispatchAdvanceClaim: claim,
+      aggregateDispatchOutcome: aggregate }, frozenManifest)
+  ))
 }

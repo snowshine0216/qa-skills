@@ -11,6 +11,7 @@ import { resolveInstanceRequirement } from '../coverage-contract/instanceRequire
 import { projectProducerAccounts } from '../coverage-contract/producerAccountProjection.mjs'
 import { laneAccountsFromAuth } from '../coverage-contract/producerAccount.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
+import { readCommittedExecutionPolicy } from '../execution-control/policyRepository.mjs'
 
 function consumeCompatRequirement(unit) {
   return unit?.consumer?.requirement
@@ -113,6 +114,7 @@ export async function buildExecutionRequests({ run }, opts) {
   if (!strategyTestRunDir) {
     throw new Error('buildExecutionRequests: run.strategy_test_run_dir is missing — Stage 1 must complete first')
   }
+  const committedControl = opts.executionControl ?? await readCommittedExecutionPolicy(runDir)
 
   const buildEntry = (scenario, rawGeneration, laneSession) => {
     const generation = rawGeneration ?? 1
@@ -129,6 +131,11 @@ export async function buildExecutionRequests({ run }, opts) {
     const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, runDir, {
       ...promptOpts, generation, scratchDir, briefingText, sessionName: promptSession,
       sessionOwnerDir, provenAbsenceProjection: scenario.proven_absence_projection,
+      ...(committedControl ? { executionControl: {
+        policy: committedControl.policy,
+        attempt: { run_id: run.run_id ?? committedControl.policy.run_id ?? 'unknown',
+          unit_id: scenario.id, kind: 'scenario', generation },
+      } } : {}),
     })
     return { scenario, prompt, promptOpts, generation, laneSession, promptSession, scratchDir, sessionOwnerDir }
   }

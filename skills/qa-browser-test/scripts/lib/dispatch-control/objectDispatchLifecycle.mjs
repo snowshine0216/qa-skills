@@ -7,7 +7,10 @@ import { readObjectsManifest, updateEntryStatus, updateObjectStatus } from '../o
 import { matrixExhaustedResult } from '../object-provisioning/matrixExhaustion.mjs'
 import { closeAndVerifyGone } from '../browser-session/laneRecovery.mjs'
 import { readStageDispatches } from './stageDispatchLedger.mjs'
-import { activeStageDispatchRecords, advanceRecordedStageLifecycle } from './recordedStageLifecycle.mjs'
+import {
+  advanceRecordedStageLifecycle, captureRecordedStageLifecycle, finalizeRecordedStageLifecycle,
+} from './recordedStageLifecycle.mjs'
+import { activeStageDispatchRecords } from './recordedStageState.mjs'
 import { assertManagedRequestOutputPath } from '../unit-commit/unitContainer.mjs'
 
 const stalledReason = () => ({
@@ -64,7 +67,7 @@ async function defaultCommit(input) {
 export async function advanceObjectDispatchLifecycle({
   runDir, observedAt = new Date().toISOString(), records, events,
   close = closeAndVerifyGone, commit = defaultCommit, updateStandalone = defaultStandaloneUpdate,
-  sessionOwnerDir, clearScreenshots,
+  sessionOwnerDir, clearScreenshots, lifecyclePhase = 'complete', capturedOutcome, receipts = [],
 } = {}) {
   const sourceRecords = records ?? await readStageDispatches(runDir, 'object_creation')
   const sourceEvents = events ?? await readEvents(runDir)
@@ -94,8 +97,13 @@ export async function advanceObjectDispatchLifecycle({
       generation: record.generation, parallel: true, outputPath: record.output_path, sessionOwnerDir,
     })
   }
-  return advanceRecordedStageLifecycle({
+  const lifecycleInput = {
     runDir, records: sourceRecords, events: sourceEvents, observedAt, sessionOwnerDir,
     observationOptions, close, onValid, onExhausted, clearScreenshots,
+  }
+  if (lifecyclePhase === 'capture') return captureRecordedStageLifecycle(lifecycleInput)
+  if (lifecyclePhase === 'finalize') return finalizeRecordedStageLifecycle({
+    ...lifecycleInput, capturedOutcome, receipts,
   })
+  return advanceRecordedStageLifecycle(lifecycleInput)
 }

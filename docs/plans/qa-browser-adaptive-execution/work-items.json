@@ -1,0 +1,1934 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpoints.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/prerequisites.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/controllerRepository.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchAttemptIdentity.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchRequestIdentity.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageMarkDispatched.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/unitLifecycleOwnership.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/unitContainer.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/recordedStageLifecycle.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/aggregateDispatchLifecycle.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationContract.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/outputObservation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/screenshotHop.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpointCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryLifecycle.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s1/checkpoint-replay.json",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionBatchSelection.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/failureConsequences.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/provenAbsence.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/recovery.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3AdminCli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/knownAbsenceStore.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/v3Recovery.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s1/admission-replay.json",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/server.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/static/views/navigation-actions.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/static/views/run-detail.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/run-trace/dashboard/viewModel.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/versionAdapters.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/run-dashboard/static/views/live-execution.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/run-dashboard/static/core/live-refresh.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/run-dashboard/dashboardAssets.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s1/live-status.txt",
+      "status": "proposed"
+    },
+    {
+      "path": "output/playwright/qbt-adaptive-execution/s1/desktop.png",
+      "status": "proposed"
+    },
+    {
+      "path": "output/playwright/qbt-adaptive-execution/s1/mobile.png",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionRequests.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectCandidateContract.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitResultValidation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/promptContext.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralCandidate.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/githubIssuesStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/candidateTriageReportPrompt.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/findingsSummaryArtifact.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s2/candidate-roundtrip.json",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/knownProductGaps.mjs",
+      "status": "existing"
+    },
+    {
+      "path": ".claude/agents/qa-test-planner.agent.md",
+      "status": "existing"
+    },
+    {
+      "path": ".claude/agents/qa-scenario-executor.agent.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charters.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterAdmission.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterPrompt.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryActionCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/charterLifecycle.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s2/charter-review.md",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/SKILL.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/README.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/reference/coverage-contract-v3-propagation.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/benchmarks/adaptive-execution/test/campaign.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/benchmarks/adaptive-execution/README.md",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/benchmarks/adaptive-execution/lib/replay.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/skillContract.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/references/adaptive-execution.md",
+      "status": "proposed"
+    },
+    {
+      "path": ".github/agents/qa-scenario-executor.agent.md",
+      "status": "existing"
+    },
+    {
+      "path": ".codex/agents/qa-scenario-executor.toml",
+      "status": "existing"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s3/replay.json",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s3/pilot-review.md",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s3/holdout-review.md",
+      "status": "proposed"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S1.1",
+      "stage": "S1",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "commitUnit",
+          "commitCheck",
+          "executionInstructionsBlock",
+          "buildEligibilityInputs"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+            "status": "existing"
+          },
+          "observation": "Atomic commit publishes terminal state; current pool watches result outputs, without a common meaningful checkpoint protocol.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        }
+      ],
+      "expectedBehavior": "Freeze explicit prerequisite bindings; accept current-generation sequenced checkpoints before a final result; readiness probe controls shared fan-out without crediting planned checks. See contracts.md sections 1-2.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+          "status": "proposed"
+        },
+        "name": "accepts one current checkpoint and refuses stale or conflicting sequence evidence",
+        "input": "Temporary run with two units sharing fixture scope F, generation 2, checkpoint seq 1; repeat identical bytes, conflicting bytes, and generation 1; no result.json exists. Also enqueue prerequisite_failure sequence 2 then heartbeat sequence 3 before any parent poll; crash after event append before acknowledgement.",
+        "assertion": "Only the valid checkpoint is committed once and drives readiness hold; stale/conflicting events never affect admission. Both records survive and the failure still holds admission after restart; contiguous receipt is advanced only after append.",
+        "expected": "Existing boundary has no checkpoint admission/receipt and cannot ingest the observation without a terminal result; first RED proves missing behavior via public seam.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+        "greenExpected": "One accepted observation, one idempotent duplicate, typed stale/conflict errors, zero terminal check credit."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpoints.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/prerequisites.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/controllerRepository.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchAttemptIdentity.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchRequestIdentity.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageMarkDispatched.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/unitLifecycleOwnership.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/unitContainer.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/recordedStageLifecycle.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/aggregateDispatchLifecycle.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationContract.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/outputObservation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/screenshotHop.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpointCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryLifecycle.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "recordCheckpoint",
+          "validateCheckpoint",
+          "buildPrerequisiteBindings",
+          "appendControllerEvent",
+          "executionInstructionsBlock",
+          "recordCheckpointCli",
+          "commitExecutionPolicy",
+          "adoptExecutionPolicy",
+          "disableExecutionPolicy",
+          "freezePrerequisitesBeforeExecution",
+          "dispatchAuxiliaryWork",
+          "commitAuxiliaryResult"
+        ],
+        "callers": [
+          "checkpoint CLI dispatched by executor prompt",
+          "runExecution and runV3ExecutionClaimed observation drain",
+          "pipeline/directVerbs.mjs routes checkpoint/adoption commands",
+          "executionStage and runV3Execution before first admission",
+          "existing attempt lifecycle kind switches"
+        ],
+        "consumers": [
+          "scopedAdmission reads readiness/blocker observations",
+          "liveProgress reads checkpoint age and evidence",
+          "immutable checkpoint spool and contiguous receipts",
+          "control/auxiliary_manifest.jsonl identity guard",
+          "auxiliary containers/termination/screenshot/usage repositories"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-observation/v1",
+        "fields": [
+          {
+            "name": "identity",
+            "semanticIdentity": "qbt.observation.identity",
+            "definition": "Exact run_id/unit_id/generation/sequence tuple; same identity and bytes deduplicate; conflicting bytes reject.",
+            "consumers": [
+              "controllerRepository dedup",
+              "scopedAdmission provenance"
+            ]
+          },
+          {
+            "name": "scope",
+            "semanticIdentity": "qbt.prerequisite.scope",
+            "definition": "Exact environment/build, surface, capability or fixture, revision and relevant access scope; missing coordinates are never wildcards.",
+            "consumers": [
+              "readiness probe admission",
+              "blocker matching"
+            ]
+          },
+          {
+            "name": "evidence_refs",
+            "semanticIdentity": "qbt.observation.evidence",
+            "definition": "Run-confined redacted evidence; required for blocking/assertion observations, optional for heartbeat.",
+            "consumers": [
+              "checkpoint validator",
+              "liveProgress links"
+            ]
+          },
+          {
+            "name": "observation_kind",
+            "semanticIdentity": "qbt.observation.kind",
+            "definition": "heartbeat, progress, prerequisite_failure, hypothesis or decision observation; never a terminal check result.",
+            "consumers": [
+              "controller reducer",
+              "liveProgress freshness"
+            ]
+          },
+          {
+            "name": "delivery",
+            "semanticIdentity": "qbt.observation.delivery",
+            "definition": "Immutable per-sequence attempt spool, durable contiguous receipt, generation-bound control response and safe-stop acknowledgement; no latest-only delivery.",
+            "consumers": [
+              "checkpoint drain",
+              "child response reader"
+            ]
+          },
+          {
+            "name": "auxiliary_identity",
+            "semanticIdentity": "qbt.auxiliary.identity",
+            "definition": "Frozen auxiliary manifest ID aux-<sha256>, subtype, exact proposal digest, generation and auxiliary artifact resolver; separate planned authority.",
+            "consumers": [
+              "auxiliaryLifecycle",
+              "prerequisite readiness",
+              "exploration adapter"
+            ]
+          },
+          {
+            "name": "policy_commit",
+            "semanticIdentity": "qbt.policy.commit",
+            "definition": "Atomic pointer to hash-verified policy and binding files after preparation; preparing/disabling refuse new admission.",
+            "consumers": [
+              "all dispatch booking",
+              "adoption CLI"
+            ]
+          }
+        ],
+        "identity": "Bind policy/bindings to existing plan/manifest digest; use opaque run-local identities for unknown build/access; durable sequence is generation fenced.",
+        "states": [
+          "unverified",
+          "ready",
+          "suspected",
+          "confirmed",
+          "rechecking",
+          "resolved",
+          "dismissed"
+        ],
+        "unknowns": "Invalid evidence or identity is rejected with visible diagnostic. Missing prerequisite binding admits one representative probe, never broad fan-out.",
+        "compatibility": "Visibility can read old runs; missing policy means legacy. Adoption only without active actors. Keep known_absences compatibility evidence, no manifest mutation."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/auxiliaryLifecycle.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs"
+        ],
+        "expectedTests": [
+          "accepts one current checkpoint and refuses stale or conflicting sequence evidence",
+          "roundtrips readiness diagnosis and reprobe auxiliary attempts without planned coverage credit",
+          "rejects partial policy adoption and resumes committed adoption idempotently"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s1/checkpoint-replay.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Disable new policy creation; retain checkpoint/controller journal and immutable bindings. Controlled runs require compatible readers; never delete observation history.",
+      "dependencies": [
+        {
+          "type": "research-prerequisite",
+          "id": "G1",
+          "capability": "Supply an approved QBT-compatible read-only closure hook and stage packet, or explicitly revise the repository workflow requirement.",
+          "evidenceRequired": "Applicability probe completed: current CDT hook is hardcoded and cannot validate QBT. Implementation stays blocked until repository workflow owner provides an approved compatible executable/packet or explicit policy revision; do not silently build unrelated gate code."
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.2",
+      "stage": "S1",
+      "requirementIds": [
+        "R1",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionBatchSelection.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/failureConsequences.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/provenAbsence.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "selectExecutionBatch",
+          "evaluateUnitEligibility",
+          "ingestV3Results",
+          "runnableV3Scenarios",
+          "applyFailurePropagation",
+          "resumeStagePools"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/failureConsequences.mjs",
+            "status": "existing"
+          },
+          "observation": "Existing v3 propagation pauses with priorPause OR newPause, without a scoped successful-reprobe release path.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+            "status": "existing"
+          },
+          "observation": "Pool re-entry is driven by committed/retried/exhausted results; it must also react to a checkpoint with no terminal result.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        }
+      ],
+      "expectedBehavior": "Every serial/batch/v3 booking revalidates accepted blockers; failed readiness prevents initial fan-out; independent domains run. One bounded diagnosis per blocker; current-fingerprint successful reprobe releases only its derived holds. Existing failed results and attempt history remain.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+          "status": "proposed"
+        },
+        "name": "holds shared prerequisites across dispatch paths and releases only after a successful scoped reprobe",
+        "input": "Three units, A/B sharing capability C across fixtures and independent D; accepted A blocker before B booking, then crash/resume, then changed-context and exact-context reprobes; parameterize v1/v2/v3 and serial/pool. Include prepared manifest before blocker then mark afterward; race confirmation with booking; two v3 pause causes with only one repaired.",
+        "assertion": "B is not launched, D launches, no duplicate attempts or diagnostics, exact-context pass alone releases B; original A failure remains. Shared dispatchAdvanceLock then commitLock transaction prevents post-confirmation start; resolving one cause cannot clear the other or reapply the old result.",
+        "expected": "Current shared capability checkpoint does not affect B eligibility and v3 corrected pass leaves pause sticky.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+        "greenExpected": "0 new C launches after accepted blocker; 1 D launch; restart spends no duplicate attempt; 1 exact-context release."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/recovery.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionBatchSelection.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/failureConsequences.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/provenAbsence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageMarkDispatched.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3AdminCli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/knownAbsenceStore.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/v3Recovery.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "evaluateScopedAdmission",
+          "drainObservationsBeforeAdmission",
+          "requestBlockerReprobe",
+          "releaseDerivedHolds",
+          "selectExecutionBatch",
+          "runV3ExecutionClaimed",
+          "markUnitDispatched",
+          "dispatchBatch",
+          "resolveV3PauseCauses",
+          "appendDerivedPendingAfterRecovery",
+          "resumeStagePools"
+        ],
+        "callers": [
+          "classic runExecution",
+          "prep-batch and dispatch-batch booking validation",
+          "advance-dispatch-pool",
+          "v3 execution and recovery CLI"
+        ],
+        "consumers": [
+          "spawn manifests",
+          "existing termination adapter and fixture leases",
+          "liveProgress decisions",
+          "version-specific blocked/partial reporting"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-controller/v1",
+        "fields": [
+          {
+            "name": "blocker_id",
+            "semanticIdentity": "qbt.blocker.identity",
+            "definition": "Run-local SHA-256 of canonical scope, prerequisite ID and reset epoch; never error-message similarity.",
+            "consumers": [
+              "recovery exact lookup",
+              "live blocker grouping"
+            ]
+          },
+          {
+            "name": "state",
+            "semanticIdentity": "qbt.blocker.lifecycle",
+            "definition": "suspected/confirmed/rechecking/resolved/dismissed; only successful current-fingerprint probe releases an enforced hold.",
+            "consumers": [
+              "scopedAdmission",
+              "recovery"
+            ]
+          },
+          {
+            "name": "decision",
+            "semanticIdentity": "qbt.controller.decision",
+            "definition": "admit/hold/diagnose/reprobe/await_inflight/needs_attention/complete with target IDs, reason, accepted cursor and persisted budget spend.",
+            "consumers": [
+              "dispatch booking",
+              "liveProgress"
+            ]
+          },
+          {
+            "name": "derived_hold_ids",
+            "semanticIdentity": "qbt.blocker.affected",
+            "definition": "Exact units/checks not attempted because this blocker applies, distinct from observed failures.",
+            "consumers": [
+              "releaseDerivedHolds",
+              "reporting coverage"
+            ]
+          },
+          {
+            "name": "pause_causes",
+            "semanticIdentity": "qbt.v3.pause-causes",
+            "definition": "Provenance-bound v3 pause IDs derived from source events; recompute paused from unresolved causes after successful scoped reprobe. Legacy unattributed causes need explicit mapping.",
+            "consumers": [
+              "v3Recovery",
+              "runV3ExecutionClaimed"
+            ]
+          },
+          {
+            "name": "booking_cursor",
+            "semanticIdentity": "qbt.controller.booking-cursor",
+            "definition": "Accepted observation cursor read and start booked under dispatchAdvanceLock then commitLock; emitted manifest alone is not launch authority.",
+            "consumers": [
+              "markUnitDispatched",
+              "dispatchBatch"
+            ]
+          }
+        ],
+        "identity": "Consume S1.1 scope and observation identity exactly. Serialize blocker admission and booking via existing commit/ownership lock conventions.",
+        "states": [
+          "running",
+          "paused_blocker",
+          "paused_budget",
+          "needs_attention",
+          "completed",
+          "completed_partial"
+        ],
+        "unknowns": "Uncertain cause pauses only exact local domain and gets at most one five-minute/two-attempt diagnostic. Existing unresolved termination fence dominates all new admission.",
+        "compatibility": "Map into each version's current scheduling APIs; do not add test-result enum values. Legacy known absences become exact scoped evidence only after identity validation; v3 failure_kind remains propagation directive."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs"
+        ],
+        "expectedTests": [
+          "holds shared prerequisites across dispatch paths and releases only after a successful scoped reprobe"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s1/admission-replay.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Stop new controlled admissions, settle active actors/leases, retain blocked history and original failures; do not resume controlled run through legacy scheduler.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.1"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.3",
+      "stage": "S1",
+      "requirementIds": [
+        "R2",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/server.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/navigation-actions.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/run-detail.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "lib/run-trace/dashboard/viewModel.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildStatusJson",
+          "buildCoverageSummary",
+          "routeRun",
+          "openRun",
+          "renderL2",
+          "buildRunDetail"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          "observation": "buildCoverageSummary invokes v2 aggregation even for a v3-shaped manifest; pure repro with one pending v3 unit returns pass and browser_units 0.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "tools/run-dashboard/static/views/navigation-actions.mjs",
+            "status": "existing"
+          },
+          "observation": "openRun fetches detail on navigation; no periodic active-run refresh found in browser modules.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        }
+      ],
+      "expectedBehavior": "CLI and dashboard derive live status from the same version-aware projection before any result or final report. Show current step, freshness, held/unattempted work, exact blocker and next action; refresh visible active view every 15 seconds while preserving user state.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+          "status": "proposed"
+        },
+        "name": "renders pending v3 journal truth and a stale resultless actor without false pass",
+        "input": "v3 one pending plus one running unit, stale task says pass, current unit journal says running, valid checkpoint aged six minutes, no final report; equivalent v1/v2 fixtures.",
+        "assertion": "Adapter returns pending/running truth, last-step evidence, stale actor and separate held counts; missing data is unknown.",
+        "expected": "Current v2 summary path reports pass/browser_units 0 and omits checkpoint/stale state.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+        "greenExpected": "Pending=1, running=1, no overall pass; stale=true with exact source times; no invented cost or terminal verdict."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/versionAdapters.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/server.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "lib/run-trace/dashboard/viewModel.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/run-detail.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/live-execution.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/static/core/live-refresh.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/dashboardAssets.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "buildLiveProgress",
+          "readVersionedExecutionState",
+          "buildStatusJson",
+          "routeRun",
+          "buildRunDetail",
+          "renderLiveExecution",
+          "startLiveRefresh"
+        ],
+        "callers": [
+          "status CLI",
+          "controller event commits",
+          "dashboard routeRun and renderL2"
+        ],
+        "consumers": [
+          "reports/live_progress.json",
+          "dashboard active-run card",
+          "parent task progress messages"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-live-progress/v1",
+        "fields": [
+          {
+            "name": "source_versions",
+            "semanticIdentity": "qbt.live.source-versions",
+            "definition": "Base manifest/policy digests plus per-journal cursors and source timestamp map, so freshness is not browser fetch time.",
+            "consumers": [
+              "CLI source notice",
+              "dashboard freshness"
+            ]
+          },
+          {
+            "name": "coverage",
+            "semanticIdentity": "qbt.live.coverage",
+            "definition": "Separate source-scenario, unit, check and exploration counters from authoritative version adapters, including unattempted held work.",
+            "consumers": [
+              "status counts",
+              "dashboard card"
+            ]
+          },
+          {
+            "name": "liveness",
+            "semanticIdentity": "qbt.live.liveness",
+            "definition": "Parent/child last heartbeat and meaningful progress timestamps; five-minute staleness shown independently from existing terminal stall clock.",
+            "consumers": [
+              "dashboard stale warning",
+              "parent status"
+            ]
+          },
+          {
+            "name": "next_action",
+            "semanticIdentity": "qbt.live.next-action",
+            "definition": "Controller decision and evidence-backed reason from S1.2; no guessed ETA.",
+            "consumers": [
+              "operator action display"
+            ]
+          }
+        ],
+        "identity": "Run identity plus policy/base-manifest digest and explicit journal cursor map. Rebuild snapshots atomically; read-only API may project fresh sources in memory.",
+        "states": [
+          "fresh",
+          "stale",
+          "unavailable",
+          "partial"
+        ],
+        "unknowns": "Unreadable or absent evidence displays unavailable/partial; missing metrics are null with provenance, never zero or pass. Reject stale HTTP responses after navigation.",
+        "compatibility": "Read-only additive projection across historical versions. Existing dashboard revision guards/annotations remain; no new dashboard write endpoint."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+          "node_modules/.bin/playwright test tools/run-dashboard/tests/liveExecution.browser.test.mjs --project=compatibility --workers=1"
+        ],
+        "expectedTests": [
+          "renders pending v3 journal truth and a stale resultless actor without false pass",
+          "refreshes active execution without losing annotation drafts at desktop and mobile widths"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s1/live-status.txt",
+            "status": "proposed"
+          },
+          {
+            "path": "output/playwright/qbt-adaptive-execution/s1/desktop.png",
+            "status": "proposed"
+          },
+          {
+            "path": "output/playwright/qbt-adaptive-execution/s1/mobile.png",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Remove live view opt-in and preserve legacy view; live data remains additive/readable. No execution state changes from rolling back UI.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S1.2"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S2.1",
+      "stage": "S2",
+      "requirementIds": [
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionRequests.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectCandidateContract.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitResultValidation.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "derivePhase2PromptOpts",
+          "v3DispatchEntries",
+          "buildScenarioPrompt",
+          "inspectDefectCandidates"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+            "status": "existing"
+          },
+          "observation": "Enabled C2/C3 run settings are omitted from v3 buildScenarioPrompt arguments; direct probe emitted neither block nor candidate contract.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectCandidateContract.mjs",
+            "status": "existing"
+          },
+          "observation": "Validator accepts console/network only; invariant-source candidate from current prompt rejected DEFECT_CANDIDATE_MALFORMED.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        }
+      ],
+      "expectedBehavior": "All dispatch versions receive equivalent explicitly enabled C1/C2/C3 semantics and a validated behavioral/invariant candidate reaches intermediate/final reports without using incompatible C3-only fields. New behavioral_candidates[] and behavioral_findings.jsonl remain separate from C3 ErrorSignal/product_defects pipeline; parent confirmation owns candidate-to-confirmed transition.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs",
+          "status": "proposed"
+        },
+        "name": "preserves exploratory options and behavioral candidates through classic and v3 commits",
+        "input": "Equivalent v1/v2/v3 fixtures with c3Enabled/c2Enabled true and accepted invariant; behavioral mismatch candidate with valid oracle/steps/evidence plus valid console control.",
+        "assertion": "Real dispatch builders preserve probe options; variant validator/commit/triage/report projection preserve candidate; malformed variant rejected. Invoke real Stage-8 and Stage-9 report-only chain; same oracle/scope dedups while distinct build/account/oracle stays distinct; expected/observed/steps survive.",
+        "expected": "v3 has no C2/C3 block; invariant candidate rejected by current console/network-only validator.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs",
+        "greenExpected": "Equivalent enabled probe sections and one retained behavioral candidate in live/final projection; C3 control remains valid; no auto-file."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/promptContext.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralCandidate.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionRequests.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectCandidateContract.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitResultValidation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/githubIssuesStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/candidateTriageReportPrompt.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/findingsSummaryArtifact.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "buildExplorationPromptContext",
+          "validateBehavioralCandidate",
+          "derivePhase2PromptOpts",
+          "v3DispatchEntries",
+          "inspectDefectCandidates",
+          "computeBehavioralFingerprint",
+          "runBehavioralTriage",
+          "runCandidateTriage",
+          "candidateTriageReportSection",
+          "runFinalReport",
+          "writeFindingsSummaryArtifact"
+        ],
+        "callers": [
+          "classic and v3 scenario prompt dispatch",
+          "commit result validation"
+        ],
+        "consumers": [
+          "runCandidateTriage typed behavioral branch -> behavioral_findings.jsonl",
+          "writeFindingsSummaryArtifact and liveProgress read typed behavioral store",
+          "runFinalReport/candidateTriageReportSection read triaged stores only",
+          "githubIssuesStage lists behavioral findings as report-only; no behavioral filing"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-behavioral-candidate/v1",
+        "fields": [
+          {
+            "name": "source",
+            "semanticIdentity": "qbt.behavioral.source",
+            "definition": "Discriminated invariant/exploration/assertion variant, distinct from preserved console/network variants.",
+            "consumers": [
+              "candidate validator",
+              "triage"
+            ]
+          },
+          {
+            "name": "oracle",
+            "semanticIdentity": "qbt.behavioral.oracle",
+            "definition": "Expected behavior, authoritative source reference and a discriminating observation; ambiguity cannot become confirmed defect.",
+            "consumers": [
+              "confirmation decision",
+              "reporter"
+            ]
+          },
+          {
+            "name": "observation",
+            "semanticIdentity": "qbt.behavioral.observation",
+            "definition": "Actual behavior, steps, evidence refs, unit/charter and generation, exact execution fingerprint and optional inv_id.",
+            "consumers": [
+              "dedup",
+              "dossier renderer"
+            ]
+          },
+          {
+            "name": "confirmation",
+            "semanticIdentity": "qbt.behavioral.confirmation",
+            "definition": "candidate/confirmed/inconclusive/disproved with clean-baseline confirmation evidence where available.",
+            "consumers": [
+              "live findings",
+              "final findings"
+            ]
+          }
+        ],
+        "identity": "Stable behavior/oracle identity plus exact scope and execution parent; reuse attempt fencing. Do not fingerprint by error text alone.",
+        "states": [
+          "candidate",
+          "confirmed",
+          "inconclusive",
+          "disproved"
+        ],
+        "unknowns": "Missing oracle/evidence rejects confirmation and remains explicitly inconclusive. Unsupported C2 capability remains disabled with a visible reason.",
+        "compatibility": "Add behavioral_candidates[] and behavioral_findings.jsonl; preserve existing C3 defect_candidates[]/signals/product_defects.jsonl unchanged. Final report consumes both typed triage stores. Behavior findings never auto-file."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs"
+        ],
+        "expectedTests": [
+          "preserves exploratory options and behavioral candidates through classic and v3 commits"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s2/candidate-roundtrip.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Disable new probe/behavioral production on new runs, retain candidate variant readers and existing evidence. Never delete observations to fit an old validator.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.3"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S2.2",
+      "stage": "S2",
+      "requirementIds": [
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/knownProductGaps.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs",
+            "status": "existing"
+          },
+          {
+            "path": ".claude/agents/qa-test-planner.agent.md",
+            "status": "existing"
+          },
+          {
+            "path": ".claude/agents/qa-scenario-executor.agent.md",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "executionInstructionsBlock",
+          "buildScenarioPrompt",
+          "derivePhase2PromptOpts"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          "observation": "Instructions prescribe per-step execution and recovery; no typed run-level charter/hypothesis/budget ledger.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": ".claude/agents/qa-test-planner.agent.md",
+            "status": "existing"
+          },
+          "observation": "Frozen manifest identity prevents planner from inventing runtime checks; shard edits are restricted to Setup/Notes.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        }
+      ],
+      "expectedBehavior": "Agent proposes falsifiable charters and next experiments from feature risks/observations; controller validates scope/leases/budgets; exact independent oracles reject vacuous passes; exploration remains separately counted and cannot mutate required coverage.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+          "status": "proposed"
+        },
+        "name": "admits a discriminating followup within budget without changing planned coverage",
+        "input": "Script passes save; checkpoint suggests stale reopened state; proposed charter tests save/reopen with non-default value and baseline reset. Include four-row/ten-row-limit weak-oracle control, shared blocker, exhausted budget and in-use fixture.",
+        "assertion": "Valid charter admitted and records causal experiment; weak oracle held, blocked/budget/lease proposals rejected with reason; frozen manifest digest and planned denominators unchanged. Exercise real auxiliary booking/checkpoint/commit/restart, not only pure charter admission; command 13 is refused at the gateway.",
+        "expected": "No charter admission path or spent budget exists; current prompt has no enforceable risk/experiment identity or separate discovery accounting.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+        "greenExpected": "One valid admitted followup, reproducible finding, 0 added planned checks, 0 over-budget admitted commands, and explicit reasons for rejected controls; host termination overshoot is measured separately."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charters.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterAdmission.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterPrompt.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/knownProductGaps.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryActionCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/charterLifecycle.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "validateCharter",
+          "admitCharter",
+          "recordExplorationSpend",
+          "selectNextExperiment",
+          "buildCharterPrompt",
+          "buildLiveProgress",
+          "admitActionPermit",
+          "settleExplorationReservation",
+          "runAuxiliaryActionCli",
+          "dispatchAuxiliaryWork",
+          "commitAuxiliaryResult"
+        ],
+        "callers": [
+          "parent decision checkpoint after readiness, representative path and surprise",
+          "existing orchestrator manifest dispatch using validated charter envelope"
+        ],
+        "consumers": [
+          "exploration manifest/journal",
+          "same lane/fixture/termination controls as planned work",
+          "live and final explored/unexplored risk sections",
+          "S1.1 auxiliary attempt/identity/artifact/termination adapter",
+          "durable action permit gateway and usage settlement"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-exploration/v1",
+        "fields": [
+          {
+            "name": "charter_id",
+            "semanticIdentity": "qbt.charter.identity",
+            "definition": "Charter ID equals frozen auxiliary aux_id, bound to base digest, requirement/risk and proposal digest; children cannot admit their own identity.",
+            "consumers": [
+              "exploration journal",
+              "findings join"
+            ]
+          },
+          {
+            "name": "hypothesis_oracle",
+            "semanticIdentity": "qbt.charter.experiment",
+            "definition": "Risk, falsifiable hypothesis, independent oracle/source, starting state/reset, permitted discriminating actions and stop criteria.",
+            "consumers": [
+              "charter validator",
+              "executor"
+            ]
+          },
+          {
+            "name": "budget",
+            "semanticIdentity": "qbt.charter.budget",
+            "definition": "Cumulative seconds allowance min(3600,max(600,floor(.20*T))) where T sums measured completed planned-agent seconds only. Reserve up to 300 seconds and 12 CLI permits before spawn; overall budget wins, unsettled reservations remain spent. contracts.md specifies settlement/overshoot.",
+            "consumers": [
+              "admission",
+              "live budget display"
+            ]
+          },
+          {
+            "name": "prerequisites",
+            "semanticIdentity": "qbt.charter.prerequisites",
+            "definition": "Exact S1 prerequisite domain IDs and fixture lease identity; shared blockers apply to exploration too.",
+            "consumers": [
+              "scopedAdmission",
+              "lease gate"
+            ]
+          },
+          {
+            "name": "outcome",
+            "semanticIdentity": "qbt.charter.outcome",
+            "definition": "passed/finding/blocked/inconclusive/budget_exhausted/cancelled, always separate from required check verdicts.",
+            "consumers": [
+              "risk coverage report",
+              "next hypothesis selection"
+            ]
+          }
+        ],
+        "identity": "Charter extends S1.1 auxiliary identity and container; parent freezes charter plus auxiliary entry bound to base plan digest. Separate exploration ledger adds no planned IDs.",
+        "states": [
+          "proposed",
+          "admitted",
+          "running",
+          "passed",
+          "finding",
+          "blocked",
+          "inconclusive",
+          "budget_exhausted",
+          "cancelled"
+        ],
+        "unknowns": "Oracle uncertainty blocks claims, emits clarification need and preserves unaffected work. Two repeated no-information observations stop that branch. Missing applicability is explicit not_explored. Unmeasured planned intervals grant no extra allowance; unreceipted direct browser calls invalidate charter evidence rather than claiming physical sandbox enforcement.",
+        "compatibility": "Opt-in policy at run creation/adoption. Existing amplification/required-coverage semantics remain unchanged; exploratory actions/cost reported separately."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterLifecycle.test.mjs"
+        ],
+        "expectedTests": [
+          "admits a discriminating followup within budget without changing planned coverage",
+          "refuses action thirteen and preserves reserved budget across crash settlement",
+          "roundtrips charter dispatch checkpoint commit and termination without scenario identity"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s2/charter-review.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Stop new charter admission, settle active exploration through termination/leases and retain charter/finding history; required execution can continue under the compatible controller.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S1.2"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S3.1",
+      "stage": "S3",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/SKILL.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/README.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/reference/coverage-contract-v3-propagation.md",
+            "status": "existing"
+          },
+          {
+            "path": ".claude/agents/qa-scenario-executor.agent.md",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "SKILL.md Orchestrator Loop and Stage 6 dispatch protocol",
+          "executor execution instructions",
+          "existing fixture generation and sanitization contract"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/SKILL.md",
+            "status": "existing"
+          },
+          "observation": "Dispatch protocol describes result polling/45-minute stall, not meaningful checkpoint-driven blocker decisions or bounded charters.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/README.md",
+            "status": "existing"
+          },
+          "observation": "Sanitized shared-fixture BCIN-9446 input already exists and documents safe reuse/source provenance.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        }
+      ],
+      "expectedBehavior": "Controlled incident replays and independent healthy/seeded holdout trials demonstrate scoped suppression, live visibility and useful unscripted discovery. Update mirrored agent/skill docs only to measured behavior; enable default policies only after accepted evidence.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/benchmarks/adaptive-execution/test/campaign.test.mjs",
+          "status": "proposed"
+        },
+        "name": "replays shared blockers and heldout discoveries without collateral suppression or false credit",
+        "input": "Frozen synthetic missing shared fixture, late capability failure, valid independent control, same-message-different-scope, stale parent, reordered results, crash/restart and weak oracle; five healthy and five off-script defect shapes.",
+        "assertion": "No new affected launches after confirmation, healthy domains retained, visibility within configured tick, exact attempt/coverage accounting, holdout oracle and finding truth preserved.",
+        "expected": "Legacy control path repeats shared failure and lacks observation/charter decisions; matching cases fail before controller integration.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/benchmarks/adaptive-execution/test/campaign.test.mjs",
+        "greenExpected": "Every replay assertion passes; behavioral quality remains separately gated on recorded agent/live holdout evidence, not mocked discovery."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/benchmarks/adaptive-execution/README.md",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/benchmarks/adaptive-execution/lib/replay.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/benchmarks/adaptive-execution/test/campaign.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/skillContract.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/SKILL.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/references/adaptive-execution.md",
+            "status": "proposed"
+          },
+          {
+            "path": ".claude/agents/qa-scenario-executor.agent.md",
+            "status": "existing"
+          },
+          {
+            "path": ".github/agents/qa-scenario-executor.agent.md",
+            "status": "existing"
+          },
+          {
+            "path": ".codex/agents/qa-scenario-executor.toml",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "replayCampaign",
+          "evaluateAdaptiveExecution",
+          "SKILL.md orchestrator protocol",
+          "mirrored executor role instructions"
+        ],
+        "callers": [
+          "Vitest benchmark suite",
+          "operator opt-in live pilot",
+          "qa-browser-test pipeline entry"
+        ],
+        "consumers": [
+          "rollout acceptance review",
+          "run-level policy defaults",
+          "future executor behavior"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-adaptive-evaluation/v1",
+        "fields": [
+          {
+            "name": "case_identity",
+            "semanticIdentity": "qbt.eval.case",
+            "definition": "Sanitized source/case/variant digests and exact policy/runtime revision; original runs stay untouched.",
+            "consumers": [
+              "replay harness",
+              "reviewer"
+            ]
+          },
+          {
+            "name": "metrics",
+            "semanticIdentity": "qbt.eval.metrics",
+            "definition": "Redundant launches, collateral suppression, latency, independent coverage, duplicates/lost events, active time/cost and discovery precision/recall denominators.",
+            "consumers": [
+              "acceptance matrix",
+              "rollout decision"
+            ]
+          },
+          {
+            "name": "evidence_kind",
+            "semanticIdentity": "qbt.eval.evidence-kind",
+            "definition": "deterministic_replay, recorded_agent_trial or live_trial; no substitution of mocked findings for judgment evidence.",
+            "consumers": [
+              "quality gate",
+              "pilot review"
+            ]
+          },
+          {
+            "name": "acceptance",
+            "semanticIdentity": "qbt.eval.acceptance",
+            "definition": "Explicit accepted/rejected/pending review for replay, live blocker pilot and independent holdout before defaults flip.",
+            "consumers": [
+              "policy rollout"
+            ]
+          }
+        ],
+        "identity": "Digest-bind corpus, policy and code revision; retain raw-to-sanitized provenance only under declared allowlist. Use primary output root for mutable reports.",
+        "states": [
+          "pending",
+          "passed",
+          "failed",
+          "accepted",
+          "rejected"
+        ],
+        "unknowns": "Unavailable environment/credentials blocks live acceptance and default promotion; report remaining uncertainty, never synthesize passing receipts.",
+        "compatibility": "Existing run schemas/readers remain; updated docs state exact adoption/default behavior. Rollback is a new-run policy flip plus retained compatible readers."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/benchmarks/adaptive-execution/test/campaign.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/skillContract.test.mjs",
+          "npm test"
+        ],
+        "expectedTests": [
+          "replays shared blockers and heldout discoveries without collateral suppression or false credit",
+          "documents one consistent checkpoint and charter protocol across skill and runtime roles"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s3/replay.json",
+            "status": "proposed"
+          },
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s3/pilot-review.md",
+            "status": "proposed"
+          },
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-structural-plan/reports/s3/holdout-review.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Keep default enforcement/exploration off if any acceptance fails; retain corpus and candidate evidence. Disable new defaults only after active leases are settled; preserve readers for controlled runs.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.3"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        }
+      ],
+      "openDecisions": []
+    }
+  ]
+}

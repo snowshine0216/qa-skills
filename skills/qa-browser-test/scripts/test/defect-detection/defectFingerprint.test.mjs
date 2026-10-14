@@ -30,6 +30,20 @@ describe('computeFingerprint', () => {
   })
 })
 
+describe('computeBehavioralFingerprint', () => {
+  it('uses canonical field order for behavioral oracle and authoritative scope identity', async () => {
+    const { computeBehavioralFingerprint } = await import('../../lib/defect-detection/defectFingerprint.mjs')
+    const left = { expected_behavior: 'saved', observed_behavior: 'reset',
+      oracle: { description: 'stays saved', source_ref: 'spec#save' } }
+    const right = { observed_behavior: 'reset', expected_behavior: 'saved',
+      oracle: { source_ref: 'spec#save', description: 'stays saved' } }
+    const leftScope = { environment_build: '17', account: 'a', prerequisite_ids: ['p'] }
+    const rightScope = { prerequisite_ids: ['p'], account: 'a', environment_build: '17' }
+    expect(computeBehavioralFingerprint(left, leftScope))
+      .toBe(computeBehavioralFingerprint(right, rightScope))
+  })
+})
+
 describe('redactEvidence', () => {
   it('redacts password query params', () => {
     expect(redactEvidence('GET /login?user=a&password=secret123 200')).not.toContain('secret123')

@@ -149,8 +149,14 @@ export function createStrategyTestRepoFixture(recipe = {}) {
   const template = templateFor(recipe)
   const repoRoot = mkdtempSync(join(tmpdir(), 'st-repo-'))
   const runsRoot = mkdtempSync(join(tmpdir(), 'st-runs-'))
-  // `template/.` copies the CONTENTS, dotfiles included, into the existing dir —
-  // `.git` is the whole point, so a form that skipped it would be silently wrong.
-  mustSpawn('cp', ['-Rpc', `${template}/.`, repoRoot])
+  // A no-hardlink clone avoids macOS cp/clonefile races while another test process
+  // closes its fixture; every caller still receives an independent writable repository.
+  mustSpawn('git', ['clone', '-q', '--no-hardlinks', template, repoRoot])
+  // Git does not carry empty directories or repository-local config through clone.
+  // Restore both pieces of the fixture contract without sharing mutable .git files.
+  mkdirSync(join(repoRoot, 'skills/strategy-test/drafts'), { recursive: true })
+  mustSpawn('git', ['config', 'user.email', 't@t'], { cwd: repoRoot })
+  mustSpawn('git', ['config', 'user.name', 'T'], { cwd: repoRoot })
+  mustSpawn('git', ['config', 'commit.gpgsign', 'false'], { cwd: repoRoot })
   return { repoRoot, runsRoot }
 }

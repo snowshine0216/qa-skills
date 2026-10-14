@@ -146,7 +146,8 @@ describe('GET /', () => {
     expect(revision).toMatch(/^[a-f0-9]{64}$/)
     expect(text).toContain(`<meta name="dashboard-revision" content="${revision}">`)
     expect(text).toContain(`<script type="module" src="/assets/${revision}/app.mjs"></script>`)
-    expect(text.match(new RegExp(`<link rel="stylesheet" href="/assets/${revision}/styles/[^"?]+\\.css">`, 'g'))).toHaveLength(6)
+    expect(text.match(new RegExp(`<link rel="stylesheet" href="/assets/${revision}/styles/[^"?]+\\.css">`, 'g'))).toHaveLength(7)
+    expect(text).toContain(`/assets/${revision}/styles/live-execution.css`)
     expect(text).not.toMatch(/(?:src|href)=["'](?:https?:)?\/\//i)
   })
 
