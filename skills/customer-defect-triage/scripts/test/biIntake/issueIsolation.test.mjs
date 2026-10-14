@@ -217,3 +217,28 @@ describe('health alert dedupe', () => {
     }
   })
 })
+
+const dropKey = (reads, keyless) => ({ ...reads, getIssue: async (config, key) => {
+  const issue = await reads.getIssue(config, key)
+  if (key !== keyless) return issue
+  const { key: _omitted, ...rest } = issue
+  return rest
+} })
+
+it('names a keyless Jira payload by its requested key (BI-101) instead of crashing the sort', async () => {
+  const h = await harness([bundle('BI-100'), bundle('BI-101'), bundle('BI-102')])
+  try {
+    const result = await refreshHour({ ...h.options, jiraReads: dropKey(h.options.jiraReads, 'BI-101') })
+    expect(result.failure).toMatchObject({ issueKeys: ['BI-101'] })
+    expect(result.failure.issues[0]).toMatchObject({ issueKey: 'BI-101', code: 'bi_issue_ingest_failed' })
+  } finally { await cleanup(h) }
+})
+
+it('fails a keyless-only hour and still names BI-101', async () => {
+  const h = await harness([bundle('BI-101')])
+  try {
+    const result = await refreshHour({ ...h.options, jiraReads: dropKey(h.options.jiraReads, 'BI-101') })
+    expect(result.projection.health).toMatchObject({ status: 'degraded', issueKeys: ['BI-101'] })
+    expect(result.failure).toMatchObject({ code: 'hour_refresh_incomplete', issueKeys: ['BI-101'] })
+  } finally { await cleanup(h) }
+})

@@ -12,10 +12,13 @@ async function hydrateIssue(jiraConfig, issueKey, deps) {
   return { issue, comments, changelog }
 }
 
+// Safe when Jira omits the key: falls back to the key the bundle was requested
+// under, so a keyless payload sorts and is later reported by that key.
 function byRevisionAndKey(left, right) {
-  const leftRevision = left.issue?.fields?.updated ?? ''
-  const rightRevision = right.issue?.fields?.updated ?? ''
-  return leftRevision.localeCompare(rightRevision) || left.issue.key.localeCompare(right.issue.key)
+  const leftRevision = String(left.issue?.fields?.updated ?? '')
+  const rightRevision = String(right.issue?.fields?.updated ?? '')
+  return leftRevision.localeCompare(rightRevision)
+    || String(requestedKeyOf(left) ?? '').localeCompare(String(requestedKeyOf(right) ?? ''))
 }
 
 const absentIssue = (error) => Number(error?.status) === 404
