@@ -13,6 +13,7 @@ import { assertOutlineLock } from '../outline/outlineLock.mjs'
 
 export const PUBLISHED_PLAN_MODIFIED = 'PUBLISHED_PLAN_MODIFIED'
 export const PUBLISHED_PLAN_MODIFIED_EXIT = 13
+export const PUBLISHED_PLAN_UNRECORDED = 'WARN_PUBLISHED_PLAN_UNRECORDED'
 
 export const planSha256 = (content) => createHash('sha256').update(String(content), 'utf8').digest('hex')
 
@@ -75,7 +76,10 @@ export function addedTopLayers(published, content) {
  * the legacy refine contract until their next phase 7.
  */
 export async function assertReentryTree({ runDir, task, content }) {
-  if (!task?.published_plan?.sha256) return
+  if (!task?.published_plan?.sha256) {
+    console.warn(`${PUBLISHED_PLAN_UNRECORDED}: ${join(runDir, 'qa_plan_final.md')} predates #966 (no recorded published_plan hash); this --refine skips the hash, plan-tree and outline-lock gates and records the hash, so the next --refine is fully gated.`)
+    return
+  }
   const published = await readFile(join(runDir, 'qa_plan_final.md'), 'utf8').catch(() => '')
   const dropped = droppedLayers(published, content)
   const added = addedTopLayers(published, content)

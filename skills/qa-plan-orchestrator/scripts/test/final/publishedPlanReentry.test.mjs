@@ -151,6 +151,21 @@ describe('post-publish re-entry (#966)', () => {
   }, 130_000)
 })
 
+describe('a plan published before #966 (no recorded hash)', () => {
+  it('warns that the gates are skipped on the first --refine, then records the hash', () => {
+    const runDir = seedRun('REENTRY-6')
+    expect(phase7('REENTRY-6', runDir).status).toBe(0)
+    const { published_plan: _drop, ...legacyTask } = readTask(runDir)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(legacyTask, null, 2))
+    const result = refine('REENTRY-6', runDir, [{ scenario_title: P1, disposition: 'no-change', reason: 'untouched' }, addScenario('Core Functional Flows', 'Saved report access')])
+    expect(result.status, out(result)).toBe(0)
+    expect(result.stderr).toContain('WARN_PUBLISHED_PLAN_UNRECORDED')
+    expect(result.stderr).toContain(join(runDir, 'qa_plan_final.md'))
+    expect(result.stderr).toMatch(/skips the hash, plan-tree and outline-lock gates/)
+    expect(readTask(runDir).published_plan.sha256).toBe(sha(readPlan(runDir)))
+  }, 130_000)
+})
+
 describe('publishedPlanRecord (pure)', () => {
   it('reports top layers the re-entry drops, such as Platform', () => {
     const published = '- EndToEnd\n    - A\n- Platform\n    - Web\n'
