@@ -9,6 +9,7 @@ import { parse as parseFrontmatter } from '../article-schema/articleFrontmatter.
 export const CANONICAL_TARGET_CATEGORIES = Object.freeze([
   'EndToEnd',
   'Core Functional Flows',
+  'X-Func',
   'Error Handling / Recovery',
   'Regression / Known Risks',
   'Compatibility',

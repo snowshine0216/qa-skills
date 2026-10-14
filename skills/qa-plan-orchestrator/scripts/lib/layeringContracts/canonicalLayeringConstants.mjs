@@ -6,6 +6,7 @@
 export const CANONICAL_TOP_LAYERS = [
   'EndToEnd',
   'Core Functional Flows',
+  'X-Func',
   'Error Handling / Recovery',
   'Regression / Known Risks',
   'Compatibility',
@@ -18,6 +19,8 @@ export const CANONICAL_TOP_LAYERS = [
 
 export const STANDARD_QA_CHECKLIST_SECTIONS = ['Platform', 'Upgrade', 'Pendo'];
 export const CONDITIONAL_QA_CHECKLIST_SECTIONS = [{ label: 'UI Responsive', condition: 'has_ui' }];
+// ADR 0037: when the plan has UI these follow the canonical layers, in this order.
+export const UI_CHECKLIST_SECTIONS = ['Platform', 'Upgrade', 'UI Responsive', 'Pendo'];
 export const ALLOWED_TOP_LAYERS = [...CANONICAL_TOP_LAYERS, ...STANDARD_QA_CHECKLIST_SECTIONS, 'UI Responsive'];
 
 // Required sub-items for always-present checklist sections.

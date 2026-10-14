@@ -83,6 +83,10 @@ describe('normalizeTargetCategory — alias bridge for current corpus', () => {
       expect(normalizeTargetCategory(c)).toEqual({ value: c, error: null })
     }
   })
+  it('accepts X-Func as a canonical target_category (ADR 0037)', () => {
+    expect(CANONICAL_TARGET_CATEGORIES).toContain('X-Func')
+    expect(normalizeTargetCategory('X-Func')).toEqual({ value: 'X-Func', error: null })
+  })
   it('maps each known alias to its canonical value', () => {
     expect(normalizeTargetCategory('Regression').value).toBe('Regression / Known Risks')
     expect(normalizeTargetCategory('UI').value).toBe('Core Functional Flows')
