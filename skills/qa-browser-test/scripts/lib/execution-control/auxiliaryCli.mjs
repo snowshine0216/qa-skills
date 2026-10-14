@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { assertKnownAuxiliary, dispatchAuxiliaryWork } from './auxiliaryLifecycle.mjs'
+import { assertKnownAuxiliary, dispatchAuxiliaryWork, withReservedAuxiliaryBooking } from './auxiliaryLifecycle.mjs'
 import { commitAuxiliaryResult } from './auxiliaryCommit.mjs'
-import { assertMarkMayLaunch, markUnitDispatched,
-  markUnitDispatchedClaimed } from '../unit-commit/runStageMarkDispatched.mjs'
+import { assertMarkMayLaunch, markUnitDispatchedClaimed } from '../unit-commit/runStageMarkDispatched.mjs'
 import { isAbsolute, join, normalize, parse } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readStageDispatches, recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
@@ -77,6 +76,10 @@ async function bookingInputs(opts, attempt, { exploration = false } = {}) {
   const reservation = await readJson(attemptPath, null)
   if (!reservation || reservation.status !== 'reserved' || Date.parse(reservation.deadline) <= Date.now()) {
     throw error('AUXILIARY_ATTEMPT_NOT_RESERVED', 'current live reservation required')
+  }
+  if (!exploration && await readJson(join(opts.runDir, 'auxiliary', opts.auxId, 'attempts', String(attempt),
+    'reservation_retirement.json'), null)) {
+    throw error('AUXILIARY_ATTEMPT_NOT_RESERVED', 'preparation was retired')
   }
   const manifest = await readJson(opts.manifestPath, null)
   const request = manifest?.requests?.find((entry) => entry.generation === attempt)
@@ -153,14 +156,24 @@ export async function markAuxiliaryDispatchedCli(opts) {
   const attempt = generation(opts.attempt ?? opts.generation)
   const auxiliary = await assertKnownAuxiliary(opts.runDir, opts.auxId)
   if (auxiliary.subtype === 'exploration') return markExplorationDispatched(opts, attempt, auxiliary)
-  const booked = await bookingInputs(opts, attempt)
-  await recordStageDispatches(opts.runDir, [dispatchRecord(opts, attempt, booked)])
-  await markUnitDispatched({ runDir: opts.runDir, kind: 'auxiliary', unitId: opts.auxId,
-    attempt, subagent: opts.subagent, manifestPath: opts.manifestPath,
-    session: opts.session, sessionOwnerDir: opts.sessionOwnerDir })
-  await writeJsonAtomic(booked.attemptPath, { ...booked.reservation, status: 'dispatched',
-    actor: { subagent: opts.subagent, manifest_path: opts.manifestPath } })
-  return print({ status: 'dispatched', aux_id: opts.auxId, generation: attempt })
+  return runAfterLifecycleEffects(opts, async (claim, aggregate) => withCommitLock(
+    opts.runDir, async (commitClaim) => {
+      await assertMarkMayLaunch({ aggregateDispatchOutcome: aggregate })
+      await drainCheckpoints(opts.runDir, { commitClaim })
+      await assertUnitsAdmission(opts.runDir, [opts.auxId], 'auxiliary')
+      return withReservedAuxiliaryBooking(opts.runDir, auxiliary, attempt, commitClaim, async () => {
+        const booked = await bookingInputs(opts, attempt)
+        await opts._afterBookingInputs?.()
+        await recordStageDispatches(opts.runDir, [dispatchRecord(opts, attempt, booked)], { commitClaim })
+        await markUnitDispatchedClaimed({ runDir: opts.runDir, kind: 'auxiliary', unitId: opts.auxId,
+          attempt, subagent: opts.subagent, manifestPath: opts.manifestPath,
+          session: opts.session, sessionOwnerDir: opts.sessionOwnerDir,
+          aggregateDispatchOutcome: aggregate, commitClaim })
+        await writeJsonAtomic(booked.attemptPath, { ...booked.reservation, status: 'dispatched',
+          actor: { subagent: opts.subagent, manifest_path: opts.manifestPath } })
+        return print({ status: 'dispatched', aux_id: opts.auxId, generation: attempt })
+      })
+    }))
 }
 export async function commitAuxiliaryCli(opts) {
   return print(await commitAuxiliaryResult({

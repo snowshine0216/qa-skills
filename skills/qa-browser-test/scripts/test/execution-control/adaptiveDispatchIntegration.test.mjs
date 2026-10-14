@@ -347,7 +347,7 @@ describe('adaptive dispatch public integration', () => {
     const manifest = { coverage_contract_version: 1, plan_sha256: 'plan', units: ['A', 'D'] }
     const task = { run_id: 'run-entry', stages: { execution: { status: 'pending' } }, scenarios: [
       { id: 'A', requires: [{ prerequisite_id: 'C',
-        scope: readiness('run-entry').scope }] },
+        scope: readiness('run-entry').scope, reset_epoch: 'epoch-1', readiness_probe: readiness('run-entry').body }] },
       { id: 'D', domain_id: 'independent', requires: [] },
     ] }
     await json(join(runDir, 'task.json'), task)
@@ -362,7 +362,11 @@ describe('adaptive dispatch public integration', () => {
     const error = await runExecution(state, { runDir, controlTick: async () => ({
       schema_version: 'qbt-control-tick/v1', observed_at: '2026-09-22T12:00:00.000Z',
       decisions: [], liveness_warnings: [], termination_required: [],
-      auxiliary_requests: [readiness('run-entry')],
+      auxiliary_requests: [(() => {
+        const { proposal_digest, ...probe } = readiness('run-entry')
+        const approved = { ...probe, parent_planned_ids: ['A'] }
+        return { ...approved, proposal_digest: auxiliaryProposalDigest(approved) }
+      })()],
     }), advanceObjectLifecycle: async () => empty(), advanceV3Lifecycle: async () => empty(),
     advanceClassicLifecycle: async () => empty() }).then(() => null, (cause) => cause)
 
