@@ -1,13 +1,15 @@
 // Producer for operator-requested checks (ADR 0037, user stories 3 and 14).
 // The operator request (FQPO_REQUEST_FILE, captured at phase 0) may name checks
-// the plan must carry, either as explicit `OP-<n>: <text>` lines or as bullets
+// the plan must carry, either as explicit `OP-<n>: <text>` lines (the id must contain a digit) or as bullets
 // under an "Operator checks:" line. They are written to
 // context/operator_checks_<KEY>.json; the v5 outline must place each one, and
 // only under X-Func (outline gate).
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-const EXPLICIT_RE = /^\s*(?:[-*]\s+)?(op-[a-z0-9]+)\s*[:\u2014-]\s*(\S.*?)\s*$/i
+// An id is OP- plus a token with a digit (OP-1, OP-12a), at the start of a line
+// or a bullet; prose such as "Op-ed: ..." is not a check.
+const EXPLICIT_RE = /^\s*(?:[-*]\s+)?(op-(?=[a-z0-9]*\d)[a-z0-9]+)\s*[:\u2014-]\s*(\S.*?)\s*$/i
 const HEADING_RE = /^\s*(?:#+\s*)?operator checks?\s*:?\s*$/i
 const BULLET_RE = /^\s*[-*]\s+(\S.*?)\s*$/
 

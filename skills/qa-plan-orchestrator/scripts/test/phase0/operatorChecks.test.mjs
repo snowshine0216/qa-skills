@@ -41,6 +41,13 @@ describe('extractOperatorChecks', () => {
     })
   })
 
+  it('accepts only id-shaped OP- tokens at the start of a line or bullet', () => {
+    const text = 'Op-ed: this is prose\nOP-ED: also prose\nSee OP-3: mid-line is not a check\n- op-2a: bullet id\nOP-7 - dash form'
+    expect(extractOperatorChecks(text)).toEqual([
+      { id: 'OP-2A', text: 'bullet id' }, { id: 'OP-7', text: 'dash form' },
+    ])
+  })
+
   it('allows blank lines between "Operator checks:" and the first bullet', () => {
     expect(extractOperatorChecks('Operator checks:\n\n- verify export\n- check share\n\n- unrelated')).toEqual([
       { id: 'OP-1', text: 'verify export' }, { id: 'OP-2', text: 'check share' },
