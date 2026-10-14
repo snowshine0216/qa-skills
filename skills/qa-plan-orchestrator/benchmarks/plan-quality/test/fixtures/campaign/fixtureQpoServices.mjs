@@ -46,7 +46,7 @@ const createRunner = ({ io, outputRoot, fixture, adapters, boundaries }) => asyn
   if (!resumeIdentity) return executeBoundary({ qpoRunDir, mode: 'run', identity, lane: materialization.lane, materialization, operation: async () => {
     for (const source of await io.list(`qpo/trial-${identity.trial}/`)) await io.copyOwned(source, join(qpoRunDir, source.split('/').at(-1)))
     const childOutput = join(qpoRunDir, 'fixture-child-output.md'); await writeFile(childOutput, 'fixture child output\n', { flag: 'wx' })
-    await writeFile(`${childOutput}.dispatch-receipt.json`, JSON.stringify({ schema_version: 1, runtime: 'codex', agent_id: 'fixture-child', agent_type: 'qa-subcategory-drafter', model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', dispatched_at: '2026-08-09T00:00:00.000Z', output_path: childOutput }), { flag: 'wx' })
+    await writeFile(`${childOutput}.dispatch-receipt.json`, JSON.stringify({ schema_version: 1, runtime: 'codex', agent_id: 'fixture-child', agent_type: 'qa-subcategory-drafter', model: 'gpt-6-luna', model_source: 'parent_attested_runtime', dispatched_at: '2026-08-09T00:00:00.000Z', output_path: childOutput }), { flag: 'wx' })
     await adapters.writeFixtureQpoProvenance({ qpoRunDir, identity, receipt, materialization })
     await writeFile(manifestPath, JSON.stringify({ path: manifestPath, qpo_run_dir: qpoRunDir, identity, status: 'pending' }), { flag: 'wx' })
     return { state: 'paused', reason: 'spawn_manifest', receipt, qpo_run_dir: qpoRunDir, spawn_manifests: [manifestPath], materialization, lane: materialization.lane }
