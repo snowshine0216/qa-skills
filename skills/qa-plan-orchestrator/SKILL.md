@@ -211,6 +211,28 @@ output/qa-plan-orchestrator/BCIN-1234/
     └── qa_plan_phase6_r1.md
 ```
 
+## Plan layer tree (ADR 0037)
+
+Every published plan has exactly these top layers, once each, in this order:
+`EndToEnd`, `Core Functional Flows`, `X-Func`, `Error Handling / Recovery`,
+`Regression / Known Risks`, `Compatibility`, `Security`, `i18n`,
+`Accessibility`, `Performance / Resilience`, `Out of Scope / Assumptions`.
+When the plan has UI, the checklist sections `Platform`, `Upgrade`,
+`UI Responsive`, and `Pendo` follow, in that order. No other top layer is
+allowed, and there is no `top_layer_exception` escape hatch.
+
+- **X-Func** holds how the feature behaves with other product functions (sort,
+  report/view filter, page-by, move to column, drill, custom sort, export,
+  prompt, security filter, design vs consumption). Device and platform legs
+  (mobile, iOS/Android, Workstation) stay under `Platform`.
+- A required layer with no subcategory must carry a written reason as its only
+  child: `    - Not applicable: <reason>`.
+- The shared check is `scripts/lib/layeringContracts/planTreeCheck.mjs`
+  (`checkPlanTree`). Phase 7 runs it for both generators and refuses to write
+  `qa_plan_final.md` on any problem (`PLAN_TREE_INVALID`); phase 6 runs it for
+  `comprehensive`. `non_user_facing` features may omit EndToEnd, i18n, and
+  Accessibility, as before.
+
 ## Metadata Header
 
 `qa_plan_final.md` always begins with a deterministic markdown table of:
