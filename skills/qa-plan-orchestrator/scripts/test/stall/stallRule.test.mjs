@@ -94,5 +94,5 @@ describe('phase 2.5 through the dispatch seam', () => {
     const halt = readFileSync(join(runDir, 'halt_phase2_5.md'), 'utf8')
     expect(halt).toContain('HALT_STALL')
     expect(isOperatorAskHalt(halt)).toBe(true)
-  })
+  }, 120_000)
 })

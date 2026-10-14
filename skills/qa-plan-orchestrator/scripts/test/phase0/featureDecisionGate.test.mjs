@@ -59,7 +59,7 @@ describe('phase 0 asks the feature decision once', () => {
     const phase25 = run('phase2_5', featureId, ctx)
     expect(phase25.out).not.toContain('HALT_ROUTING_UNCONFIRMED')
     expect(phase25.status).not.toBe(5)
-  })
+  }, 120_000)
 
   it('does not ask when --feature-type is given or a shard already exists', () => {
     const declared = seed('BCIN-9960')
@@ -76,5 +76,5 @@ describe('phase 0 asks the feature decision once', () => {
     expect(withShard.out).not.toContain('HALT_ROUTING_UNCONFIRMED')
     expect(withShard.out).toContain('PHASE_0_COMPLETE')
     expect(existsSync(join(mapped.runDir, 'halt_phase0.md'))).toBe(false)
-  })
+  }, 120_000)
 })

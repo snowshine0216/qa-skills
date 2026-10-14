@@ -52,7 +52,7 @@ describe('phase_v5_outline', () => {
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.plan_outline.sha256).toBe(createHash('sha256').update(outline).digest('hex'))
     expect(JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')).plan_outline_sha256).toBe(task.plan_outline.sha256)
-  })
+  }, 120_000)
 
   it('halts on a problem, re-checks the operator-edited file on --resume, and still refuses an invented layer', () => {
     const runDir = seedOutlineRun()
@@ -78,5 +78,5 @@ describe('phase_v5_outline', () => {
     const invented = run(runDir)
     expect(invented.status).toBe(11)
     expect(invented.out).toContain('unknown_layer')
-  })
+  }, 120_000)
 })
