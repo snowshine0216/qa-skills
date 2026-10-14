@@ -7,7 +7,9 @@ import { CANONICAL_TOP_LAYERS, UI_CHECKLIST_SECTIONS } from '../../../lib/layeri
 
 const REASON = '    - Not applicable: test fixture does not exercise this layer\n'
 
-export function withCanonicalLayers(markdown) {
+// Pass { platform: false } to leave a missing Platform missing (tests of the
+// missing-Platform gate).
+export function withCanonicalLayers(markdown, { platform = true } = {}) {
   const lines = String(markdown).split('\n')
   const start = lines.findIndex((line) => /^[-*]\s+\S/.test(line))
   if (start < 0) return markdown
@@ -26,7 +28,7 @@ export function withCanonicalLayers(markdown) {
   const body = [
     ...CANONICAL_TOP_LAYERS.map((title) => (byTitle(title).length ? byTitle(title).map(render).join('') : `- ${title}\n${REASON}`)),
     // Platform is required for a user-facing plan (BCIN-152); pad it like a layer.
-    ...UI_CHECKLIST_SECTIONS.flatMap((title) => (byTitle(title).length ? byTitle(title).map(render) : title === 'Platform' ? [`- Platform\n${REASON}`] : [])),
+    ...UI_CHECKLIST_SECTIONS.flatMap((title) => (byTitle(title).length ? byTitle(title).map(render) : title === 'Platform' && platform ? [`- Platform\n${REASON}`] : [])),
     ...blocks.filter((b) => !known.includes(b.title)).map(render),
   ].join('')
   return [...lines.slice(0, start), body + (after.length ? '\n' + after.join('\n') : '')].join('\n')

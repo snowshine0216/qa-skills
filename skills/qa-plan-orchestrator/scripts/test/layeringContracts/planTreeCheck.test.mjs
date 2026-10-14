@@ -1,3 +1,4 @@
+import { withCanonicalLayers } from '../fixtures/planTree/withCanonicalLayers.mjs'
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -16,6 +17,13 @@ const CANONICAL = [
 const CHECKLIST = ['Platform', 'Upgrade', 'UI Responsive', 'Pendo']
 const layerBlock = (layer) => `- ${layer}\n    - ${layer} subcategory\n        * <P1> ${layer} scenario\n`
 const plan = (layers) => `# Plan\n\n${layers.map(layerBlock).join('')}\n## Release Gate\n\n- not a layer\n`
+
+describe('withCanonicalLayers test helper', () => {
+  it('pads Platform by default and leaves it out with { platform: false }', () => {
+    expect(codes(checkPlanTree(withCanonicalLayers('- Core Functional Flows\n    - Sub\n'), publishTreeOptions({})))).not.toContain('missing_layer:Platform')
+    expect(codes(checkPlanTree(withCanonicalLayers('- Core Functional Flows\n    - Sub\n', { platform: false }), publishTreeOptions({})))).toContain('missing_layer:Platform')
+  })
+})
 
 describe('publish gates require Platform by default (BCIN-152)', () => {
   it('flags the BCIN-152 published plan missing Platform with the default publish options (no hasUi)', () => {
