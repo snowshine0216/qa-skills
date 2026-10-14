@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/initScaffold.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/prerequisites.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestResumeGuards.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/rawCapabilityAuthority.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/rawCapabilitySource.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/static/views/live-execution.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/adaptiveDispatchIntegration.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/statusReadOnly.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/pipeline/initStageOrdering.test.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/raw-binding-status.txt", "status": "proposed" },
+    { "path": "output/playwright/qbt-adaptive-execution/s1-repair/raw-desktop.png", "status": "proposed" },
+    { "path": "output/playwright/qbt-adaptive-execution/s1-repair/raw-mobile.png", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "SR7.1",
+      "stage": "S1.1/S1.3 Option A closure repair",
+      "requirementIds": ["R1", "R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/initScaffold.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" }
+        ],
+        "functions": ["parseQaPlan", "runInit", "prepareContextDir", "prepareExecutionControl", "freezePrerequisitesBeforeExecution", "collectLiveProgressInputs", "buildLiveProgress"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": { "path": "skills/qa-browser-test/scripts/lib/execution-control/prerequisites.mjs", "status": "existing" },
+        "observation": "A pure parser/binding probe on a plan with Requires fixture capabilities: column-axis produced raw [{token:column-axis,op:=}] and frozen requires:[]; init prepares an opt-in policy and Stage 6 freezes from typed unit.requires only, so raw declarations can be silently omitted.",
+        "provenance": "Read-only Node probe and source inspection in the Stage 1 worktree on 2026-09-23; parseQaPlan.mjs:314-325, prerequisites.mjs:19-27, initStage.mjs:42-43, executionStage.mjs:105-112."
+      }],
+      "expectedBehavior": "New opt-in init writes v2 preparation with run ID, mode and first-copied source SHA; incomplete retry may reuse only identical bytes/mode/run and never overwrites that receipt or plan. Fresh observe/enforce raw plans stop before Stage 6 booking without a valid exact adopted pointer. V2 raw units with exact source links, kind browser and explicit nonempty manifest surface can later adopt; production v1 without a manifest, v3 without a parsed-scenario join, and v2 raw units with null surface or non-browser kind fail closed as unsupported. Readable raw source with historical digest-less preparation, or changed/missing new source, fails closed with restart guidance. Historical v1 preparation with no source retains typed-only compatibility outside the fresh claim. Read-only status derives needs_attention and reason-specific action without appending an event. Off, including real no-manifest v1, and raw-free typed paths keep legacy behavior.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/execution-control/adaptiveDispatchIntegration.test.mjs", "status": "existing" },
+        "name": "halts fresh opt-in execution on unresolved parsed fixture capabilities before any booking",
+        "input": "Use public init to copy a real plan with scenario-01 declaring Iterates:, an explicit Library browser Applies to: surface/mode matrix, and Requires fixture capabilities: column-axis; provide exact Stage 2 objects_to_create iteration fixture binding and independent scenario-02. Inspect v2 preparation's run/mode/first source SHA; retry incomplete init with changed source/mode and exact repeat. Invoke real v2 manifest generation, run public execution twice and query read-only live status. Include changed source bytes, historical digest-less preparation with readable raw source, historical no-source typed control, production no-manifest v1 and v3 campaign raw cases, v2 raw null-surface and mixed Library+Workstation non-browser cases, real no-manifest v1 off with dispatchable test_progress.md, and raw-free typed controls.",
+        "assertion": "Changed init retry rejects before copying/rewriting plan or preparation; identical retry is idempotent. No affected or independent unit booking occurs while raw coverage is unresolved; public PREREQUISITE_BINDINGS_UNRESOLVED names source/unit/raw key; live state is needs_attention with supply_typed_bindings for authenticated browser-only v2 with explicit surface. Replay creates no duplicate artifacts. V1/v3 raw and v2 raw null-surface or non-browser return PREREQUISITE_BINDINGS_AUTHORITY_UNSUPPORTED and obtain_supported_mapping; changed/digest-less readable raw source returns restart_with_current_plan; no read-time writes; historical no-source typed and real no-manifest v1 off controls remain legacy.",
+        "expected": "Current opt-in execution freezes requires:[] and admits broad work, so the new public test is RED.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/adaptiveDispatchIntegration.test.mjs",
+        "greenExpected": "All discovered adaptive execution tests pass, including real-v2 observe/enforce fail-closed, reason-specific status, replay, and typed/off controls."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/rawCapabilityAuthority.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/rawCapabilitySource.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/initScaffold.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/static/views/live-execution.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/adaptiveDispatchIntegration.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/statusReadOnly.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/pipeline/initStageOrdering.test.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" }
+        ],
+        "functions": ["readRawCapabilitySource", "assessRawCapabilityAuthority", "prepareContextDir", "prepareExecutionPolicy", "freezePrerequisitesBeforeExecution", "policyBindingUnits", "collectLiveProgressInputs", "buildLiveProgress", "renderLiveExecution"],
+        "callers": ["runExecution", "runV3Execution", "status CLI", "dashboard /api/run"],
+        "consumers": ["Stage 6 booking boundary", "live_progress.input_errors", "live_progress.control_state", "live_progress.next_action", "dashboard live card"]
+      },
+      "contract": {
+        "schema": "qbt-live-progress/v1 raw policy admission",
+        "fields": [
+          { "name": "raw_capability_key", "semanticIdentity": "parsed-fixture-capability-requirement", "definition": "Canonical tuple of token, operator and optional value from the parsed source scenario, never a fixture alias", "consumers": ["Stage 6 fail-closed decision", "operator status"] },
+          { "name": "affected_unit_ids", "semanticIdentity": "unresolved-execution-unit-set", "definition": "Exact v2 manifest unit IDs linked to raw source scenarios, or null for unsupported v1/v3 joins", "consumers": ["Stage 6 fail-closed decision", "dashboard live card"] },
+          { "name": "source_plan_sha256", "semanticIdentity": "raw-source-plan-byte-authority", "definition": "SHA-256 of first-copied context/qa_plan_input.md bytes in write-once qbt-execution-policy-preparation/v2 {schema_version,run_id,mode,status,source_plan_sha256}", "consumers": ["Stage 6 gate", "adoption validation", "live status"] },
+          { "name": "policy_admission", "semanticIdentity": "raw-policy-live-projection", "definition": "Read-only live_progress field {state,reason,plan_digest,affected_unit_ids,raw_capabilities}; null for raw-free/legacy runs; reason is bindings_unresolved, mapping_unsupported, source_unverifiable, source_changed or binding_invalid", "consumers": ["status CLI", "dashboard live card"] }
+        ],
+        "identity": "Before copying an opt-in plan, compare any existing context/qa_plan_input.md bytes and reject a difference even after crash-before-preparation; identical bytes reuse without rewrite. Existing preparation cannot change run ID, mode or source_plan_sha256, and completed init retains its seed-only short circuit. Stage 6 reads exact source bytes and parses raw rows. V2 first checks frozen-manifest rederivation and maps scenario IDs only by execution_units[].source_scenario_id; duplicate, missing or ambiguous joins and a raw-affected unit without kind browser and an explicit nonempty manifest surface reject as mapping_unsupported. V1/v3 raw joins are unsupported. No fixture ID, surface or oracle is inferred from raw text.",
+        "states": ["preparing", "needs_attention", "operator_committed", "unsupported"],
+        "unknowns": "Missing/unreadable/stale source in a new v2 preparation, or a historical digest-less preparation with readable raw rows, projects restart_with_current_plan; unsupported v1/v3 mapping or v2 raw null-surface/non-browser projects obtain_supported_mapping; authenticated browser-only v2 with explicit surface but no exact binding projects supply_typed_bindings. All fail before booking and show needs_attention. Historical v1 preparation with no source is a typed-only compatibility exception, never raw-protection credit. Read-only status never writes. Exact adopted authority alone clears the warning.",
+        "compatibility": "Mode off and historical runs without a policy remain legacy; typed runs keep selective admission. No existing controller, verdict, or coverage history is rewritten."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/adaptiveDispatchIntegration.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs skills/qa-browser-test/scripts/test/execution-control/statusReadOnly.test.mjs tools/run-dashboard/tests/liveExecution.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/pipeline/initStageOrdering.test.mjs"
+        ],
+        "expectedTests": ["halts fresh opt-in execution on unresolved parsed fixture capabilities before any booking"],
+        "evidence": [
+          { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/raw-binding-status.txt", "status": "proposed" },
+          { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" }
+        ]
+      },
+      "rollback": "Keep fresh raw opt-in admission closed and retain preparation and existing history; never resume the raw run through legacy booking. Exact v2 typed adoption or a later approved resolver is required.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "SR7.2",
+      "stage": "S1.1 Option A closure repair",
+      "requirementIds": ["R1", "R4", "R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/prerequisites.mjs", "status": "existing" }
+        ],
+        "functions": ["commitExecutionPolicy", "validatePrerequisiteBindings", "adoptExecutionPolicy", "freezePrerequisitesBeforeExecution", "buildPrerequisiteBindings"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs", "status": "existing" },
+        "observation": "Adoption validates manifest/plan digests, quiescence and typed source equality, but no raw-token coverage key or operator origin. Production v2 manifestBuilder omits requires_capabilities and plan SHA; a canonical parsed source with raw rows and typed requires:[] cannot supply a nonempty adopted binding under the current equality rule, while auto-freeze can publish empty bindings.",
+        "provenance": "Source inspection after the bounded v2 authority follow-up on 2026-09-23; policyRepository.mjs:125-165, policyCli.mjs:9-16, manifestBuilder.mjs:181-192 and manifestGeneration.mjs:48-75."
+      }],
+      "expectedBehavior": "For a v2 run with init-frozen source SHA and exact source-unit mapping, a quiescent operator can supply typed policy/bindings files covering every parsed raw row for each affected unit. Admission preserves all manifest/task-authorized typed rows and accepts only exact additional raw-sourced rows with the plan's explicit five-key scope, five-key probe, run-local SHA-verified source evidence and browser_assertion oracle shape. Adoption rejects wrong run/source/manifest, missing/forged/duplicate/extra rows, ambiguous joins, invalid scope/oracle/evidence or active actor before pointer publication. Stage 6 revalidates and reuses the committed pointer without re-freeze; status clears only for that authority.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs", "status": "existing" },
+        "name": "adopts exact typed coverage for raw fixture requirements and resumes without re-freeze",
+        "input": "Quiescent real v2 run with init-frozen source SHA, parsed raw scenario-01 declaring a recognized Library browser Applies to: surface/mode and split to exact mapped browser units with nonempty surface, plus independent scenario-02. Read-only status first derives an unresolved state without a controller event. Operator policy/bindings files name run ID, frozen source and manifest digests, every unit and source_capability column-axis. Each added row has scope.environment_build/surface/fixture_id/fixture_revision/access_scope and readiness_probe.steps, browser_assertion oracle target/expected/fail_if, run-local source_evidence_refs with exact SHA, required_evidence and reset_recipe. Try empty, duplicate, extra, wrong token/op/value, wrong unit/domain/run, stale source/manifest, ambiguous/null-surface or mixed Library+Workstation non-browser join, opaque/not_applicable scope, missing field, outside/symlink/mismatched source evidence, equal expected/fail_if, absent oracle and busy actor variants; then valid adoption and Stage 6 resume.",
+        "assertion": "Only the valid full binding set publishes a pointer; repeat adoption is idempotent; old/empty/stale pointers are rejected on resume; valid resume retains pointer, holds matching unready units and admits independent work under existing selective admission. Read-only status clears unresolved only after exact commit.",
+        "expected": "Current validator rejects the valid operator binding as differing from the source scenario's empty typed requires, while empty binding may commit and resume may re-freeze preparation; the new test is RED.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs",
+        "greenExpected": "All discovered policy adoption tests pass, including exact raw-row coverage, quiescence, digest and resume assertions."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/rawCapabilityAuthority.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/rawCapabilitySource.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/prerequisites.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestResumeGuards.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/static/views/live-execution.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/adaptiveDispatchIntegration.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" },
+          { "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs", "status": "existing" }
+        ],
+        "functions": ["validateRawCoverage", "validatePrerequisiteBindings", "assertResumeRederivationMatches", "commitExecutionPolicy", "adoptExecutionPolicy", "freezePrerequisitesBeforeExecution", "collectLiveProgressInputs", "renderLiveExecution"],
+        "callers": ["adopt-execution-policy CLI", "runExecution resume", "status CLI", "dashboard /api/run"],
+        "consumers": ["context/execution_policy_commit.json", "readCommittedExecutionPolicy", "scoped admission", "live_progress", "operator browser evidence"]
+      },
+      "contract": {
+        "schema": "qbt-prerequisite-bindings/v1 operator raw coverage",
+        "fields": [
+          { "name": "source_capability", "semanticIdentity": "parsed-fixture-capability-requirement", "definition": "Exact parsed token/op/value tuple carried by one typed requires row to prove operator coverage of one raw source row", "consumers": ["validateRawCoverage", "adoptExecutionPolicy"] },
+          { "name": "run_id", "semanticIdentity": "raw-policy-run-authority", "definition": "Exact task.run_id required in both operator policy and bindings for raw v2 adoption", "consumers": ["commitExecutionPolicy", "Stage 6 gate"] },
+          { "name": "plan_digest", "semanticIdentity": "raw-source-plan-byte-authority", "definition": "The opt-in preparation's init-frozen exact source-plan SHA-256, carried by both policy and bindings", "consumers": ["commitExecutionPolicy", "Stage 6 gate", "live status"] },
+          { "name": "publication_source", "semanticIdentity": "policy-pointer-origin", "definition": "Committed pointer provenance distinguishing exact operator adoption from auto-freeze", "consumers": ["freezePrerequisitesBeforeExecution", "live progress"] },
+          { "name": "scope", "semanticIdentity": "raw-typed-fixture-scope", "definition": "Object with nonempty environment_build,surface,fixture_id,fixture_revision,access_scope; surface equals the manifest unit; no opaque/unverified/unknown/not_applicable values", "consumers": ["validateRawCoverage", "scoped admission"] },
+          { "name": "readiness_probe", "semanticIdentity": "raw-typed-readiness-body", "definition": "Object with nonempty steps and reset_recipe string arrays, nonempty required_evidence string array, nonempty source_evidence_refs of {path,sha256} regular confined existing files, and oracle", "consumers": ["validateRawCoverage", "auxiliary readiness"] },
+          { "name": "readiness_probe.oracle", "semanticIdentity": "independent-readiness-oracle", "definition": "Operator-sourced {kind:browser_assertion,target,expected,fail_if}; last three nonempty strings and expected differs from fail_if. This validates fail-capable shape, not semantic truth; evidence acceptance reviews independence", "consumers": ["validateRawCoverage", "auxiliary readiness"] }
+        ],
+        "identity": "Init-frozen SHA-256 must equal current exact source bytes and both operator plan digests; canonical manifest digest must match both operator manifest digests. V2 manifest source IDs equal parsed IDs and rederivation is current. For each parsed raw row, every unit mapped through source_scenario_id has exactly one additional typed requires entry with equal source_capability; all pre-authorized typed rows remain byte-equivalent, and no extra raw rows or units are accepted. Pointer publication occurs under dispatch-advance then commit lock after the full validation and quiescence check; revalidate after acquiring locks and on Stage 6 resume. Pointer provenance is not coverage proof.",
+        "states": ["unresolved", "operator_committed", "disabled"],
+        "unknowns": "Missing/duplicate/conflicting/extra row, unknown source/unit, incomplete scope, invalid probe/oracle, outside/symlink/nonregular/oversized or SHA-mismatched run-local source evidence, stale or digest-less preparation/source, stale manifest, wrong run or busy actor rejects without publishing. Source evidence reads are bounded to 8 MiB per file and reject ordinary read races; no atomic guarantee against a malicious process rapidly replacing parent symlinks is claimed. Status remains actionable from preparation/source; a valid pointer supersedes it only for the same run/source/manifest digests. Crash before pointer write leaves prepared files inert and retryable.",
+        "compatibility": "Existing typed-only auto-freeze and legacy/off runs retain current behavior. Older committed pointers without publication_source are revalidated against raw rows before reuse; absent exact coverage fails closed. No prior run history is erased."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/adaptiveDispatchIntegration.test.mjs",
+          "QBT_LIVE_SCREENSHOT_DIR=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/qbt-adaptive-execution/s1-repair node_modules/.bin/playwright test tools/run-dashboard/tests/liveExecution.browser.test.mjs --project=compatibility --workers=1 --reporter=list --output=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/qbt-adaptive-execution/s1-repair/test-results"
+        ],
+        "expectedTests": ["adopts exact typed coverage for raw fixture requirements and resumes without re-freeze"],
+        "evidence": [
+          { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" },
+          { "path": "output/playwright/qbt-adaptive-execution/s1-repair/raw-desktop.png", "status": "proposed" },
+          { "path": "output/playwright/qbt-adaptive-execution/s1-repair/raw-mobile.png", "status": "proposed" }
+        ]
+      },
+      "rollback": "Block new controlled launches, retain operator pointer/preparation and history, and settle actors; do not silently reinterpret raw rows as resolved or return a controlled run to legacy dispatch. Require exact v2 adoption or a later approved migration.",
+      "dependencies": [{ "type": "work-item", "itemId": "SR7.1" }],
+      "openDecisions": []
+    }
+  ]
+}

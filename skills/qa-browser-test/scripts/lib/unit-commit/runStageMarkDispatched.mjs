@@ -4,13 +4,16 @@ import { readJson, nowIso, parseJsonNamed } from '../../../../../lib/json-io.mjs
 import { appendObjectStartEvent, appendScenarioStartEvent, appendSpawnEvent, readEvents } from './eventsLogger.mjs'
 import { countFindings, writeFindingsBeforeCache } from './findingsTracker.mjs'
 import {
-  attemptResultPath, objectContainerDir, scenarioContainerDir, unitResultPath, unitScreenshotsDir,
+  attemptResultPath, auxiliaryContainerDir, objectContainerDir, scenarioContainerDir,
+  unitResultPath, unitScreenshotsDir,
 } from './unitContainer.mjs'
 import { traceUnitDispatch } from '../trace/unitTrace.mjs'
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { clearStagedScreenshots as defaultClearStagedScreenshots, screenshotHopPaths } from './screenshotHop.mjs'
-import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
-import { dispatchAggregateForClaim, underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
+import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
+import { assertUnitAdmission } from '../execution-control/scopedAdmission.mjs'
+import { withCommitLock } from './commitLock.mjs'
+import { drainCheckpoints } from '../execution-control/controllerRepository.mjs'
 
 function requestUnitId(request) {
   return dispatchOf(request).env?.QA_BROWSER_UNIT_ID
@@ -18,9 +21,9 @@ function requestUnitId(request) {
 
 function assertOutputPathOwned({ runDir, kind, unitId, attempt, subagent, outputPath }) {
   if (outputPath === undefined || (kind === 'object' && subagent === 'qa-standalone-file-creator')) return
-  const containerDir = kind === 'object'
-    ? objectContainerDir(runDir, unitId)
-    : scenarioContainerDir(runDir, unitId)
+  const containerDir = kind === 'object' ? objectContainerDir(runDir, unitId)
+    : kind === 'auxiliary' ? auxiliaryContainerDir(runDir, unitId)
+      : scenarioContainerDir(runDir, unitId)
   const ownedPaths = new Set([
     unitResultPath(containerDir), attemptResultPath(runDir, kind, unitId, attempt),
   ])
@@ -125,10 +128,8 @@ async function resolveDispatchCorrelation(input) {
   }
 }
 
-async function assertMarkMayLaunch(input) {
-  const advance = input.advanceDispatchFences ?? advanceAllDispatchLifecycles
-  const aggregate = await dispatchAggregateForClaim(input.runDir, input.dispatchAdvanceClaim,
-    input.aggregateDispatchOutcome, () => advance({ runDir: input.runDir, sessionOwnerDir: input.sessionOwnerDir }))
+export async function assertMarkMayLaunch(input) {
+  const aggregate = input.aggregateDispatchOutcome
   if ((aggregate.termination_required ?? []).length === 0) return
   const error = new Error('TERMINATION_REQUIRED: dispatch mark suppressed by global fence')
   error.code = 'TERMINATION_REQUIRED'
@@ -136,26 +137,27 @@ async function assertMarkMayLaunch(input) {
   throw error
 }
 
-async function markUnitDispatchedClaimed({
+export async function markUnitDispatchedClaimed({
   runDir, kind, unitId, subagent, manifestPath, attempt, session, outputPath,
-  clearStagedScreenshots = defaultClearStagedScreenshots,
+  clearStagedScreenshots = defaultClearStagedScreenshots, commitClaim,
 } = {}) {
   const protocolUnitKind = kind === 'object' && subagent === 'qa-standalone-file-creator'
     ? 'standalone_file' : kind
   const correlation = await resolveDispatchCorrelation({
     runDir, kind, unitId, subagent, manifestPath, attempt, outputPath,
   })
+  const objectLike = kind === 'object' || kind === 'auxiliary'
   const alreadyBooked = (await readEvents(runDir)).some((event) => (
-    event.kind === (kind === 'object' ? 'object_start' : 'scenario_start') &&
-    (kind !== 'object' || (event.unit_kind ?? 'object') === protocolUnitKind) &&
+    event.kind === (objectLike ? 'object_start' : 'scenario_start') &&
+    (!objectLike || (event.unit_kind ?? 'object') === protocolUnitKind) &&
     event.attempt === attempt && (event.id ?? event.scenario_id ?? event.object_name) === unitId
   ))
   if (!alreadyBooked && correlation.screenshotWriteDir) {
     await clearStagedScreenshots({ writeDir: correlation.screenshotWriteDir })
   }
-  const containerDir = kind === 'object'
-    ? objectContainerDir(runDir, unitId)
-    : scenarioContainerDir(runDir, unitId)
+  const containerDir = kind === 'object' ? objectContainerDir(runDir, unitId)
+    : kind === 'auxiliary' ? auxiliaryContainerDir(runDir, unitId)
+      : scenarioContainerDir(runDir, unitId)
   await mkdir(containerDir, { recursive: true })
   await mkdir(unitScreenshotsDir(containerDir), { recursive: true })
   const run = await readJson(join(runDir, 'run.json'), null)
@@ -166,31 +168,30 @@ async function markUnitDispatchedClaimed({
   }
   const stage = kind === 'object' ? 'object_creation' : 'execution'
   const ts = nowIso()
-  if (kind === 'object') {
+  if (objectLike) {
     await appendObjectStartEvent(runDir, {
       stage, attempt, object_name: unitId, timestamp: ts, session,
       outputPath: correlation.outputPath,
       unitKind: protocolUnitKind,
-    })
+    }, { commitClaim })
   } else {
     await appendScenarioStartEvent(runDir, {
       stage, attempt, scenario_id: unitId, timestamp: ts, outputPath: correlation.outputPath,
-    })
+    }, { commitClaim })
   }
-  await appendSpawnEvent(runDir, { stage, attempt, subagent, unit_id: unitId, manifest_path: manifestPath, timestamp: ts })
-  // B2's dispatch hook lives HERE and not in dispatchBatch's booking loop,
-  // although the plan named that file: this is the one function BOTH dispatch
-  // paths go through (dispatchBatch and runStageSubCommands), so hooking the caller would have left
-  // every serially-dispatched unit untraced. `attempt` here is the unit's
-  // GENERATION — the same number events.jsonl books above — which is why it is
-  // passed as `generation` and the trace resolves the stage attempt itself.
-  await traceUnitDispatch(runDir, { kind, unitId, generation: attempt })
+  await appendSpawnEvent(runDir, { stage, attempt, subagent, unit_id: unitId, manifest_path: manifestPath, timestamp: ts }, { commitClaim })
+  if (kind !== 'auxiliary') await traceUnitDispatch(runDir, { kind, unitId, generation: attempt })
 }
 
 export function markUnitDispatched(input) {
-  return underDispatchAdvanceLock(input.runDir, input.dispatchAdvanceClaim, async (claim) => {
-    const claimed = { ...input, dispatchAdvanceClaim: claim }
+  return runAfterLifecycleEffects(input, async (claim, aggregate) => {
+    const claimed = { ...input, dispatchAdvanceClaim: claim,
+      aggregateDispatchOutcome: aggregate }
     await assertMarkMayLaunch(claimed)
-    return markUnitDispatchedClaimed(claimed)
+    return withCommitLock(input.runDir, async (commitClaim) => {
+      await drainCheckpoints(input.runDir, { commitClaim })
+      await assertUnitAdmission(input.runDir, input.unitId, input.kind)
+      return markUnitDispatchedClaimed({ ...claimed, commitClaim })
+    })
   })
 }

@@ -5,6 +5,7 @@ import { closeAnnotationPopover } from './annotations-popover-lifecycle.mjs'
 import { renderL0 } from './feature-board.mjs'
 import { renderL2 } from './run-detail.mjs'
 import { renderL1 } from './run-timeline.mjs'
+import { disposeLiveRefresh, startLiveRefresh } from '../core/live-refresh.mjs'
 
 export async function openFeature(ctx, feature) {
   clearFailure(ctx)
@@ -27,6 +28,7 @@ export async function openFeatureTrack(ctx, skill, feature) {
 }
 
 export async function openRun(ctx, skill, feature, runId) {
+  disposeLiveRefresh(ctx)
   clearFailure(ctx)
   closeAnnotationPopover(ctx)
   const issued = ticket(ctx)
@@ -43,6 +45,7 @@ export async function openRun(ctx, skill, feature, runId) {
   })
   renderL2(ctx)
   show(ctx, 2)
+  startLiveRefresh(ctx, { skill, feature, runId })
 }
 
 export async function loadDigest(ctx) {

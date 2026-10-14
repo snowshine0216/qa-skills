@@ -132,7 +132,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(task.stages.object_creation.items_pending).toEqual([])
   })
 
-  it('mirrors findings_synced_files into objects_to_create.json manifest entry', { timeout: 45000 }, async () => {
+  it('defers manifest findings_synced_files until the queued sync completes', { timeout: 45000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir, { ok: true, applied_files: ['skills/strategy-test/domain-skills/library/bar.md'], already_promoted: [] })
     writeFileSync(join(runDir, 'objects/QA-Foo/.findings_before'), '0')
@@ -140,17 +140,21 @@ describe('runStage write-object-meta (atomic commit)', () => {
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
     const manifest = await repoReadObjectsManifest(runDir)
     const foo = manifest.strategy_objects[0]
-    expect(foo.findings_synced_files).toEqual(['skills/strategy-test/domain-skills/library/bar.md'])
+    expect(foo.findings_synced_files).toBeUndefined()
+    const queue = JSON.parse(readFileSync(join(runDir, 'control/findings_sync_queue.json'), 'utf8'))
+    expect(queue.intents[0].status).toBe('pending')
   })
 
-  it('records findings_synced_files into meta.json from sync-findings output', { timeout: 45000 }, async () => {
+  it('records no synced files in meta before the queued sync completes', { timeout: 45000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir, { ok: true, applied_files: ['skills/strategy-test/domain-skills/library/foo.md'], already_promoted: [] })
     writeFileSync(join(runDir, 'objects/QA-Foo/.findings_before'), '0')
     writeFileSync(join(runDir, 'st/findings.jsonl'), JSON.stringify({ captured_at: '1' }) + '\n')
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
     const meta = JSON.parse(readFileSync(join(runDir, 'objects/QA-Foo/meta.json'), 'utf8'))
-    expect(meta.findings_synced_files).toEqual(['skills/strategy-test/domain-skills/library/foo.md'])
+    expect(meta.findings_synced_files).toEqual([])
+    const queue = JSON.parse(readFileSync(join(runDir, 'control/findings_sync_queue.json'), 'utf8'))
+    expect(queue.intents[0].status).toBe('pending')
   })
 
   it('audits stray screenshots into objects/<name>/screenshots/', { timeout: 45000 }, async () => {

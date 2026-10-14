@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/charterAdmission.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/parentDecisionEntry.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/dispatch-control/executionControlAdvanceExploration.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/parentLeaseAuthority.test.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s3f-red-green.md", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "PL-S3F",
+      "stage": "S2",
+      "requirementIds": ["R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/charterAdmission.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs", "status": "existing" }
+        ],
+        "functions": ["evaluateOne", "durableDecisionInput", "recoverCommittedPointer", "readDurableCharter"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/exploration/charterAdmission.mjs", "status": "existing" },
+          "observation": "Follow-up evaluation reads the prior durable charter with live lease authority before it can call the publication replay; loss after pointer strands its missing parent receipt.",
+          "provenance": "PL-S3 final independent read-only review on receipt SHA-256 083f73b541bc7660ac92afc01dc24b78419bea7d610de98a33c6448c610a7dc0; charterAdmission.mjs lines 87 and 146-163."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs", "status": "existing" },
+          "observation": "Legacy pointer recovery checks unique pending decision identity but does not itself validate the follow-up's retained accepted checkpoint before publishing the missing receipt.",
+          "provenance": "Same PL-S3 final review; charterPublication.mjs recoverCommittedPointer and assertUniquePendingLegacyDecision."
+        }
+      ],
+      "expectedBehavior": "An exact committed follow-up pointer repairs one parent receipt and projections before dynamic lease/source/admission holds, without new reservation; work_ready and booking remain held until current live authority returns and re-emit one identical request per advance until booking. New and legacy missing-receipt repair require an accepted checkpoint and deterministic derived action/rationale/lineage proof; legacy also requires unique pending follow-up identity. Forged, stale or rejected checkpoint or proposal cannot receive a receipt.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs", "status": "existing" },
+        "name": "repairs committed follow-up pointer before live lease hold",
+        "input": "Publish/book a seed, record an accepted checkpoint, terminally settle its reservation, submit a follow-up, crash immediately after its pointer, remove operator lease evidence and seed risk/oracle source files, then advance. Separately replay new/legacy follow-up pointers with missing, stale or rejected checkpoint, wrong generation/source fingerprint/event cursor/event digest, or valid checkpoint plus forged derived action/rationale/lineage.",
+        "assertion": "The exact follow-up pointer gains one published receipt and no second reservation while work_ready stays held. After lease/source restoration each unbooked advance re-emits the same one request; booking stops re-emission. No new/legacy pointer repairs without retained accepted checkpoint and independently derived matching proposal; legacy also needs unique pending decision.",
+        "expected": "Current follow-up advance holds on live lease before recovery; direct legacy pointer repair can publish a receipt without accepted checkpoint or derived-proposal proof.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs skills/qa-browser-test/scripts/test/exploration/parentDecisionEntry.test.mjs",
+        "greenExpected": "Follow-up crash, source/lease restoration, repeated unbooked re-emission, checkpoint authority negatives and derived-proposal mismatch tests pass with no duplicate reservation or actor; seed/legacy/direct compatibility remains green."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/charterAdmission.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/parentDecisionEntry.test.mjs", "status": "existing" }
+        ],
+        "functions": ["evaluateOne", "durableDecisionInput", "recoverCommittedPointer", "acceptedFollowupCheckpoint", "deriveFollowupProposal"],
+        "callers": ["runControlTick.evaluateControlTickCharter", "publishExplorationCharter"],
+        "consumers": ["parentDecisionRepository.writeParentDecisionReceipt", "executionControlAdvance.publishedExplorationRequests", "auxiliary work_ready and booking"]
+      },
+      "contract": {
+        "schema": "qbt-exploration-commit/v1",
+        "fields": [
+          { "name": "parent_decision_id", "semanticIdentity": "qbt.exploration.pointer-parent", "definition": "Exact submitted parent decision ID bound by a new committed pointer; absent only on direct/legacy pointers.", "consumers": ["committed pointer replay and parent receipt"] },
+          { "name": "reservation_identity", "semanticIdentity": "qbt.exploration.reservation", "definition": "Committed auxiliary/generation/reservation digest retained across pointer replay.", "consumers": ["publication replay and budget settlement"] }
+        ],
+        "identity": "The pointer's parent_decision_id (new pointers) or unique pending proof (legacy missing-receipt repair) joins the stored qbt-exploration-parent-decision/v1 follow-up. Its checkpoint_digest must match a durable accepted event/contiguous receipt at the exact generation, run/source fingerprint, scope and event cursor. Deterministically derive action/rationale/depth/lineage from that observation and prior charter, then compare to the queued decision and frozen follow-up proposal. No-pointer publication continues to require live source/lease/admission authority.",
+        "states": ["decision_pending", "pointer_committed", "projection_repaired", "receipt_published", "work_ready_held", "booked"],
+        "unknowns": "Missing or corrupt pointer/charter/reservation/accepted checkpoint or mismatched derived proposal fails closed. Lost live lease/source after a valid pointer holds work_ready/booking but does not undo committed identity or permit a second reservation.",
+        "compatibility": "Existing seed pointer repair and direct/legacy ordinary pointer reads remain. Missing parent-receipt repair of new and legacy follow-up pointers requires accepted-checkpoint and derived-proposal proof; legacy also requires unique pending identity."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs skills/qa-browser-test/scripts/test/exploration/parentDecisionEntry.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/dispatch-control/executionControlAdvanceExploration.test.mjs skills/qa-browser-test/scripts/test/exploration/parentLeaseAuthority.test.mjs",
+          "npm run ratchet:qbt",
+          "git diff --check"
+        ],
+        "expectedTests": ["repairs committed follow-up pointer before live lease hold", "refuses follow-up pointer with invalid checkpoint or derived proposal"],
+        "evidence": [
+          { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s3f-red-green.md", "status": "proposed" }
+        ]
+      },
+      "rollback": "Drain new exploration admission, retain the committed unbooked pointer and full reservation, restore live lease/source, re-enable, re-emit, book, then ordinary cancellation/settlement; do not void the published reservation or delete immutable history.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

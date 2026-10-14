@@ -4,7 +4,7 @@
 // saveState (which used to write a run object that never carried it), and that the C3 block
 // in the dispatched prompt agrees with what landed in run.json.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -53,8 +53,8 @@ function setup(runDir, runId = 'CAP-1') {
 // 15s matches the sibling runStageExecution* suites. spawnResilient retries once, so the
 // worst case each call can cost is 2x this — which is what lib/tests/spawn-timeout-budget.mjs
 // sums against the per-test budget below. Anything larger cannot survive its own worst case.
-const runExecutionStage = (runDir) => spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-  env: { ...process.env, RUN_ID: 'CAP-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+const runExecutionStage = (runDir, env = {}) => spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
+  env: { ...process.env, RUN_ID: 'CAP-1', ...env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
 })
 
 // One stage spawn's worst case (2 x 15s) plus setup headroom; TWO_SPAWN_MS for the resume
@@ -101,7 +101,10 @@ describe('runExecution — the run.capture channel has a writer', () => {
     const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     expect(run.probes.c2Enabled).toBe(false)
     expect(run.probes.reason).toEqual(expect.stringMatching(/\S/))
-    expect(promptFrom(r.stdout)).not.toMatch(/C2 — Simple adversarial probes/)
+    const prompt = promptFrom(r.stdout)
+    expect(prompt).toContain('C2 — Simple adversarial probes (disabled)')
+    expect(prompt).toContain(run.probes.reason)
+    expect(prompt).not.toContain('C2 — Simple adversarial probes (run after')
   }, ONE_SPAWN_MS)
 
   it('honours an operator opt-in to C2 without touching the capture decision', () => {
@@ -131,4 +134,24 @@ describe('runExecution — the run.capture channel has a writer', () => {
     // round would no longer be reproducible from the run record.
     expect(second).toEqual(first)
   }, TWO_SPAWN_MS)
+
+  it('fails a classic missing plan before capture probing or persistence', () => {
+    setup(runDir)
+    rmSync(join(runDir, 'test_progress.md'))
+    const binDir = join(runDir, 'bin'), marker = join(runDir, 'probe-called')
+    mkdirSync(binDir)
+    const fake = join(binDir, 'playwright-cli')
+    writeFileSync(fake, '#!/bin/sh\nprintf called > "$PROBE_MARKER"\nexit 0\n')
+    chmodSync(fake, 0o755)
+
+    const result = runExecutionStage(runDir, {
+      PATH: `${binDir}:${process.env.PATH}`, PROBE_MARKER: marker,
+    })
+
+    expect(result.status).not.toBe(0)
+    expect(existsSync(marker)).toBe(false)
+    const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(run).not.toHaveProperty('capture')
+    expect(run).not.toHaveProperty('probes')
+  }, ONE_SPAWN_MS)
 })

@@ -18,7 +18,14 @@ import { prepBatch } from '../../lib/batch/prepBatch.mjs'
 import { dispatchBatch } from '../../lib/batch/dispatchBatch.mjs'
 import { computeBatchHash } from '../../lib/batch/preparedBatch.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
+import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { laneSessionNames } from '../../lib/browser-session/sessionName.mjs'
+import { withDispatchAdvanceLock } from '../../lib/dispatch-control/dispatchAdvanceLock.mjs'
+import { commitExecutionPolicy } from '../../lib/execution-control/policyRepository.mjs'
+import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
+import { dispatchAuxiliaryWork } from '../../lib/execution-control/auxiliaryLifecycle.mjs'
+import { auxiliaryProposalDigest } from '../../lib/execution-control/auxiliaryIdentity.mjs'
+import { validateAuxiliaryWork } from '../../lib/execution-control/auxiliaryWork.mjs'
 
 // Every subprocess below goes through spawnResilient rather than raw spawnSync.
 //
@@ -99,6 +106,16 @@ function writePreparedMarkManifest(runDir, requests) {
   })) }))
   return manifestPath
 }
+
+function diagnosisAuxiliaryInput() {
+  const proposed = { schema_version: 'qbt-auxiliary/v1', run_id: 'DB-NOPROG',
+    subtype: 'diagnosis', scope: { environment_build: 'env@1', surface: 'library',
+      capability_id: 'C' }, reset_epoch: 'initial', parent_planned_ids: ['A'],
+    body: { oracle: { kind: 'inspect' } },
+    budgets: { max_active_seconds: 300, max_attempts: 2 }, lease_requirements: {} }
+  return { ...proposed, proposal_digest: auxiliaryProposalDigest(proposed) }
+}
+const registerDiagnosisAuxiliary = (runDir) => dispatchAuxiliaryWork(runDir, diagnosisAuxiliaryInput())
 
 // Legacy-resume shape (no test_progress.md) — simpler to seed a terminal/committed unit
 // into directly, mirrors prepBatch.test.mjs's setupNoProgress.
@@ -490,6 +507,102 @@ describe('dispatchBatch — staleness: manifest content_hash mismatch', () => {
   })
 })
 
+describe('dispatchBatch — committed policy authority', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'dpol-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('rejects manifest drift before writing a launch manifest or booking ledger', async () => {
+    await setupV2(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    const authorityPath = join(runDir, 'coverage_execution_manifest.json')
+    const authority = JSON.parse(readFileSync(authorityPath, 'utf8'))
+    const manifestDigest = sha256Bytes(canonicalLeanJson(authority))
+    const taskPath = join(runDir, 'task.json')
+    const task = JSON.parse(readFileSync(taskPath, 'utf8'))
+    writeFileSync(taskPath, JSON.stringify({ ...task,
+      scenarios: [{ id: 'scenario-01', requires: [] }] }))
+    await commitExecutionPolicy({ runDir,
+      policy: { schema_version: 'qbt-execution-policy/v1', mode: 'enforce',
+        plan_digest: 'plan-1', manifest_digest: manifestDigest },
+      bindings: { schema_version: 'qbt-prerequisite-bindings/v1',
+        plan_digest: 'plan-1', manifest_digest: manifestDigest,
+        bindings: [{ unit_id: U_LIB, requires: [] }] } })
+    writeFileSync(taskPath, JSON.stringify(task))
+    writeFileSync(authorityPath, JSON.stringify({ ...authority, authority_revision: 2 }))
+    await prepBatch({ runDir })
+
+    await expect(dispatchBatch({ runDir }))
+      .rejects.toMatchObject({ code: 'POLICY_AUTHORITY_MISMATCH' })
+    expect(existsSync(join(runDir, `spawn_manifest_exec_${U_LIB}.json`))).toBe(false)
+    expect(existsSync(join(runDir, 'batches', 'booked_attempts.json'))).toBe(false)
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
+  })
+
+  it('rejects a registered auxiliary identity from planned batch selection', async () => {
+    setupNoProgress(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    const auxId = validateAuxiliaryWork(diagnosisAuxiliaryInput()).aux_id
+    const authority = { coverage_contract_version: 3, plan_sha256: 'plan-1',
+      units: [{ unit_id: 'A' }, { unit_id: auxId }] }
+    const manifestDigest = sha256Bytes(canonicalLeanJson(authority))
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(authority))
+    await commitExecutionPolicy({ runDir,
+      policy: { schema_version: 'qbt-execution-policy/v1', mode: 'enforce',
+        plan_digest: 'plan-1', manifest_digest: manifestDigest },
+      bindings: { schema_version: 'qbt-prerequisite-bindings/v1',
+        plan_digest: 'plan-1', manifest_digest: manifestDigest,
+        bindings: [{ unit_id: 'A', requires: [] }, { unit_id: auxId, requires: [] }] } })
+    const auxiliary = await registerDiagnosisAuxiliary(runDir)
+    const taskPath = join(runDir, 'task.json')
+    const task = JSON.parse(readFileSync(taskPath, 'utf8'))
+    writeFileSync(taskPath, JSON.stringify({ ...task, scenarios: [{ id: auxiliary.aux_id,
+      title: 'Auxiliary masquerade', priority: 'P1', status: 'pending', steps_total: 1,
+      steps_pass: 0, steps: [{ action: 'Inspect' }] }] }))
+    const { record } = await prepBatch({ runDir })
+    expect(record.requests.map((request) => request.unit_id))
+      .toEqual([auxiliary.aux_id])
+
+    await expect(dispatchBatch({ runDir }))
+      .rejects.toMatchObject({ code: 'POLICY_UNIT_KIND_MISMATCH' })
+    expect(existsSync(join(runDir, `spawn_manifest_exec_${auxiliary.aux_id}.json`))).toBe(false)
+    expect(existsSync(join(runDir, 'batches', 'booked_attempts.json'))).toBe(false)
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
+  })
+})
+
+describe('dispatchBatch — unresolved policy preparation', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'dprep-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it.each(['observe', 'enforce'])(
+    'rejects %s preparation before launch manifest or booking ledger writes', async (mode) => {
+      setupOne(runDir, 'DB-RAW')
+      process.env.QA_BROWSER_LANES = '1'
+      const rawPlan = 'Raw plan with unresolved capability authority\n'
+      const sourceDigest = sha256Bytes(rawPlan)
+      writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), rawPlan)
+      writeFileSync(join(runDir, 'context', 'execution_policy_preparation.json'), JSON.stringify({
+        schema_version: 'qbt-execution-policy-preparation/v2', run_id: 'DB-RAW', mode,
+        status: 'preparing', source_plan_sha256: sourceDigest,
+      }))
+      writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+        coverage_contract_version: 3, plan_sha256: sourceDigest,
+        units: [{ unit_id: 'scenario-01' }],
+      }))
+      const { record } = await prepBatch({ runDir })
+      expect(record.requests.map((request) => request.unit_id)).toEqual(['scenario-01'])
+
+      await expect(dispatchBatch({ runDir }))
+        .rejects.toMatchObject({ code: 'PREREQUISITE_BINDINGS_UNRESOLVED' })
+      expect(existsSync(join(runDir, 'spawn_manifest_exec_scenario-01.json'))).toBe(false)
+      expect(existsSync(join(runDir, 'batches', 'booked_attempts.json'))).toBe(false)
+      expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
+    },
+  )
+})
+
 describe('dispatchBatch — staleness: output_path/scratch_dir attempt-correctness', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'path-')) })
@@ -533,6 +646,7 @@ describe('dispatchBatch — staleness: a request made ineligible after prep', ()
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
       JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1, generation: 1 })
 
     await expect(dispatchBatch({ runDir })).rejects.toMatchObject({ code: 'PREPARED_BATCH_STALE' })
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
@@ -552,6 +666,7 @@ describe('dispatchBatch — staleness: a request made ineligible after prep', ()
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
       JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1, generation: 1 })
 
     await expect(dispatchBatch({ runDir })).rejects.toMatchObject({ code: 'PREPARED_BATCH_STALE' })
     // scenario-02 — otherwise dispatch-ready — must NOT have been booked either.
@@ -909,6 +1024,38 @@ describe('dispatchBatch — IMPORTANT 3: a crash BETWEEN bookings never orphans 
     const ensureAuth = vi.fn(async () => authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']]))
     const result = await dispatchBatch({ runDir, ensureAuth })
     expect(result.booked_not_launched).toEqual([])
+  })
+})
+
+describe('dispatchBatch — external authentication boundary', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ab-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('releases the dispatch lock while lane authentication is suspended', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-password-sentinel'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-password-sentinel'
+    await prepBatch({ runDir })
+    let enteredAuth
+    let releaseAuth
+    const entered = new Promise((resolve) => { enteredAuth = resolve })
+    const release = new Promise((resolve) => { releaseAuth = resolve })
+    const ensureAuth = async () => {
+      enteredAuth()
+      await release
+      return authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']])
+    }
+    const dispatching = dispatchBatch({ runDir, ensureAuth })
+    await entered
+    const competing = withDispatchAdvanceLock(runDir, async () => true)
+    const enteredBeforeRelease = await Promise.race([
+      competing, new Promise((resolve) => setTimeout(() => resolve(false), 50)),
+    ])
+    releaseAuth()
+    await dispatching
+    expect(enteredBeforeRelease).toBe(true)
   })
 })
 

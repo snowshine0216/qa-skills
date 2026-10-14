@@ -1,4 +1,5 @@
 import { $, clear, el } from './dom.mjs'
+import { setLiveRefreshActive } from './live-refresh.mjs'
 
 export function readFiltersFromUrl(ctx) {
   const params = new URLSearchParams(ctx.window.location.search)
@@ -28,6 +29,7 @@ export function show(ctx, level) {
     scrollByLevel: { ...state.scrollByLevel, [priorLevel]: priorScroll },
   }))
   for (const id of ['L0', 'L1', 'L2', 'L3']) $(ctx, id).classList.toggle('hidden', Number(id[1]) !== level)
+  setLiveRefreshActive(ctx, level === 2)
   ctx.window.scrollTo(0, next.scrollByLevel[level] || 0)
   renderCrumbs(ctx)
 }

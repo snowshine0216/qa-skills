@@ -3,7 +3,7 @@
 // guard is hoisted above or sunk below its neighbour, so the decomposition into
 // finalReportScenarios / finalReportCoverage / finalReportSnapshots /
 // finalReportPromptInput / finalReportDispatch cannot silently reorder them.
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +12,13 @@ import { isSpawnSignal } from '../../lib/pipeline/spawnSignal.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../../lib/pipeline/stageLimits.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
+import { runCandidateTriage } from '../../lib/defect-detection/candidateTriageRun.mjs'
+import { persistLiveProgress } from '../../lib/execution-control/liveProgressRepository.mjs'
+import { writeFindingsSummaryArtifact } from '../../lib/run-reporting/findingsSummaryArtifact.mjs'
+
+const FIXED_NOW = '2026-09-28T01:00:00.000Z'
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(FIXED_NOW) })
+afterEach(() => vi.useRealTimers())
 
 async function withRunDir(fn) {
   const runDir = mkdtempSync(join(tmpdir(), 'fr-ordering-'))
@@ -52,6 +59,12 @@ async function capture(state, opts) {
   try { return { returned: await runFinalReport(state, opts), error: null } } catch (error) { return { returned: null, error } }
 }
 
+async function seedPriorSummary(runDir) {
+  await runCandidateTriage({ runDir, now: () => FIXED_NOW })
+  await persistLiveProgress(runDir, { now: FIXED_NOW })
+  await writeFindingsSummaryArtifact(runDir)
+}
+
 const MANIFEST = 'spawn_manifest_final_report.json'
 
 describe('runFinalReport — guard ordering', () => {
@@ -69,6 +82,7 @@ describe('runFinalReport — guard ordering', () => {
   it('the run-usage aggregation runs BEFORE the resume short-circuit', () => withRunDir(async (runDir) => {
     writeFileSync(join(runDir, 'final_report.md'), '# report\n')
     const state = makeState(runDir, { stageStatus: 'in_progress' })
+    await seedPriorSummary(runDir)
     const { error } = await capture(state, { runDir })
     expect(error).toBeNull()
     // Sinking it below the resume branch would leave a resumed run with no derived usage.
@@ -86,6 +100,7 @@ describe('runFinalReport — guard ordering', () => {
     mkdirSync(runDir, { recursive: true })
     writeFileSync(join(runDir, 'final_report.md'), '# report\n')
     const state = makeState(runDir, { stageStatus: 'in_progress' })
+    await seedPriorSummary(runDir)
     const { returned, error } = await capture(state, { runDir })
     expect(error).toBeNull()
     expect(returned.task.stages.final_report.status).toBe('completed')
@@ -107,9 +122,10 @@ describe('runFinalReport — guard ordering', () => {
     expect(existsSync(join(featureRoot, 'campaign_report.json'))).toBe(false)
   }))
 
-  it('regenerates a missing findings summary before a resumed report can complete', () => withRunDir(async (runDir) => {
+  it('requires an exact prior findings summary before a resumed report can complete', () => withRunDir(async (runDir) => {
     writeFileSync(join(runDir, 'final_report.md'), '# report\n')
     const state = makeState(runDir, { stageStatus: 'in_progress' })
+    await seedPriorSummary(runDir)
 
     const { returned, error } = await capture(state, { runDir })
 
@@ -202,6 +218,7 @@ describe('runFinalReport — guard ordering', () => {
     }))
     const rawResult = readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8')
     const state = makeState(runDir, { stageStatus: 'in_progress' })
+    await seedPriorSummary(runDir)
     const { error } = await capture(state, { runDir })
     expect(error).toBeNull()
     const store = readFileSync(join(runDir, 'product_defects.jsonl'), 'utf8').trim().split('\n')
@@ -250,6 +267,7 @@ describe('runFinalReport — guard ordering', () => {
     writeFileSync(join(runDir, 'final_report.md'), '# report\n')
     writeSpawnEvents(runDir, MAX_SPAWN_ATTEMPTS)
     const state = makeState(runDir, { stageStatus: 'in_progress' })
+    await seedPriorSummary(runDir)
     const { returned, error } = await capture(state, { runDir })
     // A run that burned every attempt but DID produce the report must complete, not throw.
     expect(error).toBeNull()

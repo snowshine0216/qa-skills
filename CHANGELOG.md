@@ -1,3 +1,16 @@
+## [0.20.0.0] - 2026-10-14
+
+### Added
+
+- **Opt-in prerequisite control holds matching work while independent coverage continues.** Current blockers, held checks, recovery and producer freshness are visible during execution in the CLI and dashboard.
+- **Opt-in exploration uses bounded charters across dispatch versions.** Behavioral findings and risk accounting remain separate from planned coverage; legacy execution remains the default.
+
+### Fixed
+
+- **Auxiliary retries share the original scope budget and approved readiness oracle.** Unknown time cannot create an unused allowance, and a weakened probe cannot release required work.
+- **Malformed policy authority fails closed.** Interrupted policy/admission publication supports explicit recovery against the exact committed policy.
+- **Fresh repair requests preserve superseded probe history.** Never-launched reservations retire only after exact absence proof; unresolved actors retain their budget and lease until settlement.
+
 ## [0.19.0.3] - 2026-10-12
 
 ### Fixed

@@ -49,14 +49,18 @@ export function assertStrategyTestRunDir(run) {
  */
 export async function loadInvariantsDoc(runDir) {
   const invariantsPath = join(runDir, 'invariants.json')
-  let invariantsDoc = null
+  const missing = Symbol('missing invariants document')
+  let invariantsDoc
   try {
-    invariantsDoc = await readJson(invariantsPath, null)
+    invariantsDoc = await readJson(invariantsPath, missing)
   } catch (err) {
     throw new Error(`runExecution: invariants.json present but invalid JSON (${invariantsPath}): ${err.message}`)
   }
-  if (invariantsDoc != null && !Array.isArray(invariantsDoc) && !Array.isArray(invariantsDoc.invariants)
-      && invariantsDoc.invariants != null) {
+  if (invariantsDoc === missing) return null
+  const valid = Array.isArray(invariantsDoc)
+    || (invariantsDoc !== null && typeof invariantsDoc === 'object'
+      && Array.isArray(invariantsDoc.invariants))
+  if (!valid) {
     throw new Error(`runExecution: invariants.json has an invalid shape (${invariantsPath}): expected an array or { invariants: [...] }`)
   }
   return invariantsDoc

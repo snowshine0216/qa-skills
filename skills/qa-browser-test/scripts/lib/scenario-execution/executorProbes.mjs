@@ -10,6 +10,9 @@
 // free-text `observations[]`. The field name is imported rather than retyped so the block
 // and the contract cannot come apart again.
 import { DEFECT_CANDIDATE_FIELD } from '../defect-detection/defectCandidateContract.mjs'
+import { BEHAVIORAL_CANDIDATE_FIELD } from '../exploration/behavioralCandidate.mjs'
+import { behavioralCandidateOutputBlock } from './scenarioOutputContract.mjs'
+import { unitRelativePaths } from '../unit-commit/unitContainer.mjs'
 
 // Pure: the C3 console/network read loop. Reality (verified): there is NO console/network
 // `--clear` — only a ts high-water-mark. Record watermark -> act -> read entries with
@@ -33,7 +36,8 @@ For each scenario step that performs an action:
 
 const C2_PROBE_LINES = Object.freeze({
   undoRedo: `- **Undo / redo then assert restore:** after the operation, Undo then Redo and
-  assert the authored surface is fully restored to the post-operation state. A mismatch is a candidate.`,
+  assert the authored surface is fully restored to the post-operation state. A mismatch is emitted into
+  \`${BEHAVIORAL_CANDIDATE_FIELD}[]\`.`,
   residualSweep: `- **Residual sweep of the source:** after a move/delete, sweep the SOURCE
   container and assert no residual copy of the moved/deleted object remains.`,
   configDialog: `- **Config-dialog survival:** open the applicable configuration/properties/settings
@@ -47,7 +51,9 @@ export function renderC2ProbesBlock(selection = {}) {
   const lines = Object.entries(C2_PROBE_LINES)
     .filter(([probe]) => selection[probe] === true)
     .map(([, line]) => line)
-  if (lines.length === 0) return ''
+  if (lines.length === 0) return selection.disabledReason
+    ? `## C2 — Simple adversarial probes (disabled)\n\nReason: ${selection.disabledReason}`
+    : ''
   return `## C2 — Simple adversarial probes (run after the scenario's primary operation)
 
 ${lines.join('\n')}
@@ -56,6 +62,15 @@ ${lines.join('\n')}
 catalogued Known Product Gap, run only that gap's \`confirm_hint\` check. REMOVE the global
 "confirm and STOP": after confirming a gap, continue the selected C2 probes above; do not halt the scenario.`
 }
+
+export const hasSelectedC2Probes = (selection = {}) => Object.keys(C2_PROBE_LINES)
+  .some((probe) => selection[probe] === true)
+
+export const renderBehavioralOutputBlock = ({ scenarioId, c2Probes, boundInvariants }) => (
+  boundInvariants.length > 0 || hasSelectedC2Probes(c2Probes)
+    ? behavioralCandidateOutputBlock({ scenarioId,
+      evidencePrefix: unitRelativePaths('scenario', scenarioId).screenshotsDir }) : ''
+)
 
 // `renderPersistenceProbeBlock` and its `scenarioPersists` gate are RETIRED (eleventh pass),
 // together with the whole `run.preflight` channel that decided whether to inject them. Nothing
@@ -84,7 +99,7 @@ For each bound invariant below:
    - \`always\` → always holds.
    - \`co_copied\` → holds only when a compatible grid was co-copied to the destination (\`co_copied=true\`).
    - \`group_not_lone\` → holds only when the copy/move was a Group operation.
-2. **If the predicate holds:** verify the invariant text. On violation, capture a **product-defect candidate** carrying \`inv_id\`, \`source:"invariant"\` (report-only; do not STOP the scenario).
+2. **If the predicate holds:** verify the invariant text. On violation, emit a report-only product-defect candidate into **\`${BEHAVIORAL_CANDIDATE_FIELD}[]\`** carrying \`inv_id\` and \`source:"invariant"\` (do not STOP the scenario).
 3. **If the predicate does NOT hold:** record intent-only (no assertion, no defect). This is expected — the gate prevents false defects on documented-correct behavior (lone-selector born-un-targeted).
 
 **Bound invariants:**

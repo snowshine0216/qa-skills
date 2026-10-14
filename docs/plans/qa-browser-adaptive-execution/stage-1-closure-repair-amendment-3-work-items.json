@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/confinedFindingsRead.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/statusReadOnly.test.mjs", "status": "existing" },
+    { "path": "tools/run-dashboard/tests/liveExecution.test.mjs", "status": "existing" },
+    { "path": "test-support/tests/qbtRatchetGate.test.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "SR6",
+      "stage": "S1.3 closure repair",
+      "requirementIds": ["R2", "R5"],
+      "currentOwner": {
+        "paths": [{ "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" }],
+        "functions": ["confinedFindingSource", "containerFindingPaths", "readCanonicalFindings", "readLiveProgress"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+        "observation": "First fix rejects obvious outside and noncanonical declared paths, but check-then-read uses realpathSync, statSync and readFileSync on mutable names. Independent probes replaced a unit directory with an outside symlink after validation and disclosed a private record, grew a file after stat to bypass 8 MiB, and deleted a path between exists and realpath to throw ENOENT. The fixed findings summary reader and container readdir also have unconfined/unchecked paths.",
+        "provenance": "Independent S1.3 implementation review on 2026-09-23; current worktree source lines 20-53 and deterministic Node fs-hook race probes."
+      }],
+      "expectedBehavior": "Only the physically in-run findings_summary.json and canonical scenarios/<unit>/findings.jsonl or objects/<unit>/findings.jsonl can contribute findings data. An opened regular fd is checked against a fresh confined path identity before and after a bounded 8 MiB + 1 read; observed swaps, in-place changes, outside paths, nonregular, oversized or observed-then-vanished sources become typed input errors with zero records and no exception from readLiveProgress. Initially absent optional summary/containers remain empty without error. This detects cooperative ordinary races, not adversarial multi-toggle links between all syscalls.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" },
+        "name": "rejects raced findings paths and growth without disclosing records or throwing",
+        "input": "Canonical per-unit and fixed summary sources in a temp run; deterministic filesystem I/O hooks perform a one-way parent symlink swap, replace a small file with >8 MiB, mutate the same inode during read, remove a previously observed source/container between checks, and supply a FIFO. Include normal canonical control, static outside summary symlink, an in-run noncanonical path, and optional summary/container absent from the start. Do not simulate malicious multi-toggle links outside the stated threat model.",
+        "assertion": "Private markers never enter summary/confirmed/candidate findings; outside, identity_changed, too_large, nonregular, observed-then-missing/unreadable and noncanonical inputs are reported by source/kind; readLiveProgress returns partial/needs_attention instead of throwing. Initially absent optional summary/container yields empty findings and no error; normal canonical sources remain readable.",
+        "expected": "Current check-then-read leaks outside and oversized records, can block on FIFO, and throws on vanished paths/containers; the named test is RED.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+        "greenExpected": "All discovered liveProgress tests pass, including the named race regression and existing v1/v2/v3 checks."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/confinedFindingsRead.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" }
+        ],
+        "functions": ["readConfinedFindings", "containerFindingPaths", "readCanonicalFindings", "readLiveProgress"],
+        "callers": ["readLiveProgress", "status CLI", "dashboard /api/run"],
+        "consumers": ["live_progress.findings", "live_progress.input_errors", "source_versions finding entries"]
+      },
+      "contract": {
+        "schema": "qbt-live-progress/v1 confined findings input",
+        "fields": [
+          { "name": "artifact_path", "semanticIdentity": "canonical-unit-findings-source", "definition": "Declared path confined to a scenarios or objects one-unit findings.jsonl leaf inside the run; fixed findings_summary.json is separately confined", "consumers": ["readConfinedFindings", "source_versions"] },
+          { "name": "descriptor_identity", "semanticIdentity": "opened-findings-file-identity", "definition": "Opened regular fd device/inode and size/mtime/ctime checked against a freshly resolved physically confined path before and after bounded read", "consumers": ["readConfinedFindings"] },
+          { "name": "input_error", "semanticIdentity": "rejected-live-findings-source", "definition": "Typed source/kind record for outside, noncanonical, changed, nonregular, oversized, vanished or unreadable findings and container listing", "consumers": ["live_progress.input_errors", "dashboard current-state health"] }
+        ],
+        "identity": "Under a non-adversarial concurrent-writer threat model, normalize declared paths under the canonical run root; restrict per-unit to scenarios/<unit>/findings.jsonl or objects/<unit>/findings.jsonl and separately confine findings_summary.json. Open with O_NOFOLLOW|O_NONBLOCK, require fstat.isFile, compare fd dev/ino to a fresh physically confined path, read at most MAX_FINDINGS_BYTES + 1 from that fd, then compare fd size/mtime/ctime and path identity again. Derive digest/cursor from accepted fd bytes. Parent-directory multi-toggle attacks are explicitly outside Stage 1 because Node core has no descriptor-relative openat walk in this environment.",
+        "states": ["available", "outside_run_dir", "noncanonical_path", "identity_changed", "nonregular", "too_large", "missing", "unreadable"],
+        "unknowns": "A declared required source missing at read time, or an optional source/container observed before it vanishes, yields no records plus a typed input error. Initially absent optional summary/containers yield empty findings without error. Observed race, identity mismatch, nonregular or over-limit source also yields no records plus typed error; no uncaught filesystem exception. Disabled live finding reads emit a typed error so overall state cannot be green.",
+        "compatibility": "Existing canonical absolute in-run artifact paths and discovered per-unit stores still read. Initially absent optional summary/scenarios/objects remain non-errors in active and historical v1/v2/v3 runs. Legacy root meta paths remain excluded. The 8 MiB limit applies only to findings summary and JSONL. No server payload schema or v1/v2/v3 count policy changes."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/statusReadOnly.test.mjs tools/run-dashboard/tests/liveExecution.test.mjs",
+          "node_modules/.bin/vitest run test-support/tests/qbtRatchetGate.test.mjs",
+          "git diff --check"
+        ],
+        "expectedTests": ["rejects raced findings paths and growth without disclosing records or throwing"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/stage-1-closure-repair.json", "status": "proposed" }]
+      },
+      "rollback": "Disable new live findings reads with a typed input error, retaining captured findings summary bytes and run history; do not reopen arbitrary declared paths. Revert helper/consumer only after a substitute confined read path is verified.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

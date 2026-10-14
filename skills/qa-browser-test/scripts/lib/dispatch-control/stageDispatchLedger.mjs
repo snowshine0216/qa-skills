@@ -50,8 +50,8 @@ async function recordStageDispatchesLocked(runDir, additions) {
   return next
 }
 
-export async function recordStageDispatches(runDir, additions) {
-  return withCommitLock(runDir, () => recordStageDispatchesLocked(runDir, additions))
+export async function recordStageDispatches(runDir, additions, { commitClaim } = {}) {
+  return withCommitLock(runDir, () => recordStageDispatchesLocked(runDir, additions), { claim: commitClaim })
 }
 
 export async function resolveUnitSessionOwnerDir({

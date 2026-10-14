@@ -10,7 +10,7 @@ import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { manifestBrowserUnits, isV3Manifest } from '../coverage-contract/manifestReconcile.mjs'
 import { assertRunV2Manifest } from './runV2Guard.mjs'
 import { persistQuarantinedScenarios, materializeAndQuarantine } from './quarantineStore.mjs'
-import { filterCurrentGenerationResults } from './currentGenerationFence.mjs'
+import { authorizePlannedReconcile, withReconcileClaim } from './reconcileTerminalAuthority.mjs'
 const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
 
 async function listLegacyArtefacts(runDir) {
@@ -161,7 +161,7 @@ function presenceOnlyAdvisory(targetPath) {
 // standalone_files) — folds object results, standalone file presence, and
 // in-flight object_start events (no matching completion yet) into status
 // updates.
-function legacyStatusTransform({ objectResults, standaloneResults, events }) {
+function legacyStatusTransform({ objectResults, standaloneResults, events, standaloneEvents = events }) {
   const completedObjectIds = new Set([
     ...objectResults.map((r) => r.name),
     ...standaloneResults.map((r) => r.name),
@@ -187,8 +187,8 @@ function legacyStatusTransform({ objectResults, standaloneResults, events }) {
       })
     }
     for (const { name, target_path } of standaloneResults) {
-      const startEvent = events.find(e => e.kind === 'object_start' && e.id === name)
-      const endEvent = events.find(e => e.kind === 'object_end' && e.id === name)
+      const startEvent = standaloneEvents.find(e => e.kind === 'object_start' && e.id === name)
+      const endEvent = standaloneEvents.find(e => e.kind === 'object_end' && e.id === name)
       next = updateEntryStatus(next, name, {
         status: 'created',
         created: true,
@@ -209,7 +209,13 @@ function legacyStatusTransform({ objectResults, standaloneResults, events }) {
   }
 }
 
-export async function reconcileFromDisk(runDir, { locked = false } = {}) {
+function reconcileFromDiskClaimed(runDir, { commitClaim = null, activeUnit = null } = {}) {
+  return withReconcileClaim(runDir, commitClaim, activeUnit,
+    () => reconcileFromDisk(runDir, { activeUnit }))
+}
+export { reconcileFromDiskClaimed as reconcileFromDisk }
+
+async function reconcileFromDisk(runDir, { activeUnit }) {
   const legacy = await listLegacyArtefacts(runDir)
   if (legacy.length > 0) {
     throw new Error(
@@ -218,9 +224,9 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     )
   }
 
-  const events = await readEvents(runDir)
-  const objectResults = await filterCurrentGenerationResults({ runDir, kind: 'object', results: await listObjectResults(runDir), events })
-  const scenarioResults = await filterCurrentGenerationResults({ runDir, kind: 'scenario', results: await listScenarioResults(runDir), events })
+  const allEvents = await readEvents(runDir, { strict: true })
+  const rawObjectResults = await listObjectResults(runDir)
+  const rawScenarioResults = await listScenarioResults(runDir)
 
   // Fix A2 (part 2, controller-directed): fail closed before any mutation
   // below (object-status writes, event appends, the task.json scenario
@@ -236,9 +242,14 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   const taskForV2Guard = await readJson(join(runDir, 'task.json'), null)
   const guardScenarioIds = [
     ...(taskForV2Guard?.scenarios || []).map((s) => s.id),
-    ...scenarioResults.map((r) => r.id),
+    ...rawScenarioResults.map((r) => r.id),
   ]
   await assertRunV2Manifest(runDir, { scenarioIds: guardScenarioIds })
+
+  const { events, objectResults, scenarioResults } = await authorizePlannedReconcile({
+    runDir, events: allEvents, objectResults: rawObjectResults,
+    scenarioResults: rawScenarioResults, activeUnit,
+  })
 
   // Task 8b: routed through updateObjectStatus(Locked) rather than the old
   // unconditional writeObjectsManifest — `locked` selects the variant that
@@ -249,7 +260,7 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   // other caller (pipeline/stageEntryReconcile.mjs, runStageSubCommands.mjs, showStatus.mjs)
   // calls with the default locked:false and now correctly acquires the lock
   // itself — fixing this module's pre-existing unlocked manifest write.
-  const updateStatus = locked ? updateObjectStatusLocked : updateObjectStatus
+  const updateStatus = updateObjectStatusLocked
 
   let manifest = await readObjectsManifest(runDir)
   if (manifest && isSubObjectV1(manifest)) {
@@ -263,12 +274,13 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   } else if (manifest) {
     const standaloneResults = await listStandaloneResults(runDir, manifest)
     if (needsLegacyStatusUpdate({ objectResults, standaloneResults, events })) {
-      manifest = await updateStatus(runDir, legacyStatusTransform({ objectResults, standaloneResults, events }))
+      manifest = await updateStatus(runDir, legacyStatusTransform({ objectResults, standaloneResults,
+        events, standaloneEvents: allEvents }))
     }
 
     for (const { name } of standaloneResults) {
-      if (eventExists(events, 'object_end', name)) continue
-      const startEvent = events.find(e => e.kind === 'object_start' && e.id === name)
+      if (eventExists(allEvents, 'object_end', name)) continue
+      const startEvent = allEvents.find(e => e.kind === 'object_start' && e.id === name)
       await appendEvent(runDir, {
         kind: 'object_end',
         stage: 'object_creation',
@@ -278,39 +290,8 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
         status: 'created',
         timestamp: nowIso(),
         reconciled: true,
-      }, { locked })
+      }, { locked: true })
     }
-  }
-
-  for (const { name, result } of objectResults) {
-    if (eventExists(events, 'object_end', name)) continue
-    await appendEvent(runDir, {
-      kind: 'object_end',
-      stage: 'object_creation',
-      attempt: 1,
-      id: name,
-      object_name: name,
-      status: result.status || 'created',
-      timestamp: result.completed_at ?? nowIso(),
-      reconciled: true,
-    }, { locked })
-  }
-
-  for (const { id, result } of scenarioResults) {
-    if (eventExists(events, 'scenario_end', id)) continue
-    // D1: a missing / off-enum scenario status must resolve to 'blocked', never 'pass'.
-    const { status, reason } = resolveScenarioStatus(result.status)
-    await appendEvent(runDir, {
-      kind: 'scenario_end',
-      stage: 'execution',
-      attempt: 1,
-      id,
-      scenario_id: id,
-      status,
-      ...(reason ? { status_reason: reason } : {}),
-      timestamp: result.completed_at ?? nowIso(),
-      reconciled: true,
-    }, { locked })
   }
 
   const task = await readJson(join(runDir, 'task.json'), null)

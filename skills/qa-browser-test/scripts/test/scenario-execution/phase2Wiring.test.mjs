@@ -10,7 +10,7 @@ import { mintInvId } from '../../../../qa-plan-orchestrator/scripts/lib/xfAudit/
 const STR = '/tmp/strategy-run'
 
 describe('derivePhase2PromptOpts', () => {
-  it('defaults every Phase-2 feature OFF when no live signals are present (byte-identical to pre-Plan-D)', () => {
+  it('defaults every Phase-2 feature OFF and explains a missing C2 signal', () => {
     const opts = derivePhase2PromptOpts({ scenario: { operation: 'Copy Group' }, strategyTestRunDir: STR })
     expect(opts).toEqual({
       strategyTestRunDir: STR,
@@ -19,6 +19,7 @@ describe('derivePhase2PromptOpts', () => {
         undoRedo: false,
         residualSweep: false,
         configDialog: false,
+        disabledReason: expect.stringMatching(/persisted run\.probes\.c2Enabled/),
       },
       boundInvariants: [],
     })
@@ -45,6 +46,7 @@ describe('derivePhase2PromptOpts', () => {
       undoRedo: false,
       residualSweep: false,
       configDialog: false,
+      disabledReason: expect.stringMatching(/persisted run\.probes\.c2Enabled/),
     })
   })
 

@@ -3,10 +3,11 @@
 import { open, readFile, rename, stat, unlink } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { hostname as osHostname } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { withNamedLockGate } from './namedLockGate.mjs'
 
 const LOCK_FILE = '.commit.lock'
+const COMMIT_CLAIM = Symbol('commit-claim')
 
 // F2 invariant: DEFAULT_MAX_AGE_MS MUST be >= the longest subprocess run inside the
 // lock (runFindingsSync ceiling = SYNC_FINDINGS_TIMEOUT_MS = 30 * 60 * 1000 ms).
@@ -172,5 +173,23 @@ export async function withNamedRunLock(runDir, lockFile, fn, {
 }
 
 export function withCommitLock(runDir, fn, options = {}) {
-  return withNamedRunLock(runDir, LOCK_FILE, fn, options)
+  const canonicalRunDir = resolve(runDir)
+  if (options.claim) {
+    if (options.claim[COMMIT_CLAIM] !== true || options.claim.active !== true) {
+      const error = new Error('COMMIT_CLAIM_EXPIRED: claim is not active')
+      error.code = 'COMMIT_CLAIM_EXPIRED'
+      return Promise.reject(error)
+    }
+    if (options.claim.runDir !== canonicalRunDir) {
+      const error = new Error('COMMIT_CLAIM_WRONG_RUN: claim belongs to another run')
+      error.code = 'COMMIT_CLAIM_WRONG_RUN'
+      return Promise.reject(error)
+    }
+    return fn(options.claim)
+  }
+  return withNamedRunLock(runDir, LOCK_FILE, async () => {
+    const claim = { [COMMIT_CLAIM]: true, active: true, runDir: canonicalRunDir,
+      lock: LOCK_FILE, id: randomUUID() }
+    try { return await fn(claim) } finally { claim.active = false }
+  }, options)
 }

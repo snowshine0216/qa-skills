@@ -25,7 +25,9 @@ export function runLevelTokensSource(sources) {
 
 async function collectJsonSidecars(runDir) {
   const out = []
-  for (const [containerKind, container] of [['object', 'objects'], ['scenario', 'scenarios']]) {
+  for (const [containerKind, container] of [
+    ['object', 'objects'], ['scenario', 'scenarios'], ['auxiliary', 'auxiliary'],
+  ]) {
     const root = join(runDir, container)
     const dirs = await readdir(root).catch(() => [])
     for (const id of dirs) {

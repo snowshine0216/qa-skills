@@ -14,6 +14,18 @@ import { ingestSeed } from './initSeedIngestion.mjs'
 import { prepareContextDir, writeRunScaffold } from './initScaffold.mjs'
 import { beginStrategyTestRun } from './strategyTestBegin.mjs'
 import { stampRunStartProvenance } from '../run-context/runIdentity.mjs'
+import {
+  assertExecutionPolicyPreparationIdentity, prepareExecutionPolicy, readRawCapabilitySource,
+} from '../execution-control/rawCapabilitySource.mjs'
+
+async function preparePolicyAuthority(task, opts, policyMode) {
+  if (!policyMode) return
+  const source = await readRawCapabilitySource(opts.runDir)
+  if (source.state !== 'available') throw new Error(`QA_PLAN_INPUT_UNAVAILABLE: ${source.error}`)
+  await prepareExecutionPolicy(opts.runDir, policyMode, {
+    runId: task.run_id, sourcePlanSha256: source.digest,
+  })
+}
 
 export async function runInit(state, opts) {
   const { task, run } = state
@@ -27,18 +39,23 @@ export async function runInit(state, opts) {
 
   if (task.stages.init.status === 'completed') return state
 
+  const policyMode = process.env.QA_BROWSER_EXECUTION_POLICY_MODE
+  const preparation = policyMode
+    ? await assertExecutionPolicyPreparationIdentity(opts.runDir, policyMode, task.run_id) : null
+
   const { task: updatedTask, run: begunRun } = await beginStageWithEvent(task, run, 'init', { runDir: opts.runDir })
   const runFlags = String(process.env.QA_BROWSER_RUN_FLAGS || '').trim().split(/\s+/).filter(Boolean)
   const updatedRun = stampRunStartProvenance(begunRun, { argv: runFlags })
 
   await debugInit(opts.runDir, task.run_id || 'unknown')
 
-  const contextDir = await prepareContextDir(opts)
+  const contextDir = await prepareContextDir({ ...opts, executionPolicyMode: policyMode,
+    expectedSourceSha256: preparation?.source_plan_sha256 })
+  await preparePolicyAuthority(task, opts, policyMode)
   // Scaffolding is written from the POST-ingestion task, so environment.json reflects a
   // seed-derived input rather than the task as it entered the stage.
   const taskWithSeedInputs = await ingestSeed(opts, updatedTask)
   await writeRunScaffold(opts, contextDir, taskWithSeedInputs)
-
   // Begin the strategy-test run that owns knowledge for this qa-browser-test run.
   // Fails hard on error — no subagent prompt is buildable without strategy_test_run_dir.
   const stRun = beginStrategyTestRun({ runDir: opts.runDir, featureKey: task.run_id })

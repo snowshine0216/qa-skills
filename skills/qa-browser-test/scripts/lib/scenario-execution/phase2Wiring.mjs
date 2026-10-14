@@ -3,9 +3,9 @@
 // sources (capture capability, invariants.json) into the opts the live runExecution I/O
 // layer applies at the scenario dispatch.
 //
-// Every feature is default-OFF when its producing signal is absent, so a run with no live
-// capture/invariants yields opts byte-identical to the pre-Plan-D
-// `buildScenarioPrompt(..., { strategyTestRunDir })` call — the additive-safety contract.
+// Every feature is default-OFF when its producing signal is absent. C2 also carries an
+// explicit disabled reason when its persisted decision is missing or partial, so a restart
+// cannot silently turn absent capability authority into an unexplained empty prompt section.
 //
 // `preflight` / `persistenceProbeEnabled` are GONE (eleventh pass). `capture` now HAS a writer
 // — `ensureRunCapture` (../defect-detection/captureProbe.mjs) probes the CLI once per run and
@@ -23,9 +23,19 @@
 import { bindInvariants } from './invariantOracle.mjs'
 import { hydrateC2CheckSemantics, selectC2Probes } from './c2ProbeSelection.mjs'
 
+const DEFAULT_C2_DISABLED_REASON = 'C2 adversarial probes are disabled because persisted run.probes.c2Enabled is not true'
+
+function c2DisabledReason(probes) {
+  if (probes?.c2Enabled === true) return null
+  return typeof probes?.reason === 'string' && probes.reason.trim() !== ''
+    ? probes.reason
+    : DEFAULT_C2_DISABLED_REASON
+}
+
 // Pure: derive the Phase-2 buildScenarioPrompt opts.
 //   - c3Enabled       ← capture.c3Enabled (decideCaptureCapability output, via run.capture)
 //   - c2Probes        ← independent scenario predicates, behind run.probes.c2Enabled
+//     plus a reason whenever that run-level capability is not explicitly enabled
 //   - boundInvariants ← bindInvariants(scenario, invariants.json)
 // `invariants` accepts either the raw array or the full invariants.json document.
 export function derivePhase2PromptOpts({
@@ -39,10 +49,12 @@ export function derivePhase2PromptOpts({
     ? invariants
     : (Array.isArray(invariants?.invariants) ? invariants.invariants : [])
   const c2Scenario = hydrateC2CheckSemantics(scenario ?? {}, coverageManifest)
+  const selectedC2Probes = selectC2Probes(c2Scenario, probes?.c2Enabled === true)
+  const disabledReason = c2DisabledReason(probes)
   return {
     strategyTestRunDir,
     c3Enabled: capture?.c3Enabled === true,
-    c2Probes: selectC2Probes(c2Scenario, probes?.c2Enabled === true),
+    c2Probes: { ...selectedC2Probes, ...(disabledReason ? { disabledReason } : {}) },
     boundInvariants: bindInvariants(scenario ?? {}, invList),
   }
 }
