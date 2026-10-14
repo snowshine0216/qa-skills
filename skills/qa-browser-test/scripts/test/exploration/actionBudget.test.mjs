@@ -20,6 +20,7 @@ import { commitPlannedActiveReceipt, freezePlannedResult,
   readExactTerminalEvent } from '../../lib/unit-commit/plannedActiveReceipt.mjs'
 import { validateActionBudgetState } from '../../lib/run-reporting/usageTiming.mjs'
 import { appendControllerEvent } from '../../lib/execution-control/controllerRepository.mjs'
+import { cli as runStageCli } from '../execution-control/fixtures/policyAuthorityFixture.mjs'
 
 const measured = (kind, seconds) => ({
   kind, completed: true, duration_ms: seconds * 1000, timing_source: 'executor_span',
@@ -45,9 +46,9 @@ async function seedBudgetAuthority(runDir) {
   await writeFile(join(runDir, 'task.json'), canonicalLeanJson({}))
   await writeFile(policyPath, canonicalLeanJson(policy))
   await writeFile(bindingsPath, canonicalLeanJson(bindings))
-  await writeFile(pointerPath, canonicalLeanJson({ status: 'committed',
-    policy_digest: sha256Bytes(canonicalLeanJson(policy)), policy_path: policyPath,
-    bindings_digest: sha256Bytes(canonicalLeanJson(bindings)), bindings_path: bindingsPath }))
+  const adoption = runStageCli(runDir, 'adopt-execution-policy',
+    '--policy-file', policyPath, '--bindings-file', bindingsPath)
+  if (adoption.status !== 0) throw new Error(adoption.stderr || 'policy adoption failed')
   const planned = { scenario_id: 'planned-A', status: 'pass',
     started_at: '2026-09-24T00:00:00.000Z', completed_at: '2026-09-24T00:50:00.000Z' }
   const frozen = await freezePlannedResult({ runDir, kind: 'scenario',
