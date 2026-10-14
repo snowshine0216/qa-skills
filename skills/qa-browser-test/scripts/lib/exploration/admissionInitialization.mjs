@@ -1,41 +1,55 @@
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { trustedPolicyFile } from '../execution-control/policyAuthorityRead.mjs'
 
 const SCHEMA = 'qbt-exploration-admission-control/v1'
-const STATES = new Set(['enabled', 'draining', 'disabled'])
+export const ADMISSION_STATES = Object.freeze(['enabled', 'draining', 'disabled'])
 const DIGEST_RE = /^[a-f0-9]{64}$/
-const fail = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
-const controlPath = (runDir) => join(runDir, 'exploration', 'admission_control.json')
+export const admissionFailure = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
+export const admissionControlPath = (runDir) => join(runDir, 'exploration', 'admission_control.json')
+export const admissionRecord = (state, epoch, policyDigest) => ({
+  schema_version: SCHEMA, state, epoch, policy_digest: policyDigest,
+})
 
-function policyEnabled(policy) {
+export function explorationPolicyEnabled(policy) {
   const value = policy?.budgets?.exploration
   if (value === undefined || value === 0) return false
-  if (value !== 1) throw fail('EXPLORATION_POLICY_INVALID',
+  if (value !== 1) throw admissionFailure('EXPLORATION_POLICY_INVALID',
     'budgets.exploration must be 0, 1, or absent')
   return policy.mode === 'enforce'
 }
 
-function validControl(control, policyDigest) {
-  return control?.schema_version === SCHEMA && STATES.has(control.state)
+export function validateAdmissionControl(control) {
+  const valid = control?.schema_version === SCHEMA && ADMISSION_STATES.includes(control.state)
     && Number.isSafeInteger(control.epoch) && control.epoch > 0
-    && DIGEST_RE.test(control.policy_digest ?? '') && control.policy_digest === policyDigest
+    && typeof control.policy_digest === 'string' && DIGEST_RE.test(control.policy_digest)
+  if (!valid) throw admissionFailure('EXPLORATION_ADMISSION_INVALID', 'admission control shape is unsupported')
+  return control
+}
+
+export async function readOptionalAdmissionControl(runDir) {
+  const path = admissionControlPath(runDir)
+  const trust = trustedPolicyFile(join(runDir, 'exploration'), path)
+  if (trust === null) return null
+  if (!trust) throw admissionFailure('EXPLORATION_ADMISSION_INVALID', 'control is not a confined regular file')
+  try { return validateAdmissionControl(await readJson(path)) }
+  catch (error) {
+    if (error.code === 'EXPLORATION_ADMISSION_INVALID') throw error
+    throw admissionFailure('EXPLORATION_ADMISSION_INVALID', error.message)
+  }
 }
 
 export async function initializeCommittedExplorationAdmission({
   runDir, policy, policyDigest, publicationSource,
 }) {
-  if (publicationSource !== 'operator' || !policyEnabled(policy)) return null
-  let existing
-  try { existing = await readJson(controlPath(runDir), null) } catch (error) {
-    throw fail('EXPLORATION_ADMISSION_INVALID', error.message)
-  }
+  if (publicationSource !== 'operator' || !explorationPolicyEnabled(policy)) return null
+  const existing = await readOptionalAdmissionControl(runDir)
   if (existing) {
-    if (!validControl(existing, policyDigest)) throw fail(
+    if (existing.policy_digest !== policyDigest) throw admissionFailure(
       'EXPLORATION_ADMISSION_INVALID', 'existing admission control differs from committed policy')
     return existing
   }
-  const control = { schema_version: SCHEMA, state: 'enabled', epoch: 1,
-    policy_digest: policyDigest }
-  await writeJsonAtomic(controlPath(runDir), control)
+  const control = admissionRecord('enabled', 1, policyDigest)
+  await writeJsonAtomic(admissionControlPath(runDir), control)
   return control
 }

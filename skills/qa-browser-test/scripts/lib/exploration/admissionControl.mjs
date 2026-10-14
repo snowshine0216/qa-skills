@@ -11,36 +11,17 @@ import { quiescenceState, readCommittedExecutionPolicy } from '../execution-cont
 import { exactExplorationCommitAuthority,
   readExplorationCommitRecord } from './admissionAuthority.mjs'
 import { readAdmissionReservations } from './admissionReservation.mjs'
+import { ADMISSION_STATES as STATES, admissionControlPath as controlPath, admissionRecord,
+  explorationPolicyEnabled, readOptionalAdmissionControl,
+  initializeCommittedExplorationAdmission } from './admissionInitialization.mjs'
+import { recoverAdmissionPublication } from './admissionPublication.mjs'
+export { explorationPolicyEnabled } from './admissionInitialization.mjs'
 
-const SCHEMA = 'qbt-exploration-admission-control/v1'
-const STATES = new Set(['enabled', 'draining', 'disabled'])
 const OUTCOMES = new Set(['passed', 'failed', 'blocked', 'inconclusive', 'cancelled', 'budget_exhausted'])
-const DIGEST_RE = /^[a-f0-9]{64}$/
 const fail = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
-const controlPath = (runDir) => join(runDir, 'exploration', 'admission_control.json')
-
-export function explorationPolicyEnabled(policy) {
-  const value = policy?.budgets?.exploration
-  if (value === undefined || value === 0) return false
-  if (value !== 1) throw fail('EXPLORATION_POLICY_INVALID', 'budgets.exploration must be 0, 1, or absent')
-  return policy.mode === 'enforce'
-}
-
-function validateControl(control) {
-  const valid = control?.schema_version === SCHEMA && STATES.has(control?.state)
-    && Number.isSafeInteger(control?.epoch) && control.epoch > 0
-    && DIGEST_RE.test(control?.policy_digest ?? '')
-  if (!valid) throw fail('EXPLORATION_ADMISSION_INVALID', 'admission control shape is unsupported')
-  return control
-}
-
 export async function readExplorationAdmissionControl(runDir, expectedPolicyDigest) {
-  let control
-  try { control = await readJson(controlPath(runDir), null) } catch (error) {
-    throw fail('EXPLORATION_ADMISSION_INVALID', error.message)
-  }
-  if (!control) throw fail('EXPLORATION_ADMISSION_UNAVAILABLE', 'admission control is missing')
-  const valid = validateControl(control)
+  const valid = await readOptionalAdmissionControl(runDir)
+  if (!valid) throw fail('EXPLORATION_ADMISSION_UNAVAILABLE', 'admission control is missing')
   if (expectedPolicyDigest && valid.policy_digest !== expectedPolicyDigest) {
     throw fail('EXPLORATION_ADMISSION_POLICY_MISMATCH', 'control does not bind the committed policy')
   }
@@ -64,36 +45,23 @@ async function optionalExactControl(runDir, policyDigest) {
   }
 }
 
-const admissionRecord = (state, epoch, policyDigest) => ({
-  schema_version: SCHEMA, state, epoch, policy_digest: policyDigest,
-})
-
-export async function initializeExplorationAdmission({
-  runDir, policy, policyDigest, publicationSource,
-}) {
-  if (publicationSource !== 'operator' || !explorationPolicyEnabled(policy)) return null
-  const existing = await optionalExactControl(runDir, policyDigest)
-  if (existing) return existing
-  const control = admissionRecord('enabled', 1, policyDigest)
-  await writeJsonAtomic(controlPath(runDir), control)
-  return control
-}
+export const initializeExplorationAdmission = initializeCommittedExplorationAdmission
 
 export async function transitionExplorationAdmission({
   runDir, state, policy, policyDigest, outstandingActors = [],
 }) {
-  if (!STATES.has(state)) throw fail('EXPLORATION_ADMISSION_STATE_INVALID', `unsupported state ${state}`)
+  if (!STATES.includes(state)) throw fail('EXPLORATION_ADMISSION_STATE_INVALID', `unsupported state ${state}`)
   if (!explorationPolicyEnabled(policy)) {
     throw fail('EXPLORATION_POLICY_DISABLED', 'committed policy does not opt into exploration')
   }
   const existing = state === 'enabled'
     ? await optionalExactControl(runDir, policyDigest)
     : await readExplorationAdmissionControl(runDir, policyDigest)
-  if (existing?.state === state) return { status: 'already_set', ...existing }
   if (state !== 'draining' && outstandingActors.length) {
     throw fail('EXPLORATION_ADMISSION_NOT_QUIESCENT',
       `active/booked actors: ${outstandingActors.join(', ')}`)
   }
+  if (existing?.state === state) return { status: 'already_set', ...existing }
   const control = admissionRecord(state, (existing?.epoch ?? 0) + 1, policyDigest)
   await writeJsonAtomic(controlPath(runDir), control)
   return { status: 'updated', ...control }
@@ -184,6 +152,11 @@ export async function setExplorationAdmission(runDir, state, dispatchAdvanceClai
     const outstandingActors = state === 'enabled' ? await quiescenceState(runDir)
       : state === 'disabled' ? await outstandingExplorationActorIds(
         runDir, committed.pointer.policy_digest, committed.policy) : []
+    if (state === 'enabled' || state === 'disabled') {
+      const recovered = await recoverAdmissionPublication({ runDir, committed, state,
+        outstandingActors: state === 'enabled' ? outstandingActors : await quiescenceState(runDir) })
+      if (recovered) return recovered
+    }
     return transitionExplorationAdmission({ runDir, state, policy: committed.policy,
       policyDigest: committed.pointer.policy_digest, outstandingActors })
   }))
