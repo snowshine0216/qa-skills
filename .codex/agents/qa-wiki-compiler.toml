@@ -1,6 +1,5 @@
 name = "qa-wiki-compiler"
 description = "Synthesizes raw QA skill output into a single wiki-article markdown file with valid YAML frontmatter. Output ONLY the markdown — no commentary, no code fences."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

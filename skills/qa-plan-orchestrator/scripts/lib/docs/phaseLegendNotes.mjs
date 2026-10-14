@@ -55,6 +55,10 @@ export const PHASE_LEGEND_NOTES = {
     label: 'v5-A',
     note: 'Dynamic-template-v5 evidence analysis after the coverage spine. Mechanical prepare runs inside this phase.',
   },
+  phase_v5_outline: {
+    label: 'v5-O',
+    note: 'Plan outline + <strong>outline gate</strong> (ADR 0037): code-built layer skeleton, agent-proposed subcategories and evidence assignments. A clean outline continues; a problem halts for an operator edit of <code>plan_outline.md</code>.',
+  },
   phase_v5_draft: {
     label: 'v5-D',
     note: 'Dynamic-template-v5 draft. Replaces Current QPO 4a / 4c / 4b on a <code>simplified</code> run.',

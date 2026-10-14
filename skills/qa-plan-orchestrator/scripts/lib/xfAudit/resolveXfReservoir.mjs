@@ -32,53 +32,53 @@ import { safeReservoirRetrieve } from './xfReservoirRetrieval.mjs'
  * `log` defaults to console.log — injectable for tests, identical to
  * production when omitted.
  */
-export async function resolveProjectedReservoir({ featureContextBundle, featureId, runDir, draftMarkdown, state, startedAt, PHASE_GATE, log = console.log, frozenProvider = null, readRuntime = readFrozenRuntime, liveRetrieval = null }) {
-  // Reservoir retrieval — programmatic facade.
+/**
+ * Side-effect-free retrieval + projection + partition (#963: shared by the
+ * simplified-path XF selection that runs before the outline). Returns
+ * { status: 'ok'|'empty'|'failed', entries, failure, warnings }.
+ */
+export async function retrieveReservoirEntries({ featureContextBundle, featureId, runDir, state, log = console.log, frozenProvider = null, readRuntime = readFrozenRuntime, liveRetrieval = null }) {
   const runtime = await readRuntime({ runDir })
   const retrieved = runtime
     ? await resolveFrozenReservoir({ frozenProvider, runDir, runtime, featureId })
     : await resolveLiveReservoir({ liveRetrieval, featureContextBundle, featureId, state })
-
   // Backtest lane (insertion point 3): qa-plan-gap-miner mines XF articles from
   // a feature's QA plan AND its defect report, so an exclusion applied at phase
   // 1 alone still lets the same defects' lessons back in here, laundered
   // through the wiki. Inert on a normal run.
   const reservoirResult = await applyBacktestArticleFilter({ retrieved, featureId, runDir, task: state.task, log })
-
-  // Empty/failed reservoir → degenerate happy path, NO LLM dispatch.
   // Status values: 'ok'|'degraded' with zero articles -> 'empty';
   //                'failed' -> failure visible in xf_audit.json (per item 003).
   //                'empty'   -> from FQPO_XF_RESERVOIR_OPTIONAL=1 silent-degrade.
   if (!reservoirResult.articles || reservoirResult.articles.length === 0) {
-    await emitEmptyReservoir({
-      featureId, runDir, draftMarkdown, state, PHASE_GATE,
-      reservoirStatus: reservoirResult.status === 'failed' ? 'failed' : 'empty',
-      reservoirFailure: reservoirResult.failure || null,
-      warnings: reservoirResult.warnings || [],
-      startedAt, log,
-    })
-    return { handled: true }
+    return {
+      status: reservoirResult.status === 'failed' ? 'failed' : 'empty',
+      entries: [], failure: reservoirResult.failure || null, warnings: reservoirResult.warnings || [],
+    }
   }
-
   const projection = projectXfReservoirArticles(reservoirResult.articles)
-  const lineageFiltered = excludeSameFeatureLineage(projection, featureId)
-  const partitioned = partitionReservoirProjection(lineageFiltered)
+  const partitioned = partitionReservoirProjection(excludeSameFeatureLineage(projection, featureId))
   for (const w of partitioned.skippedWarnings) {
     log(`[phase4.5] XF article skipped (kept ${partitioned.entries.length} valid): ${w}`)
   }
   if (partitioned.status === 'failed') {
     const message = `all selected XF articles invalid: ${partitioned.skippedWarnings.join('; ')}`
+    return { status: 'failed', entries: [], failure: { category: 'PARSE_ERROR', message, source: 'reservoir_projection_invalid' }, warnings: [message] }
+  }
+  return { status: 'ok', entries: partitioned.entries, failure: null, warnings: [] }
+}
+
+export async function resolveProjectedReservoir({ featureContextBundle, featureId, runDir, draftMarkdown, state, startedAt, PHASE_GATE, log = console.log, frozenProvider = null, readRuntime = readFrozenRuntime, liveRetrieval = null }) {
+  const result = await retrieveReservoirEntries({ featureContextBundle, featureId, runDir, state, log, frozenProvider, readRuntime, liveRetrieval })
+  if (result.status !== 'ok') {
+    // Empty/failed reservoir → degenerate happy path, NO LLM dispatch.
     await emitEmptyReservoir({
       featureId, runDir, draftMarkdown, state, PHASE_GATE,
-      reservoirStatus: 'failed',
-      reservoirFailure: { category: 'PARSE_ERROR', message, source: 'reservoir_projection_invalid' },
-      warnings: [message],
-      startedAt, log,
+      reservoirStatus: result.status, reservoirFailure: result.failure, warnings: result.warnings, startedAt, log,
     })
     return { handled: true }
   }
-
-  return { handled: false, projectedReservoir: partitioned.entries }
+  return { handled: false, projectedReservoir: result.entries }
 }
 
 async function resolveLiveReservoir({ liveRetrieval, featureContextBundle, featureId, state }) {

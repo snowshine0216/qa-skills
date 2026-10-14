@@ -136,8 +136,8 @@ Keep them separate.
   - If disposition is `consumed`, mapped plan section must be non-empty
 - `## Section Review Checklist` — **5 columns per row:**
   section | checkpoint | status | evidence | required action
-  - Must cover all 10 canonical top-layer sections (EndToEnd, Core Functional Flows,
-    Error Handling / Recovery, Regression / Known Risks, Compatibility, Security,
+  - Must cover all 11 canonical top-layer sections (EndToEnd, Core Functional Flows,
+    X-Func, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security,
     i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions)
   - If status is `fail`, required action must be non-empty
 - `## Blocking Findings Resolution` — **5 columns per row, status in the LAST cell:**

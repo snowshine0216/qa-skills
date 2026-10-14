@@ -32,6 +32,7 @@ export const PHASE_ORDER_SIMPLIFIED = Object.freeze([
   'phase_2_5_coverage_spine',
   'phase_clarification',
   'phase_v5_analyze',
+  'phase_v5_outline',
   'phase_v5_draft',
   'phase_v5_review',
   'phase_v5_refactor',
@@ -46,7 +47,7 @@ export const PHASE_ORDER_SIMPLIFIED = Object.freeze([
 // that (unknown ids return false and would re-open v5).
 export const PHASE_ORDER_UNION = Object.freeze([
   ...PHASE_ORDER_COMPREHENSIVE.slice(0, 6),
-  ...PHASE_ORDER_SIMPLIFIED.slice(6, 10),
+  ...PHASE_ORDER_SIMPLIFIED.slice(6, 11),
   ...PHASE_ORDER_COMPREHENSIVE.slice(6),
 ])
 

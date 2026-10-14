@@ -6,7 +6,8 @@
 // (Batch 3B).
 
 import { normalizeContent } from '../qaPlanGrammar/qaPlanSectionGrammar.mjs';
-import { bulletIndent, topLevelBullets, topLevelBulletEntries, hasAdjacentTopLayerExceptionComment, nestedBlocks, scenarioBlocks } from '../qaPlanGrammar/qaPlanBulletGrammar.mjs';
+import { bulletIndent, topLevelBullets, topLevelBulletEntries, nestedBlocks, scenarioBlocks } from '../qaPlanGrammar/qaPlanBulletGrammar.mjs';
+import { isEmptyLayerWithReason } from './planTreeCheck.mjs';
 import { CANONICAL_TOP_LAYERS, ALLOWED_TOP_LAYERS, STANDARD_QA_CHECKLIST_SECTIONS } from './canonicalLayeringConstants.mjs';
 
 export function validateCanonicalLayerCompleteness(content, { skipLayers = [] } = {}) {
@@ -24,19 +25,17 @@ export function validatePhase4bCategoryLayering(content) {
   const options = arguments[1] || {};
   const failures = [];
   const text = normalizeContent(content);
-  const { lines, entries } = topLevelBulletEntries(content);
+  const { entries } = topLevelBulletEntries(content);
   const topLayers = entries.map((entry) => entry.label);
   const canonicalTopLayers = topLayers.filter((label) => CANONICAL_TOP_LAYERS.includes(label));
   if (canonicalTopLayers.length === 0) {
     failures.push('Phase 4b must include canonical top-layer categories; output cannot stay entirely in original non-canonical grouping.');
   }
 
-  const nonCanonicalEntries = entries.filter((entry) => !ALLOWED_TOP_LAYERS.includes(entry.label));
-  const nonCanonicalWithoutException = nonCanonicalEntries
-    .filter((entry) => !hasAdjacentTopLayerExceptionComment(lines, entry.index))
-    .map((entry) => entry.label);
-  if (nonCanonicalWithoutException.length > 0) {
-    failures.push(`Phase 4b uses non-canonical top-layer labels without adjacent exception comment: ${nonCanonicalWithoutException.join(', ')}`);
+  // ADR 0037: no top_layer_exception escape hatch.
+  const nonCanonicalLabels = entries.filter((entry) => !ALLOWED_TOP_LAYERS.includes(entry.label)).map((entry) => entry.label);
+  if (nonCanonicalLabels.length > 0) {
+    failures.push(`Phase 4b uses non-canonical top-layer labels: ${nonCanonicalLabels.join(', ')}`);
   }
 
   const blocks = nestedBlocks(content);
@@ -44,6 +43,8 @@ export function validatePhase4bCategoryLayering(content) {
     if (STANDARD_QA_CHECKLIST_SECTIONS.includes(block.title) || block.title === 'UI Responsive') {
       continue;
     }
+    // ADR 0037: an empty canonical layer with a written reason is valid.
+    if (CANONICAL_TOP_LAYERS.includes(block.title) && isEmptyLayerWithReason(block.lines)) continue;
     const subcategoryLines = block.lines.filter((line) => bulletIndent(line) === 4);
     const scenarioLines = block.lines.filter((line) => bulletIndent(line) === 8);
     const hasSubcategoryLayer = subcategoryLines.some((line) => !/<P\d+>/i.test(line));

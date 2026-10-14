@@ -1,6 +1,5 @@
 name = "qa-evidence-jira"
 description = "Jira evidence sub-agent for qa-plan-orchestrator phase 1 — reads the feature issue, its linked keys and their comments via the jira-cli skill, and writes the jira evidence artifacts under the run's context/ directory."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

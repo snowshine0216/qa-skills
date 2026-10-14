@@ -9,6 +9,10 @@ import { join } from 'node:path'
 import { completePhase7Finalization, promoteAndWriteFinalPlan } from '../../lib/final/phase7PlanPromotion.mjs'
 import { riskVectorSemanticId } from '../../lib/risk/semanticId.mjs'
 import { validPlan } from '../../../benchmarks/dynamic-template-v5/test/fixtures.mjs'
+import { withCanonicalLayers } from '../fixtures/planTree/withCanonicalLayers.mjs'
+
+// ADR 0037: phase 7 refuses a plan whose layer tree fails, so pad fixture drafts.
+const writeDraft = (path, body) => writeFileSync(path, withCanonicalLayers(body))
 
 const FEATURE_ID = 'BCIN-9001'
 const V5_ALIASED_DRAFT = validPlan('v5-aliased-test-sha')
@@ -89,7 +93,7 @@ describe('simplified Phase 7 consume', () => {
   it('promotes a 4.5 draft to a headered final, writes latest, and emits no sidecar', async () => {
     const runId = '20260818T000000Z-s4consume'
     const runDir = makeManagedRunDir(runId)
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), V5_ALIASED_DRAFT)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), V5_ALIASED_DRAFT)
     writeRiskLedger(runDir)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ generator: 'simplified' }))
     const state = simplifiedState()
@@ -120,8 +124,8 @@ describe('simplified Phase 7 consume', () => {
 
   it('promotes a 5b draft when that is the newest phase on disk', async () => {
     const runDir = makeManagedRunDir('20260818T000000Z-s45b')
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), V5_ALIASED_DRAFT)
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), V5_ALIASED_DRAFT)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), V5_ALIASED_DRAFT)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), V5_ALIASED_DRAFT)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ generator: 'simplified' }))
     const state = simplifiedState()
 
@@ -141,7 +145,7 @@ describe('simplified Phase 7 consume', () => {
 describe('comprehensive Phase 7 consume still emits a sidecar', () => {
   it('writes qa_execution_contract.json when risk machinery is present', async () => {
     const runDir = makeManagedRunDir('20260818T000000Z-s4comp')
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), RISK_PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), RISK_PLAN_BODY)
     writeRiskLedger(runDir)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ generator: 'comprehensive' }))
     const state = { task: { generator: 'comprehensive', latest_draft_path: null }, run: {} }

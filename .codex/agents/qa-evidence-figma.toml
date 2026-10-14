@@ -1,6 +1,5 @@
 name = "qa-evidence-figma"
 description = "Figma/UX evidence sub-agent for qa-plan-orchestrator phase 1 — captures the feature's design frames through the access tiers in references/ux-evidence-preflight.md and writes the figma metadata artifact under the run's context/ directory."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

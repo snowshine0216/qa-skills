@@ -1,4 +1,6 @@
 // Stage 3: simplified Phase 4.5 consumes a real v5-aliased 4b draft.
+// #963: XF selection now runs before the outline, so 4.5 passes the draft
+// through unchanged — no audit section, no inserted scenario.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -50,7 +52,7 @@ describe('simplified Phase 4.5 consumes a v5-aliased draft', () => {
     rmSync(runDir, { recursive: true, force: true })
   })
 
-  it('copies v5 markers through to qa_plan_phase4_5_r1.md and appends Patterns evaluated: 0', async () => {
+  it('copies the v5 draft through to qa_plan_phase4_5_r1.md without creating an XF section', async () => {
     await runPhase4_5(FEATURE_ID, runDir)
     expect(runSingleAgent).not.toHaveBeenCalled()
 
@@ -61,7 +63,9 @@ describe('simplified Phase 4.5 consumes a v5-aliased draft', () => {
     expect(draft).toContain('## Source Traceability Audit')
     expect(draft).toContain('## Journey Synthesis Table')
     expect(draft).toContain('* <P2> Snapshot happy path')
-    expect(draft).toContain('Patterns evaluated: 0')
+    expect(draft).not.toContain('Patterns evaluated')
+    expect(draft).not.toMatch(/^##\s+Cross-Functional Coverage Audit/m)
+    expect(draft.trim()).toBe(V5_ALIASED_DRAFT.trim())
     expect(draft).not.toMatch(/^##\s+Usage\s*$/m)
   })
 

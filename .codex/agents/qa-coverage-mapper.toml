@@ -1,6 +1,5 @@
 name = "qa-coverage-mapper"
 description = "Coverage-ledger author for qa-plan-orchestrator phase 3 — turns the phase-1 evidence artifacts and the coverage spine into the sectioned coverage ledger that bounds everything the drafting phases are allowed to write."
-model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

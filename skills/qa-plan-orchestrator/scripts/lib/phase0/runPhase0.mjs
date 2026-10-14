@@ -21,7 +21,7 @@ import { copyFixtures, loadManifest, validateManifest } from '../eval/evalFixtur
 import { buildEvidenceStateDocument } from '../risk/evidenceStateContract.mjs'
 import { applySeedConfluenceUrl } from './confluenceUrlSeed.mjs'
 import { captureOperatorRequest } from './operatorRequestCapture.mjs'
-import { applyDesignSeedDecision } from './designSeedGate.mjs'
+import { applyPhase0Gates } from './featureDecisionGate.mjs'
 import { assertSupportOnlyMode, writePhase0RequestArtifacts } from './phase0RequestArtifacts.mjs'
 import {
   carryEvidenceForward,
@@ -45,8 +45,8 @@ export async function runPhase0(featureId, runDir, dependencies = {}) {
   const state = await loadAndPreparePhase0State(featureId, runDir)
   const { task, run } = state
 
-  // Gate before knowledge work; a URL answer seeds the Confluence source family.
-  await applyDesignSeedDecision({ featureId, runDir, task })
+  // Design-seed gate, then the ask-once feature decision (#959), before knowledge work.
+  await applyPhase0Gates({ featureId, runDir, state, frozenRuntime })
 
   // Backtest carry-forward (--reuse-evidence-from). Runs before the source
   // families are resolved, so a family whose artifacts arrive here is simply
@@ -90,7 +90,7 @@ async function loadAndPreparePhase0State(featureId, runDir) {
   const state = await loadState(featureId, runDir)
   const { task, run } = state
   applyRunProvenance(run)
-  await captureOperatorRequest(task, run)
+  await captureOperatorRequest(task, run, { runDir, featureId })
   prepareTaskForPhase0(task, featureId)
   await saveState(state)
   return state

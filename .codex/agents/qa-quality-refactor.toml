@@ -1,6 +1,5 @@
 name = "qa-quality-refactor"
 description = "Final layering and few-shot cleanup agent for qa-plan-orchestrator phase 6 — applies the review and checkpoint deltas to produce the final draft plus its quality delta, under blocking E2E-sizing and coverage-preservation rules."
-model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

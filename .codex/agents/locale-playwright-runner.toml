@@ -1,6 +1,5 @@
 name = "locale-playwright-runner"
 description = "Drives playwright-cli for one MicroStrategy Library Scenario 2 locale run and writes its browser evidence."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "low"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

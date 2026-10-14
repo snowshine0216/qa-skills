@@ -1,6 +1,5 @@
 name = "qa-evidence-github"
 description = "GitHub evidence sub-agent for qa-plan-orchestrator phase 1 — resolves every linked Jira key to its pull requests via the github skill, captures the raw diffs, and writes the diff and traceability artifacts under the run's context/ directory."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

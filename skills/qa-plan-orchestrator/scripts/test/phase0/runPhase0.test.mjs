@@ -42,6 +42,7 @@ describe('runPhase0 — CONCURRENT_RUN_BLOCKED guard', () => {
   let previousDesignMapEnv
   let previousDesignIngestionEnv
   afterEach(() => {
+    vi.unstubAllEnvs()
     if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
     if (designMapDir) { rmSync(designMapDir, { recursive: true, force: true }); designMapDir = undefined }
     if (previousRunKeyEnv === undefined) delete process.env.FQPO_RUN_KEY
@@ -64,6 +65,9 @@ describe('runPhase0 — CONCURRENT_RUN_BLOCKED guard', () => {
     previousDesignIngestionEnv = process.env.FQPO_DESIGN_INGESTION
     process.env.FQPO_DESIGN_MAP_DIR = designMapDir
     process.env.FQPO_DESIGN_INGESTION = 'skipped'
+    // The ask-once feature decision (#959) is answered too, into an isolated shard dir.
+    vi.stubEnv('FQPO_PARITY_MAP_DIR', join(designMapDir, 'parity-map'))
+    vi.stubEnv('FQPO_FEATURE_TYPE', 'net-new')
   }
 
   it('rejects a run whose FQPO_RUN_KEY differs from an already-active task.run_key, before any wiki/network work runs', async () => {

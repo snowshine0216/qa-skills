@@ -29,6 +29,7 @@
     "qa-frozen-evidence-capture.toml",
     "qa-gap-analyzer.toml",
     "qa-object-creator.toml",
+    "qa-outline-section-drafter.toml",
     "qa-plan-comparator.toml",
     "qa-plan-eval-case-runner.toml",
     "qa-quality-refactor.toml",

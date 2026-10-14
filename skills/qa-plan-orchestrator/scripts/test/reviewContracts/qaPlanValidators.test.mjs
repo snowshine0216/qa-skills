@@ -119,7 +119,7 @@ describe('validateContextCoverageAudit — standard markdown table rows (Fix 1)'
 
 describe('validateSectionReviewChecklist — standard markdown format (Fix 1)', () => {
   const CANONICAL = [
-    'EndToEnd', 'Core Functional Flows', 'Error Handling / Recovery',
+    'EndToEnd', 'Core Functional Flows', 'X-Func', 'Error Handling / Recovery',
     'Regression / Known Risks', 'Compatibility', 'Security', 'i18n',
     'Accessibility', 'Performance / Resilience', 'Out of Scope / Assumptions',
   ]
@@ -1190,6 +1190,7 @@ describe('validateCanonicalLayerCompleteness', () => {
   const allTenLayers = [
     '- EndToEnd',
     '- Core Functional Flows',
+    '- X-Func',
     '- Error Handling / Recovery',
     '- Regression / Known Risks',
     '- Compatibility',
@@ -1200,7 +1201,7 @@ describe('validateCanonicalLayerCompleteness', () => {
     '- Out of Scope / Assumptions',
   ].join('\n') + '\n'
 
-  it('passes when all 10 canonical layers are present', () => {
+  it('passes when all 11 canonical layers are present', () => {
     const { ok, failures } = validateCanonicalLayerCompleteness(allTenLayers)
     expect(ok).toBe(true)
     expect(failures).toHaveLength(0)
@@ -1235,14 +1236,15 @@ describe('validateCanonicalLayerCompleteness', () => {
     const content = '- Core Functional Flows\n- Compatibility\n'
     const { ok, failures } = validateCanonicalLayerCompleteness(content)
     expect(ok).toBe(false)
-    // 10 canonical - 2 present = 8 missing
-    expect(failures).toHaveLength(8)
+    // 11 canonical - 2 present = 9 missing
+    expect(failures).toHaveLength(9)
   })
 
   it('non_user_facing skip list (EndToEnd + i18n + Accessibility) — matches validateE2EMinimum policy', () => {
     // backend-only plan: no EndToEnd, no i18n, no Accessibility — should pass
     const content = [
       '- Core Functional Flows',
+      '- X-Func',
       '- Error Handling / Recovery',
       '- Regression / Known Risks',
       '- Compatibility',
@@ -1391,7 +1393,7 @@ describe('validateInternalStateInvariants', () => {
 describe('ARCH-2: All exported validators return { ok, failures, warnings } shape', () => {
   // Minimal valid inputs per validator — enough to run without crashing
   const CANONICAL_ROWS = [
-    'EndToEnd', 'Core Functional Flows', 'Error Handling / Recovery',
+    'EndToEnd', 'Core Functional Flows', 'X-Func', 'Error Handling / Recovery',
     'Regression / Known Risks', 'Compatibility', 'Security', 'i18n',
     'Accessibility', 'Performance / Resilience', 'Out of Scope / Assumptions',
   ]
@@ -1450,7 +1452,7 @@ describe('ARCH-2: All exported validators return { ok, failures, warnings } shap
 
 function makeLayeredPlan(scenariosPerLayer = 2, rowId = null) {
   const CANONICAL = [
-    'EndToEnd', 'Core Functional Flows', 'Error Handling / Recovery',
+    'EndToEnd', 'Core Functional Flows', 'X-Func', 'Error Handling / Recovery',
     'Regression / Known Risks', 'Compatibility', 'Security', 'i18n',
     'Accessibility', 'Performance / Resilience', 'Out of Scope / Assumptions',
   ]

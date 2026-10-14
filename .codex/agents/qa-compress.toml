@@ -1,6 +1,5 @@
 name = "qa-compress"
 description = "Merges one group of same-behavior exhaustive QA-draft candidate scenarios into a single Iterates-carrying scenario, or keeps them separate on divergent expected results. Emits one JSON-validated group disposition. Reuses the qa-plan-comparator reasoning pattern."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

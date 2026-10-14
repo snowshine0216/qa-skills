@@ -35,6 +35,8 @@ import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mj
 import { buildPhase5bCompletionState } from './reviewCompletionState.mjs'
 import { assertPhase5FoundationReadyUnlessSimplified } from '../generator/phase5FoundationGate.mjs'
 import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
+import { applyPhase5bStallRule } from '../stall/phase5bStallRule.mjs'
+import { assertOutlineLock } from '../outline/outlineLock.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { resolveAcceptedPhase5bDraftPath } from './phase5bDraftSelection.mjs'
 import {
@@ -165,6 +167,7 @@ export async function postValidatePhase5b(featureId, runDir, state) {
     readRequiredText(draftPath),
   ])
   const afterContent = await applyPendingReviewNoticeAtBoundary(draftPath, rawAfterContent, state.task, featureId)
+  await assertOutlineLock({ runDir, task: state.task, content: afterContent, phaseId: 'phase5b', detail: `Refused ${draftPath}; the previous draft is kept.` })
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
   await enforcePhase5bDraftChange({
     beforeContent, afterContent, checkpointDeltaContent, checkpointAuditPath,
@@ -177,15 +180,14 @@ export async function postValidatePhase5b(featureId, runDir, state) {
     featureId, runDir, state, draftPath, reconciledDraftPath,
   })
 
-  const transition = decideReviewTransition({
-    currentPhase: 'phase5b',
-    disposition: extractDisposition(checkpointDeltaContent, ['## Final Disposition']),
-  })
-  if (transition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${transition.reasonCode}`)
+  const reviewedTransition = decideReviewTransition({ currentPhase: 'phase5b', disposition: extractDisposition(checkpointDeltaContent, ['## Final Disposition']) })
+  if (reviewedTransition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${reviewedTransition.reasonCode}`)
+  const transition = await applyPhase5bStallRule({ runDir, transition: reviewedTransition, checkpointAuditContent })
   const nextState = buildPhase5bCompletionState(state, {
     transition, completedAt: new Date().toISOString(),
     draftPath: resolveAcceptedPhase5bDraftPath({ draftPath, reconciledDraftPath }),
   })
+  nextState.task.phase5b_residual_checkpoints = transition.residual_checkpoints ?? []
   await stampPreservationAuditState({
     phaseId: 'phase5b', featureId, runDir, task: nextState.task, round: parseDraftRound(draftPath),
   })

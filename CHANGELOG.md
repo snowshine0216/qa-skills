@@ -1,3 +1,19 @@
+## [0.21.0.0] - 2026-10-14
+
+### Added
+
+- **QPO plans are built outline-first.** A new `v5-outline` step writes `plan_outline.md` (layers, subcategories, intents, evidence assignments, shared setups) and an outline gate halts only on a problem; edit the file and `run.sh --resume <KEY>`.
+- **X-Func is a canonical top layer** directly after Core Functional Flows, and a valid XF `target_category`. One shared plan-tree check enforces canonical layers, order, and the approved outline at draft, phase 5b, phase 7, and post-publish re-entry.
+- **Large Core Functional Flows / X-Func layers are drafted in parallel** by `qa-outline-section-drafter` subagents when a layer has more than 10 subcategories.
+- **New exit codes 13, 14, and 15** (15 = `OPERATOR_CHECKS_WRITE_FAILED`: phase 0 fails closed when operator checks cannot be written).
+
+### Changed
+
+- **Platform is now required** unless the feature is `non_user_facing` or `has_ui` is false. Plans created before this change get a one-time grace on `--refine`.
+- **Stalls stop the loop.** An identical retry in phase 2.5, clarification, or phase 5b halts with one question; recurring non-blocking 5b checkpoints publish as residual findings. The feature type is asked once at phase 0 and reused.
+- **Edits after publishing re-enter through the gates**; the `top_layer_exception` escape hatch is removed.
+- **Codex roles carry no model version.** Cost is grouped by model family from the dispatch receipt; terra is rejected.
+
 ## [0.20.0.0] - 2026-10-14
 
 ### Added
