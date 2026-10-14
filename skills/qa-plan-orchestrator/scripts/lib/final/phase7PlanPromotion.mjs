@@ -28,6 +28,7 @@ import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCovera
 import { assertScenarioActionQuality } from './assertScenarioActionQuality.mjs'
 import { assertPlanTree } from '../layeringContracts/planTreeCheck.mjs'
 import { assertOutlineLock } from '../outline/outlineLock.mjs'
+import { withPublishedPlan } from './publishedPlanRecord.mjs'
 import { buildCanonicalCompletenessContext } from '../postValidate/featureClassificationContext.mjs'
 
 // I/O: resolve the source draft to promote at phase 7. Newest-phase-first scan.
@@ -128,6 +129,8 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
     await rename(finalPath, join(runDir, archiveName))
   }
   await writeFile(finalPath, finalContent, 'utf8')
+  // #966: record the published hash; the caller saves state right after.
+  state.task = withPublishedPlan(state.task, finalPath, finalContent)
 
   if (executionContract) {
     const sidecarPath = await writeExecutionContractSidecar(runDir, executionContract)

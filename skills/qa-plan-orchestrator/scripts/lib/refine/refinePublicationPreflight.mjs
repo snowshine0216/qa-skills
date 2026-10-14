@@ -4,9 +4,12 @@ import { assertScenarioActionQuality } from '../final/assertScenarioActionQualit
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { restoreAcceptedSpineAuthority } from '../spineEvidence/spineCoverageAttempt.mjs'
 import { rollbackRefineAuthorityTransaction } from './refineAuthorityTransaction.mjs'
+import { assertReentryTree } from '../final/publishedPlanRecord.mjs'
 
 async function runPreflight({ runDir, plannedCommit, task }) {
   assertScenarioActionQuality(plannedCommit)
+  // #966: the shared layer-tree check (outline when the run has one, canonical layers otherwise).
+  await assertReentryTree({ runDir, task, content: plannedCommit })
   if (task.spine_coverage_contract_version === 1) {
     await assertCurrentPlanSpineCoverage({
       runDir,

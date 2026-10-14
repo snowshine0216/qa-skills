@@ -1,0 +1,86 @@
+// Post-publish re-entry (ADR 0037, issue #966). Phase 7 and every --refine
+// commit record the published qa_plan_final.md hash in task.json. The re-entry
+// command (--refine) refuses a qa_plan_final.md whose hash no longer matches —
+// the file was changed outside the command — and re-runs the shared layer-tree
+// check (against the approved outline when the run has one, the canonical
+// layers otherwise) before it rewrites the plan.
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { assertPlanTree, parsePlanTree } from '../layeringContracts/planTreeCheck.mjs'
+import { buildCanonicalCompletenessContext } from '../postValidate/featureClassificationContext.mjs'
+import { assertOutlineLock } from '../outline/outlineLock.mjs'
+
+export const PUBLISHED_PLAN_MODIFIED = 'PUBLISHED_PLAN_MODIFIED'
+export const PUBLISHED_PLAN_MODIFIED_EXIT = 13
+
+export const planSha256 = (content) => createHash('sha256').update(String(content), 'utf8').digest('hex')
+
+/** Pure: the task with the published plan's path and hash recorded. */
+export function withPublishedPlan(task, finalPath, content, now = new Date()) {
+  return { ...task, published_plan: { path: finalPath, sha256: planSha256(content), published_at: now.toISOString() } }
+}
+
+/** Pure: null when `content` matches the recorded hash (or none is recorded), else the refusal error. */
+export function publishedPlanMismatch(task, finalPath, content) {
+  const recorded = task?.published_plan?.sha256
+  if (!recorded || planSha256(content) === recorded) return null
+  const error = new Error([
+    `${PUBLISHED_PLAN_MODIFIED}: ${finalPath} was modified outside the re-entry command (hash ${planSha256(content).slice(0, 12)} != recorded ${recorded.slice(0, 12)}).`,
+    'Post-publish changes must re-enter through `run.sh --refine <ISSUE_KEY>` so the layer-tree and phase 7 gates re-run.',
+    'Restore the published plan (an archived qa_plan_final_*.md copy) and supply the change as evidence, then re-run --refine.',
+  ].join('\n'))
+  error.code = PUBLISHED_PLAN_MODIFIED_EXIT
+  error.planPath = finalPath
+  return error
+}
+
+/** I/O: throw when the run's qa_plan_final.md differs from the recorded published hash. */
+export async function assertPublishedPlanUnmodified(runDir, content) {
+  let task = null
+  try { task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8')) } catch { return }
+  const error = publishedPlanMismatch(task, join(runDir, 'qa_plan_final.md'), content)
+  if (error) throw error
+}
+
+/** Pure: top layers of the published plan that `content` no longer has. */
+export function droppedLayers(published, content) {
+  const kept = new Set(parsePlanTree(content).map((node) => node.layer))
+  return parsePlanTree(published).map((node) => node.layer).filter((layer) => !kept.has(layer))
+}
+
+// Column-0 bullets anywhere in the document. --refine appends a brand-new
+// category at the end of the plan, which can land below a `##` section the
+// tree parser stops at; this catches such an added top layer too.
+const topBullets = (content) => String(content ?? '').split('\n')
+  .map((line) => /^[-*]\s+(.*\S)\s*$/.exec(line)?.[1]).filter(Boolean)
+
+/** Pure: column-0 entries `content` adds that the published plan does not have. */
+export function addedTopLayers(published, content) {
+  const before = new Set(topBullets(published))
+  return [...new Set(topBullets(content))].filter((title) => !before.has(title))
+}
+
+/**
+ * I/O: the gates a re-entry must pass before rewriting the plan — the shared
+ * layer-tree check phase 7 runs (canonical layers; the approved outline when
+ * the run has one), plus no top layer of the published plan (e.g. Platform)
+ * may disappear. Runs published before #966 carry no recorded hash and keep
+ * the legacy refine contract until their next phase 7.
+ */
+export async function assertReentryTree({ runDir, task, content }) {
+  if (!task?.published_plan?.sha256) return
+  assertPlanTree(content, { optionalLayers: buildCanonicalCompletenessContext(task).skipLayers })
+  const published = await readFile(join(runDir, 'qa_plan_final.md'), 'utf8').catch(() => '')
+  const dropped = droppedLayers(published, content)
+  const added = addedTopLayers(published, content)
+  if (dropped.length || added.length) {
+    throw new Error([
+      'PLAN_TREE_INVALID',
+      ...(dropped.length ? [`The re-entry drops published top layer(s): ${dropped.join(', ')}.`] : []),
+      ...(added.length ? [`The re-entry adds top layer(s): ${added.join(', ')}.`] : []),
+      'The re-entry refuses to republish.',
+    ].join('\n'))
+  }
+  await assertOutlineLock({ runDir, task, content, phaseId: 'refine', detail: 'The re-entry refuses to republish.' })
+}

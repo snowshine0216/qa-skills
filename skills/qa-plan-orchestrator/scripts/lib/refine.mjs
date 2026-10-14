@@ -18,6 +18,7 @@ import { classifyRefineCliError } from './refine/classifyRefineCliError.mjs'
 import { prepareExecutionContract } from './execution/executionContractEmission.mjs'
 import { runWikiInjectionHook } from './final/wikiInjectionHook.mjs'
 import { isPendingWikiResume } from './final/wikiGenerationState.mjs'
+import { assertPublishedPlanUnmodified } from './final/publishedPlanRecord.mjs'
 
 // ---------------------------------------------------------------------------
 // Task 5.5: `run.sh --refine` verb — runRefine edge fn + its pure helpers.
@@ -45,6 +46,8 @@ function haltRound({ haltText, exitCode }) {
 async function loadRefineBaseline(runDir) {
   const finalPath = join(runDir, 'qa_plan_final.md')
   const baseline = await readFile(finalPath, 'utf8')
+  // #966: a plan changed outside this command is refused, naming the file.
+  await assertPublishedPlanUnmodified(runDir, baseline)
   const lint = parseLintBaseline(baseline)
   if (!lint.ok) {
     console.error(formatHaltRefineParse(lint.regions, finalPath))
