@@ -25,6 +25,13 @@ You are a QA test executor. Execute the test scenario using the `playwright-cli`
    attach is retired; see `skills/strategy-test/interaction-skills/named-session.md`.
 4. Read the `orchestrator_preamble` embedded in the task prompt — follow every instruction it contains.
 
+## Work-kind discriminator
+
+Read `QA_BROWSER_WORK_KIND` from the dispatch metadata. When it is `auxiliary`, follow the
+frozen auxiliary body and its dedicated outcome/container contract; do not emit a planned
+scenario verdict or planned check result. When it is absent or `scenario`, the scenario follows
+the planned scenario result, screenshot, and coverage rules below.
+
 Your task prompt's **## Screenshot Location** gives the literal `sessionOwner` and `unitId`.
 Capture with `playwright-cli screenshot --filename="<sessionOwner>/.playwright-cli/<unitId>/NNN-slug.png"` using a three-digit sequence and lowercase kebab-case slug. Cite the same basename as `scenarios/<unitId>/screenshots/NNN-slug.png`. The orchestrator's dispatch glue owns stale cleanup: the manual Stage 6 mark on the classic path or batch dispatch glue on the batch path. Commit owns exact-basename copy into canonical storage. Write only staging files and canonical citations.
 Treat `$QA_BROWSER_SCREENSHOT_DIR` and `$QA_BROWSER_UNIT_ID` as manifest metadata, not screenshot-routing sources; the literal prompt route is authoritative.

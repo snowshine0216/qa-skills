@@ -64,25 +64,34 @@ describe('table lookups do not see Object.prototype', () => {
 })
 
 describe('DIRECT_VERB_STAGES', () => {
-  it('is exactly the twenty-two verbs both tables serve', () => {
+  it('is exactly the thirty-one verbs both tables serve', () => {
     expect(DIRECT_VERB_STAGES).toEqual([
+      'ack-control',
+      'adopt-execution-policy',
       'advance-dispatch-pool',
       'campaign-report',
+      'commit-auxiliary',
       'commit-batch',
       'continue',
+      'disable-execution-policy',
       'dispatch-batch',
       'ensure-lanes-authed',
       'invalidate',
+      'mark-auxiliary-dispatched',
       'mark-object-dispatched',
       'mark-scenario-dispatched',
       'prep-batch',
+      'prepare-auxiliary',
       'reconcile',
+      'record-blocker-resolution',
+      'record-checkpoint',
       'record-manual-gate',
       'record-runtime-binding',
       'record-runtime-termination',
       'reingest-unit',
       'request-runtime-termination',
       'reset-dependency-classification',
+      'resume-affected',
       'update-meta',
       'waive-gate',
       'write-meta',

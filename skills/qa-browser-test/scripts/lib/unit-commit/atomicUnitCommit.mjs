@@ -54,10 +54,16 @@ function resolveAtomicRetryIdentity(attempt, generation) {
 
 export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt, generation, parallel = false, outputPath, sessionOwnerDir = SESSION_OWNER_DIR, _appendUnitEndEvent = appendUnitEndEvent, _recordKnownAbsence = recordKnownAbsence }) {
   const retry = resolveAtomicRetryIdentity(attempt, generation)
-  return withCommitLock(runDir, () => commitUnitLocked({
+  if (kind === 'auxiliary') {
+    const { commitAuxiliaryResult } = await import('../execution-control/auxiliaryCommit.mjs')
+    return commitAuxiliaryResult({
+      runDir, auxId: unitId, generation: retry, resultFile: outputPath, sessionOwnerDir,
+    })
+  }
+  return withCommitLock(runDir, (commitClaim) => commitUnitLocked({
     runDir, kind, unitId, agentName, agentRuntime, fallbackUsed,
     attempt: retry, generation: retry, parallel, outputPath, sessionOwnerDir,
-    appendTerminalEvent: _appendUnitEndEvent, recordAbsence: _recordKnownAbsence,
+    appendTerminalEvent: _appendUnitEndEvent, recordAbsence: _recordKnownAbsence, commitClaim,
   }))
 }
 
@@ -143,7 +149,7 @@ async function publishTerminalState({
 // are ordered: validate/promote, mirror object status, publish proven absence, append the end,
 // reconcile, then write
 // meta and usage. No terminal event may describe state that its canonical store lacks.
-async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false, outputPath, sessionOwnerDir, appendTerminalEvent, recordAbsence }) {
+async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false, outputPath, sessionOwnerDir, appendTerminalEvent, recordAbsence, commitClaim }) {
   await assertRunV2Manifest(runDir, { unitId })
   await assertAttemptOwnsLatestStart({ runDir, kind, unitId, attempt })
   const containerDir = unitContainerDir(runDir, kind, unitId)
@@ -160,7 +166,8 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
 
   const run = await readJson(join(runDir, 'run.json'), null)
   const findings = await commitFindings({
-    containerDir, stRunDir: run?.strategy_test_run_dir, unitId, generation, result: projectedResult,
+    containerDir, stRunDir: run?.strategy_test_run_dir, unitId, generation,
+    result: projectedResult, commitClaim,
   })
   const finalResult = findings.result ?? projectedResult
   if (kind === 'object' && findings.findingsSynced.length > 0) {

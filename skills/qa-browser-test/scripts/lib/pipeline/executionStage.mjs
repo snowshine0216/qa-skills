@@ -1,20 +1,6 @@
 // skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs
-// Slice 7b (Task 12b) of the runStage.mjs decomposition (see
-// docs/2026-07-27-qa-browser-test-runstage-decomposition/) relocated runExecution
-// here verbatim from runStage.mjs, at 565 AST lines the largest single function in
-// the project. The 2026-07-28 follow-up decomposed the function itself; what
-// remains here is the stage's control flow, with each phase owned by a collaborator:
-//
-//   executionStatePreparation.mjs   v2 fail-closed guard, progress reconcile, scenario rebuild
-//   consumeScenarioResults.mjs      folding completed unit results into task.json
-//   executionStageLifecycle.mjs     resume event, findings-prompt detour, no-selection completion
-//   executionBatchSelection.mjs     which units run this round, and how wide the fan-out is
-//   legacyProgressInit.mjs          creating the v1 progress document when Stage 6 finds none
-//   executionDispatchManifest.mjs   invariants, lane decision, the spawn_manifest_* artifact
-//
-// Its only caller is the STAGE_HANDLERS dispatch table (pipeline/stageDispatch.mjs).
-// Slice 7a already moved the v3 execution-dispatch cluster into
-// coverage-contract/v3ExecutionDispatch.mjs (and v2SchedulerSideEffects.mjs).
+// Stage 6 orchestration; focused collaborators own state preparation, result
+// consumption, batch selection, lifecycle, progress initialization, and manifests.
 import { join } from 'node:path'
 import { beginStageWithEvent } from '../run-context/workflowState.mjs'
 import { stageAttemptFor } from '../run-context/continuationState.mjs'
@@ -33,9 +19,15 @@ import {
   appendExecutionResumeEvent, maybeSpawnFindingsPrompt,
   completeExecutionWithNoSelection, dispatchSelectedBatch,
 } from './executionStageLifecycle.mjs'
-import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
-import { dispatchAggregateForClaim, underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
+import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
 import { persistTerminationWait } from '../coverage-contract/schedulerWaitPersist.mjs'
+import {
+  freezePrerequisitesBeforeExecution, readCommittedExecutionPolicy,
+} from '../execution-control/policyRepository.mjs'
+import { resolveV2PrerequisiteUnits } from '../execution-control/prerequisites.mjs'
+import { advanceExecutionControl } from '../dispatch-control/executionControlAdvance.mjs'
+import { spawnSignal } from './spawnSignal.mjs'
+import { generateCoverageExecutionManifest } from '../coverage-contract/manifestGeneration.mjs'
 
 /**
  * I/O: detect a frozen coverage-contract v3 manifest.
@@ -112,13 +104,42 @@ async function haltIfTerminationRequired(runDir, lifecycle, now) {
   return true
 }
 
+const policyBindingUnits = (task, manifest) => manifest?.coverage_contract_version === 2
+  ? resolveV2PrerequisiteUnits(manifest.execution_units ?? [], task.scenarios ?? [])
+  : task.scenarios ?? []
+
+async function validateExecutionPolicy(task, opts) {
+  const { runDir, dispatchAdvanceClaim } = opts
+  const preparation = await readJson(join(runDir, 'context', 'execution_policy_preparation.json'), null)
+  if (!preparation) {
+    if (!await readCommittedExecutionPolicy(runDir)) return null
+    const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+    return freezePrerequisitesBeforeExecution({ runDir, runId: task.run_id,
+      units: task.scenarios ?? [], manifest: manifest ?? {}, dispatchAdvanceClaim })
+  }
+  const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
+  if (manifest?.coverage_contract_version === 2 && manifest.content_hash) {
+    await generateCoverageExecutionManifest(runDir)
+  }
+  await freezePrerequisitesBeforeExecution({ runDir, runId: task.run_id,
+    units: policyBindingUnits(task, manifest), manifest: manifest ?? {}, dispatchAdvanceClaim })
+  return readCommittedExecutionPolicy(runDir)
+}
+
+async function prepareExecutionControl(task, opts) {
+  const { runDir, dispatchAdvanceClaim } = opts
+  if (!await validateExecutionPolicy(task, opts)) return null
+  const control = await advanceExecutionControl({ ...opts, dispatchAdvanceClaim })
+  if (control.work_ready.length > 0) throw spawnSignal(control.work_ready[0].manifest_path)
+  return control
+}
+
 async function runExecutionClaimed(state, opts) {
   const { task, run } = state
   const { runDir } = opts
   if (!(await shouldReopenCompletedExecution({ task, runDir }))) return state
-  const advance = opts.advanceDispatchFences ?? advanceAllDispatchLifecycles
-  const lifecycle = await dispatchAggregateForClaim(runDir, opts.dispatchAdvanceClaim,
-    opts.aggregateDispatchOutcome, () => advance({ runDir, sessionOwnerDir: opts.sessionOwnerDir }))
+  const lifecycle = opts.aggregateDispatchOutcome
+  if (!lifecycle) throw new Error('DISPATCH_LIFECYCLE_AGGREGATE_REQUIRED')
   if (await haltIfTerminationRequired(runDir, lifecycle, opts.now)) return state
   const frozenV3Manifest = await readFrozenV3Manifest(runDir)
   if (frozenV3Manifest) {
@@ -136,7 +157,6 @@ async function runExecutionClaimed(state, opts) {
 
   await appendExecutionResumeEvent({ runDir, task: consumedTask })
   await maybeSpawnFindingsPrompt({ runDir, state, task: consumedTask, run, env: process.env })
-
   const { scope, scopedTask, task: stagedTask, run: stagedRun } = await beginScopedLegacyExecution({
     consumedTask, run, runDir, opts, scenarios, coverageManifest,
   })
@@ -164,6 +184,11 @@ async function runExecutionClaimed(state, opts) {
 }
 
 export function runExecution(state, opts) {
-  return underDispatchAdvanceLock(opts.runDir, opts.dispatchAdvanceClaim, (claim) =>
-    runExecutionClaimed(state, { ...opts, dispatchAdvanceClaim: claim }))
+  return runAfterLifecycleEffects({ ...opts, observedAt: opts.now,
+    beforeCapture: (claim) => prepareExecutionControl(state.task,
+      { ...opts, dispatchAdvanceClaim: claim }) }, async (claim, aggregate) => {
+    await validateExecutionPolicy(state.task, { ...opts, dispatchAdvanceClaim: claim })
+    return runExecutionClaimed(state, { ...opts, dispatchAdvanceClaim: claim,
+      aggregateDispatchOutcome: aggregate })
+  })
 }

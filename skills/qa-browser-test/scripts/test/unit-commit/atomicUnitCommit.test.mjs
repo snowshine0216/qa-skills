@@ -1924,7 +1924,7 @@ describe('commitUnit — findingsSync failure logging', () => {
     rmSync(runDir, { recursive: true, force: true })
   })
 
-  it('does not throw and logs a warning when findingsSync throws (spawn/timeout/bad-json)', async () => {
+  it('does not run findings sync inline when the queued CLI would throw', async () => {
     const stRunDir = mkdtempSync(join(tmpdir(), 'st-throw-'))
     writeFileSync(join(stRunDir, 'findings.jsonl'), JSON.stringify({ captured_at: '1' }) + '\n')
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({
@@ -1943,7 +1943,10 @@ describe('commitUnit — findingsSync failure logging', () => {
     process.env.QA_STRATEGY_TEST_REPO_ROOT = fakeRepoRoot
     try {
       await expect(commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })).resolves.not.toThrow()
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('findings sync threw'), expect.any(String))
+      const queue = JSON.parse(readFileSync(join(runDir, 'control', 'findings_sync_queue.json'), 'utf8'))
+      expect(queue.intents).toHaveLength(1)
+      expect(queue.intents[0].status).toBe('pending')
+      expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('findings sync'), expect.anything())
     } finally {
       delete process.env.QA_STRATEGY_TEST_REPO_ROOT
       rmSync(stRunDir, { recursive: true, force: true })
@@ -1951,7 +1954,7 @@ describe('commitUnit — findingsSync failure logging', () => {
     }
   })
 
-  it('logs a warning when findingsSync returns ok:false', async () => {
+  it('persists a pending intent instead of invoking an ok:false findings sync inline', async () => {
     // Set up: findings_before=0, findings_after=1 so sync is triggered
     const stRunDir = mkdtempSync(join(tmpdir(), 'st-'))
     // findings_before=0 (no .findings_before file)
@@ -1973,12 +1976,34 @@ describe('commitUnit — findingsSync failure logging', () => {
     process.env.QA_STRATEGY_TEST_REPO_ROOT = fakeRepoRoot
     try {
       await commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 })
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('findings sync'), expect.anything())
+      const queue = JSON.parse(readFileSync(join(runDir, 'control', 'findings_sync_queue.json'), 'utf8'))
+      expect(queue.intents).toHaveLength(1)
+      expect(queue.intents[0].status).toBe('pending')
+      expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('findings sync'), expect.anything())
     } finally {
       delete process.env.QA_STRATEGY_TEST_REPO_ROOT
       rmSync(stRunDir, { recursive: true, force: true })
       rmSync(fakeRepoRoot, { recursive: true, force: true })
     }
+  })
+
+  it('persists a durable needs-attention event when the sync intent queue is unreadable', async () => {
+    const stRunDir = mkdtempSync(join(tmpdir(), 'st-queue-warning-'))
+    writeFileSync(join(stRunDir, 'findings.jsonl'), JSON.stringify({ captured_at: '1' }) + '\n')
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      run_id: 'R', strategy_test_run_dir: stRunDir, started_at: '2026-05-04T00:00:00Z',
+    }))
+    await seedObject(runDir, 'QA-Foo')
+    mkdirSync(join(runDir, 'control'), { recursive: true })
+    writeFileSync(join(runDir, 'control', 'findings_sync_queue.json'), '{broken')
+
+    await expect(commitUnit({ runDir, kind: 'object', unitId: 'QA-Foo', attempt: 1 }))
+      .resolves.not.toThrow()
+    expect(await readEvents(runDir)).toContainEqual(expect.objectContaining({
+      kind: 'findings_sync_needs_attention', stage: 'object_creation',
+      id: 'QA-Foo', attempt: 1,
+    }))
+    rmSync(stRunDir, { recursive: true, force: true })
   })
 })
 

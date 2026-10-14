@@ -168,4 +168,17 @@ describe('withCommitLock (shell, real fs)', () => {
     await withCommitLock(runDir, async () => { ranAfter = true })
     expect(ranAfter).toBe(true)
   })
+
+  it('forwards an active validated claim without reacquiring and expires it on exit', async () => {
+    let savedClaim
+    await withCommitLock(runDir, async (claim) => {
+      expect(claim).toBeTruthy()
+      savedClaim = claim
+      await withCommitLock(runDir, async (nestedClaim) => {
+        expect(nestedClaim).toBe(claim)
+      }, { claim })
+    })
+    await expect(withCommitLock(runDir, async () => {}, { claim: savedClaim }))
+      .rejects.toThrow('COMMIT_CLAIM_EXPIRED')
+  })
 })

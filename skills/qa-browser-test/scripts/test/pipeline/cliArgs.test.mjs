@@ -147,6 +147,19 @@ describe('parseArgs — value coercion', () => {
     expect(opts.qaPlan).toBe('/plan.md')
   })
 
+  it('parses execution-control payload and identity flags without discarding them', () => {
+    const opts = parseArgs(['commit-auxiliary', '/run',
+      '--policy-file', '/policy.json', '--bindings-file', '/bindings.json',
+      '--checkpoint-file', '/checkpoint.json', '--ack-file', '/ack.json',
+      '--auxiliary-file', '/aux.json', '--aux-id', 'aux-id', '--result-file', '/result.json',
+    ])
+    expect(opts).toMatchObject({
+      policyFile: '/policy.json', bindingsFile: '/bindings.json',
+      checkpointFile: '/checkpoint.json', ackFile: '/ack.json',
+      auxiliaryFile: '/aux.json', auxId: 'aux-id', resultFile: '/result.json',
+    })
+  })
+
   it('threads named profile overrides into the stage options shape', () => {
     const opts = parseArgs(['profile_collection', '/run',
       '--profile-role', 'mobile-test=mobile',

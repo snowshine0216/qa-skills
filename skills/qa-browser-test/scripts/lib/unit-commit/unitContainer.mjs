@@ -70,6 +70,11 @@ export function scenarioContainerDir(runDir, scenarioId) {
   return join(runDir, 'scenarios', scenarioId)
 }
 
+export function auxiliaryContainerDir(runDir, auxId) {
+  assertSafeUnitName(auxId, 'auxId')
+  return join(runDir, 'auxiliary', auxId)
+}
+
 export function unitResultPath(unitDir) { return join(unitDir, 'result.json') }
 export function unitMetaPath(unitDir) { return join(unitDir, 'meta.json') }
 export function unitUsagePath(unitDir) { return join(unitDir, 'usage.json') }
@@ -91,7 +96,7 @@ export function unitCheckJournalPath(unitDir) { return join(unitDir, 'check_jour
 // it would be a fourth hand-written copy of the layout — which is how the mixed
 // citation shapes on BCIN-8194's run happened in the first place.
 export function unitRelativePaths(kind, unitId) {
-  const dir = kind === 'object' ? 'objects' : 'scenarios'
+  const dir = kind === 'object' ? 'objects' : kind === 'auxiliary' ? 'auxiliary' : 'scenarios'
   return {
     resultPath: `${dir}/${unitId}/result.json`,
     usagePath: `${dir}/${unitId}/usage.json`,
@@ -107,9 +112,9 @@ export function assertGeneration(gen) {
 }
 
 function unitContainerDir(runDir, kind, unitId) {
-  return kind === 'object'
-    ? objectContainerDir(runDir, unitId)
-    : scenarioContainerDir(runDir, unitId)
+  if (kind === 'object') return objectContainerDir(runDir, unitId)
+  if (kind === 'auxiliary') return auxiliaryContainerDir(runDir, unitId)
+  return scenarioContainerDir(runDir, unitId)
 }
 
 export function attemptDir(runDir, kind, unitId, generation) {

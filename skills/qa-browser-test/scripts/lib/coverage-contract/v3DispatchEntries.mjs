@@ -13,6 +13,11 @@ export function v3DispatchEntries(selected, envInfo, run, opts, events, laneSess
       strategyTestRunDir: run.strategy_test_run_dir, generation, sessionName: promptSession,
       sessionOwnerDir: opts.sessionOwnerDir ?? SESSION_OWNER_DIR,
       provenAbsenceProjection: scenario.proven_absence_projection,
+      ...(opts.executionControl ? { executionControl: {
+        policy: opts.executionControl.policy,
+        attempt: { run_id: run.run_id ?? opts.executionControl.policy.run_id ?? 'unknown',
+          unit_id: scenario.id, kind: 'scenario', generation },
+      } } : {}),
     })
     return {
       scenario, prompt, generation, laneSession, promptSession,

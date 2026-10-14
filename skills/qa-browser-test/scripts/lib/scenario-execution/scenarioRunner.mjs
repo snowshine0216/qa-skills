@@ -297,7 +297,7 @@ ${appendScenarioSpecificBlocks(renderScenarioSection(scenario, envInfo, outputDi
 ${renderKnownGapsBlock(scenario)}
 ${renderProbeSections({ c3Enabled, c2Probes, boundInvariants })}${transientErrorsBlock()}
 
-${executionInstructionsBlock()}
+${executionInstructionsBlock(opts.executionControl)}
 
 ${findingsCaptureBlock(findingsArgs)}
 

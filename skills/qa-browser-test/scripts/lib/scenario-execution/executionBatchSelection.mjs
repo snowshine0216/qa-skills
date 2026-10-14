@@ -14,6 +14,7 @@ import {
   applyProvenAbsenceSelection as applyAbsenceDisposition,
   clearStaleSchedulingBlocks as clearAbsenceSchedulingBlocks,
 } from './provenAbsenceDisposition.mjs'
+import { filterUnitsByScopedAdmission } from '../execution-control/scopedAdmission.mjs'
 
 function markProducerExpectedAbsent(task, skipped) {
   return skipped.reduce(
@@ -70,15 +71,20 @@ export async function selectExecutionBatch({ runDir, task, scenarios, coverageMa
   const selectResult = selectEligibleUnits({
     candidates: remaining, evaluate, limit: Math.max(1, remaining.length),
   })
+  const controlled = await filterUnitsByScopedAdmission(runDir, selectResult.selected)
+  const blocked = new Map(selectResult.blocked)
+  for (const unit of controlled.held) {
+    blocked.set(unit.id, { code: 'PREREQUISITE_HELD', detail: { unit_id: unit.id } })
+  }
   const registry = await readKnownAbsences(runDir)
   const absenceSelection = await applyProvenAbsenceSelection({
-    runDir, task: taskAfterExpectedAbsent, eligible: selectResult.selected, registry,
+    runDir, task: taskAfterExpectedAbsent, eligible: controlled.admitted, registry,
     laneCount: laneCount > 1 ? laneCount : 1, generationFor,
   })
 
   return {
     ...absenceSelection,
-    blocked: selectResult.blocked,
+    blocked,
     testable: scope.testable,
     laneCount,
     generationFor,

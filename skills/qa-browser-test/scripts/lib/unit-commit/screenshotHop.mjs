@@ -68,8 +68,8 @@ function frozenReceipt(countKey, basenames) {
 }
 
 function assertKind(kind) {
-  if (kind !== 'scenario' && kind !== 'object') {
-    throw new Error(`Invalid screenshot hop kind "${kind}": expected "scenario" or "object"`)
+  if (!['scenario', 'object', 'auxiliary'].includes(kind)) {
+    throw new Error(`Invalid screenshot hop kind "${kind}": expected "scenario", "object", or "auxiliary"`)
   }
 }
 
@@ -90,9 +90,9 @@ export function screenshotHopPaths({ sessionOwnerDir, runDir, kind, unitId }) {
   assertSafeAbsoluteDir(sessionOwnerDir, 'sessionOwnerDir')
   assertSafeAbsoluteDir(runDir, 'runDir')
   assertSafeScreenshotUnitId(unitId)
-  const unitDir = kind === 'object'
-    ? objectContainerDir(runDir, unitId)
-    : scenarioContainerDir(runDir, unitId)
+  const unitDir = kind === 'object' ? objectContainerDir(runDir, unitId)
+    : kind === 'auxiliary' ? join(runDir, 'auxiliary', unitId)
+      : scenarioContainerDir(runDir, unitId)
 
   return Object.freeze({
     writeDir: join(sessionOwnerDir, '.playwright-cli', unitId),

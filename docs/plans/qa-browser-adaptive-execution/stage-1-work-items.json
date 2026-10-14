@@ -1,0 +1,1507 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": ".claude/agents/qa-scenario-executor.agent.md",
+      "status": "existing"
+    },
+    {
+      "path": ".codex/agents/qa-scenario-executor.toml",
+      "status": "existing"
+    },
+    {
+      "path": ".github/agents/qa-scenario-executor.agent.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/qa-browser-adaptive-execution/contracts.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/qa-browser-adaptive-execution/plan.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/qa-browser-adaptive-execution/stage-1-contracts.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/qa-browser-adaptive-execution/stage-1-plan.md",
+      "status": "existing"
+    },
+    {
+      "path": "lib/run-trace/dashboard/viewModel.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "output/playwright/qbt-adaptive-execution/s1/desktop.png",
+      "status": "proposed"
+    },
+    {
+      "path": "output/playwright/qbt-adaptive-execution/s1/mobile.png",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/admission-replay.json",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/checkpoint-replay.json",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/live-status.txt",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/SKILL.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/references/adaptive-execution.md",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/batch/bookingLedger.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/failureConsequences.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3AdminCli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/advanceDispatchPoolCli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/aggregateDispatchLifecycle.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchAttemptIdentity.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchRequestIdentity.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchTransitionRecovery.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/outputObservation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/recordedStageLifecycle.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/resumeOutputAdmission.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationAdapter.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationContract.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationIo.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationLedger.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stageDispatchLedger.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryPrompt.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpointCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpoints.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/controlTick.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/controllerRepository.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/findingsSyncQueue.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/prerequisites.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/recovery.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/v3Recovery.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/versionAdapters.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/knownAbsenceStore.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/showStatusInvalidation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/expectedUsageKeys.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageEstimator.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageModelProvenance.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/usagePromptLookup.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionBatchSelection.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionRequests.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/provenAbsence.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitFindingsPhase.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitLock.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/currentGenerationFence.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/findingsSyncRunner.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageMarkDispatched.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageSubCommands.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/screenshotHop.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/unitContainer.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/unitLifecycleOwnership.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryLifecycle.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/controlTick.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/findingsSyncIsolation.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/protocolContract.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/statusReadOnly.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/cliArgs.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/dashboardAssets.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/server.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/static/core/live-refresh.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/run-dashboard/static/core/navigation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/static/core/state.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/static/dashboard.html",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/static/styles/live-execution.css",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/run-dashboard/static/views/live-execution.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/run-dashboard/static/views/navigation-actions.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/static/views/run-detail.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/run-dashboard/tests/liveExecution.test.mjs",
+      "status": "proposed"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S1.1",
+      "stage": "S1",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "commitUnit",
+          "commitCheck",
+          "executionInstructionsBlock",
+          "buildEligibilityInputs"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+            "status": "existing"
+          },
+          "observation": "Atomic commit publishes terminal state; current pool watches result outputs, without a common meaningful checkpoint protocol.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+            "status": "existing"
+          },
+          "observation": "Public value-flag registration is separate from direct-verb registration; each new policy/checkpoint/auxiliary payload flag must be explicitly registered so parseArgs does not discard it.",
+          "provenance": "Source inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22 during Stage 1 planning; no product changes."
+        }
+      ],
+      "expectedBehavior": "Freeze explicit prerequisite bindings; accept current-generation sequenced checkpoints before a final result; readiness probe controls shared fan-out without crediting planned checks. See contracts.md sections 1-2.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+          "status": "proposed"
+        },
+        "name": "accepts one current checkpoint and refuses stale or conflicting sequence evidence",
+        "input": "Temporary run with two units sharing fixture scope F, generation 2, checkpoint seq 1; repeat identical bytes, conflicting bytes, and generation 1; no result.json exists. Also enqueue prerequisite_failure sequence 2 then heartbeat sequence 3 before any parent poll; crash after event append before acknowledgement.",
+        "assertion": "Only the valid checkpoint is committed once and drives readiness hold; stale/conflicting events never affect admission. Both records survive and the failure still holds admission after restart; contiguous receipt is advanced only after append.",
+        "expected": "Existing boundary has no checkpoint admission/receipt and cannot ingest the observation without a terminal result; first RED proves missing behavior via public seam.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+        "greenExpected": "One accepted observation, one idempotent duplicate, typed stale/conflict errors, zero terminal check credit."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpoints.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/prerequisites.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/controllerRepository.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/initStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchAttemptIdentity.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchRequestIdentity.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageMarkDispatched.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/unitLifecycleOwnership.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/unitContainer.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/recordedStageLifecycle.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/aggregateDispatchLifecycle.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationContract.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/outputObservation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/screenshotHop.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpointCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryLifecycle.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageSubCommands.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitLock.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/currentGenerationFence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchTransitionRecovery.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/resumeOutputAdmission.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stageDispatchLedger.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/expectedUsageKeys.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/usagePromptLookup.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageModelProvenance.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageEstimator.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryPrompt.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/cliArgs.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionRequests.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+            "status": "existing"
+          },
+          {
+            "path": ".claude/agents/qa-scenario-executor.agent.md",
+            "status": "existing"
+          },
+          {
+            "path": ".github/agents/qa-scenario-executor.agent.md",
+            "status": "existing"
+          },
+          {
+            "path": ".codex/agents/qa-scenario-executor.toml",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "recordCheckpoint",
+          "validateCheckpoint",
+          "buildPrerequisiteBindings",
+          "appendControllerEvent",
+          "executionInstructionsBlock",
+          "recordCheckpointCli",
+          "commitExecutionPolicy",
+          "adoptExecutionPolicy",
+          "disableExecutionPolicy",
+          "freezePrerequisitesBeforeExecution",
+          "dispatchAuxiliaryWork",
+          "commitAuxiliaryResult",
+          "prepareAuxiliaryCli",
+          "markAuxiliaryDispatchedCli",
+          "commitAuxiliaryCli",
+          "buildAuxiliaryPrompt",
+          "collectAuxiliaryUsage",
+          "withCommitLock with validated claim forwarding"
+        ],
+        "callers": [
+          "checkpoint CLI dispatched by executor prompt",
+          "runExecution and runV3ExecutionClaimed observation drain",
+          "pipeline/directVerbs.mjs routes checkpoint/adoption commands",
+          "executionStage and runV3Execution before first admission",
+          "existing attempt lifecycle kind switches"
+        ],
+        "consumers": [
+          "scopedAdmission reads readiness/blocker observations",
+          "liveProgress reads checkpoint age and evidence",
+          "immutable checkpoint spool and contiguous receipts",
+          "control/auxiliary_manifest.jsonl identity guard",
+          "auxiliary containers/termination/screenshot/usage repositories"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-observation/v1",
+        "fields": [
+          {
+            "name": "identity",
+            "semanticIdentity": "qbt.observation.identity",
+            "definition": "Exact run_id/unit_id/generation/sequence tuple; same identity and bytes deduplicate; conflicting bytes reject.",
+            "consumers": [
+              "controllerRepository dedup",
+              "scopedAdmission provenance"
+            ]
+          },
+          {
+            "name": "scope",
+            "semanticIdentity": "qbt.prerequisite.scope",
+            "definition": "Exact environment/build, surface, capability or fixture, revision and relevant access scope; missing coordinates are never wildcards.",
+            "consumers": [
+              "readiness probe admission",
+              "blocker matching"
+            ]
+          },
+          {
+            "name": "evidence_refs",
+            "semanticIdentity": "qbt.observation.evidence",
+            "definition": "Run-confined redacted evidence; required for blocking/assertion observations, optional for heartbeat.",
+            "consumers": [
+              "checkpoint validator",
+              "liveProgress links"
+            ]
+          },
+          {
+            "name": "observation_kind",
+            "semanticIdentity": "qbt.observation.kind",
+            "definition": "heartbeat, progress, prerequisite_failure, hypothesis or decision observation; never a terminal check result.",
+            "consumers": [
+              "controller reducer",
+              "liveProgress freshness"
+            ]
+          },
+          {
+            "name": "delivery",
+            "semanticIdentity": "qbt.observation.delivery",
+            "definition": "Immutable per-sequence attempt spool, durable contiguous receipt, generation-bound control response and safe-stop acknowledgement; no latest-only delivery.",
+            "consumers": [
+              "checkpoint drain",
+              "child response reader"
+            ]
+          },
+          {
+            "name": "auxiliary_identity",
+            "semanticIdentity": "qbt.auxiliary.identity",
+            "definition": "Frozen auxiliary manifest ID aux-<sha256>, subtype, exact proposal digest, generation and auxiliary artifact resolver; separate planned authority.",
+            "consumers": [
+              "auxiliaryLifecycle",
+              "prerequisite readiness",
+              "exploration adapter"
+            ]
+          },
+          {
+            "name": "policy_commit",
+            "semanticIdentity": "qbt.policy.commit",
+            "definition": "Atomic pointer to hash-verified policy and binding files after preparation; preparing/disabling refuse new admission.",
+            "consumers": [
+              "all dispatch booking",
+              "adoption CLI"
+            ]
+          }
+        ],
+        "identity": "Bind policy/bindings to existing plan/manifest digest; use opaque run-local identities for unknown build/access; durable sequence is generation fenced.",
+        "states": [
+          "unverified",
+          "ready",
+          "suspected",
+          "confirmed",
+          "rechecking",
+          "resolved",
+          "dismissed"
+        ],
+        "unknowns": "Invalid evidence or identity is rejected with visible diagnostic. Missing prerequisite binding admits one representative probe, never broad fan-out.",
+        "compatibility": "Visibility can read old runs; missing policy means legacy. Adoption only without active actors. Keep known_absences compatibility evidence, no manifest mutation. Exact auxiliary outcome schema, CLI payloads and commit-claim semantics are bound in stage-1-contracts.md. S1 accepts readiness/diagnosis/reprobe only; S2 adds exploration."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/checkpoints.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/auxiliaryLifecycle.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/policyAdoption.test.mjs"
+        ],
+        "expectedTests": [
+          "accepts one current checkpoint and refuses stale or conflicting sequence evidence",
+          "roundtrips readiness diagnosis and reprobe auxiliary attempts without planned coverage credit",
+          "rejects partial policy adoption and resumes committed adoption idempotently"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/checkpoint-replay.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Disable new policy creation; retain checkpoint/controller journal and immutable bindings. Controlled runs require compatible readers; never delete observation history.",
+      "dependencies": [
+        {
+          "type": "research-prerequisite",
+          "id": "G1",
+          "capability": "Supply an approved QBT-compatible read-only closure hook and stage packet, or explicitly revise the repository workflow requirement.",
+          "evidenceRequired": "Applicability probe completed: current CDT hook is hardcoded and cannot validate QBT. Implementation stays blocked until repository workflow owner provides an approved compatible executable/packet or explicit policy revision; do not silently build unrelated gate code."
+        }
+      ],
+      "openDecisions": [],
+      "implementationSpec": {
+        "path": "docs/plans/qa-browser-adaptive-execution/stage-1-contracts.md",
+        "status": "existing"
+      }
+    },
+    {
+      "id": "S1.2",
+      "stage": "S1",
+      "requirementIds": [
+        "R1",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionBatchSelection.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibility.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/failureConsequences.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/provenAbsence.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "selectExecutionBatch",
+          "evaluateUnitEligibility",
+          "ingestV3Results",
+          "runnableV3Scenarios",
+          "applyFailurePropagation",
+          "resumeStagePools"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/failureConsequences.mjs",
+            "status": "existing"
+          },
+          "observation": "Existing v3 propagation pauses with priorPause OR newPause, without a scoped successful-reprobe release path.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+            "status": "existing"
+          },
+          "observation": "Pool re-entry is driven by committed/retried/exhausted results; it must also react to a checkpoint with no terminal result.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/advanceDispatchPoolCli.mjs",
+            "status": "existing"
+          },
+          "observation": "advanceDispatchPoolOnDiskClaimed aggregates and resumes lifecycle state; this is the existing public tick entry to extend for checkpoint-only reevaluation.",
+          "provenance": "Source inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22 during Stage 1 planning; no product changes."
+        }
+      ],
+      "expectedBehavior": "Every serial/batch/v3 booking revalidates accepted blockers; failed readiness prevents initial fan-out; independent domains run. One bounded diagnosis per blocker; current-fingerprint successful reprobe releases only its derived holds. Existing failed results and attempt history remain.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+          "status": "proposed"
+        },
+        "name": "holds shared prerequisites across dispatch paths and releases only after a successful scoped reprobe",
+        "input": "Three units, A/B sharing capability C across fixtures and independent D; accepted A blocker before B booking, then crash/resume, then changed-context and exact-context reprobes; parameterize v1/v2/v3 and serial/pool. Include prepared manifest before blocker then mark afterward; race confirmation with booking; two v3 pause causes with only one repaired.",
+        "assertion": "B is not launched, D launches, no duplicate attempts or diagnostics, exact-context pass alone releases B; original A failure remains. Shared dispatchAdvanceLock then commitLock transaction prevents post-confirmation start; resolving one cause cannot clear the other or reapply the old result.",
+        "expected": "Current shared capability checkpoint does not affect B eligibility and v3 corrected pass leaves pause sticky.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+        "greenExpected": "0 new C launches after accepted blocker; 1 D launch; restart spends no duplicate attempt; 1 exact-context release."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/recovery.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionBatchSelection.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/failureConsequences.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stagePoolResume.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/provenAbsence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageMarkDispatched.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionRuntime.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3AdminCli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/knownAbsenceStore.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/recoveryCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/v3Recovery.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/batch/bookingLedger.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/advanceDispatchPoolCli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationIo.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationLedger.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationAdapter.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/controlTick.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/SKILL.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/references/adaptive-execution.md",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/controlTick.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/protocolContract.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitFindingsPhase.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/findingsSyncRunner.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/findingsSyncQueue.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/findingsSyncIsolation.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "evaluateScopedAdmission",
+          "drainObservationsBeforeAdmission",
+          "requestBlockerReprobe",
+          "releaseDerivedHolds",
+          "selectExecutionBatch",
+          "runV3ExecutionClaimed",
+          "markUnitDispatched",
+          "dispatchBatch",
+          "resolveV3PauseCauses",
+          "appendDerivedPendingAfterRecovery",
+          "resumeStagePools",
+          "runControlTick",
+          "advanceDispatchPoolOnDiskClaimed",
+          "commitFindings",
+          "runFindingsSync",
+          "serviceFindingsSyncIntents"
+        ],
+        "callers": [
+          "classic runExecution",
+          "prep-batch and dispatch-batch booking validation",
+          "advance-dispatch-pool",
+          "v3 execution and recovery CLI"
+        ],
+        "consumers": [
+          "spawn manifests",
+          "existing termination adapter and fixture leases",
+          "liveProgress decisions",
+          "version-specific blocked/partial reporting"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-controller/v1",
+        "fields": [
+          {
+            "name": "blocker_id",
+            "semanticIdentity": "qbt.blocker.identity",
+            "definition": "Run-local SHA-256 of canonical scope, prerequisite ID and reset epoch; never error-message similarity.",
+            "consumers": [
+              "recovery exact lookup",
+              "live blocker grouping"
+            ]
+          },
+          {
+            "name": "state",
+            "semanticIdentity": "qbt.blocker.lifecycle",
+            "definition": "suspected/confirmed/rechecking/resolved/dismissed; only successful current-fingerprint probe releases an enforced hold.",
+            "consumers": [
+              "scopedAdmission",
+              "recovery"
+            ]
+          },
+          {
+            "name": "decision",
+            "semanticIdentity": "qbt.controller.decision",
+            "definition": "admit/hold/diagnose/reprobe/await_inflight/needs_attention/complete with target IDs, reason, accepted cursor and persisted budget spend.",
+            "consumers": [
+              "dispatch booking",
+              "liveProgress"
+            ]
+          },
+          {
+            "name": "derived_hold_ids",
+            "semanticIdentity": "qbt.blocker.affected",
+            "definition": "Exact units/checks not attempted because this blocker applies, distinct from observed failures.",
+            "consumers": [
+              "releaseDerivedHolds",
+              "reporting coverage"
+            ]
+          },
+          {
+            "name": "pause_causes",
+            "semanticIdentity": "qbt.v3.pause-causes",
+            "definition": "Provenance-bound v3 pause IDs derived from source events; recompute paused from unresolved causes after successful scoped reprobe. Legacy unattributed causes need explicit mapping.",
+            "consumers": [
+              "v3Recovery",
+              "runV3ExecutionClaimed"
+            ]
+          },
+          {
+            "name": "booking_cursor",
+            "semanticIdentity": "qbt.controller.booking-cursor",
+            "definition": "Accepted observation cursor read and start booked under dispatchAdvanceLock then commitLock; emitted manifest alone is not launch authority.",
+            "consumers": [
+              "markUnitDispatched",
+              "dispatchBatch"
+            ]
+          }
+        ],
+        "identity": "Consume S1.1 scope and observation identity exactly. Serialize blocker admission and booking via existing commit/ownership lock conventions.",
+        "states": [
+          "running",
+          "paused_blocker",
+          "paused_budget",
+          "needs_attention",
+          "completed",
+          "completed_partial"
+        ],
+        "unknowns": "Uncertain cause pauses only exact local domain and gets at most one five-minute/two-attempt diagnostic. Existing unresolved termination fence dominates all new admission.",
+        "compatibility": "Map into each version's current scheduling APIs; do not add test-result enum values. Legacy known absences become exact scoped evidence only after identity validation; v3 failure_kind remains propagation directive. Existing advance-dispatch-pool is the 30-second active-parent tick. Minimal SKILL Stage-6 instructions move from S3 to S1; broad rollout remains S3."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/scopedAdmission.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/controlTick.test.mjs skills/qa-browser-test/scripts/test/execution-control/recovery.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/protocolContract.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/findingsSyncIsolation.test.mjs"
+        ],
+        "expectedTests": [
+          "holds shared prerequisites across dispatch paths and releases only after a successful scoped reprobe",
+          "drains checkpoint-only ticks and requests termination after two unacknowledged decisions",
+          "releases only repaired v3 causes and preserves attempted failures",
+          "documents the same active-policy control protocol in classic and v3 dispatch",
+          "accepts blockers while findings synchronization is pending and fences restarted completion",
+          "keeps auxiliary and planned output and screenshot instructions consistent across three executor roles"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/admission-replay.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Stop new controlled admissions, settle active actors/leases, retain blocked history and original failures; do not resume controlled run through legacy scheduler.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.1"
+        }
+      ],
+      "openDecisions": [],
+      "implementationSpec": {
+        "path": "docs/plans/qa-browser-adaptive-execution/stage-1-contracts.md",
+        "status": "existing"
+      }
+    },
+    {
+      "id": "S1.3",
+      "stage": "S1",
+      "requirementIds": [
+        "R2",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/server.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/navigation-actions.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/run-detail.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "lib/run-trace/dashboard/viewModel.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildStatusJson",
+          "buildCoverageSummary",
+          "routeRun",
+          "openRun",
+          "renderL2",
+          "buildRunDetail"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          "observation": "buildCoverageSummary invokes v2 aggregation even for a v3-shaped manifest; pure repro with one pending v3 unit returns pass and browser_units 0.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "tools/run-dashboard/static/views/navigation-actions.mjs",
+            "status": "existing"
+          },
+          "observation": "openRun fetches detail on navigation; no periodic active-run refresh found in browser modules.",
+          "provenance": "Inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22; see evidence.md for independent probes and baseline tests."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          "observation": "main calls reconcileUnlessInvalidated before reading task and rewriteUsageUnlessInvalidated in text mode; current status reads can mutate run sources, contrary to the new read-only projection contract.",
+          "provenance": "Source inspected at a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb on 2026-09-22 during Stage 1 planning; no product changes."
+        }
+      ],
+      "expectedBehavior": "CLI and dashboard derive live status from the same version-aware projection before any result or final report. Show current step, freshness, held/unattempted work, exact blocker and next action; refresh visible active view every 15 seconds while preserving user state.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+          "status": "proposed"
+        },
+        "name": "renders pending v3 journal truth and a stale resultless actor without false pass",
+        "input": "v3 one pending plus one running unit, stale task says pass, current unit journal says running, valid checkpoint aged six minutes, no final report; equivalent v1/v2 fixtures.",
+        "assertion": "Adapter returns pending/running truth, last-step evidence, stale actor and separate held counts; missing data is unknown.",
+        "expected": "Current v2 summary path reports pass/browser_units 0 and omits checkpoint/stale state.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+        "greenExpected": "Pending=1, running=1, no overall pass; stale=true with exact source times; no invented cost or terminal verdict."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/versionAdapters.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/server.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "lib/run-trace/dashboard/viewModel.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/run-detail.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/live-execution.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/static/core/live-refresh.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/dashboardAssets.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/tests/liveExecution.browser.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatusInvalidation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/execution-control/statusReadOnly.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/tests/liveExecution.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/static/views/navigation-actions.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/core/navigation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/core/state.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/run-dashboard/static/styles/live-execution.css",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/run-dashboard/static/dashboard.html",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildLiveProgress",
+          "readVersionedExecutionState",
+          "buildStatusJson",
+          "routeRun",
+          "buildRunDetail",
+          "renderLiveExecution",
+          "startLiveRefresh",
+          "collectLiveProgressInputs",
+          "readLiveProgress",
+          "refreshLiveExecution",
+          "disposeLiveRefresh"
+        ],
+        "callers": [
+          "status CLI",
+          "controller event commits",
+          "dashboard routeRun and renderL2"
+        ],
+        "consumers": [
+          "reports/live_progress.json",
+          "dashboard active-run card",
+          "parent task progress messages"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-live-progress/v1",
+        "fields": [
+          {
+            "name": "source_versions",
+            "semanticIdentity": "qbt.live.source-versions",
+            "definition": "Base manifest/policy digests plus per-journal cursors and source timestamp map, so freshness is not browser fetch time.",
+            "consumers": [
+              "CLI source notice",
+              "dashboard freshness"
+            ]
+          },
+          {
+            "name": "coverage",
+            "semanticIdentity": "qbt.live.coverage",
+            "definition": "Separate source-scenario, unit, check and exploration counters from authoritative version adapters, including unattempted held work.",
+            "consumers": [
+              "status counts",
+              "dashboard card"
+            ]
+          },
+          {
+            "name": "liveness",
+            "semanticIdentity": "qbt.live.liveness",
+            "definition": "Parent/child last heartbeat and meaningful progress timestamps; five-minute staleness shown independently from existing terminal stall clock.",
+            "consumers": [
+              "dashboard stale warning",
+              "parent status"
+            ]
+          },
+          {
+            "name": "next_action",
+            "semanticIdentity": "qbt.live.next-action",
+            "definition": "Controller decision and evidence-backed reason from S1.2; no guessed ETA.",
+            "consumers": [
+              "operator action display"
+            ]
+          }
+        ],
+        "identity": "Run identity plus policy/base-manifest digest and explicit journal cursor map. Rebuild snapshots atomically; read-only API may project fresh sources in memory.",
+        "states": [
+          "fresh",
+          "stale",
+          "unavailable",
+          "partial"
+        ],
+        "unknowns": "Unreadable or absent evidence displays unavailable/partial; missing metrics are null with provenance, never zero or pass. Reject stale HTTP responses after navigation.",
+        "compatibility": "Read-only additive projection across historical versions. Existing dashboard revision guards/annotations remain; no new dashboard write endpoint. Status read removes automatic reconciliation and usage rewrites; explicit maintenance verbs remain. Public CLI and detail API share live_progress; refresh patches only current execution DOM."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+          "node_modules/.bin/playwright test tools/run-dashboard/tests/liveExecution.browser.test.mjs --project=compatibility --workers=1 --reporter=list --output=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/qbt-adaptive-execution/s1/test-results",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/statusReadOnly.test.mjs",
+          "node_modules/.bin/vitest run tools/run-dashboard/tests/liveExecution.test.mjs"
+        ],
+        "expectedTests": [
+          "renders pending v3 journal truth and a stale resultless actor without false pass",
+          "refreshes active execution without losing annotation drafts at desktop and mobile widths",
+          "reads live status without changing run files",
+          "projects current journal truth over stale reports without writes"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260922-stage-1/reports/s1/live-status.txt",
+            "status": "proposed"
+          },
+          {
+            "path": "output/playwright/qbt-adaptive-execution/s1/desktop.png",
+            "status": "proposed"
+          },
+          {
+            "path": "output/playwright/qbt-adaptive-execution/s1/mobile.png",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Remove live view opt-in and preserve legacy view; live data remains additive/readable. No execution state changes from rolling back UI.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S1.2"
+        }
+      ],
+      "openDecisions": [],
+      "implementationSpec": {
+        "path": "docs/plans/qa-browser-adaptive-execution/stage-1-contracts.md",
+        "status": "existing"
+      }
+    }
+  ]
+}

@@ -1,19 +1,6 @@
 // skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs
-// Every CLI verb served straight from parsed opts, returning BEFORE the
-// loadState -> STAGE_HANDLERS -> saveState flow. Extracted from
-// pipeline/stageDispatch.mjs's main during its decomposition (see
-// docs/2026-07-27-qa-browser-test-runstage-decomposition/), where the chain of
-// fourteen `if (opts.stage === ...)` arms and the rationale for each was more
-// than a quarter of the function.
-//
-// Two families, dispatched in this order:
-//   SUB_COMMAND_VERBS — the unit-commit meta verbs, all served by one module.
-//   LAZY_VERBS        — one dynamic import each, loaded only when selected.
-//
-// Both tables live at module scope rather than inside the dispatcher so each
-// verb's rationale sits next to the verb. The import specifiers are inline
-// literals on purpose: hoisting one to a shared const drops the edge from the
-// ratchet's import graph and trips unresolvableDynamic.
+// Direct CLI verbs return before the loadState -> stage-handler -> saveState flow.
+// Inline import literals preserve the ratchet's static import graph.
 
 /**
  * Pure. Verb -> the unit-commit/runStageSubCommands.mjs export that serves it.
@@ -31,6 +18,42 @@ export const SUB_COMMAND_VERBS = Object.freeze({
 })
 
 const LAZY_VERBS = Object.freeze({
+  'record-blocker-resolution': async (opts) => {
+    const { recordBlockerResolutionCli } = await import('../execution-control/recoveryCli.mjs')
+    await recordBlockerResolutionCli(opts)
+  },
+  'resume-affected': async (opts) => {
+    const { resumeAffectedCli } = await import('../execution-control/recoveryCli.mjs')
+    await resumeAffectedCli(opts)
+  },
+  'prepare-auxiliary': async (opts) => {
+    const { prepareAuxiliaryCli } = await import('../execution-control/auxiliaryCli.mjs')
+    await prepareAuxiliaryCli(opts)
+  },
+  'mark-auxiliary-dispatched': async (opts) => {
+    const { markAuxiliaryDispatchedCli } = await import('../execution-control/auxiliaryCli.mjs')
+    await markAuxiliaryDispatchedCli(opts)
+  },
+  'commit-auxiliary': async (opts) => {
+    const { commitAuxiliaryCli } = await import('../execution-control/auxiliaryCli.mjs')
+    await commitAuxiliaryCli(opts)
+  },
+  'record-checkpoint': async (opts) => {
+    const { recordCheckpointCli } = await import('../execution-control/checkpointCli.mjs')
+    await recordCheckpointCli(opts)
+  },
+  'ack-control': async (opts) => {
+    const { ackControlCli } = await import('../execution-control/checkpointCli.mjs')
+    await ackControlCli(opts)
+  },
+  'adopt-execution-policy': async (opts) => {
+    const { adoptExecutionPolicy } = await import('../execution-control/policyCli.mjs')
+    await adoptExecutionPolicy(opts)
+  },
+  'disable-execution-policy': async (opts) => {
+    const { disableExecutionPolicy } = await import('../execution-control/policyCli.mjs')
+    await disableExecutionPolicy(opts)
+  },
   'record-runtime-binding': runtimeAdapterVerb,
   'request-runtime-termination': runtimeAdapterVerb,
   'record-runtime-termination': runtimeAdapterVerb,
@@ -132,14 +155,7 @@ async function runtimeAdapterVerb(opts) {
   await runRuntimeTerminationAdapterCli(opts)
 }
 
-/**
- * Pure. Every stage string dispatchDirectVerb handles — equivalently, every stage
- * that provably never reaches STAGE_HANDLERS, loadState, the on-entry reconcile,
- * or the resume guards. shouldReconcileOnEntry and isUnresumableRun each carry an
- * arm for a verb in this set; those arms are unreachable through main precisely
- * because this dispatch runs first and returns, and directVerbs.test.mjs pins
- * that rather than leaving it to inspection.
- */
+// Every direct verb returns before state loading, reconciliation, and resume guards.
 export const DIRECT_VERB_STAGES = Object.freeze(
   [...Object.keys(SUB_COMMAND_VERBS), ...Object.keys(LAZY_VERBS)].sort()
 )

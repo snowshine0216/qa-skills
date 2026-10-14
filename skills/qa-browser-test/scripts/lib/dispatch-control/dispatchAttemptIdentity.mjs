@@ -1,6 +1,6 @@
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 
-const DISPATCH_KINDS = new Set(['scenario', 'object', 'standalone_file'])
+const DISPATCH_KINDS = new Set(['scenario', 'object', 'standalone_file', 'auxiliary'])
 const SHA256_RE = /^[0-9a-f]{64}$/
 const SAFE_UNIT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/
 
