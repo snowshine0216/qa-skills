@@ -75,7 +75,7 @@ resolver now has a following clarification gate.
 
 ### Dynamic-template-v5 (`simplified`)
 
-`0 → 0.5 → 1 → 2 → 2.5 → clarification → v5-analyze →` Dynamic-template-v5 draft / review / refactor
+`0 → 0.5 → 1 → 2 → 2.5 → clarification → v5-analyze → v5-outline →` Dynamic-template-v5 draft / review / refactor
 `→ 4.5 → 5b → 7`. Phases 3, 4a, 4c, 4b, 5a, and 6 do not run.
 
 | Phase | Name | Description |
@@ -87,6 +87,7 @@ resolver now has a following clarification gate.
 | 2.5 | Coverage Spine Resolver | Resolve the feature decision and coverage spine (ADR 0025); runs the capability-evidence lane |
 | clarification | Requirements clarification | Post-spine semantic gate: derive/ingest clarification, overlay applicability, halt unresolved blockers (exit 9) |
 | v5-analyze | Dynamic-template-v5 analyze | Evidence analysis after the coverage spine. Mechanical prepare runs inside this phase |
+| v5-outline | Plan outline + outline gate | ADR 0037: code builds the layer skeleton (every canonical layer, plus Platform / Upgrade / UI Responsive / Pendo when the plan has UI); the outline agent proposes subcategories, one-line intents, shared setups and the placement of every evidence item (spine rows, clarification claims, RISK IDs, operator checks) into `plan_outline.md`. The outline gate runs the shared layer-tree check plus: every evidence item under exactly one subcategory, operator cross-functional checks under X-Func, no low-confidence subcategory. Clean → continues without asking and records `task.plan_outline.sha256`; a problem → `HALT_OUTLINE_GATE` (exit 11) naming the outline path and each problem. Edit the file and `--resume`: it is re-checked, not regenerated |
 | v5-draft | Dynamic-template-v5 draft | Draft that replaces Current QPO 4a / 4c / 4b |
 | v5-review | Dynamic-template-v5 review | **Conditional** review. Dispatched only when the v5 draft has blocking gaps. Reserved so a no-review run shows `not_run` |
 | v5-refactor | Dynamic-template-v5 refactor | **Conditional** refactor. Dispatched only when review requires a rewrite. Replaces Current QPO 5a / 6 |

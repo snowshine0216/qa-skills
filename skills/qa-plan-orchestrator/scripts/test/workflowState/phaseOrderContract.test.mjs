@@ -26,7 +26,7 @@ const COMPREHENSIVE_LABELS = [
   '0', '0.5', '1', '2', '2.5', 'clarification', '3', '4a', '4c', '4b', '4.5', '5a', '5b', '6', '7',
 ]
 const SIMPLIFIED_LABELS = [
-  '0', '0.5', '1', '2', '2.5', 'clarification', 'v5-analyze', 'v5-draft', 'v5-review', 'v5-refactor', '4.5', '5b', '7',
+  '0', '0.5', '1', '2', '2.5', 'clarification', 'v5-analyze', 'v5-outline', 'v5-draft', 'v5-review', 'v5-refactor', '4.5', '5b', '7',
 ]
 const OMITTED_ON_SIMPLIFIED = ['3', '4a', '4c', '4b', '5a', '6']
 

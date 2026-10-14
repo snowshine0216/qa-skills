@@ -33,6 +33,7 @@ export const PHASE_TO_GATE = Object.freeze({
   phase6: 'phase_6_quality_refactor',
   phase7: 'phase_7_finalization',
   phase_v5_analyze: 'phase_v5_analyze',
+  phase_v5_outline: 'phase_v5_outline',
   phase_v5_draft: 'phase_v5_draft',
   phase_v5_review: 'phase_v5_review',
   phase_v5_refactor: 'phase_v5_refactor',

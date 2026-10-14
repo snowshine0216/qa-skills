@@ -32,6 +32,7 @@ const OMITTED_GATES = [
 
 const V5_GATES = [
   'phase_v5_analyze',
+  'phase_v5_outline',
   'phase_v5_draft',
   'phase_v5_review',
   'phase_v5_refactor',
@@ -86,8 +87,8 @@ describe('isPhasePast across generator orders', () => {
   })
 
   it('resume after 4.5 treats v5 generate as already past so --resume does not re-open it', () => {
-    expect(PHASE_ORDER_UNION).toHaveLength(19)
-    expect(PHASE_ORDER_UNION.slice(4, 10)).toEqual([
+    expect(PHASE_ORDER_UNION).toHaveLength(20)
+    expect(PHASE_ORDER_UNION.slice(4, 11)).toEqual([
       'phase_2_5_coverage_spine',
       'phase_clarification',
       ...V5_GATES,
@@ -117,7 +118,9 @@ describe('tracePipelineFor', () => {
       'phase2',
       'phase2_5',
       'phase_clarification',
-      ...V5_PHASE_IDS,
+      'phase_v5_analyze',
+      'phase_v5_outline',
+      ...V5_PHASE_IDS.slice(1),
       'phase4_5',
       'phase5b',
       'phase7',

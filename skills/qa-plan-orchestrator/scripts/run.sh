@@ -823,6 +823,9 @@ if [[ "${GENERATOR}" == "simplified" ]]; then
   log_info "--- Phase v5 analyze: Dynamic-template-v5 ---"
   run_phase phase_v5_analyze
 
+  log_info "--- Phase v5 outline: plan outline + outline gate (ADR 0037) ---"
+  run_phase phase_v5_outline
+
   log_info "--- Phase v5 draft: Dynamic-template-v5 ---"
   run_phase phase_v5_draft
 
