@@ -71,8 +71,34 @@ function resultOf(applied, { transport, packetSha, reused, decisions = null }) {
   }
 }
 
+// Prior accepted decisions are merged, never silently dropped: a decisions.json
+// that exists but is not a JSON object halts the ingest (CORRUPT_DECISIONS)
+// instead of being read as {} and overwritten. A missing file is a first round.
+// --reask-clarification is unaffected: it reopens items in a valid
+// decisions.json, and a reopened ('open') item takes the new answer.
+function readPriorDecisions(runDir) {
+  const file = decisionsPath(runDir)
+  if (!existsSync(file)) return {}
+  let parsed
+  try { parsed = JSON.parse(readFileSync(file, 'utf8')) } catch (error) {
+    throw corruptDecisions(file, error.message)
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw corruptDecisions(file, 'not a JSON object')
+  return parsed
+}
+
+const corruptDecisions = (file, why) => clarificationIngestError(INGEST_CODES.CORRUPT_DECISIONS,
+  `${file} is corrupt (${why}); refusing to ingest over prior clarification decisions. Restore it from a backup or the round's ingest receipts, then re-run.`,
+  { path: file })
+
 async function persistCommit(runDir, packetSha, applied, provenance) {
-  const decisions = Object.fromEntries(applied.items.map((item) => [item.question_id, item]))
+  const incoming = Object.fromEntries(applied.items.map((item) => [item.question_id, item]))
+  const prior = readPriorDecisions(runDir)
+  const decisions = { ...prior }
+  for (const [id, item] of Object.entries(incoming)) {
+    if ((prior[id]?.status === 'accepted' || prior[id]?.status === 'vacated') && item.status === 'open') continue
+    decisions[id] = item
+  }
   await writeJsonAtomic(ingestJsonPath(runDir, packetSha), {
     packet_sha256: packetSha,
     closed: applied.closed,
@@ -120,6 +146,7 @@ export async function ingestClarificationRound({
   now,
   currentPacket = null,
 } = {}) {
+  readPriorDecisions(runDir) // fail before any receipt is written
   const outstanding = loadOutstanding(runDir)
   const packet = readJsonFile(outstanding.packet_path || packetPath(runDir, outstanding.packet_sha256))
   if (packet.schema_version !== SCHEMA_VERSION) {

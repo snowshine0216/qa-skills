@@ -54,6 +54,7 @@ import {
   activateSpineCoverageBindingsAttempt,
   captureAcceptedSpineAuthority,
   captureCurrentSpineAuthority,
+  hasPendingClarificationReceipt,
   restoreAcceptedSpineAuthority,
 } from '../spineEvidence/spineCoverageAttempt.mjs'
 import { malformedSpineOutcome, staleSpineOutcome } from './refineSpineOutcomes.mjs'
@@ -136,6 +137,12 @@ async function buildSpineResultOrDegrade(contextBuilder, args) {
   }
 }
 
+async function strictSpineAuthority(runDir) {
+  const accepted = await captureAcceptedSpineAuthority(runDir)
+  if (accepted.spineBytes || !(await hasPendingClarificationReceipt(runDir))) return accepted
+  return captureCurrentSpineAuthority(runDir)
+}
+
 export async function resolveRefineSpine(
   featureId, runDir, decisionContext, contextBuilder = buildRefineValidationContext,
   reviewAttemptFn, { trackTransaction = false } = {},
@@ -164,9 +171,13 @@ export async function resolveRefineSpine(
     return staleSpineOutcome()
   }
 
-  const authority = strict
-    ? await captureAcceptedSpineAuthority(runDir)
-    : await captureCurrentSpineAuthority(runDir)
+  // Strict refine restores the ACCEPTED spine. The one exception: while the
+  // spine coverage receipt is pending_clarification there is no accepted
+  // receipt yet, and requiring one would deadlock the clarification round that
+  // accepts it, so the current spine file is the restore point. Any other strict
+  // run without an accepted receipt still fails below.
+  const authority = !strict ? await captureCurrentSpineAuthority(runDir)
+    : await strictSpineAuthority(runDir)
   if (strict && !authority.spineBytes) throw strictStaleError(['accepted spine receipt is missing'])
   let built
   try {

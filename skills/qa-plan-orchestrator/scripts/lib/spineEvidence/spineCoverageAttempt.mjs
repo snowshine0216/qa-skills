@@ -27,6 +27,13 @@ async function acceptedReceipt(runDir) {
   return receipt.status === 'accepted' ? receipt : null
 }
 
+/** I/O: true while the spine coverage receipt awaits clarification (not yet accepted). */
+export async function hasPendingClarificationReceipt(runDir) {
+  const path = spineCoverageReceiptPath(runDir)
+  if (!(await fileExists(path))) return false
+  return JSON.parse(await readFile(path, 'utf8')).status === 'pending_clarification'
+}
+
 export async function captureAcceptedSpineAuthority(runDir) {
   if (!(await acceptedReceipt(runDir))) return { spineBytes: null, bindingsBytes: null }
   return {
