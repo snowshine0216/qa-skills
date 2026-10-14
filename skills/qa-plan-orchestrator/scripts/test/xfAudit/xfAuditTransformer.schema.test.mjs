@@ -71,6 +71,10 @@ describe('validateAuditShape — AC-TRANSFORM-2 .. 6', () => {
     const r = validateAuditShape(a, RESERVOIR)
     expect(r.ok).toBe(false)
   })
+  it('target_category "X-Func" accepted (ADR 0037)', () => {
+    const a = { ...VALID_AUDIT, verdicts: [{ ...VALID_AUDIT.verdicts[0], target_category: 'X-Func' }, VALID_AUDIT.verdicts[1]] }
+    expect(validateAuditShape(a, RESERVOIR).ok).toBe(true)
+  })
   it('target_category "cross-cut AC" accepted', () => {
     const a = { ...VALID_AUDIT, verdicts: [{ ...VALID_AUDIT.verdicts[0], target_category: 'cross-cut AC' }, VALID_AUDIT.verdicts[1]] }
     expect(validateAuditShape(a, RESERVOIR).ok).toBe(true)

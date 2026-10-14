@@ -1,6 +1,5 @@
 name = "qa-capability-draft-resolver"
 description = "Authors ONE draft capability-matrix article from orchestrator-bounded, inlined remote-research excerpts — response-only, zero tools, the ADR 0025 §4 trust anchor for the remote capability-fallback lane."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "read-only"
 developer_instructions = '''

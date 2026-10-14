@@ -44,6 +44,9 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          than an inline argument because a real request is multi-line and full of
                          quotes and URLs. First capture wins: a later, DIFFERENT request is
                          recorded as an amendment and does not re-route a run already in flight.
+                         OP-<n> checks in it (lines or bullets under "Operator checks:") are
+                         written to context/operator_checks_<KEY>.json; Phase 0 HALTS (exit 15,
+                         OPERATOR_CHECKS_WRITE_FAILED) when that file cannot be written.
                          Omitting it is not an error; the run simply records that the prompt was
                          not captured.
   --execution-gate-assignments-file <path>
@@ -109,7 +112,8 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          that compile by default — recompiling identical inputs churns the
                          article and feeds the next run's retrieval its own prior output.
   --feature-type <decl>  The feature DECISION for Phase 2.5 (ADR 0025). Sets FQPO_FEATURE_TYPE.
-                         There is no inference: a feature with no answer on disk halts (exit 5)
+                         There is no inference: a feature with no answer on disk halts (exit 5;
+                         phase 0's other halts: exit 7 design, exit 15 operator checks)
                          and asks once; the answer is persisted to
                          references/parity-map/<KEY>.json and never asked again.
                          Friendly forms:  "parity of <surface>" | "parity-port[: <surface>]"
@@ -162,7 +166,9 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--a
                                                        [--reask-clarification <question_id>[,id...]]
                                                        [--clarification-workbook <path>]
 
-  --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
+  --refine <ISSUE_KEY>   Re-enter a published plan: merge new evidence into qa_plan_final.md through the gates (idempotent).
+                         A qa_plan_final.md edited outside --refine is refused (PUBLISHED_PLAN_MODIFIED, exit 13).
+                         A refined plan whose layer tree fails the gates is refused (PLAN_TREE_INVALID, exit 14).
                          Live simplified re-dispatches Jira then GitHub every invocation (including
                          available / legitimately_empty). A failed look restores previous context/
                          artifacts and halts with no new qa_plan_final.md. Frozen-bound recaptures
@@ -822,6 +828,9 @@ GENERATOR="$(node "${SCRIPT_DIR}/lib/generator/printTaskGeneratorStamp.mjs" "${R
 if [[ "${GENERATOR}" == "simplified" ]]; then
   log_info "--- Phase v5 analyze: Dynamic-template-v5 ---"
   run_phase phase_v5_analyze
+
+  log_info "--- Phase v5 outline: plan outline + outline gate (ADR 0037) ---"
+  run_phase phase_v5_outline
 
   log_info "--- Phase v5 draft: Dynamic-template-v5 ---"
   run_phase phase_v5_draft

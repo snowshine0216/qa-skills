@@ -77,6 +77,7 @@ Every canonical layer below MUST appear as a top-level `- <Label>` node in the P
 | --- | --- | --- |
 | `EndToEnd` | end-to-end user journeys with happy / interruption / error-recovery variants | one stub scenario referencing the most representative `## Journey Synthesis Table` row |
 | `Core Functional Flows` | primary surfaces and happy-path operations | always populated for user-facing features |
+| `X-Func` | interactions with other product functions (sort, filters, page-by, drill, export, prompt, security filter, design vs consumption) | `    - Not applicable: <reason>` when the feature touches no other function |
 | `Error Handling / Recovery` | user-visible failure modes and recovery | stub: "no recoverable failure modes identified in evidence" + Out-of-Scope rationale |
 | `Regression / Known Risks` | historically-fragile areas around this surface | stub citing the closest related risk OR "no historical regressions identified" |
 | `Compatibility` | version-range / platform / browser combinations | minimum: release-version stub referencing `references/standard-qa-checklist.md` |
@@ -125,7 +126,7 @@ When a canonical layer has no direct evidence in Phase 4a or supplemental source
                        - No feature-specific i18n verification needed
    ```
 
-Either form satisfies `validateCanonicalLayerCompleteness`; neither requires a `top_layer_exception` HTML comment because the layer label itself IS canonical.
+Either form satisfies `validateCanonicalLayerCompleteness`; both are canonical layer labels.
 
 ## Journey-Shape Rules
 
@@ -164,11 +165,7 @@ the Phase 6 rubric):
 - Do not merge distinct Workstation-only and Library-gap scenarios when their outcomes or risks differ.
 - Relation-map-derived support risks must remain visible after canonical grouping.
 
-When a scenario does not fit a canonical layer, preserve the original grouping and add:
-
-```md
-<!-- top_layer_exception: kept under original grouping because no canonical layer fit without losing meaning -->
-```
+Every scenario must land under a canonical layer (ADR 0037). There is no `top_layer_exception` escape hatch: a non-canonical top layer always fails.
 
 ## Subcategory Cohesion Rule
 

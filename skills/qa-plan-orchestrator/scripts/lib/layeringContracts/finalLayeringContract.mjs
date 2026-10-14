@@ -1,6 +1,6 @@
 // Final-plan-layering contract: validates that the final draft preserves the
 // canonical top-layer/subcategory/scenario hierarchy (no compressed
-// arrow-chain steps, no unexplained non-canonical top layer, a minimum
+// arrow-chain steps, no non-canonical top layer, a minimum
 // scenario count per canonical layer when requested), and that every
 // required coverage-ledger analog gate row is referenced in a scenario-layer
 // bullet. Extracted from qaPlanValidators.mjs (Batch 3B) — the per-block loop
@@ -11,6 +11,7 @@ import { collectRequiredAnalogRowIds } from '../coveragePreservation/coverageLed
 import { normalizeContent, stripHtmlComments } from '../qaPlanGrammar/qaPlanSectionGrammar.mjs';
 import { bulletLines, bulletIndent, nestedBlocks } from '../qaPlanGrammar/qaPlanBulletGrammar.mjs';
 import { CANONICAL_TOP_LAYERS, STANDARD_QA_CHECKLIST_SECTIONS } from './canonicalLayeringConstants.mjs';
+import { isEmptyLayerWithReason } from './planTreeCheck.mjs';
 import { escapeRegex } from '../qaPlanGrammar/regexEscape.mjs';
 
 function collectFinalLayeringBlockFailures(content, blocks, minScenariosPerCanonical) {
@@ -21,6 +22,8 @@ function collectFinalLayeringBlockFailures(content, blocks, minScenariosPerCanon
       continue;
     }
     const isCanonical = CANONICAL_TOP_LAYERS.includes(block.title);
+    // ADR 0037: an empty canonical layer with a written reason is valid.
+    if (isCanonical && isEmptyLayerWithReason(block.lines)) continue;
     const subcategoryLines = block.lines.filter((line) => bulletIndent(line) === 4);
     const scenarioLines = block.lines.filter((line) => bulletIndent(line) === 8);
     const hasSubcategoryLayer = subcategoryLines.some((line) => !/<P\d+>/i.test(line));
@@ -28,8 +31,9 @@ function collectFinalLayeringBlockFailures(content, blocks, minScenariosPerCanon
     if (isCanonical && (!hasSubcategoryLayer || !hasScenarioLayer)) {
       failures.push(`Final draft top layer "${block.title}" must preserve the subcategory layer and scenario layer.`);
     }
-    if (!isCanonical && !normalizeContent(content).includes('top_layer_exception')) {
-      failures.push(`Final draft uses non-canonical top-layer label without exception comment: ${block.title}`);
+    // ADR 0037: no escape hatch — a non-canonical top layer always fails.
+    if (!isCanonical) {
+      failures.push(`Final draft uses non-canonical top-layer label: ${block.title}`);
     }
 
     // Gap #5: minimum scenario count per canonical layer

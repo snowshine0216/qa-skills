@@ -1,6 +1,5 @@
 name = "qa-artifact-map-summarizer"
 description = "Reads a qa-artifact-map run's non-final-status artifact rows (halts, rejects, round-feedback, superseded) and writes a narrative JSON — root-cause notes, cross-run observations, and retry-ceiling flags — for the rendered workbook's Run Summary sheet."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

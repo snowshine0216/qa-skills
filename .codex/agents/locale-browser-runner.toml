@@ -1,6 +1,5 @@
 name = "locale-browser-runner"
 description = "Drives agent-browser for a single MicroStrategy Library locale test run — login, Library home snapshot, dashboard prompt answers, result capture, browser close."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "low"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

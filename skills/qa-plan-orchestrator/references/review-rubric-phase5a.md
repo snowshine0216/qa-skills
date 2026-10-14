@@ -110,6 +110,7 @@ Every active plan section must be explicitly assessed:
 
 - `EndToEnd`
 - `Core Functional Flows`
+- `X-Func`
 - `Error Handling / Recovery`
 - `Regression / Known Risks`
 - `Compatibility`
@@ -197,7 +198,7 @@ The `## Section Review Checklist` table is a **5-column markdown table** with on
 | --- | --- | --- | --- | --- |
 ```
 
-Allowed `section` values are the 10 canonical layers (EndToEnd, Core Functional Flows, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions).
+Allowed `section` values are the 11 canonical layers (EndToEnd, Core Functional Flows, X-Func, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions).
 
 Allowed `checkpoint` tokens: `Checkpoint 1` through `Checkpoint 14`, plus `supporting_context_and_gap_readiness`. Use a single checkpoint per section row — the section gets one row per active checkpoint and the validator only requires that every canonical section has at least one row.
 

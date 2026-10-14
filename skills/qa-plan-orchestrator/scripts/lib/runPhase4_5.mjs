@@ -17,6 +17,7 @@ import { resolveProjectedReservoir } from './xfAudit/resolveXfReservoir.mjs'
 import { resolveAuditJson } from './xfAudit/dispatchXfAuditor.mjs'
 import { finalizeXfAuditDraft } from './xfAudit/finalizeXfAuditDraft.mjs'
 import { writeArtifactLookup } from './artifact/artifactLookup.mjs'
+import { passThroughSimplifiedDraft } from './xfAudit/simplifiedXfPassThrough.mjs'
 
 export { readOptionalFile, loadExistingAuditOrThrow } from './xfAudit/xfAuditArtifactIO.mjs'
 
@@ -28,6 +29,9 @@ export async function runPhase4_5(featureId, runDir) {
   const { task } = state
 
   if (await shortCircuitXfAudit({ task, state, PHASE_GATE })) return
+
+  // #963: simplified selected XF before the outline; the draft passes through unchanged.
+  if (task.generator === 'simplified') return passThroughSimplifiedDraft({ featureId, runDir, state })
 
   // Catalog reindex is now performed once in Phase 0 (reindex + draft promotion,
   // before wiki retrieval). Phase 4.5 no longer runs its own cmd-reindex preflight;

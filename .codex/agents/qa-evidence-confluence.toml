@@ -1,6 +1,5 @@
 name = "qa-evidence-confluence"
 description = "Confluence evidence sub-agent for qa-plan-orchestrator phase 1 — exports the feature's design page through the confluence skill in a rendered format and writes the design evidence artifact under the run's context/ directory."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

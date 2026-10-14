@@ -66,15 +66,6 @@ export function topLevelBulletEntries(content) {
   return { lines, entries };
 }
 
-export function hasAdjacentTopLayerExceptionComment(lines, bulletIndex) {
-  let index = bulletIndex - 1;
-  while (index >= 0 && String(lines[index] || '').trim() === '') {
-    index -= 1;
-  }
-  if (index < 0) return false;
-  return /^<!--\s*top_layer_exception(?::|\s|>).*/i.test(String(lines[index] || '').trim());
-}
-
 export function nestedBlocks(content) {
   const lines = normalizeContent(content).split('\n');
   const blocks = [];

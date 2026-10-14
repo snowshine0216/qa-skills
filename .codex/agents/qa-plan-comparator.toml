@@ -1,6 +1,5 @@
 name = "qa-plan-comparator"
 description = "Compare two QA plan markdown files and emit plan_comparison.json identifying scenarios present in the reference plan but missing or partially covered in the plan under test, plus tables of already-covered and intentionally-skipped scenarios."
-model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

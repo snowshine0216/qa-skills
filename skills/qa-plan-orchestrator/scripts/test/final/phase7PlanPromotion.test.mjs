@@ -33,6 +33,10 @@ import {
 } from '../../lib/automationRequirements/schema.mjs'
 import { validateAutomationRequirements } from '../../lib/automationRequirements/validate.mjs'
 import { CLOSURE_FILENAME } from '../../lib/clarification/closure.mjs'
+import { withCanonicalLayers } from '../fixtures/planTree/withCanonicalLayers.mjs'
+
+// ADR 0037: phase 7 refuses a plan whose layer tree fails, so pad fixture drafts.
+const writeDraft = (path, body) => writeFileSync(path, withCanonicalLayers(body))
 
 const FEATURE_ID = 'BCIN-9001'
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
@@ -80,9 +84,21 @@ describe('promoteAndWriteFinalPlan', () => {
     if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
   })
 
+  // ADR 0037 / #957: both generators share promoteAndWriteFinalPlan.
+  for (const generator of ['simplified', 'comprehensive']) {
+    it(`refuses to publish a plan whose layer tree fails (${generator}), writing nothing`, async () => {
+      runDir = makeRunDir()
+      const duplicated = withCanonicalLayers(PLAN_BODY).replace('\n## Pre-Requisites', '- Core Functional Flows\n    - Again\n        * <P1> Reopen the saved report from Library\n            - Applies to: Library-Report/consumption\n            - Reopen the saved report from the Library content list.\n                - The report canvas appears with its saved title.\n\n## Pre-Requisites')
+      writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), duplicated)
+      await expect(promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state: baseState({ generator }), pendingReview: null }))
+        .rejects.toThrow(/PLAN_TREE_INVALID[\s\S]*Top layer "Core Functional Flows" appears more than once/)
+      expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    })
+  }
+
   it('copies the source draft to qa_plan_final.md, strips the leading H1, and prepends the deterministic header', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     const state = baseState()
 
     const result = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
@@ -125,7 +141,7 @@ describe('promoteAndWriteFinalPlan', () => {
       '                - The report canvas appears with its saved title and initial data.',
       '',
     ].join('\n')
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), v5Body)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), v5Body)
     const result = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null })
     const written = readFileSync(result.finalPath, 'utf8')
     expect(written.match(/# Feature QA Plan/g)).toHaveLength(1)
@@ -138,7 +154,7 @@ describe('promoteAndWriteFinalPlan', () => {
 
   it('sets state.run.plan_generated_at as a side effect (consumed by the header it just wrote)', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     const state = baseState()
     expect(state.run.plan_generated_at).toBeUndefined()
 
@@ -152,7 +168,7 @@ describe('promoteAndWriteFinalPlan', () => {
 
   it('archives a pre-existing qa_plan_final.md under a timestamped name instead of silently overwriting it', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     writeFileSync(join(runDir, 'qa_plan_final.md'), '# stale prior final plan\n')
     const state = baseState()
 
@@ -167,7 +183,7 @@ describe('promoteAndWriteFinalPlan', () => {
 
   it('injects the capability pending-review notice into the written plan when pendingReview is set', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     const state = baseState()
     const pendingReview = { slug: 'capability-matrix-advanced-sort-a1b2c3d4', path: 'knowledge/domain/capability-matrix-advanced-sort-a1b2c3d4.md' }
 
@@ -179,8 +195,8 @@ describe('promoteAndWriteFinalPlan', () => {
 
   it('prefers task.latest_draft_path over a phase-scan when it resolves to an existing file', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), '# newer phase, must be ignored\n')
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), '# newer phase, must be ignored\n')
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), PLAN_BODY)
     const state = { task: { latest_draft_path: 'drafts/qa_plan_phase4b_r1.md' }, run: {} }
 
     const result = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
@@ -209,7 +225,7 @@ describe('promoteAndWriteFinalPlan', () => {
       automation: '{"sentinel":"automation"}\n',
       closure: '{"sentinel":"closure"}\n',
     }
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), genericPlan)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), genericPlan)
     writeFileSync(join(runDir, 'qa_plan_final.md'), sentinels.final)
     writeFileSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME), sentinels.automation)
     writeFileSync(join(runDir, CLOSURE_FILENAME), sentinels.closure)
@@ -236,7 +252,7 @@ describe('writeFinalizationCompanions', () => {
   })
 
   async function promoteThenWriteCompanions(pendingReview = null) {
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     const state = baseState()
     const promoted = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview })
     const companions = await writeFinalizationCompanions({ featureId: FEATURE_ID, runDir, pendingReview, ...promoted })
@@ -341,7 +357,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
 
   function makeRiskRunDir({ planBody = RISK_PLAN_BODY } = {}) {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), planBody)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), planBody)
     writeFileSync(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.json`), JSON.stringify({
       risk_vectors: [{ ...RISK, id: riskId, display_id: 'RISK-1' }],
       coordinate_universe: { supported: ['Library-Report'], evidence_named: ['Library-Report'] },
@@ -394,7 +410,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     expect(classifyCalls).toBe(0)
     expectNoPromotionArtifacts(runDir)
 
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), RISK_PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), RISK_PLAN_BODY)
     await expect(promoteWithCounter()).resolves.toBeTruthy()
     expect(classifyCalls).toBeGreaterThan(0)
     expectMatchingAutomationSidecar(runDir, FEATURE_ID)
@@ -402,7 +418,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
 
   it('legacy-inert: a run without risk machinery promotes as before and writes NO sidecar', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     await promote()
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
@@ -795,7 +811,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
 
   it('a sidecar on a run WITHOUT risk machinery is a hard error (stale, would fail closed downstream)', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     writeFileSync(join(runDir, 'qa_execution_contract.json'), JSON.stringify({ execution_contract_schema_version: 99 }))
     await expect(promote()).rejects.toThrow(/invalid|risk machinery/i)
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
@@ -827,7 +843,7 @@ describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
 
   it('writes qa_automation_requirements.json whose plan_sha256 matches the written final plan', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     await promoteAndWriteFinalPlan({
       featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
     })
@@ -837,7 +853,7 @@ describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
 
   it('still writes the automation sidecar for a simplified generator and still skips the execution contract', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     await promoteAndWriteFinalPlan({
       featureId: FEATURE_ID,
       runDir,
@@ -850,7 +866,7 @@ describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
 
   it('refuses a purpose-only Library plan: no final plan, no automation sidecar, no execution contract', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PURPOSE_ONLY_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PURPOSE_ONLY_BODY)
     await expect(promoteAndWriteFinalPlan({
       featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
     })).rejects.toThrow(/PLAN_ACTION_QUALITY[\s\S]*MISSING_ACTION_ORACLE/)
@@ -859,7 +875,7 @@ describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
 
   it('emits a matching digest for an executable Library plan on the comprehensive path', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), [
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), [
       `${FEATURE_ID} Advanced Sort QA Plan`,
       '- Core Functional Flows',
       '    - Hierarchical sorting',
@@ -918,7 +934,7 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
   ].map((row, index) => ({ ...row, id: riskVectorSemanticId(row), display_id: `RISK-${index + 1}` }))
   const planBody = [
     `${featureId} Snapshot Subscription QA Plan`,
-    '- Cross-client execution',
+    '- Core Functional Flows', // ADR 0037: was the non-canonical 'Cross-client execution'
     '    - Accountable gated routes',
     `        - <P1> ${scenarioTitles[0]}`,
     `            - Risk refs: ${risks[0].id}`,
@@ -965,7 +981,7 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
     runDir = join(root, 'run')
     mkdirSync(join(runDir, 'drafts'), { recursive: true })
     mkdirSync(join(runDir, 'context'), { recursive: true })
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), planBody)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), planBody)
     writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.json`), JSON.stringify({
       risk_vectors: risks,
       coordinate_universe: { supported: risks.flatMap((row) => row.coordinates), evidence_named: [] },
@@ -1202,7 +1218,7 @@ describe('writeFinalizationCompanions — objects manifest survives repeated pas
 
   it('reuses an existing manifest across three consecutive passes instead of re-dispatching the classifier', async () => {
     runDir = makeRunDir()
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), FORM_A_PLAN_BODY)
+    writeDraft(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), FORM_A_PLAN_BODY)
     const objectsPath = join(runDir, 'objects_to_create.json')
     writeFileSync(objectsPath, JSON.stringify({ standalone_files: [], strategy_objects: [{ name: 'RPT_X', kind: 'strategy_object', created: false, env_info: {}, scenarios: [] }] }, null, 2))
 

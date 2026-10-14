@@ -11,6 +11,7 @@ import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { findLatestPhaseDraftPath, normalizeDraftPath } from '../draftPaths/draftPathResolver.mjs'
 import { buildFinalizationLineage } from '../workflowState/requestFulfillmentTracking.mjs'
 import { applyCapabilityPendingReviewNotice } from '../capability/capabilityPendingReviewNotice.mjs'
+import { applyResidualCheckpointNotice } from '../stall/phase5bResiduals.mjs'
 import { prepareExecutionContract, writeExecutionContractSidecar } from '../execution/executionContractEmission.mjs'
 import {
   prepareAutomationRequirements,
@@ -25,6 +26,7 @@ import { writeXmindmarkCompanion } from './xmindmarkCompanion.mjs'
 import { stripV5DraftPreamble } from './stripV5DraftPreamble.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { assertScenarioActionQuality } from './assertScenarioActionQuality.mjs'
+import { assertPublishTree, withPublishedPlan } from './publishedPlanRecord.mjs'
 
 // I/O: resolve the source draft to promote at phase 7. Newest-phase-first scan.
 // phase4_5 (XF audit) sits between phase5a and phase4b in the pipeline, so it
@@ -73,7 +75,8 @@ async function assembleFinalPlanContent({ featureId, runDir, state, pendingRevie
   // Item 5.5: finalization is a persisted-plan write boundary like every
   // phase post-validator — re-derive the notice deterministically rather
   // than trusting it survived every prior phase untouched.
-  return header + applyCapabilityPendingReviewNotice(bodyWithoutV5Preamble, pendingReview, featureId)
+  const withResiduals = applyResidualCheckpointNotice(bodyWithoutV5Preamble, state.task.phase5b_residual_checkpoints)
+  return header + applyCapabilityPendingReviewNotice(withResiduals, pendingReview, featureId)
 }
 
 // Promotes the source draft to qa_plan_final.md with the deterministic header,
@@ -112,12 +115,17 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
     clarification_sha256: assertion.clarification_sha256, coverings: assertion.coverings,
   })
 
+  // ADR 0037 (#957/#964): a plan failing the tree check or the approved outline is never published.
+  await assertPublishTree({ runDir, task: state.task, content: finalContent, phaseId: 'phase7', detail: 'Phase 7 refuses to publish.' })
+
   const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {
     const archiveName = `qa_plan_final_${archiveTimestamp}.md`
     await rename(finalPath, join(runDir, archiveName))
   }
   await writeFile(finalPath, finalContent, 'utf8')
+  // #966: record the published hash; the caller saves state right after.
+  state.task = withPublishedPlan(state.task, finalPath, finalContent)
 
   if (executionContract) {
     const sidecarPath = await writeExecutionContractSidecar(runDir, executionContract)

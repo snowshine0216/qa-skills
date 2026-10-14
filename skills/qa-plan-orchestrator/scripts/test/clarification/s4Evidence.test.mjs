@@ -6,6 +6,8 @@ import { promoteAndWriteFinalPlan } from '../../lib/final/phase7PlanPromotion.mj
 import { CLOSURE_FILENAME } from '../../lib/clarification/closure.mjs'
 import { AUTOMATION_REQUIREMENTS_FILENAME, planSha256 } from '../../lib/automationRequirements/schema.mjs'
 import { closedCoreProposals, proposal } from './fixtures.mjs'
+import { repoRoot } from '../../../../../test-support/testRoots.mjs'
+import { withCanonicalLayers } from '../fixtures/planTree/withCanonicalLayers.mjs'
 
 const FEATURE = 'WIDGET-1'
 const CORE_EXPECTED = 'Clock label: appear Clock label'
@@ -18,7 +20,7 @@ afterEach(() => {
 function coveringPlan() {
   return [
     `${FEATURE} Clock`,
-    '- Widget',
+    '- Core Functional Flows', // ADR 0037: was the non-canonical 'Widget'
     '    - Compose',
     '        * <P1> Clock label appears',
     '            - Applies to: Overlay-Canvas/compose',
@@ -40,7 +42,7 @@ function seedRun({ proposals, plan, currentPhase = 'phase_7_finalization' }) {
   mkdirSync(join(runDir, 'drafts'), { recursive: true })
   mkdirSync(join(runDir, 'context'), { recursive: true })
   mkdirSync(join(runDir, 'clarification'), { recursive: true })
-  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), plan)
+  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), withCanonicalLayers(plan))
   writeFileSync(join(runDir, 'clarification', 'candidate_claims.json'), JSON.stringify(proposals, null, 2))
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({
     feature_id: FEATURE,

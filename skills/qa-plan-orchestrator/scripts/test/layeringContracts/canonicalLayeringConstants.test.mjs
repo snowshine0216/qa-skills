@@ -11,8 +11,9 @@ import {
 // qaPlanValidators.mjs in Batch 3B. Imported from physical home, not the facade.
 
 describe('canonicalLayeringConstants', () => {
-  it('lists all 10 canonical top layers', () => {
-    expect(CANONICAL_TOP_LAYERS).toHaveLength(10)
+  it('lists all 11 canonical top layers, with X-Func right after Core Functional Flows', () => {
+    expect(CANONICAL_TOP_LAYERS).toHaveLength(11)
+    expect(CANONICAL_TOP_LAYERS.indexOf('X-Func')).toBe(CANONICAL_TOP_LAYERS.indexOf('Core Functional Flows') + 1)
     expect(CANONICAL_TOP_LAYERS).toContain('EndToEnd')
     expect(CANONICAL_TOP_LAYERS).toContain('Out of Scope / Assumptions')
   })

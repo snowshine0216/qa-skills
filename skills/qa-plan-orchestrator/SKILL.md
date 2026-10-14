@@ -75,8 +75,8 @@ resolver now has a following clarification gate.
 
 ### Dynamic-template-v5 (`simplified`)
 
-`0 → 0.5 → 1 → 2 → 2.5 → clarification → v5-analyze →` Dynamic-template-v5 draft / review / refactor
-`→ 4.5 → 5b → 7`. Phases 3, 4a, 4c, 4b, 5a, and 6 do not run.
+`0 → 0.5 → 1 → 2 → 2.5 → clarification → v5-analyze → v5-outline →` Dynamic-template-v5 draft / review / refactor
+`→ 4.5 → 5b → 7`. Phases 3, 4a, 4c, 4b, 5a, and 6 do not run. XF pattern selection runs before v5-outline, so 4.5 on this path is a pass-through (no post-draft XF insertion).
 
 | Phase | Name | Description |
 |-------|------|-------------|
@@ -87,10 +87,11 @@ resolver now has a following clarification gate.
 | 2.5 | Coverage Spine Resolver | Resolve the feature decision and coverage spine (ADR 0025); runs the capability-evidence lane |
 | clarification | Requirements clarification | Post-spine semantic gate: derive/ingest clarification, overlay applicability, halt unresolved blockers (exit 9) |
 | v5-analyze | Dynamic-template-v5 analyze | Evidence analysis after the coverage spine. Mechanical prepare runs inside this phase |
+| v5-outline | Plan outline + outline gate | ADR 0037: code builds the layer skeleton (every canonical layer, plus Platform / Upgrade / UI Responsive / Pendo when the plan has UI); the outline agent proposes subcategories, one-line intents, shared setups and the placement of every evidence item (spine rows, clarification claims, RISK IDs, operator checks) into `plan_outline.md`. The outline gate runs the shared layer-tree check plus: every evidence item under exactly one subcategory, operator cross-functional checks under X-Func, no low-confidence subcategory. Clean → continues without asking and records `task.plan_outline.sha256`; a problem → `HALT_OUTLINE_GATE` (exit 11) naming the outline path and each problem. Edit the file and `--resume`: it is re-checked, not regenerated |
 | v5-draft | Dynamic-template-v5 draft | Draft that replaces Current QPO 4a / 4c / 4b |
 | v5-review | Dynamic-template-v5 review | **Conditional** review. Dispatched only when the v5 draft has blocking gaps. Reserved so a no-review run shows `not_run` |
 | v5-refactor | Dynamic-template-v5 refactor | **Conditional** refactor. Dispatched only when review requires a rewrite. Replaces Current QPO 5a / 6 |
-| 4.5 | XF Audit | Audit the v5 draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs after v5 refactor and before 5b |
+| 4.5 | XF Audit | ADR 0037 / #963: on `simplified`, XF retrieval and the `qa-xf-auditor` selection run **before v5-outline** (inside that step, against the coverage brief) and write `xf_audit.json`, `xf_audit_summary.json` and `context/xf_selection_<KEY>.json`; each selected pattern becomes an assignable outline item (`XF:<pattern_id>`, normally under X-Func), and an unassigned one trips the outline gate. This 4.5 slot then only carries the draft through unchanged — it never creates a section or inserts a scenario after drafting. `comprehensive` keeps the post-draft audit |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` and always-emitted `qa_clarification_closure.json`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
@@ -152,10 +153,10 @@ invalid or unscored rows are visible but excluded from score denominators.
 - `--figma-frames-dir <path>` — Ingest already-captured PNG frames from a readable local directory. The orchestrator copies and hash-binds them into the run, records a deterministic manifest, skips live Figma dispatch, and requires UX claims to cite the captured PNG basenames.
 - `--request-file <path>` — **Always pass this.** A file holding the operator's VERBATIM request — the words they actually typed, not a paraphrase and not a reconstruction. Captured into `task.raw_user_request_text` and into `run.json`'s `operator_request` beside its `sha256`, where `run_report.json` and the run-trace dashboard read it. A file rather than an inline argument because a real request is multi-line and full of quotes and URLs that a shell argument mangles. **First capture wins:** `applyRequestModel` mines this field for the seed Confluence URL, supporting issue keys and research topics on every load, so a later invocation cannot replace it and re-route a run already in flight — a different request is recorded as an amendment instead. Omitting the flag is not an error; the run simply records that no prompt was captured, and the dashboard says so rather than showing a blank.
 - `--execution-gate-assignments-file <path>` — Validate and immutably ingest operator-confirmed accountability before Phase 0. Start from the [complete four-route JSON example](references/execution-gate-assignments.example.json); the object may contain any subset of `api`, `manual`, `mobile`, and `workstation_native_editor`, plus an optional string `_comment`. Every route value requires a non-empty `owner`, non-empty `evidence_instructions`, and a typed `evidence_schema` v3 object with unique `schema_id`/`route_id`, the matching scope (`api`, `general`, `mobile`, or `workstation`), a summary, required fields including `operator`, `captured_at`, and `result` (`pass|fail|blocked`), required artifacts/assertions, and redaction rules. Before run resolution, the orchestrator validates and freezes canonical bytes in a private temporary snapshot; the source's absolute path is never persisted or passed to phases. After resolution it create-only publishes provenance first and `context/execution_gate_assignments_<KEY>.json` last as the commit marker, then securely removes the snapshot. On resume, omit the flag to revalidate/reuse the complete pair or repeat the flag with semantically identical JSON. A provenance-only interrupted publish is recoverable by repeating the same command with the same semantic source; canonical-only, invalid, or changed input is refused without overwrite. Formatting changes do not change the digest. Runs that need no gated route may omit the flag, while Phase 7 remains the fail-closed authority when a required gate is absent.
-- `--feature-type <decl>` — The feature DECISION for Phase 2.5 (ADR 0025), setting `FQPO_FEATURE_TYPE`. There is no inference: a feature with no answer on disk halts (exit 5) and asks once, then persists the answer to `references/parity-map/<KEY>.json` and never asks again. Friendly forms: `"parity of <surface>"`, `"parity-port[: <surface>]"`, `enhancement`, `net-new`, `new feature`. Canonical form: `feature_type=<parity-port|enhancement|net-new> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`.
+- `--feature-type <decl>` — The feature DECISION for Phase 2.5 (ADR 0025), setting `FQPO_FEATURE_TYPE`. There is no inference: a feature with no answer on disk halts **at Phase 0** (exit 5, `HALT_ROUTING_UNCONFIRMED` with `PHASE: phase0`, right after the design-link gate) and asks once, then persists the answer to `references/parity-map/<KEY>.json` and never asks again. Friendly forms: `"parity of <surface>"`, `"parity-port[: <surface>]"`, `enhancement`, `net-new`, `new feature`. Canonical form: `feature_type=<parity-port|enhancement|net-new> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`.
 - `--confirm-collapse <dimension:class>=<accept|reject>` — Answers one spine collapse Phase 2.5 halted on (`HALT_COLLAPSE_UNCONFIRMED`, exit 8, Stage 6 / P2.5.3 — see the [Collapse confirmation gate](#collapse-confirmation-gate--exit-code-8) section below). `accept` means the folded values are genuinely equivalent and only the representative needs testing; `reject` means the resolver's proposed collapse is wrong and every value keeps its own coverage. **Repeatable** — one flag per `<dimension>:<class>` key — so a run with several unconfirmed proposals can answer all of them in one invocation. The answer is persisted to `references/collapse-map/<KEY>.json` with a signature (`FQPO_COLLAPSE_DECIDED_BY`, else `JIRA_EMAIL`/`USER`) and a timestamp, and is replayed on every later run of this feature — asked ONCE per collapse, like `--feature-type`. **No agent may choose this on an operator's behalf**, and a cross-surface (Workstation/Webstation/Library/…) claim always halts on first sight regardless of the resolver's stated confidence.
 - `--allow-provisional-ux` — Escape hatch for the UX-evidence gate: finalize a PROVISIONAL plan when Figma access fails at Phase 0.5, or proceed past the `--refine` mirror of that gate when Figma is still unreachable (the marker is retained).
-- `--refine <ISSUE_KEY>` — A **verb**, not a flag, and mutually exclusive with the phase pipeline: diff the hand-edited `qa_plan_final.md` against new evidence and merge (idempotent). It has its own argument parser and accepts `--allow-provisional-ux`, `--feature-type`, `--generator`, `--extra-key`, `--reask-clarification`, and `--clarification-workbook`; there is deliberately no `--resume` on this leg (re-run `--refine <KEY>` itself instead). Live `simplified` re-dispatches **Jira then GitHub every invocation**, including when status is already `available` or `legitimately_empty`; GitHub still runs when Jira bytes are unchanged. A failed look restores previous `context/` artifacts and halts with no dispositions and no new `qa_plan_final.md`. Frozen-bound `--refine` recaptures neither Jira nor GitHub. Mixing live GitHub or a new extra key into a frozen-bound refine is refused.
+- `--refine <ISSUE_KEY>` — A **verb**, not a flag, and mutually exclusive with the phase pipeline: merge new evidence into the published `qa_plan_final.md` through the phase 7 and plan-tree gates (idempotent). Hand edits are refused: a `qa_plan_final.md` whose hash differs from the recorded `published_plan` halts with `PUBLISHED_PLAN_MODIFIED` (exit 13), naming the file. It has its own argument parser and accepts `--allow-provisional-ux`, `--feature-type`, `--generator`, `--extra-key`, `--reask-clarification`, and `--clarification-workbook`; there is deliberately no `--resume` on this leg (re-run `--refine <KEY>` itself instead). Live `simplified` re-dispatches **Jira then GitHub every invocation**, including when status is already `available` or `legitimately_empty`; GitHub still runs when Jira bytes are unchanged. A failed look restores previous `context/` artifacts and halts with no dispositions and no new `qa_plan_final.md`. Frozen-bound `--refine` recaptures neither Jira nor GitHub. Mixing live GitHub or a new extra key into a frozen-bound refine is refused.
 - `--reask-clarification <question_id>[,id...]` — Re-open named clarification question identities on `--resume` or `--refine`. Named ids become `open` in `decisions.json` (prior envelope kept for audit). Applied at the next clarification gate after recapture and ingest, before re-check. Unknown ids are refused.
 - `--clarification-workbook <path>` — Optional moved copy of the **current** outstanding clarification round. `_Machine!packet_sha256` must match the outstanding packet.
 - `--help` / `-h` — Print usage and exit 0.
@@ -210,6 +211,50 @@ output/qa-plan-orchestrator/BCIN-1234/
     ├── qa_plan_phase5b_r1.md
     └── qa_plan_phase6_r1.md
 ```
+
+## Plan layer tree (ADR 0037)
+
+Every published plan has exactly these top layers, once each, in this order:
+`EndToEnd`, `Core Functional Flows`, `X-Func`, `Error Handling / Recovery`,
+`Regression / Known Risks`, `Compatibility`, `Security`, `i18n`,
+`Accessibility`, `Performance / Resilience`, `Out of Scope / Assumptions`.
+When the plan has UI, the checklist sections `Platform`, `Upgrade`,
+`UI Responsive`, and `Pendo` follow, in that order. No other top layer is
+allowed, and there is no `top_layer_exception` escape hatch.
+
+- **X-Func** holds how the feature behaves with other product functions (sort,
+  report/view filter, page-by, move to column, drill, custom sort, export,
+  prompt, security filter, design vs consumption). Device and platform legs
+  (mobile, iOS/Android, Workstation) stay under `Platform`.
+- A required layer with no subcategory must carry a written reason as its only
+  child: `    - Not applicable: <reason>`.
+- The shared check is `scripts/lib/layeringContracts/planTreeCheck.mjs`
+  (`checkPlanTree`). Phase 7 runs it for both generators and refuses to write
+  `qa_plan_final.md` on any problem (`PLAN_TREE_INVALID`, exit 14); phase 6, phase 7 and `--refine` require a **Platform** layer for a user-facing feature unless the task says `has_ui: false` (write `- Platform` / `    - Not applicable: <reason>` when there is no platform surface; BCIN-152); phase 6 runs it for
+  `comprehensive`. `non_user_facing` features may omit EndToEnd, i18n, and
+  Accessibility, as before.
+
+### Outline lock (ADR 0037, #964)
+
+On `simplified`, the approved `plan_outline.md` is locked from drafting through publishing. v5-draft receives the outline in its prompt and writes scenarios only into its subcategories. After drafting, the shared layer-tree check compares the draft's tree with the outline (same layers, same subcategories, same order; code-injected notices under Out of Scope are ignored). A mismatch is redrafted once automatically (output set aside as `*.outline-mismatch-*`); a second identical mismatch is a **Stall**. v5-refactor, Phase 5b and Phase 7 may change scenarios but are refused with `PLAN_TREE_LOCKED` (exit 12) when the tree changes; the refused output is set aside and the previous draft is kept.
+
+### Large-layer fan-out (ADR 0037, #965)
+
+When the approved outline gives **Core Functional Flows** or **X-Func** **more than 10** subcategories, v5-draft emits ONE spawn manifest (`drafts/outline_parts/.orch-phase_v5_draft-parts-manifest.json`) with one `qa-outline-section-drafter` request per subcategory of that layer; no other layer is ever split, and a layer with 10 or fewer stays with the single drafter. `qa-outline-section-drafter` (`.github/agents` + `.claude/agents` mirror, tier `sonnet`; Codex role effort `medium`, no model) gets one subcategory, its assigned evidence and the outline's shared setups, and writes only that subcategory's scenarios to `drafts/outline_parts/<layer>/<NN>-<subcategory>.md`. Code stitches the parts into their outline slots in outline order; the orchestrator draft writes only cross-subcategory content (EndToEnd journeys, the Journey Synthesis table, and a `## Duplicate title fixes` section for duplicate titles code flags across parts). `--resume` redispatches only missing or failed parts; a failed part is set aside and retried once alone, then the **Stall** rule halts.
+
+### Post-publish changes re-enter through `--refine` (ADR 0037, #966)
+
+Phase 7 records the published plan in `task.json` as `published_plan {path, sha256, published_at}`. Change a published plan only through `bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY>` (new evidence + `qa-refine-diff` dispositions). Before it rewrites `qa_plan_final.md`, the re-entry re-runs the phase 7 gates plus the shared layer-tree check: canonical layers in canonical order (a `comprehensive` run, which has no approved outline, is checked against the canonical layers only), the approved outline when the run has one (`PLAN_TREE_LOCKED`), and no published top layer (EndToEnd, Platform, ...) dropped or new top layer added (`PLAN_TREE_INVALID`, exit 14). A passing re-entry republishes and records the new hash. A `qa_plan_final.md` whose hash does not match the recorded one was edited outside the command: `--refine` refuses with `PUBLISHED_PLAN_MODIFIED` (exit 13) naming the file — restore the published plan (an archived `qa_plan_final_*.md` copy) and supply the change as evidence. A plan published before #966 has no recorded hash: its first `--refine` prints `WARN_PUBLISHED_PLAN_UNRECORDED` (the hash, plan-tree and outline-lock gates are skipped this once) and records the hash with a one-time **Platform migration grace** (`published_plan.platform_grace`): the next `--refine` prints `WARN_PLATFORM_MIGRATION_GRACE` instead of refusing a missing Platform layer, records the hash without the grace, and every `--refine` after that is fully gated.
+
+**Operator checks not saved (`OPERATOR_CHECKS_WRITE_FAILED`, exit 15).** Phase 0 writes the request's `OP-<n>` checks (ids must contain a digit, at the start of a line or bullet; bullets under an `Operator checks:` line are numbered) to `context/operator_checks_<KEY>.json`. If that write fails, phase 0 stops rather than drop them; fix the run directory (permissions, disk space) and re-run.
+
+**Missing Platform (`PLAN_TREE_INVALID`, exit 14).** Phase 6, phase 7 and `--refine` require a top-level Platform layer for a user-facing feature unless `task.json` has `"has_ui": false`. Most runs created before this rule have no `has_ui`, so a resume at phase 6/7 or a gated `--refine` can stop here; the halt says what to do. Either add `- Platform` to the plan (or the draft being promoted) with `    - Not applicable: <reason>` under it when the feature has no platform surface, or set `"has_ui": false` in `task.json` for a feature with no UI, then re-run.
+
+## Stall rule (ADR 0037)
+
+A **Stall** is a retry that fails exactly like the attempt before it. QPO fingerprints every failed attempt as *phase + reason code + the sorted set of failing finding/checkpoint IDs* (`scripts/lib/stall/stallRule.mjs`, ledger `<runDir>/stall_ledger.json`). When a retry's fingerprint equals the previous attempt's, the phase stops retrying and halts with `HALT_STALL` (exit 10): an operator-ask halt (`HALT_REASON: stall`) that lists the failing IDs and asks ONE `QUESTION:` naming the decision needed. A different fingerprint keeps going under the existing caps; a success clears the record.
+
+The rule covers phase 2.5 (including spine-review attempts: the non-`preserved` obligation IDs of a `changes_required` review), clarification (the packet's `question_id`s) and phase 5b (the `| Checkpoint N | fail |` rows of a round that returns to 5b). Answer the question, then `--resume`.
 
 ## Metadata Header
 
@@ -515,6 +560,15 @@ sequence, env knobs, and the `--refine` leg), and
 for why access is agent-driven.
 
 ## Feature decision gate (ask-once; ADR 0025, supersedes ADR 0014's routing tiers)
+
+**Asked at Phase 0 (ADR 0037, #959).** The decision is asked once, up front:
+with no parity-map shard and no `--feature-type`, Phase 0 halts with ONE
+question covering `feature_type` and `capability_applicability`, before any
+later phase runs. Resuming with `--feature-type` persists the answer to the
+shard, so Phase 2.5, later runs and `--refine` of that feature reuse it without
+asking again. Phase 2.5 keeps the same gate below only as a backstop (and for
+frozen replays, which skip the Phase 0 ask), so it can never loop on an
+undecided routing decision.
 
 Phase 2.5 gates the coverage-spine resolver dispatch behind a **feature decision**
 — two persisted fields, `feature_type` (descriptive: `parity-port | enhancement |
@@ -1222,6 +1276,21 @@ the Phase 5b self-loop. Every failing checkpoint-audit row must map to the exact
 `P5B-CP<NN>` delta finding (or `P5B-SUPPORTING-CONTEXT`), remain open or blocked, and
 return Phase 5b. Only a later passing audit can accept, so an unrelated resolved row cannot
 hide an open audit blocker.
+
+**Residual rule (ADR 0037, #961).** Phase 5b stops polishing wording that will
+not converge: when the SAME failing checkpoint set recurs in two consecutive
+rounds, 5b stops after the second review with a **Stall** (`HALT_STALL`) whose
+question asks whether the set may be published as residuals. The audit did not
+pass, so nothing advances without operator acceptance: list exactly those
+checkpoints in `context/phase5b_residual_acceptance.json`
+(`{"accepted_checkpoints": ["Checkpoint 1", ...]}`, an array of exact checkpoint names) and `--resume`; a used acceptance is archived as `phase5b_residual_acceptance.used-<ms>.json`, so a later stall must be accepted again; only then is the current
+draft promoted (`review_transition.reasonCode: review_residual`,
+`task.phase5b_residual_checkpoints`); Phase 7 lists those leftover checkpoints
+in the plan notice under Out of Scope / Assumptions. The blocking set is the
+checkpoints that guard coverage or layering (Checkpoint 16, Checkpoint 17,
+`scripts/lib/stall/phase5bResiduals.mjs`): a recurring blocking checkpoint is a
+**Stall** (`HALT_STALL`) and nothing is published. A set that changes between
+rounds keeps iterating under the existing cap.
 
 ## Parallelism Note
 

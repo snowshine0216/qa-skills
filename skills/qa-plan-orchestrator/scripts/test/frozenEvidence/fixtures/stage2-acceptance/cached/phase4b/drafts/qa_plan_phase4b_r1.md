@@ -7,6 +7,8 @@
             - Risk refs: __RISK_ID__
             - With search results active, rapidly repeat the switch folder interaction
                 - Typed oracle: state-transition; new folder contents render without an application error
+- X-Func
+    - Not applicable: folder switching does not interact with sort, filter, page-by, drill, export, prompt, or security filter
 - Error Handling / Recovery
     - Recovery behavior
         - <P2> Recover after a folder render interruption

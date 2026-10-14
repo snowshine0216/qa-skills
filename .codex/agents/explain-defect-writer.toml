@@ -1,6 +1,5 @@
 name = "explain-defect-writer"
 description = "Defect explanation writer — generates a structured breakdown of a Jira defect covering what happened, reproduction steps, actual vs expected result"
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''
 ## Codex adaptation
