@@ -80,7 +80,22 @@ The fixed backstop question-set the spine resolver applies to every feature rega
 _Avoid_: "Product-agnostic taxonomy" (only the axes are agnostic — the values are MicroStrategy-specific), checklist (overloaded with standard-qa-checklist stubs), listing feature-specific couplings (subtotal/hierarchy) as axes — those are declared interactions, not backstop axes.
 
 **Canonical layers**:
-The fixed enum of 10 plan section headers QPO validates: `EndToEnd, Core Functional Flows, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions`. Defined in `scripts/lib/qaPlanValidators.mjs:119`. The XF pattern article's `target_category` field is drawn from this enum plus one special value, `"cross-cut AC"`. Aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` are projection compatibility for the current corpus only; new or edited articles must use canonical values, and unknown aliases fail corpus health / selected-article projection.
+The fixed, ordered enum of 11 plan top layers QPO validates, each exactly once: `EndToEnd, Core Functional Flows, X-Func, Error Handling / Recovery, Regression / Known Risks, Compatibility, Security, i18n, Accessibility, Performance / Resilience, Out of Scope / Assumptions`, followed — when the plan has UI — by the checklist sections `Platform, Upgrade, UI Responsive, Pendo`. Defined in `scripts/lib/layeringContracts/canonicalLayeringConstants.mjs`. No other top layer is allowed. The XF pattern article's `target_category` field is drawn from this enum plus one special value, `"cross-cut AC"`. Aliases such as `Regression`, `UI`, `Functional`, `Error`, and `Export` are projection compatibility for the current corpus only; new or edited articles must use canonical values, and unknown aliases fail corpus health / selected-article projection.
+
+**X-Func**:
+The canonical layer, same tier as Core Functional Flows, that holds how the feature behaves together with *other* product functions — sort, report/view filter, page-by, move to column, drill, custom sort, export, prompt, security filter, design vs consumption. Operator-requested cross-functional checks and selected XF patterns land here. Device and platform legs (mobile, iOS/Android, Workstation) belong under Platform, not X-Func.
+_Avoid_: Cross-functional section, XF layer (XF names the knowledge-article pattern, not the layer).
+
+**Plan outline**:
+The approved skeleton of a plan — every top layer and its subcategories, each with a one-line intent and the evidence items (spine rows, clarification claims, RISK IDs, operator checks, selected XF patterns) assigned to it — written before any scenario exists. Once approved it is locked: later steps may change scenarios but never the layer/subcategory tree.
+_Avoid_: Draft, template, categorization.
+
+**Outline gate**:
+The deterministic check on a plan outline. It stops for the operator only on a problem — non-canonical, duplicated, or out-of-order layer; required layer empty without a written reason; an evidence item assigned to zero or several subcategories; an operator check outside X-Func; a low-confidence subcategory. A clean outline continues without asking.
+
+**Stall**:
+A retry that fails with the same phase, reason code, and set of failing finding/checkpoint IDs as the attempt before it. On the first stall QPO stops retrying and halts with one specific operator question.
+_Avoid_: Stuck, loop, non-convergence.
 
 **Cross-cut AC pattern**:
 An XF pattern whose `target_category == "cross-cut AC"`. Instead of appending a new scenario to a section, the auditor attaches a one-line `[XF-<pattern_id> applies]` bullet to multiple existing scenarios; the non-empty `acceptance_invariants` text lives only in the audit table. Contrasts with **scenario-appending pattern** (the default case, which appends fully-formed scenarios to a canonical layer).
