@@ -8,6 +8,7 @@ import { auxiliaryIdentity, auxiliaryProposalDigest, auxiliaryProposalEnvelope }
 import { bindActionBudgetBrowserAuthority, consumeActionPermit, reserveActionBudget } from '../../lib/exploration/actionBudget.mjs'
 import { readReservationBudgetSource, validateReservationBudgetSource } from '../../lib/exploration/budgetSource.mjs'
 import { actionBudgetReservationDigest, validateActionBudgetState } from '../../lib/run-reporting/usageTiming.mjs'
+import { commitExecutionPolicy } from '../../lib/execution-control/policyRepository.mjs'
 import { appendEvent } from '../../lib/unit-commit/eventsLogger.mjs'
 import { commitPlannedActiveReceipt, freezePlannedResult, readExactTerminalEvent } from '../../lib/unit-commit/plannedActiveReceipt.mjs'
 const sha = (char) => char.repeat(64)
@@ -24,15 +25,11 @@ async function seedAuthority({ deadline = '2026-09-24T02:00:00.000Z', version = 
   const policy = { schema_version: 'qbt-execution-policy/v1', run_id: 'run-1', mode: 'enforce', plan_digest: manifest.plan_sha256, manifest_digest: sha256Bytes(canonicalLeanJson(manifest)), budgets: { readiness: 2, observation: 10, diagnosis: 2, exploration: 1 } }
   const bindings = { schema_version: 'qbt-prerequisite-bindings/v1', plan_digest: policy.plan_digest, manifest_digest: policy.manifest_digest, bindings: [] }
   const policyDigest = sha256Bytes(canonicalLeanJson(policy))
-  const policyPath = join(runDir, 'context', 'policy.json')
-  const bindingsPath = join(runDir, 'context', 'bindings.json')
   await mkdir(join(runDir, 'context'), { recursive: true })
   await writeFile(join(runDir, 'coverage_execution_manifest.json'), canonicalLeanJson(manifest))
   await writeFile(join(runDir, 'run.json'), canonicalLeanJson({ run_id: 'run-1', deadline }))
   await writeFile(join(runDir, 'task.json'), canonicalLeanJson(version === 1 ? { scenarios: [{ id: 'planned-A', priority: 'P2', status: 'pass' }] } : {}))
-  await writeFile(policyPath, canonicalLeanJson(policy))
-  await writeFile(bindingsPath, canonicalLeanJson(bindings))
-  await writeFile(join(runDir, 'context', 'execution_policy_commit.json'), canonicalLeanJson({ schema_version: 'qbt-execution-policy-commit/v1', status: 'committed', publication_source: 'operator', policy_digest: policyDigest, bindings_digest: sha256Bytes(canonicalLeanJson(bindings)), policy_path: policyPath, bindings_path: bindingsPath }))
+  await commitExecutionPolicy({ runDir, policy, bindings, publicationSource: 'operator' })
   await seedPlannedReceipt(runDir, 'planned-A', result)
   return { runDir, policyDigest, manifest }
 }
