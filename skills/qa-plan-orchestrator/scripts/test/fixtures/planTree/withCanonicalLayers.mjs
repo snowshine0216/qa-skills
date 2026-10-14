@@ -1,6 +1,6 @@
 // Test helper (ADR 0037 / #957): pad a minimal plan fixture so it passes the
 // shared plan-tree check. Existing top layers keep their content; every
-// missing canonical layer is added as an empty layer with a written reason,
+// missing canonical layer (and Platform) is added as an empty layer with a written reason,
 // and the tree is emitted in canonical order. Unknown layers are kept, after
 // the canonical and checklist layers, so tests about them still see them.
 import { CANONICAL_TOP_LAYERS, UI_CHECKLIST_SECTIONS } from '../../../lib/layeringContracts/canonicalLayeringConstants.mjs'
@@ -25,7 +25,8 @@ export function withCanonicalLayers(markdown) {
   const known = [...CANONICAL_TOP_LAYERS, ...UI_CHECKLIST_SECTIONS]
   const body = [
     ...CANONICAL_TOP_LAYERS.map((title) => (byTitle(title).length ? byTitle(title).map(render).join('') : `- ${title}\n${REASON}`)),
-    ...UI_CHECKLIST_SECTIONS.flatMap((title) => byTitle(title).map(render)),
+    // Platform is required for a user-facing plan (BCIN-152); pad it like a layer.
+    ...UI_CHECKLIST_SECTIONS.flatMap((title) => (byTitle(title).length ? byTitle(title).map(render) : title === 'Platform' ? [`- Platform\n${REASON}`] : [])),
     ...blocks.filter((b) => !known.includes(b.title)).map(render),
   ].join('')
   return [...lines.slice(0, start), body + (after.length ? '\n' + after.join('\n') : '')].join('\n')

@@ -28,6 +28,8 @@ Feature QA Plan
     - Not applicable: publication fixture covers one saved-report journey only
 - Out of Scope / Assumptions
     - Not applicable: publication fixture covers one saved-report journey only
+- Platform
+    - Not applicable: publication fixture covers one saved-report journey only
 
 ## Pre-Requisites
 

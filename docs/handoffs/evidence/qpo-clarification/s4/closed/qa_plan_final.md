@@ -4,7 +4,7 @@
 | --- | --- |
 | Feature ID | WIDGET-1 |
 | Jira | https://strategyagile.atlassian.net/browse/WIDGET-1 |
-| Plan Generated | 2026-10-14T03:58:22.030Z |
+| Plan Generated | 2026-10-14T07:05:16.734Z |
 | Source Draft | drafts/qa_plan_phase6_r1.md |
 WIDGET-1 Clock
 - EndToEnd
@@ -34,6 +34,8 @@ WIDGET-1 Clock
 - Performance / Resilience
     - Not applicable: test fixture does not exercise this layer
 - Out of Scope / Assumptions
+    - Not applicable: test fixture does not exercise this layer
+- Platform
     - Not applicable: test fixture does not exercise this layer
 
 ## Pre-Requisites

@@ -1,7 +1,7 @@
 {
   "version": "qa-automation-requirements/v2",
   "feature_id": "WIDGET-1",
-  "plan_sha256": "8a07c3a3c3631ffb5af4a1495d4725d35952e6584a7acfde4e117b1961df4e79",
+  "plan_sha256": "5f58863c8384542b4530085ad5673e46e8638907e8b1d7b59ca8bb6d11245e56",
   "clarification_sha256": "85d33f83e739832eb5db9be725065e903e6ddb9582b2a2baf4068516b62f0ab2",
   "requirements": [
     {

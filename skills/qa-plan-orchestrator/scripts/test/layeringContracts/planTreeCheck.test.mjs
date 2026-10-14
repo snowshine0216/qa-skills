@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkPlanTree, parsePlanTree, assertPlanTree } from '../../lib/layeringContracts/planTreeCheck.mjs'
+import { checkPlanTree, parsePlanTree, assertPlanTree, publishTreeOptions } from '../../lib/layeringContracts/planTreeCheck.mjs'
 
 // Seam 1 (issue #957 / ADR 0037): Markdown in, problems out. No mocks.
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'planTree')
@@ -16,6 +16,21 @@ const CANONICAL = [
 const CHECKLIST = ['Platform', 'Upgrade', 'UI Responsive', 'Pendo']
 const layerBlock = (layer) => `- ${layer}\n    - ${layer} subcategory\n        * <P1> ${layer} scenario\n`
 const plan = (layers) => `# Plan\n\n${layers.map(layerBlock).join('')}\n## Release Gate\n\n- not a layer\n`
+
+describe('publish gates require Platform by default (BCIN-152)', () => {
+  it('flags the BCIN-152 published plan missing Platform with the default publish options (no hasUi)', () => {
+    const result = checkPlanTree(fixture('bcin152-published.md'), publishTreeOptions({}))
+    expect(codes(result)).toEqual(expect.arrayContaining(['missing_layer:EndToEnd', 'missing_layer:Platform']))
+    expect(() => assertPlanTree(fixture('bcin152-published.md'), publishTreeOptions({ feature_classification: 'user_facing' }))).toThrow(/Platform/)
+  })
+  it('accepts Platform marked Not applicable, and skips it for a no-UI or non-user-facing task', () => {
+    const withNa = plan(CANONICAL).replace('\n## Release Gate', '- Platform\n    - Not applicable: backend-only change\n\n## Release Gate')
+    expect(codes(checkPlanTree(withNa, publishTreeOptions({})))).not.toContain('missing_layer:Platform')
+    expect(codes(checkPlanTree(plan(CANONICAL), publishTreeOptions({})))).toContain('missing_layer:Platform')
+    expect(codes(checkPlanTree(plan(CANONICAL), publishTreeOptions({ has_ui: false })))).not.toContain('missing_layer:Platform')
+    expect(codes(checkPlanTree(plan(CANONICAL), publishTreeOptions({ feature_classification: 'non_user_facing' })))).not.toContain('missing_layer:Platform')
+  })
+})
 
 describe('checkPlanTree', () => {
   it('rejects the BCIN-152 published tree, naming the missing EndToEnd and Platform', () => {

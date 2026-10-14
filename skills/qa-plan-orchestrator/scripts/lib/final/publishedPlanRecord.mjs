@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { PLAN_TREE_INVALID_EXIT, assertPlanTree, parsePlanTree } from '../layeringContracts/planTreeCheck.mjs'
+import { PLAN_TREE_INVALID_EXIT, assertPlanTree, parsePlanTree, publishTreeOptions } from '../layeringContracts/planTreeCheck.mjs'
 import { buildCanonicalCompletenessContext } from '../postValidate/featureClassificationContext.mjs'
 import { assertOutlineLock } from '../outline/outlineLock.mjs'
 
@@ -46,7 +46,7 @@ export async function assertPublishedPlanUnmodified(runDir, content) {
 
 /** I/O: the shared publish tree gate (canonical layers + the approved outline when the run has one). */
 export async function assertPublishTree({ runDir, task, content, phaseId, detail }) {
-  assertPlanTree(content, { optionalLayers: buildCanonicalCompletenessContext(task).skipLayers })
+  assertPlanTree(content, publishTreeOptions(task, buildCanonicalCompletenessContext(task).skipLayers))
   await assertOutlineLock({ runDir, task, content, phaseId, detail })
 }
 

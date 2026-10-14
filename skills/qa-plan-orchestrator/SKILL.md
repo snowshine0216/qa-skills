@@ -230,7 +230,7 @@ allowed, and there is no `top_layer_exception` escape hatch.
   child: `    - Not applicable: <reason>`.
 - The shared check is `scripts/lib/layeringContracts/planTreeCheck.mjs`
   (`checkPlanTree`). Phase 7 runs it for both generators and refuses to write
-  `qa_plan_final.md` on any problem (`PLAN_TREE_INVALID`, exit 14); phase 6 runs it for
+  `qa_plan_final.md` on any problem (`PLAN_TREE_INVALID`, exit 14); phase 6, phase 7 and `--refine` require a **Platform** layer for a user-facing feature unless the task says `has_ui: false` (write `- Platform` / `    - Not applicable: <reason>` when there is no platform surface; BCIN-152); phase 6 runs it for
   `comprehensive`. `non_user_facing` features may omit EndToEnd, i18n, and
   Accessibility, as before.
 

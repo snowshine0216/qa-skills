@@ -17,7 +17,7 @@ import { saveState } from '../workflowState/runStateIO.mjs'
 import { normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { validateDraftCoveragePreservation } from '../coveragePreservation/coveragePreservationContract.mjs'
 import { validateFinalLayering } from '../layeringContracts/finalLayeringContract.mjs'
-import { checkPlanTree } from '../layeringContracts/planTreeCheck.mjs'
+import { checkPlanTree, publishTreeOptions } from '../layeringContracts/planTreeCheck.mjs'
 import { buildCanonicalCompletenessContext } from './featureClassificationContext.mjs'
 import { validateJourneySynthesisTablePreservation, validateE2EMinimum } from '../reviewContracts/journeySynthesisContract.mjs'
 import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsageSection, validateInternalStateInvariants } from '../reviewContracts/executableStepsContract.mjs'
@@ -43,7 +43,7 @@ import { buildPhase6CompletionState } from './reviewCompletionState.mjs'
 
 // ADR 0037 / #957: the shared plan-tree check, adapted to runValidations' shape.
 function planTreeResult(draftContent, task) {
-  const { problems } = checkPlanTree(draftContent, { optionalLayers: buildCanonicalCompletenessContext(task).skipLayers })
+  const { problems } = checkPlanTree(draftContent, publishTreeOptions(task, buildCanonicalCompletenessContext(task).skipLayers))
   return { ok: problems.length === 0, failures: problems.map((p) => p.message), warnings: [] }
 }
 

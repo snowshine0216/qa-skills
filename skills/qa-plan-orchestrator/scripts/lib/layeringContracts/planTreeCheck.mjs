@@ -126,6 +126,8 @@ export function compareTreeToOutline(tree, outlineTree) {
  * Check a plan's (or outline's) layer tree.
  * @param {string} content Markdown plan or outline.
  * @param {{ hasUi?: boolean, outline?: string|Array, optionalLayers?: string[] }} [options]
+ *   requirePlatform: when true, Platform is required (an empty Platform with a
+ *   written 'Not applicable: <reason>' passes) — the BCIN-152 defect.
  *   hasUi: when true, Platform/Upgrade/UI Responsive/Pendo are required after the
  *   canonical layers; when false they are optional but still ordered.
  *   optionalLayers: layers allowed to be absent (non_user_facing skip list).
@@ -133,11 +135,12 @@ export function compareTreeToOutline(tree, outlineTree) {
  * @returns {{ ok: boolean, problems: Array<{code, layer, message}>, tree }}
  */
 export function checkPlanTree(content, options = {}) {
-  const { hasUi = false, outline = null, optionalLayers = [] } = options
+  const { hasUi = false, requirePlatform = false, outline = null, optionalLayers = [] } = options
   const tree = parsePlanTree(content)
   const layers = tree.map((node) => node.layer)
   const allowed = [...CANONICAL_TOP_LAYERS, ...UI_CHECKLIST_SECTIONS]
-  const required = (hasUi ? allowed : CANONICAL_TOP_LAYERS).filter((layer) => !optionalLayers.includes(layer))
+  const base = hasUi ? allowed : [...CANONICAL_TOP_LAYERS, ...(requirePlatform ? ['Platform'] : [])]
+  const required = base.filter((layer) => !optionalLayers.includes(layer))
   const outlineTree = typeof outline === 'string' ? parsePlanTree(outline) : outline
   const problems = [
     ...membershipProblems(layers, allowed),
@@ -159,4 +162,14 @@ export function assertPlanTree(content, options = {}) {
   const error = new Error(`PLAN_TREE_INVALID\n${result.problems.map((p) => p.message).join('\n')}`)
   error.code = PLAN_TREE_INVALID_EXIT
   throw error
+}
+
+/**
+ * Pure: the publish-gate tree options for a run (phase 6, phase 7, --refine).
+ * Platform is required for a user-facing feature unless the task says it has
+ * no UI; a plan with no platform surface writes "Not applicable: <reason>".
+ */
+export function publishTreeOptions(task = {}, skipLayers = []) {
+  const userFacing = String(task.feature_classification || '').trim().toLowerCase() !== 'non_user_facing'
+  return { optionalLayers: skipLayers, requirePlatform: userFacing && task.has_ui !== false }
 }
