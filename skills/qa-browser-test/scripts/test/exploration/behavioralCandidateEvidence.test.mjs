@@ -79,7 +79,9 @@ describe('behavioral candidate evidence authority', () => {
     const pointerPath = join(f.runDir, 'context', 'execution_policy_commit.json')
     const pointer = JSON.parse(await readFile(pointerPath, 'utf8'))
     await writeFile(pointerPath, JSON.stringify({ ...pointer, schema_version: 'forged' }))
-    await expect(admit(f)).rejects.toMatchObject({ code: 'BEHAVIORAL_CANDIDATE_INVALID' })
+    const forgedPointer = await readFile(pointerPath, 'utf8')
+    await expect(admit(f)).rejects.toMatchObject({ code: 'POLICY_COMMIT_INVALID' })
+    expect(await readFile(pointerPath, 'utf8')).toBe(forgedPointer)
   })
   it.each([
     ['wrong run', (c) => ({ ...c, execution: { ...c.execution, run_id: 'run-2' } })],
