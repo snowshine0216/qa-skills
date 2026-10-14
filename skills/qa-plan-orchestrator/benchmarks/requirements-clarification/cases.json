@@ -1211,7 +1211,7 @@
         ],
         "publication": {
           "generator": "simplified",
-          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: appear Clock label\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
+          "plan": "WIDGET-1 Clock\n- EndToEnd\n    - Not applicable: test fixture does not exercise this layer\n- Core Functional Flows\n    - Widget / Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: appear Clock label\n- X-Func\n    - Not applicable: test fixture does not exercise this layer\n- Error Handling / Recovery\n    - Not applicable: test fixture does not exercise this layer\n- Regression / Known Risks\n    - Not applicable: test fixture does not exercise this layer\n- Compatibility\n    - Not applicable: test fixture does not exercise this layer\n- Security\n    - Not applicable: test fixture does not exercise this layer\n- i18n\n    - Not applicable: test fixture does not exercise this layer\n- Accessibility\n    - Not applicable: test fixture does not exercise this layer\n- Performance / Resilience\n    - Not applicable: test fixture does not exercise this layer\n- Out of Scope / Assumptions\n    - Not applicable: test fixture does not exercise this layer\n- Platform\n    - Not applicable: test fixture does not exercise this layer\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
         }
       },
       "expected": {
@@ -1350,7 +1350,7 @@
         ],
         "publication": {
           "generator": "simplified",
-          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: hide Clock label\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
+          "plan": "WIDGET-1 Clock\n- EndToEnd\n    - Not applicable: test fixture does not exercise this layer\n- Core Functional Flows\n    - Widget / Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: hide Clock label\n- X-Func\n    - Not applicable: test fixture does not exercise this layer\n- Error Handling / Recovery\n    - Not applicable: test fixture does not exercise this layer\n- Regression / Known Risks\n    - Not applicable: test fixture does not exercise this layer\n- Compatibility\n    - Not applicable: test fixture does not exercise this layer\n- Security\n    - Not applicable: test fixture does not exercise this layer\n- i18n\n    - Not applicable: test fixture does not exercise this layer\n- Accessibility\n    - Not applicable: test fixture does not exercise this layer\n- Performance / Resilience\n    - Not applicable: test fixture does not exercise this layer\n- Out of Scope / Assumptions\n    - Not applicable: test fixture does not exercise this layer\n- Platform\n    - Not applicable: test fixture does not exercise this layer\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
         }
       },
       "expected": {
@@ -1583,7 +1583,7 @@
         ],
         "publication": {
           "generator": "simplified",
-          "plan": "WIDGET-1 Clock\n- Out of Scope / Assumptions\n    - Clarification applicability\n        - <P3> trc_802a8180 Overlay-Canvas/consume\n            - Out of scope: trc_802a8180 at Overlay-Canvas/consume\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+          "plan": "WIDGET-1 Clock\n- EndToEnd\n    - Not applicable: test fixture does not exercise this layer\n- Core Functional Flows\n    - Not applicable: test fixture does not exercise this layer\n- X-Func\n    - Not applicable: test fixture does not exercise this layer\n- Error Handling / Recovery\n    - Not applicable: test fixture does not exercise this layer\n- Regression / Known Risks\n    - Not applicable: test fixture does not exercise this layer\n- Compatibility\n    - Not applicable: test fixture does not exercise this layer\n- Security\n    - Not applicable: test fixture does not exercise this layer\n- i18n\n    - Not applicable: test fixture does not exercise this layer\n- Accessibility\n    - Not applicable: test fixture does not exercise this layer\n- Performance / Resilience\n    - Not applicable: test fixture does not exercise this layer\n- Out of Scope / Assumptions\n    - Clarification applicability\n        - <P3> trc_802a8180 Overlay-Canvas/consume\n            - Out of scope: trc_802a8180 at Overlay-Canvas/consume\n- Platform\n    - Not applicable: test fixture does not exercise this layer\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
         }
       },
       "expected": {
@@ -1766,7 +1766,7 @@
         ],
         "publication": {
           "generator": "simplified",
-          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: appear Clock label\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
+          "plan": "WIDGET-1 Clock\n- EndToEnd\n    - Not applicable: test fixture does not exercise this layer\n- Core Functional Flows\n    - Widget / Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Open the widget\n                - Clock label: appear Clock label\n- X-Func\n    - Not applicable: test fixture does not exercise this layer\n- Error Handling / Recovery\n    - Not applicable: test fixture does not exercise this layer\n- Regression / Known Risks\n    - Not applicable: test fixture does not exercise this layer\n- Compatibility\n    - Not applicable: test fixture does not exercise this layer\n- Security\n    - Not applicable: test fixture does not exercise this layer\n- i18n\n    - Not applicable: test fixture does not exercise this layer\n- Accessibility\n    - Not applicable: test fixture does not exercise this layer\n- Performance / Resilience\n    - Not applicable: test fixture does not exercise this layer\n- Out of Scope / Assumptions\n    - Not applicable: test fixture does not exercise this layer\n- Platform\n    - Not applicable: test fixture does not exercise this layer\n\n## Pre-Requisites\n\nWidget is open\n\nNo additional fixtures required.\n"
         }
       },
       "expected": {

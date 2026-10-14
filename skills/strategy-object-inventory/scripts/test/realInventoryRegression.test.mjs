@@ -35,14 +35,14 @@ const tempRoots = []
 const hasObjectId = (object) => Boolean(object.object_id)
 
 const sameIdentity = (left, right) =>
-  hasObjectId(left) && hasObjectId(right)
-    ? left.object_id === right.object_id
-    : left.object_type === right.object_type && left.name === right.name
+hasObjectId(left) && hasObjectId(right)
+? left.object_id === right.object_id
+: left.object_type === right.object_type && left.name === right.name
 
 const mentions8337 = (value) => /bcin-8337/i.test(String(value ?? ''))
 
 const is8337Repaired = (object) =>
-  mentions8337(object.folder_path) || (object.feature_tags ?? []).some(mentions8337)
+mentions8337(object.folder_path) || (object.feature_tags ?? []).some(mentions8337)
 
 const isPilotDashboard = (object) => object.object_type === 'dashboard' && object.name === 'Sales data Dashboard'
 
@@ -74,6 +74,7 @@ describe('archive isolation', () => {
 })
 
 describe('real inventory regression (tec-l-1183620)', () => {
+
   it('keeps leftover v1 identities, drops prune names, and pins 8337/9446/8324 queries', async () => {
     const v1 = JSON.parse(readFileSync(ARCHIVE_V1_PATH, 'utf8'))
     const v2 = await readInventory(REPO_ROOT, ENV_ID, emptyInventory({ id: ENV_ID }))
@@ -110,10 +111,10 @@ describe('real inventory regression (tec-l-1183620)', () => {
     const levelPrompt = queryCore(v2, { feature: 'BCIN-8324', keywords: 'RPT_LevelPrompt' })
     expect(levelPrompt.some((o) => o.object_id === '9D156B05EC42F55B12C9639355358883')).toBe(true)
   })
+})
 
-  // rebuild validates shard objects more strictly than the shared read path does. Real data must
-  // clear that stricter bar, and a rebuild of an already-valid store must be a byte-identical
-  // rewrite — so this runs against a COPY, never the committed store itself.
+describe('real inventory regression (tec-l-1183620)', () => {
+
   it('rebuilds the committed store to byte-identical files', async () => {
     const { root, envDir } = tempEnvironment()
     const committed = join(REPO_ROOT, 'environments', ENV_ID, 'inventory')

@@ -65,6 +65,7 @@ const AXIS_DISPOSITIONS = [
 ]
 
 describe('runPhase2_5.mjs (via runPhase.mjs phase2_5) — brand-new subprocess pins', () => {
+
   it('PHASE_ALREADY_COMPLETE: phase2_5 (current_phase already past the gate), exit 0, single marker', () => {
     const runDir = tempDir('p25-alreadycomplete-')
     const mapDir = tempDir('p25-map-')
@@ -96,6 +97,9 @@ describe('runPhase2_5.mjs (via runPhase.mjs phase2_5) — brand-new subprocess p
     expect(res.stderr).toMatch(/^PHASE_2_5_MALFORMED_SPINE: /m)
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_2_5_MALFORMED_SPINE'])
   }, TWO_SPAWN_BUDGET_MS)
+})
+
+describe('runPhase2_5.mjs (via runPhase.mjs phase2_5) — brand-new subprocess pins', () => {
 
   it('PHASE_2_5_INVALID_SPINE: an unconfirmed[] row missing its reason exits exactly 1, PHASE_2_5_INVALID_SPINE then NEXT_ACTION on stderr', () => {
     const runDir = tempDir('p25-invalidspine-')

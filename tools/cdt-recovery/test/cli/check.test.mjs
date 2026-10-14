@@ -1,62 +1,16 @@
+import { execFileAsync, loadCheck, valid, ready, issue, dispatchBindings, fixture } from './check.fixtures.mjs'
 import { readRecoveredAuthorityBytes } from './fixtures/recoveredAuthority.mjs'
-import { execFile } from 'node:child_process'
+
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
+
 import { describe, expect, test, vi } from 'vitest'
 import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
-const execFileAsync = promisify(execFile); const loadCheck = () => import('../../scripts/check.mjs')
-const valid = { valid: true, issues: [] }; const ready = { ready: true, issues: [] }
-const issue = code => ({ code, requirementId: 'R15', evidenceId: 'A0.1', expected: 'expected', actual: 'actual' })
-const requirementSource = 'docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md'
-const dispatchBindings = (contract, stage) => ({ schema: 'cdt-stage-dispatch/v1', workstreamId: contract.workstreamId, contractRevision: contract.revision,
-  stageId: stage.id, milestone: stage.milestone, branch: stage.branch, integration: contract.repo.integration, requirementIds: [], ownedChanges: [], automated: [], visual: [],
-  approvedPlan: { path: contract.approvedPlan.path, digestSet: [] }, reference: { path: contract.reference.manifestPath, sha256: 'c'.repeat(64) },
-  model: { requested: { role: contract.modelPolicy.role, model: contract.modelPolicy.model, reasoningEffort: contract.modelPolicy.reasoningEffort }, configured: contract.modelPolicy,
-    loaded: contract.modelPolicy, resolved: contract.modelPolicy, fallback: contract.modelPolicy.fallback, status: 'runtime resolution verified' },
-  modelStatus: 'runtime resolution verified', bounded: true, nextStageAllowed: false, predecessor: null,
-  workItemIds: [], workItems: [], redTests: [], greenChanges: [], requiredEvidence: [], rollbacks: [], dependencies: [],
-  ownedPaths: [], protectedForeignPaths: [], nonGoals: ['No Stage 1.'], implementationPlan: { schemaVersion: 'implementation-plan/v1' }, implementationPlanSha256: 'd'.repeat(64), readinessResult: { ready: true },
-  planReviews: [{ reviewType: 'cold-implementer' }, { reviewType: 'cross-stage' }], planApproval: { decision: 'approved' },
-  contractSha256: 'e'.repeat(64), closureGateHook: { argv: ['node'] }, packetDigest: 'a'.repeat(64) })
-const fixture = overrides => {
-  const stage = { id: '0', milestone: 'Stage 0 milestone', branch: 'codex/cdt-recovery-s0', ownedChanges: [], automated: [], visual: [] }
-  const contract = { workstreamId: 'customer-defect-trends-recovery', revision: 1, requirements: [],
-    requirementBaseline: { sourcePath: requirementSource }, approvedPlan: { path: 'plan.md', digestSet: [] }, reference: { manifestPath: 'reference.json' },
-    repo: { integration: 'codex/cdt-recovery', finalBase: 'main' }, modelPolicy: { role: 'implementer', model: 'gpt-5.6-sol', reasoningEffort: 'high', fallback: 'forbidden-without-user-change' }, stages: { 0: stage } }
-  const receipts = { packetDigest: 'a'.repeat(64), approval: {}, sourceInventory: {}, testRuns: [], visualArtifacts: [],
-    dispatchBindings: dispatchBindings(contract, stage), allowedChanges: [], reviewedDispositions: [], baselineInventory: { digest: 'b'.repeat(64) },
-    topology: { acceptedHeadSha: 'head', acceptedBase: 'codex/cdt-recovery', expectedPrNumber: null } }
-  const outputs = []
-  return {
-    argv: ['--stage', '0'],
-    readJson: async path => path.includes('execution-contract') ? contract : receipts,
-    readArtifact: () => Buffer.from('artifact'),
-    readText: async () => 'requirements authority',
-    write: value => outputs.push(value),
-    outputs,
-    validators: {
-      validateContract: () => valid,
-      assessReadiness: () => ready,
-      validateReceipts: () => valid,
-      validateApproval: () => valid,
-      verifyRequirementBaselineSource: () => valid,
-      verifyRepositoryBindings: () => ({ ...valid, binding: { stageId: '0', milestone: stage.milestone, planDigestSet: [], referenceDigest: 'c'.repeat(64) } }),
-      validatePacketArtifact: () => ({ ...valid, packetDigest: 'a'.repeat(64) }),
-      validateOwnershipEvidence: () => ({ ...valid, ownership: { digest: 'e'.repeat(64) } }),
-      validateModelPolicy: () => valid,
-      validateTopology: () => valid,
-      adaptBrowserCapture: () => ({ ...valid, receipt: {} }),
-    },
-    collectCurrentInventory: async () => ({ digest: 'c'.repeat(64) }),
-    readRepositoryState: async () => ({ actual: { headBranch: stage.branch, headSha: 'head', pr: null }, defaultBranch: 'main', protectedBranches: ['main'] }),
-    readModelState: async () => ({ configured: contract.modelPolicy, loaded: contract.modelPolicy, resolved: contract.modelPolicy, retry: null }),
-    ...overrides,
-  }
-}
+
 describe('runCheck', () => {
+
   test('returns exit 0 with the typed read-only gate result', async () => {
     const { runCheck } = await loadCheck()
     const options = fixture()
@@ -64,6 +18,7 @@ describe('runCheck', () => {
     expect(result).toEqual({ exitCode: 0, output: { status: 'valid', stageId: '0', gate: 'stage-evidence', issues: [] } })
     expect(options.outputs).toEqual([result.output])
   })
+
   test.each([
     ['missing stage argument', { argv: [] }, 2, 'INVALID_INVOCATION'],
     ['missing contract', { readJson: async () => { throw new Error('ENOENT') } }, 2, 'MISSING_CONTRACT'],
@@ -83,6 +38,7 @@ describe('runCheck', () => {
       'actual', 'code', 'evidenceId', 'expected', 'requirementId',
     ])
   })
+
   test('rejects an absent requested stage before reading receipts or calling validators', async () => {
     const { runCheck } = await loadCheck(); const base = fixture(); const validateContract = vi.fn(() => valid)
     const readJson = vi.fn(async path => path.includes('execution-contract') ? { ...await base.readJson(path), stages: {} } : (() => { throw new Error('must not read receipts') })())
@@ -90,6 +46,10 @@ describe('runCheck', () => {
     expect(result).toMatchObject({ exitCode: 4, output: { issues: [expect.objectContaining({ code: 'REQUESTED_STAGE_MISSING' })] } })
     expect(readJson).toHaveBeenCalledTimes(1); expect(validateContract).not.toHaveBeenCalled()
   })
+})
+
+describe('runCheck', () => {
+
   test('binds repository bytes, inventory, model dispatch and current topology into closure checks', async () => {
     const { runCheck } = await loadCheck(); const base = fixture()
     const validators = { ...base.validators, verifyRepositoryBindings: vi.fn(base.validators.verifyRepositoryBindings),
@@ -103,6 +63,7 @@ describe('runCheck', () => {
     expect(validators.validateModelPolicy).toHaveBeenCalledWith(expect.objectContaining({ requested: expect.objectContaining({ model: 'gpt-5.6-sol' }) }))
     expect(validators.validateTopology).toHaveBeenCalledWith({ expected: expect.objectContaining({ integration: 'codex/cdt-recovery', defaultBranch: 'main', protectedBranches: ['main'] }), actual: expect.any(Object) })
   })
+
   test('adapts declared browser captures before exact receipt validation', async () => {
     const { runCheck } = await loadCheck(); const base = fixture(); const visual = { id: 'E0.1' }
     const captureReceipt = { evidenceId: 'E0.1' }; const adaptBrowserCapture = vi.fn(() => ({ ...valid, receipt: captureReceipt }))
@@ -115,6 +76,10 @@ describe('runCheck', () => {
     expect(result.exitCode).toBe(0); expect(adaptBrowserCapture).toHaveBeenCalled()
     expect(validateReceipts).toHaveBeenCalledWith(expect.objectContaining({ receipts: expect.objectContaining({ visualArtifacts: [captureReceipt] }) }))
   })
+})
+
+describe('runCheck', () => {
+
   test('resolves an actual capture-shaped receipt artifact beneath its explicit evidence root', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cdt-evidence-root-'))
     try {
@@ -130,10 +95,10 @@ describe('runCheck', () => {
       const receipt = { ...baseReceipt, schema: 'cdt-stage-receipt/v1', stageId: '0',
         dispatchBindings: dispatch, bindings: { ...dispatch, ...binding },
         browserCaptures: [{ schema: 'cdt-browser-capture/v1', stageId: '0', evidenceId: 'E0.1', mode: 'candidate-isolated', sourceMode: 'persisted-fixture',
-          url: 'http://candidate/', primaryJourneyId: 'J-DESKTOP',
-          realInstanceAcceptance: false, liveInstance: { status: 'unavailable' }, unresolvedLimits: ['real-instance-acceptance-open'],
-          journeys: [{ journeyId: 'J-DESKTOP', navigatedUrl: 'http://candidate/' }], observations: [{ claimId: 'desktop-visible' }],
-          artifacts: [{ path: 'artifacts/desktop.png', sha256: createHash('sha256').update(bytes).digest('hex'), kind: 'png-desktop' }] }] }
+            url: 'http://candidate/', primaryJourneyId: 'J-DESKTOP',
+            realInstanceAcceptance: false, liveInstance: { status: 'unavailable' }, unresolvedLimits: ['real-instance-acceptance-open'],
+            journeys: [{ journeyId: 'J-DESKTOP', navigatedUrl: 'http://candidate/' }], observations: [{ claimId: 'desktop-visible' }],
+            artifacts: [{ path: 'artifacts/desktop.png', sha256: createHash('sha256').update(bytes).digest('hex'), kind: 'png-desktop' }] }] }
       await mkdir(join(root, 'artifacts')); await writeFile(join(root, 'artifacts/desktop.png'), bytes)
       const receiptPath = join(root, 'stage-receipt.json'); await writeFile(receiptPath, JSON.stringify(receipt))
       const { readArtifact: _fixtureArtifact, ...options } = base
@@ -143,6 +108,10 @@ describe('runCheck', () => {
       expect(result).toMatchObject({ exitCode: 0, output: { issues: [] } })
     } finally { await rm(root, { recursive: true, force: true }) }
   })
+})
+
+describe('runCheck', () => {
+
   test('does not execute captured commands or mutate Git status', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cdt-check-readonly-'))
     try {
@@ -165,6 +134,10 @@ describe('runCheck', () => {
       await rm(root, { recursive: true, force: true })
     }
   })
+})
+
+describe('runCheck', () => {
+
   test('rejects a self-consistent alternate R11 contract against original source authority', async () => {
     const [{ runCheck }, { verifyRequirementBaselineSource }] = await Promise.all([
       loadCheck(), import('../../scripts/lib/contract/schema.mjs'),
@@ -190,6 +163,7 @@ describe('runCheck', () => {
       expect.objectContaining({ code: 'REQUIREMENT_SOURCE_BASELINE_MISMATCH' }),
     ]))
   })
+
   test('returns a typed identity failure when the authoritative source is unreadable', async () => {
     const { runCheck } = await loadCheck()
     const base = fixture({ readText: async () => { throw new Error('EACCES') } })
