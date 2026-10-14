@@ -142,15 +142,25 @@ describe('resolveRefineSpine strict paired authority', () => {
       async () => validationResult(fixture.candidateSpine), reviewAttempt,
     )
     expect(outcome).toMatchObject({ refreshed: true, status: 'refreshed' })
+
+    // Same strict run, receipt no longer pending and not accepted: no fallback, it halts.
+    const strictRun = await seedStrictRun()
+    await rm(join(strictRun.runDir, 'context', 'spine_coverage_receipt.json'))
+    await expect(resolveRefineSpine(
+      FEATURE_ID, strictRun.runDir, { decision: {}, capabilityMatrixPaths: [], capabilitySlug: null },
+      async () => validationResult(strictRun.candidateSpine), reviewAttempt,
+    )).rejects.toThrow(/accepted spine receipt is missing/)
   })
 
   it.each([
     ['missing', null],
     ['rejected', { status: 'rejected', marker: 'rejected' }],
+    ['corrupt JSON', '{not json'],
   ])('stays strict when the receipt is %s (no current-spine fallback)', async (_label, receipt) => {
     const fixture = await seedStrictRun()
     const receiptPath = join(fixture.runDir, 'context', 'spine_coverage_receipt.json')
-    if (receipt) await writeJson(receiptPath, receipt)
+    if (typeof receipt === 'string') await writeFile(receiptPath, receipt)
+    else if (receipt) await writeJson(receiptPath, receipt)
     else await rm(receiptPath)
     let built = false
     await expect(resolveRefineSpine(

@@ -23,15 +23,24 @@ export async function loadSpineCoverageBindingsAttempt(runDir) {
 async function acceptedReceipt(runDir) {
   const path = spineCoverageReceiptPath(runDir)
   if (!(await fileExists(path))) return null
-  const receipt = JSON.parse(await readFile(path, 'utf8'))
-  return receipt.status === 'accepted' ? receipt : null
+  let receipt
+  try { receipt = JSON.parse(await readFile(path, 'utf8')) } catch { return null } // corrupt = not accepted
+  return receipt?.status === 'accepted' ? receipt : null
 }
 
-/** I/O: true while the spine coverage receipt awaits clarification (not yet accepted). */
+/**
+ * I/O: true while the spine coverage receipt awaits clarification (not yet
+ * accepted). An unreadable or corrupt receipt is not pending: it returns false,
+ * so strict refine reaches its normal "accepted spine receipt is missing" halt.
+ */
 export async function hasPendingClarificationReceipt(runDir) {
   const path = spineCoverageReceiptPath(runDir)
   if (!(await fileExists(path))) return false
-  return JSON.parse(await readFile(path, 'utf8')).status === 'pending_clarification'
+  try {
+    return JSON.parse(await readFile(path, 'utf8'))?.status === 'pending_clarification'
+  } catch {
+    return false
+  }
 }
 
 export async function captureAcceptedSpineAuthority(runDir) {
