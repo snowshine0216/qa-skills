@@ -1,20 +1,19 @@
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { isAbsolute, join, normalize, relative, sep } from 'node:path'
+import { isAbsolute, join, relative } from 'node:path'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { readLivePolicy } from './policyLiveRead.mjs'
 import { validateActionBudgetState } from '../run-reporting/usageTiming.mjs'
 import { validateExplorationAuxiliaryWork } from './auxiliaryWork.mjs'
 import { inspectBehavioralCandidates } from '../exploration/behavioralCandidate.mjs'
 import { validateCharter } from '../exploration/charters.mjs'
-import { validatePolicyCommitInputs } from './policyRepository.mjs'
-import { validatePrerequisiteBindings } from './prerequisites.mjs'
 import { validateDispatchIdentity } from '../dispatch-control/dispatchAttemptIdentity.mjs'
 import { buildLiveProgress, gateBehavioralFindingsByTriage, parseBehavioralFindings } from './liveProgress.mjs'
 import { enumerateFindingsContainer, readConfinedFindings } from './confinedFindingsRead.mjs'
 import { blockerId } from './scopedAdmission.mjs'
 import { latestBlockerRequestResolution } from './auxiliaryWork.mjs'
-import { readRawCapabilityAdmissionSync, validateRawPolicyAuthoritySync } from './rawCapabilitySource.mjs'
+import { readRawCapabilityAdmissionSync } from './rawCapabilitySource.mjs'
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex'), sourceName = (runDir, path) => relative(runDir, path) || '.'
 function confinedDigest(root, path) { try { const info = lstatSync(path), rel = relative(realpathSync(root), realpathSync(path)); return info.isFile() && !info.isSymbolicLink() && rel && rel !== '..' && !rel.startsWith('../') && !isAbsolute(rel) ? digest(readFileSync(path)) : null } catch { return null } }
 const sourceMeta = (path, state = 'missing') => ({ path, state, digest: null, modified_at: null, cursor: null })
@@ -71,25 +70,6 @@ function readVersionInputs(runDir, manifestSource) {
 function readV1Results(runDir, task) {
   const entries = (task?.scenarios ?? []).map((scenario) => [scenario.id, readSource(runDir, join(runDir, 'scenarios', scenario.id, 'result.json'))]); return { values: Object.fromEntries(entries.filter(([, source]) => source.value) .map(([id, source]) => [id, source.value])),
     sources: entries.map(([id, source]) => [`result:${id}`, source]), errors: entries.map(([, source]) => source.error).filter(Boolean) }
-}
-function trustedPolicyFile(root, path) { try { const rootInfo = lstatSync(root), info = lstatSync(path), lexical = relative(root, path), physical = relative(realpathSync(root), realpathSync(path)); return rootInfo.isDirectory() && !rootInfo.isSymbolicLink() && info.isFile() && !info.isSymbolicLink() && normalize(path) === path && lexical && !lexical.includes(sep) && physical === lexical ? path : false }
-  catch (error) { return error.code === 'ENOENT' ? null : false } }
-function readPolicy(runDir, manifest, task, runId) {
-  const contextRoot = join(runDir, 'context'), pointerCandidate = join(contextRoot, 'execution_policy_commit.json'), pointerTrust = trustedPolicyFile(contextRoot, pointerCandidate)
-  const pointer = pointerTrust === false ? { value: null, error: { source: 'context/execution_policy_commit.json', kind: 'invalid_policy_commit' }, meta: sourceMeta('context/execution_policy_commit.json', 'invalid_path') } : readSource(runDir, pointerCandidate)
-  if (!pointer.value) return { mode: pointer.error ? 'unavailable' : 'legacy', state: pointer.error ? 'unavailable' : 'legacy', sources: [['policy_pointer', pointer]], errors: [pointer.error].filter(Boolean) }
-  const preparedRoot = join(contextRoot, 'execution-policy-prepared'), resolve = (candidate) => { const path = typeof candidate === 'string' ? (isAbsolute(candidate) ? candidate : join(runDir, candidate)) : null; return path && trustedPolicyFile(preparedRoot, path) === path ? path : null }
-  const policyPath = resolve(pointer.value.policy_path), bindingsPath = resolve(pointer.value.bindings_path)
-  const confined = Boolean(policyPath && bindingsPath), policy = readSource(runDir, policyPath ?? join(runDir, '__invalid_policy__'), { required: true }), bindings = readSource(runDir, bindingsPath ?? join(runDir, '__invalid_bindings__'), { required: true })
-  const digestsMatch = policy.meta.digest === pointer.value.policy_digest && bindings.meta.digest === pointer.value.bindings_digest, retained = ['committed', 'disabled', 'disabling'].includes(pointer.value.status)
-  let inputsValid = false, typed = false
-  try { validatePolicyCommitInputs(policy.value, bindings.value); inputsValid = policy.value.run_id === runId; const raw = inputsValid && pointer.value.publication_source === 'operator' && validateRawPolicyAuthoritySync(runDir, { manifest, policy: policy.value, bindings: bindings.value, task, currentRunId: runId }); if (inputsValid && !raw) validatePrerequisiteBindings(manifest, bindings.value, task?.scenarios ?? []); typed = inputsValid }
-  catch { typed = false }
-  const structural = pointer.value.schema_version === 'qbt-execution-policy-commit/v1' && ['automatic', 'operator'].includes(pointer.value.publication_source) && confined && retained && digestsMatch && inputsValid, valid = structural && typed
-  const disabled = ['disabled', 'disabling'].includes(pointer.value.status)
-  return { mode: valid ? (disabled ? 'off' : policy.value.mode) : 'unavailable', state: valid ? pointer.value.status : 'unavailable',
-    committed: valid ? { pointer: pointer.value, policy: policy.value, bindings: bindings.value } : null, admissionCommitted: structural && pointer.value.publication_source === 'operator' ? { pointer: pointer.value, policy: policy.value, bindings: bindings.value } : null, sources: [['policy_pointer', pointer], ['policy', policy], ['bindings', bindings]],
-    errors: [policy.error, bindings.error, valid ? null : { source: 'context/execution_policy_commit.json', kind: 'invalid_policy_commit' }].filter(Boolean) }
 }
 function readAuxiliary(runDir, io = { existsSync, readdirSync }) {
   const root = join(runDir, 'auxiliary'); if (!io.existsSync(root)) return { value: [], error: null }
@@ -186,7 +166,7 @@ export function collectLiveProgressInputs(runDir, { now = new Date().toISOString
   const behavioralTriage = readSource(runDir, join(runDir, 'defect_candidates_triage.json')), behavioralBase = behavioral.value ?? { availability: 'unavailable', records: [], errors: [] }
   const gatedBehavioral = gateBehavioralFindingsByTriage(behavioralBase, { report: behavioralTriage.value, reportState: behavioralTriage.meta.state, storeDigest: behavioral.meta.digest, storeCursor: behavioral.meta.cursor ?? 0 }), behavioralGateErrors = gatedBehavioral === behavioralBase ? [] : gatedBehavioral.errors
   const auxiliary = readAuxiliary(runDir, auxiliaryIo), lanes = readSource(runDir, join(runDir, 'context', 'lane_account_selection.json')), usage = readSource(runDir, join(runDir, 'run_usage.json'))
-  const policy = readPolicy(runDir, manifest.value, task.value, run.value?.run_id ?? task.value?.run_id), exploration = readExplorationRisk(runDir, { policy: policy.committed, run: run.value, manifestDigest: manifest.meta.digest })
+  const policy = readLivePolicy(runDir, manifest.value, task.value, run.value?.run_id ?? task.value?.run_id, { readSource, sourceMeta }), exploration = readExplorationRisk(runDir, { policy: policy.committed, run: run.value, manifestDigest: manifest.meta.digest })
   const rawPolicy = readRawCapabilityAdmissionSync(runDir, { manifest: manifest.value, committed: policy.committed ?? policy.admissionCommitted })
   const named = [['task', task], ['run', run], ['manifest', manifest], ['controller', controller], ['ticks', ticks], ['lanes', lanes], ['usage', usage], ['behavioral_findings', behavioral], ['behavioral_triage', behavioralTriage], ...findings.sources, ...policy.sources, ...exploration.sources, ...versionInputs.sources, ...v1.sources]
   const events = controller.value ?? []; return { now, runId: task.value?.run_id ?? null, version: versionInputs.version, manifest: manifest.value, task: task.value, journal: versionInputs.journal, checkJournals: versionInputs.checkJournals, resultsById: v1.values, observations: events.filter((event) => event.observation_kind),

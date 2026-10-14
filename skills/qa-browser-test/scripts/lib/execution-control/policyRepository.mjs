@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir } from 'node:fs/promises'
+import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { readJson, writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
@@ -9,8 +9,9 @@ import { underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLoc
 import { assessRawCapabilityAuthority, rawCapabilityAdmissionError } from './rawCapabilityAuthority.mjs'
 import { readRawCapabilitySource, validateRawPolicyAuthoritySync } from './rawCapabilitySource.mjs'
 import { generateCoverageExecutionManifest } from '../coverage-contract/manifestGeneration.mjs'
-import { initializeCommittedExplorationAdmission } from '../exploration/admissionInitialization.mjs'
-const POLICY_SCHEMA = 'qbt-execution-policy/v1', BINDINGS_SCHEMA = 'qbt-prerequisite-bindings/v1', MODES = new Set(['off', 'observe', 'enforce'])
+import { prepareAdmissionPublication, publishAdmissionControl } from '../exploration/admissionPublication.mjs'
+import { POLICY_SCHEMA, validatePolicyInputShape } from './policyCommitInputs.mjs'
+import { readCommittedPolicy } from './policyAuthorityRead.mjs'
 const fail = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
 function assertJsonValue(value, label) {
   if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) {
@@ -24,14 +25,7 @@ function assertJsonValue(value, label) {
 export function validatePolicyCommitInputs(policy, bindings) {
   assertJsonValue(policy, 'policy')
   assertJsonValue(bindings, 'bindings')
-  if (![undefined, 0, 1].includes(policy?.budgets?.exploration))
-    throw fail('EXPLORATION_POLICY_INVALID', 'budgets.exploration must be 0, 1, or absent')
-  if (policy?.schema_version !== POLICY_SCHEMA || !MODES.has(policy?.mode)) throw fail('POLICY_INPUT_INVALID', `expected ${POLICY_SCHEMA} with a supported mode`)
-  if (bindings?.schema_version !== BINDINGS_SCHEMA || !Array.isArray(bindings?.bindings)) throw fail('POLICY_INPUT_INVALID', `expected ${BINDINGS_SCHEMA} with bindings`)
-  if (!policy.plan_digest || policy.plan_digest !== bindings.plan_digest
-      || !policy.manifest_digest || policy.manifest_digest !== bindings.manifest_digest) {
-    throw fail('POLICY_DIGEST_MISMATCH', 'policy and prerequisite bindings name different authorities')
-  }
+  validatePolicyInputShape(policy, bindings)
   return { policy: structuredClone(policy), bindings: structuredClone(bindings) }
 }
 function activeActorIds(events) {
@@ -153,8 +147,8 @@ export async function commitExecutionPolicy({ runDir, policy, bindings, dispatch
   const policyDigest = digestOf(valid.policy)
   const bindingsDigest = digestOf(valid.bindings)
   return underDispatchAdvanceLock(runDir, dispatchAdvanceClaim, () => withCommitLock(runDir, async () => {
+    const existing = (await readCommittedPolicy(runDir))?.pointer
     await validatePolicyAuthority(runDir, valid)
-    const existing = await readJson(pointerPath(runDir), null)
     if (existing?.policy_digest === policyDigest && existing?.bindings_digest === bindingsDigest
         && existing.publication_source === publicationSource) {
       return { ...existing, status: 'already_committed' }
@@ -163,32 +157,30 @@ export async function commitExecutionPolicy({ runDir, policy, bindings, dispatch
     await validatePolicyAuthority(runDir, valid)
     const policyPath = await publishPrepared(runDir, 'policy', policyDigest, valid.policy)
     const bindingsPath = await publishPrepared(runDir, 'bindings', bindingsDigest, valid.bindings)
+    const admissionPublication = await prepareAdmissionPublication({ runDir, policy: valid.policy,
+      policyDigest, publicationSource, previousPointer: existing })
     const pointer = {
       schema_version: 'qbt-execution-policy-commit/v1', status: 'committed',
       publication_source: publicationSource,
+      ...(admissionPublication ? { admission_publication: admissionPublication } : {}),
       policy_digest: policyDigest, bindings_digest: bindingsDigest,
       policy_path: policyPath, bindings_path: bindingsPath,
     }
     await writeJsonAtomic(pointerPath(runDir), pointer)
     await _afterPolicyPointer?.(pointer)
-    await initializeCommittedExplorationAdmission({ runDir, policy: valid.policy, policyDigest,
-      publicationSource })
+    if (admissionPublication) await publishAdmissionControl(runDir, pointer)
     return { status: 'committed', ...pointer }
   }))
 }
 export async function readCommittedExecutionPolicy(runDir) {
-  const pointer = await readJson(pointerPath(runDir), null)
-  if (!pointer || !['committed', 'disabled', 'disabling'].includes(pointer.status)) return null
-  const policy = JSON.parse(await readFile(pointer.policy_path, 'utf8'))
-  const bindings = JSON.parse(await readFile(pointer.bindings_path, 'utf8'))
-  if (digestOf(policy) !== pointer.policy_digest || digestOf(bindings) !== pointer.bindings_digest) {
-    throw fail('POLICY_COMMIT_INVALID', 'prepared content does not match the commit pointer')
-  }
+  const committed = await readCommittedPolicy(runDir)
+  if (!committed) return null
+  const { pointer, policy, bindings } = committed
   return { pointer, policy: pointer.status === 'committed' ? policy : { ...policy, mode: pointer.status }, bindings }
 }
 export async function disableExecutionPolicy(runDir, dispatchAdvanceClaim) {
   return underDispatchAdvanceLock(runDir, dispatchAdvanceClaim, () => withCommitLock(runDir, async () => {
-    const pointer = await readJson(pointerPath(runDir), null)
+    const pointer = (await readCommittedPolicy(runDir))?.pointer
     if (!pointer) return { status: 'legacy' }
     await writeJsonAtomic(pointerPath(runDir), { ...pointer, status: 'disabling' })
     const active = await quiescenceState(runDir)
