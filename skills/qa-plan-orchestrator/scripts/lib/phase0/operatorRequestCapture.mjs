@@ -11,6 +11,11 @@
 // make the observability layer the thing that breaks runs. The gap is reported
 // on stdout with the errno and the run continues — and the dashboard then says
 // the prompt was not captured, which is true.
+//
+// ONE EXCEPTION FAILS CLOSED. Once a request is captured, its OP- checks are
+// plan requirements, not instrumentation: if context/operator_checks_<KEY>.json
+// cannot be written, phase 0 halts with OPERATOR_CHECKS_WRITE_FAILED (exit 15)
+// rather than run on and silently drop them.
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { nowIso } from '../../../../../lib/json-io.mjs'
@@ -21,15 +26,6 @@ export const REQUEST_FILE_ENV = 'FQPO_REQUEST_FILE'
 
 const describe = (error) => `${error?.code ?? error?.name ?? 'Error'}: ${error?.message ?? String(error)}`
 
-/**
- * Effect: apply the operator's request to `task` and `run` in place.
- *
- * In place because every caller in runPhase0 mutates the loaded state and then
- * saves it once; returning fresh objects here would need the whole surrounding
- * function converted, and a half-converted one silently drops a field.
- *
- * Returns `{ captured, reason }` so a caller can log it. Never throws.
- */
 /** Phase 0 halts (fail closed) when the OP- checks cannot be persisted. */
 export const OPERATOR_CHECKS_WRITE_FAILED_EXIT = 15
 
@@ -40,6 +36,18 @@ function operatorChecksWriteError(runDir, featureId, cause) {
   return error
 }
 
+/**
+ * Effect: apply the operator's request to `task` and `run` in place.
+ *
+ * In place because every caller in runPhase0 mutates the loaded state and then
+ * saves it once; returning fresh objects here would need the whole surrounding
+ * function converted, and a half-converted one silently drops a field.
+ *
+ * Returns `{ captured, reason }` so a caller can log it. A missing or unreadable
+ * request is a reported gap, never a throw. Throws an Error with code
+ * OPERATOR_CHECKS_WRITE_FAILED_EXIT (15) when the request's operator checks
+ * cannot be written (needs `runDir`).
+ */
 export async function captureOperatorRequest(task, run, { env = process.env, io = console, runDir = null, featureId = task.feature_id } = {}) {
   const path = String(env[REQUEST_FILE_ENV] || '').trim()
   if (!path) return { captured: false, reason: `no ${REQUEST_FILE_ENV} was set; the operator prompt was not captured for this run` }

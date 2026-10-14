@@ -44,6 +44,9 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          than an inline argument because a real request is multi-line and full of
                          quotes and URLs. First capture wins: a later, DIFFERENT request is
                          recorded as an amendment and does not re-route a run already in flight.
+                         OP-<n> checks in it (lines or bullets under "Operator checks:") are
+                         written to context/operator_checks_<KEY>.json; Phase 0 HALTS (exit 15,
+                         OPERATOR_CHECKS_WRITE_FAILED) when that file cannot be written.
                          Omitting it is not an error; the run simply records that the prompt was
                          not captured.
   --execution-gate-assignments-file <path>
@@ -109,7 +112,8 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          that compile by default — recompiling identical inputs churns the
                          article and feeds the next run's retrieval its own prior output.
   --feature-type <decl>  The feature DECISION for Phase 2.5 (ADR 0025). Sets FQPO_FEATURE_TYPE.
-                         There is no inference: a feature with no answer on disk halts (exit 5)
+                         There is no inference: a feature with no answer on disk halts (exit 5;
+                         phase 0's other halts: exit 7 design, exit 15 operator checks)
                          and asks once; the answer is persisted to
                          references/parity-map/<KEY>.json and never asked again.
                          Friendly forms:  "parity of <surface>" | "parity-port[: <surface>]"

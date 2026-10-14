@@ -68,6 +68,25 @@ describe('extractOperatorChecks', () => {
 })
 
 describe('operator checks end to end', () => {
+  it('runPhase.mjs phase0 exits 15 (OPERATOR_CHECKS_WRITE_FAILED) when the checks file cannot be written', () => {
+    const p0 = tempDir('op-p0-fail-')
+    mkdirSync(join(p0, 'context'), { recursive: true })
+    mkdirSync(operatorChecksPath(p0, FEATURE)) // a directory where the file goes: the write fails
+    writeFileSync(join(p0, 'task.json'), JSON.stringify({ feature_id: FEATURE, feature_summary: 'x', jira_labels: [] }))
+    writeFileSync(join(p0, 'run.json'), '{}')
+    const requestFile = join(tempDir('op-req-'), 'request.md')
+    writeFileSync(requestFile, `Plan ${FEATURE}.\nOP-1: check with Library team\n`)
+    const phase0 = runPhase('phase0', p0, {
+      TEST_SPAWN_OUTPUT_MODE: 'materialize', SPAWN_BRIDGE: 'stub', FQPO_REQUEST_FILE: requestFile,
+      FQPO_PARITY_MAP_DIR: tempDir('op-map-'), FQPO_DESIGN_MAP_DIR: tempDir('op-design-'), FQPO_DESIGN_INGESTION: 'skipped',
+      KNOWLEDGE_DIR: join(p0, 'no-knowledge'), FQPO_FEATURE_TYPE: 'net-new', EVAL_FIXTURES_DIR: '',
+    })
+    expect(phase0.status).toBe(15)
+    expect(phase0.out).toMatch(/OPERATOR_CHECKS_WRITE_FAILED: could not write .*operator_checks_BCIN-9314\.json/)
+    expect(phase0.out).not.toContain('PHASE_0_COMPLETE')
+  }, 130_000)
+
+
   it('phase 0 writes the checks; the outline gate requires each one under X-Func', () => {
     const p0 = tempDir('op-p0-')
     mkdirSync(join(p0, 'context'), { recursive: true })
