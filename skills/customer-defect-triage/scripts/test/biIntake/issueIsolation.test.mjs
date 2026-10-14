@@ -98,6 +98,7 @@ it('keeps a new failed key (no previous record) in trackedKeys', async () => {
   try {
     const result = await refreshHour({ ...h.options, jiraReads: breakKeys(h.options.jiraReads, ['BI-3']) })
     expect(rowOf(result.projection, 'BI-3')).toBeUndefined()
+    expect(result.projection.health).toMatchObject({ status: 'partial', failedKeys: ['BI-3'], staleKeys: [] })
     expect((await readBiSnapshot(join(h.outputDir, 'bi-intake'))).trackedKeys).toContain('BI-3')
   } finally { await cleanup(h) }
 })
@@ -241,4 +242,38 @@ it('fails a keyless-only hour and still names BI-101', async () => {
     expect(result.projection.health).toMatchObject({ status: 'degraded', issueKeys: ['BI-101'] })
     expect(result.failure).toMatchObject({ code: 'hour_refresh_incomplete', issueKeys: ['BI-101'] })
   } finally { await cleanup(h) }
+})
+
+describe('sustained outage', () => {
+  it('alerts at hour 3 of an all-bad streak although degraded hours write no snapshot', async () => {
+    const h = await harness(bundlesOf(2))
+    try {
+      await refreshHour(h.options)
+      const bad = breakKeys(h.options.jiraReads, ['BI-1', 'BI-2'])
+      for (let n = 1; n <= 4; n += 1) {
+        const hour = await refreshHour({ ...h.options, ...hourAt(n), jiraReads: bad })
+        expect(hour.projection.health.status).toBe('degraded')
+        expect(hour.failure.issues.map((f) => f.consecutiveHours)).toEqual([n, n])
+        expect(alertPosts(h.posted)).toHaveLength(n >= BI_ISSUE_ALERT_AFTER_HOURS ? 1 : 0)
+      }
+      const healed = await refreshHour({ ...h.options, ...hourAt(5) })
+      expect(healed.result.status).toBe('complete')
+      const again = await refreshHour({ ...h.options, ...hourAt(6), jiraReads: bad })
+      expect(again.failure.issues.map((f) => f.consecutiveHours)).toEqual([1, 1])
+    } finally { await cleanup(h) }
+  })
+
+  it('streaks a whole-hour failure that names no issue (search down) and alerts at hour 3', async () => {
+    const h = await harness(bundlesOf(2))
+    try {
+      await refreshHour(h.options)
+      const down = { ...h.options.jiraReads, searchJqlPages: async () => { throw new Error('fixture search unavailable') } }
+      for (let n = 1; n <= BI_ISSUE_ALERT_AFTER_HOURS; n += 1) {
+        const hour = await refreshHour({ ...h.options, ...hourAt(n), jiraReads: down })
+        expect(hour.failure.issues).toMatchObject([{ issueKey: '(whole hour)', consecutiveHours: n }])
+      }
+      expect(alertPosts(h.posted)).toHaveLength(1)
+      expect(JSON.stringify(alertPosts(h.posted)[0])).toContain('(whole hour)')
+    } finally { await cleanup(h) }
+  })
 })

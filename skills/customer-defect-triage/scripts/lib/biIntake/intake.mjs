@@ -5,6 +5,7 @@ import { discoverBi } from './discovery.mjs'
 import { admitsBiIssue, BI_QUARANTINE_CODE, biRecord, clearlyNotBiIssue } from './record.mjs'
 import { requireBiCapture } from './capture.mjs'
 import { requestedKeyOf } from '../jiraSource/hydrate.mjs'
+import { readHealthState, streakList } from '../deploy/issueHealth.mjs'
 import { hourFailure, INGEST_FAILED, staleRecord, withStreaks } from './issueFailures.mjs'
 import { applyBiOwnership } from './ownership.mjs'
 import { persistBiSnapshot, readBiSnapshot } from './store.mjs'
@@ -17,7 +18,9 @@ export async function ingestBi({ outputDir, runId, now, jiraConfig, jiraReads,
     jiraConfig, sourceConfig, policy, cursor: previous?.cursor,
     trackedKeys: previous?.trackedKeys, now, reads: jiraReads,
   })
-  const { records, issueFailures } = ingestIssues({ fetched, previous, sourceConfig, rosterPolicy, now })
+  const state = await readHealthState(outputDir)
+  const priorStreaks = Object.keys(state.streaks).length ? streakList(state) : previous?.issueFailures
+  const { records, issueFailures } = ingestIssues({ fetched, previous, priorStreaks, sourceConfig, rosterPolicy, now })
   return persistBiSnapshot({ root, runId, records, issueFailures,
     queryEvidence: fetched.queryEvidence, now, io: biIO })
 }
@@ -37,7 +40,7 @@ function ingestOne({ bundle, fetched, sourceConfig, rosterPolicy, now }) {
  * other issues are ingested and notified. The whole hour still fails when every
  * candidate fails, when a failure has no key, or on quarantine.
  */
-function ingestIssues({ fetched, previous, sourceConfig, rosterPolicy, now }) {
+function ingestIssues({ fetched, previous, priorStreaks, sourceConfig, rosterPolicy, now }) {
   const candidates = fetched.issues.filter(({ issue }) => !clearlyNotBiIssue(issue ?? {}, policy))
   const records = []
   const failed = [...(fetched.transportFailures ?? [])]
@@ -50,7 +53,7 @@ function ingestIssues({ fetched, previous, sourceConfig, rosterPolicy, now }) {
       failed.push({ issueKey: requestedKeyOf(bundle), code: INGEST_FAILED, message: String(error?.message ?? error) })
     }
   }
-  const issueFailures = withStreaks(failed, previous?.issueFailures, now)
+  const issueFailures = withStreaks(failed, priorStreaks, now)
   if (issueFailures.some((f) => !f.issueKey)) {
     throw hourFailure('BI intake failed for an issue with no key; it cannot be tracked, so the hour fails', issueFailures)
   }

@@ -15,7 +15,7 @@ import { buildProjection } from './buildHour.mjs'
 import { legacyHour } from './legacyHour.mjs'
 import { fallbackHour } from './fallbackHour.mjs'
 import { withHourPublication } from './publication.mjs'
-import { deliverIssueHealthAlert, partialFailure, partialHealth } from './issueHealth.mjs'
+import { partialFailure, partialHealth, recordIssueHealth } from './issueHealth.mjs'
 import liveRosterDoc from '../../../config/live-eligible-roster.json' with { type: 'json' }
 import mentionDoc from '../../../config/teams-mention-directory.json' with { type: 'json' }
 
@@ -61,7 +61,7 @@ async function finishHour(options, prepared) {
       join(outputDir, 'runtime/approvals/teams-mention-directory.json')),
   })
   const scopeNotification = await deliverScopeHour({ ...options, prepared: scope })
-  const healthAlert = await deliverIssueHealthAlert({ outputDir, issueFailures: bi?.issueFailures, now: options.now, clients: options.clients, env: options.env })
+  const { healthAlert } = await recordIssueHealth({ outputDir, issueFailures: bi?.issueFailures ?? [], now: options.now, clients: options.clients, env: options.env })
   const result = bi?.issueFailures?.length ? { ...legacy.result, status: 'partial' } : legacy.result
   return { result, state: legacy.state, projection: resolved.projection, projectionPath,
     notification: { ...notification, receipts: [...notification.receipts, ...scopeNotification.receipts],

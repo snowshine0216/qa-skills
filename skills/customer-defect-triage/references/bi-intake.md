@@ -115,7 +115,9 @@ on the first failed hour, kept while it keeps failing, gone after the next succe
 the row in the projection carries the same fields. The key stays in `trackedKeys`, even
 when it had no previous record, so every hour retries it. Each failure records
 `firstFailedAt` and `consecutiveHours`; the projection's `health.staleKeys` lists every
-key served from a kept stale record, including one failing for the first time.
+key served from a kept stale record, including one failing for the first time, and
+`health.failedKeys` lists failing keys with no previous record (brand-new issues that
+have no row yet).
 
 When a key reaches `BI_ISSUE_ALERT_AFTER_HOURS` (3) failed hours in a row, a health alert
 naming it is posted to the Teams webhook (`notification.healthAlert`). Its `alertedAt` is
@@ -123,9 +125,15 @@ stored per key in `runtime/hours/bi-issue-alerts.json`; while the key keeps fail
 re-alerted at most every `BI_ISSUE_REALERT_MS` (24 hours). `alertedAt` is written only
 after a successful post, so a failed post is retried the next hour and never fails the
 hour; a key that recovers is dropped from the file. Without an injected client nothing
-is posted under a test runner (`VITEST` or `NODE_ENV=test`). A fully failed hour
-(`hour_refresh_incomplete`) writes no BI snapshot, so it neither counts toward nor
-breaks a key's streak: the next published hour continues from the last snapshot.
+is posted under a test runner (`VITEST` or `NODE_ENV=test`).
+
+Streaks are stored in the same file (`streaks`: `firstFailedAt`, `consecutiveHours` per
+key) and updated every hour, published or degraded. A fully failed hour
+(`hour_refresh_incomplete`) writes no BI snapshot but still extends the streak of each
+key it names; a failed hour that names no issue (search down, auth) is streaked under
+`(whole hour)`. So a sustained outage alerts at hour 3 and then every 24h, with the same
+dedupe, retry and test-runner rules. A published hour without failures clears all
+streaks.
 
 The whole hour still degrades (`hour_refresh_incomplete`, with `issueKeys` where known)
 when:
