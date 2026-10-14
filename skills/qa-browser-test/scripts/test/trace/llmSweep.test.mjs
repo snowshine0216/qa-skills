@@ -80,7 +80,7 @@ describe('closeOpenLlmCalls', () => {
       runtime: 'codex',
       agent_id: 'dep-classifier',
       agent_type: 'qa-dep-classifier',
-      model: 'gpt-5.6-terra',
+      model: 'gpt-5.6-sol',
       model_source: 'parent_attested_runtime',
       profile_digest: '',
       dispatched_at: '2026-08-03T01:00:00.000Z',
@@ -90,7 +90,7 @@ describe('closeOpenLlmCalls', () => {
     await closeOpenLlmCalls(runDir, { stage: 'review' })
 
     expect(folded()[0]).toMatchObject({
-      model: { measurable: true, value: 'gpt-5.6-terra' },
+      model: { measurable: true, value: 'gpt-5.6-sol' },
       model_source: 'dispatch_receipt',
     })
   })
