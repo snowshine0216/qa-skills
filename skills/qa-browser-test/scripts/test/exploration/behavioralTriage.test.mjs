@@ -9,6 +9,7 @@ import {
   confirmBehavioralFinding, runBehavioralTriage,
 } from '../../lib/exploration/behavioralTriage.mjs'
 import { runCandidateTriage } from '../../lib/defect-detection/candidateTriageRun.mjs'
+import { cli as runStageCli } from '../execution-control/fixtures/policyAuthorityFixture.mjs'
 const roots = []
 const scope = { environment_build: 'build-17', account: 'mstr1', prerequisite_ids: ['fixture-7'] }
 const requires = [{ prerequisite_id: 'fixture-7', scope: { environment_build: 'build-17' } }]
@@ -64,11 +65,9 @@ function writeScenarioAuthority(runDir, authoritativeScope = scope) {
   writeJson(policyPath, policy)
   writeJson(bindingsPath, bindings)
   writeJson(join(runDir, 'coverage_execution_manifest.json'), manifest)
-  writeJson(join(runDir, 'context', 'execution_policy_commit.json'), {
-    schema_version: 'qbt-execution-policy-commit/v1', status: 'committed',
-    policy_digest: sha256Bytes(canonicalLeanJson(policy)),
-    bindings_digest: sha256Bytes(canonicalLeanJson(bindings)), policy_path: policyPath, bindings_path: bindingsPath,
-  })
+  const adoption = runStageCli(runDir, 'adopt-execution-policy',
+    '--policy-file', policyPath, '--bindings-file', bindingsPath)
+  if (adoption.status !== 0) throw new Error(adoption.stderr || 'policy adoption failed')
   writeJson(join(runDir, 'dispatch', 'stage_pool_requests.json'), [{
     stage: 'execution', unit_kind: 'scenario', unit_id: 'scenario-01', generation: 1,
     account_username: authoritativeScope.account,

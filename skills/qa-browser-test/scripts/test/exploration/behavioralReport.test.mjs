@@ -12,6 +12,7 @@ import { runFinalReport } from '../../lib/run-reporting/finalReportStage.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { isSpawnSignal } from '../../lib/pipeline/spawnSignal.mjs'
+import { cli as runStageCli } from '../execution-control/fixtures/policyAuthorityFixture.mjs'
 
 const roots = []
 const runId = 'behavioral-report-run'
@@ -45,7 +46,8 @@ function c3Candidate() {
 
 function writeScenarioAuthority(runDir) {
   const manifest = { coverage_contract_version: 2, plan_sha256: 'plan',
-    execution_units: [{ id: 'scenario-01', requires: requirements }] }
+    execution_units: [{ id: 'scenario-01', source_scenario_id: 'scenario-01',
+      requires: requirements }] }
   const manifestDigest = sha256Bytes(canonicalLeanJson(manifest))
   const policy = { schema_version: 'qbt-execution-policy/v1', run_id: runId, mode: 'enforce',
     plan_digest: 'plan', manifest_digest: manifestDigest, budgets: {} }
@@ -57,11 +59,9 @@ function writeScenarioAuthority(runDir) {
   writeJson(join(runDir, 'coverage_execution_manifest.json'), manifest)
   writeJson(policyPath, policy)
   writeJson(bindingsPath, bindings)
-  writeJson(join(runDir, 'context', 'execution_policy_commit.json'), {
-    schema_version: 'qbt-execution-policy-commit/v1', status: 'committed',
-    policy_digest: sha256Bytes(canonicalLeanJson(policy)),
-    bindings_digest: sha256Bytes(canonicalLeanJson(bindings)), policy_path: policyPath, bindings_path: bindingsPath,
-  })
+  const adoption = runStageCli(runDir, 'adopt-execution-policy',
+    '--policy-file', policyPath, '--bindings-file', bindingsPath)
+  if (adoption.status !== 0) throw new Error(adoption.stderr || 'policy adoption failed')
   writeJson(join(runDir, 'dispatch', 'stage_pool_requests.json'), [{
     stage: 'execution', unit_kind: 'scenario', unit_id: 'scenario-01', generation: 1,
     account_username: 'mstr1',

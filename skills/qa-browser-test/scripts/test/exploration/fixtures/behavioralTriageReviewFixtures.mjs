@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../../lib/canonical-json.mjs'
 import { canonicalResultSha256 } from '../../../lib/unit-commit/currentGenerationFence.mjs'
 import { commitPlannedActiveReceipt, freezePlannedResult } from '../../../lib/unit-commit/plannedActiveReceipt.mjs'
+import { cli as runStageCli } from '../../execution-control/fixtures/policyAuthorityFixture.mjs'
 
 export const baseScope = {
   environment_build: 'build-17', account: 'account-new', prerequisite_ids: ['fixture-7'],
@@ -11,7 +12,8 @@ const defaultRequires = [{ prerequisite_id: 'fixture-7',
   scope: { environment_build: 'build-17' } }]
 export const scenarioManifest = ({ requires = defaultRequires, version = 3,
   includeRequires = true, includePlanDigest = true, units } = {}) => {
-  const unit = version === 2 ? { id: 'scenario-01' } : { unit_id: 'scenario-01' }
+  const unit = version === 2 ? { id: 'scenario-01', source_scenario_id: 'scenario-01' }
+    : { unit_id: 'scenario-01' }
   const shapedUnit = includeRequires ? { ...unit, requires } : unit
   const manifestUnits = units ?? [shapedUnit]
   return { ...(version === 3 ? { coverage_contract_version: 3 }
@@ -55,11 +57,12 @@ export function writePolicy(runDir, { requires = defaultRequires, manifestVersio
   writeJson(policyPath, policy)
   writeJson(bindingsPath, bindings)
   writeJson(join(runDir, 'coverage_execution_manifest.json'), manifest)
-  writeJson(join(runDir, 'context', 'execution_policy_commit.json'), {
-    schema_version: 'qbt-execution-policy-commit/v1', status: 'committed',
-    policy_digest: sha256Bytes(canonicalLeanJson(policy)),
-    bindings_digest: sha256Bytes(canonicalLeanJson(bindings)), policy_path: policyPath, bindings_path: bindingsPath,
-  })
+  if (manifest.coverage_contract_version === 2) {
+    writeJson(join(runDir, 'task.json'), { scenarios: [{ id: 'scenario-01', requires }] })
+  }
+  const adoption = runStageCli(runDir, 'adopt-execution-policy',
+    '--policy-file', policyPath, '--bindings-file', bindingsPath)
+  if (adoption.status !== 0) throw new Error(adoption.stderr || 'policy adoption failed')
 }
 
 export function commitScenario(runDir, behavioralCandidate, { stage = 'execution',
