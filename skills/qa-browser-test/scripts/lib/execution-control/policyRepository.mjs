@@ -42,7 +42,7 @@ function activeActorIds(events) {
 }
 const eventId = (event) => event.id ?? event.scenario_id ?? event.object_name
 function unsettledRecords(records, events) {
-  return records.filter((record) => !events.some((event) => (
+  return records.filter((record) => record.quiescence_hold || !events.some((event) => (
     (event.kind === 'scenario_end' || event.kind === 'object_end')
     && eventId(event) === record.unit_id && event.attempt === record.generation
   )))
