@@ -1,12 +1,9 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { digestBytes } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { assertNoLinks, safeId } from '../../../../../../lib/q4-workflow/evidence/safety.mjs'
-
-export function captureRoot(path) {
-  if (typeof path !== 'string' || !isAbsolute(path) || path.split('/').includes('..')) throw new Error('UNSAFE_ROOT')
-  return assertNoLinks(resolve(path))
-}
+import { captureRoot, capturePath, readCaptureBytes, validateCaptureContent } from '../../../../../../lib/q4-workflow/evidence/capture-readback.mjs'
+export { captureRoot } from '../../../../../../lib/q4-workflow/evidence/capture-readback.mjs'
 
 export async function retainCapture(page, observation, { root, workId, attemptId, checkId, viewport }) {
   const directory = assertNoLinks(join(captureRoot(root), safeId(workId), safeId(attemptId)))
@@ -28,18 +25,9 @@ export async function retainCapture(page, observation, { root, workId, attemptId
 export function createCaptureReader(root) {
   return async reference => {
     try {
-      const base = captureRoot(root)
-      const resolveReference = path => {
-        if (typeof path !== 'string' || isAbsolute(path) || path.split('/').includes('..')) throw new Error('UNSAFE_PATH')
-        return assertNoLinks(join(base, path))
-      }
-      const content = readFileSync(resolveReference(reference.path), 'utf8')
-      if (digestBytes(content) !== reference.sha256) return null
-      const manifest = JSON.parse(content), bytes = readFileSync(resolveReference(manifest.image.path))
-      if (digestBytes(bytes) !== manifest.image.sha256 || bytes.length !== manifest.image.bytes ||
-        bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || bytes.readUInt32BE(16) !== manifest.image.width ||
-        bytes.readUInt32BE(20) !== manifest.image.height) return null
-      return content
+      const bytes = readCaptureBytes(capturePath(root, reference.path))
+      if (digestBytes(bytes) !== reference.sha256) return null
+      return validateCaptureContent(bytes.toString('utf8'), root, reference.path)
     } catch { return null }
   }
 }

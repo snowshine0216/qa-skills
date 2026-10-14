@@ -13,12 +13,9 @@ const CODES = ['INVALID_CONTRACT', 'MISSING_DEPENDENCY', 'INVALID_RESOURCES', 'U
 function argumentsFor(argv) {
   const [action, ...flags] = argv
   if (!['fc', 'import', 'read'].includes(action) || flags.length % 2) throw new Error('INVALID_CONTRACT')
-  const entries = []
-  for (let index = 0; index < flags.length; index += 2) {
-    const name = flags[index], value = flags[index + 1]
-    if (!['--input', '--fixture-root'].includes(name) || !value || value.startsWith('--') || entries.some(([key]) => key === name)) throw new Error('INVALID_CONTRACT')
-    entries.push([name, value])
-  }
+  const entries = Array.from({ length: flags.length / 2 }, (_, index) => [flags[index * 2], flags[index * 2 + 1]])
+  if (entries.some(([name, value]) => !['--input', '--fixture-root'].includes(name) || !value || value.startsWith('--')) ||
+    new Set(entries.map(([name]) => name)).size !== entries.length) throw new Error('INVALID_CONTRACT')
   const options = Object.fromEntries(entries)
   if (!Object.hasOwn(options, '--input')) throw new Error('INVALID_CONTRACT')
   return { action, options }
