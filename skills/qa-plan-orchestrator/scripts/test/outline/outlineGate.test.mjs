@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { buildOutlineMarkdown, parseOutlineSubcategories } from '../../lib/outline/outlineMarkdown.mjs'
 import { checkOutline, renderOutlineHalt } from '../../lib/outline/outlineGate.mjs'
 import { isOperatorAskHalt } from '../../../../../lib/run-trace/operatorHalt.mjs'
-import { EVIDENCE, cleanProposal } from './fixtures.mjs'
+import { EVIDENCE, OPERATOR_CHECK, cleanProposal } from './fixtures.mjs'
 
 const build = (proposal = cleanProposal(), opts = {}) => buildOutlineMarkdown({ featureId: 'F-1', evidence: EVIDENCE, proposal, ...opts })
 const codes = (md, opts) => checkOutline(md, opts).problems.map((p) => p.code)
@@ -11,7 +11,7 @@ describe('outline markdown', () => {
   it('builds every canonical layer and parses subcategory details back', () => {
     const md = build()
     expect(checkOutline(md).ok).toBe(true)
-    expect(parseOutlineSubcategories(md).find((s) => s.layer === 'X-Func')).toMatchObject({ title: 'Library interop', evidence: ['OP-1'] })
+    expect(parseOutlineSubcategories(md).find((s) => s.layer === 'X-Func')).toMatchObject({ title: 'Library interop', evidence: ['RISK-2'] })
   })
   it('adds the UI checklist sections when the plan has UI', () => {
     const md = build(cleanProposal({ empty_layer_reasons: { ...cleanProposal().empty_layer_reasons, Platform: 'x', Upgrade: 'x', 'UI Responsive': 'x', Pendo: 'x' } }), { hasUi: true })
@@ -39,7 +39,8 @@ describe('outline gate rules', () => {
   })
   it('refuses an operator check outside X-Func', () => {
     const subs = cleanProposal().subcategories.map((s) => (s.layer === 'X-Func' ? { ...s, evidence: [] } : s.layer === 'Core Functional Flows' ? { ...s, evidence: [...s.evidence, 'OP-1'] } : s))
-    expect(codes(build(cleanProposal({ subcategories: subs })))).toContain('operator_check_outside_xfunc')
+    const md = buildOutlineMarkdown({ featureId: 'F-1', evidence: [...EVIDENCE, OPERATOR_CHECK], proposal: cleanProposal({ subcategories: subs }) })
+    expect(codes(md)).toContain('operator_check_outside_xfunc')
   })
   it('refuses a low-confidence subcategory', () => {
     const subs = cleanProposal().subcategories.map((s) => (s.layer === 'EndToEnd' ? { ...s, confidence: 'low' } : s))

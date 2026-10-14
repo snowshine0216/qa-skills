@@ -26,8 +26,7 @@ function seed() {
   writeFileSync(join(runDir, 'run.json'), '{}')
   writeFileSync(join(runDir, 'coverage_brief.md'), '# Brief\n\nbar\n')
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ dimensions: [{ id: 'object-type', values: ['grid'] }] }))
-  writeFileSync(join(runDir, 'coverage_brief.json'), JSON.stringify({ risks: [{ id: 'RISK-1', statement: 'save may drop filters' }] }))
-  writeFileSync(join(runDir, 'context', `operator_checks_${FEATURE}.json`), JSON.stringify([{ id: 'OP-1', text: 'check with Library team' }]))
+  writeFileSync(join(runDir, 'coverage_brief.json'), JSON.stringify({ risks: [{ id: 'RISK-1', statement: 'save may drop filters' }, { id: 'RISK-2', statement: 'Library interop may break' }] }))
   // The qa-xf-auditor's materialized output for the one retrieved pattern.
   writeFileSync(join(runDir, 'xf_audit.json'), JSON.stringify({
     schema_version: 1, feature_key: FEATURE, reservoir_size: 1, reservoir_status: 'ok',
@@ -57,7 +56,7 @@ describe('XF selection before the outline (simplified)', () => {
     writeFileSync(join(runDir, 'context', 'plan_outline_proposal.json'), JSON.stringify(cleanProposal()))
     await expect(call(runDir)).rejects.toThrow(/HALT_OUTLINE_GATE[\s\S]*unassigned_evidence_item: Evidence item "XF:xf_good_pattern"/)
     const outline = readFileSync(join(runDir, 'plan_outline.md'), 'utf8')
-    writeFileSync(join(runDir, 'plan_outline.md'), outline.replace('- Evidence: OP-1', '- Evidence: OP-1, XF:xf_good_pattern'))
+    writeFileSync(join(runDir, 'plan_outline.md'), outline.replace('- Evidence: RISK-2', '- Evidence: RISK-2, XF:xf_good_pattern'))
     await expect(call(runDir)).resolves.toBeUndefined()
   })
 })

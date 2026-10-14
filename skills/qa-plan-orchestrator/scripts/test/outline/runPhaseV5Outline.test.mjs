@@ -23,8 +23,7 @@ export function seedOutlineRun(featureId = FEATURE) {
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId, generator: 'simplified', has_ui: false, current_phase: 'phase_v5_analyze' }))
   writeFileSync(join(runDir, 'run.json'), '{}')
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify({ dimensions: [{ id: 'object-type', values: ['grid'] }] }))
-  writeFileSync(join(runDir, 'coverage_brief.json'), JSON.stringify({ risks: [{ id: 'RISK-1', statement: 'save may drop filters' }] }))
-  writeFileSync(join(runDir, 'context', `operator_checks_${featureId}.json`), JSON.stringify([{ id: 'OP-1', text: 'check with Library team' }]))
+  writeFileSync(join(runDir, 'coverage_brief.json'), JSON.stringify({ risks: [{ id: 'RISK-1', statement: 'save may drop filters' }, { id: 'RISK-2', statement: 'Library interop may break' }] }))
   return runDir
 }
 
