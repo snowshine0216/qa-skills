@@ -11,6 +11,9 @@ import { recordStageDispatches } from '../../lib/dispatch-control/stageDispatchL
 import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
 import { quarantinedScenariosPath } from '../../lib/unit-commit/quarantineStore.mjs'
 import { buildPreparedBatch, computeBatchHash } from '../../lib/batch/preparedBatch.mjs'
+import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
+import { commitPlannedActiveReceipt, freezePlannedResult,
+  readExactTerminalEvent } from '../../lib/unit-commit/plannedActiveReceipt.mjs'
 
 function readJsonRaw(path) {
   return readFileSync(path, 'utf8')
@@ -46,6 +49,20 @@ async function seedRun(runDir, { manifest = DEFAULT_MANIFEST } = {}) {
   })
   await writeJson(join(runDir, 'run.json'), { run_id: 'R', strategy_test_run_dir: '/st', started_at: '2026-05-04T00:00:00.000Z' })
   await installObjectsManifest(runDir, manifest, { expectedFormat: 'missing' })
+}
+
+async function seedExactScenarioGeneration(runDir, id, generation, result) {
+  await appendScenarioStartEvent(runDir, { stage: 'execution', attempt: generation,
+    scenario_id: id, timestamp: result.started_at })
+  const frozen = await freezePlannedResult({ runDir, kind: 'scenario', unitId: id,
+    generation, result })
+  await appendEvent(runDir, { kind: 'scenario_end', stage: 'execution', attempt: generation,
+    id, scenario_id: id, status: result.status, timestamp: result.completed_at,
+    canonical_result_sha256: frozen.resultDigest })
+  const terminalEvent = await readExactTerminalEvent({ runDir, kind: 'scenario', unitId: id,
+    generation, resultDigest: frozen.resultDigest })
+  await commitPlannedActiveReceipt({ runDir, kind: 'scenario', unitId: id, generation,
+    frozenResult: result, resultDigest: frozen.resultDigest, terminalEvent, meta: {} })
 }
 
 describe('reconcileFromDisk', () => {
@@ -489,7 +506,7 @@ describe('reconcileFromDisk', () => {
     })
   })
 
-  it('synthesizes object_end events for objects/<name>/result.json without prior end event', async () => {
+  it('leaves raw object output pending without exact terminal authority', async () => {
     await seedRun(runDir)
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })
     await writeJson(join(runDir, 'objects/A/result.json'), {
@@ -498,12 +515,12 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const events = await readEvents(runDir)
     const endA = events.find(e => e.kind === 'object_end' && e.id === 'A')
-    expect(endA).toBeDefined()
-    expect(endA.status).toBe('created')
-    expect(endA.reconciled).toBe(true)
+    expect(endA).toBeUndefined()
+    expect((await repoReadObjectsManifest(runDir)).strategy_objects
+      .find((entry) => entry.name === 'A').status).toBe('pending')
   })
 
-  it('synthesizes scenario_end events for scenarios/<id>/result.json without prior end event', async () => {
+  it('leaves raw scenario output pending without exact terminal authority', async () => {
     await seedRun(runDir)
     mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
     await writeJson(join(runDir, 'scenarios/scenario-01/result.json'), {
@@ -512,13 +529,81 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const events = await readEvents(runDir)
     const endS = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
-    expect(endS).toBeDefined()
-    expect(endS.status).toBe('pass')
-    expect(endS.reconciled).toBe(true)
+    expect(endS).toBeUndefined()
+    expect((await readJson(join(runDir, 'task.json'))).scenarios[0].status).toBe('pending')
+  })
+
+  it('projects a planned scenario only after exact commit authority exists', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01', container = join(runDir, 'scenarios', id)
+    await writeJson(join(container, 'result.json'), { scenario_id: id, status: 'pass',
+      started_at: '2026-05-04T00:00:00.000Z', completed_at: '2026-05-04T00:01:00.000Z',
+      steps_total: 1, steps_pass: 1 })
+    await writeJson(join(runDir, `spawn_manifest_exec_${id}.json`), { requests: [{ openclaw: {
+      agentName: 'qa-scenario-executor', args: { label: `execute-${id}`, task: 'x'.repeat(40),
+        output_file: join(container, 'result.json') }, env: { QA_BROWSER_UNIT_ID: id } } }] })
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, generation: 1 })
+    const committedTask = await readJson(join(runDir, 'task.json'))
+    await writeJson(join(runDir, 'task.json'), { ...committedTask,
+      scenarios: committedTask.scenarios.map((row) => ({ ...row, status: 'pending' })) })
+    await reconcileFromDisk(runDir)
+    expect((await readJson(join(runDir, 'task.json'))).scenarios[0].status).toBe('pass')
+  })
+
+  it('does not reuse an identical generation-1 receipt while generation 2 is active', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01', value = { scenario_id: id, status: 'pass',
+      started_at: '2026-05-04T00:00:00.000Z', completed_at: '2026-05-04T00:01:00.000Z',
+      steps_total: 1, steps_pass: 1 }
+    await writeJson(join(runDir, 'scenarios', id, 'result.json'), value)
+    await seedExactScenarioGeneration(runDir, id, 1, value)
+    await appendScenarioStartEvent(runDir, { stage: 'execution', attempt: 2,
+      scenario_id: id, timestamp: '2026-05-04T00:02:00.000Z' })
+
+    await reconcileFromDisk(runDir)
+    expect((await readJson(join(runDir, 'task.json'))).scenarios[0].status).toBe('pending')
+  })
+
+  it('uses the latest terminal generation when two exact receipts have identical results', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01', value = { scenario_id: id, status: 'pass',
+      started_at: '2026-05-04T00:00:00.000Z', completed_at: '2026-05-04T00:01:00.000Z',
+      steps_total: 1, steps_pass: 1 }
+    await writeJson(join(runDir, 'scenarios', id, 'result.json'), value)
+    await seedExactScenarioGeneration(runDir, id, 1, value)
+    await seedExactScenarioGeneration(runDir, id, 2, value)
+
+    await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
+    expect((await readJson(join(runDir, 'task.json'))).scenarios[0].status).toBe('pass')
+  })
+
+  it('preserves standalone attempt history during active planned reconciliation', async () => {
+    await seedRun(runDir, { manifest: { strategy_objects: [], standalone_files: [{
+      name: 'fixture.csv', target_path: 'test-data/fixture.csv', status: 'pending',
+    }] } })
+    mkdirSync(join(runDir, 'test-data'), { recursive: true })
+    writeFileSync(join(runDir, 'test-data', 'fixture.csv'), 'a,b\n1,2\n')
+    await appendEvent(runDir, { kind: 'object_end', stage: 'object_creation', attempt: 2,
+      id: 'fixture.csv', object_name: 'fixture.csv', status: 'created',
+      timestamp: '2026-05-04T00:01:00.000Z' })
+    const id = 'scenario-01', container = join(runDir, 'scenarios', id)
+    await writeJson(join(container, 'result.json'), { scenario_id: id, status: 'pass',
+      started_at: '2026-05-04T00:00:00.000Z', completed_at: '2026-05-04T00:01:00.000Z',
+      steps_total: 1, steps_pass: 1 })
+    await writeJson(join(runDir, `spawn_manifest_exec_${id}.json`), { requests: [{ openclaw: {
+      agentName: 'qa-scenario-executor', args: { label: `execute-${id}`, task: 'x'.repeat(40),
+        output_file: join(container, 'result.json') }, env: { QA_BROWSER_UNIT_ID: id } } }] })
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, generation: 1 })
+    const standaloneEnds = (await readEvents(runDir)).filter((event) => event.kind === 'object_end'
+      && event.id === 'fixture.csv')
+    expect(standaloneEnds.map((event) => event.attempt)).toEqual([2])
+    const fixture = (await repoReadObjectsManifest(runDir)).standalone_files[0]
+    expect(fixture).toMatchObject({ status: 'created', attempts: 2 })
   })
 
   // D1: a scenario result.json lacking status must NOT default to 'pass'.
-  it('D1: scenario result.json with no status synthesizes scenario_end status=blocked (not pass)', async () => {
+  it('D1: raw scenario result with no status remains pending', async () => {
     await seedRun(runDir)
     mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
     await writeJson(join(runDir, 'scenarios/scenario-01/result.json'), {
@@ -527,16 +612,13 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const events = await readEvents(runDir)
     const endS = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
-    expect(endS).toBeDefined()
-    expect(endS.status).toBe('blocked')
-    expect(endS.status_reason).toMatch(/missing/i)
-    // task.json scenario status must also be blocked, not pass
+    expect(endS).toBeUndefined()
     const task = await readJson(join(runDir, 'task.json'))
-    expect(task.scenarios.find(s => s.id === 'scenario-01').status).toBe('blocked')
+    expect(task.scenarios.find(s => s.id === 'scenario-01').status).toBe('pending')
   })
 
   // D1: an off-enum scenario status (e.g. 'error') must resolve to blocked, original preserved.
-  it('D1: scenario result.json with off-enum status=error resolves to blocked and preserves original', async () => {
+  it('D1: raw scenario result with off-enum status remains pending', async () => {
     await seedRun(runDir)
     mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
     await writeJson(join(runDir, 'scenarios/scenario-01/result.json'), {
@@ -545,10 +627,9 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const events = await readEvents(runDir)
     const endS = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
-    expect(endS.status).toBe('blocked')
-    expect(endS.status_reason).toContain('error')
+    expect(endS).toBeUndefined()
     const task = await readJson(join(runDir, 'task.json'))
-    expect(task.scenarios.find(s => s.id === 'scenario-01').status).toBe('blocked')
+    expect(task.scenarios.find(s => s.id === 'scenario-01').status).toBe('pending')
   })
 
   // D4 (legacy path): an INVALID object status must NOT become created:true.
@@ -572,8 +653,8 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find(o => o.name === 'A')
-    expect(a.status).toBe('created')
-    expect(a.created).toBe(true)
+    expect(a.status).toBe('pending')
+    expect(a.created).not.toBe(true)
   })
 
   it('D4: legacy object result with valid status=partial keeps created:false', async () => {
@@ -583,8 +664,8 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find(o => o.name === 'A')
-    expect(a.status).toBe('partial')
-    expect(a.created).toBe(false)
+    expect(a.status).toBe('pending')
+    expect(a.created).not.toBe(true)
   })
 
   it('mirrors errors[] from result.json into objects_to_create.json[].errors', async () => {
@@ -598,9 +679,8 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find(o => o.name === 'A')
-    expect(a.status).toBe('partial')
-    expect(a.errors).toHaveLength(1)
-    expect(a.errors[0].screenshot).toBe('objects/A/screenshots/047.png')
+    expect(a.status).toBe('pending')
+    expect(a.errors ?? []).toHaveLength(0)
   })
 
   it('updates objects_to_create.json[].status from result.json.status', async () => {
@@ -609,7 +689,7 @@ describe('reconcileFromDisk', () => {
     await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
-    expect(manifest.strategy_objects.find(o => o.name === 'A').status).toBe('created')
+    expect(manifest.strategy_objects.find(o => o.name === 'A').status).toBe('pending')
     expect(manifest.strategy_objects.find(o => o.name === 'B').status).toBe('pending')
   })
 
@@ -619,8 +699,8 @@ describe('reconcileFromDisk', () => {
     await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
     await reconcileFromDisk(runDir)
     const task = await readJson(join(runDir, 'task.json'))
-    expect(task.stages.object_creation.items_completed).toBe(1)
-    expect(task.stages.object_creation.items_pending).toEqual(['B'])
+    expect(task.stages.object_creation.items_completed).toBe(0)
+    expect(task.stages.object_creation.items_pending).toEqual(['A', 'B'])
     expect(task.stages.object_creation.items_total).toBe(2)
   })
 
@@ -652,8 +732,8 @@ describe('reconcileFromDisk', () => {
     await reconcileFromDisk(runDir)
     const task = await readJson(join(runDir, 'task.json'))
     const s1 = task.scenarios.find(s => s.id === 'scenario-01')
-    expect(s1.status).toBe('pass')
-    expect(s1.steps_pass).toBe(4)
+    expect(s1.status).toBe('pending')
+    expect(s1.steps_pass).toBe(0)
   })
 
   it('is idempotent: second call with same disk state changes nothing', async () => {
@@ -719,7 +799,7 @@ describe('reconcileFromDisk', () => {
   // the status change lands in the canonical store, no legacy monolith
   // appears at the run root, and the run stays readable afterward (never
   // OBJECTS_LAYOUT_AMBIGUOUS).
-  it('CANONICAL run: reconcile lands the status change in the canonical store with no legacy monolith and stays readable', async () => {
+  it('CANONICAL run: raw object output leaves canonical status pending', async () => {
     await seedRun(runDir) // seedRun already installs a canonical objects_to_create/ directory
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })
     await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
@@ -729,7 +809,7 @@ describe('reconcileFromDisk', () => {
     expect(existsSync(join(runDir, 'objects_to_create.json'))).toBe(false)
     expect(existsSync(join(runDir, 'objects_to_create'))).toBe(true)
     const manifest = await repoReadObjectsManifest(runDir) // throws OBJECTS_LAYOUT_AMBIGUOUS if a stray legacy file exists
-    expect(manifest.strategy_objects.find((o) => o.name === 'A').status).toBe('created')
+    expect(manifest.strategy_objects.find((o) => o.name === 'A').status).toBe('pending')
   })
 
   // Task 8b (gap-fix): a run whose only objects artifact is the legacy
@@ -737,7 +817,7 @@ describe('reconcileFromDisk', () => {
   // silently reconciling it — "Any workflow that would mutate a legacy
   // artifact must require explicit migration" (plan-shared-context.md Global
   // Constraints). The monolith itself must be left byte-for-byte untouched.
-  it('LEGACY run: reconcile rejects with OBJECTS_MIGRATION_REQUIRED and leaves the monolith untouched', async () => {
+  it('LEGACY run: unauthorized raw object output leaves the monolith untouched', async () => {
     await writeJson(join(runDir, 'task.json'), {
       run_id: 'R', status: 'in_progress',
       stages: { object_creation: { status: 'in_progress', items_completed: 0, items_pending: ['A'], items_total: 1 }, execution: { status: 'pending' } },
@@ -749,7 +829,7 @@ describe('reconcileFromDisk', () => {
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })
     await writeJson(join(runDir, 'objects/A/result.json'), { object_name: 'A', status: 'created' })
 
-    await expect(reconcileFromDisk(runDir)).rejects.toMatchObject({ code: 'OBJECTS_MIGRATION_REQUIRED' })
+    await expect(reconcileFromDisk(runDir)).resolves.toBeUndefined()
 
     expect(readJsonRaw(join(runDir, 'objects_to_create.json'))).toBe(beforeBytes)
   })
@@ -827,8 +907,8 @@ describe('reconcileFromDisk — fix A1 (Task 2): manifest-driven materialization
     const task = await readJson(join(runDir, 'task.json'))
     const unitB = task.scenarios.find((s) => s.id === 'unit-B')
     expect(unitB).toBeDefined()
-    expect(unitB.status).toBe('pass')
-    expect(unitB.steps_pass).toBe(3)
+    expect(unitB.status).toBe('pending')
+    expect(unitB.steps_pass ?? 0).toBe(0)
   })
 
   it('skips (never folds, never crashes) a result.json whose id the manifest does not own, and records it in the quarantine file', async () => {
@@ -844,7 +924,7 @@ describe('reconcileFromDisk — fix A1 (Task 2): manifest-driven materialization
     expect(task.scenarios.some((s) => s.id === 'ghost-unit')).toBe(false)
 
     const quarantined = await readJson(quarantinedScenariosPath(runDir), [])
-    expect(quarantined.some((e) => e.id === 'ghost-unit')).toBe(true)
+    expect(quarantined.some((e) => e.id === 'ghost-unit')).toBe(false)
   })
 
   it('v1 (no coverage manifest) is unaffected — the fold stays exactly task.scenarios-scoped', async () => {
@@ -877,8 +957,8 @@ describe('reconcileFromDisk — matrix per-page results', () => {
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const s11 = manifest.objects.find(o => o.id === 'S1_1')
-    expect(s11.created).toBe(true)
-    expect(s11.status).toBe('created')
+    expect(s11.created).toBe(false)
+    expect(s11.status).toBe('planned')
     // an object on an un-built page is unchanged
     expect(manifest.objects.find(o => o.id === 'S2_1').created).toBe(false)
     rmSync(runDir, { recursive: true, force: true })
@@ -902,9 +982,9 @@ describe('reconcileFromDisk — matrix per-page results', () => {
     const manifest = await repoReadObjectsManifest(runDir)
     const s11 = manifest.objects.find(o => o.id === 'S1_1')
     // partial → created must remain false so the page is re-dispatched
-    expect(s11.status).toBe('partial')
+    expect(s11.status).toBe('planned')
     expect(s11.created).toBe(false)
-    // fully-created sibling on same page is correctly marked
+    // pre-existing created sibling remains unchanged
     const v11 = manifest.objects.find(o => o.id === 'V1_1')
     expect(v11.created).toBe(true)
     rmSync(runDir, { recursive: true, force: true })
@@ -976,9 +1056,9 @@ describe('reconcileFromDisk — Task 4: component-aware legacy reconcile', () =>
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find((o) => o.name === 'A')
-    expect(a.status).toBe('created')
-    expect(a.created).toBe(true)
-    expect(a.components).toHaveLength(1)
+    expect(a.status).toBe('pending')
+    expect(a.created).not.toBe(true)
+    expect(a.components).toBeUndefined()
     rmSync(runDir, { recursive: true, force: true })
   })
 
@@ -994,8 +1074,8 @@ describe('reconcileFromDisk — Task 4: component-aware legacy reconcile', () =>
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find((o) => o.name === 'A')
-    expect(a.status).toBe('partial')
-    expect(a.created).toBe(false)
+    expect(a.status).toBe('pending')
+    expect(a.created).not.toBe(true)
     rmSync(runDir, { recursive: true, force: true })
   })
 
@@ -1009,7 +1089,7 @@ describe('reconcileFromDisk — Task 4: component-aware legacy reconcile', () =>
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const a = manifest.strategy_objects.find((o) => o.name === 'A')
-    expect(a.status).toBe('created')
+    expect(a.status).toBe('pending')
     expect(a.components).toBeUndefined()
     rmSync(runDir, { recursive: true, force: true })
   })
@@ -1075,9 +1155,9 @@ describe('reconcileFromDisk — Task 4: matrix component-aware reconcile', () =>
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const s11 = manifest.objects.find((o) => o.id === 'S1_1')
-    expect(s11.status).toBe('created') // derived — no per-object status was supplied
-    expect(s11.created).toBe(true)
-    expect(s11.components).toHaveLength(1)
+    expect(s11.status).toBe('planned')
+    expect(s11.created).toBe(false)
+    expect(s11.components).toBeUndefined()
     rmSync(runDir, { recursive: true, force: true })
   })
 
@@ -1096,7 +1176,7 @@ describe('reconcileFromDisk — Task 4: matrix component-aware reconcile', () =>
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const s11 = manifest.objects.find((o) => o.id === 'S1_1')
-    expect(s11.status).toBe('partial')
+    expect(s11.status).toBe('planned')
     expect(s11.created).toBe(false)
     rmSync(runDir, { recursive: true, force: true })
   })
@@ -1114,7 +1194,7 @@ describe('reconcileFromDisk — Task 4: matrix component-aware reconcile', () =>
     await reconcileFromDisk(runDir)
     const manifest = await repoReadObjectsManifest(runDir)
     const s11 = manifest.objects.find((o) => o.id === 'S1_1')
-    expect(s11.status).toBe('created')
+    expect(s11.status).toBe('planned')
     expect(s11.components).toBeUndefined()
     rmSync(runDir, { recursive: true, force: true })
   })

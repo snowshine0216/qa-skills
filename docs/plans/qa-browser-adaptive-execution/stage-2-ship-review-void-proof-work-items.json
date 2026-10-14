@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryVoidProof.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/publicationAdmission.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationLedger.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/runtimeTerminationContract.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stageDispatchLedger.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/dispatchAttemptIdentity.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/admissionReservationRecovery.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/actionBudgetAuthority.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-void-proof/pl-r6-red-green.md", "status": "proposed" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-void-proof/evidence-packet.md", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "PL-R6",
+      "stage": "Stage 2 ship-review uncommitted-budget void repair",
+      "requirementIds": ["R3", "R4", "R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/publicationAdmission.mjs", "status": "existing" }
+        ],
+        "functions": ["proveUncommittedAuxiliaryAbsence", "voidUncommittedActionBudget", "voidUnpublishedCharterReservation"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs", "status": "existing" },
+          "observation": "proveUncommittedAuxiliaryAbsence reads pointer and attempt with readJson(...,null), run events with tolerant readEvents, and runtime bindings with readJson(...,null) then ignores null rows. It also trusts readStageDispatches, which filters raw ledger rows by stage without validating their identities; a missing-stage row disappears. Present invalid evidence can be mistaken for absence and yield all-true proof.",
+          "provenance": "2026-09-28 seven full voidUncommittedActionBudget public reproductions in primary output/.../ship-review-stage8/final-silent-failure-review.md; source lines 43-62; exact staged patch SHA-256 f8759af61194320d6c140bb5654bc2c3ba77464286bf1a00043c2d364f05f6e9."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs", "status": "existing" },
+          "observation": "voidUncommittedActionBudget requires reserved/unbound/zero permits and every returned absence-proof boolean true, then durably records status voided and full reserved-seconds refund. It trusts the proof's no_pointer/no_actor_or_start/no_lease values.",
+          "provenance": "2026-09-28 source lines 82-92 and public reserved-budget fixture in admissionReservationRecovery.test.mjs."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/dispatch-control/stageDispatchLedger.mjs", "status": "existing" },
+          "observation": "readStageDispatches parses the raw ledger and filters by record.stage without validating record identity; a row with missing stage can be silently dropped before the void proof checks no_booking.",
+          "provenance": "2026-09-28 cold/cross-stage source review of stageDispatchLedger.mjs lines 32-35; exact raw-row RED is required before GREEN."
+        }
+      ],
+      "expectedBehavior": "For an uncommitted reserved exploration budget, void/refund succeeds only after pointer entry is truly absent, every raw dispatch ledger row has a usable typed identity and no exact booking exists, actor/start/runtime binding and lease absence are provable from valid records, and the entire event journal parses strictly with typed row shapes. Existing JSON null, malformed, symlinked, dangling, unreadable or unknown pointer/attempt/runtime evidence, an unknown dispatch row, a malformed nonempty terminal event line, a parseable non-object row or a malformed object_start identity refuses refund and leaves reservation reserved with no void receipt. A true absence and a valid qbt-auxiliary-attempt/v1 status reserved attempt with matching aux ID/generation and no actor/lease/start still void once.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/exploration/admissionReservationRecovery.test.mjs", "status": "existing" },
+        "name": "rejects void when pointer entry is present but invalid",
+        "input": "Use real policy/admission/manifest fixture and reserveActionBudget to create a valid reserved unbound zero-permit action budget. Call public voidUncommittedActionBudget with pointer JSON null and dangling symlink, attempt JSON null and dangling symlink, runtime-binding JSON null and dangling symlink, and malformed final events.jsonl line as seven separately reproduced variants. Add raw dispatch ledger rows with missing stage/unit identity or unknown kind `auxilary` at target ID/generation, a runtime binding whose typed identity names another unit but whose file path names the target auxiliary, a parseable scalar event row, and object_start rows with missing ID/attempt or conflicting id/object_name as guards. Include positive unrelated `standalone`/`strategy_object` alias dispatch rows with matching canonical stamped identity, a legacy object_creation start for another ID without unit_kind, no-artifact true absence, and a valid reserved unbooked attempt with matching aux ID/generation and no actor/lease/start.",
+        "assertion": "Each invalid variant and the dispatch/path/event-shape guards reject before refund, keep the stored budget reserved and void_receipt absent, and never record an all-true proof. Exact true absence and valid reserved prepared-attempt controls return voided with full reserved-seconds refund exactly once.",
+        "expected": "Current code returns status voided and void_receipt.no_pointer/no_actor_or_start/no_lease true for the seven reproduced invalid variants; the path/identity guard is expected to expose the same missing cross-check.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/admissionReservationRecovery.test.mjs skills/qa-browser-test/scripts/test/exploration/actionBudgetAuthority.test.mjs skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs",
+        "greenExpected": "Seven reproduced invalid-evidence public variants and malformed/unknown-kind dispatch, runtime path-identity and event-shape guards fail closed; valid other-unit aliases and legacy object_creation start, safe void and prepared attempt remain idempotent; all named tests pass with nonzero discovery."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryVoidProof.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/publicationAdmission.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/admissionReservationRecovery.test.mjs", "status": "existing" }
+        ],
+        "functions": ["proveUncommittedAuxiliaryAbsence", "voidUncommittedActionBudget", "voidUnpublishedCharterReservation"],
+        "callers": ["voidUncommittedActionBudget", "voidUnpublishedCharterReservation"],
+        "consumers": ["exploration/action-budgets/<auxId>-<generation>.json status and void_receipt", "admission-control draining/disabled quiescence", "Stage 2 time/refund accounting"]
+      },
+      "contract": {
+        "schema": "qbt-uncommitted-auxiliary-absence-proof/v1-strict",
+        "fields": [
+          { "name": "no_pointer", "semanticIdentity": "qbt.void.no-committed-charter-pointer", "definition": "True only when lstat of the exact exploration commit path returns ENOENT; any existing entry or other error is not absence.", "consumers": ["voidUncommittedActionBudget", "voidUnpublishedCharterReservation", "void_receipt"] },
+          { "name": "no_booking", "semanticIdentity": "qbt.void.no-booked-dispatch", "definition": "True only when the raw dispatch ledger is an array of rows with known stage execution|execution_v3|object_creation and kind scenario|object|standalone_file|standalone|strategy_object|auxiliary, nonempty unit ID and positive generation. Normalize standalone→standalone_file and strategy_object→object before optional dispatch identity comparison; exact auxiliary ID/generation row blocks refund regardless of stage. Unknown rows cannot prove absence.", "consumers": ["voidUncommittedActionBudget", "voidUnpublishedCharterReservation", "void_receipt"] },
+          { "name": "no_actor_or_start", "semanticIdentity": "qbt.void.no-actor-start-runtime", "definition": "True only when an absent attempt or typed qbt-auxiliary-attempt/v1 with matching aux ID/generation, status reserved and no actor is combined with no valid or unknown object_start event and every runtime binding entry passes validateRuntimeBinding and matches its runtimeBindingPath. Modern object_start requires known object-like unit_kind, positive attempt, nonempty object_name and matching id when both present. Legacy object_creation may omit unit_kind with usable other-unit ID; same-ID start blocks. Malformed or unknown entries cannot prove absence.", "consumers": ["voidUncommittedActionBudget", "voidUnpublishedCharterReservation", "void_receipt"] },
+          { "name": "no_lease", "semanticIdentity": "qbt.void.no-fixture-lease", "definition": "True only when there is no booking and the absent or exact reserved attempt has no lease binding; present invalid, dispatched or foreign attempt state cannot prove it.", "consumers": ["voidUncommittedActionBudget", "voidUnpublishedCharterReservation", "void_receipt"] }
+        ],
+        "identity": "Under the existing commit lock, inspect pointer and attempt path entries with lstat; only ENOENT is absent. Present pointer always makes no_pointer false. Present attempt must be a readable regular JSON object with schema qbt-auxiliary-attempt/v1, matching aux_id/generation, status reserved and no actor/lease_binding before it can establish absence; symlink, null, malformed, dispatched, foreign or unreadable fails closed. Read the raw dispatch ledger as an array before filtering: every row must have stage execution|execution_v3|object_creation, kind scenario|object|standalone_file|standalone|strategy_object|auxiliary, nonempty unit ID and positive integer generation; normalize aliases as stageDispatchLedger protocolKind does, and if dispatch_identity is present validate it and compare canonical kind/unit/generation with the row. Any exact target auxiliary ID/generation row blocks, even at a wrong stage; unknown rows block no_booking. Parse events with readEvents(runDir,{strict:true}), including terminal nonempty line; every parsed row must be a plain object with nonempty string kind. Modern object_start requires positive attempt, known object-like unit_kind, nonempty object_name and matching id if present; stage object_creation legacy start without unit_kind is allowed with usable other-unit id/attempt, but same target ID blocks. Other valid kind strings retain heterogeneous event compatibility. Inspect every runtime-binding JSON entry; present invalid/null/symlink/unreadable row makes no_actor_or_start false. For readable rows use validateRuntimeBinding with its own exact dispatch identity and require relative file path equals runtimeBindingPath(runDir,kind,unitId,generation); only valid other-unit bindings can be ignored. Do not call a booking or actor path from outside the commit lock.",
+        "states": ["true_absence", "valid_prepared_attempt", "pointer_present", "attempt_unknown", "runtime_unknown", "event_journal_corrupt", "void_refused", "voided_once"],
+        "unknowns": "Any present-invalid or unreadable authority is unknown, never absence. The proof returns a false field or throws; the caller does not refund or persist a void receipt. No fallback to tolerant event parsing is allowed for this proof.",
+        "compatibility": "The four existing proof field names and void_receipt digest projection stay unchanged. A valid prepared unbooked attempt and true missing artifacts can still void once; malformed legacy artifacts now hold full reservation until repaired. Other readEvents callers retain their tolerant-tail behavior."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/admissionReservationRecovery.test.mjs skills/qa-browser-test/scripts/test/exploration/actionBudgetAuthority.test.mjs skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration skills/qa-browser-test/scripts/test/execution-control skills/qa-browser-test/scripts/test/run-reporting skills/qa-browser-test/scripts/test/defect-detection",
+          "npm run ratchet:qbt", "git diff --check", "npm test"
+        ],
+        "expectedTests": ["rejects void when pointer entry is present but invalid", "rejects void when attempt entry is present but invalid", "rejects void when runtime binding is present but invalid", "rejects void when raw dispatch row identity is unknown", "rejects void when unknown dispatch kind could hide target booking", "accepts valid other-unit standalone alias dispatch", "rejects void when runtime binding path differs from typed identity", "rejects void when run event journal tail is malformed", "rejects void when parsed event row or object_start identity is malformed", "accepts unrelated legacy object_creation start", "preserves safe prepared-attempt void"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-void-proof/pl-r6-red-green.md", "status": "proposed" }]
+      },
+      "rollback": "Drain new exploration admissions; retain the reserved action budget and all pointer/attempt/runtime/event history. Repair invalid evidence and rerun exact absence proof before any void/refund. Never erase an uncertain actor or synthesize an all-true receipt from unreadable bytes.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

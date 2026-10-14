@@ -1,0 +1,233 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": "skills/qa-browser-test/scripts/test/runStageFinalReport.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/run-reporting/fixtures/finalReportCliFixture.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliLifecycle.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliCounts.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliUsage.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliFindings.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportResumeAuthority.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-final-report-cli/pl-r8-red-green.md",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-final-report-cli/evidence-packet.md",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-final-report-cli/staged-deletions.json",
+      "status": "proposed"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "PL-R8",
+      "stage": "Stage 2 ship-review final-report CLI test migration",
+      "requirementIds": [
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/test/runStageFinalReport.test.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "setupReadyForFinalReport",
+          "public runStage final_report CLI test assertions"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/runStageFinalReport.test.mjs",
+            "status": "existing"
+          },
+          "observation": "The legacy successful-resume test writes final_report.md but no findings_summary.json, then requires CLI exit 0 and completed task. It is 318 lines in the flat test directory.",
+          "provenance": "2026-09-29 focused R8 RED log SHA-256 a5e0a3c0ab8870edd7aecea5fb3db2f0a2e710bf1b53539f12e4d5f266601ac4; isolated full failure diff SHA-256 4a25ae8bf9bed12183dd29c9cb23bac34eb90dcffbff68f6e52122905165ed9e."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs",
+            "status": "existing"
+          },
+          "observation": "Approved PL-R4 production rejects old Markdown without a prior byte-identical findings summary, removes the report, and leaves the final_report stage in progress.",
+          "provenance": "PL-R4 amendment SHA-256 33e52ddb430d59245d1b5fd8295e41ae552075d13e55f2ab5ee64119b69416c1; public two-case discriminating probe SHA-256 33391a4ac99ae76e2c5f101292a04f4f481c47d32c85a4148fb23dc9."
+        }
+      ],
+      "expectedBehavior": "The nine existing public CLI behaviors remain discovered once in focused mirrored test modules. The resumed-completion case first invokes the real final_report CLI to persist a typed prior summary, then writes final_report.md and invokes the CLI again at the same fixed child clock. Matching prior/current summary bytes authorize completed task/run status. Missing summary still fails closed. No production module changes and no new QBT full-suite failure identity. The present-file source manifest excludes the deleted legacy path; a separate hash-bound deletion record and isolated snapshot absence check prove its removal.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliLifecycle.test.mjs",
+          "status": "proposed"
+        },
+        "name": "on resume, marks completed when prior findings summary exactly matches",
+        "input": "Move the old nine public CLI tests into the approved mirrored modules and fixture without changing the stale resumed-completion setup: mark final_report in_progress, write final_report.md without findings_summary.json and call real runStage.mjs final_report. Retain the old exit-0/completed assertions for the first RED. The original flat test is then deleted under the same test-only migration. Use a fixed child clock via data-URL --import preload for the later GREEN, not mocked production functions.",
+        "assertion": "Before GREEN, the moved successful-resume test exits 1 for the missing prior summary while eight preserved CLI cases pass. After GREEN, a first public dispatch creates a real prior summary and spawn manifest; the second public fixed-clock CLI call completes with exact prior/current summary bytes and completed task/run.",
+        "expected": "Current moved fixture without a prior summary yields exit 1, removes old Markdown, leaves final_report in_progress; the old exit-0 assertion fails. The isolated full run has exactly one new QBT failure identity from that legacy case.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/run-reporting/finalReportCliLifecycle.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportCliCounts.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportCliUsage.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportCliFindings.test.mjs",
+        "greenExpected": "At least nine public CLI tests pass with nonzero discovery; no duplicate flat test remains; exact successful resume and fail-closed no-summary control both hold."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/test/runStageFinalReport.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/run-reporting/fixtures/finalReportCliFixture.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliLifecycle.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliCounts.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliUsage.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCliFindings.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "setupReadyForFinalReport",
+          "runFinalReportCliAtFixedTime",
+          "public CLI lifecycle/counts/usage/findings tests"
+        ],
+        "callers": [
+          "Vitest discovery under scripts/test/run-reporting",
+          "runStage.mjs final_report child process"
+        ],
+        "consumers": [
+          "Stage 2 full npm test gate",
+          "PL-R4 resume contract coverage",
+          "QBT size and structured-layout gates"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-final-report-cli-resume-fixture/v1",
+        "fields": [
+          {
+            "name": "prior_summary",
+            "semanticIdentity": "qbt.final-report.prior-typed-summary-proof",
+            "definition": "Bytes of findings_summary.json written by a first real public runStage final_report invocation from pending state; never forged JSON.",
+            "consumers": [
+              "resumed final-report CLI test",
+              "writeReconciledFindingsSummary"
+            ]
+          },
+          {
+            "name": "fixed_clock",
+            "semanticIdentity": "qbt.test.child-fixed-time",
+            "definition": "Both child Node CLI calls receive the same test-only Date/Date.now preload through a data URL --import; all product functions run normally.",
+            "consumers": [
+              "Stage 8 triage timestamp",
+              "live progress timestamp",
+              "typed summary equality"
+            ]
+          },
+          {
+            "name": "completed_resume",
+            "semanticIdentity": "qbt.final-report.completed-after-exact-summary",
+            "definition": "Second public CLI call with retained Markdown and identical prior/current typed summary exits 0 and persists final_report and run completed states.",
+            "consumers": [
+              "runStage CLI test",
+              "Stage 2 full npm gate"
+            ]
+          },
+          {
+            "name": "deleted_legacy_test",
+            "semanticIdentity": "qbt.test.final-report-cli.legacy-path-removed",
+            "definition": "The old flat test path is absent from active and isolated snapshot trees; staged-deletions.json binds its base blob hash, staged D status and exact path, while the present-file source manifest excludes it.",
+            "consumers": [
+              "Vitest discovery",
+              "isolated npm test snapshot",
+              "Stage 2 source/evidence audit"
+            ]
+          }
+        ],
+        "identity": "Keep the same run ID, run directory, task and scenario results across two real child CLI invocations. First pending call writes findings_summary.json and spawn manifest; write final_report.md only after that call. Second in_progress call uses same fixed child clock, compares the exact prior summary bytes with current bytes, and may mark completed only on equality. Preserve all nine old tests exactly once in the new domain files and remove the old flat file. The present-file source manifest excludes the deleted legacy path; the exact staged patch and staged-deletions.json bind the deletion, and the detached snapshot removes that path from clean HEAD before tests.",
+        "states": [
+          "pending_dispatch",
+          "in_progress_with_prior_summary",
+          "completed_exact_resume",
+          "in_progress_missing_summary",
+          "stale_report_removed"
+        ],
+        "unknowns": "If prior/current bytes differ, the test fails and production remains fail-closed. Do not manufacture a summary, bypass the public CLI, or change production to satisfy a stale fixture. If fixed-clock child execution cannot be made deterministic, stop and seek a reviewed test approach before GREEN.",
+        "compatibility": "No production behavior, persisted schema, stage cap, planned credit, or previous approval bytes change. Existing PL-R4 exact-match and stale-report tests remain read-only. All new test modules are mirrored under run-reporting and <=200 lines."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/run-reporting/finalReportCliLifecycle.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportCliCounts.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportCliUsage.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportCliFindings.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/run-reporting",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration skills/qa-browser-test/scripts/test/execution-control skills/qa-browser-test/scripts/test/run-reporting skills/qa-browser-test/scripts/test/defect-detection",
+          "npm run ratchet:qbt",
+          "test ! -e skills/qa-browser-test/scripts/test/runStageFinalReport.test.mjs",
+          "git diff --check && git diff --cached --check",
+          "npm test"
+        ],
+        "expectedTests": [
+          "emits SPAWN_MANIFEST when stage pending",
+          "on resume, marks completed when prior findings summary exactly matches",
+          "counts a planned scenario with no result.json in Total as blocked (never vanishes)",
+          "coerces an off-enum result.status to blocked (not pass) in the summary counts",
+          "writes derived run_usage.json with source subagent_aggregate before dispatching the summarizer",
+          "skips aggregation when QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE=1",
+          "totals derive from the manifest browser-unit count, not the truncated task.scenarios length",
+          "includes Findings captured section in prompt when meta files have findings_captured",
+          "states 0 findings captured when no meta files are present"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-final-report-cli/pl-r8-red-green.md",
+            "status": "proposed"
+          },
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-final-report-cli/staged-deletions.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Hold Stage 2 integration on any new attributable full-suite failure. Retain the original full/focused RED and exact prior-summary probe. Revert only this test migration if it cannot preserve all nine public cases; do not weaken PL-R4 production or discard the unresolved failure.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

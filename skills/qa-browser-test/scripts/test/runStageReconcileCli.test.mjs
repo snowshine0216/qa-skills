@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,17 +43,31 @@ describe('runStage reconcile CLI', () => {
     expect(r.stdout).toMatch(/reconciled/i)
   })
 
-  it('synthesizes missing object_end events from disk', { timeout: 45000 }, async () => {
+  it('keeps raw object output pending until public write-object-meta commits it', { timeout: 90000 }, async () => {
     await seedRun(runDir)
     mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'),
       JSON.stringify({ object_name: 'QA-Foo', status: 'created' }))
     const r = run(['reconcile', runDir])
     expect(r.status).toBe(0)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json')))
+      .stages.object_creation.items_completed).toBe(0)
+
+    const committed = run(['write-object-meta', runDir, 'QA-Foo', '--attempt', '1'])
+    expect(committed.status, committed.stderr).toBe(0)
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
-    const end = events.find(e => e.kind === 'object_end' && e.id === 'QA-Foo')
-    expect(end).toBeDefined()
-    expect(end.reconciled).toBe(true)
+    const ends = events.filter(e => e.kind === 'object_end' && e.id === 'QA-Foo')
+    expect(ends).toHaveLength(1)
+    const [end] = ends
+    expect(end.canonical_result_sha256).toMatch(/^[a-f0-9]{64}$/)
+    const receipt = JSON.parse(readFileSync(join(runDir, 'objects', 'QA-Foo', 'attempts', '1',
+      'planned_active_receipt.json'), 'utf8'))
+    expect(receipt).toMatchObject({ schema_version: 'qbt-planned-active-receipt/v1', kind: 'object',
+      unit_id: 'QA-Foo', generation: 1, frozen_result_sha256: end.canonical_result_sha256,
+      receipt_digest: expect.stringMatching(/^[a-f0-9]{64}$/) })
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json')))
+      .stages.object_creation.items_completed).toBe(1)
   })
 
   it('defaults reconcile to the dispatch-ledger owner for screenshot recovery', { timeout: 45000 }, async () => {
@@ -98,17 +112,28 @@ describe('runStage reconcile CLI', () => {
 })
 
 describe('reconcile-on-entry (every CLI invocation)', () => {
-  it('runs reconcileFromDisk implicitly before stage handlers when objects/<name>/result.json is on disk', { timeout: 45000 }, async () => {
+  it('keeps implicit raw reconciliation pending until public object commit', { timeout: 90000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'rce-'))
     await seedRun(runDir)
     mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'),
       JSON.stringify({ object_name: 'QA-Foo', status: 'created' }))
-    // Simulate calling a noop stage that should reconcile first.
-    const r = run(['object_creation', runDir])
-    // Should not blow up — and after the call task.json should reflect the disk state.
-    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-    expect(task.stages.object_creation.items_completed).toBe(1)
+    const taskPath = join(runDir, 'task.json'), seeded = JSON.parse(readFileSync(taskPath, 'utf8'))
+    seeded.stages.object_creation.status = 'completed'
+    writeFileSync(taskPath, JSON.stringify(seeded))
+    // A completed non-direct stage still runs reconcileBeforeStage before its successful short circuit.
+    const entered = run(['object_creation', runDir])
+    expect(entered.status, entered.stderr).toBe(0)
+    // Raw bytes are observed but do not grant terminal authority.
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      .stages.object_creation.items_completed).toBe(0)
+    const eventsBefore = existsSync(join(runDir, 'events.jsonl'))
+      ? readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : []
+    expect(eventsBefore.some((event) => event.kind === 'object_end')).toBe(false)
+    const committed = run(['write-object-meta', runDir, 'QA-Foo', '--attempt', '1'])
+    expect(committed.status, committed.stderr).toBe(0)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      .stages.object_creation.items_completed).toBe(1)
     rmSync(runDir, { recursive: true, force: true })
   })
 })

@@ -16,6 +16,39 @@ import {
   defectToSuggestion,
   decideDefectFiling,
 } from './defectTriage.mjs'
+import { readBehavioralFindingsArtifact } from '../run-reporting/findingsSummaryArtifact.mjs'
+
+const reportOnlyBehavioralFindings = (artifact) => ({ ...artifact, report_only: true })
+
+async function writeEmptyTriage(runDir, defectsPath, behavioralFindings, severityGate) {
+  if (!existsSync(defectsPath) && behavioralFindings.availability === 'unavailable') return
+  await writeFile(join(runDir, 'product_defects_triage.json'), JSON.stringify({
+    total: 0, deduped: 0, gated: 0, severity_gate: severityGate,
+    filing_decision: { file: false, reason: existsSync(defectsPath)
+      ? 'no-parseable-defects' : 'no-product-defects' },
+    defects: [], behavioral_findings: behavioralFindings,
+  }, null, 2) + '\n', 'utf8')
+}
+
+function triageDefects(defects, severityGate, filing) {
+  const deduped = dedupeDefectsByFingerprint(defects)
+  const redacted = filterDefectsBySeverity(deduped, severityGate).map(redactDefectForOutput)
+  return { redacted, payload: { total: defects.length, deduped: deduped.length,
+    gated: redacted.length, severity_gate: severityGate, filing_decision: filing,
+    defects: redacted } }
+}
+
+async function fileDefectIssues({ redacted, filedPath, decision, runId,
+  reportRelPath, selectionInput, dryRun, repo }) {
+  if (!decision.file) {
+    await writeFile(filedPath, JSON.stringify({ filed: [], skipped: decision.reason }, null, 2) + '\n', 'utf8')
+    return
+  }
+  const suggestions = redacted.map((defect, index) => defectToSuggestion(defect, index + 1))
+  const result = await fileIssuesForSuggestions(suggestions, { runId,
+    runReportRelPath: reportRelPath }, { selectionInput: 'all', dryRun, repo })
+  await writeFile(filedPath, JSON.stringify(result, null, 2) + '\n', 'utf8')
+}
 
 export async function runGithubIssuesStage({
   runId, runDir, selectionInput, dryRun = false, repo, runReportRelPath,
@@ -31,51 +64,23 @@ export async function runGithubIssuesStage({
 
   // ─── defect pass ────────────────────────────────────────────────────────────
   const defectsPath = join(runDir, 'product_defects.jsonl')
-  const defects = await readDefects(defectsPath)
+  const [defects, behavioralArtifact] = await Promise.all([
+    readDefects(defectsPath), readBehavioralFindingsArtifact(runDir),
+  ])
+  const behavioralFindings = reportOnlyBehavioralFindings(behavioralArtifact)
 
   // No parseable defects. Distinguish a MISSING file (back-compat: no artifact) from an
   // existing-but-empty / all-malformed file (never silent — review finding b: write a
   // minimal triage artifact so an all-corrupt store does not look identical to "no defects").
   if (defects.length === 0) {
-    if (existsSync(defectsPath)) {
-      await writeFile(join(runDir, 'product_defects_triage.json'), JSON.stringify({
-        total: 0, deduped: 0, gated: 0, severity_gate: defectSeverityGate,
-        filing_decision: { file: false, reason: 'no-parseable-defects' }, defects: [],
-      }, null, 2) + '\n', 'utf8')
-    }
+    await writeEmptyTriage(runDir, defectsPath, behavioralFindings, defectSeverityGate)
     return
   }
-
-  const deduped = dedupeDefectsByFingerprint(defects)
-  const gated = filterDefectsBySeverity(deduped, defectSeverityGate)
-  const redacted = gated.map(redactDefectForOutput)
   const decision = decideDefectFiling({ fileDefects, precisionMeasured: defectsPrecisionMeasured })
-
-  // Always write the report-only triage artifact
-  const triagePath = join(runDir, 'product_defects_triage.json')
-  const triagePayload = {
-    total: defects.length,
-    deduped: deduped.length,
-    gated: redacted.length,
-    severity_gate: defectSeverityGate,
-    filing_decision: decision,
-    defects: redacted,
-  }
-  await writeFile(triagePath, JSON.stringify(triagePayload, null, 2) + '\n', 'utf8')
-
-  // Write filed artifact — file only when decision says so
+  const { redacted, payload } = triageDefects(defects, defectSeverityGate, decision)
+  await writeFile(join(runDir, 'product_defects_triage.json'), JSON.stringify({
+    ...payload, behavioral_findings: behavioralFindings }, null, 2) + '\n', 'utf8')
   const filedPath = join(runDir, 'product_defects_filed.json')
-  if (!decision.file) {
-    await writeFile(filedPath, JSON.stringify({ filed: [], skipped: decision.reason }, null, 2) + '\n', 'utf8')
-    return
-  }
-
-  const suggestions = redacted.map((d, i) => defectToSuggestion(d, i + 1))
-  const runReportRelPathForDefects = reportRelPath
-  const result = await fileIssuesForSuggestions(
-    suggestions,
-    { runId, runReportRelPath: runReportRelPathForDefects },
-    { selectionInput: 'all', dryRun, repo },
-  )
-  await writeFile(filedPath, JSON.stringify(result, null, 2) + '\n', 'utf8')
+  await fileDefectIssues({ redacted, filedPath, decision, runId, reportRelPath,
+    selectionInput, dryRun, repo })
 }

@@ -50,6 +50,7 @@ import { basename, join, resolve, sep } from 'node:path'
 import { buildCrossRunIndex } from '../../lib/run-trace/crossRunIndex.mjs'
 import { collectIndexRows } from '../../lib/run-trace/indexIo.mjs'
 import { buildL0, buildFeatureTimeline, buildFeatureAggregate, buildRunDetail } from '../../lib/run-trace/dashboard/viewModel.mjs'
+import { readLiveProgress } from '../../skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs'
 import { buildRunReport } from '../../lib/run-trace/report.mjs'
 import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/reportIo.mjs'
 import { rebaseRunScopedTree } from '../../lib/run-trace/rebaseRunScopedPaths.mjs'
@@ -461,6 +462,7 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
     executionContract,
     executionEvidence,
     runtimeEvidence,
+    liveProgress: skill === 'qa-browser-test' ? readLiveProgress(found.run_dir) : null,
   })
   if (!detail) return sendError(res, 404, 'NO_REPORT', `${runId} has no report and none could be computed`)
   // Server-edge decoration, AFTER the pure view model has already reduced the

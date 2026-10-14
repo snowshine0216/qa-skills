@@ -10,7 +10,7 @@ import { assertManagedRequestOutputPath } from '../unit-commit/unitContainer.mjs
 import { clearStagedScreenshots, screenshotHopPaths } from '../unit-commit/screenshotHop.mjs'
 import {
   activeStageDispatchRecords, pendingStalledStageDispatchRecords,
-} from './recordedStageLifecycle.mjs'
+} from './recordedStageState.mjs'
 import {
   evaluateTerminationFence, inspectExistingTerminationFence,
 } from './terminationFence.mjs'

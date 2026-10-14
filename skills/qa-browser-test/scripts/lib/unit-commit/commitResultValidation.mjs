@@ -13,6 +13,7 @@ import {
   OBJECT_RESULT_STATUS_CONFLICT,
   OBJECT_COMPONENT_EVIDENCE_INVALID,
 } from '../object-provisioning/objectsErrors.mjs'
+import { inspectBehavioralCandidates } from '../exploration/behavioralCandidate.mjs'
 
 const COMPONENT_LEVEL_STATUSES = ['ready', 'failed']
 const SCENARIO_STATUSES = ['pass', 'fail', 'blocked']
@@ -37,12 +38,15 @@ export function assessCommitResult(result, kind) {
   const hasComponents = kind === 'object' && hasComponentAwareEvidence(result)
   const exhaustedObject = result?.status === 'blocked'
     && result?.status_reason?.code === 'RETRY_EXHAUSTED'
-  const isValid = !!result && (
+  const behavioral = inspectBehavioralCandidates(result, {
+    unitKind: kind, unitId: kind === 'scenario' ? result?.scenario_id : undefined,
+  })
+  const isValid = behavioral.failures.length === 0 && !!result && (
     kind === 'object'
       ? ((isValidStatus(result.status) && result.status !== 'blocked') || exhaustedObject || hasComponents)
       : SCENARIO_STATUSES.includes(result.status)
   )
-  return { hasComponents, isValid }
+  return { hasComponents, isValid, behavioralFailures: behavioral.failures }
 }
 
 // Pure: validate ONE components[] array — shared by the flat/top-level shape and a single

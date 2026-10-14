@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtemp, writeFile, readFile, rm, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { runGithubIssuesStage } from '../../lib/defect-detection/githubIssuesStage.mjs'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -60,9 +61,41 @@ const suggestions = [
   '',
 ].join('\n')
 
+const behavioralFinding = () => ({ schema_version: 'qbt-behavioral-finding/v1',
+  fingerprint: 'a'.repeat(64), source: 'assertion',
+  oracle: { description: 'Save persists', source_ref: 'spec.md#save' },
+  expected_behavior: 'Save persists', observed_behavior: 'Save reset',
+  reproduction_steps: ['Save', 'Reopen'], confirmation: 'candidate', occurrences: 1,
+  scope: { environment_build: 'build-17', account: 'mstr1', prerequisite_ids: [] },
+  claimed_scope: { environment_build: 'build-17', account: 'mstr1', prerequisite_ids: [] },
+  sources: [{ candidate_source: 'assertion', result_path: 'scenarios/s1/result.json',
+    evidence_refs: ['scenarios/s1/after.png'], execution: { run_id: 'R1',
+      unit_kind: 'scenario', unit_id: 's1', generation: 1,
+      source_fingerprint: 'b'.repeat(64) } }] })
+
 // ─── defect pass ──────────────────────────────────────────────────────────────
 
 describe('runGithubIssuesStage — defect pass', () => {
+  it('keeps failed Stage 8 behavioral findings report-only and partial', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'defect-stage-'))
+    try {
+      const bytes = `${JSON.stringify(behavioralFinding())}\n`
+      await writeFile(join(runDir, 'behavioral_findings.jsonl'), bytes)
+      await writeFile(join(runDir, 'defect_candidates_triage.json'), JSON.stringify({
+        behavioral_triage: { status: 'failed', store_sha256: sha256Bytes(bytes),
+          store_cursor: 1, failures: [{ code: 'BEHAVIORAL_TRIAGE_FAILED' }] },
+      }))
+
+      await runGithubIssuesStage({ runId: 'R1', runDir, selectionInput: 'none', dryRun: true })
+
+      const triage = JSON.parse(await readFile(join(runDir, 'product_defects_triage.json'), 'utf8'))
+      expect(triage.behavioral_findings).toMatchObject({ report_only: true,
+        availability: 'partial', counts: null, records: [] })
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('(a) defects present + gates OFF → writes triage with filing_decision.reason="file-defects-not-enabled", no issues filed', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'defect-stage-'))
     try {

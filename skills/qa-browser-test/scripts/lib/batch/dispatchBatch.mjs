@@ -82,8 +82,8 @@ import {
 import { prepareScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
 import { resolvePinnedSessionOwnerDir } from '../browser-session/sessionOwnerDir.mjs'
 import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
-import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
-import { dispatchAggregateForClaim, underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
+import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
+import { assertUnitsAdmission } from '../execution-control/scopedAdmission.mjs'
 // Duplicated from prepBatch.mjs's identical private helpers — Task 7's file list does not
 // include modifying prepBatch.mjs (staging discipline), so these small pure functions are
 // kept in lockstep by hand rather than exported across an otherwise-untouched module.
@@ -409,28 +409,6 @@ async function resolveBookedNotLaunched({ runDir, events, launchedUnitIds }) {
   const committedUnitIds = new Set(entries.map((e) => e.unit_id).filter((id) => isCommitted(events, id)))
   return bookedNotLaunched(entries, { launchedUnitIds, committedUnitIds })
 }
-async function enterDispatchBoundary(input) {
-  const { runDir } = input
-  if (typeof runDir !== 'string' || runDir.length === 0) {
-    throw new Error('dispatchBatch: runDir must be a non-empty string')
-  }
-  let lockHeld = false
-  const claimed = await underDispatchAdvanceLock(runDir, input.dispatchAdvanceClaim, (claim) => {
-    if (input.dispatchAdvanceClaim !== claim) {
-      return dispatchBatch({ ...input, dispatchAdvanceClaim: claim })
-    }
-    lockHeld = true
-  })
-  if (!lockHeld) return { proceed: false, result: claimed }
-  const advance = input.advanceDispatchFences ?? advanceAllDispatchLifecycles
-  const aggregate = await dispatchAggregateForClaim(runDir, input.dispatchAdvanceClaim,
-    input.aggregateDispatchOutcome, () => advance({ runDir, sessionOwnerDir: input.sessionOwnerDir }))
-  if ((aggregate.termination_required ?? []).length === 0) return { proceed: true, aggregate }
-  return { proceed: false, result: {
-    manifest_path: null, dispatched: [], already_dispatched: [],
-    termination_required: aggregate.termination_required,
-  } }
-}
 /**
  * I/O: revalidate `<runDir>/batches/prepared_batch.json` end-to-end and, only if every
  * request passes every check, book scenario_start+spawn (markUnitDispatched, attempt =
@@ -443,25 +421,19 @@ async function enterDispatchBoundary(input) {
  * @param {typeof markUnitDispatched} [input.markDispatched] - injectable for tests.
  * @returns {Promise<{ batch_hash: string, manifest_path: string|null, dispatched: string[], already_dispatched: string[] }>}
  */
-export async function dispatchBatch(input = {}) {
-  const boundary = await enterDispatchBoundary(input)
-  if (!boundary.proceed) return boundary.result
+async function dispatchBatch(input) {
+  if ((input.aggregateDispatchOutcome?.termination_required ?? []).length > 0) return {
+    manifest_path: null, dispatched: [], already_dispatched: [],
+    termination_required: input.aggregateDispatchOutcome.termination_required,
+  }
   const {
-    runDir,
-    ensureAuth = ensureLanesAuthed, markDispatched = markUnitDispatched,
-    sessionOwnerDir, clearStagedScreenshots,
+    runDir, markDispatched = markUnitDispatched, sessionOwnerDir,
   } = input
   const { record } = await loadPreparedBatchOrThrow(runDir)
   const effectiveSessionOwnerDir = resolvePinnedSessionOwnerDir({ persistedSessionOwnerDir: record.session_owner_dir,
     suppliedSessionOwnerDir: sessionOwnerDir, caller: 'dispatchBatch prepared batch' })
-  // ONE merged env (env + .env, env wins) for the lane count, the lane-account decision, and
-  // lane auth — IMPORTANT 4: the lane COUNT used to come from process.env while the
-  // credentials came from the merged config, and run.sh's batch verbs exit before sourcing
-  // the parsed env exports, so `.env` never reached process.env here at all.
   const envConfig = mergeConfig(process.env, loadDotenv())
   const laneCount = resolveLaneCount(envConfig)
-  // CRITICAL 1: say it out loud, then refuse to fan a shared account across lanes. Both run
-  // BEFORE any staleness check so an operator sees the real cause, not a derived symptom.
   warnOnLaneFallback(envConfig, laneCount)
   assertNoNonParallelFanout(record)
   await reconcileFromDisk(runDir)
@@ -470,7 +442,6 @@ export async function dispatchBatch(input = {}) {
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   const envInfo = await readJson(join(runDir, 'context', 'environment.json'), {})
   const invariantsDoc = await readJson(join(runDir, 'invariants.json'), null)
-  // (1) frozen manifest identity.
   if ((coverageManifest?.content_hash ?? null) !== record.manifest_content_hash) {
     throw staleError('coverage_execution_manifest.json content_hash no longer matches the prepared batch')
   }
@@ -490,7 +461,6 @@ export async function dispatchBatch(input = {}) {
   const events = await readEvents(runDir)
   const pending = record.requests.filter((r) => !isAlreadyDispatched(events, r))
   const alreadyDispatched = record.requests.filter((r) => isAlreadyDispatched(events, r))
-
   // The path shape is FROZEN with the batch: `parallel` is read back off the record's own
   // lane_mode rather than recomputed from the live lane count, so prep and dispatch can never
   // disagree about whether a request lands at attempts/<gen>/result.json or the canonical
@@ -535,11 +505,19 @@ export async function dispatchBatch(input = {}) {
   // lane/account — restating what the rebuild got; a divergence is loud (buildLaunchManifest).
   const dispatchEntries = entries.map((entry, i) => ({ ...entry, laneSession: pending[i].lane ?? undefined }))
   const pendingLaneSessions = parallel ? distinctLaneSessions(pending) : []
-  // (5): lane auth, parallel mode only — scoped to the lanes actually pending this round.
-  await assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions,
-    envConfig, sessionOwnerDir: effectiveSessionOwnerDir })
-  await prepareScreenshotStages({ sessionOwnerDir: effectiveSessionOwnerDir, runDir, kind: 'scenario',
-    unitIds: dispatchEntries.map((entry) => entry.scenario.id), clearScreenshots: clearStagedScreenshots })
+  const effect = {
+    effect_id: JSON.stringify({ batch_hash: record.batch_hash,
+      units: dispatchEntries.map((entry) => entry.scenario.id), pendingLaneSessions,
+      sessionOwnerDir: effectiveSessionOwnerDir, laneCount, parallel }),
+    record, runDir, laneCount, pendingLaneSessions, envConfig,
+    sessionOwnerDir: effectiveSessionOwnerDir,
+    unitIds: dispatchEntries.map((entry) => entry.scenario.id),
+  }
+  if (!input.effectReceipt) return { external_effect: effect }
+  if (input.effectReceipt.effect_id !== effect.effect_id) {
+    throw staleError('dispatch identity changed while authentication was in flight')
+  }
+  await assertUnitsAdmission(runDir, pending.map((request) => request.unit_id), 'scenario')
   // ALL validations passed — this is the only place scenario_start/spawn get booked.
   const { manifest, manifestPath } = buildLaunchManifest(runDir, dispatchEntries, {
     parallel, laneSessions: pendingLaneSessions,
@@ -566,7 +544,7 @@ export async function dispatchBatch(input = {}) {
   await bookPendingRequests({
     runDir, pending, manifest, manifestPath, batchHash: record.batch_hash, markDispatched,
     dispatchAdvanceClaim: input.dispatchAdvanceClaim,
-    aggregateDispatchOutcome: boundary.aggregate,
+    aggregateDispatchOutcome: input.aggregateDispatchOutcome,
   })
 
   return {
@@ -579,6 +557,28 @@ export async function dispatchBatch(input = {}) {
     }),
   }
 }
+export async function performDispatchEffect(input, effect) {
+  await assertLanesAuthedIfParallel({ ...effect,
+    ensureAuth: input.ensureAuth ?? ensureLanesAuthed })
+  await prepareScreenshotStages({ sessionOwnerDir: effect.sessionOwnerDir,
+    runDir: effect.runDir, kind: 'scenario', unitIds: effect.unitIds,
+    clearScreenshots: input.clearStagedScreenshots })
+}
+async function dispatchBatchEntry(input = {}) {
+  if (typeof input.runDir !== 'string' || input.runDir.length === 0) {
+    throw new Error('dispatchBatch: runDir must be a non-empty string')
+  }
+  const runClaimed = (effectReceipt) => runAfterLifecycleEffects(input, (claim, aggregate) => (
+    dispatchBatch({ ...input, effectReceipt, dispatchAdvanceClaim: claim,
+      aggregateDispatchOutcome: aggregate })
+  ))
+  const first = await runClaimed(input.effectReceipt ?? null)
+  if (!first.external_effect) return first
+  if (input.dispatchAdvanceClaim) return first
+  await performDispatchEffect(input, first.external_effect)
+  return runClaimed(first.external_effect)
+}
+export { dispatchBatchEntry as dispatchBatch }
 
 /**
  * CLI adapter for runStage.mjs's `dispatch-batch <runDir>` sub-verb. Prints the outcome
@@ -593,7 +593,7 @@ export async function runDispatchBatchCli({ runDir, sessionOwnerDir } = {}) {
   }
   let result
   try {
-    result = await dispatchBatch({ runDir, sessionOwnerDir })
+    result = await dispatchBatchEntry({ runDir, sessionOwnerDir })
   } catch (err) {
     console.error(`dispatch-batch: ${err.message}`)
     process.exit(2)

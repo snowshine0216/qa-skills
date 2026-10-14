@@ -1,7 +1,7 @@
 import { $, clear, el } from './dom.mjs'
 
-export const api = async (ctx, path) => {
-  const response = await ctx.fetch(path)
+export const api = async (ctx, path, options) => {
+  const response = options ? await ctx.fetch(path, options) : await ctx.fetch(path)
   if (!response.ok) throw new Error(path + ' → ' + response.status + ' ' + (await response.text()).slice(0, 400))
   return response.json()
 }

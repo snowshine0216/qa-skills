@@ -62,9 +62,9 @@ async function appendEventLocked(runDir, event) {
   await appendFile(join(runDir, EVENTS_FILE), JSON.stringify(event) + '\n', 'utf8')
 }
 // Public: takes the shared commit lock unless the caller already holds it (locked:true).
-export async function appendEvent(runDir, event, { locked = false } = {}) {
+export async function appendEvent(runDir, event, { locked = false, commitClaim } = {}) {
   if (locked) return appendEventLocked(runDir, event)
-  return withCommitLock(runDir, () => appendEventLocked(runDir, event))
+  return withCommitLock(runDir, () => appendEventLocked(runDir, event), { claim: commitClaim })
 }
 export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }) {
   await appendEvent(runDir, buildStartEvent({ stage, attempt, timestamp }))
@@ -92,13 +92,13 @@ export async function appendProgressEvent(runDir, { stage, attempt = 1, resume_c
 }
 export async function appendObjectStartEvent(runDir, {
   stage, attempt = 1, object_name, timestamp, session, outputPath, unitKind = 'object',
-}) {
+}, opts = {}) {
   await appendEvent(runDir, {
     kind: 'object_start', stage, attempt, id: object_name, object_name, timestamp,
     unit_kind: unitKind,
     ...(session ? { session } : {}),
     ...(outputPath !== undefined ? { output_path: outputPath } : {}),
-  })
+  }, opts)
 }
 export async function appendObjectEndEvent(runDir, {
   stage, attempt = 1, object_name, status, timestamp, canonicalResultSha256,
@@ -120,7 +120,7 @@ export async function appendAgentCompleteEvent(runDir, { stage, attempt = 1, tim
   await appendEvent(runDir, { kind: 'agent_complete', stage, attempt, timestamp })
 }
 
-export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, unit_id, manifest_path, timestamp }) {
+export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, unit_id, manifest_path, timestamp }, opts = {}) {
   const id = unit_id ? `${stage}::${subagent}::${unit_id}::${attempt}` : `${stage}::${subagent}::${attempt}`
   await appendEvent(runDir, {
     kind: 'spawn',
@@ -131,7 +131,7 @@ export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, u
     ...(unit_id !== undefined ? { unit_id } : {}),
     manifest_path,
     timestamp,
-  })
+  }, opts)
 }
 
 // coverage-contract v2 (Task 7, ADR 0024 decision 7): a producer unit's scratch artifact

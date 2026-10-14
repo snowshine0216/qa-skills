@@ -273,7 +273,7 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ss-v2drift-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('prints a visible ⚠ warning to stderr and still renders status read-only', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
+  it('does not reconcile while rendering status', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({
       run_id: 'R', status: 'in_progress',
       stages: { execution: { status: 'in_progress' } },
@@ -285,14 +285,12 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
 
     const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
-    expect(r.stderr).toMatch(/⚠ reconcile skipped: V2_MANIFEST_REQUIRED/)
-    expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED: this run carries a coverage-contract v2 identity/)
-    // Status still renders read-only from stale/on-disk state, exactly as before.
+    expect(r.stderr).toBe('')
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/Run: R/)
   })
 
-  it('other reconcile error codes keep current behavior (no warning line, non-fatal continue)', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
+  it('does not trigger legacy-layout reconciliation from a read', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     // A LEGACY_LAYOUT error keeps its own distinct exit-2 + stderr-message
     // handling — this test pins that the new V2_MANIFEST_REQUIRED branch does
     // not swallow or alter that pre-existing path.
@@ -302,9 +300,8 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
 
     const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
-    expect(r.status).toBe(2)
-    expect(r.stderr).toMatch(/LEGACY_LAYOUT/)
-    expect(r.stderr).not.toMatch(/⚠ reconcile skipped/)
+    expect(r.status).toBe(0)
+    expect(r.stderr).toBe('')
   })
 })
 
@@ -352,7 +349,7 @@ describe('showStatus (per-unit rework)', () => {
     expect(r.stdout).toMatch(/Tool uses:\s*7/)
   })
 
-  it('re-aggregates usage from unit sidecars when run_usage.json is absent', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
+  it('does not aggregate or write usage when run_usage.json is absent', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({
       run_id: 'R', status: 'in_progress',
       stages: { object_creation: { status: 'in_progress' } },
@@ -369,10 +366,8 @@ describe('showStatus (per-unit rework)', () => {
     }))
     const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { timeout: SPAWN_TIMEOUT_MS, encoding: 'utf8' })
     expect(r.status).toBe(0)
-    expect(r.stdout).toMatch(/Tokens:\s*600/)
-    const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
-    expect(usage.totals.total_tokens).toBe(600)
-    expect(usage.canonical).toBeUndefined()
+    expect(r.stdout).not.toMatch(/Tokens:/)
+    expect(existsSync(join(runDir, 'run_usage.json'))).toBe(false)
   })
 })
 

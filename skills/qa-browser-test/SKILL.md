@@ -35,6 +35,10 @@ subagents load only the topic files they need (lazy retrieval).
 Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-plan-testing-lifecycle.md). Use the [workflow overview](docs/workflow-diagram.html) for the execution path and the [execution-and-recovery technical zoom-in](docs/execution-and-recovery.html) for frozen identity, recovery decisions, and resume boundaries. These repository documents are the stable references; do not link to mutable run output.
 
 ## Pipeline
+For an active execution policy, call `advance-dispatch-pool` before Stage 6 admission and
+at most 30 seconds apart while work remains active. Executors use `record-checkpoint`, read
+their generation-bound response before browser interaction, and use `ack-control` at a safe
+stop boundary. See [adaptive execution](references/adaptive-execution.md).
 
 | Stage | Name | Description | Output |
 |-------|------|-------------|--------|

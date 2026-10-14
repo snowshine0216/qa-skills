@@ -1,0 +1,188 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/controllerRepository.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/checkpoints.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/controlTick.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/findingsSummaryArtifact.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/defect-detection/githubIssuesStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryActionCli.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/defect-detection/candidateTriageRun.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/defect-detection/githubIssuesStage.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralReportValidation.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-repair/pl-r1-red-green.md", "status": "proposed" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-repair/pl-r23-red-green.md", "status": "proposed" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-repair/evidence-packet.md", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "PL-R1",
+      "stage": "Stage 2 ship-review repair",
+      "requirementIds": ["R3", "R4", "R5"],
+      "currentOwner": {
+        "paths": [{ "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs", "status": "existing" }, { "path": "skills/qa-browser-test/scripts/lib/execution-control/controllerRepository.mjs", "status": "existing" }],
+        "functions": ["currentActionAuthority", "consumeActionPermit", "readControllerEvents", "parseJournal"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs", "status": "existing" },
+          "observation": "currentActionAuthority reads only attempt-local checkpoint, receipt, response and ack; it does not join an accepted controller journal event before consumeActionPermit persists permit 2.",
+          "provenance": "2026-09-27 staged-ship review PL-R1 temp-run reproduction; source lines 33-51 and 109-120; owned patch SHA-256 299e9f5e89d9b7face0ff0996ec20d5e1bbac76f20027a7283075899685ec534."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/execution-control/controllerRepository.mjs", "status": "existing" },
+          "observation": "readControllerEvents exposes accepted qbt-controller-event/v1 checkpoint rows; drainCheckpoints writes identity and canonical checkpoint digest. Calling drainCheckpoints from the permit's commit lock would nest lock acquisition.",
+          "provenance": "2026-09-27 read-only seam trace; controllerRepository.mjs parseJournal, readControllerEvents and appendNewEvents."
+        }
+      ],
+      "expectedBehavior": "A second public browser action consumes no permit and invokes no browser unless its new exact checkpoint is already in a strictly parsed controller journal at or before the contiguous receipt cursor and the current response/ack observes it. The first action and a genuine checkpoint→tick→ack second action still succeed. Missing, malformed, contradictory, stale, foreign or future journal evidence fails before permit persistence.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs", "status": "existing" },
+        "name": "rejects unjournaled second checkpoint before browser invocation",
+        "input": "Execute a real public first checkpoint/tick/ack and action. Write only attempt-local checkpoint 2 and set receipt highest_contiguous_sequence to 2 while leaving its event_cursor at 1 and controller journal at one accepted checkpoint; reuse prior continue response/ack with evidence_cursor 1, then submit action 2. Also test a malformed final journal line after a valid checkpoint, journaled checkpoint 2 without a fresh tick, and genuine checkpoint 2→tick→ack.",
+        "assertion": "Forged-local, corrupt-tail and unticked routes reject with ACTION_CONTROL_AUTHORITY_INVALID, browser invocation count remains one, no second permit or succeeded route appears; genuine second observation invokes exactly once more with permit 2.",
+        "expected": "The forged-local action currently passes the attempt-local check and can invoke the browser a second time.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs skills/qa-browser-test/scripts/test/execution-control/auxiliaryActionCli.test.mjs",
+        "greenExpected": "The named public regression and local budget/CLI fixture migrations pass; first/genuine second actions and legacy permit replay remain green."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/controllerRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryActionCli.test.mjs", "status": "existing" }
+        ],
+        "functions": ["currentActionAuthority", "consumeActionPermit", "readControllerEvents", "parseJournal"],
+        "callers": ["auxiliaryActionCli.runExplorationAction", "public run-exploration-action verb"],
+        "consumers": ["action budget permit record", "exploration action route receipt", "terminal charter authority"]
+      },
+      "contract": {
+        "schema": "qbt-exploration-action-permit/v2-controller-proof",
+        "fields": [
+          { "name": "checkpoint_sequence", "semanticIdentity": "qbt.exploration.accepted-checkpoint-sequence", "definition": "Fresh sequence for this auxiliary generation, greater than every previously consumed permit's checkpoint sequence.", "consumers": ["permit authority", "terminal action refs"] },
+          { "name": "checkpoint_digest", "semanticIdentity": "qbt.exploration.accepted-checkpoint-digest", "definition": "SHA-256 of the canonical exact checkpoint, equal to the accepted controller event's checkpoint_digest.", "consumers": ["permit authority", "route receipt"] },
+          { "name": "receipt_event_cursor", "semanticIdentity": "qbt.exploration.contiguous-controller-cursor", "definition": "Current attempt receipt cursor covering the matched accepted journal event by one-based event position.", "consumers": ["permit authority", "response join"] },
+          { "name": "response_evidence_cursor", "semanticIdentity": "qbt.exploration.parent-observation-cursor", "definition": "Current same-generation parent response cursor covering the accepted checkpoint event and receipt cursor.", "consumers": ["permit authority", "route receipt"] },
+          { "name": "authority_digest", "semanticIdentity": "qbt.exploration.action-authority-digest", "definition": "Canonical hash of accepted checkpoint, receipt cursor, current response and exact ack projection after the controller journal join.", "consumers": ["permit record", "route receipt", "terminal settlement"] }
+        ],
+        "identity": "Strictly parse every nonempty control/events.jsonl line for the permit read, including a malformed final line; preserve the default tolerant reader for unrelated callers. Match one qbt-controller-event/v1 checkpoint by schema/type, run_id, kind auxiliary, unit_id=aux_id, generation, sequence, identity run_id:aux_id:generation:sequence and checkpoint_digest. Its one-based position must be <= receipt_event_cursor and <= response_evidence_cursor. The current response and numbered ack keep their exact same-generation decision ID/sequence join. Do not use checkpoint_receipt.current_decision_id as the latest response and do not call drainCheckpoints inside commitLock.",
+        "states": ["local_checkpoint_unaccepted", "journal_accepted", "parent_continue_acknowledged", "permit_consumed", "route_completed"],
+        "unknowns": "Missing/malformed/conflicting journal event or corrupt terminal line, impossible cursor, stale response/ack, or foreign generation fails ACTION_CONTROL_AUTHORITY_INVALID before permit consumption or external browser invocation.",
+        "compatibility": "Retain existing route-claim retry, v1/legacy permits without a route claim, action budget schema and frozen charter authority. The new strict option is used by public permit authority only; other readControllerEvents callers retain default tolerant-tail behavior."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs skills/qa-browser-test/scripts/test/execution-control/auxiliaryActionCli.test.mjs",
+          "npm run ratchet:qbt",
+          "git diff --check"
+        ],
+        "expectedTests": ["rejects unjournaled second checkpoint before browser invocation", "rejects corrupt controller journal tail before browser invocation", "permits second action after journaled checkpoint and fresh parent ack"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-repair/pl-r1-red-green.md", "status": "proposed" }]
+      },
+      "rollback": "Drain new exploration admissions, allow booked attempts to settle or take exact termination, retain controller events, permits and routes, and retain the journal-checking reader for old public attempts. Do not erase accepted observations.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "PL-R23",
+      "stage": "Stage 2 ship-review repair",
+      "requirementIds": ["R3", "R4", "R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/findingsSummaryArtifact.mjs", "status": "existing" }
+        ],
+        "functions": ["runCandidateTriage", "runBehavioralTriage", "parseBehavioralFindings", "collectLiveProgressInputs", "readBehavioralFindingsArtifact"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs", "status": "existing" },
+          "observation": "A caught global scan error becomes BEHAVIORAL_TRIAGE_FAILED in the Stage 8 report, while an earlier confirmed append-only store is not invalidated for readers.",
+          "provenance": "2026-09-27 PL-R2 temporary-run reproduction and source lines 156-184 in accepted 141-path staged source."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          "observation": "runBehavioralTriage calls readEvents without the existing strict option, so malformed event JSON is skipped before terminal authority validation.",
+          "provenance": "2026-09-27 PL-R3 temporary-run reproduction and source line 163; eventsLogger.mjs lines 19-39."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/run-reporting/findingsSummaryArtifact.mjs", "status": "existing" },
+          "observation": "readBehavioralFindingsArtifact projects the typed store without consulting the current Stage 8 failure report; the same direct reader feeds Stage 9/final and GitHub report-only output.",
+          "provenance": "2026-09-27 reader trace; findingsSummaryArtifact.mjs lines 31-43 and 188-197; githubIssuesStage.mjs lines 68-82."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+          "observation": "Live progress parses behavioral_findings.jsonl directly and does not gate it on the current Stage 8 result.",
+          "provenance": "2026-09-27 reader trace; liveProgressRepository.mjs lines 185-197."
+        }
+      ],
+      "expectedBehavior": "Before Stage 8 scanning, current behavioral findings become partial/unreportable. Any global scan failure, including malformed terminal journal, remains partial with no confirmed records and typed reason while append-only history is retained. Only an exact completed successful re-triage bound to current store bytes/cursor restores availability. A fresh live projection carries the current Stage 8 status source version so a status-only change invalidates an older persisted snapshot for current-source readers. Normal attributable source rejections still use append-only inconclusive dispositions and do not imply global failure.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/defect-detection/candidateTriageRun.test.mjs", "status": "existing" },
+        "name": "holds prior confirmed behavioral finding after global Stage 8 failure",
+        "input": "Build an exact confirmed behavioral finding, remove its clean-baseline reproduction evidence, inject ENOTDIR for auxiliary scan, then run Stage 8 and direct Stage 9/GitHub/live readers. Separately append {bad-json} after an exact terminal event and rerun. For a status-only transition, keep behavioral store bytes identical while changing Stage 8 status succeeded→failed; compare live source_versions.behavioral_triage and reject a previously persisted live snapshot as stale. Repair each source and rerun exact Stage 8.",
+        "assertion": "Both failures record BEHAVIORAL_TRIAGE_FAILED; prior store bytes remain append-only but every direct reader reports partial, null counts and no records. The status-only transition changes the live status source digest and invalidates the old snapshot despite an unchanged store digest. Restored exact successful scan re-enables only currently valid findings; per-source rejection tests still append inconclusive downgrades.",
+        "expected": "Current Stage 8 records a failure but previous confirmed store remains available; malformed terminal JSON is skipped and can yield a candidate.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/defect-detection/candidateTriageRun.test.mjs skills/qa-browser-test/scripts/test/defect-detection/githubIssuesStage.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralReportValidation.test.mjs skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+        "greenExpected": "The named global failure, malformed journal, legacy status, source rejection and recovery tests pass across Stage 9, GitHub report-only and live readers without changing C3 filing."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/findingsSummaryArtifact.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/defect-detection/candidateTriageRun.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/defect-detection/githubIssuesStage.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralReportValidation.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs", "status": "existing" }
+        ],
+        "functions": ["runCandidateTriage", "runBehavioralTriage", "gateBehavioralFindingsByTriage", "readBehavioralFindingsArtifact", "collectLiveProgressInputs", "expectedSourcePath", "boundLiveSource"],
+        "callers": ["Stage 8 candidate triage", "Stage 9 writeFindingsSummaryArtifact", "GitHub report-only stage", "live progress repository"],
+        "consumers": ["defect_candidates_triage.json.behavioral_triage", "findings_summary.json.behavioral_findings", "product_defects_triage.json.behavioral_findings", "live_progress.json.behavioral_findings"]
+      },
+      "contract": {
+        "schema": "qbt-stage8-behavioral-triage-status/v1",
+        "fields": [
+          { "name": "status", "semanticIdentity": "qbt.behavioral.current-triage-status", "definition": "Durable running, succeeded or failed status for the current Stage 8 behavioral scan, written before scanning and finalized atomically.", "consumers": ["shared behavioral reader gate", "Stage 9", "live progress"] },
+          { "name": "store_sha256", "semanticIdentity": "qbt.behavioral.triaged-store-digest", "definition": "Exact SHA-256 of behavioral_findings.jsonl bytes after a completed successful scan; null only when that store is absent.", "consumers": ["shared behavioral reader gate", "Stage 9", "live progress"] },
+          { "name": "store_cursor", "semanticIdentity": "qbt.behavioral.triaged-store-cursor", "definition": "Number of nonempty typed-store JSONL rows bound at successful scan completion, or zero when absent.", "consumers": ["shared behavioral reader gate", "live progress"] },
+          { "name": "failures", "semanticIdentity": "qbt.behavioral.triage-failures", "definition": "Attributable scan failures including BEHAVIORAL_TRIAGE_FAILED; per-source rejections may also appear with succeeded status.", "consumers": ["Stage 8 report", "reader partial reason", "evidence packet"] },
+          { "name": "source_versions.behavioral_triage", "semanticIdentity": "qbt.behavioral.triage-report-source-version", "definition": "Fixed defect_candidates_triage.json source path and raw SHA-256 digest in each fresh live projection; current-source validation rejects an older persisted projection when only this report changes.", "consumers": ["live progress snapshot", "boundLiveSource", "final exploration risk reader"] }
+        ],
+        "identity": "The existing defect_candidates_triage.json.behavioral_triage is the status authority. The current report is atomically marked running before runBehavioralTriage. On completed scan it records succeeded with exact current typed-store byte digest and nonempty-line cursor; on global exception it records failed. Stage 9/GitHub async read and live sync read use the same pure status gate; success requires exact digest/cursor equality. Live source_versions.behavioral_triage binds the fixed defect_candidates_triage.json path and raw digest; a status-only change makes an older persisted live projection fail current-source validation even if behavioral_findings.jsonl is unchanged. Absent status on a historical completed report is legacy-readable only if no BEHAVIORAL_TRIAGE_FAILED; present malformed/unknown status is invalid. A missing report plus an old typed store is legacy-readable per Stage 2 compatibility.",
+        "states": ["legacy_absent", "running", "succeeded", "failed", "partial_source_mismatch"],
+        "unknowns": "Running, failed, malformed status, unreadable report, store digest/cursor mismatch, malformed terminal event, global scan exception, or persisted live status-source mismatch yields availability partial, counts null, records empty and an attributable error. A successful scan may contain per-source rejection rows; those do not change global status.",
+        "compatibility": "No-status historical store remains readable unless its completed report contains BEHAVIORAL_TRIAGE_FAILED. Existing C3 counts/filing and Stage 2 report-only behavioral semantics remain. The typed store stays append-only across failure/retry; successful re-triage restores visibility only after exact status binding."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/defect-detection/candidateTriageRun.test.mjs skills/qa-browser-test/scripts/test/defect-detection/githubIssuesStage.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralReportValidation.test.mjs skills/qa-browser-test/scripts/test/execution-control/liveProgress.test.mjs",
+          "npm run ratchet:qbt",
+          "git diff --check"
+        ],
+        "expectedTests": ["holds prior confirmed behavioral finding after global Stage 8 failure", "rejects malformed terminal journal before behavioral publication", "invalidates live snapshot on status-only Stage 8 transition"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-repair/pl-r23-red-green.md", "status": "proposed" }]
+      },
+      "rollback": "Drain new behavioral production, retain status reports and append-only typed findings history, keep fail-closed readers in place, and re-enable only after source/journal repair plus exact successful Stage 8 re-triage. Do not erase old records or relax C3 behavior.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,12 @@ import {
 } from '../../lib/run-reporting/postCompletionStages.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
+import { runCandidateTriage } from '../../lib/defect-detection/candidateTriageRun.mjs'
+import { persistLiveProgress } from '../../lib/execution-control/liveProgressRepository.mjs'
+import { writeFindingsSummaryArtifact } from '../../lib/run-reporting/findingsSummaryArtifact.mjs'
+
+const FIXED_NOW = '2026-09-28T01:00:00.000Z'
+afterEach(() => vi.useRealTimers())
 
 async function withRunDir(fn) {
   const runDir = mkdtempSync(join(tmpdir(), 'fr-cost-rewrite-'))
@@ -72,12 +78,21 @@ function writeStaleCostReport(runDir) {
   }, null, 2)}\n`, 'utf8')
 }
 
+async function seedPriorSummary(runDir) {
+  await runCandidateTriage({ runDir, now: () => FIXED_NOW })
+  await persistLiveProgress(runDir, { now: FIXED_NOW })
+  await writeFindingsSummaryArtifact(runDir)
+}
+
 describe('runFinalReport — cost snapshot rewrite after summarizer', () => {
   it('rewrites cost_report after final_report stage completes', async () => withRunDir(async (runDir) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(FIXED_NOW)
     writeFileSync(join(runDir, 'final_report.md'), '# report\n')
     writeSidecar(runDir)
     writeFinalReportStart(runDir)
     const state = makeState(runDir, { stageStatus: 'in_progress' })
+    await seedPriorSummary(runDir)
 
     const returned = await runFinalReport(state, { runDir })
 

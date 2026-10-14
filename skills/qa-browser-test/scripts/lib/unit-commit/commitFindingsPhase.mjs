@@ -4,13 +4,15 @@
 // records. Relocated from commitUnitLocked, its only caller — where the three phases below
 // shared five mutable locals across sixty lines.
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
-import { runFindingsSync } from './findingsSyncRunner.mjs'
+import { enqueueFindingsSync } from '../execution-control/findingsSyncQueue.mjs'
 import { countFindings, readFindingsBeforeCache, readSharedFindingsForUnit } from './findingsTracker.mjs'
 import { parseFindingsLines, stampFindingIds, serializeFindingsLines } from './findingsRecords.mjs'
 import { collectCaptureFailure } from './captureFailureCommit.mjs'
+import { appendEvent } from './eventsLogger.mjs'
 
 const NO_SYNC = { findingsBefore: 0, findingsAfter: 0, findingsSynced: [] }
 
@@ -46,20 +48,28 @@ async function stampAndCount({ perUnitFindingsPath, unitId, generation }) {
 // Push the SHARED store into the knowledge base, but only when it actually grew during this
 // unit. Every failure mode is a warning, never a commit failure: the findings are already
 // durable on disk, and a sync problem must not fail a unit that otherwise succeeded.
-async function syncSharedStore({ containerDir, stRunDir, unitId }) {
+async function syncSharedStore({ containerDir, stRunDir, unitId, generation, commitClaim }) {
   const findingsBefore = await readFindingsBeforeCache(containerDir)
   const findingsAfter = await countFindings(stRunDir)
   if (findingsAfter <= findingsBefore) return { findingsBefore, findingsAfter, findingsSynced: [] }
 
+  const runDir = dirname(dirname(containerDir))
   try {
-    const sync = runFindingsSync({ strategyTestRunDir: stRunDir, repoRoot: resolveRepoRoot() })
-    if (!sync.ok) console.warn(`[atomicUnitCommit] findings sync failed for ${unitId}:`, sync.error)
-    // F8: syncedFiles is absent when !sync.ok.
-    return { findingsBefore, findingsAfter, findingsSynced: sync.syncedFiles ?? [] }
-  } catch (e) {
-    console.warn(`[atomicUnitCommit] findings sync threw for ${unitId}:`, e.message)
-    return { findingsBefore, findingsAfter, findingsSynced: [] }
+    const sourceBytes = await readFile(join(stRunDir, 'findings.jsonl'))
+    await enqueueFindingsSync(runDir, {
+      source_digest: sha256Bytes(sourceBytes), unit_id: unitId,
+      generation, strategy_test_run_dir: stRunDir, repo_root: resolveRepoRoot(),
+    }, { commitClaim })
+  } catch (error) {
+    const unitKind = basename(dirname(containerDir)) === 'objects' ? 'object' : 'scenario'
+    await appendEvent(runDir, {
+      kind: 'findings_sync_needs_attention',
+      stage: unitKind === 'object' ? 'object_creation' : 'execution',
+      attempt: generation, id: unitId, unit_kind: unitKind,
+      timestamp: new Date().toISOString(), warning: error.message,
+    }, { commitClaim })
   }
+  return { findingsBefore, findingsAfter, findingsSynced: [] }
 }
 
 async function persistCaptureFailure({ containerDir, generation, result }) {
@@ -76,12 +86,12 @@ async function persistCaptureFailure({ containerDir, generation, result }) {
  * findings centrally, so hydration and sync are both skipped and only the per-unit file — if
  * some other writer left one — is stamped and counted.
  */
-export async function commitFindings({ containerDir, stRunDir, unitId, generation, result }) {
+export async function commitFindings({ containerDir, stRunDir, unitId, generation, result, commitClaim }) {
   const perUnitFindingsPath = join(containerDir, 'findings.jsonl')
   if (stRunDir) await hydrateFromSharedStore({ perUnitFindingsPath, stRunDir, unitId })
 
   const findingsCaptured = await stampAndCount({ perUnitFindingsPath, unitId, generation })
-  const sync = stRunDir ? await syncSharedStore({ containerDir, stRunDir, unitId }) : NO_SYNC
+  const sync = stRunDir ? await syncSharedStore({ containerDir, stRunDir, unitId, generation, commitClaim }) : NO_SYNC
   const committedResult = await persistCaptureFailure({ containerDir, generation, result })
   return { ...sync, findingsCaptured, result: committedResult }
 }

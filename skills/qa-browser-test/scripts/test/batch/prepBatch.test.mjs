@@ -16,6 +16,7 @@ import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { attemptResultPath, attemptScratchDir } from '../../lib/unit-commit/unitContainer.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
+import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { initializeProgressStore } from '../../lib/progress-tracking/progressStore.mjs'
 import { prepBatch } from '../../lib/batch/prepBatch.mjs'
 import { computeBatchHash, validatePreparedBatch } from '../../lib/batch/preparedBatch.mjs'
@@ -377,12 +378,12 @@ describe('prepBatch — no side effects on events.jsonl', () => {
 // events.jsonl at all must fold in through reconcileFromDisk's own append (exactly one
 // `scenario_end`/`reconciled: true`) and nothing else — prepBatch itself must never append
 // a scenario_start/spawn event or otherwise charge an attempt for a unit it only reconciled.
-describe('prepBatch — folding a fresh result.json with no prior events.jsonl', () => {
+describe('prepBatch — raw results require exact commit authority', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'fold-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('appends exactly one reconciled scenario_end and never a scenario_start/spawn; second call is a no-op', async () => {
+  it('keeps raw result pending, then preserves one digest-bearing committed end across re-prep', async () => {
     setupNoProgress(runDir)
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
@@ -390,23 +391,24 @@ describe('prepBatch — folding a fresh result.json with no prior events.jsonl',
     expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
 
     await prepBatch({ runDir })
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'))).scenarios[0].status).toBe('pending')
 
-    const rawAfterFirst = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
-    const events = rawAfterFirst.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
-    expect(events).toHaveLength(1)
-    expect(events[0].kind).toBe('scenario_end')
-    expect(events[0].reconciled).toBe(true)
-    expect(events.some((e) => e.kind === 'scenario_start')).toBe(false)
-    expect(events.some((e) => e.kind === 'spawn')).toBe(false)
-
-    const attemptCount = events.filter(
-      (e) => e.kind === 'scenario_start' && e.scenario_id === 'scenario-01',
-    ).length
-    expect(attemptCount).toBe(0)
-
-    await prepBatch({ runDir })
-    const rawAfterSecond = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
-    expect(rawAfterSecond).toBe(rawAfterFirst)
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1, generation: 1 })
+    const rawAfterCommit = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    const events = rawAfterCommit.trim().split('\n').filter(Boolean).map(JSON.parse)
+    expect(events.filter((event) => event.kind === 'scenario_end')).toHaveLength(1)
+    expect(events.find((event) => event.kind === 'scenario_end')?.canonical_result_sha256)
+      .toMatch(/^[a-f0-9]{64}$/)
+    expect(existsSync(join(runDir, 'scenarios', 'scenario-01', 'attempts', '1',
+      'planned_active_receipt.json'))).toBe(true)
+    const first = await prepBatch({ runDir }), firstBatch = readFileSync(first.path, 'utf8')
+    const eventsAfterFirst = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    const second = await prepBatch({ runDir }), secondBatch = readFileSync(second.path, 'utf8')
+    expect(second.record.batch_hash).toBe(first.record.batch_hash)
+    expect(secondBatch).toBe(firstBatch)
+    expect(eventsAfterFirst).toBe(rawAfterCommit)
+    expect(readFileSync(join(runDir, 'events.jsonl'), 'utf8')).toBe(eventsAfterFirst)
   })
 })
 
@@ -462,12 +464,11 @@ describe('prepBatch — after a unit commits, re-prep drops it and re-selects', 
     const first = await prepBatch({ runDir })
     expect(first.record.requests.map((r) => r.unit_id)).toEqual(['scenario-01'])
 
-    // Simulate a real commit the way atomicUnitCommit leaves it: a terminal result.json on
-    // disk. prepBatch's own reconcile-on-entry (reconcileFromDisk) folds this into
-    // task.json's status before selection runs.
+    // A raw result alone remains pending until the unit commit freezes terminal authority.
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
       JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1, generation: 1 })
 
     const second = await prepBatch({ runDir })
     expect(second.record.requests.map((r) => r.unit_id)).toEqual(['scenario-02'])

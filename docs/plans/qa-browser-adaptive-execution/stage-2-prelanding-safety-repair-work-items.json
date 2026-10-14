@@ -1,0 +1,733 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s1-red-green.md",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s2-red-green.md",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s3-red-green.md",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s4-red-green.md",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryActionCli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/controlTick.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralCandidateEvidence.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralDisposition.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageTiming.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitScreenshotPhase.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/screenshotHop.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/auxiliaryActionCli.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/execution-control/controlTick.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/actionGatewayRoute.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriage.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/charterTerminationSettlement.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/behavioralTriageReviewFixtures.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/parentDecisionEntry.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/terminalAuthority.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/unit-commit/behavioralCandidateCommit.test.mjs",
+      "status": "existing"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "PL-S1",
+      "stage": "S2",
+      "requirementIds": [
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryActionCli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageTiming.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/controlTick.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "runAuxiliaryActionCli",
+          "consumeActionPermit",
+          "recordActionPermitOutcome",
+          "runExplorationActionVerb",
+          "validateExplorationTerminalResult",
+          "publishDecisions"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs",
+            "status": "existing"
+          },
+          "observation": "Public FI3 action-1 runs before checkpoint/control response; nonzero and timeout-adapter errors return an ordinary result, and route completion depends only on matching permit sequence. controlTick currently looks up a planned binding by aux ID and therefore emits continue after a parent blocker.",
+          "provenance": "Stage 2 source manifest b2ad340871395bb3ef2931dbe8213d41eab1d97197630d29f1c1dbc0887cceda; pre-landing owned patch 942174618a34b9983d16683cc0902fccf37ea2ab69e2becca64b164f80d8f6c6; read-only pre-landing reviewer finding."
+        }
+      ],
+      "expectedBehavior": "A browser invocation requires a fresh contiguous checkpoint, current same-generation continue response, exact ack and one bound permit; failed or timed-out invocations produce truthful non-success route/terminal states and cannot authorize another unsafe action. A parent tick emits stop_safe for a booked exploration charter whose frozen parent planned binding is held.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs",
+          "status": "existing"
+        },
+        "name": "refuses unacknowledged or stop_safe public action without browser invocation",
+        "input": "Publish and book a real FI3 exploration charter, append a same-scope parent blocker, run the parent tick to produce stop_safe, acknowledge it, then submit action-1. Also test absent checkpoint/ack and exact claim retry. An acknowledged await response consumes a refused permit, then an attempted next action reuses that checkpoint under a later continue.",
+        "assertion": "Parent-generated stop_safe is current; mock browser invoke stays zero, one truthful refusal or exact no-permit retry state is recorded, and no successful route appears. The await permit retains nonnull checkpoint sequence/digest; the next action must present a newer contiguous checkpoint.",
+        "expected": "Current parent tick looks up a planned binding by aux ID and emits continue; the gateway invokes before any control check and writes completed.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/auxiliaryActionCli.test.mjs skills/qa-browser-test/scripts/test/execution-control/controlTick.test.mjs skills/qa-browser-test/scripts/test/exploration/actionGatewayRoute.test.mjs skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs skills/qa-browser-test/scripts/test/exploration/charterTerminationSettlement.test.mjs skills/qa-browser-test/scripts/test/exploration/terminalAuthority.test.mjs",
+        "greenExpected": "Parent tick emits stop_safe from frozen parent binding; public action does not invoke, and a current continue after fresh checkpoint/ack yields one successful v2 route."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryActionCli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageTiming.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/controlTick.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "runAuxiliaryActionCli",
+          "consumeActionPermit",
+          "recordActionPermitOutcome",
+          "runExplorationActionVerb",
+          "validateExplorationTerminalResult",
+          "publishDecisions"
+        ],
+        "callers": [
+          "run-exploration-action direct verb",
+          "FI3 public entry"
+        ],
+        "consumers": [
+          "auxiliaryUsage.validateExplorationTerminalResult",
+          "Stage 1 termination adapter",
+          "risk journal",
+          "active exploration auxiliary control_response.json"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-exploration-action-route-receipt/v2",
+        "fields": [
+          {
+            "name": "checkpoint_sequence",
+            "semanticIdentity": "qbt.action.checkpoint-sequence",
+            "definition": "Nonnull fresh contiguous checkpoint sequence on every consumed permit, including await/stop_safe refusal; greater than each earlier consumed permit checkpoint. Null only on no-permit protocol refusal.",
+            "consumers": [
+              "gateway and terminal validator"
+            ]
+          },
+          {
+            "name": "authority_digest",
+            "semanticIdentity": "qbt.action.parent-authority",
+            "definition": "SHA-256 of checkpoint digest, receipt cursor, response fields, and exact ack digest.",
+            "consumers": [
+              "gateway and route receipt"
+            ]
+          },
+          {
+            "name": "invocation_outcome",
+            "semanticIdentity": "qbt.action.invocation-outcome",
+            "definition": "succeeded, nonzero_exit, spawn_failed, timed_out, or refused, bound to permit and route.",
+            "consumers": [
+              "public CLI and terminal validator"
+            ]
+          },
+          {
+            "name": "termination_request_state",
+            "semanticIdentity": "qbt.action.termination-state",
+            "definition": "not_required, pending, requested, or request_failed with exact request digest when present.",
+            "consumers": [
+              "termination recovery and terminal validator"
+            ]
+          }
+        ],
+        "identity": "Route claim hashes exact argv bytes and action sequence; permit stores that claim digest and one current checkpoint/response/ack authority digest. v2 route binds exact permit outcome digest. A reused claim with no permit may retry identical bytes; a consumed permit never reinvokes browser. Current stop_safe/await consumes one refused permit; missing/stale pre-permit authority leaves an exact claim retryable; sequence mismatch is a terminal no-permit protocol refusal. Every consumed refusal binds its nonnull checkpoint/control projection; only no-permit protocol refusal has null checkpoint/permit fields.",
+        "states": [
+          "claimed",
+          "permitted",
+          "refused",
+          "succeeded",
+          "nonzero_exit",
+          "spawn_failed",
+          "timed_out",
+          "termination_pending",
+          "cancelled"
+        ],
+        "unknowns": "Missing/stale control, ack, receipt, budget, route or termination authority refuses invocation and remains auditable. No positive terminal finding arises from unsuccessful routes.",
+        "compatibility": "Existing v1 completed route receipts remain success-only readable. New writes use v2; new permit fields are validated. Timed-out actions settle only after exact Stage 1 confirmed termination. Public CLI exits 0 only on succeeded and 1 on all denials/failures; v2 terminal reads refusal/nonzero/spawn only as blocked or inconclusive, and timeout only after exact cancellation."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/execution-control/auxiliaryActionCli.test.mjs skills/qa-browser-test/scripts/test/execution-control/controlTick.test.mjs skills/qa-browser-test/scripts/test/exploration/actionGatewayRoute.test.mjs skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs skills/qa-browser-test/scripts/test/exploration/publicExplorationIntegration.test.mjs skills/qa-browser-test/scripts/test/exploration/charterTerminationSettlement.test.mjs skills/qa-browser-test/scripts/test/exploration/terminalAuthority.test.mjs"
+        ],
+        "expectedTests": [
+          "refuses unacknowledged or stop_safe public action without browser invocation"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s1-red-green.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Drain new exploration charters, settle/terminate active actors, and retain existing permit, route and cancellation records.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "PL-S2",
+      "stage": "S2",
+      "requirementIds": [
+        "R3"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralCandidateEvidence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitScreenshotPhase.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/screenshotHop.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "preflightBehavioralCandidates",
+          "commitUnitLocked",
+          "commitUnitScreenshots",
+          "copyStagedScreenshots"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/unit-commit/behavioralCandidateCommit.test.mjs",
+            "status": "existing"
+          },
+          "observation": "Preflight checks staged screenshot path and mtime, then canonical result projection occurs before screenshotHop copies current source bytes and behavioral receipt hashes them.",
+          "provenance": "Stage 2 source manifest b2ad340871395bb3ef2931dbe8213d41eab1d97197630d29f1c1dbc0887cceda; pre-landing owned patch 942174618a34b9983d16683cc0902fccf37ea2ab69e2becca64b164f80d8f6c6; read-only pre-landing reviewer finding."
+        }
+      ],
+      "expectedBehavior": "Each cited screenshot uses bounded immutable pre-promotion pin bytes through copy and replay; later staging mutation cannot be receipted as the inspected evidence.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/unit-commit/behavioralCandidateCommit.test.mjs",
+          "status": "existing"
+        },
+        "name": "pins cited staged screenshot bytes across promotion and replay",
+        "input": "Managed attempt with cited staged PNG; replace its bytes after preflight and simulate crash before screenshot copy, then retry.",
+        "assertion": "Canonical screenshot and receipt digest equal the preflight pin; prior canonical result is byte-identical on preflight rejection; no terminal event on incomplete copy.",
+        "expected": "Current copy takes replacement staged bytes and later receipt blesses them, or retry lacks a durable pin.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/unit-commit/behavioralCandidateCommit.test.mjs",
+        "greenExpected": "Immutable pin manifest and screenshot bytes survive restart; copied canonical bytes match pin digest and terminal event follows exact receipt."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralCandidateEvidence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/atomicUnitCommit.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitScreenshotPhase.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/screenshotHop.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "preflightBehavioralCandidates",
+          "commitUnitLocked",
+          "commitUnitScreenshots",
+          "copyStagedScreenshots"
+        ],
+        "callers": [
+          "commitCanonicalResult.resolveCanonicalResult",
+          "atomicUnitCommit.commitUnitLocked"
+        ],
+        "consumers": [
+          "commitScreenshotPhase.commitUnitScreenshots",
+          "screenshotHop.copyStagedScreenshots",
+          "commitBehavioralEvidenceReceipt"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-behavioral-screenshot-pin/v1",
+        "fields": [
+          {
+            "name": "ref",
+            "semanticIdentity": "qbt.behavioral.pin-ref",
+            "definition": "Canonical cited screenshot ref for the current unit and generation.",
+            "consumers": [
+              "screenshot copy and evidence receipt"
+            ]
+          },
+          {
+            "name": "sha256",
+            "semanticIdentity": "qbt.behavioral.pin-digest",
+            "definition": "Digest of safely read pre-promotion staged bytes.",
+            "consumers": [
+              "copy and replay validator"
+            ]
+          },
+          {
+            "name": "size",
+            "semanticIdentity": "qbt.behavioral.pin-size",
+            "definition": "Pinned byte length under 16 MiB/file and 64 MiB aggregate.",
+            "consumers": [
+              "preflight and replay validator"
+            ]
+          },
+          {
+            "name": "admitted_result_sha256",
+            "semanticIdentity": "qbt.behavioral.pin-result",
+            "definition": "Digest of exact admitted result to which pins belong.",
+            "consumers": [
+              "atomic commit replay"
+            ]
+          }
+        ],
+        "identity": "Exclusive attempt-local pins then exclusive manifest last; run/unit/generation/result/ref/digest/size must match. Up to 12 PNG refs. Partial pins without manifest cannot authorize promotion.",
+        "states": [
+          "preflight",
+          "partially_pinned",
+          "pinned",
+          "copied",
+          "receipted",
+          "terminal"
+        ],
+        "unknowns": "Drift, oversize, symlink, partial/conflicting pin, missing bytes or digest mismatch fail closed; no late staging refresh after a complete pin manifest.",
+        "compatibility": "Existing terminal evidence receipts and citation paths remain readable; direct canonical callers may have written their result before commit starts."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/unit-commit/behavioralCandidateCommit.test.mjs"
+        ],
+        "expectedTests": [
+          "pins cited staged screenshot bytes across promotion and replay"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s2-red-green.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Disable new behavioral candidate production, keep attempt pin/evidence/terminal history, then revert the copy path.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "PL-S3",
+      "stage": "S2",
+      "requirementIds": [
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "publishLocked",
+          "expectedPointer",
+          "readCharterPointer",
+          "repairCharterProjections"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs",
+            "status": "existing"
+          },
+          "observation": "Pointer writes before _afterPointer crash hook; replay revalidates live lease evidence before reading pointer, so lost evidence blocks parent receipt repair.",
+          "provenance": "Stage 2 source manifest b2ad340871395bb3ef2931dbe8213d41eab1d97197630d29f1c1dbc0887cceda; pre-landing owned patch 942174618a34b9983d16683cc0902fccf37ea2ab69e2becca64b164f80d8f6c6; read-only pre-landing reviewer finding."
+        }
+      ],
+      "expectedBehavior": "An exact committed pointer repairs its projections and one parent decision receipt from frozen identity without live lease evidence; work_ready/booking still holds until live lease restores.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs",
+          "status": "existing"
+        },
+        "name": "repairs pointer-first crash receipt despite lost lease evidence",
+        "input": "Crash immediately after pointer publication, remove operator lease evidence, then replay same pending parent decision and submit a different decision resolving to the same aux ID.",
+        "assertion": "One matching published receipt/projection set, no second reservation; different decision rejects, booking held until lease restored. A direct legacy pointer with no pending parent decision still replays and settles under its existing authority.",
+        "expected": "Current replay throws EXPLORATION_LEASE_EVIDENCE_UNAVAILABLE before reading existing pointer.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs skills/qa-browser-test/scripts/test/exploration/parentDecisionEntry.test.mjs",
+        "greenExpected": "Exact parent_decision_id-bound pointer repairs receipt once; forged/different or ambiguous legacy pointer fails closed; booking waits for lease. Direct/legacy pointer compatibility remains green."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "publishLocked",
+          "expectedPointer",
+          "readCharterPointer",
+          "repairCharterProjections"
+        ],
+        "callers": [
+          "runControlTick.evaluateControlTickCharter",
+          "publishExplorationCharter"
+        ],
+        "consumers": [
+          "parentDecisionRepository receipt reader",
+          "auxiliary work_ready and booking"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-exploration-commit/v1",
+        "fields": [
+          {
+            "name": "parent_decision_id",
+            "semanticIdentity": "qbt.exploration.pointer-parent",
+            "definition": "Optional exact parent decision ID on new parent-published pointers; absent only on legacy/direct pointers.",
+            "consumers": [
+              "parent receipt repair"
+            ]
+          },
+          {
+            "name": "reservation_identity",
+            "semanticIdentity": "qbt.exploration.reservation",
+            "definition": "Exact aux/generation/reservation digest already present on pointer.",
+            "consumers": [
+              "publication and budget replay"
+            ]
+          }
+        ],
+        "identity": "New parent pointers bind exact submitted decision ID. Legacy pointer repair requires one unique pending decision matching frozen charter/aux/reservation/lease/policy and accepted checkpoint lineage; ambiguity holds.",
+        "states": [
+          "prepared",
+          "reserved",
+          "pointer_committed",
+          "projection_repaired",
+          "receipt_published",
+          "booking_held",
+          "booked"
+        ],
+        "unknowns": "Missing live lease after pointer does not undo committed identity; missing/ambiguous pointer identity fails closed and never grants booking.",
+        "compatibility": "Only missing parent-receipt repair of a legacy v1 pointer without parent_decision_id requires unique pending-decision proof. Ordinary exact direct/legacy pointer reads, live-lease projection replay, booking and terminal settlement continue without a pending parent decision."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterPublication.test.mjs skills/qa-browser-test/scripts/test/exploration/parentDecisionEntry.test.mjs"
+        ],
+        "expectedTests": [
+          "repairs pointer-first crash receipt despite lost lease evidence"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s3-red-green.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Retain pointer and full reservation; restore authority, re-enable, re-emit, book, then ordinary cancellation/settlement.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "PL-S4",
+      "stage": "S2",
+      "requirementIds": [
+        "R3"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralDisposition.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "scenarioAuthority",
+          "runBehavioralTriage",
+          "readBehavioralStore",
+          "reconcileBehavioralDispositions"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs",
+            "status": "existing"
+          },
+          "observation": "Scenario authority read errors collapse to absent and may fall back to mutable manifest requires; old candidate store records remain candidate when later scans fail authority. Existing candidate fixtures use manifest_digest:manifest without a frozen manifest; strict linkage requires digest-valid fixture migration.",
+          "provenance": "Stage 2 source manifest b2ad340871395bb3ef2931dbe8213d41eab1d97197630d29f1c1dbc0887cceda; pre-landing owned patch 942174618a34b9983d16683cc0902fccf37ea2ab69e2becca64b164f80d8f6c6; read-only pre-landing reviewer finding."
+        }
+      ],
+      "expectedBehavior": "Corrupt committed authority cannot yield a new or retained confirmable candidate; exact-source append-only downgrade is visible and recovers only after valid authority returns.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs",
+          "status": "existing"
+        },
+        "name": "downgrades stored candidate when committed authority becomes corrupt",
+        "input": "Persist a candidate from a digest-valid frozen scenario, corrupt the committed policy pointer, rerun Stage 8, and attempt old fingerprint-level parent confirmation while a second valid source shares that fingerprint.",
+        "assertion": "Latest append-only projection records exact source invalidity; the entire fingerprint group is inconclusive and old confirmation is suppressed while any source is invalid; valid other source remains visible.",
+        "expected": "Current reader preserves old candidate and may publish another normal candidate from unverified manifest fallback.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriage.test.mjs",
+        "greenExpected": "Exact-source downgrade and latest-by-fingerprint reader block old confirmation while any source invalid; valid frozen authority for every source permits later recovery."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralDisposition.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriage.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/behavioralTriageReviewFixtures.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "scenarioAuthority",
+          "runBehavioralTriage",
+          "readBehavioralStore",
+          "reconcileBehavioralDispositions"
+        ],
+        "callers": [
+          "candidateTriageRun Stage 8"
+        ],
+        "consumers": [
+          "behavioralDisposition confirmation",
+          "Stage 9/final/live readers"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-behavioral-finding/v1",
+        "fields": [
+          {
+            "name": "source_execution",
+            "semanticIdentity": "qbt.behavioral.source-execution",
+            "definition": "Exact candidate source plus run/unit/generation/fingerprint/result path identifying downgraded source.",
+            "consumers": [
+              "Stage 8 store projection"
+            ]
+          },
+          {
+            "name": "disposition_reason",
+            "semanticIdentity": "qbt.behavioral.authority-reason",
+            "definition": "source_authority_invalid only after corrupt/digest-mismatched committed authority; absent legacy uses scope_authority_missing.",
+            "consumers": [
+              "report and confirmation gate"
+            ]
+          },
+          {
+            "name": "source_authority_state",
+            "semanticIdentity": "qbt.behavioral.source-authority-state",
+            "definition": "Per-source valid or invalid authority projection used to gate fingerprint-level confirmation.",
+            "consumers": [
+              "behavioralDisposition confirmation and Stage 8 latest projection"
+            ]
+          }
+        ],
+        "identity": "Append-only latest-by-fingerprint projection downgrades only affected exact source executions; valid other sources remain; existing parent confirmation does not override invalid-source downgrade. A fingerprint-level confirmation is suppressed while any source in the group is invalid; all sources must regain frozen authority before normal disposition can resume.",
+        "states": [
+          "candidate",
+          "inconclusive",
+          "confirmed",
+          "disproved"
+        ],
+        "unknowns": "Corrupt authority produces attributable failure and inconclusive state; absent legacy scope remains visible inconclusive; valid frozen authority recovers only after exact re-read.",
+        "compatibility": "Old store records remain readable; append-only downgrade/recovery projections supersede them without rewriting history. Existing test fixtures with manifest_digest:manifest are migrated to actual digest-bound frozen manifest/policy/bindings; old store rows remain readable through latest projection."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriage.test.mjs"
+        ],
+        "expectedTests": [
+          "downgrades stored candidate when committed authority becomes corrupt"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/prelanding-safety/pl-s4-red-green.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Disable new candidate production and retain all typed history before reverting triage/disposition readers.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}
