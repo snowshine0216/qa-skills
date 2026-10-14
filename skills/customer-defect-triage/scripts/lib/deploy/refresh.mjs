@@ -62,7 +62,9 @@ async function finishHour(options, prepared) {
   const scopeNotification = await deliverScopeHour({ ...options, prepared: scope })
   return { result: legacy.result, state: legacy.state, projection: resolved.projection, projectionPath,
     notification: { ...notification, receipts: [...notification.receipts, ...scopeNotification.receipts],
-      scope: scopeNotification }, bi, reused: resolved.reused }
+      scope: scopeNotification }, bi, reused: resolved.reused,
+    ...(bi?.issueFailures?.length ? { failure: { code: 'bi_issue_ingest_incomplete',
+      issueKeys: bi.issueFailures.map((f) => f.issueKey), issues: bi.issueFailures } } : {}) }
 }
 
 export { resolveJiraAccountZone }

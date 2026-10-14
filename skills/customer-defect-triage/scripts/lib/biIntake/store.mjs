@@ -32,10 +32,14 @@ export async function readBiSnapshot(root) {
   }
 }
 
-export async function persistBiSnapshot({ root, runId, records, queryEvidence, now, io }) {
+export async function persistBiSnapshot({ root, runId, records, issueFailures = [], queryEvidence, now, io }) {
+  // A failed issue stays tracked (re-read next hour) even without a prior record.
+  const failedKeys = issueFailures.map((failure) => failure.issueKey).filter((key) => key && key !== 'unknown')
   const snapshot = {
     schemaVersion: BI_SNAPSHOT_SCHEMA, runId, records, queryEvidence,
-    cursor: { watermark: now, bound: 'jira-account-zone' }, trackedKeys: records.map((record) => record.issueKey),
+    cursor: { watermark: now, bound: 'jira-account-zone' },
+    trackedKeys: [...new Set([...records.map((record) => record.issueKey), ...failedKeys])],
+    ...(issueFailures.length ? { issueFailures } : {}),
   }
   const snapshotPath = join(root, 'runs', runId, 'source/snapshot.json')
   await atomicJson(snapshotPath, snapshot, io)

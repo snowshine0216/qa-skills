@@ -96,3 +96,11 @@ an approved QE-processing attribution.
 Tests inject only boundary reads/transport/clock and use actual temporary storage.
 Rollback to the earlier driver leaves additive BI snapshots and historical
 contracts intact; it does not require deleting or amending evidence.
+
+One bad issue does not block the hour. A BI issue whose capture or record fails is
+reported by key (`failure.code: bi_issue_ingest_incomplete` on the hour result and
+`issueFailures` in the BI snapshot), keeps its previous record, and stays tracked so the
+next hour re-reads it; the other issues are ingested and notified as usual. Only when
+every candidate fails, or any source needs quarantine, does the hour degrade:
+`hour_refresh_incomplete` then lists the failing `issueKeys` (hydration failures name
+their key too).

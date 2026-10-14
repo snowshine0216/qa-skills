@@ -20,6 +20,11 @@ function byRevisionAndKey(left, right) {
 
 const absentIssue = (error) => Number(error?.status) === 404
 
+const requestedKeys = new WeakMap()
+
+/** Pure: the key a bundle was hydrated for, even when the issue payload omits it. */
+export const requestedKeyOf = (bundle) => requestedKeys.get(bundle) ?? bundle?.issue?.key ?? null
+
 async function hydrateKeyWithinAsOf(jiraConfig, key, deps, asOf, omitAbsent) {
   try {
     const hydrated = await withHydrateRetry(
@@ -27,9 +32,11 @@ async function hydrateKeyWithinAsOf(jiraConfig, key, deps, asOf, omitAbsent) {
       { sleep: deps.sleep },
     )
     assertRevisionWithinAsOf({ issue: hydrated.issue, asOf, issueKey: key })
+    requestedKeys.set(hydrated, key)
     return hydrated
   } catch (error) {
     if (omitAbsent && absentIssue(error)) return null
+    if (error && typeof error === 'object' && !error.issueKey) error.issueKey = key
     throw error
   }
 }

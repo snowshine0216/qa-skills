@@ -36,11 +36,16 @@ export function admitsBiIssue(issue, sourceConfig, policy) {
     && Boolean(affectedCustomersText(fields[sourceConfig.requiredFields.affectedCustomers.fieldId])?.trim())
 }
 
+export const BI_QUARANTINE_CODE = 'bi_source_quarantine'
+
 export function biRecord({ bundle, sourceConfig, rosterPolicy, ownershipFields, policy, now }) {
   const source = normalizeSourceRecordV2({ ...bundle, catalog: sourceConfig.requiredFields,
     policy: { ...sourceConfig, sourcePolicyVersion: policy.policyVersion } })
   if (sanitizeV2SourceRecord(source).quarantine.required) {
-    throw new Error('BI source metadata requires quarantine')
+    const error = new Error('BI source metadata requires quarantine')
+    error.code = BI_QUARANTINE_CODE
+    error.issueKey = source.issueKey
+    throw error
   }
   const scopeAssessment = assessBiScope({ bundle, ownershipFields, policy, sourceConfig })
   const membership = biMembership({ bundle, sourceConfig })
