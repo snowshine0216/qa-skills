@@ -18,19 +18,26 @@ function byRevisionAndKey(left, right) {
   return leftRevision.localeCompare(rightRevision) || left.issue.key.localeCompare(right.issue.key)
 }
 
-async function hydrateKeyWithinAsOf(jiraConfig, key, deps, asOf) {
-  const hydrated = await withHydrateRetry(
-    () => hydrateIssue(jiraConfig, key, deps),
-    { sleep: deps.sleep },
-  )
-  assertRevisionWithinAsOf({ issue: hydrated.issue, asOf, issueKey: key })
-  return hydrated
+const absentIssue = (error) => Number(error?.status) === 404
+
+async function hydrateKeyWithinAsOf(jiraConfig, key, deps, asOf, omitAbsent) {
+  try {
+    const hydrated = await withHydrateRetry(
+      () => hydrateIssue(jiraConfig, key, deps),
+      { sleep: deps.sleep },
+    )
+    assertRevisionWithinAsOf({ issue: hydrated.issue, asOf, issueKey: key })
+    return hydrated
+  } catch (error) {
+    if (omitAbsent && absentIssue(error)) return null
+    throw error
+  }
 }
 
-export async function hydrateKeys(jiraConfig, keys, deps, { asOf } = {}) {
+export async function hydrateKeys(jiraConfig, keys, deps, { asOf, omitAbsent = false } = {}) {
   const issues = await runWithSlidingWindow(
-    keys.map((key) => () => hydrateKeyWithinAsOf(jiraConfig, key, deps, asOf)),
+    keys.map((key) => () => hydrateKeyWithinAsOf(jiraConfig, key, deps, asOf, omitAbsent)),
     JIRA_HYDRATE_CONCURRENCY,
   )
-  return [...issues].sort(byRevisionAndKey)
+  return issues.filter(Boolean).sort(byRevisionAndKey)
 }

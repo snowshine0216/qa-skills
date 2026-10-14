@@ -11,6 +11,23 @@ import { sha256 } from '../sha256.mjs'
 import { assessBiScope } from './scope.mjs'
 import { biMembership } from './lifecycle.mjs'
 
+/**
+ * Pure: true only when the issue is plainly outside BI intake: a field that IS
+ * present names another project, a non-BI key, an unadmitted issue type, or a
+ * done status. Such issues skip the capture check. An issue missing any of
+ * these fields is not "clearly" anything: it goes through requireBiCapture, so
+ * an incomplete bundle fails loudly instead of being dropped.
+ */
+export function clearlyNotBiIssue(issue, policy) {
+  const fields = issue.fields ?? {}
+  const projectKey = fields.project?.key
+  const typeName = fields.issuetype?.name
+  return (projectKey != null && projectKey !== 'BI')
+    || (issue.key != null && !/^BI-\d+$/.test(issue.key))
+    || (typeName != null && !policy.issueTypes.includes(typeName))
+    || fields.status?.statusCategory?.key === 'done'
+}
+
 export function admitsBiIssue(issue, sourceConfig, policy) {
   const fields = issue.fields ?? {}
   return fields.project?.key === 'BI' && /^BI-\d+$/.test(issue.key)

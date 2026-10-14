@@ -99,3 +99,58 @@ it('reopens the BI census when a stored watermark has no account-zone bound', as
     expect(marked.bi.queryEvidence.changedPages).toBeGreaterThanOrEqual(1)
   } finally { await rm(h.outputDir, { recursive: true, force: true }) }
 })
+
+const absentIssue = () => Object.assign(
+  new Error('{"errorMessages":["Issue does not exist or you do not have permission to see it."],"errors":{}}'),
+  { status: 404, type: 'JIRA_API_ERROR' },
+)
+
+it('drops a tracked BI issue Jira no longer exposes and still announces the new customer issue', async () => {
+  const sources = [
+    bundle('BI-1436', { components: [], summary: 'Testing Purpose Only' }),
+    bundle('BI-1', { components: [] }),
+  ]
+  const h = await harness(sources)
+  try {
+    await refreshHour(h.options)
+    sources.push(bundle('BI-1456', { components: [], summary: 'Mosaic attribute recognition' }))
+    const getIssue = h.options.jiraReads.getIssue
+    const next = await refreshHour({
+      ...h.options,
+      jiraReads: { ...h.options.jiraReads, getIssue: async (config, key) => {
+        if (key === 'BI-1436') throw absentIssue()
+        return getIssue(config, key)
+      } },
+      runId: 'run-2026-10-10T04', now: '2026-10-10T04:00:00.000Z',
+    })
+    expect(next.reused).toBe(false)
+    expect(next.result.status).not.toBe('degraded')
+    expect(next.notification.skipped).toBeUndefined()
+    expect(next.bi.trackedKeys).toEqual(expect.arrayContaining(['BI-1', 'BI-1456']))
+    expect(next.bi.trackedKeys).not.toContain('BI-1436')
+    expect(JSON.stringify(h.posted)).toContain('BI-1456')
+  } finally { await rm(h.outputDir, { recursive: true, force: true }) }
+})
+
+it('skips a changed non-customer BI issue missing a customer field and still announces a new customer issue', async () => {
+  const sources = [bundle('BI-1', { components: [] })]
+  const h = await harness(sources)
+  try {
+    await refreshHour(h.options)
+    const closedResult = bundle('BI-1403', {
+      issuetype: { name: 'Result' },
+      status: { name: 'Done', statusCategory: { key: 'done' } },
+      components: [],
+    })
+    delete closedResult.issue.fields[fields.latestStatus.fieldId]
+    sources.push(closedResult, bundle('BI-1456', { components: [], summary: 'Mosaic attribute recognition' }))
+    const next = await refreshHour({
+      ...h.options, runId: 'run-2026-10-10T04', now: '2026-10-10T04:00:00.000Z',
+    })
+    expect(next.reused).toBe(false)
+    expect(next.notification.skipped).toBeUndefined()
+    expect(next.bi.trackedKeys).toContain('BI-1456')
+    expect(next.bi.trackedKeys).not.toContain('BI-1403')
+    expect(JSON.stringify(h.posted)).toContain('BI-1456')
+  } finally { await rm(h.outputDir, { recursive: true, force: true }) }
+})

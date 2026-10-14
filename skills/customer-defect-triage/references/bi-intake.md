@@ -56,9 +56,12 @@ included before the cursor advances. The lane's tracked keyset is separate from
 legacy source pruning.
 
 The served joined projection remains under `runtime/hours/<hour>/projection.json`.
-It publishes only after both lanes are complete and durable. On fetch/hydration
-or write failure, the last good rows remain available with degraded health and no
-new announcements. Projection publication is atomic. An unchanged refresh does
+It publishes only after both lanes are complete and durable. A Jira 404 while hydrating one BI key means that issue is gone or no longer
+visible, so the BI lane drops it and continues. Changed issues that are not
+admitted customer Defects or Stories are not required to carry the customer
+field set. Either case still lets other customer notices go out. On any other
+fetch/hydration or write failure, the last good rows remain available with
+degraded health and no new announcements. Projection publication is atomic. An unchanged refresh does
 not announce again. A missing initial prior projection is a silent baseline;
 an existing empty prior projection allows normal attention entries. Normal and scope cards have durable queues at
 `runtime/hours/attention-notices.json` and `runtime/hours/scope-notices.json`.

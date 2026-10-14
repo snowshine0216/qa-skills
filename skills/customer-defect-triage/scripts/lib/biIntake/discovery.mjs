@@ -26,7 +26,7 @@ export async function discoverBi({ jiraConfig, sourceConfig, policy, cursor, tra
     ? await deps.searchJqlPages(jiraConfig, searchRequest(changedJql(cursor.watermark, jiraConfig.timeZone)))
     : emptySearch()
   const keys = distinctKeys(open.issues, changed.issues, trackedKeys ?? [])
-  const issues = await hydrateKeys(jiraConfig, keys, deps, { asOf: now })
+  const issues = await hydrateKeys(jiraConfig, keys, deps, { asOf: now, omitAbsent: true })
   const ownershipFields = catalog.filter((field) => policy.ownershipFieldNames.includes(field.name))
   return {
     issues, ownershipFields,
