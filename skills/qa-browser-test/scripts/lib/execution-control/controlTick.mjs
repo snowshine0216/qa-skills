@@ -4,6 +4,7 @@ import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-jso
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { auxiliaryIdentity, auxiliaryProposalDigest } from './auxiliaryIdentity.mjs'
+import { replayPendingDiagnoses } from './diagnosisReplay.mjs'
 import { drainCheckpoints, readControllerEvents } from './controllerRepository.mjs'
 import { readCommittedExecutionPolicy } from './policyRepository.mjs'
 import { blockerDiagnosisSeeds, evaluateScopedAdmission } from './scopedAdmission.mjs'
@@ -174,7 +175,6 @@ export async function runControlTick({ runDir, observedAt = new Date().toISOStri
   const live = liveness(active, controllerEvents, observedAt)
   const terminationRequired = await missingPriorAcks(runDir, active, ticks)
   const decisions = await publishDecisions(runDir, active, committed, controllerEvents, live.stalled)
-  const priorRequestIds = new Set(ticks.flatMap((tick) => tick.auxiliary_requests ?? []).map((request) => request.request_id))
   const runId = run?.run_id ?? committed?.policy.run_id
   const readiness = committed ? readinessRequests(committed, runId, controllerEvents, runtimeEvents) : []
   const diagnoses = committed ? [...diagnosisRequests(committed, runId, active, live.stalled),
@@ -185,8 +185,8 @@ export async function runControlTick({ runDir, observedAt = new Date().toISOStri
       parentIds: blocker.parent_planned_ids, body: { steps: ['Diagnose uncertain prerequisite cause'],
         oracle: { kind: 'cause_classification', expected: 'evidence_backed' },
         required_evidence: [], reset_recipe: [] }, reason: 'uncertain_blocker' }))] : []
-  const auxiliaryRequests = [...readiness,
-    ...diagnoses.filter((request) => !priorRequestIds.has(request.request_id))]
+  const auxiliaryRequests = [...readiness, ...await replayPendingDiagnoses({
+    runDir, requests: diagnoses, ticks, runtimeEvents, committed, controllerEvents })]
   const explorationDecisionResult = await evaluateControlTickCharter({ runDir, decision:
     explorationDecision, committed, controllerEvents, active, publishCharter, dispatchAdvanceClaim })
   const explorationRequests = await listExplorationRequests?.() ?? []

@@ -3,24 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runControlTick } from '../../lib/execution-control/controlTick.mjs'
-import { commitExecutionPolicy } from '../../lib/execution-control/policyRepository.mjs'
+import { enablePolicy } from './controlTickFixtures.mjs'
 import { recordCheckpoint, recordControlAck } from '../../lib/execution-control/checkpoints.mjs'
-import { appendControllerEvent, drainCheckpoints,
-  readControllerEvents } from '../../lib/execution-control/controllerRepository.mjs'
-import { evaluateScopedAdmission } from '../../lib/execution-control/scopedAdmission.mjs'
-import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
-
-async function enablePolicy(runDir, unitId, requires = []) {
-  const manifest = { coverage_contract_version: 3, plan_sha256: 'plan', units: [{ unit_id: unitId }] }
-  const manifestDigest = sha256Bytes(canonicalLeanJson(manifest))
-  await writeFile(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(manifest))
-  await writeFile(join(runDir, 'run.json'), JSON.stringify({ run_id: 'r' }))
-  await commitExecutionPolicy({ runDir,
-    policy: { schema_version: 'qbt-execution-policy/v1', mode: 'enforce', plan_digest: 'plan', manifest_digest: manifestDigest },
-    bindings: { schema_version: 'qbt-prerequisite-bindings/v1', plan_digest: 'plan', manifest_digest: manifestDigest,
-      bindings: [{ unit_id: unitId, requires }] } })
-  return manifestDigest
-}
+import { drainCheckpoints } from '../../lib/execution-control/controllerRepository.mjs'
 
 describe('control tick', () => {
   it('drains checkpoint-only ticks and requests termination after two unacknowledged decisions', async () => {
@@ -106,7 +91,7 @@ describe('control tick', () => {
     })])
     expect(first.auxiliary_requests[0].proposal_digest).toMatch(/^[a-f0-9]{64}$/)
     const second = await runControlTick({ runDir, observedAt: '2026-09-22T12:11:30.000Z' })
-    expect(second.auxiliary_requests).toEqual([])
+    expect(second.auxiliary_requests).toEqual(first.auxiliary_requests)
   })
 
   it('emits one frozen readiness request for an unverified prerequisite binding', async () => {
@@ -183,30 +168,5 @@ describe('control tick', () => {
       sequence: 1, reason: 'sequence_conflict', code: 'CHECKPOINT_SEQUENCE_CONFLICT' }))
   })
 
-  it('emits one bounded diagnosis for an accepted uncertain blocker without resolving it', async () => {
-    const runDir = await mkdtemp(join(tmpdir(), 'qbt-tick-blocker-diagnosis-'))
-    const scope = { environment_build: 'env@1', surface: 'library', fixture_id: 'F' }
-    const requirement = { prerequisite_id: 'fixture-F', scope, reset_epoch: 'epoch-1',
-      cause_class: 'unresolved' }
-    await enablePolicy(runDir, 'A', [requirement])
-    await appendControllerEvent(runDir, { schema_version: 'qbt-controller-event/v1',
-      type: 'checkpoint', run_id: 'r', unit_id: 'A', kind: 'scenario', generation: 1,
-      sequence: 1, observation_kind: 'prerequisite_failure', evidence_refs: ['evidence/f.json'],
-      blocker_candidate: { prerequisite_id: 'fixture-F', scope, reset_epoch: 'epoch-1',
-        cause_class: 'unresolved' } })
-    const first = await runControlTick({ runDir, observedAt: '2026-09-23T00:00:00.000Z' })
-    expect(first.auxiliary_requests).toEqual([expect.objectContaining({ subtype: 'diagnosis',
-      scope, reset_epoch: 'epoch-1', parent_planned_ids: ['A'], reason: 'uncertain_blocker' })])
-    expect((await runControlTick({ runDir,
-      observedAt: '2026-09-23T00:00:30.000Z' })).auxiliary_requests).toEqual([])
-    await appendControllerEvent(runDir, { type: 'diagnosis_observed', state: 'uncertain',
-      scope, reset_epoch: 'epoch-1', observations: [{ cause_class: 'unresolved' }] })
-    const events = await readControllerEvents(runDir)
-    const decision = evaluateScopedAdmission({ units: [{ id: 'A', requires: [requirement] }],
-      events, policyMode: 'enforce' })
-    expect(decision.blockers[0].state).toBe('diagnosing')
-    expect(decision.held.map((unit) => unit.id)).toEqual(['A'])
-    expect((await runControlTick({ runDir,
-      observedAt: '2026-09-23T00:01:00.000Z' })).auxiliary_requests).toEqual([])
-  })
+
 })
