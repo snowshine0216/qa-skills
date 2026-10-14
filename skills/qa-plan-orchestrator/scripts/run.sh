@@ -162,7 +162,8 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--a
                                                        [--reask-clarification <question_id>[,id...]]
                                                        [--clarification-workbook <path>]
 
-  --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
+  --refine <ISSUE_KEY>   Re-enter a published plan: merge new evidence into qa_plan_final.md through the gates (idempotent).
+                         A qa_plan_final.md edited outside --refine is refused (PUBLISHED_PLAN_MODIFIED, exit 13).
                          Live simplified re-dispatches Jira then GitHub every invocation (including
                          available / legitimately_empty). A failed look restores previous context/
                          artifacts and halts with no new qa_plan_final.md. Frozen-bound recaptures
