@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { clearStall, recordFailedAttempt } from './stallRule.mjs'
 import { stallQuestion } from './stallQuestions.mjs'
@@ -14,11 +14,22 @@ import { isBlockingCheckpoint, residualAdvanceTransition } from './phase5bResidu
 // accepted. A changed set keeps iterating under the existing cap.
 export const RESIDUAL_ACCEPTANCE_FILE = 'context/phase5b_residual_acceptance.json'
 
-async function operatorAccepted(runDir, ids) {
-  let accepted = []
-  try { accepted = JSON.parse(await readFile(join(runDir, RESIDUAL_ACCEPTANCE_FILE), 'utf8')).accepted_checkpoints ?? [] } catch { return false }
-  return ids.length > 0 && ids.every((id) => accepted.includes(id))
+/** Pure: true only when `accepted` is an array of strings naming every id exactly. */
+export function acceptanceCovers(accepted, ids) {
+  if (!Array.isArray(accepted) || !accepted.every((entry) => typeof entry === 'string')) return false
+  const names = new Set(accepted.map((entry) => entry.trim()))
+  return ids.length > 0 && ids.every((id) => names.has(id))
 }
+
+async function operatorAccepted(runDir, ids) {
+  try {
+    return acceptanceCovers(JSON.parse(await readFile(join(runDir, RESIDUAL_ACCEPTANCE_FILE), 'utf8'))?.accepted_checkpoints, ids)
+  } catch { return false }
+}
+
+// An acceptance answers ONE stall: archive it once used so it cannot release a later recurring set.
+const archiveAcceptance = (runDir) => rename(join(runDir, RESIDUAL_ACCEPTANCE_FILE),
+  join(runDir, `${RESIDUAL_ACCEPTANCE_FILE.replace(/\.json$/, '')}.used-${Date.now()}.json`))
 
 export async function applyPhase5bStallRule({ runDir, transition, checkpointAuditContent }) {
   if (transition.action !== 'self_loop') {
@@ -33,6 +44,7 @@ export async function applyPhase5bStallRule({ runDir, transition, checkpointAudi
   })
   if (!stall) return transition
   if (ids.some(isBlockingCheckpoint) || !(await operatorAccepted(runDir, stall.stall.ids))) throw stall
+  await archiveAcceptance(runDir)
   await clearStall({ runDir, phaseId: 'phase5b' })
   return residualAdvanceTransition(stall.stall.ids)
 }

@@ -1279,7 +1279,7 @@ rounds, 5b stops after the second review with a **Stall** (`HALT_STALL`) whose
 question asks whether the set may be published as residuals. The audit did not
 pass, so nothing advances without operator acceptance: list exactly those
 checkpoints in `context/phase5b_residual_acceptance.json`
-(`{"accepted_checkpoints": [...]}`) and `--resume`; only then is the current
+(`{"accepted_checkpoints": ["Checkpoint 1", ...]}`, an array of exact checkpoint names) and `--resume`; a used acceptance is archived as `phase5b_residual_acceptance.used-<ms>.json`, so a later stall must be accepted again; only then is the current
 draft promoted (`review_transition.reasonCode: review_residual`,
 `task.phase5b_residual_checkpoints`); Phase 7 lists those leftover checkpoints
 in the plan notice under Out of Scope / Assumptions. The blocking set is the

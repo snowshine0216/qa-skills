@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { postValidatePhase5b } from '../../lib/postValidate/postValidatePhase5b.mjs'
 import { Phase5bReviewReturn } from '../../lib/postValidate/phase5bCompletionPolicy.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
+import { acceptanceCovers } from '../../lib/stall/phase5bStallRule.mjs'
+import { existsSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
@@ -58,6 +60,52 @@ async function round(featureId, n, failing) {
   writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), deltaReturn(failing))
   return postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir))
 }
+
+const ACCEPT = 'phase5b_residual_acceptance.json'
+const accept = (value) => writeFileSync(join(runDir, 'context', ACCEPT), JSON.stringify({ accepted_checkpoints: value }))
+
+describe('phase 5b residual acceptance file', () => {
+  it('requires an array of strings and matches checkpoint names exactly', () => {
+    expect(acceptanceCovers('Checkpoint 1, Checkpoint 2', ['Checkpoint 1'])).toBe(false)
+    expect(acceptanceCovers(['Checkpoint 1', 7], ['Checkpoint 1'])).toBe(false)
+    expect(acceptanceCovers(['Checkpoint 1'], ['Checkpoint 10'])).toBe(false)
+    expect(acceptanceCovers(['Checkpoint 10'], ['Checkpoint 1'])).toBe(false)
+    expect(acceptanceCovers(['Checkpoint 1', 'Checkpoint 10'], ['Checkpoint 10', 'Checkpoint 1'])).toBe(true)
+    expect(acceptanceCovers([], [])).toBe(false)
+  })
+
+  it('rejects a string value at the 5b boundary', async () => {
+    const featureId = 'TEST-5B-ACCEPT-STRING'
+    seed(featureId)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await expect(round(featureId, 1, [1, 7, 10])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+    accept('Checkpoint 1, Checkpoint 7, Checkpoint 10')
+    await expect(round(featureId, 2, [1, 7, 10])).rejects.toThrow(/HALT_STALL/)
+  })
+
+  it('does not let an acceptance of Checkpoint 1 release a recurring Checkpoint 10', async () => {
+    const featureId = 'TEST-5B-ACCEPT-PREFIX'
+    seed(featureId)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await expect(round(featureId, 1, [10])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+    accept(['Checkpoint 1'])
+    await expect(round(featureId, 2, [10])).rejects.toThrow(/HALT_STALL[\s\S]*Checkpoint 10/)
+  })
+
+  it('archives a used acceptance so it cannot release a later recurring set', async () => {
+    const featureId = 'TEST-5B-ACCEPT-ONCE'
+    seed(featureId)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await expect(round(featureId, 1, [1, 2])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+    accept(['Checkpoint 1', 'Checkpoint 2'])
+    await expect(round(featureId, 2, [1, 2])).resolves.toBeUndefined()
+    expect(existsSync(join(runDir, 'context', ACCEPT))).toBe(false)
+    expect(readdirSync(join(runDir, 'context')).some((f) => /^phase5b_residual_acceptance\.used-\d+\.json$/.test(f))).toBe(true)
+    // A later stall on the same set must be asked again.
+    await expect(round(featureId, 3, [1, 2])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+    await expect(round(featureId, 4, [1, 2])).rejects.toThrow(/HALT_STALL/)
+  })
+})
 
 describe('phase 5b residual rule', () => {
   it('halts a recurring non-blocking set until the operator accepts it, then publishes residuals', async () => {
