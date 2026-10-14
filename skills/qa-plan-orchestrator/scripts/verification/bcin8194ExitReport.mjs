@@ -1,8 +1,7 @@
-import { CODEX_MODEL_FAMILY_ALIASES } from '../../../../lib/run-trace/agentRegistry.mjs'
+import { codexModelFamily } from '../../../../lib/run-trace/agentRegistry.mjs'
 
 const check = (id, ok, detail) => ({ id, ok, detail })
 const nonEmpty = (value) => typeof value === 'string' && value.trim() !== ''
-const allowedCodexModels = new Set(CODEX_MODEL_FAMILY_ALIASES)
 
 function finalizedRun(snapshot) {
   const run = snapshot.report?.run || {}
@@ -83,7 +82,7 @@ function receiptProvenance(snapshot) {
     || row.receipt_status !== 'validated'
     || row.model?.measurable !== true
     || !nonEmpty(String(row.model?.value ?? ''))
-    || !allowedCodexModels.has(String(row.model?.value ?? ''))
+    || !codexModelFamily(row.model?.value)
   ))
   return check(
     'receipt-provenance',

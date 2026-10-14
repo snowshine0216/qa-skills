@@ -1,6 +1,5 @@
 name = "android-console-log-analyzer"
 description = "Analyzes Android CI console logs to classify why a job failed without producing an HTML screenshot report"
-model = "gpt-5.6-terra"
 model_reasoning_effort = "low"
 developer_instructions = '''
 ## Codex adaptation

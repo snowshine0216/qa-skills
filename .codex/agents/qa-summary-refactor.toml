@@ -1,6 +1,5 @@
 name = "qa-summary-refactor"
 description = "Refactor a qa-summary draft to address phase 4 reviewer findings — reads the reviewer's Blocking Findings and the current draft, then rewrites the draft. Does NOT re-judge findings; the qa-reviewer is the judge, this agent is the editor."
-model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

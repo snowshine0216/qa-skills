@@ -1,6 +1,5 @@
 name = "qa-wdio-planner"
 description = "Repository-aware WDIO planner that writes source inventory, page-object reuse evidence, and an automation contract draft"
-model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

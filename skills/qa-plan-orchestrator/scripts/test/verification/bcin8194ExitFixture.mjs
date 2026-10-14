@@ -60,7 +60,7 @@ export const passingSnapshot = () => ({
     invocations: [{ stage: 'phase1', params: { executing_phase: 'phase1', state_phase_before_entry: 'phase_0_runtime_setup' } }],
     llm_calls: [{
       stage: 'phase1', lifecycle: 'completed', runtime: 'codex', call_id: 'phase1::1::jira',
-      model: { value: 'gpt-5.6-terra', measurable: true }, model_source: 'dispatch_receipt', runtime: 'codex',
+      model: { value: 'gpt-6.1-sol', measurable: true }, model_source: 'dispatch_receipt', runtime: 'codex',
       receipt_required: true, receipt_status: 'validated', output_path: '/run/phase1.md',
     }],
     artifacts: [{ path: '/run/phase1.md', present: true, bytes: 3, sha256: hash }],

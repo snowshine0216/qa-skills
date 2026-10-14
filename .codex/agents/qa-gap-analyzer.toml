@@ -1,6 +1,5 @@
 name = "qa-gap-analyzer"
 description = "Analyze a QA plan and a defect report for one feature; emit gap_findings.json identifying cross-functional pattern gaps with verdict {new, reinforce_additive, reinforce_mutating}, plus a non_gaps table of defects already covered."
-model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

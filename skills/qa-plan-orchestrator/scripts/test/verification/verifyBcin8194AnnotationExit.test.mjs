@@ -288,7 +288,7 @@ Source route: approved hash-bound local snapshots. No Figma session or browser w
         ],
         llm_calls: [{
           runtime: null,
-          model: { value: 'gpt-5.6-terra', measurable: true },
+          model: { value: 'gpt-6.1-sol', measurable: true },
           model_source: 'dispatch_receipt',
           output_path: '/run/phase1.md',
         }],

@@ -168,7 +168,7 @@ dispatches by `agentName`.
 | Runtime | How to spawn | Model / effort |
 |---|---|---|
 | Claude / Copilot | `runSubagent({ agentName, prompt: task })` | `.github/agents` ≡ `.claude/agents` pin `haiku` / `sonnet` / `opus`. Honored only when invoked by name. |
-| Codex | matching `.codex/agents/<name>.toml` | `haiku`/`sonnet` → `gpt-5.6-terra` + low/medium; `opus` → `gpt-5.6-sol` + high. See [`docs/reference/codex-subagent-dispatch.md`](docs/reference/codex-subagent-dispatch.md). |
+| Codex | matching `.codex/agents/<name>.toml` | No `model` (ADR 0038): `haiku`/`sonnet`/`opus` → effort low/medium/high; model from the operator's Codex config or parent session. See [`docs/reference/codex-subagent-dispatch.md`](docs/reference/codex-subagent-dispatch.md). |
 | Grok | `spawn_subagent({ subagent_type: agentName, prompt: task })` | Inherit the parent session. Pass `model` only if the parent slug is `grok-4.5` or `grok-4.6`. Never pass Claude/Codex slugs. Do not set thinking effort. See [`docs/reference/grok-subagent-dispatch.md`](docs/reference/grok-subagent-dispatch.md). |
 
 `qa-capability-summarizer` and `qa-capability-draft-resolver` stay on the

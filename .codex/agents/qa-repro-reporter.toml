@@ -1,6 +1,5 @@
 name = "qa-repro-reporter"
 description = "Writes reverification_report.md for a qa-browser-test run from the tested reverification_data.json sidecar plus final_report.md — a header, a defect-cluster index reused from the final report, and one re-verification dossier per failed/blocked scenario."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

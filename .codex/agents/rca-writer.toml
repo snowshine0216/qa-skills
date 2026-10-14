@@ -1,6 +1,5 @@
 name = "rca-writer"
 description = "RCA document writer — generates an 8-section root cause analysis from Jira issue context, comments, and linked PR data"
-model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 developer_instructions = '''
 ## Codex adaptation

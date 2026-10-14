@@ -1,6 +1,5 @@
 name = "image-comparison-reviewer"
 description = "Reviews visual regression failures from Spectre — classifies diff as false alarm, real failure, intentional update, or unknown"
-model = "gpt-5.6-terra"
 model_reasoning_effort = "low"
 developer_instructions = '''
 ## Codex adaptation

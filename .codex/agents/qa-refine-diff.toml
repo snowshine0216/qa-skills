@@ -1,6 +1,5 @@
 name = "qa-refine-diff"
 description = "Diffs a hand-edited qa_plan_final.md against newly-arrived evidence (late Figma capture, operator supplements, re-run spine) and emits per-scenario dispositions (add | merge-into | supersede | no-change), JSON-validated. Reuses the qa-plan-comparator reasoning pattern."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

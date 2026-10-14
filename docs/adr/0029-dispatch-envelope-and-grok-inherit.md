@@ -3,8 +3,8 @@
 Scripts emit `SPAWN_MANIFEST:` and stop. The parent dispatches. The request
 wrapper used to be named after a retired product (`openclaw`); the canonical
 key is now `dispatch`. Claude/Copilot still pin `haiku`/`sonnet`/`opus` on
-`.agent.md`, and Codex still maps those tiers to `gpt-5.6-terra`/`sol` plus
-effort. Grok has no equivalent slugs and no spawn-time thinking-effort field,
+`.agent.md`, and Codex maps those tiers to effort only, with no model
+(amended by ADR 0038). Grok has no equivalent slugs and no spawn-time thinking-effort field,
 so a Grok child uses the parent session's model and thinking effort (pass
 `grok-4.5`/`grok-4.6` only when that is the parent slug; never a Claude or
 Codex pin). Identity-gate measurability on Claude/Codex is unchanged.

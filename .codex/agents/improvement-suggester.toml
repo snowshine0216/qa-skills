@@ -1,6 +1,5 @@
 name = "improvement-suggester"
 description = "Reads a qa-browser-test run's admitted cost snapshot + run_usage.json + final_report.md and writes improvement_suggestions.md with ranked, actionable findings."
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''

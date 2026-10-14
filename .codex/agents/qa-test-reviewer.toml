@@ -1,6 +1,5 @@
 name = "qa-test-reviewer"
 description = "Reviews browser test plans against 6 rubrics — coverage, skip justification, object inventory, step specificity, dependencies, environment accuracy"
-model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''
 ## Codex adaptation
