@@ -1,3 +1,15 @@
+## [1.0.0.0] - 2026-10-14
+
+### Added
+
+- **Manually invoked Q4 evidence workflows.** FC intake/checks, exact-revision review, source-bound corrections and explicit save recovery retain failures, unknowns and history.
+- **Risk, customer and six-goal reporting workflows.** Risk progress/communication, customer cohorts, weekly alignment and monthly scorecards preserve exact populations, separate clocks and source-bound measures.
+- **Readiness and observation gates.** Conditional checkpoints and fifth-admission/two-week cutoffs report gaps without activating a pilot or implying customer outcomes.
+
+### Fixed
+
+- **Report corrections validate their bound customer facts.** Contradictory counts or measures fail before saved evidence changes, and unrelated negation cannot authorize an unsupported attainment or benefit claim.
+
 ## [0.21.0.0] - 2026-10-14
 
 ### Added
