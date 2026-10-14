@@ -12,6 +12,7 @@ import {
   planSha256,
 } from '../../lib/automationRequirements/schema.mjs'
 import { validateAutomationRequirements } from '../../lib/automationRequirements/validate.mjs'
+import { withCanonicalLayers } from '../fixtures/planTree/withCanonicalLayers.mjs'
 
 const FEATURE_ID = 'TEST-1'
 const RISK = {
@@ -66,7 +67,7 @@ function makeRiskRunDir(task) {
     coordinate_universe: { supported: ['Library-Report'], evidence_named: ['Library-Report'] },
   }))
   const draftPath = join(runDir, 'drafts', 'qa_plan_phase5b_r1.md')
-  writeFileSync(draftPath, PLAN)
+  writeFileSync(draftPath, withCanonicalLayers(PLAN))
   if (task) writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
   return { runDir, draftPath }
 }
