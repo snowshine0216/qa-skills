@@ -22,6 +22,7 @@ import { buildEvidenceStateDocument } from '../risk/evidenceStateContract.mjs'
 import { applySeedConfluenceUrl } from './confluenceUrlSeed.mjs'
 import { captureOperatorRequest } from './operatorRequestCapture.mjs'
 import { applyDesignSeedDecision } from './designSeedGate.mjs'
+import { applyFeatureDecisionGate } from './featureDecisionGate.mjs'
 import { assertSupportOnlyMode, writePhase0RequestArtifacts } from './phase0RequestArtifacts.mjs'
 import {
   carryEvidenceForward,
@@ -47,6 +48,10 @@ export async function runPhase0(featureId, runDir, dependencies = {}) {
 
   // Gate before knowledge work; a URL answer seeds the Confluence source family.
   await applyDesignSeedDecision({ featureId, runDir, task })
+
+  // Ask-once feature decision (#959): halt here, before any later phase, when
+  // the feature has no decided answer. Frozen replays carry their own decision.
+  if (!frozenRuntime) await applyFeatureDecisionGate({ featureId, runDir, state })
 
   // Backtest carry-forward (--reuse-evidence-from). Runs before the source
   // families are resolved, so a family whose artifacts arrive here is simply
