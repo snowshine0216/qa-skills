@@ -4,9 +4,9 @@ type: operational
 tags: [report, library, consumption, authoring, export, save, view-filter, regression, test, bi-web, workstation]
 source: manual/BCIN-152-testing
 source_files: []
-status: draft
+status: reviewed
 created_at: "2026-10-09T02:30:00Z"
-updated_at: "2026-10-09T02:30:00Z"
+updated_at: "2026-10-12T07:00:38.306Z"
 ---
 
 # Testing report derived elements in Library (BCIN-152)

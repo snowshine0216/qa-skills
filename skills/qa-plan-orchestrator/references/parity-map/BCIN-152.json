@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-152",
+  "entry": {
+    "feature_type": "parity-port",
+    "legacy_reference": "Developer derived elements",
+    "capability_applicability": "required",
+    "capability_matrix": "capability-matrix-developer-derived-elements-c724994d",
+    "capability_reference_hash": "c724994d6e720c561c94b34aa82dd0544b0dca39b5fa7984805826b23450aa27"
+  }
+}
