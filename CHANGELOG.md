@@ -1,3 +1,18 @@
+## [0.22.0.0] - 2026-10-15
+
+### Added
+
+- **BI issue health alerts** with N-hour streaks, hour-3 then 24h dedupe, retry of failed posts, and `health.failedKeys` for brand-new failing issues. Isolatable transport errors get a budget; keyless failures fail the hour.
+- **BCIN-152 knowledge**: parity-map, design-map, and domain/testing docs for report-derived elements.
+- **`qa-wdio-fix-jobs` skill docs and eval schema** (SKILL.md, form-attempt schema, review checklist).
+
+### Fixed
+
+- **BI intake isolates a bad issue per key** so the rest of the hour is still notified; `hour_refresh_incomplete` names the failing keys. Partial-hour health and stale kept records are preserved.
+- **Keyless Jira payloads no longer crash `hydrateKeys` sort**; they are reported by their requested key.
+- **BI failure streaks persist across degraded hours** so outages still alert at hour 3.
+- **QPO clarification ingest and `resolveRefineSpine`** (plus tests).
+
 ## [0.21.0.0] - 2026-10-14
 
 ### Added

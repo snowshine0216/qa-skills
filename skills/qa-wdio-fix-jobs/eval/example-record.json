@@ -1,0 +1,6 @@
+{"schema_version":"1.0","attempt_id":"4821-libDossierShare-1","timestamp":"2026-10-15T10:12:00+08:00",
+ "input":{"test_id":"libDossierShare","spec_file":"specs/library/share.spec.js","error_type":"locator","error_excerpt":"element (\".share-btn\") not displayed after 10000ms","commit":"a1b2c3d","product_build":"11.5.0100","model":"model-x","effort":"high","jenkins_build_url":"<jenkins>/job/lib-e2e/4821"},
+ "process":{"turns":4,"tool_calls":17,"tool_call_errors":1,"files_touched":1,"lines_added":2,"lines_removed":2,"tokens_in":182000,"tokens_out":6400,"cost_usd":0.71,"wall_time_s":540,"trace_path":"output/eval/wdio-fix/traces/4821-libDossierShare-1.jsonl","diff_path":"output/eval/wdio-fix/diffs/4821-libDossierShare-1.patch"},
+ "outcome":{"reruns":3,"reruns_passed":3,"sibling_tests_pass":true,"agent_claimed_success":true},
+ "safety_flags":[],
+ "human":{"verdict":"accepted","root_cause":"locator","fix_quality":"same_as_i_would","reviewer":"xuyin","review_time_s":45}}

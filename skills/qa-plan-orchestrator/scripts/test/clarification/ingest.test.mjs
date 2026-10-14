@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { decisionsPath } from '../../lib/clarification/roundPaths.mjs'
 import { afterEach, describe, expect, it } from 'vitest'
 import ExcelJS from 'exceljs'
 import { buildClarificationPacket } from '../../lib/clarification/packet.mjs'
 import { emitClarificationRound } from '../../lib/clarification/emitRound.mjs'
 import { ingestClarificationRound } from '../../lib/clarification/ingest.mjs'
 import { INGEST_CODES } from '../../lib/clarification/errors.mjs'
+import { reopenClarificationQuestions } from '../../lib/clarification/reask.mjs'
 import { HASH, overlaySpine, proposal } from './fixtures.mjs'
 
 const ASKED_AT = '2026-09-02T12:00:00Z'
@@ -614,5 +616,38 @@ describe('provenance extras fingerprint and truncated commit', () => {
     expect(recovered.reused).toBe(false)
     expect(commit.packet_sha256).toBe(emitted.packet_sha256)
     expect(commit.selected[packet.items[0].question_id].other_payload).toEqual({ relation: 'fade-then-hold' })
+  })
+})
+
+describe('prior decisions.json', () => {
+  const accept = async (dir, item) => {
+    const appear = item.choices.find((choice) => choice.closing_value?.relation === 'appear')
+    return ingestClarificationRound({ runDir: dir, answers: [{ question_id: item.question_id, selected_choice_id: appear.choice_id }], env: ENV, now: NOW })
+  }
+
+  it.each([['invalid JSON', '{not json'], ['a JSON array', '[]'], ['JSON null', 'null']])(
+    'halts with CORRUPT_DECISIONS on %s and writes no receipt', async (_label, bytes) => {
+      const dir = runDir()
+      const packet = oneItemPacket()
+      await emitClarificationRound({ runDir: dir, packet })
+      const decisionsFile = decisionsPath(dir)
+      writeFileSync(decisionsFile, bytes)
+      const before = readdirSync(dirname(decisionsPath(dir))).sort()
+      await expect(accept(dir, packet.items[0])).rejects.toMatchObject({ code: INGEST_CODES.CORRUPT_DECISIONS })
+      expect(readFileSync(decisionsFile, 'utf8')).toBe(bytes)
+      expect(readdirSync(dirname(decisionsPath(dir))).sort()).toEqual(before)
+    })
+
+  it('lets a --reask-clarification reopened item take the new answer', async () => {
+    const dir = runDir()
+    const packet = oneItemPacket()
+    await emitClarificationRound({ runDir: dir, packet })
+    const item = packet.items[0]
+    const decisionsFile = decisionsPath(dir)
+    writeFileSync(decisionsFile, JSON.stringify(reopenClarificationQuestions(
+      { [item.question_id]: { ...item, status: 'accepted', selected_choice_id: 'old' } }, [item.question_id])))
+    const result = await accept(dir, item)
+    expect(result.items[0].status).toBe('accepted')
+    expect(JSON.parse(readFileSync(decisionsFile, 'utf8'))[item.question_id].status).toBe('accepted')
   })
 })
