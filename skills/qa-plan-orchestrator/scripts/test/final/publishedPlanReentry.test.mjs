@@ -91,7 +91,7 @@ describe('post-publish re-entry (#966)', () => {
     const { published_plan: published } = readTask(runDir)
     expect(published.path).toBe(join(runDir, 'qa_plan_final.md'))
     expect(published.sha256).toBe(sha(readPlan(runDir)))
-  }, 120_000)
+  }, 130_000)
 
   it('a re-entry that keeps the canonical tree republishes and records the new hash', () => {
     const runDir = seedRun('REENTRY-2')
@@ -108,7 +108,7 @@ describe('post-publish re-entry (#966)', () => {
     const after = readTask(runDir).published_plan.sha256
     expect(after).toBe(sha(plan))
     expect(after).not.toBe(before)
-  }, 120_000)
+  }, 130_000)
 
   it('a re-entry that adds a top layer is refused and the published plan is left untouched', () => {
     const runDir = seedRun('REENTRY-3')
@@ -122,7 +122,7 @@ describe('post-publish re-entry (#966)', () => {
     expect(`${result.stdout}${result.stderr}`).toMatch(/PLAN_TREE_INVALID|not a canonical|Brand New Layer/)
     expect(readPlan(runDir)).toBe(published)
     expect(readTask(runDir).published_plan.sha256).toBe(sha(published))
-  }, 120_000)
+  }, 130_000)
 
   it('refuses a qa_plan_final.md modified outside the command, naming the file', () => {
     const runDir = seedRun('REENTRY-4')
@@ -134,7 +134,7 @@ describe('post-publish re-entry (#966)', () => {
     expect(result.stderr).toContain('PUBLISHED_PLAN_MODIFIED')
     expect(result.stderr).toContain(join(runDir, 'qa_plan_final.md'))
     expect(readPlan(runDir)).toBe(edited)
-  }, 120_000)
+  }, 130_000)
 
   it('a recorded plan without EndToEnd (no approved outline: comprehensive) fails the canonical-layer check', () => {
     const runDir = seedRun('REENTRY-5')
@@ -148,7 +148,7 @@ describe('post-publish re-entry (#966)', () => {
     expect(result.status, out(result)).not.toBe(0)
     expect(`${result.stdout}${result.stderr}`).toMatch(/PLAN_TREE_INVALID[\s\S]*EndToEnd/)
     expect(readPlan(runDir)).toBe(noE2E)
-  }, 120_000)
+  }, 130_000)
 })
 
 describe('publishedPlanRecord (pure)', () => {

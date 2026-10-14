@@ -35,10 +35,7 @@ import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mj
 import { buildPhase5bCompletionState } from './reviewCompletionState.mjs'
 import { assertPhase5FoundationReadyUnlessSimplified } from '../generator/phase5FoundationGate.mjs'
 import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
-import { clearStall, recordFailedAttempt } from '../stall/stallRule.mjs'
-import { stallQuestion } from '../stall/stallQuestions.mjs'
-import { failingCheckpointIds } from '../stall/checkpointFailures.mjs'
-import { isBlockingCheckpoint, residualAdvanceTransition } from '../stall/phase5bResiduals.mjs'
+import { applyPhase5bStallRule } from '../stall/phase5bStallRule.mjs'
 import { assertOutlineLock } from '../outline/outlineLock.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { resolveAcceptedPhase5bDraftPath } from './phase5bDraftSelection.mjs'
@@ -151,28 +148,6 @@ async function enforcePhase5bDraftChange({
   }))
 }
 
-// Stall rule (#958) + residual rule (#961): a review round that returns to 5b
-// with the same failing checkpoint set as the previous round stops iterating.
-// A non-blocking set is published as residual findings (advance); a set with a
-// blocking (coverage/layering) checkpoint is a Stall halt. A changed set keeps
-// iterating under the existing cap. Returns the transition to apply.
-async function applyPhase5bStallRule({ runDir, transition, checkpointAuditContent }) {
-  if (transition.action !== 'self_loop') {
-    await clearStall({ runDir, phaseId: 'phase5b' })
-    return transition
-  }
-  const ids = failingCheckpointIds(checkpointAuditContent)
-  const reasonCode = 'PHASE5B_CHECKPOINTS_RECURRING'
-  const stall = await recordFailedAttempt({
-    runDir, phaseId: 'phase5b', reasonCode, ids,
-    question: stallQuestion({ phaseId: 'phase5b', reasonCode }),
-  })
-  if (!stall) return transition
-  if (ids.some(isBlockingCheckpoint)) throw stall
-  await clearStall({ runDir, phaseId: 'phase5b' })
-  return residualAdvanceTransition(stall.stall.ids)
-}
-
 export async function postValidatePhase5b(featureId, runDir, state) {
   const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
   await assertPhase5FoundationReadyUnlessSimplified({ featureId, runDir, draftPath: phase5aDraftPath, task: state.task })
@@ -192,8 +167,6 @@ export async function postValidatePhase5b(featureId, runDir, state) {
     readRequiredText(draftPath),
   ])
   const afterContent = await applyPendingReviewNoticeAtBoundary(draftPath, rawAfterContent, state.task, featureId)
-  // #964 outline lock: 5b may change scenarios, never the approved tree. The
-  // round is refused before any state is saved, so the previous draft is kept.
   await assertOutlineLock({ runDir, task: state.task, content: afterContent, phaseId: 'phase5b', detail: `Refused ${draftPath}; the previous draft is kept.` })
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
   await enforcePhase5bDraftChange({
@@ -207,10 +180,7 @@ export async function postValidatePhase5b(featureId, runDir, state) {
     featureId, runDir, state, draftPath, reconciledDraftPath,
   })
 
-  const reviewedTransition = decideReviewTransition({
-    currentPhase: 'phase5b',
-    disposition: extractDisposition(checkpointDeltaContent, ['## Final Disposition']),
-  })
+  const reviewedTransition = decideReviewTransition({ currentPhase: 'phase5b', disposition: extractDisposition(checkpointDeltaContent, ['## Final Disposition']) })
   if (reviewedTransition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${reviewedTransition.reasonCode}`)
   const transition = await applyPhase5bStallRule({ runDir, transition: reviewedTransition, checkpointAuditContent })
   const nextState = buildPhase5bCompletionState(state, {

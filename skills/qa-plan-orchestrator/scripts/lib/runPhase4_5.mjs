@@ -30,13 +30,8 @@ export async function runPhase4_5(featureId, runDir) {
 
   if (await shortCircuitXfAudit({ task, state, PHASE_GATE })) return
 
-  // #963: on simplified, XF selection already ran before the outline, so 4.5
-  // never creates a section or inserts a scenario after drafting — the draft
-  // passes through unchanged as this round's draft.
-  if (task.generator === 'simplified') {
-    await passThroughSimplifiedDraft({ featureId, runDir, state })
-    return
-  }
+  // #963: simplified selected XF before the outline; the draft passes through unchanged.
+  if (task.generator === 'simplified') return passThroughSimplifiedDraft({ featureId, runDir, state })
 
   // Catalog reindex is now performed once in Phase 0 (reindex + draft promotion,
   // before wiki retrieval). Phase 4.5 no longer runs its own cmd-reindex preflight;

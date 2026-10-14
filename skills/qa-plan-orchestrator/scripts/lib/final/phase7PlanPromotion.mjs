@@ -26,10 +26,7 @@ import { writeXmindmarkCompanion } from './xmindmarkCompanion.mjs'
 import { stripV5DraftPreamble } from './stripV5DraftPreamble.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { assertScenarioActionQuality } from './assertScenarioActionQuality.mjs'
-import { assertPlanTree } from '../layeringContracts/planTreeCheck.mjs'
-import { assertOutlineLock } from '../outline/outlineLock.mjs'
-import { withPublishedPlan } from './publishedPlanRecord.mjs'
-import { buildCanonicalCompletenessContext } from '../postValidate/featureClassificationContext.mjs'
+import { assertPublishTree, withPublishedPlan } from './publishedPlanRecord.mjs'
 
 // I/O: resolve the source draft to promote at phase 7. Newest-phase-first scan.
 // phase4_5 (XF audit) sits between phase5a and phase4b in the pipeline, so it
@@ -118,10 +115,8 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
     clarification_sha256: assertion.clarification_sha256, coverings: assertion.coverings,
   })
 
-  // ADR 0037 / #957: both generators — a plan whose layer tree fails is never published.
-  // #964: when the run has an approved outline, the published tree must equal it.
-  assertPlanTree(finalContent, { optionalLayers: buildCanonicalCompletenessContext(state.task).skipLayers })
-  await assertOutlineLock({ runDir, task: state.task, content: finalContent, phaseId: 'phase7', detail: 'Phase 7 refuses to publish.' })
+  // ADR 0037 (#957/#964): a plan failing the tree check or the approved outline is never published.
+  await assertPublishTree({ runDir, task: state.task, content: finalContent, phaseId: 'phase7', detail: 'Phase 7 refuses to publish.' })
 
   const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {

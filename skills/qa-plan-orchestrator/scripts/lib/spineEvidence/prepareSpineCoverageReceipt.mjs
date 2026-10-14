@@ -6,8 +6,9 @@ import { validateSpineObligations } from './validateSpineObligations.mjs'
 import { buildSpineCoverageReceipt, sha256, verifySpineCoverageReceipt } from './spineCoverageReceipt.mjs'
 import { ensureSourceObligationReview } from './sourceReviewIo.mjs'
 import { confinedSourcePath } from './sourcePathPolicy.mjs'
-import { clearStall, recordFailedAttempt } from '../stall/stallRule.mjs'
-import { stallQuestion } from '../stall/stallQuestions.mjs'
+import { clearStall } from '../stall/stallRule.mjs'
+import { SPINE_REVIEW_STALL_PHASE, assertSpineReviewNotStalled } from '../stall/spineReviewStall.mjs'
+export { SPINE_REVIEW_STALL_PHASE }
 import { resolvedSpineClarificationObligations } from './spineClarificationCoverage.mjs'
 
 const artifact = async (path, bytes) => ({ path, bytes: bytes ?? await readFile(path, 'utf8') })
@@ -61,24 +62,8 @@ function manifestSourcePaths(runDir, manifest) {
   ]))
 }
 
-export const SPINE_REVIEW_STALL_PHASE = 'phase2_5_spine_review'
-
-// Stall rule (#958): a changes_required review whose non-preserved obligation
-// set equals the previous review's halts instead of redispatching again.
-const unresolvedFindingIds = (review) => (review.findings ?? [])
-  .filter((finding) => finding?.verdict !== 'preserved')
-  .map((finding) => finding.obligation_id ?? finding.id)
-  .filter(Boolean)
-
 async function requestResolverRepair(redispatchResolver, payload, { runDir } = {}) {
-  if (runDir) {
-    const reasonCode = 'SPINE_REVIEW_CHANGES_REQUIRED'
-    const stall = await recordFailedAttempt({
-      runDir, phaseId: SPINE_REVIEW_STALL_PHASE, reasonCode, ids: unresolvedFindingIds(payload.review),
-      question: stallQuestion({ phaseId: SPINE_REVIEW_STALL_PHASE, reasonCode }),
-    })
-    if (stall) throw stall
-  }
+  if (runDir) await assertSpineReviewNotStalled(runDir, payload.review)
   await redispatchResolver(payload)
   throw new Error('SPINE_REVIEW_REDISPATCHED: resume after the repaired attempt is ready')
 }

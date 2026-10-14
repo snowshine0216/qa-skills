@@ -78,8 +78,7 @@ export async function runPhase2_5(featureId, runDir, env = process.env, dependen
     await executePhase2_5({ featureId, runDir, env, state, decisionContext, wasFinalized, rerunRequested, dependencies })
     await clearStall({ runDir, phaseId: 'phase2_5' })
   } catch (caught) {
-    // Stall rule (#958): the same failure fingerprint twice in a row halts
-    // with one operator question instead of another identical retry.
+    // Stall rule (#958): the same failure fingerprint twice in a row halts with one question.
     const error = await applyStallRule({
       runDir, phaseId: 'phase2_5', error: caught,
       question: (reasonCode) => stallQuestion({ featureId, phaseId: 'phase2_5', reasonCode }),

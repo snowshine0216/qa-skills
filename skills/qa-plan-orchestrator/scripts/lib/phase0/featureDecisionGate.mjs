@@ -8,6 +8,7 @@
 // Phase 2.5 keeps its own gate as the backstop.
 import { resolveDecisionContext } from '../featureRouting/decisionContext.mjs'
 import { persistPhaseHalt } from '../workflowState/phaseHaltPersistence.mjs'
+import { applyDesignSeedDecision } from './designSeedGate.mjs'
 
 export const PHASE0_DECISION_HALT_CODE = 5
 
@@ -20,4 +21,14 @@ export async function applyFeatureDecisionGate({ featureId, runDir, state, env =
   error.code = PHASE0_DECISION_HALT_CODE
   await persistPhaseHalt({ featureId, runDir, phaseId: 'phase0', state, error })
   throw error
+}
+
+/**
+ * I/O: phase 0's gates before knowledge work — the design-seed gate (a URL
+ * answer seeds the Confluence source family), then the ask-once feature
+ * decision. Frozen replays carry their own decision.
+ */
+export async function applyPhase0Gates({ featureId, runDir, state, frozenRuntime }) {
+  await applyDesignSeedDecision({ featureId, runDir, task: state.task })
+  if (!frozenRuntime) await applyFeatureDecisionGate({ featureId, runDir, state })
 }

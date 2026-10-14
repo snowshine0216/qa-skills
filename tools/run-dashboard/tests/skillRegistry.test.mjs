@@ -131,7 +131,7 @@ describe('skillProfile', () => {
       .map((row) => row.stage)
     expect(stages).toEqual([
       'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase_clarification',
-      'phase_v5_analyze', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor',
+      'phase_v5_analyze', 'phase_v5_outline', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor',
       'phase4_5', 'phase5b', 'phase7',
     ])
     for (const omitted of ['phase3', 'phase4a', 'phase4c', 'phase4b', 'phase5a', 'phase6']) {

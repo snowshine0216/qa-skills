@@ -32,9 +32,8 @@ export function validatePhase4bCategoryLayering(content) {
     failures.push('Phase 4b must include canonical top-layer categories; output cannot stay entirely in original non-canonical grouping.');
   }
 
-  const nonCanonicalEntries = entries.filter((entry) => !ALLOWED_TOP_LAYERS.includes(entry.label));
   // ADR 0037: no top_layer_exception escape hatch.
-  const nonCanonicalLabels = nonCanonicalEntries.map((entry) => entry.label);
+  const nonCanonicalLabels = entries.filter((entry) => !ALLOWED_TOP_LAYERS.includes(entry.label)).map((entry) => entry.label);
   if (nonCanonicalLabels.length > 0) {
     failures.push(`Phase 4b uses non-canonical top-layer labels: ${nonCanonicalLabels.join(', ')}`);
   }

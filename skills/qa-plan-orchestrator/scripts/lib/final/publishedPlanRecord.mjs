@@ -43,6 +43,12 @@ export async function assertPublishedPlanUnmodified(runDir, content) {
   if (error) throw error
 }
 
+/** I/O: the shared publish tree gate (canonical layers + the approved outline when the run has one). */
+export async function assertPublishTree({ runDir, task, content, phaseId, detail }) {
+  assertPlanTree(content, { optionalLayers: buildCanonicalCompletenessContext(task).skipLayers })
+  await assertOutlineLock({ runDir, task, content, phaseId, detail })
+}
+
 /** Pure: top layers of the published plan that `content` no longer has. */
 export function droppedLayers(published, content) {
   const kept = new Set(parsePlanTree(content).map((node) => node.layer))
@@ -70,7 +76,6 @@ export function addedTopLayers(published, content) {
  */
 export async function assertReentryTree({ runDir, task, content }) {
   if (!task?.published_plan?.sha256) return
-  assertPlanTree(content, { optionalLayers: buildCanonicalCompletenessContext(task).skipLayers })
   const published = await readFile(join(runDir, 'qa_plan_final.md'), 'utf8').catch(() => '')
   const dropped = droppedLayers(published, content)
   const added = addedTopLayers(published, content)
@@ -82,5 +87,5 @@ export async function assertReentryTree({ runDir, task, content }) {
       'The re-entry refuses to republish.',
     ].join('\n'))
   }
-  await assertOutlineLock({ runDir, task, content, phaseId: 'refine', detail: 'The re-entry refuses to republish.' })
+  await assertPublishTree({ runDir, task, content, phaseId: 'refine', detail: 'The re-entry refuses to republish.' })
 }
