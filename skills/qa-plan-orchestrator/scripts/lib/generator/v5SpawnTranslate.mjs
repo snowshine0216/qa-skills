@@ -10,6 +10,7 @@ import { applyChangeImpactComplete, prependMintBrief } from './changeImpactWrap.
 import { verifySpineCoverageReceipt } from '../spineEvidence/spineCoverageReceipt.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { appendOutlineContract, enforceV5OutlineLock } from './v5OutlineLock.mjs'
+import { appendFanOutContract, ensureOutlineParts, stitchV5Draft } from './v5OutlineFanOut.mjs'
 
 const liveOptions = (requiredFamilies) => ({ requiredFamilies, skipReportRefresh: true })
 
@@ -37,6 +38,7 @@ export async function dispatchV5Spawn({ runDir, phaseId, requiredFamilies }) {
   await prependCoveringBrief(runDir, pending)
   if (strict) await appendMappingRequirement(runDir, pending)
   await appendOutlineContract(runDir, pending)
+  if (pending.action === 'draft') await appendFanOutContract(runDir, pending, await ensureOutlineParts({ runDir }))
   const prompt = await readFile(pending.prompt_path, 'utf8')
   return runSingleAgent(pending.action, prompt, pending.output_path, {
     phaseId,
@@ -46,6 +48,7 @@ export async function dispatchV5Spawn({ runDir, phaseId, requiredFamilies }) {
 }
 
 export async function completeV5Action({ runDir, action, requiredFamilies }) {
+  await stitchV5Draft({ runDir, action })
   await enforceV5OutlineLock({ runDir, action })
   const strict = await assertStrictSpineAuthority(runDir)
   if (strict && ['draft', 'refactor'].includes(action)) {
