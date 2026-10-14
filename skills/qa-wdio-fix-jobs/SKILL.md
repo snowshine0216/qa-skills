@@ -26,6 +26,20 @@ Human-invoked only (`disable-model-invocation: true`).
 
 - Methodology: [references/methodology.md](references/methodology.md)
 - Plan template: [references/plan-template.md](references/plan-template.md)
+- Fix-attempt evaluation: record each attempt as JSON matching
+  [eval/fix-attempt.schema.json](eval/fix-attempt.schema.json) (see
+  [eval/example-record.json](eval/example-record.json)), and review it with
+  [eval/review-checklist.md](eval/review-checklist.md).
+
+## Assertion changes need explicit approval (hard rule)
+
+Never change a spec's assertion without the human's explicit approval for that
+specific change. This covers expected values, what is asserted, the assertion's
+direction, and replacing a check with a weaker or different one. Approving the
+overall fix plan does not count. List each proposed assertion change separately
+in the plan, with the before and after and the reason, and leave it out of the
+implementation until the human approves it. Fixes to waits, locators, and
+interaction steps don't need this extra approval.
 
 ## Where to invoke
 
