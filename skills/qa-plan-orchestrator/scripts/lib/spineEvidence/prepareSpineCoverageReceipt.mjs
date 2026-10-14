@@ -6,6 +6,8 @@ import { validateSpineObligations } from './validateSpineObligations.mjs'
 import { buildSpineCoverageReceipt, sha256, verifySpineCoverageReceipt } from './spineCoverageReceipt.mjs'
 import { ensureSourceObligationReview } from './sourceReviewIo.mjs'
 import { confinedSourcePath } from './sourcePathPolicy.mjs'
+import { clearStall, recordFailedAttempt } from '../stall/stallRule.mjs'
+import { stallQuestion } from '../stall/stallQuestions.mjs'
 import { resolvedSpineClarificationObligations } from './spineClarificationCoverage.mjs'
 
 const artifact = async (path, bytes) => ({ path, bytes: bytes ?? await readFile(path, 'utf8') })
@@ -59,7 +61,24 @@ function manifestSourcePaths(runDir, manifest) {
   ]))
 }
 
-async function requestResolverRepair(redispatchResolver, payload) {
+export const SPINE_REVIEW_STALL_PHASE = 'phase2_5_spine_review'
+
+// Stall rule (#958): a changes_required review whose non-preserved obligation
+// set equals the previous review's halts instead of redispatching again.
+const unresolvedFindingIds = (review) => (review.findings ?? [])
+  .filter((finding) => finding?.verdict !== 'preserved')
+  .map((finding) => finding.obligation_id ?? finding.id)
+  .filter(Boolean)
+
+async function requestResolverRepair(redispatchResolver, payload, { runDir } = {}) {
+  if (runDir) {
+    const reasonCode = 'SPINE_REVIEW_CHANGES_REQUIRED'
+    const stall = await recordFailedAttempt({
+      runDir, phaseId: SPINE_REVIEW_STALL_PHASE, reasonCode, ids: unresolvedFindingIds(payload.review),
+      question: stallQuestion({ phaseId: SPINE_REVIEW_STALL_PHASE, reasonCode }),
+    })
+    if (stall) throw stall
+  }
   await redispatchResolver(payload)
   throw new Error('SPINE_REVIEW_REDISPATCHED: resume after the repaired attempt is ready')
 }
@@ -131,7 +150,7 @@ async function ensureSpineReview({ featureId, runDir, paths, digests, expectedRe
       await rename(paths.spine_review, `${paths.spine_review}.status-${sha256(existingBytes).slice(0, 12)}.json`)
     }
     else if (existing.status === 'changes_required' && redispatchResolver) {
-      await requestResolverRepair(redispatchResolver, { reviewPath: paths.spine_review, review: existing })
+      await requestResolverRepair(redispatchResolver, { reviewPath: paths.spine_review, review: existing }, { runDir })
     }
   }
   if (!(await fileExists(paths.spine_review))) {
@@ -141,10 +160,11 @@ async function ensureSpineReview({ featureId, runDir, paths, digests, expectedRe
   }
   const review = await readJson(paths.spine_review)
   if (review.status === 'changes_required' && redispatchResolver) {
-    await requestResolverRepair(redispatchResolver, { reviewPath: paths.spine_review, review })
+    await requestResolverRepair(redispatchResolver, { reviewPath: paths.spine_review, review }, { runDir })
   }
   const failures = reviewFailures(review, digests, expectedReviewStatus)
   if (failures.length) throw new Error(`SPINE_REVIEW_RETURN: ${failures.join('; ')}`)
+  await clearStall({ runDir, phaseId: SPINE_REVIEW_STALL_PHASE })
 }
 
 export async function prepareSpineCoverageReceipt({

@@ -35,6 +35,9 @@ import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mj
 import { buildPhase5bCompletionState } from './reviewCompletionState.mjs'
 import { assertPhase5FoundationReadyUnlessSimplified } from '../generator/phase5FoundationGate.mjs'
 import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
+import { clearStall, recordFailedAttempt } from '../stall/stallRule.mjs'
+import { stallQuestion } from '../stall/stallQuestions.mjs'
+import { failingCheckpointIds } from '../stall/checkpointFailures.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { resolveAcceptedPhase5bDraftPath } from './phase5bDraftSelection.mjs'
 import {
@@ -146,6 +149,21 @@ async function enforcePhase5bDraftChange({
   }))
 }
 
+// Stall rule (#958): a review round that returns to phase 5b with the same
+// failing checkpoint set as the previous round halts with one question.
+async function applyPhase5bStallRule({ runDir, transition, checkpointAuditContent }) {
+  if (transition.action !== 'self_loop') {
+    await clearStall({ runDir, phaseId: 'phase5b' })
+    return
+  }
+  const reasonCode = 'PHASE5B_CHECKPOINTS_RECURRING'
+  const stall = await recordFailedAttempt({
+    runDir, phaseId: 'phase5b', reasonCode, ids: failingCheckpointIds(checkpointAuditContent),
+    question: stallQuestion({ phaseId: 'phase5b', reasonCode }),
+  })
+  if (stall) throw stall
+}
+
 export async function postValidatePhase5b(featureId, runDir, state) {
   const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
   await assertPhase5FoundationReadyUnlessSimplified({ featureId, runDir, draftPath: phase5aDraftPath, task: state.task })
@@ -182,6 +200,7 @@ export async function postValidatePhase5b(featureId, runDir, state) {
     disposition: extractDisposition(checkpointDeltaContent, ['## Final Disposition']),
   })
   if (transition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${transition.reasonCode}`)
+  await applyPhase5bStallRule({ runDir, transition, checkpointAuditContent })
   const nextState = buildPhase5bCompletionState(state, {
     transition, completedAt: new Date().toISOString(),
     draftPath: resolveAcceptedPhase5bDraftPath({ draftPath, reconciledDraftPath }),

@@ -233,6 +233,12 @@ allowed, and there is no `top_layer_exception` escape hatch.
   `comprehensive`. `non_user_facing` features may omit EndToEnd, i18n, and
   Accessibility, as before.
 
+## Stall rule (ADR 0037)
+
+A **Stall** is a retry that fails exactly like the attempt before it. QPO fingerprints every failed attempt as *phase + reason code + the sorted set of failing finding/checkpoint IDs* (`scripts/lib/stall/stallRule.mjs`, ledger `<runDir>/stall_ledger.json`). When a retry's fingerprint equals the previous attempt's, the phase stops retrying and halts with `HALT_STALL` (exit 10): an operator-ask halt (`HALT_REASON: stall`) that lists the failing IDs and asks ONE `QUESTION:` naming the decision needed. A different fingerprint keeps going under the existing caps; a success clears the record.
+
+The rule covers phase 2.5 (including spine-review attempts: the non-`preserved` obligation IDs of a `changes_required` review), clarification (the packet's `question_id`s) and phase 5b (the `| Checkpoint N | fail |` rows of a round that returns to 5b). Answer the question, then `--resume`.
+
 ## Metadata Header
 
 `qa_plan_final.md` always begins with a deterministic markdown table of:

@@ -18,6 +18,8 @@ import { prepareSourceObligationReview } from './spineEvidence/prepareSourceObli
 import { recordSiblingCitationWarning, repairSiblingAccounting } from './spineEvidence/finalizedSpineRepair.mjs'
 import { resolveSpineCoverageContractVersion } from './spineEvidence/spineContractAdmission.mjs'
 import { activateSpineCoverageBindingsAttempt, captureAcceptedSpineAuthority, captureCurrentSpineAuthority, loadSpineCoverageAttempt, restoreAcceptedSpineAuthority } from './spineEvidence/spineCoverageAttempt.mjs'
+import { applyStallRule, clearStall } from './stall/stallRule.mjs'
+import { stallQuestion } from './stall/stallQuestions.mjs'
 import { reviewSpineCoverageAttempt } from './spineEvidence/reviewSpineCoverageAttempt.mjs'
 
 export { validateSpineShape } from './spine/spineShapeValidator.mjs'
@@ -74,7 +76,14 @@ export async function runPhase2_5(featureId, runDir, env = process.env, dependen
     stampDecisionProvenance(state.run, decisionContext.decision)
     await saveState(state)
     await executePhase2_5({ featureId, runDir, env, state, decisionContext, wasFinalized, rerunRequested, dependencies })
-  } catch (error) {
+    await clearStall({ runDir, phaseId: 'phase2_5' })
+  } catch (caught) {
+    // Stall rule (#958): the same failure fingerprint twice in a row halts
+    // with one operator question instead of another identical retry.
+    const error = await applyStallRule({
+      runDir, phaseId: 'phase2_5', error: caught,
+      question: (reasonCode) => stallQuestion({ featureId, phaseId: 'phase2_5', reasonCode }),
+    })
     await persistPhaseHalt({ featureId, runDir, phaseId: 'phase2_5', state, error })
     throw error
   }
