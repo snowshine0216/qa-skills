@@ -10,6 +10,7 @@ export const INGEST_CODES = Object.freeze({
   PROVENANCE_MISMATCH: 'PROVENANCE_MISMATCH',
   CANONICAL_ONLY: 'CANONICAL_ONLY',
   MISSING_OUTSTANDING: 'MISSING_OUTSTANDING',
+  CORRUPT_DECISIONS: 'CORRUPT_DECISIONS',
 })
 
 export function clarificationIngestError(code, message, extras = {}) {

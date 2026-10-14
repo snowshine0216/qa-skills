@@ -11,6 +11,23 @@ import { sha256 } from '../sha256.mjs'
 import { assessBiScope } from './scope.mjs'
 import { biMembership } from './lifecycle.mjs'
 
+/**
+ * Pure: true only when the issue is plainly outside BI intake: a field that IS
+ * present names another project, a non-BI key, an unadmitted issue type, or a
+ * done status. Such issues skip the capture check. An issue missing any of
+ * these fields is not "clearly" anything: it goes through requireBiCapture, so
+ * an incomplete bundle fails loudly instead of being dropped.
+ */
+export function clearlyNotBiIssue(issue, policy) {
+  const fields = issue.fields ?? {}
+  const projectKey = fields.project?.key
+  const typeName = fields.issuetype?.name
+  return (projectKey != null && projectKey !== 'BI')
+    || (issue.key != null && !/^BI-\d+$/.test(issue.key))
+    || (typeName != null && !policy.issueTypes.includes(typeName))
+    || fields.status?.statusCategory?.key === 'done'
+}
+
 export function admitsBiIssue(issue, sourceConfig, policy) {
   const fields = issue.fields ?? {}
   return fields.project?.key === 'BI' && /^BI-\d+$/.test(issue.key)
@@ -19,11 +36,16 @@ export function admitsBiIssue(issue, sourceConfig, policy) {
     && Boolean(affectedCustomersText(fields[sourceConfig.requiredFields.affectedCustomers.fieldId])?.trim())
 }
 
+export const BI_QUARANTINE_CODE = 'bi_source_quarantine'
+
 export function biRecord({ bundle, sourceConfig, rosterPolicy, ownershipFields, policy, now }) {
   const source = normalizeSourceRecordV2({ ...bundle, catalog: sourceConfig.requiredFields,
     policy: { ...sourceConfig, sourcePolicyVersion: policy.policyVersion } })
   if (sanitizeV2SourceRecord(source).quarantine.required) {
-    throw new Error('BI source metadata requires quarantine')
+    const error = new Error('BI source metadata requires quarantine')
+    error.code = BI_QUARANTINE_CODE
+    error.issueKey = source.issueKey
+    throw error
   }
   const scopeAssessment = assessBiScope({ bundle, ownershipFields, policy, sourceConfig })
   const membership = biMembership({ bundle, sourceConfig })

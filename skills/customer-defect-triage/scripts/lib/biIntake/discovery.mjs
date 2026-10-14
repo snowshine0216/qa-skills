@@ -1,5 +1,6 @@
 import { sourceReads, resolveRequiredFields, distinctKeys, searchRequest, quoteJql, formatJiraMinute } from '../jira-source.mjs'
 import { hydrateKeys } from '../jiraSource/hydrate.mjs'
+import { assertTransportBudget, TRANSPORT_FAILED } from './issueFailures.mjs'
 
 const ACCOUNT_ZONE_BOUND = 'jira-account-zone'
 const emptySearch = () => ({ issues: [], pageCount: 0 })
@@ -26,10 +27,14 @@ export async function discoverBi({ jiraConfig, sourceConfig, policy, cursor, tra
     ? await deps.searchJqlPages(jiraConfig, searchRequest(changedJql(cursor.watermark, jiraConfig.timeZone)))
     : emptySearch()
   const keys = distinctKeys(open.issues, changed.issues, trackedKeys ?? [])
-  const issues = await hydrateKeys(jiraConfig, keys, deps, { asOf: now })
+  const transportFailures = []
+  const issues = await hydrateKeys(jiraConfig, keys, deps, { asOf: now, omitAbsent: true,
+    onIsolatedFailure: (issueKey, error) => transportFailures.push({ issueKey, code: TRANSPORT_FAILED,
+      status: error.status ?? null, message: String(error?.message ?? error) }) })
+  assertTransportBudget(transportFailures, keys.length)
   const ownershipFields = catalog.filter((field) => policy.ownershipFieldNames.includes(field.name))
   return {
-    issues, ownershipFields,
+    issues, ownershipFields, transportFailures,
     queryEvidence: { openPages: open.pageCount, changedPages: changed.pageCount, keys, asOf: now },
   }
 }

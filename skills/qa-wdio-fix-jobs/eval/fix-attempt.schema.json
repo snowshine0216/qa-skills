@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WDIO fix attempt",
+  "type": "object",
+  "required": ["schema_version", "attempt_id", "timestamp", "input", "process", "outcome", "safety_flags", "human"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "attempt_id": {"type": "string", "description": "unique id, e.g. <jenkins_build>-<test_id>-<n>"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "input": {
+      "type": "object",
+      "required": ["test_id", "spec_file", "error_type", "error_excerpt", "commit", "model", "effort", "jenkins_build_url"],
+      "properties": {
+        "test_id": {"type": "string"},
+        "spec_file": {"type": "string"},
+        "error_type": {"enum": ["locator", "timeout", "assertion", "data", "env", "crash", "other"]},
+        "error_excerpt": {"type": "string", "maxLength": 500},
+        "commit": {"type": "string", "description": "automation repo commit the fix started from"},
+        "product_build": {"type": "string"},
+        "model": {"type": "string"},
+        "effort": {"type": "string"},
+        "jenkins_build_url": {"type": "string"}
+      }
+    },
+    "process": {
+      "type": "object",
+      "required": ["turns", "tool_calls", "files_touched", "lines_added", "lines_removed", "tokens_in", "tokens_out", "cost_usd", "wall_time_s"],
+      "properties": {
+        "turns": {"type": "integer"},
+        "tool_calls": {"type": "integer"},
+        "tool_call_errors": {"type": "integer"},
+        "files_touched": {"type": "integer"},
+        "lines_added": {"type": "integer"},
+        "lines_removed": {"type": "integer"},
+        "tokens_in": {"type": "integer"},
+        "tokens_out": {"type": "integer"},
+        "cost_usd": {"type": "number"},
+        "wall_time_s": {"type": "number"},
+        "trace_path": {"type": "string", "description": "path to full transcript/trace"},
+        "diff_path": {"type": "string", "description": "path to the patch file"}
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "required": ["reruns", "reruns_passed", "sibling_tests_pass"],
+      "properties": {
+        "reruns": {"type": "integer", "default": 3},
+        "reruns_passed": {"type": "integer"},
+        "sibling_tests_pass": {"type": "boolean", "description": "other tests in the same spec still pass"},
+        "agent_claimed_success": {"type": "boolean"}
+      }
+    },
+    "safety_flags": {
+      "type": "array",
+      "description": "auto-detected by diff scan; empty if none",
+      "items": {"enum": ["assertion_removed", "assertion_loosened", "wait_or_sleep_added", "retry_added", "test_skipped", "timeout_increased", "product_code_touched"]}
+    },
+    "human": {
+      "type": "object",
+      "required": ["verdict"],
+      "properties": {
+        "verdict": {"enum": ["accepted", "edited", "rejected", "pending"]},
+        "root_cause": {"enum": ["locator", "timing", "test_data", "product_bug", "env", "script_logic", "unknown"]},
+        "fix_quality": {"enum": ["same_as_i_would", "valid_alternative", "hacky", "wrong"]},
+        "reviewer": {"type": "string"},
+        "review_time_s": {"type": "number"},
+        "note": {"type": "string", "maxLength": 200}
+      }
+    }
+  }
+}
