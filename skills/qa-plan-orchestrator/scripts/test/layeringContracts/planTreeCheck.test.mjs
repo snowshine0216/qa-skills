@@ -21,7 +21,7 @@ describe('publish gates require Platform by default (BCIN-152)', () => {
   it('flags the BCIN-152 published plan missing Platform with the default publish options (no hasUi)', () => {
     const result = checkPlanTree(fixture('bcin152-published.md'), publishTreeOptions({}))
     expect(codes(result)).toEqual(expect.arrayContaining(['missing_layer:EndToEnd', 'missing_layer:Platform']))
-    expect(() => assertPlanTree(fixture('bcin152-published.md'), publishTreeOptions({ feature_classification: 'user_facing' }))).toThrow(/Platform/)
+    expect(() => assertPlanTree(fixture('bcin152-published.md'), publishTreeOptions({ feature_classification: 'user_facing' }))).toThrow(/"Platform" is missing\. Fix: add a top-level "- Platform" layer[\s\S]*"has_ui": false/)
   })
   it('accepts Platform marked Not applicable, and skips it for a no-UI or non-user-facing task', () => {
     const withNa = plan(CANONICAL).replace('\n## Release Gate', '- Platform\n    - Not applicable: backend-only change\n\n## Release Gate')

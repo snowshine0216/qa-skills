@@ -166,6 +166,33 @@ describe('a plan published before #966 (no recorded hash)', () => {
   }, 130_000)
 })
 
+describe('Platform migration grace for a plan from before #966', () => {
+  const NO_PLATFORM = (plan) => plan.replace(/- Platform\n {4}- Not applicable:[^\n]*\n/, '')
+  const keep = [{ scenario_title: P1, disposition: 'no-change', reason: 'untouched' }]
+  it('first --refine records the hash with grace, the second warns on the missing Platform, the third refuses with the fix', () => {
+    const runDir = seedRun('REENTRY-7')
+    expect(phase7('REENTRY-7', runDir).status).toBe(0)
+    writeFileSync(join(runDir, 'qa_plan_final.md'), NO_PLATFORM(readPlan(runDir)))
+    const { published_plan: _drop, ...legacyTask } = readTask(runDir)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(legacyTask, null, 2))
+
+    const first = refine('REENTRY-7', runDir, [...keep, addScenario('Core Functional Flows', 'Saved report access')])
+    expect(first.status, out(first)).toBe(0)
+    expect(first.stderr).toContain('WARN_PUBLISHED_PLAN_UNRECORDED')
+    expect(readTask(runDir).published_plan.platform_grace).toBe(true)
+
+    const second = refine('REENTRY-7', runDir, keep)
+    expect(second.status, out(second)).toBe(0)
+    expect(second.stderr).toContain('WARN_PLATFORM_MIGRATION_GRACE')
+    expect(second.stderr).toContain('- Platform')
+    expect(readTask(runDir).published_plan.platform_grace).toBeUndefined()
+
+    const third = refine('REENTRY-7', runDir, keep)
+    expect(third.status, out(third)).toBe(14)
+    expect(third.stderr).toMatch(/Required top layer "Platform" is missing\. Fix: add a top-level "- Platform" layer[\s\S]*Not applicable: <reason>[\s\S]*"has_ui": false/)
+  }, 330_000)
+})
+
 describe('publishedPlanRecord (pure)', () => {
   it('reports top layers the re-entry drops, such as Platform', () => {
     const published = '- EndToEnd\n    - A\n- Platform\n    - Web\n'

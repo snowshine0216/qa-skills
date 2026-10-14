@@ -186,7 +186,7 @@ export async function commitRefinedRound({
     })
     const relocations = await archiveRoundArtifacts({ runDir, ts, dispositionsPath })
     for (const [from, to] of relocations) await recordRelocationFn(runDir, 'refine', from, to)
-    state.task = withPublishedPlan(withPendingReviewMirrored(taskAfterClear, pendingReview), finalPath, plannedCommit)
+    state.task = withPublishedPlan(withPendingReviewMirrored(taskAfterClear, pendingReview), finalPath, plannedCommit, new Date(), { platformGrace: !state.task.published_plan?.sha256 })
     await saveState(state)
     await writeXmindmarkCompanion(join(runDir, 'qa_plan_final.xmindmark'), finalPath,
       join(runDir, 'context', `finalization_record_${featureId}.md`), ts, runDir)

@@ -66,10 +66,12 @@ function membershipProblems(layers, allowed) {
   return problems
 }
 
+export const PLATFORM_FIX = ' Fix: add a top-level "- Platform" layer (when the feature has no platform surface, put "    - Not applicable: <reason>" under it), or set "has_ui": false in task.json for a feature with no UI, then re-run.'
+
 function missingProblems(layers, required) {
   return required
     .filter((layer) => !layers.includes(layer))
-    .map((layer) => problem('missing_layer', layer, `Required top layer "${layer}" is missing.`))
+    .map((layer) => problem('missing_layer', layer, `Required top layer "${layer}" is missing.${layer === 'Platform' ? PLATFORM_FIX : ''}`))
 }
 
 function orderProblems(layers, allowed) {

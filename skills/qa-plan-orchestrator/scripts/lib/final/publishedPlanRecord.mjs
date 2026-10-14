@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { PLAN_TREE_INVALID_EXIT, assertPlanTree, parsePlanTree, publishTreeOptions } from '../layeringContracts/planTreeCheck.mjs'
+import { PLAN_TREE_INVALID_EXIT, PLATFORM_FIX, assertPlanTree, parsePlanTree, publishTreeOptions } from '../layeringContracts/planTreeCheck.mjs'
 import { buildCanonicalCompletenessContext } from '../postValidate/featureClassificationContext.mjs'
 import { assertOutlineLock } from '../outline/outlineLock.mjs'
 
@@ -18,9 +18,14 @@ export const PUBLISHED_PLAN_UNRECORDED = 'WARN_PUBLISHED_PLAN_UNRECORDED'
 export const planSha256 = (content) => createHash('sha256').update(String(content), 'utf8').digest('hex')
 
 /** Pure: the task with the published plan's path and hash recorded. */
-export function withPublishedPlan(task, finalPath, content, now = new Date()) {
-  return { ...task, published_plan: { path: finalPath, sha256: planSha256(content), published_at: now.toISOString() } }
+// `platformGrace` marks a hash first recorded through the pre-#966 path
+// (WARN_PUBLISHED_PLAN_UNRECORDED): the next --refine warns on a missing
+// Platform instead of refusing, then a normal record clears the grace.
+export function withPublishedPlan(task, finalPath, content, now = new Date(), { platformGrace = false } = {}) {
+  return { ...task, published_plan: { path: finalPath, sha256: planSha256(content), published_at: now.toISOString(), ...(platformGrace ? { platform_grace: true } : {}) } }
 }
+
+export const PLATFORM_GRACE_WARNING = 'WARN_PLATFORM_MIGRATION_GRACE'
 
 /** Pure: null when `content` matches the recorded hash (or none is recorded), else the refusal error. */
 export function publishedPlanMismatch(task, finalPath, content) {
@@ -45,8 +50,13 @@ export async function assertPublishedPlanUnmodified(runDir, content) {
 }
 
 /** I/O: the shared publish tree gate (canonical layers + the approved outline when the run has one). */
-export async function assertPublishTree({ runDir, task, content, phaseId, detail }) {
-  assertPlanTree(content, publishTreeOptions(task, buildCanonicalCompletenessContext(task).skipLayers))
+export async function assertPublishTree({ runDir, task, content, phaseId, detail, platformGrace = false }) {
+  const options = publishTreeOptions(task, buildCanonicalCompletenessContext(task).skipLayers)
+  if (platformGrace && options.requirePlatform && !parsePlanTree(content).some((node) => node.layer === 'Platform')) {
+    console.warn(`${PLATFORM_GRACE_WARNING}: ${join(runDir, 'qa_plan_final.md')} has no Platform layer. This --refine is the plan's one migration grace after #966 and passes;${PLATFORM_FIX} The next --refine refuses it (PLAN_TREE_INVALID, exit 14).`)
+    options.requirePlatform = false
+  }
+  assertPlanTree(content, options)
   await assertOutlineLock({ runDir, task, content, phaseId, detail })
 }
 
@@ -77,7 +87,7 @@ export function addedTopLayers(published, content) {
  */
 export async function assertReentryTree({ runDir, task, content }) {
   if (!task?.published_plan?.sha256) {
-    console.warn(`${PUBLISHED_PLAN_UNRECORDED}: ${join(runDir, 'qa_plan_final.md')} predates #966 (no recorded published_plan hash); this --refine skips the hash, plan-tree and outline-lock gates and records the hash, so the next --refine is fully gated.`)
+    console.warn(`${PUBLISHED_PLAN_UNRECORDED}: ${join(runDir, 'qa_plan_final.md')} predates #966 (no recorded published_plan hash); this --refine skips the hash, plan-tree and outline-lock gates and records the hash; the next --refine is gated, with one migration grace for a missing Platform layer.`)
     return
   }
   const published = await readFile(join(runDir, 'qa_plan_final.md'), 'utf8').catch(() => '')
@@ -93,5 +103,5 @@ export async function assertReentryTree({ runDir, task, content }) {
     error.code = PLAN_TREE_INVALID_EXIT
     throw error
   }
-  await assertPublishTree({ runDir, task, content, phaseId: 'refine', detail: 'The re-entry refuses to republish.' })
+  await assertPublishTree({ runDir, task, content, phaseId: 'refine', detail: 'The re-entry refuses to republish.', platformGrace: task.published_plan.platform_grace === true })
 }
