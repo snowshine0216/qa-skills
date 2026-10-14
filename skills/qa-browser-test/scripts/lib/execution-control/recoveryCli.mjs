@@ -6,7 +6,8 @@ import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { recoverV3Document } from './v3Recovery.mjs'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { dispatchAuxiliaryWork } from './auxiliaryLifecycle.mjs'
-import { auxiliaryProposalDigest, latestBlockerRequestResolution } from './auxiliaryWork.mjs'
+import { auxiliaryProposalDigest } from './auxiliaryIdentity.mjs'
+import { latestBlockerRequestResolution } from './auxiliaryWork.mjs'
 import { withCommitLock } from '../unit-commit/commitLock.mjs'
 
 const output = (value) => { console.log(JSON.stringify(value)); return value }

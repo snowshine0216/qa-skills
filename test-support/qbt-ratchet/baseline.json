@@ -117,10 +117,6 @@
       "lines": 301
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs",
-      "lines": 275
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs",
       "lines": 337
     },
@@ -177,11 +173,6 @@
       "path": "skills/qa-browser-test/scripts/lib/coverage-contract/eligibilityInputs.mjs",
       "name": "buildEligibilityInputs",
       "lines": 78
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/defect-detection/githubIssuesStage.mjs",
-      "name": "runGithubIssuesStage",
-      "lines": 62
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/environment/envParser.mjs",

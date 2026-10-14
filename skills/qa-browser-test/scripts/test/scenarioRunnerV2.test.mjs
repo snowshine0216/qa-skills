@@ -307,6 +307,26 @@ describe('buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTe
   it('is byte-stable for a fixed scenario/env/opts fixture — re-record ONLY for a deliberate prompt-contract change', () => {
     const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS)
     expect(prompt).toMatchSnapshot()
+    expect(prompt).not.toContain('behavioral_candidates')
+  })
+
+  it.each([
+    ['C1', { boundInvariants: [{ inv_id: 'inv-1', invariant_text: 'Target persists',
+      runtime_predicate: 'always' }] }],
+    ['C2', { c2Probes: { undoRedo: true } }],
+  ])('renders one behavioral candidate contract when %s is enabled', (_kind, capture) => {
+    const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', { ...OPTS, ...capture })
+    expect(prompt.match(/"behavioral_candidates":/g)).toHaveLength(1)
+    expect(prompt.match(/report-only landing zone/g)).toHaveLength(1)
+    expect(prompt.match(/qbt-behavioral-candidate\/v1/g)).toHaveLength(1)
+  })
+
+  it('keeps C3 defect candidates separate when C1 and C2 are disabled', () => {
+    const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', {
+      ...OPTS, c3Enabled: true,
+    })
+    expect(prompt).toContain('"defect_candidates"')
+    expect(prompt).not.toContain('"behavioral_candidates"')
   })
 
   // An assembled Stage 6 prompt renders two capture commands (preamble + finding) and one

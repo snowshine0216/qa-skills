@@ -44,6 +44,7 @@
 // same rule stageDeclaredIo.mjs applies to declarations, applied to a prompt.
 
 import { defectCandidateContractProse, defectCandidateShapeExample } from '../defect-detection/defectCandidateContract.mjs'
+import { behavioralCandidateContractProse, behavioralCandidateShapeExample } from '../exploration/behavioralCandidate.mjs'
 
 /** Pure: the prose defining `verification[]` and its method vocabulary. */
 export const verificationContractProse = () => `
@@ -122,7 +123,7 @@ export const executorInstanceStateContractProse = () => `
  * executor writes, while its caller is the INSTRUCTIONS about that shape. They share only
  * `scenarioId` and the prefix, which is why splitting them costs nothing.
  */
-export const resultShapeJson = (scenarioId, prefix, defectCandidates = false) => `\`\`\`json
+export const resultShapeJson = (scenarioId, prefix, defectCandidates = false, behavioralCandidates = false) => `\`\`\`json
 {
   "scenario_id": "${scenarioId}",
   "status": "pass|fail|blocked",
@@ -130,13 +131,29 @@ export const resultShapeJson = (scenarioId, prefix, defectCandidates = false) =>
   "started_at": "<ISO-8601>", "completed_at": "<ISO-8601>", "agent_runtime": "<named-agent|general-purpose>",
   "steps_total": <number>, "steps_pass": <number>,
   "knowledge_required": "what you needed to know", "observations": ["observation"], "instance_state": {"savedOid":"<oid>","savedName":"<title>","saveKind":"save|save_as|overwrite","lastUpdated":"<ISO-8601>?","viewFilterChips":["<chip>"]},
-${defectCandidates ? `${defectCandidateShapeExample().replace(/\n\s*/g, ' ')}\n` : ''}${verificationShapeExample(prefix)}
+${defectCandidates ? `${defectCandidateShapeExample().replace(/\n\s*/g, ' ')}\n` : ''}${behavioralCandidates ? `${behavioralCandidateShapeExample({ scenarioId, evidencePrefix: prefix }).replace(/\n\s*/g, ' ')}\n` : ''}${verificationShapeExample(prefix)}
 ${checkResultsShapeExample(prefix)}
   "errors": [{"component":"step-3","code":"OPERATION_ABSENT","detail":"exact symptom","message":"what failed","screenshot":"${cite(prefix, '003-error.png')}","captured_at":"<ISO-8601>"}]
 }
 \`\`\``
 
-export function scenarioOutputBlock({ scenarioId, outputDir, errorCodes, screenshotPathPrefix = '', defectCandidates = false }) {
+const standaloneBehavioralExample = (input) => behavioralCandidateShapeExample(input)
+  .replace('"generation":<positive integer>', '"generation":1')
+  .replace(/,\s*$/, '')
+
+export const behavioralCandidateOutputBlock = ({ scenarioId, evidencePrefix }) => `## Behavioral Candidate Output (C1/C2 only)
+
+${behavioralCandidateContractProse()}
+
+When a selected C1/C2 check finds a mismatch, add this optional field to the result JSON:
+
+\`\`\`json
+{
+${standaloneBehavioralExample({ scenarioId, evidencePrefix })}
+}
+\`\`\``
+
+export function scenarioOutputBlock({ scenarioId, outputDir, errorCodes, screenshotPathPrefix = '', defectCandidates = false, behavioralCandidates = false }) {
   const prefix = screenshotPathPrefix || ''
   return `## Output
 
@@ -152,11 +169,11 @@ ${errorCodes.map(c => `  - \`${c}\``).join('\n')}
 
 Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
 ${verificationContractProse()}
-${defectCandidates ? `\n${defectCandidateContractProse()}\n` : ''}${citedScreenshotProse(prefix)}${executorClockContractProse()}${executorInstanceStateContractProse()}
+${defectCandidates ? `\n${defectCandidateContractProse()}\n` : ''}${behavioralCandidates ? `\n${behavioralCandidateContractProse()}\n` : ''}${citedScreenshotProse(prefix)}${executorClockContractProse()}${executorInstanceStateContractProse()}
 For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
 propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
 infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
 \`product_assertion\` for a product behavior that blocks the campaign. PASS uses \`null\`.
 
-${resultShapeJson(scenarioId, prefix, defectCandidates)}`
+${resultShapeJson(scenarioId, prefix, defectCandidates, behavioralCandidates)}`
 }

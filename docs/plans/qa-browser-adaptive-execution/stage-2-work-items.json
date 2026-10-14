@@ -1,0 +1,912 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": ".claude/agents/qa-scenario-executor.agent.md",
+      "status": "existing"
+    },
+    {
+      "path": ".claude/agents/qa-test-planner.agent.md",
+      "status": "existing"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260923-stage-2/reports/s2/candidate-roundtrip.json",
+      "status": "proposed"
+    },
+    {
+      "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260923-stage-2/reports/s2/charter-review.md",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectCandidateContract.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/defect-detection/githubIssuesStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryActionCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/controlTick.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/execution-control/versionAdapters.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/admissionControl.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralCandidate.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterAdmission.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterJournal.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterPrompt.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/charters.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/exploration/promptContext.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/candidateTriageReportPrompt.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/findingsSummaryArtifact.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageTiming.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionDispatchManifest.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionRequests.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/knownProductGaps.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioOutputContract.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitResultProjection.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitResultValidation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageMarkDispatched.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/charterLifecycle.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/cliArgs.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs",
+      "status": "existing"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S2.1",
+      "stage": "S2",
+      "requirementIds": [
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionRequests.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectCandidateContract.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitResultValidation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "derivePhase2PromptOpts",
+          "v3DispatchEntries",
+          "buildScenarioPrompt",
+          "inspectDefectCandidates",
+          "buildExecutionRequests",
+          "runCandidateTriage"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+            "status": "existing"
+          },
+          "observation": "v3DispatchEntries passes session, generation and execution-control options directly to buildScenarioPrompt, omitting the C1/C2/C3 options derived on the classic path.",
+          "provenance": "Current source at 922519477968a4d5f77e1250ee438694fd284f9f; classic owner is phase2Wiring.mjs and executionRequests.mjs. Stage 2 planning inspection, 2026-09-23."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectCandidateContract.mjs",
+            "status": "existing"
+          },
+          "observation": "inspectDefectCandidates accepts console/network ErrorSignal only; invariant prompt asks for source invariant, and Stage 8 triage reads scenario C3 candidates only.",
+          "provenance": "Current source at 922519477968a4d5f77e1250ee438694fd284f9f; Stage 2 planning inspection, 2026-09-23."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionDispatchManifest.mjs",
+            "status": "existing"
+          },
+          "observation": "loadInvariantsDoc accepts present null and empty object as no invariants; Stage 2 requires present malformed input to fail before either dispatch path.",
+          "provenance": "Current source at 922519477968a4d5f77e1250ee438694fd284f9f; independent cold review, 2026-09-23."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs",
+            "status": "existing"
+          },
+          "observation": "collectLiveProgressInputs reads the legacy findings summary and unit findings, but no typed behavioral store.",
+          "provenance": "Current source at 922519477968a4d5f77e1250ee438694fd284f9f; independent cold review, 2026-09-23."
+        }
+      ],
+      "expectedBehavior": "v1/v2/v3 dispatches use the same enabled C1/C2/C3 derivation and explicit capability gates. C1/C2 and exploration emit validated behavioral_candidates[], while C3 remains defect_candidates[]. Validated triaged candidate, confirmed, inconclusive and disproved states enter the separate typed store; only the parent may confirm. Stage 8/9 and live/final reporting retain candidate or confirmed status without adding planned credit or filing behavioral issues.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs",
+          "status": "proposed"
+        },
+        "name": "preserves exploratory options and behavioral candidates through classic and v3 commits",
+        "input": "Equivalent v1/v2/v3 run fixtures with enabled C1, supported C2 and C3 plus accepted invariant; present invariants.json null, {}, and wrong-typed invariants fail before dispatch; missing file is allowed; a behavioral mismatch with sourced oracle, actual/expected, steps, evidence, build/account scope; same-scope duplicate, different-oracle control, malformed candidate and C3 console control. Drive canonical commit and actual Stage-8/9 report-only consumers.",
+        "assertion": "Compare rendered prompt sections and both candidate fields; validate, commit, deduplicate, triage and project the behavioral variant from scenario and admitted auxiliary outcomes. Confirm source details remain in live/final findings, only typed triage reaches final report, C3 filing path is unchanged, and planned counts do not grow.",
+        "expected": "v3 has no C2/C3 block; invariant candidate rejected by current console/network-only validator.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs",
+        "greenExpected": "Equivalent enabled probe sections and one retained behavioral candidate in live/final projection; C3 control remains valid; no auto-file."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/promptContext.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralCandidate.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionRequests.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3DispatchEntries.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectCandidateContract.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitResultValidation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/candidateTriageRun.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/defect-detection/githubIssuesStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/candidateTriageReportPrompt.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/findingsSummaryArtifact.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executionDispatchManifest.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioOutputContract.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitResultProjection.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportBuilder.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildExplorationPromptContext",
+          "validateBehavioralCandidate",
+          "derivePhase2PromptOpts",
+          "v3DispatchEntries",
+          "inspectDefectCandidates",
+          "computeBehavioralFingerprint",
+          "runBehavioralTriage",
+          "runCandidateTriage",
+          "candidateTriageReportSection",
+          "runFinalReport",
+          "writeFindingsSummaryArtifact",
+          "loadInvariantsDoc",
+          "collectLiveProgressInputs"
+        ],
+        "callers": [
+          "classic and v3 scenario prompt dispatch",
+          "commit result validation",
+          "v3ExecutionDispatch passes run capture/probes/invariants into shared prompt-context derivation",
+          "runExecutionClaimed performs the persisted capture decision and validated invariant load before the v3 branch",
+          "scenarioOutputContract emits separate C3 and behavioral field contracts"
+        ],
+        "consumers": [
+          "runCandidateTriage typed behavioral branch -> behavioral_findings.jsonl",
+          "writeFindingsSummaryArtifact and liveProgress read typed behavioral store",
+          "runFinalReport/candidateTriageReportSection read triaged stores only",
+          "githubIssuesStage lists behavioral findings as report-only; no behavioral filing",
+          "commitResultProjection validates and retains behavioral_candidates[]",
+          "auxiliaryCommit validates charter behavioral candidates before publication",
+          "finalReportBuilder and collectLiveProgressInputs show triaged behavioral state only"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-behavioral-candidate/v1",
+        "fields": [
+          {
+            "name": "source",
+            "semanticIdentity": "qbt.behavioral.source",
+            "definition": "Discriminated invariant/exploration/assertion variant, distinct from preserved console/network variants.",
+            "consumers": [
+              "candidate validator",
+              "triage"
+            ]
+          },
+          {
+            "name": "oracle",
+            "semanticIdentity": "qbt.behavioral.oracle",
+            "definition": "Expected behavior, authoritative source reference and a discriminating observation; ambiguity cannot become confirmed defect.",
+            "consumers": [
+              "confirmation decision",
+              "reporter"
+            ]
+          },
+          {
+            "name": "observation",
+            "semanticIdentity": "qbt.behavioral.observation",
+            "definition": "Actual behavior, steps, evidence refs, unit/charter and generation, exact execution fingerprint and optional inv_id.",
+            "consumers": [
+              "dedup",
+              "dossier renderer"
+            ]
+          },
+          {
+            "name": "confirmation",
+            "semanticIdentity": "qbt.behavioral.confirmation",
+            "definition": "candidate/confirmed/inconclusive/disproved with clean-baseline confirmation evidence where available.",
+            "consumers": [
+              "live findings",
+              "final findings"
+            ]
+          }
+        ],
+        "identity": "Stable behavior/oracle identity plus exact scope and execution parent; reuse attempt fencing. Do not fingerprint by error text alone.",
+        "states": [
+          "candidate",
+          "confirmed",
+          "inconclusive",
+          "disproved"
+        ],
+        "unknowns": "Missing oracle/evidence rejects confirmation and remains explicitly inconclusive. Unsupported C2 capability remains disabled with a visible reason.",
+        "compatibility": "Add behavioral_candidates[] and behavioral_findings.jsonl; preserve existing C3 defect_candidates[]/signals/product_defects.jsonl unchanged. Final report consumes both typed triage stores. Behavior findings never auto-file."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/dispatchParity.test.mjs"
+        ],
+        "expectedTests": [
+          "preserves exploratory options and behavioral candidates through classic and v3 commits"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260923-stage-2/reports/s2/candidate-roundtrip.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "After settling in-flight prompts, restore prior C1/C2 prompt production while retaining compatible behavioral readers and the append-only typed store; old results without the field remain readable. The named RED test covers mixed old/new reads and keeps C3 filing unchanged.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S2.2",
+      "stage": "S2",
+      "requirementIds": [
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/knownProductGaps.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/executorProbes.mjs",
+            "status": "existing"
+          },
+          {
+            "path": ".claude/agents/qa-test-planner.agent.md",
+            "status": "existing"
+          },
+          {
+            "path": ".claude/agents/qa-scenario-executor.agent.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/phase2Wiring.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "executionInstructionsBlock",
+          "buildScenarioPrompt",
+          "derivePhase2PromptOpts",
+          "validateAuxiliaryWork",
+          "dispatchAuxiliaryWork",
+          "freezePrerequisitesBeforeExecution"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs",
+            "status": "existing"
+          },
+          "observation": "Auxiliary subtype set contains readiness, diagnosis and reprobe, with fixed 300-second/two-attempt budget; exploration currently rejects.",
+          "provenance": "Current source and auxiliaryLifecycle.test.mjs at 922519477968a4d5f77e1250ee438694fd284f9f; Stage 2 planning inspection, 2026-09-23."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs",
+            "status": "existing"
+          },
+          "observation": "Frozen Stage 1 execution policy sets exploration budget to zero. No charter manifest, journal or action-permit gateway exists.",
+          "provenance": "Current source at 922519477968a4d5f77e1250ee438694fd284f9f; Stage 2 planning inspection, 2026-09-23."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs",
+            "status": "existing"
+          },
+          "observation": "assertUnitsAdmission bypasses auxiliary kind; exploration requires a subtype-specific recheck at real booking.",
+          "provenance": "Current source at 922519477968a4d5f77e1250ee438694fd284f9f; independent cold review, 2026-09-23."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+            "status": "existing"
+          },
+          "observation": "dispatchAuxiliaryWork writes the per-aux manifest, appends the control manifest log, and only later writes attempt reservation; the current sequence is not an atomic charter/reservation publication.",
+          "provenance": "Current source at 922519477968a4d5f77e1250ee438694fd284f9f; independent cross-stage and cold reviews, 2026-09-23."
+        }
+      ],
+      "expectedBehavior": "With explicit opt-in policy, parent freezes an evidence-backed charter and matching exploration auxiliary identity; the controller admits it only after prerequisite, P0/P1 priority, lease, one-lane and durable budget checks. Actions require receipted permits; weak or unknown oracles remain inconclusive. Auxiliary commit settles spend and risk outcome without changing frozen planned manifests, denominators or verdicts. Unknown policy stays fail-closed.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+          "status": "proposed"
+        },
+        "name": "admits a discriminating followup within budget without changing planned coverage",
+        "input": "Script passes save; checkpoint suggests stale reopened state; proposed charter tests save/reopen with non-default value and baseline reset. Include four-row/ten-row-limit weak-oracle control, shared blocker, exhausted budget and in-use fixture. Include crashes after prepared bodies, reservation, commit pointer, each log append and booking; a stale/mismatched base digest, active charter restart, parallel measured planned-agent time, no overall budget, unreceipted browser action, late termination receipt, initial policy opt-in, crash after policy pointer, missing/corrupt admission control on restart, explicit enabled repair, and draining charter admission while required work continues.",
+        "assertion": "Valid charter admitted and records causal experiment; weak oracle held, blocked/budget/lease proposals rejected with reason; frozen manifest digest and planned denominators unchanged. Exercise real auxiliary booking/checkpoint/commit/restart, not only pure charter admission; command 13 is refused at the gateway.",
+        "expected": "No charter admission path or spent budget exists; current prompt has no enforceable risk/experiment identity or separate discovery accounting.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+        "greenExpected": "One valid admitted followup, reproducible finding, 0 added planned checks, 0 over-budget admitted commands, and explicit reasons for rejected controls; host termination overshoot is measured separately."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charters.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterRepository.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterAdmission.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterPrompt.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/unitPromptBlocks.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/scenario-execution/knownProductGaps.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgress.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryLifecycle.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCommit.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryActionCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/actionBudget.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/exploration/charterLifecycle.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryWork.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/policyRepository.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/policyCli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryUsage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/auxiliaryCli.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/controlTick.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/scopedAdmission.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/cliArgs.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageMarkDispatched.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/execution-control/versionAdapters.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-reporting/usageTiming.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterJournal.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/admissionControl.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/exploration/charterPublication.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "validateCharter",
+          "admitCharter",
+          "recordExplorationSpend",
+          "selectNextExperiment",
+          "buildCharterPrompt",
+          "buildLiveProgress",
+          "admitActionPermit",
+          "settleExplorationReservation",
+          "runAuxiliaryActionCli",
+          "dispatchAuxiliaryWork",
+          "commitAuxiliaryResult",
+          "validatePolicyCommitInputs",
+          "runControlTick",
+          "assertUnitsAdmission",
+          "markAuxiliaryDispatchedCli",
+          "markUnitDispatched",
+          "collectLiveProgressInputs"
+        ],
+        "callers": [
+          "parent decision checkpoint after readiness, representative path and surprise",
+          "existing orchestrator manifest dispatch using validated charter envelope",
+          "policyRepository opt-in adoption and controlTick charter proposal/admission",
+          "auxiliaryCli and runStageMarkDispatched revalidate exploration under booking locks",
+          "directVerbs and cliFlagTable expose set-exploration-admission with --state",
+          "auxiliaryCommit settlement maps failed with validated behavioral candidate to finding"
+        ],
+        "consumers": [
+          "exploration manifest/journal",
+          "same lane/fixture/termination controls as planned work",
+          "live and final explored/unexplored risk sections",
+          "S1.1 auxiliary attempt/identity/artifact/termination adapter",
+          "durable action permit gateway and usage settlement",
+          "versionAdapters planned denominators remain sourced from frozen manifests",
+          "behavioralTriage consumes charter findings only after typed auxiliary commit",
+          "collectLiveProgressInputs reads typed risk journal and behavioral store"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-exploration/v1",
+        "fields": [
+          {
+            "name": "charter_id",
+            "semanticIdentity": "qbt.charter.identity",
+            "definition": "Charter ID equals frozen auxiliary aux_id, bound to base digest, requirement/risk and proposal digest; children cannot admit their own identity.",
+            "consumers": [
+              "exploration journal",
+              "findings join"
+            ]
+          },
+          {
+            "name": "hypothesis_oracle",
+            "semanticIdentity": "qbt.charter.experiment",
+            "definition": "Risk, falsifiable hypothesis, independent oracle/source, starting state/reset, permitted discriminating actions and stop criteria.",
+            "consumers": [
+              "charter validator",
+              "executor"
+            ]
+          },
+          {
+            "name": "budget",
+            "semanticIdentity": "qbt.charter.budget",
+            "definition": "Cumulative seconds allowance min(3600,max(600,floor(.20*T))) where T sums measured completed planned-agent seconds only. Reserve up to 300 seconds and 12 CLI permits before spawn; overall budget wins, unsettled reservations remain spent. contracts.md specifies settlement/overshoot.",
+            "consumers": [
+              "admission",
+              "live budget display"
+            ]
+          },
+          {
+            "name": "prerequisites",
+            "semanticIdentity": "qbt.charter.prerequisites",
+            "definition": "Exact S1 prerequisite domain IDs and fixture lease identity; shared blockers apply to exploration too.",
+            "consumers": [
+              "scopedAdmission",
+              "lease gate"
+            ]
+          },
+          {
+            "name": "outcome",
+            "semanticIdentity": "qbt.charter.outcome",
+            "definition": "Derived charter risk disposition: passed/finding/blocked/inconclusive/budget_exhausted/cancelled. Existing auxiliary result keeps failed; failed with a validated behavioral candidate maps to finding, otherwise inconclusive. No planned verdict credit.",
+            "consumers": [
+              "risk coverage report",
+              "next hypothesis selection"
+            ]
+          }
+        ],
+        "identity": "charter_id equals aux_id. Base plan and manifest digests are inside the hashed auxiliary proposal body and checked against committed policy at prepare and booking. One digest-bound commit pointer is authority for prepared charter/auxiliary bodies and reservation; logs are replayable projections. No planned ID is added.",
+        "states": [
+          "proposed",
+          "admitted",
+          "running",
+          "passed",
+          "finding",
+          "blocked",
+          "inconclusive",
+          "budget_exhausted",
+          "cancelled"
+        ],
+        "unknowns": "Oracle uncertainty blocks claims, emits clarification need and preserves unaffected work. Two repeated no-information observations stop that branch. Missing applicability is explicit not_explored. Unmeasured planned intervals grant no extra allowance; unreceipted direct browser calls invalidate charter evidence rather than claiming physical sandbox enforcement. Uncommitted reservation with unknown booking/actor remains charged and blocks admission; missing or mismatched charter commit pointer rejects booking. Failed auxiliary result without a validated behavioral candidate is inconclusive; failed plus candidate projects finding.",
+        "compatibility": "Operator adopt-execution-policy at quiescence with mode enforce and budgets.exploration 1 enables Stage 2 pilot; 0/missing disables, unknown fails closed. New successful adoption initializes a digest-bound enabled control under policy locks; idempotent retry never overwrites drain. Public set-exploration-admission --state enabled|draining|disabled repairs/enforces exact transitions. Missing/corrupt/mismatched control fails closed for charters but not required work. Old planned/result reads stay unchanged."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterLoop.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/actionBudget.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/charterLifecycle.test.mjs"
+        ],
+        "expectedTests": [
+          "admits a discriminating followup within budget without changing planned coverage",
+          "refuses action thirteen and preserves reserved budget across crash settlement",
+          "roundtrips charter dispatch checkpoint commit and termination without scenario identity"
+        ],
+        "evidence": [
+          {
+            "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260923-stage-2/reports/s2/charter-review.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Under dispatch/commit locks set exploration admission to draining so no new charter booking occurs while required planned work continues; settle or terminate active charter actors, then mark disabled. Keep charter/pointer/reservation/permit/finding history. RED proves draining does not hold required work.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        }
+      ],
+      "openDecisions": []
+    }
+  ]
+}

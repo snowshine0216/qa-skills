@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { unitResultPath, attemptResultPath, selectPromotableAttempt } from './unitContainer.mjs'
 import { assessCommitResult, checkComponentAwareResult, throwIfRejected } from './commitResultValidation.mjs'
+import { preflightBehavioralCandidates } from '../exploration/behavioralCandidateEvidence.mjs'
 
 // Effect boundary: the commit's structural rejection, raised identically for a promotable
 // attempt and for canonical. Both call sites built this Error by hand before, which is the
@@ -55,7 +56,9 @@ async function presentAttemptGenerations({ runDir, kind, unitId, containerDir })
 // check for free in this one branch (a promotable-but-structurally-invalid attempt now
 // rejects before promotion too) — the non-promoted branches (no attempts / stale generation)
 // are untouched and still read+validate canonical exactly as before.
-async function promoteFencedAttempt({ runDir, kind, unitId, generation, containerDir, outputPath }) {
+async function promoteFencedAttempt({
+  runDir, kind, unitId, generation, containerDir, outputPath, sessionOwnerDir,
+}) {
   const canonicalPath = unitResultPath(containerDir)
   const currentAttemptPath = attemptResultPath(runDir, kind, unitId, generation)
   if (outputPath === canonicalPath) return null
@@ -82,12 +85,17 @@ async function promoteFencedAttempt({ runDir, kind, unitId, generation, containe
   const attemptCheck = assessCommitResult(attemptResult, kind)
   if (!attemptCheck.isValid) throwResultInvalid(src)
   if (attemptCheck.hasComponents) throwIfRejected(checkComponentAwareResult(attemptResult))
+  const preflight = await preflightBehavioralCandidates({
+    runDir, kind, unitId, generation, containerDir, admittedPath: src,
+    result: attemptResult, sessionOwnerDir,
+  })
   const admittedStat = await stat(src)
   await writeJsonAtomic(unitResultPath(containerDir), attemptResult)
   return {
     result: attemptResult,
     admittedPath: src,
     admittedCompletedAt: new Date(admittedStat.mtimeMs).toISOString(),
+    ...preflight,
   }
 }
 
@@ -100,9 +108,11 @@ async function promoteFencedAttempt({ runDir, kind, unitId, generation, containe
  * Validated BEFORE any of the commit's own writes — a rejection here leaves the run dir
  * byte-stable (no manifest, meta, event, or usage write for this commit attempt).
  */
-export async function resolveCanonicalResult({ runDir, kind, unitId, generation, containerDir, outputPath }) {
+export async function resolveCanonicalResult({
+  runDir, kind, unitId, generation, containerDir, outputPath, sessionOwnerDir,
+}) {
   const promoted = await promoteFencedAttempt({
-    runDir, kind, unitId, generation, containerDir, outputPath,
+    runDir, kind, unitId, generation, containerDir, outputPath, sessionOwnerDir,
   })
 
   const canonicalPath = unitResultPath(containerDir)
@@ -112,6 +122,11 @@ export async function resolveCanonicalResult({ runDir, kind, unitId, generation,
 
   const componentCheck = hasComponents ? checkComponentAwareResult(result) : null
   if (componentCheck) throwIfRejected(componentCheck)
+
+  const preflight = promoted ?? await preflightBehavioralCandidates({
+    runDir, kind, unitId, generation, containerDir, admittedPath: canonicalPath,
+    result, sessionOwnerDir,
+  })
 
   const admitted = promoted ? {
     admittedPath: promoted.admittedPath,
@@ -125,6 +140,8 @@ export async function resolveCanonicalResult({ runDir, kind, unitId, generation,
     result,
     hasComponents,
     objectStatus: kind === 'object' ? (hasComponents ? componentCheck.status : result.status) : undefined,
+    behavioralAuthority: preflight.behavioralAuthority,
+    behavioralEvidence: preflight.behavioralEvidence,
     ...admitted,
   }
 }

@@ -1,19 +1,16 @@
-import { mkdir, open, readFile, realpath } from 'node:fs/promises'
+import { lstat, mkdir, open, readFile, realpath } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { assertSafeUnitName } from '../unit-commit/unitContainer.mjs'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readCommittedExecutionPolicy } from './policyRepository.mjs'
-import { validateAuxiliaryWork } from './auxiliaryWork.mjs'
-
+import { assertPublishedExplorationAuxiliary, validateAuxiliaryWork } from './auxiliaryWork.mjs'
 const SCHEMA = 'qbt-observation/v1'
 const KINDS = new Set(['heartbeat', 'progress', 'prerequisite_failure', 'hypothesis', 'decision'])
 const fail = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
-
 const unitOf = (event) => event.id ?? event.scenario_id ?? event.object_name
 const same = (left, right) => canonicalLeanJson(left) === canonicalLeanJson(right)
-
 function exactRequirement(binding, candidate) {
   return (binding?.requires ?? []).find((requirement) => (
     requirement.prerequisite_id === candidate?.prerequisite_id
@@ -22,7 +19,6 @@ function exactRequirement(binding, candidate) {
       === (candidate?.cause_class ?? candidate?.cause ?? null)
   ))
 }
-
 function bindBlockerAuthority(checkpoint, committed) {
   if (checkpoint.observation_kind !== 'prerequisite_failure') return checkpoint
   const binding = committed.bindings.bindings.find((entry) => entry.unit_id === checkpoint.unit_id)
@@ -36,11 +32,19 @@ function bindBlockerAuthority(checkpoint, committed) {
     ...checkpoint.blocker_candidate, derived_hold_ids: affected,
   } }
 }
-
 async function validateAuxiliaryAuthority(runDir, checkpoint) {
-  const manifest = validateAuxiliaryWork(await readJson(
-    join(runDir, 'auxiliary', checkpoint.unit_id, 'manifest.json'), null,
-  ))
+  const input = await readJson(join(runDir, 'auxiliary', checkpoint.unit_id, 'manifest.json'), null)
+  const authority = input?.subtype === 'exploration'
+    ? await assertPublishedExplorationAuxiliary(runDir, input)
+    : { auxiliary: validateAuxiliaryWork(input), generation: checkpoint.generation }
+  const manifest = authority.auxiliary
+  if (manifest.aux_id !== checkpoint.unit_id
+      || (authority.pointer && authority.pointer.aux_id !== checkpoint.unit_id)) {
+    throw fail('CHECKPOINT_AUXILIARY_IDENTITY_INVALID', 'manifest identity differs from checkpoint unit')
+  }
+  if (authority.generation !== checkpoint.generation) {
+    throw fail('CHECKPOINT_GENERATION_STALE', 'checkpoint differs from published generation')
+  }
   if (checkpoint.source_fingerprint !== manifest.source_fingerprint) {
     throw fail('CHECKPOINT_SOURCE_FINGERPRINT_INVALID', 'auxiliary fingerprint is not frozen authority')
   }
@@ -48,17 +52,37 @@ async function validateAuxiliaryAuthority(runDir, checkpoint) {
     throw fail('CHECKPOINT_AUXILIARY_SCOPE_INVALID', 'auxiliary scope is not frozen authority')
   }
 }
-
 function latestGeneration(events, checkpoint) {
   const starts = events.filter((event) => unitOf(event) === checkpoint.unit_id
     && (event.kind === 'scenario_start' || event.kind === 'object_start'))
   return starts.at(-1)?.attempt
 }
-
-async function assertEvidence(runDir, refs, required, authorityDir = runDir) {
-  if (!Array.isArray(refs) || (required && refs.length === 0)) {
-    throw fail('CHECKPOINT_EVIDENCE_REQUIRED', 'this observation requires evidence_refs')
+async function safeAttemptDir(runDir, checkpoint) {
+  const root = await realpath(runDir), candidate = checkpointAttemptDir(root, checkpoint), rel = relative(root, candidate)
+  if (!rel || rel === '..' || rel.startsWith(`..${sep}`)) throw fail('CHECKPOINT_EVIDENCE_INVALID', 'attempt directory escapes the run')
+  let current = root, missing = false
+  for (const component of rel.split(sep).filter(Boolean)) {
+    current = join(current, component)
+    const info = missing ? null : await lstat(current).catch((error) => { if (error.code === 'ENOENT') return null; throw error })
+    if (!info) { missing = true; continue }
+    if (info.isSymbolicLink() || !info.isDirectory()) throw fail('CHECKPOINT_EVIDENCE_INVALID', 'attempt directory must contain real directories')
   }
+  if (checkpoint.kind === 'auxiliary' && missing) throw fail('CHECKPOINT_EVIDENCE_INVALID', 'booked auxiliary attempt directory is absent')
+  return candidate
+}
+async function safeChildDir(attemptDir, name) {
+  const root = await realpath(attemptDir), candidate = join(attemptDir, name), info = await lstat(candidate).catch((error) => { if (error.code === 'ENOENT') return null; throw error })
+  if (!info) return candidate
+  if (info.isSymbolicLink() || !info.isDirectory()) throw fail('CHECKPOINT_EVIDENCE_INVALID', 'checkpoint output directory must be real')
+  const rel = relative(root, await realpath(candidate)); if (!rel || rel === '..' || rel.startsWith(`..${sep}`)) throw fail('CHECKPOINT_EVIDENCE_INVALID', 'checkpoint output directory escapes attempt')
+  return candidate
+}
+async function assertSafeLeaf(dir, path) {
+  const root = await realpath(dir), info = await lstat(path), rel = relative(root, await realpath(path))
+  if (!info.isFile() || info.isSymbolicLink() || !rel || rel === '..' || rel.startsWith(`..${sep}`)) throw fail('CHECKPOINT_EVIDENCE_INVALID', 'checkpoint leaf must be a confined regular file')
+}
+async function assertEvidence(runDir, refs, required, authorityDir = runDir) {
+  if (!Array.isArray(refs) || (required && refs.length === 0)) throw fail('CHECKPOINT_EVIDENCE_REQUIRED', 'this observation requires evidence_refs')
   const root = await realpath(authorityDir)
   await Promise.all(refs.map(async (ref) => {
     if (typeof ref !== 'string' || !ref || ref.startsWith('/')) {
@@ -71,7 +95,6 @@ async function assertEvidence(runDir, refs, required, authorityDir = runDir) {
     }
   }))
 }
-
 export async function validateCheckpoint(runDir, checkpoint) {
   if (checkpoint?.schema_version !== SCHEMA || !['scenario', 'auxiliary'].includes(checkpoint.kind)) {
     throw fail('CHECKPOINT_SCHEMA_INVALID', `expected ${SCHEMA}`)
@@ -103,35 +126,37 @@ export async function validateCheckpoint(runDir, checkpoint) {
     }
   }
   const requiresEvidence = checkpoint.observation_kind !== 'heartbeat'
+  const attemptDir = await safeAttemptDir(runDir, checkpoint)
   await assertEvidence(runDir, checkpoint.evidence_refs, requiresEvidence,
-    checkpoint.kind === 'auxiliary' ? checkpointAttemptDir(runDir, checkpoint) : runDir)
+    checkpoint.kind === 'auxiliary' ? attemptDir : runDir)
   return structuredClone(committed && checkpoint.kind === 'scenario'
     ? bindBlockerAuthority(checkpoint, committed) : checkpoint)
 }
-
 export function checkpointAttemptDir(runDir, checkpoint) {
   const root = checkpoint.kind === 'auxiliary' ? 'auxiliary' : 'scenarios'
   return join(runDir, root, checkpoint.unit_id, 'attempts', String(checkpoint.generation))
 }
-
 export async function recordCheckpoint(runDir, checkpoint) {
-  let valid
+  let valid, attemptDir
   try {
     valid = await validateCheckpoint(runDir, checkpoint)
+    attemptDir = await safeAttemptDir(runDir, checkpoint); if (checkpoint.kind === 'scenario') await mkdir(attemptDir, { recursive: true })
   } catch (error) {
     if (checkpoint?.unit_id && Number.isInteger(checkpoint?.generation)
         && Number.isInteger(checkpoint?.sequence)) {
       try {
         assertSafeUnitName(checkpoint.unit_id, 'checkpoint unit_id')
-        await writeJsonAtomic(join(checkpointAttemptDir(runDir, checkpoint), 'checkpoint_rejections',
-          `${checkpoint.sequence}.json`), { sequence: checkpoint.sequence,
+        attemptDir = await safeAttemptDir(runDir, checkpoint); if (checkpoint.kind === 'scenario') await mkdir(attemptDir, { recursive: true })
+        const rejectionDir = await safeChildDir(attemptDir, 'checkpoint_rejections')
+        await writeJsonAtomic(join(rejectionDir, `${checkpoint.sequence}.json`), { sequence: checkpoint.sequence,
           reason: String(error.code ?? 'CHECKPOINT_REJECTED').toLowerCase(),
           code: error.code ?? 'CHECKPOINT_REJECTED' })
       } catch { /* invalid coordinates have no safe durable attempt path */ }
     }
     throw error
   }
-  const path = join(checkpointAttemptDir(runDir, valid), 'checkpoints', `${valid.sequence}.json`)
+  const checkpointDir = await safeChildDir(attemptDir, 'checkpoints')
+  const path = join(checkpointDir, `${valid.sequence}.json`)
   await mkdir(dirname(path), { recursive: true })
   const bytes = canonicalLeanJson(valid)
   try {
@@ -140,15 +165,15 @@ export async function recordCheckpoint(runDir, checkpoint) {
     return { status: 'recorded', path }
   } catch (error) {
     if (error.code !== 'EEXIST') throw error
+    await assertSafeLeaf(checkpointDir, path)
     const existing = await readFile(path, 'utf8')
     if (existing === bytes) return { status: 'duplicate', path }
-    await writeJsonAtomic(join(checkpointAttemptDir(runDir, valid), 'checkpoint_rejections',
-      `${valid.sequence}.json`), { sequence: valid.sequence, reason: 'sequence_conflict',
+    const rejectionDir = await safeChildDir(attemptDir, 'checkpoint_rejections')
+    await writeJsonAtomic(join(rejectionDir, `${valid.sequence}.json`), { sequence: valid.sequence, reason: 'sequence_conflict',
       code: 'CHECKPOINT_SEQUENCE_CONFLICT' })
     throw fail('CHECKPOINT_SEQUENCE_CONFLICT', `sequence ${valid.sequence} already has different bytes`)
   }
 }
-
 export async function recordControlAck(runDir, ack) {
   if (!ack || !ack.run_id || !Number.isInteger(ack.generation) || !Number.isInteger(ack.decision_sequence)
       || typeof ack.decision_id !== 'string' || typeof ack.safe_stop !== 'boolean') {

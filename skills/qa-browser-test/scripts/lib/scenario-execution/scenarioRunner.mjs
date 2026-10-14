@@ -21,7 +21,7 @@ import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock,
 import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { classifyExpectedAbsent, renderExpectedAbsentBlock } from './expectedAbsent.mjs'
-import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderInvariantAssertionsBlock } from './executorProbes.mjs'
+import { renderBehavioralOutputBlock, renderC3ReadLoopBlock, renderC2ProbesBlock, renderInvariantAssertionsBlock } from './executorProbes.mjs'
 import { deriveSessionName, unitSessionName, assertPromptSessionMatches } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
@@ -192,14 +192,16 @@ blocks the remaining checks in this unit; a single check's own failure never doe
 // C3 capability and each C2 applicability predicate answer separate questions — see
 // derivePhase2PromptOpts (phase2Wiring.mjs). A run-level C2 opt-in only permits selection;
 // it never makes an inapplicable probe appear.
-function renderProbeSections({ c3Enabled, c2Probes, boundInvariants }) {
+function renderProbeSections({ scenarioId, c3Enabled, c2Probes, boundInvariants }) {
   const c3 = c3Enabled ? `\n${renderC3ReadLoopBlock()}\n` : ''
   const c2Block = renderC2ProbesBlock(c2Probes)
   const c2 = c2Block ? `\n${c2Block}\n` : ''
   const probes = `${c3}${c2}`
   const invariants = boundInvariants.length > 0
     ? `\n${renderInvariantAssertionsBlock(boundInvariants)}\n` : ''
-  return `${probes}${invariants}`
+  const output = renderBehavioralOutputBlock({ scenarioId, c2Probes, boundInvariants })
+  const behavioral = output ? `\n${output}\n` : ''
+  return `${probes}${invariants}${behavioral}`
 }
 
 // Pure: the scenario heading plus its body. Task 10 (Gap A): a v2 scenario
@@ -295,7 +297,7 @@ ${buildPlaywrightSkillRef(envInfo, headless, credentials)}
 ${execBriefingSection}
 ${appendScenarioSpecificBlocks(renderScenarioSection(scenario, envInfo, outputDir, generation), scenario)}${provenAbsenceCitationBlock(opts.provenAbsenceProjection)}${renderRecoveryBudgetBlock(scenario, opts)}${renderExpectedAbsentBlock(classifyExpectedAbsent(scenario))}
 ${renderKnownGapsBlock(scenario)}
-${renderProbeSections({ c3Enabled, c2Probes, boundInvariants })}${transientErrorsBlock()}
+${renderProbeSections({ scenarioId: scenario.id, c3Enabled, c2Probes, boundInvariants })}${transientErrorsBlock()}
 
 ${executionInstructionsBlock(opts.executionControl)}
 

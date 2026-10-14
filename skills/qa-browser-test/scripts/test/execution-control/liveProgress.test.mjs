@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { buildLiveProgress } from '../../lib/execution-control/liveProgress.mjs'
-import { readLiveProgress } from '../../lib/execution-control/liveProgressRepository.mjs'
+import { persistLiveProgress, readLiveProgress } from '../../lib/execution-control/liveProgressRepository.mjs'
+import { readExplorationRiskArtifact } from '../../lib/run-reporting/findingsSummaryArtifact.mjs'
 import { readVersionedExecutionState } from '../../lib/execution-control/versionAdapters.mjs'
 import { blockerId } from '../../lib/execution-control/scopedAdmission.mjs'
 
@@ -36,6 +37,41 @@ const rawPolicyRun = (manifest, preparation = {}) => {
 }
 
 describe('live progress', () => {
+  it('invalidates live snapshot on status-only Stage 8 transition', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'live-behavioral-status-'))
+    const finding = { schema_version: 'qbt-behavioral-finding/v1', fingerprint: 'a'.repeat(64),
+      source: 'assertion', oracle: { description: 'Save persists', source_ref: 'spec.md#save' },
+      expected_behavior: 'Save persists', observed_behavior: 'Save reset',
+      reproduction_steps: ['Save', 'Reopen'], confirmation: 'candidate', occurrences: 1,
+      scope: { environment_build: 'build-17', account: 'mstr1', prerequisite_ids: [] },
+      claimed_scope: { environment_build: 'build-17', account: 'mstr1', prerequisite_ids: [] },
+      sources: [{ candidate_source: 'assertion', result_path: 'scenarios/s1/result.json',
+        evidence_refs: ['scenarios/s1/after.png'], execution: { run_id: 'r', unit_kind: 'scenario',
+          unit_id: 's1', generation: 1, source_fingerprint: 'b'.repeat(64) } }] }
+    const store = `${JSON.stringify(finding)}\n`
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'r', scenarios: [] }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'r' }))
+    writeFileSync(join(runDir, 'behavioral_findings.jsonl'), store)
+    writeFileSync(join(runDir, 'defect_candidates_triage.json'), JSON.stringify({ behavioral_triage: {
+      status: 'succeeded', store_sha256: sha(store), store_cursor: 1, failures: [] } }))
+    const before = await persistLiveProgress(runDir)
+
+    writeFileSync(join(runDir, 'defect_candidates_triage.json'), JSON.stringify({ behavioral_triage: {
+      status: 'failed', store_sha256: sha(store), store_cursor: 1,
+      failures: [{ code: 'BEHAVIORAL_TRIAGE_FAILED' }] } }))
+    const after = readLiveProgress(runDir)
+    const stale = await readExplorationRiskArtifact(runDir)
+
+    expect(before.behavioral_findings).toMatchObject({ availability: 'available',
+      counts: expect.objectContaining({ candidate: 1 }) })
+    expect(after.behavioral_findings).toMatchObject({ availability: 'partial', counts: null,
+      records: [] })
+    expect(after.source_versions.behavioral_triage.digest)
+      .not.toBe(before.source_versions.behavioral_triage.digest)
+    expect(stale).toMatchObject({ availability: 'partial',
+      errors: [expect.objectContaining({ kind: 'stale_projection' })] })
+  })
+
   it('projects unresolved raw policy admission as reason-specific needs-attention status', () => {
     const policyAdmission = { state: 'needs_attention', reason: 'bindings_unresolved',
       plan_digest: 'plan-sha', affected_unit_ids: ['U-A'],
@@ -79,18 +115,23 @@ describe('live progress', () => {
     mkdirSync(join(runDir, 'control'), { recursive: true })
     mkdirSync(join(runDir, 'context', 'execution-policy-prepared'), { recursive: true })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'r', scenarios: [] }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'r' }))
     const manifest = { coverage_contract_version: 3,
       execution_units: [{ unit_id: 'A' }, { unit_id: 'B' }, { unit_id: 'D' }] }
     writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(manifest))
     writeFileSync(join(runDir, 'coverage_v3_unit_journal.json'), JSON.stringify({ events: [] }))
-    const policy = JSON.stringify({ schema_version: 'qbt-execution-policy/v1', mode: 'enforce' })
-    const bindings = JSON.stringify({ schema_version: 'qbt-prerequisite-bindings/v1', bindings: [] })
+    const manifestDigest = sha(JSON.stringify(manifest)), planDigest = manifestDigest
+    const policy = JSON.stringify({ schema_version: 'qbt-execution-policy/v1', run_id: 'r',
+      mode: 'enforce', plan_digest: planDigest, manifest_digest: manifestDigest })
+    const bindings = JSON.stringify({ schema_version: 'qbt-prerequisite-bindings/v1',
+      plan_digest: planDigest, manifest_digest: manifestDigest, bindings: [] })
     const policyPath = join(runDir, 'context', 'execution-policy-prepared', 'policy.json')
     const bindingsPath = join(runDir, 'context', 'execution-policy-prepared', 'bindings.json')
     writeFileSync(policyPath, policy)
     writeFileSync(bindingsPath, bindings)
     writeFileSync(join(runDir, 'context', 'execution_policy_commit.json'), JSON.stringify({
-      status: 'committed', policy_path: policyPath, bindings_path: bindingsPath,
+      schema_version: 'qbt-execution-policy-commit/v1', status: 'committed',
+      publication_source: 'operator', policy_path: policyPath, bindings_path: bindingsPath,
       policy_digest: sha(policy), bindings_digest: sha(bindings),
     }))
     const failure = { run_id: 'r', unit_id: 'A', observation_kind: 'prerequisite_failure',
@@ -780,15 +821,23 @@ describe('live progress', () => {
     const prepared = join(runDir, 'context', 'execution-policy-prepared')
     mkdirSync(prepared, { recursive: true })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'disabled', scenarios: [] }))
-    const policyBytes = JSON.stringify({ schema_version: 'qbt-execution-policy/v1', mode: 'enforce' })
-    const bindingsBytes = JSON.stringify({ schema_version: 'qbt-prerequisite-bindings/v1', bindings: [] })
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'disabled' }))
+    const manifest = { coverage_contract_version: 3, units: [] }, manifestBytes = JSON.stringify(manifest)
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), manifestBytes)
+    writeFileSync(join(runDir, 'coverage_v3_unit_journal.json'), JSON.stringify({ events: [] }))
+    const manifestDigest = sha(manifestBytes), planDigest = manifestDigest
+    const policyBytes = JSON.stringify({ schema_version: 'qbt-execution-policy/v1', run_id: 'disabled',
+      mode: 'enforce', plan_digest: planDigest, manifest_digest: manifestDigest })
+    const bindingsBytes = JSON.stringify({ schema_version: 'qbt-prerequisite-bindings/v1',
+      plan_digest: planDigest, manifest_digest: manifestDigest, bindings: [] })
     const policyPath = join(prepared, 'policy.json')
     const bindingsPath = join(prepared, 'bindings.json')
     writeFileSync(policyPath, policyBytes)
     writeFileSync(bindingsPath, bindingsBytes)
     writeFileSync(join(runDir, 'context', 'execution_policy_commit.json'), JSON.stringify({
       schema_version: 'qbt-execution-policy-commit/v1', status: 'disabled', policy_path: policyPath,
-      bindings_path: bindingsPath, policy_digest: sha(policyBytes), bindings_digest: sha(bindingsBytes),
+      publication_source: 'operator', bindings_path: bindingsPath,
+      policy_digest: sha(policyBytes), bindings_digest: sha(bindingsBytes),
     }))
 
     const progress = readLiveProgress(runDir, { now: '2026-09-22T12:00:00.000Z' })

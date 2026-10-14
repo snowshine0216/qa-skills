@@ -152,11 +152,15 @@ describe('parseArgs — value coercion', () => {
       '--policy-file', '/policy.json', '--bindings-file', '/bindings.json',
       '--checkpoint-file', '/checkpoint.json', '--ack-file', '/ack.json',
       '--auxiliary-file', '/aux.json', '--aux-id', 'aux-id', '--result-file', '/result.json',
+      '--state', 'draining',
+      '--action-argv-file', '/run/action.json', '--browser-cli-path', '/forbidden/bin',
     ])
     expect(opts).toMatchObject({
       policyFile: '/policy.json', bindingsFile: '/bindings.json',
       checkpointFile: '/checkpoint.json', ackFile: '/ack.json',
       auxiliaryFile: '/aux.json', auxId: 'aux-id', resultFile: '/result.json',
+      admissionState: 'draining',
+      actionArgvFile: '/run/action.json', browserCliPath: '/forbidden/bin',
     })
   })
 

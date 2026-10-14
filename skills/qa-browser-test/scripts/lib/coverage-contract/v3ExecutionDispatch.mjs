@@ -85,7 +85,7 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
   const sessionOwnerDir = opts.sessionOwnerDir ?? SESSION_OWNER_DIR
   const executionControl = await readCommittedExecutionPolicy(opts.runDir)
   const entries = v3DispatchEntries(batch, lanePreparation.envInfo, run,
-    { ...opts, executionControl }, events, laneSessions)
+    { ...opts, executionControl, coverageManifest: frozenManifest }, events, laneSessions)
   const manifest = parallel
     ? buildScenarioBatchManifest(opts.runDir, entries, { laneCount: entries.length, laneSessions })
     : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, {

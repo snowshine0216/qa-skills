@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralAuxiliarySources.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralScenarioSources.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/admissionControl.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/admissionAuthority.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/exploration/budgetSource.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/lib/unit-commit/plannedActiveReceipt.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralExplorationAdmission.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/behavioralExplorationAdmissionFixture.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralCommittedAttempts.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/behavioralTriageReviewFixtures.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/admissionControlAuthority.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/unit-commit/plannedActiveReceipt.test.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-stage8/pl-r5a-red-green.md", "status": "proposed" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-stage8/pl-r5b-red-green.md", "status": "proposed" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-stage8/evidence-packet.md", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "PL-R5A",
+      "stage": "Stage 2 ship-review Stage 8 source repair",
+      "requirementIds": ["R3", "R4", "R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/admissionControl.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/admissionAuthority.mjs", "status": "existing" }
+        ],
+        "functions": ["inspectAuxiliary", "runBehavioralTriage", "exactTerminalReceipt", "exactExplorationCommitAuthority", "readExplorationCommitRecord"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          "observation": "inspectAuxiliary accepts a self-consistent auxiliary manifest/result/terminal receipt plus matching run IDs. It does not distinguish exploration subtype or require exploration commit pointer, charter, settled reservation or unique booked dispatch before setting candidate authority valid.",
+          "provenance": "2026-09-28 public runBehavioralTriage reproduction in primary output/.../ship-review-final-report/final-silent-failure-review.md: missing pointer/charter yet findingCount 1 and sourceAuthority valid; exact staged patch SHA-256 6da0449ff64d7969fcc5631f2aec9665e8edea215bee04939c6f7b0b162c7eb3."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/exploration/admissionControl.mjs", "status": "existing" },
+          "observation": "Private exactTerminalReceipt composes exactExplorationCommitAuthority with terminal schema, unique booked dispatch, attempt actor, result identity/hash and receipt fields; admission control uses it for quiescence. The same settled proof can be exported without changing its body.",
+          "provenance": "2026-09-28 source trace admissionControl.mjs lines 102-135 and admissionAuthority.mjs lines 51-86; behavioral triage currently has no call to either."
+        }
+      ],
+      "expectedBehavior": "Stage 8 accepts exploration behavioral candidates only when the frozen subtype is exploration or an exploration pointer path is present and the exact settled charter/booking/terminal authority succeeds. A missing, malformed or conflicting pointer, charter, policy, reservation, dispatch, attempt, result or terminal receipt rejects the attributable exploration source as BEHAVIORAL_SOURCE_AUTHORITY_INVALID before new publication, and downgrades any prior confirmed source. A genuine non-exploration legacy auxiliary without a pointer keeps its current terminal/run-identity path.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralExplorationAdmission.test.mjs", "status": "proposed" },
+        "name": "rejects unadmitted exploration behavioral source before publication",
+        "input": "Call real runBehavioralTriage with a frozen auxiliary manifest subtype exploration, exact canonical result and terminal receipt, matching run IDs, but no exploration commit pointer or charter. Repeat after rewriting subtype to a legacy kind while leaving an existing pointer file containing JSON null, malformed bytes or a conflicting pointer. Include a complete settled admitted charter positive control, a no-pointer legacy non-exploration control, and a valid source with the same fingerprint/scope as an unadmitted new source but no matching prior sourceKey.",
+        "assertion": "Both unadmitted exploration variants publish no new candidate/confirmed finding and record BEHAVIORAL_SOURCE_AUTHORITY_INVALID even when a separate valid same-fingerprint source supplies scope; a previously stored confirmed exact sourceKey is downgraded to inconclusive. The settled admitted exploration and true legacy non-exploration controls remain candidate-capable.",
+        "expected": "Current code records a valid candidate with findingCount 1 and rejectedCount 0 for an exploration manifest with no pointer/charter.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/behavioralExplorationAdmission.test.mjs skills/qa-browser-test/scripts/test/exploration/admissionControlAuthority.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs",
+        "greenExpected": "All named missing-pointer, subtype-rewrite, admitted-settled, prior-confirmed-downgrade and legacy auxiliary controls pass with nonzero discovered tests."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralAuxiliarySources.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/admissionControl.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/admissionAuthority.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralExplorationAdmission.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/behavioralExplorationAdmissionFixture.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/admissionControlAuthority.test.mjs", "status": "existing" }
+        ],
+        "functions": ["inspectAuxiliary", "runBehavioralTriage", "exactTerminalReceipt", "readExplorationCommitRecord"],
+        "callers": ["Stage 8 runBehavioralTriage auxiliary directory scan", "runCandidateTriage"],
+        "consumers": ["behavioral_findings.jsonl typed store", "defect_candidates_triage.json behavioral status", "Stage 9/final/GitHub report-only readers"]
+      },
+      "contract": {
+        "schema": "qbt-stage8-exploration-source-authority/v1",
+        "fields": [
+          { "name": "exploration_gate", "semanticIdentity": "qbt.behavioral.exploration-source-gate", "definition": "Strict proof is required if frozen auxiliary subtype equals exploration or the exploration commit file exists, including JSON null, empty or malformed content; only no-pointer non-exploration kinds take legacy validation.", "consumers": ["auxiliary source inspector", "typed finding disposition"] },
+          { "name": "settled_authority", "semanticIdentity": "qbt.behavioral.settled-exploration-proof", "definition": "Existing exact terminal receipt proof joins the committed pointer, frozen charter/manifest, policy digests, settled reservation/browser authority, unique booking, dispatched attempt, terminal receipt and canonical result.", "consumers": ["auxiliary source inspector", "Stage 8 failure reasons"] },
+          { "name": "source_disposition", "semanticIdentity": "qbt.behavioral.exploration-source-disposition", "definition": "Valid settled proof allows a candidate; invalid proof emits BEHAVIORAL_SOURCE_AUTHORITY_INVALID, prevents new publication and downgrades a prior confirmed source through existing append-only dispositions.", "consumers": ["behavioral_findings.jsonl", "Stage 9/final/live/GitHub readers"] }
+        ],
+        "identity": "Read committed policy and pointer FILE existence for the same run/auxId/generation as the frozen manifest and terminal result. Change readExplorationCommitRecord so existing JSON null, empty or malformed pointer bytes return present:true with pointer:null; only ENOENT means absent. A present pointer forces exactTerminalReceipt with String(result.generation); its exactExplorationCommitAuthority joins immutable digests and settled budget. Existing result/terminal canonical hash and run ID checks still apply. A new invalid source with no prior exact sourceKey is omitted after recording a failure even if another valid source has the same fingerprint/scope; a prior exact sourceKey is emitted invalid and downgraded. Never use a live lease as terminal proof or accept subtype rewrite to bypass a present pointer.",
+        "states": ["legacy_non_exploration", "exploration_admitted_settled", "exploration_missing_pointer", "exploration_invalid_authority", "prior_source_downgraded"],
+        "unknowns": "Missing/malformed/conflicting pointer, charter, policy, reservation, booked dispatch, attempt, result or terminal receipt is attributable invalid authority, not a global Stage 8 failure. New unadmitted candidates are omitted; a prior source becomes inconclusive.",
+        "compatibility": "Non-exploration auxiliaries without a pointer retain current Stage 1 terminal/run-ID validation. Exploration outcomes require settled proof; no planned coverage credit or C3 filing behavior changes."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/behavioralExplorationAdmission.test.mjs skills/qa-browser-test/scripts/test/exploration/admissionControlAuthority.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriageAuthorityReview.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration skills/qa-browser-test/scripts/test/defect-detection skills/qa-browser-test/scripts/test/execution-control skills/qa-browser-test/scripts/test/run-reporting",
+          "npm run ratchet:qbt", "git diff --check"
+        ],
+        "expectedTests": ["rejects unadmitted exploration behavioral source before publication", "rejects pointer-present rewritten subtype", "omits new unadmitted source despite valid same-fingerprint scope", "retains genuine settled exploration candidate", "keeps no-pointer legacy auxiliary candidate"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-stage8/pl-r5a-red-green.md", "status": "proposed" }]
+      },
+      "rollback": "Drain new exploration behavioral publication, preserve pointer/charter/receipt and append-only typed history, keep fail-closed source inspection for existing runs, and repair source authority before re-triage. Do not erase prior findings or label an invalid source confirmed.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "PL-R5B",
+      "stage": "Stage 2 ship-review Stage 8 source repair",
+      "requirementIds": ["R3", "R4", "R5"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/unit-commit/plannedActiveReceipt.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/budgetSource.mjs", "status": "existing" }
+        ],
+        "functions": ["inspectScenario", "runBehavioralTriage", "readVerifiedPlannedReceipt", "readOrRepairPlannedReceipt", "generations"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          "observation": "runBehavioralTriage calls inspectScenario once per scenario directory; inspectScenario reads only mutable scenarios/<id>/result.json and current meta.attempt, so a first Stage 8 scan after a later no-candidate attempt omits an earlier exact committed candidate.",
+          "provenance": "2026-09-28 public runCandidateTriage reproduction in primary output/.../ship-review-final-report/final-prelanding-review.md: gen-1 committed candidate then gen-2 pass yielded finding_count 0 and no failure; behavioralTriage.mjs lines 113-124 and 162-169."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/unit-commit/plannedActiveReceipt.mjs", "status": "existing" },
+          "observation": "Each new committed scenario attempt freezes attempts/<g>/committed_result.json and writes an immutable planned_active_receipt.json after the exact digest-bearing terminal event; readVerifiedPlannedReceipt checks result bytes, one terminal event and receipt digest. budgetSource already enumerates positive attempt dirs plus terminal-event generations.",
+          "provenance": "2026-09-28 source trace plannedActiveReceipt.mjs lines 13-15, 34-42, 45-129 and budgetSource.mjs lines 98-126; frozen source is generation-specific."
+        }
+      ],
+      "expectedBehavior": "Stage 8 enumerates every positive committed scenario generation, scans each exact immutable result, and publishes a behavioral candidate from an earlier valid generation even when the current canonical result has no candidate. It uses a verified or provably repaired planned-active receipt, one unique exact execution-stage terminal event, and generation-specific policy/dispatch scope. The current canonical-only legacy generation remains readable only when neither new immutable proof marker (committed_result.json or planned_active_receipt.json) exists; older attempts/<g>/result.json or scratch files do not disable compatibility. Mutable current bytes never prove an earlier generation. Missing/conflicting historical proof is an attributable failure and downgrades only the matching prior confirmed execution identity, not another generation sharing a canonical path.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralCommittedAttempts.test.mjs", "status": "proposed" },
+        "name": "finds earlier committed behavioral attempt after later pass",
+        "input": "Create a v1/v2/v3 compatible frozen scenario with generation 1 immutable committed_result.json containing a sourced behavioral candidate, exact planned-active receipt, terminal event and generation-1 dispatch; then commit generation 2 with no behavioral candidates, exact receipt/event/dispatch and current meta.attempt=2. First run Stage 8 after generation 2. Separately delete/corrupt gen-1 frozen bytes after confirmation while a gen-2 stored source shares the old canonical result path; exercise canonical-only current-generation legacy input with older attempts/<g>/result.json and scratch but no new immutable proof markers, and a duplicate/wrong-stage terminal event.",
+        "assertion": "Stage 8 publishes one candidate whose source execution generation is 1 and result_path names attempts/1/committed_result.json even though current result/meta are generation 2. Missing/corrupt prior frozen bytes, including a missing prior stored path, produce an attributable source failure and an append-only inconclusive downgrade only for gen 1; gen 2 is unaffected despite a shared historical canonical path. Canonical-only current-generation legacy result with old managed attempt output/scratch and exact unique execution-stage terminal/dispatch proof remains readable; duplicate or wrong-stage terminal rejects.",
+        "expected": "Current code only scans current result.json/meta.attempt=2 and writes no behavioral finding for generation 1.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/behavioralCommittedAttempts.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs skills/qa-browser-test/scripts/test/unit-commit/plannedActiveReceipt.test.mjs",
+        "greenExpected": "Earlier committed candidate, exact receipt/frozen proof, missing-source downgrade and canonical-only legacy controls all pass with nonzero discovered tests."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralTriage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/lib/exploration/behavioralScenarioSources.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/behavioralCommittedAttempts.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/exploration/fixtures/behavioralTriageReviewFixtures.mjs", "status": "existing" }
+        ],
+        "functions": ["inspectScenarioAttempts", "runBehavioralTriage", "readOrRepairPlannedReceipt"],
+        "callers": ["Stage 8 runBehavioralTriage scenario directory scan", "runCandidateTriage"],
+        "consumers": ["behavioral_findings.jsonl generation-specific source records", "Stage 9/final/live/GitHub report-only readers", "behavioral source downgrade reconciliation"]
+      },
+      "contract": {
+        "schema": "qbt-stage8-scenario-attempt-source/v1",
+        "fields": [
+          { "name": "generation", "semanticIdentity": "qbt.behavioral.committed-scenario-generation", "definition": "Positive attempt number from sorted union of immutable attempt directories, exact scenario_end terminal events, and current meta attempt; each generation is inspected independently.", "consumers": ["scenario attempt inspector", "behavioral source execution identity"] },
+          { "name": "frozen_result_path", "semanticIdentity": "qbt.behavioral.generation-result-path", "definition": "Stable attempts/<generation>/committed_result.json for new committed attempts; mutable canonical result.json is fallback only for current-generation canonical-only legacy input.", "consumers": ["typed finding source result_path", "missing-source reconciliation"] },
+          { "name": "receipt_proof", "semanticIdentity": "qbt.behavioral.planned-attempt-proof", "definition": "Verified or provably repaired planned-active receipt binds frozen result bytes to one exact digest-bearing execution-stage terminal event and generation-specific dispatch authority.", "consumers": ["scenario attempt inspector", "Stage 8 source failure reason"] },
+          { "name": "source_disposition", "semanticIdentity": "qbt.behavioral.scenario-source-disposition", "definition": "Valid generation can publish; missing/malformed/conflicting historical proof rejects attributable source and downgrades any prior confirmed finding instead of disappearing silently.", "consumers": ["behavioral_findings.jsonl", "Stage 9/final/live/GitHub readers"] }
+        ],
+        "identity": "Enumerate positive generations deterministically. If a frozen result exists, verify or repair its planned-active receipt through readOrRepairPlannedReceipt, then re-read and hash immutable bytes against the receipt to close read-time swaps; separately require exactly one scenario_end event with stage execution and canonical result digest plus scenarioAuthority at that generation. If no frozen result exists, do not call the receipt repair helper: only current meta.attempt with no new immutable proof markers (committed_result.json or planned_active_receipt.json) may use canonical-only legacy fallback, requiring exactly one stage-execution terminal event with exact digest and generation-specific dispatch/policy scope; old attempts/<g>/result.json or scratch files are allowed. A past generation without frozen bytes fails closed. Persist generation-specific result_path in typed sources. Return failedScenarioGenerations as (unitId,generation) identities; filter prior finding sources and missing stored scenario paths to each matching execution identity before passing their exact recorded paths to invalidStoredSources. Do not add a shared old canonical path to a global failure set merely because one generation failed.",
+        "states": ["frozen_committed", "legacy_current_canonical", "source_missing", "source_conflict", "prior_source_downgraded"],
+        "unknowns": "A historical generation with terminal evidence but missing frozen bytes is attributable source failure, not global triage failure. A malformed receipt, duplicate or wrong-stage terminal, or conflicting digest also fails that generation only. Do not reconstruct historical generation from current canonical bytes or retain an old confirmed finding without exact source proof.",
+        "compatibility": "Current canonical-only legacy runs without the new immutable result/receipt markers retain exact unique execution-stage terminal/dispatch validation even when older managed attempt output/scratch exists. If both new proof markers are deleted, old legacy and damaged new current runs are observationally identical; this compatibility limit is explicit, not a tamper-resistance claim. New frozen/receipt runs use immutable per-generation paths. Previously stored canonical result_path for the same generation is replaced by stable frozen path on exact re-triage, with append-only history retained. No C3/planned verdict authority changes."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration/behavioralCommittedAttempts.test.mjs skills/qa-browser-test/scripts/test/exploration/behavioralTriagePersistenceReview.test.mjs skills/qa-browser-test/scripts/test/unit-commit/plannedActiveReceipt.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/exploration skills/qa-browser-test/scripts/test/defect-detection skills/qa-browser-test/scripts/test/execution-control skills/qa-browser-test/scripts/test/run-reporting",
+          "npm run ratchet:qbt", "git diff --check", "npm test"
+        ],
+        "expectedTests": ["finds earlier committed behavioral attempt after later pass", "downgrades only matching generation when prior frozen result is lost", "preserves canonical-only managed current-generation legacy candidate", "rejects duplicate or wrong-stage scenario terminal"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-stage8/pl-r5b-red-green.md", "status": "proposed" }]
+      },
+      "rollback": "Drain new Stage 8 production, retain immutable attempt results/receipts and append-only behavioral history, keep generation-specific proof and fail-closed readers, and retry triage only after missing source evidence is repaired. Do not reconstruct from mutable current result or erase prior findings.",
+      "dependencies": [{ "type": "work-item", "itemId": "PL-R5A" }],
+      "openDecisions": []
+    }
+  ]
+}

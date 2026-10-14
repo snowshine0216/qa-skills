@@ -1020,7 +1020,7 @@ describe('commitUnit — fenced promote (C1)', () => {
     expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
   })
 
-  it('allows same-generation recovery after that generation terminally completed', async () => {
+  it('rejects same-generation recovery from a digestless terminal event', async () => {
     const id = 'scenario-same-generation-recovery'
     seedScenarioAttempt(runDir, id, 2, 'pass')
     const outputPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
@@ -1031,9 +1031,11 @@ describe('commitUnit — fenced promote (C1)', () => {
 
     await expect(commitUnit({
       runDir, kind: 'scenario', unitId: id, attempt: 2, generation: 2, outputPath,
-    })).resolves.toBeDefined()
+    })).rejects.toMatchObject({ code: 'PLANNED_TERMINAL_EVENT_INVALID' })
 
-    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(true)
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'scenarios', id, 'attempts', '2',
+      'planned_active_receipt.json'))).toBe(false)
     expect((await readEvents(runDir)).filter((event) => (
       event.kind === 'scenario_end' && event.id === id && event.attempt === 2
     ))).toHaveLength(1)

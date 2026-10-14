@@ -28,7 +28,7 @@ import { resolveV2PrerequisiteUnits } from '../execution-control/prerequisites.m
 import { advanceExecutionControl } from '../dispatch-control/executionControlAdvance.mjs'
 import { spawnSignal } from './spawnSignal.mjs'
 import { generateCoverageExecutionManifest } from '../coverage-contract/manifestGeneration.mjs'
-
+import { loadInvariantsDoc } from '../scenario-execution/executionDispatchManifest.mjs'
 /**
  * I/O: detect a frozen coverage-contract v3 manifest.
  *
@@ -53,7 +53,6 @@ async function readFrozenV3Manifest(runDir) {
   const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
   return manifest?.coverage_contract_version === 3 ? manifest : null
 }
-
 /**
  * I/O: should an already-completed execution stage reopen?
  *
@@ -69,7 +68,6 @@ async function shouldReopenCompletedExecution({ task, runDir }) {
   if (task.stages.execution.status !== 'completed') return true
   return await hasReopenableBlockedUnit({ task, runDir })
 }
-
 async function beginScopedLegacyExecution({ consumedTask, run, runDir, opts, scenarios, coverageManifest }) {
   const expression = resolveFrozenScenarioExpression(
     consumedTask.flags?.scenario_filter, opts.scenarioFilter,
@@ -134,8 +132,15 @@ async function prepareExecutionControl(task, opts) {
   return control
 }
 
+async function runFrozenV3Execution(state, opts, run, lifecycle, manifest) {
+  const invariantsDoc = await loadInvariantsDoc(opts.runDir)
+  assertV3RolloutMode()
+  return runV3Execution({ ...state, run }, {
+    ...opts, aggregateDispatchOutcome: lifecycle, invariantsDoc,
+  }, manifest)
+}
 async function runExecutionClaimed(state, opts) {
-  const { task, run } = state
+  const { task } = state
   const { runDir } = opts
   if (!(await shouldReopenCompletedExecution({ task, runDir }))) return state
   const lifecycle = opts.aggregateDispatchOutcome
@@ -143,8 +148,10 @@ async function runExecutionClaimed(state, opts) {
   if (await haltIfTerminationRequired(runDir, lifecycle, opts.now)) return state
   const frozenV3Manifest = await readFrozenV3Manifest(runDir)
   if (frozenV3Manifest) {
-    assertV3RolloutMode()
-    return runV3Execution(state, { ...opts, aggregateDispatchOutcome: lifecycle }, frozenV3Manifest)
+    // Classic dispatch performs its single validated read inside dispatchSelectedBatch;
+    // v3 branches before that boundary, so it must capture the same source type here.
+    const run = await ensureRunCapture({ runPath: state.runPath, run: state.run })
+    return runFrozenV3Execution(state, opts, run, lifecycle, frozenV3Manifest)
   }
   const prepared = await prepareExecutionState({ task, runDir })
   const { scenarios, coverageManifest, hasStructuredScenarios, envInfo } = prepared
@@ -156,11 +163,10 @@ async function runExecutionClaimed(state, opts) {
   })
 
   await appendExecutionResumeEvent({ runDir, task: consumedTask })
-  await maybeSpawnFindingsPrompt({ runDir, state, task: consumedTask, run, env: process.env })
+  await maybeSpawnFindingsPrompt({ runDir, state, task: consumedTask, run: state.run, env: process.env })
   const { scope, scopedTask, task: stagedTask, run: stagedRun } = await beginScopedLegacyExecution({
-    consumedTask, run, runDir, opts, scenarios, coverageManifest,
+    consumedTask, run: state.run, runDir, opts, scenarios, coverageManifest,
   })
-
   const capturedRun = await ensureRunCapture({ runPath: state.runPath, run: stagedRun })
 
   // ---- Stage 6 scenario selection: serial single OR parallel lane batch (default 5) ----

@@ -76,6 +76,11 @@ const VALUE_FLAGS = {
   '--aux-id': { key: 'auxId', coerce: raw },
   '--result-file': { key: 'resultFile', coerce: raw },
   '--blocker-id': { key: 'blockerId', coerce: raw },
+  '--state': { key: 'admissionState', coerce: raw },
+  '--action-argv-file': { key: 'actionArgvFile', coerce: raw },
+  '--browser-cli-path': { key: 'browserCliPath', coerce: raw },
+  '--lease-file': { key: 'leaseFile', coerce: raw },
+  '--exploration-decision-file': { key: 'explorationDecisionFile', coerce: raw },
 }
 
 // The one flag that takes no value. It must not consume the following token, or

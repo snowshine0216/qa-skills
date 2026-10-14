@@ -81,9 +81,8 @@ function bindingsForUnits(committed, unitIds) {
 }
 async function dispatchKindAuthority(runDir, committed, unitIds, kind) {
   if (kind === 'auxiliary') {
-    try { await Promise.all(unitIds.map((unitId) => assertKnownAuxiliary(runDir, unitId))) }
+    try { return await Promise.all(unitIds.map((unitId) => assertKnownAuxiliary(runDir, unitId))) }
     catch { throw kindMismatch(kind, unitIds[0]) }
-    return null
   }
   if (kind === 'object') {
     const reserved = unitIds.find(auxiliaryId)
@@ -125,6 +124,13 @@ export async function assertUnitsAdmission(runDir, unitIds, kind = 'planned') {
       { code: 'CONTROLLED_POLICY_DISABLED' })
   }
   const byId = await dispatchKindAuthority(runDir, committed, unitIds, kind)
+  if (kind === 'auxiliary') {
+    const exploration = byId.filter((manifest) => manifest.subtype === 'exploration')
+    for (const manifest of exploration) {
+      await assertUnitsAdmission(runDir, manifest.parent_planned_ids, 'planned')
+    }
+    return
+  }
   if (!committed || kind === 'auxiliary' || kind === 'object'
       || committed.policy.mode !== 'enforce') return
   const decision = evaluateScopedAdmission({

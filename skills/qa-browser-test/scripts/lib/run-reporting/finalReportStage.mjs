@@ -11,6 +11,7 @@
 // left implicit in the layout of a 154-line function.
 
 import { existsSync } from 'node:fs'
+import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { stageAttemptFor } from '../run-context/continuationState.mjs'
@@ -28,9 +29,11 @@ import { buildFinalReportPromptInput } from './finalReportPromptInput.mjs'
 import { countFinalReportSpawns, assertSpawnBudgetAvailable, dispatchFinalReportSpawn } from './finalReportDispatch.mjs'
 import { recordObservedOutputs } from '../trace/observedIo.mjs'
 import { runCandidateTriage } from '../defect-detection/candidateTriageRun.mjs'
+import { BEHAVIORAL_FINDINGS_FILENAME } from '../exploration/behavioralTriage.mjs'
 import { C3_LIFETIME_ALLOWLIST } from '../defect-detection/lifetimeAllowlist.mjs'
 import { resolveStageAttempt } from '../trace/stageAttempt.mjs'
 import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegrity.mjs'
+import { persistLiveProgress } from '../execution-control/liveProgressRepository.mjs'
 
 // THE C3 DETECTION CHAIN'S ONE PRODUCTION CALL SITE.
 //
@@ -51,10 +54,12 @@ import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegr
 // visible. The defect store is observed only when it exists.
 async function triageC3Candidates(runDir) {
   const summary = await runCandidateTriage({ runDir, allowlist: C3_LIFETIME_ALLOWLIST })
+  const behavioralPath = join(runDir, BEHAVIORAL_FINDINGS_FILENAME)
   await recordObservedOutputs(runDir, {
     stage: 'final_report',
     attempt: await resolveStageAttempt(runDir, 'final_report'),
-    paths: [summary.reportPath, ...(summary.written ? [summary.path] : [])],
+    paths: [summary.reportPath, ...(summary.written ? [summary.path] : []),
+      ...(existsSync(behavioralPath) ? [behavioralPath] : [])],
   })
 }
 
@@ -71,15 +76,27 @@ async function recordReportArtifacts(runDir) {
       join(runDir, 'cost_report.md'),
       join(runDir, 'run_usage.json'),
       join(runDir, 'findings_summary.json'),
+      join(runDir, 'reports', 'live_progress.json'),
     ],
   })
 }
 
-async function writeReconciledFindingsSummary(runDir) {
+async function writeReconciledFindingsSummary(runDir, { reportPath } = {}) {
+  const prior = reportPath ? await readFile(join(runDir, 'findings_summary.json'), 'utf8')
+    .catch((error) => error.code === 'ENOENT' ? null : Promise.reject(error)) : null
+  await persistLiveProgress(runDir)
   const summary = await writeFindingsSummaryArtifact(runDir)
+  const current = `${JSON.stringify(summary, null, 2)}\n`
   if (summary?.reconciliation_status !== 'reconciled') {
+    if (reportPath) await rm(reportPath, { force: true })
     const error = new Error(`final_report findings reconciliation failed: ${summary?.reconciliation_status ?? 'missing'}`)
     error.code = 'FINDINGS_RECONCILIATION_FAILED'
+    throw error
+  }
+  if (reportPath && prior !== current) {
+    await rm(reportPath, { force: true })
+    const error = new Error('final_report inputs changed after the report was generated')
+    error.code = 'FINAL_REPORT_INPUT_STALE'
     throw error
   }
   return summary
@@ -113,7 +130,7 @@ export async function runFinalReport(state, opts) {
 
   // Resume: subagent already wrote final_report.md
   if (stage?.status === 'in_progress' && existsSync(reportPath)) {
-    await writeReconciledFindingsSummary(opts.runDir)
+    await writeReconciledFindingsSummary(opts.runDir, { reportPath })
     await recordReportArtifacts(opts.runDir)
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', {
       runDir: opts.runDir, attempt: stageAttemptFor(task, 'final_report'),

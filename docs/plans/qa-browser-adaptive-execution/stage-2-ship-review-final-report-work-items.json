@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportResumeAuthority.test.mjs", "status": "proposed" },
+    { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportStageOrdering.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportObservedIo.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCostRewrite.test.mjs", "status": "existing" },
+    { "path": "skills/qa-browser-test/scripts/test/exploration/charterRiskReport.test.mjs", "status": "existing" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-final-report/pl-r4-red-green.md", "status": "proposed" },
+    { "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-final-report/evidence-packet.md", "status": "proposed" }
+  ],
+  "workItems": [
+    {
+      "id": "PL-R4",
+      "stage": "Stage 2 ship-review final-report repair",
+      "requirementIds": ["R3", "R4", "R5"],
+      "currentOwner": {
+        "paths": [{ "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs", "status": "existing" }],
+        "functions": ["runFinalReport", "writeReconciledFindingsSummary"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs", "status": "existing" },
+          "observation": "On in_progress resume with final_report.md present, writeReconciledFindingsSummary compares prior/current summary only when prior bytes exist; with prior summary absent, it rejects only when exploration_risk.availability is available. A current failed Stage 8 behavioral scan can be partial while exploration risk is unavailable, so the old Markdown is retained and the stage finishes.",
+          "provenance": "2026-09-28 read-only public runFinalReport reproduction in primary output/.../s2/ship-review-repair/ship-rerun-adversarial-review.md; exact staged patch SHA-256 6262c65a15a112453d9c792911d49f5c15de0a5498ab4df8b1ade8b61378c6f7; source lines 77-100 and 130-135."
+        },
+        {
+          "source": { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportStageOrdering.test.mjs", "status": "existing" },
+          "observation": "Existing fixture tests allow no-summary in_progress resume to complete and must be migrated to a byte-identical prior summary when testing successful resume ordering.",
+          "provenance": "2026-09-28 source inspection of finalReportStageOrdering.test.mjs resume tests and finalReportObservedIo/finalReportCostRewrite adjacent fixtures."
+        }
+      ],
+      "expectedBehavior": "If final_report.md exists while the prior findings_summary.json is absent, runFinalReport writes the current typed summary, removes the unproven Markdown, throws FINAL_REPORT_INPUT_STALE, and leaves final_report in_progress before recordReportArtifacts or finishStageWithEvent. After any malformed event journal is repaired, retry requests a fresh summarizer only when the existing spawn budget permits; an exhausted budget returns the existing terminal spawn-cap error with no supported automatic or continuation recovery in this amendment. An exact prior/current summary still permits successful resume. A failed Stage 8 scan remains partial and cannot leak old confirmed prose.",
+      "redTest": {
+        "path": { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportResumeAuthority.test.mjs", "status": "proposed" },
+        "name": "rejects resumed confirmed prose when Stage 8 fails and prior summary is missing",
+        "input": "Build a real runFinalReport in_progress run with an existing final_report.md claiming a confirmed behavioral defect, no prior findings_summary.json, malformed terminal events.jsonl final line, no exploration risk journal, and an existing typed confirmed behavioral record. Call runFinalReport. Repair the malformed event-journal suffix before retrying with the stale Markdown absent and a remaining spawn allowance. Repeat with three prior final_report spawn events to test the cap. Also cover no-summary no-Stage-2-data and exact prior/current summary fixtures.",
+        "assertion": "The first call records behavioral triage failed and a partial typed summary, removes old Markdown, throws FINAL_REPORT_INPUT_STALE, and does not complete the task. After journal repair, an under-cap retry emits a fresh summarizer dispatch rather than reusing old prose; an at-cap retry emits no spawn and returns the existing terminal spawn-cap error. Exact matching prior summary still permits completion; missing prior summary always invalidates old Markdown even for a legacy no-data run.",
+        "expected": "Current code returns a completed task and leaves the old final_report.md unchanged because exploration risk is unavailable.",
+        "runnerCommand": "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/run-reporting/finalReportResumeAuthority.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportStageOrdering.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportObservedIo.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportCostRewrite.test.mjs skills/qa-browser-test/scripts/test/exploration/charterRiskReport.test.mjs",
+        "greenExpected": "All named public stale-report, exact-resume, under-cap retry, at-cap terminal error, ordering, observed-I/O, cost and charter-risk cases pass with no skipped tests."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportResumeAuthority.test.mjs", "status": "proposed" },
+          { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportStageOrdering.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportObservedIo.test.mjs", "status": "existing" },
+          { "path": "skills/qa-browser-test/scripts/test/run-reporting/finalReportCostRewrite.test.mjs", "status": "existing" }
+        ],
+        "functions": ["writeReconciledFindingsSummary", "runFinalReport"],
+        "callers": ["runFinalReport in_progress resume branch", "public final-report stage runner"],
+        "consumers": ["final_report.md", "findings_summary.json", "task.stages.final_report.status", "Stage 9/final report readers"]
+      },
+      "contract": {
+        "schema": "qbt-final-report-resume-authority/v1",
+        "fields": [
+          { "name": "prior_summary", "semanticIdentity": "qbt.final-report.prior-typed-summary-proof", "definition": "Exact bytes of findings_summary.json that existed before resumed Stage 8/summary recomputation; null means no prior proof for an existing final_report.md.", "consumers": ["writeReconciledFindingsSummary stale decision", "runFinalReport resume branch"] },
+          { "name": "current_summary", "semanticIdentity": "qbt.final-report.current-typed-summary", "definition": "Current reconciled findings_summary.json bytes after Stage 8 and live projection are persisted.", "consumers": ["writeReconciledFindingsSummary stale decision", "fresh summarizer prompt"] },
+          { "name": "final_report_state", "semanticIdentity": "qbt.final-report.markdown-resume-state", "definition": "Existing Markdown is accepted only with exact prior/current summary bytes; otherwise it is removed and the in-progress stage can regenerate only under the existing spawn cap.", "consumers": ["runFinalReport resume branch", "stage completion and retry"] }
+        ],
+        "identity": "For an existing final_report.md, compare prior and current summary bytes exactly. Missing prior bytes or any mismatch rejects before recordReportArtifacts and finishStageWithEvent. The existing final report is deleted only after the current typed summary has been written; the error code is FINAL_REPORT_INPUT_STALE. After journal repair when needed, a later retry has no report and takes the normal summarizer dispatch path only if countFinalReportSpawns is below MAX_SPAWN_ATTEMPTS; no budget override is added.",
+        "states": ["prior_match", "prior_missing", "prior_mismatch", "report_removed_for_retry", "spawn_budget_exhausted_terminal", "completed_after_match"],
+        "unknowns": "Missing prior summary, malformed current summary, partial Stage 8, missing source, or summary mismatch cannot authorize old Markdown; preserve current typed evidence and keep the task in_progress. A malformed event journal must be repaired before asserting healthy spawn-event persistence on retry; an exhausted spawn budget returns the existing terminal error without a supported recovery route in this amendment.",
+        "compatibility": "Historical no-summary resumes invalidate old Markdown and can regenerate only within existing spawn budget; exhausted runs remain unresolved and require a separate approved recovery design. Existing exact-match resumes and report-only partial typed summaries remain supported. No append-only finding or controller event history is erased."
+      },
+      "verification": {
+        "commands": [
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/run-reporting/finalReportResumeAuthority.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportStageOrdering.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportObservedIo.test.mjs skills/qa-browser-test/scripts/test/run-reporting/finalReportCostRewrite.test.mjs skills/qa-browser-test/scripts/test/exploration/charterRiskReport.test.mjs",
+          "node_modules/.bin/vitest run skills/qa-browser-test/scripts/test/run-reporting skills/qa-browser-test/scripts/test/exploration skills/qa-browser-test/scripts/test/defect-detection skills/qa-browser-test/scripts/test/execution-control",
+          "npm run ratchet:qbt",
+          "git diff --check",
+          "npm test"
+        ],
+        "expectedTests": ["rejects resumed confirmed prose when Stage 8 fails and prior summary is missing", "exact prior and current summary permits resumed completion", "missing prior summary invalidates legacy no-data report", "exhausted spawn budget returns terminal error after stale report invalidation"],
+        "evidence": [{ "path": "output/qa-browser-test-enhancement/BCIN-9446/runs/20260924-stage-2/reports/s2/ship-review-final-report/pl-r4-red-green.md", "status": "proposed" }]
+      },
+      "rollback": "Drain new final-report completions and retain the current typed summary and append-only Stage 8 evidence. Keep unproven Markdown removed; under-cap runs may retry after source repair, while at-cap runs remain terminally blocked until a separately approved recovery path exists. Never relabel partial findings as confirmed or change exploration risk availability.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

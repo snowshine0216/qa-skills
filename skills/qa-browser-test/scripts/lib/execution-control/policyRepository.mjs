@@ -9,8 +9,8 @@ import { underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLoc
 import { assessRawCapabilityAuthority, rawCapabilityAdmissionError } from './rawCapabilityAuthority.mjs'
 import { readRawCapabilitySource, validateRawPolicyAuthoritySync } from './rawCapabilitySource.mjs'
 import { generateCoverageExecutionManifest } from '../coverage-contract/manifestGeneration.mjs'
-const POLICY_SCHEMA = 'qbt-execution-policy/v1', BINDINGS_SCHEMA = 'qbt-prerequisite-bindings/v1'
-const MODES = new Set(['off', 'observe', 'enforce'])
+import { initializeCommittedExplorationAdmission } from '../exploration/admissionInitialization.mjs'
+const POLICY_SCHEMA = 'qbt-execution-policy/v1', BINDINGS_SCHEMA = 'qbt-prerequisite-bindings/v1', MODES = new Set(['off', 'observe', 'enforce'])
 const fail = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
 function assertJsonValue(value, label) {
   if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) {
@@ -24,12 +24,10 @@ function assertJsonValue(value, label) {
 export function validatePolicyCommitInputs(policy, bindings) {
   assertJsonValue(policy, 'policy')
   assertJsonValue(bindings, 'bindings')
-  if (policy?.schema_version !== POLICY_SCHEMA || !MODES.has(policy?.mode)) {
-    throw fail('POLICY_INPUT_INVALID', `expected ${POLICY_SCHEMA} with a supported mode`)
-  }
-  if (bindings?.schema_version !== BINDINGS_SCHEMA || !Array.isArray(bindings?.bindings)) {
-    throw fail('POLICY_INPUT_INVALID', `expected ${BINDINGS_SCHEMA} with bindings`)
-  }
+  if (![undefined, 0, 1].includes(policy?.budgets?.exploration))
+    throw fail('EXPLORATION_POLICY_INVALID', 'budgets.exploration must be 0, 1, or absent')
+  if (policy?.schema_version !== POLICY_SCHEMA || !MODES.has(policy?.mode)) throw fail('POLICY_INPUT_INVALID', `expected ${POLICY_SCHEMA} with a supported mode`)
+  if (bindings?.schema_version !== BINDINGS_SCHEMA || !Array.isArray(bindings?.bindings)) throw fail('POLICY_INPUT_INVALID', `expected ${BINDINGS_SCHEMA} with bindings`)
   if (!policy.plan_digest || policy.plan_digest !== bindings.plan_digest
       || !policy.manifest_digest || policy.manifest_digest !== bindings.manifest_digest) {
     throw fail('POLICY_DIGEST_MISMATCH', 'policy and prerequisite bindings name different authorities')
@@ -56,9 +54,8 @@ function unsettledRecords(records, events) {
 }
 async function assertQuiescent(runDir) {
   const busy = await quiescenceState(runDir)
-  if (busy.length) {
+  if (busy.length)
     throw fail('POLICY_ADOPTION_NOT_QUIESCENT', `active/booked actors: ${busy.join(', ')}`)
-  }
 }
 async function recordsBelow(root, basename) {
   const names = await readdir(root, { recursive: true }).catch((error) => (
@@ -67,7 +64,7 @@ async function recordsBelow(root, basename) {
   return Promise.all(names.filter((name) => name.endsWith(basename))
     .map((name) => readJson(join(root, name), null))).then((rows) => rows.filter(Boolean))
 }
-async function quiescenceState(runDir) {
+export async function quiescenceState(runDir) {
   const events = await readEvents(runDir)
   const active = activeActorIds(events)
   const stage = await readJson(join(runDir, 'dispatch', 'stage_pool_requests.json'), [])
@@ -151,7 +148,7 @@ export async function validatePolicyAuthority(runDir, valid, currentRunId, regen
   return { manifest, task, raw }
 }
 export async function commitExecutionPolicy({ runDir, policy, bindings, dispatchAdvanceClaim,
-  publicationSource = 'automatic' }) {
+  publicationSource = 'automatic', _afterPolicyPointer }) {
   const valid = validatePolicyCommitInputs(policy, bindings)
   const policyDigest = digestOf(valid.policy)
   const bindingsDigest = digestOf(valid.bindings)
@@ -173,6 +170,9 @@ export async function commitExecutionPolicy({ runDir, policy, bindings, dispatch
       policy_path: policyPath, bindings_path: bindingsPath,
     }
     await writeJsonAtomic(pointerPath(runDir), pointer)
+    await _afterPolicyPointer?.(pointer)
+    await initializeCommittedExplorationAdmission({ runDir, policy: valid.policy, policyDigest,
+      publicationSource })
     return { status: 'committed', ...pointer }
   }))
 }

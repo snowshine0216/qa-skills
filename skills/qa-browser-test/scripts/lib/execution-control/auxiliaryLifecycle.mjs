@@ -2,13 +2,16 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { readJson, writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { validateAuxiliaryWork, auxiliaryAttemptPath } from './auxiliaryWork.mjs'
+import { assertPublishedExplorationAuxiliary, validateAuxiliaryWork,
+  validateExplorationAuxiliaryWork, auxiliaryAttemptPath } from './auxiliaryWork.mjs'
 import { buildAuxiliaryPrompt } from './auxiliaryPrompt.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { stampDispatchAttempt } from '../dispatch-control/dispatchRequestIdentity.mjs'
 import { screenshotHopPaths } from '../unit-commit/screenshotHop.mjs'
 import { appendControllerEvent, readControllerEvents } from './controllerRepository.mjs'
 import { readCommittedExecutionPolicy } from './policyRepository.mjs'
+import { assertExplorationAdmission } from '../exploration/admissionControl.mjs'
+import { buildCharterPrompt } from '../exploration/charterPrompt.mjs'
 
 const manifestLog = (runDir) => join(runDir, 'control', 'auxiliary_manifest.jsonl')
 const frozenPath = (runDir, auxId) => join(runDir, 'auxiliary', auxId, 'manifest.json')
@@ -22,14 +25,15 @@ async function readManifestLog(runDir) {
   return raw.split('\n').filter(Boolean).map(JSON.parse)
 }
 
-function dispatchManifest(runDir, frozen, generation, sessionOwnerDir) {
+function dispatchManifest(runDir, frozen, generation, sessionOwnerDir, explorationPrompt = '') {
   const outputPath = auxiliaryAttemptPath(runDir, frozen.aux_id, generation)
   const screenshotDir = sessionOwnerDir
     ? screenshotHopPaths({ sessionOwnerDir, runDir, kind: 'auxiliary', unitId: frozen.aux_id }).writeDir
     : undefined
-  const request = { generation, dispatch: {
+  const request = { generation, ...structuredClone(frozen.lease_requirements ?? {}), dispatch: {
     agentName: 'qa-scenario-executor',
-    args: { task: buildAuxiliaryPrompt(frozen, { runDir, generation, outputPath }), output_file: outputPath },
+    args: { task: `${buildAuxiliaryPrompt(frozen, { runDir, generation, outputPath })}${explorationPrompt
+      ? `\n${explorationPrompt}` : ''}`, output_file: outputPath },
     env: { QA_BROWSER_UNIT_ID: frozen.aux_id, QA_BROWSER_WORK_KIND: 'auxiliary',
       ...(screenshotDir ? { QA_BROWSER_SCREENSHOT_DIR: screenshotDir } : {}) },
   } }
@@ -75,27 +79,40 @@ async function attemptBudget(runDir, maxActiveSeconds) {
 }
 
 export async function dispatchAuxiliaryWork(runDir, input, { sessionOwnerDir } = {}) {
-  const proposed = validateAuxiliaryWork(input)
+  const exploration = input?.subtype === 'exploration'
+  const proposed = exploration ? validateExplorationAuxiliaryWork(input) : validateAuxiliaryWork(input)
   const rows = await readManifestLog(runDir)
   const existing = rows.find((row) => row.aux_id === proposed.aux_id)
-  const frozen = existing
-    ? validateAuxiliaryWork(await readJson(frozenPath(runDir, proposed.aux_id), null))
-    : proposed
+  const frozen = existing ? (exploration ? validateExplorationAuxiliaryWork : validateAuxiliaryWork)(
+    await readJson(frozenPath(runDir, proposed.aux_id), null)) : proposed
   if (existing && canonicalLeanJson(frozen) !== canonicalLeanJson(proposed)) {
     throw fail('AUXILIARY_MANIFEST_CONFLICT', `frozen auxiliary ${proposed.aux_id} differs`)
   }
-  if (!existing) {
+  if (!existing && !exploration) {
     await mkdir(dirname(manifestLog(runDir)), { recursive: true })
     await writeJsonAtomic(frozenPath(runDir, frozen.aux_id), frozen)
     await appendFile(manifestLog(runDir), canonicalLeanJson(frozen), 'utf8')
   }
-  const generation = await nextGeneration(runDir, frozen, existing ? rows : [...rows, frozen])
-  const manifest = dispatchManifest(runDir, frozen, generation, sessionOwnerDir)
+  const explorationAuthority = exploration ? await assertPublishedExplorationAuxiliary(
+    runDir, frozen).catch(() => { throw fail('AUXILIARY_SUBTYPE_UNSUPPORTED',
+      'exploration lacks committed publication authority') }) : null
+  if (exploration) await assertExplorationAdmission(runDir, explorationAuthority.pointer.base_policy_digest)
+  const generation = explorationAuthority?.generation ?? await nextGeneration(runDir, frozen, existing ? rows : [...rows, frozen])
+  const charter = explorationAuthority?.charter
+  if (exploration && (charter?.charter_id !== frozen.aux_id || charter.generation !== generation
+      || charter.source_fingerprint !== frozen.source_fingerprint)) {
+    throw fail('EXPLORATION_CHARTER_AUTHORITY_INVALID', 'frozen charter identity differs')
+  }
+  const explorationPrompt = charter ? buildCharterPrompt(charter, { runDir, generation }) : ''
+  const manifest = dispatchManifest(runDir, frozen, generation, sessionOwnerDir, explorationPrompt)
   const manifestPath = join(runDir, 'dispatch', `auxiliary-${frozen.aux_id}.json`)
   await writeJsonAtomic(manifestPath, manifest)
   const attemptPath = join(runDir, 'auxiliary', frozen.aux_id, 'attempts', String(generation), 'attempt.json')
   if (!await readJson(attemptPath, null)) {
-    const budget = await attemptBudget(runDir, frozen.budgets.max_active_seconds)
+    const budget = explorationAuthority
+      ? { deadline: explorationAuthority.budget.deadline,
+        overall: { source: 'exploration/action-budgets', deadline: explorationAuthority.budget.deadline } }
+      : await attemptBudget(runDir, frozen.budgets.max_active_seconds)
     await writeJsonAtomic(attemptPath, { schema_version: 'qbt-auxiliary-attempt/v1',
       aux_id: frozen.aux_id, generation, status: 'reserved', lease_requirements: frozen.lease_requirements,
       deadline: budget.deadline,
@@ -105,7 +122,7 @@ export async function dispatchAuxiliaryWork(runDir, input, { sessionOwnerDir } =
       ...(sessionOwnerDir ? { session_owner_dir: sessionOwnerDir } : {}) })
   }
   return {
-    status: existing ? 'already_prepared' : 'prepared', aux_id: frozen.aux_id,
+    status: existing || exploration ? 'already_prepared' : 'prepared', aux_id: frozen.aux_id,
     scope: frozen.scope, proposal_digest: frozen.proposal_digest,
     source_fingerprint: frozen.source_fingerprint, generation, manifest_path: manifestPath,
     output_path: manifest.requests[0].dispatch.args.output_file,
@@ -114,10 +131,13 @@ export async function dispatchAuxiliaryWork(runDir, input, { sessionOwnerDir } =
 
 export async function assertKnownAuxiliary(runDir, auxId) {
   const manifest = await readJson(frozenPath(runDir, auxId), null)
-  if (!manifest || validateAuxiliaryWork(manifest).aux_id !== auxId) {
+  const known = manifest?.subtype === 'exploration'
+    ? await assertPublishedExplorationAuxiliary(runDir, manifest).catch(() => null)
+    : manifest ? { auxiliary: validateAuxiliaryWork(manifest) } : null
+  if (!known || known.auxiliary.aux_id !== auxId) {
     throw fail('AUXILIARY_IDENTITY_UNKNOWN', `unregistered auxiliary ${auxId}`)
   }
-  return manifest
+  return known.auxiliary
 }
 
 async function prerequisiteAuthority(runDir, manifest) {

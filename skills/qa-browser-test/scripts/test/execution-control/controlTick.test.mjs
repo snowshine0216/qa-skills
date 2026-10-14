@@ -126,6 +126,31 @@ describe('control tick', () => {
       .auxiliary_requests[0].request_id).toBe(first.auxiliary_requests[0].request_id)
   })
 
+  it.each(['missing', 'wrong-subtype'])(
+    'stops booked exploration when charter authority is %s', async (manifestState) => {
+      const runDir = await mkdtemp(join(tmpdir(), 'qbt-tick-exploration-authority-'))
+      const auxId = 'aux-booked'
+      await enablePolicy(runDir, 'A')
+      await writeFile(join(runDir, 'events.jsonl'), `${JSON.stringify({
+        kind: 'object_start', stage: 'execution', unit_kind: 'auxiliary',
+        object_name: auxId, attempt: 1,
+      })}\n`)
+      await mkdir(join(runDir, 'exploration', 'commits'), { recursive: true })
+      await writeFile(join(runDir, 'exploration', 'commits', `${auxId}.json`), '{}')
+      if (manifestState === 'wrong-subtype') {
+        await mkdir(join(runDir, 'auxiliary', auxId), { recursive: true })
+        await writeFile(join(runDir, 'auxiliary', auxId, 'manifest.json'),
+          JSON.stringify({ subtype: 'diagnosis' }))
+      }
+
+      const tick = await runControlTick({ runDir })
+
+      expect(tick.decisions).toContainEqual(expect.objectContaining({
+        unit_id: auxId, decision: 'stop_safe', reason: 'authority_invalid',
+      }))
+    },
+  )
+
   it('records controller journal cursor and durable rejection receipt per attempt sequence', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'qbt-controller-cursor-'))
     await writeFile(join(runDir, 'run.json'), JSON.stringify({ run_id: 'r' }))

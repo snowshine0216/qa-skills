@@ -1,23 +1,14 @@
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
+import { join } from 'node:path'
+import { readJson } from '../../../../../lib/json-io.mjs'
+import { readCommittedExecutionPolicy, validatePolicyAuthority } from './policyRepository.mjs'
+import { readActionBudget } from '../exploration/actionBudget.mjs'
+import { auxiliaryIdentity, auxiliaryProposalDigest,
+  auxiliaryProposalEnvelope } from './auxiliaryIdentity.mjs'
 
 const SUBTYPES = new Set(['readiness', 'diagnosis', 'reprobe'])
 const SHA = /^[a-f0-9]{64}$/
 const fail = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
-
-const ENVELOPE_KEYS = ['schema_version', 'run_id', 'subtype', 'scope', 'reset_epoch',
-  'parent_planned_ids', 'body', 'budgets', 'lease_requirements']
-const proposalEnvelope = (input) => Object.fromEntries(ENVELOPE_KEYS
-  .filter((key) => Object.hasOwn(input ?? {}, key)).map((key) => [key, input[key]]))
-
-export const auxiliaryProposalDigest = (input) => sha256Bytes(canonicalLeanJson(proposalEnvelope(input)))
-
-export function auxiliaryIdentity(input) {
-  const identity = {
-    run_id: input.run_id, subtype: input.subtype, scope: input.scope,
-    reset_epoch: input.reset_epoch, proposal_digest: input.proposal_digest,
-  }
-  return `aux-${sha256Bytes(canonicalLeanJson(identity))}`
-}
 
 function validReprobeBinding(body) {
   return typeof body?.blocker_id === 'string' && body.blocker_id.length > 0
@@ -68,11 +59,11 @@ export function reprobeRequestAuthority(manifest, events) {
   return { request, superseded: current.request?.request_id !== request.request_id }
 }
 
-export function validateAuxiliaryWork(input) {
+export function validateAuxiliaryWork(input, { allowExploration = false } = {}) {
   if (input?.schema_version !== 'qbt-auxiliary/v1') {
     throw fail('AUXILIARY_SCHEMA_INVALID', 'expected qbt-auxiliary/v1')
   }
-  if (!SUBTYPES.has(input.subtype)) {
+  if (!SUBTYPES.has(input.subtype) && !(allowExploration && input.subtype === 'exploration')) {
     throw fail('AUXILIARY_SUBTYPE_UNSUPPORTED', `unsupported subtype ${input.subtype}`)
   }
   if (!input.run_id || !input.scope || !input.reset_epoch || !SHA.test(input.proposal_digest ?? '')
@@ -92,13 +83,90 @@ export function validateAuxiliaryWork(input) {
     throw fail('AUXILIARY_IDENTITY_INVALID', 'provided aux_id does not match frozen identity')
   }
   const suppliedFingerprint = input.source_fingerprint
-  const frozen = { ...structuredClone(proposalEnvelope(input)),
+  const frozen = { ...structuredClone(auxiliaryProposalEnvelope(input)),
     proposal_digest: input.proposal_digest, aux_id: auxId }
   const sourceFingerprint = sha256Bytes(canonicalLeanJson(frozen))
   if (suppliedFingerprint !== undefined && suppliedFingerprint !== sourceFingerprint) {
     throw fail('AUXILIARY_SOURCE_FINGERPRINT_INVALID', 'source fingerprint differs from frozen authority')
   }
   return Object.freeze({ ...frozen, source_fingerprint: sourceFingerprint })
+}
+
+export const validateExplorationAuxiliaryWork = (input) => validateAuxiliaryWork(
+  input, { allowExploration: true },
+)
+
+export async function assertPublishedExplorationAuxiliary(runDir, input) {
+  const auxiliary = validateExplorationAuxiliaryWork(input)
+  const [committed, pointer, charter, budget] = await Promise.all([
+    readCommittedExecutionPolicy(runDir),
+    readJson(join(runDir, 'exploration', 'commits', `${auxiliary.aux_id}.json`), null),
+    readJson(join(runDir, 'exploration', 'charters', `${auxiliary.aux_id}.json`), null),
+    readActionBudget(runDir, auxiliary.aux_id, 1).catch(() => null),
+  ])
+  const policyDigest = committed?.pointer?.policy_digest
+  const body = auxiliary.body
+  const valid = committed?.pointer?.status === 'committed'
+    && committed.policy.mode === 'enforce' && committed.policy.budgets?.exploration === 1
+    && committed.policy.run_id === auxiliary.run_id
+    && committed.policy.plan_digest === body.base_plan_digest
+    && committed.policy.manifest_digest === body.base_manifest_digest
+    && pointer?.schema_version === 'qbt-exploration-commit/v1'
+    && pointer.aux_id === auxiliary.aux_id && pointer.proposal_digest === auxiliary.proposal_digest
+    && pointer.base_policy_digest === policyDigest
+    && pointer.charter_digest === sha256Bytes(canonicalLeanJson(charter))
+    && pointer.auxiliary_digest === sha256Bytes(canonicalLeanJson(auxiliary))
+    && pointer.reservation_identity?.aux_id === auxiliary.aux_id
+    && pointer.reservation_identity?.generation === 1
+    && pointer.reservation_identity?.reservation_digest === budget?.reservation_digest
+    && budget?.status === 'reserved' && ['unbound', 'bound'].includes(budget.browser_binding_state)
+    && (budget.browser_binding_state === 'bound' || budget.browser_authority === null)
+    && charter?.charter_id === auxiliary.aux_id
+    && charter.proposal_digest === auxiliary.proposal_digest
+  if (!valid) throw fail('EXPLORATION_PUBLICATION_AUTHORITY_INVALID', 'pointer or reservation differs')
+  await validatePolicyAuthority(runDir, committed, auxiliary.run_id, false)
+  return { auxiliary, charter, pointer, budget, generation: 1 }
+}
+
+export async function assertLifecycleExplorationAuxiliary(runDir, input, generation) {
+  try { return await assertPublishedExplorationAuxiliary(runDir, input) } catch { /* settled replay */ }
+  const auxiliary = validateExplorationAuxiliaryWork(input)
+  try {
+    const [committed, pointer, charter, budget, result, receipt, admission, terminal] = await Promise.all([
+      readCommittedExecutionPolicy(runDir),
+      readJson(join(runDir, 'exploration', 'commits', `${auxiliary.aux_id}.json`), null),
+      readJson(join(runDir, 'exploration', 'charters', `${auxiliary.aux_id}.json`), null),
+      readActionBudget(runDir, auxiliary.aux_id, generation),
+      readJson(join(runDir, 'auxiliary', auxiliary.aux_id, 'result.json'), null),
+      readJson(join(runDir, 'auxiliary', auxiliary.aux_id, 'attempts', String(generation),
+        'terminal_actor_receipt.json'), null),
+      import('../exploration/admissionAuthority.mjs'), import('./auxiliaryUsage.mjs'),
+    ])
+    const exactCommit = await admission.exactExplorationCommitAuthority({ runDir,
+      auxId: auxiliary.aux_id, generation: String(generation), manifest: auxiliary,
+      policyDigest: committed?.pointer?.policy_digest, policy: committed?.policy, receipt })
+    const cancellation = await terminal.readExplorationCancellationAuthority(runDir, result)
+    const terminalOutcome = ['passed', 'failed', 'blocked', 'inconclusive',
+      'budget_exhausted', 'cancelled'].includes(result?.outcome)
+    const resultExact = result?.schema_version === 'qbt-auxiliary-result/v1'
+      && result.run_id === auxiliary.run_id && result.aux_id === auxiliary.aux_id
+      && result.generation === generation && result.proposal_digest === auxiliary.proposal_digest
+      && result.source_fingerprint === auxiliary.source_fingerprint
+      && canonicalLeanJson(result.scope) === canonicalLeanJson(auxiliary.scope)
+      && result.reset_epoch === auxiliary.reset_epoch && terminalOutcome
+      && receipt?.schema_version === 'qbt-auxiliary-terminal-receipt/v1'
+      && receipt.aux_id === auxiliary.aux_id && receipt.generation === generation
+      && receipt.outcome === result.outcome && receipt.finished_at === result.finished_at
+      && receipt.canonical_result_sha256 === sha256Bytes(canonicalLeanJson(result))
+    if (!exactCommit || !resultExact || budget.status !== 'settled'
+        || (result.outcome === 'cancelled' && !cancellation)) throw new Error()
+    await terminal.validateExplorationTerminalResult(runDir, auxiliary, result)
+    await terminal.assertExistingTerminalPublications(runDir, result, receipt)
+    await validatePolicyAuthority(runDir, committed, auxiliary.run_id, false)
+    return { auxiliary, charter, pointer, budget, generation }
+  } catch {
+    throw fail('EXPLORATION_PUBLICATION_AUTHORITY_INVALID', 'settled terminal authority differs')
+  }
 }
 
 export const auxiliaryAttemptPath = (runDir, auxId, generation) => (

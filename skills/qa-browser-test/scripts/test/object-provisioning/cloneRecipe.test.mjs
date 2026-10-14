@@ -199,8 +199,10 @@ describe('cloneRecipe', () => {
   it('clone creator prompt renders the Clone of section and non-clone prompts are byte-identical', () => {
     expect(cloneSection(nonCloneObj)).toBe('')
     const nonClonePrompt = buildObjectCreatorPrompt(nonCloneObj, '/runs/R', { strategyTestRunDir: '/st' })
-    expect(nonClonePrompt).toBe(SNAPSHOT)
-    expect(createHash('sha256').update(nonClonePrompt).digest('hex'))
+    const recordedCheckout = SNAPSHOT.match(/cd -- '([^']+)'/)?.[1]
+    const stablePrompt = recordedCheckout ? nonClonePrompt.replaceAll(process.cwd(), recordedCheckout) : nonClonePrompt
+    expect(stablePrompt).toBe(SNAPSHOT)
+    expect(createHash('sha256').update(stablePrompt).digest('hex'))
       .toBe('ed46e0e9ddedc49ddbd8551b59634263486b681fa8d17902f769abe4793a9da0')
 
     const cloneEntry = cloneFor()

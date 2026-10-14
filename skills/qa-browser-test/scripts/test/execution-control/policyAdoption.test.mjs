@@ -11,12 +11,12 @@ import { generateCoverageExecutionManifest } from '../../lib/coverage-contract/m
 import { replaceObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
 import { buildClarificationClosure } from '../../../../qa-plan-orchestrator/scripts/lib/clarification/closure.mjs'
 import { commitExecutionPolicy, freezePrerequisitesBeforeExecution } from '../../lib/execution-control/policyRepository.mjs'
-import { readLiveProgress } from '../../lib/execution-control/liveProgressRepository.mjs'
+import { collectLiveProgressInputs, readLiveProgress } from '../../lib/execution-control/liveProgressRepository.mjs'
 import { readPolicyEvidenceDigest } from '../../lib/execution-control/rawCapabilitySource.mjs'
 import { appendControllerEvent } from '../../lib/execution-control/controllerRepository.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
 import { dispatchAuxiliaryWork } from '../../lib/execution-control/auxiliaryLifecycle.mjs'
-import { auxiliaryProposalDigest } from '../../lib/execution-control/auxiliaryWork.mjs'
+import { auxiliaryProposalDigest } from '../../lib/execution-control/auxiliaryIdentity.mjs'
 
 const ENTRY = join(process.cwd(), 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs')
 const FIVE_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 5 + 5000
@@ -372,6 +372,10 @@ describe('execution policy adoption', () => {
       const resumed = await freezePrerequisitesBeforeExecution({ runDir: files.runDir,
         runId: files.runId, units: files.manifest.execution_units, manifest: files.manifest })
       expect(resumed.pointer).toEqual(pointer)
+      const liveInputs = collectLiveProgressInputs(files.runDir)
+      expect(liveInputs.policyMode).toBe('enforce')
+      expect(liveInputs.inputErrors).not.toContainEqual(expect.objectContaining({
+        source: 'context/execution_policy_commit.json', kind: 'invalid_policy_commit' }))
       expect(readLiveProgress(files.runDir).policy_admission).toBeNull()
       await expect(assertUnitAdmission(files.runDir, files.affected[0].id))
         .rejects.toMatchObject({ code: 'PREREQUISITE_HELD' })

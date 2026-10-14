@@ -18,12 +18,14 @@ import { prepBatch } from '../../lib/batch/prepBatch.mjs'
 import { dispatchBatch } from '../../lib/batch/dispatchBatch.mjs'
 import { computeBatchHash } from '../../lib/batch/preparedBatch.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
+import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { laneSessionNames } from '../../lib/browser-session/sessionName.mjs'
 import { withDispatchAdvanceLock } from '../../lib/dispatch-control/dispatchAdvanceLock.mjs'
 import { commitExecutionPolicy } from '../../lib/execution-control/policyRepository.mjs'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { dispatchAuxiliaryWork } from '../../lib/execution-control/auxiliaryLifecycle.mjs'
-import { auxiliaryProposalDigest, validateAuxiliaryWork } from '../../lib/execution-control/auxiliaryWork.mjs'
+import { auxiliaryProposalDigest } from '../../lib/execution-control/auxiliaryIdentity.mjs'
+import { validateAuxiliaryWork } from '../../lib/execution-control/auxiliaryWork.mjs'
 
 // Every subprocess below goes through spawnResilient rather than raw spawnSync.
 //
@@ -644,6 +646,7 @@ describe('dispatchBatch — staleness: a request made ineligible after prep', ()
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
       JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1, generation: 1 })
 
     await expect(dispatchBatch({ runDir })).rejects.toMatchObject({ code: 'PREPARED_BATCH_STALE' })
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 0, spawns: 0 })
@@ -663,6 +666,7 @@ describe('dispatchBatch — staleness: a request made ineligible after prep', ()
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'),
       JSON.stringify({ scenario_id: 'scenario-01', status: 'pass', steps_total: 1, steps_pass: 1 }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', attempt: 1, generation: 1 })
 
     await expect(dispatchBatch({ runDir })).rejects.toMatchObject({ code: 'PREPARED_BATCH_STALE' })
     // scenario-02 — otherwise dispatch-ready — must NOT have been booked either.

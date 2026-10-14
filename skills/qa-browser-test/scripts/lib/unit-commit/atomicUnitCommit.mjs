@@ -29,20 +29,19 @@ import { commitUnitScreenshots } from './commitScreenshotPhase.mjs'
 import { recordKnownAbsence } from '../run-context/knownAbsenceStore.mjs'
 import { provenAbsenceProof } from '../scenario-execution/provenAbsence.mjs'
 import { readScenarioCommitDeclarations } from './scenarioCommitDeclarations.mjs'
-
+import { commitBehavioralEvidenceReceipt } from '../exploration/behavioralCandidateEvidence.mjs'
+import { commitPlannedActiveReceipt, freezePlannedResult,
+  readExactTerminalEvent } from './plannedActiveReceipt.mjs'
 const unitContainerDir = (runDir, kind, unitId) => kind === 'object'
   ? objectContainerDir(runDir, unitId)
   : scenarioContainerDir(runDir, unitId)
-
 export { resolveUnitDispatchStartedAt }
-
 /** Pure: executor completion wins when parseable; otherwise use the observed output instant. */
 export function resolveAuthoritativeCompletedAt(result, admittedCompletedAt) {
   return Number.isFinite(Date.parse(String(result?.completed_at ?? '')))
     ? result.completed_at
     : admittedCompletedAt
 }
-
 function resolveAtomicRetryIdentity(attempt, generation) {
   if (attempt !== undefined && generation !== undefined && attempt !== generation) {
     const error = new Error(`RETRY_IDENTITY_MISMATCH: attempt ${attempt} does not match generation ${generation}`)
@@ -51,7 +50,6 @@ function resolveAtomicRetryIdentity(attempt, generation) {
   }
   return attempt ?? generation ?? 1
 }
-
 export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt, generation, parallel = false, outputPath, sessionOwnerDir = SESSION_OWNER_DIR, _appendUnitEndEvent = appendUnitEndEvent, _recordKnownAbsence = recordKnownAbsence }) {
   const retry = resolveAtomicRetryIdentity(attempt, generation)
   if (kind === 'auxiliary') {
@@ -66,7 +64,6 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
     appendTerminalEvent: _appendUnitEndEvent, recordAbsence: _recordKnownAbsence, commitClaim,
   }))
 }
-
 // coverage-contract v2 (Task 6): the atomic MARK-CHECK commit boundary — reuses commitUnit's
 // lock-then-write pattern, scoped to a single check-state-transition event instead of a
 // whole unit. Called once per journaled check event during a unit's execution (many times
@@ -83,7 +80,6 @@ export async function commitCheck({ runDir, kind = 'scenario', unitId, checkId, 
     attempt: retry, generation: retry, evidence,
   }))
 }
-
 // The per-unit usage sidecar and the run-wide aggregate that follows it. Last writes of the
 // commit: both are derived from artifacts every earlier phase has already persisted.
 async function writeUsageSidecars({ runDir, kind, unitId, usagePath }) {
@@ -92,7 +88,6 @@ async function writeUsageSidecars({ runDir, kind, unitId, usagePath }) {
   const usage = await aggregateRunUsage({ runDir })
   await writeJsonAtomic(join(runDir, 'run_usage.json'), usage.canonical)
 }
-
 async function normalizeCommittedResult({ runDir, kind, result, containerDir, dispatchedScenario }) {
   const evidenceVerified = kind === 'scenario'
     && result?.subscription_navigation?.contract_version === SUBSCRIPTION_NAVIGATION_CONTRACT_VERSION
@@ -131,7 +126,6 @@ async function recordCommittedProvenAbsence({ runDir, containerDir, kind, unitId
   const proof = provenAbsenceProof(dispatchedScenario, result)
   if (proof) await recordAbsence(runDir, proof)
 }
-
 async function publishTerminalState({
   runDir, containerDir, kind, unitId, attempt, objectStatus, result,
   completedAt, canonicalResultSha256, dispatchedScenario, appendTerminalEvent, recordAbsence,
@@ -142,7 +136,6 @@ async function publishTerminalState({
   await appendTerminalEvent({
     runDir, kind, unitId, attempt, objectStatus, result, completedAt, canonicalResultSha256,
   })
-  await reconcileFromDisk(runDir, { locked: true })
 }
 
 // Fail closed on the run-scoped v2 manifest before any scenario or object write. The phases
@@ -154,47 +147,48 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   await assertAttemptOwnsLatestStart({ runDir, kind, unitId, attempt })
   const containerDir = unitContainerDir(runDir, kind, unitId)
   await mkdir(containerDir, { recursive: true })
-  const { result, hasComponents, objectStatus, admittedPath, admittedCompletedAt } = await resolveCanonicalResult({ runDir, kind, unitId, generation, containerDir, outputPath })
+  const admitted = await resolveCanonicalResult({ runDir, kind, unitId, generation, containerDir, outputPath, sessionOwnerDir })
+  const { result, hasComponents, objectStatus, admittedPath, admittedCompletedAt, behavioralAuthority,
+    behavioralEvidence } = admitted
   const declarations = await readScenarioCommitDeclarations({ runDir, kind, unitId, generation })
   const committedResult = await normalizeCommittedResult({ runDir, kind, result, containerDir, dispatchedScenario: declarations.normalization })
   const authoritativeCompletedAt = resolveAuthoritativeCompletedAt(committedResult, admittedCompletedAt)
   const canonicalErrors = canonicalizeUnitErrors(committedResult, unitId)
-  const projectedResult = await projectAndPersistResult({
-    runDir, containerDir, kind, unitId, generation, result: committedResult, canonicalErrors,
-  })
+  const projectedResult = await projectAndPersistResult({ runDir, containerDir, kind, unitId,
+    generation, result: committedResult, canonicalErrors, behavioralAuthority })
   if (kind === 'object') await mirrorObjectStatus({ runDir, unitId, result, objectStatus, canonicalErrors, attempt, hasComponents })
-
   const run = await readJson(join(runDir, 'run.json'), null)
-  const findings = await commitFindings({
-    containerDir, stRunDir: run?.strategy_test_run_dir, unitId, generation,
-    result: projectedResult, commitClaim,
-  })
+  const findings = await commitFindings({ containerDir, stRunDir: run?.strategy_test_run_dir,
+    unitId, generation, result: projectedResult, commitClaim })
   const finalResult = findings.result ?? projectedResult
-  if (kind === 'object' && findings.findingsSynced.length > 0) {
+  if (kind === 'object' && findings.findingsSynced.length > 0)
     await mirrorFindingsSyncedFiles({ runDir, unitId, findingsSynced: findings.findingsSynced })
-  }
-
-  const { screenshotsCount, canonicalResultDigest } = await commitUnitScreenshots({
+  const { screenshotsCount } = await commitUnitScreenshots({
     sessionOwnerDir, runDir, kind, unitId, generation, admittedPath, parallel, projectedResult: finalResult,
+    behavioralEvidence,
   })
-  await publishTerminalState({
-    runDir, containerDir, kind, unitId, attempt, objectStatus, result: finalResult,
-    completedAt: authoritativeCompletedAt, canonicalResultSha256: canonicalResultDigest,
-    dispatchedScenario: declarations.authoritative, appendTerminalEvent, recordAbsence,
+  const evidenceResult = await readJson(unitResultPath(containerDir), finalResult)
+  await commitBehavioralEvidenceReceipt({ runDir, kind, unitId, generation,
+    result: evidenceResult, behavioralAuthority, behavioralEvidence })
+  const frozen = await freezePlannedResult({
+    runDir, kind, unitId, generation, result: evidenceResult,
   })
-
-  const meta = await buildCommittedMeta({
-    runDir, containerDir, kind, unitId, attempt, agentName, agentRuntime, fallbackUsed,
+  await publishTerminalState({ runDir, containerDir, kind, unitId, attempt, objectStatus, result: finalResult,
+    completedAt: authoritativeCompletedAt,
+    canonicalResultSha256: frozen.resultDigest,
+    dispatchedScenario: declarations.authoritative, appendTerminalEvent, recordAbsence })
+  const terminalEvent = await readExactTerminalEvent({
+    runDir, kind, unitId, generation, resultDigest: frozen.resultDigest,
+  })
+  const meta = await buildCommittedMeta({ runDir, containerDir, kind, unitId, attempt,
+    agentName, agentRuntime, fallbackUsed,
     result: finalResult, findings, screenshotsCount, completedAt: authoritativeCompletedAt,
-    admittedCompletedAt,
-  })
+    admittedCompletedAt })
   await writeJsonAtomic(unitMetaPath(containerDir), meta)
+  await commitPlannedActiveReceipt({ runDir, kind, unitId, generation,
+    frozenResult: frozen.result, resultDigest: frozen.resultDigest, terminalEvent, meta })
+  await reconcileFromDisk(runDir, { commitClaim, activeUnit: { kind, unitId, generation } })
   await writeUsageSidecars({ runDir, kind, unitId, usagePath: meta.usage_path })
-
-  // B2's per-unit trace record, LAST — it derives every field from meta.json and
-  // the usage sidecar, both of which the two lines above have only just written.
-  // Anywhere earlier it would source nothing and record a container-shaped hole.
   await traceUnitCommit(runDir, { kind, unitId })
-
   return { meta, findingsSynced: findings.findingsSynced, admittedPath, admittedCompletedAt, authoritativeCompletedAt }
 }

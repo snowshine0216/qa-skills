@@ -128,7 +128,7 @@ async function resolveDispatchCorrelation(input) {
   }
 }
 
-async function assertMarkMayLaunch(input) {
+export async function assertMarkMayLaunch(input) {
   const aggregate = input.aggregateDispatchOutcome
   if ((aggregate.termination_required ?? []).length === 0) return
   const error = new Error('TERMINATION_REQUIRED: dispatch mark suppressed by global fence')
@@ -137,7 +137,7 @@ async function assertMarkMayLaunch(input) {
   throw error
 }
 
-async function markUnitDispatchedClaimed({
+export async function markUnitDispatchedClaimed({
   runDir, kind, unitId, subagent, manifestPath, attempt, session, outputPath,
   clearStagedScreenshots = defaultClearStagedScreenshots, commitClaim,
 } = {}) {

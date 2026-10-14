@@ -5,30 +5,13 @@ import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { withCommitLock } from '../unit-commit/commitLock.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { validateCheckpoint } from './checkpoints.mjs'
+import { readControllerJournal } from '../exploration/actionBudget.mjs'
 
 const journalPath = (runDir) => join(runDir, 'control', 'events.jsonl')
 const receiptPath = (runDir) => join(runDir, 'control', 'checkpoint_receipt.json')
 const unitOf = (event) => event.id ?? event.scenario_id ?? event.object_name
 
-function parseJournal(raw) {
-  if (!raw) return []
-  const lines = raw.split('\n')
-  return lines.flatMap((line, index) => {
-    if (!line) return []
-    try { return [JSON.parse(line)] } catch (error) {
-      if (index === lines.length - 1) return []
-      throw new Error(`CONTROLLER_JOURNAL_CORRUPT: line ${index + 1}`)
-    }
-  })
-}
-
-async function readJournal(runDir) {
-  return parseJournal(await readFile(journalPath(runDir), 'utf8').catch((error) => {
-    if (error.code === 'ENOENT') return ''
-    throw error
-  }))
-}
-
+const readJournal = readControllerJournal
 export const readControllerEvents = readJournal
 
 async function checkpointFiles(runDir) {

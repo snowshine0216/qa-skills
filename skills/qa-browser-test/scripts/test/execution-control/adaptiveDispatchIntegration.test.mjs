@@ -7,7 +7,7 @@ import { advanceDispatchPoolOnDisk } from '../../lib/dispatch-control/advanceDis
 import { recordStageDispatches } from '../../lib/dispatch-control/stageDispatchLedger.mjs'
 import { terminationRequestPath } from '../../lib/dispatch-control/runtimeTerminationContract.mjs'
 import { runExecution } from '../../lib/pipeline/executionStage.mjs'
-import { auxiliaryProposalDigest } from '../../lib/execution-control/auxiliaryWork.mjs'
+import { auxiliaryProposalDigest } from '../../lib/execution-control/auxiliaryIdentity.mjs'
 import { withDispatchAdvanceLock } from '../../lib/dispatch-control/dispatchAdvanceLock.mjs'
 import { installRuntimeBinding, withDispatchIdentity } from '../dispatch-control/terminationLifecycleFixtures.mjs'
 import { generateCoverageExecutionManifest } from '../../lib/coverage-contract/manifestGeneration.mjs'
