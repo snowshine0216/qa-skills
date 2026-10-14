@@ -7,6 +7,7 @@ import { expect, it } from 'vitest'
 import { refreshHour } from '../../../deploy/refresh-hour.mjs'
 import { readBiSnapshot } from '../../lib/biIntake/store.mjs'
 import { bundle, fields, harness } from './fixtures.mjs'
+import { BI_ISSUE_ALERT_AFTER_HOURS, BI_TRANSPORT_FAILURE_MAX_KEYS } from '../../lib/biIntake/issueFailures.mjs'
 
 const dropCustomers = (issue) => ({ ...issue, fields: Object.fromEntries(Object.entries(issue.fields)
   .filter(([name]) => name !== fields.affectedCustomers.fieldId)) })
@@ -50,4 +51,102 @@ it('degrades an all-bad hour with hour_refresh_incomplete naming every key', asy
   } finally {
     await rm(h.outputDir, { recursive: true, force: true })
   }
+})
+
+const hourAt = (n) => ({ runId: `run-2026-10-10T${String(3 + n).padStart(2, '0')}`, now: `2026-10-10T${String(3 + n).padStart(2, '0')}:00:00.000Z` })
+const keysOf = (n) => Array.from({ length: n }, (_, i) => `BI-${i + 1}`)
+const bundlesOf = (n) => keysOf(n).map((key) => bundle(key))
+const failWith = (reads, bad, makeError) => ({ ...reads, getIssue: async (config, key) => {
+  if (bad.includes(key)) throw makeError()
+  return reads.getIssue(config, key)
+} })
+const httpError = (status) => () => Object.assign(new Error(`fixture HTTP ${status}`), { status })
+const codeError = (code) => () => Object.assign(new Error(`fixture ${code}`), { code })
+const rowOf = (projection, key) => projection.rows.find((row) => (row.issueKey ?? row.key) === key)
+const alertPosts = (posted) => posted.filter((card) => JSON.stringify(card).includes('BI intake:'))
+const cleanup = (h) => rm(h.outputDir, { recursive: true, force: true })
+
+it('marks a kept record stale, retries it each hour, alerts after N hours, and clears it on success', async () => {
+  const h = await harness(bundlesOf(3))
+  try {
+    await refreshHour(h.options)
+    const bad = breakKeys(h.options.jiraReads, ['BI-3'])
+    let hour
+    for (let n = 1; n <= BI_ISSUE_ALERT_AFTER_HOURS; n += 1) {
+      const hydratedBefore = h.hydrated.length
+      hour = await refreshHour({ ...h.options, ...hourAt(n), jiraReads: bad })
+      expect(h.hydrated.slice(hydratedBefore)).toContain('BI-3') // retried every hour
+      expect(hour.result.status).toBe('partial')
+      expect(hour.projection.health).toMatchObject({ status: 'partial', reason: 'bi_issue_ingest_incomplete', issueKeys: ['BI-3'] })
+      expect(rowOf(hour.projection, 'BI-3')).toMatchObject({ stale: true, staleSince: hourAt(1).now })
+      expect(hour.failure.issues[0]).toMatchObject({ issueKey: 'BI-3', consecutiveHours: n, firstFailedAt: hourAt(1).now })
+      expect(alertPosts(h.posted)).toHaveLength(n === BI_ISSUE_ALERT_AFTER_HOURS ? 1 : 0)
+    }
+    expect(hour.notification.healthAlert).toMatchObject({ keys: ['BI-3'], sent: true })
+    const healed = await refreshHour({ ...h.options, ...hourAt(BI_ISSUE_ALERT_AFTER_HOURS + 1) })
+    expect(healed.result.status).toBe('complete')
+    expect(healed.failure).toBeUndefined()
+    expect(rowOf(healed.projection, 'BI-3').stale).toBeUndefined()
+    expect((await readBiSnapshot(join(h.outputDir, 'bi-intake'))).issueFailures).toBeUndefined()
+  } finally { await cleanup(h) }
+})
+
+it('keeps a new failed key (no previous record) in trackedKeys', async () => {
+  const h = await harness(bundlesOf(3))
+  try {
+    const result = await refreshHour({ ...h.options, jiraReads: breakKeys(h.options.jiraReads, ['BI-3']) })
+    expect(rowOf(result.projection, 'BI-3')).toBeUndefined()
+    expect((await readBiSnapshot(join(h.outputDir, 'bi-intake'))).trackedKeys).toContain('BI-3')
+  } finally { await cleanup(h) }
+})
+
+it('still fails the whole hour when one issue needs quarantine', async () => {
+  const h = await harness([bundle('BI-1'), bundle('BI-2', { project: { key: 'BI', name: 'password=fixture-secret' }, customfield_project: { value: 'EXTERNAL' } })])
+  try {
+    const result = await refreshHour(h.options)
+    expect(result.projection.health.status).toBe('degraded')
+    expect(result.failure.code).toBe('hour_refresh_incomplete')
+    expect(h.posted).toEqual([])
+  } finally { await cleanup(h) }
+})
+
+it.each([
+  ['401', httpError(401)], ['403', httpError(403)], ['429', httpError(429)],
+  ['connection refused', codeError('ECONNREFUSED')], ['DNS', codeError('ENOTFOUND')],
+  ['TLS', codeError('UNABLE_TO_VERIFY_LEAF_SIGNATURE')],
+])('fails the whole hour on a fatal transport error (%s) for one key', async (_label, makeError) => {
+  const h = await harness(bundlesOf(5))
+  try {
+    const result = await refreshHour({ ...h.options, jiraReads: failWith(h.options.jiraReads, ['BI-2'], makeError) })
+    expect(result.projection.health).toMatchObject({ status: 'degraded', reason: 'hour_refresh_incomplete' })
+    expect(result.failure.issueKeys).toEqual(['BI-2'])
+    expect(h.posted).toEqual([])
+  } finally { await cleanup(h) }
+})
+
+it.each([['503', httpError(503)], ['timeout', codeError('ETIMEDOUT')]])(
+  'isolates a %s on one key: the rest are notified, the key is reported, kept stale and tracked', async (_label, makeError) => {
+    const h = await harness(bundlesOf(5))
+    try {
+      await refreshHour(h.options)
+      const result = await refreshHour({ ...h.options, ...hourAt(1), jiraReads: failWith(h.options.jiraReads, ['BI-2'], makeError) })
+      expect(result.result.status).toBe('partial')
+      expect(result.failure).toMatchObject({ code: 'bi_issue_ingest_incomplete', issueKeys: ['BI-2'] })
+      expect(result.failure.issues[0].code).toBe('bi_issue_transport_failed')
+      expect(rowOf(result.projection, 'BI-2')).toMatchObject({ stale: true })
+      expect(rowOf(result.projection, 'BI-1')).toBeDefined()
+      expect((await readBiSnapshot(join(h.outputDir, 'bi-intake'))).trackedKeys).toContain('BI-2')
+    } finally { await cleanup(h) }
+  })
+
+it.each([
+  ['more than 20% of keys', 5, ['BI-1', 'BI-2']],
+  [`more than ${BI_TRANSPORT_FAILURE_MAX_KEYS} keys`, 20, ['BI-1', 'BI-2', 'BI-3', 'BI-4']],
+])('fails the whole hour when isolatable transport failures exceed the budget (%s)', async (_label, count, bad) => {
+  const h = await harness(bundlesOf(count))
+  try {
+    const result = await refreshHour({ ...h.options, jiraReads: failWith(h.options.jiraReads, bad, httpError(503)) })
+    expect(result.projection.health).toMatchObject({ status: 'degraded', reason: 'hour_refresh_incomplete' })
+    expect(result.failure.issueKeys).toEqual([...bad].sort())
+  } finally { await cleanup(h) }
 })

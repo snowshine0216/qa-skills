@@ -97,10 +97,34 @@ Tests inject only boundary reads/transport/clock and use actual temporary storag
 Rollback to the earlier driver leaves additive BI snapshots and historical
 contracts intact; it does not require deleting or amending evidence.
 
-One bad issue does not block the hour. A BI issue whose capture or record fails is
-reported by key (`failure.code: bi_issue_ingest_incomplete` on the hour result and
-`issueFailures` in the BI snapshot), keeps its previous record, and stays tracked so the
-next hour re-reads it; the other issues are ingested and notified as usual. Only when
-every candidate fails, or any source needs quarantine, does the hour degrade:
-`hour_refresh_incomplete` then lists the failing `issueKeys` (hydration failures name
-their key too).
+## Per-issue failures
+
+One bad BI issue does not block the hour (`scripts/lib/biIntake/issueFailures.mjs`).
+
+- `bi_issue_ingest_failed`: the issue was fetched but its capture or record failed
+  (for example a required field is missing).
+- `bi_issue_transport_failed`: fetching the issue failed with a 5xx or a timeout after
+  `withHydrateRetry` gave up.
+- `bi_issue_ingest_incomplete`: the hour published, but one or more issues failed. The
+  hour result has `result.status: partial` and `failure: { code, issueKeys, issues }`;
+  the projection has `health.status: partial`, `reason: bi_issue_ingest_incomplete` and
+  `issueKeys`. The BI snapshot stores the same `issueFailures`.
+
+A failed issue keeps its previous record, marked `stale: true` with `staleSince` (set
+on the first failed hour, kept while it keeps failing, gone after the next success);
+the row in the projection carries the same fields. The key stays in `trackedKeys`, even
+when it had no previous record, so every hour retries it. Each failure records
+`firstFailedAt` and `consecutiveHours`. When a key has failed
+`BI_ISSUE_ALERT_AFTER_HOURS` (3) hours in a row, and every 3 hours after, a health alert
+naming it is posted to the Teams webhook (`notification.healthAlert`); a failed alert
+post does not fail the hour.
+
+The whole hour still degrades (`hour_refresh_incomplete`, with `issueKeys` where known)
+when:
+- every candidate issue fails;
+- any issue needs quarantine (secrets in source metadata);
+- a fetch fails with 401, 403 or 429 (after retries), a connection, DNS or TLS error,
+  or any unclassified error;
+- isolatable transport failures exceed `BI_TRANSPORT_FAILURE_MAX_KEYS` (3) keys or
+  `BI_TRANSPORT_FAILURE_MAX_RATIO` (20%) of the hour's keys;
+- a failure has no issue key (it could not be tracked or retried).
