@@ -1275,8 +1275,12 @@ hide an open audit blocker.
 
 **Residual rule (ADR 0037, #961).** Phase 5b stops polishing wording that will
 not converge: when the SAME failing checkpoint set recurs in two consecutive
-rounds and none of it is blocking, 5b stops after the second review and the
-current draft is promoted (`review_transition.reasonCode: review_residual`,
+rounds, 5b stops after the second review with a **Stall** (`HALT_STALL`) whose
+question asks whether the set may be published as residuals. The audit did not
+pass, so nothing advances without operator acceptance: list exactly those
+checkpoints in `context/phase5b_residual_acceptance.json`
+(`{"accepted_checkpoints": [...]}`) and `--resume`; only then is the current
+draft promoted (`review_transition.reasonCode: review_residual`,
 `task.phase5b_residual_checkpoints`); Phase 7 lists those leftover checkpoints
 in the plan notice under Out of Scope / Assumptions. The blocking set is the
 checkpoints that guard coverage or layering (Checkpoint 16, Checkpoint 17,

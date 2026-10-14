@@ -12,7 +12,7 @@ export function stallQuestion({ featureId, phaseId, reasonCode }) {
     return 'The spine reviewer returned the same changes-required findings for the obligations listed above. For each, should it be represented, excluded with a reason, or asked as a clarification?'
   }
   if (reasonCode === 'PHASE5B_CHECKPOINTS_RECURRING') {
-    return 'The checkpoints listed above failed again in the same way. Which change should resolve them, or may they be published as residual findings?'
+    return 'The checkpoints listed above failed again in the same way. Which change should resolve them, or may they be published as residual findings? To accept, list them in context/phase5b_residual_acceptance.json as {"accepted_checkpoints": [...]} and --resume (Checkpoints 16/17 cannot be accepted).'
   }
   return `${phaseId} keeps failing with ${reasonCode}. Which input or decision should change before the next attempt?`
 }

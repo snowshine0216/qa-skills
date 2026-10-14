@@ -60,11 +60,16 @@ async function round(featureId, n, failing) {
 }
 
 describe('phase 5b residual rule', () => {
-  it('publishes a recurring non-blocking set as residuals after the second review', async () => {
+  it('halts a recurring non-blocking set until the operator accepts it, then publishes residuals', async () => {
     const featureId = 'TEST-5B-RESIDUAL'
     seed(featureId)
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     await expect(round(featureId, 1, [1, 2, 7, 10])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+    await expect(round(featureId, 2, [1, 2, 7, 10])).rejects.toThrow(/HALT_STALL[\s\S]*phase5b_residual_acceptance\.json/)
+    // A partial acceptance is not enough.
+    writeFileSync(join(runDir, 'context', 'phase5b_residual_acceptance.json'), JSON.stringify({ accepted_checkpoints: ['Checkpoint 1'] }))
+    await expect(round(featureId, 2, [1, 2, 7, 10])).rejects.toThrow(/HALT_STALL/)
+    writeFileSync(join(runDir, 'context', 'phase5b_residual_acceptance.json'), JSON.stringify({ accepted_checkpoints: ['Checkpoint 1', 'Checkpoint 2', 'Checkpoint 7', 'Checkpoint 10'] }))
     await expect(round(featureId, 2, [1, 2, 7, 10])).resolves.toBeUndefined()
     expect(log).toHaveBeenCalledWith('PHASE_5B_COMPLETE')
     const { task } = await loadState(featureId, runDir)
