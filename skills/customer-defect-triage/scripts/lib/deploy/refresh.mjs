@@ -15,12 +15,13 @@ import { buildProjection } from './buildHour.mjs'
 import { legacyHour } from './legacyHour.mjs'
 import { fallbackHour } from './fallbackHour.mjs'
 import { withHourPublication } from './publication.mjs'
+import { deliverIssueHealthAlert, partialFailure, partialHealth } from './issueHealth.mjs'
 import liveRosterDoc from '../../../config/live-eligible-roster.json' with { type: 'json' }
 import mentionDoc from '../../../config/teams-mention-directory.json' with { type: 'json' }
 
 async function joinedProjection({ legacy, bi, outputDir, runId, now }) {
   const projection = await buildProjection({ ...legacy, outputDir, runId, now })
-  return attachNoProgressEvidence({ ...projection,
+  return attachNoProgressEvidence({ ...projection, health: partialHealth(projection.health, bi?.issueFailures),
     sourceProjects: [...LIVE_SOURCE_PROJECTS, 'BI'],
     biSnapshot: { schemaVersion: bi.schemaVersion, runId: bi.runId, cursor: bi.cursor },
     rows: [...projection.rows, ...bi.records.map((record) => record.row)],
@@ -60,11 +61,12 @@ async function finishHour(options, prepared) {
       join(outputDir, 'runtime/approvals/teams-mention-directory.json')),
   })
   const scopeNotification = await deliverScopeHour({ ...options, prepared: scope })
-  return { result: legacy.result, state: legacy.state, projection: resolved.projection, projectionPath,
+  const healthAlert = await deliverIssueHealthAlert({ issueFailures: bi?.issueFailures, clients: options.clients, env: options.env })
+  const result = bi?.issueFailures?.length ? { ...legacy.result, status: 'partial' } : legacy.result
+  return { result, state: legacy.state, projection: resolved.projection, projectionPath,
     notification: { ...notification, receipts: [...notification.receipts, ...scopeNotification.receipts],
-      scope: scopeNotification }, bi, reused: resolved.reused,
-    ...(bi?.issueFailures?.length ? { failure: { code: 'bi_issue_ingest_incomplete',
-      issueKeys: bi.issueFailures.map((f) => f.issueKey), issues: bi.issueFailures } } : {}) }
+      scope: scopeNotification, healthAlert }, bi, reused: resolved.reused,
+    ...partialFailure(bi?.issueFailures) }
 }
 
 export { resolveJiraAccountZone }

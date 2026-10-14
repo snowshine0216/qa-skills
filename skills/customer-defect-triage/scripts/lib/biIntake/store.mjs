@@ -34,7 +34,7 @@ export async function readBiSnapshot(root) {
 
 export async function persistBiSnapshot({ root, runId, records, issueFailures = [], queryEvidence, now, io }) {
   // A failed issue stays tracked (re-read next hour) even without a prior record.
-  const failedKeys = issueFailures.map((failure) => failure.issueKey).filter((key) => key && key !== 'unknown')
+  const failedKeys = issueFailures.map((failure) => failure.issueKey) // intake fails the hour on a keyless failure
   const snapshot = {
     schemaVersion: BI_SNAPSHOT_SCHEMA, runId, records, queryEvidence,
     cursor: { watermark: now, bound: 'jira-account-zone' },
