@@ -45,7 +45,7 @@ describe('postValidatePhase6 — final layering is wired to a real halt', () => 
     if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
   })
 
-  it('halts when the final draft uses a non-canonical top-layer label with no exception comment', async () => {
+  it('halts when the final draft uses a non-canonical top-layer label (no top_layer_exception escape hatch)', async () => {
     const featureId = 'TEST-6-LAYERING-NONCANONICAL'
     runDir = await buildFixture(featureId)
     const state = await loadState(featureId, runDir)
@@ -59,7 +59,10 @@ describe('postValidatePhase6 — final layering is wired to a real halt', () => 
 
     expect(caught, 'postValidatePhase6 must reject a non-canonical top-layer label').not.toBeNull()
     expect(caught.message).toContain('phase6 final layering')
-    expect(caught.message).toContain('Final draft uses non-canonical top-layer label without exception comment: Sorting')
+    expect(caught.message).toContain('Final draft uses non-canonical top-layer label: Sorting')
+    // ADR 0037 / #957: the shared plan-tree check also runs at phase 6.
+    expect(caught.message).toContain('phase6 plan tree')
+    expect(caught.message).toContain('Top layer "Sorting" is not an allowed layer.')
     // Legacy-inert: no coverage_ledger JSON risk machinery -> no risk traceability
     // failure and no traceability artifact.
     expect(caught.message).not.toContain('risk traceability')

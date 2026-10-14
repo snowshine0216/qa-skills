@@ -17,6 +17,8 @@ import { saveState } from '../workflowState/runStateIO.mjs'
 import { normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { validateDraftCoveragePreservation } from '../coveragePreservation/coveragePreservationContract.mjs'
 import { validateFinalLayering } from '../layeringContracts/finalLayeringContract.mjs'
+import { checkPlanTree } from '../layeringContracts/planTreeCheck.mjs'
+import { buildCanonicalCompletenessContext } from './featureClassificationContext.mjs'
 import { validateJourneySynthesisTablePreservation, validateE2EMinimum } from '../reviewContracts/journeySynthesisContract.mjs'
 import { validateExecutableSteps, validateXMindMarkHierarchy, validateNoDraftUsageSection, validateInternalStateInvariants } from '../reviewContracts/executableStepsContract.mjs'
 import { validateRoundProgression, parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
@@ -38,6 +40,12 @@ import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 import { stampPreservationAuditState } from './materialOutputState.mjs'
 import { validateScenarioExecutionTargets } from '../execution/executionTargetPreflight.mjs'
 import { buildPhase6CompletionState } from './reviewCompletionState.mjs'
+
+// ADR 0037 / #957: the shared plan-tree check, adapted to runValidations' shape.
+function planTreeResult(draftContent, task) {
+  const { problems } = checkPlanTree(draftContent, { optionalLayers: buildCanonicalCompletenessContext(task).skipLayers })
+  return { ok: problems.length === 0, failures: problems.map((p) => p.message), warnings: [] }
+}
 
 async function resolvePhase6Content(featureId, runDir, state) {
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase6')
@@ -80,6 +88,7 @@ function buildPhase6ValidationChecks(state, ctx) {
     { label: 'phase6 reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, draftContent, { auditSidecar: phase6AuditSidecar }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, draftContent, { auditSidecar: phase6AuditSidecar }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 final layering', result: validateFinalLayering(draftContent, { minScenariosPerCanonical: 1, coverageLedger }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 plan tree', result: planTreeResult(draftContent, state.task), advisoryContext: advisoryCtx6 },
     // spec §3 tolerance band: <= budget passes; <= 1.25x budget is a visible
     // non-blocking warning; > 1.25x hard-fails into the standard rerun loop.
     // No priority_budget on task.json (older runs / no ledger) -> silent

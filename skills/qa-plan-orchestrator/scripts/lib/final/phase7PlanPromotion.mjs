@@ -25,6 +25,8 @@ import { writeXmindmarkCompanion } from './xmindmarkCompanion.mjs'
 import { stripV5DraftPreamble } from './stripV5DraftPreamble.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { assertScenarioActionQuality } from './assertScenarioActionQuality.mjs'
+import { assertPlanTree } from '../layeringContracts/planTreeCheck.mjs'
+import { buildCanonicalCompletenessContext } from '../postValidate/featureClassificationContext.mjs'
 
 // I/O: resolve the source draft to promote at phase 7. Newest-phase-first scan.
 // phase4_5 (XF audit) sits between phase5a and phase4b in the pipeline, so it
@@ -111,6 +113,9 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
     featureId, planText: finalContent,
     clarification_sha256: assertion.clarification_sha256, coverings: assertion.coverings,
   })
+
+  // ADR 0037 / #957: both generators — a plan whose layer tree fails is never published.
+  assertPlanTree(finalContent, { optionalLayers: buildCanonicalCompletenessContext(state.task).skipLayers })
 
   const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {
