@@ -12,16 +12,19 @@ const HEADING_RE = /^\s*(?:#+\s*)?operator checks?\s*:?\s*$/i
 const BULLET_RE = /^\s*[-*]\s+(\S.*?)\s*$/
 
 // Pure: raw entries in request order. An "Operator checks:" section is its
-// bullet lines and ends at the first blank or non-bullet line.
+// bullet lines (blank lines before the first bullet are allowed) and ends at
+// the first blank or non-bullet line after the bullets start.
 function rawChecks(text) {
   const checks = []
   let underHeading = false
+  let started = false
   for (const line of String(text ?? '').split('\n')) {
     const explicit = EXPLICIT_RE.exec(line)
     if (explicit) { checks.push({ id: explicit[1].toUpperCase(), text: explicit[2] }); continue }
-    if (HEADING_RE.test(line)) { underHeading = true; continue }
+    if (HEADING_RE.test(line)) { underHeading = true; started = false; continue }
     const bullet = underHeading ? BULLET_RE.exec(line) : null
-    if (bullet) checks.push({ id: null, text: bullet[1] })
+    if (bullet) { checks.push({ id: null, text: bullet[1] }); started = true }
+    else if (underHeading && !started && !line.trim()) continue
     else underHeading = false
   }
   return checks

@@ -37,6 +37,16 @@ describe('outline gate rules', () => {
     expect(codes(build(cleanProposal({ subcategories: subs.map((s) => ({ ...s, evidence: s.evidence.filter((id) => id !== 'RISK-1') })) })))).toContain('unassigned_evidence_item')
     expect(codes(build(cleanProposal({ subcategories: subs.map((s) => (s.layer === 'EndToEnd' ? { ...s, evidence: ['RISK-1'] } : s)) })))).toContain('evidence_assigned_twice')
   })
+  it('matches operator-check ids case-insensitively (op-1 in the outline is OP-1)', () => {
+    const subs = cleanProposal().subcategories.map((s) => (s.layer === 'X-Func' ? { ...s, evidence: [...s.evidence, 'op-1'] } : s))
+    const md = buildOutlineMarkdown({ featureId: 'F-1', evidence: [...EVIDENCE, OPERATOR_CHECK], proposal: cleanProposal({ subcategories: subs }) })
+    expect(md).toMatch(/op-1/)
+    expect(checkOutline(md).problems).toEqual([])
+    const outside = cleanProposal().subcategories.map((s) => (s.layer === 'Core Functional Flows' ? { ...s, evidence: [...s.evidence, 'Op-1'] } : s))
+    const bad = buildOutlineMarkdown({ featureId: 'F-1', evidence: [...EVIDENCE, { ...OPERATOR_CHECK, id: 'op-1' }], proposal: cleanProposal({ subcategories: outside }) })
+    expect(codes(bad)).toContain('operator_check_outside_xfunc')
+    expect(codes(bad)).not.toContain('unknown_evidence_item')
+  })
   it('refuses an operator check outside X-Func', () => {
     const subs = cleanProposal().subcategories.map((s) => (s.layer === 'X-Func' ? { ...s, evidence: [] } : s.layer === 'Core Functional Flows' ? { ...s, evidence: [...s.evidence, 'OP-1'] } : s))
     const md = buildOutlineMarkdown({ featureId: 'F-1', evidence: [...EVIDENCE, OPERATOR_CHECK], proposal: cleanProposal({ subcategories: subs }) })

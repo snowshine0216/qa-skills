@@ -41,6 +41,12 @@ describe('extractOperatorChecks', () => {
     })
   })
 
+  it('allows blank lines between "Operator checks:" and the first bullet', () => {
+    expect(extractOperatorChecks('Operator checks:\n\n- verify export\n- check share\n\n- unrelated')).toEqual([
+      { id: 'OP-1', text: 'verify export' }, { id: 'OP-2', text: 'check share' },
+    ])
+  })
+
   it('ends the "Operator checks:" section at a blank line', () => {
     expect(extractOperatorChecks('Operator checks:\n- verify export\n\n- an unrelated note bullet')).toEqual([{ id: 'OP-1', text: 'verify export' }])
   })

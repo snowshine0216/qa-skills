@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expandSpineToLedgerRows } from '../spine/coverageSpine.mjs'
 import { claimKeyFor } from '../clarification/identity.mjs'
+import { normalizeEvidenceId } from './outlineMarkdown.mjs'
 import { clarificationClaimsPath } from '../clarification/claims.mjs'
 
 async function readJsonIfPresent(path) {
@@ -39,7 +40,7 @@ const claimItems = (raw) => list(Array.isArray(raw) ? raw : raw?.proposals).map(
 // Operator checks from phase 0 (lib/phase0/operatorChecks.mjs).
 const operatorItems = (raw) => list(Array.isArray(raw) ? raw : raw?.checks)
   .filter((check) => typeof check?.id === 'string')
-  .map((check) => ({ id: check.id, kind: 'operator_check', text: check.text ?? '' }))
+  .map((check) => ({ id: normalizeEvidenceId(check.id), kind: 'operator_check', text: check.text ?? '' }))
 
 export const xfSelectionPath = (runDir, featureId) => join(runDir, 'context', `xf_selection_${featureId}.json`)
 

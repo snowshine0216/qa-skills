@@ -92,7 +92,10 @@ export function parseOutlineSubcategories(markdown) {
   return subs
 }
 
-const splitIds = (text) => text.split(',').map((id) => id.trim()).filter(Boolean)
+/** Pure: canonical evidence id — operator checks (OP-) are case-insensitive. */
+export const normalizeEvidenceId = (id) => String(id ?? '').trim().replace(/^op-/i, 'OP-').replace(/^(OP-)(.*)$/, (_, p, rest) => p + rest.toUpperCase())
+
+const splitIds = (text) => text.split(',').map(normalizeEvidenceId).filter(Boolean)
 
 function applyDetail(sub, key, value) {
   if (key === 'evidence') sub.evidence.push(...splitIds(value))
@@ -111,5 +114,5 @@ export function parseOutlineEvidenceItems(markdown) {
   return (stop < 0 ? section : section.slice(0, stop))
     .map((line) => /^[-*]\s+(\S+?)\s+\[([^\]]+)\]:/.exec(line))
     .filter(Boolean)
-    .map((m) => ({ id: m[1], kind: m[2].trim() }))
+    .map((m) => ({ id: normalizeEvidenceId(m[1]), kind: m[2].trim() }))
 }
