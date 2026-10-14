@@ -12,6 +12,7 @@ import { generateCoverageExecutionManifest } from '../coverage-contract/manifest
 import { prepareAdmissionPublication, publishAdmissionControl } from '../exploration/admissionPublication.mjs'
 import { POLICY_SCHEMA, validatePolicyInputShape } from './policyCommitInputs.mjs'
 import { readCommittedPolicy } from './policyAuthorityRead.mjs'
+import { readPolicyReservations } from './policyQuiescence.mjs'
 const fail = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code })
 function assertJsonValue(value, label) {
   if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) {
@@ -65,12 +66,11 @@ export async function quiescenceState(runDir) {
   const booked = await readJson(join(runDir, 'batches', 'booked_attempts.json'), { entries: [] })
   const [runtime, reservations] = await Promise.all([
     recordsBelow(join(runDir, 'dispatch', 'runtime-bindings'), '.json'),
-    recordsBelow(join(runDir, 'auxiliary'), 'attempt.json'),
+    readPolicyReservations(runDir),
   ])
   const records = [...(Array.isArray(stage) ? stage : []),
     ...(Array.isArray(booked?.entries) ? booked.entries : []), ...runtime,
-    ...reservations.filter((row) => ['reserved', 'dispatched'].includes(row.status))
-      .map((row) => ({ ...row, unit_id: row.aux_id }))]
+    ...reservations]
   const unsettled = unsettledRecords(records, events)
   return [...new Set([...active, ...unsettled.map((row) => row.unit_id ?? row.aux_id ?? 'lease')])]
 }
