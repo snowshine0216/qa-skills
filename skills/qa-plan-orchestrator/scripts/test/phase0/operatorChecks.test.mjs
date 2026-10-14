@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
-import { extractOperatorChecks, operatorChecksPath } from '../../lib/phase0/operatorChecks.mjs'
+import { extractOperatorChecks, operatorChecksPath, parseOperatorChecks, writeOperatorChecks } from '../../lib/phase0/operatorChecks.mjs'
 import { cleanProposal } from '../outline/fixtures.mjs'
 
 const RUN_PHASE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'lib', 'runPhase.mjs')
@@ -32,6 +32,25 @@ describe('extractOperatorChecks', () => {
       { id: 'OP-3', text: 'check the mobile share sheet' },
     ])
     expect(extractOperatorChecks('just plan it')).toEqual([])
+  })
+
+  it('treats OP- ids case-insensitively and reports duplicates instead of dropping them silently', () => {
+    expect(parseOperatorChecks('op-1: first\nOp-1: again\nOP-2: second')).toEqual({
+      checks: [{ id: 'OP-1', text: 'first' }, { id: 'OP-2', text: 'second' }],
+      duplicates: [{ id: 'OP-1', text: 'again' }],
+    })
+  })
+
+  it('ends the "Operator checks:" section at a blank line', () => {
+    expect(extractOperatorChecks('Operator checks:\n- verify export\n\n- an unrelated note bullet')).toEqual([{ id: 'OP-1', text: 'verify export' }])
+  })
+
+  it('writes checks: [] when the request names none, replacing a stale file', async () => {
+    const runDir = tempDir('op-write-')
+    const io = { log: () => {} }
+    await writeOperatorChecks({ runDir, featureId: FEATURE, text: 'OP-1: old check', io })
+    await writeOperatorChecks({ runDir, featureId: FEATURE, text: 'no checks this time', io })
+    expect(JSON.parse(readFileSync(operatorChecksPath(runDir, FEATURE), 'utf8')).checks).toEqual([])
   })
 })
 

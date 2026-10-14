@@ -47,7 +47,7 @@ export async function captureOperatorRequest(task, run, { env = process.env, io 
     Object.assign(task, { raw_user_request_text: result.task.raw_user_request_text })
     Object.assign(run, { operator_request: result.run.operator_request })
     // US 3/14: OP- checks named in the request become outline evidence.
-    if (runDir) await writeOperatorChecks({ runDir, featureId, text: task.raw_user_request_text }).catch((error) => io.log(`WARN [operator-checks] ${describe(error)}`))
+    if (runDir) await writeOperatorChecks({ runDir, featureId, text: task.raw_user_request_text, io }).catch((error) => io.log(`WARN [operator-checks] ${describe(error)}`))
     return { captured: true, reason: null }
   }
 
