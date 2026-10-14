@@ -47,6 +47,9 @@ const ACCEPTED = Object.freeze({
   // EXPLORATION_TERMINATION_AUTHORITY_INVALID and leaves reservation outstanding.
   'execution-control/auxiliaryUsage.mjs:RETURN_NULL': 1, // Settled recovery is fail-closed: null means pointer/result/terminal/settlement
   // authority is incomplete; commit rethrows its identity failure without mutation.
+  // terminalCharge validates terminal evidence; on uncertainty inspectReservation
+  // charges the full reserved seconds and rejects any mismatch with a prior settlement.
+  'execution-control/auxiliaryBudget.mjs:RETURN_NULL': 1,
   'execution-control/auxiliaryTerminalLifecycle.mjs:RETURN_NULL': 1, // Confirmation evidence is untrusted: missing/unreadable/redirected files and
   // invalid JSON become null. Callers convert both sites to false validation, // expired/inconclusive disposition, and typed BEHAVIORAL_* failures.
   'exploration/behavioralConfirmationEvidence.mjs:RETURN_NULL': 2, // The trace's own never-throw boundary. Instrumentation that failed the run it
