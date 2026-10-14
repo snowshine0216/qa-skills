@@ -1,8 +1,14 @@
+import { safeErrorCode } from '../../../../../../lib/q4-workflow/evidence/public-error.mjs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
 import { importResources, readResources } from '../../../../../../lib/q4-workflow/resources/workflow.mjs'
 import { runFixConfirmationWithResources } from './workflow.mjs'
+
+const CODES = ['INVALID_CONTRACT', 'MISSING_DEPENDENCY', 'INVALID_RESOURCES', 'UNSUPPORTED_SCHEMA', 'UNSAFE_CONTENT',
+  'UNSAFE_ID', 'UNSAFE_ROOT', 'UNSAFE_SYMLINK', 'MANAGED_ROOT', 'SOURCE_CONFLICT', 'STALE_REVISION',
+  'STORE_BUSY', 'READBACK_FAILURE', 'INTEGRITY_FAILURE', 'IDENTITY_CONFLICT', 'REVISION_NOT_FOUND',
+  'RECORD_NOT_FOUND', 'INVALID_AS_OF_ORDER', 'RESOURCE_SOURCE_CONFLICT', 'CORRECTION_SOURCE_NOT_FOUND']
 
 function argumentsFor(argv) {
   const [action, ...flags] = argv
@@ -34,6 +40,8 @@ export async function runResourcesCli(argv, { readInput = path => readFileSync(p
     const executor = async check => (Object.hasOwn(bundle.observations, check.id) ? bundle.observations[check.id] : null) ?? { status: 'not-run', target: bundle.input.target,
       limitations: ['No supplied observation for this check'] }
     return await runFixConfirmationWithResources(bundle.input, { store, executor, clock })
-  } catch (error) { return { apiVersion: 'q4-workflow/v1', exitCode: error.message === 'INVALID_CONTRACT' ? 1 : error.message === 'MISSING_DEPENDENCY' ? 2 : 3,
-    error: error.message, save: { status: 'not-saved' } } }
+  } catch (error) {
+    const code = safeErrorCode(error, CODES)
+    return { apiVersion: 'q4-workflow/v1', exitCode: code === 'INVALID_CONTRACT' ? 1 : code === 'MISSING_DEPENDENCY' ? 2 : 3,
+    error: code, save: { status: 'not-saved' } } }
 }
