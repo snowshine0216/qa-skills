@@ -87,6 +87,11 @@ describe('checkPlanTree', () => {
     })
   })
 
+  it('assertPlanTree throws with the distinct PLAN_TREE_INVALID exit code 14', () => {
+    let caught
+    try { assertPlanTree(fixture('bcin152-r4.md'), { hasUi: true }) } catch (error) { caught = error }
+    expect(caught.code).toBe(14)
+  })
   it('assertPlanTree throws PLAN_TREE_INVALID with every problem message', () => {
     expect(() => assertPlanTree(fixture('bcin152-r4.md'), { hasUi: true })).toThrow(/PLAN_TREE_INVALID[\s\S]*Core Functional Flows/)
   })

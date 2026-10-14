@@ -230,7 +230,7 @@ allowed, and there is no `top_layer_exception` escape hatch.
   child: `    - Not applicable: <reason>`.
 - The shared check is `scripts/lib/layeringContracts/planTreeCheck.mjs`
   (`checkPlanTree`). Phase 7 runs it for both generators and refuses to write
-  `qa_plan_final.md` on any problem (`PLAN_TREE_INVALID`); phase 6 runs it for
+  `qa_plan_final.md` on any problem (`PLAN_TREE_INVALID`, exit 14); phase 6 runs it for
   `comprehensive`. `non_user_facing` features may omit EndToEnd, i18n, and
   Accessibility, as before.
 
@@ -244,7 +244,7 @@ When the approved outline gives **Core Functional Flows** or **X-Func** **more t
 
 ### Post-publish changes re-enter through `--refine` (ADR 0037, #966)
 
-Phase 7 records the published plan in `task.json` as `published_plan {path, sha256, published_at}`. Change a published plan only through `bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY>` (new evidence + `qa-refine-diff` dispositions). Before it rewrites `qa_plan_final.md`, the re-entry re-runs the phase 7 gates plus the shared layer-tree check: canonical layers in canonical order (a `comprehensive` run, which has no approved outline, is checked against the canonical layers only), the approved outline when the run has one (`PLAN_TREE_LOCKED`), and no published top layer (EndToEnd, Platform, ...) dropped or new top layer added (`PLAN_TREE_INVALID`). A passing re-entry republishes and records the new hash. A `qa_plan_final.md` whose hash does not match the recorded one was edited outside the command: `--refine` refuses with `PUBLISHED_PLAN_MODIFIED` (exit 13) naming the file — restore the published plan (an archived `qa_plan_final_*.md` copy) and supply the change as evidence. A plan published before #966 has no recorded hash: its first `--refine` prints `WARN_PUBLISHED_PLAN_UNRECORDED` (the hash, plan-tree and outline-lock gates are skipped this once) and records the hash, so every later `--refine` is fully gated.
+Phase 7 records the published plan in `task.json` as `published_plan {path, sha256, published_at}`. Change a published plan only through `bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY>` (new evidence + `qa-refine-diff` dispositions). Before it rewrites `qa_plan_final.md`, the re-entry re-runs the phase 7 gates plus the shared layer-tree check: canonical layers in canonical order (a `comprehensive` run, which has no approved outline, is checked against the canonical layers only), the approved outline when the run has one (`PLAN_TREE_LOCKED`), and no published top layer (EndToEnd, Platform, ...) dropped or new top layer added (`PLAN_TREE_INVALID`, exit 14). A passing re-entry republishes and records the new hash. A `qa_plan_final.md` whose hash does not match the recorded one was edited outside the command: `--refine` refuses with `PUBLISHED_PLAN_MODIFIED` (exit 13) naming the file — restore the published plan (an archived `qa_plan_final_*.md` copy) and supply the change as evidence. A plan published before #966 has no recorded hash: its first `--refine` prints `WARN_PUBLISHED_PLAN_UNRECORDED` (the hash, plan-tree and outline-lock gates are skipped this once) and records the hash, so every later `--refine` is fully gated.
 
 ## Stall rule (ADR 0037)
 

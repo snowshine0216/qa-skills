@@ -149,9 +149,14 @@ export function checkPlanTree(content, options = {}) {
   return { ok: problems.length === 0, problems, tree }
 }
 
+/** Distinct exit code for a refused plan tree (5/10/11/12/13 are taken). */
+export const PLAN_TREE_INVALID_EXIT = 14
+
 /** Throwing form for publish gates. */
 export function assertPlanTree(content, options = {}) {
   const result = checkPlanTree(content, options)
   if (result.ok) return result
-  throw new Error(`PLAN_TREE_INVALID\n${result.problems.map((p) => p.message).join('\n')}`)
+  const error = new Error(`PLAN_TREE_INVALID\n${result.problems.map((p) => p.message).join('\n')}`)
+  error.code = PLAN_TREE_INVALID_EXIT
+  throw error
 }

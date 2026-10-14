@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { assertPlanTree, parsePlanTree } from '../layeringContracts/planTreeCheck.mjs'
+import { PLAN_TREE_INVALID_EXIT, assertPlanTree, parsePlanTree } from '../layeringContracts/planTreeCheck.mjs'
 import { buildCanonicalCompletenessContext } from '../postValidate/featureClassificationContext.mjs'
 import { assertOutlineLock } from '../outline/outlineLock.mjs'
 
@@ -84,12 +84,14 @@ export async function assertReentryTree({ runDir, task, content }) {
   const dropped = droppedLayers(published, content)
   const added = addedTopLayers(published, content)
   if (dropped.length || added.length) {
-    throw new Error([
+    const error = new Error([
       'PLAN_TREE_INVALID',
       ...(dropped.length ? [`The re-entry drops published top layer(s): ${dropped.join(', ')}.`] : []),
       ...(added.length ? [`The re-entry adds top layer(s): ${added.join(', ')}.`] : []),
       'The re-entry refuses to republish.',
     ].join('\n'))
+    error.code = PLAN_TREE_INVALID_EXIT
+    throw error
   }
   await assertPublishTree({ runDir, task, content, phaseId: 'refine', detail: 'The re-entry refuses to republish.' })
 }

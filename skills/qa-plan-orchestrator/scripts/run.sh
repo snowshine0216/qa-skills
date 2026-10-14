@@ -164,6 +164,7 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--a
 
   --refine <ISSUE_KEY>   Re-enter a published plan: merge new evidence into qa_plan_final.md through the gates (idempotent).
                          A qa_plan_final.md edited outside --refine is refused (PUBLISHED_PLAN_MODIFIED, exit 13).
+                         A refined plan whose layer tree fails the gates is refused (PLAN_TREE_INVALID, exit 14).
                          Live simplified re-dispatches Jira then GitHub every invocation (including
                          available / legitimately_empty). A failed look restores previous context/
                          artifacts and halts with no new qa_plan_final.md. Frozen-bound recaptures

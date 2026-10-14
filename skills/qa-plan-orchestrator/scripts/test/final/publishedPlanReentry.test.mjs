@@ -118,7 +118,7 @@ describe('post-publish re-entry (#966)', () => {
       { scenario_title: P1, disposition: 'no-change', reason: 'untouched' },
       addScenario('Brand New Layer', 'Anything'),
     ])
-    expect(result.status, out(result)).not.toBe(0)
+    expect(result.status, out(result)).toBe(14)
     expect(`${result.stdout}${result.stderr}`).toMatch(/PLAN_TREE_INVALID|not a canonical|Brand New Layer/)
     expect(readPlan(runDir)).toBe(published)
     expect(readTask(runDir).published_plan.sha256).toBe(sha(published))
@@ -145,7 +145,7 @@ describe('post-publish re-entry (#966)', () => {
     expect(task.plan_outline).toBeUndefined()
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(withPublishedPlan(task, join(runDir, 'qa_plan_final.md'), noE2E), null, 2))
     const result = refine('REENTRY-5', runDir, [{ scenario_title: P1, disposition: 'no-change', reason: 'untouched' }])
-    expect(result.status, out(result)).not.toBe(0)
+    expect(result.status, out(result)).toBe(14)
     expect(`${result.stdout}${result.stderr}`).toMatch(/PLAN_TREE_INVALID[\s\S]*EndToEnd/)
     expect(readPlan(runDir)).toBe(noE2E)
   }, 130_000)
