@@ -1,7 +1,7 @@
 {
   "version": "qa-automation-requirements/v2",
   "feature_id": "WIDGET-1",
-  "plan_sha256": "5f58863c8384542b4530085ad5673e46e8638907e8b1d7b59ca8bb6d11245e56",
+  "plan_sha256": "02bdb5f6be76fc7ee28ea0a7853c4ca966836c15ecc7cbc3638c4a0ccdd16bfd",
   "clarification_sha256": "85d33f83e739832eb5db9be725065e903e6ddb9582b2a2baf4068516b62f0ab2",
   "requirements": [
     {
@@ -23,11 +23,6 @@
       "iterates": [],
       "fixture_refs": [],
       "steps": [
-        {
-          "action": "Widget is open",
-          "expected": "The widget canvas and its controls are visible.",
-          "claim_keys": []
-        },
         {
           "action": "Open the widget",
           "expected": "Clock label: appear Clock label",
