@@ -11,6 +11,7 @@ import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { findLatestPhaseDraftPath, normalizeDraftPath } from '../draftPaths/draftPathResolver.mjs'
 import { buildFinalizationLineage } from '../workflowState/requestFulfillmentTracking.mjs'
 import { applyCapabilityPendingReviewNotice } from '../capability/capabilityPendingReviewNotice.mjs'
+import { applyResidualCheckpointNotice } from '../stall/phase5bResiduals.mjs'
 import { prepareExecutionContract, writeExecutionContractSidecar } from '../execution/executionContractEmission.mjs'
 import {
   prepareAutomationRequirements,
@@ -75,7 +76,8 @@ async function assembleFinalPlanContent({ featureId, runDir, state, pendingRevie
   // Item 5.5: finalization is a persisted-plan write boundary like every
   // phase post-validator — re-derive the notice deterministically rather
   // than trusting it survived every prior phase untouched.
-  return header + applyCapabilityPendingReviewNotice(bodyWithoutV5Preamble, pendingReview, featureId)
+  const withResiduals = applyResidualCheckpointNotice(bodyWithoutV5Preamble, state.task.phase5b_residual_checkpoints)
+  return header + applyCapabilityPendingReviewNotice(withResiduals, pendingReview, featureId)
 }
 
 // Promotes the source draft to qa_plan_final.md with the deterministic header,

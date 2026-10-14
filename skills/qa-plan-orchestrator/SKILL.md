@@ -1260,6 +1260,17 @@ the Phase 5b self-loop. Every failing checkpoint-audit row must map to the exact
 return Phase 5b. Only a later passing audit can accept, so an unrelated resolved row cannot
 hide an open audit blocker.
 
+**Residual rule (ADR 0037, #961).** Phase 5b stops polishing wording that will
+not converge: when the SAME failing checkpoint set recurs in two consecutive
+rounds and none of it is blocking, 5b stops after the second review and the
+current draft is promoted (`review_transition.reasonCode: review_residual`,
+`task.phase5b_residual_checkpoints`); Phase 7 lists those leftover checkpoints
+in the plan notice under Out of Scope / Assumptions. The blocking set is the
+checkpoints that guard coverage or layering (Checkpoint 16, Checkpoint 17,
+`scripts/lib/stall/phase5bResiduals.mjs`): a recurring blocking checkpoint is a
+**Stall** (`HALT_STALL`) and nothing is published. A set that changes between
+rounds keeps iterating under the existing cap.
+
 ## Parallelism Note
 
 Phase 1 spawns multiple source-family agents concurrently using `Promise.all()`. With

@@ -1,0 +1,88 @@
+// #961 residual rule + #958 stall rule at the phase-5b boundary, against
+// materialized review outputs (audit + delta + drafts) in a real temp run dir.
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { postValidatePhase5b } from '../../lib/postValidate/postValidatePhase5b.mjs'
+import { Phase5bReviewReturn } from '../../lib/postValidate/phase5bCompletionPolicy.mjs'
+import { loadState } from '../../lib/workflowState/runStateIO.mjs'
+
+const BEFORE = [
+  '- Sorting', '    - Ascending',
+  '        - <P1> scenario alpha', '            - Applies to: Library-Report/grid',
+  '            - Open the grid and sort ascending', '                - Rows appear in ascending order', '',
+].join('\n')
+const after = (n) => BEFORE.replace('ascending order', `ascending order (rewrite ${n})`)
+
+const audit = (failing) => [
+  '## Checkpoint Summary',
+  '| group | checkpoint | status | evidence | required_action |',
+  '| --- | --- | --- | --- | --- |',
+  ...Array.from({ length: 17 }, (_, i) => {
+    const id = i + 1
+    return failing.includes(id)
+      ? `| quality | Checkpoint ${id} | fail | draft | tighten wording ${id} |`
+      : `| quality | Checkpoint ${id} | pass | draft | none |`
+  }),
+  '| readiness | supporting_context_and_gap_readiness | pass | no supporting issues requested | none |',
+  '', '## Release Recommendation', '', '- Iterate.', '',
+].join('\n')
+
+const deltaReturn = (failing) => [
+  '## Blocking Checkpoint Resolution',
+  ...(failing.length
+    ? ['| finding_id | owner | evidence | required_resolution | change_summary | status |', '| --- | --- | --- | --- | --- | --- |',
+      ...failing.map((id) => `| P5B-CP${String(id).padStart(2, '0')} | phase5b | draft | tighten wording ${id} | reworded | open |`)]
+    : ['- none']),
+  '## Advisory Checkpoint Resolution', '- none',
+  '## Final Disposition', '- return phase5b', '',
+].join('\n')
+
+let runDir
+afterEach(() => { vi.restoreAllMocks(); if (runDir) rmSync(runDir, { recursive: true, force: true }); runDir = undefined })
+
+function seed(featureId) {
+  runDir = mkdtempSync(join(tmpdir(), 'phase5b-residual-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  mkdirSync(join(runDir, 'drafts'), { recursive: true })
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId, generator: 'simplified' }))
+  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), BEFORE)
+}
+
+async function round(featureId, n, failing) {
+  writeFileSync(join(runDir, 'drafts', `qa_plan_phase5b_r${n}.md`), after(n))
+  writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}.md`), audit(failing))
+  writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), deltaReturn(failing))
+  return postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir))
+}
+
+describe('phase 5b residual rule', () => {
+  it('publishes a recurring non-blocking set as residuals after the second review', async () => {
+    const featureId = 'TEST-5B-RESIDUAL'
+    seed(featureId)
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await expect(round(featureId, 1, [1, 2, 7, 10])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+    await expect(round(featureId, 2, [1, 2, 7, 10])).resolves.toBeUndefined()
+    expect(log).toHaveBeenCalledWith('PHASE_5B_COMPLETE')
+    const { task } = await loadState(featureId, runDir)
+    expect(task.phase5b_residual_checkpoints).toEqual(['Checkpoint 1', 'Checkpoint 10', 'Checkpoint 2', 'Checkpoint 7'])
+    expect(task.review_transition).toMatchObject({ action: 'advance', nextPhase: 'phase6', reasonCode: 'review_residual' })
+  })
+
+  it('halts with a Stall (no publish) when a blocking checkpoint recurs', async () => {
+    const featureId = 'TEST-5B-BLOCKING'
+    seed(featureId)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await expect(round(featureId, 1, [7, 17])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+    await expect(round(featureId, 2, [7, 17])).rejects.toThrow(/HALT_STALL[\s\S]*Checkpoint 17/)
+  })
+
+  it('keeps iterating when the failing set shrinks between rounds', async () => {
+    const featureId = 'TEST-5B-SHRINK'
+    seed(featureId)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await expect(round(featureId, 1, [1, 2, 7])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+    await expect(round(featureId, 2, [1, 7])).rejects.toBeInstanceOf(Phase5bReviewReturn)
+  })
+})

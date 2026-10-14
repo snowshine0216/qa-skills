@@ -38,6 +38,7 @@ import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../rev
 import { clearStall, recordFailedAttempt } from '../stall/stallRule.mjs'
 import { stallQuestion } from '../stall/stallQuestions.mjs'
 import { failingCheckpointIds } from '../stall/checkpointFailures.mjs'
+import { isBlockingCheckpoint, residualAdvanceTransition } from '../stall/phase5bResiduals.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
 import { resolveAcceptedPhase5bDraftPath } from './phase5bDraftSelection.mjs'
 import {
@@ -149,19 +150,26 @@ async function enforcePhase5bDraftChange({
   }))
 }
 
-// Stall rule (#958): a review round that returns to phase 5b with the same
-// failing checkpoint set as the previous round halts with one question.
+// Stall rule (#958) + residual rule (#961): a review round that returns to 5b
+// with the same failing checkpoint set as the previous round stops iterating.
+// A non-blocking set is published as residual findings (advance); a set with a
+// blocking (coverage/layering) checkpoint is a Stall halt. A changed set keeps
+// iterating under the existing cap. Returns the transition to apply.
 async function applyPhase5bStallRule({ runDir, transition, checkpointAuditContent }) {
   if (transition.action !== 'self_loop') {
     await clearStall({ runDir, phaseId: 'phase5b' })
-    return
+    return transition
   }
+  const ids = failingCheckpointIds(checkpointAuditContent)
   const reasonCode = 'PHASE5B_CHECKPOINTS_RECURRING'
   const stall = await recordFailedAttempt({
-    runDir, phaseId: 'phase5b', reasonCode, ids: failingCheckpointIds(checkpointAuditContent),
+    runDir, phaseId: 'phase5b', reasonCode, ids,
     question: stallQuestion({ phaseId: 'phase5b', reasonCode }),
   })
-  if (stall) throw stall
+  if (!stall) return transition
+  if (ids.some(isBlockingCheckpoint)) throw stall
+  await clearStall({ runDir, phaseId: 'phase5b' })
+  return residualAdvanceTransition(stall.stall.ids)
 }
 
 export async function postValidatePhase5b(featureId, runDir, state) {
@@ -195,16 +203,17 @@ export async function postValidatePhase5b(featureId, runDir, state) {
     featureId, runDir, state, draftPath, reconciledDraftPath,
   })
 
-  const transition = decideReviewTransition({
+  const reviewedTransition = decideReviewTransition({
     currentPhase: 'phase5b',
     disposition: extractDisposition(checkpointDeltaContent, ['## Final Disposition']),
   })
-  if (transition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${transition.reasonCode}`)
-  await applyPhase5bStallRule({ runDir, transition, checkpointAuditContent })
+  if (reviewedTransition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${reviewedTransition.reasonCode}`)
+  const transition = await applyPhase5bStallRule({ runDir, transition: reviewedTransition, checkpointAuditContent })
   const nextState = buildPhase5bCompletionState(state, {
     transition, completedAt: new Date().toISOString(),
     draftPath: resolveAcceptedPhase5bDraftPath({ draftPath, reconciledDraftPath }),
   })
+  nextState.task.phase5b_residual_checkpoints = transition.residual_checkpoints ?? []
   await stampPreservationAuditState({
     phaseId: 'phase5b', featureId, runDir, task: nextState.task, round: parseDraftRound(draftPath),
   })
