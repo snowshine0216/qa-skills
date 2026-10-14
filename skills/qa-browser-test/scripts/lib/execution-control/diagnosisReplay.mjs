@@ -9,13 +9,17 @@ function currentScope(request, bindings) {
   return request.parent_planned_ids.length > 0 && request.parent_planned_ids.every((id) => (
     bindings.find((binding) => binding.unit_id === id)?.requires ?? []
   ).some((requirement) => same(requirement.scope, request.scope)
-    && (requirement.reset_epoch ?? 'initial') === request.reset_epoch))
+    && (requirement.reset_epoch ?? 'initial') === request.reset_epoch
+    && (request.reason !== 'readiness_failed'
+      || requirement.prerequisite_id === request.prerequisite_id)))
 }
 
 function currentReadinessFailure(request, events, policyFingerprint) {
   if (request.reason !== 'readiness_failed') return true
+  if (typeof request.prerequisite_id !== 'string' || !request.prerequisite_id) return false
   const latest = events.filter((event) => ['prerequisite_readiness_failed', 'prerequisite_ready']
     .includes(event.type) && event.policy_fingerprint === policyFingerprint
+    && event.prerequisite_id === request.prerequisite_id
     && event.reset_epoch === request.reset_epoch && same(event.scope, request.scope)).at(-1)
   return latest?.type === 'prerequisite_readiness_failed'
 }

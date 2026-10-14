@@ -111,14 +111,14 @@ function readinessRequests(committed, runId, controllerEvents, runtimeEvents) {
 function readinessDiagnosisRequests(committed, runId, events) {
   return events.filter((event) => event.type === 'prerequisite_readiness_failed')
     .filter((event) => event.policy_fingerprint === committed.policy.manifest_digest)
-    .map((event) => auxiliaryEnvelope({ runId, subtype: 'diagnosis', scope: event.scope,
+    .map((event) => ({ ...auxiliaryEnvelope({ runId, subtype: 'diagnosis', scope: event.scope,
       resetEpoch: event.reset_epoch, parentIds: committed.bindings.bindings
         .filter((binding) => (binding.requires ?? []).some((requirement) => (
           requirement.prerequisite_id === event.prerequisite_id
           && canonicalLeanJson(requirement.scope) === canonicalLeanJson(event.scope)
         ))).map((binding) => binding.unit_id).sort(),
       body: { steps: ['Diagnose failed readiness prerequisite'], oracle: { kind: 'cause_classification', expected: 'evidence_backed' },
-        required_evidence: [], reset_recipe: [] }, reason: 'readiness_failed' })) }
+        required_evidence: [], reset_recipe: [] }, reason: 'readiness_failed' }), prerequisite_id: event.prerequisite_id })) }
 function diagnosisRequests(committed, runId, attempts, stalled) {
   return attempts.filter((attempt) => stalled.has(attempt.unit_id)).map((attempt) => {
     const binding = committed.bindings.bindings.find((entry) => entry.unit_id === attempt.unit_id)
