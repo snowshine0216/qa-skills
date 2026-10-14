@@ -1,5 +1,5 @@
 // I/O: collect the evidence items the outline must place (ADR 0037, #962):
-// spine rows, clarification claims, RISK IDs and
+// spine rows, clarification claims, RISK IDs, operator checks (OP-) and
 // (on simplified, #963) the selected XF patterns. Every source is optional —
 // a missing file contributes no items; a corrupt one fails closed.
 import { readFile } from 'node:fs/promises'
@@ -36,6 +36,11 @@ const claimItems = (raw) => list(Array.isArray(raw) ? raw : raw?.proposals).map(
   id: claimKeyFor(proposal), kind: 'claim', text: proposal.question ?? proposal.affected_property ?? '',
 }))
 
+// Operator checks from phase 0 (lib/phase0/operatorChecks.mjs).
+const operatorItems = (raw) => list(Array.isArray(raw) ? raw : raw?.checks)
+  .filter((check) => typeof check?.id === 'string')
+  .map((check) => ({ id: check.id, kind: 'operator_check', text: check.text ?? '' }))
+
 export const xfSelectionPath = (runDir, featureId) => join(runDir, 'context', `xf_selection_${featureId}.json`)
 
 const xfItems = (raw) => list(raw?.selected)
@@ -44,16 +49,14 @@ const xfItems = (raw) => list(raw?.selected)
 
 /** Collect every assignable evidence item, de-duplicated by id. */
 export async function collectOutlineEvidence({ runDir, featureId, env = {} }) {
-  // Operator-requested checks (OP- items) are not collected yet: no phase
-  // produces them. Follow-up: capture them from the operator request at
-  // phase 0, then add `context/operator_checks_<KEY>.json` here.
-  const [spine, brief, claims, xf] = await Promise.all([
+  const [spine, brief, claims, operator, xf] = await Promise.all([
     readJsonIfPresent(join(runDir, 'coverage_spine.json')),
     readJsonIfPresent(join(runDir, 'coverage_brief.json')),
     readJsonIfPresent(clarificationClaimsPath(runDir, env)),
+    readJsonIfPresent(join(runDir, 'context', `operator_checks_${featureId}.json`)),
     readJsonIfPresent(xfSelectionPath(runDir, featureId)),
   ])
-  const items = [...spineItems(spine), ...claimItems(claims), ...riskItems(brief), ...xfItems(xf)]
+  const items = [...spineItems(spine), ...claimItems(claims), ...riskItems(brief), ...operatorItems(operator), ...xfItems(xf)]
   const seen = new Set()
   return items.filter((item) => (seen.has(item.id) ? false : seen.add(item.id)))
 }

@@ -90,7 +90,7 @@ async function loadAndPreparePhase0State(featureId, runDir) {
   const state = await loadState(featureId, runDir)
   const { task, run } = state
   applyRunProvenance(run)
-  await captureOperatorRequest(task, run)
+  await captureOperatorRequest(task, run, { runDir, featureId })
   prepareTaskForPhase0(task, featureId)
   await saveState(state)
   return state

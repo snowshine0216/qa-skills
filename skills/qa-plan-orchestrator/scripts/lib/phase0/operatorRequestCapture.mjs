@@ -14,6 +14,7 @@
 import { readFile } from 'node:fs/promises'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { applyOperatorRequest } from '../../../../../lib/run-trace/operatorRequest.mjs'
+import { writeOperatorChecks } from './operatorChecks.mjs'
 
 export const REQUEST_FILE_ENV = 'FQPO_REQUEST_FILE'
 
@@ -28,7 +29,7 @@ const describe = (error) => `${error?.code ?? error?.name ?? 'Error'}: ${error?.
  *
  * Returns `{ captured, reason }` so a caller can log it. Never throws.
  */
-export async function captureOperatorRequest(task, run, { env = process.env, io = console } = {}) {
+export async function captureOperatorRequest(task, run, { env = process.env, io = console, runDir = null, featureId = task.feature_id } = {}) {
   const path = String(env[REQUEST_FILE_ENV] || '').trim()
   if (!path) return { captured: false, reason: `no ${REQUEST_FILE_ENV} was set; the operator prompt was not captured for this run` }
 
@@ -45,6 +46,8 @@ export async function captureOperatorRequest(task, run, { env = process.env, io 
   if (result.applied) {
     Object.assign(task, { raw_user_request_text: result.task.raw_user_request_text })
     Object.assign(run, { operator_request: result.run.operator_request })
+    // US 3/14: OP- checks named in the request become outline evidence.
+    if (runDir) await writeOperatorChecks({ runDir, featureId, text: task.raw_user_request_text }).catch((error) => io.log(`WARN [operator-checks] ${describe(error)}`))
     return { captured: true, reason: null }
   }
 
