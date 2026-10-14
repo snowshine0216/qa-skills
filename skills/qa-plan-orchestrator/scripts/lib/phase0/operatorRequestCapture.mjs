@@ -11,6 +11,7 @@
 // make the observability layer the thing that breaks runs. The gap is reported
 // on stdout with the errno and the run continues — and the dashboard then says
 // the prompt was not captured, which is true.
+import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { applyOperatorRequest } from '../../../../../lib/run-trace/operatorRequest.mjs'
@@ -29,6 +30,16 @@ const describe = (error) => `${error?.code ?? error?.name ?? 'Error'}: ${error?.
  *
  * Returns `{ captured, reason }` so a caller can log it. Never throws.
  */
+/** Phase 0 halts (fail closed) when the OP- checks cannot be persisted. */
+export const OPERATOR_CHECKS_WRITE_FAILED_EXIT = 15
+
+function operatorChecksWriteError(runDir, featureId, cause) {
+  const file = join(runDir, 'context', `operator_checks_${featureId}.json`)
+  const error = new Error(`OPERATOR_CHECKS_WRITE_FAILED: could not write ${file} (${describe(cause)}). The operator checks in the request would be lost, so phase 0 stops. Fix the run directory (permissions, disk space) and re-run.`)
+  error.code = OPERATOR_CHECKS_WRITE_FAILED_EXIT
+  return error
+}
+
 export async function captureOperatorRequest(task, run, { env = process.env, io = console, runDir = null, featureId = task.feature_id } = {}) {
   const path = String(env[REQUEST_FILE_ENV] || '').trim()
   if (!path) return { captured: false, reason: `no ${REQUEST_FILE_ENV} was set; the operator prompt was not captured for this run` }
@@ -47,7 +58,7 @@ export async function captureOperatorRequest(task, run, { env = process.env, io 
     Object.assign(task, { raw_user_request_text: result.task.raw_user_request_text })
     Object.assign(run, { operator_request: result.run.operator_request })
     // US 3/14: OP- checks named in the request become outline evidence.
-    if (runDir) await writeOperatorChecks({ runDir, featureId, text: task.raw_user_request_text, io }).catch((error) => io.log(`WARN [operator-checks] ${describe(error)}`))
+    if (runDir) await writeOperatorChecks({ runDir, featureId, text: task.raw_user_request_text, io }).catch((error) => { throw operatorChecksWriteError(runDir, featureId, error) })
     return { captured: true, reason: null }
   }
 

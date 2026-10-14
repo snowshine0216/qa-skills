@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { captureOperatorRequest, REQUEST_FILE_ENV } from '../../lib/phase0/operatorRequestCapture.mjs'
+import { captureOperatorRequest, REQUEST_FILE_ENV, OPERATOR_CHECKS_WRITE_FAILED_EXIT } from '../../lib/phase0/operatorRequestCapture.mjs'
 
 const REQUEST = 'qa BCIN-8194, read https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/1/x\n'
   + 'and do not enter defect-analysis mode'
@@ -115,5 +115,17 @@ describe('captureOperatorRequest — a resume', () => {
     expect(run.operator_request.text).toBe(REQUEST)
     expect(run.operator_request.amendments).toHaveLength(1)
     expect(run.operator_request.amendments[0].text).toBe('actually, also cover BCIN-9999')
+  })
+})
+
+describe('captureOperatorRequest — operator checks fail closed', () => {
+  it('halts with OPERATOR_CHECKS_WRITE_FAILED (exit 15) when the checks file cannot be written', async () => {
+    const runDir = join(dir, 'run-is-a-file')
+    writeFileSync(runDir, 'not a directory', 'utf8')
+    const err = await captureOperatorRequest({}, {}, { env: env(join(dir, 'request.txt')), io: silent, runDir, featureId: 'BCIN-1' }).catch((e) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect(err.code).toBe(OPERATOR_CHECKS_WRITE_FAILED_EXIT)
+    expect(OPERATOR_CHECKS_WRITE_FAILED_EXIT).toBe(15)
+    expect(err.message).toMatch(/^OPERATOR_CHECKS_WRITE_FAILED: could not write .*operator_checks_BCIN-1\.json/)
   })
 })
