@@ -1,3 +1,9 @@
+## [1.0.1.2] - 2026-10-15
+
+### Fixed
+
+- **Flag-on search includes Defect and Story.** Executive Escalation may be Yes or No. Stories are no longer limited to escalation Yes. The release scope is unchanged: escalation Yes, Unscheduled, Urgent Research, or an empty release.
+
 ## [1.0.1.1] - 2026-10-15
 
 ### Fixed
