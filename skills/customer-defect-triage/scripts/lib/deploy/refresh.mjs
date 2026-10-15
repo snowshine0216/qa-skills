@@ -18,6 +18,7 @@ import { withHourPublication } from './publication.mjs'
 import { partialFailure, partialHealth, recordIssueHealth } from './issueHealth.mjs'
 import liveRosterDoc from '../../../config/live-eligible-roster.json' with { type: 'json' }
 import mentionDoc from '../../../config/teams-mention-directory.json' with { type: 'json' }
+import notificationPolicy from '../../../config/notification.json' with { type: 'json' }
 
 async function joinedProjection({ legacy, bi, outputDir, runId, now }) {
   const projection = await buildProjection({ ...legacy, outputDir, runId, now })
@@ -40,7 +41,9 @@ async function prepareHour(options, publicationId) {
   const resolved = await resolveHourProjection({ hoursRoot, ...legacy,
     buildProjection: async () => ({ ...await joinedProjection({ legacy, bi, outputDir, runId, now }), publicationId }),
   })
-  const noticeInput = { ...options, hoursRoot, previousProjection, nextProjection: resolved.projection }
+  const noticeInput = { ...options, hoursRoot, previousProjection, nextProjection: resolved.projection,
+    includeEscalatedAndStories: options.includeEscalatedAndStories
+      ?? notificationPolicy.includeEscalatedAndStories === true }
   const attention = await prepareAttentionHour(noticeInput)
   const scope = await prepareScopeHour(noticeInput)
   const projectionPath = await persistResolvedHour({ hoursRoot, runId, resolved, io: hourIO,

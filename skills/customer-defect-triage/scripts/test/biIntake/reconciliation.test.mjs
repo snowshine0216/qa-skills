@@ -49,9 +49,10 @@ it('keeps in-scope inactive and escalation rules distinct from outside and confl
   expect(byKey['BI-5']).toBeUndefined()
   expect(buildTriageViewModel({ projection: result.projection }).rows.map((row) => row.issueKey).sort())
     .toEqual(['BI-2', 'BI-3'])
-  expect(h.posted).toHaveLength(2)
+  expect(h.posted).toHaveLength(3)
   assertScopeNotice(h.posted, byKey['BI-4'], 'Needs scope review')
-  expect(JSON.stringify(h.posted[0])).toContain('BI-3')
+  expect(JSON.stringify(h.posted)).toContain('BI-3')
+  expect(JSON.stringify(h.posted)).toContain('BI-2')
 })
 
 it('requires confirmed project ownership for named teams and preserves explicit complaint contradictions', async () => {
