@@ -4,6 +4,7 @@ import { buildAdaptiveCardPayload } from '../../../../../lib/teams/client.mjs'
 import { LIVE_ACCOUNT_IDS } from '../../lib/owner/liveRoster.mjs'
 import { buildAttentionCard } from '../../lib/notification/attention-card.mjs'
 import { ATTENTION, NO_COMMENTS } from '../../lib/view/constants.mjs'
+import { assignmentPolicyOf } from '../../lib/view/assignment.mjs'
 
 const approval = { decision: 'approved', version: mentionDirectory.version }
 const JIRA = 'https://strategyagile.atlassian.net'
@@ -125,6 +126,26 @@ describe('buildAttentionCard', () => {
     expect(blobOf(rejected)).not.toContain('<at>')
     const stale = build({}, { approval: { decision: 'approved', version: 'stale' } })
     expect(blobOf(stale)).not.toContain('<at>')
+  })
+
+  it('sends a Story to the channel with no mention and no assignment', () => {
+    const built = build({ issueType: 'Story', customerIssueKind: 'enhancement', escalated: false })
+    expect(built.body[0]).toMatchObject({ text: 'Story', weight: 'Bolder', size: 'ExtraLarge', color: 'Attention' })
+    expect(emailsOf(built)).toEqual([])
+    expect(blobOf(built)).not.toContain('<at>')
+    expect(blobOf(built)).not.toContain('AI proposal')
+    expect(assignmentPolicyOf(row({ issueType: 'Story' }))).toMatchObject({
+      allowed: false, code: 'story_channel_only',
+    })
+  })
+
+  it('sends an escalated Defect to the channel with no mention and no assignment', () => {
+    const built = build({ issueType: 'Defect', escalated: true })
+    expect(built.body[0]).toMatchObject({ text: 'Defect', weight: 'Bolder', size: 'ExtraLarge', color: 'Attention' })
+    expect(emailsOf(built)).toEqual([])
+    expect(blobOf(built)).not.toContain('<at>')
+    expect(blobOf(built)).not.toContain('lizhu')
+    expect(assignmentPolicyOf(row({ escalated: true }))).toMatchObject({ allowed: false })
   })
 
   it('returns a payload that matches buildAdaptiveCardPayload', () => {

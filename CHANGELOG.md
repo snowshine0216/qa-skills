@@ -1,3 +1,9 @@
+## [1.0.1.3] - 2026-10-15
+
+### Changed
+
+- **Stories and escalated defects are channel-only.** Their Teams cards do not mention anyone and do not offer assignment. The first line of the card is a large Story or Defect label.
+
 ## [1.0.1.2] - 2026-10-15
 
 ### Fixed
