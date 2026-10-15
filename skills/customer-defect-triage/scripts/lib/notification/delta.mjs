@@ -1,5 +1,7 @@
 import { canonicalJson } from '../canonical-json.mjs'
 import { sha256 } from '../sha256.mjs'
+import { isOthersRow } from '../biIntake/others.mjs'
+import { rowHumanLookedIn } from '../view/attention.mjs'
 
 const KINDS = Object.freeze([
   'membership', 'category', 'progress', 'proposal', 'reconciliation', 'warning',
@@ -120,6 +122,27 @@ const compareHealth = (previous, next) => (
     ? [emit('health', previous?.health ?? null, next?.health ?? null, null)]
     : []
 )
+
+const noticeKeys = (queue) => new Set(
+  (queue?.items ?? []).flatMap((item) => typeof item?.issueKey === 'string' ? [item.issueKey] : []),
+)
+
+const isStoryRow = (row) => row?.issueType === 'Story' || row?.customerIssueKind === 'enhancement'
+
+const includeWhenEnabled = (row) => !rowHumanLookedIn(row) && !isOthersRow(row) && (
+  (row?.escalated === true && row.inTriage === true) || isStoryRow(row)
+)
+
+export const includedAttentionDeltas = ({
+  previous, next, queue = null, includeEscalatedAndStories = false,
+} = {}) => {
+  if (includeEscalatedAndStories !== true) return []
+  const prior = byKey(rowsOf(previous))
+  const noticed = noticeKeys(queue)
+  return rowsOf(next).filter((row) => includeWhenEnabled(row) && !noticed.has(row.issueKey)
+    && (queue != null || !Object.hasOwn(prior, row.issueKey)))
+    .map((row) => emit('attention-entry', prior[row.issueKey] ?? null, row))
+}
 
 export const deriveMaterialDeltas = ({ previous = null, next = null } = {}) => {
   const prevRows = rowsOf(previous)

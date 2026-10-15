@@ -33,6 +33,8 @@ complaints/status/comments are retained as signals; wording alone is not a guess
 Text mentioning Google Sheets or the BI prefix alone does not decide ownership.
 Conservative unknowns need source ownership metadata, not a guessed QE owner.
 
+`config/notification.json` `includeEscalatedAndStories` defaults to true. The hourly refresh reads that file, so the launchd service queues one Teams attention card for an escalated in-triage defect or a BI Story with no human look-in. The ServiceNow link note does not count. Set the flag false to leave those rows out of the extra attention queue. Others scope notices stay as they are.
+
 Only confirmed managed, operationally eligible BI records enter normal triage and
 existing attention delivery. Out-of-scope and needs-scope-review records persist
 but are hidden from normal views and proposals. Their Others presentation and
