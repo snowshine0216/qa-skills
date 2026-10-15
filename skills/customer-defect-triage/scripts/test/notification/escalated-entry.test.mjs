@@ -68,8 +68,8 @@ const notify = (input) => notifyAttentionHour({
 
 const keysOf = (posted) => posted.map((card) => JSON.stringify(card.payload))
 
-it('defaults includeEscalatedAndStories on', () => {
-  expect(notificationPolicy.includeEscalatedAndStories).toBe(true)
+it('defaults includeEscalatedAndStories off', () => {
+  expect(notificationPolicy.includeEscalatedAndStories).toBe(false)
 })
 
 it('queues no card for an escalated defect or a Story when the toggle is off', async () => {
