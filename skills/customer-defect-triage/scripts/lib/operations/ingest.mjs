@@ -113,7 +113,11 @@ export async function ingestJira({
   now, outputDir, readdir, unlink,
 } = {}) {
   const projects = requireAllowedSourceScope(input.projects ?? sourceConfig?.projects)
-  const activeConfig = { ...sourceConfig, projects }
+  const activeConfig = {
+    ...sourceConfig,
+    projects,
+    includeEscalatedAndStories: input.includeEscalatedAndStories === true,
+  }
   const at = now ?? input.now ?? new Date().toISOString()
   const fetched = await fetchIssues(jiraConfig, activeConfig, {
     since: parseableSince(state?.sourceCursor?.watermark, at),

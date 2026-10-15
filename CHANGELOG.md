@@ -1,3 +1,9 @@
+## [1.0.1.1] - 2026-10-15
+
+### Fixed
+
+- **Child-project search follows `includeEscalatedAndStories`.** While the flag is on, the hourly Jira search also includes Stories whose Executive Escalation is Yes. The flag still defaults to true, so the launchd refresh picks those Stories up with escalated defects.
+
 ## [1.0.1.0] - 2026-10-15
 
 ### Added

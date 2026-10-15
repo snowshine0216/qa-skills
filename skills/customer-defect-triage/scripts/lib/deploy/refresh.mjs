@@ -31,9 +31,13 @@ async function joinedProjection({ legacy, bi, outputDir, runId, now }) {
 
 async function prepareHour(options, publicationId) {
   const { outputDir, runId, now, currentCommit, jiraConfig, jiraReads, biIO, hourIO } = options
+  const includeEscalatedAndStories = options.includeEscalatedAndStories
+    ?? notificationPolicy.includeEscalatedAndStories === true
   const hoursRoot = join(outputDir, 'runtime/hours')
   const previousProjection = await readPreviousHourProjection(hoursRoot)
-  const legacy = await legacyHour({ outputDir, runId, now, currentCommit, jiraConfig, jiraReads })
+  const legacy = await legacyHour({
+    outputDir, runId, now, currentCommit, jiraConfig, jiraReads, includeEscalatedAndStories,
+  })
   const bi = legacy.ingestCompleted ? await ingestBi({
     outputDir, runId, now, jiraConfig, jiraReads, biIO,
     rosterPolicy: approveLiveEligibleRoster(liveRosterDoc),
@@ -41,9 +45,10 @@ async function prepareHour(options, publicationId) {
   const resolved = await resolveHourProjection({ hoursRoot, ...legacy,
     buildProjection: async () => ({ ...await joinedProjection({ legacy, bi, outputDir, runId, now }), publicationId }),
   })
-  const noticeInput = { ...options, hoursRoot, previousProjection, nextProjection: resolved.projection,
-    includeEscalatedAndStories: options.includeEscalatedAndStories
-      ?? notificationPolicy.includeEscalatedAndStories === true }
+  const noticeInput = {
+    ...options, hoursRoot, previousProjection, nextProjection: resolved.projection,
+    includeEscalatedAndStories,
+  }
   const attention = await prepareAttentionHour(noticeInput)
   const scope = await prepareScopeHour(noticeInput)
   const projectionPath = await persistResolvedHour({ hoursRoot, runId, resolved, io: hourIO,

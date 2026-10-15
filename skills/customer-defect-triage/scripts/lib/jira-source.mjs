@@ -64,6 +64,21 @@ export const resolveRequiredFields = (jiraFields, requiredNames) =>
 export const jqlFieldName = (fieldSpec) =>
   typeof fieldSpec === 'string' ? fieldSpec : fieldSpec.jqlName
 
+const escalationJqlName = (config) => {
+  const escalation = config.requiredFields?.executiveEscalation
+  const name = typeof escalation === 'string' ? escalation : jqlFieldName(escalation ?? {})
+  if (typeof name !== 'string' || !name.trim()) {
+    throw new Error('Required Jira field "executiveEscalation" must be configured')
+  }
+  return quoteJql(name)
+}
+
+const issueTypeClause = (config) => {
+  const defect = `issuetype = ${quoteJql(config.issueType)}`
+  if (config.includeEscalatedAndStories !== true) return defect
+  return `(${defect} OR (issuetype = "Story" AND ${escalationJqlName(config)} = "Yes"))`
+}
+
 const revisedScopeClause = (config) => {
   const escalation = config.requiredFields?.executiveEscalation
   if (typeof escalation === 'string' ? !escalation.trim() : !escalation) {
@@ -82,7 +97,7 @@ const revisedScopeClause = (config) => {
 }
 
 export const buildOpenScopeJql = (config) => [
-  `issuetype = ${quoteJql(config.issueType)}`,
+  issueTypeClause(config),
   'statusCategory != Done',
   `${quoteJql(jqlFieldName(config.requiredFields.affectedCustomers))} IS NOT EMPTY`,
   projectClause(config),
@@ -91,7 +106,7 @@ export const buildOpenScopeJql = (config) => [
 ].join(' AND ').replace(' AND ORDER BY', ' ORDER BY')
 
 export const buildChangedScopeJql = (config, since, timeZone) => [
-  `issuetype = ${quoteJql(config.issueType)}`,
+  issueTypeClause(config),
   `${quoteJql(jqlFieldName(config.requiredFields.affectedCustomers))} IS NOT EMPTY`,
   projectClause(config),
   `updated >= ${quoteJql(formatJiraMinute(since, timeZone))}`,
