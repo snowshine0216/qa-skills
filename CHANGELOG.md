@@ -1,3 +1,9 @@
+## [1.0.1.4] - 2026-10-15
+
+### Changed
+
+- **`includeEscalatedAndStories` defaults to false.** The launchd refresh searches Defects only and does not queue extra Teams cards for Stories or escalated defects. Set the flag true to include both.
+
 ## [1.0.1.3] - 2026-10-15
 
 ### Changed
