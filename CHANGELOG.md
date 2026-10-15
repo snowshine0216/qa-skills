@@ -1,3 +1,9 @@
+## [1.0.1.0] - 2026-10-15
+
+### Added
+
+- **Hourly Teams notices can include escalated defects and Stories.** `includeEscalatedAndStories` defaults to true. The launchd refresh reads that file and queues one attention card for an escalated in-triage defect or an in-scope Story with no human look-in. The ServiceNow link note does not count. Set the flag false to leave those rows out. Others scope notices are unchanged.
+
 ## [1.0.0.0] - 2026-10-15
 
 ### Added
