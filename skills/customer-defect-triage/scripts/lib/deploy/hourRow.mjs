@@ -90,6 +90,7 @@ export function hourRow(ingested, bundle, now) {
     projectName: fields.project?.name ?? null,
     company: null,
     summary: fields.summary ?? null,
+    issueType: fields.issuetype?.name ?? null,
     inTriage: ingested.eligible === true || ingested.membership?.escalated === true,
     escalated: ingested.membership?.escalated === true,
     unscheduled: ingested.membership?.unscheduled === true,

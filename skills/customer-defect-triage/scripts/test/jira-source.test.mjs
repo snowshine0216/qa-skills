@@ -187,11 +187,12 @@ describe('source JQL', () => {
   it('keeps child-project search Defect-only until includeEscalatedAndStories is on', () => {
     const live = { ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }
     const enabled = { ...live, includeEscalatedAndStories: true }
-    const story = '(issuetype = "Defect" OR (issuetype = "Story" AND "Executive Escalation[Select List (single choice)]" = "Yes"))'
+    const types = 'issuetype IN ("Defect", "Story")'
     expect(buildOpenScopeJql(live)).toContain('issuetype = "Defect"')
     expect(buildOpenScopeJql(live)).not.toContain('issuetype = "Story"')
-    expect(buildOpenScopeJql(enabled)).toContain(story)
-    expect(buildChangedScopeJql(enabled, '2026-08-03T00:00:59.000Z', 'UTC')).toContain(story)
+    expect(buildOpenScopeJql(enabled)).toContain(types)
+    expect(buildOpenScopeJql(enabled)).not.toContain('issuetype = "Story" AND')
+    expect(buildChangedScopeJql(enabled, '2026-08-03T00:00:59.000Z', 'UTC')).toContain(types)
     expect(buildChangedScopeJql(live, '2026-08-03T00:00:59.000Z', 'UTC')).not.toContain('issuetype = "Story"')
   })
 })
