@@ -10,9 +10,10 @@ import { createVersionBundle } from '../version-bundle.mjs'
 import { captureFetch } from './hourProjection.mjs'
 import liveRosterDoc from '../../../config/live-eligible-roster.json' with { type: 'json' }
 
-function legacyInput({ outputDir, runId, now, currentCommit }) {
+function legacyInput({ outputDir, runId, now, currentCommit, includeEscalatedAndStories }) {
   return {
     outputDir, runId, ownerId: 'run-once', pid: process.pid, now,
+    includeEscalatedAndStories: includeEscalatedAndStories === true,
     versionBundle: createVersionBundle({ codeRevision: currentCommit(),
       reducerVersion: 'proposal-reducer-v1', contractVersion: 'proposal-contract-v1',
       requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
@@ -21,7 +22,9 @@ function legacyInput({ outputDir, runId, now, currentCommit }) {
   }
 }
 
-export async function legacyHour({ outputDir, runId, now, currentCommit, jiraConfig, jiraReads }) {
+export async function legacyHour({
+  outputDir, runId, now, currentCommit, jiraConfig, jiraReads, includeEscalatedAndStories,
+}) {
   const captured = new Map()
   const receipt = { ingestCompleted: false }
   const ingest = createDefaultIngest({
@@ -42,7 +45,9 @@ export async function legacyHour({ outputDir, runId, now, currentCommit, jiraCon
     const prior = JSON.parse(await readFile(join(priorPath, 'state.json'), 'utf8'))
     if (prior.hourPublicationFailed) await rm(priorPath, { recursive: true })
   } catch (error) { if (error.code !== 'ENOENT') throw error }
-  const result = await runOnce(legacyInput({ outputDir, runId, now, currentCommit }), runtime)
+  const result = await runOnce(legacyInput({
+    outputDir, runId, now, currentCommit, includeEscalatedAndStories,
+  }), runtime)
   const state = JSON.parse(await readFile(join(outputDir, 'runs', runId, 'state.json'), 'utf8'))
   if ((state.ingestedIssues ?? []).some((row) => row.path == null)) {
     throw new Error('Legacy source snapshot is incomplete or quarantined')

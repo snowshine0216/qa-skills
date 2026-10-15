@@ -183,6 +183,17 @@ describe('source JQL', () => {
     expect(buildChangedScopeJql({ ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }, '2026-08-03T00:00:59.000Z', 'UTC'))
       .not.toContain('Urgent Research')
   })
+
+  it('keeps child-project search Defect-only until includeEscalatedAndStories is on', () => {
+    const live = { ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }
+    const enabled = { ...live, includeEscalatedAndStories: true }
+    const story = '(issuetype = "Defect" OR (issuetype = "Story" AND "Executive Escalation[Select List (single choice)]" = "Yes"))'
+    expect(buildOpenScopeJql(live)).toContain('issuetype = "Defect"')
+    expect(buildOpenScopeJql(live)).not.toContain('issuetype = "Story"')
+    expect(buildOpenScopeJql(enabled)).toContain(story)
+    expect(buildChangedScopeJql(enabled, '2026-08-03T00:00:59.000Z', 'UTC')).toContain(story)
+    expect(buildChangedScopeJql(live, '2026-08-03T00:00:59.000Z', 'UTC')).not.toContain('issuetype = "Story"')
+  })
 })
 
 describe('fetchCompleteIssues', () => {
