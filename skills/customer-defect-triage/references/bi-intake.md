@@ -33,7 +33,7 @@ complaints/status/comments are retained as signals; wording alone is not a guess
 Text mentioning Google Sheets or the BI prefix alone does not decide ownership.
 Conservative unknowns need source ownership metadata, not a guessed QE owner.
 
-`config/notification.json` `includeEscalatedAndStories` defaults to true. The hourly refresh reads that file. While it is on, child-project search includes Stories whose Executive Escalation is Yes, and the launchd service queues one Teams attention card for an escalated in-triage defect or an in-scope Story with no human look-in. The ServiceNow link note does not count. Set the flag false to keep child-project search Defect-only and leave those rows out of the extra attention queue. Others scope notices stay as they are.
+`config/notification.json` `includeEscalatedAndStories` defaults to true. The hourly refresh reads that file. While it is on, child-project search includes both Defect and Story, whether or not Executive Escalation is Yes, and the launchd service queues one Teams attention card for an escalated in-triage defect or an in-scope Story with no human look-in. The ServiceNow link note does not count. Set the flag false to keep child-project search Defect-only and leave those rows out of the extra attention queue. Others scope notices stay as they are.
 
 Only confirmed managed, operationally eligible BI records enter normal triage and
 existing attention delivery. Out-of-scope and needs-scope-review records persist

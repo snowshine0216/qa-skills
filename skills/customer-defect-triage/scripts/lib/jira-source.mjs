@@ -64,19 +64,10 @@ export const resolveRequiredFields = (jiraFields, requiredNames) =>
 export const jqlFieldName = (fieldSpec) =>
   typeof fieldSpec === 'string' ? fieldSpec : fieldSpec.jqlName
 
-const escalationJqlName = (config) => {
-  const escalation = config.requiredFields?.executiveEscalation
-  const name = typeof escalation === 'string' ? escalation : jqlFieldName(escalation ?? {})
-  if (typeof name !== 'string' || !name.trim()) {
-    throw new Error('Required Jira field "executiveEscalation" must be configured')
-  }
-  return quoteJql(name)
-}
-
 const issueTypeClause = (config) => {
   const defect = `issuetype = ${quoteJql(config.issueType)}`
   if (config.includeEscalatedAndStories !== true) return defect
-  return `(${defect} OR (issuetype = "Story" AND ${escalationJqlName(config)} = "Yes"))`
+  return `issuetype IN (${quoteJql(config.issueType)}, "Story")`
 }
 
 const revisedScopeClause = (config) => {

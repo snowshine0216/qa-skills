@@ -65,7 +65,7 @@ it('keeps sanitized real enhancement examples unresolved without invented owners
   expect(rows['BI-15']).toMatchObject({ scopeAssessment: { verdict: 'in-scope' }, needsAttention: false })
   expect(rows['BI-13']).toBeUndefined()
   expect(buildTriageViewModel({ projection }).rows.map((r) => r.issueKey)).not.toContain('BCFR-16')
-  expect(h.requests.find((r) => !r.jql.includes('project = BI')).jql).toContain('issuetype = "Defect"')
+  expect(h.requests.find((r) => !r.jql.includes('project = BI')).jql).toContain('issuetype IN ("Defect", "Story")')
   expect(snapshot.records.map((r) => r.issueKey)).toEqual(['BI-12', 'BI-14', 'BI-1420', 'BI-1421', 'BI-15'])
   expect(snapshot.cursor.watermark).toBe(h.options.now)
   expect(h.posted).toHaveLength(5)
