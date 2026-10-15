@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "base": "ac8df57f20eb380a6d58e21626ac1e3899ad0394",
+  "originalRetainedRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records",
+  "files": [
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/authoring/monthly-installed/revision-01fa8da3f126307955d1bebad0ed6d93198ea4f995f07ac7cfbfd23c300ed1ed/manifest.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/authoring/monthly-installed/revision-01fa8da3f126307955d1bebad0ed6d93198ea4f995f07ac7cfbfd23c300ed1ed/manifest.json",
+      "sha256": "bd5164b8a8c01fb8e7049c61cc00ca63b0ed8fbe0459d7d0312f46c041da77bb",
+      "bytes": 236355,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/authoring/monthly-installed/revision-01fa8da3f126307955d1bebad0ed6d93198ea4f995f07ac7cfbfd23c300ed1ed/projection.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/authoring/monthly-installed/revision-01fa8da3f126307955d1bebad0ed6d93198ea4f995f07ac7cfbfd23c300ed1ed/projection.json",
+      "sha256": "e3c57b3c7c2ba75e14d6929d1eb7b9164df78dcbaa65c64505a7f4d4efa89fb5",
+      "bytes": 226384,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/authoring/monthly-installed/revision-e4786df6e41aa1701da4a45d9e26330423d670e5c0bcc3cdb719cffb6d09594c/detail.md",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/authoring/monthly-installed/revision-e4786df6e41aa1701da4a45d9e26330423d670e5c0bcc3cdb719cffb6d09594c/detail.md",
+      "sha256": "04586530d0ac419a322e423f3c2375966dd82fc0b1180648bdb65c53c55b5dc3",
+      "bytes": 28822,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/authoring/monthly-installed/revision-e4786df6e41aa1701da4a45d9e26330423d670e5c0bcc3cdb719cffb6d09594c/monthly.md",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/authoring/monthly-installed/revision-e4786df6e41aa1701da4a45d9e26330423d670e5c0bcc3cdb719cffb6d09594c/monthly.md",
+      "sha256": "38a3724acaa149e2d3825a3cdaf4c27042284ed2f01010f3342f7f2dc2b05de7",
+      "bytes": 28386,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/authoring/monthly-installed/revision-e4786df6e41aa1701da4a45d9e26330423d670e5c0bcc3cdb719cffb6d09594c/projection.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/authoring/monthly-installed/revision-e4786df6e41aa1701da4a45d9e26330423d670e5c0bcc3cdb719cffb6d09594c/projection.json",
+      "sha256": "d649c06ea09e91a397a379254b294e71837a70ed1c339df10a9a0006c6f935c2",
+      "bytes": 355398,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/authoring/monthly-pending/revision-05602a90e5588b5d30777d9759efce3c35a3b00446f64fdfc8e7cab1e99f60f3/manifest.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/authoring/monthly-pending/revision-05602a90e5588b5d30777d9759efce3c35a3b00446f64fdfc8e7cab1e99f60f3/manifest.json",
+      "sha256": "cdae33870cc03578548be98ae831bf45347f6d7ea33f9af2a0d5e09b763e1a4d",
+      "bytes": 236353,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/authoring/monthly-pending/revision-05602a90e5588b5d30777d9759efce3c35a3b00446f64fdfc8e7cab1e99f60f3/projection.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/authoring/monthly-pending/revision-05602a90e5588b5d30777d9759efce3c35a3b00446f64fdfc8e7cab1e99f60f3/projection.json",
+      "sha256": "e53e4e96b800f3472fbf7f8f488f0ec879301db900f330533c7c40523965ace1",
+      "bytes": 226380,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/cohort-installed.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/cohort-installed.json",
+      "sha256": "c4ca7cdf280196dd97dc47cb44787f0f51380dbeab0dc7c199ab04205d6f3cf5",
+      "bytes": 5562,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/installed-inventory.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/installed-inventory.json",
+      "sha256": "0f8dddd8180db026bef6d4d53d6978c4f558cf05181c79be3aba3174dbdb3f4b",
+      "bytes": 73917,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/monthly-installed.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/monthly-installed.json",
+      "sha256": "1cbb92314a3b4b333203d48d4e9ae89328fea366665cd2a9f10a3a30a69104e4",
+      "bytes": 720551,
+      "mode": "0o600"
+    },
+    {
+      "source": "/Users/xuyin/Documents/Repository/qa-skills/output/q4-workflow-evidence/2026-q4/runs/2026-10-12-wayfinder/implement-spec/work/T17-focused/retained/red10-retained-monthly-pending-read/pending-monthly-read-bug-state/records/monthly-pending.json",
+      "target": "/Users/xuyin/Documents/Repository/qa-skills-worktrees/q4-935-T17-monthly-repair/skills/monthly-scorecard/scripts/test/cli/fixtures/pending-ac8/records/monthly-pending.json",
+      "sha256": "3cedf47e042679d428307de584052e7cedbb41e9363654471af6fce336942f33",
+      "bytes": 152980,
+      "mode": "0o600"
+    }
+  ],
+  "meaning": "Sanitized synthetic original valid pending publication; copy byte-exact, no missing-byte reconstruction; literal original clocks/source/revisions preserved."
+}

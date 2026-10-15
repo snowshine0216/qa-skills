@@ -281,15 +281,16 @@ _run() {
   local start_ms end_ms duration_ms status
   start_ms=$(_ms)
 
-  if bash -c "$command"; then
+  if bash -c "$command \"\$@\"" -- "${@:2}"; then
     status="success"
   else
+    local skill_exit=$?
     status="error"
     echo '{"status":"error","skill":"'"$skill_name"'","message":"skill exited non-zero"}' >&2
     end_ms=$(_ms)
     duration_ms=$(( end_ms - start_ms ))
     _record_telemetry "$skill_name" "$duration_ms" "$status"
-    exit 3
+    case "$skill_exit" in 1|2|3) exit "$skill_exit" ;; *) exit 3 ;; esac
   fi
 
   end_ms=$(_ms)
@@ -751,7 +752,7 @@ fi
 # Main dispatch
 case "${1:-}" in
   list)      _list ;;
-  run)       _run "${2:-}" ;;
+  run)       _run "${@:2}" ;;
   doctor)    _doctor "${@:2}" ;;
   setup)     _setup ;;
   version)   _version ;;

@@ -1,28 +1,32 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { validateContract, verifyRequirementBaselineSource } from '../../scripts/lib/contract/schema.mjs';
-import { expectContractIssue, fixtureSourceSha, makeRecoveryContract, repoRoot } from './fixtures/contract.mjs';
+import { readRecoveredAuthorityBytes } from '../cli/fixtures/recoveredAuthority.mjs'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { validateContract, verifyRequirementBaselineSource } from '../../scripts/lib/contract/schema.mjs'
+import { expectContractIssue, makeRecoveryContract, repoRoot } from './fixtures/contract.mjs'
 
 describe('validateContract', () => {
+
   it('validates the tracked execution contract and every approved plan digest', () => {
     const contract = JSON.parse(readFileSync(join(repoRoot, 'docs/plans/customer-defect-trends-recovery/execution-contract.json')));
-    const digestFile = (path) => createHash('sha256').update(readFileSync(join(repoRoot, path))).digest('hex');
+    const digestFile = (path) => createHash('sha256').update(readRecoveredAuthorityBytes(path)).digest('hex');
     const actualPlanDigests = contract.approvedPlan.digestSet.map(({ path }) => ({ path, sha256: digestFile(path) }));
     expect(validateContract(contract)).toEqual({ valid: true, issues: [] });
     expect(actualPlanDigests).toEqual(contract.approvedPlan.digestSet.map(({ path, sha256 }) => ({ path, sha256 })));
     expect(digestFile(contract.reference.manifestPath)).toBe(contract.reference.sha256);
     expect(digestFile('.codex/agents/implementer.toml')).toBe(contract.modelPolicy.configurationDigest);
-    const sourceText = readFileSync(join(repoRoot, contract.requirementBaseline.sourcePath), 'utf8');
+    const sourceText = readRecoveredAuthorityBytes(contract.requirementBaseline.sourcePath).toString('utf8');
     expect(verifyRequirementBaselineSource({ contract, sourceText })).toEqual({ valid: true, issues: [] });
     const sourceRows = sourceText.split('\n')
-      .filter((line) => /^\| R\d{2} \|/.test(line)).map((line) => { const cells = line.split('|'); return { id: cells[1].trim(), acceptanceText: cells[3].trim() }; });
+    .filter((line) => /^\| R\d{2} \|/.test(line)).map((line) => { const cells = line.split('|'); return { id: cells[1].trim(), acceptanceText: cells[3].trim() }; });
     expect(contract.requirementBaseline.entries.map(({ id, acceptanceText }) => ({ id, acceptanceText }))).toEqual(sourceRows);
   });
+
   it('accepts the required cdt-stage-contract/v1 topology', () => {
     expect(validateContract(makeRecoveryContract())).toEqual({ valid: true, issues: [] });
   });
+
   it('requires a reviewed personal repository declaration and exact transition artifact paths', () => {
     const missingRepository = makeRecoveryContract(); delete missingRepository.personalRepository;
     const unsafeHandoff = makeRecoveryContract(); unsafeHandoff.stages['0'].handoffPath = '../handoff.md';
@@ -31,6 +35,7 @@ describe('validateContract', () => {
     expectContractIssue(unsafeHandoff, 'INVALID_TRANSITION_PATH');
     expectContractIssue(duplicateReceipt, 'DUPLICATE_TRANSITION_RECEIPT');
   });
+
   it.each([
     ['wrong schema', (contract) => { contract.schema = 'cdt-stage-contract/v0'; }, 'INVALID_SCHEMA'],
     ['missing stage', (contract) => { delete contract.stages['4']; }, 'STAGE_TOPOLOGY_MISMATCH'],
@@ -42,6 +47,10 @@ describe('validateContract', () => {
     mutate(contract);
     expectContractIssue(contract, code);
   });
+})
+
+describe('validateContract', () => {
+
   it.each([
     ['role', 'worker', 'INVALID_MODEL_POLICY'],
     ['model', 'gpt-5.6-terra', 'INVALID_MODEL_POLICY'],
@@ -52,36 +61,46 @@ describe('validateContract', () => {
     contract.modelPolicy[field] = value;
     expectContractIssue(contract, code, `modelPolicy.${field}`);
   });
+
   it('rejects an incomplete R01-R15 baseline', () => {
     const contract = makeRecoveryContract(); contract.requirements = contract.requirements.slice(1);
     expectContractIssue(contract, 'REQUIREMENT_SET_MISMATCH');
   });
+
   it('rejects malformed Stage 7 evidence-limit policies without changing earlier stages', () => {
     const contract = makeRecoveryContract();
     contract.stages['7'].evidenceLimitPolicies = [{
-      schema: 'cdt-stage-evidence-limitation/v1', stageId: '7', decisionId: 'A7.2',
-      evidenceId: 'A7.4', technicalStatus: 'passed',
+        schema: 'cdt-stage-evidence-limitation/v1', stageId: '7', decisionId: 'A7.2',
+        evidenceId: 'A7.4', technicalStatus: 'passed',
     }];
     expectContractIssue(contract, 'INVALID_EVIDENCE_LIMITATION');
     delete contract.stages['7'].evidenceLimitPolicies;
     expect(validateContract(contract)).toEqual({ valid: true, issues: [] });
   });
+
   it('rejects a changed accepted requirement digest', () => {
     const contract = makeRecoveryContract(); contract.requirements[0].acceptanceTextDigest = 'not-a-digest';
     expectContractIssue(contract, 'INVALID_DIGEST', 'requirements.0.acceptanceTextDigest');
   });
+
   it('requires a complete companion plan digest set', () => {
     const contract = makeRecoveryContract(); contract.approvedPlan.digestSet = contract.approvedPlan.digestSet.slice(0, -1);
     expectContractIssue(contract, 'PLAN_DIGEST_SET_MISMATCH');
   });
+
   it('rejects requirement stage references outside the frozen topology', () => {
     const contract = makeRecoveryContract(); contract.requirements[0].stages = ['8'];
     expectContractIssue(contract, 'INVALID_REQUIREMENT_STAGE');
   });
+
   it('rejects malformed amendment records', () => {
     const contract = makeRecoveryContract(); contract.amendments = [{ id: 'AMD-1', proposedChange: 'weaken requirement' }];
     expectContractIssue(contract, 'INVALID_AMENDMENT');
   });
+})
+
+describe('validateContract', () => {
+
   it('keeps Stage 0 workflow approval separate from pending product design', () => {
     const missingGate = makeRecoveryContract();
     missingGate.stages['2'].decisionRefs = [];
@@ -94,6 +113,7 @@ describe('validateContract', () => {
     expect(validateContract(reusedApproval).issues).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'INVALID_DECISION_GATE' })]));
     expect(validateContract(silentlyApproved).issues).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'INVALID_DECISION_GATE' })]));
   });
+
   it.each([
     ['integration equals final base', (contract) => { contract.repo.finalBase = 'codex/cdt-recovery'; }],
     ['integration is main', (contract) => { contract.repo.integration = 'main'; }],
@@ -106,6 +126,7 @@ describe('validateContract', () => {
       expect.objectContaining({ code: 'INVALID_INTEGRATION_TARGET' }),
     ]));
   });
+
   it.each([
     ['missing catalog', contract => { delete contract.pathCatalog }],
     ['duplicate path', contract => { contract.pathCatalog.push({ ...contract.pathCatalog[0] }) }],
@@ -115,4 +136,4 @@ describe('validateContract', () => {
   ])('rejects invalid pathCatalog: %s', (_label, mutate) => {
     const contract = makeRecoveryContract(); mutate(contract); expectContractIssue(contract, 'INVALID_PATH_CATALOG');
   });
-});
+})

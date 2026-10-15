@@ -100,6 +100,8 @@ function buildTemplate(recipe) {
   mustSpawn('git', ['config', 'user.email', 't@t'], { cwd: root })
   mustSpawn('git', ['config', 'user.name', 'T'], { cwd: root })
   mustSpawn('git', ['config', 'commit.gpgsign', 'false'], { cwd: root })
+  // A detached maintenance process can prune objects while cp clones the fixture.
+  mustSpawn('git', ['config', 'maintenance.auto', 'false'], { cwd: root })
   applyRecipe(root, BASE_RECIPE)
   applyRecipe(root, recipe)
   mustSpawn('git', ['add', '.'], { cwd: root, timeout: TEMPLATE_GIT_ADD_TIMEOUT_MS })

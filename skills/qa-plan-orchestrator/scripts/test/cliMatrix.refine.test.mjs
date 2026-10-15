@@ -1,3 +1,4 @@
+import { modernPublishedRefineFixture } from './cli/refineMatrix.fixtures.mjs'
 // WS0-4a: compatibility oracle for refine.mjs's CLI exit-code matrix and
 // marker-order trace — pins TODAY's measured behavior so a future extraction
 // (the nine-batch runPhase.mjs/refine.mjs decomposition) goes red on any
@@ -81,7 +82,8 @@ const BASELINE_PLAN = [
   '- Cat',
   '    - Sub',
   '        - <P1> Existing scenario A',
-  '            - step one',
+  '            - Open the existing scenario',
+  '                - The existing scenario renders',
 ].join('\n')
 
 describe('refine.mjs — exit 5 (decisionContext halt, no prior coverage anywhere in this directory)', () => {
@@ -171,8 +173,9 @@ describe('refine.mjs — marker-order traces', () => {
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeEmptyClarificationClaims(runDir)
     writeFileSync(join(runDir, 'context', `jira_issue_${featureId}.md`), '# Jira Issue\n\nsummary')
-    writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
-    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }, null, 2))
+    const published = modernPublishedRefineFixture({ featureId, runDir, plan: BASELINE_PLAN, now: new Date() })
+    writeFileSync(join(runDir, 'qa_plan_final.md'), published.plan)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(published.task, null, 2))
     writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
       dispositions: [{ scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'unchanged' }],
     }, null, 2))

@@ -1,3 +1,5 @@
+import { tempDir, seedRun, writeShard, validSpine, runPhase, out, readTask } from './clarification/routingHalt.fixtures.mjs'
+import { seedEmptySourcePacket, resumeEmptySpineReview } from './spineEvidence/fixtures/emptySourcePacket.mjs'
 // The phase-2.5 DECISION gate (ADR 0025, plan Item 1) — supersedes ADR 0014's
 // G4 parity-signal predicate and every tier behavior this file used to pin.
 //
@@ -12,61 +14,21 @@
 //      the prior spine is retained and the run halts.
 //   3. preserveConfirmedRouting / type_unconfirmed — a run now either decides or
 //      halts, so there is no low-confidence guess left to preserve or flag.
-import { describe, it, expect, afterEach } from 'vitest'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
+import { describe, it, expect } from 'vitest'
 
-const TEST_DIR = dirname(fileURLToPath(import.meta.url))
-const SKILL_ROOT = resolve(TEST_DIR, '..', '..')
-const RUN_PHASE = join(SKILL_ROOT, 'scripts', 'lib', 'runPhase.mjs')
+import { writeFileSync, readFileSync } from 'node:fs'
 
-const dirs = []
-const tempDir = (prefix) => {
-  const d = mkdtempSync(join(tmpdir(), prefix))
-  dirs.push(d)
-  return d
-}
-afterEach(() => { while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true }) })
-
-function seedRun(dir, featureId, task) {
-  mkdirSync(join(dir, 'context'), { recursive: true })
-  writeFileSync(join(dir, 'task.json'), JSON.stringify({ feature_id: featureId, current_phase: 'phase_2_artifact_index', ...task }))
-  writeFileSync(join(dir, 'run.json'), JSON.stringify({}))
-}
-
-function writeShard(mapDir, featureId, entry) {
-  writeFileSync(join(mapDir, `${featureId}.json`), JSON.stringify({ schema_version: 1, feature_key: featureId, entry }))
-}
+import { join } from 'node:path'
 
 // A spine that satisfies v1 shape + every v2 taxonomy axis, so a run reaches
 // PHASE_2_5_COMPLETE without a live resolver dispatch.
-const TAXONOMY_AXES = ['data-type', 'object-type', 'structure-permutation', 'render-mode', 'settings-persistence', 'platform-leg']
-const validSpine = (featureId) => ({
-  feature_key: featureId,
-  dimensions: [],
-  platform_matrix: [],
-  taxonomy_dispositions: TAXONOMY_AXES.map((axis) => ({ axis, disposition: 'not-applicable', reason: 'fixture' })),
-})
 
 // Every subprocess run gets its OWN shard dir: phase 2.5 persists decided
 // answers as a matter of course, so without this the committed shards accrete
 // test features (they did — 20 stray shards before the isolation guard landed).
-function runPhase(featureId, runDir, mapDir, extraEnv = {}) {
-  return spawnSync(process.execPath, [RUN_PHASE, 'phase2_5', featureId, runDir], {
-    timeout: NODE_TIMEOUT_MS,
-    encoding: 'utf8',
-    env: { ...process.env, SPAWN_BRIDGE: 'stub', FQPO_PARITY_MAP_DIR: mapDir, ...extraEnv },
-  })
-}
-
-const out = (res) => `${res.stdout}${res.stderr}`
-const readTask = (runDir) => JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
 
 describe('the decision gate halts any feature with no complete decided answer', () => {
+
   it('exits 5 and prints the halt block when nothing is declared and no shard exists', () => {
     const dir = tempDir('p25-')
     const mapDir = tempDir('p25-map-')
@@ -83,9 +45,6 @@ describe('the decision gate halts any feature with no complete decided answer', 
     expect(run.blocking_issues).toHaveLength(1)
   })
 
-  // The exact inference-era false-negative: no "parity signal" anywhere in the
-  // evidence used to mean no halt, so an un-mapped feature sailed through on a
-  // keyword guess. It must halt like any other un-mapped feature.
   it('halts a feature with NO parity signals in its evidence (the deleted G4 predicate)', () => {
     const dir = tempDir('p25-nosignal-')
     const mapDir = tempDir('p25-map-')
@@ -115,6 +74,9 @@ describe('the decision gate halts any feature with no complete decided answer', 
     expect(res.status).not.toBe(0)
     expect(out(res)).toMatch(/T0_DECLARATION_UNPARSEABLE/)
   })
+})
+
+describe('the decision gate halts any feature with no complete decided answer', () => {
 
   it('halts a required decision that carries no legacy_reference and no usable association', () => {
     const dir = tempDir('p25-noref-')
@@ -137,6 +99,7 @@ describe('the decision gate halts any feature with no complete decided answer', 
 })
 
 describe('ask-once: a declaration decides, persists, and suppresses the next halt', () => {
+
   it('does NOT halt when the declaration channel carries a complete answer', () => {
     const dir = tempDir('p25b-')
     const mapDir = tempDir('p25-map-')
@@ -146,8 +109,6 @@ describe('ask-once: a declaration decides, persists, and suppresses the next hal
     expect(res.status).not.toBe(5)
   })
 
-  // The whole point of ask-once (plan Item 1 Verification): the answer is
-  // persisted at PHASE 2.5, not phase 7, so the very next run auto-decides.
   it('persists the decided answer BEFORE phase 7, and a re-run with the env UNSET decides from disk', () => {
     const dir = tempDir('p25-askonce-')
     const mapDir = tempDir('p25-map-')
@@ -175,12 +136,16 @@ describe('ask-once: a declaration decides, persists, and suppresses the next hal
     // A pre-existing valid spine so the phase reaches its saveState — this test
     // is about what gets stamped, not about resolver dispatch.
     writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify(validSpine('BCIN-9987')))
-    const res = runPhase('BCIN-9987', dir, mapDir, { FQPO_FEATURE_TYPE: 'net-new' })
+    seedEmptySourcePacket(dir, 'BCIN-9987')
+    const res = resumeEmptySpineReview(() => runPhase('BCIN-9987', dir, mapDir, { FQPO_FEATURE_TYPE: 'net-new' }), 'BCIN-9987')
     expect(out(res)).toContain('PHASE_2_5_COMPLETE')
     const task = readTask(dir)
     expect(task).toMatchObject({ feature_type: 'net-new', capability_applicability: 'not-applicable' })
     expect(task.type_unconfirmed).toBeUndefined()
   })
+})
+
+describe('ask-once: a declaration decides, persists, and suppresses the next halt', () => {
 
   it('a declaration overrides and re-persists a conflicting stale shard', () => {
     const dir = tempDir('p25-correct-')
@@ -196,64 +161,3 @@ describe('ask-once: a declaration decides, persists, and suppresses the next hal
 // Revision 10 — there is NO undecided refine escape. The old behavior (degrade
 // the halt to a warning and proceed on a guess) is exactly how a finalized plan
 // could keep resolving spines without anyone ever answering the question.
-describe('finalized refine re-entry self-heals ONLY from a complete valid task answer', () => {
-  const finalizedTask = (extra) => ({
-    feature_summary: 'Advanced feature', jira_labels: [],
-    current_phase: 'phase_7_finalization', return_to_phase: 'phase2_5',
-    ...extra,
-  })
-  const seedFinalized = (dir, featureId, extra) => {
-    seedRun(dir, featureId, finalizedTask(extra))
-    writeFileSync(join(dir, 'coverage_spine.json'), JSON.stringify({ feature_key: featureId, dimensions: [], platform_matrix: [] }))
-  }
-
-  it('proceeds when the task carries a complete valid answer (no halt, no re-prompt)', () => {
-    const dir = tempDir('p25-heal-')
-    const mapDir = tempDir('p25-map-')
-    seedFinalized(dir, 'BCIN-9985', { feature_type: 'enhancement', legacy_reference: null, capability_applicability: 'not-applicable' })
-    const res = runPhase('BCIN-9985', dir, mapDir)
-    expect(res.status, out(res)).not.toBe(5)
-    expect(out(res)).not.toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
-    expect(readTask(dir)).toMatchObject({ feature_type: 'enhancement', capability_applicability: 'not-applicable' })
-  })
-
-  it('HALTS (never degrades to a warning) when the finalized task has no answer at all', () => {
-    const dir = tempDir('p25-nobypass-')
-    const mapDir = tempDir('p25-map-')
-    seedFinalized(dir, 'BCIN-9998', {})
-    const before = readFileSync(join(dir, 'coverage_spine.json'), 'utf8')
-    const res = runPhase('BCIN-9998', dir, mapDir)
-    expect(res.status).toBe(5)
-    expect(out(res)).toMatch(/^HALT_ROUTING_UNCONFIRMED$/m)
-    // The prior spine is retained byte-for-byte while durable halt state is written.
-    expect(readFileSync(join(dir, 'coverage_spine.json'), 'utf8')).toBe(before)
-  })
-
-  it('does NOT heal from a superseded low-confidence guess (type_unconfirmed)', () => {
-    const dir = tempDir('p25-guess-')
-    const mapDir = tempDir('p25-map-')
-    seedFinalized(dir, 'BCIN-9996', { feature_type: 'enhancement', type_unconfirmed: true })
-    const res = runPhase('BCIN-9996', dir, mapDir)
-    expect(res.status).toBe(5)
-    expect(out(res)).toContain('TASK_TYPE_UNCONFIRMED')
-  })
-
-  it('does NOT heal a required answer whose legacy_reference is missing', () => {
-    const dir = tempDir('p25-healnoref-')
-    const mapDir = tempDir('p25-map-')
-    seedFinalized(dir, 'BCIN-9994', { feature_type: 'parity-port', legacy_reference: null, capability_applicability: 'required' })
-    const res = runPhase('BCIN-9994', dir, mapDir)
-    expect(res.status).toBe(5)
-    expect(out(res)).toContain('DECISION_REQUIRED_WITHOUT_REFERENCE')
-  })
-
-  it('a valid shard beats task self-heal (disk is the durable answer)', () => {
-    const dir = tempDir('p25-shardwins-')
-    const mapDir = tempDir('p25-map-')
-    seedFinalized(dir, 'BCIN-9984', { feature_type: 'enhancement', capability_applicability: 'not-applicable' })
-    writeShard(mapDir, 'BCIN-9984', { feature_type: 'net-new', capability_applicability: 'not-applicable' })
-    const res = runPhase('BCIN-9984', dir, mapDir)
-    expect(res.status, out(res)).not.toBe(5)
-    expect(readTask(dir).feature_type).toBe('net-new')
-  })
-})

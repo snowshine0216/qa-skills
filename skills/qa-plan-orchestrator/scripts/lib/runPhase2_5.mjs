@@ -16,7 +16,7 @@ import { stampDecisionProvenance } from './trace/stampDecisionProvenance.mjs'
 import { clearPhaseHalt, persistPhaseHalt } from './workflowState/phaseHaltPersistence.mjs'
 import { prepareSourceObligationReview } from './spineEvidence/prepareSourceObligationReview.mjs'
 import { recordSiblingCitationWarning, repairSiblingAccounting } from './spineEvidence/finalizedSpineRepair.mjs'
-import { resolveSpineCoverageContractVersion } from './spineEvidence/spineContractAdmission.mjs'
+import { requestedSpineSourceFamilies, resolveSpineCoverageContractVersion } from './spineEvidence/spineContractAdmission.mjs'
 import { activateSpineCoverageBindingsAttempt, captureAcceptedSpineAuthority, captureCurrentSpineAuthority, loadSpineCoverageAttempt, restoreAcceptedSpineAuthority } from './spineEvidence/spineCoverageAttempt.mjs'
 import { applyStallRule, clearStall } from './stall/stallRule.mjs'
 import { stallQuestion } from './stall/stallQuestions.mjs'
@@ -26,13 +26,7 @@ export { validateSpineShape } from './spine/spineShapeValidator.mjs'
 
 const GATE = 'phase_2_5_coverage_spine'
 
-function requestedSpineSourceFamilies(state) {
-  if (Array.isArray(state.run.spine_coverage_source_families)) {
-    return state.run.spine_coverage_source_families
-  }
-  const persisted = state.persistedTask?.requested_source_families
-  return Array.isArray(persisted) ? persisted : (state.task.requested_source_families ?? [])
-}
+
 
 async function resolveDecisionOrHalt({ featureId, task, env, wasFinalized, rerunRequested }) {
   const decisionContext = await resolveDecisionContext({ featureId, task, env, allowTaskSelfHeal: wasFinalized && rerunRequested })
@@ -100,6 +94,7 @@ async function executePhase2_5({ featureId, runDir, env, state, decisionContext,
       featureId, runDir, requestedFamilies,
     })
   }
+  // The capability-fetch lane is default-on; operators can explicitly opt out.
   const evidenceState = await prepareCapabilityEvidence({ decisionContext, runDir, featureId, env })
   const spinePath = join(runDir, 'coverage_spine.json')
   const currentAuthority = await captureCurrentSpineAuthority(runDir)

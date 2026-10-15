@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="fc-fixture" content="__BINDING__">
+  <title>Controlled Library fixture</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <main>
+    <p class="notice">Synthetic verification fixture · No customer fix confirmation</p>
+    <h1>Library prompt checks</h1>
+    <section aria-labelledby="prompt-heading">
+      <h2 id="prompt-heading">Original symptom</h2>
+      <label for="prompt">Region prompt</label>
+      <input id="prompt" value="" autocomplete="off">
+      <button id="submit" type="button">Run prompt</button>
+      <output id="prompt-result" aria-live="polite">Prompt not run</output>
+    </section>
+    <section aria-labelledby="regression-heading">
+      <h2 id="regression-heading">Required regressions</h2>
+      <label for="filter">Region filter</label>
+      <input id="filter" value="" autocomplete="off">
+      <button id="apply-filter" type="button">Apply filter</button>
+      <button id="reset" type="button">Reset rows</button>
+      <p id="prerequisite" role="status">Synthetic data ready</p>
+      <output id="rows" aria-live="polite">Rows: North, South</output>
+    </section>
+  </main>
+</body>
+</html>
