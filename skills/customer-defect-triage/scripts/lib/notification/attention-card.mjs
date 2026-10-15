@@ -1,6 +1,7 @@
 import { factSet, textBlock } from '../../../../../lib/teams/adaptive-cards.mjs'
 import { buildAdaptiveCardPayload } from '../../../../../lib/teams/client.mjs'
 import { ATTENTION, NO_COMMENTS } from '../view/constants.mjs'
+import { isChannelOnlyIssue, issueKindLabel } from '../view/issue-kind.mjs'
 import { buildTriageRow } from '../view/row.mjs'
 import { resolveAttentionMentions } from './mention-directory.mjs'
 
@@ -35,11 +36,13 @@ const factsOf = (view, row) => {
   .add('Latest comment', commentText(view.latestComment))
   .add('Last update', view.lastUpdate?.at ?? '—')
   .add('Category', joined([view.membershipLabel, view.category]))
-  .add('AI proposal', proposalText(view.proposal, row))
+  const withProposal = isChannelOnlyIssue(row)
+    ? facts
+    : facts.add('AI proposal', proposalText(view.proposal, row))
   return (view.scopeAssessment
-    ? facts.add('Issue type', joined([view.issueType, view.customerIssueKind === 'enhancement' ? 'Customer enhancement' : null]))
+    ? withProposal.add('Issue type', joined([view.issueType, view.customerIssueKind === 'enhancement' ? 'Customer enhancement' : null]))
       .add('Scope Verdict', `${view.scopeAssessment.verdict}: ${view.scopeAssessment.reason}`)
-    : facts).build()
+    : withProposal).build()
 }
 
 const titleOf = (view) => `[${view.issueKey}](${view.jiraUrl}) — ${view.summary ?? ''}`
@@ -54,6 +57,7 @@ export const buildAttentionCard = ({
   const view = buildTriageRow(row, jiraBaseUrl)
   const mentions = resolveAttentionMentions({ row, directory, approval })
   const body = [
+    textBlock(issueKindLabel(row)).bold().attention().large().build(),
     textBlock(KICKER).subtle().small().build(),
     textBlock(titleOf(view)).bold().build(),
     factsOf(view, row),

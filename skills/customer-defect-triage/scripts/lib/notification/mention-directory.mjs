@@ -2,6 +2,7 @@ import { createMentionEntity } from '../../../../../lib/teams/mentions.mjs'
 import { canonicalJson } from '../canonical-json.mjs'
 import { LIVE_CONFIDENCE_THRESHOLD } from '../proposal/precision.mjs'
 import { sha256 } from '../sha256.mjs'
+import { isChannelOnlyIssue } from '../view/issue-kind.mjs'
 import { cssLeadName } from './css-lead.mjs'
 
 export const MENTION_SCHEMA = 'customer-defect-triage/teams-mention-directory/v1'
@@ -79,7 +80,7 @@ const collapseEntries = (directory, targets) => {
 }
 
 export const resolveAttentionMentions = ({ row, directory, approval } = {}) => {
-  if (!mentionApprovalMatches(directory, approval)) return Object.freeze([])
+  if (isChannelOnlyIssue(row) || !mentionApprovalMatches(directory, approval)) return Object.freeze([])
   return Object.freeze(collapseEntries(directory, mentionIdsFor(row)).map((entry) =>
     createMentionEntity(entry.corpEmail, entry.displayName)))
 }

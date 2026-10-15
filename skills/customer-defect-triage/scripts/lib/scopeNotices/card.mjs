@@ -3,6 +3,7 @@ import { buildAdaptiveCardPayload } from '../../../../../lib/teams/client.mjs'
 import { createMentionEntity } from '../../../../../lib/teams/mentions.mjs'
 import { NO_COMMENTS } from '../view/constants.mjs'
 import { cssLeadName } from '../notification/css-lead.mjs'
+import { issueKindLabel } from '../view/issue-kind.mjs'
 import { lookupMentionEntry, mentionApprovalMatches } from '../notification/mention-directory.mjs'
 
 const present = (value) => value != null && value !== ''
@@ -38,7 +39,7 @@ const factsOf = (notice) => factSet()
   .build()
 
 const mentionsOf = (notice, directory, approval) => {
-  if (notice.issueType !== 'Defect' || !mentionApprovalMatches(directory, approval)) return []
+  if (notice.escalated === true || notice.issueType !== 'Defect' || !mentionApprovalMatches(directory, approval)) return []
   const entry = lookupMentionEntry(directory, { displayName: cssLeadName(notice.assigneeName) })
   return entry ? [createMentionEntity(entry.corpEmail, entry.displayName)] : []
 }
@@ -50,6 +51,7 @@ const mentionBlock = (mentions) => mentions.length === 0
 export const scopeCard = (notice, { directory, approval } = {}) => {
   const mentions = mentionsOf(notice, directory, approval)
   const body = [
+    textBlock(issueKindLabel(notice)).bold().attention().large().build(),
     textBlock(`${notice.scopeVerdict} · entered`).subtle().small().build(),
     textBlock(`[${notice.issueKey}](${notice.jiraUrl}) — ${notice.summary ?? ''}`).bold().build(),
     factsOf(notice),

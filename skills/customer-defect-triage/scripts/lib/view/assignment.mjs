@@ -1,4 +1,5 @@
 import { deriveRecentAssignment } from '../lifecycle/recentAssignment.mjs'
+import { isStoryIssue } from './issue-kind.mjs'
 import { isOperationalMember } from '../source/sourceMembership.mjs'
 import { needsAttention, rowHumanLookedIn } from './attention.mjs'
 import { AI_PROPOSED, ESCALATED, MOVED_OUT, NEEDS_REVIEW, NOT_ACTIVE } from './constants.mjs'
@@ -63,6 +64,13 @@ export const assignmentPolicyOf = (row) => {
       allowed: false,
       code: POLICY_EXCEPTION,
       reason: 'Escalated — no human or AI assign',
+    })
+  }
+  if (isStoryIssue(row)) {
+    return Object.freeze({
+      allowed: false,
+      code: 'story_channel_only',
+      reason: 'Story — send to the channel only',
     })
   }
   if (processorsOf(row).length > 0) {

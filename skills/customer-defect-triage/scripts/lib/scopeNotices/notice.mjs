@@ -23,5 +23,6 @@ export const scopeNotice = (row, jiraBaseUrl) => {
       })
       : null,
     lastUpdate: row.updatedAt ?? row.lastUpdate?.at ?? null,
+    escalated: row.escalated === true,
   })
 }
