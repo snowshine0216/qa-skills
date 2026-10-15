@@ -2388,6 +2388,26 @@
         "last_seen_at": "2026-09-10T10:45:40.000Z",
         "deep": true
       }
+    },
+    {
+      "position": 264,
+      "object": {
+        "name": "BCDA12015_CategoryRevenue",
+        "object_type": "report",
+        "object_id": "0D43B3765D4B04E09D438FA611B6A7EA",
+        "folder_path": "Shared Reports/_strategy-test/report",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "category",
+          "revenue"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCDA-12015"
+        ],
+        "last_seen_at": "2026-10-15T06:59:04.258Z"
+      }
     }
   ]
 }

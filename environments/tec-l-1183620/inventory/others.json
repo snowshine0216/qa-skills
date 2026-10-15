@@ -1038,6 +1038,26 @@
         "last_seen_at": "2026-09-16T06:58:52.450Z",
         "deep": false
       }
+    },
+    {
+      "position": 265,
+      "object": {
+        "name": "BCDA12015_TitlePrompt",
+        "object_type": "prompt",
+        "object_id": "BBACA73A244B1EA7975DDC828CCA880F",
+        "folder_path": "Shared Reports/_strategy-test/prompt",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "value-prompt",
+          "text"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCDA-12015"
+        ],
+        "last_seen_at": "2026-10-15T06:59:04.343Z"
+      }
     }
   ]
 }

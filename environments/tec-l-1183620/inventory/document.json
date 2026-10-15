@@ -232,6 +232,26 @@
         "last_seen_at": "2026-06-22T11:42:08.177Z",
         "deep": true
       }
+    },
+    {
+      "position": 263,
+      "object": {
+        "name": "BCDA12015_FilterExportDoc",
+        "object_type": "document",
+        "object_id": "C6E04692F345EBBC1E18DC87AE231E18",
+        "folder_path": "Shared Reports/_strategy-test/document",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "dataset",
+          "category-field"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCDA-12015"
+        ],
+        "last_seen_at": "2026-10-15T06:59:03.711Z"
+      }
     }
   ]
 }
