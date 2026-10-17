@@ -9,7 +9,6 @@
 **In-house:** `https://example.labs.microstrategy.com/MicroStrategyLibrary`
 - Project: MicroStrategy Tutorial
 - User: `mstr1`
-- Password: `FixturePass123`
 
 **Object:** metric-only KPI reconstructed from related ER BCDA-7633, not the customer Iconic KPI.
 

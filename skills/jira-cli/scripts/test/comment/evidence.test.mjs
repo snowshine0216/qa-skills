@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
 import { buildEvidenceCommentHtml } from '../../lib/comment/evidence.mjs'
 
@@ -28,8 +29,15 @@ describe('buildEvidenceCommentHtml', () => {
       'href="https://github.com/mstr-kiai/mojojs/pull/10173" data-card-appearance="inline"></a>',
     )
     expect(html).toContain('<p><strong>Primary bug</strong></p>')
-    expect(html).toContain('data-type="media-single"')
-    expect(html).toContain('<figcaption>Single-click Skoda — info window scoped to Skoda</figcaption>')
+    const body = new JSDOM(`<body>${html}</body>`).window.document.body
+    const figure = body.querySelector('figure[data-type="media-single"]')
+    const media = figure.firstElementChild
+    const caption = figure.nextElementSibling
+    expect(figure.children).toHaveLength(1)
+    expect(media.dataset.id).toBe('a7c0bdd8-21e4-4eb5-89d2-b7f25cc999c3')
+    expect(caption.tagName).toBe('P')
+    expect(caption.textContent).toBe('Single-click Skoda — info window scoped to Skoda')
+    expect(body.querySelector('figcaption')).toBeNull()
   })
 
   it('throws when to is empty', () => {

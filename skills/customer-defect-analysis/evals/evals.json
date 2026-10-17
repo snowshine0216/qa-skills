@@ -11,8 +11,8 @@
         "Current in-house reproduction alone yields unresolved scope and does not become proven-regression",
         "Authoritative expected-contract evidence is required before selecting product-code",
         "Guard or blame evidence alone does not establish root cause or an introducing PR",
-        "The Jira draft uses the Investigation result template, projects ledger axes in Regression assessment, and contains no causal conclusion outside Investigation result and Regression assessment",
-        "The Jira Environment section includes Password for the in-house login"
+        "The Jira draft uses a compact ticket title, outcome summary, Environment, Steps to reproduce, Actual vs. expected result, Code-path finding and Assessment and next action; legacy Investigation result with Regression assessment remains supported and projects ledger axes",
+        "The Jira Environment section matches the used URL/project and verified Library/iServer builds; both compact and legacy comments reject credential-bearing fields"
       ]
     },
     {

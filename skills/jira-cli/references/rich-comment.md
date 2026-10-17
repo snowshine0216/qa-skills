@@ -70,14 +70,20 @@ No layout columns. No `<ac:…>` Confluence XML.
 <table><thead><tr><th>Step</th><th>Result</th></tr></thead><tbody><tr><td>Single-click</td><td>Pass</td></tr></tbody></table>
 ```
 
-**Figure (uploaded media)** — pair `data-width` with `data-width-type="percentage"`. Screenshots prefer width `60`. Empty media div body.
+**Figure (uploaded media)** — pair `data-width` with `data-width-type="percentage"`. Screenshots prefer width `60`. Keep the media div as the figure's only child, then put caption prose in an ordinary paragraph immediately after the figure. A converted ADF `caption` node can render successfully while Jira Edit opens blank with `Unknown node type: caption`.
 
 ```html
 <figure data-type="media-single" data-layout="center" data-width="60" data-width-type="percentage">
   <div data-type="media" data-media-type="file" data-id="FILE_ID" data-collection="COLLECTION" data-alt="alt"></div>
-  <figcaption>caption stating the outcome</figcaption>
 </figure>
+<p>caption stating the outcome</p>
 ```
+
+## Repair an existing captioned comment
+
+Edit the existing comment by its comment ID. Keep every media `data-id`, `data-collection`, layout, width, and relative order. Move each caption's prose to a normal paragraph immediately after its figure, and do not add mentions as part of the repair.
+
+After the edit, read the same comment back and open it in Jira's Edit UI. The repair is complete when the editor loads the full formatted comment with its media and caption paragraphs; cancel the verification without saving. Successful API readback and rendered display alone are insufficient.
 
 ## Two-phase media
 
@@ -87,4 +93,4 @@ Embedding already attaches the file. **Do not also** run phase 2 (that attaches 
 
 ## Post
 
-`addOrEditJiraIssueComment`: `contentFormat: html`, `commentBody` = the fragment from `build-comment-payload.sh`.
+`addOrEditJiraIssueComment`: `contentFormat: html`, `commentBody` = the fragment from `build-comment-payload.sh`. After posting, read the comment back, confirm Jira's Edit UI loads its full content, then cancel without saving.

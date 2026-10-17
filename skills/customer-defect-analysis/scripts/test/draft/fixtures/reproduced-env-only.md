@@ -9,12 +9,10 @@
 **In-house:** `https://example.labs.microstrategy.com/MicroStrategyLibrary`
 - Project: MicroStrategy Tutorial
 - User: `mstr1`
-- Password: `FixturePass123`
 
 **Ticket env:** `https://customer.example.com/MicroStrategyLibrary`
 - Project: Customer Project
 - User: `cust_user`
-- Password: `FixturePass123`
 
 **Object:** name, id, folder, editor URL.
 

@@ -4,17 +4,20 @@
 Draft lives at `analysis/jira-comment.md` as **markdown** and must follow
 [jira-comment.md](./jira-comment.md). The structured authority is
 `analysis/causation.json`; `analysis/root-cause.md` is the readable ledger projection.
-The Jira comment's **Regression assessment** is a short axes projection, not
-`renderCausalEvidenceSection`. Do not put `!file|thumbnail!` lines in the findings file.
+New comments use the compact summary and sections in [jira-comment.md](jira-comment.md).
+Existing Investigation result/Regression assessment drafts retain their exact legacy
+projection checks. Do not put `!file|thumbnail!` lines in the findings file.
 
 Both dry-run and live publish run the same causal preflight before loading Jira
-credentials, resolving attachment uploads, or calling Jira. Preflight blocks malformed
-ledgers, a Regression assessment that does not project the ledger axes, causal
-claim vocabulary outside Investigation result and Regression assessment, invalid
-headings, and invalid proof artifacts. reproduce-and-diagnose preflight requires a
-valid `logins` array in `analysis/repro-status.json` and matching Environment passwords
-in the findings file for those rows. Classification lives in the ledger; do not
-require the findings file to equal the generated hyp-id dump.
+credentials, resolving attachment uploads, or calling Jira. Both formats retain ledger,
+controls, history, propagation, scope, evidence containment/identity, attachment, intake,
+object selection, runtime, failure-layer and equivalent-reproduction gates. Compact
+presentation changes no evidence requirement. reproduce-and-diagnose requires valid
+`logins` rows in `analysis/repro-status.json`, matching Environment URLs/projects, and
+verified Library/iServer builds. Usernames are optional; Environment passwords and all
+credential-bearing comment fields are rejected. Classification lives in sidecars;
+compact comments explain the result, supported code path and ownership, concrete actions
+and limits without copying internal axes or evidence inventories.
 
 Every proof-bearing evidence entry is a run-root-relative captured artifact path. A URL
 is allowed only when the same evidence field also contains a local capture. Preflight
@@ -78,6 +81,12 @@ bash skills/customer-defect-analysis/scripts/run.sh publish \
 ```
 
 If the human declined, leave `analysis/jira-comment.md` on disk.
+
+## Captions and editability
+
+Keep screenshot captions as ordinary prose after the related media, outside the media figure. When repairing an existing HTML evidence comment, edit that same comment ID, preserve every media ID, collection, size, and relative order, and do not add mentions as part of the repair.
+
+After a live post or edit, read the comment back and open it in Jira's Edit UI. Treat the publish as successful when Edit loads the full formatted content, including media and caption prose, then cancel the verification without saving. API success and rendered display alone do not prove editability.
 
 ## Order: attach, then comment
 

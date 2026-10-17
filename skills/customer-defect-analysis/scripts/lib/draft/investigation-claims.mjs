@@ -1,3 +1,4 @@
+import { commentFormat } from './format-adapter.mjs'
 import { markdownSection } from './comment-structure.mjs'
 import { validateComplaintLock } from '../intake/complaint-lock.mjs'
 
@@ -21,17 +22,16 @@ export function regressionPhraseForChangeStatus(changeStatus) {
 }
 
 function investigationBody(markdown) {
-  return stripHtmlComments(markdownSection(markdown, '## Investigation result').body)
+  const view = commentFormat(markdown)
+  return stripHtmlComments(view.format === 'compact'
+    ? [view.summary, view.body('code'), view.body('assessment')].join('\n')
+    : markdownSection(markdown, '## Investigation result').body)
 }
 
 function extractRegressionPhrase(body) {
-  const match = PHRASES.find((item) => item.pattern.test(body))
-  if (!match) return { class: null, unique: true }
-  const remaining = body.replace(match.pattern, '')
-  return {
-    class: match.class,
-    unique: PHRASES.every((item) => !item.pattern.test(remaining)),
-  }
+  const classes = [...body.matchAll(/\b(not a proven regression|suspected regression|proven regression)\b/gi)]
+    .map(([phrase]) => PHRASES.find((item) => item.pattern.test(phrase)).class)
+  return { class: classes[0] ?? null, unique: new Set(classes).size <= 1 }
 }
 
 function namesIntroducingChange(body) {
@@ -44,7 +44,7 @@ function hasIntroducingCandidate(ledger) {
 
 export function investigationResultClaimErrors({ markdown, ledger, lock }) {
   const body = investigationBody(markdown)
-  const extracted = extractRegressionPhrase(body)
+  const extracted = extractRegressionPhrase(body.replace(/[*_]/g, ''))
   const expected = regressionPhraseForChangeStatus(ledger?.changeStatus)
   return [
     ...(!extracted.unique
@@ -56,7 +56,8 @@ export function investigationResultClaimErrors({ markdown, ledger, lock }) {
     ...(namesIntroducingChange(body) && !hasIntroducingCandidate(ledger)
       ? ['Investigation result cannot name an introducing change without a validated introducing candidate']
       : []),
-    ...lockRestatementErrors(body, lock),
+    ...(commentFormat(markdown).format === 'compact'
+      ? [...establishedClaimErrors(body, ledger), ...compactIntroducingErrors(body, ledger)] : lockRestatementErrors(body, lock)),
   ]
 }
 
@@ -92,4 +93,24 @@ function secondaryAsDefectErrors(body, lock) {
 
 function containsInsensitive(haystack, needle) {
   return String(haystack).toLowerCase().includes(String(needle).toLowerCase())
+}
+
+function establishedClaimErrors(body, ledger) {
+  const affirmative = body.replace(/\b(?:not|never|no)\s+(?:yet\s+)?(?:a |an )?(?:established|proven|confirmed) (?:root )?caus(?:e|ation)\b/gi, '')
+    .replace(/\b(?:root )?caus(?:e|ation) (?:is|was|has been) (?:not|never) (?:yet )?(?:established|proven|confirmed)\b/gi, '')
+  const established = /\b(?:root cause (?:is|was)|(?:root )?caus(?:e|ation) (?:is |was |has been )?(?:established|proven|confirmed)|(?:established|proven|confirmed) (?:root )?cause)\b/i
+  return ledger?.causalStatus !== 'established' && established.test(affirmative)
+    ? ['compact established-cause claims require a validated established causalStatus'] : []
+}
+
+function compactIntroducingErrors(body, ledger) {
+  if (!namesIntroducingChange(body) || !hasIntroducingCandidate(ledger)) return []
+  const urls = [...body.matchAll(/https?:\/\/[^\s<>`"'\[\])]+/gi)].map(([url]) => url.replace(/[.,;:]+$/, ''))
+    .filter((url) => /\/(?:pull|pr)\/\d+/.test(url))
+  const candidates = ledger.candidateChanges.filter((candidate) => candidate.role === 'introducing')
+  const namedNumbers = [...body.matchAll(/(?:introduced by|introducing)\s+(?:PR|pull request|change)?\s*#?(\d+)/gi)]
+    .map(([, number]) => number)
+  const mismatch = urls.some((url) => !candidates.some((candidate) => candidate.url === url))
+    || namedNumbers.some((number) => !candidates.some((candidate) => candidate.url?.endsWith(`/${number}`)))
+  return mismatch ? ['compact introducing claims must match a validated introducing candidate'] : []
 }

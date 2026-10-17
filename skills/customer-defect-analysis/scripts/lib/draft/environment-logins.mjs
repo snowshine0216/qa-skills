@@ -1,6 +1,7 @@
+import { compactEnvironmentErrors } from './compact-projections.mjs'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { markdownSection } from './comment-structure.mjs'
+import { commentFormat, credentialCommentErrors, visibleProse } from './format-adapter.mjs'
 
 export const PASSWORD_PLACEHOLDERS = Object.freeze([
   '[REDACTED]',
@@ -42,12 +43,6 @@ function remainderAfter(line, label) {
   const index = line.indexOf(label)
   if (index === -1) return null
   return stripSurroundingBackticks(line.slice(index + label.length).trim())
-}
-
-function isPlaceholderPassword(value) {
-  const normalized = value.toLowerCase()
-  return PASSWORD_PLACEHOLDERS.some((item) => item.toLowerCase() === normalized)
-    || /^<password\b/i.test(value)
 }
 
 export function validateReproLogins(reproStatus) {
@@ -113,6 +108,7 @@ function isUsedCustomerEnvFile(fullPath, name) {
 export function assertEnvironmentLogins({ markdown, reproStatus, customerEnvUsed }) {
   const logins = Array.isArray(reproStatus?.logins) ? reproStatus.logins : []
   const errors = [
+    ...credentialCommentErrors(markdown),
     ...(customerEnvUsed && !logins.some((row) => row?.env === 'ticket-env')
       ? ['customer-env files require a ticket-env login']
       : []),
@@ -122,10 +118,9 @@ export function assertEnvironmentLogins({ markdown, reproStatus, customerEnvUsed
 }
 
 function commentLoginErrors(markdown, logins) {
-  const extracted = markdownSection(markdown, '### Environment and fixture')
-  const body = extracted.count === 1
-    ? String(extracted.body).replace(/<!--[\s\S]*?-->/g, '')
-    : ''
+  const view = commentFormat(markdown)
+  const body = visibleProse(view.body('environment'))
+  if (view.format === 'compact') return compactEnvironmentErrors(body, logins)
   const blocks = parseEnvBlocks(body)
   return [
     ...blockOrderErrors(blocks),
@@ -175,8 +170,8 @@ function loginBlockErrors(row, block) {
   return [
     ...fieldMatchError(display, 'url', row.url, remainderAfter(block.lines[0], ENV_LABELS[row.env])),
     ...fieldMatchError(display, 'Project', row.project, fieldRemainder(block.lines, 'Project:')),
-    ...fieldMatchError(display, 'User', row.user, fieldRemainder(block.lines, 'User:')),
-    ...passwordErrors(display, fieldRemainder(block.lines, 'Password:')),
+    ...(fieldRemainder(block.lines, 'User:') == null ? []
+      : fieldMatchError(display, 'User', row.user, fieldRemainder(block.lines, 'User:'))),
   ]
 }
 
@@ -189,11 +184,4 @@ function fieldRemainder(lines, label) {
 function fieldMatchError(display, field, expected, actual) {
   if (actual == null) return [`${display} Environment block is missing ${field}`]
   return actual === expected ? [] : [`${display} Environment block ${field} does not match logins`]
-}
-
-function passwordErrors(display, actual) {
-  if (actual == null || actual === '') return [`${display} Environment block is missing Password`]
-  return isPlaceholderPassword(actual)
-    ? [`${display} Environment block Password is a placeholder`]
-    : []
 }

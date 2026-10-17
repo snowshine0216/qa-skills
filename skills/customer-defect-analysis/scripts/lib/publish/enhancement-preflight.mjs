@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { markdownSection } from '../draft/comment-structure.mjs'
+import { commentFormat } from '../draft/format-adapter.mjs'
 import { issueIdentityOf, isEnhancement } from '../intake/issue-identity.mjs'
 
 export function capturedIssue(analysisDir) {
@@ -21,7 +21,8 @@ export function assertEnhancementReview({ analysisDir, ledger, markdown }) {
   if (/\b(?:proven|confirmed|established) (?:product )?(?:defect|regression)\b/i.test(claims)) {
     throw new Error('Enhancement review cannot assert a proven defect or regression')
   }
-  const result = markdownSection(body, '## Investigation result').body
+  const view = commentFormat(body)
+  const result = view.summary
   if (!result.includes(identity.issueKey) || !/\b(?:customer )?enhancement\b/i.test(result)
     || !/\bStory\b/.test(result)) {
     throw new Error('Enhancement draft must retain the original BI key, Story type and enhancement identity')
@@ -30,8 +31,7 @@ export function assertEnhancementReview({ analysisDir, ledger, markdown }) {
     || !result.includes(identity.scopeAssessment.reason))) {
     throw new Error('Enhancement draft must retain the supplied Scope Verdict and explanation')
   }
-  if (!/In-house reproduction decision\s*\n/.test(body)
-    || /(?:^|\n)#{2,3} Detailed reproduction steps/.test(body)) {
+  if (!view.body('decision') || view.body('steps')) {
     throw new Error('Enhancement review must use the artifact-only draft structure')
   }
 }

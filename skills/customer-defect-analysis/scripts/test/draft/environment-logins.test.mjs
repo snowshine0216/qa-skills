@@ -38,7 +38,7 @@ function reproducedStatus(logins) {
 
 function envBlock(label, login, {
   password = FIXTURE_PASSWORD,
-  omitPassword = false,
+  omitPassword = true,
   project = login.project,
   user = login.user,
   url = login.url,
@@ -86,19 +86,9 @@ afterEach(() => {
   while (temps.length > 0) rmSync(temps.pop(), { recursive: true, force: true })
 })
 
-describe('PASSWORD_PLACEHOLDERS', () => {
-  it('is the frozen whole-value placeholder list', () => {
-    expect(PASSWORD_PLACEHOLDERS).toEqual([
-      '[REDACTED]',
-      'REDACTED',
-      'CHANGE_ME',
-      'TBD',
-      'unknown',
-      'none',
-      '***',
-      '<password>',
-      '[password]',
-    ])
+describe('PASSWORD_PLACEHOLDERS compatibility export', () => {
+  it('retains the frozen placeholder vocabulary', () => {
+    expect(PASSWORD_PLACEHOLDERS).toContain('[REDACTED]')
     expect(Object.isFrozen(PASSWORD_PLACEHOLDERS)).toBe(true)
   })
 })
@@ -175,130 +165,30 @@ describe('customerEnvWasUsed', () => {
 })
 
 describe('assertEnvironmentLogins', () => {
-  it('accepts an in-house-only comment that matches logins', () => {
-    expect(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(inhouseBlock()),
-      reproStatus: reproducedStatus([INHOUSE]),
-      customerEnvUsed: false,
-    })).not.toThrow()
+  const check = (markdown, logins = [INHOUSE], customerEnvUsed = false) => assertEnvironmentLogins({
+    markdown, reproStatus: reproducedStatus(logins), customerEnvUsed,
   })
-
-  it('accepts both blocks when In-house is first', () => {
-    expect(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(inhouseBlock(), ticketBlock({ password: 'CustPass456' })),
-      reproStatus: reproducedStatus([INHOUSE, TICKET]),
-      customerEnvUsed: false,
-    })).not.toThrow()
+  it('accepts credential-free legacy blocks and does not require usernames', () => {
+    expect(() => check(commentWithEnvironment(inhouseBlock()))).not.toThrow()
+    expect(() => check(commentWithEnvironment(inhouseBlock().replace(/- User:.*/, '')))).not.toThrow()
+    expect(() => check(commentWithEnvironment(inhouseBlock(), ticketBlock()), [INHOUSE, TICKET])).not.toThrow()
   })
-
-  it('rejects both blocks when Ticket env is written before In-house', () => {
-    expect(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(ticketBlock({ password: 'CustPass456' }), inhouseBlock()),
-      reproStatus: reproducedStatus([INHOUSE, TICKET]),
-      customerEnvUsed: false,
-    })).toThrow(/In-house.*before Ticket env/i)
+  it('preserves labeled legacy environment order and matching project identity', () => {
+    expect(() => check(commentWithEnvironment(ticketBlock(), inhouseBlock()), [INHOUSE, TICKET])).toThrow(/before Ticket env/)
+    expect(() => check(commentWithEnvironment(inhouseBlock({ project: TICKET.project })))).toThrow(/Project does not match/)
+    expect(() => check(commentWithEnvironment(inhouseBlock({ user: TICKET.user })))).toThrow(/User does not match/)
   })
-
-  it('rejects Project and User swapped across the two blocks', () => {
-    const message = thrownMessage(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(
-        inhouseBlock({ project: TICKET.project, user: TICKET.user }),
-        ticketBlock({ project: INHOUSE.project, user: INHOUSE.user, password: 'CustPass456' }),
-      ),
-      reproStatus: reproducedStatus([INHOUSE, TICKET]),
-      customerEnvUsed: false,
-    }))
-    expect(message).toMatch(/Project does not match logins/i)
-    expect(message).toMatch(/User does not match logins/i)
+  it.each(['real-secret', '[REDACTED]', '<password>', 'NONE'])('rejects Password fields including %s', (password) => {
+    const message = thrownMessage(() => check(commentWithEnvironment(inhouseBlock({ omitPassword: false, password }))))
+    expect(message).toMatch(/credential/i)
+    expect(message).not.toContain(password)
   })
-
-  it('rejects Ticket env omitting Password even when In-house has one', () => {
-    const message = thrownMessage(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(inhouseBlock(), ticketBlock({ omitPassword: true })),
-      reproStatus: reproducedStatus([INHOUSE, TICKET]),
-      customerEnvUsed: false,
-    }))
-    expect(message).toMatch(/ticket-env Environment block is missing Password/)
-    expect(message).not.toContain(FIXTURE_PASSWORD)
+  it('rejects credential-bearing hidden comments and notes', () => {
+    expect(() => check(commentWithEnvironment(inhouseBlock()) + '\n<!-- Password: hidden -->')).toThrow(/credential/)
+    expect(() => check(commentWithEnvironment(inhouseBlock()) + '\n- Notes: token=hidden')).toThrow(/credential/)
   })
-
-  it('rejects a missing Password and does not include FixturePass123', () => {
-    const message = thrownMessage(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(inhouseBlock({ omitPassword: true })),
-      reproStatus: reproducedStatus([INHOUSE]),
-      customerEnvUsed: false,
-    }))
-    expect(message).toMatch(/in-house Environment block is missing Password/)
-    expect(message).not.toContain(FIXTURE_PASSWORD)
-  })
-
-  it.each([
-    '[REDACTED]',
-    'NONE',
-    '<password from the ticket or QA_LIBRARY_* / QA_BI_*>',
-    '<password from the ticket>',
-  ])('rejects placeholder password %s without leaking FixturePass123', (password) => {
-    const message = thrownMessage(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(inhouseBlock({ password })),
-      reproStatus: reproducedStatus([INHOUSE]),
-      customerEnvUsed: false,
-    }))
-    expect(message).toMatch(/placeholder/i)
-    expect(message).not.toContain(FIXTURE_PASSWORD)
-  })
-
-  it('does not treat a Notes line that mentions Password as the Password field', () => {
-    const markdown = commentWithEnvironment([
-      `**In-house:** \`${INHOUSE.url}\``,
-      `- Project: ${INHOUSE.project}`,
-      `- User: \`${INHOUSE.user}\``,
-      '- Notes: Password: vault',
-    ].join('\n'))
-    const message = thrownMessage(() => assertEnvironmentLogins({
-      markdown,
-      reproStatus: reproducedStatus([INHOUSE]),
-      customerEnvUsed: false,
-    }))
-    expect(message).toMatch(/in-house Environment block is missing Password/)
-  })
-
-  it('ignores In-house and Password lines that live only inside an HTML comment', () => {
-    const markdown = [
-      '## Investigation result',
-      '**Result:** Reproduced in-house. This is **not a proven regression**.',
-      '### Environment and fixture',
-      '<!--',
-      inhouseBlock({
-        url: 'https://comment-only.example/MicroStrategyLibrary',
-        project: 'Wrong Project',
-        user: 'wrong',
-        password: '<password from the ticket>',
-      }),
-      '-->',
-      inhouseBlock(),
-      '### Detailed reproduction steps',
-      '1. Replay.',
-    ].join('\n')
-    expect(() => assertEnvironmentLogins({
-      markdown,
-      reproStatus: reproducedStatus([INHOUSE]),
-      customerEnvUsed: false,
-    })).not.toThrow()
-  })
-
-  it('rejects customerEnvUsed without a ticket-env login', () => {
-    expect(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(inhouseBlock()),
-      reproStatus: reproducedStatus([INHOUSE]),
-      customerEnvUsed: true,
-    })).toThrow(/ticket-env/i)
-  })
-
-  it('rejects a ticket-env comment block without a ticket-env login', () => {
-    expect(() => assertEnvironmentLogins({
-      markdown: commentWithEnvironment(inhouseBlock(), ticketBlock({ password: 'CustPass456' })),
-      reproStatus: reproducedStatus([INHOUSE]),
-      customerEnvUsed: false,
-    })).toThrow(/ticket-env Environment block is present without a ticket-env login/)
+  it('preserves customer-env use and extra-ticket-env gates', () => {
+    expect(() => check(commentWithEnvironment(inhouseBlock()), [INHOUSE], true)).toThrow(/ticket-env/)
+    expect(() => check(commentWithEnvironment(inhouseBlock(), ticketBlock()))).toThrow(/without a ticket-env login/)
   })
 })

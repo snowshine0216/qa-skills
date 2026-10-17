@@ -1,3 +1,5 @@
+import { commentFormat } from '../draft/format-adapter.mjs'
+import { assertCompactBuilds } from '../draft/compact-projections.mjs'
 import { join } from 'node:path'
 import { isEvidenceLocator } from '../causation/evidence-values.mjs'
 
@@ -141,11 +143,6 @@ export function renderDeploymentLineage(record) {
   ].join('\n')
 }
 
-function sectionBody(markdown, heading) {
-  const match = String(markdown).match(new RegExp(`#{2,3} ${heading}\\s*\\n([\\s\\S]*?)(?=\\n#{2,3} |$)`))
-  return match?.[1].trim() ?? ''
-}
-
 export function assertDeploymentLineage({
   analysisDir, markdown, readJson, assertLocalEvidence, analysisRoot,
 }) {
@@ -155,7 +152,25 @@ export function assertDeploymentLineage({
   assertLocalEvidence({
     root: analysisRoot(analysisDir), locators: record.evidence, label: 'deployment-lineage evidence',
   })
-  if (sectionBody(markdown, 'Deployment lineage') !== renderDeploymentLineage(record)) {
+  const view = commentFormat(markdown)
+  if (view.format === 'compact') {
+    assertCompactBuilds(markdown, record)
+    assertCapturedBuilds({ record, analysisDir, readJson, analysisRoot })
+  }
+  else if (view.body('deployment') !== renderDeploymentLineage(record)) {
     throw new Error('deployment lineage section must exactly match validated deployment-lineage record')
+  }
+}
+
+function assertCapturedBuilds({ record, analysisDir, readJson, analysisRoot }) {
+  if (record.status !== 'located') return
+  const captures = record.evidence.filter((path) => /\.json(?:$|[:#])/.test(path))
+    .map((path) => extractStatusVersions(readJson(join(analysisRoot(analysisDir), path.replace(/#.*$|:\d+(?:-\d+)?$/, '')), 'captured deployment status')))
+  for (const [field, source] of [['libraryVersion', 'librarySource'], ['iServerVersion', 'iServerSource']]) {
+    if (record[source] !== 'api-status') continue
+    const values = captures.map((capture) => capture[field]).filter(Boolean)
+    if (!values.length || values.some((value) => value !== record[field])) {
+      throw new Error(`captured deployment ${field} must match validated build/version`)
+    }
   }
 }

@@ -9,7 +9,6 @@
 **In-house:** `https://example.labs.microstrategy.com/MicroStrategyLibrary`
 - Project: MicroStrategy Tutorial
 - User: `mstr1`
-- Password: `FixturePass123`
 
 **Object:** Customer-contract Iconic KPI with Date trend, matching slots and symptom.
 

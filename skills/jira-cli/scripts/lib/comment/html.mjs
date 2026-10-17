@@ -99,11 +99,11 @@ export function figureHtml({
 }) {
   const mediaId = normalizeFigureId(id)
   const mediaCollection = normalizeFigureCollection(collection)
-  const captionHtml = caption == null ? '' : `<figcaption>${htmlEscape(caption)}</figcaption>`
+  const captionHtml = caption == null ? '' : `<p>${htmlEscape(caption)}</p>`
   return [
     `<figure data-type="media-single" data-layout="${htmlEscape(layout)}" data-width="${htmlEscape(String(width))}" data-width-type="percentage">`,
     `<div data-type="media" data-media-type="file" data-id="${htmlEscape(mediaId)}" data-collection="${htmlEscape(mediaCollection)}" data-alt="${htmlEscape(alt ?? '')}"></div>`,
-    captionHtml,
     '</figure>',
+    captionHtml,
   ].join('')
 }

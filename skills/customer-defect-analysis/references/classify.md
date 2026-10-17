@@ -129,11 +129,13 @@ nextLookup: <required when recommendedTeam is unknown>
 ## Jira projection
 
 Record classification in `analysis/causation.json`. Project `analysis/root-cause.md`
-with `renderCausalEvidenceSection`. The Jira comment's **Regression assessment** is a
+with `renderCausalEvidenceSection`. The legacy Jira comment's **Regression assessment** is a
 short axes projection (`scopeDomain`, `changeStatus`, `causalStatus`, and `failureLayer`
 when schemaVersion is 2), not the generated hyp-id dump. Candidate roles and evidence
 gaps stay in the ledger, including a validated `introducing` role. Investigation result
 must state proven regression, suspected regression, or not a proven regression, matching
 `changeStatus` as specified in [jira-comment.md](./jira-comment.md).
-Never add a separate introducing-PR heading. Causal claim vocabulary is allowed only in
-Investigation result and Regression assessment.
+Never add a separate introducing-PR heading. In legacy drafts causal claim vocabulary
+is allowed only in Investigation result and Regression assessment.
+
+For new compact comments, follow [jira-comment.md](jira-comment.md): keep axes and evidence inventories in sidecars, explain supported findings, actions and limits concisely, and retain every causal proof gate.

@@ -1,3 +1,5 @@
+import { commentFormat } from '../draft/format-adapter.mjs'
+import { assertCompactOwnership, assertCompactCodePath } from '../draft/compact-projections.mjs'
 import { readIntakeMode } from './intake-preflight.mjs'
 import { assertEnhancementReview } from './enhancement-preflight.mjs'
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
@@ -30,13 +32,11 @@ function readJson(path, label) {
 function analysisRoot(analysisDir) {
   return join(analysisDir, '..')
 }
-
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
   if (!value || typeof value !== 'object') return JSON.stringify(value)
   return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
 }
-
 function assertLocalEvidence({ root, locators, label }) {
   for (const locator of locators) {
     if (!isEvidenceLocator(locator) || /replace-me|\b(?:tbd|unknown|none)\b/i.test(locator)) {
@@ -58,7 +58,6 @@ function assertLocalEvidence({ root, locators, label }) {
     if (!stat.isFile() || stat.size === 0) throw new Error(`${label} must resolve to a readable nonempty file`)
   }
 }
-
 function validatedAttachments({ root, analysisDir }) {
   const snapshot = readJson(join(root, 'ticket', 'jira.json'), 'ticket Jira snapshot')
   const ledger = readJson(join(analysisDir, 'attachment-review.json'), 'attachment review')
@@ -66,25 +65,19 @@ function validatedAttachments({ root, analysisDir }) {
   if (!result.valid) throw new Error(`attachment review is invalid:\n- ${result.errors.join('\n- ')}`)
   assertAttachmentEvidenceFiles({ runRoot: root, ledger })
 }
-
-function sectionBody(markdown, heading) {
-  const match = String(markdown).match(new RegExp(`#{2,3} ${heading}\\s*\\n([\\s\\S]*?)(?=\\n#{2,3} |$)`))
-  return match?.[1].trim() ?? ''
-}
-
 function validatedRouting({ analysisDir, markdown }) {
   const routing = readJson(join(analysisDir, 'team-routing.json'), 'team routing')
   const result = validateTeamRouting(routing)
   if (!result.valid) throw new Error(`team routing is invalid:\n- ${result.errors.join('\n- ')}`)
   assertLocalEvidence({ root: analysisRoot(analysisDir), locators: routing.evidence, label: 'team routing evidence' })
   for (const alternative of routing.alternatives) assertLocalEvidence({ root: analysisRoot(analysisDir), locators: alternative.evidence, label: 'team routing alternative evidence' })
-  if (sectionBody(markdown, 'Recommended ownership') !== renderRecommendedOwnership(routing)) {
+  const view = commentFormat(markdown)
+  if (view.format === 'compact') assertCompactOwnership(markdown, routing)
+  else if (view.body('ownership') !== renderRecommendedOwnership(routing)) {
     throw new Error('recommended ownership section must exactly match validated team routing')
   }
 }
-
-
-function reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }) {
+function assertObjectSelection(analysisDir) {
   const selection = readJson(join(analysisDir, 'object-selection.json'), 'object selection')
   if (typeof selection?.envId !== 'string' || !selection.envId.trim() || !selection?.criteria
     || !Array.isArray(selection?.candidates) || !selection?.inventoryQuery) {
@@ -121,6 +114,8 @@ function reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }
   if (selection.outcome === 'no-match' && !canCreateObject(selection)) {
     throw new Error('object selection no-match must include canonical inventory query provenance')
   }
+}
+function assertRuntimeLayer({ analysisDir, ledger }) {
   const runtime = readJson(join(analysisDir, 'runtime-evidence.json'), 'runtime evidence')
   const runtimeResult = validateRuntimeEvidence(runtime)
   if (!runtimeResult.valid) throw new Error(`runtime evidence is invalid:\n- ${runtimeResult.errors.join('\n- ')}`)
@@ -143,6 +138,11 @@ function reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }
   if (stable(ledgerLayerEvidence.runtimeEvidence) !== stable(expectedRuntime)) {
     throw new Error('failure-layer runtime evidence must match validated runtime artifacts')
   }
+  return runtime
+}
+function reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }) {
+  assertObjectSelection(analysisDir)
+  const runtime = assertRuntimeLayer({ analysisDir, ledger })
   const repro = readJson(join(analysisDir, 'repro-status.json'), 'reproduction status')
   const logins = validateReproLogins(repro)
   if (!logins.valid) throw new Error(logins.errors.join('\n'))
@@ -152,11 +152,12 @@ function reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }
   const smokingGunResult = validateSmokingGun(smokingGun)
   if (!smokingGunResult.valid) throw new Error(`smoking gun is invalid:\n- ${smokingGunResult.errors.join('\n- ')}`)
   assertLocalEvidence({ root: analysisRoot(analysisDir), locators: [...smokingGun.evidence, ...(smokingGun.status === 'located' ? [smokingGun.locator] : [])], label: 'smoking-gun evidence' })
-  if (sectionBody(markdown, 'Code-path findings') !== renderCodePathFindings(smokingGun)) throw new Error('code-path findings section must exactly match validated smoking-gun record')
-  assertCandidateHunt({ analysisDir, ledger, smokingGun, readJson, assertLocalEvidence, analysisRoot, nextChecks: sectionBody(markdown, 'Recommended next engineering checks') })
+  const view = commentFormat(markdown)
+  if (view.format === 'compact') assertCompactCodePath(markdown, smokingGun)
+  else if (view.body('code') !== renderCodePathFindings(smokingGun)) throw new Error('code-path findings section must exactly match validated smoking-gun record')
+  assertCandidateHunt({ analysisDir, ledger, smokingGun, readJson, assertLocalEvidence, analysisRoot, nextChecks: view.body('next'), markdown })
   assertDeploymentLineage({ analysisDir, markdown, readJson, assertLocalEvidence, analysisRoot })
 }
-
 function assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus }) {
   const record = readJson(join(analysisDir, 'reproduction-equivalence.json'), 'reproduction equivalence')
   const result = validateReproductionEquivalence(record)
@@ -168,7 +169,6 @@ function assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus }) {
     ? 'reproduction status must permit diagnosis-only RCA'
     : 'reproduction-equivalence outcome must be equivalent for reproduced-confirmed')
 }
-
 export function assertWorkflowArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }) {
   assertEnhancementReview({ analysisDir, ledger, markdown })
   const markers = [join(analysisDir, 'workflow-schema.json'), join(analysisDir, '.cda-v2-init')]

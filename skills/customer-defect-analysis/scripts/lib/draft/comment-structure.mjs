@@ -1,3 +1,4 @@
+import { commentFormat, compactMeetsContract } from './format-adapter.mjs'
 export const INVESTIGATION_RESULT_HEADING = 'Investigation result'
 export const INTRODUCING_PR_HEADING = 'Which PR introduced it, and why'
 
@@ -98,9 +99,13 @@ function meetsInvestigationContract(markdown, h3s) {
 }
 
 export function reproducedDraftMeetsContract(markdown) {
-  return meetsInvestigationContract(markdown, REPRODUCED_SCAFFOLD_HEADINGS)
+  return commentFormat(markdown).format === 'compact'
+    ? compactMeetsContract(markdown, 'reproduce-and-diagnose')
+    : meetsInvestigationContract(markdown, REPRODUCED_SCAFFOLD_HEADINGS)
 }
 
 export function didNotReproDraftMeetsContract(markdown) {
-  return meetsInvestigationContract(markdown, ARTIFACT_ONLY_SCAFFOLD_HEADINGS)
+  return commentFormat(markdown).format === 'compact'
+    ? compactMeetsContract(markdown, 'artifact-only')
+    : meetsInvestigationContract(markdown, ARTIFACT_ONLY_SCAFFOLD_HEADINGS)
 }

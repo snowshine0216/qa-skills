@@ -1,120 +1,59 @@
-# Customer defect investigation
+## <KEY> — <fixture and symptom>
 
-## Investigation result
+<!-- State the observed outcome in plain language. Qualify it as proven regression,
+suspected regression, or not a proven regression, matching the validated ledger.
+Preserve Story/customer enhancement identity and any supplied Scope Verdict. -->
 
-<!-- State the evidence-backed investigation result. The first paragraph or **Result:** line must say proven regression, suspected regression, or not a proven regression. -->
+### Environment
 
-### Environment and fixture
+<!-- Link the environment actually used; name its project and selected fixture.
+Include verified Library and iServer builds as Library: <build> | iServer: <build>.
+Keep credentials out of the comment. -->
 
-<!-- One labeled block per used login. In-house first; Ticket env only when used.
-**In-house:** `<library-url>`
-- Project: <project>
-- User: `<user>`
-- Password: `<password from the ticket or QA_LIBRARY_* / QA_BI_*>`
-**Ticket env:** `<ticket-library-url>`
-- Project: <project>
-- User: `<user>`
-- Password: `<password from the ticket>`
-Do not invent passwords. -->
+### Steps to reproduce
 
-### Detailed reproduction steps
+<!-- Number confirmed steps from the initial state through the failing action and comparison. -->
 
-<!-- Number the confirmed in-house steps, including the failing action and positive control. -->
+### Actual vs. expected result
 
-### Actual result
+<!-- Actual: describe what happened.
+Expected: describe the supported behavior. -->
 
-<!-- Describe the observed result and cite the supporting artifact. -->
+### Code-path finding
 
-### Expected result
+<!-- Explain the supported path/symbol and discriminating control concisely.
+Omit this section when analysis has not located a path; retain the uncertainty below. -->
 
-<!-- Describe the supported expected behavior and cite its contract evidence. -->
+### Assessment and next action
 
-### Network findings
-
-<!-- Summarize redacted, action-correlated network evidence, or state that none was captured. -->
-
-### Discriminating control
-
-<!-- Name the control that distinguishes the failing path from a passing path. -->
-
-<!-- Optional: ### Related observation — lock.secondary only; must not replace the Result. -->
-
-### Code-path findings
-
-<!-- Project analysis/smoking-gun.json with renderCodePathFindings. Do not edit this section independently. -->
-
-### Deployment lineage
-
-<!-- Project analysis/deployment-lineage.json with renderDeploymentLineage. Do not edit this section independently. -->
-
-### Regression assessment
-
-<!-- Project ledger axes as `scopeDomain`: `...`, `changeStatus`: `...`, `causalStatus`: `...`, and `failureLayer`: `...` when schemaVersion is 2. -->
-
-### Regression coverage gap
-
-<!-- Name the missing automated coverage, or state that none was identified. -->
-
-### Recommended ownership
-
-<!-- Name the evidence-backed recommended team, confidence, current Jira assignee, less appropriate alternatives, and next lookup when unknown. -->
-
-### Recommended next engineering checks
-
-<!-- List the next discriminating engineering checks. -->
+<!-- Explain what the controls establish, the regression qualification, and remaining limits.
+Name the supported team, or a useful ownership lookup. Number concrete follow-up actions.
+Keep evidence inventories and internal classification fields in sidecars. -->
 
 # Artifact-only variant
 
-## Investigation result
+## <KEY> — <request or observed symptom>
 
-<!-- State the evidence-backed artifact analysis result. The first paragraph or **Result:** line must say proven regression, suspected regression, or not a proven regression. -->
+<!-- Summarize the artifact review. State not a proven regression when history is unresolved.
+Preserve the original issue key, Story/customer enhancement identity and Scope Verdict. -->
 
-### Environment and fixture
+### Environment
 
-<!-- List reviewed artifacts and relevant ticket environment details. Do not include credentials. -->
+<!-- Name reviewed artifacts and relevant environment context; state unavailable build limits. -->
 
 ### In-house reproduction decision
 
-<!-- State that in-house reproduction was skipped, why it was skipped, and the next artifact needed if applicable. -->
+<!-- Explicitly state reproduction was skipped and the reason; avoid implying a live reproduction. -->
 
-### Actual result
+### Actual vs. expected result
 
-<!-- Describe the observed result from the reviewed evidence. -->
+<!-- Actual: describe the captured behavior or request.
+Expected: describe the supported behavior or requested capability. -->
 
-### Expected result
+### Assessment and next action
 
-<!-- Describe the supported expected behavior and cite its contract evidence. -->
+<!-- State what is supported and unverified. Number the next artifact request, ownership lookup,
+or engineering check. Add Code-path finding before this section only when analysis supports it. -->
 
-### Network findings
-
-<!-- Summarize available network evidence, or state that none was captured. -->
-
-### Discriminating control
-
-<!-- Name the control that distinguishes the failing path, or state that none was available. -->
-
-<!-- Optional: ### Related observation — lock.secondary only; must not replace the Result. -->
-
-### Code-path findings
-
-<!-- Optional. Artifact-only mode does not require analysis/smoking-gun.json. Keep this concise. -->
-
-### Deployment lineage
-
-<!-- Optional. Artifact-only mode does not require analysis/deployment-lineage.json. Record verified deployment or version lineage, or state that it is unavailable. -->
-
-### Regression assessment
-
-<!-- Project ledger axes as `scopeDomain`: `...`, `changeStatus`: `...`, `causalStatus`: `...`, and `failureLayer`: `...` when schemaVersion is 2. -->
-
-### Regression coverage gap
-
-<!-- Name the missing automated coverage, or state that none was identified. -->
-
-### Recommended ownership
-
-<!-- Name the evidence-backed recommended team, confidence, current Jira assignee, less appropriate alternatives, and next lookup when unknown. -->
-
-### Recommended next engineering checks
-
-<!-- List the next artifact, owner, or discriminating engineering checks. -->
+<!-- Optional for either variant: add ### Screenshots last, with ordinary captions after media.
+Choose one variant and replace every prompt before preflight. -->
