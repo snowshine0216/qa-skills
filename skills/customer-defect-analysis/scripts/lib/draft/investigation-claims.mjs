@@ -98,7 +98,9 @@ function containsInsensitive(haystack, needle) {
 function establishedClaimErrors(body, ledger) {
   const affirmative = body.replace(/\b(?:not|never|no)\s+(?:yet\s+)?(?:a |an )?(?:established|proven|confirmed) (?:root )?caus(?:e|ation)\b/gi, '')
     .replace(/\b(?:root )?caus(?:e|ation) (?:is|was|has been) (?:not|never) (?:yet )?(?:established|proven|confirmed)\b/gi, '')
-  const established = /\b(?:root cause (?:is|was)|(?:root )?caus(?:e|ation) (?:is |was |has been )?(?:established|proven|confirmed)|(?:established|proven|confirmed) (?:root )?cause)\b/i
+    .replace(/\b(?:root )?caus(?:e|ation) (?:is|was|has been) (?:still )?(?:unknown|unverified|under investigation)\b/gi, '')
+    .replace(/\bno (?:root )?caus(?:e|ation) (?:is|was|has been) (?:established|proven|confirmed)\b/gi, '')
+  const established = /\b(?:root cause (?:is|was)|(?:root )?caus(?:e|ation) (?:is |was |has been )?(?:established|proven|confirmed)|(?:established|proven|confirmed) (?:root )?caus(?:e|ation))\b/i
   return ledger?.causalStatus !== 'established' && established.test(affirmative)
     ? ['compact established-cause claims require a validated established causalStatus'] : []
 }
@@ -106,11 +108,18 @@ function establishedClaimErrors(body, ledger) {
 function compactIntroducingErrors(body, ledger) {
   if (!namesIntroducingChange(body) || !hasIntroducingCandidate(ledger)) return []
   const urls = [...body.matchAll(/https?:\/\/[^\s<>`"'\[\])]+/gi)].map(([url]) => url.replace(/[.,;:]+$/, ''))
-    .filter((url) => /\/(?:pull|pr)\/\d+/.test(url))
+    .filter((url) => /\/(?:pull|pr)\/\d+|\/commit\/[a-f\d]+/i.test(url))
   const candidates = ledger.candidateChanges.filter((candidate) => candidate.role === 'introducing')
   const namedNumbers = [...body.matchAll(/(?:introduced by|introducing)\s+(?:PR|pull request|change)?\s*#?(\d+)/gi)]
     .map(([, number]) => number)
+  const namedCommits = [...body.matchAll(/\b(?:introduced by|introducing)\s+commit\s+[*_`]*([a-f\d]+)\b/gi)]
+    .map(([, hash]) => hash.toLowerCase())
+  const introducingHashes = candidates.flatMap((candidate) => {
+    const hash = candidate.url?.match(/\/commit\/([a-f\d]+)\/?$/i)?.[1]
+    return hash ? [hash.toLowerCase()] : []
+  })
   const mismatch = urls.some((url) => !candidates.some((candidate) => candidate.url === url))
     || namedNumbers.some((number) => !candidates.some((candidate) => candidate.url?.endsWith(`/${number}`)))
+    || namedCommits.some((hash) => !introducingHashes.includes(hash))
   return mismatch ? ['compact introducing claims must match a validated introducing candidate'] : []
 }
