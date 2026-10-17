@@ -53,7 +53,7 @@ describe('diagnosis delivery authority', () => {
     await markAuxiliaryDispatchedCli({ runDir, auxId: work.aux_id, attempt: 1,
       subagent: 'qa-scenario-executor', manifestPath: work.manifest_path })
     for (let poll = 0; poll < 2; poll += 1) {
-      expect((await advanceExecutionControl({ runDir, observedAt: new Date().toISOString() }))
+      expect((await advanceExecutionControl({ runDir, observedAt }))
         .work_ready).toEqual([])
     }
     expect((await readStageDispatches(runDir, 'execution')).filter((row) =>
@@ -175,6 +175,6 @@ it.each(['booking', 'running'])('suppresses replay from authoritative %s history
       subagent: 'qa-scenario-executor', manifestPath: work.manifest_path })
     await json(join(runDir, 'dispatch', 'stage_pool_requests.json'), [])
   }
-  expect((await advanceExecutionControl({ runDir, observedAt: new Date().toISOString() }))
+  expect((await advanceExecutionControl({ runDir, observedAt }))
     .work_ready).toEqual([])
 })

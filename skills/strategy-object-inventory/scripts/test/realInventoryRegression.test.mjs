@@ -118,11 +118,12 @@ describe('real inventory regression (tec-l-1183620)', () => {
   it('rebuilds the committed store to byte-identical files', async () => {
     const { root, envDir } = tempEnvironment()
     const committed = join(REPO_ROOT, 'environments', ENV_ID, 'inventory')
+    const metadata = JSON.parse(readFileSync(join(committed, 'metadata.json'), 'utf8'))
     cpSync(committed, join(envDir, 'inventory'), { recursive: true })
 
     const result = await rebuildInventory(root, ENV_ID)
 
-    expect(result).toMatchObject({ rebuilt: true, totalObjects: 263, metadataRecovered: true, quarantined: [] })
+    expect(result).toMatchObject({ rebuilt: true, totalObjects: metadata.total_objects, metadataRecovered: true, quarantined: [] })
     for (const file of ['metadata.json', 'report.json', 'dashboard.json', 'document.json', 'user.json', 'others.json']) {
       expect(readFileSync(join(envDir, 'inventory', file), 'utf8')).toBe(readFileSync(join(committed, file), 'utf8'))
     }

@@ -44,6 +44,10 @@ const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 // children in this helper. It took 6426ms under the full-suite load that exposed
 // this failure, so 12000ms leaves 1.86x headroom while still bounding a wedged add.
 const TEMPLATE_GIT_ADD_TIMEOUT_MS = 12000
+// The full suite exhausted the clone's 4000ms small-binary bound. Keep the
+// heavier Git clone bounded at 6000ms: the existing 83000ms knowledge-save
+// setup allowance plus this 2000ms increase still fits its 85000ms hook budget.
+const TEMPLATE_GIT_CLONE_TIMEOUT_MS = 6000
 
 /**
  * Runs a child to completion or throws. Bounded by default.
@@ -151,7 +155,7 @@ export function createStrategyTestRepoFixture(recipe = {}) {
   const runsRoot = mkdtempSync(join(tmpdir(), 'st-runs-'))
   // A no-hardlink clone avoids macOS cp/clonefile races while another test process
   // closes its fixture; every caller still receives an independent writable repository.
-  mustSpawn('git', ['clone', '-q', '--no-hardlinks', template, repoRoot])
+  mustSpawn('git', ['clone', '-q', '--no-hardlinks', template, repoRoot], { timeout: TEMPLATE_GIT_CLONE_TIMEOUT_MS })
   // Git does not carry empty directories or repository-local config through clone.
   // Restore both pieces of the fixture contract without sharing mutable .git files.
   mkdirSync(join(repoRoot, 'skills/strategy-test/drafts'), { recursive: true })
