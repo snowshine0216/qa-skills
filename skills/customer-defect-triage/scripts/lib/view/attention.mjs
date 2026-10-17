@@ -47,13 +47,6 @@ const isSupportSnowLinkNote = (author, text) =>
 
 const carriesLinkNote = (item) => isSupportSnowLinkNote(authorOf(item), commentText(item))
 
-const hourLinkNote = (row, comments) => {
-  if (comments.length !== 1) return false
-  const latest = row?.latestComment
-  return latest?.authorDisplayName === 'supportsnow'
-    && isSupportSnowLinkNote(authorOf(comments[0]), latest?.excerpt)
-}
-
 const singleSupportsnow = (comments) =>
   comments.length === 1 && authorOf(comments[0])?.displayName === 'supportsnow'
 
@@ -63,7 +56,7 @@ const commentInstant = (item) => {
   return Number.isFinite(time) ? time : null
 }
 
-const commentsWithinWindow = (comments) => {
+const isCloseCommentPair = (comments) => {
   if (comments.length !== 2) return false
   const times = comments.map(commentInstant)
   if (times.some((time) => time == null)) return false
@@ -76,8 +69,7 @@ export const humanLookedIn = (comments, policy = defaultPolicy) =>
 
 export const rowHumanLookedIn = (row, policy = defaultPolicy) => {
   const comments = commentsOf(row)
-  if (singleSupportsnow(comments) || commentsWithinWindow(comments)) return false
-  if (hourLinkNote(row, comments)) return false
+  if (singleSupportsnow(comments) || isCloseCommentPair(comments)) return false
   if (comments.length) return humanLookedIn(comments, policy)
   const name = latestDisplayName(row)
   return name ? displayNameIsHuman(name, policy) : false

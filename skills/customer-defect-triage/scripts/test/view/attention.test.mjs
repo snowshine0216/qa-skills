@@ -24,7 +24,7 @@ describe('humanLookedIn', () => {
     }], reviewedPolicy)).toBe(true)
   })
 
-  it('ignores the automatic supportsnow link note and still counts a real later comment', () => {
+  it('ignores a lone supportsnow comment and still counts a later human comment', () => {
     const supportsnow = {
       accountId: '712020:c545fd1f-ab0a-436a-a3d7-166a8f45d54f',
       displayName: 'supportsnow',
