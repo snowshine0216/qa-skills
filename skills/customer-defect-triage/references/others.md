@@ -24,7 +24,7 @@ last update stay. Issue type replaces Category, and the Scope Verdict with its
 short reason replaces the AI proposal. A Story is shown as a customer enhancement
 and has no Teams mention. A Defect mentions the assignee's CSS lead when that lead
 is in the approved directory, and never a proposed QE. Mention-shaped text copied
-from Jira is not turned into a mention. A human comment blocks the notice, including
+from Jira is not turned into a mention. A lone supportsnow comment does not block the notice, and neither do exactly two comments within 10 minutes. Any other human comment blocks the notice, including
 a later change of verdict, issue type, or summary. A Jira Integration comment does
 not. Notices use the existing TEAMS_WEBHOOK_URL configuration and do not read
 inbound channel messages.
@@ -33,8 +33,8 @@ A missing initial projection establishes a silent baseline. An existing empty
 projection permits notices for new Others issues. The same verdict, issue type,
 and summary do not repeat because a refresh clock, source revision, or scope-reason
 wording changed. A real change of verdict, issue type, or summary produces one
-notice unless a human has already commented. An obsolete failed notice is replaced,
-and a pending notice is dropped once a human comments.
+notice unless a human has already commented outside that 10-minute pair. An obsolete failed notice is replaced,
+and a pending notice is dropped once a human comments outside it.
 Scope delivery state and receipts are durably retained at
 runtime/hours/scope-notices.json; failed deliveries retry on the next successful
 refresh or same-hour resume, and durable delivered receipts suppress retries.

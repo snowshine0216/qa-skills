@@ -385,8 +385,8 @@ describe('hourRow noProgressComment forwarding', () => {
     expect(row.noProgressComment).toEqual(dto)
     expect(row.comments).toEqual([{
       author: { accountId: 'author-1', displayName: 'Anyone', accountType: null },
+      created: YESTERDAY,
     }])
-    expect(row.comments[0].created).toBeUndefined()
   })
 })
 

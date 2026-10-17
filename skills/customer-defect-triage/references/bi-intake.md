@@ -40,7 +40,7 @@ existing attention delivery. Out-of-scope and needs-scope-review records persist
 but are hidden from normal views and proposals. Their Others presentation and
 Teams notice share the stored assessment. A Story notice has no mention. A Defect
 notice mentions only the assignee's CSS lead when the directory lists that lead.
-A human comment suppresses the notice. Lifecycle-inactive
+A lone supportsnow comment does not count as a look-in, and neither do exactly two comments whose timestamps are within 10 minutes. Any other human comment suppresses the notice. Lifecycle-inactive
 managed records retain their in-scope assessment, independently of grouping.
 
 Candidate restrictions apply to actual Jira project BI before ranking. The

@@ -13,6 +13,11 @@ const slimAuthor = (user) => user ? {
   accountType: user.accountType ?? null,
 } : null
 
+const hourComment = (comment) => ({
+  author: slimAuthor(comment.author),
+  created: comment.created ?? null,
+})
+
 const excerptOf = (body) => {
   const text = adfToText(body).replace(/\s+/g, ' ').trim()
   if (!text) return null
@@ -78,7 +83,7 @@ function hourMembershipFields(ingested) {
 export function hourRow(ingested, bundle, now) {
   const issue = bundle.issue
   const fields = issue.fields ?? {}
-  const comments = (bundle.comments ?? []).map((comment) => ({ author: slimAuthor(comment.author) }))
+  const comments = (bundle.comments ?? []).map(hourComment)
   const latestComment = latestCommentOf(bundle.comments ?? [])
   const assignee = fields.assignee
   return {

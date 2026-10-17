@@ -43,6 +43,38 @@ const dispositionOf = (row) => ({
   scopeAssessment: { verdict: row.scopeAssessment.verdict },
 })
 
+it('keeps an Others row whose second comment lands within ten minutes', () => {
+  const row = othersRow('BI-1499', {
+    comments: [
+      { author: SUPPORTSNOW, created: '2026-10-16T17:46:06.432Z' },
+      { author: HUMAN, created: '2026-10-16T17:52:37.537Z' },
+    ],
+    latestComment: {
+      authorDisplayName: 'Prerna Mishra',
+      excerpt: 'Customer cannot delete the login',
+      at: '2026-10-16T17:52:37.537Z',
+    },
+  })
+  const deltas = scopeDeltas({ rows: [] }, { rows: [row], jiraBaseUrl: JIRA }, NOW, { items: [] })
+  expect(deltas.map((delta) => delta.issueKey)).toEqual(['BI-1499'])
+})
+
+it('drops an Others row when the second comment is later than ten minutes', () => {
+  const row = othersRow('BI-1502', {
+    comments: [
+      { author: SUPPORTSNOW, created: '2026-10-16T17:46:06.432Z' },
+      { author: HUMAN, created: '2026-10-16T17:56:06.433Z' },
+    ],
+    latestComment: {
+      authorDisplayName: 'Xiaoning Cui',
+      excerpt: 'Already looked',
+      at: '2026-10-16T17:56:06.433Z',
+    },
+  })
+  const deltas = scopeDeltas({ rows: [] }, { rows: [row], jiraBaseUrl: JIRA }, NOW, { items: [] })
+  expect(deltas).toEqual([])
+})
+
 it('does not drop an Others row whose only comment is the supportsnow link note', () => {
   const row = othersRow('BI-1427')
   const deltas = scopeDeltas({ rows: [] }, { rows: [row], jiraBaseUrl: JIRA }, NOW, { items: [] })

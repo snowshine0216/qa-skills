@@ -45,14 +45,50 @@ describe('humanLookedIn', () => {
       latestComment: { authorDisplayName: 'supportsnow', excerpt: link },
     }
     expect(rowHumanLookedIn(hourNote, reviewedPolicy)).toBe(false)
+    expect(needsAttention(hourNote, reviewedPolicy)).toBe(true)
     expect(rowHumanLookedIn({
       ...hourNote,
       latestComment: { authorDisplayName: 'supportsnow', excerpt: 'I reproduced this' },
-    }, reviewedPolicy)).toBe(true)
+    }, reviewedPolicy)).toBe(false)
     expect(rowHumanLookedIn({
       comments: [note, human],
       latestComment: { authorDisplayName: 'Xiaoning Cui', excerpt: 'Already looked' },
     }, reviewedPolicy)).toBe(true)
+  })
+
+  it('treats two comments inside ten minutes as unseen and a later pair as a look-in', () => {
+    const supportsnow = {
+      accountId: '712020:c545fd1f-ab0a-436a-a3d7-166a8f45d54f',
+      displayName: 'supportsnow',
+      accountType: 'atlassian',
+    }
+    const human = {
+      accountId: '61a94874ebce470067964ca7',
+      displayName: 'Prerna Mishra',
+      accountType: 'atlassian',
+    }
+    const at = (offsetMs) => new Date(Date.parse('2026-10-16T17:46:06.432Z') + offsetMs).toISOString()
+    const pair = (offsetMs) => ({
+      comments: [
+        { author: supportsnow, created: at(0) },
+        { author: human, created: at(offsetMs) },
+      ],
+      latestComment: {
+        authorDisplayName: 'Prerna Mishra',
+        excerpt: 'Customer cannot delete the login',
+        at: at(offsetMs),
+      },
+    })
+    const close = pair(6 * 60 * 1000)
+    const exact = pair(10 * 60 * 1000)
+    const later = pair(10 * 60 * 1000 + 1)
+    expect(rowHumanLookedIn(close, reviewedPolicy)).toBe(false)
+    expect(needsAttention(close, reviewedPolicy)).toBe(true)
+    expect(rowHumanLookedIn(exact, reviewedPolicy)).toBe(false)
+    expect(needsAttention(exact, reviewedPolicy)).toBe(true)
+    expect(rowHumanLookedIn(later, reviewedPolicy)).toBe(true)
+    expect(needsAttention(later, reviewedPolicy)).toBe(false)
+    expect(needsAttention({ ...close, escalated: true }, reviewedPolicy)).toBe(false)
   })
 })
 
