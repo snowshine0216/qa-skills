@@ -43,6 +43,13 @@ async function copyReceiptChain(args) {
   for (const item of loaded.dependencies) {
     await freezeBuffer(args.outputDir, `authority/spine-packet/${item.row.path}`, item.bytes, `authority destination ${item.row.role}`)
   }
+  for (const item of loaded.sources) {
+    confinedPath(authorityRoot,item.source.path,`source ${item.source.source_id}`)
+    if (digest(item.bytes)!==item.source.sha256) throw new Error(`SPINE_RECEIPT_INVALID: buffered source hash mismatch: ${item.source.source_id}`)
+    await freezeBuffer(args.outputDir,`authority/spine-packet/${item.source.path}`,item.bytes,`authority source ${item.source.source_id}`)
+  }
+  const copiedCheck=await verifySpineCoverageReceipt({receipt:loaded.receipt,packetRoot:authorityRoot,expectedFeatureId:args.expectedFeatureId})
+  if (!copiedCheck.ok) throw new Error(`SPINE_RECEIPT_INVALID: ${copiedCheck.failures.join('; ')}`)
   const receiptCopy = join(authorityRoot, 'context', 'spine_coverage_receipt.json')
   await freezeBuffer(args.outputDir, 'authority/spine-packet/context/spine_coverage_receipt.json', loaded.receiptBytes, 'receipt destination')
   return { ...loaded, receiptPath: receiptCopy, authorityRoot, sourcePacketRoot: loaded.packetRoot,

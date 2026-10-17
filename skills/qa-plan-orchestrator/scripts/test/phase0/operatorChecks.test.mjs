@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { extractOperatorChecks, operatorChecksPath, parseOperatorChecks, writeOperatorChecks } from '../../lib/phase0/operatorChecks.mjs'
 import { cleanProposal } from '../outline/fixtures.mjs'
+import { jiraRuntimeProbeEnv } from './fixtures/runtimeSetupProbe.mjs'
 
 const RUN_PHASE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'lib', 'runPhase.mjs')
 const FEATURE = 'BCIN-9314'
@@ -19,7 +20,7 @@ const tempDir = (prefix) => { const d = mkdtempSync(join(tmpdir(), prefix)); dir
 afterEach(() => { while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true }) })
 
 const runPhase = (phase, runDir, env) => {
-  const res = spawnSync(process.execPath, [RUN_PHASE, phase, FEATURE, runDir], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8', env: { ...process.env, ...env } })
+  const res = spawnSync(process.execPath, [RUN_PHASE, phase, FEATURE, runDir], { timeout: NODE_TIMEOUT_MS, encoding: 'utf8', env: { ...process.env, ...jiraRuntimeProbeEnv(runDir), ...env } })
   return { status: res.status, out: `${res.stdout}${res.stderr}` }
 }
 

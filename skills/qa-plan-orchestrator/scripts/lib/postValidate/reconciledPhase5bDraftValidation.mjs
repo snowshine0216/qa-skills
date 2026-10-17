@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { validateExecutableSteps } from '../reviewContracts/executableStepsContract.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
 import { assertCurrentPlanSpineCoverage } from '../spineEvidence/planSpineCoverageIo.mjs'
+import { loadPhaseSpineProjectionInputs } from '../spineEvidence/spineProjectionIo.mjs'
 
 const defaultReadText = (path) => readFile(path, 'utf8')
 
@@ -15,6 +16,7 @@ export async function assertReconciledPhase5bDraft(args, dependencies = {}) {
     readTextFn = defaultReadText,
     loadDesignVocabularyFn = loadDesignVocabulary,
     assertSpineCoverageFn = assertCurrentPlanSpineCoverage,
+    loadSpineInputsFn = loadPhaseSpineProjectionInputs,
   } = dependencies
   const { featureId, runDir, state, draftPath, reconciledDraftPath } = args
   if (!reconciledDraftPath || reconciledDraftPath === draftPath) return draftPath
@@ -23,12 +25,12 @@ export async function assertReconciledPhase5bDraft(args, dependencies = {}) {
     readTextFn(reconciledDraftPath),
     loadDesignVocabularyFn(runDir, featureId),
   ])
-  const executable = validateExecutableSteps(planText, { designVocab })
+  const input = await loadSpineInputsFn({ runDir, featureId, task: state.task })
+  const coverage = input
+    ? await assertSpineCoverageFn({ runDir, planPath: reconciledDraftPath, planText, includeStrictProof: true }) : null
+  const executable = validateExecutableSteps(planText, { designVocab, strictSpineProof: coverage?.strictProof })
   if (!executable.ok) {
     throw new Error(`PHASE5B_RECONCILED_DRAFT_INVALID\n${executable.failures.join('\n')}`)
-  }
-  if (state.task.spine_coverage_contract_version === 1) {
-    await assertSpineCoverageFn({ runDir, planPath: reconciledDraftPath, planText })
   }
   return reconciledDraftPath
 }

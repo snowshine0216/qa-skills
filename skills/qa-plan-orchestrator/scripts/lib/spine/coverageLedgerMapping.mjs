@@ -1,3 +1,4 @@
+import { same } from '../spineEvidence/spineProjectionSchema.mjs'
 // Coverage-ledger <-> coverage-spine mapping helpers, extracted out of
 // runPhase.mjs (batch-8, postValidate domain seam). Shared by
 // postValidatePhase3/4c/5a/5b/6 (still in runPhase.mjs at the time of this
@@ -156,7 +157,12 @@ export function buildLedgerMappingTable(coverageLedgerDocument) {
 // that resolves to a LIVE scenario always wins, so this only fills entries that
 // were already dead, and a spine value no scenario proves stays underived and
 // still fails the gate.
-export function resolveSpineMappingTable(task, coverageLedger, scenarios, spine) {
+export function resolveSpineMappingTable(task, coverageLedger, scenarios, spine, { mode, explicitMapping, projection } = {}) {
+  if (mode === 'projected') {
+    if (!projection?.ok || projection.mode !== 'projected') throw new Error('projected mapping requires checked authority')
+    if (!explicitMapping || typeof explicitMapping !== 'object' || Array.isArray(explicitMapping)) throw new Error('projected mapping requires explicit mapping')
+    return structuredClone(explicitMapping)
+  }
   const base = buildLedgerMappingTable(coverageLedger)
   return augmentSpineMappingFromDraft(spine, scenarios, base)
 }
@@ -178,12 +184,16 @@ export async function loadCoverageLedgerDocument(featureId, runDir) {
 // returns {}), keeping the pipeline green. Extracted (rather than left as
 // an inline ternary spread) so "spine absent -> contributes nothing" is
 // directly testable without a heavy phase6 fixture.
-export function buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryContext) {
+export function buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryContext, { projection, strictProof, technicalPlan } = {}) {
+  if (technicalPlan && strictProof?.technicalPlan && !same(technicalPlan, strictProof.technicalPlan)) return [{ label: 'projected technical plan generation', result: { ok: false, failures: ['conflicting current technicalPlan inputs'] }, advisoryContext }]
+  const currentTechnicalPlan = strictProof?.technicalPlan ?? technicalPlan
+  if (projection?.mode === 'projected' && (!projection.ok || !strictProof)) return [{ label: 'projected source authority', result: { ok: false, failures: projection.failures?.length ? projection.failures : ['missing projected strict source proof'] }, advisoryContext }]
   if (!spine?.platform_matrix) return []
-  const apiJourneyFailures = apiEvidenceClientJourneyFailures(spine, parsedScenarios)
+  const apiJourneyFailures = apiEvidenceClientJourneyFailures(spine, parsedScenarios, { projection, mapping: spineMappingTable, technicalPlan: currentTechnicalPlan })
   return [
+    ...(strictProof ? [{ label: 'strict source obligation proof', result: { ok: strictProof.status === 'pass', failures: strictProof.failures }, advisoryContext }] : []),
     { label: 'phase6 vocabulary tuple membership', result: validateVocabulary(parsedScenarios, spine.platform_matrix, spine.dimensions), advisoryContext },
-    { label: 'phase6 spine coverage', result: validateSpineCoverage(spine, parsedScenarios, spineMappingTable), advisoryContext },
+    { label: 'phase6 spine coverage', result: validateSpineCoverage(spine, parsedScenarios, spineMappingTable, { projection, technicalPlan: currentTechnicalPlan }), advisoryContext },
     { label: 'api-evidenced client journey', result: { ok: apiJourneyFailures.length === 0, failures: apiJourneyFailures }, advisoryContext },
   ]
 }

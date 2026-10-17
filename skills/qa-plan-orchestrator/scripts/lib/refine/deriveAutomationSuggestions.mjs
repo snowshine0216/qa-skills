@@ -15,10 +15,13 @@ export function deriveAutomationSuggestions({
   patchesByChangeId,
   frozenBound,
   generator,
+  sourceContext,
+  spineEvidence,
 }) {
   if (frozenBound === true) return plan
   if (generator === 'comprehensive') return plan
   return insertAutomationSuggestionsSection(plan, renderAutomationForPlan(plan, {
+    sourceContext, spineEvidence,
     rows: generatorVisibleTraceabilityRows(traceabilityText),
     spine: spine ?? {},
     githubDiffText: githubDiffText ?? '',

@@ -73,7 +73,11 @@ describe('the main guard actually fires', () => {
     // over the repo's .env, and an EMPTY value falls through to the real
     // credentials — so the obvious spelling of this test silently hits live
     // Jira and passes for the wrong reason.
-    const result = run(['BCIN-8194', '--as-of', '2026-07-19'], { JIRA_BASE_URL: 'http://127.0.0.1:9' })
+    const result = run(['BCIN-8194', '--as-of', '2026-07-19'], {
+      JIRA_BASE_URL: 'http://127.0.0.1:9',
+      JIRA_EMAIL: 'fixture@example.invalid',
+      JIRA_API_TOKEN: 'synthetic-fixture-token',
+    })
     expect(result.status).toBe(1)
     expect(`${result.stdout}`).toMatch(/FAIL — tree could not be resolved/)
   })

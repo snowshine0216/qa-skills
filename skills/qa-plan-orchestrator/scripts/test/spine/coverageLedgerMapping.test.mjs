@@ -58,3 +58,24 @@ describe('loadCoverageLedgerDocument', () => {
     await expect(loadCoverageLedgerDocument('BCIN-1', dir)).resolves.toEqual(ledger)
   })
 })
+
+
+import { resolveSpineMappingTable, buildSpineValidationChecks } from '../../lib/spine/coverageLedgerMapping.mjs'
+import { compileSpineExecutionProjection } from '../../lib/spineEvidence/spineExecutionProjection.mjs'
+import { validatePlanSpineCoverage } from '../../lib/spineEvidence/planSpineCoverage.mjs'
+import { executionScenariosFromPlan } from '../../lib/execution/executionPlanProjection.mjs'
+import { projectionFixture } from '../spineEvidence/fixtures/projectionFixture.mjs'
+
+it('uses explicit projected title arrays without title/Iterates augmentation', () => {
+  const x = projectionFixture(); const projection = compileSpineExecutionProjection(x)
+  const scenarios = executionScenariosFromPlan(x.planText)
+  const mapping = { [x.rowId]: ['Copy remains private'] }
+  expect(resolveSpineMappingTable({}, {}, scenarios, x.spine, { mode: 'projected', explicitMapping: mapping, projection })).toEqual(mapping)
+  expect(() => resolveSpineMappingTable({}, {}, scenarios, x.spine, { mode: 'projected', projection })).toThrow(/mapping/)
+  const strictProof = validatePlanSpineCoverage({ ...x, mapping })
+  expect(buildSpineValidationChecks(x.spine, scenarios, mapping, {}, { projection, strictProof }).every(check => check.result.ok)).toBe(true)
+})
+it('missing authority/source proof cannot silently produce zero projected checks', () => {
+  const projection = { mode: 'projected', ok: false, failures: ['invalid projection'] }
+  expect(buildSpineValidationChecks({}, [], {}, {}, { projection }).some(check => check.result.ok === false)).toBe(true)
+})

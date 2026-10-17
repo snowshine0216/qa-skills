@@ -1,3 +1,12 @@
+## [1.0.1.7] - 2026-10-17
+
+### Fixed
+
+- Preserve complex outline evidence IDs through writing, parsing and assignment checks.
+- Apply consistent reviewed source-to-execution proof across drafting, validation, frozen replay, change-impact and automation while retaining the exact approved scope.
+- Keep unsupported automation clients explicitly skipped with complete source lineage, and attribute planned unit checks only to an unambiguous verified patch file.
+- Require verified source authority for recovered projected runs even when their task stamp is absent.
+
 ## [1.0.1.6] - 2026-10-17
 
 ### Changed

@@ -1,3 +1,4 @@
+import { proveProjectionCoverage } from '../spineEvidence/spineProjectionPlanProof.mjs'
 // Pure phase-6 validators (spec §3–§4, ADR 0012/0013/0015). Deterministic, never
 // by similarity. validateVocabulary enforces (token, mode) tuple membership against
 // the spine's platform_matrix menu. validateSpineCoverage proves every spine value
@@ -168,7 +169,8 @@ function interactionFailures({ spineObj, mapping, disposed, appliesToBlob }) {
   return failures
 }
 
-export function validateSpineCoverage(spine, scenarios, ledgerMappingTable) {
+export function validateSpineCoverage(spine, scenarios, ledgerMappingTable, { projection, technicalPlan } = {}) {
+  if (projection && projection.mode !== 'legacy') return proveProjectionCoverage({ projection, scenarios, mapping: ledgerMappingTable, technicalPlan })
   const mapping = ledgerMappingTable || {}
   const spineObj = spine || {}
   const scens = scenarios || []
@@ -181,6 +183,7 @@ export function validateSpineCoverage(spine, scenarios, ledgerMappingTable) {
   const byTitle = scens.reduce((map, s) => map.set(s.title, [...(map.get(s.title) || []), s]), new Map())
 
   const failures = [
+    ...Object.entries(mapping).flatMap(([id, title]) => typeof title === 'string' ? [] : [`invalid legacy spine mapping title: ${id}`]),
     ...unjustifiedDispositionFailures(spineObj),
     ...dimensionValueFailures({ spineObj, mapping, disposed, surfaceTokens, byTitle }),
     ...interactionFailures({ spineObj, mapping, disposed, appliesToBlob }),

@@ -1,3 +1,8 @@
+import { parsePlannedTechnicalChecks, stripPlannedTechnicalBlock } from '../spineEvidence/spineSupportingPlan.mjs'
+import { same } from '../spineEvidence/spineProjectionSchema.mjs'
+import { proveProjectionCoverage } from '../spineEvidence/spineProjectionPlanProof.mjs'
+import { stripProjectionAnnotations } from '../spineEvidence/spineProjectionProof.mjs'
+import { executionScenariosFromPlan } from '../execution/executionPlanProjection.mjs'
 // Pure: API-route on a spine value is evidence origin, not a skip for a client
 // journey. When routes include `api` and authoring_surfaces include a client
 // host, an in-scope client journey must prove the value. Automation suggestion
@@ -74,7 +79,8 @@ function gapsForEntry(dimensionId, entry, scenarios, disposed) {
   return [uncoveredMessage(dimensionId, value, hosts)]
 }
 
-export function apiEvidenceClientJourneyFailures(spine, scenarios) {
+export function apiEvidenceClientJourneyFailures(spine, scenarios, { projection, mapping, technicalPlan } = {}) {
+  if (projection && projection.mode !== 'legacy') return proveProjectionCoverage({ projection, scenarios, mapping, technicalPlan }).failures
   const all = asList(scenarios)
   const disposed = justifiedIds(spine || {})
   return asList(spine?.dimensions).flatMap((dimension) => (
@@ -82,6 +88,11 @@ export function apiEvidenceClientJourneyFailures(spine, scenarios) {
   ))
 }
 
-export function apiEvidenceClientJourneyGaps(planText, spine) {
+export function apiEvidenceClientJourneyGaps(planText, spine, options = {}) {
+  if (options.projection && options.projection.mode !== 'legacy') {
+    const current = parsePlannedTechnicalChecks(planText)
+    if (options.technicalPlan && !same(current, options.technicalPlan)) return ['technicalPlan differs from current raw plan']
+    return apiEvidenceClientJourneyFailures(spine, executionScenariosFromPlan(stripProjectionAnnotations(stripPlannedTechnicalBlock(planText))), { ...options, technicalPlan: current })
+  }
   return apiEvidenceClientJourneyFailures(spine, parseQaPlan(String(planText ?? '')).scenarios)
 }

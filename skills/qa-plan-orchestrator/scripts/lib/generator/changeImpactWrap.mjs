@@ -1,3 +1,6 @@
+import { buildProjectedChangeSourceContext } from '../changeImpact/projectedSourceContext.mjs'
+import { buildProjectedChangeCoverage } from '../changeImpact/projectedChangeCoverage.mjs'
+import { loadPhaseSpineProjectionInputs } from '../spineEvidence/spineProjectionIo.mjs'
 // I/O: mint-brief prepend and post-complete Change-impact insert on live v5.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -19,35 +22,33 @@ export async function loadMintInputs(runDir) {
   const run = await readJson(join(runDir, 'run.json'), {})
   const featureId = task.feature_id || run.feature_id
   const traceText = await readFile(join(runDir, 'context', `github_traceability_${featureId}.md`), 'utf8').catch(() => '')
-  const spine = await readJson(join(runDir, 'coverage_spine.json'), {})
+  const spineEvidence = await loadPhaseSpineProjectionInputs({ runDir, featureId, task })
+  const spine = spineEvidence?.spine ?? await readJson(join(runDir, 'coverage_spine.json'), {})
   const platformMatrix = Array.isArray(spine.platform_matrix) ? spine.platform_matrix : []
-  const atoms = mintFindings(generatorVisibleTraceabilityRows(traceText), platformMatrix)
-  const strict = task.spine_coverage_contract_version === 1
-  const spineEvidence = strict ? {
-    mapping: await readJson(join(runDir, 'spine_mapping.json'), {}),
-    obligationLedger: await readJson(join(runDir, 'context', 'spine_source_obligations.json'), {}),
-    bindings: await readJson(join(runDir, 'context', 'spine_obligation_bindings.json'), {}),
-    receipt: await readJson(join(runDir, 'context', 'spine_coverage_receipt.json'), {}),
-  } : null
-  return { featureId, platformMatrix, atoms, spine, spineEvidence }
+  const sourceContext = spineEvidence?.checkedProjection.mode === 'projected' ? buildProjectedChangeSourceContext({ verifiedInputs: spineEvidence }) : null
+  if (sourceContext && !sourceContext.ok) throw new Error(`CHANGE_IMPACT_PROJECTION_INVALID: ${sourceContext.failures.join('; ')}`)
+  const atoms = sourceContext?.atoms ?? mintFindings(generatorVisibleTraceabilityRows(traceText), platformMatrix)
+
+  return { featureId, platformMatrix, atoms, spine, spineEvidence, sourceContext }
 }
 
 export async function prependMintBrief(runDir, pending) {
   if (!MINT_ACTIONS.has(pending?.action) || !pending?.prompt_path) return pending
-  const { atoms } = await loadMintInputs(runDir)
-  const brief = renderMintBrief(atoms)
+  const { atoms, sourceContext } = await loadMintInputs(runDir)
+  const brief = renderMintBrief(atoms, { sourceContext })
   await writeFileAtomic(join(runDir, 'change_impact_mint_brief.md'), brief)
   const recorded = await readFile(pending.prompt_path, 'utf8')
   await writeFileAtomic(pending.prompt_path, `${brief.trim()}\n\n${recorded}`)
   return pending
 }
 
-async function rewritePlans(runDir, atoms) {
+async function rewritePlans(runDir, inputs) {
   await Promise.all(PLAN_NAMES.map(async (name) => {
     const path = join(runDir, name)
     if (!(await fileExists(path))) return
     const current = await readFile(path, 'utf8')
-    const section = renderFindings(scoreFindings(atoms, current))
+    const changeCoverage = inputs.sourceContext ? buildProjectedChangeCoverage({ ...inputs, planText: current, mapping: inputs.spineEvidence.mapping }) : null
+    const section = renderFindings(scoreFindings(inputs.atoms, current, changeCoverage ? { changeCoverage } : {}))
     await writeFileAtomic(path, insertChangeImpactSection(current, section))
   }))
 }
@@ -70,14 +71,20 @@ async function persistLiveGaps(runDir, requiredFamilies, liveOptions) {
     featureId: task.feature_id || run.feature_id,
   }, liveOptions)
   const dynamic_state = { ...task.dynamic_state, validation: live }
+  await writeJsonAtomic(join(runDir, 'plan_validation.json'), live)
   await writeJsonAtomic(taskPath, { ...task, dynamic_state })
   return nextAction(dynamic_state)
 }
 
 export async function applyChangeImpactComplete({ runDir, action, requiredFamilies }) {
   if (!MINT_ACTIONS.has(action)) return null
-  const { atoms, platformMatrix, spine, spineEvidence } = await loadMintInputs(runDir)
-  await rewritePlans(runDir, atoms)
-  await rewriteAutomationPlans(runDir)
+  const inputs = await loadMintInputs(runDir)
+  const { platformMatrix, spine, spineEvidence } = inputs
+  try {
+    await rewritePlans(runDir, inputs)
+    await rewriteAutomationPlans(runDir)
+  } catch (error) {
+    if (!/^(?:CHANGE_IMPACT_PROJECTION_INVALID|AUTOMATION_PROVENANCE_INVALID):/.test(error.message)) throw error
+  }
   return persistLiveGaps(runDir, requiredFamilies, { platformMatrix, spine, spineEvidence })
 }

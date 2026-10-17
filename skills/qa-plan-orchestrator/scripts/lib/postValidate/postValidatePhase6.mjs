@@ -1,3 +1,7 @@
+import { loadPhaseSpineProjectionInputs } from '../spineEvidence/spineProjectionIo.mjs'
+import { validatePlanSpineCoverage } from '../spineEvidence/planSpineCoverage.mjs'
+import { stripProjectionAnnotations } from '../spineEvidence/spineProjectionProof.mjs'
+import { executionScenariosFromPlan } from '../execution/executionPlanProjection.mjs'
 // Phase-6 post-validation, extracted out of runPhase.mjs (batch-8, postValidate
 // domain seam). Depends on the shared postValidate infra already physically
 // homed: resolveDraftPath/resolvePreviousDraftPath, coverage-ledger/spine
@@ -48,6 +52,8 @@ function planTreeResult(draftContent, task) {
 }
 
 async function resolvePhase6Content(featureId, runDir, state) {
+  const input = await loadPhaseSpineProjectionInputs({ runDir, featureId, task: state.task })
+  const projection = input?.checkedProjection
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase6')
   const qualityDeltaPath = join(runDir, 'context', `quality_delta_${featureId}.md`)
   const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase6')
@@ -67,17 +73,18 @@ async function resolvePhase6Content(featureId, runDir, state) {
   // coverage_spine.json is written by phase 2.5 (Milestone ④, not yet built),
   // so `spine` is routinely `{}` pre-Milestone-④ — the validators below are
   // only appended to runValidations when `spine.platform_matrix` exists.
-  const spine = await loadCoverageSpine(runDir, featureId)
-  const { scenarios: parsedScenarios } = parseQaPlan(draftContent)
+  const spine = input?.spine ?? await loadCoverageSpine(runDir, featureId)
+  const parsedScenarios = projection?.mode === 'projected' ? executionScenariosFromPlan(stripProjectionAnnotations(draftContent)) : parseQaPlan(draftContent).scenarios
   // Item 005: BOTH modes augment the ledger mapping from the final draft's own
   // scenarios (see resolveSpineMappingTable). Legacy was excluded until the BCIN-8194
   // live run proved legacy+spine structurally unpassable without it.
-  const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, parsedScenarios, spine)
+  const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, parsedScenarios, spine, { mode: projection?.mode, projection, explicitMapping: input?.mapping })
   // Task 4 risk traceability hard gate — legacy-inert ([] when the ledger JSON has
   // no risk_vectors[]). Required manual gates without evidence and non-direct
   // P0/P1 risks block overall completion here.
   const riskTraceabilityChecks = await buildRiskTraceabilityChecks({ featureId, runDir, phaseId: 'phase6', scenarios: parsedScenarios })
-  return { draftPath, qualityDeltaContent, beforeContent, draftContent, coverageLedger, designVocab, phase6AuditSidecar, spine, parsedScenarios, spineMappingTable, riskTraceabilityChecks }
+  const strictProof = input ? validatePlanSpineCoverage({ ...input, planText: draftContent, mapping: spineMappingTable }) : null
+  return { projection, strictProof, draftPath, qualityDeltaContent, beforeContent, draftContent, coverageLedger, designVocab, phase6AuditSidecar, spine, parsedScenarios, spineMappingTable, riskTraceabilityChecks }
 }
 
 function buildPhase6ValidationChecks(state, ctx) {
@@ -97,7 +104,7 @@ function buildPhase6ValidationChecks(state, ctx) {
     // enforcement is waived (placeholder §8.1 formula) but that waiver is a
     // visible, non-blocking warning rather than a silent Infinity fallback.
     { label: 'phase6 priority budget band', result: validateBudgetBandForPhase6(draftContent, state.task?.priority_budget), advisoryContext: advisoryCtx6 },
-    { label: 'phase6 executable steps', result: validateExecutableSteps(draftContent, { designVocab }), advisoryContext: advisoryCtx6 },
+    { label: 'phase6 executable steps', result: validateExecutableSteps(draftContent, { designVocab, strictSpineProof: ctx.strictProof }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 internal state invariants', result: validateInternalStateInvariants(draftContent, { designVocab }), advisoryContext: advisoryCtx6 },
     { label: 'phase6 hierarchy', result: validateXMindMarkHierarchy(draftContent), advisoryContext: advisoryCtx6 },
     { label: 'phase6 e2e minimum', result: validateE2EMinimum(draftContent, {
@@ -121,7 +128,7 @@ function buildPhase6ValidationChecks(state, ctx) {
     // green. Case A/B off-menu escalation is reviewer guidance
     // (references/review-rubric-phase6.md); this validator only reports the
     // offending pair/row.
-    ...buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryCtx6),
+    ...buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryCtx6, { projection: ctx.projection, strictProof: ctx.strictProof }),
     // Task 4: risk traceability (blocking, legacy-inert) — see riskTraceabilityGate.mjs.
     ...(riskTraceabilityChecks || []),
     // Tasks 4-5 (fixes B1-B2): zero-or-one compatibility check and bounded vacuity lint.

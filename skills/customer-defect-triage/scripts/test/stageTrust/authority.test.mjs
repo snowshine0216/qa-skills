@@ -24,6 +24,7 @@ import { sealedProductionHome } from "./productionFixtures.mjs";
 import { rolloutGroup, stage4Groups } from "./rolloutFixtures.mjs";
 import { historicalChain, productionPromotion } from "../../stage-trust.mjs";
 import { authorityPayload } from "../../lib/stageTrust/authority.mjs";
+import { CANONICAL_REPOSITORY_ROOT } from "../../lib/runtime/canonicalRoot.mjs";
 
 const LAUNCHER = fileURLToPath(new URL("../../stage-trust.mjs", import.meta.url));
 const PREDECESSOR = "e37e62f3bbe4528a1c49a541ded1baef38929e81";
@@ -159,7 +160,7 @@ it("rejects an early manifest leaf changed after a later leaf is read", async ()
 });
 it("integrates canonical production promotion with capture through a temporary output seam", async () => {
   const predecessor = "a6bd5b384612764636a973c64f3ed6ed453068e3", home = await sealedProductionHome();
-  const paths = stageTrustPaths(home), productionFs = createStageTrustFs(process.cwd());
+  const paths = stageTrustPaths(home), productionFs = createStageTrustFs(process.env.CDT_TEST_AUTHORITY_ROOT || CANONICAL_REPOSITORY_ROOT);
   try {
     const promoted = await productionPromotion({ predecessorSeal: paths.stage1PromotionSeal, commit: predecessor }, paths, productionFs);
     const history = await makeHistory(), outputDir = await mkdtemp(join(tmpdir(), "stage-trust-production-capture-")), fs = createStageTrustFs(history.root);

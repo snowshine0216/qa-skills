@@ -89,7 +89,12 @@ it.each(['Defect', 'Story'])('replays %s ownership, retries, lifecycle and track
       }
     } else {
       expect(text).not.toContain('lizhu@')
-      expect(text).toContain('yaolli@microstrategy.com')
+      if (type === 'Story') {
+        expect(text).not.toContain('yaolli@microstrategy.com')
+        expect(card.attachments[0].content.msteams?.entities ?? []).toEqual([])
+      } else {
+        expect(text).toContain('yaolli@microstrategy.com')
+      }
     }
     expect(text).toContain(type)
     expect(text).not.toMatch(/proven regression|root cause identified/i)

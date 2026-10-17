@@ -1,3 +1,4 @@
+import { checkSpineProjectionArtifacts } from './spineProjectionIo.mjs'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
@@ -37,7 +38,7 @@ function reviewPrompt({ featureId, paths, digests, expectedReviewStatus }) {
   return [
     `Independently review the source-to-spine bindings for ${featureId}.`,
     `Read obligations ${paths.obligations}, bindings ${paths.bindings}, candidate spine ${paths.spine}, decisions ${paths.decision_snapshot}${clarification}, and source review ${paths.source_review}.`,
-    'Check each represented target preserves the source obligation meaning. Equivalence needs current shared-path/common-oracle evidence; exclusion needs current decision authority. Unknown or required client metadata must not be weakened.',
+    'Review every execution_projection row: typed UI contracts, ALL-owner already-not-required supporting-context, accurate source roles and complete source-faithful planned technical assertions, narrow exact decision/source/coordinate bridges, direct proved equivalence, technical uncertainty UI links, full raw/source accounting and retained required client journeys. Never infer whole-client exclusion from coordinate overlap. Execution witnesses must preserve source meaning. Check each represented target preserves the source obligation meaning. Equivalence needs current shared-path/common-oracle evidence; exclusion needs current decision authority. Unknown or required client metadata must not be weakened.',
     `Set feature_id to ${featureId}.`,
     `Bind these exact digests in the output: ${JSON.stringify(digests)}.`,
     `The deterministic gate expects status ${expectedReviewStatus}; use changes_required instead if any other defect exists. Write per-obligation findings to ${paths.spine_review}.`,
@@ -164,6 +165,7 @@ export async function prepareSpineCoverageReceipt({
   const spine = JSON.parse(artifacts.spine.bytes)
   const ledger = JSON.parse(artifacts.obligations.bytes)
   const bindings = JSON.parse(artifacts.bindings.bytes)
+  checkSpineProjectionArtifacts({ featureId, artifacts })
   const checked = validateSpineObligations({ obligationLedger: ledger, bindings, spine })
   if (!checked.ok && !checked.admissiblePendingClarification) throw new Error(`SPINE_COVERAGE_STALE: ${checked.hardFailures.join('; ')}`)
   const sourcePendingIds = sourcePendingObligations(sourcePacket.ledger).map((row) => row.obligation_id)

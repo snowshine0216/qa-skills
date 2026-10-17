@@ -1,3 +1,4 @@
+import { loadVerifiedExecutableQualityProof } from '../spineEvidence/spineProjectionIo.mjs'
 // Phase-4b post-validation, extracted out of runPhase.mjs (batch-8, postValidate
 // domain seam). Depends on the shared postValidate infra already physically
 // homed: resolveDraftPath/resolvePreviousDraftPath, draftBoundaryHelpers
@@ -35,6 +36,7 @@ export async function postValidatePhase4b(runDir, state) {
     featureId,
   )
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  const strictSpineProof = await loadVerifiedExecutableQualityProof({ runDir, featureId, task: state.task, planText: content })
   // Item 003 (RD-Q1): exhaustive mode defers the JST-present check from 4a to 4b — the
   // compressed draft's titles are now final, so 4b is where a NEW JST must actually exist.
   // Legacy path is unchanged (no presence check at 4b; 4a's check already ran).
@@ -51,7 +53,7 @@ export async function postValidatePhase4b(runDir, state) {
     { label: 'phase4b category layering', result: validatePhase4bCategoryLayering(content, buildDesignValidationContext(state.task)) },
     { label: 'phase4b canonical layer completeness', result: validateCanonicalLayerCompleteness(content, buildCanonicalCompletenessContext(state.task)) },
     { label: 'phase4b hierarchy', result: validateXMindMarkHierarchy(content) },
-    { label: 'phase4b executable steps', result: validateExecutableSteps(content, { designVocab }) },
+    { label: 'phase4b executable steps', result: validateExecutableSteps(content, { designVocab, strictSpineProof }) },
     { label: 'phase4b internal state invariants', result: validateInternalStateInvariants(content, { designVocab }) },
     { label: 'phase4b e2e minimum', result: validateE2EMinimum(content, { featureClassification: resolveFeatureClassification(state.task) }) },
     { label: 'phase4b draft usage section', result: validateNoDraftUsageSection(content) },

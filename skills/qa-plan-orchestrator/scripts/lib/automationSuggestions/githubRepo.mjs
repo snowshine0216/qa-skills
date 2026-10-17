@@ -1,38 +1,22 @@
-// PURE: owner/repo from github_diff_* PR narrative.
+// Pure scoped repository identity; conflicting candidates are not provenance.
 const OWNER_REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
-const URL_REPO = /https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)(?:\/pull\/(\d+))?/gi
-
-function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const recognizedPrHeading = match => [2,3].includes(match[1].length) && /^PR-\d+(?:\s*(?:—|–|-)\s+.*)?$/.test(match[2])
+const escape = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function matchingSections(text, changeId) {
+  const headings = [...String(text ?? '').matchAll(/^(#{1,6})\s+(.+)$/gm)]
+  return headings.filter(match => new RegExp(`^${escape(changeId)}(?:\\s*(?:—|–|-)\\s+.*)?$`).test(match[2]) && [2,3].includes(match[1].length)).map(match => {
+    const next = headings.find(other => other.index > match.index && (other[1].length <= match[1].length || recognizedPrHeading(other)))
+    return String(text).slice(match.index, next?.index ?? String(text).length)
+  })
 }
-
-function isOwnerRepo(value) {
-  const text = String(value ?? '').trim()
-  return OWNER_REPO.test(text) && text !== '—'
-}
-
-function sectionForChange(text, changeId) {
-  const heading = new RegExp(`^##\\s+${escapeRegex(changeId)}\\s*$`, 'm')
-  const start = text.search(heading)
-  if (start < 0) return ''
-  const rest = text.slice(start)
-  const next = rest.slice(1).search(/\n##\s+/)
-  return next >= 0 ? rest.slice(0, next + 1) : rest
-}
-
-function repoFromUrl(text, changeId) {
-  const pr = String(changeId ?? '').match(/(\d+)\s*$/)?.[1]
-  const pattern = new RegExp(URL_REPO.source, 'gi')
-  for (const match of String(text ?? '').matchAll(pattern)) {
-    if (!pr || match[3] === pr) return `${match[1]}/${match[2]}`
-  }
-  return ''
-}
-
 export function repoForChangeId(githubDiffText, changeId) {
-  const text = String(githubDiffText ?? '')
-  const section = sectionForChange(text, changeId)
-  const listed = section.match(/^- Repository:\s*(\S+)/m)?.[1]
-  if (isOwnerRepo(listed)) return listed
-  return repoFromUrl(section || text, changeId)
+  const candidates = matchingSections(githubDiffText, changeId).flatMap(section => {
+    const heading = section.split('\n')[0].match(/\s[—–-]\s+([^,\s]+)/)?.[1]
+    const listed = [...section.matchAll(/^- Repository:\s*(\S+)/gm)].map(match => match[1])
+    const pr = String(changeId).match(/(\d+)$/)?.[1]
+    const urls = [...section.matchAll(/https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)/g)].filter(match => match[3] === pr).map(match => `${match[1]}/${match[2]}`)
+    return [heading,...listed,...urls].filter(value => value && OWNER_REPO.test(value))
+  })
+  const repos = [...new Set(candidates)]
+  return repos.length === 1 ? repos[0] : ''
 }

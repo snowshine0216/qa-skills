@@ -1,3 +1,7 @@
+import { loadPhaseSpineProjectionInputs } from '../spineEvidence/spineProjectionIo.mjs'
+import { validatePlanSpineCoverage } from '../spineEvidence/planSpineCoverage.mjs'
+import { stripProjectionAnnotations } from '../spineEvidence/spineProjectionProof.mjs'
+import { executionScenariosFromPlan } from '../execution/executionPlanProjection.mjs'
 // Phase-4c post-validation, extracted out of runPhase.mjs (batch-8, postValidate
 // domain seam). Depends on the shared postValidate infra already physically
 // homed: resolveDraftPath, coverage-ledger/spine mapping (batch-8 step 7),
@@ -35,6 +39,8 @@ import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 // boundary with the EXISTING validators (additive-only). Returns the artifacts
 // postValidatePhase4c needs for the budget diagnostic + state finalization below.
 async function runPhase4cValidations(featureId, runDir, state, round) {
+  const input = await loadPhaseSpineProjectionInputs({ runDir, featureId, task: state.task })
+  const projection = input?.checkedProjection
   // Item 003 fix round 1 (finding 2): the phase4a "before" is resolved via resolveDraftPath —
   // the SAME resolver spawnPhase4cAgents used to build the candidate this round — never by
   // reconstructing `qa_plan_phase4a_r<phase4c's own round>.md`. Phase4a's round counter and
@@ -47,17 +53,18 @@ async function runPhase4cValidations(featureId, runDir, state, round) {
   const compressedDraft = await applyPendingReviewNoticeAtBoundary(compressedPath, await readRequiredText(compressedPath), state.task, featureId)
   const auditSidecar = (await readJson(join(runDir, 'context', `coverage_preservation_audit_phase4c_r${round}.json`), {})) || {}
 
-  const spine = await loadCoverageSpine(runDir, featureId)
+  const spine = input?.spine ?? await loadCoverageSpine(runDir, featureId)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
-  const compressedScenarios = spine?.platform_matrix ? parseQaPlan(compressedDraft).scenarios : []
+  const compressedScenarios = projection?.mode === 'projected' ? executionScenariosFromPlan(stripProjectionAnnotations(compressedDraft)) : spine?.platform_matrix ? parseQaPlan(compressedDraft).scenarios : []
   // Item 005: BOTH modes augment the ledger mapping from the compressed draft's own
   // scenarios (see resolveSpineMappingTable). Legacy was excluded until the BCIN-8194
   // live run proved legacy+spine structurally unpassable without it.
-  const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, compressedScenarios, spine)
+  const spineMappingTable = resolveSpineMappingTable(state.task, coverageLedger, compressedScenarios, spine, { mode: projection?.mode, projection, explicitMapping: input?.mapping })
+  const strictProof = input ? validatePlanSpineCoverage({ ...input, planText: compressedDraft, mapping: spineMappingTable }) : null
   const dupOnCompressed = findDuplicateCandidates(parseDraftScenarioEntries(compressedDraft), COMPRESS_GROUP_THRESHOLD)
 
   const spineChecks = spine?.platform_matrix
-    ? [{ label: 'phase4c spine coverage per-value', result: validateSpineCoverage(spine, compressedScenarios, spineMappingTable) }]
+    ? [{ label: 'phase4c spine coverage per-value', result: validateSpineCoverage(spine, compressedScenarios, spineMappingTable, { projection, technicalPlan: strictProof?.technicalPlan }) }]
     : []
 
   await runValidations('phase4c', runDir, [
@@ -66,6 +73,7 @@ async function runPhase4cValidations(featureId, runDir, state, round) {
     { label: 'phase4c journey synthesis preservation', result: validateJourneySynthesisTablePreservation(candidateDraft, compressedDraft, { auditSidecar }) },
     { label: 'phase4c parse-lint baseline', result: toParseLintValidation(parseLintBaseline(compressedDraft)) },
     ...spineChecks,
+    ...(input ? [{ label: 'strict source obligation proof', result: strictResult(strictProof) }] : []),
   ])
 
   if (dupOnCompressed.length > 0) {
@@ -98,3 +106,5 @@ export async function postValidatePhase4c(featureId, runDir, state) {
   await saveState(state)
   console.log('PHASE_4C_COMPLETE')
 }
+
+const strictResult = proof => ({ ok: proof.status === 'pass', failures: proof.failures })

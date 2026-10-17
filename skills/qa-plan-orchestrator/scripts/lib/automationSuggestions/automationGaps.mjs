@@ -1,3 +1,7 @@
+import { assertCurrentChangeCoverage } from '../changeImpact/projectedChangeCoverage.mjs'
+import { deriveProjectedSuggestions } from './projectedSuggestions.mjs'
+import { renderAutomationSuggestions } from './renderAutomationSuggestions.mjs'
+import { canonical } from '../spineEvidence/spineProjectionSchema.mjs'
 // PURE: live blocking_gaps for the Automation suggestions section.
 import { cellText } from '../changeImpact/citeable.mjs'
 import { isLibraryAuthorable } from './e2eSurfaces.mjs'
@@ -71,7 +75,16 @@ function halfGaps(half, label, rowGaps) {
   return rowGaps(half.rows)
 }
 
-export function liveAutomationGaps(planText) {
+export function liveAutomationGaps(planText, options = {}) {
+  if (Object.hasOwn(options, 'changeCoverage')) {
+    try {
+      const changeCoverage = assertCurrentChangeCoverage(options.changeCoverage, planText)
+      const expected = parseAutomationSuggestions(renderAutomationSuggestions(deriveProjectedSuggestions({ ...options, changeCoverage })))
+      const actual = parseAutomationSuggestions(planText)
+      const shape = liveAutomationGaps(planText)
+      return [...shape, ...(canonical(actual) === canonical(expected) ? [] : ['AUTOMATION_PROVENANCE_INVALID: current suggestions table mismatch'])]
+    } catch (error) { return [error.message] }
+  }
   const parsed = parseAutomationSuggestions(planText)
   if (!parsed.present) return ['missing ## Automation suggestions']
   return [

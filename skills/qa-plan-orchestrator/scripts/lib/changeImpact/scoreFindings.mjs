@@ -1,3 +1,4 @@
+import { scoreProjectedFindings } from './projectedChangeCoverage.mjs'
 // PURE: score minted Change-impact atoms against `* <P#>` covering leaves.
 import { parsePlanScenarios } from './parsePlanScenarios.mjs'
 import {
@@ -32,7 +33,8 @@ function scoreAtom(atom, scenarios) {
   }
 }
 
-export function scoreFindings(atoms, planText) {
+export function scoreFindings(atoms, planText, options = {}) {
+  if (Object.hasOwn(options, 'changeCoverage')) return scoreProjectedFindings(atoms, planText, options.changeCoverage)
   const scenarios = parsePlanScenarios(planText)
   return (Array.isArray(atoms) ? atoms : []).map((atom) => scoreAtom(atom, scenarios))
 }

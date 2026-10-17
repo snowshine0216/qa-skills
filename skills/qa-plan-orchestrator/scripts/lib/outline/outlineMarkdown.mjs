@@ -8,18 +8,21 @@
 //   - <Layer>
 //       - <Subcategory title>
 //           - Intent: <one line>
-//           - Evidence: <id>, <id>
+//           - Evidence: <id>, <id>       (simple IDs) or ["<id>", "<id>"]
 //           - Setup: <setup id>, ...
 //           - Confidence: low            (only when the agent is unsure)
 //       - Not applicable: <reason>       (an empty layer)
 //   ## Shared setups
 //   - <id>: object=<...>; role=<...>; starting state=<...>
 //   ## Evidence items
-//   - <id> [<kind>]: <text>
+//   - <id> [<kind>]: <text>              (complex IDs are JSON strings)
 import { CANONICAL_TOP_LAYERS, UI_CHECKLIST_SECTIONS } from '../layeringContracts/canonicalLayeringConstants.mjs'
 
 const list = (value) => (Array.isArray(value) ? value : [])
 const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim()
+const isSimpleId = (id) => /^[\w:.-]+$/.test(id)
+const encodeId = (id) => isSimpleId(id) ? id : JSON.stringify(id)
+const encodeEvidence = (ids) => ids.every(isSimpleId) ? ids.join(', ') : JSON.stringify(ids)
 
 export function outlineLayers({ hasUi = false, optionalLayers = [] } = {}) {
   return [...CANONICAL_TOP_LAYERS, ...(hasUi ? UI_CHECKLIST_SECTIONS : [])]
@@ -30,7 +33,7 @@ function subcategoryLines(sub) {
   return [
     `    - ${oneLine(sub.title)}`,
     `        - Intent: ${oneLine(sub.intent)}`,
-    ...(list(sub.evidence).length ? [`        - Evidence: ${list(sub.evidence).join(', ')}`] : []),
+    ...(list(sub.evidence).length ? [`        - Evidence: ${encodeEvidence(list(sub.evidence))}`] : []),
     ...(list(sub.setups).length ? [`        - Setup: ${list(sub.setups).join(', ')}`] : []),
     ...(String(sub.confidence ?? '').toLowerCase() === 'low' ? ['        - Confidence: low'] : []),
   ]
@@ -50,7 +53,7 @@ export function buildOutlineMarkdown({ featureId, hasUi = false, optionalLayers 
   const extra = [...new Set(subs.map((s) => s.layer).filter((l) => !skeleton.includes(l)))]
   const tree = [...skeleton, ...extra].flatMap((layer) => layerLines(layer, subs.filter((s) => s.layer === layer), reasons[layer]))
   const setups = list(proposal.shared_setups).map((s) => `- ${s.id}: object=${oneLine(s.object)}; role=${oneLine(s.role)}; starting state=${oneLine(s.starting_state)}`)
-  const items = evidence.map((item) => `- ${item.id} [${item.kind}]: ${oneLine(item.text)}`)
+  const items = evidence.map((item) => `- ${encodeId(item.id)} [${item.kind}]: ${oneLine(item.text)}`)
   return [
     `# Plan outline — ${featureId}`,
     '',
@@ -93,15 +96,35 @@ export function parseOutlineSubcategories(markdown) {
 }
 
 /** Pure: canonical evidence id — operator checks (OP-) are case-insensitive. */
-export const normalizeEvidenceId = (id) => String(id ?? '').trim().replace(/^op-/i, 'OP-').replace(/^(OP-)(.*)$/, (_, p, rest) => p + rest.toUpperCase())
+const normalizeSerializedId = (id) => id.replace(/^(\s*op-)(.*)$/is, (_, prefix, rest) => prefix.toUpperCase() + rest.toUpperCase())
+export const normalizeEvidenceId = (id) => normalizeSerializedId(String(id ?? '').trim())
 
 const splitIds = (text) => text.split(',').map(normalizeEvidenceId).filter(Boolean)
 
+function parseEvidenceIds(text) {
+  if (!text.trimStart().startsWith('[')) return splitIds(text)
+  const ids = JSON.parse(text)
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
+    throw new Error('Outline Evidence must be a JSON array of string IDs.')
+  }
+  return ids.map(normalizeSerializedId).filter(Boolean)
+}
+
 function applyDetail(sub, key, value) {
-  if (key === 'evidence') sub.evidence.push(...splitIds(value))
+  if (key === 'evidence') sub.evidence.push(...parseEvidenceIds(value))
   else if (key === 'setup') sub.setups.push(...splitIds(value))
   else if (key === 'confidence') sub.confidence = value.trim().toLowerCase()
   else if (key === 'intent') sub.intent = value.trim()
+}
+
+function parseEvidenceItem(line) {
+  const match = /^[-*]\s+("(?:[^"\\]|\\.)*"|\S+?)\s+\[([^\]]+)\]:/.exec(line)
+  if (!match) {
+    if (/^[-*]\s+"/.test(line)) throw new Error('Malformed JSON evidence catalog row.')
+    return null
+  }
+  const id = match[1].startsWith('"') ? normalizeSerializedId(JSON.parse(match[1])) : normalizeEvidenceId(match[1])
+  return { id, kind: match[2].trim() }
 }
 
 /** Parse the "## Evidence items" section: [{ id, kind }]. */
@@ -112,7 +135,6 @@ export function parseOutlineEvidenceItems(markdown) {
   const section = text.slice(start).split('\n').slice(1)
   const stop = section.findIndex((line) => /^#{1,6}\s/.test(line))
   return (stop < 0 ? section : section.slice(0, stop))
-    .map((line) => /^[-*]\s+(\S+?)\s+\[([^\]]+)\]:/.exec(line))
+    .map(parseEvidenceItem)
     .filter(Boolean)
-    .map((m) => ({ id: normalizeEvidenceId(m[1]), kind: m[2].trim() }))
 }

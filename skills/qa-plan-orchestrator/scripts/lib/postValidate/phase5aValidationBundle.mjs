@@ -1,3 +1,4 @@
+import { loadVerifiedExecutableQualityProof } from '../spineEvidence/spineProjectionIo.mjs'
 import { normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import {
   loadRequestFulfillment,
@@ -37,17 +38,15 @@ import { join } from 'node:path'
 import { pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
 import { isLegacyBoundaryReplay } from '../reviewLoop/legacyBoundaryReplayPolicy.mjs'
 import { buildFoundationalEvidenceInputs } from '../reviewContracts/foundationalEvidenceInputs.mjs'
-
 function combineResults(results) {
   const failures = results.flatMap((result) => result?.failures || [])
   return { ok: failures.length === 0, failures, warnings: [] }
 }
-
 function buildPhase5aChecks({
   state, reviewNotesContent, reviewDeltaContent, beforeContent, afterContent,
   auditReqs, roundProgression, requestFulfillment, coverageLedger,
   acAudit, designVocab, phase5aAuditSidecar, lensAuditCheck, riskTraceabilityChecks, fixtureFeasibility,
-  foundationalReadiness,
+  foundationalReadiness, strictSpineProof,
 }) {
   const foundationalFailures = foundationalReadiness.checks
     .filter((check) => check.status === 'fail')
@@ -72,7 +71,7 @@ function buildPhase5aChecks({
     { label: 'phase5a artifact inventory coverage', result: validateArtifactInventoryCoverage(reviewNotesContent) },
     { label: 'phase5a journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent, { auditSidecar: phase5aAuditSidecar }) },
     { label: 'phase5a review delta', result: validateReviewDelta(reviewDeltaContent) },
-    { label: 'phase5a executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
+    { label: 'phase5a executable steps', result: validateExecutableSteps(afterContent, { designVocab, strictSpineProof }) },
     { label: 'phase5a internal state invariants', result: validateInternalStateInvariants(afterContent, { designVocab }) },
     { label: 'phase5a round progression', result: roundProgression },
     { label: 'phase5a acceptance gate', result: acceptanceGate, owner: acceptanceOwner },
@@ -90,7 +89,7 @@ function buildPhase5aChecks({
     })),
   ]
 }
-function buildFoundationalResults({ state, reviewNotesContent, beforeContent, afterContent, auditReqs, coverageLedger, phase5aAuditSidecar, designVocab }) {
+function buildFoundationalResults({ state, reviewNotesContent, beforeContent, afterContent, auditReqs, coverageLedger, phase5aAuditSidecar, designVocab, strictSpineProof }) {
   const contextCoverage = validateContextCoverageAudit(reviewNotesContent, auditReqs, {
     requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
     requireDeepResearchAuditSection: Array.isArray(state.task.deep_research_topics) && state.task.deep_research_topics.length > 0,
@@ -132,7 +131,7 @@ function buildFoundationalResults({ state, reviewNotesContent, beforeContent, af
       return { owner: ownerForCoveragePreservation(result), result }
     })(),
     executable_language: combineResults([
-      validateExecutableSteps(afterContent, { designVocab }),
+      validateExecutableSteps(afterContent, { designVocab, strictSpineProof }),
       validateInternalStateInvariants(afterContent, { designVocab }),
     ]),
   }
@@ -169,6 +168,7 @@ export async function buildPhase5aValidationBundle(featureId, runDir, state, ctx
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const acAudit = validateAcceptanceCriteriaCoverageAudit(reviewNotesContent)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  const strictSpineProof = await loadVerifiedExecutableQualityProof({ runDir, featureId, task: state.task, planText: afterContent })
   const round = parseRoundFromDraftPath(afterPath)
   const roundPaths = reviewRoundPaths({ phaseId: 'phase5a', featureId, runDir, round })
   const riskTraceabilityChecks = await buildRiskTraceabilityChecks({
@@ -179,21 +179,21 @@ export async function buildPhase5aValidationBundle(featureId, runDir, state, ctx
   const foundationalReadiness = evaluateFoundationalReadiness({
     results: buildFoundationalResults({
       state, reviewNotesContent, beforeContent, afterContent, auditReqs, coverageLedger,
-      phase5aAuditSidecar, designVocab,
+      phase5aAuditSidecar, designVocab, strictSpineProof,
     }),
   })
   const checks = buildPhase5aChecks({
     state, reviewNotesContent, reviewDeltaContent, beforeContent, afterContent,
     auditReqs, roundProgression, requestFulfillment, coverageLedger,
     acAudit, designVocab, phase5aAuditSidecar, lensAuditCheck, riskTraceabilityChecks, fixtureFeasibility,
-    foundationalReadiness,
+    foundationalReadiness, strictSpineProof,
   })
   const artifacts = await buildBundleArtifacts({
     featureId, runDir, state, round, roundPaths, beforePath, reviewNotesPath, afterPath, afterContent,
   })
   return {
     checks,
-    foundationalReadiness,
+    foundationalReadiness, strictSpineProof,
     foundationalCertificateInput: artifacts.certificateInput,
     failedOutputFiles: artifacts.failedOutputFiles,
   }

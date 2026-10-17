@@ -1,3 +1,4 @@
+import { projectedExecutableWordingView } from './projectedExecutableQuality.mjs'
 // Scenario-structure contract: validates that a draft's XMindMark bullet
 // hierarchy and its action/expected-result leaves are executable — no legacy
 // Setup:/Action:/Expected: labels, no banned vague phrasing, no
@@ -44,7 +45,8 @@ function collectImplementationHeavyWordingFailures(content, designVocab) {
 
 export function validateExecutableSteps(content, options = {}) {
   const { designVocab = null, scenarioActionQuality = true } = options;
-  const failures = [];
+  const wording = projectedExecutableWordingView(content, options.strictSpineProof);
+  const failures = [...wording.failures];
   if (/^\s*[-*]\s+Setup:/im.test(content)) {
     failures.push('Setup sections are not allowed in script-driven XMindMark plans.');
   }
@@ -52,12 +54,12 @@ export function validateExecutableSteps(content, options = {}) {
     failures.push('Legacy Action:/Expected: labels are not allowed in script-driven XMindMark plans.');
   }
 
-  const banned = includesAny(content, BANNED_VAGUE_PHRASES);
+  const banned = includesAny(wording.content, BANNED_VAGUE_PHRASES);
   for (const phrase of banned) {
     failures.push(`Banned vague phrase found: ${phrase}`);
   }
 
-  failures.push(...collectImplementationHeavyWordingFailures(content, designVocab));
+  failures.push(...collectImplementationHeavyWordingFailures(wording.content, designVocab));
 
   const bullets = bulletLines(content);
   if (bullets.length === 0) {
@@ -73,7 +75,7 @@ export function validateExecutableSteps(content, options = {}) {
     failures.push('Plan must include observable expected outcomes as nested bullet leaves.');
   }
 
-  const genericExpecteds = expectedOutcomes.filter((line) => {
+  const genericExpecteds = bulletLines(wording.content).filter((line) => bulletIndent(line) >= 16).filter((line) => {
     return GENERIC_EXPECTED_RESULT_PHRASES.some((phrase) => line.toLowerCase().includes(phrase));
   });
   if (genericExpecteds.length > 0) {
@@ -81,7 +83,7 @@ export function validateExecutableSteps(content, options = {}) {
   }
 
   if (scenarioActionQuality) {
-    failures.push(...validateScenarioActionQuality(content).failures);
+    failures.push(...validateScenarioActionQuality(content, { strictSpineProof: options.strictSpineProof }).failures);
   }
 
   return { ok: failures.length === 0, failures, warnings: [] };
