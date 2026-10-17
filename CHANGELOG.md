@@ -1,3 +1,10 @@
+## [1.0.1.5] - 2026-10-17
+
+### Fixed
+
+- **A lone supportsnow comment enters attention.** Child-project hour rows were treating that account as a person, so tickets such as BCFR-6467 and BCFR-6468 never reached Teams. BI scope notices use the same rule.
+- **Two comments within 10 minutes still enter attention.** A reply inside that window is the intake burst. A supportsnow ServiceNow link note stays ignored when a later bot comment arrives.
+
 ## [1.0.1.4] - 2026-10-15
 
 ### Changed
