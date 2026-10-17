@@ -1,5 +1,5 @@
 import { adfToText } from '../../../../../lib/jira/adf.mjs'
-import { needsAttention } from '../view/attention.mjs'
+import { needsAttention, supportSnowLinkExcerpt } from '../view/attention.mjs'
 import { mentionDisplayNames, affectedCustomersText, latestStatusText } from '../view/presentation.mjs'
 
 const FIELD = {
@@ -17,6 +17,16 @@ const excerptOf = (body) => {
   const text = adfToText(body).replace(/\s+/g, ' ').trim()
   if (!text) return null
   return text.length > 240 ? `${text.slice(0, 240)}` : text
+}
+
+const hourComment = (comment) => {
+  const author = slimAuthor(comment.author)
+  const excerpt = supportSnowLinkExcerpt(author, excerptOf(comment.body))
+  return {
+    author,
+    created: comment.created ?? null,
+    ...(excerpt ? { excerpt } : {}),
+  }
 }
 
 export const latestCommentOf = (comments = []) => {
@@ -78,7 +88,7 @@ function hourMembershipFields(ingested) {
 export function hourRow(ingested, bundle, now) {
   const issue = bundle.issue
   const fields = issue.fields ?? {}
-  const comments = (bundle.comments ?? []).map((comment) => ({ author: slimAuthor(comment.author) }))
+  const comments = (bundle.comments ?? []).map(hourComment)
   const latestComment = latestCommentOf(bundle.comments ?? [])
   const assignee = fields.assignee
   return {

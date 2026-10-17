@@ -4,6 +4,7 @@ import { classifyAuthor } from '../author-kind.mjs'
 import { processorsOf } from './processed.mjs'
 
 const LINK_NOTE = /^Linked to Strategy Service case\b/
+const CLOSE_COMMENT_WINDOW_MS = 10 * 60 * 1000
 
 const authorOf = (item) => {
   if (item == null) return null
@@ -44,13 +45,25 @@ const commentText = (item) => {
 const isSupportSnowLinkNote = (author, text) =>
   author?.displayName === 'supportsnow' && LINK_NOTE.test(text ?? '')
 
+export const supportSnowLinkExcerpt = (author, text) =>
+  isSupportSnowLinkNote(author, text) ? text : null
+
 const carriesLinkNote = (item) => isSupportSnowLinkNote(authorOf(item), commentText(item))
 
-const hourLinkNote = (row, comments) => {
-  if (comments.length !== 1) return false
-  const latest = row?.latestComment
-  return latest?.authorDisplayName === 'supportsnow'
-    && isSupportSnowLinkNote(authorOf(comments[0]), latest?.excerpt)
+const singleSupportsnow = (comments) =>
+  comments.length === 1 && authorOf(comments[0])?.displayName === 'supportsnow'
+
+const commentInstant = (item) => {
+  const raw = item?.created ?? item?.at ?? item?.createdAt ?? null
+  const time = Date.parse(typeof raw === 'string' ? raw : '')
+  return Number.isFinite(time) ? time : null
+}
+
+const isCloseCommentPair = (comments) => {
+  if (comments.length !== 2) return false
+  const times = comments.map(commentInstant)
+  if (times.some((time) => time == null)) return false
+  return Math.abs(times[0] - times[1]) <= CLOSE_COMMENT_WINDOW_MS
 }
 
 export const humanLookedIn = (comments, policy = defaultPolicy) =>
@@ -59,7 +72,7 @@ export const humanLookedIn = (comments, policy = defaultPolicy) =>
 
 export const rowHumanLookedIn = (row, policy = defaultPolicy) => {
   const comments = commentsOf(row)
-  if (hourLinkNote(row, comments)) return false
+  if (singleSupportsnow(comments) || isCloseCommentPair(comments)) return false
   if (comments.length) return humanLookedIn(comments, policy)
   const name = latestDisplayName(row)
   return name ? displayNameIsHuman(name, policy) : false
@@ -69,9 +82,5 @@ export const needsAttention = (row, policy = defaultPolicy) => {
   if (typeof row?.needsAttention === 'boolean') return row.needsAttention
   if (row?.escalated === true || row?.movedOutOfScope === true) return false
   if (processorsOf(row).length > 0) return false
-  const comments = commentsOf(row)
-  if (comments.length) return !humanLookedIn(comments, policy)
-  const name = latestDisplayName(row)
-  if (name) return !displayNameIsHuman(name, policy)
-  return true
+  return !rowHumanLookedIn(row, policy)
 }
