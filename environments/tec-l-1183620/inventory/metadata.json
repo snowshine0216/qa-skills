@@ -40,7 +40,7 @@
       "recursive": true
     }
   ],
-  "last_scanned_at": "2026-10-15T06:59:04.343Z",
+  "last_scanned_at": "2026-10-17T08:48:36.152Z",
   "shards": {
     "report": {
       "file": "report.json",
@@ -49,8 +49,8 @@
     },
     "dashboard": {
       "file": "dashboard.json",
-      "count": 92,
-      "sha256": "4bafd5915e34dfa997892c5e19431cc1ab4a9154f19ca319e1f497eb11e498e0"
+      "count": 93,
+      "sha256": "2c30662aef7b80fa814d34454e20344220d14c9713234933f076f7467aebdc5f"
     },
     "document": {
       "file": "document.json",
@@ -68,5 +68,5 @@
       "sha256": "690ec34f7b7ff058b7079526e3362a08fa9148527d8eaf6a1270a3c3bb508857"
     }
   },
-  "total_objects": 266
+  "total_objects": 267
 }

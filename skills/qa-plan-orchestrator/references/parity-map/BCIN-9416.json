@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-9416",
+  "entry": {
+    "feature_type": "parity-port",
+    "legacy_reference": "Developer report filter",
+    "capability_applicability": "required",
+    "capability_matrix": "capability-matrix-developer-report-filter-03d524d7",
+    "capability_reference_hash": "03d524d7cbe3f0b985ad540a0a1c0de073b0d193307da5403fca3c7a891c322b"
+  }
+}
