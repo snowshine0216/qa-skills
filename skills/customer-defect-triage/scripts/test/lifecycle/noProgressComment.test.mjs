@@ -388,6 +388,52 @@ describe('hourRow noProgressComment forwarding', () => {
       created: YESTERDAY,
     }])
   })
+
+  it('keeps a supportsnow link-note excerpt so a later bot comment is not a look-in', () => {
+    const ingested = {
+      issueKey: 'BCFR-6467',
+      fingerprint: 'fp',
+      eligible: true,
+      alreadyProcessed: false,
+      noProgress14Days: false,
+      stale14d: false,
+      noProgressComment: eligibleDto(),
+      membership: { escalated: false, unscheduled: true },
+      processedBy: [],
+    }
+    const link = 'Linked to Strategy Service case CS10002008. Case details are on this ticket'
+    const bundle = {
+      issue: customerIssue({ key: 'BCFR-6467', fields: { project: { key: 'BCFR', name: 'BI-Framework CTC' } } }),
+      comments: [
+        comment('2026-10-16T13:04:06.432Z', {
+          author: {
+            accountId: '712020:c545fd1f-ab0a-436a-a3d7-166a8f45d54f',
+            displayName: 'supportsnow',
+            accountType: 'atlassian',
+          },
+          body: {
+            type: 'doc', version: 1,
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: link }] }],
+          },
+        }),
+        comment('2026-10-16T13:40:06.432Z', {
+          author: {
+            accountId: '712020:82dc7a64-83b7-48c8-9fe6-ce896a320b6c',
+            displayName: 'Jira Integration',
+            accountType: 'app',
+          },
+          body: {
+            type: 'doc', version: 1,
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'synced' }] }],
+          },
+        }),
+      ],
+    }
+    const row = hourRow(ingested, bundle, AS_OF)
+    expect(row.comments[0].excerpt).toBe(link)
+    expect(row.comments[1].excerpt).toBeUndefined()
+    expect(row.needsAttention).toBe(true)
+  })
 })
 
 describe('no-progress-evidence/v1', () => {

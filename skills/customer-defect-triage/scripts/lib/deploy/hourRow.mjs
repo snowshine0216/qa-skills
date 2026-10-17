@@ -1,5 +1,5 @@
 import { adfToText } from '../../../../../lib/jira/adf.mjs'
-import { needsAttention } from '../view/attention.mjs'
+import { needsAttention, supportSnowLinkExcerpt } from '../view/attention.mjs'
 import { mentionDisplayNames, affectedCustomersText, latestStatusText } from '../view/presentation.mjs'
 
 const FIELD = {
@@ -13,15 +13,20 @@ const slimAuthor = (user) => user ? {
   accountType: user.accountType ?? null,
 } : null
 
-const hourComment = (comment) => ({
-  author: slimAuthor(comment.author),
-  created: comment.created ?? null,
-})
-
 const excerptOf = (body) => {
   const text = adfToText(body).replace(/\s+/g, ' ').trim()
   if (!text) return null
   return text.length > 240 ? `${text.slice(0, 240)}` : text
+}
+
+const hourComment = (comment) => {
+  const author = slimAuthor(comment.author)
+  const excerpt = supportSnowLinkExcerpt(author, excerptOf(comment.body))
+  return {
+    author,
+    created: comment.created ?? null,
+    ...(excerpt ? { excerpt } : {}),
+  }
 }
 
 export const latestCommentOf = (comments = []) => {

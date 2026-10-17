@@ -45,6 +45,9 @@ const commentText = (item) => {
 const isSupportSnowLinkNote = (author, text) =>
   author?.displayName === 'supportsnow' && LINK_NOTE.test(text ?? '')
 
+export const supportSnowLinkExcerpt = (author, text) =>
+  isSupportSnowLinkNote(author, text) ? text : null
+
 const carriesLinkNote = (item) => isSupportSnowLinkNote(authorOf(item), commentText(item))
 
 const singleSupportsnow = (comments) =>
