@@ -1,3 +1,4 @@
+import { COMPACT_REPRODUCED_HEADINGS } from '../../lib/draft/format-adapter.mjs'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -249,8 +250,8 @@ describe('did-not-repro draft contract', () => {
 
 describe('skill references name the contract', () => {
   it('jira-comment.md lists the rich reproduced headings in order', () => {
-    expect(markdownH3s(read(JIRA_COMMENT_MD)).slice(0, REPRODUCED_SCAFFOLD_HEADINGS.length))
-      .toEqual(REPRODUCED_SCAFFOLD_HEADINGS)
+    expect(markdownH3s(read(JIRA_COMMENT_MD)).slice(0, COMPACT_REPRODUCED_HEADINGS.length))
+      .toEqual(COMPACT_REPRODUCED_HEADINGS)
   })
 
   it('SKILL.md stage 3 points at jira-comment.md and names did-not-repro', () => {
@@ -331,33 +332,20 @@ describe('skill references name the contract', () => {
     expect(prompts).toContain('repair pr')
   })
 
-  it('requires Environment Password for used logins and keeps artifact-only credential-free', () => {
+  it('requires credential-free comments in both formats', () => {
     const jiraComment = read(JIRA_COMMENT_MD)
     const reproduce = read(REPRODUCE_MD)
     const skill = read(SKILL_MD)
-    const publish = read(PUBLISH_MD)
-    const template = read(JIRA_COMMENT_TEMPLATE)
-    const envSection = jiraComment.slice(
-      jiraComment.indexOf('### Environment and fixture'),
-      jiraComment.indexOf('### Detailed reproduction steps'),
-    )
-    expect(envSection).toMatch(/Password/)
-    expect(envSection).toMatch(/User/)
+    expect(jiraComment).toMatch(/Usernames are optional/)
+    expect(jiraComment).toMatch(/Password fields are rejected/)
     expect(jiraComment).toMatch(/tokens, cookies, API keys/i)
     expect(reproduce).toMatch(/logins/)
     expect(reproduce).toMatch(/never password/)
-    expect(reproduce).toMatch(/Password/)
-    expect(skill.slice(skill.indexOf('### 2. Reproduce'), skill.indexOf('### 3. Draft'))).toMatch(/logins/)
-    expect(skill.slice(skill.indexOf('### 3. Draft'), skill.indexOf('### 4. Post'))).toMatch(/Password/)
-    expect(publish).toMatch(/logins/)
-    expect(publish).toMatch(/Environment passwords/)
-    const reproducedVariant = template.slice(0, template.indexOf('# Artifact-only variant'))
-    const artifactOnlyVariant = template.slice(template.indexOf('# Artifact-only variant'))
-    expect(reproducedVariant).toMatch(/Password/)
-    expect(reproducedVariant).toMatch(/\*\*In-house:\*\*/)
-    expect(artifactOnlyVariant).not.toMatch(/Password/)
+    expect(skill.slice(skill.indexOf('### 3. Draft'), skill.indexOf('### 4. Post'))).toMatch(/Password fields/)
+    expect(read(PUBLISH_MD)).toMatch(/credential-bearing comment fields are rejected/)
+    expect(read(JIRA_COMMENT_TEMPLATE)).not.toMatch(/Password:/)
     const eval1 = JSON.parse(read(EVALS_JSON)).evals.find((item) => item.id === 1)
-    expect(eval1.expectations.join('\n')).toMatch(/Password/)
+    expect(eval1.expectations.join('\n')).toMatch(/reject credential-bearing fields/)
   })
 
   it('evals require Investigation result and Regression assessment, not the generated classification dump', () => {

@@ -515,10 +515,10 @@ complete `equivalenceMatrix` compared to the customer-complaint contract.
 Then write `analysis/root-cause.md` as a readable projection of the same ledger. Separate
 facts, inferences, unknowns, falsified alternatives, and next discriminating check. Build
 that projection with the exported `renderCausalEvidenceSection` function. Do not insert
-that generated dump into the Jira comment; the comment's **Regression assessment** is a
+that generated dump into the Jira comment; the legacy comment's **Regression assessment** is a
 short axes projection of `analysis/causation.json`. Investigation result must state
 whether the defect is a proven regression, a suspected regression, or not a proven
-regression. Publish validates the JSON ledger, draft headings, axes projection, and every
+regression. Publish validates the JSON ledger, draft headings, legacy axes projection, and every
 captured evidence artifact. These mechanical checks establish structure, existence, and
 readability—not semantic truth; final approval must inspect the generated evidence mapping
 and the source artifacts.
@@ -535,3 +535,5 @@ explanation or broaden the verified scenario.
 
 - Password fills: `playwright-cli -s="${PLAYWRIGHT_CLI_SESSION:-cda-BCFR-5960}" fill ... --raw` (same rule as reproduce).
 - Capture files: no tokens, no passwords, no `JIRA_API_TOKEN`. Redact authorization / cookie / password / token / secret keys plus JSON, form, query, and Bearer values before a network or console file lands on disk; fail closed when the safety scan cannot prove that redaction. Delete both raw stream files after durable writes.
+
+For new compact comments, follow [jira-comment.md](jira-comment.md): keep axes and evidence inventories in sidecars, explain supported findings, actions and limits concisely, and retain every causal proof gate.

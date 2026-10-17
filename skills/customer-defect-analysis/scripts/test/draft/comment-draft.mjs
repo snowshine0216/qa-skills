@@ -39,7 +39,6 @@ export function fixtureInhouseEnvironment() {
     `**In-house:** \`${FIXTURE_INHOUSE_LOGIN.url}\``,
     `- Project: ${FIXTURE_INHOUSE_LOGIN.project}`,
     `- User: \`${FIXTURE_INHOUSE_LOGIN.user}\``,
-    `- Password: \`${FIXTURE_PASSWORD}\``,
   ].join('\n')
 }
 

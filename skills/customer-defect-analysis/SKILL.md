@@ -147,27 +147,27 @@ explicit gap.
 ### 3. Draft
 
 Follow [references/jira-comment.md](references/jira-comment.md). Fill the scaffolded
-`analysis/jira-comment.md` as **markdown**, selecting the artifact-only variant when
-applicable. **Investigation result** must clarify whether the defect is a proven
-regression, a suspected regression, or not a proven regression, matching
-`changeStatus`. The first paragraph must restate `lock.primary` (`surface`,
-`objectKind`, `symptom`). Secondary observations go under Discriminating control
-or optional Related observation; they cannot be the Result. Naming an introducing
-PR requires a validated introducing candidate. **Code-path findings** is the
-smoking-gun projection of `analysis/smoking-gun.json`; keep it short and do not
-edit it independently of that record. **Deployment lineage** must persist Library
-and iServer versions from `analysis/deployment-lineage.json`. Do not paste the generated hyp-id section
-into the comment.
-Classification stays in `analysis/causation.json`; **Regression assessment** is the
-short axes projection. Include evidence-backed **Recommended ownership** (team, reason,
-alternatives, confidence, and next lookup if unknown). Do not put `!file|thumbnail!`
-lines in the draft; publish appends thumbnails for validated `--file` inputs.
-**Environment and fixture** must include User and Password for each used login on
-reproduce-and-diagnose drafts. Artifact-only Environment stays credential-free. Do
-not put tokens, cookies, or API keys in the comment.
-For existing operators, **How to reproduce in-house** maps to the scaffold's Detailed
-reproduction steps, and **What we tried in-house** maps to its In-house reproduction
-decision; use the template headings rather than adding legacy headings.
+`analysis/jira-comment.md` as markdown: a variable ticket title and outcome summary,
+then Environment, Steps to reproduce, Actual vs. expected result, Code-path finding,
+and Assessment and next action. For artifact-only replace steps with In-house
+reproduction decision and an explicit skip reason; omit code-path findings when no
+analysis exists. Optional Screenshots comes last. Preserve Story/enhancement identity
+and supplied Scope Verdict. Existing Investigation result twelve-section drafts retain exact Recommended ownership
+and code/deployment projections; How to reproduce in-house and What we tried in-house map to steps and decision.
+
+Qualify the summary as proven regression, suspected regression or not a proven regression,
+matching the validated ledger. Explain the fixture and symptom plainly. Compact prose
+need not copy internal axes, lock tokens, ownership metadata or evidence path inventories.
+Keep sidecar complaint identity and equivalent reproduction authoritative. Code-path,
+deployment, routing and candidate-hunt records still validate; concise summaries name the
+supported path, verified Library/iServer builds, supported team or useful ownership lookup,
+numbered actions and remaining limits. An introducing PR requires a validated introducing
+candidate. Causal explanations belong in the summary, code-path or assessment sections.
+
+Environment must match used URLs/projects and verified builds. Usernames are optional;
+Password fields and other credentials are rejected in both formats. Keep passwords,
+tokens, cookies and API keys out of comments. Do not add mentions unless requested.
+Do not put `!file|thumbnail!` lines in the draft; publish appends validated screenshots.
 
 Dry-run:
 
@@ -216,7 +216,7 @@ Do not `close-all` while other sessions may be live.
 - [references/reproduce.md](references/reproduce.md) — session name, inventory-first selection, default lab, BI Web login
 - [references/inspect.md](references/inspect.md) — correlated network/console capture, runtime layer, source RCA
 - [references/classify.md](references/classify.md) — independent scope/change axes, causal status, PR roles, owner routing
-- [references/jira-comment.md](references/jira-comment.md) — structurally generated reproduced/did-not-repro skeleton
+- [references/jira-comment.md](references/jira-comment.md) — compact drafts and legacy compatibility
 - [references/publish.md](references/publish.md) — causal preflight, attach then API v2 wiki, approve-to-post
 
 ## Telemetry (run last)

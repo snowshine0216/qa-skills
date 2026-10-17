@@ -1,113 +1,100 @@
-**Purpose:** Contract for `analysis/jira-comment.md` and the reusable
-[`templates/jira-comment-draft.md`](../templates/jira-comment-draft.md) scaffold.
-**Related:** [../SKILL.md](../SKILL.md), [./classify.md](./classify.md),
-[./publish.md](./publish.md)
+**Purpose:** Human comment contract for `analysis/jira-comment.md` and
+[`templates/jira-comment-draft.md`](../templates/jira-comment-draft.md).
+**Related:** [classify.md](classify.md), [publish.md](publish.md)
 
-Write Markdown only. Do not put tokens, cookies, API keys, unused-env credentials,
-thumbnails, internal speculation, or a causal conclusion outside **Investigation
-result** and **Regression assessment**.
-Classification lives in `analysis/causation.json`. Do not paste the generated hyp-id
-dump into the Jira comment. There is no separate introducing-PR heading; do not add one.
+Use the compact format for new drafts. Keep classification and detailed evidence in
+`analysis/causation.json` and the workflow sidecars. Explain the fixture, symptom,
+controls and limits in plain language. Keep tokens, cookies, API keys, passwords,
+credential-bearing fields, internal axes and run-local evidence inventories out of comments.
+Usernames are optional. Add mentions only when the user requests them.
 
-## Reproduced
+## Compact reproduced comment
 
-Use one `## Investigation result` heading, then these `###` headings in this exact order.
+Start with a variable `## <KEY> — <fixture and symptom>` title (`#` is also accepted),
+then a substantive outcome and assessment summary before these H3 sections in order.
 
-## Investigation result
+### Environment
 
-State the confirmed investigation outcome. The confirm prompt at the
-[reproduce.md](./reproduce.md) confirm gate must quote `lock.primary`
-(`surface`, `objectKind`, `symptom`) verbatim. `reproduced` / `yes` applies only to that statement. Do not ask whether a secondary observation matches the ticket.
-Confirm is not at publish approve.
+Link the actual environment and name the used project and fixture. For reproduction,
+match the URL/project in the persisted `logins` rows; include verified builds as
+`Library: <build> | iServer: <build>` matching `analysis/deployment-lineage.json`.
+If builds are unresolved, state that limit and give a useful lookup in the assessment.
+Credentials never belong in either comment format.
 
-The first paragraph or **Result:** line must restate `lock.primary` surface,
-objectKind, and symptom, and must clarify regression using exactly one of: proven
-regression, suspected regression, or not a proven regression. That phrase must
-match `changeStatus`: `proven-regression` ↔ proven regression,
-`suspected-regression` ↔ suspected regression, `no-regression-evidence` or
-`unresolved` ↔ not a proven regression. Secondary observations cannot appear in
-the Result line as the defect.
+### Steps to reproduce
 
-Do not name an introducing PR (`introduced by`, `introducing PR`/`commit`/`change`, or a
-GitHub pull URL) in Investigation result unless the ledger has a validated
-`introducing` candidate.
+Number confirmed steps, including initial state, failing action and comparison.
+Preserve complaint identity and equivalent-reproduction gates in sidecars. Compact
+prose need not repeat `lock.surface`, `objectKind` or the symptom as literal tokens.
+Keep the customer complaint as the subject; distinguish nearby observations explicitly.
+The reproduce.md confirm gate uses a confirm prompt that quotes `lock.primary`
+(`surface`, `objectKind`, `symptom`) verbatim. `reproduced` / `yes` applies only to that primary statement.
+Do not ask whether a secondary observation matches the ticket. This is not at publish approve.
 
-### Environment and fixture
+### Actual vs. expected result
 
-Name the safe environment and selected reusable fixture or reviewed artifacts. For
-reproduce-and-diagnose, include one labeled block per used login. Write **In-house:**
-and **Ticket env:** exactly. Each used block must include Project, User, and Password.
-In-house-only is valid; Ticket env is required only when that login was used.
-Artifact-only Environment stays credential-free. Do not put tokens, cookies, API keys,
-or unused-env credentials in this section.
+Use explicit `Actual:` and `Expected:` statements with substantive descriptions.
 
-### Detailed reproduction steps
+### Code-path finding
 
-Give the paste-ready, numbered in-house steps with a positive control and failing action.
+Explain the supported code path and discriminating checks. Identify a located path or
+symbol from validated `analysis/smoking-gun.json`; full metadata and evidence stay in
+sidecars. Omit this section when no code analysis is available. A located line alone
+never identifies an introducing PR.
 
-### Actual result
+### Assessment and next action
 
-State the observed result with its evidence locator.
+Explain what the evidence supports, what remains unverified and numbered follow-up
+checks. Include the supported recommended team; for unknown ownership give a useful
+lookup instead of confidence/assignee metadata. Concise follow-up may improve on a
+stale `seNextCheck`; the smoking-gun, candidate-hunt and routing sidecars still validate.
 
-### Expected result
+The summary must say proven regression, suspected regression, or not a proven
+regression, matching `changeStatus`: `proven-regression`, `suspected-regression`, or
+`no-regression-evidence`/`unresolved`, respectively. Repeating the same qualification
+is allowed; contradictory classification is rejected. Causal explanations belong in
+the summary, Code-path finding or Assessment and next action. An established-cause
+claim needs a validated established ledger. Naming an introducing change requires a
+validated introducing candidate with all history, deployment, propagation and controls.
+There is no separate introducing-PR heading.
 
-State the supported expected behavior with its contract evidence locator.
+Optional **Screenshots** is last. Keep captions as ordinary paragraphs following media.
 
-### Network findings
+## Compact artifact-only and enhancement review
 
-When reproduced, summarize redacted, action-correlated network evidence. Do not infer a
-layer from one HTTP status alone.
+Replace Steps to reproduce with **In-house reproduction decision**, explicitly stating
+that reproduction was skipped and why. Code-path finding is optional when no analysis
+exists. Keep Environment, Actual vs. expected result, and Assessment and next action.
+Retain the actual issue key, Story/customer enhancement identity and supplied Scope
+Verdict plus its explanation. An enhancement review cannot assert a proven defect or
+regression. Artifact-only is a persisted intake decision, not a shortcut around a
+reproduce-and-diagnose run's selection, runtime, failure-layer or equivalence checks.
 
-### Discriminating control
+## Legacy compatibility
 
-Name the control that distinguishes the failing path from a passing path.
-Secondary observations from `lock.secondary` belong here or under an optional
-Related observation heading immediately after this section. They cannot replace
-the Result.
+Existing twelve-section drafts remain supported. Use one `## Investigation result`
+with the regression qualification and literal `lock.primary` surface, objectKind and
+symptom, then these H3 headings in order:
 
-### Code-path findings
+1. Environment and fixture
+2. Detailed reproduction steps (or In-house reproduction decision for artifact-only)
+3. Actual result
+4. Expected result
+5. Network findings
+6. Discriminating control
+7. Code-path findings
+8. Deployment lineage
+9. Regression assessment
+10. Regression coverage gap
+11. Recommended ownership
+12. Recommended next engineering checks
 
-For reproduce-and-diagnose, this section must exactly match `renderCodePathFindings` of
-`analysis/smoking-gun.json`. Keep this concise and human-readable. Do not paste the
-generated hyp-id ledger projection here. Do not call the located line an introducing PR.
-Artifact-only drafts do not require a smoking-gun record.
-
-### Deployment lineage
-
-For reproduce-and-diagnose, this section must exactly match `renderDeploymentLineage` of
-`analysis/deployment-lineage.json`. Artifact-only drafts do not require a deployment-lineage record.
-
-### Regression assessment
-
-Project the ledger axes as a short backtick list matching `analysis/causation.json`:
-`` `scopeDomain`: `...` ``, `` `changeStatus`: `...` ``, `` `causalStatus`: `...` ``,
-and `` `failureLayer`: `...` `` when `schemaVersion` is 2. This is not the generated
-hyp-id dump.
-
-### Regression coverage gap
-
-Name the missing automated coverage, or state that none was identified.
-
-### Recommended ownership
-
-Render the evidence-backed recommended team, reason, evidence locators, confidence,
-current Jira assignee, less appropriate alternatives, and the next lookup when the team
-is `unknown`. The current assignee is never evidence of ownership by itself.
-
-### Recommended next engineering checks
-
-List concrete next discriminating checks, artifact requests, or engineering actions.
-
-## Artifact-only
-
-Use the artifact-only variant in the template for configuration/mobile cases. Keep the
-same `## Investigation result` heading, including the regression clarification. Replace
-**Detailed reproduction steps** with **In-house reproduction decision**. The decision
-must explicitly say why in-house reproduction was skipped; it must not imply that an
-in-house reproduction occurred. Keep the rest of the H3 list.
-
-### Paste skeleton
-
-Copy `templates/jira-comment-draft.md` into the run workspace. Replace only its generic
-prompts with evidence-backed ticket content. Do not paste the generated hyp-id dump into
-the comment.
+Optional Related observation follows Discriminating control. How to reproduce in-house
+and What we tried in-house map to the steps and decision sections respectively.
+Environment uses **In-house:** then **Ticket env:** when used, with URL and Project;
+User is optional and Password fields are rejected. Legacy Code-path findings,
+Deployment lineage and Recommended ownership remain exact validated projections.
+Regression assessment projects `scopeDomain`, `changeStatus`, `causalStatus` and v2
+`failureLayer`. Causal vocabulary stays in Investigation result and Regression assessment.
+Legacy next checks include the recorded SE check. Malformed legacy is never reclassified
+as compact to bypass these requirements.

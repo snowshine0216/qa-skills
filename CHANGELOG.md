@@ -1,3 +1,14 @@
+## [1.0.1.6] - 2026-10-17
+
+### Changed
+
+- **Customer defect comments lead with the result.** New drafts use concise environment, reproduction, actual-versus-expected, code-path and next-action sections while keeping evidence validation in sidecars and supporting safe older drafts.
+
+### Fixed
+
+- **Screenshot captions keep Jira comments editable.** Captions follow image figures as ordinary paragraphs instead of creating unsupported editor nodes.
+- **Published investigation comments exclude credentials.** Both concise and older drafts reject credential fields without requiring login secrets in the comment.
+
 ## [1.0.1.5] - 2026-10-17
 
 ### Fixed

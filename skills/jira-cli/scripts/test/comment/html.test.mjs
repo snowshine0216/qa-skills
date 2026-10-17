@@ -98,7 +98,8 @@ describe('figureHtml', () => {
     expect(html).toContain('data-width="60"')
     expect(html).toContain(`data-id="${FILE_UUID}"`)
     expect(html).toContain(`data-collection="${UPLOAD_COLLECTION}"`)
-    expect(html).toContain('<figcaption>Single-click Skoda</figcaption>')
+    expect(html).toContain('</figure><p>Single-click Skoda</p>')
+    expect(html).not.toContain('<figcaption>')
   })
 })
 

@@ -378,7 +378,7 @@ describe('attach-and-comment.sh', () => {
 
     expect(result.status).toBe(0)
     expect(readFileSync(findingsPath, 'utf8')).toContain('MUTATED AFTER PREFLIGHT')
-    expect(result.stdout).toContain('FixturePass123')
+    expect(result.stdout).not.toMatch(/Password:/i)
     expect(result.stdout).not.toContain('MUTATED AFTER PREFLIGHT')
   })
 

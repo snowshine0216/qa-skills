@@ -79,7 +79,6 @@ function inhouseEnvironment({ omitPassword = false } = {}) {
     `- Project: ${INHOUSE_LOGIN.project}`,
     `- User: \`${INHOUSE_LOGIN.user}\``,
   ]
-  if (!omitPassword) lines.push('- Password: `FixturePass123`')
   return lines.join('\n')
 }
 
@@ -428,7 +427,7 @@ describe('assertWorkflowArtifacts', () => {
     })).toThrow(/logins/)
   })
 
-  it('rejects a complete reproduce chain whose Environment omits Password', () => {
+  it('accepts a credential-free complete reproduce chain', () => {
     const root = workspace()
     writeRequiredBase(root, 'reproduce-and-diagnose')
     const ledger = writeReproduceChain(root)
@@ -436,7 +435,7 @@ describe('assertWorkflowArtifacts', () => {
       analysisDir: join(root, 'analysis'),
       ledger,
       markdown: reproduceMarkdown({ environment: inhouseEnvironment({ omitPassword: true }) }),
-    })).toThrow(/in-house Environment block is missing Password/)
+    })).not.toThrow()
   })
 
   it('rejects --file customer-env without a ticket-env login', () => {

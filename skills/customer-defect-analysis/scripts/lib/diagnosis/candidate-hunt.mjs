@@ -1,3 +1,5 @@
+import { commentFormat } from '../draft/format-adapter.mjs'
+import { assertUsefulNextCheck } from '../draft/compact-projections.mjs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { isEvidenceLocator } from '../causation/evidence-values.mjs'
@@ -167,10 +169,12 @@ function sePasteReadyCheck(smokingGun) {
 }
 
 export function assertCandidateHunt({
-  analysisDir, ledger, smokingGun, readJson, assertLocalEvidence, analysisRoot, nextChecks,
+  analysisDir, ledger, smokingGun, readJson, assertLocalEvidence, analysisRoot, nextChecks, markdown,
 }) {
   const expected = sePasteReadyCheck(smokingGun)
-  if (!expected || !String(nextChecks ?? '').includes(expected)) {
+  const compact = markdown != null && commentFormat(markdown).format === 'compact'
+  if (compact) assertUsefulNextCheck(nextChecks)
+  else if (!expected || !String(nextChecks ?? '').includes(expected)) {
     throw new Error('recommended next engineering checks must include the smoking-gun SE next check')
   }
   const huntPath = join(analysisDir, 'candidate-hunt.json')
