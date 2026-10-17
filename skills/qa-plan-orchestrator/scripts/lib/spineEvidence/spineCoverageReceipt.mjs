@@ -1,5 +1,7 @@
+import { compileSpineExecutionProjection } from './spineExecutionProjection.mjs'
+import { legacyExclusionFailures } from './spineProjectionAuthority.mjs'
 import { createHash } from 'node:crypto'
-import { lstat, readFile } from 'node:fs/promises'
+import { lstat, readFile, realpath } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { validateSourceObligations } from './sourceObligations.mjs'
 import { resolvedSpineClarificationObligations } from './spineClarificationCoverage.mjs'
@@ -36,6 +38,7 @@ async function readRegularDependency({ packetRoot, row, failures }) {
   if (!path) { failures.push(`unsafe dependency path: ${row.path}`); return null }
   const stat = await lstat(path).catch(() => null)
   if (!stat?.isFile()) { failures.push(`missing regular dependency: ${row.path}`); return null }
+  if (!(await confinedRealPath(packetRoot, path))) { failures.push(`unsafe dependency path: ${row.path}`); return null }
   const bytes = await readFile(path)
   if (sha256(bytes) !== row.sha256) failures.push(`dependency hash mismatch: ${row.role}`)
   return bytes
@@ -55,6 +58,7 @@ async function sourceBytes(packetRoot, manifest, failures) {
     if (!path) { failures.push(`unsafe source path: ${source.path}`); return [source.source_id, null] }
     const stat = await lstat(path).catch(() => null)
     if (!stat?.isFile()) { failures.push(`missing regular source: ${source.path}`); return [source.source_id, null] }
+    if (!(await confinedRealPath(packetRoot, path))) { failures.push(`unsafe source path: ${source.path}`); return [source.source_id, null] }
     return [source.source_id, await readFile(path, 'utf8')]
   }))
   return Object.fromEntries(entries)
@@ -137,9 +141,11 @@ async function verifySourcePacket({ packetRoot, receipt, expectedFeatureId, byte
     }
   }
   failures.push(...spineReviewFailures(spineReview, receipt))
+  failures.push(...validateExecutionPacket({ receipt, bytesByRole, spine, ledger }))
+  return { sourceManifest: manifest, sourceBytesById }
 }
 
-export async function verifySpineCoverageReceipt({ receipt, packetRoot, expectedFeatureId, requireAccepted = true }) {
+export async function verifySpineCoverageReceipt({ receipt, packetRoot, expectedFeatureId, requireAccepted = true, includeInputs = false }) {
   const failures = []
   if (receipt?.schema !== SCHEMA) failures.push(`invalid receipt schema: ${receipt?.schema ?? 'missing'}`)
   if (requireAccepted && receipt?.status !== 'accepted') failures.push(`receipt status is ${receipt?.status ?? 'missing'}`)
@@ -155,8 +161,33 @@ export async function verifySpineCoverageReceipt({ receipt, packetRoot, expected
     if (field && receipt[field] !== row.sha256) failures.push(`receipt digest mismatch: ${field}`)
   }
   for (const role of REQUIRED_ROLES) if (!roles.has(role)) failures.push(`missing dependency role: ${role}`)
+  let sourceInputs = {}
   if (REQUIRED_ROLES.every((role) => bytesByRole[role])) {
-    await verifySourcePacket({ packetRoot, receipt, expectedFeatureId, bytesByRole, failures })
+    sourceInputs = await verifySourcePacket({ packetRoot, receipt, expectedFeatureId, bytesByRole, failures })
   }
-  return { ok: failures.length === 0, failures }
+  return { ok: failures.length === 0, failures, ...(includeInputs ? { bytesByRole, ...sourceInputs } : {}) }
+}
+
+
+function validateExecutionPacket({ receipt, bytesByRole, spine, ledger }) {
+  const failures = []
+  const bindings = parseJson(bytesByRole.bindings, 'bindings', failures)
+  const snapshot = parseJson(bytesByRole.decision_snapshot, 'decision_snapshot', failures)
+  const decisions = bytesByRole.raw_decisions ? parseJson(bytesByRole.raw_decisions, 'raw_decisions', failures) : {}
+  if (bindings && Object.hasOwn(bindings, 'execution_projection')) {
+    const typed = snapshot?.presence === 'present' && snapshot.decisions && typeof snapshot.decisions === 'object' && !Array.isArray(snapshot.decisions)
+    if (!typed || !bytesByRole.raw_decisions) failures.push('projected authority requires typed present decision snapshot and raw decisions')
+    if (!typed || JSON.stringify(snapshot.decisions) !== JSON.stringify(decisions)) failures.push('decision snapshot does not match raw decisions')
+    const projection = compileSpineExecutionProjection({ spine, obligationLedger: ledger, bindings, decisions,
+      authority: { featureId: receipt.feature_id, dependencyDigests: receipt } })
+    failures.push(...projection.failures)
+  } else failures.push(...legacyExclusionFailures({ spine, obligationLedger: ledger, bindings, decisions }))
+  return failures
+}
+
+
+async function confinedRealPath(root, path) {
+  const [actualRoot, actualPath] = await Promise.all([realpath(root), realpath(path)])
+  const rel = relative(actualRoot, actualPath)
+  return Boolean(rel) && !rel.startsWith('..') && !isAbsolute(rel)
 }

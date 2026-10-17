@@ -7,6 +7,7 @@ import { resolveFrozenProviderInventory } from '../../lib/frozenEvidence/phaseAd
 import { readFrozenRuntime } from '../../lib/frozenEvidence/runtime.mjs'
 import { runPhaseCli } from '../../lib/runPhase.mjs'
 import { FIXTURE_PHASE_IDS, runFrozenFixtureAcceptance } from './fixtureAcceptance.mjs'
+import { assertFrozenPhaseValidation } from './fixtures/assertFrozenPhaseValidation.mjs'
 import {
   ARCHIVE_ROOT, archivedFixture, cleanupFixtureDirs, digest, fixture, githubCapture, trackFixtureDir,
   withFixtureEnv,
@@ -131,13 +132,9 @@ describe('frozen fixture acceptance', () => {
     expect(log.mock.calls.flat().join('')).toContain('[wiki][compile] Compile skipped: article_already_current')
     expect(JSON.parse(readFileSync(join(input.runDir, 'task.json'), 'utf8')).current_phase).toBe('phase_7_finalization')
     const run = JSON.parse(readFileSync(join(input.runDir, 'run.json'), 'utf8'))
-    expect(run.validation_history.reduce((count, row) => count + row.validators.length, 0)).toBe(72) // +1: phase6 plan tree check (ADR 0037)
-    expect(run.unsatisfied_request_requirements).toEqual([])
     const traceRows = readFileSync(join(input.runDir, 'trace.jsonl'), 'utf8').trim().split('\n')
       .map((line) => JSON.parse(line))
-    const closedStages = traceRows.filter((row) => row.kind === 'stage' && row.lifecycle === 'close')
-      .map((row) => row.stage)
-    expect(closedStages).toEqual(PHASES)
+    assertFrozenPhaseValidation(run, traceRows, PHASES)
     const wikiStepIndex = traceRows.findIndex((row) => row.kind === 'step' && row.name === 'wiki_knowledge_injection')
     const phase7CloseIndex = traceRows.findIndex((row) => row.kind === 'stage' && row.stage === 'phase7' && row.lifecycle === 'close')
     expect(wikiStepIndex).toBeGreaterThan(-1)

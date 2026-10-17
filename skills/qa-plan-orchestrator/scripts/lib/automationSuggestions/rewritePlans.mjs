@@ -1,3 +1,7 @@
+import { loadPhaseSpineProjectionInputs } from '../spineEvidence/spineProjectionIo.mjs'
+import { buildProjectedChangeSourceContext } from '../changeImpact/projectedSourceContext.mjs'
+import { buildProjectedChangeCoverage } from '../changeImpact/projectedChangeCoverage.mjs'
+import { deriveProjectedSuggestions } from './projectedSuggestions.mjs'
 // I/O: insert Automation suggestions on live v5 plans after CIF rewrite.
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -44,6 +48,12 @@ export async function loadAutomationInputs(runDir) {
   const task = await readJson(join(runDir, 'task.json'), {})
   const run = await readJson(join(runDir, 'run.json'), {})
   const featureId = task.feature_id || run.feature_id
+  const spineEvidence = await loadPhaseSpineProjectionInputs({ runDir, featureId, task })
+  if (spineEvidence?.checkedProjection.mode === 'projected') {
+    const sourceContext = buildProjectedChangeSourceContext({ verifiedInputs: spineEvidence })
+    if (!sourceContext.ok) throw new Error(`CHANGE_IMPACT_PROJECTION_INVALID: ${sourceContext.failures.join('; ')}`)
+    return { sourceContext, spineEvidence }
+  }
   const [traceText, githubDiffText, spine, patchesByChangeId] = await Promise.all([
     readFile(join(runDir, 'context', `github_traceability_${featureId}.md`), 'utf8').catch(() => ''),
     readFile(join(runDir, 'context', `github_diff_${featureId}.md`), 'utf8').catch(() => ''),
@@ -63,6 +73,10 @@ export async function loadAutomationInputs(runDir) {
 }
 
 export function renderAutomationForPlan(planText, inputs) {
+  if (inputs.sourceContext) {
+    const changeCoverage = buildProjectedChangeCoverage({ ...inputs, planText, mapping: inputs.spineEvidence.mapping })
+    return renderAutomationSuggestions(deriveProjectedSuggestions({ changeCoverage, sourceContext: inputs.sourceContext }))
+  }
   return renderAutomationSuggestions({
     unitRows: mintUnitRows(inputs.rows, {
       patchesByChangeId: inputs.patchesByChangeId,

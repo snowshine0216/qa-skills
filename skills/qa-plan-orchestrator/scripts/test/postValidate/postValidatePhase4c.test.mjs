@@ -77,3 +77,31 @@ describe('postValidatePhase4c — coverage preservation is wired to a real halt'
     await expect(postValidatePhase4c(featureId, runDir, (await loadState(featureId, runDir)))).resolves.toBeUndefined()
   })
 })
+
+
+import { mkdtemp, rm, writeFile, mkdir, readFile } from 'node:fs/promises'
+import { writeProjectionPacket } from '../spineEvidence/fixtures/projectionFixture.mjs'
+
+it('the actual phase4c refuses malformed projected authority before draft progression', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'phase4c-projection-'))
+  try {
+    await writeProjectionPacket(runDir)
+    await writeFile(join(runDir, 'context/spine_obligation_bindings.json'), '{"execution_projection":null}')
+    const state = { task: { feature_id: 'FIX-1', spine_coverage_contract_version: 1 }, run: {} }
+    await expect(postValidatePhase4c('FIX-1', runDir, state)).rejects.toThrow(/SPINE_COVERAGE_STALE/)
+  } finally { await rm(runDir, { recursive: true, force: true }) }
+})
+it('the actual phase4c uses projected proof while retaining its other quality gates', async () => {
+  const runDir = await mkdtemp(join(tmpdir(), 'phase4c-projection-valid-'))
+  try {
+    const packet = await writeProjectionPacket(runDir)
+    await mkdir(join(runDir, 'drafts'))
+    await writeFile(join(runDir, 'drafts/qa_plan_phase4a_r1.md'), packet.planText)
+    await writeFile(join(runDir, 'drafts/qa_plan_phase4c_r1.md'), packet.planText)
+    await postValidatePhase4c('FIX-1', runDir, { task: { feature_id: 'FIX-1', spine_coverage_contract_version: 1 }, run: {} }).catch(() => {})
+    const record = JSON.parse(await readFile(join(runDir, 'eval/phase4c_post_validation.json'), 'utf8'))
+    const spineChecks = record.validators.filter(row => /spine_coverage|strict_source_obligation/.test(row.name))
+    expect(spineChecks.length).toBeGreaterThan(0)
+    expect(spineChecks.every(row => row.ok)).toBe(true)
+  } finally { await rm(runDir, { recursive: true, force: true }) }
+})

@@ -104,3 +104,14 @@ describe('assertReconciledPhase5bDraft', () => {
     expect(assertSpineCoverageFn).toHaveBeenCalledTimes(1)
   })
 })
+
+it('native reconciliation quality consumes its complete current strict source proof', async () => {
+  const { writeProjectionPacket, technicalOccupancyFixture } = await import('../spineEvidence/fixtures/projectionFixture.mjs')
+  const { writeFile } = await import('node:fs/promises')
+  const runDir = tempDir()
+  const packet = await writeProjectionPacket(runDir, { fixture: technicalOccupancyFixture() })
+  const original = join(runDir, 'original.md'); const reconciled = join(runDir, 'reconciled.md')
+  await writeFile(original, packet.planText); await writeFile(reconciled, packet.planText)
+  const validate = await loadSubject()
+  await expect(validate({ featureId: 'FIX-1', runDir, draftPath: original, reconciledDraftPath: reconciled, state: { task: { spine_coverage_contract_version: 1 } } })).resolves.toBe(reconciled)
+})

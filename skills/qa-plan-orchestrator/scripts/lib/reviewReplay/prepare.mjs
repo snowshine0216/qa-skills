@@ -1,3 +1,5 @@
+import { loadVerifiedSpineProjectionInputs } from '../spineEvidence/spineProjectionIo.mjs'
+import { buildProjectedChangeSourceContext } from '../changeImpact/projectedSourceContext.mjs'
 import { lstat, mkdir, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { buildAnalyzePrompt, buildDraftPrompt } from '../../../benchmarks/dynamic-template-v5/lib/prompts.mjs'
@@ -50,10 +52,11 @@ export async function prepareReviewReplay(args) {
   const originalPlanBytes = await readRootRelative(args.sourceRunDir, 'qa_plan_final.md', 'original reviewer plan')
   const originalPlanSha256 = digest(originalPlanBytes)
   const effectiveSha = digest(jsonBytes(frozen.effectiveSnapshot))
-  const traceability = frozen.optionals.find(({ role }) => role.includes('github_traceability_'))
-  const changeImpactAtoms = traceability
-    ? mintFindings(generatorVisibleTraceabilityRows((await readRootRelative(args.outputDir, traceability.path, traceability.role)).toString('utf8')))
-    : []
+  const verified = await loadVerifiedSpineProjectionInputs({runDir:frozen.authorityRoot,receiptPath:frozen.receiptPath,expectedFeatureId:frozen.snapshot.feature_id,requireConventionalEquality:false})
+  const sourceContext = verified.checkedProjection.mode === 'projected' ? buildProjectedChangeSourceContext({verifiedInputs:verified}) : null
+  if (sourceContext && !sourceContext.ok) throw new Error(`CHANGE_IMPACT_PROJECTION_INVALID: ${sourceContext.failures.join('; ')}`)
+  const traceability = frozen.optionals.find(({role})=>role.includes('github_traceability_'))
+  const changeImpactAtoms = sourceContext?.atoms ?? (traceability ? mintFindings(generatorVisibleTraceabilityRows((await readRootRelative(args.outputDir,traceability.path,traceability.role)).toString('utf8')),verified.spine.platform_matrix) : [])
   const frozenFiles = [
     { role: 'source_snapshot', path: 'control/source_snapshot.json', sha256: frozen.snapshotSha256 },
     ...frozen.effectiveSnapshot.files.map((row) => ({ role: `source:${row.family}:${row.path}`, path: `sources/${row.path}`, sha256: row.sha256 })),
@@ -111,8 +114,10 @@ export async function dispatchReviewDraft({ outputDir }) {
   let prompt = buildDraftPrompt({ snapshot: snapshotForPrompt(snapshot, loaded.value.effective_snapshot.sha256), briefPath,
     templatePath: join(outputDir, 'control', 'qa-plan-coverage-boilerplate.md'), templateSha256: loaded.value.frozen_files.find(({ role }) => role === 'control:qa-plan-coverage-boilerplate.md').sha256,
     outputPath: candidate, featureId: loaded.value.feature_id, spinePath: join(outputDir, loaded.value.repaired_spine.path) })
-  const trace = loaded.value.frozen_files.find(({ role }) => role.includes('github_traceability_'))
-  if (trace) prompt = `${renderMintBrief(mintFindings(generatorVisibleTraceabilityRows((await readRootRelative(outputDir, trace.path, trace.role)).toString('utf8'))))}\n\n${prompt}`
+  const verified = await loadVerifiedSpineProjectionInputs({runDir:join(outputDir,loaded.value.spine_receipt.packet_root),receiptPath:join(outputDir,loaded.value.spine_receipt.path),expectedFeatureId:loaded.value.feature_id,requireConventionalEquality:false})
+  const sourceContext = verified.checkedProjection.mode === 'projected' ? buildProjectedChangeSourceContext({verifiedInputs:verified}) : null
+  if (sourceContext && !sourceContext.ok) throw new Error(`CHANGE_IMPACT_PROJECTION_INVALID: ${sourceContext.failures.join('; ')}`)
+  prompt = `${renderMintBrief(loaded.value.change_impact_atoms,{sourceContext})}\n\n${prompt}`
   if (claims.length) prompt = `${renderCoveringBrief(claims)}\n\n${prompt}`
   prompt += `\n\nWrite ${join(outputDir, 'spine_mapping.json')} as a JSON object from every required repaired-spine row ID to an exact candidate scenario title. This plan and mapping are unaccepted review artifacts.`
   const nextManifest = { ...loaded.value, rebuilt_brief: { path: 'coverage_brief_candidate.json', sha256: digest(brief.bytes) } }

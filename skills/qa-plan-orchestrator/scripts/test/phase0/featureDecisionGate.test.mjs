@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { jiraRuntimeProbeEnv } from './fixtures/runtimeSetupProbe.mjs'
 
 const RUN_PHASE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'lib', 'runPhase.mjs')
 const dirs = []
@@ -26,6 +27,7 @@ function run(phase, featureId, { runDir, mapDir, designDir }, extraEnv = {}) {
     timeout: NODE_TIMEOUT_MS, encoding: 'utf8',
     env: {
       ...process.env, TEST_SPAWN_OUTPUT_MODE: 'materialize', SPAWN_BRIDGE: 'stub',
+      ...jiraRuntimeProbeEnv(runDir),
       FQPO_PARITY_MAP_DIR: mapDir, FQPO_DESIGN_MAP_DIR: designDir, FQPO_DESIGN_INGESTION: 'skipped',
       KNOWLEDGE_DIR: join(runDir, 'no-knowledge'), FQPO_FEATURE_TYPE: '', EVAL_FIXTURES_DIR: '', ...extraEnv,
     },

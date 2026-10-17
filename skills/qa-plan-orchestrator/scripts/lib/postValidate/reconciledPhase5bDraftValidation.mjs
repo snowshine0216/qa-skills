@@ -23,12 +23,11 @@ export async function assertReconciledPhase5bDraft(args, dependencies = {}) {
     readTextFn(reconciledDraftPath),
     loadDesignVocabularyFn(runDir, featureId),
   ])
-  const executable = validateExecutableSteps(planText, { designVocab })
+  const coverage = state.task.spine_coverage_contract_version === 1
+    ? await assertSpineCoverageFn({ runDir, planPath: reconciledDraftPath, planText, includeStrictProof: true }) : null
+  const executable = validateExecutableSteps(planText, { designVocab, strictSpineProof: coverage?.strictProof })
   if (!executable.ok) {
     throw new Error(`PHASE5B_RECONCILED_DRAFT_INVALID\n${executable.failures.join('\n')}`)
-  }
-  if (state.task.spine_coverage_contract_version === 1) {
-    await assertSpineCoverageFn({ runDir, planPath: reconciledDraftPath, planText })
   }
   return reconciledDraftPath
 }

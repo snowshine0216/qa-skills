@@ -1,3 +1,4 @@
+import { loadVerifiedExecutableQualityProof } from '../spineEvidence/spineProjectionIo.mjs'
 // Phase-5b post-validation and reconciliation acceptance boundary.
 import { resolvePreviousDraftPath, resolveDraftPath, findLatestPhaseDraftPath } from '../draftPaths/draftPathResolver.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
@@ -47,13 +48,14 @@ export { resolveAcceptedPhase5bDraftPath }
 async function runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath }) {
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  const strictSpineProof = await loadVerifiedExecutableQualityProof({ runDir, featureId, task: state.task, planText: afterContent })
   const round = parseRoundFromDraftPath(draftPath)
   const roundPaths = reviewRoundPaths({ phaseId: 'phase5b', featureId, runDir, round })
   const repairOutputs = await pendingRefactorRepairOutputFiles({ phaseId: 'phase5b', runDir, round })
   const phase5bAuditSidecar = await loadAuditSidecar(runDir, 'phase5b', round, repairOutputs)
   await runValidations('phase5b', runDir, [
     { label: 'phase5b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
-    { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
+    { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent, { designVocab, strictSpineProof }) },
     { label: 'phase5b clarification covering', result: validateClarificationCovering({ featureId, runDir, planText: afterContent }) },
     { label: 'phase5b reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, afterContent, { auditSidecar: phase5bAuditSidecar }) },
     { label: 'phase5b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent, { auditSidecar: phase5bAuditSidecar }) },
@@ -111,7 +113,6 @@ async function reconcilePhase5b(featureId, runDir, state, draftPath, checkpointD
   const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
   const phase5aMergesRound = parseRoundFromDraftPath(phase5aDraftPath)
   const phase5aMergesSidecar = await loadAuditSidecar(runDir, 'phase5a', phase5aMergesRound)
-
   // Item 005 (AC-WIRE-4): non-fatal reconciliation pass. Failure logs but proceeds.
   try {
     const result = await runPhase5bReconciliation(featureId, runDir, {
@@ -147,7 +148,6 @@ async function enforcePhase5bDraftChange({
     nextAction: `Either edit ${draftPath} to address findings in ${checkpointAuditPath}, or set the Final Disposition in ${checkpointDeltaPath} to '- accept', then run with --resume.`,
   }))
 }
-
 export async function postValidatePhase5b(featureId, runDir, state) {
   const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
   await assertPhase5FoundationReadyUnlessSimplified({ featureId, runDir, draftPath: phase5aDraftPath, task: state.task })

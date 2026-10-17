@@ -1,3 +1,4 @@
+import { projectedExecutableWordingView } from './projectedExecutableQuality.mjs'
 import { executableDraftEntries, validateScenarioConsumerParity } from './scenarioConsumerParity.mjs'
 import { executionScenariosFromPlan } from '../execution/executionPlanProjection.mjs'
 
@@ -32,12 +33,14 @@ function genericActionFailures(planText) {
   )))
 }
 
-export function validateScenarioActionQuality(planText) {
+export function validateScenarioActionQuality(planText, { strictSpineProof } = {}) {
+  const wording = projectedExecutableWordingView(planText, strictSpineProof)
   const entries = executableDraftEntries(planText)
   const parity = validateScenarioConsumerParity(planText)
   const failures = [
     ...duplicateTitleFailures(entries),
-    ...genericActionFailures(planText),
+    ...wording.failures,
+    ...genericActionFailures(wording.content),
     ...parity.failures,
   ]
   return { ok: failures.length === 0, failures: [...new Set(failures)], warnings: [] }

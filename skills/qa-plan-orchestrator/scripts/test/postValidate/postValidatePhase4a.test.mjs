@@ -43,3 +43,19 @@ describe('postValidatePhase4a — subcategory-draft shape check is wired to a re
     expect(caught.message).toMatch(/is missing a scenario layer/)
   })
 })
+
+
+it('phase4a wording uses the exact complete current supporting occupancy proof', async () => {
+  const { mkdtemp, mkdir, writeFile, readFile, rm } = await import('node:fs/promises')
+  const { writeProjectionPacket, technicalOccupancyFixture } = await import('../spineEvidence/fixtures/projectionFixture.mjs')
+  const runDir = await mkdtemp(join(tmpdir(), 'phase4a-technical-quality-'))
+  try {
+    const packet = await writeProjectionPacket(runDir, { fixture: technicalOccupancyFixture() })
+    await mkdir(join(runDir, 'drafts'))
+    await writeFile(join(runDir, 'drafts/qa_plan_phase4a_r1.md'), packet.planText)
+    const state = { task: { feature_id: 'FIX-1', spine_coverage_contract_version: 1 }, run: {} }
+    await postValidatePhase4a('FIX-1', runDir, state).catch(() => {})
+    const record = JSON.parse(await readFile(join(runDir, 'eval/phase4a_post_validation.json'), 'utf8'))
+    expect(record.validators.find(row => row.name === 'phase4a_draft')).toMatchObject({ ok: true, failures: [] })
+  } finally { await rm(runDir, { recursive: true, force: true }) }
+})

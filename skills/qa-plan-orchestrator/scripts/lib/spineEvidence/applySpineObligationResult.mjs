@@ -1,3 +1,4 @@
+// Structural candidate validation only; accepted authority and execution require later receipt/projection gates.
 import { validateSpineObligations } from './validateSpineObligations.mjs'
 
 export function applySpineObligationResult({ base, spine, obligationLedger, obligationBindings, strict, allowPendingClarification = false }) {

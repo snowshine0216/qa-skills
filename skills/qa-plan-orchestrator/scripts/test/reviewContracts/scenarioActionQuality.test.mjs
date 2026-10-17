@@ -120,3 +120,21 @@ describe('scenario action quality', () => {
     expect(result.blocking_gaps.join('\n')).toMatch(/GENERIC_ACTION/)
   })
 })
+
+it('generic UI action matching excludes only exact supporting occupancy after complete current proof', async () => {
+  const { validateScenarioActionQuality } = await import('../../lib/reviewContracts/scenarioActionQuality.mjs')
+  const { technicalOccupancyFixture } = await import('../spineEvidence/fixtures/projectionFixture.mjs')
+  const { validatePlanSpineCoverage } = await import('../../lib/spineEvidence/planSpineCoverage.mjs')
+  const x = technicalOccupancyFixture()
+  const previous = x.check.supporting_step.action
+  const generic = 'Exercise the source-backed change on the named product surface with the applicable fixture and supported user.'
+  x.decisions.trigger.other_payload = generic
+  x.check.supporting_step.action = generic
+  x.planText = x.planText.replaceAll(previous, generic)
+  const strictSpineProof = validatePlanSpineCoverage(x)
+  expect(strictSpineProof.status).toBe('pass')
+  expect(validateScenarioActionQuality(x.planText).ok).toBe(false)
+  expect(validateScenarioActionQuality(x.planText, { strictSpineProof }).ok).toBe(true)
+  const changed = x.planText.replace('\n## Source Traceability Audit', `            - ${generic}\n                - The report remains open.\n\n## Source Traceability Audit`)
+  expect(validateScenarioActionQuality(changed, { strictSpineProof }).ok).toBe(false)
+})

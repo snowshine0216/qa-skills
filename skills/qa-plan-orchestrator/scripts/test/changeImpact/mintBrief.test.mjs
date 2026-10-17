@@ -14,3 +14,12 @@ describe('renderMintBrief', () => {
     expect(brief).not.toMatch(/covering.*scenario.*for each minted atom/i)
   })
 })
+
+it('keeps captured atoms informational alongside exact reviewed row scope before drafting',async()=>{
+ const {changeFixture}=await import('../spineEvidence/fixtures/projectionFixture.mjs')
+ const x=changeFixture();const brief=renderMintBrief(x.sourceContext.atoms,{sourceContext:x.sourceContext})
+ expect(brief).toContain(JSON.stringify(x.sourceContext.atoms[0]))
+ expect(brief).toContain('coordinate_exclusions')
+ expect(brief).toContain('not UI requirements or coverage proof')
+ expect(brief).not.toContain('[source-accounted]')
+})

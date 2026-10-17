@@ -63,3 +63,20 @@ describe('postValidatePhase4b — coverage preservation is wired to a real halt'
     expect(caught.message).toContain('scenario beta')
   })
 })
+
+
+it('phase4b wording uses the exact complete current supporting occupancy proof', async () => {
+  const { mkdtemp, mkdir, writeFile, readFile, rm } = await import('node:fs/promises')
+  const { writeProjectionPacket, technicalOccupancyFixture } = await import('../spineEvidence/fixtures/projectionFixture.mjs')
+  const runDir = await mkdtemp(join(tmpdir(), 'phase4b-technical-quality-'))
+  try {
+    const packet = await writeProjectionPacket(runDir, { fixture: technicalOccupancyFixture() })
+    await mkdir(join(runDir, 'drafts'))
+    await writeFile(join(runDir, 'drafts/qa_plan_phase4b_r1.md'), packet.planText)
+    await writeFile(join(runDir, 'drafts/qa_plan_phase4a_r1.md'), packet.planText)
+    const state = { task: { feature_id: 'FIX-1', spine_coverage_contract_version: 1 }, run: {} }
+    await postValidatePhase4b(runDir, state).catch(() => {})
+    const record = JSON.parse(await readFile(join(runDir, 'eval/phase4b_post_validation.json'), 'utf8'))
+    expect(record.validators.find(row => row.name === 'phase4b_executable_steps')).toMatchObject({ ok: true, failures: [] })
+  } finally { await rm(runDir, { recursive: true, force: true }) }
+})

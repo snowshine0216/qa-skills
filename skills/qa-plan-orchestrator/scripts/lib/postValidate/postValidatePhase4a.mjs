@@ -1,3 +1,4 @@
+import { loadVerifiedExecutableQualityProof } from '../spineEvidence/spineProjectionIo.mjs'
 // Phase-4a post-validation, extracted out of runPhase.mjs (batch-8, postValidate
 // domain seam). Depends on the shared postValidate infra already physically
 // homed: resolveDraftPath (batch-8 step 11), the featureClassificationContext
@@ -22,6 +23,7 @@ export async function postValidatePhase4a(featureId, runDir, state, phaseDuratio
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase4a')
   const content = await readRequiredText(draftPath)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
+  const strictSpineProof = await loadVerifiedExecutableQualityProof({ runDir, featureId, task: state.task, planText: content })
   // Item 003 (criterion 6, RD-Q1): exhaustive-mode pre-compress titles are transient, so
   // the JST-present check is deferred to phase4b (authored from the now-final compressed
   // draft), not dropped. Legacy path is unchanged.
@@ -33,7 +35,7 @@ export async function postValidatePhase4a(featureId, runDir, state, phaseDuratio
   await runValidations('phase4a', runDir, [
     { label: 'phase4a round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase4a', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase4a subcategory draft', result: validatePhase4aSubcategoryDraft(content, buildDesignValidationContext(state.task)) },
-    { label: 'phase4a draft', result: validateExecutableSteps(content, { designVocab }) },
+    { label: 'phase4a draft', result: validateExecutableSteps(content, { designVocab, strictSpineProof }) },
     { label: 'phase4a internal state invariants', result: validateInternalStateInvariants(content, { designVocab }) },
     ...jstCheck,
     { label: 'phase4a draft usage section', result: validateNoDraftUsageSection(content) },

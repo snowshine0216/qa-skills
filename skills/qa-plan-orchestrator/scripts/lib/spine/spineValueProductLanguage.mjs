@@ -1,5 +1,5 @@
 // PURE: spine dimension values must be user-visible product language.
-import { IMPLEMENTATION_TOKENS } from '../reviewContracts/executableStepsWordingLists.mjs'
+import { BANNED_VAGUE_PHRASES, GENERIC_EXPECTED_RESULT_PHRASES, IMPLEMENTATION_TOKENS } from '../reviewContracts/executableStepsWordingLists.mjs'
 import { hasCamelCaseImplementationToken } from '../reviewContracts/executableStepsWordingLint.mjs'
 import { spineValueString } from './spineValueNormalizers.mjs'
 
@@ -27,7 +27,29 @@ function failuresForDimension(dimension) {
   })
 }
 
-export function implementationTokenSpineValueFailures(spine) {
+export function implementationTokenSpineValueFailures(spine, { projection } = {}) {
+  if (projection && projection.mode !== 'legacy') return projection.ok
+    ? [...projection.contractsByRowId.values()].flatMap(projectedContractLanguageFailures)
+    : projection.failures?.length ? [...projection.failures] : ['missing valid checked projection for product language']
   const dimensions = Array.isArray(spine?.dimensions) ? spine.dimensions : []
   return dimensions.flatMap(failuresForDimension)
+}
+
+
+export function projectedContractLanguageFailures(contract) {
+  const fields = [contract.product_label, ...contract.witnesses.flatMap(witness => [
+    ...witness.action_fragments, witness.transition.subject, witness.oracle.subject,
+    witness.oracle.expected, witness.oracle.text, ...(witness.oracle.comparison_target ? [witness.oracle.comparison_target] : []),
+  ])]
+  const wording = fields.filter(value => isImplementationLeak(value) || hasCamelCaseImplementationToken(value)
+    || [...BANNED_VAGUE_PHRASES, ...GENERIC_EXPECTED_RESULT_PHRASES].some(phrase => value.toLowerCase().includes(phrase)))
+  const generic = contract.witnesses.filter(witness => /^(?:success|pass|ok|worked|works|as expected)[.!]?$/i.test(witness.oracle.expected.trim()))
+  return [...wording.map(value => `implementation/vague projected UI language: ${value}`),
+    ...generic.map(witness => `generic projected oracle: ${witness.witness_id}`)]
+}
+
+export function projectedAuthoredStepFailures(steps) {
+  return steps.flatMap(step => [step.action, step.expected]).filter(value => isImplementationLeak(value) || hasCamelCaseImplementationToken(value)
+    || BANNED_VAGUE_PHRASES.some(phrase => value.toLowerCase().includes(phrase)))
+    .map(value => `implementation/vague authored UI step: ${value}`)
 }

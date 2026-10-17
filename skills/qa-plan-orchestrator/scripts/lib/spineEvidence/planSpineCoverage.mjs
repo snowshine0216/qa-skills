@@ -1,3 +1,9 @@
+import { createHash } from 'node:crypto'
+import { parsePlannedTechnicalChecks, stripPlannedTechnicalBlock } from './spineSupportingPlan.mjs'
+import { compileSpineExecutionProjection } from './spineExecutionProjection.mjs'
+import { legacyExclusionFailures } from './spineProjectionAuthority.mjs'
+import { proveProjectionCoverage } from './spineProjectionPlanProof.mjs'
+import { stripProjectionAnnotations } from './spineProjectionProof.mjs'
 import { executionScenariosFromPlan } from '../execution/executionPlanProjection.mjs'
 import { validateSpineCoverage } from '../spine/spineCoverageValidator.mjs'
 
@@ -44,11 +50,19 @@ function obligationRows({ obligationLedger, bindings, mapping, scenarios }) {
   })
 }
 
-export function validatePlanSpineCoverage({ planText, spine, mapping, obligationLedger, bindings, receipt }) {
+export function validatePlanSpineCoverage({ planText, spine, mapping, obligationLedger, bindings, receipt, decisions = {} }) {
+  if (bindings && Object.hasOwn(bindings, 'execution_projection')) {
+    const projection = compileSpineExecutionProjection({ spine, obligationLedger, bindings, decisions, authority: { featureId: receipt?.feature_id, dependencyDigests: receipt } })
+    const technicalPlan = parsePlannedTechnicalChecks(planText)
+    const proof = proveProjectionCoverage({ projection, scenarios: executionScenariosFromPlan(stripProjectionAnnotations(stripPlannedTechnicalBlock(planText))), mapping, technicalPlan })
+    const failures = [...(receipt?.status === 'accepted' ? [] : ['strict plan requires an accepted spine receipt']), ...proof.failures]
+    return { status: failures.length ? 'fail' : 'pass', failures, rows: proof.rows, projection, rowProofs: proof.rowProofs, technicalPlan, technicalProof: proof.technicalProof, occupancy: proof.occupancy, plan_sha256: createHash('sha256').update(String(planText ?? '')).digest('hex') }
+  }
   const scenarios = executionScenariosFromPlan(String(planText ?? ''))
   const rows = obligationRows({ obligationLedger, bindings, mapping, scenarios })
   const failures = [
     ...(receipt?.status === 'accepted' ? [] : ['strict plan requires an accepted spine receipt']),
+    ...legacyExclusionFailures({ spine, obligationLedger, bindings, decisions }),
     ...mappingTitleFailures(mapping, scenarios),
     ...validateSpineCoverage(spine, scenarios, mapping).failures,
     ...rows.filter((row) => row.status === 'fail').map((row) => `obligation ${row.id}: ${row.reason}`),
