@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
+import { BASH_TIMEOUT_MS, NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { preflightPaths } from '../../lib/publish/causation-preflight.mjs'
 import { compactDraft } from '../draft/compact-draft.mjs'
 import { writeReproduceWorkspace } from './reproduce-fixtures.mjs'
@@ -27,7 +28,7 @@ describe('compact full publish boundary', () => {
   it('accepts concise code/build/ownership with all coherent v2 evidence through the API and CLI', () => {
     const w = workspace()
     expect(preflightPaths(w).toString()).toBe(compactDraft())
-    const result = spawnSync(process.execPath, ['skills/customer-defect-analysis/scripts/lib/publish/causation-preflight.mjs', w.findingsPath, w.causationPath], { encoding: 'utf8' })
+    const result = spawnSync(process.execPath, ['skills/customer-defect-analysis/scripts/lib/publish/causation-preflight.mjs', w.findingsPath, w.causationPath], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toBe(compactDraft())
   })
@@ -109,11 +110,11 @@ describe('compact full publish boundary', () => {
       expect(() => preflightPaths(w)).toThrow(/exactly match/)
     }
   })
-  it('prints compact wiki through the real dry-run publish entrypoint without exposing injected credentials', () => {
+  it('prints compact wiki through the real dry-run publish entrypoint without exposing injected credentials', { timeout: 65000 }, () => {
     const w = workspace()
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^JIRA_|^CDA_CURL$/.test(key)))
     const result = spawnSync('bash', ['skills/customer-defect-analysis/scripts/run.sh', 'publish', '--issue', 'ISSUE-1',
-      '--findings', w.findingsPath, '--causation', w.causationPath, '--dry-run'], { encoding: 'utf8', env: { ...env, JIRA_API_TOKEN: 'fixture-only-token', JIRA_BASE_URL: 'https://example.atlassian.net', JIRA_USER_EMAIL: 'fixture@example.com' } })
+      '--findings', w.findingsPath, '--causation', w.causationPath, '--dry-run'], { encoding: 'utf8', timeout: BASH_TIMEOUT_MS, env: { ...env, JIRA_API_TOKEN: 'fixture-only-token', JIRA_BASE_URL: 'https://example.atlassian.net', JIRA_USER_EMAIL: 'fixture@example.com' } })
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain('Steps to reproduce')
     expect(result.stdout).not.toMatch(/Password:|fixture-only-token/)
