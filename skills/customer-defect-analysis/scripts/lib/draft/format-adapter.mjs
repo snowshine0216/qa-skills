@@ -1,3 +1,5 @@
+import { inlineClaimText } from './inline-claim-text.mjs'
+
 // Pure presentation adapter. Evidence and mode decisions remain in their sidecars.
 const LEGACY = Object.freeze({
   summary: 'Investigation result', environment: 'Environment and fixture',
@@ -83,7 +85,7 @@ export function compactMeetsContract(markdown, mode) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) return false
   const result = view.body('results'), assessment = view.body('assessment')
   return labeledResult(result, 'Actual') && labeledResult(result, 'Expected')
-    && /\b(?:not a proven regression|suspected regression|proven regression)\b/i.test(view.summary)
+    && /\b(?:not a proven regression|suspected regression|proven regression)\b/i.test(inlineClaimText(view.summary))
     && /\b(?:unverified|not (?:yet )?(?:verified|established|checked)|unknown|no equivalent|limited|remain\w*|needs? confirmation)\b/i.test(assessment)
     && /(?:^|\n)\s*1\.\s+\S.{8,}/.test(assessment)
     && (mode === 'artifact-only'

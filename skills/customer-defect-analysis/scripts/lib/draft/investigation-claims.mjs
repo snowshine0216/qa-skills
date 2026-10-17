@@ -1,4 +1,5 @@
 import { commentFormat } from './format-adapter.mjs'
+import { inlineClaimText } from './inline-claim-text.mjs'
 import { markdownSection } from './comment-structure.mjs'
 import { validateComplaintLock } from '../intake/complaint-lock.mjs'
 
@@ -23,9 +24,10 @@ export function regressionPhraseForChangeStatus(changeStatus) {
 
 function investigationBody(markdown) {
   const view = commentFormat(markdown)
-  return stripHtmlComments(view.format === 'compact'
+  const body = stripHtmlComments(view.format === 'compact'
     ? [view.summary, view.body('code'), view.body('assessment')].join('\n')
     : markdownSection(markdown, '## Investigation result').body)
+  return view.format === 'compact' ? inlineClaimText(body) : body
 }
 
 function extractRegressionPhrase(body) {
@@ -44,7 +46,8 @@ function hasIntroducingCandidate(ledger) {
 
 export function investigationResultClaimErrors({ markdown, ledger, lock }) {
   const body = investigationBody(markdown)
-  const extracted = extractRegressionPhrase(body.replace(/[*_]/g, ''))
+  const compact = commentFormat(markdown).format === 'compact'
+  const extracted = extractRegressionPhrase(compact ? body : body.replace(/[*_]/g, ''))
   const expected = regressionPhraseForChangeStatus(ledger?.changeStatus)
   return [
     ...(!extracted.unique
@@ -56,7 +59,7 @@ export function investigationResultClaimErrors({ markdown, ledger, lock }) {
     ...(namesIntroducingChange(body) && !hasIntroducingCandidate(ledger)
       ? ['Investigation result cannot name an introducing change without a validated introducing candidate']
       : []),
-    ...(commentFormat(markdown).format === 'compact'
+    ...(compact
       ? [...establishedClaimErrors(body, ledger), ...compactIntroducingErrors(body, ledger)] : lockRestatementErrors(body, lock)),
   ]
 }
