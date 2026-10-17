@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { assertReconciledPhase5bDraft, detachedPhase5bReconciliationState } from '../../lib/postValidate/reconciledPhase5bDraftValidation.mjs'
 
 const dirs = []
 const tempDir = () => {
@@ -28,12 +29,9 @@ const genericPlan = concretePlan.replace(
   'Exercise the source-backed change on the named product surface with the applicable fixture and supported user.',
 )
 
-const loadSubject = async () => import('../../lib/postValidate/reconciledPhase5bDraftValidation.mjs')
-  .then(({ assertReconciledPhase5bDraft }) => assertReconciledPhase5bDraft)
-  .catch(() => async ({ reconciledDraftPath }) => reconciledDraftPath)
-
-const loadDetachedState = async () => import('../../lib/postValidate/reconciledPhase5bDraftValidation.mjs')
-  .then(({ detachedPhase5bReconciliationState }) => detachedPhase5bReconciliationState)
+const loadSubject = async () => assertReconciledPhase5bDraft
+const loadDetachedState = async () => detachedPhase5bReconciliationState
+const loadSpineInputsFn = async () => ({})
 
 function fixture(planText) {
   const runDir = tempDir()
@@ -78,7 +76,7 @@ describe('assertReconciledPhase5bDraft', () => {
       featureId: 'RECON-1',
       ...paths,
       state: { task: { spine_coverage_contract_version: 1 } },
-    }, { assertSpineCoverageFn })).rejects.toThrow(/PLAN_SPINE_COVERAGE_INVALID/)
+    }, { assertSpineCoverageFn, loadSpineInputsFn })).rejects.toThrow(/PLAN_SPINE_COVERAGE_INVALID/)
     expect(assertSpineCoverageFn).toHaveBeenCalledTimes(1)
   })
 
@@ -91,7 +89,7 @@ describe('assertReconciledPhase5bDraft', () => {
       featureId: 'RECON-1',
       ...paths,
       state: { task: { spine_coverage_contract_version: 1 } },
-    }, { assertSpineCoverageFn })).resolves.toBe(paths.reconciledDraftPath)
+    }, { assertSpineCoverageFn, loadSpineInputsFn })).resolves.toBe(paths.reconciledDraftPath)
     expect(assertSpineCoverageFn).toHaveBeenCalledTimes(1)
 
     await expect(assertReconciledPhase5bDraft({
@@ -100,7 +98,7 @@ describe('assertReconciledPhase5bDraft', () => {
       draftPath: paths.draftPath,
       reconciledDraftPath: paths.draftPath,
       state: { task: { spine_coverage_contract_version: 1 } },
-    }, { assertSpineCoverageFn })).resolves.toBe(paths.draftPath)
+    }, { assertSpineCoverageFn, loadSpineInputsFn })).resolves.toBe(paths.draftPath)
     expect(assertSpineCoverageFn).toHaveBeenCalledTimes(1)
   })
 })

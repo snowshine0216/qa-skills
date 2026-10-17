@@ -150,10 +150,9 @@ export function changeFixture() {
   x.receipt = { ...x.receipt, source_manifest_sha256: hash(dependencyBytes.source_manifest), bindings_sha256: hash(JSON.stringify(x.bindings)) }
   x.bindings.execution_projection.source_manifest_sha256 = x.receipt.source_manifest_sha256
   Object.assign(dependencyBytes, Object.fromEntries(Object.entries({spine:x.spine,obligations:x.obligationLedger,bindings:x.bindings,raw_decisions:x.decisions}).map(([role,value])=>[role,JSON.stringify(value)])))
-  const verifiedInputs = { ...x, sourceManifest, sourceBytesById, dependencyBytes, receiptBytes: JSON.stringify(x.receipt) }
-  refreshChangeFixtureBytes(verifiedInputs)
+  const verifiedInputs = refreshChangeFixtureBytes({ ...x, sourceManifest, sourceBytesById, dependencyBytes, receiptBytes: JSON.stringify(x.receipt) })
   const sourceContext = buildProjectedChangeSourceContext({ verifiedInputs })
-  return { ...x, verifiedInputs, sourceContext }
+  return { ...verifiedInputs, verifiedInputs, sourceContext }
 }
 
 export function componentChangeFixture() {
@@ -162,13 +161,15 @@ export function componentChangeFixture() {
   const check={check_id:'check-component',row_id:x.rowId,status:'planned',boundary:'test-observation',probe:{kind:'unit-component',target:'Copy component'},trigger_witness_ids:['copy-private'],obligation_ids:['o-copy'],source_refs:[ref],assertions:[{kind:'request-method',expected:'POST'}]}
   x.row.planned_technical_checks=[check];x.row.source_bridges[0].supports.push('planned-technical-check')
   x.planText+='\n## Source Traceability Audit\n\n| Source | Use |\n| --- | --- |\n| GitHub/PR | Copy component |\n\n<!-- qpo-planned-technical-checks:start -->\n```json\n'+JSON.stringify({schema:'qpo-planned-technical-checks/v1',checks:[check]})+'\n```\n<!-- qpo-planned-technical-checks:end -->\n'
-  refreshChangeFixtureBytes(x.verifiedInputs)
   x.verifiedInputs.planText=x.planText
-  x.sourceContext=buildProjectedChangeSourceContext({verifiedInputs:x.verifiedInputs})
-  return {...x,check}
+  const refreshed=refreshChangeFixtureBytes(x)
+  return {...refreshed,check:refreshed.row.planned_technical_checks[0]}
 }
 
-export function refreshChangeFixtureBytes(input) {
+export function refreshChangeFixtureBytes(fixture) {
+  const refreshed=structuredClone(fixture)
+  const input=refreshed.verifiedInputs ?? refreshed
+  if (refreshed.verifiedInputs) for (const key of ['spine','obligationLedger','bindings','decisions','receipt','mapping','planText','row','rowId']) input[key]=refreshed[key]
   const hash=value=>createHash('sha256').update(value).digest('hex')
   const values={source_manifest:input.sourceManifest,spine:input.spine,obligations:input.obligationLedger,raw_decisions:input.decisions,decision_snapshot:{presence:'present',decisions:input.decisions}}
   for (const [role,value] of Object.entries(values)) input.dependencyBytes[role]=JSON.stringify(value)
@@ -180,4 +181,9 @@ export function refreshChangeFixtureBytes(input) {
   input.receipt.bindings_sha256=hash(input.dependencyBytes.bindings)
   input.receipt.raw_decisions_sha256=hash(input.dependencyBytes.raw_decisions)
   input.receiptBytes=JSON.stringify(input.receipt)
+  if (refreshed.verifiedInputs) {
+    refreshed.receiptBytes=input.receiptBytes
+    refreshed.sourceContext=buildProjectedChangeSourceContext({verifiedInputs:input})
+  }
+  return refreshed
 }

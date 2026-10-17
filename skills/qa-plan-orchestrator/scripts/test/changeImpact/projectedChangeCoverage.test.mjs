@@ -30,7 +30,7 @@ describe('source-accounted change coverage', () => {
 it('retains mixed supporting context without inventing helper UI, and checks every source owner',async()=>{
  const {supportingFixture,refreshChangeFixtureBytes}=await import('../spineEvidence/fixtures/projectionFixture.mjs')
  const {deriveProjectedSuggestions}=await import('../../lib/automationSuggestions/projectedSuggestions.mjs')
- const x=changeFixture();const support=supportingFixture();const ref=x.row.source_bridges[0].source_refs[0]
+ let x=changeFixture();const support=supportingFixture();const ref=x.row.source_bridges[0].source_refs[0]
  const raw='harness:waitForClient';const id='o-harness'
  const obligation={...support.obligationLedger.obligations[0],obligation_id:id,source_refs:[ref]}
  const row={...support.row,row_id:raw,obligation_ids:[id],source_bridges:[{obligation_id:id,source_refs:[ref],supports:['supporting-context']}],supporting_context:{...support.row.supporting_context,source_refs:[ref]}}
@@ -38,7 +38,7 @@ it('retains mixed supporting context without inventing helper UI, and checks eve
  x.spine.dimensions.push({id:'harness',source:'fixture#line:1',values:[{value:'waitForClient',required_client_journey:obligation.required_client_journey}]})
  x.bindings.bindings.push({obligation_id:id,disposition:'represented',targets:[{dimension_id:'harness',value:'waitForClient'}]})
  x.bindings.execution_projection.rows.push(row)
- refreshChangeFixtureBytes(x.verifiedInputs)
+ x=refreshChangeFixtureBytes(x)
  x.sourceContext=buildProjectedChangeSourceContext({verifiedInputs:x.verifiedInputs})
  const view=buildProjectedChangeCoverage({...x,spineEvidence:x.verifiedInputs})
  expect(view.failures).toEqual([])

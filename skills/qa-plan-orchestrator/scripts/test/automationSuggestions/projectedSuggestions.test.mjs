@@ -49,18 +49,18 @@ function retainedSurfaceFixture(surface, multiple = false) {
 }
 
 async function refreshSuggestions(fixture) {
- const input=structuredClone(fixture)
+ let input=structuredClone(fixture)
  const {createHash}=await import('node:crypto')
  const {refreshChangeFixtureBytes}=await import('../spineEvidence/fixtures/projectionFixture.mjs')
  const {buildProjectedChangeSourceContext}=await import('../../lib/changeImpact/projectedSourceContext.mjs')
  const {renderFindings,insertChangeImpactSection}=await import('../../lib/changeImpact/renderFindings.mjs')
  const {scoreFindings}=await import('../../lib/changeImpact/scoreFindings.mjs')
  const {renderAutomationSuggestions,insertAutomationSuggestionsSection}=await import('../../lib/automationSuggestions/renderAutomationSuggestions.mjs')
- const x=input.verifiedInputs
+ let x=input.verifiedInputs
  x.planText=input.planText;x.decisions=input.decisions
  x.sourceBytesById['github:traceability']=x.sourceBytesById['github:traceability'].replaceAll('Library-Report',input.spine.platform_matrix[0].token)
  for(const source of x.sourceManifest.sources) source.sha256=createHash('sha256').update(x.sourceBytesById[source.source_id]).digest('hex')
- refreshChangeFixtureBytes(x)
+ input=refreshChangeFixtureBytes(input);x=input.verifiedInputs
  const sourceContext=buildProjectedChangeSourceContext({verifiedInputs:x})
  const changeCoverage=buildProjectedChangeCoverage({...input,spineEvidence:x,sourceContext})
  expect(changeCoverage.ok).toBe(true)

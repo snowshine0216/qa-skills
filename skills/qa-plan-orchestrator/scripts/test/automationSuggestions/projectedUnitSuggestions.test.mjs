@@ -23,7 +23,7 @@ import { refreshChangeFixtureBytes } from '../spineEvidence/fixtures/projectionF
 import { buildProjectedChangeSourceContext } from '../../lib/changeImpact/projectedSourceContext.mjs'
 
 function rangedPatchCoverage(patch, locator, quote) {
- const x=componentChangeFixture()
+ let x=componentChangeFixture()
  const hash=createHash('sha256').update(patch).digest('hex')
  x.verifiedInputs.sourceBytesById['github:PR-1']=patch
  const seen=new Set()
@@ -38,7 +38,7 @@ function rangedPatchCoverage(patch, locator, quote) {
  }
  update(x)
  x.planText=x.planText.replace(/```json\n[\s\S]*?\n```/,'```json\n'+JSON.stringify({schema:'qpo-planned-technical-checks/v1',checks:[x.check]})+'\n```')
- refreshChangeFixtureBytes(x.verifiedInputs)
+ x=refreshChangeFixtureBytes(x)
  const sourceContext=buildProjectedChangeSourceContext({verifiedInputs:x.verifiedInputs})
  const changeCoverage=buildProjectedChangeCoverage({...x,spineEvidence:x.verifiedInputs,sourceContext})
  expect(changeCoverage.ok).toBe(true)
