@@ -19,5 +19,5 @@ export function inlineClaimText(markdown) {
   const links = tokens.flatMap((token) => token.children ?? [])
     .filter((token) => token.type === 'link_open')
     .map((token) => token.attrGet('href'))
-  return [visible, ...links].join('\n')
+  return [visible.replace(/\s+/g, ' '), ...links].join('\n')
 }
