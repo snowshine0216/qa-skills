@@ -57,6 +57,17 @@ function substantive(body) {
 function labeledResult(body, label) {
   return new RegExp(`(?:^|\\n)\\s*(?:[-*]\\s*)?(?:\\*\\*)?${label}:(?:\\*\\*)?\\s*\\S[^\\n]{8,}`, 'i').test(body)
 }
+function artifactReproductionConsistent(view) {
+  const decision = view.body('decision').replace(/[*_`]/g, '')
+  const reason = /\bskipped\s+(?:because(?:\s+of)?|due\s+to|for|since|as)\s+([^.!?;\n]+)/i.exec(decision)?.[1]
+  if (!reason || reason.trim().split(/\s+/).length < 2 || reason.replace(/\W/g, '').length < 8) return false
+  const prose = [view.summary, ...view.blocks.slice(1).map(({ body }) => visibleProse(body))].join('\n')
+  const qualified = prose.replace(/[*_`]/g, '')
+    .replace(/\b(?:not|never)\s+(?:yet\s+)?reproduced\b/gi, '')
+    .replace(/\b(?:previously\s+)?customer[- ]reported\s+(?:as\s+)?reproduced\b/gi, '')
+    .replace(/\breproduced\s+by\s+(?:the\s+)?customer\b/gi, '')
+  return !/\breproduced\b/i.test(qualified)
+}
 export function compactMeetsContract(markdown, mode) {
   const view = commentFormat(markdown)
   if (view.format !== 'compact' || view.mode !== mode) return false
@@ -76,7 +87,7 @@ export function compactMeetsContract(markdown, mode) {
     && /\b(?:unverified|not (?:yet )?(?:verified|established|checked)|unknown|no equivalent|limited|remain\w*|needs? confirmation)\b/i.test(assessment)
     && /(?:^|\n)\s*1\.\s+\S.{8,}/.test(assessment)
     && (mode === 'artifact-only'
-      ? /\bskipp?ed\b.{5,}/i.test(view.body('decision'))
+      ? artifactReproductionConsistent(view)
       : /(?:^|\n)\s*1\.\s+\S.{8,}/.test(view.body('steps')))
 }
 export function credentialCommentErrors(markdown) {

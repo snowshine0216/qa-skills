@@ -9,7 +9,9 @@ export function compactDraft({ artifactOnly = false, ...overrides } = {}) {
     'Assessment and next action': 'This is not a proven regression. No equivalent prior Library build was checked. Visualization Engineering should validate both endpoints and displayed data; full refresh remains unverified.\n1. Confirm the supported update method and add a controlled test.',
   }
   return [overrides.title ?? '## ISSUE-1 — Revenue information window',
-    overrides.summary ?? 'Reproduced on the Revenue grid: the information window stays empty. This is not a proven regression.',
+    overrides.summary ?? (artifactOnly
+      ? 'Live reproduction was skipped for artifact review. This is not a proven regression.'
+      : 'Reproduced on the Revenue grid: the information window stays empty. This is not a proven regression.'),
     ...Object.entries({ ...sections, ...overrides.sections }).flatMap(([title, body]) => [`### ${title}`, body]),
   ].join('\n\n')
 }
