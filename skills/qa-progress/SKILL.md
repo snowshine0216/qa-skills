@@ -1,0 +1,44 @@
+---
+name: qa-progress
+disable-model-invocation: true
+description: Collect independent QA evidence inventories with honest source receipts and read their saved status.
+version: 0.1.0
+command: bash skills/qa-progress/scripts/run.sh
+---
+
+# QA progress
+
+Orchestrates evidence collection over existing owners (specification #986,
+`qa-progress/v1`). Use `bin/qa-skills run qa-progress --help` for syntax and
+`--self-test` for module-loading proof.
+
+## Operations
+
+- `collect --input <JSON>` reads the customer RCA inventory (BCFR/BCED/BCDA/BCVE/BCIN,
+  Defect, Affected Customers set) and the feature obligations inventory (QA Owner
+  `cf[10520]` = the personal account, Release `cf[10422]` = each selected release,
+  type Feature, no customer/PR filter). Input: `now`, `periodStart`, `actor`,
+  `principal`, `sources`, optional `overlapCursor`.
+- `status --input <JSON>` is read-only: `sources`, `asOf`, optional `freshness`
+  (`{ "<sourceId>": { "maxAgeHours": n } }`).
+
+`--fixture-root` injects a temporary store; `--main-root` names the primary checkout
+(default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).
+`--source-package` replays a retained sanitized Jira package instead of live reads.
+
+## Guarantees and limits
+
+1. Every read saves a source receipt (pages, history coverage, field coverage,
+   principal, query, versions) and the inventory advances only after that receipt
+   is read back. A partial, failed, denied or unavailable read keeps the last
+   successful snapshot and its original as-of beside the new gap.
+2. Disappearance or an owner move keeps historical membership; zero current
+   matches is never a whole-quarter zero. Broad customer membership gives no
+   personal credit.
+3. Changelog events are immutable: replay is a no-op, changed bytes are a
+   recorded conflict, and restarts keep the first accepted actor/time.
+4. Collection never runs repairs, FC, CI, RCA, labels or deliveries and writes
+   nothing to Jira. A complete read is not proof of permissions or full history.
+
+Exit codes: 0 complete or partial (see `disposition` and `gaps`), 1 invalid usage,
+2 missing Node, 3 execution failure or a fully failed collection.
