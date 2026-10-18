@@ -1,3 +1,14 @@
+## [1.1.0.0] - 2026-10-18
+
+### Added
+
+- **`qa-progress` skill (E01–E11, #986 / #987–#997)** for independent Jira inventory collection with honest source status, automation PR delivery reconciliation and issue attribution, repair-start and session contribution recording, verified repair outcome metrics by start cohort, RTT eligible census with FC verdicts and outcome-neutral labels, short RCA after verified workaround readback, draft-after-verified-product-fix with independent artifact review, accepted-lesson carry into plans and stage completion, private weekly/monthly digests from owning evidence, effective goal-version selection without interrupting metrics, and isolated offline replay with recovery markers and an operator runbook.
+- Supporting `qa-wdio-fix-jobs` skill docs and recording validation hooks used by the progress workflows.
+
+### Fixed
+
+- Prefer the latest delivery receipt when reconciling private digests (E09).
+
 ## [1.0.1.7] - 2026-10-17
 
 ### Fixed
