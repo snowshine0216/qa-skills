@@ -5,7 +5,7 @@ import { sourceReceipt } from '../collection/receipt.mjs'
 import { sourceEventsOf } from '../inventory/events.mjs'
 import { nextInventory } from '../inventory/reconcile.mjs'
 import { eventRecordId, inventoryKeyOf, inventoryRecordId, receiptRecordId, runIdOf } from '../ledger/ids.mjs'
-import { acceptSourceEvent, appendAccepted, verifiedReadback } from '../ledger/append.mjs'
+import { acceptRecord, appendAccepted, verifiedReadback } from '../ledger/append.mjs'
 import { collectDisposition, collectResult } from './collect-result.mjs'
 import { assertCollectRequest } from './requests.mjs'
 
@@ -14,7 +14,7 @@ async function acceptEvents(store, histories, envelope) {
   for (const history of histories.filter(item => item.status === 'complete')) {
     for (const event of sourceEventsOf(history)) {
       const record = { id: eventRecordId(event.sourceKey), kind: 'qa-progress-source-event', ...event }
-      outcomes = [...outcomes, await acceptSourceEvent(store, record, envelope)]
+      outcomes = [...outcomes, await acceptRecord(store, record, envelope)]
     }
   }
   return outcomes
@@ -34,13 +34,13 @@ async function predecessorInventory(store, inventoryId, runSourceKey) {
   return predecessor?.snapshot ?? null
 }
 
-async function collectSource({ definition, request, store, context }) {
+async function collectSource({ definition, readers, store, context }) {
   const { runId, envelope, input } = context
   const inventoryKey = inventoryKeyOf(definition)
   const inventoryId = inventoryRecordId(inventoryKey)
   const inventorySourceKey = `inventory:${inventoryKey}:${runId}`
   const previous = await predecessorInventory(store, inventoryId, inventorySourceKey)
-  const { search, histories } = await readSource({ definition, request, previous, periodStart: input.periodStart })
+  const { search, histories } = await readSource({ definition, readers, previous, periodStart: input.periodStart })
   const events = await acceptEvents(store, histories, envelope)
   const conflicts = events.filter(event => event.outcome === 'conflict')
   const read = projectRead({ definition, search, histories, conflicts, periodStart: input.periodStart })
@@ -54,13 +54,13 @@ async function collectSource({ definition, request, store, context }) {
   return { definition, read, events, receipt, inventory, inventoryPayload }
 }
 
-export async function collect(input, { store, request }) {
+export async function collect(input, { store, readers }) {
   assertCollectRequest(input)
   const runId = runIdOf(input)
   const context = { runId, input, envelope: { actor: input.actor, recordedAt: input.now } }
   let sources = []
   for (const definition of definitionsFor(input.sources)) {
-    sources = [...sources, await collectSource({ definition, request, store, context })]
+    sources = [...sources, await collectSource({ definition, readers, store, context })]
   }
   return collectResult({ runId, input, sources, disposition: collectDisposition(sources) })
 }

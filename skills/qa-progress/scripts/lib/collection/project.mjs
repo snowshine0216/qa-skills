@@ -1,5 +1,6 @@
 import { classifyCustomer, projectCustomer } from '../inventory/customer.mjs'
 import { ownerChanges, projectFeature } from '../inventory/feature.mjs'
+import { projectPullRequest } from '../inventory/pull-request.mjs'
 
 const UNCONFIGURED_ACTION = 'Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN for a qualified read principal, or replay a retained --source-package.'
 
@@ -15,10 +16,14 @@ function featureProjection({ definition, search, histories }) {
   return { observed: search.issues.map(issue => projectFeature(issue, definition)), memberUpdates }
 }
 
+const pullRequestProjection = ({ search }) => ({ observed: search.issues.map(projectPullRequest), memberUpdates: {} })
+const PROJECTIONS = { customer: customerProjection, feature: featureProjection, 'pull-request': pullRequestProjection }
+
 function searchGaps(search) {
   if (search.status === 'complete') return []
   if (search.error?.code === 'SOURCE_UNCONFIGURED') return [{ code: 'source-unconfigured', action: UNCONFIGURED_ACTION }]
-  return [{ code: `search-${search.status}`, pagesRead: search.pages.length, httpStatus: search.error?.status ?? null }]
+  return [{ code: `search-${search.status}`, pagesRead: search.pages.length, httpStatus: search.error?.status ?? null,
+    omissions: search.omissions ?? [] }]
 }
 
 const historyGaps = histories => histories.filter(history => history.status !== 'complete')
@@ -34,7 +39,7 @@ export function readStatus({ search, histories, conflicts }) {
 }
 
 export function projectRead({ definition, search, histories, conflicts, periodStart }) {
-  const project = definition.kind === 'customer' ? customerProjection : featureProjection
+  const project = PROJECTIONS[definition.kind]
   return { ...project({ definition, search, histories, periodStart }), searchStatus: search.status,
     status: readStatus({ search, histories, conflicts }),
     gaps: [...searchGaps(search), ...historyGaps(histories), ...conflictGaps(conflicts)] }

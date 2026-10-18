@@ -20,7 +20,8 @@ export async function verifiedReadback(store, receipt) {
   return { id: receipt.id, revisionId: receipt.revisionId, digest: receipt.digest, readback: true }
 }
 
-export async function acceptSourceEvent(store, record, envelope) {
+// Immutable acceptance: replay is a no-op, changed bytes are a queued conflict.
+export async function acceptRecord(store, record, envelope) {
   try {
     const receipt = await appendAccepted(store, record, envelope)
     return { outcome: receipt.replay ? 'replayed' : 'accepted', sourceKey: record.sourceKey }

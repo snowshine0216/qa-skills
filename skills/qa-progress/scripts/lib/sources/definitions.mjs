@@ -21,7 +21,14 @@ function featureDefinition(release) {
     fields: FEATURE_FIELDS, parameterVersion: 'feature-obligations-query/v1' }
 }
 
+function automationPrDefinition() {
+  return { sourceId: 'automation-prs', selection: {}, owner: 'automation-owner', kind: 'pull-request', transport: 'github',
+    query: 'repo:mstr-kiai/web-dossier is:pr label:"Test Automation" author:xuyin_mstr',
+    fields: ['title', 'state', 'draft', 'pull_request', 'labels', 'user'], parameterVersion: 'automation-prs-query/v1' }
+}
+
 const DEFINERS = {
+  'automation-prs': () => [automationPrDefinition()],
   'customer-rca': () => [customerDefinition()],
   'feature-obligations': source => {
     if (!Array.isArray(source.releases) || source.releases.length === 0) throw new Error('INVALID_RELEASE')
@@ -30,7 +37,7 @@ const DEFINERS = {
 }
 
 export function definitionsFor(sources) {
-  if (!Array.isArray(sources) || sources.length === 0) throw new Error('INVALID_SOURCES')
+  if (!Array.isArray(sources)) throw new Error('INVALID_SOURCES')
   return sources.flatMap(source => {
     const define = DEFINERS[source?.sourceId]
     if (!define) throw new Error('UNSUPPORTED_SOURCE')
@@ -38,6 +45,8 @@ export function definitionsFor(sources) {
   })
 }
 
+const TRANSPORTS = { jira: { site: JIRA_SITE, secretNames: SECRET_NAMES }, github: { site: 'github.com', secretNames: ['GH_TOKEN'] } }
+
 export const boundDefinition = (definition, principal) => ({ sourceId: definition.sourceId, owner: definition.owner,
-  site: JIRA_SITE, principal, secretNames: SECRET_NAMES, query: definition.query, fieldsRequested: definition.fields,
+  ...TRANSPORTS[definition.transport ?? 'jira'], principal, query: definition.query, fieldsRequested: definition.fields,
   parameterVersion: definition.parameterVersion, ruleVersion: RULE_VERSION, selection: definition.selection })

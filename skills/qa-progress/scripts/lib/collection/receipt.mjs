@@ -1,6 +1,6 @@
 // Source receipt (R02): binds definition, pages, history coverage and limits.
 const fieldCoverage = (fields, issues) => Object.fromEntries(fields.map(field => {
-  const acquired = issues.filter(issue => issue.fields && Object.hasOwn(issue.fields, field)).length
+  const acquired = issues.filter(issue => Object.hasOwn(issue.fields ?? issue, field)).length
   return [field, { acquired, missing: issues.length - acquired }]
 }))
 
@@ -16,7 +16,7 @@ export function sourceReceipt({ boundDefinition, runId, asOf, overlapCursor, sea
   return { schema: 'qa-progress/v1', type: 'source-receipt', runId, definition: boundDefinition, asOf,
     transport: { extractedAt: asOf }, overlapCursor: overlapCursor ?? null, status,
     search: { status: search.status, terminalReached: search.terminalReached, pages: search.pages,
-      searchCap: null, omissions: [], error: search.error ?? null },
+      searchCap: search.searchCap ?? null, omissions: search.omissions ?? [], error: search.error ?? null },
     history, fieldCoverage: fieldCoverage(boundDefinition.fieldsRequested, search.issues),
     conflicts: conflicts.map(conflict => conflict.sourceKey),
     completeness: { permissions: 'not-proven',

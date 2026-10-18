@@ -21,7 +21,7 @@ test('registry discovers the skill and self-tests from outside the repository', 
     const child = spawnSync('bash', [bin, 'run', 'qa-progress', '--self-test'],
       { cwd: space.root, encoding: 'utf8', env: { ...process.env, QA_SKILLS_TELEMETRY: 'off' }, timeout: BASH_TIMEOUT_MS })
     expect(child.status).toBe(0)
-    expect(lastJson(child.stdout)).toMatchObject({ loaded: true, operations: ['collect', 'status'], operationalProof: false })
+    expect(lastJson(child.stdout)).toMatchObject({ loaded: true, operations: ['collect', 'status', 'backfill'], operationalProof: false })
   } finally { space.cleanup() }
 }, BASH_TIMEOUT_MS + 5000)
 
@@ -48,7 +48,7 @@ test('unset live Jira configuration is an unavailable source with an action, nev
     const request = liveRequest(() => { throw new Error('Missing required config: JIRA_BASE_URL') })
     expect(request).toBeNull()
     const store = createEvidenceStore({ fixtureRoot: space.store })
-    const result = await collect(collectRequest(FIRST_CAPTURE, { sources: [SOURCES[0]] }), { store, request })
+    const result = await collect(collectRequest(FIRST_CAPTURE, { sources: [SOURCES[0]] }), { store, readers: { jira: request } })
     expect(result).toMatchObject({ exitCode: 3, disposition: 'failed' })
     expect(result.inventories[0]).toMatchObject({ status: 'unavailable', currentMatches: null, lastSuccessful: null, members: [] })
     expect(result.gaps[0]).toMatchObject({ code: 'source-unconfigured' })

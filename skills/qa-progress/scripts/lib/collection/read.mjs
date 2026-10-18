@@ -1,5 +1,6 @@
 import { readSearch } from '../sources/search.mjs'
 import { readHistories } from '../sources/history.mjs'
+import { readPullRequestSearch } from '../sources/github-search.mjs'
 import { needsHistory } from '../inventory/customer.mjs'
 
 const UNCONFIGURED = { status: 'unavailable', terminalReached: false, pages: [], issues: [],
@@ -21,9 +22,10 @@ function historyTargets({ definition, search, previous, periodStart }) {
   return [...observed, ...departedIdentities(search, previous)].map(issue => ({ id: issue.id, key: issue.key }))
 }
 
-export async function readSource({ definition, request, previous, periodStart }) {
-  if (!request) return { search: UNCONFIGURED, histories: [] }
-  const search = await readSearch(definition, request)
-  const histories = await readHistories(historyTargets({ definition, search, previous, periodStart }), request)
+export async function readSource({ definition, readers, previous, periodStart }) {
+  if (definition.transport === 'github') return { search: await readPullRequestSearch(definition, readers.github), histories: [] }
+  if (!readers.jira) return { search: UNCONFIGURED, histories: [] }
+  const search = await readSearch(definition, readers.jira)
+  const histories = await readHistories(historyTargets({ definition, search, previous, periodStart }), readers.jira)
   return { search, histories }
 }

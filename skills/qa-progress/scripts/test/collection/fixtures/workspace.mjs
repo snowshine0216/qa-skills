@@ -22,5 +22,6 @@ export function workspace() {
   const collect = (request, sourcePackage) => runQaProgressCli(['collect', '--input', file(request),
     '--fixture-root', store, '--source-package', file(sourcePackage)])
   const status = request => runQaProgressCli(['status', '--input', file(request), '--fixture-root', store])
-  return { root, store, collect, status, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+  const backfill = request => runQaProgressCli(['backfill', '--input', file(request), '--fixture-root', store])
+  return { root, store, collect, status, backfill, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }

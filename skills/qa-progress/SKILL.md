@@ -19,8 +19,15 @@ Orchestrates evidence collection over existing owners (specification #986,
   `cf[10520]` = the personal account, Release `cf[10422]` = each selected release,
   type Feature, no customer/PR filter). Input: `now`, `periodStart`, `actor`,
   `principal`, `sources`, optional `overlapCursor`.
-- `status --input <JSON>` is read-only: `sources`, `asOf`, optional `freshness`
-  (`{ "<sourceId>": { "maxAgeHours": n } }`).
+  `automation-prs` reads only `mstr-kiai/web-dossier` PRs labelled `Test Automation`
+  by `xuyin_mstr`, in every state, as delivery evidence (never verification or starts).
+- `backfill --input <JSON>` imports supplied, evidence-linked records: `issue-attribution`
+  (independent discovery/filing/assistance axes, disposition, source-backed or attested
+  provenance, actual or `null` dates), `pr-classification` (title first, then
+  plan/body/diff/review basis) and `pr-link`. Input: `now`, `actor`, `records`.
+  Attempts, tests, reviews or usage are refused, never inferred.
+- `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
+  (`["attribution"]`) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).
@@ -37,7 +44,11 @@ Orchestrates evidence collection over existing owners (specification #986,
    personal credit.
 3. Changelog events are immutable: replay is a no-op, changed bytes are a
    recorded conflict, and restarts keep the first accepted actor/time.
-4. Collection never runs repairs, FC, CI, RCA, labels or deliveries and writes
+4. Unique discoveries exclude duplicate, rejected, already-known and unreconciled
+   findings; personal credit needs substantive activity or explicit delegation, not
+   authorship, a label or a bot identity. Overall shares stay unavailable until
+   membership is reviewed complete; known-attribution shares are labelled conditional.
+5. Collection never runs repairs, FC, CI, RCA, labels or deliveries and writes
    nothing to Jira. A complete read is not proof of permissions or full history.
 
 Exit codes: 0 complete or partial (see `disposition` and `gaps`), 1 invalid usage,

@@ -14,3 +14,7 @@ export function assertCollectRequest(input) {
 export function assertStatusRequest(input) {
   if (!isInstant(input?.asOf)) throw new Error('INVALID_REQUEST')
 }
+
+export function assertBackfillRequest(input) {
+  if (!isInstant(input?.now) || !isText(input.actor) || !Array.isArray(input.records)) throw new Error('INVALID_REQUEST')
+}
