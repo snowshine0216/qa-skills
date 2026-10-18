@@ -1,0 +1,81 @@
+---
+name: qa-progress
+disable-model-invocation: true
+description: Collect independent QA evidence inventories with honest source receipts and read their saved status.
+version: 0.1.0
+command: bash skills/qa-progress/scripts/run.sh
+---
+
+# QA progress
+
+Orchestrates evidence collection over existing owners (specification #986,
+`qa-progress/v1`). Use `bin/qa-skills run qa-progress --help` for syntax and
+`--self-test` for module-loading proof.
+
+## Operations
+
+- `collect --input <JSON>` reads the customer RCA inventory (BCFR/BCED/BCDA/BCVE/BCIN,
+  Defect, Affected Customers set) and the feature obligations inventory (QA Owner
+  `cf[10520]` = the personal account, Release `cf[10422]` = each selected release,
+  type Feature, no customer/PR filter). Input: `now`, `periodStart`, `actor`,
+  `principal`, `sources`, optional `overlapCursor`.
+  `automation-prs` reads only `mstr-kiai/web-dossier` PRs labelled `Test Automation`
+  by `xuyin_mstr`, in every state, as delivery evidence (never verification or starts).
+- `backfill --input <JSON>` imports supplied, evidence-linked records: `issue-attribution`
+  (independent discovery/filing/assistance axes, disposition, source-backed or attested
+  provenance, actual or `null` dates), `pr-classification` (title first, then
+  plan/body/diff/review basis) and `pr-link`. Input: `now`, `actor`, `records`.
+  Attempts, tests, reviews or usage are refused, never inferred.
+- `record --input <JSON>` is the recorder ingress for originating owners (today
+  `qa-wdio-fix-jobs`, through its `run.sh record`). A `task-start` must be saved
+  before any other event of that task; a stable `eventId` makes retries no-ops; a
+  failed save returns `pendingImport` with its retry key.
+- `labels --input <JSON>` plans and (with a fake writer) applies outcome-neutral
+  `ai-fix-confirmation` intents. Real Jira label writes stay disabled without
+  qualified setup. RTT inventory is the independent `rtt-eligible` source.
+- `draft-rca --input <JSON> --rca-owner-root <dir>` drafts one unreviewed short
+  RCA after verified workaround (or later product-fix) save/readback through a
+  draft-only owner path that never writes Jira or publishes. Product-fix
+  requires confirmed exact-target save/readback; same-episode path changes append
+  one lineage. `review-batch` decides verification/RCA/lesson/plan independently.
+- `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
+  (`["attribution", "repair-tasks", "track-a", "rtt"]`; `track-a` needs
+  `cohort: {start, end}` and reports S/V/U/P, the verification gate, false fixes
+  and resource totals among recorded tasks only) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
+
+`--fixture-root` injects a temporary store; `--main-root` names the primary checkout
+(default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).
+`--source-package` replays a retained sanitized Jira package instead of live reads.
+
+## Guarantees and limits
+
+1. Every read saves a source receipt (pages, history coverage, field coverage,
+   principal, query, versions) and the inventory advances only after that receipt
+   is read back. A partial, failed, denied or unavailable read keeps the last
+   successful snapshot and its original as-of beside the new gap.
+2. Disappearance or an owner move keeps historical membership; zero current
+   matches is never a whole-quarter zero. Broad customer membership gives no
+   personal credit.
+3. Changelog events are immutable: replay is a no-op, changed bytes are a
+   recorded conflict, and restarts keep the first accepted actor/time.
+4. Unique discoveries exclude duplicate, rejected, already-known and unreconciled
+   findings; personal credit needs substantive activity or explicit delegation, not
+   authorship, a label or a bot identity. Overall shares stay unavailable until
+   membership is reviewed complete; known-attribution shares are labelled conditional.
+5. Collection never runs repairs, FC, CI, RCA, labels or deliveries and writes
+   nothing to Jira. A complete read is not proof of permissions or full history.
+
+Exit codes: 0 complete or partial (see `disposition` and `gaps`), 1 invalid usage,
+2 missing Node, 3 execution failure or a fully failed collection.
+
+
+## Offline replay runbook
+
+Scheduler-independent. No live network/label/send/publication.
+
+1. \`qa-skills run qa-progress --self-test\`
+2. \`replay --input <collect.json> --source-package <retained.json> --fixture-root <temp>\`
+3. \`status\` / \`backfill\` / \`record\` / \`labels\` / \`draft-rca\` / \`review-batch\` / \`carry-lessons\` / \`prepare-digest\` / \`select-goals\` as needed
+4. On \`STORE_BUSY\` / \`STALE_REVISION\`: wait, re-read, retry once
+5. Uncertain label/delivery: reconcile before retry
+6. Unset credentials and real writers stay disabled; offline proof never claims live qualification, #935 closure, or Ship

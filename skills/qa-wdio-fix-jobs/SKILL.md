@@ -101,6 +101,22 @@ If status is missing, run the same command with `hook install`, then require a
 passing status. The hook protects ordinary commits; the fresh `validate` command
 below remains mandatory at each gate.
 
+## Recording (automatic, before work)
+
+Save each repair start before extract, from the primary checkout. One task per
+failed job/TC obligation; the human needs no second capture command:
+
+```
+bash skills/qa-wdio-fix-jobs/scripts/run.sh record --input <event.json>
+```
+
+Event `kind`: `task-start` (with `obligation`) first, then `session`, `attempt-start`
+(`initial` or `evaluation-feedback` only), `resume`, `commit`, `ci-rerun`,
+`checkpoint`, `candidate`, `interruption`, `contribution`, `pr-link` and `task-end`
+(`no-code`, `no-pr`, `failed`, `abandoned`, `candidate-produced`). Use a stable
+`eventId` so a retry is a no-op. Record human diagnosis, how-to or expected-behavior
+guidance as a `contribution`. If a save fails, keep the returned `pendingImport` and retry it.
+
 ## 1. Extract
 
 Fetch job defaults, the failed build, and console:

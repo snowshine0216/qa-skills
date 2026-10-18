@@ -1,0 +1,45 @@
+import { attributionView } from '../attribution/view.mjs'
+import { readIndexed } from '../ledger/index.mjs'
+import { TASK_INDEX } from '../recorder/plan.mjs'
+import { repairTasksView, taskView } from '../recorder/tasks.mjs'
+import { readTaskEvents } from '../operations/record.mjs'
+import { trackAView } from '../metrics/track-a.mjs'
+import { rttView } from '../rtt/view.mjs'
+
+async function recordedTasks(store) {
+  let tasks = []
+  for (const start of await readIndexed(store, TASK_INDEX)) {
+    const events = await readTaskEvents(store, start.snapshot.owner, start.snapshot.taskKey)
+    tasks = [...tasks, { task: taskView(events), events: [...events].sort(byTime) }]
+  }
+  return tasks.sort((left, right) => byTime({ eventTime: left.task.startedAt }, { eventTime: right.task.startedAt }))
+}
+
+const byTime = (left, right) => Date.parse(left.eventTime) - Date.parse(right.eventTime)
+const isInstant = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
+
+async function trackA(store, input) {
+  if (!isInstant(input.cohort?.start) || !isInstant(input.cohort?.end)) throw new Error('INVALID_REQUEST')
+  return trackAView(await recordedTasks(store), input.cohort)
+}
+
+async function rtt(store, input) {
+  const inventory = (input.inventories ?? []).find(item => item.sourceId === 'rtt-eligible') ?? null
+  return rttView(store, { fcStore: input.fcStore ?? null, inventory })
+}
+
+const VIEWS = {
+  'repair-tasks': async store => repairTasksView((await recordedTasks(store)).map(({ task }) => task)),
+  'track-a': trackA,
+  rtt,
+  attribution: async store => attributionView((await readIndexed(store, 'findings'))
+    .map(record => ({ ...record.snapshot, recordedAt: record.history[0].recordedAt }))),
+}
+
+export async function readViews(store, input) {
+  const names = input.views ?? []
+  if (!Array.isArray(names) || names.some(name => !VIEWS[name])) throw new Error('INVALID_REQUEST')
+  let views = {}
+  for (const name of names) views = { ...views, [name]: await VIEWS[name](store, input) }
+  return views
+}
