@@ -35,7 +35,9 @@ Orchestrates evidence collection over existing owners (specification #986,
   qualified setup. RTT inventory is the independent `rtt-eligible` source.
 - `draft-rca --input <JSON> --rca-owner-root <dir>` drafts one unreviewed short
   RCA after verified workaround (or later product-fix) save/readback through a
-  draft-only owner path that never writes Jira or publishes.
+  draft-only owner path that never writes Jira or publishes. Product-fix
+  requires confirmed exact-target save/readback; same-episode path changes append
+  one lineage. `review-batch` decides verification/RCA/lesson/plan independently.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
   (`["attribution", "repair-tasks", "track-a", "rtt"]`; `track-a` needs
   `cohort: {start, end}` and reports S/V/U/P, the verification gate, false fixes

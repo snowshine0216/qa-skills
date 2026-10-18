@@ -1,8 +1,16 @@
-// Resolution → short-RCA gate (spec R12, AC26–AC29). First capture and
-// unverified workarounds never draft; only saved+read-back verified paths do.
+// Resolution → short-RCA gate (spec R12, AC26–AC32). First capture, unverified
+// workarounds and code-without-checks never draft; only saved+read-back verified paths do.
 export function resolveDisposition(input) {
-  if (input.path === 'unresolved' || input.verification == null && input.path !== 'workaround') {
+  if (input.path === 'unresolved' || (input.verification == null && input.path !== 'workaround' && input.path !== 'product-fix')) {
     return { disposition: 'awaiting-resolution', draft: false }
+  }
+  if (input.path === 'product-fix') {
+    const verification = input.verification
+    if (!verification || verification.verdict !== 'confirmed' || verification.saveStatus !== 'saved' || verification.readback !== true) {
+      return { disposition: 'awaiting-verification-evidence', draft: false,
+        claims: { jiraProxySupported: Boolean(input.jira || input.delivery), productFixed: false, customerRecovery: false } }
+    }
+    return { disposition: 'ready', draft: true, claims: { productFixed: true, customerRecovery: false } }
   }
   if (input.path === 'workaround') {
     const workaround = input.workaround ?? {}

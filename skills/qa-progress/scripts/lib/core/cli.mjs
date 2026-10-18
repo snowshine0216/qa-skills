@@ -10,10 +10,11 @@ import { runLabels, createFakeLabelWriter, createRealLabelWriter } from '../rtt/
 import { liveRttRead, packageRttRead } from '../sources/rtt-adapters.mjs'
 import { draftRca } from '../rca/dispatch.mjs'
 import { createDraftOnlyRcaOwner } from '../rca/owner.mjs'
+import { reviewBatch } from '../rca/review-batch.mjs'
 import { operationFailure } from './failure.mjs'
 import { OPERATIONS, parseOptions } from './options.mjs'
 
-const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real]'
+const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca|review-batch> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real]'
 
 function readJson(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('INVALID_JSON_INPUT') }
@@ -42,6 +43,7 @@ const OPERATION_RUNNERS = {
   record: (input, { store }) => record(input, { store }),
   labels: (input, deps) => runLabels(input, { store: deps.store, writer: labelWriter(deps.options, input) }),
   'draft-rca': (input, deps) => draftRca(input, { store: deps.store, rcaOwner: createDraftOnlyRcaOwner(deps.options['--rca-owner-root']) }),
+  'review-batch': (input, deps) => reviewBatch(input, { store: deps.store }),
 }
 
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.

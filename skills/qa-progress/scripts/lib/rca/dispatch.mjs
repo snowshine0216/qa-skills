@@ -3,6 +3,7 @@ import { appendAccepted, verifiedReadback } from '../ledger/append.mjs'
 import { addToIndex, readIndexed } from '../ledger/index.mjs'
 import { resolveDisposition } from './decision.mjs'
 import { assertSynthesis, renderShortRca } from './short-draft.mjs'
+import { lineageIdOf, lineageRefs, relatedEpisode } from './lineage.mjs'
 
 const INDEX = 'rca-refs'
 
@@ -39,21 +40,26 @@ export async function draftRca(input, { store, rcaOwner }) {
   const synthesis = assertSynthesis(input.synthesis)
   const key = dispatchKey(input)
   const prior = await existing(store, key)
+  const lineageId = lineageIdOf(input.issueId, input.episodeId)
   if (prior) {
     return { apiVersion: 'qa-progress/v1', operation: 'draft-rca', exitCode: 0, disposition: 'drafted',
-      draft: { review: 'unreviewed', path: input.path, replay: true, canonical: prior },
-      effects: { jira: 0, publication: 0 }, gates: { fcHumanAcceptance: 'not-required' } }
+      draft: { review: 'unreviewed', path: input.path, replay: true, canonical: prior, lineage: 'reuse' },
+      effects: { jira: 0, publication: 0 }, gates: { fcHumanAcceptance: 'not-required' }, claims: decision.claims }
   }
+  const previous = await lineageRefs(store, lineageId)
+  const lineage = previous.length > 0 ? 'append' : 'initial'
   const body = renderShortRca({ issueKey: input.issueKey, episodeId: input.episodeId, path: input.path,
     synthesis, verification: input.verification, workaround: input.workaround })
   const drafted = await rcaOwner.draft({ issueKey: input.issueKey, episodeId: input.episodeId, body, dispatchKey: key })
-  const canonical = await saveRef(store, { dispatchKey: key, issueKey: input.issueKey, episodeId: input.episodeId,
-    path: input.path, review: 'unreviewed', digest: drafted.digest, revision: drafted.revision,
-    ownerPath: drafted.path, workId: input.verification.workId, resultRevisionId: input.verification.revisionId,
-    resultDigest: input.verification.digest, readback: true, replay: drafted.replay },
-  { actor: input.actor, recordedAt: input.now })
+  const related = await relatedEpisode(store, input.issueId, input.episodeId)
+  const canonical = await saveRef(store, { dispatchKey: key, issueKey: input.issueKey, issueId: input.issueId,
+    episodeId: input.episodeId, lineageId, lineage, path: input.path, review: 'unreviewed', digest: drafted.digest,
+    revision: drafted.revision, ownerPath: drafted.path, workId: input.verification.workId,
+    resultRevisionId: input.verification.revisionId, resultDigest: input.verification.digest, readback: true,
+    replay: drafted.replay, relatedEpisode: related }, { actor: input.actor, recordedAt: input.now })
   return { apiVersion: 'qa-progress/v1', operation: 'draft-rca', exitCode: 0, disposition: 'drafted',
-    draft: { review: 'unreviewed', path: input.path, replay: drafted.replay,
-      canonical: { path: drafted.path, digest: canonical.digest, revision: canonical.revision, readback: true } },
-    effects: drafted.effects, gates: { fcHumanAcceptance: 'not-required' } }
+    draft: { review: 'unreviewed', path: input.path, replay: drafted.replay, lineage,
+      relatedEpisode: related, canonical: { ...canonical, path: drafted.path, digest: canonical.digest,
+        revision: canonical.revision, readback: true, lineageId, dispatchKey: key } },
+    effects: drafted.effects, gates: { fcHumanAcceptance: 'not-required' }, claims: decision.claims }
 }

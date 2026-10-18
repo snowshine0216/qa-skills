@@ -1,4 +1,4 @@
-export const OPERATIONS = ['collect', 'status', 'backfill', 'record', 'labels', 'draft-rca']
+export const OPERATIONS = ['collect', 'status', 'backfill', 'record', 'labels', 'draft-rca', 'review-batch']
 const FLAGS = ['--input', '--fixture-root', '--main-root', '--source-package', '--owner', '--fc-fixture-root', '--label-writer', '--rca-owner-root']
 
 function flagPairs(rest) {
