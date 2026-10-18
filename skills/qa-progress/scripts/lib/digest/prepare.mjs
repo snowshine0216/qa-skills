@@ -25,7 +25,8 @@ export async function prepareDigest(input, { store, delivery }) {
   if (input.deliver) {
     if (!delivery) throw new Error('DELIVERY_DISABLED')
     const snapshots = (await readIndexed(store, INDEX)).map(item => item.snapshot)
-    const prior = [...snapshots].reverse().find(item => item.digestId === input.digestId || item.originalDigestId === input.digestId)
+    const matches = snapshots.filter(item => item.digestId === input.digestId || item.originalDigestId === input.digestId)
+    const prior = [...matches].reverse().find(item => item.delivery) ?? matches.at(-1)
     if (!prior) throw new Error('INVALID_REQUEST')
     const periodKey = `${prior.period.kind}:${prior.period.start}`
     const result = input.reconcile
