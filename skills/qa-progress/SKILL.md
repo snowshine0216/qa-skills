@@ -67,3 +67,15 @@ Orchestrates evidence collection over existing owners (specification #986,
 
 Exit codes: 0 complete or partial (see `disposition` and `gaps`), 1 invalid usage,
 2 missing Node, 3 execution failure or a fully failed collection.
+
+
+## Offline replay runbook
+
+Scheduler-independent. No live network/label/send/publication.
+
+1. \`qa-skills run qa-progress --self-test\`
+2. \`replay --input <collect.json> --source-package <retained.json> --fixture-root <temp>\`
+3. \`status\` / \`backfill\` / \`record\` / \`labels\` / \`draft-rca\` / \`review-batch\` / \`carry-lessons\` / \`prepare-digest\` / \`select-goals\` as needed
+4. On \`STORE_BUSY\` / \`STALE_REVISION\`: wait, re-read, retry once
+5. Uncertain label/delivery: reconcile before retry
+6. Unset credentials and real writers stay disabled; offline proof never claims live qualification, #935 closure, or Ship
