@@ -31,7 +31,9 @@ Orchestrates evidence collection over existing owners (specification #986,
   before any other event of that task; a stable `eventId` makes retries no-ops; a
   failed save returns `pendingImport` with its retry key.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
-  (`["attribution", "repair-tasks"]`) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
+  (`["attribution", "repair-tasks", "track-a"]`; `track-a` needs
+  `cohort: {start, end}` and reports S/V/U/P, the verification gate, false fixes
+  and resource totals among recorded tasks only) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).

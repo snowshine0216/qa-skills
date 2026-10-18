@@ -24,7 +24,7 @@ export async function status(input, { store }) {
   let inventories = []
   for (const definition of definitionsFor(input.sources ?? [])) inventories = [...inventories, await inventoryStatus(store, definition, input)]
   return { apiVersion: 'qa-progress/v1', operation: 'status', exitCode: 0, asOf: input.asOf, inventories,
-    ...(await readViews(store, input.views)),
+    ...(await readViews(store, input)),
     gaps: inventories.flatMap(item => item.gaps.map(gap => ({ sourceId: item.sourceId, ...item.selection, ...gap }))),
     card: renderCard(inventories) }
 }
