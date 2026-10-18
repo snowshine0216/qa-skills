@@ -24,8 +24,8 @@ export async function prepareDigest(input, { store, delivery }) {
   const envelope = { actor: input.actor, recordedAt: input.now }
   if (input.deliver) {
     if (!delivery) throw new Error('DELIVERY_DISABLED')
-    const prior = (await readIndexed(store, INDEX)).map(item => item.snapshot)
-      .find(item => item.digestId === input.digestId)
+    const snapshots = (await readIndexed(store, INDEX)).map(item => item.snapshot)
+    const prior = [...snapshots].reverse().find(item => item.digestId === input.digestId || item.originalDigestId === input.digestId)
     if (!prior) throw new Error('INVALID_REQUEST')
     const periodKey = `${prior.period.kind}:${prior.period.start}`
     const result = input.reconcile
@@ -33,9 +33,10 @@ export async function prepareDigest(input, { store, delivery }) {
         ? { state: 'applied', key: `${periodKey}:${prior.revision}`, reconciled: true }
         : await delivery.reconcile({ periodKey, revision: prior.revision }))
       : await delivery.send({ periodKey, revision: prior.revision })
-    const updated = { ...prior, delivery: { ...result, stage: 'delivery' },
+    const updated = { ...prior, originalDigestId: prior.originalDigestId ?? prior.digestId,
+      delivery: { ...result, stage: 'delivery' },
       stages: { draft: 'done', review: prior.stages?.review ?? 'pending', delivery: result.state, stakeholderSend: 'separate' } }
-    await saveDigest(store, { ...updated, digestId: digestValue({ base: prior.digestId, delivery: input.now, state: result.state }) }, envelope)
+    await saveDigest(store, { ...updated, digestId: digestValue({ base: updated.originalDigestId, delivery: input.now, state: result.state }) }, envelope)
     return { apiVersion: 'qa-progress/v1', operation: 'prepare-digest', exitCode: 0, digest: updated }
   }
   if (!input.asOf || !['week', 'month'].includes(input.period)) throw new Error('INVALID_REQUEST')
