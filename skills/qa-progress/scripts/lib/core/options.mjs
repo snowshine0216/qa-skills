@@ -1,5 +1,5 @@
-export const OPERATIONS = ['collect', 'status', 'backfill']
-const FLAGS = ['--input', '--fixture-root', '--main-root', '--source-package']
+export const OPERATIONS = ['collect', 'status', 'backfill', 'record']
+const FLAGS = ['--input', '--fixture-root', '--main-root', '--source-package', '--owner']
 
 function flagPairs(rest) {
   let options = {}
@@ -20,5 +20,6 @@ export function parseOptions(argv) {
   const options = { operation, ...flagPairs(rest) }
   if (!options['--input'] || (options['--fixture-root'] && options['--main-root'])) throw new Error('INVALID_OPTIONS')
   if (options['--source-package'] && operation !== 'collect') throw new Error('INVALID_OPTIONS')
+  if (options['--owner'] && operation !== 'record') throw new Error('INVALID_OPTIONS')
   return options
 }

@@ -42,3 +42,14 @@ describe("fix-jobs workflow documentation", () => {
     expect(skill).toMatch(/before commit or push/i);
   });
 });
+
+describe("fix-jobs recording", () => {
+  it("saves the task start through the recorder before extract", () => {
+    const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
+    const recording = skill.indexOf("run.sh record");
+    expect(recording).toBeGreaterThan(-1);
+    expect(recording).toBeLessThan(skill.indexOf("## 1. Extract"));
+    expect(skill).toMatch(/task-start/);
+    expect(skill).toMatch(/evaluation-feedback/);
+  });
+});

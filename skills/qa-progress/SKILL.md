@@ -26,8 +26,12 @@ Orchestrates evidence collection over existing owners (specification #986,
   provenance, actual or `null` dates), `pr-classification` (title first, then
   plan/body/diff/review basis) and `pr-link`. Input: `now`, `actor`, `records`.
   Attempts, tests, reviews or usage are refused, never inferred.
+- `record --input <JSON>` is the recorder ingress for originating owners (today
+  `qa-wdio-fix-jobs`, through its `run.sh record`). A `task-start` must be saved
+  before any other event of that task; a stable `eventId` makes retries no-ops; a
+  failed save returns `pendingImport` with its retry key.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
-  (`["attribution"]`) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
+  (`["attribution", "repair-tasks"]`) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).
