@@ -1,6 +1,7 @@
 import { classifyCustomer, projectCustomer } from '../inventory/customer.mjs'
 import { ownerChanges, projectFeature } from '../inventory/feature.mjs'
 import { projectPullRequest } from '../inventory/pull-request.mjs'
+import { projectRtt } from '../inventory/rtt.mjs'
 
 const UNCONFIGURED_ACTION = 'Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN for a qualified read principal, or replay a retained --source-package.'
 
@@ -17,7 +18,9 @@ function featureProjection({ definition, search, histories }) {
 }
 
 const pullRequestProjection = ({ search }) => ({ observed: search.issues.map(projectPullRequest), memberUpdates: {} })
-const PROJECTIONS = { customer: customerProjection, feature: featureProjection, 'pull-request': pullRequestProjection }
+const rttProjection = ({ search }) => ({ observed: search.issues.map(projectRtt), memberUpdates: {},
+  qualified: search.qualified === true })
+const PROJECTIONS = { customer: customerProjection, feature: featureProjection, 'pull-request': pullRequestProjection, rtt: rttProjection }
 
 function searchGaps(search) {
   if (search.status === 'complete') return []
@@ -40,7 +43,9 @@ export function readStatus({ search, histories, conflicts }) {
 
 export function projectRead({ definition, search, histories, conflicts, periodStart }) {
   const project = PROJECTIONS[definition.kind]
-  return { ...project({ definition, search, histories, periodStart }), searchStatus: search.status,
-    status: readStatus({ search, histories, conflicts }),
-    gaps: [...searchGaps(search), ...historyGaps(histories), ...conflictGaps(conflicts)] }
+  const projected = project({ definition, search, histories, periodStart })
+  const gaps = [...searchGaps(search), ...historyGaps(histories), ...conflictGaps(conflicts),
+    ...(definition.kind === 'rtt' && search.qualified !== true ? [{ code: 'rtt-source-unqualified',
+      action: 'Qualify the remote daily RTT selector before claiming a complete denominator.' }] : [])]
+  return { ...projected, searchStatus: search.status, status: readStatus({ search, histories, conflicts }), gaps }
 }

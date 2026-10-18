@@ -30,8 +30,11 @@ Orchestrates evidence collection over existing owners (specification #986,
   `qa-wdio-fix-jobs`, through its `run.sh record`). A `task-start` must be saved
   before any other event of that task; a stable `eventId` makes retries no-ops; a
   failed save returns `pendingImport` with its retry key.
+- `labels --input <JSON>` plans and (with a fake writer) applies outcome-neutral
+  `ai-fix-confirmation` intents. Real Jira label writes stay disabled without
+  qualified setup. RTT inventory is the independent `rtt-eligible` source.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
-  (`["attribution", "repair-tasks", "track-a"]`; `track-a` needs
+  (`["attribution", "repair-tasks", "track-a", "rtt"]`; `track-a` needs
   `cohort: {start, end}` and reports S/V/U/P, the verification gate, false fixes
   and resource totals among recorded tasks only) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
 

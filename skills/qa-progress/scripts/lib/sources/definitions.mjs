@@ -27,6 +27,12 @@ function automationPrDefinition() {
     fields: ['title', 'state', 'draft', 'pull_request', 'labels', 'user'], parameterVersion: 'automation-prs-query/v1' }
 }
 
+function rttDefinition() {
+  return { sourceId: 'rtt-eligible', selection: {}, owner: 'rtt-owner', kind: 'rtt', transport: 'rtt',
+    query: 'supplied:daily-rtt-eligible/v0-unqualified', fields: ['disposition', 'workIds'],
+    parameterVersion: 'rtt-eligible/v0-unqualified' }
+}
+
 const DEFINERS = {
   'automation-prs': () => [automationPrDefinition()],
   'customer-rca': () => [customerDefinition()],
@@ -34,6 +40,7 @@ const DEFINERS = {
     if (!Array.isArray(source.releases) || source.releases.length === 0) throw new Error('INVALID_RELEASE')
     return source.releases.map(featureDefinition)
   },
+  'rtt-eligible': () => [rttDefinition()],
 }
 
 export function definitionsFor(sources) {
@@ -45,7 +52,8 @@ export function definitionsFor(sources) {
   })
 }
 
-const TRANSPORTS = { jira: { site: JIRA_SITE, secretNames: SECRET_NAMES }, github: { site: 'github.com', secretNames: ['GH_TOKEN'] } }
+const TRANSPORTS = { jira: { site: JIRA_SITE, secretNames: SECRET_NAMES }, github: { site: 'github.com', secretNames: ['GH_TOKEN'] },
+  rtt: { site: 'supplied-rtt', secretNames: [] } }
 
 export const boundDefinition = (definition, principal) => ({ sourceId: definition.sourceId, owner: definition.owner,
   ...TRANSPORTS[definition.transport ?? 'jira'], principal, query: definition.query, fieldsRequested: definition.fields,

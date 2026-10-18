@@ -6,10 +6,12 @@ import { collect } from '../operations/collect.mjs'
 import { status } from '../operations/status.mjs'
 import { backfill } from '../operations/backfill.mjs'
 import { record } from '../operations/record.mjs'
+import { runLabels, createFakeLabelWriter, createRealLabelWriter } from '../rtt/labels.mjs'
+import { liveRttRead, packageRttRead } from '../sources/rtt-adapters.mjs'
 import { operationFailure } from './failure.mjs'
 import { OPERATIONS, parseOptions } from './options.mjs'
 
-const USAGE = 'qa-progress <collect|status|backfill|record> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>]'
+const USAGE = 'qa-progress <collect|status|backfill|record|labels> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real]'
 
 function readJson(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('INVALID_JSON_INPUT') }
@@ -27,17 +29,28 @@ function withOwner(input, owner) {
   return { ...input, owner }
 }
 
+function labelWriter(options, input) {
+  if ((options['--label-writer'] ?? 'fake') === 'real') return createRealLabelWriter()
+  return createFakeLabelWriter({ fault: input.writerFault ?? null })
+}
+
 const OPERATION_RUNNERS = {
-  status: (input, { store }) => status(input, { store }),
+  status: (input, deps) => status(input, deps),
   backfill: (input, { store }) => backfill(input, { store }),
   record: (input, { store }) => record(input, { store }),
+  labels: (input, deps) => runLabels(input, { store: deps.store, writer: labelWriter(deps.options, input) }),
 }
 
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.
 function sourceReaders(options) {
-  if (!options['--source-package']) return { jira: liveRequest(), github: liveSearchPage() }
+  if (!options['--source-package']) return { jira: liveRequest(), github: liveSearchPage(), rtt: liveRttRead() }
   const sourcePackage = readJson(options['--source-package'])
-  return { jira: packageRequest(sourcePackage), github: packageSearchPage(sourcePackage) }
+  return { jira: packageRequest(sourcePackage), github: packageSearchPage(sourcePackage), rtt: packageRttRead(sourcePackage) }
+}
+
+function fcStoreOf(options, env) {
+  if (!options['--fc-fixture-root'] && !options['--main-root']) return null
+  return createEvidenceStore({ mainRoot: options['--main-root'], fixtureRoot: options['--fc-fixture-root'], env, collection: 'fc' })
 }
 
 export async function runQaProgressCli(argv, { env = process.env } = {}) {
@@ -47,7 +60,8 @@ export async function runQaProgressCli(argv, { env = process.env } = {}) {
     const input = withOwner(readJson(options['--input']), options['--owner'])
     const store = createEvidenceStore({ mainRoot: options['--main-root'], fixtureRoot: options['--fixture-root'], env,
       collection: 'progress' })
+    const deps = { store, fcStore: fcStoreOf(options, env), options }
     if (options.operation === 'collect') return await collect(input, { store, readers: sourceReaders(options) })
-    return await OPERATION_RUNNERS[options.operation](input, { store })
+    return await OPERATION_RUNNERS[options.operation](input, deps)
   } catch (error) { return operationFailure(error) }
 }

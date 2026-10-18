@@ -23,6 +23,13 @@ function historyTargets({ definition, search, previous, periodStart }) {
 }
 
 export async function readSource({ definition, readers, previous, periodStart }) {
+  if (definition.transport === 'rtt') {
+    const read = readers.rtt ? await readers.rtt() : { status: 'unavailable', members: [], qualified: false,
+      error: { status: null, code: 'SOURCE_UNCONFIGURED' } }
+    return { search: { status: read.status, terminalReached: read.status === 'complete', pages: read.status === 'complete' ? [{ members: read.members }] : [],
+      issues: read.members ?? [], error: read.error, qualified: read.qualified === true, query: read.query,
+      parameterVersion: read.parameterVersion }, histories: [] }
+  }
   if (definition.transport === 'github') return { search: await readPullRequestSearch(definition, readers.github), histories: [] }
   if (!readers.jira) return { search: UNCONFIGURED, histories: [] }
   const search = await readSearch(definition, readers.jira)

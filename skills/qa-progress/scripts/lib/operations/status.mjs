@@ -19,12 +19,12 @@ async function inventoryStatus(store, definition, input) {
 }
 
 // Read-only: no source read, no store append.
-export async function status(input, { store }) {
+export async function status(input, { store, fcStore = null }) {
   assertStatusRequest(input)
   let inventories = []
   for (const definition of definitionsFor(input.sources ?? [])) inventories = [...inventories, await inventoryStatus(store, definition, input)]
   return { apiVersion: 'qa-progress/v1', operation: 'status', exitCode: 0, asOf: input.asOf, inventories,
-    ...(await readViews(store, input)),
+    ...(await readViews(store, { ...input, fcStore, inventories })),
     gaps: inventories.flatMap(item => item.gaps.map(gap => ({ sourceId: item.sourceId, ...item.selection, ...gap }))),
     card: renderCard(inventories) }
 }

@@ -4,6 +4,7 @@ import { TASK_INDEX } from '../recorder/plan.mjs'
 import { repairTasksView, taskView } from '../recorder/tasks.mjs'
 import { readTaskEvents } from '../operations/record.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
+import { rttView } from '../rtt/view.mjs'
 
 async function recordedTasks(store) {
   let tasks = []
@@ -22,9 +23,15 @@ async function trackA(store, input) {
   return trackAView(await recordedTasks(store), input.cohort)
 }
 
+async function rtt(store, input) {
+  const inventory = (input.inventories ?? []).find(item => item.sourceId === 'rtt-eligible') ?? null
+  return rttView(store, { fcStore: input.fcStore ?? null, inventory })
+}
+
 const VIEWS = {
   'repair-tasks': async store => repairTasksView((await recordedTasks(store)).map(({ task }) => task)),
   'track-a': trackA,
+  rtt,
   attribution: async store => attributionView((await readIndexed(store, 'findings'))
     .map(record => ({ ...record.snapshot, recordedAt: record.history[0].recordedAt }))),
 }
