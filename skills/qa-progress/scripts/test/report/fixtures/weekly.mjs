@@ -29,6 +29,10 @@ export const rerunBatch = (taskKey, now, eventTime = now) => ({ ...event(taskKey
   { candidateRevision: `${taskKey}-c1`, configuration: { tests: ['TC1001'], build: 'web-dossier@c1', environment: 'library-qa-1' },
     runs: [CLEAN_RUN, CLEAN_RUN, CLEAN_RUN], siblingResult: 'pass', receiptRef: `rerun:${taskKey}:1` }), eventTime })
 
+// The diff scan of the first candidate (T11-02); 'none' is an explicit clean scan.
+export const safetyScan = (taskKey, day) => event(taskKey, 'scan-1', 'safety-scan', at(day, 3),
+  { candidateRevision: `${taskKey}-c1`, flags: 'none', scannerVersion: 'diff-scan/fixture', patchDigest: `sha256:${taskKey}-1` })
+
 // A fix that reached 3/3 with turns and tokens reported, but no reported cost.
 export const gatedFix = (taskKey, day) => [...candidateFix(taskKey, day), rerunBatch(taskKey, at(day, 3)),
   usage(taskKey, at(day, 4), 'turns', 12), usage(taskKey, at(day, 4), 'input-tokens', 90000),

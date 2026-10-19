@@ -107,6 +107,15 @@ test('T11-05b item 4 cost_usd comes only from reported cost-usd; priced tokens n
   expect(recordOf('CostOnly-1').null_reasons).not.toHaveProperty(['process.cost_usd'])
 })
 
+test('T11-05b R6 cost from two models leaves cost_model null with a reason instead of naming one model', async () => {
+  const view = await fixAttempts([...oneFix('TwoModels'), reportedCost('TwoModels', 4, 0.25),
+    { ...reportedCost('TwoModels', 5, 0.25, { costModel: 'grok-other-model', meterId: 'fix-session-2', usageId: 'TwoModels-cost-2' }),
+      eventId: 'usage-cost-usd-2' }])
+  const [record] = view.records
+  expect(record.process).toMatchObject({ cost_usd: 0.5, cost_source: 'reported', cost_model: null })
+  expect(record.null_reasons['process.cost_model']).toBe('multiple-cost-models')
+})
+
 test('T11-05b item 6 an incomplete re-read nulls the category with a reason instead of keeping the earlier total', async () => {
   const marker = (category, fields = {}) => event('Resumed', `usage-${category}-reread`, 'usage', 6, { meterId: 'fix-session',
     usageId: `Resumed-${category}`, allocation: { task: 'Resumed' }, category, cumulative: true, incomplete: true, ...fields })

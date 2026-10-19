@@ -148,6 +148,8 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
   look covered.
   - `costUsdTicks` / 1e10 → `cost-usd` with `unit: USD`, `costSource: reported` and `costModel` = `primaryModelId`
     (USD = `costUsdTicks` / 1e10); never price tokens yourself.
+  - `primaryModelId` missing → skip `cost-usd`, so the fix counts as not covered for cost;
+    still record tokens, turns and user-turns.
   - `modelCalls` → `turns`.
   - `turnCount` → `user-turns`, never `turns`.
   - `inputTokens` → `input-tokens`, `outputTokens` → `output-tokens`,

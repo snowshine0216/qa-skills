@@ -144,6 +144,23 @@ describe("fix-jobs grok usage guidance (T11-05b G2-D1, L1, live check)", () => {
     expect(text).toMatch(/checked against 34 live sessions on 2026-10-20/);
   });
 
+  it("skips cost-usd when primaryModelId is missing but keeps the other categories (R6 Q-A)", () => {
+    const text = recording();
+    expect(text).toMatch(/`primaryModelId` missing → skip `cost-usd`, so the fix counts as not covered for cost; still record tokens, turns and user-turns/);
+    expect(text).not.toMatch(/`cost_model: null`/);
+  });
+
+  it("maps the fix-attempts fields onto reported cost, user turns, the owner's verdict and the incomplete marker (R6 Q-B)", () => {
+    const mapping = read("skills/qa-wdio-fix-jobs/eval/MAPPING.md");
+    expect(mapping).not.toMatch(/price\.rate/);
+    expect(mapping).toMatch(/\| `process\.user_turns` \| `usage` category `user-turns` \|/);
+    expect(mapping).toMatch(/\| `process\.cost_usd` \| `usage` category `cost-usd`[^|]*reported[^|]*\|/);
+    expect(mapping).toMatch(/\| `process\.cost_source` \|/);
+    expect(mapping).toMatch(/\| `process\.cost_model` \| `costModel` of the counted `cost-usd` events \|/);
+    expect(mapping).toMatch(/latest `human-review` revision on the attempt's candidate/);
+    expect(mapping).toMatch(/`incomplete: true`[^\n]*`usage-incomplete`/);
+  });
+
   it("says where the recorded totals appear in the report and the fix-attempts view", () => {
     const text = recording();
     expect(text).toMatch(/report: Turns to success, User turns per accepted fix, Tokens per accepted fix, Cost per accepted fix \(USD\)/);
@@ -168,6 +185,7 @@ describe("qa-progress report verdicts (T11-05b)", () => {
     const text = skill();
     expect(text).toMatch(/`user_turns` from `user-turns`/);
     expect(text).toMatch(/`cost_usd` only from reported `cost-usd` events/);
+    expect(text).toMatch(/A session without `primaryModelId` records no `cost-usd`, so that fix is not covered for cost/);
   });
 });
 

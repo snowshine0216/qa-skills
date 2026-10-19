@@ -1,4 +1,5 @@
 import { taskView } from '../recorder/tasks.mjs'
+import { currentCandidateOf } from '../review/review-card.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
 import { FIX_USAGE, fixUsage, roadmapMetrics, verdictOf, verdictSummary } from './track-a-roadmap.mjs'
 import { captureOf, isInCapturedWeek, trailingWeeks } from './weekly.mjs'
@@ -51,15 +52,26 @@ function trendRow(recorded, period) {
     turnsToSuccess: metrics.turnsToSuccess, costPerAcceptedFix: metrics.costPerAcceptedFix, falseFixRate: metrics.falseFixRate }
 }
 
-// P0 complete record: 3/3 batch, scan, verdict and usage. The scan is not read here yet.
+// P0 complete record: rerun batch, safety scan of the current candidate, verdict and usage.
+const hasRerunBatch = ({ events }) => ofKind(events, 'rerun-batch').length > 0
 const hasUsage = fix => RECORD_USAGE_MEASURES.every(measure => FIX_USAGE[measure](fixUsage(fix)) !== undefined)
+const hasVerdict = fix => verdictOf(fix) !== null
 
+function hasCurrentScan({ events }) {
+  const candidate = currentCandidateOf(events)
+  return Boolean(candidate) && ofKind(events, 'safety-scan').some(scan => scan.candidateRevision === candidate.candidateRevision)
+}
+
+const RECORD_PARTS = { rerunBatch: hasRerunBatch, scan: hasCurrentScan, verdict: hasVerdict, usage: hasUsage }
+const isComplete = fix => Object.values(RECORD_PARTS).every(hasPart => hasPart(fix))
+
+// R6: until any safety scan is recorded, no record can be complete, so the figure stays unavailable.
 function completeness(fixTasks) {
-  return { fixTasks: fixTasks.length,
-    rerunBatch: fixTasks.filter(({ events }) => ofKind(events, 'rerun-batch').length > 0).length,
-    verdict: fixTasks.filter(fix => verdictOf(fix) !== null).length,
-    usage: fixTasks.filter(hasUsage).length,
-    complete: { state: 'unavailable', reasons: [NO_SCAN_SOURCE] } }
+  const parts = Object.fromEntries(Object.entries(RECORD_PARTS).map(([name, hasPart]) => [name, fixTasks.filter(hasPart).length]))
+  const scansRecorded = fixTasks.some(({ events }) => ofKind(events, 'safety-scan').length > 0)
+  return { fixTasks: fixTasks.length, ...parts,
+    complete: scansRecorded ? { state: 'available', count: fixTasks.filter(isComplete).length }
+      : { state: 'unavailable', reasons: [NO_SCAN_SOURCE] } }
 }
 
 const verdictEvidence = fixTasks => ({ state: 'available', ...verdictSummary(fixTasks), p1Needs: P1_VERDICT_EVIDENCE })

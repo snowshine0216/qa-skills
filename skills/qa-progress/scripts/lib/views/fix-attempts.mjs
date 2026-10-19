@@ -123,8 +123,7 @@ function costFields(usage) {
 function costModelField(usage) {
   const counted = countedUsage(usage.events.filter(event => event.category === COST_CATEGORY))
   const models = [...new Set(counted.map(event => event.costModel))]
-  if (models.length > 1) return missing('multiple-cost-models')
-  return recorded(models[0], 'cost-model-not-reported')
+  return models.length > 1 ? missing('multiple-cost-models') : known(models[0])
 }
 
 function usageGap(usage, events) {

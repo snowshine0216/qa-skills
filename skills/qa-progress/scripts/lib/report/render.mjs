@@ -81,10 +81,11 @@ const counts = tally => Object.entries(tally).map(([name, count]) => `${name} ${
 // Item 3: the fix-quality mix shows how many `wrong` answers the product-bug rule forced.
 function evidenceSection({ completeness, verdicts }) {
   const ofFixTasks = count => `${count}/${completeness.fixTasks}`
+  const { complete } = completeness
+  const headline = complete.state === 'available' ? `${ofFixTasks(complete.count)} complete` : `unavailable (${complete.reasons.join('; ')})`
   return ['## P0/P1 evidence', '',
-    `- Record completeness: unavailable (${completeness.complete.reasons.join('; ')}); ` +
-      `rerun batch ${ofFixTasks(completeness.rerunBatch)}, verdict ${ofFixTasks(completeness.verdict)}, ` +
-      `usage ${ofFixTasks(completeness.usage)}.`,
+    `- Record completeness: ${headline}; rerun batch ${ofFixTasks(completeness.rerunBatch)}, ` +
+      `scan ${ofFixTasks(completeness.scan)}, verdict ${ofFixTasks(completeness.verdict)}, usage ${ofFixTasks(completeness.usage)}.`,
     `- Verdicts: ${verdicts.count} of ${completeness.fixTasks} fix tasks (${counts(verdicts.mix)}); P1 needs ${verdicts.p1Needs}.`,
     `- Fix quality: ${counts(verdicts.fixQuality)}; wrong forced by product-bug-test-change: ${verdicts.forcedWrong}.`]
 }
