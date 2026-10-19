@@ -2,10 +2,15 @@ import { searchJqlPages } from '../../../../../lib/jira/client.mjs'
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { readError, readStatusOf } from './read-status.mjs'
 
+// Jira page cursors are opaque and rotate on every request, so they stay out of
+// the page digest: identical data gives an identical receipt.
+const OPAQUE_CURSOR_KEYS = ['nextPageToken']
+const pageData = response => Object.fromEntries(Object.entries(response).filter(([key]) => !OPAQUE_CURSOR_KEYS.includes(key)))
+
 // Traverses every page through the existing Jira adapter. Only page digests
 // and counts are retained; raw responses may carry customer names.
 const pageReceipt = (response, index) => ({ index, issueCount: response.issues?.length ?? 0,
-  responseDigest: digestValue(response), terminal: !response.nextPageToken })
+  responseDigest: digestValue(pageData(response)), terminal: !response.nextPageToken })
 
 export async function readSearch(definition, request) {
   let responses = []

@@ -1,6 +1,6 @@
 import { boundDefinition, definitionsFor } from '../sources/definitions.mjs'
 import { readSource } from '../collection/read.mjs'
-import { projectRead } from '../collection/project.mjs'
+import { failedRead, projectRead } from '../collection/project.mjs'
 import { sourceReceipt } from '../collection/receipt.mjs'
 import { unsafeContentOf, withheldRead } from '../collection/content-safety.mjs'
 import { sourceEventsOf } from '../inventory/events.mjs'
@@ -39,10 +39,26 @@ async function settleEvents({ definition, search, histories, store, envelope, pe
   return { read, events, conflicts, unsafe, counts: eventCounts(eventRecords, events, unsafe) }
 }
 
+const RECEIPT_CONFLICT_ACTION = 'This run already has a stored receipt with different bytes, so nothing new was saved ' +
+  'for this source. Re-run collect at a new time, or reconcile the stored receipt.'
+
 async function saveSnapshot(store, record, envelope) {
   const receipt = await appendAccepted(store, record, envelope)
   return { ref: await verifiedReadback(store, receipt), replay: receipt.replay }
 }
+
+// A receipt that conflicts with this run's stored receipt fails only its own
+// source; the other sources still save.
+async function saveReceipt(store, record, envelope) {
+  try {
+    return { saved: await saveSnapshot(store, record, envelope) }
+  } catch (error) {
+    if (error.message !== 'SOURCE_CONFLICT') throw error
+    return { conflict: { code: 'source-receipt-conflict', sourceKey: record.sourceKey, action: RECEIPT_CONFLICT_ACTION } }
+  }
+}
+
+const savedOf = (type, saved) => ({ type, ...saved.ref, replay: saved.replay })
 
 // The inventory a run reconciles against is the one before that run's own
 // revision, so an exact replay recomputes identical bytes.
@@ -53,23 +69,32 @@ async function predecessorInventory(store, inventoryId, runSourceKey) {
   return predecessor?.snapshot ?? null
 }
 
+// The inventory advances only on a verified receipt; a conflicting receipt
+// fails the source and leaves its inventory unsaved.
+async function advanceInventory({ store, envelope, receipt, read, inventory, inventoryOf }) {
+  if (receipt.conflict) {
+    const failed = failedRead(read, receipt.conflict)
+    return { read: failed, saved: [], inventoryPayload: inventoryOf(failed, null), inventoryRef: { id: inventory.id, revisionId: null } }
+  }
+  const inventoryPayload = inventoryOf(read, receipt.saved.ref)
+  const saved = await saveSnapshot(store, { ...inventory, kind: 'qa-progress-inventory', payload: inventoryPayload }, envelope)
+  return { read, saved: [savedOf('receipt', receipt.saved), savedOf('inventory', saved)], inventoryPayload, inventoryRef: saved.ref }
+}
+
 async function collectSource({ definition, readers, store, context }) {
   const { runId, envelope, input } = context
   const inventoryKey = inventoryKeyOf(definition)
-  const inventoryId = inventoryRecordId(inventoryKey)
-  const inventorySourceKey = `inventory:${inventoryKey}:${runId}`
-  const previous = await predecessorInventory(store, inventoryId, inventorySourceKey)
+  const inventory = { id: inventoryRecordId(inventoryKey), sourceKey: `inventory:${inventoryKey}:${runId}` }
+  const previous = await predecessorInventory(store, inventory.id, inventory.sourceKey)
   const { search, histories } = await readSource({ definition, readers, previous, periodStart: input.periodStart })
   const { read, events, conflicts, unsafe, counts } = await settleEvents({ definition, search, histories, store, envelope,
     periodStart: input.periodStart })
   const receiptPayload = sourceReceipt({ boundDefinition: boundDefinition(definition, input.principal), runId, asOf: input.now,
     overlapCursor: input.overlapCursor, search, histories, status: read.status, conflicts, events: counts, unsafe })
-  const receipt = await saveSnapshot(store, { id: receiptRecordId(inventoryKey, runId), kind: 'qa-progress-source-receipt',
+  const receipt = await saveReceipt(store, { id: receiptRecordId(inventoryKey, runId), kind: 'qa-progress-source-receipt',
     sourceKey: `receipt:${inventoryKey}:${runId}`, payload: receiptPayload }, envelope)
-  const inventoryPayload = nextInventory({ previous, definition, read, asOf: input.now, receiptRef: receipt.ref })
-  const inventory = await saveSnapshot(store, { id: inventoryId, kind: 'qa-progress-inventory',
-    sourceKey: inventorySourceKey, payload: inventoryPayload }, envelope)
-  return { definition, read, events, receipt, inventory, inventoryPayload }
+  const inventoryOf = (sourceRead, receiptRef) => nextInventory({ previous, definition, read: sourceRead, asOf: input.now, receiptRef })
+  return { definition, events, ...await advanceInventory({ store, envelope, receipt, read, inventory, inventoryOf }) }
 }
 
 export async function collect(input, { store, readers }) {

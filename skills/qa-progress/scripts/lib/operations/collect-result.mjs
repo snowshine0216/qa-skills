@@ -11,9 +11,7 @@ export function collectDisposition(sources) {
 }
 
 const inventoryView = source => ({ sourceId: source.definition.sourceId, selection: source.definition.selection,
-  ...source.inventoryPayload, inventoryId: source.inventory.ref.id, revisionId: source.inventory.ref.revisionId })
-
-const savedOf = (type, saved) => ({ type, ...saved.ref, replay: saved.replay })
+  ...source.inventoryPayload, inventoryId: source.inventoryRef.id, revisionId: source.inventoryRef.revisionId })
 
 // A failed disposition exits 3 so no scheduler can read it as success; a
 // partial one exits 0 with its gaps visible.
@@ -24,7 +22,7 @@ export function collectResult({ runId, input, sources, disposition }) {
     events: { accepted: countOutcomes(sources, 'accepted'), replayed: countOutcomes(sources, 'replayed'),
       conflicts: sources.flatMap(source => source.events.filter(event => event.outcome === 'conflict'))
         .map(({ sourceKey, code }) => ({ sourceKey, code })) },
-    saved: sources.flatMap(source => [savedOf('receipt', source.receipt), savedOf('inventory', source.inventory)]),
+    saved: sources.flatMap(source => source.saved),
     gaps: inventories.flatMap(item => item.gaps.map(gap => ({ sourceId: item.sourceId, ...item.selection, ...gap }))),
     effects: { externalWrites: 0, repairs: 0, fixConfirmations: 0, ci: 0, rca: 0, labels: 0, deliveries: 0 },
     card: renderCard(inventories),

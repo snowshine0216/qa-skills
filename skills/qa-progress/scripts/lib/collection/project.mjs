@@ -41,6 +41,11 @@ export function readStatus({ search, histories, conflicts }) {
   return historyComplete && conflicts.length === 0 ? 'complete' : 'partial'
 }
 
+// A read that saves nothing: the last successful snapshot stays current and no
+// member is marked departed.
+export const failedRead = (read, gap) => ({ observed: [], memberUpdates: {}, searchStatus: 'failed', status: 'failed',
+  gaps: [...read.gaps, gap] })
+
 export function projectRead({ definition, search, histories, conflicts, periodStart }) {
   const project = PROJECTIONS[definition.kind]
   const projected = project({ definition, search, histories, periodStart })

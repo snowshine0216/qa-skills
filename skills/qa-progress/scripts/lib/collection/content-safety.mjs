@@ -1,4 +1,5 @@
 import { assertSafeContent } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
+import { failedRead } from './project.mjs'
 
 // The store refuses secret-looking content (UNSAFE_CONTENT). Each source is
 // screened with that same scanner before anything is written, so one unsafe
@@ -29,7 +30,4 @@ const unsafeMembers = read => read.observed
 
 export const unsafeContentOf = (eventRecords, read, envelope) => [...unsafeEvents(eventRecords, envelope), ...unsafeMembers(read)]
 
-// A withheld read is a failed read: the last successful snapshot stays current
-// and no member is marked departed.
-export const withheldRead = (read, unsafe) => ({ observed: [], memberUpdates: {}, searchStatus: 'failed', status: 'failed',
-  gaps: [...read.gaps, { code: 'unsafe-content', records: unsafe, action: WITHHELD_ACTION }] })
+export const withheldRead = (read, unsafe) => failedRead(read, { code: 'unsafe-content', records: unsafe, action: WITHHELD_ACTION })
