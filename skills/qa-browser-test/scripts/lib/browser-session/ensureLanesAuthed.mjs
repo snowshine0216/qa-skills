@@ -9,6 +9,8 @@
 import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
 import { assertRequiredLibraryAuthentication } from '../environment/libraryExecutionPolicy.mjs'
 import { prepareLaneAuthentication } from './ensureLanesAuthedPreparation.mjs'
+import { withLaneAuthenticationClaim } from './laneAuthenticationClaim.mjs'
+import { assertSessionNameFits, deriveLaneSessionName } from './sessionName.mjs'
 import { join } from 'node:path'
 import { classifyLaneOrigin, unwrapEvalString } from './ensureLanesAuthedPlan.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
@@ -132,8 +134,14 @@ export async function ensureLanesAuthed({
     throw new Error('ensureLanesAuthed: lanes must be an integer lane count (see resolveLaneCount)')
   }
 
-  const { effectiveEnv, appUrl, headless, required, decision, reserved, plan } =
-    await prepareLaneAuthentication({ runDir, envInfo, lanes, repoRoot, runnableUnits, reservations, onlyLanes })
+  assertSessionNameFits(deriveLaneSessionName(runDir, 1), 'buildAuthPlan')
+  return withLaneAuthenticationClaim(runDir,
+    () => prepareLaneAuthentication({ runDir, envInfo, lanes, repoRoot, runnableUnits, reservations, onlyLanes }),
+    (prepared) => authenticatePreparedLanes({ runDir, runCli, sessionOwnerDir, prepared }))
+}
+
+async function authenticatePreparedLanes({ runDir, runCli, sessionOwnerDir, prepared }) {
+  const { effectiveEnv, appUrl, headless, required, decision, reserved, plan } = prepared
   const configPath = effectiveEnv.QA_BROWSER_PLAYWRIGHT_CONFIG || join(runDir, 'context', 'playwright.config.json')
   const laneResults = [...reserved]
   for (const target of plan) {
