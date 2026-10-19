@@ -1,4 +1,7 @@
+import { finalizeReviewRequest, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
+export { REVIEW_PROMPT_TOO_LARGE, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
 import { buildRubrics, formatReviewPrompt } from './reviewRubrics.mjs'
+import { redactPlanAccess, redactParsedPlanAccess, PLAN_ACCESS_REFERENCE_LEGEND } from '../test-plan/planAccessRedaction.mjs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { reviewInputFingerprint } from './shardReviewResult.mjs'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
@@ -74,11 +77,11 @@ export function buildReviewPrompt({
       ? r
       : { id: String(r), name: String(r), weight: 0, description: String(r) }
   )
-  const preamble = buildPreamble({ runDir: strategyTestRunDir })
+  const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
   const groundTruth = [formatManifestGroundTruth(manifest), formatSourceDeclarations(sourcePlanText)]
     .filter(Boolean)
     .join('\n\n')
-  return formatReviewPrompt(rubricObjects, testPlanText, objectsToCreate, preamble, groundTruth)
+  return formatReviewPrompt(rubricObjects, redactPlanAccess(testPlanText), objectsToCreate, preamble, groundTruth)
 }
 
 // ── Task 14 (Increment 3): coverage-contract v2 structured per-target review ────
@@ -101,24 +104,6 @@ export function buildReviewPrompt({
 // fixtures/bindings) — so "source_slice" for a shard genuinely means the sliced
 // SOURCE QA plan text, while for header it is the full envInfo (header renders no
 // scenario/step content at all — envInfo is its third real input).
-
-export const REVIEW_PROMPT_TOO_LARGE = 'REVIEW_PROMPT_TOO_LARGE'
-// Header reviewer-prompt ceiling: the header is already summarized.
-export const HARD_REVIEW_PROMPT_CEILING_BYTES = 64 * 1024
-// Local (shard) reviewer-prompt ceiling: the shard markdown is the review target
-// and cannot be summarized the way the header is.
-export const HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES = 256 * 1024
-
-class ReviewPromptError extends Error {
-  constructor(code, message, context = {}) {
-    super(`${code}: ${message}`)
-    Object.assign(this, context, { name: 'ReviewPromptError', code })
-  }
-}
-
-function byteLength(text) {
-  return Buffer.byteLength(text, 'utf8')
-}
 
 // ── Local (shard) slices ─────────────────────────────────────────────────────
 
@@ -221,15 +206,6 @@ function localFindingShapeExample(shardId) {
 
 const HEADER_FINDING_SHAPE_EXAMPLE = '{ "rubric_id": "...", "message": "...", "classification": "source_data" | "builder_defect", "unit_ids": [] }'
 
-function assertPromptWithinCeiling(prompt, targetLabel, ceilingBytes) {
-  const bytes = byteLength(prompt)
-  if (bytes > ceilingBytes) {
-    throw new ReviewPromptError(REVIEW_PROMPT_TOO_LARGE,
-      `review prompt for "${targetLabel}" is ${bytes} bytes — over the ${ceilingBytes}-byte hard reviewer-prompt ceiling`,
-      { targetLabel, bytes, ceilingBytes })
-  }
-}
-
 /**
  * Pure: build the structured LOCAL (shard) review request — prompt text plus the
  * expected `input_hashes` the reviewer must echo back. `shard` is
@@ -253,7 +229,7 @@ export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPla
     manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
   })
   const target = { kind: 'shard', shard_id: shard.id }
-  const preamble = buildPreamble({ runDir: strategyTestRunDir })
+  const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
   const prompt = `${preamble}
 # Structured Test-Plan Review — shard "${shard.id}"
@@ -263,16 +239,16 @@ completeness (every unit/check/fixture/dependency/count) has ALREADY been proven
 deterministic gate before you were dispatched — do not re-judge it. Judge only the
 qualitative criteria in the rubric table below.
 
-## Shard Content (the exact bytes to review)
+## Shard Content (passwords masked; input hashes bind original bytes)
 
 \`\`\`markdown
-${shard.text}
+${redactPlanAccess(shard.text, headerText)}
 \`\`\`
 
 ## Shared Header (context only — not the target of this review)
 
 \`\`\`markdown
-${headerText}
+${redactPlanAccess(headerText)}
 \`\`\`
 
 ## Manifest Slice (Ground Truth — this shard's own units/checks)
@@ -284,7 +260,7 @@ ${JSON.stringify(manifestSliceObj, null, 2)}
 ## Source Plan Slice (Ground Truth — this shard's referenced scenarios)
 
 \`\`\`json
-${JSON.stringify(sourceSliceObj, null, 2)}
+${JSON.stringify({ scenarios: redactParsedPlanAccess(sourceSliceObj.scenarios, headerText) }, null, 2)}
 \`\`\`
 
 ## Objects Slice (Ground Truth — this shard's referenced fixtures/bindings)
@@ -301,8 +277,7 @@ ${renderRubricTable(rubrics)}
 
 ${renderOutputSpec({ target, inputHashes, rubrics, findingShapeExample: localFindingShapeExample(shard.id) })}
 `
-  assertPromptWithinCeiling(prompt, shard.id, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES)
-  return { prompt, inputHashes }
+  return finalizeReviewRequest(prompt, shard.id, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES, inputHashes)
 }
 
 // Pure: the header review judges ONLY the Prerequisites summary + Environment Pool
@@ -368,7 +343,7 @@ export function buildHeaderReviewRequest({ headerText, manifest, envInfo, object
     manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
   })
   const target = { kind: 'header' }
-  const preamble = buildPreamble({ runDir: strategyTestRunDir })
+  const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
   const prompt = `${preamble}
 # Structured Test-Plan Review — shared header
@@ -378,10 +353,10 @@ exact-name Prerequisites summary and Environment Pool table. This header carries
 per-unit content (units/checks/Setup steps live in progress shards, reviewed
 separately) — judge only the rubrics below, which concern header-level content.
 
-## Header Content (the exact bytes to review)
+## Header Content (passwords masked; input hashes bind original bytes)
 
 \`\`\`markdown
-${headerText}
+${redactPlanAccess(headerText)}
 \`\`\`
 
 ## Manifest Summary (Ground Truth — global — coverage counts + fixture names + unsupported units; per-unit/per-check detail lives in the shards, reviewed separately)
@@ -416,6 +391,5 @@ rendering its inputs faithfully — the inputs themselves are wrong/incomplete) 
 resets planner shards and is never retried with identical content — surface the
 classification and stop.
 `
-  assertPromptWithinCeiling(prompt, 'header', HARD_REVIEW_PROMPT_CEILING_BYTES)
-  return { prompt, inputHashes }
+  return finalizeReviewRequest(prompt, 'header', HARD_REVIEW_PROMPT_CEILING_BYTES, inputHashes)
 }

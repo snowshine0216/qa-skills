@@ -1,3 +1,4 @@
+import { assertProgressRecoveryClear } from '../progress-tracking/progressRecovery.mjs'
 export const SUB_COMMAND_VERBS = Object.freeze({
   'update-meta': 'handleUpdateMeta',
   reconcile: 'handleReconcile',
@@ -185,6 +186,7 @@ const tableLookup = (table, stage) => (Object.hasOwn(table, stage) ? table[stage
 export const subCommandHandlerFor = (stage) => tableLookup(SUB_COMMAND_VERBS, stage)
 export const lazyVerbFor = (stage) => tableLookup(LAZY_VERBS, stage)
 export async function dispatchDirectVerb(opts, dependencies = {}) {
+  await assertProgressRecoveryClear(opts.runDir)
   const subCommands = await import('../unit-commit/runStageSubCommands.mjs')
   const handlerName = subCommandHandlerFor(opts.stage)
   if (handlerName) {

@@ -119,6 +119,14 @@ describe('resolveCredentialsEnvFile — picks the file that actually DEFINES the
 describe('buildCredentialsBlock — names the SOURCE, never the value', () => {
   const BLOCK = buildCredentialsBlock({ envFile: '/repo/.env', defines: true, names: NAMES })
 
+  it('explains lossless runtime references in mutable plan prose', () => {
+    expect(BLOCK).toContain('Runtime references in Setup/Steps/Notes')
+    expect(BLOCK).toContain('${QA_LANE_1_PASS}')
+    expect(BLOCK).toContain('even inside ordinary words')
+    expect(BLOCK).toContain('Expand once in memory')
+    expect(BLOCK).toContain('never persist expanded prose')
+  })
+
   it('renders the resolved .env path as a literal', () => {
     expect(BLOCK).toContain('/repo/.env')
   })

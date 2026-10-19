@@ -30,6 +30,9 @@ usage() {
   cat <<'USAGE_EOF'
 Usage: bash skills/qa-browser-test/scripts/run.sh [options]
 
+Preparation only:
+  sync-plan <runDir> [--dry-run] [--adopt <packet.json>] [--require-library-pool]
+
 Required:
   --qa-plan <path>                 Path to qa_plan_final.md
 
@@ -213,6 +216,11 @@ source "${SCRIPT_DIR}/lib/common.sh"
 # shellcheck source=../../../lib/bash/nodeRuntime.sh
 source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
 
+if [[ "${1:-}" == "sync-plan" ]]; then
+  load_node_runtime
+  shift
+  exec node "${SCRIPT_DIR}/lib/progress-tracking/planSyncCli.mjs" "$@"
+fi
 
 # Quick --status check (before full arg parse)
 if [[ "${1:-}" == "--status" ]]; then

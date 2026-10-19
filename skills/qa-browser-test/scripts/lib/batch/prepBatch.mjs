@@ -40,6 +40,7 @@ import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from '../scenario-execution/executableScenarios.mjs'
 import { buildExecutionPlan, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
+import { librarySetupBlocked } from '../environment/libraryExecutionPolicy.mjs'
 import { resolveLaneAccounts, effectiveLaneCount, formatLaneFallbackWarning } from '../browser-session/laneAuth.mjs'
 import { planBatchSlotFill } from './slotFillPlan.mjs'
 import { assertNoInFlightBatch } from './inFlightGuard.mjs'
@@ -88,6 +89,7 @@ function deriveScenarios({ task, testProgressText }) {
 function resolveLanePlan(envConfig) {
   const laneCount = resolveLaneCount(envConfig)
   const decision = resolveLaneAccounts(envConfig, laneCount)
+  if (decision.mode === 'setup-blocked') throw librarySetupBlocked(decision.reason)
   if (decision.mode === 'serial-fallback') console.warn(formatLaneFallbackWarning(decision.reason))
   return { mode: decision.mode, lanes: effectiveLaneCount(decision, laneCount) }
 }
@@ -153,9 +155,9 @@ export async function prepBatch({ runDir, sessionOwnerDir, dispatchAdvanceClaim 
 
   // The lane plan gates SELECTION, not just the record's label: a non-parallel plan takes
   // exactly one unit, on no lane, with serial-shaped paths.
-  const lanePlan = resolveLanePlan(envConfig)
+  const lanePlan = resolveLanePlan({ ...envConfig, ...envInfo })
   const { activeRequests, selected, blocked, parallel, laneSessions } = planBatchSlotFill({
-    runDir, testable, evaluate, lanePlan, activeUnitIds, priorRecord,
+    runDir, testable, evaluate, lanePlan, activeUnitIds, priorRecord, envInfo, coverageManifest,
   })
   const briefingText = loadExecBriefing()
   const { entries } = selected.length > 0

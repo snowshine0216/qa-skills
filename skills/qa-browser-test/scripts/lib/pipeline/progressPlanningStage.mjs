@@ -23,7 +23,6 @@
 // targeting its own preseeded staging checkout path) and throws the same
 // `{ type: 'SpawnSignal', manifestPath }` shape every other stage throws, so
 // pipeline/stageHandlerRun.mjs's runStageHandler catch handles it unchanged.
-
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,12 +31,11 @@ import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { beginStageWithEvent, finishStageWithEvent, saveState } from '../run-context/workflowState.mjs'
 import { debugAppend, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { appendEvent, appendSpawnEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
+import { resolveValidationContext } from '../progress-tracking/progressContext.mjs'
 import {
   initializeProgressStore, validateCanonicalProgress, checkoutProgressShard, promoteProgressShard,
 } from '../progress-tracking/progressStore.mjs'
-import { partitionProgressUnits } from '../progress-tracking/progressLayout.mjs'
-import { DEFAULT_PROGRESS_POLICY } from '../progress-tracking/progressPolicy.mjs'
-import { renderUnitScaffold } from '../test-plan/progressScaffold.mjs'
+import { basePendingShardIds, freshScaffoldTextByShardId } from './planningScaffolds.mjs'
 import { buildShardContext } from '../test-plan/shardContext.mjs'
 import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsRepository.mjs'
@@ -89,7 +87,8 @@ async function loadPlanningInputs(runDir) {
   const parsedPlan = parseQaPlan(qaPlanText)
   const envInfo = await readJson(join(runDir, 'context', 'environment.json'), {})
   const objects = await loadObjectsOrNull(runDir)
-  return { coverageManifest, parsedPlan, envInfo, objects }
+  const { planAccess } = await resolveValidationContext(runDir, { coverageManifest, envInfo, objectsAggregate: objects })
+  return { coverageManifest, parsedPlan, envInfo, objects, planAccess }
 }
 
 // ── Rewrite requests ─────────────────────────────────────────────────────
@@ -213,14 +212,6 @@ async function settleStagedShard(runDir, shardId, allowedUnitIds, canonicalText)
   }
 }
 
-// Pure: shards never yet successfully promoted — current canonical text is
-// still byte-identical to a freshly-rendered scaffold.
-function basePendingShardIds(structural, freshTextByShardId) {
-  return structural.shards
-    .filter((s) => s.text === freshTextByShardId.get(s.id))
-    .map((s) => s.id)
-}
-
 function attemptCountFor(events, shardId, rewrite) {
   return rewrite
     ? events.filter((e) => e.kind === 'planner_rewrite_dispatched' && e.request_id === rewrite.requestId).length
@@ -289,10 +280,9 @@ export async function runProgressPlanningStage(state, opts, { rewriteRequests = 
   const runDir = opts.runDir
 
   const structural = await initializeProgressStore(runDir, {})
-  const { coverageManifest, parsedPlan, envInfo, objects } = await loadPlanningInputs(runDir)
+  const { coverageManifest, parsedPlan, envInfo, objects, planAccess } = await loadPlanningInputs(runDir)
 
-  const freshPartition = partitionProgressUnits(coverageManifest, renderUnitScaffold, structural.manifest.policy || DEFAULT_PROGRESS_POLICY)
-  const freshTextByShardId = new Map(freshPartition.shards.map((s) => [s.id, s.text]))
+  const freshTextByShardId = freshScaffoldTextByShardId(coverageManifest, structural.manifest.policy, planAccess)
 
   const events = await readEvents(runDir)
 

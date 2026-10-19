@@ -209,6 +209,8 @@ describe('continuation E2E', () => {
     const featureRoot = join(tmpRoot, 'output', 'qa-browser-test', FEATURE)
     const seeded = await seedCompletedV2Run(featureRoot)
     const { runDir, runsDir, originalDir } = seeded
+    expect(await readJson(join(runDir, 'context', 'environment.json')))
+      .not.toHaveProperty('library_execution_policy')
 
     const manifestState = await settle(runDir, 'test_objects_manifest', async () => {
       throw new Error('test_objects_manifest must not spawn')

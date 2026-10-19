@@ -140,7 +140,13 @@ export async function seedCompletedV2Run(featureRoot) {
     now: NOW_STAMP,
   })))
   const task = preparedTask()
-  writeFileSync(join(runDir, 'context', 'environment.json'), `${JSON.stringify(buildEnvironmentData(task), null, 2)}\n`)
+  const environment = buildEnvironmentData(task)
+  const historicalEnvironment = {
+    envs: environment.envs,
+    project: environment.project,
+    headless: environment.headless,
+  }
+  writeFileSync(join(runDir, 'context', 'environment.json'), `${JSON.stringify(historicalEnvironment, null, 2)}\n`)
   writeFileSync(join(runDir, 'context', 'inventory_reuse_manifest.json'), `${JSON.stringify({ selected: [], rejected: [] })}\n`)
   await installObjectsManifest(runDir, baseAggregate(planSha), { expectedFormat: 'missing' })
 

@@ -8,6 +8,8 @@
 // prep-batch, batch/prepBatch.mjs) — what is here is only what belongs to THIS
 // dispatch round: deciding effectiveLanes/laneSessions, building the
 // spawn_manifest_* artifact, and its debug log.
+import { hasRequiredLibraryPolicy } from '../environment/libraryExecutionPolicy.mjs'
+import { prepareRequiredLibraryDispatch } from '../browser-session/requiredLibraryDispatch.mjs'
 import { join } from 'node:path'
 import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
@@ -76,7 +78,7 @@ export async function loadInvariantsDoc(runDir) {
 async function buildParallelDispatch(ctx) {
   const { runDir, selected, laneCount } = ctx
   const effectiveLanes = Math.min(laneCount, selected.length)
-  const laneSessions = laneSessionNames(runDir, effectiveLanes)
+  const laneSessions = laneSessionNames(runDir, hasRequiredLibraryPolicy(ctx.envInfo) ? 5 : effectiveLanes)
   const { entries } = await buildExecutionRequests({ run: ctx.run }, {
     runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
     selected, generationFor: ctx.generationFor, parallel: true, laneSessions,
@@ -176,8 +178,10 @@ async function declareClassicDispatches(runDir, selected, manifest, manifestPath
  */
 export async function prepareDispatchManifest({
   runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable, env,
-  coverageManifest, sessionOwnerDir = SESSION_OWNER_DIR,
+  coverageManifest, sessionOwnerDir = SESSION_OWNER_DIR, authenticate, runtimeConfig,
 }) {
+  await prepareRequiredLibraryDispatch({ runDir, envInfo, laneCount, authenticate, runtimeConfig,
+    runnableUnits: selected, sessionOwnerDir })
   const ctx = {
     runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
     briefingText: loadExecBriefing(), coverageManifest, sessionOwnerDir,

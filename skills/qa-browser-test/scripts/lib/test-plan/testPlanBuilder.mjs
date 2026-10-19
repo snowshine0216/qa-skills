@@ -8,14 +8,13 @@
 // `{role.slot.user}` placeholders, and to emit an `## Environment Pool` table at the top.
 
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
+import { formatEnvPoolContext, formatOutputEnvPoolTable, formatLegacyEnvBlock } from './environmentRendering.mjs'
 import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
 import { expandMatrix } from './matrixExpansion.mjs'
 import { resolveCommonSetupRefs } from './commonSetup.mjs'
 import { buildProgressHeader, renderUnitScaffold } from './progressScaffold.mjs'
 import { legacyPlannerOutputFile } from '../progress-tracking/progressRepository.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
-
-const ROLES = ['library', 'webstation', 'bi_web']
 
 // Pure: render a scenario's `Applies to:` matrix, expanded into per-surface
 // execution units, as context lines. Returns '' for scenarios with no matrix
@@ -141,86 +140,6 @@ function formatObjectsContext(objectsToCreate) {
   return lines.join('\n')
 }
 
-// Pure: build the Environment Pool context block for the planner.
-// Returns '' for legacy (flat url/user) inputs; returns a formatted block for multi-env.
-function formatEnvPoolContext(envInfo) {
-  if (!envInfo?.envs) return ''
-  const envs = envInfo.envs
-  const tableRows = []
-  for (const role of ROLES) {
-    const roleEnv = envs[role]
-    const urlSlots = Object.keys(roleEnv?.urls || {}).sort()
-    const userSlots = Object.keys(roleEnv?.users || {}).sort()
-    if (urlSlots.length === 0 && userSlots.length === 0) {
-      tableRows.push(`| ${role} | (not configured) | (not configured) |`)
-      continue
-    }
-    tableRows.push(`| ${role} | ${urlSlots.join(', ') || '(none)'} | ${userSlots.join(', ') || '(none)'} |`)
-  }
-
-  const detailLines = []
-  for (const role of ROLES) {
-    const roleEnv = envs[role]
-    if (!roleEnv || (Object.keys(roleEnv.urls || {}).length === 0 && Object.keys(roleEnv.users || {}).length === 0)) continue
-    detailLines.push(`- **${role}**`)
-    for (const [name, url] of Object.entries(roleEnv.urls || {})) {
-      detailLines.push(`  - \`${role}.${name}.url\` → ${url}`)
-    }
-    for (const [name, slot] of Object.entries(roleEnv.users || {})) {
-      detailLines.push(`  - \`${role}.${name}.user\` → ${slot.user}`)
-    }
-  }
-
-  return `## Environment Pool
-
-The following environments are configured for this run. Every scenario step that touches a URL or a user MUST cite a slot by name via \`{role.slot.url}\` / \`{role.slot.user}\` — never hard-code or paraphrase.
-
-| Role | URL slots | User slots |
-| --- | --- | --- |
-${tableRows.join('\n')}
-
-Slot details:
-${detailLines.join('\n') || '- (no slots configured)'}
-`
-}
-
-// Pure: build the planner-output `## Environment Pool` block for test_progress.md.
-// Differs from the context block by omitting slot values (the table is the source of truth;
-// actual URLs/users live in environment.json).
-function formatOutputEnvPoolTable(envInfo) {
-  if (!envInfo?.envs) return ''
-  const envs = envInfo.envs
-  const tableRows = []
-  for (const role of ROLES) {
-    const roleEnv = envs[role]
-    const urlSlots = Object.keys(roleEnv?.urls || {}).sort()
-    const userSlots = Object.keys(roleEnv?.users || {}).sort()
-    if (urlSlots.length === 0 && userSlots.length === 0) {
-      tableRows.push(`| ${role} | (not configured) | (not configured) |`)
-      continue
-    }
-    tableRows.push(`| ${role} | ${urlSlots.join(', ') || '(none)'} | ${userSlots.join(', ') || '(none)'} |`)
-  }
-  return `## Environment Pool
-
-| Role | URL slots | User slots |
-| --- | --- | --- |
-${tableRows.join('\n')}
-
-*Slot values live in \`environment.json\`. Scenarios reference them below via \`{role.slot.url}\` / \`{role.slot.user}\`.*
-`
-}
-
-// Pure: render the legacy single-URL Environment block (used when envs is absent).
-function formatLegacyEnvBlock(envInfo) {
-  return `## Environment
-
-- URL: ${envInfo?.url ?? ''}
-- User: ${envInfo?.user ?? ''}
-- Project: ${envInfo?.project ?? ''}
-`
-}
-
 // Pure: render a scenario template block for the MANDATORY RULES section.
 function scenarioTemplate(envInfo) {
   if (envInfo?.envs) {
@@ -288,6 +207,19 @@ function legacyPrerequisitesTemplate() {
 | <name> | <type> | (pending) | ⏳ |`
 }
 
+function prerequisiteRule(isMatrix) {
+  return isMatrix
+    ? `2. **Prerequisites section** must list the DB1 Build Inventory grouped by chapter → page from the context above.`
+    : `2. **Prerequisites section** must list ALL items from the Dependencies section. If there are no dependencies, write:
+   \`\`\`
+   ### Standalone Files
+   (none)
+
+   ### Strategy Objects
+   (none)
+   \`\`\``
+}
+
 export function buildTestPlanPrompt(parsedPlan, envInfo, opts = {}, objectsToCreate = null, outputDir = '') {
   const { strategyTestRunDir } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
@@ -306,16 +238,7 @@ export function buildTestPlanPrompt(parsedPlan, envInfo, opts = {}, objectsToCre
   const outputPoolInsert = envPoolForOutput ? `\n\n${envPoolForOutput.trim()}\n` : ''
   const isMatrix = isSubObjectV1(objectsToCreate)
   const prerequisitesTemplate = isMatrix ? matrixPrerequisitesTemplate() : legacyPrerequisitesTemplate()
-  const mandatoryPrereqRule = isMatrix
-    ? `2. **Prerequisites section** must list the DB1 Build Inventory grouped by chapter → page from the context above.`
-    : `2. **Prerequisites section** must list ALL items from the Dependencies section. If there are no dependencies, write:
-   \`\`\`
-   ### Standalone Files
-   (none)
-
-   ### Strategy Objects
-   (none)
-   \`\`\``
+  const mandatoryPrereqRule = prerequisiteRule(isMatrix)
   const manualExecutionSection = formatManualExecutionSection(parsedPlan.scenarios)
 
   return `You are a QA test plan builder. Convert the QA plan below into a browser-executable test plan written as test_progress.md.

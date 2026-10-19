@@ -1,5 +1,11 @@
 # qa-browser-test — CLI Flags Reference
 
+For hand-edited canonical coverage-v2 plans, use preparation-only
+`sync-plan <runDir> [--dry-run] [--adopt <packet.json>] [--require-library-pool]`.
+Read [plan synchronization](plan-synchronization.md) before adoption, policy upgrade,
+or recovery. It validates/archives/snapshots and invalidates stale review/approval;
+it performs no authentication, object creation or scenario dispatch.
+
 ## Usage Examples
 
 ```bash

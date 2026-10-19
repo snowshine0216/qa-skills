@@ -252,7 +252,7 @@ qa-browser-test run migration does not move it.
 Each stage emits `SPAWN_MANIFEST: <path>` and exits 0; the calling agent dispatches it and re-enters. For Codex, use the [native manifest-dispatch contract](../../docs/reference/codex-subagent-dispatch.md). For Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.
 For every Stage 5/6 spawn, follow the [Parent Runtime Termination Adapter](reference/cli-flags.md#parent-runtime-termination-adapter); it is the single contract for post-spawn binding, stalled-child termination, and the global launch fence.
 
-For each spawn point: read the manifest. `entry.dispatch.agentName` set → `runSubagent({ agentName, prompt: entry.dispatch.args.task })`; otherwise spawn a general-purpose Agent with `entry.dispatch.args.task` verbatim. Verify `entry.dispatch.args.output_file` exists after each subagent (retry guard: max 3 attempts). Call `--resume <RUN_ID>`. Repeat until no more `SPAWN_MANIFEST:` signals. Serial lanes book one unit at a time: call `mark-dispatched` before spawn so `object_start`/`scenario_start` book the real work start, spawn the child, then on serial lanes re-enter `--resume` immediately so the parent can book the next unit. `parent_idle_after_spawn` in events means the parent violated that contract. Parallel manifests still dispatch independent requests concurrently, then `--resume` once every required output exists.
+For each spawn point: read the manifest. `entry.dispatch.agentName` set → `runSubagent({ agentName, prompt: entry.dispatch.args.task })`; otherwise spawn a general-purpose Agent with `entry.dispatch.args.task` verbatim. Verify `entry.dispatch.args.output_file` exists after each subagent (retry guard: max 3 attempts). Call `--resume <RUN_ID>`. Repeat until no more `SPAWN_MANIFEST:` signals. Historical serial lanes book one unit at a time: call `mark-dispatched` before spawn so `object_start`/`scenario_start` book the real work start, spawn the child, then on serial lanes re-enter `--resume` immediately so the parent can book the next unit. `parent_idle_after_spawn` in events means the parent violated that contract. Parallel manifests still dispatch independent requests concurrently, then `--resume` once every required output exists.
 
 ### MANDATORY: Manifest forwarding contract
 
@@ -302,9 +302,9 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 | `QA_BROWSER_SKIP_CONFIRM` | `true` skips Stage 4.5 gate (prefer `--skip-confirm`) |
 | `QA_BROWSER_AUTO_FILE_ISSUES` | `true` enables Stage 9 under `--skip-confirm`; off by default. `GH_ISSUE_SELECTION_OVERRIDE` may select `none`, `all`, or numbers; closed stdin defaults to `none`, writes the result artifact, and never files implicitly |
 | `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` | `1` enables zero-findings prompt manifests at Stage 5 and 6 |
-| `QA_BROWSER_LANES` | Stage 6 parallel lane count, clamped to 1–5 (**default 5**); `1` = serial |
-| `QA_BROWSER_PARALLEL` | `false`/`0`/`no`/`off` forces serial Stage 6, overriding `QA_BROWSER_LANES` |
-| `QA_LANE_<k>_USER` / `QA_LANE_<k>_PASS` | Distinct per-lane account (k 1-based), read by the `ensure-lanes-authed` verb. Parallel dispatch requires every lane's vars complete and pairwise-distinct; any missing/duplicate/invalid lane is a LOUD serial fallback to 1 lane on `QA_LIBRARY_DEFAULT_USER`/`PASS` — never a silent same-account parallel run (see Stage 6 Parallel Dispatch) |
+| `QA_BROWSER_LANES` | Stage 6 default 5. Required Library policy requires exactly 5; historical runs clamp to 1–5 (`1` = serial) |
+| `QA_BROWSER_PARALLEL` | `false`/`0`/`no`/`off` blocks required Library setup; historical runs use serial Stage 6 |
+| `QA_LANE_<k>_USER` / `QA_LANE_<k>_PASS` | Required Library: exactly `ai-admin-1` through `ai-admin-5`, complete credentials, no substitution or serial fallback. Historical runs: distinct per-lane account (k 1-based), read by the `ensure-lanes-authed` verb. Parallel dispatch requires every lane's vars complete and pairwise-distinct; any missing/duplicate/invalid lane is a LOUD serial fallback to 1 lane on `QA_LIBRARY_DEFAULT_USER`/`PASS` — never a silent same-account parallel run (see Stage 6 Parallel Dispatch) |
 | `SUBAGENT_RUNTIME` | `copilot` (default) or `claude` |
 
 `<ROLE>`: `LIBRARY`, `WEBSTATION`, or `BI`. `<SLOT>`: uppercased slot name (`DEFAULT` for shorthand).
@@ -334,7 +334,7 @@ reusable test objects at repo-root `environments/<env-id>/inventory/` (a v2 shar
 and written only through that skill's locked repository).
 
 - **Read — Stage 2 (seed):** the classifier searches the whole environment inventory for feature-tagged and prerequisite-matching objects, emits genuine matches as `created: true, reused_from_inventory: true`, and skips their recreation. `context/inventory_reuse_manifest.json` records the physical store/digest, candidates, decisions, capabilities, and fallback. An absent store continues normally; a present invalid store blocks loudly.
-- **Read — Stage 6 (lane accounts):** P0 browser units default to distinct login-capable inventory users, up to `min(5, runnable units, compatible users)`. `context/lane_account_selection.json` records redacted assignments and store provenance; passwords stay runtime-only, and missing credentials trigger the existing loud serial fallback.
+- **Read — Stage 6 (lane accounts):** required Library runs use only their fixed five administrator accounts; inventory evidence verifies capabilities and fixture visibility for those exact users. Historical runs without the required policy: P0 browser units default to distinct login-capable inventory users, up to `min(5, runnable units, compatible users)`. `context/lane_account_selection.json` records redacted assignments and store provenance; passwords stay runtime-only, and missing credentials trigger the existing loud serial fallback.
 - **Write — Stage 5 (sync-back):** after a `created` object commits, `commitUnit` calls a non-fatal
   best-effort `record` hook (`inventorySyncHook.mjs` → `strategy-object-inventory record`) so the new
   object is reusable by future runs. A `partial` object with at least one verified `ready`
@@ -346,40 +346,21 @@ and written only through that skill's locked repository).
 
 ## Stage 2.5 Protocol — Profile Collection (Orchestrator-Driven)
 
-Stage 2.5 emits `spawn_manifest_profiles.json` when any profile is missing fields or
-conflicts with runtime values. Read `type` from the manifest:
+When Stage 2.5 emits `spawn_manifest_profiles.json`, read and follow
+[Profile Collection and Registry Secrecy](reference/profile-collection.md) before
+resolving missing fields, runtime/registry conflicts, or saving a profile snapshot.
+The same reference governs credential storage and plan rendering: preserve the existing
+machine JSON/prompt/log masking; the authorized local plan Markdown exception displays
+required Library lane access only in the plan header, Setup and derived snapshots.
+Read its compatibility rules before rendering canonical-v2, historical-v1 or v3 plans.
 
-**`type: "profile_collection"`** — for each entry in `manifest.profiles[]`:
+## Hand-edited plan preparation
 
-1. Show `used_by[]` so the user sees which objects/scenarios depend on this profile.
-2. For each `conflicts[]` entry, `AskUserQuestion` with three choices:
-   - Use runtime value `<X>` and update registry
-   - Use runtime value `<X>` for this run only
-   - Keep registry value `<Y>` (ignore runtime)
-3. For each field in `missing[]`, prompt once (passwords too — see Registry Secrecy Contract).
-4. If `supporting_objects_prompt: true`, ask once per profile whether any existing
-   datasets/attributes/filters should be recorded; repeat until blank.
-5. Merge answers into the runtime profile and update the global registry at
-   `manifest.registry_path` for every field not marked "this run only". Before writing
-   `profiles_snapshot.json`, remove password, token, and secret values; preserve only safe
-   fields and references such as `pass_env`. Spawn manifests follow the same redaction rule.
-6. Call `--resume <RUN_ID>`.
-
-If nothing to prompt (no `missing`, no `conflicts`), write the credential-free snapshot directly
-and mark `completed` without emitting a manifest.
-
-### Registry Secrecy Contract
-
-`~/.qa-skills/qa-browser-test/profiles.json` stores test-environment credentials in plaintext
-JSON (mode `0600`; parent dir mode `0700`).
-
-- **Never commit** the registry
-- **Never copy** it to shared locations
-- **Never reuse** production credentials
-- `environment.json` carries only a `pass_env` reference — safe to preserve alongside runs
-- Run-local artifacts, including `profiles_snapshot.json`, object shards, prompts, and dashboard
-  responses, never carry password/token/secret values. Credentials are resolved only at the
-  runtime I/O boundary; the dashboard refuses any JSON artifact that violates this contract.
+Run `sync-plan <runDir> --dry-run` before applying hand edits to canonical coverage-v2
+preparation state. For explicit source/check adoption, required-pool upgrades, stale
+review/approval handling or interrupted-publication recovery, read
+[plan synchronization](reference/plan-synchronization.md). Success is preparation validity;
+normal review and user approval still follow. The command never dispatches product work.
 
 ## Stage 4.5 Protocol — User Plan Approval (Orchestrator-Driven)
 
@@ -536,20 +517,32 @@ Before Stage 1, `run.sh` probes Library directly with proxy inheritance disabled
 | `PLAYWRIGHT_CLI_SESSION` | Set by the bootstrap snippet inside each subagent so bare `playwright-cli` targets that unit's session. |
 | `QA_LIBRARY_DEFAULT_USER` / `_PASS` | Declared by name as `requires_env`; `assertRequiredEnv` fails the dispatch if the ORCHESTRATOR lacks them. Orchestrator-side under `claude` like the row above — but the unit gets the **source, not a literal**: `credentialsSource.mjs` resolves the gitignored `.env` (this worktree → main checkout → `~/.qa-skills`, first one that *defines* the names) and the prompt carries a runnable `set -a; . <path>; set +a`. Rendering the VALUE is forbidden — this prompt is serialized into the run dir, so a literal would write a plaintext secret to disk and invert `stripPasswords`. |
 
-> **Dispatch contract:** `QA_BROWSER_LANES` (default **5**, cap 5) is a slot cap, not a wave barrier. Stage 6 uses `qa-<run>-w1..wN`; Stage 5 independent creation uses `qa-<run>-o1..oN`. Set `QA_BROWSER_LANES=1` or `QA_BROWSER_PARALLEL=false` for the byte-identical serial path. Per-lane isolation covers run-dir artifacts; each Stage 6 redispatch fences `result.json`, `usage.json`, and `scratch/` under `attempts/<gen>/`, while screenshots remain canonical. On a Silent-child stall, run `closeAndVerifyGone` before advancing generation.
+> **Dispatch contract:** `QA_BROWSER_LANES` (default **5**, cap 5) is a slot cap, not a wave barrier. Stage 6 uses `qa-<run>-w1..wN`; Stage 5 independent creation uses `qa-<run>-o1..oN`. Historical runs without the required Library policy can set `QA_BROWSER_LANES=1` or `QA_BROWSER_PARALLEL=false` for the serial path; required-policy runs block conflicting overrides. Per-lane isolation covers run-dir artifacts; each Stage 6 redispatch fences `result.json`, `usage.json`, and `scratch/` under `attempts/<gen>/`, while screenshots remain canonical. On a Silent-child stall, run `closeAndVerifyGone` before advancing generation.
 >
-> **That isolation stops at the browser — it does not extend to the server.** The `ensure-lanes-authed` verb (below) authenticates each lane as its **own** distinct `QA_LANE_<k>_USER`/`PASS` account, removing the (object, user) server-side state bleed between lanes — and parallel dispatch **requires** this to succeed: any lane with a missing/duplicate/invalid account forces a LOUD serial fallback to 1 lane on the shared default account, never a silent same-account parallel run. In that fallback every lane would authenticate as the same user against the same objects, so lanes again share server-side state keyed by (object, user): personal prompt answers, view state, and anything any lane commits become visible to every other lane. This is observed, not theoretical — BCIN-8324's scenario-22 was contaminated by a sibling lane's personal prompt answer with no save involved. A lane that sees state it did not create must treat **cross-lane contention as the first hypothesis** and contention-test before reporting a product defect; a contended session is abandoned, never fought.
-> **Lane accounts and Stage-5 fixture ownership are NOT reconciled.** Stage 5 creates objects as `QA_LIBRARY_DEFAULT_USER`; lanes authenticate as `QA_LANE_<k>_USER`. For per-user types — subscriptions above all — the run's own fixtures are INVISIBLE from every lane, and a unit sees an empty list, not an error (BCIN-8194 pilot: lane `w1`/`ai-admin-1` could not see one `mstr1` subscription the run had just verified). Report `blocked` naming the mismatch — never `fail`, and never substitute a visible fixture, which would attest to the wrong object. Prefer `QA_BROWSER_LANES=1` for per-user plans. Two socket-path traps also bite here — an over-long session name or the unit's re-pointed `TMPDIR`, plus a `grep -qw` lane false-positive: see `strategy-test/interaction-skills/named-session.md`.
+> **That isolation stops at the browser — it does not extend to the server.** The `ensure-lanes-authed` verb (below) authenticates each lane as its **own** distinct `QA_LANE_<k>_USER`/`PASS` account, removing the (object, user) server-side state bleed between lanes — and parallel dispatch **requires** this to succeed: on historical runs without the required Library policy, any lane with a missing/duplicate/invalid account forces a LOUD serial fallback to 1 lane on the shared default account, never a silent same-account parallel run. In that fallback every lane would authenticate as the same user against the same objects, so lanes again share server-side state keyed by (object, user): personal prompt answers, view state, and anything any lane commits become visible to every other lane. This is observed, not theoretical — BCIN-8324's scenario-22 was contaminated by a sibling lane's personal prompt answer with no save involved. A lane that sees state it did not create must treat **cross-lane contention as the first hypothesis** and contention-test before reporting a product defect; a contended session is abandoned, never fought.
+> **Lane accounts and Stage-5 fixture ownership are NOT reconciled.** Stage 5 creates objects as `QA_LIBRARY_DEFAULT_USER`; lanes authenticate as `QA_LANE_<k>_USER`. For per-user types — subscriptions above all — the run's own fixtures are INVISIBLE from every lane, and a unit sees an empty list, not an error (BCIN-8194 pilot: lane `w1`/`ai-admin-1` could not see one `mstr1` subscription the run had just verified). Report `blocked` naming the mismatch — never `fail`, and never substitute a visible fixture, which would attest to the wrong object. For required Library policy, report setup blocked if the assigned users cannot see the exact fixture. Historical runs may use `QA_BROWSER_LANES=1` for per-user plans. Two socket-path traps also bite here — an over-long session name or the unit's re-pointed `TMPDIR`, plus a `grep -qw` lane false-positive: see `strategy-test/interaction-skills/named-session.md`.
 >
 > **The `depends_on` gate is inert on v1 plans — it guarantees nothing.** Eligibility computes `(s.depends_on || []).every(...)` (`runStage.mjs`), but `**Depends on:**` is a **v2-only** section key (`V2_SECTION_KEYS`, `parseTestProgress.mjs`); v1's `SECTION_KEYS` has no such field, so on a v1 plan `depends_on` is always `undefined` → `[].every()` → **vacuously true**. Every v1 scenario is unconditionally eligible and a v1 batch carries **no** cross-scenario ordering guarantee. Concurrency safety on a v1 plan rests entirely on the authored scenarios genuinely being independent — the harness does not verify it.
 
 ### Stage 6 Parallel Dispatch (default — `QA_BROWSER_LANES=5`)
 
-For a user-provided environment with valid inventory, distinct compatible users are assigned to runnable P0 units before credential validation and manifested in `context/lane_account_selection.json`. Runtime passwords are reused but never persisted; fewer than two credentialed distinct users triggers loud serial fallback.
+New Library runs record `library_execution_policy: required-five-ai-admin-v1` and require
+w1..w5 mapped exactly to ai-admin-1..5, with all five runtime credentials validated and
+authenticated before any launch, including singleton and partial batches. Reserved active
+sessions survive replacement authentication. Inventory/default users and serial overrides
+cannot replace the required pool. V2 source-scenario ordinal modulo five pins the lane;
+v3 uses frozen campaign order so master/canary stay together. Unknown identities block
+setup. Mixed Library/nonLibrary work drains one surface partition before switching,
+prioritizes eligible Library work when idle, and preserves nonLibrary slots/sessions;
+the complete five-account gate still applies runwide. Dependencies, shared-fixture mutexes, exact-user
+capability/visibility evidence and separately declared restricted-role accounts remain gates.
+See [policy and synchronization](reference/plan-synchronization.md#required-library-pool).
+
+For historical runs without the required Library policy, in a user-provided environment with valid inventory, distinct compatible users are assigned to runnable P0 units before credential validation and manifested in `context/lane_account_selection.json`. Runtime passwords are reused but never persisted; fewer than two credentialed distinct users triggers loud serial fallback.
 
 When Stage 6 emits `spawn_manifest_exec_batch.json` (top-level `parallel: true`, `lane_count`, `lane_sessions[]`, plus one lane-pinned entry per scenario under `requests[]`):
 
-1. **Reset/authenticate lanes — run BEFORE every batch, including the first** (and re-invoked, scoped to only the lanes about to redispatch, inside `dispatch-batch` below). `node scripts/lib/pipeline/runStage.mjs ensure-lanes-authed <runDir>` is a DIRECT, serialized I/O verb (`ensureLanesAuthed.mjs`) — **not** a prompt-text bash block a subagent has to execute (a subagent does not reliably inherit the orchestrator's shell env). It calls `resolveLaneAccounts(envInfo, lanes)` (`laneAuth.mjs`): parallel mode requires every lane's `QA_LANE_<k>_USER`/`QA_LANE_<k>_PASS` complete AND pairwise-distinct (normalized trim+lowercase) — any lane missing/blank, or any duplicate username, is a LOUD `serial-fallback` to exactly **1 lane** on `QA_LIBRARY_DEFAULT_USER`/`PASS` (never a silent same-account parallel run; `formatLaneFallbackWarning` logs the exact missing var(s) or colliding lane/user pairs). Each lane then authenticates **serialized** — one login attempt per lane, protecting the ~5-failed-login MSTR lockout budget — forcing a hard `goto` before reading `location.href` so a ~30-min idle lapse is caught instead of hiding behind a stale href. Results (never a password value) persist to the redacted `<runDir>/lane_auth.json`. Then **close the base session** — `playwright-cli -s=<run.json.pw_session_name> close`, that field being the authority since no `$QA_BROWSER_PW_SESSION` exists in your shell — so no dispatched unit can fall back onto it and corrupt a lane. The batch dispatch glue clears each unit's staged screenshots after auth and before booking. This is the fix for the BCIN-8171 failure where unauthenticated lanes fell onto one shared session and corrupted each other.
+1. **Reset/authenticate lanes — run BEFORE every batch, including the first** (and re-invoked, scoped to only the lanes about to redispatch, inside `dispatch-batch` below). `node scripts/lib/pipeline/runStage.mjs ensure-lanes-authed <runDir>` is a DIRECT, serialized I/O verb (`ensureLanesAuthed.mjs`) — **not** a prompt-text bash block a subagent has to execute (a subagent does not reliably inherit the orchestrator's shell env). It calls `resolveLaneAccounts(envInfo, lanes)` (`laneAuth.mjs`): required Library mode requires all five exact administrator accounts and never falls back; historical parallel mode requires every lane's `QA_LANE_<k>_USER`/`QA_LANE_<k>_PASS` complete AND pairwise-distinct (normalized trim+lowercase) — any lane missing/blank, or any duplicate username, is a LOUD `serial-fallback` to exactly **1 lane** on `QA_LIBRARY_DEFAULT_USER`/`PASS` (never a silent same-account parallel run; `formatLaneFallbackWarning` logs the exact missing var(s) or colliding lane/user pairs). Each lane then authenticates **serialized** — one login attempt per lane, protecting the ~5-failed-login MSTR lockout budget — forcing a hard `goto` before reading `location.href` so a ~30-min idle lapse is caught instead of hiding behind a stale href. Results (never a password value) persist to the redacted `<runDir>/lane_auth.json`. Then **close the base session** — `playwright-cli -s=<run.json.pw_session_name> close`, that field being the authority since no `$QA_BROWSER_PW_SESSION` exists in your shell — so no dispatched unit can fall back onto it and corrupt a lane. The batch dispatch glue clears each unit's staged screenshots after auth and before booking. This is the fix for the BCIN-8171 failure where unauthenticated lanes fell onto one shared session and corrupted each other.
 2. **Book the attempt, then dispatch concurrently.** Per `requests[]` entry, in this order — first `mark-scenario-dispatched <runDir> <id> --subagent qa-scenario-executor --manifest-path <path> --attempt <request.generation>`, **then** spawn its `qa-scenario-executor` (manifest-forwarding contract applies — forward `task` verbatim). Its lane, already authenticated in step 1, is pinned **inside the forwarded prompt** as a literal equal to `entry.dispatch.env.QA_BROWSER_PW_SESSION`; do not try to pass that env yourself and do not paraphrase the name, since forwarding `task` verbatim is the only thing that carries it. Run up to `lane_count` at once. The mark goes **before** the spawn, exactly as the serial contract at Stage 6 does it — booking it on the return path instead is a knowledge-loss bug, not a style choice: the mark writes the `scenario_start` retry event, `generationFor` derives the next generation as `attemptCount(id) + 1` from those events, and a hung unit **never returns**, so a deferred mark never runs. `attemptCount` stays `0`, step 4's "fresh generation" is the **same** generation, both attempts share one `attempts/<gen>/` container (defeating the fencing) and mint colliding `<id>:local:<gen>:<seq>` ids — which `duplicate_target` then resolves by suppressing **both** copies *and* the unrelated valid attempt-1 claim. Booking at dispatch also keeps the retry budget honest: an attempt that hangs is an attempt that was spent.
 3. **Poll each `output_path`; commit when valid** — do not wait for a child return. Invoke `advance-dispatch-pool <runDir>` as slots change; it uses the same admission/commit path and emits only newly free-slot launches:
    - `write-meta <runDir> <id> --agent-name qa-scenario-executor --agent-runtime <runtime> --fallback-used <bool> --parallel true --generation <entry.generation>`
@@ -561,8 +554,8 @@ When Stage 6 emits `spawn_manifest_exec_batch.json` (top-level `parallel: true`,
 
 The **three-step per-unit commit pattern** documented above under **Post-Dispatch Verification (Stage 6)** remains the mechanism for dispatching and committing a **single** unit, and is what these three verbs build on internally. This trio is an alternative, higher-level path driving an **entire batch's** attempt-spend and commit decisions through one CLI call each — see `reference/cli-flags.md`'s **Batch Orchestration Verbs** table for the full per-verb contract.
 
-1. `prep-batch <runDir>` — preserves event-derived active requests and fills only free slots; it never retargets an active generation. A serial fallback stays exactly one laneless request.
-2. `dispatch-batch <runDir>` — revalidates the prepared batch end-to-end and, only if every request passes, books the real attempt-spend (`scenario_start`/`spawn` events) and writes the launch manifest. Validate-all-then-book — one bad request aborts the whole round. It re-announces any `serial-fallback` decision itself and refuses (`SERIAL_FALLBACK_FANOUT`) a non-parallel batch holding more than one request. Every booking is recorded in `<runDir>/batches/booked_attempts.json` **before** it is booked, so a crash mid-loop can never leave a spent attempt without a launch request on disk; the return value reports any such unit under `booked_not_launched`.
+1. `prep-batch <runDir>` — preserves event-derived active requests and fills only free slots; it never retargets an active generation. A historical serial fallback stays exactly one laneless request; required Library policy never selects fallback.
+2. `dispatch-batch <runDir>` — revalidates the prepared batch end-to-end and, only if every request passes, books the real attempt-spend (`scenario_start`/`spawn` events) and writes the launch manifest. Validate-all-then-book — one bad request aborts the whole round. On historical runs it re-announces any `serial-fallback` decision itself and refuses (`SERIAL_FALLBACK_FANOUT`) a non-parallel batch holding more than one request. Every booking is recorded in `<runDir>/batches/booked_attempts.json` **before** it is booked, so a crash mid-loop can never leave a spent attempt without a launch request on disk; the return value reports any such unit under `booked_not_launched`.
 3. `advance-dispatch-pool <runDir>` — observes recorded output paths and commits valid current generations at file mtime. A 45-minute stall follows the parent runtime termination adapter above; unresolved termination suppresses every new launch.
 4. `commit-batch <runDir>` — folds every DISPATCHED request's result back into canonical state **best-effort and independently**; one unit's bad/missing result never stops or rolls back another.
 

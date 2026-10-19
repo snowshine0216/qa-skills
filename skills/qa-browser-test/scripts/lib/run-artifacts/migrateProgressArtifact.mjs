@@ -28,7 +28,7 @@
 // A v1 monolith (no coverage_contract_version: 2 marker) reports 'absent'
 // and is never touched: "V1 progress remains monolithic" is an explicit
 // non-goal, and 'absent' here means "no migratable v2 progress artifact".
-
+import { resolveValidationContext } from '../progress-tracking/progressContext.mjs'
 import { readFile, unlink, lstat } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -37,7 +37,7 @@ import { writeFileAtomicExclusive } from '../../../../../lib/json-io.mjs'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { progressError } from '../progress-tracking/progressErrors.mjs'
 import {
-  validateCanonicalProgress, resolveValidationContext, installProgressFromPartition,
+  validateCanonicalProgress, installProgressFromPartition,
   PROGRESS_HEADER_MISMATCH, PROGRESS_VALIDATION_CONTEXT_MISSING,
 } from '../progress-tracking/progressStore.mjs'
 import { extractUnitBlocks } from '../progress-tracking/progressFragment.mjs'

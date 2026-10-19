@@ -50,10 +50,11 @@
 // actually about to dispatch on this round, never the full configured laneCount — a partial
 // replay must not re-spend a real login attempt against every lane's account when only a
 // subset is still pending.
+import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
+import { assertDispatchLaneAuthentication } from './dispatchLaneAuth.mjs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
-import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
 import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { loadState } from '../run-context/workflowState.mjs'
 import { reconcileFromDisk } from '../unit-commit/reconciler.mjs'
@@ -329,19 +330,6 @@ function assertPendingLanesConsistent(runDir, laneCount, pending, parallel) {
 //
 // Only lanes pending this round are authenticated; partial replay must not spend a login
 // attempt against idle lanes because each attempt spends the shared lockout budget.
-async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions, envConfig, sessionOwnerDir }) {
-  if (record.lane_mode !== 'parallel') return
-  const onlyLanes = laneNumbersForSessions(runDir, laneCount, pendingLaneSessions)
-  const result = await ensureAuth({ runDir, envInfo: envConfig, lanes: laneCount, onlyLanes, sessionOwnerDir })
-  const failed = (result.lanes || []).filter((l) => l.status !== 'authed')
-  if (failed.length === 0) return
-  const detail = failed.map((l) => `lane ${l.lane}${l.session ? ` (${l.session})` : ''}: ${l.error ?? l.status}`).join('; ')
-  const err = new Error(`LANE_AUTH_FAILED: dispatch aborted before any attempt was spent — ${detail}`)
-  err.code = 'LANE_AUTH_FAILED'
-  err.lanes = failed
-  throw err
-}
-
 // I/O: build the launch manifest from already-rebuilt `entries` (reuses
 // buildScenarioBatchManifest/buildScenarioManifest — the SAME shape runExecution emits),
 // asserting every declared credential is present BEFORE anything is booked. `entries[i]
@@ -432,7 +420,7 @@ async function dispatchBatch(input) {
   const { record } = await loadPreparedBatchOrThrow(runDir)
   const effectiveSessionOwnerDir = resolvePinnedSessionOwnerDir({ persistedSessionOwnerDir: record.session_owner_dir,
     suppliedSessionOwnerDir: sessionOwnerDir, caller: 'dispatchBatch prepared batch' })
-  const envConfig = mergeConfig(process.env, loadDotenv())
+  const envConfig = await readLaneRuntimeEnvironment(runDir)
   const laneCount = resolveLaneCount(envConfig)
   warnOnLaneFallback(envConfig, laneCount)
   assertNoNonParallelFanout(record)
@@ -558,7 +546,9 @@ async function dispatchBatch(input) {
   }
 }
 export async function performDispatchEffect(input, effect) {
-  await assertLanesAuthedIfParallel({ ...effect,
+  await assertDispatchLaneAuthentication({ ...effect,
+    onlyLanes: effect.record.lane_mode === 'parallel'
+      ? laneNumbersForSessions(effect.runDir, effect.laneCount, effect.pendingLaneSessions) : [],
     ensureAuth: input.ensureAuth ?? ensureLanesAuthed })
   await prepareScreenshotStages({ sessionOwnerDir: effect.sessionOwnerDir,
     runDir: effect.runDir, kind: 'scenario', unitIds: effect.unitIds,
