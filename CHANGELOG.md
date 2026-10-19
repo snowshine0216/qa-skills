@@ -1,3 +1,12 @@
+## [1.1.1.1] - 2026-10-19
+
+### Fixed
+
+- **`qa-progress collect` stores only requested fields as changelog events (T11-04a, found during T11-04 #1004).** Change-history events keep only items for the fields the source requested; an entry touching no requested field yields no event.
+- **Unsafe content withholds only that source.** Each source is screened before any write; refused content gives that source no events, an `unsafe-content` gap and a failed receipt (`contentSafety.unsafe` lists record keys, never the content), while the other sources still save.
+- **Receipts carry `events {staged, saved, withheld}` and `contentSafety`.**
+- Receipt page digests no longer include Jira's rotating `nextPageToken`, so an unchanged rerun is a no-op; exact replays of runs stored before this change may report `source-receipt-conflict` on multi-page Jira sources.
+
 ## [1.1.1.0] - 2026-10-19
 
 ### Added
