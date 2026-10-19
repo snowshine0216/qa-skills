@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto'
+import { execFile as execFileCallback } from 'node:child_process'
+import { realpathSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { SCANNER_VERSION, scanPatch } from './diffScan.mjs'
+
+// `run.sh scan --worktree <web-dossier> --base <ref>`: scans the committed
+// candidate (HEAD) against its merge base with <ref>. Read-only: git never takes
+// optional locks, so not even the index stat cache is refreshed. The worktree
+// must hold exactly the candidate: the reruns would run any other file unscanned.
+const execFile = promisify(execFileCallback)
+const READ_ONLY_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: '0' }
+const DIFF_OPTIONS = ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--find-renames',
+  '--no-relative', '--unified=0', '--src-prefix=a/', '--dst-prefix=b/']
+const USAGE = 'Usage: scan --worktree <path> --base <ref>'
+const NOT_THE_CANDIDATE = 'the worktree has uncommitted changes or untracked files that are not gitignored; ' +
+  'commit the candidate (or remove the files), then scan it'
+const EMPTY_PATCH = 'the candidate has no changes against the base; check --base'
+
+const git = async (worktreePath, args) => (await execFile('git', args, { cwd: worktreePath, env: READ_ONLY_ENV,
+  encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout
+const revisionOf = async (worktreePath, ref) => (await git(worktreePath, ['rev-parse', '--verify', `${ref}^{commit}`])).trim()
+const sha256 = text => createHash('sha256').update(text).digest('hex')
+
+export async function scanWorktree({ worktreePath, baseRef }) {
+  if (!isDirectory(worktreePath)) return refused(`worktree not found: ${worktreePath}`)
+  try {
+    const candidateRevision = await revisionOf(worktreePath, 'HEAD')
+    const baseRevision = await revisionOf(worktreePath, baseRef)
+    if (await differsFromCandidate(worktreePath)) return refused(NOT_THE_CANDIDATE)
+    const base = (await git(worktreePath, ['merge-base', baseRevision, candidateRevision])).trim()
+    const patch = await git(worktreePath, [...DIFF_OPTIONS, base, candidateRevision, '--'])
+    if (patch === '') return refused(EMPTY_PATCH)
+    return { ok: true, base, ...scanResult(candidateRevision, patch) }
+  } catch (error) {
+    return refused(`cannot scan the worktree: ${error.message.split('\n')[0]}`)
+  }
+}
+
+const isDirectory = path => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
+
+const differsFromCandidate = async worktreePath =>
+  (await git(worktreePath, ['status', '--porcelain', '--untracked-files=all'])).trim() !== ''
+
+const refused = error => ({ ok: false, errors: [error] })
+
+// The safetyScan object is the safety-scan event body for `run.sh record`.
+function scanResult(candidateRevision, patch) {
+  const { flags, findings } = scanPatch(patch)
+  return { safetyScan: { kind: 'safety-scan', candidateRevision, flags: flags.length > 0 ? flags : 'none',
+    scannerVersion: SCANNER_VERSION, patchDigest: `sha256:${sha256(patch)}` }, findings }
+}
+
+// --worktree and --base, each once with a value, in either order.
+const OPTION_NAMES = { '--worktree': 'worktreePath', '--base': 'baseRef' }
+
+function parseArgs(argv) {
+  let options = {}
+  for (let index = 0; index < argv.length; index += 2) {
+    const [flag, value] = [argv[index], argv[index + 1]]
+    const name = OPTION_NAMES[flag]
+    if (!name || Object.hasOwn(options, name) || !value || value.startsWith('--')) throw new Error(USAGE)
+    options = { ...options, [name]: value }
+  }
+  if (Object.values(OPTION_NAMES).some(name => !Object.hasOwn(options, name))) throw new Error(USAGE)
+  return options
+}
+
+const invokedPath = () => {
+  try {
+    return realpathSync(resolve(process.argv[1]))
+  } catch {
+    return resolve(process.argv[1])
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === invokedPath()) {
+  try {
+    const result = await scanWorktree(parseArgs(process.argv.slice(2)))
+    process.stdout.write(`${JSON.stringify(result)}\n`)
+    process.exitCode = result.ok ? 0 : 3
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`)
+    process.exitCode = 1
+  }
+}

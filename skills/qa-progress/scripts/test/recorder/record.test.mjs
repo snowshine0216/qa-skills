@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
-import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapStart, roadmapUsage, start, threeTaskDay } from './fixtures/events.mjs'
+import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapScan, roadmapStart, roadmapUsage, start, threeTaskDay } from './fixtures/events.mjs'
 
 const spaces = []
 afterEach(() => spaces.splice(0).forEach(space => space.cleanup()))
@@ -125,3 +125,32 @@ test('R-T11-01 M4 a present but invalid failedTcs is refused even when failedTc 
   expect((await space.tasks()).started.count).toBe(1)
 })
 
+
+test('T11-02 a safety-scan names the candidate, its flags or none, the scanner version and the patch digest', async () => {
+  const space = open()
+  await recordAll(space, [roadmapStart('Scanned', 0), roadmapScan('Scanned', 1, 1, { flags: ['test_skipped', 'product_code_touched'] }),
+    roadmapScan('Scanned', 2, 1, { eventId: 'scan-again', flags: 'none' })])
+  const { candidateRevision, scannerVersion, patchDigest, ...withoutFields } = roadmapScan('Scanned', 3, 1, { eventId: 'scan-refused' })
+  for (const refused of [{ flags: [] }, { flags: ['flaky'] }, { flags: ['test_skipped', 'test_skipped'] }, { flags: 'None' },
+    { flags: null }, { findings: [] }]) {
+    expect(await space.record(roadmapScan('Scanned', 3, 1, { eventId: 'scan-refused', ...refused })))
+      .toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+  }
+  for (const missing of [{ candidateRevision }, { scannerVersion }, { patchDigest }]) {
+    const [[key]] = Object.entries(missing)
+    const { [key]: _omitted, ...event } = { ...withoutFields, candidateRevision, scannerVersion, patchDigest }
+    expect(await space.record(event)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+  }
+})
+
+test('T11-02 L1 a present failedTc that is not text is refused, even beside a valid failedTcs', async () => {
+  const space = open()
+  const withObligation = (key, obligation) => ({ ...start(key, 0), obligation: { job: `${key}_WDIO`, build: '812', ...obligation } })
+  for (const failedTc of [5, true, {}, ['TC1001']]) {
+    for (const obligation of [{ kind: 'wdio-job-failure', failedTc, failedTcs: ['TC1001'] }, { kind: 'wdio-spec-failure', failedTc }]) {
+      expect(await space.record(withObligation('Refused', obligation))).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+    }
+  }
+  await recordAll(space, [withObligation('LegacyNull', { kind: 'wdio-job-failure', failedTc: null, failedTcs: ['TC1001'] })])
+  expect((await space.tasks()).started.count).toBe(1)
+})
