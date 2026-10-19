@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
-import { event, start, threeTaskDay } from './fixtures/events.mjs'
+import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapStart, roadmapUsage, start, threeTaskDay } from './fixtures/events.mjs'
 
 const spaces = []
 afterEach(() => spaces.splice(0).forEach(space => space.cleanup()))
@@ -67,3 +67,61 @@ test('AC10 restart replays identical events as no-ops and a busy store yields a 
   expect(busy).toMatchObject({ exitCode: 3, error: 'STORE_BUSY', save: { status: 'not-saved' },
     pendingImport: { retryKey: 'recorder:qa-wdio-fix-jobs:LibraryHomePage:diagnosis-1', event: { kind: 'contribution' } } })
 })
+
+test('R-T11-01 a fix session records roadmap task-start, attempt, candidate, rerun-batch and usage fields', async () => {
+  const space = open()
+  await recordAll(space, [roadmapStart('LibraryHomePage', 0), roadmapAttempt('LibraryHomePage', 1), roadmapCandidate('LibraryHomePage', 2),
+    roadmapBatch('LibraryHomePage', 3), roadmapUsage('LibraryHomePage', 4, 'tool-call-errors', 1),
+    roadmapUsage('LibraryHomePage', 5, 'wall-time-seconds', 540)])
+  expect((await space.tasks()).tasks[0]).toMatchObject({ taskKey: 'LibraryHomePage', attempts: { count: 1 },
+    candidates: [{ attempt: 1, candidateRevision: 'LibraryHomePage-c1' }] })
+})
+
+test('R-T11-01 malformed roadmap fields and batches without exactly three runs are refused before any save', async () => {
+  const space = open()
+  await recordAll(space, [start('LibraryHomePage', 0)])
+  const refused = [
+    { ...roadmapStart('Excerpt', 1), errorExcerpt: 'x'.repeat(501) },
+    { ...roadmapStart('ErrorType', 1), errorType: 'flaky' },
+    { ...roadmapAttempt('LibraryHomePage', 2), model: '' },
+    { ...roadmapCandidate('LibraryHomePage', 3), linesAdded: -1 },
+    roadmapBatch('LibraryHomePage', 4, 1, { runs: [{ result: 'pass', retries: 0, visibleFailures: 0 }] }),
+    roadmapBatch('LibraryHomePage', 4, 1, { siblingResult: 'unknown' }),
+    roadmapBatch('LibraryHomePage', 4, 1, { runs: Array(3).fill({ result: 'pass', retries: 0 }) }),
+  ]
+  for (const item of refused) expect(await space.record(item)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+})
+
+test('R-T11-01 replaying an identical rerun batch is a no-op', async () => {
+  const space = open()
+  const batch = roadmapBatch('LibraryHomePage', 3)
+  await recordAll(space, [roadmapStart('LibraryHomePage', 0), roadmapAttempt('LibraryHomePage', 1), roadmapCandidate('LibraryHomePage', 2), batch])
+  expect(await space.record(batch)).toMatchObject({ exitCode: 0, save: { status: 'saved', replay: true } })
+  const view = await space.status({ views: ['fix-attempts'], asOf: '2026-10-15T12:00:00+08:00' })
+  expect(view['fix-attempts'].records).toHaveLength(1)
+  expect(view['fix-attempts'].records[0].outcome).toMatchObject({ reruns: 3, reruns_passed: 3 })
+})
+
+test('R-T11-01 N7 a wdio-job-failure start needs failedTc or a non-empty failedTcs', async () => {
+  const space = open()
+  const withObligation = (key, obligation) => ({ ...start(key, 0), obligation: { kind: 'wdio-job-failure', job: `${key}_WDIO`,
+    build: '812', ...obligation } })
+  for (const obligation of [{}, { failedTC: 'TC1001' }, { failedTcs: [] }, { failedTcs: ['TC1001', ''] }]) {
+    expect(await space.record(withObligation('Refused', obligation))).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+  }
+  await recordAll(space, [withObligation('JobLevel', { failedTcs: ['TC1001', 'TC1002'] }), withObligation('TestLevel', { failedTc: 'TC1001' })])
+  expect((await space.tasks()).started.count).toBe(2)
+})
+
+test('R-T11-01 M4 a present but invalid failedTcs is refused even when failedTc is set', async () => {
+  const space = open()
+  const withObligation = (key, obligation) => ({ ...start(key, 0), obligation: { job: `${key}_WDIO`, build: '812', ...obligation } })
+  const jobFailure = failedTcs => ({ kind: 'wdio-job-failure', failedTc: 'TC1001', failedTcs })
+  for (const obligation of [jobFailure(['', 5]), jobFailure([]), jobFailure('TC1002'),
+    { kind: 'wdio-spec-failure', failedTc: 'TC1001', failedTcs: ['', 5] }]) {
+    expect(await space.record(withObligation('Refused', obligation))).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+  }
+  await recordAll(space, [withObligation('Disagree', jobFailure(['TC9']))])
+  expect((await space.tasks()).started.count).toBe(1)
+})
+

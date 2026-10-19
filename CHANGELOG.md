@@ -15,6 +15,28 @@
 - Preserve active lane sessions when authentication overlaps scenario admission.
 - Keep lifecycle work responsive during classic and v3 Library authentication, and revalidate dispatch state before publishing authenticated manifests.
 
+## [1.1.1.1] - 2026-10-19
+
+### Fixed
+
+- **`qa-progress collect` stores only requested fields as changelog events (T11-04a, found during T11-04 #1004).** Change-history events keep only items for the fields the source requested; an entry touching no requested field yields no event.
+- **Unsafe content withholds only that source.** Each source is screened before any write; refused content gives that source no events, an `unsafe-content` gap and a failed receipt (`contentSafety.unsafe` lists record keys, never the content), while the other sources still save.
+- **Receipts carry `events {staged, saved, withheld}` and `contentSafety`.**
+- Receipt page digests no longer include Jira's rotating `nextPageToken`, so an unchanged rerun is a no-op; exact replays of runs stored before this change may report `source-receipt-conflict` on multi-page Jira sources.
+
+## [1.1.1.0] - 2026-10-19
+
+### Added
+
+- **Track A capture in roadmap shape (T11-01, ADR-0039/0040).** The `qa-progress` recorder accepts a `rerun-batch` event (exactly three runs on one candidate with retries, visible failures and the sibling-test result) and optional roadmap fields: spec file, error type and excerpt, automation commit, product build and Jenkins URL on `task-start`; model and effort on `attempt-start`; files and lines changed and the patch digest on `candidate`; `tool-call-errors` and `wall-time-seconds` usage.
+- **`status` view `fix-attempts`.** Derives one `fix-attempt.schema.json` 1.1 record per attempt from the recorder events. Anything not recorded (usage, reruns, safety scan, review) is `null` with a reason in `null_reasons`, never a default. Cost is shown only when input and output tokens are both reported and priced. The mapping is in `skills/qa-wdio-fix-jobs/eval/MAPPING.md`.
+- ADRs 0039–0043 and the Track A/Track B glossary in `CONTEXT.md`.
+
+### Changed
+
+- **The Track A verification gate is 3/3 reruns.** The latest candidate qualifies only with a 3/3 clean rerun batch of the obligation's failed test and passing siblings (plus the existing semantic-exception and shared-change premerge rules). 2/3 is flaky and fewer is failed; both stay pending with their own reason (`flaky`, `rerun-failed`). A `wdio-job-failure` start must name `failedTc` or a non-empty `failedTcs`, and a `failedTcs` that is present must be a valid list even when `failedTc` is set. The failed tests are the deduplicated union of both fields, so a batch must rerun all of them; an obligation naming none (missing, misspelled, blank or `null`) stays pending (`obligation-has-no-failed-test`). Existing stores re-derive on the next `status`: a recorded `wdio-job-failure` whose `failedTc` was missing or misspelled moves from V to P with that reason. The two-local-run pairing rule is removed.
+- `qa-wdio-fix-jobs` step 5 runs the failing tests three times on the exact candidate and records the batch. `fix-attempt.schema.json` is 1.1, a derived read-only projection with nullable fields; `reruns` no longer defaults to 3.
+
 ## [1.1.0.0] - 2026-10-18
 
 ### Added

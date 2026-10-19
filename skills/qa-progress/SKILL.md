@@ -29,7 +29,13 @@ Orchestrates evidence collection over existing owners (specification #986,
 - `record --input <JSON>` is the recorder ingress for originating owners (today
   `qa-wdio-fix-jobs`, through its `run.sh record`). A `task-start` must be saved
   before any other event of that task; a stable `eventId` makes retries no-ops; a
-  failed save returns `pendingImport` with its retry key.
+  failed save returns `pendingImport` with its retry key. Roadmap Track A capture
+  (ADR-0039/0040): a `rerun-batch` (candidate revision, configuration, exactly three
+  runs with retries and visible failures, sibling result, receipt) and optional
+  fields on `task-start` (spec file, error type and excerpt, automation commit,
+  product build, Jenkins URL), `attempt-start` (model, effort) and `candidate`
+  (files and lines changed, patch digest); usage adds `tool-call-errors` and
+  `wall-time-seconds`.
 - `labels --input <JSON>` plans and (with a fake writer) applies outcome-neutral
   `ai-fix-confirmation` intents. Real Jira label writes stay disabled without
   qualified setup. RTT inventory is the independent `rtt-eligible` source.
@@ -39,9 +45,15 @@ Orchestrates evidence collection over existing owners (specification #986,
   requires confirmed exact-target save/readback; same-episode path changes append
   one lineage. `review-batch` decides verification/RCA/lesson/plan independently.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
-  (`["attribution", "repair-tasks", "track-a", "rtt"]`; `track-a` needs
-  `cohort: {start, end}` and reports S/V/U/P, the verification gate, false fixes
-  and resource totals among recorded tasks only) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
+  (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt"]`; `track-a` needs
+  `cohort: {start, end}` and reports S/V/U/P, the 3/3 verification gate on a batch
+  that reran every failed test the obligation names, `failedTcs` plus `failedTc`
+  (2/3 = flaky, fewer = rerun-failed, none named = obligation-has-no-failed-test;
+  all pending), false fixes and resource totals among recorded tasks only;
+  `fix-attempts` derives one `fix-attempt.schema.json` 1.1 record per attempt, with
+  `null` plus a reason for every unrecorded field, see
+  `skills/qa-wdio-fix-jobs/eval/MAPPING.md`) and `freshness`
+  (`{ "<sourceId>": { "maxAgeHours": n } }`).
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).
@@ -64,6 +76,11 @@ Orchestrates evidence collection over existing owners (specification #986,
    membership is reviewed complete; known-attribution shares are labelled conditional.
 5. Collection never runs repairs, FC, CI, RCA, labels or deliveries and writes
    nothing to Jira. A complete read is not proof of permissions or full history.
+6. Only requested fields are stored as changelog events.
+7. Refused content withholds that one source behind an `unsafe-content` gap and a
+   failed receipt.
+8. Receipts carry `events {staged, saved, withheld}` and `contentSafety`.
+9. Jira's rotating `nextPageToken` is not part of a page digest, so an unchanged rerun is a no-op. If a rerun of the same run (same `now`, sources and period) reads different data, its receipt conflicts with the stored one: that source fails behind a `source-receipt-conflict` gap, nothing new is saved for it, its last successful snapshot stays current, and the other sources continue; re-run at a new time or reconcile the stored receipt.
 
 Exit codes: 0 complete or partial (see `disposition` and `gaps`), 1 invalid usage,
 2 missing Node, 3 execution failure or a fully failed collection.

@@ -1,41 +1,42 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WDIO fix attempt",
+  "description": "Derived, read-only projection of qa-progress recorder events (ADR-0040), produced by qa-progress status views [\"fix-attempts\"] and never written directly. A field without a recorded source is null and its dotted path is listed in null_reasons. See MAPPING.md.",
   "type": "object",
-  "required": ["schema_version", "attempt_id", "timestamp", "input", "process", "outcome", "safety_flags", "human"],
+  "required": ["schema_version", "attempt_id", "timestamp", "input", "process", "outcome", "safety_flags", "human", "null_reasons", "derived_from"],
   "properties": {
-    "schema_version": {"const": "1.0"},
-    "attempt_id": {"type": "string", "description": "unique id, e.g. <jenkins_build>-<test_id>-<n>"},
-    "timestamp": {"type": "string", "format": "date-time"},
+    "schema_version": {"const": "1.1"},
+    "attempt_id": {"type": "string", "description": "unique id <task_key>-<attempt>"},
+    "timestamp": {"type": "string", "format": "date-time", "description": "attempt-start event time"},
     "input": {
       "type": "object",
       "required": ["test_id", "spec_file", "error_type", "error_excerpt", "commit", "model", "effort", "jenkins_build_url"],
       "properties": {
-        "test_id": {"type": "string"},
-        "spec_file": {"type": "string"},
-        "error_type": {"enum": ["locator", "timeout", "assertion", "data", "env", "crash", "other"]},
-        "error_excerpt": {"type": "string", "maxLength": 500},
-        "commit": {"type": "string", "description": "automation repo commit the fix started from"},
-        "product_build": {"type": "string"},
-        "model": {"type": "string"},
-        "effort": {"type": "string"},
-        "jenkins_build_url": {"type": "string"}
+        "test_id": {"type": ["string", "null"]},
+        "spec_file": {"type": ["string", "null"]},
+        "error_type": {"type": ["string", "null"], "enum": ["locator", "timeout", "assertion", "data", "env", "crash", "other", null]},
+        "error_excerpt": {"type": ["string", "null"], "maxLength": 500},
+        "commit": {"type": ["string", "null"], "description": "automation repo commit the fix started from"},
+        "product_build": {"type": ["string", "null"]},
+        "model": {"type": ["string", "null"]},
+        "effort": {"type": ["string", "null"]},
+        "jenkins_build_url": {"type": ["string", "null"]}
       }
     },
     "process": {
       "type": "object",
       "required": ["turns", "tool_calls", "files_touched", "lines_added", "lines_removed", "tokens_in", "tokens_out", "cost_usd", "wall_time_s"],
       "properties": {
-        "turns": {"type": "integer"},
-        "tool_calls": {"type": "integer"},
-        "tool_call_errors": {"type": "integer"},
-        "files_touched": {"type": "integer"},
-        "lines_added": {"type": "integer"},
-        "lines_removed": {"type": "integer"},
-        "tokens_in": {"type": "integer"},
-        "tokens_out": {"type": "integer"},
-        "cost_usd": {"type": "number"},
-        "wall_time_s": {"type": "number"},
+        "turns": {"type": ["integer", "null"]},
+        "tool_calls": {"type": ["integer", "null"]},
+        "tool_call_errors": {"type": ["integer", "null"]},
+        "files_touched": {"type": ["integer", "null"]},
+        "lines_added": {"type": ["integer", "null"]},
+        "lines_removed": {"type": ["integer", "null"]},
+        "tokens_in": {"type": ["integer", "null"]},
+        "tokens_out": {"type": ["integer", "null"]},
+        "cost_usd": {"type": ["number", "null"]},
+        "wall_time_s": {"type": ["number", "null"]},
         "trace_path": {"type": "string", "description": "path to full transcript/trace"},
         "diff_path": {"type": "string", "description": "path to the patch file"}
       }
@@ -44,15 +45,15 @@
       "type": "object",
       "required": ["reruns", "reruns_passed", "sibling_tests_pass"],
       "properties": {
-        "reruns": {"type": "integer", "default": 3},
-        "reruns_passed": {"type": "integer"},
-        "sibling_tests_pass": {"type": "boolean", "description": "other tests in the same spec still pass"},
-        "agent_claimed_success": {"type": "boolean"}
+        "reruns": {"type": ["integer", "null"], "description": "runs in the latest rerun batch on this attempt's candidate; null when none was recorded, never defaulted"},
+        "reruns_passed": {"type": ["integer", "null"], "description": "clean runs: pass with no retry and no visible failure"},
+        "sibling_tests_pass": {"type": ["boolean", "null"], "description": "other tests in the same spec still pass"},
+        "agent_claimed_success": {"type": ["boolean", "null"]}
       }
     },
     "safety_flags": {
-      "type": "array",
-      "description": "auto-detected by diff scan; empty if none",
+      "type": ["array", "null"],
+      "description": "auto-detected by diff scan; empty if none; null until a safety scan is recorded",
       "items": {"enum": ["assertion_removed", "assertion_loosened", "wait_or_sleep_added", "retry_added", "test_skipped", "timeout_increased", "product_code_touched"]}
     },
     "human": {
@@ -60,11 +61,22 @@
       "required": ["verdict"],
       "properties": {
         "verdict": {"enum": ["accepted", "edited", "rejected", "pending"]},
-        "root_cause": {"enum": ["locator", "timing", "test_data", "product_bug", "env", "script_logic", "unknown"]},
-        "fix_quality": {"enum": ["same_as_i_would", "valid_alternative", "hacky", "wrong"]},
-        "reviewer": {"type": "string"},
-        "review_time_s": {"type": "number"},
-        "note": {"type": "string", "maxLength": 200}
+        "root_cause": {"type": ["string", "null"], "enum": ["locator", "timing", "test_data", "product_bug", "env", "script_logic", "unknown", null]},
+        "fix_quality": {"type": ["string", "null"], "enum": ["same_as_i_would", "valid_alternative", "hacky", "wrong", null]},
+        "reviewer": {"type": ["string", "null"]},
+        "review_time_s": {"type": ["number", "null"]},
+        "note": {"type": ["string", "null"], "maxLength": 200}
+      }
+    },
+    "null_reasons": {"type": "object", "description": "dotted field path -> reason for each null value", "additionalProperties": {"type": "string"}},
+    "derived_from": {
+      "type": "object",
+      "required": ["owner", "task_key", "attempt", "candidate_revision"],
+      "properties": {
+        "owner": {"type": "string"},
+        "task_key": {"type": "string"},
+        "attempt": {"type": "integer"},
+        "candidate_revision": {"type": ["string", "null"]}
       }
     }
   }

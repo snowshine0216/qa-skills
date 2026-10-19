@@ -31,3 +31,19 @@ export const threeTaskDay = [
   event('GlobalSearch', 'attempt-1', 'attempt-start', 19, { attempt: 1, cause: 'initial', sessionId: 's-4' }),
   event('GlobalSearch', 'end', 'task-end', 20, { disposition: 'no-code' }),
 ]
+
+// One fix in roadmap shape (spec R-T11-01): roadmap fields ride on the existing kinds.
+const CLEAN_RUN = { result: 'pass', retries: 0, visibleFailures: 0 }
+export const roadmapStart = (taskKey, minute) => ({ ...start(taskKey, minute), specFile: 'specs/library/home.spec.js',
+  errorType: 'locator', errorExcerpt: 'element (".share-btn") not displayed after 10000ms', automationCommit: 'a1b2c3d',
+  productBuild: '11.5.0100', jenkinsBuildUrl: `<jenkins>/job/${taskKey}_WDIO/812` })
+export const roadmapAttempt = (taskKey, minute, attempt = 1) => event(taskKey, `attempt-${attempt}`, 'attempt-start', minute,
+  { attempt, cause: attempt === 1 ? 'initial' : 'evaluation-feedback', model: 'model-x', effort: 'high' })
+export const roadmapCandidate = (taskKey, minute, attempt = 1) => event(taskKey, `candidate-${attempt}`, 'candidate', minute,
+  { attempt, candidateRevision: `${taskKey}-c${attempt}`, filesTouched: 1, linesAdded: 2, linesRemoved: 2, patchDigest: `sha256:${taskKey}-${attempt}` })
+export const roadmapBatch = (taskKey, minute, attempt = 1, fields = {}) => event(taskKey, `batch-${attempt}`, 'rerun-batch', minute,
+  { candidateRevision: `${taskKey}-c${attempt}`, configuration: { tests: ['TC1001'], build: '11.5.0100', environment: 'library-qa-1' },
+    runs: [CLEAN_RUN, CLEAN_RUN, CLEAN_RUN], siblingResult: 'pass', receiptRef: `rerun:${taskKey}:${attempt}`, ...fields })
+export const roadmapUsage = (taskKey, minute, category, amount, fields = {}) => event(taskKey, `usage-${category}`, 'usage', minute,
+  { meterId: 'fix-session', usageId: `${taskKey}-${category}`, allocation: { task: taskKey }, category, amount, status: 'reported',
+    cumulative: false, unit: category, ...fields })
