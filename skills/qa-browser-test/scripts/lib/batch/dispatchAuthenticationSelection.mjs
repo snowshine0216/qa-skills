@@ -3,7 +3,7 @@ import { requiredUserCapabilities } from '../browser-session/inventoryLaneDefaul
 // The pending batch owns selection and order; the frozen contract supplies
 // requirements that the prompt's scenario projection need not contain.
 const selectedAuthenticationUnits = (entries, manifest) => entries.map(({ scenario }) => {
-  const frozen = manifest?.execution_units?.find((unit) => unit.unit_id === scenario.id)
+  const frozen = manifest?.execution_units?.find((unit) => (unit.id ?? unit.unit_id) === scenario.id)
   return { ...scenario, ...frozen, id: scenario.id,
     requiredCapabilities: [...new Set([
       ...requiredUserCapabilities(scenario), ...requiredUserCapabilities(frozen),
