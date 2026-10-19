@@ -54,6 +54,22 @@ Orchestrates evidence collection over existing owners (specification #986,
   `null` plus a reason for every unrecorded field, see
   `skills/qa-wdio-fix-jobs/eval/MAPPING.md`) and `freshness`
   (`{ "<sourceId>": { "maxAgeHours": n } }`).
+- `report --input <JSON> --period week --as-of <instant>` writes one frozen weekly
+  snapshot (Markdown plus the `eval_report.json` object) to the store with readback.
+  The input names `actor`, `now` and the `sources` (and optional `freshness`) to check
+  for blockers; the as-of cannot be after `now`. The week is the Asia/Shanghai
+  [Mon, next Mon) week the as-of closes: a Monday 00:00 as-of reports the week just
+  ended, an as-of inside a week reports it to date as `partial`. Only events before
+  the as-of count, so a rerun is a no-op and late evidence makes a new snapshot.
+  It shows the 3/3 gate, the roadmap Track A metrics with n, numerator/denominator
+  and coverage, a trend over the 4 previous weeks, record completeness, and blockers
+  (sources not complete or stale, pending reviews, usage unavailable). Until
+  human-review events exist every verdict metric reads `unavailable (no verdict
+  source)`; the false-fix rate reads `unavailable (no agent_claimed_success source)`
+  and tool calls `unavailable (no tool-call source)`. Per-accepted-fix cost
+  (`cost-usd`), turns (`turns` = modelCalls), user turns (`user-turns`) and tokens
+  average only the fixes that have them: unavailable at 0% coverage, `partial` with
+  coverage below 100%. No targets and no verdicts before 2027-01-04.
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).

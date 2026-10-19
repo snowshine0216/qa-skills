@@ -7,7 +7,7 @@ import { trackAView } from '../metrics/track-a.mjs'
 import { rttView } from '../rtt/view.mjs'
 import { fixAttemptsView } from '../views/fix-attempts.mjs'
 
-async function recordedTasks(store) {
+export async function recordedTasks(store) {
   let tasks = []
   for (const start of await readIndexed(store, TASK_INDEX)) {
     const events = await readTaskEvents(store, start.snapshot.owner, start.snapshot.taskKey)

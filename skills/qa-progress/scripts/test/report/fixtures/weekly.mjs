@@ -1,0 +1,55 @@
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { runQaProgressCli } from '../../../lib/core/cli.mjs'
+import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
+
+// Synthetic fix sessions for the week of 2026-10-12 (Asia/Shanghai). Nothing here is real data.
+const OWNER = 'qa-wdio-fix-jobs'
+const CLEAN_RUN = { result: 'pass', retries: 0, visibleFailures: 0 }
+export const SOURCES = [{ sourceId: 'customer-rca' }]
+
+const event = (taskKey, eventId, kind, now, fields = {}) =>
+  ({ now, actor: 'grok-fix-session', owner: OWNER, taskKey, eventId, kind, ...fields })
+const start = (taskKey, now) => event(taskKey, 'start', 'task-start', now,
+  { obligation: { kind: 'wdio-job-failure', job: `${taskKey}_WDIO`, failedTc: 'TC1001', build: '812' } })
+const attempt = (taskKey, now) => event(taskKey, 'attempt-1', 'attempt-start', now, { attempt: 1, cause: 'initial' })
+const usage = (taskKey, now, category, amount) => event(taskKey, `usage-${category}`, 'usage', now,
+  { meterId: 'fix-session', usageId: `${taskKey}-${category}`, allocation: { task: taskKey }, category, amount,
+    status: 'reported', cumulative: false, unit: category })
+
+// A fix that reached 3/3 with turns and tokens reported, but no reported cost.
+export const gatedFix = (taskKey, day) => {
+  const at = minute => `2026-10-${day}T10:0${minute}:00+08:00`
+  return [start(taskKey, at(0)), attempt(taskKey, at(1)),
+    event(taskKey, 'candidate-1', 'candidate', at(2), { attempt: 1, candidateRevision: `${taskKey}-c1` }),
+    event(taskKey, 'batch-1', 'rerun-batch', at(3), { candidateRevision: `${taskKey}-c1`,
+      configuration: { tests: ['TC1001'], build: 'web-dossier@c1', environment: 'library-qa-1' },
+      runs: [CLEAN_RUN, CLEAN_RUN, CLEAN_RUN], siblingResult: 'pass', receiptRef: `rerun:${taskKey}:1` }),
+    usage(taskKey, at(4), 'turns', 12), usage(taskKey, at(4), 'input-tokens', 90000), usage(taskKey, at(4), 'output-tokens', 4000)]
+}
+
+// A fix still in progress: started, one attempt, no candidate and no usage.
+export const openFix = (taskKey, day) => [start(taskKey, `2026-10-${day}T11:00:00+08:00`),
+  attempt(taskKey, `2026-10-${day}T11:01:00+08:00`)]
+
+export const lateStart = (taskKey, eventTime, now) => ({ ...start(taskKey, now), eventTime })
+
+export function reportSpace() {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'qa-progress-report-'))
+  const store = join(root, 'store')
+  let sequence = 0
+  const file = value => { sequence += 1; const path = join(root, `input-${sequence}.json`); writeFileSync(path, JSON.stringify(value)); return path }
+  async function record(events) {
+    for (const item of events) {
+      const result = await runQaProgressCli(['record', '--input', file(item), '--fixture-root', store])
+      if (result.exitCode !== 0) throw new Error(`fixture event refused: ${item.taskKey}/${item.eventId}`)
+    }
+  }
+  const report = (asOf, { now = '2026-10-19T09:00:00+08:00', period = 'week', sources = SOURCES } = {}) =>
+    runQaProgressCli(['report', '--input', file({ actor: 'qa-progress-reporter', now, sources }), '--fixture-root', store,
+      '--period', period, '--as-of', asOf])
+  const cli = argv => runQaProgressCli(argv.map(value => (typeof value === 'object' ? file(value) : value)))
+  const readStored = id => createEvidenceStore({ fixtureRoot: store, env: process.env, collection: 'progress' }).read(id)
+  return { root, store, record, report, cli, readStored, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+}

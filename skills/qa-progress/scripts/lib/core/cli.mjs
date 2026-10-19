@@ -15,10 +15,11 @@ import { carryLessons, createKnowledgeOwner } from '../lessons/carry.mjs'
 import { prepareDigest, createFakeDelivery, createRealDelivery } from '../digest/prepare.mjs'
 import { selectGoals } from '../goals/select.mjs'
 import { replay } from '../operations/replay.mjs'
+import { report } from '../operations/report.mjs'
 import { operationFailure } from './failure.mjs'
 import { OPERATIONS, parseOptions } from './options.mjs'
 
-const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real]'
+const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
 
 function readJson(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('INVALID_JSON_INPUT') }
@@ -57,6 +58,7 @@ const OPERATION_RUNNERS = {
   },
   'select-goals': (input, deps) => selectGoals(input, { store: deps.store }),
   replay: (input, deps) => replay(input, { store: deps.store, readers: sourceReaders(deps.options) }),
+  report: (input, deps) => report(input, { store: deps.store, period: deps.options['--period'], asOf: deps.options['--as-of'] }),
 }
 
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.
