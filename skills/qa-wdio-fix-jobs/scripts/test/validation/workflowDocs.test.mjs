@@ -60,6 +60,19 @@ describe("fix-jobs recording", () => {
     expect(skill).toMatch(/model.*effort/);
     expect(skill).toMatch(/linesAdded/);
   });
+
+  it("maps grok usage onto the recorder's usage categories and records nothing when none is reported", () => {
+    const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
+    const recording =
+      skill.match(/## Recording([\s\S]*?)## 1\. Extract/)?.[1] ?? "";
+    expect(recording).toMatch(/grok usage/);
+    expect(recording).toMatch(/costUsdTicks[^\n]*1e10[^\n]*`cost-usd`/);
+    expect(recording).toMatch(/costSource: reported/);
+    expect(recording).toMatch(/costModel[^\n]*primaryModelId/);
+    expect(recording).toMatch(/modelCalls[^\n]*`turns`/);
+    expect(recording).toMatch(/turnCount[^\n]*`user-turns`/);
+    expect(recording).toMatch(/No usage recorded[^\n]*record nothing/);
+  });
 });
 
 describe("fix-jobs local green (ADR-0039 3/3 gate)", () => {

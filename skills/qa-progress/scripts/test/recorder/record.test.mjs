@@ -154,3 +154,22 @@ test('T11-02 L1 a present failedTc that is not text is refused, even beside a va
   await recordAll(space, [withObligation('LegacyNull', { kind: 'wdio-job-failure', failedTc: null, failedTcs: ['TC1001'] })])
   expect((await space.tasks()).started.count).toBe(1)
 })
+
+const reportedCost = (taskKey, minute, fields = {}) => roadmapUsage(taskKey, minute, 'cost-usd', 0.42,
+  { unit: 'USD', costSource: 'reported', costModel: 'grok-fixture-model', ...fields })
+
+test('T11-05 G2 grok usage records cost-usd (USD, reported, model) and user-turns beside turns', async () => {
+  const space = open()
+  await recordAll(space, [roadmapStart('Metered', 0), reportedCost('Metered', 1), roadmapUsage('Metered', 2, 'user-turns', 3),
+    roadmapUsage('Metered', 3, 'turns', 12)])
+  const { costSource, ...withoutSource } = reportedCost('Metered', 4, { eventId: 'cost-refused' })
+  const { costModel, ...withoutModel } = reportedCost('Metered', 4, { eventId: 'cost-refused' })
+  const refused = [withoutSource, withoutModel,
+    reportedCost('Metered', 4, { eventId: 'cost-refused', unit: 'cost-usd' }),
+    reportedCost('Metered', 4, { eventId: 'cost-refused', costSource: 'estimated' }),
+    reportedCost('Metered', 4, { eventId: 'cost-refused', costModel: '' }),
+    roadmapUsage('Metered', 4, 'turns', 12, { eventId: 'turns-refused', costSource: 'reported', costModel: 'grok-fixture-model' }),
+    event('Metered', 'blocked-refused', 'blocked', 4, { reason: 'waiting', category: 'cost-usd', unit: 'USD', costSource: 'reported',
+      costModel: 'grok-fixture-model' })]
+  for (const item of refused) expect(await space.record(item)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+})

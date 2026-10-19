@@ -11,8 +11,9 @@ const isCount = value => Number.isInteger(value) && value >= 0
 const isPlain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 export const FALSE_FIX_FINDINGS = ['weakened-assertion', 'original-obligation-failure', 'attributable-regression']
 const FINDINGS = [...FALSE_FIX_FINDINGS, 'suspicion', 'unrelated-red', 'unverified-rejection']
-export const USAGE_CATEGORIES = ['input-tokens', 'output-tokens', 'cache-tokens', 'reasoning-tokens', 'turns', 'tool-calls',
-  'tool-call-errors', 'wall-time-seconds', 'agent-minutes', 'human-minutes']
+// `turns` holds modelCalls; `user-turns` holds turnCount and is never turns (C1).
+export const USAGE_CATEGORIES = ['input-tokens', 'output-tokens', 'cache-tokens', 'reasoning-tokens', 'turns', 'user-turns',
+  'tool-calls', 'tool-call-errors', 'wall-time-seconds', 'agent-minutes', 'human-minutes', 'cost-usd']
 export const RERUNS_PER_BATCH = 3
 // ADR-0039 §5 diff-scanner flags, in reporting order.
 export const SAFETY_FLAGS = ['assertion_removed', 'assertion_loosened', 'wait_or_sleep_added', 'retry_added', 'test_skipped',
@@ -76,10 +77,15 @@ const ROADMAP_FIELDS = {
   'attempt-start': { model: isText, effort: isText },
   candidate: { filesTouched: isCount, linesAdded: isCount, linesRemoved: isCount, patchDigest: isText },
 }
+// C1/R2 G2: cost is the USD the runtime reported for its model, never priced from tokens.
+const CATEGORY_FIELDS = {
+  'cost-usd': { unit: oneOf(['USD']), costSource: oneOf(['reported']), costModel: isText },
+}
 const OPTIONAL = { 'attempt-start': ['sessionId'], resume: ['sessionId'], usage: ['price'] }
 const ENVELOPE = ['now', 'actor', 'owner', 'taskKey', 'eventId', 'kind', 'eventTime']
 
-const fieldsOf = kind => ({ ...KIND_FIELDS[kind], ...ROADMAP_FIELDS[kind] })
+// Only usage has a `category` field, so any other kind naming one is refused as unknown.
+const fieldsOf = event => ({ ...KIND_FIELDS[event.kind], ...ROADMAP_FIELDS[event.kind], ...CATEGORY_FIELDS[event.category] })
 const optionalOf = kind => [...(OPTIONAL[kind] ?? []), ...Object.keys(ROADMAP_FIELDS[kind] ?? {})]
 
 function hasValidEnvelope(event) {
@@ -89,7 +95,7 @@ function hasValidEnvelope(event) {
 }
 
 function hasValidFields(event) {
-  const fields = fieldsOf(event.kind)
+  const fields = fieldsOf(event)
   const optional = optionalOf(event.kind)
   const unknown = Object.keys(event).filter(key => !ENVELOPE.includes(key) && !Object.hasOwn(fields, key))
   const invalid = Object.entries(fields).filter(([key, valid]) => !(optional.includes(key) && event[key] === undefined) &&
