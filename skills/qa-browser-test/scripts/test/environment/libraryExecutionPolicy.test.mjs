@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { resolveLaneAccounts, effectiveLaneCount } from '../../lib/browser-session/laneAuth.mjs'
 import { resolveLaneCount } from '../../lib/environment/envParser.mjs'
 
+import { requiredLibraryRuntimeEnvironment } from '../../lib/environment/libraryExecutionPolicy.mjs'
+
 const POLICY = 'required-five-ai-admin-v1'
 const APP = 'https://required-lanes.example/MicroStrategyLibrary'
 const config = (overrides = {}) => ({
@@ -30,4 +32,14 @@ describe('required Library policy', () => {
     expect(() => resolveLaneCount(config(override))).toThrow(/SETUP_BLOCKED/)
   })
 
+})
+
+it('effective dispatch projection carries runtime opt-in and recorded endpoint without upgrading or copying runtime credentials', () => {
+  const recorded = { envs: { library: { urls: { default: APP } } } }
+  const runtime = { QA_LIBRARY_EXECUTION_POLICY: POLICY, QA_APP_URL: 'https://wrong.invalid',
+    QA_LANE_3_PASS: 'runtime-password', UNRELATED_RUNTIME_SECRET: 'runtime-secret' }
+  const result = requiredLibraryRuntimeEnvironment(recorded, runtime)
+  expect(result).toEqual({ ...recorded, QA_LIBRARY_EXECUTION_POLICY: POLICY, QA_APP_URL: APP })
+  expect(recorded).toEqual({ envs: { library: { urls: { default: APP } } } })
+  expect(requiredLibraryRuntimeEnvironment(recorded, {})).toBe(recorded)
 })

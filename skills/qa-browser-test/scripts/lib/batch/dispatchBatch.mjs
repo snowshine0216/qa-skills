@@ -50,6 +50,7 @@
 // actually about to dispatch on this round, never the full configured laneCount — a partial
 // replay must not re-spend a real login attempt against every lane's account when only a
 // subset is still pending.
+import { requiredLibraryRuntimeEnvironment } from '../environment/libraryExecutionPolicy.mjs'
 import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
 import { assertDispatchLaneAuthentication } from './dispatchLaneAuth.mjs'
 import { existsSync } from 'node:fs'
@@ -428,13 +429,13 @@ async function dispatchBatch(input) {
   const state = await loadState(runDir, { runId: process.env.RUN_ID || 'unknown', qaPlanPath: '', envs: null })
   const { task, run } = state
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-  const envInfo = await readJson(join(runDir, 'context', 'environment.json'), {})
+  const envInfo = requiredLibraryRuntimeEnvironment(
+    await readJson(join(runDir, 'context', 'environment.json'), {}), envConfig)
   const invariantsDoc = await readJson(join(runDir, 'invariants.json'), null)
   if ((coverageManifest?.content_hash ?? null) !== record.manifest_content_hash) {
     throw staleError('coverage_execution_manifest.json content_hash no longer matches the prepared batch')
   }
-  // SAME reconcile sequence prep/runExecution run (CRITICAL PARITY FACT) — a byte-identical
-  // rebuild below depends on this running in the identical order.
+  // Keep the same reconcile order as preparation for a byte-identical prompt rebuild.
   const progressBeforeReconcile = await readProgressTextOrNull(runDir)
   const scenarioIdsForV2Guard = (task.scenarios || []).map((s) => s.id)
   if (hasV2Signal({ progressText: progressBeforeReconcile, scenarioIds: scenarioIdsForV2Guard })) {

@@ -20,5 +20,5 @@ export async function prepareRequiredLibraryDispatch({
       reservations, runnableUnits, sessionOwnerDir, ...(repoRoot ? { repoRoot } : {}) }, auth,
     { selectionIdentity, reservations: await readRequiredLibraryReservations(runDir) })
   assertRequiredLibraryAuthentication(authentication)
-  return { envInfo: combined, authentication }
+  return { envInfo: requiredLibraryRuntimeEnvironment(envInfo, runtimeConfig), authentication }
 }

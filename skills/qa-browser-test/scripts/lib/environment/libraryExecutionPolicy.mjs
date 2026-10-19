@@ -56,8 +56,10 @@ export function laneForLibraryScenario(sourceId) {
   return ((number - 1) % 5) + 1
 }
 
-export function requiredLibraryRuntimeEnvironment(env) {
-  if (!hasRequiredLibraryPolicy(env)) return env
-  const url = env.envs?.library?.urls?.default || env.QA_LIBRARY_DEFAULT_URL || env.QA_APP_URL || env.url
-  return { ...env, QA_APP_URL: url }
+// Carry effective policy and endpoint to dispatch consumers without exporting runtime secrets.
+export function requiredLibraryRuntimeEnvironment(env, runtimeConfig = {}) {
+  const combined = { ...runtimeConfig, ...env }
+  if (!hasRequiredLibraryPolicy(combined)) return env
+  const url = combined.envs?.library?.urls?.default || combined.QA_LIBRARY_DEFAULT_URL || combined.QA_APP_URL || combined.url
+  return { ...env, QA_LIBRARY_EXECUTION_POLICY: REQUIRED_LIBRARY_POLICY, QA_APP_URL: url }
 }
