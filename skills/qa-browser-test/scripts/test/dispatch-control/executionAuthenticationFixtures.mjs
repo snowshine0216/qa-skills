@@ -18,31 +18,31 @@ export const environment = () => ({
   ])),
 })
 
-function v3Manifest(requiredCapabilities) {
+function v3Manifest(requiredCapabilities, campaignCount) {
   return buildV3Manifest({
     execution_contract_schema_version: 1, browser_coverage_contract_version: 3,
     feature_id: 'LOCK', plan_sha256: 'a'.repeat(64), knowledge_feedback: [], manual_gates: [],
     deferred_coverage: [], id_migrations: [],
-    campaigns: [{
-      id: 'campaign_00000001', display_id: 'CMP-1', priority: 'P0', risk_refs: [],
-      fixture: 'FX', fixture_binding: 'bound', setup_ref: null, route: 'browser', status: 'pending',
+    campaigns: Array.from({ length: campaignCount }, (_, index) => ({
+      id: `campaign_${String(index + 1).padStart(8, '0')}`, display_id: `CMP-${index + 1}`, priority: 'P0', risk_refs: [],
+      fixture: campaignCount === 1 ? 'FX' : `FX-${index + 1}`, fixture_binding: 'bound', setup_ref: null, route: 'browser', status: 'pending',
       scenario_titles: ['Scenario 1'], required_initial_state: [], state_mutations: [],
       required_user_capabilities: requiredCapabilities,
       reset_strategy: { kind: 'none', evidence_ref: null }, idempotent: true,
       depends_on: [], must_run_in_order: false,
       master: { surface: 'Library-Report', mode: 'view', selection_reason: 'fixture', rejected_coordinates: [] },
-      canaries: [], checks: [{ id: 'check_00000001', display_id: 'CHK-1', action_kind: 'ui',
+      canaries: [], checks: [{ id: `check_${String(index + 1).padStart(8, '0')}`, display_id: `CHK-${index + 1}`, action_kind: 'ui',
         oracle_kind: 'state', action: 'Open the report', oracle: 'It renders', values: [] }],
-    }],
+    })),
   })
 }
 
-export function executionFixture(route, { requiredCapabilities = [] } = {}) {
+export function executionFixture(route, { requiredCapabilities = [], campaignCount = 1 } = {}) {
   const runDir = mkdtempSync(join(tmpdir(), 'ae-'))
   mkdirSync(join(runDir, 'context'))
   const env = environment()
   json(join(runDir, 'context', 'environment.json'), env)
-  const manifest = route === 'classic' ? null : v3Manifest(requiredCapabilities)
+  const manifest = route === 'classic' ? null : v3Manifest(requiredCapabilities, campaignCount)
   if (manifest) json(join(runDir, 'coverage_execution_manifest.json'), manifest)
   const task = { ...defaultTask('LOCK', '', null, {}), scenarios: manifest
     ? projectV3Scenarios(manifest)

@@ -179,7 +179,7 @@ export async function prepareDispatchManifest({
     selectionIdentity: { selected, generations: selected.map((unit) => generationFor?.(unit.id)), coverageManifest } })
   await prepareProgress?.()
   const ctx = {
-    runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
+    runDir, run, envInfo: required?.envInfo ?? envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
     briefingText: loadExecBriefing(), coverageManifest, sessionOwnerDir,
   }
   const { manifest, manifestPath } = laneCount > 1

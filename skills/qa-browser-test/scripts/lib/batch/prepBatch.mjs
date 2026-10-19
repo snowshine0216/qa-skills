@@ -40,7 +40,7 @@ import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from '../scenario-execution/executableScenarios.mjs'
 import { buildExecutionPlan, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
-import { librarySetupBlocked } from '../environment/libraryExecutionPolicy.mjs'
+import { librarySetupBlocked, requiredLibraryRuntimeEnvironment } from '../environment/libraryExecutionPolicy.mjs'
 import { resolveLaneAccounts, effectiveLaneCount, formatLaneFallbackWarning } from '../browser-session/laneAuth.mjs'
 import { planBatchSlotFill } from './slotFillPlan.mjs'
 import { assertNoInFlightBatch } from './inFlightGuard.mjs'
@@ -129,7 +129,8 @@ export async function prepBatch({ runDir, sessionOwnerDir, dispatchAdvanceClaim 
   const state = await loadState(runDir, { runId: process.env.RUN_ID || 'unknown', qaPlanPath: '', envs: null })
   const { task } = state
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-  const envInfo = await readJson(join(runDir, 'context', 'environment.json'), {})
+  const envInfo = requiredLibraryRuntimeEnvironment(
+    await readJson(join(runDir, 'context', 'environment.json'), {}), envConfig)
   const invariantsDoc = await readJson(join(runDir, 'invariants.json'), null)
 
   // Finding 2 parity: mirror runExecution's SECOND reconcile precisely, in the same order

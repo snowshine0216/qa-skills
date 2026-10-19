@@ -1,4 +1,4 @@
-import { hasRequiredLibraryPolicy } from '../environment/libraryExecutionPolicy.mjs'
+import { hasRequiredLibraryPolicy, requiredLibraryRuntimeEnvironment } from '../environment/libraryExecutionPolicy.mjs'
 import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
 import { join } from 'node:path'
 import { nowIso, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
@@ -156,7 +156,8 @@ async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   }
   if (runnable.length > 0) {
     await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'execution' })
-    const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
+    const envInfo = requiredLibraryRuntimeEnvironment(await readJson(
+      join(opts.runDir, 'context', 'environment.json'), {}), mergeConfig(process.env, loadDotenv()))
     return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events, frozenManifest)
   }
   if (exhausted.length > 0) throw new Error(exhaustedUnitMessage(exhausted))
