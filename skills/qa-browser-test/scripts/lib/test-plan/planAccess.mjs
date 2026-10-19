@@ -1,4 +1,5 @@
 // Pure: credentials enter only explicitly authorized local plan Markdown.
+import { hasUnresolvedLibrarySlots } from './planAccessSlots.mjs'
 import { hasDeclaredToken, hasCredentialOccurrence } from './credentialContext.mjs'
 import { laneForLibraryScenario } from '../environment/libraryExecutionPolicy.mjs'
 export const LIBRARY_ACCESS_HEADING = '## Library Access and Mandatory Parallel Execution'
@@ -39,6 +40,7 @@ export function renderUnitAccess(unit, planAccess) {
 
 export function hasUnitAccess(text, unit, planAccess) {
   if (!planAccess?.library || !/^Library(?:-|$)/i.test(unit.surface)) return true
+  if (hasUnresolvedLibrarySlots(text)) return false
   const lane = planAccess.library.lanes.find((row) => row.laneId === laneForScenario(unit.source_scenario_id))
   const setup = /\*\*Setup:\*\*\n([\s\S]*?)(?=\n\*\*[A-Z]|$)/.exec(text)?.[1] || ''
   return Boolean(lane && [planAccess.library.url, lane.user].every((value) => hasDeclaredToken(setup, value))

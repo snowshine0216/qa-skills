@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { resolveExecutionScope } from '../../../lib/scenario-execution/executionScope.mjs'
 import { syncPlan } from '../../../lib/progress-tracking/planSync.mjs'
 import { buildPlanAccessContext } from '../../../lib/test-plan/planAccessRuntime.mjs'
 import { buildProgressHeader, renderUnitScaffold } from '../../../lib/test-plan/progressScaffold.mjs'
@@ -42,6 +43,20 @@ describe('explicit required Library policy preparation upgrade', () => {
     expect(manifest.env_build_identity.library_execution_policy).toBe('required-five-ai-admin-v1')
     expect(JSON.stringify(manifest)).not.toContain('never-serialize-this-password')
     expect(JSON.parse(await readFile(join(f.runDir, 'execution_scope.json'))).source_digest).toBe(manifest.content_hash)
+  })
+
+  it('preserves a task filter before the first scope freeze during a policy-only upgrade', async () => {
+    const f = await setup()
+    const taskPath = join(f.runDir, 'task.json')
+    const task = JSON.parse(await readFile(taskPath))
+    const selectedId = f.manifest.execution_units.find((unit) => unit.kind === 'browser').id
+    await writeFile(taskPath, json({ ...task, flags: { ...task.flags, scenario_filter: selectedId } }))
+    await syncPlan(f.runDir, { requireLibraryPool: true, planAccess, runtimeConfig })
+    const manifest = JSON.parse(await readFile(join(f.runDir, 'coverage_execution_manifest.json')))
+    const scope = await resolveExecutionScope({ runDir: f.runDir, expression: selectedId,
+      candidates: manifest.execution_units.filter((unit) => unit.kind === 'browser'), sourceDigest: manifest.content_hash })
+    expect(scope.selected_ids).toEqual([selectedId])
+    expect(JSON.parse(await readFile(taskPath)).flags.scenario_filter).toBe(selectedId)
   })
 
   it.each(['missing', 'wrong-user', 'serial', 'wrong-count'])('rejects %s configuration before publication', async (kind) => {

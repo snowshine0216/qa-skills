@@ -6,6 +6,7 @@ import { writeLegacyProgress } from '../progress-tracking/progressRepository.mjs
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import { expandMatrix } from './matrixExpansion.mjs'
+import { resolveUnitAccessSlots } from './planAccessSlots.mjs'
 import { resolvePlanAccessContext } from './planAccessRuntime.mjs'
 import { LIBRARY_ACCESS_HEADING, renderPlanAccess, renderUnitAccess } from './planAccess.mjs'
 
@@ -25,7 +26,8 @@ function renderScenarioAccess(block, units, planAccess) {
   const unit = units.find((row) => row.source_scenario_id === scenario?.id)
   if (!unit) return clean
   const setup = `<!-- library-unit-access -->\n**Setup:**\n${renderUnitAccess(unit, planAccess)}<!-- /library-unit-access -->\n`
-  return clean.replace(/(^### scenario-\d+ —[^\n]*\n)/m, (heading) => `${heading}${setup}`)
+  const rendered = clean.replace(/(^### scenario-\d+ —[^\n]*\n)/m, (heading) => `${heading}${setup}`)
+  return resolveUnitAccessSlots(rendered, unit, planAccess, { legacy: true })
 }
 
 export function renderLegacyPlanAccess(text, parsedPlan, planAccess) {

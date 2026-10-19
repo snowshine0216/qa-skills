@@ -88,6 +88,61 @@ describe('literal plan compatibility and parity', () => {
     expect(progress.shards[0].text).toContain('synthetic-store-canary')
   })
 
+  it('resolves planner slots before canonical publication and derived snapshot materialization', async () => {
+    const runDir = makeRun()
+    await initializeProgressStore(runDir, { planAccess })
+    const checkout = await checkoutProgressShard(runDir, 'library-01', { actor: 'planner' })
+    const original = readFileSync(checkout.stagingPath, 'utf8')
+    writeFileSync(checkout.stagingPath, original.replace('<natural language instruction — navigate to the fixture and prepare for checks>',
+      'Open {library.default.url}; sign in as {library.default.user} using password {library.default.password}; keep selected filter'))
+    await promoteProgressShard(runDir, checkout, { planAccess })
+    const progress = await readProgress(runDir, { planAccess })
+    expect(progress.shards[0].text).toContain('Open https://synthetic.example/Library; sign in as ai-admin-1 using password synthetic-store-canary; keep selected filter')
+    const snapshot = await materializeProgressSnapshot(runDir, { planAccess })
+    expect(snapshot.bytes).not.toContain('{library.default.')
+    expect(JSON.stringify(progress.parsed)).not.toContain('synthetic-store-canary')
+    expect(readFileSync(join(runDir, 'coverage_execution_manifest.json'), 'utf8')).toBe(JSON.stringify(manifest))
+  })
+
+  it('keeps slot expansion within the checkout unit authority', async () => {
+    const runDir = makeRun()
+    const secondId = 'scenario-02--Library-Report--authoring'
+    const second = { ...manifest.execution_units[0], id: secondId, source_scenario_id: 'scenario-02' }
+    const twoUnits = { ...manifest, execution_units: [...manifest.execution_units, second],
+      checks: [...manifest.checks, { ...manifest.checks[0], check_id: 'check-two', unit_id: secondId }] }
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(twoUnits))
+    await initializeProgressStore(runDir, { planAccess })
+    const path = join(runDir, 'test_progress/shards/library-01.md')
+    const original = readFileSync(path, 'utf8')
+    const secondStart = original.indexOf(`<!-- unit: ${secondId} -->`)
+    writeFileSync(path, original.slice(0, secondStart) + original.slice(secondStart).replace('prepare for checks>', 'prepare for checks> {library.default.url}'))
+    const before = readFileSync(path, 'utf8')
+    const checkout = await checkoutProgressShard(runDir, 'library-01', { actor: 'planner', allowedUnitIds: [unitId] })
+    await expect(promoteProgressShard(runDir, checkout, { planAccess })).rejects.toMatchObject({ code: 'PROGRESS_EDIT_REJECTED' })
+    expect(readFileSync(path, 'utf8')).toBe(before)
+  })
+
+  it('blocks unresolved restricted account passwords without publishing a different identity', async () => {
+    const runDir = makeRun()
+    await initializeProgressStore(runDir, { planAccess })
+    const checkout = await checkoutProgressShard(runDir, 'library-01', { actor: 'planner' })
+    const original = readFileSync(checkout.stagingPath, 'utf8')
+    writeFileSync(checkout.stagingPath, original.replace('<natural language instruction — navigate to the fixture and prepare for checks>',
+      'Switch to restricted-reader using password {library.no_read.password}'))
+    await expect(promoteProgressShard(runDir, checkout, { planAccess })).rejects.toMatchObject({ code: 'PLAN_ACCESS_SLOT_UNRESOLVED' })
+    expect(readFileSync(join(runDir, 'test_progress/shards/library-01.md'), 'utf8')).toBe(original)
+    expect(readFileSync(checkout.stagingPath, 'utf8')).toContain('restricted-reader')
+  })
+
+  it('rejects unresolved mutable slots already written into canonical shards', async () => {
+    const runDir = makeRun()
+    await initializeProgressStore(runDir, { planAccess })
+    const path = join(runDir, 'test_progress', 'shards', 'library-01.md')
+    writeFileSync(path, readFileSync(path, 'utf8').replace('prepare for checks>', 'prepare for checks> {library.default.url}'))
+    await expect(validateCanonicalProgress(runDir, { planAccess })).rejects.toMatchObject({ code: 'PROGRESS_UNIT_ACCESS_MISMATCH' })
+    await expect(materializeProgressSnapshot(runDir, { planAccess })).rejects.toMatchObject({ code: 'PROGRESS_UNIT_ACCESS_MISMATCH' })
+  })
+
   it('retains strict check identity and historical slot-header compatibility', async () => {
     const runDir = makeRun()
     await initializeProgressStore(runDir, {})
