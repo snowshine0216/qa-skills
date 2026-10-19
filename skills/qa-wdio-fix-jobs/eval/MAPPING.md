@@ -2,7 +2,8 @@
 
 Each fix-attempt record is a **derived, read-only projection** (ADR-0040). The
 single writer is the qa-progress recorder (`run.sh record`); the records come from
-`qa-progress status` with `"views": ["fix-attempts"]`, one per `attempt-start`.
+`bin/qa-skills run qa-progress status --input <JSON>` with `"views": ["fix-attempts"]`,
+one per `attempt-start`.
 Nothing writes these records directly.
 
 A field without a recorded source is `null`, and its dotted path is listed in
@@ -53,7 +54,11 @@ example, `outcome.reruns` is never assumed to be 3.
 
 ## Gate semantics (ADR-0039 §1)
 
-`status` with `"views": ["track-a"]` applies the 3/3 gate on the latest candidate:
+`bin/qa-skills run qa-progress status --input <JSON>` with `"views": ["track-a"]` and the
+required `"cohort": {"start": "2026-10-01T00:00:00+08:00", "end": "2027-01-01T00:00:00+08:00"}`
+(two parseable timestamps; a task is in the cohort when it started at or after `start`
+and before `end`; without them the call is refused with `INVALID_REQUEST`) applies
+the 3/3 gate on the latest candidate:
 3/3 clean with siblings passing qualifies, provided the batch's `configuration.tests`
 includes every failed test the obligation names: the deduplicated union of `failedTcs`
 and `failedTc`, neither taking precedence (blank or `null` values name no test).
