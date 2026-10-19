@@ -39,7 +39,7 @@ export async function prepareLaneAuthentication({
   }
 
   const reserved = required ? await reservedRequiredAuthentication(runDir,
-    reservations ?? await readRequiredLibraryReservations(runDir)) : []
+    await readRequiredLibraryReservations(runDir)) : []
   const reservedLanes = new Set(reserved.map((row) => row.lane))
   const plan = buildAuthPlan(runDir, decision, effectiveEnv, required ? undefined : onlyLanes)
     .filter((target) => !reservedLanes.has(target.lane))
