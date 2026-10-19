@@ -17,8 +17,8 @@ export const starts = (fixture) => existsSync(join(fixture.runDir, 'events.jsonl
     .filter((event) => event.kind === 'scenario_start') : []
 export const submissions = (browser) => browser.mock.calls.filter(([args]) => args.includes('fill') && args.includes('--submit'))
 
-export async function setup(browser, roots, { capabilities, root = 'default', literal = false } = {}) {
-  const fixture = literal ? literalCapabilityFixture() : capabilityExecutionFixture('v3')
+export async function setup(browser, roots, { capabilities, root = 'default', literal = false, campaignCount } = {}) {
+  const fixture = literal ? literalCapabilityFixture() : capabilityExecutionFixture('v3', { campaignCount })
   const repoRoot = capabilityRoot()
   roots.push(fixture.runDir, repoRoot)
   vi.stubEnv('QA_STRATEGY_TEST_REPO_ROOT', root === 'default' ? repoRoot : capabilityRoot())
