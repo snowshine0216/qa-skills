@@ -1,7 +1,7 @@
 import { hasRequiredLibraryPolicy } from '../environment/libraryExecutionPolicy.mjs'
 import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
 import { join } from 'node:path'
-import { nowIso, readJson, writeJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { nowIso, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { loadV3Runtime, ingestV3Results, collectV3FeedbackAttempts, syncV3TaskScenarios, v3Completion, appliedGateWaivers } from './v3ExecutionRuntime.mjs'
@@ -17,7 +17,6 @@ import { buildFeedbackResults, writeFeedbackResults } from './feedbackRecorder.m
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
 import { buildScenarioManifest, buildScenarioBatchManifest } from '../scenario-execution/scenarioRunner.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
-import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { saveState, beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { recordGateOutcome } from '../trace/gateTrace.mjs'
 import { eventsForView } from './scopedJournal.mjs'
@@ -25,38 +24,19 @@ import { projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioEx
 import { prepareV3InventoryLaneDispatch } from './v3InventoryLaneDispatch.mjs'
 import { planV3PoolLaunches, resolveV3LaneLimit } from './v3PoolSelection.mjs'
 import { laneAccountsFromAuth } from './producerAccount.mjs'
-import { readStageDispatches, recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
-import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+import { readStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
-import { ensureScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
-import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
 import { v3DispatchEntries } from './v3DispatchEntries.mjs'
 import { applyV3ProvenAbsences } from './v3ProvenAbsenceDisposition.mjs'
 import { readCommittedExecutionPolicy } from '../execution-control/policyRepository.mjs'
 import { filterUnitsByScopedAdmission } from '../execution-control/scopedAdmission.mjs'
 import { applyV3ScopedAdmission } from '../execution-control/v3Recovery.mjs'
 import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
+import { scenarioAttemptCounter } from './v3AttemptCounter.mjs'
+import { publishV3Execution } from './v3ExecutionPublication.mjs'
+import { currentExecutionState, runWithExecutionAuthentication } from '../dispatch-control/executionAuthenticationEffects.mjs'
 export { resolveV3LaneLimit, selectV3PoolLaunches } from './v3PoolSelection.mjs'
 export { v3DispatchEntries, applyV3ProvenAbsences }
-function accountForEntry(entry, lanePreparation) {
-  const username = entry.laneSession
-    ? lanePreparation.authentication?.lanes?.find((lane) => lane.session === entry.laneSession)?.user
-    : lanePreparation.envInfo.QA_LIBRARY_DEFAULT_USER
-  if (typeof username !== 'string' || username.trim() === '') {
-    throw new Error(`coverage-contract v3 dispatch ${entry.scenario.id} is missing authenticated account identity`)
-  }
-  return username
-}
-async function recordV3Dispatches(runDir, entries, manifest, manifestPath, parallel, lanePreparation) {
-  await recordStageDispatches(runDir, manifest.requests.map((request, index) => ({
-    stage: 'execution_v3', unit_kind: 'scenario', unit_id: entries[index].scenario.id,
-    generation: entries[index].generation, output_path: dispatchOf(request).args.output_file,
-    session: dispatchOf(request).env.QA_BROWSER_PW_SESSION,
-    account_username: accountForEntry(entries[index], lanePreparation), parallel,
-    session_owner_dir: entries[index].sessionOwnerDir, manifest_path: manifestPath,
-    request_index: index, ...dispatchLedgerEvidence(runDir, request),
-  })))
-}
 async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events, frozenManifest) {
   const requestedLanes = resolveV3LaneLimit({ ...mergeConfig(process.env, loadDotenv()), ...envInfo })
   const now = opts.now ?? nowIso()
@@ -77,6 +57,9 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
     reservations: pool.reservations,
     ...(pool.laneNumbers ? { onlyLanes: pool.laneNumbers } : {}),
     sessionOwnerDir: opts.sessionOwnerDir ?? SESSION_OWNER_DIR,
+    authenticationBoundary: opts.executionAuthentication,
+    selectionIdentity: { launches: pool.launches, frozenManifest,
+      generations: pool.launches.map((unit) => scenarioAttemptCounter(events)(unit.id) + 1) },
   })
   const laneCount = lanePreparation.laneCount
   const batch = pool.launches.slice(0, laneCount)
@@ -98,11 +81,8 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
   const manifestPath = parallel
     ? join(opts.runDir, 'spawn_manifest_exec_batch.json')
     : join(opts.runDir, `spawn_manifest_exec_${entries[0].scenario.id}.json`)
-  assertRequiredEnv(manifest, process.env)
-  await ensureScreenshotStages({ sessionOwnerDir, runDir: opts.runDir, kind: 'scenario',
-    unitIds: entries.map((entry) => entry.scenario.id) })
-  await recordV3Dispatches(opts.runDir, entries, manifest, manifestPath, parallel, lanePreparation)
-  await writeJson(manifestPath, manifest)
+  await publishV3Execution({ runDir: opts.runDir, entries, manifest, manifestPath,
+    parallel, lanePreparation, envInfo, sessionOwnerDir })
   await saveState({ ...state, task, run })
   throw spawnSignal(manifestPath)
 }
@@ -191,9 +171,15 @@ async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   if (idle.kind === 'deadlock') throw new Error(deadlockMessage(idle.units))
   return completeV3Execution({ state, opts, frozenManifest, runtime, stagedTask, stagedRun })
 }
+function runV3WithLifecycle(state, opts, frozenManifest) {
+  return runAfterLifecycleEffects({ ...opts, observedAt: opts.now }, async (claim, aggregate) => (
+    runV3ExecutionClaimed(await currentExecutionState(state, opts), { ...opts, dispatchAdvanceClaim: claim,
+      aggregateDispatchOutcome: aggregate }, await readJson(
+      join(opts.runDir, 'coverage_execution_manifest.json'), frozenManifest))
+  ))
+}
 export function runV3Execution(state, opts, frozenManifest) {
-  return runAfterLifecycleEffects({ ...opts, observedAt: opts.now }, (claim, aggregate) => (
-    runV3ExecutionClaimed(state, { ...opts, dispatchAdvanceClaim: claim,
-      aggregateDispatchOutcome: aggregate }, frozenManifest)
+  return runWithExecutionAuthentication(state, opts, (current, options) => (
+    runV3WithLifecycle(current, options, frozenManifest)
   ))
 }
