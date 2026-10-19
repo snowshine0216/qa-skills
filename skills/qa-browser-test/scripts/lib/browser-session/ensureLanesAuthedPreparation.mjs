@@ -6,6 +6,7 @@ import { hasRequiredLibraryPolicy, librarySetupBlocked, requiredLibraryRuntimeEn
 import { reservedRequiredAuthentication, readRequiredLibraryReservations } from './requiredLibraryAuthReservations.mjs'
 import { requireConfig } from '../../../../../lib/env.mjs'
 import { assertProgressRecoveryClear } from '../progress-tracking/progressRecovery.mjs'
+import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 
 function assertSparseCredentialsAvailable(accounts, onlyLanes) {
   if (!onlyLanes || accounts.mode === 'parallel') return
@@ -15,7 +16,7 @@ function assertSparseCredentialsAvailable(accounts, onlyLanes) {
 }
 
 export async function prepareLaneAuthentication({
-  runDir, envInfo, lanes, repoRoot, runnableUnits, reservations, onlyLanes,
+  runDir, envInfo, lanes, repoRoot = resolveRepoRoot(), runnableUnits, reservations, onlyLanes,
 }) {
   await assertProgressRecoveryClear(runDir)
   const inventoryDefaults = await applyInventoryLaneDefaults({

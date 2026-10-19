@@ -18,7 +18,7 @@ export const environment = () => ({
   ])),
 })
 
-function v3Manifest() {
+function v3Manifest(requiredCapabilities) {
   return buildV3Manifest({
     execution_contract_schema_version: 1, browser_coverage_contract_version: 3,
     feature_id: 'LOCK', plan_sha256: 'a'.repeat(64), knowledge_feedback: [], manual_gates: [],
@@ -27,6 +27,7 @@ function v3Manifest() {
       id: 'campaign_00000001', display_id: 'CMP-1', priority: 'P0', risk_refs: [],
       fixture: 'FX', fixture_binding: 'bound', setup_ref: null, route: 'browser', status: 'pending',
       scenario_titles: ['Scenario 1'], required_initial_state: [], state_mutations: [],
+      required_user_capabilities: requiredCapabilities,
       reset_strategy: { kind: 'none', evidence_ref: null }, idempotent: true,
       depends_on: [], must_run_in_order: false,
       master: { surface: 'Library-Report', mode: 'view', selection_reason: 'fixture', rejected_coordinates: [] },
@@ -36,12 +37,12 @@ function v3Manifest() {
   })
 }
 
-export function executionFixture(route) {
+export function executionFixture(route, { requiredCapabilities = [] } = {}) {
   const runDir = mkdtempSync(join(tmpdir(), 'ae-'))
   mkdirSync(join(runDir, 'context'))
   const env = environment()
   json(join(runDir, 'context', 'environment.json'), env)
-  const manifest = route === 'classic' ? null : v3Manifest()
+  const manifest = route === 'classic' ? null : v3Manifest(requiredCapabilities)
   if (manifest) json(join(runDir, 'coverage_execution_manifest.json'), manifest)
   const task = { ...defaultTask('LOCK', '', null, {}), scenarios: manifest
     ? projectV3Scenarios(manifest)
