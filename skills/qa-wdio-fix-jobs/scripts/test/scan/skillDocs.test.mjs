@@ -17,6 +17,8 @@ test('T11-02 step 5 documents the timeout false positive and the forms the scann
   const step = localGreen()
   expect(step).toMatch(/newly added `waitFor\*\(\.\.\.\)` call does not flag/i)
   expect(step).toMatch(/existing wait[^.]*timeout_increased/i)
+  expect(step).toMatch(/up to 30 s/)
+  expect(step).toMatch(/deleted in one hunk and re-added in another/)
   expect(step).toMatch(/1e4/)
   expect(step).toMatch(/this\.timeout/)
   expect(step).toMatch(/untracked/i)

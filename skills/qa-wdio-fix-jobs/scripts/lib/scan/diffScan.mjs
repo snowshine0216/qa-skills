@@ -40,10 +40,12 @@ const linesOf = (hunks, side) => hunks.flatMap(hunk => hunk[side])
 // --- Content rules: each compares the lines a test script gained with those it lost.
 
 const ASSERTION = /\bexpect\s*(?:\.\s*soft\s*)?\(|\bassert(?:\s*\.\s*\w+)?\s*\(|\.should\b|\btakeScreenshot\w*\s*\(/
-const WEAK_MATCHER = new RegExp('\\.(?:toBeTruthy|toBeFalsy|toBeDefined|toContain|toMatch|toHaveTextContaining|' +
+// Weak by name, by negation (.not.toBe), or by arguments ({ containing: true }, { gte: n }).
+const WEAK_MATCHER = new RegExp('\\.(?:toBeTruthy|toBeFalsy|toBeDefined|toContain|toMatch|toMatchObject|to\\w+Containing|' +
   'toBeGreaterThan|toBeGreaterThanOrEqual|toBeLessThan|toBeLessThanOrEqual|toBeCloseTo|toBeExisting|toExist)\\s*\\(|' +
+  '\\.\\s*not\\s*\\.\\s*to[A-Z]\\w*\\s*\\(|\\bcontaining\\s*:\\s*true\\b|\\b(?:gte|lte)\\s*:|' +
   '\\bexpect\\s*\\.\\s*(?:soft|anything|any|stringContaining|arrayContaining|objectContaining)\\b')
-const MATCHER_CALL = /\.to[A-Z]\w*\s*\(/g
+const MATCHER_CALL = /(?:\.\s*not\s*)?\.to[A-Z]\w*\s*\(/g
 const WAIT_CALL = /\bwaitFor\w*\s*\(/
 const SWALLOWED_FAILURE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\s*\(\s*\(?\s*\w*\s*\)?\s*=>\s*(?:\{\s*\}|null|undefined|true|false)\s*\)/
 const CATCH = /\bcatch\b/
@@ -71,11 +73,16 @@ const either = (...rules) => change => rules.some(rule => rule(change))
 const isSpec = change => SPEC_FILE.test(change.path)
 const assertionLinesChanged = change => mentions([...change.added, ...change.removed], ASSERTION)
 const weakerAssertion = change => mentions(change.removed, ASSERTION) && gained(WEAK_MATCHER)(change)
-// Any matcher that is not weak (toBe, toEqual, toHaveText, toBeDisplayed...) is strict.
-const hasStrictMatcher = line => [...line.matchAll(MATCHER_CALL)].some(([call]) => !WEAK_MATCHER.test(call))
+// Each matcher call with its arguments, so toHaveText('A', { containing: true }) reads as weak.
+function matcherCalls(lines) {
+  const text = lines.join('\n')
+  return [...text.matchAll(MATCHER_CALL)].map(match => text.slice(match.index, callEnd(text, match.index + match[0].length)))
+}
+// Any matcher call that is not weak (toBe, toEqual, toHaveText, toBeDisplayed...) is strict.
+const isStrictMatcher = call => !WEAK_MATCHER.test(call)
 // A multi-line since()/expect() chain changes only its matcher line, so no expect( is in the hunk.
 const weakerChainMatcher = change => isSpec(change) && change.hunks.some(hunk =>
-  hunk.removed.some(hasStrictMatcher) && mentions(hunk.added, WEAK_MATCHER))
+  matcherCalls(hunk.removed).some(isStrictMatcher) && mentions(hunk.added, WEAK_MATCHER))
 // A catch around changed assertions may swallow their failure, however its body reads.
 const caughtAssertion = change => isSpec(change) && gained(CATCH)(change) && assertionLinesChanged(change)
 // Block comments can disable whole tests without removing a line.
@@ -84,29 +91,59 @@ const blockCommentAdded = change => isSpec(change) && mentions(change.raw.added,
 const retryConfigChanged = change => WDIO_CONFIG.test(change.path) &&
   mentions([...change.raw.added, ...change.raw.removed], RETRY_MENTION)
 
-// Timeouts: an added literal larger than every removed one flags, except inside a
-// newly added waitFor*(...) call. A hunk that removes no wait adds new waits; one
-// that removes a wait edits it, so its timeouts still count. No default is read.
+// Timeouts: an added literal larger than every removed one flags. A newly added
+// waitFor*(...) call may carry its own timeout up to 30 s, or up to the largest
+// timeout the file removes. A hunk that removes no wait adds new waits; one that
+// removes a wait edits it, so its timeouts always count. Remaining gap: a wait
+// deleted in one hunk and re-added in another with a larger timeout within those
+// limits does not flag. No default is read.
 // Known gaps: timeouts set through variables, exponent literals (1e4) and this.timeout(n).
-const timeoutLinesAdded = ({ hunks }) =>
-  hunks.flatMap(hunk => (mentions(hunk.removed, WAIT_CALL) ? hunk.added : withoutWaitCalls(hunk.added)))
-const timeoutRaised = change => largest(timeoutLinesAdded(change), TIMEOUT_VALUE) > largest(change.removed, TIMEOUT_VALUE)
+const NEW_WAIT_TIMEOUT_CAP_MS = 30000
 
-function withoutWaitCalls(lines) {
-  let text = lines.join('\n')
-  for (let call = WAIT_CALL.exec(text); call; call = WAIT_CALL.exec(text)) {
-    text = text.slice(0, call.index) + text.slice(callEnd(text, call.index + call[0].length))
-  }
-  return text.split('\n')
+function timeoutRaised(change) {
+  const removedLargest = largest(change.removed, TIMEOUT_VALUE)
+  const { newWaits, otherLines } = splitNewWaits(change.hunks)
+  return largest(otherLines, TIMEOUT_VALUE) > removedLargest ||
+    largest(newWaits, TIMEOUT_VALUE) > Math.max(NEW_WAIT_TIMEOUT_CAP_MS, removedLargest)
 }
 
-// Just past the parenthesis closing a call whose arguments start at `from`.
+function splitNewWaits(hunks) {
+  const parts = hunks.map(hunk =>
+    (mentions(hunk.removed, WAIT_CALL) ? { newWaits: [], otherLines: hunk.added } : waitCallsApart(hunk.added)))
+  return { newWaits: parts.flatMap(part => part.newWaits), otherLines: parts.flatMap(part => part.otherLines) }
+}
+
+function waitCallsApart(lines) {
+  let otherText = lines.join('\n')
+  let newWaits = []
+  for (let call = WAIT_CALL.exec(otherText); call; call = WAIT_CALL.exec(otherText)) {
+    const end = callEnd(otherText, call.index + call[0].length)
+    newWaits = [...newWaits, otherText.slice(call.index, end)]
+    otherText = otherText.slice(0, call.index) + otherText.slice(end)
+  }
+  return { newWaits, otherLines: otherText.split('\n') }
+}
+
+const QUOTES = ["'", '"', '`']
+
+// Just past the parenthesis closing a call whose arguments start at `from`;
+// parentheses inside string literals do not count.
 function callEnd(text, from) {
   let depth = 1
   for (let index = from; index < text.length; index += 1) {
-    if (text[index] === '(') depth += 1
-    if (text[index] === ')') depth -= 1
+    if (QUOTES.includes(text[index])) index = stringEnd(text, index)
+    else if (text[index] === '(') depth += 1
+    else if (text[index] === ')') depth -= 1
     if (depth === 0) return index + 1
+  }
+  return text.length
+}
+
+// The closing quote of the string opened at `start`, past escapes.
+function stringEnd(text, start) {
+  for (let index = start + 1; index < text.length; index += 1) {
+    if (text[index] === '\\') index += 1
+    else if (text[index] === text[start]) return index
   }
   return text.length
 }

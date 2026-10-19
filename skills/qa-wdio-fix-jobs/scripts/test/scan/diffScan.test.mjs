@@ -228,3 +228,84 @@ describe('T11-02 QA F2 timeouts on new and existing waits', () => {
       '+    await el.waitForDisplayed({ timeout: 10000 })'])).toEqual(['timeout_increased'])
   })
 })
+
+const hunks = (...parts) => parts.flatMap((lines, index) => (index === 0 ? lines : [`@@ -${index * 10},1 +${index * 10},1 @@`, ...lines]))
+
+describe('T11-02 round 6 N1 quoted strings inside a new wait', () => {
+  test.each([["'not shown :('"], ['"not \\"shown\\" :("'], ['`not ${name} shown :(`'], ["'can\\'t show :('"]])(
+    'a global timeout within the new-wait cap after a wait whose message is %s still flags', message => {
+      expect(flagsOf(SPEC_PATH, [`+    await el.waitForDisplayed({ timeoutMsg: ${message} })`,
+        '+    jasmine.DEFAULT_TIMEOUT_INTERVAL = 20000'])).toEqual(['timeout_increased'])
+    })
+
+  test('a ) inside a string does not end the new wait early', () => {
+    expect(flagsOf(SPEC_PATH, ["+    await el.waitForDisplayed({ timeoutMsg: 'gone :)', timeout: 10000 })"])).toEqual([])
+  })
+
+  test('a template literal spans lines, so a ) on its second line stays inside the new wait', () => {
+    expect(flagsOf(SPEC_PATH, ['+    await el.waitForDisplayed({ timeoutMsg: `share dialog', '+      not shown :)`, timeout: 10000 })']))
+      .toEqual([])
+  })
+})
+
+describe('T11-02 round 6 N2 a new wait timeout above the cap', () => {
+  test('a new wait of 600000 ms flags', () => {
+    expect(flagsOf(SPEC_PATH, ['+    await el.waitForDisplayed({ timeout: 600000 })'])).toEqual(['timeout_increased'])
+  })
+
+  test('a wait deleted in one hunk and re-added in another above both limits flags', () => {
+    expect(flagsOf(SPEC_PATH, hunks(['-    await el.waitForDisplayed({ timeout: 40000 })'],
+      ['+    await el.waitForDisplayed({ timeout: 60000 })']))).toEqual(['timeout_increased'])
+  })
+
+  test('a new wait at the 30000 ms cap, or within the largest timeout removed, stays clean', () => {
+    expect(flagsOf(SPEC_PATH, ['+    await el.waitForDisplayed({ timeout: 30000 })'])).toEqual([])
+    expect(flagsOf(SPEC_PATH, hunks(['-    await el.waitForDisplayed({ timeout: 40000 })'],
+      ['+    await el.waitForDisplayed({ timeout: 40000 })']))).toEqual([])
+  })
+})
+
+describe('T11-02 round 6 N3 timeout guards', () => {
+  test('M11 lowering or keeping a timeout stays clean', () => {
+    expect(flagsOf(SPEC_PATH, ['-      timeout: 30000,', '+      timeout: 10000,'])).toEqual([])
+    expect(flagsOf(SPEC_PATH, ['-    await el.waitForDisplayed({ timeout: 10000 })',
+      '+    await el.waitForDisplayed({ timeout: 10000, reverse: true })'])).toEqual([])
+  })
+
+  test.each([['waitForClickable'], ['waitForExist']])('M10 a new %s is a new wait', wait => {
+    expect(flagsOf(SPEC_PATH, [`+    await el.${wait}({ timeout: 10000 })`])).toEqual([])
+  })
+
+  test('M8 nested parentheses in a new wait keep its timeout inside the call', () => {
+    expect(flagsOf(SPEC_PATH, ["+    await el.waitForDisplayed({ timeoutMsg: message('share', dialogName()), timeout: 10000 })"]))
+      .toEqual([])
+  })
+})
+
+describe('T11-02 round 6 weak matchers', () => {
+  test.each([
+    ['.toBe(1)', '.not.toBe(0)'],
+    [".toEqual({ id: 1, name: 'A' })", '.toMatchObject({ id: 1 })'],
+    [".toHaveUrl('https://app.invalid/library')", ".toHaveUrlContaining('library')"],
+    [".toHaveAttribute('aria-label', 'Share')", ".toHaveAttributeContaining('aria-label', 'Sha')"],
+    [".toHaveText('Library')", ".toHaveText('Lib', { containing: true })"],
+    ['.toBeElementsArrayOfSize(3)', '.toBeElementsArrayOfSize({ gte: 1 })'],
+  ])('%s -> %s in a chain loosens the assertion', (strict, weak) => {
+    expect(flagsOf(SPEC_PATH, [`-      ${strict}`, `+      ${weak}`])).toEqual(['assertion_loosened'])
+  })
+
+  test('a single-line expect negated loosens the assertion', () => {
+    expect(flagsOf(SPEC_PATH, ['-    await expect(page.count).toBe(3)', '+    await expect(page.count).not.toBe(0)']))
+      .toEqual(['assertion_loosened'])
+  })
+
+  test.each([
+    [".toHaveUrl('https://app.invalid/a')", ".toHaveUrl('https://app.invalid/b')"],
+    ['.toBeElementsArrayOfSize(3)', '.toBeElementsArrayOfSize(4)'],
+    ['.toEqual({ id: 1 })', '.toEqual({ id: 2 })'],
+    ['.not.toBe(1)', '.not.toBe(2)'],
+    [".toHaveText('A', { containing: true })", ".toHaveText('B', { containing: true })"],
+  ])('%s -> %s stays clean', (before, after) => {
+    expect(flagsOf(SPEC_PATH, [`-      ${before}`, `+      ${after}`])).toEqual([])
+  })
+})
