@@ -32,12 +32,15 @@ export async function performDispatchEffect(input, effect) {
 }
 
 export async function revalidateDispatchLaneAuthentication(effect, receipt, repoRoot) {
-  if (!hasRequiredLibraryPolicy(effect.envConfig)) return
   const saved = receipt.authenticationReceipt
+  await saved?.validateSource()
+  if (!hasRequiredLibraryPolicy(effect.envConfig)) {
+    if (saved) throw stale()
+    return
+  }
   return assertDispatchLaneAuthentication({ ...effect, repoRoot,
     authenticationBoundary: async (identity, _perform, revalidate) => {
       if (!saved || identity !== saved.identity) throw stale()
-      await saved.validateSource()
       await revalidate()
       return saved.authentication
     } })

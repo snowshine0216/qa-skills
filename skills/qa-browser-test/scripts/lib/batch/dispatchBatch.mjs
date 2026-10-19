@@ -53,6 +53,7 @@
 import { requiredLibraryRuntimeEnvironment } from '../environment/libraryExecutionPolicy.mjs'
 import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
 import { performDispatchEffect, revalidateDispatchLaneAuthentication } from './dispatchAuthenticationEffects.mjs'
+import { buildDispatchAuthenticationEffect } from './dispatchAuthenticationSelection.mjs'
 export { performDispatchEffect } from './dispatchAuthenticationEffects.mjs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -486,13 +487,8 @@ async function dispatchBatch(input) {
   // lane/account — restating what the rebuild got; a divergence is loud (buildLaunchManifest).
   const dispatchEntries = entries.map((entry, i) => ({ ...entry, laneSession: pending[i].lane ?? undefined }))
   const pendingLaneSessions = parallel ? distinctLaneSessions(pending) : []
-  const effect = {
-    effect_id: JSON.stringify({ batch_hash: record.batch_hash,
-      units: dispatchEntries.map((entry) => entry.scenario.id), pendingLaneSessions,
-      sessionOwnerDir: effectiveSessionOwnerDir, laneCount, parallel }),
-    record, runDir, laneCount, pendingLaneSessions, envConfig, sessionOwnerDir: effectiveSessionOwnerDir,
-    unitIds: dispatchEntries.map((entry) => entry.scenario.id),
-  }
+  const effect = buildDispatchAuthenticationEffect({ dispatchEntries, coverageManifest, record,
+    pendingLaneSessions, sessionOwnerDir: effectiveSessionOwnerDir, laneCount, parallel, runDir, envConfig })
   if (!input.effectReceipt) return { external_effect: effect }
   if (input.effectReceipt.effect_id !== effect.effect_id) {
     throw staleError('dispatch identity changed while authentication was in flight')

@@ -14,8 +14,8 @@ export async function recordCapabilities(repoRoot, capabilities = ['report-autho
   }
 }
 
-export function capabilityExecutionFixture(route) {
-  const fixture = executionFixture(route, { requiredCapabilities: ['report-authoring'] })
+export function capabilityExecutionFixture(route, { campaignCount = 1 } = {}) {
+  const fixture = executionFixture(route, { requiredCapabilities: ['report-authoring'], campaignCount })
   fixture.state.task = { ...fixture.state.task, scenarios: fixture.state.task.scenarios.map((scenario) => ({
     ...scenario, required_user_capabilities: ['report-authoring'],
   })) }
