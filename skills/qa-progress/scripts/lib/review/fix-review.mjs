@@ -38,10 +38,10 @@ function answerEvent(input) {
 }
 
 // Checklist step 8: a fix-jobs candidate is always an agent test change, so a
-// product_bug root cause makes its fix quality wrong.
+// product_bug root cause makes its fix quality wrong; the owner's answer is kept.
 function withChecklistRule(answer) {
   if (answer.rootCause !== 'product_bug') return answer
-  return { ...answer, fixQuality: 'wrong', fixQualityRule: PRODUCT_BUG_RULE }
+  return { ...answer, fixQuality: 'wrong', fixQualityRule: PRODUCT_BUG_RULE, answeredFixQuality: answer.fixQuality }
 }
 
 // The fix agent records the task's other events, so neither its actors nor an owner
@@ -51,10 +51,13 @@ function assertHumanReviewer(review, records, approvedReviewer) {
   const agentActors = records.filter(record => record.snapshot.kind !== HUMAN_REVIEW).map(record => record.history[0].actor)
   const { actor, reviewer } = review
   const isApproved = Boolean(approvedReviewer) && reviewer === approvedReviewer
-  if (actor !== reviewer || !isApproved || OWNERS.includes(reviewer) || agentActors.includes(reviewer)) {
+  if (actor !== reviewer || !isApproved || isAnyOf(reviewer, [...OWNERS, ...agentActors])) {
     throw new Error('HUMAN_REVIEWER_REQUIRED')
   }
 }
+
+// Agent and owner-skill names are excluded whatever their case.
+const isAnyOf = (name, names) => names.some(other => other.toLowerCase() === name.toLowerCase())
 
 // Only the current candidate and the current review revision can be answered;
 // re-sending the saved answer unchanged is a replay.

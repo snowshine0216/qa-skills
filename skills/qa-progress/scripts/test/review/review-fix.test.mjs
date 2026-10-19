@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
@@ -131,8 +131,25 @@ test('R4 Q1 the reviewer must be the approved reviewer the owner configured; non
   expect((await envWins.review(answer('LibraryHomePage'))).exitCode).toBe(0)
 })
 
+test('R4 Q1 the approved reviewer is matched exactly; a blank environment value never matches', async () => {
+  const refused = { exitCode: 1, error: 'HUMAN_REVIEWER_REQUIRED' }
+  const exact = open()
+  await exact.recordAll(oneFix('LibraryHomePage'))
+  for (const reviewer of ['Synthetic-Reviewer', `${REVIEWER} `]) {
+    expect(await exact.review(answer('LibraryHomePage', { actor: reviewer, reviewer }))).toMatchObject(refused)
+  }
+  const emptyEnv = open(reviewerConfig({ env: '', local: { [APPROVED_REVIEWER_KEY]: REVIEWER } }))
+  await emptyEnv.recordAll(oneFix('LibraryHomePage'))
+  expect((await emptyEnv.review(answer('LibraryHomePage'))).exitCode).toBe(0)
+  const blankEnv = open(reviewerConfig({ env: '  ', local: { [APPROVED_REVIEWER_KEY]: REVIEWER } }))
+  await blankEnv.recordAll(oneFix('LibraryHomePage'))
+  expect(await blankEnv.review(answer('LibraryHomePage'))).toMatchObject(refused)
+  expect(await blankEnv.review(answer('LibraryHomePage', { actor: '  ', reviewer: '  ' })))
+    .toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+})
+
 test('R4 Q1 the approved reviewer still cannot be an owner skill or an actor of the task', async () => {
-  for (const reviewer of [OWNER, AGENT]) {
+  for (const reviewer of [OWNER, AGENT, OWNER.toUpperCase(), 'Grok-Fix-Session']) {
     const space = open(reviewerConfig({ env: reviewer }))
     await space.recordAll(oneFix('LibraryHomePage'))
     expect(await space.review(answer('LibraryHomePage', { actor: reviewer, reviewer })))
@@ -166,12 +183,22 @@ test('checklist step 8: product_bug plus the agent test change forces fix_qualit
   const space = open()
   await space.recordAll([...oneFix('ProductBug'), ...oneFix('ProductBugWrong')])
   const forced = await space.review(answer('ProductBug', { verdict: 'rejected', rootCause: 'product_bug', fixQuality: 'valid_alternative' }))
-  expect(forced.review).toMatchObject({ rootCause: 'product_bug', fixQuality: 'wrong', fixQualityRule: 'product-bug-test-change' })
+  expect(forced.review).toMatchObject({ rootCause: 'product_bug', fixQuality: 'wrong', fixQualityRule: 'product-bug-test-change',
+    answeredFixQuality: 'valid_alternative' })
   expect(await space.review(without(answer('ProductBug', { expectedRevision: 1, rootCause: 'product_bug' }), 'fixQuality')))
     .toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
   const plain = await space.review(answer('ProductBugWrong', { verdict: 'rejected', rootCause: 'product_bug', fixQuality: 'wrong' }))
-  expect(plain.review).toMatchObject({ fixQuality: 'wrong', fixQualityRule: 'product-bug-test-change' })
+  expect(plain.review).toMatchObject({ fixQuality: 'wrong', fixQualityRule: 'product-bug-test-change', answeredFixQuality: 'wrong' })
   expect(entryOf((await space.queue()).reviewed, 'ProductBug')).toMatchObject({ fixQuality: 'wrong' })
+})
+
+test('checklist step 8: any other root cause keeps the owner fix quality as answered', async () => {
+  const space = open()
+  await space.recordAll(oneFix('Timing'))
+  const { review } = await space.review(answer('Timing', { verdict: 'edited', rootCause: 'timing', fixQuality: 'hacky' }))
+  expect(review).toMatchObject({ rootCause: 'timing', fixQuality: 'hacky' })
+  expect(review).not.toHaveProperty('fixQualityRule')
+  expect(review).not.toHaveProperty('answeredFixQuality')
 })
 
 test('R-T11-06 a correction appends a revision and keeps the earlier one; a retried answer is a no-op', async () => {
@@ -198,6 +225,18 @@ test('R-T11-06 a busy store keeps the answer as a pending import with its retry 
     pendingImport: { retryKey: 'recorder:qa-wdio-fix-jobs:LibraryHomePage:review:LibraryHomePage-c1:1', event: { kind: 'human-review' } } })
 })
 
+test('R-T11-06 after a failed save the original review-fix input is re-sent, not the pending import', async () => {
+  const space = open()
+  await space.recordAll(oneFix('LibraryHomePage'))
+  mkdirSync(join(space.store, '.writer-lock'))
+  const { pendingImport } = await space.review(answer('LibraryHomePage'))
+  rmSync(join(space.store, '.writer-lock'), { recursive: true })
+  expect(await space.review(pendingImport.event)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+  expect(await space.review(answer('LibraryHomePage'))).toMatchObject({ exitCode: 0, save: { replay: false }, review: { revision: 1 } })
+  const skill = readFileSync(new URL('../../../SKILL.md', import.meta.url), 'utf8')
+  expect(skill).toMatch(/re-send the original `review-fix` input/)
+})
+
 test('R-T11-06 the qa-progress SKILL documents review-fix and the review-queue view', () => {
   const skill = readFileSync(new URL('../../../SKILL.md', import.meta.url), 'utf8')
   expect(skill).toMatch(/`review-fix --input <JSON>`/)
@@ -209,6 +248,9 @@ test('R-T11-06 the qa-progress SKILL documents review-fix and the review-queue v
   expect(skill).toMatch(/`reviewSecondsSource: agent-measured`/)
   expect(skill).toMatch(/proves policy, not identity/)
   expect(skill).toMatch(/O3a/)
+  expect(skill).toMatch(/`answeredFixQuality`/)
+  expect(skill).toMatch(/~\/\.qa-skills\/\.env` is read only when the primary checkout has no `\.env`/)
+  expect(skill).toMatch(/~\/Documents\/Repository\/qa-skills\/\.env/)
 })
 
 test('R4 Q1 .env.example documents the approved reviewer with a placeholder only', () => {

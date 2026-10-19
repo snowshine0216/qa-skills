@@ -23,7 +23,7 @@
 | 5. verdict | `verdict` | `accepted` / `edited` / `rejected` |
 | 6. root_cause | `rootCause` | `locator` / `timing` / `test_data` / `product_bug` / `env` / `script_logic` / `unknown` |
 | 7. fix_quality | `fixQuality` | `same_as_i_would` / `valid_alternative` / `hacky` / `wrong` |
-| 8. product_bug | `fixQuality` = `wrong`，`fixQualityRule` = `product-bug-test-change` | 由 `review-fix` 按本条规则设定 |
+| 8. product_bug | `fixQuality` = `wrong`，`fixQualityRule` = `product-bug-test-change`，`answeredFixQuality` = 评审人原答复 | 由 `review-fix` 按本条规则设定；原答复照样校验并保留 |
 | 评审人 | `reviewer`（必须等于 `actor` 和 `QA_PROGRESS_APPROVED_REVIEWER`，且不是记录该任务的 agent） | 人工评审者；未配置则 `HUMAN_REVIEWER_REQUIRED` |
 | 出处 | `sourceRef` | 评审人答复所在的聊天消息引用 |
 | 用时 | `reviewSeconds`，`reviewSecondsSource` = `agent-measured` | 从展示卡片到答复的秒数，大于 0，由 agent 计时 |

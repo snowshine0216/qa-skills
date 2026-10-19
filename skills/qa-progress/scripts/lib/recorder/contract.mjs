@@ -80,7 +80,8 @@ const KIND_FIELDS = {
   [HUMAN_REVIEW]: { candidateRevision: isText, revision: isReviewRevision,
     expectedRevision: value => value === null || isReviewRevision(value), reviewer: isText, verdict: oneOf(VERDICTS),
     rootCause: oneOf(ROOT_CAUSES), fixQuality: oneOf(FIX_QUALITIES), reviewSeconds: value => Number.isFinite(value) && value > 0,
-    reviewSecondsSource: oneOf([REVIEW_SECONDS_SOURCE]), sourceRef: isText, note: isNote, fixQualityRule: oneOf([PRODUCT_BUG_RULE]) },
+    reviewSecondsSource: oneOf([REVIEW_SECONDS_SOURCE]), sourceRef: isText, note: isNote, fixQualityRule: oneOf([PRODUCT_BUG_RULE]),
+    answeredFixQuality: oneOf(FIX_QUALITIES) },
   usage: { meterId: isText, usageId: isText, allocation: isAllocation, category: oneOf(USAGE_CATEGORIES),
     amount: value => Number.isFinite(value) && value >= 0, status: oneOf(['reported', 'estimated', 'unavailable']),
     cumulative: value => typeof value === 'boolean', unit: isText, price: isPrice },
@@ -96,7 +97,7 @@ const ROADMAP_FIELDS = {
 const CATEGORY_FIELDS = {
   'cost-usd': { status: oneOf(['reported']), unit: oneOf(['USD']), costSource: oneOf(['reported']), costModel: isText },
 }
-const OPTIONAL = { 'attempt-start': ['sessionId'], resume: ['sessionId'], usage: ['price'], [HUMAN_REVIEW]: ['note', 'fixQualityRule'] }
+const OPTIONAL = { 'attempt-start': ['sessionId'], resume: ['sessionId'], usage: ['price'], [HUMAN_REVIEW]: ['note', 'fixQualityRule', 'answeredFixQuality'] }
 const ENVELOPE = ['now', 'actor', 'owner', 'taskKey', 'eventId', 'kind', 'eventTime']
 
 // Only usage has a `category` field, so any other kind naming one is refused as unknown.

@@ -156,13 +156,15 @@ describe("fix-jobs owner review (T11-03)", () => {
     expect(step).toMatch(/`sourceRef`/);
     expect(step).toMatch(/`QA_PROGRESS_APPROVED_REVIEWER`/);
     expect(step).toMatch(/policy, not identity/);
+    expect(step).toMatch(/~\/\.qa-skills\/\.env` is read only when the primary checkout has no `\.env`/);
+    expect(step).toMatch(/re-send the original `review-fix` input/);
   });
 
   it("maps the checklist answers onto the human-review event", () => {
     const checklist = read("skills/qa-wdio-fix-jobs/eval/review-checklist.md");
     expect(checklist).toMatch(/`human-review`/);
     expect(checklist).toMatch(/`review-fix`/);
-    for (const field of ["verdict", "rootCause", "fixQuality", "reviewer", "reviewSeconds", "note", "candidateRevision", "expectedRevision", "sourceRef", "reviewSecondsSource"]) {
+    for (const field of ["verdict", "rootCause", "fixQuality", "reviewer", "reviewSeconds", "note", "candidateRevision", "expectedRevision", "sourceRef", "reviewSecondsSource", "answeredFixQuality"]) {
       expect(checklist).toMatch(new RegExp("`" + field + "`"));
     }
     expect(checklist).toMatch(/`product-bug-test-change`/);
