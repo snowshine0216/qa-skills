@@ -23,6 +23,10 @@ export function verdictOf({ events }) {
   return candidate ? reviewHeadOf(events, candidate.candidateRevision) : null
 }
 
+// Pending review (N2): a current candidate with no review on it. A fix with no candidate
+// yet has nothing to review, so the verdict evidence and the blocker count the same fixes.
+export const awaitsReview = fix => currentCandidateOf(fix.events) !== null && verdictOf(fix) === null
+
 const reviewedOf = fixTasks => fixTasks.filter(fix => verdictOf(fix) !== null)
 const isQualified = ({ task, events }) => taskOutcome(events, task.obligation).disposition === 'V'
 const isAccepted = fix => isQualified(fix) && ACCEPTING_VERDICTS.includes(verdictOf(fix).verdict)
@@ -37,7 +41,7 @@ export function acceptedFixesOf(fixTasks) {
 // product-bug rule forced. The owner's answeredFixQuality is never read here.
 export function verdictSummary(fixTasks) {
   const verdicts = reviewedOf(fixTasks).map(verdictOf)
-  return { count: verdicts.length, pending: fixTasks.length - verdicts.length,
+  return { count: verdicts.length, pending: fixTasks.filter(awaitsReview).length,
     mix: countEach(verdicts.map(review => review.verdict), VERDICTS),
     fixQuality: countEach(verdicts.map(review => review.fixQuality), FIX_QUALITIES),
     forcedWrong: verdicts.filter(review => review.fixQualityRule === PRODUCT_BUG_RULE).length }
@@ -69,7 +73,8 @@ function reportedAmount(usage, category) {
 }
 
 // Per-fix usage readers. `turns` holds modelCalls; `user-turns` holds turnCount and is never turns (C1).
-// Tokens are input + output, which equals grok's own totalTokens; cache and reasoning tokens sit inside them.
+// Tokens are input + output, which equals grok's own totalTokens; cached-read and reasoning tokens sit
+// inside them. Whether cache-creation tokens do is unverified: they were 0 in every live session checked.
 export const FIX_USAGE = {
   'cost-usd': usage => reportedAmount(usage, 'cost-usd'),
   turns: usage => reportedAmount(usage, 'turns'),

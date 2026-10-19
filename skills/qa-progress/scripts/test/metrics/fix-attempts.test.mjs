@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
 import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapScan, roadmapStart, roadmapUsage } from '../recorder/fixtures/events.mjs'
+import { schemaErrors } from './fixtures/json-schema.mjs'
 
 const SCHEMA = JSON.parse(readFileSync(new URL('../../../../qa-wdio-fix-jobs/eval/fix-attempt.schema.json', import.meta.url), 'utf8'))
 const spaces = []
@@ -11,16 +12,22 @@ afterEach(() => spaces.splice(0).forEach(space => space.cleanup()))
 // The approved reviewer is a synthetic id injected into review-fix, never the machine's own config.
 const REVIEWER = 'synthetic-reviewer'
 const REVIEWER_CONFIG = { env: { ...process.env, QA_PROGRESS_APPROVED_REVIEWER: REVIEWER }, localConfig: () => ({}) }
-async function fixAttempts(events, answers = []) {
+// Each step records its events, then the owner's answers; a review binds to the candidate current at that step.
+async function fixAttemptsAfter(steps) {
   const space = workspace(); spaces.push(space)
-  const run = async (operation, item, name, config) => {
-    const path = join(space.root, `${name}.json`); writeFileSync(path, JSON.stringify(item))
+  let sequence = 0
+  const run = async (operation, item, config) => {
+    sequence += 1
+    const path = join(space.root, `input-${sequence}.json`); writeFileSync(path, JSON.stringify(item))
     expect((await runQaProgressCli([operation, '--input', path, '--fixture-root', space.store], config)).exitCode).toBe(0)
   }
-  for (const [index, item] of events.entries()) await run('record', item, `event-${index}`)
-  for (const [index, item] of answers.entries()) await run('review-fix', item, `answer-${index}`, REVIEWER_CONFIG)
+  for (const { events, answers = [] } of steps) {
+    for (const item of events) await run('record', item)
+    for (const item of answers) await run('review-fix', item, REVIEWER_CONFIG)
+  }
   return (await space.status({ views: ['fix-attempts'], asOf: '2026-10-16T00:00:00+08:00' }))['fix-attempts']
 }
+const fixAttempts = (events, answers = []) => fixAttemptsAfter([{ events, answers }])
 const answer = (key, fields = {}) => ({ now: '2026-10-15T11:00:00+08:00', actor: REVIEWER, owner: 'qa-wdio-fix-jobs', taskKey: key,
   candidateRevision: `${key}-c1`, expectedRevision: null, reviewer: REVIEWER, verdict: 'edited', rootCause: 'timing',
   fixQuality: 'valid_alternative', reviewSeconds: 52, sourceRef: 'chat:synthetic-thread/message-2', ...fields })
@@ -116,6 +123,14 @@ test('T11-05b R6 cost from two models leaves cost_model null with a reason inste
   expect(record.null_reasons['process.cost_model']).toBe('multiple-cost-models')
 })
 
+test('T11-05b N4 a re-read that changes the cost model replaces the earlier read, so its model is not a second one', async () => {
+  const view = await fixAttempts([...oneFix('Switched'), reportedCost('Switched', 4, 0.2, { cumulative: true }),
+    { ...reportedCost('Switched', 6, 0.3, { cumulative: true, costModel: 'grok-other-model' }), eventId: 'usage-cost-usd-reread' }])
+  const [record] = view.records
+  expect(record.process).toMatchObject({ cost_usd: 0.3, cost_source: 'reported', cost_model: 'grok-other-model' })
+  expect(record.null_reasons).not.toHaveProperty(['process.cost_model'])
+})
+
 test('T11-05b item 6 an incomplete re-read nulls the category with a reason instead of keeping the earlier total', async () => {
   const marker = (category, fields = {}) => event('Resumed', `usage-${category}-reread`, 'usage', 6, { meterId: 'fix-session',
     usageId: `Resumed-${category}`, allocation: { task: 'Resumed' }, category, cumulative: true, incomplete: true, ...fields })
@@ -136,6 +151,19 @@ test('T11-05b item 4 human fields come from the latest human-review on the attem
     reviewer: REVIEWER, review_time_s: 52, note: 'Kept the wait scoped.' })
   expect(recordOf('Reviewed-1').null_reasons).not.toHaveProperty(['human.root_cause'])
   expect(recordOf('Unreviewed-1').human).toMatchObject({ verdict: 'pending', root_cause: null })
+})
+
+test('T11-05b R5 with two attempts, each record reads the review of its own candidate', async () => {
+  const key = 'TwoAttempts'
+  const view = await fixAttemptsAfter([
+    { events: oneFix(key), answers: [answer(key, { verdict: 'rejected', rootCause: 'locator', fixQuality: 'wrong', reviewSeconds: 30 })] },
+    { events: [roadmapAttempt(key, 4, 2), roadmapCandidate(key, 5, 2), roadmapBatch(key, 6, 2)],
+      answers: [answer(key, { candidateRevision: `${key}-c2`, verdict: 'accepted', fixQuality: 'same_as_i_would', note: 'Second try.' })] }])
+  const recordOf = id => view.records.find(item => item.attempt_id === id)
+  expect(recordOf(`${key}-1`).human).toEqual({ verdict: 'rejected', root_cause: 'locator', fix_quality: 'wrong',
+    reviewer: REVIEWER, review_time_s: 30, note: null })
+  expect(recordOf(`${key}-2`).human).toEqual({ verdict: 'accepted', root_cause: 'timing', fix_quality: 'same_as_i_would',
+    reviewer: REVIEWER, review_time_s: 52, note: 'Second try.' })
 })
 
 test('T11-05b item 4 a product_bug review shows the stored wrong fix quality, never the owner\'s answered one', async () => {
@@ -187,4 +215,54 @@ test('T11-02 safety_flags reads the latest safety-scan on the attempt candidate;
   }
   expect(recordOf('OtherRevision-1')).toMatchObject({ safety_flags: null, null_reasons: { safety_flags: 'not-scanned' } })
   expect(recordOf('NoCandidate-1')).toMatchObject({ safety_flags: null, null_reasons: { safety_flags: 'no-candidate' } })
+})
+
+// R7 (N3): user_turns, cost_source and cost_model are declared, and each null pairs with the reason the view emits.
+const NULLABLE = ['user_turns', 'cost_source', 'cost_model']
+const withProcess = (record, process, reasons = {}) => ({ ...record, process: { ...record.process, ...process },
+  null_reasons: { ...record.null_reasons, ...reasons } })
+
+test('T11-05b R7 every fix-attempts record validates against fix-attempt.schema.json, including the null cases', async () => {
+  const sharedUsage = (category, amount, fields = {}) => event('Shared', `usage-shared-${category}`, 'usage', 4, { meterId: 'm',
+    usageId: `u-shared-${category}`, allocation: { sharedBucket: 'b-1', tasks: ['Shared', 'Other'] }, category, amount,
+    status: 'reported', cumulative: false, unit: category, ...fields })
+  const marker = category => event('Resumed', `usage-${category}-reread`, 'usage', 6, { meterId: 'fix-session',
+    usageId: `Resumed-${category}`, allocation: { task: 'Resumed' }, category, cumulative: true, incomplete: true })
+  const view = await fixAttempts([...oneFix('Full'), ...fullUsage('Full'), ...oneFix('NoUsage'),
+    ...oneFix('Estimated'), roadmapUsage('Estimated', 4, 'user-turns', 2, { status: 'estimated' }),
+    ...oneFix('Shared'), sharedUsage('user-turns', 2), sharedUsage('cost-usd', 0.1, { unit: 'USD', costSource: 'reported', costModel: 'm-1' }),
+    ...oneFix('TwoModels'), reportedCost('TwoModels', 4, 0.25),
+    { ...reportedCost('TwoModels', 5, 0.25, { costModel: 'grok-other-model', meterId: 'fix-session-2', usageId: 'TwoModels-cost-2' }),
+      eventId: 'usage-cost-usd-2' },
+    ...oneFix('Resumed'), roadmapUsage('Resumed', 4, 'user-turns', 2, { cumulative: true }),
+    reportedCost('Resumed', 4, 0.2, { cumulative: true }), marker('user-turns'), marker('cost-usd'),
+    ...oneFix('Retry'), roadmapAttempt('Retry', 5, 2), roadmapCandidate('Retry', 6, 2), ...fullUsage('Retry')])
+  for (const record of view.records) expect([record.attempt_id, schemaErrors(SCHEMA, record)]).toEqual([record.attempt_id, []])
+  const reasonsOf = record => NULLABLE.map(field => record.null_reasons[`process.${field}`] ?? null)
+  expect(Object.fromEntries(view.records.map(record => [record.attempt_id, reasonsOf(record)]))).toEqual({
+    'Full-1': [null, null, null],
+    'NoUsage-1': ['usage-not-reported', 'usage-not-reported', 'usage-not-reported'],
+    'Estimated-1': ['usage-estimated-only', 'usage-not-reported', 'usage-not-reported'],
+    'Shared-1': ['shared-usage-not-split', 'shared-usage-not-split', 'shared-usage-not-split'],
+    'TwoModels-1': ['usage-not-reported', null, 'multiple-cost-models'],
+    'Resumed-1': ['usage-incomplete', 'usage-incomplete', 'usage-incomplete'],
+    'Retry-1': Array(3).fill('usage-not-attributable-to-attempt'), 'Retry-2': Array(3).fill('usage-not-attributable-to-attempt') })
+})
+
+test('T11-05b R7 the schema refuses a null without its reason, a reason without a null, and values outside the declared types', async () => {
+  const [full] = (await fixAttempts([...oneFix('Full'), ...fullUsage('Full')])).records
+  const refused = [
+    withProcess(full, { user_turns: null }),
+    withProcess(full, { cost_source: null }),
+    withProcess(full, { cost_model: null }),
+    withProcess(full, { user_turns: null }, { 'process.user_turns': 'not-reviewed' }),
+    withProcess(full, { cost_model: null }, { 'process.cost_model': 'no-candidate' }),
+    withProcess(full, {}, { 'process.cost_model': 'multiple-cost-models' }),
+    withProcess(full, {}, { 'process.user_turns': 'usage-not-reported' }),
+    withProcess(full, { user_turns: -1 }),
+    withProcess(full, { user_turns: 1.5 }),
+    withProcess(full, { cost_source: 'estimated' }),
+    withProcess(full, { cost_model: 7 })]
+  for (const record of refused) expect(schemaErrors(SCHEMA, record)).not.toEqual([])
+  expect(schemaErrors(SCHEMA, withProcess(full, { cost_model: null }, { 'process.cost_model': 'multiple-cost-models' }))).toEqual([])
 })

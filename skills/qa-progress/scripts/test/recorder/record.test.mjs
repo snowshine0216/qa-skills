@@ -192,6 +192,8 @@ const incompleteMarker = (taskKey, minute, category, fields = {}) => event(taskK
   { meterId: 'fix-session', usageId: `${taskKey}-${category}`, allocation: { task: taskKey }, category, cumulative: true,
     incomplete: true, ...fields })
 
+const withoutField = (item, field) => Object.fromEntries(Object.entries(item).filter(([key]) => key !== field))
+
 test('T11-05b item 6 an incomplete re-read records a marker with incomplete: true and no amount, for any category', async () => {
   const space = open()
   await recordAll(space, [roadmapStart('Resumed', 0), roadmapUsage('Resumed', 1, 'turns', 12, { cumulative: true }),
@@ -203,6 +205,7 @@ test('T11-05b item 6 an incomplete re-read records a marker with incomplete: tru
     incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', status: 'unavailable' }),
     incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', unit: 'turns' }),
     incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', cumulative: false }),
+    withoutField(incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused' }), 'cumulative'),
     incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', incomplete: false }),
     incompleteMarker('Resumed', 4, 'cost-usd', { eventId: 'marker-refused', costSource: 'reported', costModel: 'grok-fixture-model' }),
     incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', price: { rate: 1, currency: 'USD', priceTableVersion: 'p-1' } }),

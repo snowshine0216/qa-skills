@@ -144,6 +144,14 @@ describe("fix-jobs grok usage guidance (T11-05b G2-D1, L1, live check)", () => {
     expect(text).toMatch(/checked against 34 live sessions on 2026-10-20/);
   });
 
+  it("marks what the live check could not show: cache creation inside input, and the two flags (T11-05c, #1027)", () => {
+    const text = recording();
+    expect(text).toMatch(/whether `cacheCreationTokens` sits inside `inputTokens` is unverified \(it was 0 in all 34 live sessions\)/);
+    expect(text).toMatch(/match, except `usageIsIncomplete` and `costIsPartial`, which no live session carried/);
+    expect(text).toMatch(/flag-true path is checked in T11-05c \(#1027\)/);
+    expect(text).not.toMatch(/cache and reasoning tokens are never added/);
+  });
+
   it("skips cost-usd when primaryModelId is missing but keeps the other categories (R6 Q-A)", () => {
     const text = recording();
     expect(text).toMatch(/`primaryModelId` missing → skip `cost-usd`, so the fix counts as not covered for cost; still record tokens, turns and user-turns/);
@@ -159,6 +167,11 @@ describe("fix-jobs grok usage guidance (T11-05b G2-D1, L1, live check)", () => {
     expect(mapping).toMatch(/\| `process\.cost_model` \| `costModel` of the counted `cost-usd` events \|/);
     expect(mapping).toMatch(/latest `human-review` revision on the attempt's candidate/);
     expect(mapping).toMatch(/`incomplete: true`[^\n]*`usage-incomplete`/);
+  });
+
+  it("documents cost from more than one model as one summed reported cost with no model (R7)", () => {
+    const mapping = read("skills/qa-wdio-fix-jobs/eval/MAPPING.md").replace(/\s+/g, " ");
+    expect(mapping).toMatch(/counted `cost-usd` events name more than one `costModel`: `cost_usd` is the sum of their reported amounts, `cost_source` is `reported`, and `cost_model` is null with `multiple-cost-models`; there is no per-model split/);
   });
 
   it("says where the recorded totals appear in the report and the fix-attempts view", () => {
@@ -186,6 +199,13 @@ describe("qa-progress report verdicts (T11-05b)", () => {
     expect(text).toMatch(/`user_turns` from `user-turns`/);
     expect(text).toMatch(/`cost_usd` only from reported `cost-usd` events/);
     expect(text).toMatch(/A session without `primaryModelId` records no `cost-usd`, so that fix is not covered for cost/);
+  });
+
+  it("counts pending reviews and record completeness on the current candidate (N1, N2, N5)", () => {
+    const text = skill();
+    expect(text).toMatch(/A fix with no candidate yet has nothing to review and is not pending/);
+    expect(text).toMatch(/a rerun batch and a safety scan of the current candidate, a verdict and usage/);
+    expect(text).toMatch(/until a safety scan is recorded on any task in the snapshot, not only this week's/);
   });
 });
 

@@ -157,14 +157,16 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
     leave `totalTokens` out so no token is counted twice.
   - `cachedReadTokens` is inside `inputTokens` and `reasoningTokens` inside `outputTokens`;
     `cachedReadTokens` is not recorded, and the report's tokens = `input-tokens` + `output-tokens`,
-    which equals grok's own `totalTokens`, so cache and reasoning tokens are never added to it.
+    which equals grok's own `totalTokens`, so cached-read and reasoning tokens are never added to it;
+    whether `cacheCreationTokens` sits inside `inputTokens` is unverified (it was 0 in all 34 live sessions).
   - `apiDurationMs` is not recorded.
   - `No usage recorded` (an error, exit 1) → record nothing for that session, not zeros.
   - `usageIsIncomplete: true` → record no usage for that session (no tokens, turns,
     user-turns or cost); the fix counts as not covered.
   - `costIsPartial: true` with complete usage → skip `cost-usd` but record tokens,
     turns and user-turns; `cost-usd` stays `reported` only, with no other status.
-  - An absent `usageIsIncomplete` or `costIsPartial` means false (no live session has shown either).
+  - An absent `usageIsIncomplete` or `costIsPartial` means false (no live session has shown either;
+    the flag-true path is checked in T11-05c (#1027)).
   - A missing or renamed field → no event for that category, never 0.
   - Resumed session (ruling L1): resume without `--fork-session` so the session id stays
     the same, then re-read `grok usage <session-id>` at the end of the resumed session
@@ -179,7 +181,8 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
     the fix-attempts view: `process.turns`, `user_turns`, `tokens_in`, `tokens_out`,
     `cost_usd`, `cost_source`, `cost_model`.
   - Live check (T11-05b): these names were checked against 34 live sessions on 2026-10-20
-    (grok 1.0.25) and match; if a field stops matching, skip it and report it.
+    (grok 1.0.25) and match, except `usageIsIncomplete` and `costIsPartial`, which no live session
+    carried; if a field stops matching, skip it and report it.
 
 ## 1. Extract
 

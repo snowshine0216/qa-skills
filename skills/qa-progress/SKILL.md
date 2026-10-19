@@ -119,7 +119,9 @@ Orchestrates evidence collection over existing owners (specification #986,
   accepted-only count beside it. A fix with no review on its current candidate (never
   reviewed, reset by a newer candidate, or reviewed after the as-of) stays `pending`,
   is excluded from verdict denominators and is counted under blockers; the success
-  rate still divides by every started fix. The fix-quality line counts the `wrong`
+  rate still divides by every started fix. A fix with no candidate yet has nothing to
+  review and is not pending; the verdict evidence counts this week's pending fixes and
+  the blocker every recorded task's. The fix-quality line counts the `wrong`
   verdicts forced by `fixQualityRule: product-bug-test-change`; the owner's
   `answeredFixQuality` is never shown. The false-fix rate reads `unavailable (no
   agent_claimed_success source)` and tool calls `unavailable (no tool-call source)`.
@@ -129,9 +131,9 @@ Orchestrates evidence collection over existing owners (specification #986,
   100%. A later cumulative reading of a meter replaces the earlier one, and an
   `incomplete: true` re-read marker leaves that fix not covered. A session without
   `primaryModelId` records no `cost-usd`, so that fix is not covered for cost.
-  Record completeness counts fixes with a rerun batch, a safety scan of the current
+  Record completeness counts fixes with a rerun batch and a safety scan of the current
   candidate, a verdict and usage; it reads `unavailable (no safety-scan source)` until
-  any scan is recorded. No targets and no
+  a safety scan is recorded on any task in the snapshot, not only this week's. No targets and no
   verdicts before 2027-01-04.
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout

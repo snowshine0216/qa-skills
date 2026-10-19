@@ -57,6 +57,9 @@ example, `outcome.reruns` is never assumed to be 3.
    categories are null with `usage-estimated-only` or `usage-unavailable-only`.
 6. An `incomplete: true` latest reading makes the category null with `usage-incomplete`:
    it marks an incomplete re-read of a resumed session, and the earlier total never counts.
+7. When the counted `cost-usd` events name more than one `costModel`: `cost_usd` is the sum
+   of their reported amounts, `cost_source` is `reported`, and `cost_model` is null with
+   `multiple-cost-models`; there is no per-model split.
 
 ## Gate semantics (ADR-0039 §1)
 

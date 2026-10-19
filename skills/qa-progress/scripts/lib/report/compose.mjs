@@ -1,7 +1,8 @@
 import { taskView } from '../recorder/tasks.mjs'
 import { currentCandidateOf } from '../review/review-card.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
-import { FIX_USAGE, fixUsage, roadmapMetrics, verdictOf, verdictSummary } from './track-a-roadmap.mjs'
+import { latestBatchFor } from '../metrics/verification.mjs'
+import { FIX_USAGE, awaitsReview, fixUsage, roadmapMetrics, verdictOf, verdictSummary } from './track-a-roadmap.mjs'
 import { captureOf, isInCapturedWeek, trailingWeeks } from './weekly.mjs'
 
 // Weekly eval report (spec R-T11-08 weekly; ADR-0041): counts, rates and trend only,
@@ -23,7 +24,7 @@ export function composeWeeklyReport({ week, taskEvents, inventories }) {
     baseline: { targets: 'none', verdicts: 'none', until: BASELINE_UNTIL },
     trackA: { gate: gateSummary(fixTasks, week), metrics: roadmapMetrics(fixTasks) },
     trend: [...trailingWeeks(week), week].map(period => trendRow(recorded, period)),
-    evidence: { completeness: completeness(fixTasks), verdicts: verdictEvidence(fixTasks) },
+    evidence: { completeness: completeness(fixTasks, recorded), verdicts: verdictEvidence(fixTasks) },
     sources: inventories.map(sourceAtCutoff),
     blockers: [...sourceBlockers(inventories), ...reviewBlockers(recorded), ...usageBlockers(fixTasks)] }
 }
@@ -52,23 +53,25 @@ function trendRow(recorded, period) {
     turnsToSuccess: metrics.turnsToSuccess, costPerAcceptedFix: metrics.costPerAcceptedFix, falseFixRate: metrics.falseFixRate }
 }
 
-// P0 complete record: rerun batch, safety scan of the current candidate, verdict and usage.
-const hasRerunBatch = ({ events }) => ofKind(events, 'rerun-batch').length > 0
+// P0 complete record: rerun batch and safety scan of the current candidate, verdict and usage.
+const onCurrentCandidate = hasOnRevision => ({ events }) => {
+  const candidate = currentCandidateOf(events)
+  return candidate !== null && hasOnRevision(events, candidate.candidateRevision)
+}
+const hasRerunBatch = onCurrentCandidate((events, revision) => latestBatchFor(events, revision) !== undefined)
+const hasCurrentScan = onCurrentCandidate((events, revision) =>
+  ofKind(events, 'safety-scan').some(scan => scan.candidateRevision === revision))
 const hasUsage = fix => RECORD_USAGE_MEASURES.every(measure => FIX_USAGE[measure](fixUsage(fix)) !== undefined)
 const hasVerdict = fix => verdictOf(fix) !== null
-
-function hasCurrentScan({ events }) {
-  const candidate = currentCandidateOf(events)
-  return Boolean(candidate) && ofKind(events, 'safety-scan').some(scan => scan.candidateRevision === candidate.candidateRevision)
-}
 
 const RECORD_PARTS = { rerunBatch: hasRerunBatch, scan: hasCurrentScan, verdict: hasVerdict, usage: hasUsage }
 const isComplete = fix => Object.values(RECORD_PARTS).every(hasPart => hasPart(fix))
 
-// R6: until any safety scan is recorded, no record can be complete, so the figure stays unavailable.
-function completeness(fixTasks) {
+// R6/N1: until a safety scan is recorded on any task in the snapshot (not only this
+// week's), no record can be complete, so the figure stays unavailable.
+function completeness(fixTasks, recorded) {
   const parts = Object.fromEntries(Object.entries(RECORD_PARTS).map(([name, hasPart]) => [name, fixTasks.filter(hasPart).length]))
-  const scansRecorded = fixTasks.some(({ events }) => ofKind(events, 'safety-scan').length > 0)
+  const scansRecorded = recorded.some(({ events }) => ofKind(events, 'safety-scan').length > 0)
   return { fixTasks: fixTasks.length, ...parts,
     complete: scansRecorded ? { state: 'available', count: fixTasks.filter(isComplete).length }
       : { state: 'unavailable', reasons: [NO_SCAN_SOURCE] } }
@@ -89,9 +92,10 @@ function sourceBlockers(inventories) {
     ...selectionOf(inventory), status: inventory.status, freshness: inventory.freshness.state }))
 }
 
-// A current candidate without a review on it waits in the review queue (item 2).
+// A current candidate without a review on it waits in the review queue (item 2), across
+// every recorded task; the verdict evidence counts the same kind of fix within the week.
 function reviewBlockers(recorded) {
-  const count = recorded.filter(fix => fix.task.candidates.length > 0 && verdictOf(fix) === null).length
+  const count = recorded.filter(awaitsReview).length
   return count === 0 ? [] : [{ kind: 'pending-reviews', count }]
 }
 

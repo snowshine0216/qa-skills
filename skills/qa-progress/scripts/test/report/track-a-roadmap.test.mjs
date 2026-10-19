@@ -87,9 +87,15 @@ test('T11-05b item 2 a review left on an older candidate is reset: the fix is pe
 test('T11-05b item 1 success by root cause splits reviewed fixes by the owner\'s root cause, in checklist order', () => {
   const fixes = [reviewedFix('A', [review('A', 1, 3, { rootCause: 'timing' })]),
     reviewedFix('B', [review('B', 1, 3, { rootCause: 'locator', verdict: 'rejected' })]),
-    reviewedFix('C', [review('C', 1, 3, { rootCause: 'locator', verdict: 'edited' })])]
-  expect(roadmapMetrics(fixes).successByRootCause).toEqual({ state: 'available', n: 3, byRootCause: [
-    { rootCause: 'locator', numerator: 1, denominator: 2, value: 0.5 }, { rootCause: 'timing', numerator: 1, denominator: 1, value: 1 }] })
+    reviewedFix('C', [review('C', 1, 3, { rootCause: 'locator', verdict: 'edited' })]),
+    reviewedFix('Flaky', [review('Flaky', 1, 3, { rootCause: 'timing' })], [], [CLEAN, CLEAN, FAILED])]
+  expect(roadmapMetrics(fixes).successByRootCause).toEqual({ state: 'available', n: 4, byRootCause: [
+    { rootCause: 'locator', numerator: 1, denominator: 2, value: 0.5 }, { rootCause: 'timing', numerator: 1, denominator: 2, value: 0.5 }] })
+})
+
+test('T11-05b N2 a fix with no candidate yet has nothing to review, so it is not pending review', () => {
+  const open = { task: { taskKey: 'Open', obligation: taskStart('Open').obligation }, events: [taskStart('Open')] }
+  expect(verdictSummary([open, reviewedFix('Waiting', [])])).toMatchObject({ count: 0, pending: 1 })
 })
 
 test('T11-05b item 3 the verdict summary counts fix quality and the wrong verdicts the product-bug rule forced, never the answer', () => {
