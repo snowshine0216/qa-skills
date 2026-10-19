@@ -77,6 +77,25 @@ export function failedSecondPagePackage() {
 
 export function changedHistoryPackage() {
   const original = firstCapturePackage()
-  const rewritten = [{ ...histories['BCFR-8'][0], items: [{ field: 'Fix Version', fieldId: 'fixVersions', fromString: null, toString: '27.01' }] }]
-  return { ...original, changelog: { ...original.changelog, 'BCFR-8': { values: rewritten } } }
+  const rewritten = [{ ...histories['BCVE-5'][0], items: [resolutionItem(null, 'Done')] }]
+  return { ...original, changelog: { ...original.changelog, 'BCVE-5': { values: rewritten } } }
+}
+
+const withCustomerPages = (sourcePackage, rewrite) => {
+  const [customer, ...features] = sourcePackage.search
+  return { ...sourcePackage, search: [{ ...customer, pages: rewrite(customer.pages) }, ...features] }
+}
+
+// Jira's nextPageToken is opaque and rotates on every request while the data
+// stays the same; this replays the first capture under a given token.
+export function rotatedTokenPackage(token) {
+  return withCustomerPages(firstCapturePackage(), ([first, second]) =>
+    [{ ...first, response: { ...first.response, nextPageToken: token } }, { ...second, token }])
+}
+
+// The customer search's first page gains a response field: same issues and
+// changelogs, so the events replay but the receipt's page digest changes.
+export function changedCustomerPagePackage() {
+  return withCustomerPages(firstCapturePackage(), ([first, second]) =>
+    [{ ...first, response: { ...first.response, warningMessages: ['Synthetic warning'] } }, second])
 }

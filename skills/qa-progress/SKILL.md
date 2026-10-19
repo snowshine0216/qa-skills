@@ -76,6 +76,11 @@ Orchestrates evidence collection over existing owners (specification #986,
    membership is reviewed complete; known-attribution shares are labelled conditional.
 5. Collection never runs repairs, FC, CI, RCA, labels or deliveries and writes
    nothing to Jira. A complete read is not proof of permissions or full history.
+6. Only requested fields are stored as changelog events.
+7. Refused content withholds that one source behind an `unsafe-content` gap and a
+   failed receipt.
+8. Receipts carry `events {staged, saved, withheld}` and `contentSafety`.
+9. Jira's rotating `nextPageToken` is not part of a page digest, so an unchanged rerun is a no-op. If a rerun of the same run (same `now`, sources and period) reads different data, its receipt conflicts with the stored one: that source fails behind a `source-receipt-conflict` gap, nothing new is saved for it, its last successful snapshot stays current, and the other sources continue; re-run at a new time or reconcile the stored receipt.
 
 Exit codes: 0 complete or partial (see `disposition` and `gaps`), 1 invalid usage,
 2 missing Node, 3 execution failure or a fully failed collection.
