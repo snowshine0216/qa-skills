@@ -8,6 +8,7 @@ import { workspace, collectRequest, PERIOD_START, FIRST_CAPTURE } from '../colle
 import { firstCapturePackage } from '../collection/fixtures/jira-package.mjs'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { createEvidenceStore } from '../../../../../lib/q4-workflow/evidence/store.mjs'
+import { RUNBOOK } from '../../lib/replay/runbook.mjs'
 
 const spaces = []
 afterEach(() => spaces.splice(0).forEach(space => space.cleanup()))
@@ -65,3 +66,10 @@ test('AC69 no retroactive completion flags are raised by offline replay', async 
     issue935Closure: false, caveatWaiver954955: false, t01t17Reship: false,
     ownershipOverride: false, activationClaim: false, shipClaim: false })
 })
+
+test('N8 the runbook names status views through the --input JSON, not a --views flag', () => {
+  const statusStep = RUNBOOK.steps.find(step => step.startsWith('status'))
+  expect(statusStep).toBe('status --input <JSON> --fixture-root <temp> with "views": ["track-a"|"fix-attempts"|"rtt"|"repair-tasks"|"attribution"]')
+  expect(RUNBOOK.steps.join('\n')).not.toMatch(/--views/)
+})
+
