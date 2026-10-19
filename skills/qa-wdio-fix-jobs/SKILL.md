@@ -138,7 +138,9 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
 - `grok usage <session-id>` maps onto `usage` events with `status: reported`. It
   reports session totals (plus per-turn rows; record only the totals), so record each
   category with `cumulative: true`, one `meterId` per session and
-  `usageId: <session-id>:<category>`; a later total then replaces the earlier one.
+  `usageId: <session-id>:<category>`. Always read `grok usage` once, after the session
+  ends; an earlier complete total could otherwise survive a later incomplete one and
+  look covered.
   - `costUsdTicks` / 1e10 → `cost-usd` with `unit: USD`, `costSource: reported` and
     `costModel` = `primaryModelId`; never price tokens yourself.
   - `modelCalls` → `turns`.
@@ -146,6 +148,7 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
   - `inputTokens` → `input-tokens`, `outputTokens` → `output-tokens`,
     `cacheCreationTokens` → `cache-tokens`, `reasoningTokens` → `reasoning-tokens`;
     leave `totalTokens` out so no token is counted twice.
+  - `apiDurationMs` is not recorded.
   - `No usage recorded` (an error, exit 1) → record nothing for that session, not zeros.
   - `usageIsIncomplete: true` → record no usage for that session (no tokens, turns,
     user-turns or cost); the fix counts as not covered.

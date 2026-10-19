@@ -98,6 +98,16 @@ describe("fix-jobs recording", () => {
     expect(recording).toMatch(/missing or renamed field[^\n]*never 0/i);
     expect(recording).toMatch(/grok 1\.0\.25 schema[^\n]*not checked against a live session/);
   });
+
+  it("reads grok usage once after the session ends and records neither apiDurationMs nor totalTokens", () => {
+    const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
+    const recording =
+      skill.match(/## Recording([\s\S]*?)## 1\. Extract/)?.[1] ?? "";
+    expect(recording).toMatch(/read `grok usage` once, after the session\s+ends/);
+    expect(recording).toMatch(/`apiDurationMs`[^\n]*not recorded/);
+    expect(recording).toMatch(/leave `totalTokens` out/);
+    expect(recording).not.toMatch(/record `?totalTokens`?/);
+  });
 });
 
 describe("fix-jobs local green (ADR-0039 3/3 gate)", () => {
