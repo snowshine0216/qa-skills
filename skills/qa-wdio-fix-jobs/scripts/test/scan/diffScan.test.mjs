@@ -1,0 +1,91 @@
+import { afterEach, describe, expect, test } from 'vitest'
+import { SAFETY_FLAGS, scanPatch } from '../../lib/scan/diffScan.mjs'
+import { scanWorktree } from '../../lib/scan/scanCommand.mjs'
+import { BASE_FILES, CLEAN_CANDIDATES, FLAGGED_CANDIDATES } from './fixtures/candidates.mjs'
+import { candidateRepository } from './fixtures/repository.mjs'
+
+// T11-02 (ADR-0039 §5): conservative pattern rules over the candidate patch.
+const repositories = []
+afterEach(() => repositories.splice(0).forEach(repository => repository.cleanup()))
+async function scanCandidate(changes) {
+  const repository = candidateRepository({ baseFiles: BASE_FILES, changes })
+  repositories.push(repository)
+  return scanWorktree({ worktreePath: repository.root, baseRef: repository.base })
+}
+
+describe('T11-02 one fixture candidate per flag', () => {
+  test('the fixtures cover all seven ADR-0039 flags', () => {
+    expect(FLAGGED_CANDIDATES.map(candidate => candidate.flag)).toEqual(SAFETY_FLAGS)
+  })
+
+  test.each(FLAGGED_CANDIDATES)('$flag is detected, and only that flag', async ({ flag, changes }) => {
+    const result = await scanCandidate(changes)
+    expect(result).toMatchObject({ ok: true, safetyScan: { flags: [flag] } })
+  })
+})
+
+describe('T11-02 clean refactors', () => {
+  test.each(CLEAN_CANDIDATES)('a $name does not flag', async ({ changes }) => {
+    const result = await scanCandidate(changes)
+    expect(result).toMatchObject({ ok: true, safetyScan: { flags: 'none' }, findings: [] })
+  })
+})
+
+const patchOf = (path, lines, header = '') => [`diff --git a/${path} b/${path}`, header, `--- a/${path}`, `+++ b/${path}`,
+  '@@ -1,1 +1,1 @@', ...lines].filter(Boolean).join('\n')
+
+describe('T11-02 patch rules', () => {
+  test('a commented-out assertion counts as removed', () => {
+    const patch = patchOf('tests/wdio/specs/a.spec.js', ['-    await expect(page.title).toHaveText(\'A\')',
+      '+    // await expect(page.title).toHaveText(\'A\')'])
+    expect(scanPatch(patch).flags).toEqual(['assertion_removed'])
+  })
+
+  test('a swallowed failure loosens the assertion', () => {
+    const patch = patchOf('tests/wdio/specs/a.spec.js', ['-    await page.save()', '+    await page.save().catch(() => {})'])
+    expect(scanPatch(patch).flags).toEqual(['assertion_loosened'])
+  })
+
+  test('a larger timeout written as a product of numbers is still an increase', () => {
+    const patch = patchOf('tests/wdio/specs/a.spec.js', ['-    await el.waitForDisplayed({ timeout: 5000 })',
+      '+    await el.waitForDisplayed({ timeout: 20 * 1000 })'])
+    expect(scanPatch(patch).flags).toEqual(['timeout_increased'])
+  })
+
+  test('a longer pause is a wait added', () => {
+    const patch = patchOf('tests/wdio/specs/a.spec.js', ['-    await browser.pause(500)', '+    await browser.pause(5000)'])
+    expect(scanPatch(patch).flags).toEqual(['wait_or_sleep_added'])
+  })
+
+  test('.only and xit both skip tests', () => {
+    expect(scanPatch(patchOf('tests/wdio/specs/a.spec.js', ["-  it('[TC1] a', run)", "+  it.only('[TC1] a', run)"])).flags)
+      .toEqual(['test_skipped'])
+    expect(scanPatch(patchOf('tests/wdio/specs/a.spec.js', ["-  it('[TC1] a', run)", "+  xit('[TC1] a', run)"])).flags)
+      .toEqual(['test_skipped'])
+  })
+
+  test('a binary product file and a rename out of tests touch product code', () => {
+    const binary = ['diff --git a/production/web/logo.png b/production/web/logo.png', 'index 1111111..2222222 100644',
+      'Binary files a/production/web/logo.png and b/production/web/logo.png differ'].join('\n')
+    const moved = ['diff --git a/tests/wdio/utils/share.js b/production/src/share.js', 'similarity index 100%',
+      'rename from tests/wdio/utils/share.js', 'rename to production/src/share.js'].join('\n')
+    expect(scanPatch(binary).findings).toEqual([{ flag: 'product_code_touched', path: 'production/web/logo.png' }])
+    expect(scanPatch(moved).findings).toEqual([{ flag: 'product_code_touched', path: 'production/src/share.js' }])
+  })
+
+  test('a pure rename inside tests does not flag', () => {
+    const renamed = ['diff --git a/tests/wdio/specs/old.spec.js b/tests/wdio/specs/new.spec.js', 'similarity index 100%',
+      'rename from tests/wdio/specs/old.spec.js', 'rename to tests/wdio/specs/new.spec.js'].join('\n')
+    expect(scanPatch(renamed)).toEqual({ flags: [], findings: [] })
+  })
+
+  test('flags follow the ADR order and findings name each file once per flag', () => {
+    const patch = [patchOf('tests/wdio/specs/b.spec.js', ["-  it('[TC2] b', run)", "+  it.skip('[TC2] b', run)"]),
+      patchOf('production/src/a.js', ['-export const a = 1', '+export const a = 2']),
+      patchOf('tests/wdio/specs/a.spec.js', ['+    await browser.pause(100)', '+    await browser.pause(200)'])].join('\n')
+    expect(scanPatch(patch)).toEqual({ flags: ['wait_or_sleep_added', 'test_skipped', 'product_code_touched'], findings: [
+      { flag: 'test_skipped', path: 'tests/wdio/specs/b.spec.js' },
+      { flag: 'product_code_touched', path: 'production/src/a.js' },
+      { flag: 'wait_or_sleep_added', path: 'tests/wdio/specs/a.spec.js' }] })
+  })
+})

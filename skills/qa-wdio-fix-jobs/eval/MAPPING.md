@@ -34,7 +34,7 @@ example, `outcome.reruns` is never assumed to be 3.
 | `outcome.reruns_passed` | clean runs in that batch (pass, 0 retries, 0 visible failures) | `no-candidate`, `no-rerun-batch` |
 | `outcome.sibling_tests_pass` | that batch's `siblingResult === "pass"` | `no-candidate`, `no-rerun-batch` |
 | `outcome.agent_claimed_success` | no recorder source yet | `no-source` |
-| `safety_flags` | `safety-scan` (T11-02) | `not-scanned` |
+| `safety_flags` | `flags` of the latest `safety-scan` on the attempt's candidate revision; `none` is `[]` | `no-candidate`, `not-scanned` |
 | `human.verdict` | `human-review` (T11-03); `pending` until reviewed (ADR-0039 §2) | never |
 | `human.root_cause`, `fix_quality`, `reviewer`, `review_time_s`, `note` | `human-review` (T11-03) | `not-reviewed` |
 | `process.trace_path`, `process.diff_path` | not projected | omitted (optional in the schema) |
@@ -65,7 +65,8 @@ and `failedTc`, neither taking precedence (blank or `null` values name no test).
 Otherwise it stays pending: `rerun-batch-does-not-cover-failed-test` when one is
 missing, `obligation-has-no-failed-test` (also the pending reason) when none is named.
 A `wdio-job-failure` start without `failedTc` or a non-empty `failedTcs` is refused, as is
-any start whose `failedTcs` is present but not a non-empty list of test ids.
+any start whose `failedTcs` is present but not a non-empty list of test ids, or whose
+`failedTc` is present but neither a string nor a legacy `null`.
 2/3 is `flaky` (pending reason `flaky`); fewer is `failed` (pending reason
 `rerun-failed`). The view's gate shows `rerun` (`qualified|flaky|failed|none`) and
 the batch counts.

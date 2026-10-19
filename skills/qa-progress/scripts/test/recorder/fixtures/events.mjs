@@ -44,6 +44,9 @@ export const roadmapCandidate = (taskKey, minute, attempt = 1) => event(taskKey,
 export const roadmapBatch = (taskKey, minute, attempt = 1, fields = {}) => event(taskKey, `batch-${attempt}`, 'rerun-batch', minute,
   { candidateRevision: `${taskKey}-c${attempt}`, configuration: { tests: ['TC1001'], build: '11.5.0100', environment: 'library-qa-1' },
     runs: [CLEAN_RUN, CLEAN_RUN, CLEAN_RUN], siblingResult: 'pass', receiptRef: `rerun:${taskKey}:${attempt}`, ...fields })
+export const roadmapScan = (taskKey, minute, attempt = 1, fields = {}) => event(taskKey, `scan-${attempt}`, 'safety-scan', minute,
+  { candidateRevision: `${taskKey}-c${attempt}`, flags: ['test_skipped'], scannerVersion: 'diff-scan/fixture',
+    patchDigest: `sha256:${taskKey}-${attempt}`, ...fields })
 export const roadmapUsage = (taskKey, minute, category, amount, fields = {}) => event(taskKey, `usage-${category}`, 'usage', minute,
   { meterId: 'fix-session', usageId: `${taskKey}-${category}`, allocation: { task: taskKey }, category, amount, status: 'reported',
     cumulative: false, unit: category, ...fields })

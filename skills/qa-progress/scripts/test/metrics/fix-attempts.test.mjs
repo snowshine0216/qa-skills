@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
-import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapStart, roadmapUsage } from '../recorder/fixtures/events.mjs'
+import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapScan, roadmapStart, roadmapUsage } from '../recorder/fixtures/events.mjs'
 
 const SCHEMA = JSON.parse(readFileSync(new URL('../../../../qa-wdio-fix-jobs/eval/fix-attempt.schema.json', import.meta.url), 'utf8'))
 const spaces = []
@@ -119,3 +119,20 @@ test('R-T11-04 N9 test_id reads the deduplicated union of failedTc and failedTcs
   expect(recordOf('LegacyNull-1').null_reasons['input.test_id']).toBe('no-failed-test')
 })
 
+
+test('T11-02 safety_flags reads the latest safety-scan on the attempt candidate; none is an empty list', async () => {
+  const view = await fixAttempts([
+    ...oneFix('Flagged'), roadmapScan('Flagged', 4, 1, { flags: ['assertion_removed', 'product_code_touched'] }),
+    ...oneFix('Clean'), roadmapScan('Clean', 4, 1, { flags: 'none' }),
+    ...oneFix('Rescanned'), roadmapScan('Rescanned', 4), roadmapScan('Rescanned', 5, 1, { eventId: 'scan-again', flags: 'none' }),
+    ...oneFix('OtherRevision'), roadmapScan('OtherRevision', 4, 1, { candidateRevision: 'OtherRevision-c0' }),
+    roadmapStart('NoCandidate', 0), roadmapAttempt('NoCandidate', 1)])
+  const recordOf = id => view.records.find(item => item.attempt_id === id)
+  expect(recordOf('Flagged-1').safety_flags).toEqual(['assertion_removed', 'product_code_touched'])
+  for (const id of ['Clean-1', 'Rescanned-1']) {
+    expect(recordOf(id).safety_flags).toEqual([])
+    expect(recordOf(id).null_reasons).not.toHaveProperty('safety_flags')
+  }
+  expect(recordOf('OtherRevision-1')).toMatchObject({ safety_flags: null, null_reasons: { safety_flags: 'not-scanned' } })
+  expect(recordOf('NoCandidate-1')).toMatchObject({ safety_flags: null, null_reasons: { safety_flags: 'no-candidate' } })
+})

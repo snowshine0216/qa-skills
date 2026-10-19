@@ -38,7 +38,7 @@ function attemptRecord({ task, events, attemptStart, usage }) {
   const batch = candidate && latestBatchFor(events, candidate.candidateRevision)
   const { values, reasons } = settle({ input: inputFields(start, attemptStart),
     process: { ...usageFields(usage), ...candidateFields(candidate), cost_usd: costField(usage) },
-    outcome: outcomeFields(candidate, batch), safety_flags: missing('not-scanned'), human: humanFields() })
+    outcome: outcomeFields(candidate, batch), safety_flags: safetyFlagsField(events, candidate), human: humanFields() })
   return { schema_version: FIX_ATTEMPT_SCHEMA_VERSION, attempt_id: `${task.taskKey}-${attemptStart.attempt}`,
     timestamp: attemptStart.eventTime, ...values, null_reasons: reasons,
     derived_from: { owner: task.owner, task_key: task.taskKey, attempt: attemptStart.attempt,
@@ -72,6 +72,14 @@ function outcomeFields(candidate, batch) {
   }
   return { reruns: known(batch.runs.length), reruns_passed: known(cleanRunCount(batch)),
     sibling_tests_pass: known(batch.siblingResult === 'pass'), agent_claimed_success: claim }
+}
+
+// The latest scan of the attempt's candidate; an explicit 'none' is an empty list.
+function safetyFlagsField(events, candidate) {
+  if (!candidate) return missing('no-candidate')
+  const scan = ofKind(events, 'safety-scan').filter(item => item.candidateRevision === candidate.candidateRevision).at(-1)
+  if (!scan) return missing('not-scanned')
+  return known(scan.flags === 'none' ? [] : scan.flags)
 }
 
 function humanFields() {

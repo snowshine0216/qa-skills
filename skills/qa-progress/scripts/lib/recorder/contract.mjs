@@ -14,6 +14,9 @@ const FINDINGS = [...FALSE_FIX_FINDINGS, 'suspicion', 'unrelated-red', 'unverifi
 export const USAGE_CATEGORIES = ['input-tokens', 'output-tokens', 'cache-tokens', 'reasoning-tokens', 'turns', 'tool-calls',
   'tool-call-errors', 'wall-time-seconds', 'agent-minutes', 'human-minutes']
 export const RERUNS_PER_BATCH = 3
+// ADR-0039 §5 diff-scanner flags, in reporting order.
+export const SAFETY_FLAGS = ['assertion_removed', 'assertion_loosened', 'wait_or_sleep_added', 'retry_added', 'test_skipped',
+  'timeout_increased', 'product_code_touched']
 const ERROR_TYPES = ['locator', 'timeout', 'assertion', 'data', 'env', 'crash', 'other']
 const ERROR_EXCERPT_LIMIT = 500
 const isAllocation = value => isPlain(value) && (isText(value.task) ||
@@ -26,11 +29,16 @@ const isRunResult = value => isPlain(value) && ['pass', 'fail'].includes(value.r
 const isRerunBatch = value => Array.isArray(value) && value.length === RERUNS_PER_BATCH && value.every(isRunResult)
 const isExcerpt = value => isText(value) && value.length <= ERROR_EXCERPT_LIMIT
 const isTestList = value => Array.isArray(value) && value.length > 0 && value.every(isText)
+// A scan names its distinct flags, or 'none' explicitly: an empty list could be a forgotten scan.
+const isFlagList = value => value === 'none' || (Array.isArray(value) && value.length > 0 &&
+  value.every(oneOf(SAFETY_FLAGS)) && new Set(value).size === value.length)
 // A WDIO job failure must name the failed test(s) the rerun batch has to cover (N7),
 // and a failedTcs list, when present, must be valid whatever failedTc says (M4).
+// A present failedTc is text, or a legacy null that names no test (L1).
 const namesFailedTests = value => isText(value.failedTc) || isTestList(value.failedTcs)
+const hasValidFailedTc = value => value.failedTc === undefined || value.failedTc === null || typeof value.failedTc === 'string'
 const isObligation = value => isText(value?.kind) && (value.failedTcs === undefined || isTestList(value.failedTcs)) &&
-  (value.kind !== 'wdio-job-failure' || namesFailedTests(value))
+  hasValidFailedTc(value) && (value.kind !== 'wdio-job-failure' || namesFailedTests(value))
 
 const KIND_FIELDS = {
   'task-start': { obligation: isObligation },
@@ -53,6 +61,7 @@ const KIND_FIELDS = {
     retries: isCount, visibleFailures: isCount, receiptRef: isText },
   'premerge-evidence': { candidateRevision: isText, result: oneOf(['pass', 'fail']), association: oneOf(['candidate-associated', 'status-only']),
     scope: oneOf(['complete', 'material-gap']), receiptRef: isText },
+  'safety-scan': { candidateRevision: isText, flags: isFlagList, scannerVersion: isText, patchDigest: isText },
   'semantic-exception': { candidateRevision: isText, state: oneOf(['resolved', 'unresolved']), reviewRef: isText },
   blocked: { reason: isText },
   'false-fix-review': { finding: oneOf(FINDINGS), reviewed: value => typeof value === 'boolean', reviewRef: isText },

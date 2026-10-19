@@ -117,7 +117,7 @@ Event `kind`: `task-start` (with `obligation`; a `wdio-job-failure` names `faile
 or the extracted `failedTcs`, leaving `failedTcs` out when the extractor finds none;
 the batch must rerun both) first, then `session`, `attempt-start`
 (`initial` or `evaluation-feedback` only), `resume`, `commit`, `ci-rerun`,
-`checkpoint`, `candidate`, `rerun-batch`, `interruption`, `contribution`, `pr-link`,
+`checkpoint`, `candidate`, `safety-scan`, `rerun-batch`, `interruption`, `contribution`, `pr-link`,
 `usage` and `task-end` (`no-code`, `no-pr`, `failed`, `abandoned`, `candidate-produced`).
 Use a stable `eventId` so a retry is a no-op. Record human diagnosis, how-to or
 expected-behavior guidance as a `contribution`. If a save fails, keep the returned
@@ -209,6 +209,17 @@ status, and the checkout-local repository checker.
 **Done when:** the diff matches the approved table and nothing else.
 
 ## 5. Local green
+
+Before the reruns, scan the committed candidate from the primary checkout (read-only;
+it refuses uncommitted changes to tracked files):
+
+```
+bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <base-ref>
+```
+
+Record its `safetyScan` output as one `safety-scan` event. Its flags
+(ADR-0039 §5) are review aids for the reviewer, not a verdict. A new candidate
+needs a new scan.
 
 From web-dossier `tests/wdio`, run the extracted `tcList` three times on the
 exact candidate revision, against the extracted `baseUrl`, with the same build,
