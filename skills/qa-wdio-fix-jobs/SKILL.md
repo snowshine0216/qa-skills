@@ -222,7 +222,11 @@ Record its `safetyScan` output as one `safety-scan` event. Its flags
 (ADR-0039 §5) are review aids for the reviewer, not a verdict. A new candidate
 needs a new scan. Any added explicit timeout literal flags `timeout_increased`,
 since no default is read (a known false positive); timeouts set through variables,
-`1e4` literals or `this.timeout(n)` are not detected.
+`1e4` literals or `this.timeout(n)` are not detected. Other accepted false positives:
+any `/*` added in a spec (JSDoc included) flags `test_skipped`, and any changed line
+mentioning `retr` in a `wdio*.conf.*` (`SKIP_VERSION_RETRIEVAL` included) flags
+`retry_added`. Gitignored files are not scanned, and the catch and block-comment
+rules apply only to `.spec.*` files.
 
 From web-dossier `tests/wdio`, run the extracted `tcList` three times on the
 exact candidate revision, against the extracted `baseUrl`, with the same build,

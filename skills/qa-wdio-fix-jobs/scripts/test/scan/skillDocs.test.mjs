@@ -20,3 +20,11 @@ test('T11-02 step 5 documents the timeout false positive and the forms the scann
   expect(step).toMatch(/this\.timeout/)
   expect(step).toMatch(/untracked/i)
 })
+
+test('T11-02 step 5 names the accepted false positives and what the rules do not cover', () => {
+  const step = localGreen()
+  expect(step).toMatch(/JSDoc/)
+  expect(step).toMatch(/SKIP_VERSION_RETRIEVAL/)
+  expect(step).toMatch(/gitignored files are not scanned/i)
+  expect(step).toMatch(/\.spec\.\*/)
+})

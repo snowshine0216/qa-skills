@@ -5,7 +5,7 @@ import { mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { BASE_FILES, CLEAN_CANDIDATES, FLAGGED_CANDIDATES, IGNORED_DIRECTORY, PRODUCT, SPEC } from './fixtures/candidates.mjs'
 import { advancedBase, candidateRepository, git, repositoryState, writeFiles } from './fixtures/repository.mjs'
 
@@ -49,7 +49,7 @@ test('T11-02 scan prints a safety-scan for the candidate revision and leaves the
   expect(scanned.status).toBe(0)
   const result = lastJson(scanned.stdout)
   expect(result).toMatchObject({ ok: true, base: candidate.base, safetyScan: { kind: 'safety-scan', candidateRevision: candidate.candidate,
-    flags: ['test_skipped'], scannerVersion: expect.stringMatching(/^diff-scan\//) },
+    flags: ['test_skipped'], scannerVersion: 'diff-scan/2' },
   findings: [{ flag: 'test_skipped', path: SPEC }] })
   expect(result.safetyScan.patchDigest).toMatch(/^sha256:[0-9a-f]{64}$/)
   expect(lastJson(scan(candidate.root, candidate.base).stdout)).toEqual(result)
@@ -80,8 +80,9 @@ test('T11-02 scan arguments may come in any order; a flag without its value or a
   expect(reordered.status).toBe(0)
   expect(lastJson(reordered.stdout).safetyScan.flags).toEqual(['test_skipped'])
   expect(run(['scan', '--base', '--worktree', candidate.root], repository).status).toBe(1)
+  expect(run(['scan', '--worktree', candidate.root, '--base', '--worktree'], repository).status).toBe(1)
   expect(run(['scan', '--worktree', candidate.root, '--base', candidate.base, '--base', candidate.base], repository).status).toBe(1)
-}, 4 * BASH_TIMEOUT_MS)
+}, 5 * BASH_TIMEOUT_MS)
 
 test('T11-02 scan refuses any untracked file that is not gitignored, since the reruns would run it unscanned', () => {
   const candidate = openCandidate(CLEAN_CANDIDATES[0].changes)
@@ -131,7 +132,7 @@ test('T11-02 S5 patchDigest is the sha256 of the scanned git diff output', () =>
   const candidate = openCandidate()
   const patch = execFileSync('git', ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv',
     '--find-renames', '--no-relative', '--unified=0', '--src-prefix=a/', '--dst-prefix=b/', candidate.base, candidate.candidate, '--'],
-  { cwd: candidate.root, encoding: 'utf8' })
+  { cwd: candidate.root, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS })
   const { safetyScan } = lastJson(scan(candidate.root, candidate.base).stdout)
   expect(safetyScan.patchDigest).toBe(`sha256:${createHash('sha256').update(patch).digest('hex')}`)
 }, 2 * BASH_TIMEOUT_MS)

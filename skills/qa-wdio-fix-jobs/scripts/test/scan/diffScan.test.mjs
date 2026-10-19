@@ -165,3 +165,24 @@ describe('T11-02 path parsing', () => {
     expect(result.findings).toEqual([{ flag: 'product_code_touched', path: product }, { flag: 'wait_or_sleep_added', path: spec }])
   })
 })
+
+describe('T11-02 re-review mutants', () => {
+  test('P2 octal-escaped UTF-8 in a quoted path decodes to the real name', () => {
+    const quoted = '"b/tests/wdio/specs/caf\\303\\251.spec.js"'
+    const patch = [`diff --git ${quoted.replace('"b/', '"a/')} ${quoted}`, `--- ${quoted.replace('"b/', '"a/')}`, `+++ ${quoted}`,
+      '@@ -1,0 +2,1 @@', '+    await browser.pause(1000)'].join('\n')
+    expect(scanPatch(patch).findings).toEqual([{ flag: 'wait_or_sleep_added', path: 'tests/wdio/specs/café.spec.js' }])
+  })
+
+  test('P5 a deleted spec is read under its old path', () => {
+    const patch = ['diff --git a/tests/wdio/specs/gone.spec.js b/tests/wdio/specs/gone.spec.js', 'deleted file mode 100644',
+      '--- a/tests/wdio/specs/gone.spec.js', '+++ /dev/null', '@@ -1,1 +0,0 @@',
+      "-    await expect(page.title).toHaveText('A')"].join('\n')
+    expect(scanPatch(patch).findings).toEqual([{ flag: 'assertion_removed', path: 'tests/wdio/specs/gone.spec.js' }])
+  })
+
+  test('N7 a catch gained in a page object where assertion lines changed stays clean', () => {
+    expect(flagsOf('tests/wdio/pageObjects/A.js', ['-    await expect(this.panel).toBeDisplayed()',
+      '+    await expect(this.panel).toBeDisplayed().catch(noop)'])).toEqual([])
+  })
+})

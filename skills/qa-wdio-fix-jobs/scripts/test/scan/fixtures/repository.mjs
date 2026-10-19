@@ -3,12 +3,13 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 
 // A throwaway git repository standing in for a web-dossier worktree. Commits
 // ignore the user's global hooks, signing and identity.
 const GIT_CONFIG = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
   '-c', 'core.hooksPath=/dev/null']
-export const git = (root, args) => execFileSync('git', [...GIT_CONFIG, ...args], { cwd: root, encoding: 'utf8' }).trim()
+export const git = (root, args) => execFileSync('git', [...GIT_CONFIG, ...args], { cwd: root, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 
 export function writeFiles(root, files) {
   for (const [path, content] of Object.entries(files)) {
