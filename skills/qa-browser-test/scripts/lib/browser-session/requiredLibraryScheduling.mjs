@@ -38,11 +38,12 @@ const fixtureName = (value) => typeof value === 'string' ? value : value?.name ?
 
 function fixtureNames(unit, manifest) {
   const frozen = frozenUnit(unit, manifest)
+  // The canonical progress renderer's absence sentinel does not reserve a fixture.
   return [...new Set([
     unit?.fixture_name, fixtureName(unit?.fixture), fixtureName(unit?.v3?.fixture), fixtureName(frozen.fixture),
     ...(Array.isArray(unit?.required_objects) ? unit.required_objects.map(fixtureName) : []),
     ...(manifest?.checks ?? []).filter((check) => check.unit_id === idOf(unit)).map((check) => check.fixture_name),
-  ].filter((name) => typeof name === 'string' && name.length > 0))]
+  ].filter((name) => typeof name === 'string' && name.length > 0 && name.trim() !== '(none)'))]
 }
 
 // Only narrows already eligible candidates: dependencies retain their upstream authority.
