@@ -904,6 +904,45 @@ _Avoid_: Population filter, In Triage, treating unlabeled remainder as out of th
 Elapsed calendar time from a Customer Defect's Jira `created` to its first changelog transition into a Done-category status, falling back to `resolutiondate` when that transition is missing. Computed only for currently Done tickets, every resolution. Aggregated as median and p75 per Defect Release. Open tickets are excluded. Waiting time is not subtracted.
 _Avoid_: Age (now minus created), CSS SLA, Time to first response, business days, mean as the primary series, subtracting waiting-on-customer, In Triage enteredAt, Escalated-at as the start, `statuscategorychangedate`, Defect Release set as the end, a `Fixed` resolution (that name is not used).
 
+### QA progress Track A and Track B (T11, ADR-0039–0043)
+
+**Fix task**:
+One failed WDIO job/TC obligation that a repair started on. The unit of every Track A rate and interval.
+_Avoid_: fix, ticket, run
+
+**Fix attempt**:
+One repair cycle within a fix task that produces or evaluates a candidate (#978 rule: evaluation feedback starts a new attempt).
+_Avoid_: retry, rerun
+
+**Rerun batch**:
+Three consecutive executions of the failing tests on one candidate revision and configuration.
+_Avoid_: retry
+
+**Flaky (Track A)**:
+A rerun batch with 2/3 clean passes. Not a success.
+
+**Human verdict**:
+The owner's `accepted | edited | rejected` judgment on a fix task, with root cause and fix quality.
+_Avoid_: approval, sign-off
+
+**Accepted fix**:
+A fix task with 3/3 and a human verdict of accepted or edited.
+
+**False fix**:
+A fix task that reached 3/3 with a success claim and was then rejected (or judged wrong), or confirmed later as weakening behavior.
+
+**Safety flag**:
+A diff-scanner finding on a candidate patch. A review aid, not a verdict.
+
+**Baseline period**:
+The time before owner-approved targets (until the first quarterly review). Reports show trends only.
+
+**Golden shard**:
+The Track B set of human-found defects, each with its exposing scenario, on one fixed build.
+
+**Plan recall / Execution recall**:
+The share of golden defects whose scenario the plan covers / the share caught when executed (k = 3).
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.
