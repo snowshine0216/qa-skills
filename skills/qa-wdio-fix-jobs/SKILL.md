@@ -210,8 +210,9 @@ status, and the checkout-local repository checker.
 
 ## 5. Local green
 
-Before the reruns, scan the committed candidate from the primary checkout (read-only;
-it refuses uncommitted changes to tracked files):
+Before the reruns, scan the committed candidate from the primary checkout. The scan
+is read-only and refuses uncommitted changes, untracked files that are not
+gitignored, and an empty patch:
 
 ```
 bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <base-ref>
@@ -219,7 +220,9 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> -
 
 Record its `safetyScan` output as one `safety-scan` event. Its flags
 (ADR-0039 §5) are review aids for the reviewer, not a verdict. A new candidate
-needs a new scan.
+needs a new scan. Any added explicit timeout literal flags `timeout_increased`,
+since no default is read (a known false positive); timeouts set through variables,
+`1e4` literals or `this.timeout(n)` are not detected.
 
 From web-dossier `tests/wdio`, run the extracted `tcList` three times on the
 exact candidate revision, against the extracted `baseUrl`, with the same build,

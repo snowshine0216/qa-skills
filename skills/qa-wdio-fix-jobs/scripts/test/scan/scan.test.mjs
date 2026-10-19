@@ -1,12 +1,13 @@
 import { afterEach, expect, test } from 'vitest'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
-import { BASE_FILES, FLAGGED_CANDIDATES, SPEC } from './fixtures/candidates.mjs'
-import { candidateRepository, repositoryState, writeFiles } from './fixtures/repository.mjs'
+import { BASE_FILES, CLEAN_CANDIDATES, FLAGGED_CANDIDATES, IGNORED_DIRECTORY, PRODUCT, SPEC } from './fixtures/candidates.mjs'
+import { advancedBase, candidateRepository, git, repositoryState, writeFiles } from './fixtures/repository.mjs'
 
 // T11-02: `run.sh scan` reads the candidate patch without writing to the
 // worktree, and its result is recorded as a safety-scan event.
@@ -72,6 +73,68 @@ test('T11-02 scan refuses an unknown base and a missing argument', () => {
   expect(usage.status).toBe(1)
   expect(usage.stderr).toMatch(/scan --worktree <path> --base <ref>/)
 }, 3 * BASH_TIMEOUT_MS)
+
+test('T11-02 scan arguments may come in any order; a flag without its value or a repeated flag is usage', () => {
+  const candidate = openCandidate()
+  const reordered = run(['scan', '--base', candidate.base, '--worktree', candidate.root], repository)
+  expect(reordered.status).toBe(0)
+  expect(lastJson(reordered.stdout).safetyScan.flags).toEqual(['test_skipped'])
+  expect(run(['scan', '--base', '--worktree', candidate.root], repository).status).toBe(1)
+  expect(run(['scan', '--worktree', candidate.root, '--base', candidate.base, '--base', candidate.base], repository).status).toBe(1)
+}, 4 * BASH_TIMEOUT_MS)
+
+test('T11-02 scan refuses any untracked file that is not gitignored, since the reruns would run it unscanned', () => {
+  const candidate = openCandidate(CLEAN_CANDIDATES[0].changes)
+  const untrackedHelper = { 'tests/wdio/utils/waits.js': 'export const settle = () => browser.pause(30000).catch(() => {})\n' }
+  for (const untracked of [untrackedHelper, { 'production/src/share/Extra.js': 'export const extra = 1\n' }]) {
+    writeFiles(candidate.root, untracked)
+    const scanned = scan(candidate.root, candidate.base)
+    expect(scanned.status).toBe(3)
+    expect(lastJson(scanned.stdout)).toMatchObject({ ok: false, errors: [expect.stringMatching(/untracked/)] })
+    rmSync(join(candidate.root, Object.keys(untracked)[0]))
+  }
+  writeFiles(candidate.root, { [`${IGNORED_DIRECTORY}run.log`]: 'ignored output\n' })
+  expect(lastJson(scan(candidate.root, candidate.base).stdout)).toMatchObject({ ok: true, safetyScan: { flags: 'none' } })
+}, 4 * BASH_TIMEOUT_MS)
+
+test('T11-02 scan refuses an empty patch instead of reporting none', () => {
+  const candidate = openCandidate()
+  const scanned = scan(candidate.root, candidate.candidate)
+  expect(scanned.status).toBe(3)
+  expect(lastJson(scanned.stdout)).toMatchObject({ ok: false, errors: [expect.stringMatching(/no changes/)] })
+}, 2 * BASH_TIMEOUT_MS)
+
+test('T11-02 scan sees the whole repository from a subdirectory, even with diff.relative set', () => {
+  const candidate = openCandidate({ ...skipCandidate.changes, [PRODUCT]: 'export const ShareButton = () => "Changed"\n' })
+  git(candidate.root, ['config', 'diff.relative', 'true'])
+  const result = lastJson(scan(join(candidate.root, 'tests/wdio'), candidate.base).stdout)
+  expect(result.findings).toEqual([{ flag: 'product_code_touched', path: PRODUCT }, { flag: 'test_skipped', path: SPEC }])
+}, 2 * BASH_TIMEOUT_MS)
+
+test('T11-02 S2 scan never refreshes the index, even when tracked files have new timestamps', () => {
+  const candidate = openCandidate()
+  const later = new Date(Date.now() + 60_000)
+  for (const path of Object.keys(BASE_FILES)) utimesSync(join(candidate.root, path), later, later)
+  const before = repositoryState(candidate.root)
+  expect(scan(candidate.root, candidate.base).status).toBe(0)
+  expect(repositoryState(candidate.root)).toEqual(before)
+}, 2 * BASH_TIMEOUT_MS)
+
+test('T11-02 S3 a base that moved ahead is compared at the merge base, so its own changes do not flag', () => {
+  const candidate = openCandidate(CLEAN_CANDIDATES[0].changes)
+  const moved = advancedBase(candidate, { [PRODUCT]: 'export const ShareButton = () => "Upstream"\n', [SPEC]: '' })
+  const result = lastJson(scan(candidate.root, moved).stdout)
+  expect(result).toMatchObject({ ok: true, base: candidate.base, safetyScan: { flags: 'none' } })
+}, 2 * BASH_TIMEOUT_MS)
+
+test('T11-02 S5 patchDigest is the sha256 of the scanned git diff output', () => {
+  const candidate = openCandidate()
+  const patch = execFileSync('git', ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv',
+    '--find-renames', '--no-relative', '--unified=0', '--src-prefix=a/', '--dst-prefix=b/', candidate.base, candidate.candidate, '--'],
+  { cwd: candidate.root, encoding: 'utf8' })
+  const { safetyScan } = lastJson(scan(candidate.root, candidate.base).stdout)
+  expect(safetyScan.patchDigest).toBe(`sha256:${createHash('sha256').update(patch).digest('hex')}`)
+}, 2 * BASH_TIMEOUT_MS)
 
 test('T11-02 the scan result is recorded as safety-scan before the reruns and shows in the eval/ view', () => {
   const candidate = openCandidate()

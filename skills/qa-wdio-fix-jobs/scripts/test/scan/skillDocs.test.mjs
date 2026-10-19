@@ -12,3 +12,11 @@ test('T11-02 step 5 scans the candidate and records safety-scan before the three
   expect(step).toMatch(/safety-scan/)
   expect(scan).toBeLessThan(step.search(/three times/i))
 })
+
+test('T11-02 step 5 documents the timeout false positive and the forms the scanner misses', () => {
+  const step = localGreen()
+  expect(step).toMatch(/explicit timeout literal[^.]*timeout_increased/i)
+  expect(step).toMatch(/1e4/)
+  expect(step).toMatch(/this\.timeout/)
+  expect(step).toMatch(/untracked/i)
+})

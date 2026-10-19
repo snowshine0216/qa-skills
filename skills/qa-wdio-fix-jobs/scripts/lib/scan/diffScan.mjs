@@ -4,38 +4,46 @@ import { SAFETY_FLAGS } from '../../../../qa-progress/scripts/lib/recorder/contr
 // pattern rules flag suspicious candidate patches for the human review; a flag
 // is a review aid, never a verdict, so false positives are acceptable.
 export { SAFETY_FLAGS }
-export const SCANNER_VERSION = 'diff-scan/1'
+export const SCANNER_VERSION = 'diff-scan/2'
 
 export function scanPatch(patchText) {
   const findings = parsePatch(patchText).flatMap(fileFindings)
   return { flags: SAFETY_FLAGS.filter(flag => findings.some(finding => finding.flag === flag)), findings }
 }
 
-// Every path outside tests/ is product code (web-dossier keeps its app in production/).
+// Only tests/ at the repository root holds tests; every other path is product
+// code (web-dossier keeps its app in production/).
 const TEST_ROOT = 'tests/'
 const SCRIPT_FILE = /\.(?:[cm]?js|jsx|ts|tsx)$/
+const SPEC_FILE = /\.spec\.(?:[cm]?js|jsx|ts|tsx)$/
+const WDIO_CONFIG = /(?:^|\/)wdio[^/]*\.conf\.(?:[cm]?js|ts)$/
 const isTestPath = path => path.startsWith(TEST_ROOT)
 
 function fileFindings(file) {
   const productPath = file.paths.find(path => !isTestPath(path))
   if (productPath) return [{ flag: 'product_code_touched', path: productPath }]
   if (!SCRIPT_FILE.test(file.path)) return []
-  const lines = { added: codeLines(file.added), removed: codeLines(file.removed) }
-  return CONTENT_RULES.filter(rule => rule.detect(lines)).map(rule => ({ flag: rule.flag, path: file.path }))
+  const change = { path: file.path, raw: { added: file.added, removed: file.removed },
+    added: codeLines(file.added), removed: codeLines(file.removed) }
+  return CONTENT_RULES.filter(rule => rule.detect(change)).map(rule => ({ flag: rule.flag, path: file.path }))
 }
 
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/
 const codeLines = lines => lines.filter(line => !COMMENT_LINE.test(line))
 
-// --- Content rules: each compares the lines a test file gained with those it lost.
+// --- Content rules: each compares the lines a test script gained with those it lost.
 
-const ASSERTION = /\bexpect\s*(?:\.\s*soft\s*)?\(|\bassert(?:\s*\.\s*\w+)?\s*\(|\.should\b/
+const ASSERTION = /\bexpect\s*(?:\.\s*soft\s*)?\(|\bassert(?:\s*\.\s*\w+)?\s*\(|\.should\b|\btakeScreenshot\w*\s*\(/
 const WEAK_MATCHER = new RegExp('\\.(?:toBeTruthy|toBeFalsy|toBeDefined|toContain|toMatch|toHaveTextContaining|' +
   'toBeGreaterThan|toBeGreaterThanOrEqual|toBeLessThan|toBeLessThanOrEqual|toBeCloseTo|toBeExisting|toExist)\\s*\\(|' +
   '\\bexpect\\s*\\.\\s*(?:soft|anything|any|stringContaining|arrayContaining|objectContaining)\\b')
 const SWALLOWED_FAILURE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\s*\(\s*\(?\s*\w*\s*\)?\s*=>\s*(?:\{\s*\}|null|undefined|true|false)\s*\)/
+const CATCH = /\bcatch\b/
 const SLEEP = /\b(?:pause|sleep|waitForTimeout|setTimeout|waitUntil)\s*\(/
-const SKIP = /\b(?:it|describe|test|context|suite|specify)\s*\.\s*(?:skip|only)\s*\(|\bx(?:it|describe|test|context)\s*\(|\bthis\s*\.\s*skip\s*\(|\bpending\s*\(/
+const SKIP = new RegExp('\\b(?:it|describe|test|context|suite|specify)\\s*\\.\\s*(?:skip|only)\\s*\\(|' +
+  '\\b[xf](?:it|describe)\\s*\\(|\\bx(?:test|context)\\s*\\(|\\bthis\\s*\\.\\s*skip\\s*\\(|\\bpending\\s*\\(')
+const BLOCK_COMMENT = /\/\*|\*\//
+const RETRY_MENTION = /retr/i
 const NUMBER = String.raw`(\d[\d_]*(?:\s*\*\s*\d[\d_]*)*)`
 const SLEEP_DURATION = new RegExp(String.raw`\b(?:pause|sleep|waitForTimeout)\s*\(\s*${NUMBER}`, 'g')
 const RETRY_COUNT = new RegExp(String.raw`\b(?:specFileRetries|retries|maxRetries|retry)\s*(?:[:=(])\s*${NUMBER}`, 'gi')
@@ -44,55 +52,123 @@ const TIMEOUT_VALUE = new RegExp(String.raw`\b\w*timeout\w*\s*[:=]\s*${NUMBER}`,
 const count = (lines, pattern) => lines.filter(line => pattern.test(line)).length
 const gained = pattern => ({ added, removed }) => count(added, pattern) > count(removed, pattern)
 const lost = pattern => ({ added, removed }) => count(removed, pattern) > count(added, pattern)
+const mentions = (lines, pattern) => lines.some(line => pattern.test(line))
 
 // '20 * 1000' is 20000; a value with no match counts as 0.
 const valueOf = text => text.split('*').map(factor => Number(factor.replaceAll('_', '').trim())).reduce((product, factor) => product * factor, 1)
 const largest = (lines, pattern) => Math.max(0, ...lines.flatMap(line => [...line.matchAll(pattern)].map(match => valueOf(match[1]))))
 const raised = pattern => ({ added, removed }) => largest(added, pattern) > largest(removed, pattern)
 
-const either = (...rules) => lines => rules.some(rule => rule(lines))
-const weakerAssertion = lines => lines.removed.some(line => ASSERTION.test(line)) && gained(WEAK_MATCHER)(lines)
+const either = (...rules) => change => rules.some(rule => rule(change))
+const isSpec = change => SPEC_FILE.test(change.path)
+const assertionLinesChanged = change => mentions([...change.added, ...change.removed], ASSERTION)
+const weakerAssertion = change => mentions(change.removed, ASSERTION) && gained(WEAK_MATCHER)(change)
+// A catch around changed assertions may swallow their failure, however its body reads.
+const caughtAssertion = change => isSpec(change) && gained(CATCH)(change) && assertionLinesChanged(change)
+// Block comments can disable whole tests without removing a line.
+const blockCommentAdded = change => isSpec(change) && mentions(change.raw.added, BLOCK_COMMENT)
+// WDIO configs set retries indirectly (parseInt(RETRY || '0', 10)), so any retry line counts.
+const retryConfigChanged = change => WDIO_CONFIG.test(change.path) &&
+  mentions([...change.raw.added, ...change.raw.removed], RETRY_MENTION)
 
-// An explicit timeout where none was removed counts as raised over the default.
+// Timeouts: any added literal larger than every removed one flags. No default is
+// read, so a new explicit timeout always flags (a documented false positive).
+// Known gaps: timeouts set through variables, exponent literals (1e4) and this.timeout(n).
 const CONTENT_RULES = [
   { flag: 'assertion_removed', detect: lost(ASSERTION) },
-  { flag: 'assertion_loosened', detect: either(weakerAssertion, gained(SWALLOWED_FAILURE)) },
+  { flag: 'assertion_loosened', detect: either(weakerAssertion, gained(SWALLOWED_FAILURE), caughtAssertion) },
   { flag: 'wait_or_sleep_added', detect: either(gained(SLEEP), raised(SLEEP_DURATION)) },
-  { flag: 'retry_added', detect: raised(RETRY_COUNT) },
-  { flag: 'test_skipped', detect: gained(SKIP) },
+  { flag: 'retry_added', detect: either(raised(RETRY_COUNT), retryConfigChanged) },
+  { flag: 'test_skipped', detect: either(gained(SKIP), blockCommentAdded) },
   { flag: 'timeout_increased', detect: raised(TIMEOUT_VALUE) },
 ]
 
-// --- Unified diff parsing (git diff output).
+// --- Unified diff parsing (git diff output). Paths come from the rename and
+// ---/+++ lines; the diff --git header is the fallback for files that have
+// neither (binary or mode-only changes, where both sides name one path).
 
-const DIFF_HEADER = /^diff --git a\/(.+) b\/(.+)$/
-const PATH_LINE = /^(?:---|\+\+\+) (?:[ab]\/)?(.+)$/
-const RENAME_LINE = /^rename (?:from|to) (.+)$/
+const DIFF_START = 'diff --git '
+const RENAME_LINE = /^rename (from|to) (.+)$/
+const SIDE_LINE = /^(---|\+\+\+) (.+)$/
+const NO_FILE = '/dev/null'
 
 function parsePatch(patchText) {
   let files = []
   let inHunk = false
   for (const line of patchText.split('\n')) {
-    const header = DIFF_HEADER.exec(line)
-    if (header) {
-      files = [...files, { paths: [header[1], header[2]], added: [], removed: [] }]
+    if (line.startsWith(DIFF_START)) {
+      files = [...files, { header: headerPaths(line.slice(DIFF_START.length)), named: {}, added: [], removed: [] }]
       inHunk = false
     } else if (files.length > 0) {
       inHunk = appendLine(files.at(-1), line, inHunk)
     }
   }
-  return files.map(file => ({ ...file, paths: [...new Set(file.paths)].filter(path => path !== '/dev/null'), path: file.paths[1] }))
+  return files.map(settledFile)
 }
 
-// File headers name the real paths (rename lines, ---/+++); hunk lines carry the change.
 function appendLine(file, line, inHunk) {
   if (line.startsWith('@@')) return true
   if (!inHunk) {
-    const named = RENAME_LINE.exec(line) ?? PATH_LINE.exec(line)
-    if (named) file.paths.push(named[1])
+    nameFile(file, line)
     return false
   }
   if (line.startsWith('+')) file.added.push(line.slice(1))
   if (line.startsWith('-')) file.removed.push(line.slice(1))
   return true
+}
+
+function nameFile(file, line) {
+  const rename = RENAME_LINE.exec(line)
+  if (rename) file.named[rename[1]] = unquoted(rename[2])
+  const side = SIDE_LINE.exec(line)
+  if (side) file.named[side[1] === '---' ? 'old' : 'new'] = withoutPrefix(unquoted(side[2].replace(/\t$/, '')))
+}
+
+function settledFile({ header, named, added, removed }) {
+  const oldPath = named.from ?? named.old ?? header[0]
+  const newPath = named.to ?? named.new ?? header[1]
+  const paths = [...new Set([oldPath, newPath])].filter(path => path !== NO_FILE)
+  return { paths, path: newPath === NO_FILE ? oldPath : newPath, added, removed }
+}
+
+const withoutPrefix = path => (path === NO_FILE ? path : path.replace(/^[ab]\//, ''))
+
+// `"a/x" "b/x"` when git quotes, else `a/x b/x`: the same path on both sides.
+function headerPaths(rest) {
+  if (!rest.startsWith('"')) {
+    const half = (rest.length - 1) / 2
+    return [rest.slice(0, half), rest.slice(half + 1)].map(withoutPrefix)
+  }
+  const end = closingQuote(rest)
+  return [rest.slice(0, end + 1), rest.slice(end + 1).trimStart()].map(unquoted).map(withoutPrefix)
+}
+
+function closingQuote(text) {
+  for (let index = 1; index < text.length; index += 1) {
+    if (text[index] === '\\') index += 1
+    else if (text[index] === '"') return index
+  }
+  return text.length - 1
+}
+
+// git's C-style quoting: \t, \", \\ and friends, and \ooo octal bytes of UTF-8.
+const ESCAPED_BYTES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 }
+const OCTAL_BYTE = /^[0-7]{3}/
+
+function unquoted(text) {
+  if (!text.startsWith('"')) return text
+  let bytes = []
+  for (let index = 1; index < text.length - 1; index += 1) {
+    const octal = text[index] === '\\' ? OCTAL_BYTE.exec(text.slice(index + 1)) : null
+    if (octal) {
+      bytes = [...bytes, parseInt(octal[0], 8)]
+      index += 3
+    } else if (text[index] === '\\') {
+      index += 1
+      bytes = [...bytes, ESCAPED_BYTES[text[index]]]
+    } else {
+      bytes = [...bytes, ...Buffer.from(text[index])]
+    }
+  }
+  return Buffer.from(bytes).toString('utf8')
 }

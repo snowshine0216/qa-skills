@@ -89,3 +89,79 @@ describe('T11-02 patch rules', () => {
       { flag: 'wait_or_sleep_added', path: 'tests/wdio/specs/a.spec.js' }] })
   })
 })
+
+const SPEC_PATH = 'tests/wdio/specs/a.spec.js'
+const flagsOf = (path, lines) => scanPatch(patchOf(path, lines)).flags
+
+describe('T11-02 review fold-ins', () => {
+  test('fit( and fdescribe( focus a test and skip the rest', () => {
+    expect(flagsOf(SPEC_PATH, ["-  it('[TC1] a', run)", "+  fit('[TC1] a', run)"])).toEqual(['test_skipped'])
+    expect(flagsOf(SPEC_PATH, ["-describe('A', suite)", "+fdescribe('A', suite)"])).toEqual(['test_skipped'])
+  })
+
+  test('a block comment added in a spec skips tests; one in a page object does not', () => {
+    expect(flagsOf(SPEC_PATH, ['+/*', '+*/'])).toEqual(['test_skipped'])
+    expect(flagsOf(SPEC_PATH, ["+  /* it('[TC1] a', run) */"])).toEqual(['test_skipped'])
+    expect(flagsOf('tests/wdio/pageObjects/A.js', ['+  /**', '+   * Opens the panel.', '+   */'])).toEqual([])
+  })
+
+  test('a spec that gains a catch where its assertion lines changed loosens the assertion', () => {
+    const multiLineEmpty = ['-    await expect(page.title).toHaveText(\'A\')', '+    try {',
+      '+      await expect(page.title).toHaveText(\'A\')', '+    } catch (error) {', '+    }']
+    expect(flagsOf(SPEC_PATH, multiLineEmpty)).toEqual(['assertion_loosened'])
+    expect(flagsOf(SPEC_PATH, ['-    await expect(page.title).toHaveText(\'A\')',
+      '+    await expect(page.title).toHaveText(\'A\').catch(e=>console.log(e))'])).toEqual(['assertion_loosened'])
+    expect(flagsOf(SPEC_PATH, ['-    await expect(page.title).toHaveText(\'A\')',
+      '+    await expect(page.title).toHaveText(\'A\').catch(noop)'])).toEqual(['assertion_loosened'])
+  })
+
+  test('a catch gained without any assertion line changing does not flag', () => {
+    expect(flagsOf(SPEC_PATH, ['-    await page.close()', '+    await page.close().catch(error => log(error))'])).toEqual([])
+  })
+
+  test('removing a takeScreenshot* check removes an assertion', () => {
+    expect(flagsOf(SPEC_PATH, ["-    await takeScreenshotByElement(page.panel, 'panel')"])).toEqual(['assertion_removed'])
+  })
+
+  test('any changed line mentioning retr in a wdio*.conf.* raises retries', () => {
+    expect(flagsOf('tests/wdio/wdio.conf.ts', ["-const specFileRetries = parseInt(RETRY || '0', 10)",
+      "+const specFileRetries = parseInt(RETRY || '1', 10)"])).toEqual(['retry_added'])
+    expect(flagsOf('tests/wdio/wdioteams.conf.ts', ['-  specFileRetries,'])).toEqual(['retry_added'])
+    expect(flagsOf('tests/wdio/utils/retryHelper.js', ['-  const attempts = retryCount'])).toEqual([])
+  })
+})
+
+describe('T11-02 surviving mutants', () => {
+  test('D4 a new conditional wait alone is a wait added', () => {
+    expect(flagsOf(SPEC_PATH, ['+    await browser.waitUntil(async () => (await page.panel.isDisplayed()))']))
+      .toEqual(['wait_or_sleep_added'])
+  })
+
+  test('D11 pending() skips a test', () => {
+    expect(flagsOf(SPEC_PATH, ["+    pending('waiting for the product fix')"])).toEqual(['test_skipped'])
+  })
+
+  test('D17 a tests/ directory below the root is still product code', () => {
+    expect(scanPatch(patchOf('production/web/tests/helper.js', ['-export const a = 1', '+export const a = 2'])).findings)
+      .toEqual([{ flag: 'product_code_touched', path: 'production/web/tests/helper.js' }])
+  })
+
+  test('D18 only test scripts get content rules', () => {
+    expect(flagsOf('tests/wdio/docs/notes.md', ['-    await expect(page.title).toHaveText(\'A\')', '+    await browser.pause(9000)']))
+      .toEqual([])
+  })
+
+  test('D19 a weak matcher on a new assertion, with none removed, does not loosen anything', () => {
+    expect(flagsOf(SPEC_PATH, ["+    await expect(page.items).toContain('Report A')"])).toEqual([])
+  })
+})
+
+describe('T11-02 path parsing', () => {
+  test('names with tabs, quotes and backslashes keep their exact paths', async () => {
+    const product = 'production/src/we"ird\tna\\me.js'
+    const spec = 'tests/wdio/specs/odd\tname "x".spec.js'
+    const result = await scanCandidate({ [product]: 'export const odd = 1\n',
+      [spec]: "it('[TC9] odd', async () => { await browser.pause(5000) })\n" })
+    expect(result.findings).toEqual([{ flag: 'product_code_touched', path: product }, { flag: 'wait_or_sleep_added', path: spec }])
+  })
+})

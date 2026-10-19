@@ -9,13 +9,16 @@ import { SCANNER_VERSION, scanPatch } from './diffScan.mjs'
 
 // `run.sh scan --worktree <web-dossier> --base <ref>`: scans the committed
 // candidate (HEAD) against its merge base with <ref>. Read-only: git never takes
-// optional locks, so not even the index stat cache is refreshed.
+// optional locks, so not even the index stat cache is refreshed. The worktree
+// must hold exactly the candidate: the reruns would run any other file unscanned.
 const execFile = promisify(execFileCallback)
 const READ_ONLY_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: '0' }
 const DIFF_OPTIONS = ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--find-renames',
-  '--unified=0', '--src-prefix=a/', '--dst-prefix=b/']
+  '--no-relative', '--unified=0', '--src-prefix=a/', '--dst-prefix=b/']
 const USAGE = 'Usage: scan --worktree <path> --base <ref>'
-const UNCOMMITTED = 'the worktree has uncommitted changes to tracked files; commit the candidate, then scan it'
+const NOT_THE_CANDIDATE = 'the worktree has uncommitted changes or untracked files that are not gitignored; ' +
+  'commit the candidate (or remove the files), then scan it'
+const EMPTY_PATCH = 'the candidate has no changes against the base; check --base'
 
 const git = async (worktreePath, args) => (await execFile('git', args, { cwd: worktreePath, env: READ_ONLY_ENV,
   encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout
@@ -26,17 +29,18 @@ export async function scanWorktree({ worktreePath, baseRef }) {
   try {
     const candidateRevision = await revisionOf(worktreePath, 'HEAD')
     const baseRevision = await revisionOf(worktreePath, baseRef)
-    if (await hasUncommittedChanges(worktreePath)) return refused(UNCOMMITTED)
+    if (await differsFromCandidate(worktreePath)) return refused(NOT_THE_CANDIDATE)
     const base = (await git(worktreePath, ['merge-base', baseRevision, candidateRevision])).trim()
     const patch = await git(worktreePath, [...DIFF_OPTIONS, base, candidateRevision, '--'])
+    if (patch === '') return refused(EMPTY_PATCH)
     return { ok: true, base, ...scanResult(candidateRevision, patch) }
   } catch (error) {
     return refused(`cannot scan the worktree: ${error.message.split('\n')[0]}`)
   }
 }
 
-const hasUncommittedChanges = async worktreePath =>
-  (await git(worktreePath, ['status', '--porcelain', '--untracked-files=no'])).trim() !== ''
+const differsFromCandidate = async worktreePath =>
+  (await git(worktreePath, ['status', '--porcelain', '--untracked-files=all'])).trim() !== ''
 
 const refused = error => ({ ok: false, errors: [error] })
 
@@ -47,10 +51,19 @@ function scanResult(candidateRevision, patch) {
     scannerVersion: SCANNER_VERSION, patchDigest: `sha256:${sha256(patch)}` }, findings }
 }
 
+// --worktree and --base, each once with a value, in either order.
+const OPTION_NAMES = { '--worktree': 'worktreePath', '--base': 'baseRef' }
+
 function parseArgs(argv) {
-  const [worktreeFlag, worktreePath, baseFlag, baseRef, ...rest] = argv
-  if (worktreeFlag !== '--worktree' || !worktreePath || baseFlag !== '--base' || !baseRef || rest.length > 0) throw new Error(USAGE)
-  return { worktreePath, baseRef }
+  let options = {}
+  for (let index = 0; index < argv.length; index += 2) {
+    const [flag, value] = [argv[index], argv[index + 1]]
+    const name = OPTION_NAMES[flag]
+    if (!name || Object.hasOwn(options, name) || !value || value.startsWith('--')) throw new Error(USAGE)
+    options = { ...options, [name]: value }
+  }
+  if (Object.values(OPTION_NAMES).some(name => !Object.hasOwn(options, name))) throw new Error(USAGE)
+  return options
 }
 
 const invokedPath = () => {

@@ -40,3 +40,12 @@ const filesUnder = root => readdirSync(root, { recursive: true, withFileTypes: t
 // Every file in the repository, .git included, with its content digest.
 export const repositoryState = root => Object.fromEntries(filesUnder(root)
   .map(path => [relative(root, path), createHash('sha256').update(readFileSync(path)).digest('hex')]))
+
+// Moves an upstream branch ahead of the candidate's branch point.
+export function advancedBase({ root, base }, files) {
+  git(root, ['switch', '--quiet', '--create', 'upstream', base])
+  writeFiles(root, files)
+  const advanced = commit(root, 'upstream moved on')
+  git(root, ['switch', '--quiet', 'main'])
+  return advanced
+}
