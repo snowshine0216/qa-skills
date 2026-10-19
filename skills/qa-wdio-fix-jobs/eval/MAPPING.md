@@ -14,7 +14,7 @@ example, `outcome.reruns` is never assumed to be 3.
 | `attempt_id` | `<taskKey>-<attempt>` of the `attempt-start` | never |
 | `timestamp` | `attempt-start` event time | never |
 | `derived_from` | owner, task key, attempt, latest candidate revision of the attempt | `candidate_revision` is null without a candidate |
-| `input.test_id` | `task-start.obligation.failedTc`, or the only entry of `failedTcs` | `not-recorded`, `multiple-failed-tests` |
+| `input.test_id` | the one test in the deduplicated union of `task-start.obligation.failedTcs` and `failedTc` | `no-failed-test`, `multiple-failed-tests` |
 | `input.spec_file` | `task-start.specFile` | `not-recorded` |
 | `input.error_type` | `task-start.errorType` | `not-recorded` |
 | `input.error_excerpt` | `task-start.errorExcerpt` (≤500 characters) | `not-recorded` |
@@ -55,10 +55,12 @@ example, `outcome.reruns` is never assumed to be 3.
 
 `status` with `"views": ["track-a"]` applies the 3/3 gate on the latest candidate:
 3/3 clean with siblings passing qualifies, provided the batch's `configuration.tests`
-includes every failed test the obligation names (`failedTcs`, or `failedTc`).
+includes every failed test the obligation names: the deduplicated union of `failedTcs`
+and `failedTc`, neither taking precedence (blank or `null` values name no test).
 Otherwise it stays pending: `rerun-batch-does-not-cover-failed-test` when one is
 missing, `obligation-has-no-failed-test` (also the pending reason) when none is named.
-A `wdio-job-failure` start without `failedTc` or a non-empty `failedTcs` is refused.
+A `wdio-job-failure` start without `failedTc` or a non-empty `failedTcs` is refused, as is
+any start whose `failedTcs` is present but not a non-empty list of test ids.
 2/3 is `flaky` (pending reason `flaky`); fewer is `failed` (pending reason
 `rerun-failed`). The view's gate shows `rerun` (`qualified|flaky|failed|none`) and
 the batch counts.

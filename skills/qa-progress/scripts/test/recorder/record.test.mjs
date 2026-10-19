@@ -113,3 +113,15 @@ test('R-T11-01 N7 a wdio-job-failure start needs failedTc or a non-empty failedT
   expect((await space.tasks()).started.count).toBe(2)
 })
 
+test('R-T11-01 M4 a present but invalid failedTcs is refused even when failedTc is set', async () => {
+  const space = open()
+  const withObligation = (key, obligation) => ({ ...start(key, 0), obligation: { job: `${key}_WDIO`, build: '812', ...obligation } })
+  const jobFailure = failedTcs => ({ kind: 'wdio-job-failure', failedTc: 'TC1001', failedTcs })
+  for (const obligation of [jobFailure(['', 5]), jobFailure([]), jobFailure('TC1002'),
+    { kind: 'wdio-spec-failure', failedTc: 'TC1001', failedTcs: ['', 5] }]) {
+    expect(await space.record(withObligation('Refused', obligation))).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+  }
+  await recordAll(space, [withObligation('Disagree', jobFailure(['TC9']))])
+  expect((await space.tasks()).started.count).toBe(1)
+})
+

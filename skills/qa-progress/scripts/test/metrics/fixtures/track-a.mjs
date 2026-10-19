@@ -57,6 +57,15 @@ export const failedTestCases = [
   ...withObligation(batchTask('OneListedMissing', 43, batchOn(['TC1001'])), jobFailure(['TC1001', 'TC1002'])),
 ]
 
+const bothFields = { ...jobFailure(['TC1001']), failedTc: 'TC9' }
+
+// Both fields set and disagreeing: the batch must rerun their union (M4).
+export const failedTestUnionCases = [
+  ...withObligation(batchTask('DisagreeOneRerun', 44, batchOn(['TC1001'])), bothFields),
+  ...withObligation(batchTask('DisagreeBothRerun', 45, batchOn(['TC1001', 'TC9'])), bothFields),
+  ...withObligation(batchTask('LegacyNullFailedTest', 46, batchOn(['TC2002'])), { ...specFailure, failedTc: null }),
+]
+
 export const gateCases = [
   ...verifiedTask('Exception', 22), event('Exception', 'exception', 'semantic-exception', 22,
     { candidateRevision: 'Exception-c1', state: 'unresolved', reviewRef: 'review:assertion-change' }),

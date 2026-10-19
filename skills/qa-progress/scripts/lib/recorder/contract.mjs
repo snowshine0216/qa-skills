@@ -3,7 +3,7 @@
 export const OWNERS = ['qa-wdio-fix-jobs']
 export const SUBSTANTIVE_ACTIVITIES = ['diagnosis', 'solution', 'how-to', 'expected-behavior', 'correction']
 const ACTIVITIES = [...SUBSTANTIVE_ACTIVITIES, 'assignment', 'problem-description', 'approval', 'implementation']
-const isText = value => typeof value === 'string' && value.trim() !== ''
+export const isText = value => typeof value === 'string' && value.trim() !== ''
 const isInstant = value => isText(value) && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value))
 const isAttempt = value => Number.isInteger(value) && value > 0
 const oneOf = values => value => values.includes(value)
@@ -26,9 +26,11 @@ const isRunResult = value => isPlain(value) && ['pass', 'fail'].includes(value.r
 const isRerunBatch = value => Array.isArray(value) && value.length === RERUNS_PER_BATCH && value.every(isRunResult)
 const isExcerpt = value => isText(value) && value.length <= ERROR_EXCERPT_LIMIT
 const isTestList = value => Array.isArray(value) && value.length > 0 && value.every(isText)
-// A WDIO job failure must name the failed test(s) the rerun batch has to cover (N7).
+// A WDIO job failure must name the failed test(s) the rerun batch has to cover (N7),
+// and a failedTcs list, when present, must be valid whatever failedTc says (M4).
 const namesFailedTests = value => isText(value.failedTc) || isTestList(value.failedTcs)
-const isObligation = value => isText(value?.kind) && (value.kind !== 'wdio-job-failure' || namesFailedTests(value))
+const isObligation = value => isText(value?.kind) && (value.failedTcs === undefined || isTestList(value.failedTcs)) &&
+  (value.kind !== 'wdio-job-failure' || namesFailedTests(value))
 
 const KIND_FIELDS = {
   'task-start': { obligation: isObligation },

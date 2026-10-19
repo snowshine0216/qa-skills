@@ -47,8 +47,9 @@ Orchestrates evidence collection over existing owners (specification #986,
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
   (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt"]`; `track-a` needs
   `cohort: {start, end}` and reports S/V/U/P, the 3/3 verification gate on a batch
-  that reran every failed test the obligation names (2/3 = flaky, fewer =
-  rerun-failed, none named = obligation-has-no-failed-test; all pending), false fixes and resource totals among recorded tasks only;
+  that reran every failed test the obligation names, `failedTcs` plus `failedTc`
+  (2/3 = flaky, fewer = rerun-failed, none named = obligation-has-no-failed-test;
+  all pending), false fixes and resource totals among recorded tasks only;
   `fix-attempts` derives one `fix-attempt.schema.json` 1.1 record per attempt, with
   `null` plus a reason for every unrecorded field, see
   `skills/qa-wdio-fix-jobs/eval/MAPPING.md`) and `freshness`

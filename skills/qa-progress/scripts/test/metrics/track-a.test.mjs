@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
-import { failedTestCases, falseFix, gateCases, rerunGateCases, tenStartCohort, usage } from './fixtures/track-a.mjs'
+import { failedTestCases, failedTestUnionCases, falseFix, gateCases, rerunGateCases, tenStartCohort, usage } from './fixtures/track-a.mjs'
 
 const COHORT = { start: '2026-10-01T00:00:00+08:00', end: '2027-01-01T00:00:00+08:00' }
 const spaces = []
@@ -68,8 +68,17 @@ test('R-T11-02 N7 a missing or misspelled failed test never qualifies, and a fai
   expect(taskOf(view, 'AllListed')).toMatchObject({ disposition: 'V', gate: { qualified: true } })
   expect(taskOf(view, 'OneListedMissing')).toMatchObject({ disposition: 'P',
     gate: { qualified: false, reason: 'rerun-batch-does-not-cover-failed-test' } })
-  expect(view.outcomes.pending).toMatchObject({ noFailedTest: 2 })
+  expect(view.outcomes.pending).toMatchObject({ noFailedTest: 2, unknown: 1 })
   expect(view.card).toContain('no failed test 2')
+})
+
+test('R-T11-02 M4 failedTc and failedTcs both count: a batch must rerun their union, and a legacy null names no test', async () => {
+  const view = await recorded(failedTestUnionCases)
+  expect(taskOf(view, 'DisagreeOneRerun')).toMatchObject({ disposition: 'P',
+    gate: { qualified: false, reason: 'rerun-batch-does-not-cover-failed-test' } })
+  expect(taskOf(view, 'DisagreeBothRerun')).toMatchObject({ disposition: 'V', gate: { qualified: true } })
+  expect(taskOf(view, 'LegacyNullFailedTest')).toMatchObject({ disposition: 'P', pendingReason: 'obligation-has-no-failed-test',
+    gate: { qualified: false, reason: 'obligation-has-no-failed-test' } })
 })
 
 test('AC13/AC14 an unresolved exception and status-only premerge still stay pending after a 3/3 batch', async () => {

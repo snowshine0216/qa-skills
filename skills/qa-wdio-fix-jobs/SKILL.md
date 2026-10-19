@@ -114,7 +114,7 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh record --input <event.json>
 ```
 
 Event `kind`: `task-start` (with `obligation`; a `wdio-job-failure` names `failedTc`
-or the extracted `failedTcs`) first, then `session`, `attempt-start`
+or the extracted `failedTcs`; the batch must rerun both) first, then `session`, `attempt-start`
 (`initial` or `evaluation-feedback` only), `resume`, `commit`, `ci-rerun`,
 `checkpoint`, `candidate`, `rerun-batch`, `interruption`, `contribution`, `pr-link`,
 `usage` and `task-end` (`no-code`, `no-pr`, `failed`, `abandoned`, `candidate-produced`).

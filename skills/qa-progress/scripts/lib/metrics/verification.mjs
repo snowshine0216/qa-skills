@@ -1,4 +1,4 @@
-import { RERUNS_PER_BATCH } from '../recorder/contract.mjs'
+import { RERUNS_PER_BATCH, isText } from '../recorder/contract.mjs'
 
 // Verification gate (spec R-T11-02, ADR-0039 §1): the latest candidate needs a
 // rerun batch of its failed test with 3/3 clean runs and passing siblings,
@@ -19,10 +19,12 @@ function rerunState(clean) {
 export const latestBatchFor = (events, revision) =>
   ofKind(events, 'rerun-batch').filter(batch => batch.candidateRevision === revision).at(-1)
 
-// The failed tests an obligation names: a failedTcs list or a single failedTc.
+// Every failed test an obligation names: the deduplicated union of failedTcs and
+// failedTc. Neither field takes precedence, so no named test can go unrerun (M4);
+// a legacy null or blank value names no test.
 export function failedTestsOf(obligation) {
-  if (Array.isArray(obligation?.failedTcs) && obligation.failedTcs.length > 0) return obligation.failedTcs
-  return obligation?.failedTc === undefined ? [] : [obligation.failedTc]
+  const listed = Array.isArray(obligation?.failedTcs) ? obligation.failedTcs : []
+  return [...new Set([...listed, obligation?.failedTc].filter(isText))]
 }
 
 // A batch proves the fix only if it reran every failed test (spec story 5).

@@ -104,3 +104,18 @@ test('R-T11-04 N7 test_id comes from failedTc or a single-entry failedTcs, never
   expect(recordOf('Many-1').null_reasons['input.test_id']).toBe('multiple-failed-tests')
 })
 
+test('R-T11-04 N9 test_id reads the deduplicated union of failedTc and failedTcs; none named gets a reason', async () => {
+  const withObligation = (key, obligation) => oneFix(key).map(item => (item.kind === 'task-start'
+    ? { ...item, obligation: { job: `${key}_WDIO`, build: '812', ...obligation } } : item))
+  const view = await fixAttempts([
+    ...withObligation('Same', { kind: 'wdio-job-failure', failedTc: 'TC7001', failedTcs: ['TC7001'] }),
+    ...withObligation('Disagree', { kind: 'wdio-job-failure', failedTc: 'TC9', failedTcs: ['TC7001'] }),
+    ...withObligation('LegacyNull', { kind: 'wdio-spec-failure', failedTc: null }),
+  ])
+  const recordOf = id => view.records.find(item => item.attempt_id === id)
+  expect(recordOf('Same-1').input.test_id).toBe('TC7001')
+  expect(recordOf('Disagree-1').null_reasons['input.test_id']).toBe('multiple-failed-tests')
+  expect(recordOf('LegacyNull-1').input.test_id).toBeNull()
+  expect(recordOf('LegacyNull-1').null_reasons['input.test_id']).toBe('no-failed-test')
+})
+

@@ -52,11 +52,11 @@ function inputFields(start, attemptStart) {
     jenkins_build_url: recorded(start.jenkinsBuildUrl) }
 }
 
-// A job-level obligation with several failed tests has no single test_id.
+// test_id is the one failed test the obligation names; none or several has no single id.
 function testIdField(obligation) {
   const failedTests = failedTestsOf(obligation)
-  if (failedTests.length > 1) return missing('multiple-failed-tests')
-  return recorded(failedTests[0])
+  if (failedTests.length === 0) return missing('no-failed-test')
+  return failedTests.length === 1 ? known(failedTests[0]) : missing('multiple-failed-tests')
 }
 
 function candidateFields(candidate) {
