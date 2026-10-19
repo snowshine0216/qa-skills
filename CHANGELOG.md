@@ -15,6 +15,12 @@
 - Preserve active lane sessions when authentication overlaps scenario admission.
 - Keep lifecycle work responsive during classic and v3 Library authentication, and revalidate dispatch state before publishing authenticated manifests.
 
+## [1.1.1.2] - 2026-10-19
+
+### Added
+
+- **qa-progress report --period week: frozen weekly Track A report snapshot; verdict-dependent metrics unavailable until T11-05b.** (T11-05, refs #1005)
+
 ## [1.1.1.1] - 2026-10-19
 
 ### Fixed
