@@ -81,7 +81,9 @@ describe("fix-jobs local green (ADR-0039 3/3 gate)", () => {
 
   it("points the per-attempt records at the derived fix-attempts view", () => {
     const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
-    expect(skill).toMatch(/--views fix-attempts|"fix-attempts"/);
+    expect(skill).toMatch(/status --input <JSON>/);
+    expect(skill).toMatch(/"views": \["fix-attempts"\]/);
+    expect(skill).not.toMatch(/--views/);
     expect(read("skills/qa-wdio-fix-jobs/eval/MAPPING.md")).toMatch(/null_reasons/);
   });
 });

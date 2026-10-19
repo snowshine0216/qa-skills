@@ -37,12 +37,12 @@ test('R-T11-02 2/3 is flaky, a retry or visible failure is not clean, fewer is f
     gate: { qualified: false, rerun: 'flaky', batch: { clean: 2, runs: 3 }, reason: 'flaky-2-of-3' } })
   expect(taskOf(view, 'Retried')).toMatchObject({ disposition: 'P', gate: { rerun: 'flaky', batch: { clean: 2 }, reason: 'flaky-2-of-3' } })
   expect(taskOf(view, 'VisibleFailure')).toMatchObject({ disposition: 'P', gate: { rerun: 'flaky', reason: 'flaky-2-of-3' } })
-  expect(taskOf(view, 'Failed')).toMatchObject({ disposition: 'P', gate: { rerun: 'failed', batch: { clean: 1 },
-    reason: 'fewer-than-2-of-3-clean' } })
+  expect(taskOf(view, 'Failed')).toMatchObject({ disposition: 'P', pendingReason: 'rerun-failed',
+    gate: { rerun: 'failed', batch: { clean: 1 }, reason: 'fewer-than-2-of-3-clean' } })
   expect(taskOf(view, 'SiblingBroken')).toMatchObject({ disposition: 'P', gate: { qualified: false, rerun: 'qualified',
     batch: { clean: 3, siblings: 'fail' }, reason: 'sibling-tests-failed' } })
-  expect(view.outcomes).toMatchObject({ V: 0, P: 7, pending: { blocked: 0, flaky: 3, unknown: 4 } })
-  expect(view.card).toContain('pending: blocked 0, flaky 3, unknown 4')
+  expect(view.outcomes).toMatchObject({ V: 0, P: 8, pending: { blocked: 0, flaky: 3, rerunFailed: 1, unknown: 4 } })
+  expect(view.card).toContain('pending: blocked 0, flaky 3, rerun failed 1, unknown 4')
 })
 
 test('R-T11-02 the stale candidate rule holds and the removed two-local-run pairing no longer qualifies', async () => {
@@ -50,6 +50,13 @@ test('R-T11-02 the stale candidate rule holds and the removed two-local-run pair
   expect(taskOf(view, 'Stale')).toMatchObject({ disposition: 'P', gate: { candidateRevision: 'Stale-c2', rerun: 'none',
     reason: 'no-rerun-batch-on-current-candidate' } })
   expect(taskOf(view, 'TwoLocalRuns')).toMatchObject({ disposition: 'P', gate: { rerun: 'none', reason: 'no-rerun-batch' } })
+})
+
+test('R-T11-02 N2 a clean batch that does not run the obligation failed test stays pending', async () => {
+  const view = await recorded(rerunGateCases)
+  expect(taskOf(view, 'WrongTests')).toMatchObject({ disposition: 'P', pendingReason: 'unknown',
+    gate: { qualified: false, rerun: 'qualified', batch: { clean: 3, siblings: 'pass' }, reason: 'rerun-batch-does-not-cover-failed-test' } })
+  expect(taskOf(view, 'Flaky').gate.reason).toBe('flaky-2-of-3')
 })
 
 test('AC13/AC14 an unresolved exception and status-only premerge still stay pending after a 3/3 batch', async () => {

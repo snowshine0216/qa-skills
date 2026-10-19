@@ -60,7 +60,7 @@ test('R-T11-04 estimated, unpriced, shared or multi-attempt usage is never prese
   const view = await fixAttempts([...estimated, ...shared, ...twoAttempts])
   const recordOf = id => view.records.find(item => item.attempt_id === id)
   expect(recordOf('Estimated-1').null_reasons).toMatchObject({ 'process.turns': 'usage-estimated-only',
-    'process.cost_usd': 'token-usage-unpriced-or-unreported' })
+    'process.cost_usd': 'token-usage-incomplete' })
   expect(recordOf('Shared-1').null_reasons).toMatchObject({ 'process.turns': 'shared-usage-not-split' })
   expect(recordOf('Retry-1').null_reasons).toMatchObject({ 'process.turns': 'usage-not-attributable-to-attempt',
     'process.cost_usd': 'usage-not-attributable-to-attempt' })
@@ -82,3 +82,15 @@ test('R-T11-04 every schema-required field is present and the schema allows its 
   }
   expect(record.null_reasons).toMatchObject({ 'process.files_touched': 'no-candidate', 'outcome.reruns': 'no-candidate' })
 })
+
+test('R-T11-04 B1 input-only or output-only token usage never shows a partial cost as complete', async () => {
+  const inputOnly = [...oneFix('InputOnly'), roadmapUsage('InputOnly', 4, 'input-tokens', 200000, priced(0.000002))]
+  const outputOnly = [...oneFix('OutputOnly'), roadmapUsage('OutputOnly', 4, 'output-tokens', 5000, priced(0.00001))]
+  const view = await fixAttempts([...inputOnly, ...outputOnly])
+  const recordOf = id => view.records.find(item => item.attempt_id === id)
+  expect(recordOf('InputOnly-1').process).toMatchObject({ tokens_in: 200000, tokens_out: null, cost_usd: null })
+  expect(recordOf('InputOnly-1').null_reasons['process.cost_usd']).toBe('token-usage-incomplete')
+  expect(recordOf('OutputOnly-1').process).toMatchObject({ tokens_in: null, tokens_out: 5000, cost_usd: null })
+  expect(recordOf('OutputOnly-1').null_reasons['process.cost_usd']).toBe('token-usage-incomplete')
+})
+

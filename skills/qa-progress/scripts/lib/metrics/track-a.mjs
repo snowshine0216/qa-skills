@@ -29,7 +29,8 @@ const percent = share => (share.state === 'available' ? `${Math.round(share.valu
 
 function card(outcomes) {
   return [`S ${outcomes.S} · V ${outcomes.V} · U ${outcomes.U} · P ${outcomes.P} · V/S ${percent(outcomes.verifiedShare)}`,
-    `pending: blocked ${outcomes.pending.blocked}, flaky ${outcomes.pending.flaky}, unknown ${outcomes.pending.unknown}; ` +
+    `pending: blocked ${outcomes.pending.blocked}, flaky ${outcomes.pending.flaky}, ` +
+      `rerun failed ${outcomes.pending.rerunFailed}, unknown ${outcomes.pending.unknown}; ` +
       'results among recorded tasks only'].join('\n')
 }
 

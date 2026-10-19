@@ -1,9 +1,10 @@
 import { RERUNS_PER_BATCH } from '../recorder/contract.mjs'
 
 // Verification gate (spec R-T11-02, ADR-0039 §1): the latest candidate needs a
-// rerun batch with 3/3 clean runs and passing siblings, resolved semantic
-// exceptions and, for shared changes, a candidate-associated complete premerge
-// pass. 2/3 is flaky and fewer is failed. Nothing is inferred from green CI.
+// rerun batch of its failed test with 3/3 clean runs and passing siblings,
+// resolved semantic exceptions and, for shared changes, a candidate-associated
+// complete premerge pass. 2/3 is flaky and fewer is failed. Nothing is inferred
+// from green CI.
 const ofKind = (events, kind) => events.filter(event => event.kind === kind)
 const isClean = run => run.result === 'pass' && run.retries === 0 && run.visibleFailures === 0
 export const cleanRunCount = batch => batch.runs.filter(isClean).length
@@ -18,16 +19,25 @@ function rerunState(clean) {
 export const latestBatchFor = (events, revision) =>
   ofKind(events, 'rerun-batch').filter(batch => batch.candidateRevision === revision).at(-1)
 
-function rerunGate(events, revision) {
+// A batch proves the fix only if it reran the obligation's failed test (spec story 5).
+const coversFailedTest = (batch, obligation) =>
+  obligation?.failedTc === undefined || batch.configuration.tests.includes(obligation.failedTc)
+
+function batchReason(batch, rerun) {
+  if (!batch.coversFailedTest) return 'rerun-batch-does-not-cover-failed-test'
+  return RERUN_REASONS[rerun] ?? (batch.siblings === 'pass' ? undefined : 'sibling-tests-failed')
+}
+
+function rerunGate(events, revision, obligation) {
   const latest = latestBatchFor(events, revision)
   if (!latest) {
     const stale = ofKind(events, 'rerun-batch').length > 0
     return { rerun: 'none', reason: stale ? 'no-rerun-batch-on-current-candidate' : 'no-rerun-batch' }
   }
-  const batch = { clean: cleanRunCount(latest), runs: latest.runs.length, siblings: latest.siblingResult, receiptRef: latest.receiptRef }
+  const batch = { clean: cleanRunCount(latest), runs: latest.runs.length, siblings: latest.siblingResult,
+    coversFailedTest: coversFailedTest(latest, obligation), receiptRef: latest.receiptRef }
   const rerun = rerunState(batch.clean)
-  const reason = RERUN_REASONS[rerun] ?? (batch.siblings === 'pass' ? undefined : 'sibling-tests-failed')
-  return { rerun, batch, reason, at: latest.eventTime }
+  return { rerun, batch, reason: batchReason(batch, rerun), at: latest.eventTime }
 }
 
 function premergeGate(events, revision, shared) {
@@ -48,7 +58,7 @@ export function verificationGate(events, obligation) {
   const candidate = ofKind(events, 'candidate').at(-1)
   if (!candidate) return { qualified: false, rerun: 'none', premerge: 'not-evaluated', reason: 'no-candidate' }
   const revision = candidate.candidateRevision
-  const rerun = rerunGate(events, revision)
+  const rerun = rerunGate(events, revision, obligation)
   const premerge = premergeGate(events, revision, obligation?.sharedChange === true)
   const reason = rerun.reason ?? (unresolvedException(events, revision) ? 'unresolved-semantic-exception' : premerge.reason)
   const at = [rerun.at, premerge.at].filter(Boolean).sort().at(-1)

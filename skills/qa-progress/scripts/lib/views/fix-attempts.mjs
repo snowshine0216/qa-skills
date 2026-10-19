@@ -1,5 +1,6 @@
 import { cleanRunCount, latestBatchFor } from '../metrics/verification.mjs'
 import { countedUsage, resourceTotals } from '../metrics/resources.mjs'
+import { costPerVerified } from '../metrics/cost.mjs'
 
 // Roadmap eval/ view (spec R-T11-04, ADR-0040): one fix-attempt.schema.json 1.1
 // record per recorded attempt, derived read-only from recorder events. A value
@@ -15,7 +16,9 @@ const ofKind = (events, kind) => events.filter(event => event.kind === kind)
 const USAGE_FIELDS = { turns: 'turns', tool_calls: 'tool-calls', tool_call_errors: 'tool-call-errors',
   tokens_in: 'input-tokens', tokens_out: 'output-tokens', wall_time_s: 'wall-time-seconds' }
 const TOKEN_CATEGORIES = ['input-tokens', 'output-tokens', 'cache-tokens', 'reasoning-tokens']
+const REQUIRED_TOKEN_CATEGORIES = ['input-tokens', 'output-tokens']
 const COST_CURRENCY = 'USD'
+const COST_GAPS = { 'prices-or-coverage-incomplete': 'token-usage-incomplete' }
 const NOT_REVIEWED = missing('not-reviewed')
 
 export function fixAttemptsView(taskEvents) {
@@ -89,14 +92,19 @@ function usageField(usage, category) {
   return total.status === 'reported' ? known(total.amount) : missing(`usage-${total.status}-only`)
 }
 
+// Cost is complete only when input and output tokens are both reported, and every
+// token event is reported and priced (the metrics/cost.mjs completeness rule).
 function costField(usage) {
   const tokens = countedUsage(usage.events.filter(event => TOKEN_CATEGORIES.includes(event.category)))
   const gap = usageGap(usage, tokens)
   if (gap) return missing(gap)
-  if (tokens.some(event => event.status !== 'reported' || !event.price)) return missing('token-usage-unpriced-or-unreported')
-  if (tokens.some(event => event.price.currency !== COST_CURRENCY)) return missing('price-not-usd')
-  return known(tokens.reduce((sum, event) => sum + event.amount * event.price.rate, 0))
+  const cost = costPerVerified({ verified: 1, usage: tokens, complete: hasInputAndOutput(tokens) })
+  if (cost.state !== 'available') return missing(COST_GAPS[cost.reason] ?? cost.reason)
+  return cost.currency === COST_CURRENCY ? known(cost.total) : missing('price-not-usd')
 }
+
+const hasInputAndOutput = tokens => REQUIRED_TOKEN_CATEGORIES.every(category =>
+  tokens.some(event => event.category === category && event.status === 'reported'))
 
 function usageGap(usage, events) {
   if (usage.unattributableReason) return usage.unattributableReason

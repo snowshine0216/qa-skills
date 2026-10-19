@@ -46,8 +46,9 @@ Orchestrates evidence collection over existing owners (specification #986,
   one lineage. `review-batch` decides verification/RCA/lesson/plan independently.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
   (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt"]`; `track-a` needs
-  `cohort: {start, end}` and reports S/V/U/P, the 3/3 verification gate (2/3 =
-  flaky, pending), false fixes and resource totals among recorded tasks only;
+  `cohort: {start, end}` and reports S/V/U/P, the 3/3 verification gate on a batch
+  that reran the obligation's failed test (2/3 = flaky, fewer = rerun-failed, both
+  pending), false fixes and resource totals among recorded tasks only;
   `fix-attempts` derives one `fix-attempt.schema.json` 1.1 record per attempt, with
   `null` plus a reason for every unrecorded field, see
   `skills/qa-wdio-fix-jobs/eval/MAPPING.md`) and `freshness`

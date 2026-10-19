@@ -19,9 +19,12 @@ function falseFixState(events, obligation) {
     falseFix: { confirmed: true, findings: confirmed.map(review => review.finding), ignored } }
 }
 
+const RERUN_PENDING_REASONS = { flaky: 'flaky', failed: 'rerun-failed' }
+
 function pendingReason(events, gate) {
   if (ofKind(events, 'blocked').length > 0) return 'blocked'
-  return gate.rerun === 'flaky' ? 'flaky' : 'unknown'
+  const coveredBatch = gate.batch?.coversFailedTest === true
+  return (coveredBatch && RERUN_PENDING_REASONS[gate.rerun]) || 'unknown'
 }
 
 export function taskOutcome(events, obligation) {

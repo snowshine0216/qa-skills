@@ -27,8 +27,8 @@ Human-invoked only (`disable-model-invocation: true`).
 - Methodology: [references/methodology.md](references/methodology.md)
 - Plan template: [references/plan-template.md](references/plan-template.md)
 - Fix-attempt evaluation: never write attempt JSON by hand. Record the events
-  below; `qa-progress status --views fix-attempts` (input `"views": ["fix-attempts"]`)
-  derives one [eval/fix-attempt.schema.json](eval/fix-attempt.schema.json) 1.1
+  below; `qa-progress status --input <JSON>` with `"views": ["fix-attempts"]` in the
+  input derives one [eval/fix-attempt.schema.json](eval/fix-attempt.schema.json) 1.1
   record per attempt, with a null plus a reason for anything not recorded (see
   [eval/MAPPING.md](eval/MAPPING.md); [eval/example-record.json](eval/example-record.json)
   is the earlier hand-written 1.0 shape). Review it with

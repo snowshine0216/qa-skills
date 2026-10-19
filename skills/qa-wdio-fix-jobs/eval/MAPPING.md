@@ -28,7 +28,7 @@ example, `outcome.reruns` is never assumed to be 3.
 | `process.tool_call_errors` | `usage` category `tool-call-errors` | see usage rules |
 | `process.tokens_in`, `tokens_out` | `usage` categories `input-tokens`, `output-tokens` | see usage rules |
 | `process.wall_time_s` | `usage` category `wall-time-seconds` | see usage rules |
-| `process.cost_usd` | Σ amount × `price.rate` over the token categories (`input`, `output`, `cache`, `reasoning`) | usage rules, `token-usage-unpriced-or-unreported`, `price-not-usd` |
+| `process.cost_usd` | Σ amount × `price.rate` over the token categories (`input`, `output`, `cache`, `reasoning`), only when input and output tokens are both reported and every token event is reported and priced | usage rules, `token-usage-incomplete`, `mixed-currency`, `price-not-usd` |
 | `outcome.reruns` | number of `runs` in the latest `rerun-batch` on the attempt's candidate | `no-candidate`, `no-rerun-batch` |
 | `outcome.reruns_passed` | clean runs in that batch (pass, 0 retries, 0 visible failures) | `no-candidate`, `no-rerun-batch` |
 | `outcome.sibling_tests_pass` | that batch's `siblingResult === "pass"` | `no-candidate`, `no-rerun-batch` |
@@ -54,6 +54,8 @@ example, `outcome.reruns` is never assumed to be 3.
 ## Gate semantics (ADR-0039 §1)
 
 `status` with `"views": ["track-a"]` applies the 3/3 gate on the latest candidate:
-3/3 clean with siblings passing qualifies; 2/3 is `flaky` (pending, not success);
-fewer is `failed`. The view's gate shows `rerun` (`qualified|flaky|failed|none`)
-and the batch counts.
+3/3 clean with siblings passing qualifies, provided the batch's `configuration.tests`
+includes the obligation's `failedTc` (otherwise `rerun-batch-does-not-cover-failed-test`);
+2/3 is `flaky` (pending reason `flaky`); fewer is `failed` (pending reason
+`rerun-failed`). The view's gate shows `rerun` (`qualified|flaky|failed|none`) and
+the batch counts.

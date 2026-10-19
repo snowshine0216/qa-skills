@@ -3,12 +3,12 @@
 ### Added
 
 - **Track A capture in roadmap shape (T11-01, ADR-0039/0040).** The `qa-progress` recorder accepts a `rerun-batch` event (exactly three runs on one candidate with retries, visible failures and the sibling-test result) and optional roadmap fields: spec file, error type and excerpt, automation commit, product build and Jenkins URL on `task-start`; model and effort on `attempt-start`; files and lines changed and the patch digest on `candidate`; `tool-call-errors` and `wall-time-seconds` usage.
-- **`status` view `fix-attempts`.** Derives one `fix-attempt.schema.json` 1.1 record per attempt from the recorder events. Anything not recorded (usage, reruns, safety scan, review) is `null` with a reason in `null_reasons`, never a default. The mapping is in `skills/qa-wdio-fix-jobs/eval/MAPPING.md`.
+- **`status` view `fix-attempts`.** Derives one `fix-attempt.schema.json` 1.1 record per attempt from the recorder events. Anything not recorded (usage, reruns, safety scan, review) is `null` with a reason in `null_reasons`, never a default. Cost is shown only when input and output tokens are both reported and priced. The mapping is in `skills/qa-wdio-fix-jobs/eval/MAPPING.md`.
 - ADRs 0039–0043 and the Track A/Track B glossary in `CONTEXT.md`.
 
 ### Changed
 
-- **The Track A verification gate is 3/3 reruns.** The latest candidate qualifies only with a 3/3 clean rerun batch and passing siblings (plus the existing semantic-exception and shared-change premerge rules). 2/3 is flaky and stays pending; fewer is failed. The two-local-run pairing rule is removed.
+- **The Track A verification gate is 3/3 reruns.** The latest candidate qualifies only with a 3/3 clean rerun batch of the obligation's failed test and passing siblings (plus the existing semantic-exception and shared-change premerge rules). 2/3 is flaky and fewer is failed; both stay pending with their own reason (`flaky`, `rerun-failed`). The two-local-run pairing rule is removed.
 - `qa-wdio-fix-jobs` step 5 runs the failing tests three times on the exact candidate and records the batch. `fix-attempt.schema.json` is 1.1, a derived read-only projection with nullable fields; `reruns` no longer defaults to 3.
 
 ## [1.1.0.0] - 2026-10-18

@@ -41,6 +41,7 @@ export const rerunGateCases = [
   ...batchTask('SiblingBroken', 24, { siblingResult: 'fail' }),
   ...verifiedTask('Stale', 25), candidate('Stale', 26, 'Stale-c2', 1),
   ...candidateTask('TwoLocalRuns', 27), localRun('TwoLocalRuns', 'local-1', 27), localRun('TwoLocalRuns', 'local-2', 27),
+  ...batchTask('WrongTests', 28, { configuration: { ...CONFIG, tests: ['TC2002'] } }),
 ]
 
 export const gateCases = [

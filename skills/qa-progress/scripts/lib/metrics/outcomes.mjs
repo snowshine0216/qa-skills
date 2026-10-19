@@ -1,6 +1,7 @@
 // Start-cohort outcome arithmetic (spec R07, AC16): every recorded start is in S
 // exactly once; a zero denominator never yields a ratio.
 const count = (tasks, predicate) => tasks.filter(predicate).length
+const NAMED_PENDING_REASONS = ['blocked', 'flaky', 'rerun-failed']
 
 export function outcomeSummary(tasks) {
   const S = tasks.length
@@ -9,7 +10,8 @@ export function outcomeSummary(tasks) {
   return { S, V, U: count(tasks, task => task.disposition === 'U'), P: pendingTasks.length,
     pending: { blocked: count(pendingTasks, task => task.pendingReason === 'blocked'),
       flaky: count(pendingTasks, task => task.pendingReason === 'flaky'),
-      unknown: count(pendingTasks, task => !['blocked', 'flaky'].includes(task.pendingReason)) },
+      rerunFailed: count(pendingTasks, task => task.pendingReason === 'rerun-failed'),
+      unknown: count(pendingTasks, task => !NAMED_PENDING_REASONS.includes(task.pendingReason)) },
     verifiedShare: S === 0 ? { state: 'unavailable', reason: 'no-qualifying-starts' } : { state: 'available', value: V / S },
     startCapture: 'results-among-recorded-tasks' }
 }
