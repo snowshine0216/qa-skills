@@ -8,6 +8,7 @@
 
 import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
 import { assertRequiredLibraryAuthentication } from '../environment/libraryExecutionPolicy.mjs'
+import { assertProgressRecoveryClear } from '../progress-tracking/progressRecovery.mjs'
 import { prepareLaneAuthentication } from './ensureLanesAuthedPreparation.mjs'
 import { withLaneAuthenticationClaim } from './laneAuthenticationClaim.mjs'
 import { assertSessionNameFits, deriveLaneSessionName } from './sessionName.mjs'
@@ -134,6 +135,7 @@ export async function ensureLanesAuthed({
     throw new Error('ensureLanesAuthed: lanes must be an integer lane count (see resolveLaneCount)')
   }
 
+  await assertProgressRecoveryClear(runDir)
   assertSessionNameFits(deriveLaneSessionName(runDir, 1), 'buildAuthPlan')
   return withLaneAuthenticationClaim(runDir,
     () => prepareLaneAuthentication({ runDir, envInfo, lanes, repoRoot, runnableUnits, reservations, onlyLanes }),
