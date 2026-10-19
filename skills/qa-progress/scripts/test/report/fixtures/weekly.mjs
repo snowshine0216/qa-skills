@@ -18,16 +18,21 @@ const usage = (taskKey, now, category, amount) => event(taskKey, `usage-${catego
   { meterId: 'fix-session', usageId: `${taskKey}-${category}`, allocation: { task: taskKey }, category, amount,
     status: 'reported', cumulative: false, unit: category })
 
+const at = (day, minute) => `2026-10-${day}T10:0${minute}:00+08:00`
+
+// A fix with a candidate that still waits for its rerun batch.
+export const candidateFix = (taskKey, day) => [start(taskKey, at(day, 0)), attempt(taskKey, at(day, 1)),
+  event(taskKey, 'candidate-1', 'candidate', at(day, 2), { attempt: 1, candidateRevision: `${taskKey}-c1` })]
+
+// A clean 3/3 batch on the candidate; eventTime may differ from the recording time.
+export const rerunBatch = (taskKey, now, eventTime = now) => ({ ...event(taskKey, 'batch-1', 'rerun-batch', now,
+  { candidateRevision: `${taskKey}-c1`, configuration: { tests: ['TC1001'], build: 'web-dossier@c1', environment: 'library-qa-1' },
+    runs: [CLEAN_RUN, CLEAN_RUN, CLEAN_RUN], siblingResult: 'pass', receiptRef: `rerun:${taskKey}:1` }), eventTime })
+
 // A fix that reached 3/3 with turns and tokens reported, but no reported cost.
-export const gatedFix = (taskKey, day) => {
-  const at = minute => `2026-10-${day}T10:0${minute}:00+08:00`
-  return [start(taskKey, at(0)), attempt(taskKey, at(1)),
-    event(taskKey, 'candidate-1', 'candidate', at(2), { attempt: 1, candidateRevision: `${taskKey}-c1` }),
-    event(taskKey, 'batch-1', 'rerun-batch', at(3), { candidateRevision: `${taskKey}-c1`,
-      configuration: { tests: ['TC1001'], build: 'web-dossier@c1', environment: 'library-qa-1' },
-      runs: [CLEAN_RUN, CLEAN_RUN, CLEAN_RUN], siblingResult: 'pass', receiptRef: `rerun:${taskKey}:1` }),
-    usage(taskKey, at(4), 'turns', 12), usage(taskKey, at(4), 'input-tokens', 90000), usage(taskKey, at(4), 'output-tokens', 4000)]
-}
+export const gatedFix = (taskKey, day) => [...candidateFix(taskKey, day), rerunBatch(taskKey, at(day, 3)),
+  usage(taskKey, at(day, 4), 'turns', 12), usage(taskKey, at(day, 4), 'input-tokens', 90000),
+  usage(taskKey, at(day, 4), 'output-tokens', 4000)]
 
 // A fix still in progress: started, one attempt, no candidate and no usage.
 export const openFix = (taskKey, day) => [start(taskKey, `2026-10-${day}T11:00:00+08:00`),
@@ -49,7 +54,9 @@ export function reportSpace() {
   const report = (asOf, { now = '2026-10-19T09:00:00+08:00', period = 'week', sources = SOURCES } = {}) =>
     runQaProgressCli(['report', '--input', file({ actor: 'qa-progress-reporter', now, sources }), '--fixture-root', store,
       '--period', period, '--as-of', asOf])
+  const collect = (request, sourcePackage) => runQaProgressCli(['collect', '--input', file(request), '--fixture-root', store,
+    '--source-package', file(sourcePackage)])
   const cli = argv => runQaProgressCli(argv.map(value => (typeof value === 'object' ? file(value) : value)))
   const readStored = id => createEvidenceStore({ fixtureRoot: store, env: process.env, collection: 'progress' }).read(id)
-  return { root, store, record, report, cli, readStored, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+  return { root, store, record, report, collect, cli, readStored, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }

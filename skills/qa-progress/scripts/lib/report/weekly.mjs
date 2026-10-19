@@ -4,7 +4,19 @@ import { weekPeriod } from '../digest/periods.mjs'
 // A report reads the week its as-of cutoff closes, so a Monday 00:00 cutoff reports
 // the week that just ended and a cutoff inside a week reports it to date, as partial.
 export const TRAILING_WEEKS = 4
+// Live fix capture began with roadmap week 1; earlier weeks were never captured (no reconstruction).
+export const CAPTURE_STARTED = '2026-10-15T00:00:00+08:00'
+const SHANGHAI_OFFSET_MS = 8 * 3_600_000
 const instantBefore = asOf => new Date(Date.parse(asOf) - 1).toISOString()
+
+// One spelling per instant (Asia/Shanghai offset), so equal cutoffs hash and store identically.
+export function canonicalInstant(instant) {
+  const local = new Date(Date.parse(instant) + SHANGHAI_OFFSET_MS).toISOString()
+  const seconds = local.endsWith('.000Z') ? local.slice(0, 19) : local.slice(0, 23)
+  return `${seconds}+08:00`
+}
+
+export const isCaptured = period => Date.parse(period.end) > Date.parse(CAPTURE_STARTED)
 
 export function weekClosedBy(asOf) {
   const { start, end } = weekPeriod(instantBefore(asOf))

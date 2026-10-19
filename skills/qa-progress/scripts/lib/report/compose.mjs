@@ -1,7 +1,7 @@
 import { taskView } from '../recorder/tasks.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
 import { FIX_USAGE, NO_VERDICT_SOURCE, fixUsage, roadmapMetrics } from './track-a-roadmap.mjs'
-import { trailingWeeks } from './weekly.mjs'
+import { isCaptured, trailingWeeks } from './weekly.mjs'
 
 // Weekly eval report (spec R-T11-08 weekly; ADR-0041): counts, rates and trend only,
 // no targets and no met/unmet verdicts before the first quarterly review.
@@ -44,10 +44,10 @@ function gateSummary(fixTasks, week) {
 }
 
 function trendRow(recorded, period) {
-  const fixTasks = frozenAt(recorded, period.cutoff)
-  const metrics = roadmapMetrics(startedIn(fixTasks, period))
-  return { period, fixTasks: metrics.fixTasks, successRate: metrics.successRate, turnsToSuccess: metrics.turnsToSuccess,
-    costPerAcceptedFix: metrics.costPerAcceptedFix, falseFixRate: metrics.falseFixRate }
+  if (!isCaptured(period)) return { period, captured: false }
+  const metrics = roadmapMetrics(startedIn(frozenAt(recorded, period.cutoff), period))
+  return { period, captured: true, fixTasks: metrics.fixTasks, successRate: metrics.successRate,
+    turnsToSuccess: metrics.turnsToSuccess, costPerAcceptedFix: metrics.costPerAcceptedFix, falseFixRate: metrics.falseFixRate }
 }
 
 // P0 complete record: 3/3 batch, scan, verdict and usage. Scan and verdict have no source yet.
