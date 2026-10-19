@@ -15,20 +15,23 @@ const REPORT_INDEX = 'reports'
 const isSamePeriod = (snapshot, period) => snapshot.evalReport.period.kind === period.kind &&
   snapshot.evalReport.period.start === period.start && snapshot.evalReport.period.cutoff === period.cutoff
 
-// Earlier snapshots of this period and cutoff, oldest first.
 async function priorSnapshots(store, period) {
-  return (await readIndexed(store, REPORT_INDEX))
-    .filter(record => isSamePeriod(record.snapshot, period))
-    .sort((left, right) => Date.parse(left.history[0].recordedAt) - Date.parse(right.history[0].recordedAt))
-    .map(record => record.snapshot)
+  return (await readIndexed(store, REPORT_INDEX)).map(record => record.snapshot).filter(snapshot => isSamePeriod(snapshot, period))
 }
 
-// #986 AC41: late evidence before the cutoff makes a new snapshot that names the one it restates;
-// a rerun of an existing snapshot keeps what that snapshot already restated.
-function restatedReport(prior, revision) {
+// The chain head is the snapshot no other one restates; run clocks never order the chain.
+function chainHead(prior) {
+  const restated = new Set(prior.map(snapshot => snapshot.evalReport.restates))
+  return prior.find(snapshot => !restated.has(snapshot.reportId))
+}
+
+// #986 AC41: late evidence before the cutoff makes a new snapshot that restates the chain head
+// and keeps the chain's original; the first snapshot is its own original. A rerun keeps its links.
+function chainLinks(prior, { reportId, revision }) {
   const same = prior.find(snapshot => snapshot.revision === revision)
-  if (same) return same.evalReport.restates
-  return prior.at(-1)?.reportId ?? null
+  if (same) return { restates: same.evalReport.restates, original: same.evalReport.original }
+  const head = chainHead(prior)
+  return head ? { restates: head.reportId, original: head.evalReport.original } : { restates: null, original: reportId }
 }
 
 // The identity is the period, cutoff and evidence; the run clock stays in the store envelope.
@@ -49,7 +52,7 @@ export async function report(input, { store, period, asOf }) {
   const revision = digestValue(composed).slice(0, 16)
   const sourceKey = `report:${week.kind}:${week.start}:${cutoff}:${revision}`
   const reportId = `qp-report-${digestValue(sourceKey).slice(0, 40)}`
-  const evalReport = { ...composed, restates: restatedReport(await priorSnapshots(store, week), revision) }
+  const evalReport = { ...composed, ...chainLinks(await priorSnapshots(store, week), { reportId, revision }) }
   const markdown = renderWeeklyReport(evalReport)
   const save = await saveSnapshot(store, { reportId, sourceKey, content: { reportId, revision, evalReport, markdown } },
     { actor: input.actor, recordedAt: input.now })

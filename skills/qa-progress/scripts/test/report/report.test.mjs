@@ -9,7 +9,7 @@ const space = () => { const created = reportSpace(); spaces.push(created); retur
 
 const EMPTY_WEEK = `# QA progress weekly report: 2026-10-12 → 2026-10-19
 
-As of 2026-10-19 00:00 UTC+8 · complete week · baseline period: no targets and no verdicts before 2027-01-04.
+As of 2026-10-19 00:00 UTC+8 · complete week · partial capture (capture began 2026-10-15) · baseline period: no targets and no verdicts before 2027-01-04.
 
 ## Track A
 
@@ -37,7 +37,7 @@ No qualifying events.
 | 2026-09-21 → 2026-09-28 | not captured | not captured | not captured | not captured | not captured |
 | 2026-09-28 → 2026-10-05 | not captured | not captured | not captured | not captured | not captured |
 | 2026-10-05 → 2026-10-12 | not captured | not captured | not captured | not captured | not captured |
-| 2026-10-12 → 2026-10-19 (this week) | 0 | unavailable | unavailable | unavailable | unavailable |
+| 2026-10-12 → 2026-10-19 (this week, partial capture) | 0 | unavailable | unavailable | unavailable | unavailable |
 
 ## P0/P1 evidence
 
@@ -75,7 +75,7 @@ test('R-T11-08 Friday partial: the week to date shows the 3/3 gate, unavailable 
     { kind: 'usage-unavailable', measure: 'user-turns', missing: 2, of: 2 },
     { kind: 'usage-unavailable', measure: 'tokens', missing: 1, of: 2 }])
   expect(report.markdown).toContain('- Usage unavailable: cost-usd for 2 of 2 fix tasks.')
-  expect(report.evalReport.trend.map(row => [row.period.start.slice(0, 10), row.captured ? row.fixTasks : 'not captured']))
+  expect(report.evalReport.trend.map(row => [row.period.start.slice(0, 10), row.capture === 'not-captured' ? 'not captured' : row.fixTasks]))
     .toEqual([['2026-09-14', 'not captured'], ['2026-09-21', 'not captured'], ['2026-09-28', 'not captured'],
       ['2026-10-05', 'not captured'], ['2026-10-12', 2]])
 })
@@ -97,7 +97,8 @@ test('R-T11-08 the snapshot is frozen at the cutoff, immutable and read back', a
   expect(restated.reportId).not.toBe(first.reportId)
   expect(restated.evalReport).toMatchObject({ restates: first.reportId, trackA: { gate: { started: 2 } } })
   expect(restated.markdown).toContain(`Restates report ${first.reportId}: evidence recorded late, before this cutoff.`)
-  expect(first.evalReport.restates).toBeNull()
+  expect(first.evalReport).toMatchObject({ restates: null, original: first.reportId })
+  expect(restated.evalReport.original).toBe(first.reportId)
   const restatedAgain = (await s.report('2026-10-16T16:00:00+08:00', { now: '2026-10-17T12:00:00+08:00' })).report
   expect(restatedAgain).toMatchObject({ reportId: restated.reportId, save: { replay: true }, evalReport: { restates: first.reportId } })
   const original = await s.readStored(first.reportId)
@@ -150,8 +151,60 @@ test('N4 trend weeks after capture began show their counts; earlier weeks read n
   const s = space()
   await s.record([...gatedFix('LastWeek', 16), ...openFix('ThisWeek', 20)])
   const { report } = await s.report('2026-10-26T00:00:00+08:00', { now: '2026-10-26T09:00:00+08:00' })
-  expect(report.evalReport.trend.map(row => [row.period.start.slice(0, 10), row.captured ? row.fixTasks : 'not captured']))
+  expect(report.evalReport.trend.map(row => [row.period.start.slice(0, 10), row.capture === 'not-captured' ? 'not captured' : row.fixTasks]))
     .toEqual([['2026-09-21', 'not captured'], ['2026-09-28', 'not captured'], ['2026-10-05', 'not captured'],
       ['2026-10-12', 1], ['2026-10-19', 1]])
-  expect(report.markdown).toContain('| 2026-10-12 → 2026-10-19 | 1 | unavailable | unavailable | unavailable | unavailable |')
+  expect(report.markdown).toContain('| 2026-10-12 → 2026-10-19 (partial capture) | 1 | unavailable | unavailable | unavailable | unavailable |')
+  expect(report.evalReport.trend.map(row => row.capture)).toEqual(['not-captured', 'not-captured', 'not-captured', 'partial', 'full'])
+})
+
+const CUTOFF = '2026-10-16T16:00:00+08:00'
+async function restateWithLateEvidence(s, label, now) {
+  await s.record([lateStart(label, '2026-10-16T12:00:00+08:00', now)])
+  return (await s.report(CUTOFF, { now })).report
+}
+
+test('B-1 restatements form one linear chain A→B→C→D even when run clocks go backwards or tie', async () => {
+  const s = space()
+  await s.record(gatedFix('HomeGrid', 14))
+  const a = (await s.report(CUTOFF, { now: '2026-10-18T09:00:00+08:00' })).report
+  const b = await restateWithLateEvidence(s, 'LateB', '2026-10-17T09:00:00+08:00')
+  const c = await restateWithLateEvidence(s, 'LateC', '2026-10-17T10:00:00+08:00')
+  const d = await restateWithLateEvidence(s, 'LateD', '2026-10-17T10:00:00+08:00')
+  expect([a, b, c, d].map(item => [item.evalReport.restates, item.evalReport.original])).toEqual([
+    [null, a.reportId], [a.reportId, a.reportId], [b.reportId, a.reportId], [c.reportId, a.reportId]])
+  expect(d.markdown).toContain(`Restates report ${c.reportId}: evidence recorded late, before this cutoff.`)
+})
+
+test('B-1 with every run at the same clock the chain still restates its head', async () => {
+  const s = space()
+  const now = '2026-10-17T09:00:00+08:00'
+  const a = (await s.report(CUTOFF, { now })).report
+  const b = await restateWithLateEvidence(s, 'LateB', now)
+  const c = await restateWithLateEvidence(s, 'LateC', now)
+  expect([b.evalReport.restates, c.evalReport.restates]).toEqual([a.reportId, b.reportId])
+  const again = (await s.report(CUTOFF, { now })).report
+  expect(again).toMatchObject({ reportId: c.reportId, save: { replay: true }, evalReport: { restates: b.reportId } })
+})
+
+test('N-1 the receipt is read at the revision the inventory pins, not a later one', async () => {
+  const s = space()
+  await s.collect(collectRequest('2026-10-16T10:00:00+08:00', { sources: [{ sourceId: 'customer-rca' }] }), firstCapturePackage())
+  const first = (await s.report(CUTOFF, { now: '2026-10-16T16:05:00+08:00' })).report
+  const [source] = first.evalReport.sources
+  expect(source).toMatchObject({ sourceId: 'customer-rca', status: 'complete', receipt: { status: 'complete' } })
+  await s.appendRevision(source.receipt.id, snapshot => ({ ...snapshot, status: 'failed' }))
+  const rerun = (await s.report(CUTOFF, { now: '2026-10-17T09:00:00+08:00' })).report
+  expect(rerun).toMatchObject({ reportId: first.reportId, save: { replay: true } })
+  expect(rerun.evalReport.sources[0].receipt).toEqual(source.receipt)
+})
+
+test('N-3 a task in a not-captured week stays hidden everywhere', async () => {
+  const s = space()
+  await s.record(candidateFix('BeforeCapture', '07'))
+  const { report } = await s.report(CUTOFF, { now: '2026-10-16T16:05:00+08:00' })
+  expect(report.evalReport.trend.find(row => row.period.start.startsWith('2026-10-05'))).toEqual({
+    period: expect.objectContaining({ start: '2026-10-05T00:00:00+08:00' }), capture: 'not-captured' })
+  expect(report.evalReport.blockers.filter(item => item.kind !== 'source')).toEqual([])
+  expect(report.markdown).not.toContain('Pending reviews')
 })

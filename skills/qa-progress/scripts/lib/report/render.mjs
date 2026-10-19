@@ -1,3 +1,5 @@
+import { CAPTURE_STARTED } from './weekly.mjs'
+
 // Markdown for one frozen weekly eval report. Every unavailable row stays visible with its reason.
 const METRIC_ROWS = [
   ['successRate', 'Fix success rate'], ['acceptedOnly', 'Accepted only'], ['turnsToSuccess', 'Turns to success'],
@@ -51,12 +53,18 @@ function trackASection({ headline, trackA }) {
 }
 
 function trendCells(item) {
-  if (!item.captured) return [NOT_CAPTURED, ...TREND_COLUMNS.map(() => NOT_CAPTURED)]
+  if (item.capture === 'not-captured') return [NOT_CAPTURED, ...TREND_COLUMNS.map(() => NOT_CAPTURED)]
   return [item.fixTasks, ...TREND_COLUMNS.map(([key]) => figure(key, item[key]))]
 }
 
+function trendLabel(item, reportWeek) {
+  const notes = [...(item.period.start === reportWeek.start ? ['this week'] : []),
+    ...(item.capture === 'partial' ? ['partial capture'] : [])]
+  return notes.length === 0 ? weekLabel(item.period) : `${weekLabel(item.period)} (${notes.join(', ')})`
+}
+
 function trendSection({ trend, period }) {
-  const label = item => (item.period.start === period.start ? `${weekLabel(item.period)} (this week)` : weekLabel(item.period))
+  const label = item => trendLabel(item, period)
   return ['## Trend', '', ...tableHead(['Week', 'Fix tasks', ...TREND_COLUMNS.map(([, title]) => title)]),
     ...trend.map(item => row([label(item), ...trendCells(item)]))]
 }
@@ -79,11 +87,15 @@ function blockerSection(blockers) {
   return ['## Blockers', '', ...(blockers.length === 0 ? ['- None.'] : blockers.map(item => BLOCKER_LINES[item.kind](item)))]
 }
 
+const CAPTURE_NOTES = { partial: 'partial capture', 'not-captured': 'not captured' }
+const captureNote = period => (CAPTURE_NOTES[period.capture]
+  ? `${CAPTURE_NOTES[period.capture]} (capture began ${day(CAPTURE_STARTED)}) · ` : '')
+
 export function renderWeeklyReport(report) {
   const { period, baseline, restates } = report
   const sections = [
     [`# QA progress weekly report: ${weekLabel(period)}`, '',
-      `As of ${shanghaiTime(period.cutoff)} · ${period.partial ? 'partial' : 'complete'} week · ` +
+      `As of ${shanghaiTime(period.cutoff)} · ${period.partial ? 'partial' : 'complete'} week · ${captureNote(period)}` +
         `baseline period: no targets and no verdicts before ${baseline.until}.`,
       ...(restates ? ['', `Restates report ${restates}: evidence recorded late, before this cutoff.`] : [])],
     trackASection(report), trendSection(report), evidenceSection(report.evidence), blockerSection(report.blockers)]

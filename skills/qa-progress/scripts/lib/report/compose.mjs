@@ -1,7 +1,7 @@
 import { taskView } from '../recorder/tasks.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
 import { FIX_USAGE, NO_VERDICT_SOURCE, fixUsage, roadmapMetrics } from './track-a-roadmap.mjs'
-import { isCaptured, trailingWeeks } from './weekly.mjs'
+import { captureOf, isInCapturedWeek, trailingWeeks } from './weekly.mjs'
 
 // Weekly eval report (spec R-T11-08 weekly; ADR-0041): counts, rates and trend only,
 // no targets and no met/unmet verdicts before the first quarterly review.
@@ -15,15 +15,16 @@ const ofKind = (events, kind) => events.filter(event => event.kind === kind)
 const before = (instant, cutoff) => Date.parse(instant) < Date.parse(cutoff)
 
 export function composeWeeklyReport({ week, taskEvents, inventories }) {
-  const recorded = frozenAt(taskEvents, week.cutoff)
+  const recorded = frozenAt(taskEvents, week.cutoff).filter(({ task }) => isInCapturedWeek(task.startedAt))
   const fixTasks = startedIn(recorded, week)
-  return { schema: EVAL_REPORT_SCHEMA, period: week,
+  return { schema: EVAL_REPORT_SCHEMA, period: { ...week, capture: captureOf(week) },
     headline: fixTasks.length === 0 ? 'no qualifying events' : `${fixTasks.length} fix tasks started`,
     baseline: { targets: 'none', verdicts: 'none', until: BASELINE_UNTIL },
     trackA: { gate: gateSummary(fixTasks, week), metrics: roadmapMetrics(fixTasks) },
     trend: [...trailingWeeks(week), week].map(period => trendRow(recorded, period)),
     evidence: { completeness: completeness(fixTasks), verdicts: { state: 'unavailable', reason: NO_VERDICT_SOURCE,
       p1Needs: P1_VERDICT_EVIDENCE } },
+    sources: inventories.map(sourceAtCutoff),
     blockers: [...sourceBlockers(inventories), ...reviewBlockers(recorded), ...usageBlockers(fixTasks)] }
 }
 
@@ -44,9 +45,10 @@ function gateSummary(fixTasks, week) {
 }
 
 function trendRow(recorded, period) {
-  if (!isCaptured(period)) return { period, captured: false }
+  const capture = captureOf(period)
+  if (capture === 'not-captured') return { period, capture }
   const metrics = roadmapMetrics(startedIn(frozenAt(recorded, period.cutoff), period))
-  return { period, captured: true, fixTasks: metrics.fixTasks, successRate: metrics.successRate,
+  return { period, capture, fixTasks: metrics.fixTasks, successRate: metrics.successRate,
     turnsToSuccess: metrics.turnsToSuccess, costPerAcceptedFix: metrics.costPerAcceptedFix, falseFixRate: metrics.falseFixRate }
 }
 
@@ -60,12 +62,17 @@ function completeness(fixTasks) {
     complete: { state: 'unavailable', reasons: [NO_SCAN_SOURCE, NO_VERDICT_SOURCE] } }
 }
 
+const selectionOf = inventory => (inventory.selection.release ? { release: inventory.selection.release } : {})
+
+// What each source read said at the cutoff: the inventory revision and the receipt it pins.
+const sourceAtCutoff = inventory => ({ sourceId: inventory.sourceId, ...selectionOf(inventory), status: inventory.status,
+  freshness: inventory.freshness.state, inventoryRevision: inventory.revisionId, receipt: inventory.receipt })
+
 const readFailed = inventory => inventory.status !== 'complete' || inventory.freshness.state === 'stale'
 
 function sourceBlockers(inventories) {
   return inventories.filter(readFailed).map(inventory => ({ kind: 'source', sourceId: inventory.sourceId,
-    ...(inventory.selection.release ? { release: inventory.selection.release } : {}),
-    status: inventory.status, freshness: inventory.freshness.state }))
+    ...selectionOf(inventory), status: inventory.status, freshness: inventory.freshness.state }))
 }
 
 // Every recorded candidate waits for a verdict until review capture exists (T11-03).

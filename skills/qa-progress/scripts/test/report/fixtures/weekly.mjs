@@ -57,6 +57,13 @@ export function reportSpace() {
   const collect = (request, sourcePackage) => runQaProgressCli(['collect', '--input', file(request), '--fixture-root', store,
     '--source-package', file(sourcePackage)])
   const cli = argv => runQaProgressCli(argv.map(value => (typeof value === 'object' ? file(value) : value)))
-  const readStored = id => createEvidenceStore({ fixtureRoot: store, env: process.env, collection: 'progress' }).read(id)
-  return { root, store, record, report, collect, cli, readStored, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+  const evidenceStore = () => createEvidenceStore({ fixtureRoot: store, env: process.env, collection: 'progress' })
+  // Test-only tampering: a later revision of a stored record, to prove readers pin revisions.
+  async function appendRevision(id, change) {
+    const current = await evidenceStore().read(id)
+    await evidenceStore().append({ id, kind: current.kind, sourceKey: `${current.sourceKey}:tampered`, payload: change(current.snapshot),
+      expectedRevision: current.revisionId, actor: 'test-tamper', recordedAt: '2026-10-17T08:00:00+08:00' })
+  }
+  const readStored = id => evidenceStore().read(id)
+  return { root, store, record, report, collect, cli, readStored, appendRevision, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }

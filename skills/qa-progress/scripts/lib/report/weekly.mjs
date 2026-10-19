@@ -16,7 +16,13 @@ export function canonicalInstant(instant) {
   return `${seconds}+08:00`
 }
 
-export const isCaptured = period => Date.parse(period.end) > Date.parse(CAPTURE_STARTED)
+// A week ending by capture start was never captured; the week it falls in is a partial capture.
+export function captureOf(period) {
+  if (Date.parse(period.end) <= Date.parse(CAPTURE_STARTED)) return 'not-captured'
+  return Date.parse(period.start) < Date.parse(CAPTURE_STARTED) ? 'partial' : 'full'
+}
+
+export const isInCapturedWeek = instant => captureOf(weekPeriod(instant)) !== 'not-captured'
 
 export function weekClosedBy(asOf) {
   const { start, end } = weekPeriod(instantBefore(asOf))

@@ -26,6 +26,12 @@ async function inventoryStatus(store, definition, input) {
     revisions: record?.history.length ?? 0, freshness: freshnessFor(payload, definition, input) })
 }
 
+async function pinnedReceiptSummary(store, payload) {
+  if (!payload.receipt) return null
+  const { id, revisionId } = payload.receipt
+  return { id, revisionId, status: (await pinnedReceipt(store, payload))?.status ?? null }
+}
+
 // The inventory revision in force at a cutoff: the last one recorded at or before it.
 function revisionAt(record, cutoff) {
   const known = (record?.history ?? []).filter(revision => Date.parse(revision.recordedAt) <= Date.parse(cutoff))
@@ -39,7 +45,7 @@ export async function inventoriesAt(store, input) {
     const revision = revisionAt(await inventoryRecordOf(store, definition), input.asOf)
     const payload = revision?.snapshot ?? NOT_READ
     inventories = [...inventories, { sourceId: definition.sourceId, selection: definition.selection, status: payload.status,
-      revisionId: revision?.revisionId ?? null, receipt: await pinnedReceipt(store, payload),
+      revisionId: revision?.revisionId ?? null, receipt: await pinnedReceiptSummary(store, payload),
       freshness: freshnessFor(payload, definition, input) }]
   }
   return inventories

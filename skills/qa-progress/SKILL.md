@@ -62,11 +62,15 @@ Orchestrates evidence collection over existing owners (specification #986,
   ended, an as-of inside a week reports it to date as `partial`. The as-of is
   stored in one canonical `+08:00` spelling. Only events before the as-of count, and
   each source reads the inventory revision and receipt in force at the as-of, so a
-  rerun is a no-op even after a later collect. Late evidence timed before the as-of
-  makes a new snapshot that names the one it `restates` (#986 AC41).
+  rerun is a no-op even after a later collect; `sources` records each inventory
+  revision and pinned receipt read. Late evidence timed before the as-of makes a new
+  snapshot that `restates` the head of that cutoff's chain (the snapshot no other
+  one restates, never ordered by run clock) and keeps the chain's `original`; the
+  first snapshot is its own `original` (#986 AC41).
   It shows the 3/3 gate, the roadmap Track A metrics with n, numerator/denominator
   and coverage, a trend over the 4 previous weeks (weeks before capture began on
-  2026-10-15 read `not captured`), record completeness, and blockers (sources not
+  2026-10-15 read `not captured` and their tasks stay hidden; the week of 10-12 is
+  labelled `partial capture`), record completeness, and blockers (sources not
   complete or stale, pending reviews, usage unavailable). Until
   human-review events exist every verdict metric reads `unavailable (no verdict
   source)`; the false-fix rate reads `unavailable (no agent_claimed_success source)`
