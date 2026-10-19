@@ -8,7 +8,7 @@
 
 ### Changed
 
-- **The Track A verification gate is 3/3 reruns.** The latest candidate qualifies only with a 3/3 clean rerun batch of the obligation's failed test and passing siblings (plus the existing semantic-exception and shared-change premerge rules). 2/3 is flaky and fewer is failed; both stay pending with their own reason (`flaky`, `rerun-failed`). The two-local-run pairing rule is removed.
+- **The Track A verification gate is 3/3 reruns.** The latest candidate qualifies only with a 3/3 clean rerun batch of the obligation's failed test and passing siblings (plus the existing semantic-exception and shared-change premerge rules). 2/3 is flaky and fewer is failed; both stay pending with their own reason (`flaky`, `rerun-failed`). A `wdio-job-failure` start must name `failedTc` or a non-empty `failedTcs`; a batch must rerun all of them, and an obligation naming none stays pending (`obligation-has-no-failed-test`). The two-local-run pairing rule is removed.
 - `qa-wdio-fix-jobs` step 5 runs the failing tests three times on the exact candidate and records the batch. `fix-attempt.schema.json` is 1.1, a derived read-only projection with nullable fields; `reruns` no longer defaults to 3.
 
 ## [1.1.0.0] - 2026-10-18

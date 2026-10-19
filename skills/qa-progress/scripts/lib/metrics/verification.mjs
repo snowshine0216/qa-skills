@@ -19,12 +19,24 @@ function rerunState(clean) {
 export const latestBatchFor = (events, revision) =>
   ofKind(events, 'rerun-batch').filter(batch => batch.candidateRevision === revision).at(-1)
 
-// A batch proves the fix only if it reran the obligation's failed test (spec story 5).
-const coversFailedTest = (batch, obligation) =>
-  obligation?.failedTc === undefined || batch.configuration.tests.includes(obligation.failedTc)
+// The failed tests an obligation names: a failedTcs list or a single failedTc.
+export function failedTestsOf(obligation) {
+  if (Array.isArray(obligation?.failedTcs) && obligation.failedTcs.length > 0) return obligation.failedTcs
+  return obligation?.failedTc === undefined ? [] : [obligation.failedTc]
+}
+
+// A batch proves the fix only if it reran every failed test (spec story 5).
+function failedTestCoverage(batch, obligation) {
+  const failedTests = failedTestsOf(obligation)
+  if (failedTests.length === 0) return 'no-failed-test'
+  return failedTests.every(test => batch.configuration.tests.includes(test)) ? 'covered' : 'missing-test'
+}
+
+const COVERAGE_REASONS = { 'no-failed-test': 'obligation-has-no-failed-test',
+  'missing-test': 'rerun-batch-does-not-cover-failed-test' }
 
 function batchReason(batch, rerun) {
-  if (!batch.coversFailedTest) return 'rerun-batch-does-not-cover-failed-test'
+  if (batch.failedTests !== 'covered') return COVERAGE_REASONS[batch.failedTests]
   return RERUN_REASONS[rerun] ?? (batch.siblings === 'pass' ? undefined : 'sibling-tests-failed')
 }
 
@@ -35,7 +47,7 @@ function rerunGate(events, revision, obligation) {
     return { rerun: 'none', reason: stale ? 'no-rerun-batch-on-current-candidate' : 'no-rerun-batch' }
   }
   const batch = { clean: cleanRunCount(latest), runs: latest.runs.length, siblings: latest.siblingResult,
-    coversFailedTest: coversFailedTest(latest, obligation), receiptRef: latest.receiptRef }
+    failedTests: failedTestCoverage(latest, obligation), receiptRef: latest.receiptRef }
   const rerun = rerunState(batch.clean)
   return { rerun, batch, reason: batchReason(batch, rerun), at: latest.eventTime }
 }

@@ -44,6 +44,19 @@ export const rerunGateCases = [
   ...batchTask('WrongTests', 28, { configuration: { ...CONFIG, tests: ['TC2002'] } }),
 ]
 
+const withObligation = (events, obligation) =>
+  events.map(item => (item.kind === 'task-start' ? { ...item, obligation } : item))
+const specFailure = { kind: 'wdio-spec-failure', job: 'Spec_WDIO', build: '812' }
+const jobFailure = failedTcs => ({ kind: 'wdio-job-failure', job: 'Job_WDIO', failedTcs, build: '812' })
+const batchOn = tests => ({ configuration: { ...CONFIG, tests } })
+
+export const failedTestCases = [
+  ...withObligation(batchTask('NoFailedTest', 40, batchOn(['TC2002'])), specFailure),
+  ...withObligation(batchTask('MisspelledFailedTest', 41, batchOn(['TC2002'])), { ...specFailure, failedTC: 'TC1001' }),
+  ...withObligation(batchTask('AllListed', 42, batchOn(['TC1001', 'TC1002', 'TC3003'])), jobFailure(['TC1001', 'TC1002'])),
+  ...withObligation(batchTask('OneListedMissing', 43, batchOn(['TC1001'])), jobFailure(['TC1001', 'TC1002'])),
+]
+
 export const gateCases = [
   ...verifiedTask('Exception', 22), event('Exception', 'exception', 'semantic-exception', 22,
     { candidateRevision: 'Exception-c1', state: 'unresolved', reviewRef: 'review:assertion-change' }),

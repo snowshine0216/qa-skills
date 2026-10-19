@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
-import { falseFix, gateCases, rerunGateCases, tenStartCohort, usage } from './fixtures/track-a.mjs'
+import { failedTestCases, falseFix, gateCases, rerunGateCases, tenStartCohort, usage } from './fixtures/track-a.mjs'
 
 const COHORT = { start: '2026-10-01T00:00:00+08:00', end: '2027-01-01T00:00:00+08:00' }
 const spaces = []
@@ -41,8 +41,8 @@ test('R-T11-02 2/3 is flaky, a retry or visible failure is not clean, fewer is f
     gate: { rerun: 'failed', batch: { clean: 1 }, reason: 'fewer-than-2-of-3-clean' } })
   expect(taskOf(view, 'SiblingBroken')).toMatchObject({ disposition: 'P', gate: { qualified: false, rerun: 'qualified',
     batch: { clean: 3, siblings: 'fail' }, reason: 'sibling-tests-failed' } })
-  expect(view.outcomes).toMatchObject({ V: 0, P: 8, pending: { blocked: 0, flaky: 3, rerunFailed: 1, unknown: 4 } })
-  expect(view.card).toContain('pending: blocked 0, flaky 3, rerun failed 1, unknown 4')
+  expect(view.outcomes).toMatchObject({ V: 0, P: 8, pending: { blocked: 0, flaky: 3, rerunFailed: 1, noFailedTest: 0, unknown: 4 } })
+  expect(view.card).toContain('pending: blocked 0, flaky 3, rerun failed 1, no failed test 0, unknown 4')
 })
 
 test('R-T11-02 the stale candidate rule holds and the removed two-local-run pairing no longer qualifies', async () => {
@@ -57,6 +57,19 @@ test('R-T11-02 N2 a clean batch that does not run the obligation failed test sta
   expect(taskOf(view, 'WrongTests')).toMatchObject({ disposition: 'P', pendingReason: 'unknown',
     gate: { qualified: false, rerun: 'qualified', batch: { clean: 3, siblings: 'pass' }, reason: 'rerun-batch-does-not-cover-failed-test' } })
   expect(taskOf(view, 'Flaky').gate.reason).toBe('flaky-2-of-3')
+})
+
+test('R-T11-02 N7 a missing or misspelled failed test never qualifies, and a failedTcs list must be fully rerun', async () => {
+  const view = await recorded(failedTestCases)
+  for (const key of ['NoFailedTest', 'MisspelledFailedTest']) {
+    expect(taskOf(view, key)).toMatchObject({ disposition: 'P', pendingReason: 'obligation-has-no-failed-test',
+      gate: { qualified: false, rerun: 'qualified', reason: 'obligation-has-no-failed-test' } })
+  }
+  expect(taskOf(view, 'AllListed')).toMatchObject({ disposition: 'V', gate: { qualified: true } })
+  expect(taskOf(view, 'OneListedMissing')).toMatchObject({ disposition: 'P',
+    gate: { qualified: false, reason: 'rerun-batch-does-not-cover-failed-test' } })
+  expect(view.outcomes.pending).toMatchObject({ noFailedTest: 2 })
+  expect(view.card).toContain('no failed test 2')
 })
 
 test('AC13/AC14 an unresolved exception and status-only premerge still stay pending after a 3/3 batch', async () => {

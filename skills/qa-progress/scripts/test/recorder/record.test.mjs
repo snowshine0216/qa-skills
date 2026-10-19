@@ -101,3 +101,15 @@ test('R-T11-01 replaying an identical rerun batch is a no-op', async () => {
   expect(view['fix-attempts'].records).toHaveLength(1)
   expect(view['fix-attempts'].records[0].outcome).toMatchObject({ reruns: 3, reruns_passed: 3 })
 })
+
+test('R-T11-01 N7 a wdio-job-failure start needs failedTc or a non-empty failedTcs', async () => {
+  const space = open()
+  const withObligation = (key, obligation) => ({ ...start(key, 0), obligation: { kind: 'wdio-job-failure', job: `${key}_WDIO`,
+    build: '812', ...obligation } })
+  for (const obligation of [{}, { failedTC: 'TC1001' }, { failedTcs: [] }, { failedTcs: ['TC1001', ''] }]) {
+    expect(await space.record(withObligation('Refused', obligation))).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+  }
+  await recordAll(space, [withObligation('JobLevel', { failedTcs: ['TC1001', 'TC1002'] }), withObligation('TestLevel', { failedTc: 'TC1001' })])
+  expect((await space.tasks()).started.count).toBe(2)
+})
+

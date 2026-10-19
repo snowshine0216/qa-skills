@@ -1,4 +1,4 @@
-import { cleanRunCount, latestBatchFor } from '../metrics/verification.mjs'
+import { cleanRunCount, failedTestsOf, latestBatchFor } from '../metrics/verification.mjs'
 import { countedUsage, resourceTotals } from '../metrics/resources.mjs'
 import { costPerVerified } from '../metrics/cost.mjs'
 
@@ -46,10 +46,17 @@ function attemptRecord({ task, events, attemptStart, usage }) {
 }
 
 function inputFields(start, attemptStart) {
-  return { test_id: recorded(start.obligation.failedTc), spec_file: recorded(start.specFile),
+  return { test_id: testIdField(start.obligation), spec_file: recorded(start.specFile),
     error_type: recorded(start.errorType), error_excerpt: recorded(start.errorExcerpt), commit: recorded(start.automationCommit),
     product_build: recorded(start.productBuild), model: recorded(attemptStart.model), effort: recorded(attemptStart.effort),
     jenkins_build_url: recorded(start.jenkinsBuildUrl) }
+}
+
+// A job-level obligation with several failed tests has no single test_id.
+function testIdField(obligation) {
+  const failedTests = failedTestsOf(obligation)
+  if (failedTests.length > 1) return missing('multiple-failed-tests')
+  return recorded(failedTests[0])
 }
 
 function candidateFields(candidate) {

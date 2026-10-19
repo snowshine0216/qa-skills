@@ -23,7 +23,8 @@ const RERUN_PENDING_REASONS = { flaky: 'flaky', failed: 'rerun-failed' }
 
 function pendingReason(events, gate) {
   if (ofKind(events, 'blocked').length > 0) return 'blocked'
-  const coveredBatch = gate.batch?.coversFailedTest === true
+  if (gate.batch?.failedTests === 'no-failed-test') return 'obligation-has-no-failed-test'
+  const coveredBatch = gate.batch?.failedTests === 'covered'
   return (coveredBatch && RERUN_PENDING_REASONS[gate.rerun]) || 'unknown'
 }
 

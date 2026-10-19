@@ -94,3 +94,13 @@ test('R-T11-04 B1 input-only or output-only token usage never shows a partial co
   expect(recordOf('OutputOnly-1').null_reasons['process.cost_usd']).toBe('token-usage-incomplete')
 })
 
+test('R-T11-04 N7 test_id comes from failedTc or a single-entry failedTcs, never a guessed pick from many', async () => {
+  const jobLevel = (key, failedTcs) => oneFix(key).map(item => (item.kind === 'task-start'
+    ? { ...item, obligation: { kind: 'wdio-job-failure', job: `${key}_WDIO`, failedTcs, build: '812' } } : item))
+  const view = await fixAttempts([...jobLevel('Single', ['TC7001']), ...jobLevel('Many', ['TC7001', 'TC7002'])])
+  const recordOf = id => view.records.find(item => item.attempt_id === id)
+  expect(recordOf('Single-1').input.test_id).toBe('TC7001')
+  expect(recordOf('Many-1').input.test_id).toBeNull()
+  expect(recordOf('Many-1').null_reasons['input.test_id']).toBe('multiple-failed-tests')
+})
+

@@ -25,9 +25,13 @@ const isRunResult = value => isPlain(value) && ['pass', 'fail'].includes(value.r
   isCount(value.visibleFailures)
 const isRerunBatch = value => Array.isArray(value) && value.length === RERUNS_PER_BATCH && value.every(isRunResult)
 const isExcerpt = value => isText(value) && value.length <= ERROR_EXCERPT_LIMIT
+const isTestList = value => Array.isArray(value) && value.length > 0 && value.every(isText)
+// A WDIO job failure must name the failed test(s) the rerun batch has to cover (N7).
+const namesFailedTests = value => isText(value.failedTc) || isTestList(value.failedTcs)
+const isObligation = value => isText(value?.kind) && (value.kind !== 'wdio-job-failure' || namesFailedTests(value))
 
 const KIND_FIELDS = {
-  'task-start': { obligation: value => isText(value?.kind) },
+  'task-start': { obligation: isObligation },
   session: { sessionId: isText, parentSessionId: value => value === null || isText(value),
     relation: oneOf(['root', 'child', 'resume', 'handoff']), historyComplete: value => typeof value === 'boolean' },
   'attempt-start': { attempt: isAttempt, cause: oneOf(['initial', 'evaluation-feedback']), sessionId: isText },
