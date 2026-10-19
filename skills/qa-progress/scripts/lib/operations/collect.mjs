@@ -2,6 +2,7 @@ import { boundDefinition, definitionsFor } from '../sources/definitions.mjs'
 import { readSource } from '../collection/read.mjs'
 import { projectRead } from '../collection/project.mjs'
 import { sourceReceipt } from '../collection/receipt.mjs'
+import { unsafeContentOf, withheldRead } from '../collection/content-safety.mjs'
 import { sourceEventsOf } from '../inventory/events.mjs'
 import { nextInventory } from '../inventory/reconcile.mjs'
 import { eventRecordId, inventoryKeyOf, inventoryRecordId, receiptRecordId, runIdOf } from '../ledger/ids.mjs'
@@ -9,15 +10,33 @@ import { acceptRecord, appendAccepted, verifiedReadback } from '../ledger/append
 import { collectDisposition, collectResult } from './collect-result.mjs'
 import { assertCollectRequest } from './requests.mjs'
 
-async function acceptEvents(store, histories, envelope) {
+const eventRecordsOf = (histories, fieldsRequested) => histories
+  .filter(history => history.status === 'complete')
+  .flatMap(history => sourceEventsOf(history, fieldsRequested))
+  .map(event => ({ id: eventRecordId(event.sourceKey), kind: 'qa-progress-source-event', ...event }))
+
+async function acceptEvents(store, eventRecords, envelope) {
   let outcomes = []
-  for (const history of histories.filter(item => item.status === 'complete')) {
-    for (const event of sourceEventsOf(history)) {
-      const record = { id: eventRecordId(event.sourceKey), kind: 'qa-progress-source-event', ...event }
-      outcomes = [...outcomes, await acceptRecord(store, record, envelope)]
-    }
-  }
+  for (const record of eventRecords) outcomes = [...outcomes, await acceptRecord(store, record, envelope)]
   return outcomes
+}
+
+const eventCounts = (eventRecords, events, unsafe) => ({ staged: eventRecords.length,
+  saved: events.filter(event => event.outcome !== 'conflict').length, withheld: unsafe.length > 0 ? eventRecords.length : 0 })
+
+// Events are staged and screened before any write: an unsafe source saves no
+// events, and a safe one saves them only on the way to its receipt.
+async function settleEvents({ definition, search, histories, store, envelope, periodStart }) {
+  const eventRecords = eventRecordsOf(histories, definition.fields)
+  const screened = projectRead({ definition, search, histories, conflicts: [], periodStart })
+  const unsafe = unsafeContentOf(eventRecords, screened)
+  if (unsafe.length > 0) {
+    return { read: withheldRead(screened, unsafe), events: [], conflicts: [], unsafe, counts: eventCounts(eventRecords, [], unsafe) }
+  }
+  const events = await acceptEvents(store, eventRecords, envelope)
+  const conflicts = events.filter(event => event.outcome === 'conflict')
+  const read = projectRead({ definition, search, histories, conflicts, periodStart })
+  return { read, events, conflicts, unsafe, counts: eventCounts(eventRecords, events, unsafe) }
 }
 
 async function saveSnapshot(store, record, envelope) {
@@ -41,11 +60,10 @@ async function collectSource({ definition, readers, store, context }) {
   const inventorySourceKey = `inventory:${inventoryKey}:${runId}`
   const previous = await predecessorInventory(store, inventoryId, inventorySourceKey)
   const { search, histories } = await readSource({ definition, readers, previous, periodStart: input.periodStart })
-  const events = await acceptEvents(store, histories, envelope)
-  const conflicts = events.filter(event => event.outcome === 'conflict')
-  const read = projectRead({ definition, search, histories, conflicts, periodStart: input.periodStart })
+  const { read, events, conflicts, unsafe, counts } = await settleEvents({ definition, search, histories, store, envelope,
+    periodStart: input.periodStart })
   const receiptPayload = sourceReceipt({ boundDefinition: boundDefinition(definition, input.principal), runId, asOf: input.now,
-    overlapCursor: input.overlapCursor, search, histories, status: read.status, conflicts })
+    overlapCursor: input.overlapCursor, search, histories, status: read.status, conflicts, events: counts, unsafe })
   const receipt = await saveSnapshot(store, { id: receiptRecordId(inventoryKey, runId), kind: 'qa-progress-source-receipt',
     sourceKey: `receipt:${inventoryKey}:${runId}`, payload: receiptPayload }, envelope)
   const inventoryPayload = nextInventory({ previous, definition, read, asOf: input.now, receiptRef: receipt.ref })

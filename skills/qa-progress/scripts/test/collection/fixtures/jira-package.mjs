@@ -77,6 +77,6 @@ export function failedSecondPagePackage() {
 
 export function changedHistoryPackage() {
   const original = firstCapturePackage()
-  const rewritten = [{ ...histories['BCFR-8'][0], items: [{ field: 'Fix Version', fieldId: 'fixVersions', fromString: null, toString: '27.01' }] }]
-  return { ...original, changelog: { ...original.changelog, 'BCFR-8': { values: rewritten } } }
+  const rewritten = [{ ...histories['BCVE-5'][0], items: [resolutionItem(null, 'Done')] }]
+  return { ...original, changelog: { ...original.changelog, 'BCVE-5': { values: rewritten } } }
 }

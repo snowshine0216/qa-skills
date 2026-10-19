@@ -1,7 +1,7 @@
 import { JIRA_SITE, SITE_SLUG } from '../sources/definitions.mjs'
 import { normalizedInstant } from './time.mjs'
 
-// Immutable changelog events keep source content only. Customer names in the
+// Immutable changelog events keep requested source content only. Customer names in the
 // Affected Customers field are reduced to presence flags.
 const SENSITIVE_FIELD_IDS = ['customfield_10355']
 const present = value => value !== null && value !== undefined && value !== ''
@@ -19,8 +19,16 @@ function sanitizedItem(item) {
 
 export const eventSourceKey = (issueId, historyId) => `jira:${SITE_SLUG}:issue:${issueId}:changelog:${historyId}`
 
-export const sourceEventsOf = history => history.entries.map(entry => ({
+const sourceEvent = (history, entry, items) => ({
   sourceKey: eventSourceKey(history.issueId, entry.id),
   payload: { schema: 'qa-progress/v1', type: 'source-event', source: 'jira-changelog', site: JIRA_SITE,
     issueId: history.issueId, issueKey: history.key, historyId: String(entry.id), eventTime: normalizedInstant(entry.created),
-    authorAccountId: entry.author?.accountId ?? null, items: (entry.items ?? []).map(sanitizedItem) } }))
+    authorAccountId: entry.author?.accountId ?? null, items: items.map(sanitizedItem) } })
+
+// Collect only the fields the source requested (#986 R02): changelog items for
+// any other field (description, comments, fix versions) are dropped, and an
+// entry that touched no requested field yields no event.
+export const sourceEventsOf = (history, fieldsRequested) => history.entries
+  .map(entry => ({ entry, items: (entry.items ?? []).filter(item => fieldsRequested.includes(item.fieldId)) }))
+  .filter(({ items }) => items.length > 0)
+  .map(({ entry, items }) => sourceEvent(history, entry, items))
