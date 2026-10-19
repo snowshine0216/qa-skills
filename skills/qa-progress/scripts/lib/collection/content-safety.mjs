@@ -16,15 +16,18 @@ function isUnsafe(value) {
   }
 }
 
-const unsafeEvents = eventRecords => eventRecords
-  .filter(record => isUnsafe({ sourceKey: record.sourceKey, payload: record.payload }))
+// The exact shape the store scans (evidence/records.mjs appendRecord).
+const storeScanShape = (record, { actor, recordedAt }) => ({ sourceKey: record.sourceKey, actor, recordedAt, payload: record.payload })
+
+const unsafeEvents = (eventRecords, envelope) => eventRecords
+  .filter(record => isUnsafe(storeScanShape(record, envelope)))
   .map(record => ({ kind: 'source-event', key: record.sourceKey }))
 
 const unsafeMembers = read => read.observed
   .filter(member => isUnsafe({ ...member, ...read.memberUpdates[member.issueId] }))
   .map(member => ({ kind: 'inventory-member', key: member.issueId }))
 
-export const unsafeContentOf = (eventRecords, read) => [...unsafeEvents(eventRecords), ...unsafeMembers(read)]
+export const unsafeContentOf = (eventRecords, read, envelope) => [...unsafeEvents(eventRecords, envelope), ...unsafeMembers(read)]
 
 // A withheld read is a failed read: the last successful snapshot stays current
 // and no member is marked departed.

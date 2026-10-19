@@ -1,8 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
+import { unsafeContentOf } from '../../lib/collection/content-safety.mjs'
 import { FIRST_CAPTURE, SECOND_CAPTURE, SOURCES, collectRequest, workspace } from './fixtures/workspace.mjs'
-import { unrequestedDescriptionPackage, unsafeFeatureSummaryPackage, unsafeRequestedFieldPackage } from './fixtures/unsafe-package.mjs'
+import { UNSAFE_TEXT, everySourceUnsafePackage, unrequestedDescriptionPackage, unsafeFeatureSummaryPackage,
+  unsafeRequestedFieldPackage } from './fixtures/unsafe-package.mjs'
 
 // T11-04a: collect keeps only requested changelog fields, and content the store
 // scanner refuses withholds that one source behind a visible gap and receipt.
@@ -13,8 +15,9 @@ const inventory = (result, sourceId, release) => result.inventories.find(item =>
   item.sourceId === sourceId && (release === undefined || item.selection.release === release))
 const reasonOf = (item, key) => item.members.find(entry => entry.key === key)?.reason
 
-const latestSnapshots = (space, kind) => readdirSync(space.store).filter(name => name.endsWith('.json'))
+const storedDocuments = space => readdirSync(space.store).filter(name => name.endsWith('.json'))
   .map(name => JSON.parse(readFileSync(join(space.store, name), 'utf8')))
+const latestSnapshots = (space, kind) => storedDocuments(space)
   .filter(document => document.kind === kind)
   .map(document => document.history.at(-1).snapshot)
 const storedEvents = space => latestSnapshots(space, 'qa-progress-source-event')
@@ -92,4 +95,30 @@ test('T11-04a rerunning a withheld or a clean collect is idempotent', async () =
   expect(cleanReplay.saved.every(save => save.replay)).toBe(true)
   expect(historyIdsOf(storedEvents(space))).toEqual(['9051', '9061', '9062'])
   expectEveryEventCoveredByAReceipt(space)
+})
+
+test('T11-04a when every source is unsafe the collect fails with exit 3 and saves only failed receipts and inventories', async () => {
+  const space = open()
+  const result = await space.collect(collectRequest(FIRST_CAPTURE), everySourceUnsafePackage())
+  expect(result).toMatchObject({ exitCode: 3, disposition: 'failed', events: { accepted: 0, replayed: 0, conflicts: [] } })
+  expect(result.inventories.map(item => item.status)).toEqual(['failed', 'failed', 'failed', 'failed'])
+  expect(storedEvents(space)).toEqual([])
+  const sourceCount = result.inventories.length
+  expect(readdirSync(space.store)).toHaveLength(2 * sourceCount)
+  const documents = storedDocuments(space)
+  expect(documents.filter(document => document.kind === 'qa-progress-source-receipt')).toHaveLength(sourceCount)
+  expect(documents.filter(document => document.kind === 'qa-progress-inventory')).toHaveLength(sourceCount)
+  expect(documents.map(document => document.history.map(record => record.snapshot.status)))
+    .toEqual(documents.map(() => ['failed']))
+  expect(latestSnapshots(space, 'qa-progress-source-receipt').map(receipt => receipt.contentSafety.status))
+    .toEqual(Array(sourceCount).fill('withheld'))
+})
+
+test('T11-04a the pre-screen checks the shape the store checks, so an unsafe actor or recordedAt withholds the event', () => {
+  const event = { sourceKey: 'jira:strategyagile:issue:10006:changelog:9062', payload: { items: [] } }
+  const cleanRead = { observed: [], memberUpdates: {} }
+  const refused = [{ kind: 'source-event', key: event.sourceKey }]
+  expect(unsafeContentOf([event], cleanRead, { actor: UNSAFE_TEXT, recordedAt: FIRST_CAPTURE })).toEqual(refused)
+  expect(unsafeContentOf([event], cleanRead, { actor: 'qa-progress-collector', recordedAt: UNSAFE_TEXT })).toEqual(refused)
+  expect(unsafeContentOf([event], cleanRead, { actor: 'qa-progress-collector', recordedAt: FIRST_CAPTURE })).toEqual([])
 })

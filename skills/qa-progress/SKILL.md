@@ -64,6 +64,10 @@ Orchestrates evidence collection over existing owners (specification #986,
    membership is reviewed complete; known-attribution shares are labelled conditional.
 5. Collection never runs repairs, FC, CI, RCA, labels or deliveries and writes
    nothing to Jira. A complete read is not proof of permissions or full history.
+6. Only requested fields are stored as changelog events.
+7. Refused content withholds that one source behind an `unsafe-content` gap and a
+   failed receipt.
+8. Receipts carry `events {staged, saved, withheld}` and `contentSafety`.
 
 Exit codes: 0 complete or partial (see `disposition` and `gaps`), 1 invalid usage,
 2 missing Node, 3 execution failure or a fully failed collection.

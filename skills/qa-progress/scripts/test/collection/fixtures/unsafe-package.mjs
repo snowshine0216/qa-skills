@@ -1,4 +1,4 @@
-import { featureJql, firstCapturePackage } from './jira-package.mjs'
+import { feature, featureJql, firstCapturePackage } from './jira-package.mjs'
 
 // Synthetic changelogs and search pages carrying text that trips the store's
 // secret scanner. Every value is invented; no real credential is involved.
@@ -25,11 +25,29 @@ export function unsafeRequestedFieldPackage() {
 
 const withUnsafeSummary = issue => ({ ...issue, fields: { ...issue.fields, summary: `Synthetic ${UNSAFE_TEXT}` } })
 
+const mapPageIssues = (query, transform) => ({ ...query,
+  pages: query.pages.map(page => ({ ...page, response: { ...page.response, issues: transform(page.response.issues) } })) })
+
 // FEAT-2's requested summary field is unsafe in the 26.10 search page itself.
 export function unsafeFeatureSummaryPackage() {
   const original = firstCapturePackage()
-  const search = original.search.map(query => query.jql !== featureJql('26.10') ? query : { ...query,
-    pages: query.pages.map(page => ({ ...page, response: { ...page.response,
-      issues: page.response.issues.map(issue => (issue.key === 'FEAT-2' ? withUnsafeSummary(issue) : issue)) } })) })
+  const search = original.search.map(query => query.jql !== featureJql('26.10') ? query : mapPageIssues(query,
+    issues => issues.map(issue => (issue.key === 'FEAT-2' ? withUnsafeSummary(issue) : issue))))
   return { ...original, search }
+}
+
+// The 26.12 search page is empty in the base package, so it gains FEAT-5 to
+// carry content the scanner can refuse.
+const DECEMBER_FEATURE = feature(20005, 'FEAT-5', '26.12')
+const withDecemberFeature = query =>
+  (query.jql === featureJql('26.12') ? mapPageIssues(query, () => [DECEMBER_FEATURE]) : query)
+const withEverySummaryUnsafe = query => mapPageIssues(query, issues => issues.map(withUnsafeSummary))
+
+// Every source is unsafe: BCIN-6's requested changelog field and every feature
+// summary in each release search page.
+export function everySourceUnsafePackage() {
+  const original = unsafeRequestedFieldPackage()
+  const [customer, ...features] = original.search
+  return { ...original, search: [customer, ...features.map(query => withEverySummaryUnsafe(withDecemberFeature(query)))],
+    changelog: { ...original.changelog, 'FEAT-5': { values: [] } } }
 }

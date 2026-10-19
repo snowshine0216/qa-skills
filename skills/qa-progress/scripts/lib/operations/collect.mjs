@@ -29,7 +29,7 @@ const eventCounts = (eventRecords, events, unsafe) => ({ staged: eventRecords.le
 async function settleEvents({ definition, search, histories, store, envelope, periodStart }) {
   const eventRecords = eventRecordsOf(histories, definition.fields)
   const screened = projectRead({ definition, search, histories, conflicts: [], periodStart })
-  const unsafe = unsafeContentOf(eventRecords, screened)
+  const unsafe = unsafeContentOf(eventRecords, screened, envelope)
   if (unsafe.length > 0) {
     return { read: withheldRead(screened, unsafe), events: [], conflicts: [], unsafe, counts: eventCounts(eventRecords, [], unsafe) }
   }
