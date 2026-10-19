@@ -18,6 +18,15 @@ export const RERUNS_PER_BATCH = 3
 // ADR-0039 §5 diff-scanner flags, in reporting order.
 export const SAFETY_FLAGS = ['assertion_removed', 'assertion_loosened', 'wait_or_sleep_added', 'retry_added', 'test_skipped',
   'timeout_increased', 'product_code_touched']
+// ADR-0039 §2 human verdict, from eval/review-checklist.md. `review-fix` is the only writer (G1).
+export const HUMAN_REVIEW = 'human-review'
+export const VERDICTS = ['accepted', 'edited', 'rejected']
+export const ROOT_CAUSES = ['locator', 'timing', 'test_data', 'product_bug', 'env', 'script_logic', 'unknown']
+export const FIX_QUALITIES = ['same_as_i_would', 'valid_alternative', 'hacky', 'wrong']
+export const PRODUCT_BUG_RULE = 'product-bug-test-change'
+// Q3: the fix agent times the card shown → answer; reports label the figure by this source.
+export const REVIEW_SECONDS_SOURCE = 'agent-measured'
+const REVIEW_NOTE_LIMIT = 200
 const ERROR_TYPES = ['locator', 'timeout', 'assertion', 'data', 'env', 'crash', 'other']
 const ERROR_EXCERPT_LIMIT = 500
 const isAllocation = value => isPlain(value) && (isText(value.task) ||
@@ -29,6 +38,8 @@ const isRunResult = value => isPlain(value) && ['pass', 'fail'].includes(value.r
   isCount(value.visibleFailures)
 const isRerunBatch = value => Array.isArray(value) && value.length === RERUNS_PER_BATCH && value.every(isRunResult)
 const isExcerpt = value => isText(value) && value.length <= ERROR_EXCERPT_LIMIT
+const isReviewRevision = value => Number.isInteger(value) && value > 0
+const isNote = value => isText(value) && value.length <= REVIEW_NOTE_LIMIT
 const isTestList = value => Array.isArray(value) && value.length > 0 && value.every(isText)
 // A scan names its distinct flags, or 'none' explicitly: an empty list could be a forgotten scan.
 const isFlagList = value => value === 'none' || (Array.isArray(value) && value.length > 0 &&
@@ -66,6 +77,11 @@ const KIND_FIELDS = {
   'semantic-exception': { candidateRevision: isText, state: oneOf(['resolved', 'unresolved']), reviewRef: isText },
   blocked: { reason: isText },
   'false-fix-review': { finding: oneOf(FINDINGS), reviewed: value => typeof value === 'boolean', reviewRef: isText },
+  [HUMAN_REVIEW]: { candidateRevision: isText, revision: isReviewRevision,
+    expectedRevision: value => value === null || isReviewRevision(value), reviewer: isText, verdict: oneOf(VERDICTS),
+    rootCause: oneOf(ROOT_CAUSES), fixQuality: oneOf(FIX_QUALITIES), reviewSeconds: value => Number.isFinite(value) && value > 0,
+    reviewSecondsSource: oneOf([REVIEW_SECONDS_SOURCE]), sourceRef: isText, note: isNote, fixQualityRule: oneOf([PRODUCT_BUG_RULE]),
+    answeredFixQuality: oneOf(FIX_QUALITIES) },
   usage: { meterId: isText, usageId: isText, allocation: isAllocation, category: oneOf(USAGE_CATEGORIES),
     amount: value => Number.isFinite(value) && value >= 0, status: oneOf(['reported', 'estimated', 'unavailable']),
     cumulative: value => typeof value === 'boolean', unit: isText, price: isPrice },
@@ -81,7 +97,7 @@ const ROADMAP_FIELDS = {
 const CATEGORY_FIELDS = {
   'cost-usd': { status: oneOf(['reported']), unit: oneOf(['USD']), costSource: oneOf(['reported']), costModel: isText },
 }
-const OPTIONAL = { 'attempt-start': ['sessionId'], resume: ['sessionId'], usage: ['price'] }
+const OPTIONAL = { 'attempt-start': ['sessionId'], resume: ['sessionId'], usage: ['price'], [HUMAN_REVIEW]: ['note', 'fixQualityRule', 'answeredFixQuality'] }
 const ENVELOPE = ['now', 'actor', 'owner', 'taskKey', 'eventId', 'kind', 'eventTime']
 
 // Only usage has a `category` field, so any other kind naming one is refused as unknown.

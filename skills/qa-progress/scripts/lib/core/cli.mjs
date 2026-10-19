@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createEvidenceStore } from '../../../../../lib/q4-workflow/evidence/store.mjs'
+import { loadDotenv, mergeConfig } from '../../../../../lib/env.mjs'
 import { liveRequest, packageRequest } from '../sources/adapters.mjs'
 import { liveSearchPage, packageSearchPage } from '../sources/github-adapters.mjs'
 import { collect } from '../operations/collect.mjs'
@@ -16,10 +17,11 @@ import { prepareDigest, createFakeDelivery, createRealDelivery } from '../digest
 import { selectGoals } from '../goals/select.mjs'
 import { replay } from '../operations/replay.mjs'
 import { report } from '../operations/report.mjs'
+import { APPROVED_REVIEWER_KEY, reviewFix } from '../review/fix-review.mjs'
 import { operationFailure } from './failure.mjs'
 import { OPERATIONS, parseOptions } from './options.mjs'
 
-const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
+const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report|review-fix> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
 
 function readJson(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('INVALID_JSON_INPUT') }
@@ -59,7 +61,12 @@ const OPERATION_RUNNERS = {
   'select-goals': (input, deps) => selectGoals(input, { store: deps.store }),
   replay: (input, deps) => replay(input, { store: deps.store, readers: sourceReaders(deps.options) }),
   report: (input, deps) => report(input, { store: deps.store, period: deps.options['--period'], asOf: deps.options['--as-of'] }),
+  'review-fix': (input, deps) => reviewFix(input, { store: deps.store, approvedReviewer: approvedReviewerOf(deps) }),
 }
+
+// Read only for review-fix. Through bin/qa-skills the wrapper has already sourced the checkout's .env into
+// env, so its value overrides an exported one; run directly, env wins over the first .env file that exists.
+const approvedReviewerOf = ({ env, localConfig }) => mergeConfig(env, localConfig())[APPROVED_REVIEWER_KEY] ?? null
 
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.
 function sourceReaders(options) {
@@ -73,14 +80,14 @@ function fcStoreOf(options, env) {
   return createEvidenceStore({ mainRoot: options['--main-root'], fixtureRoot: options['--fc-fixture-root'], env, collection: 'fc' })
 }
 
-export async function runQaProgressCli(argv, { env = process.env } = {}) {
+export async function runQaProgressCli(argv, { env = process.env, localConfig = loadDotenv } = {}) {
   try {
     const options = parseOptions(argv)
     if (options.operation.startsWith('--')) return informational(options.operation)
     const input = withOwner(readJson(options['--input']), options['--owner'])
     const store = createEvidenceStore({ mainRoot: options['--main-root'], fixtureRoot: options['--fixture-root'], env,
       collection: 'progress' })
-    const deps = { store, fcStore: fcStoreOf(options, env), options }
+    const deps = { store, fcStore: fcStoreOf(options, env), options, env, localConfig }
     if (options.operation === 'collect') return await collect(input, { store, readers: sourceReaders(options) })
     return await OPERATION_RUNNERS[options.operation](input, deps)
   } catch (error) { return operationFailure(error) }

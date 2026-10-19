@@ -44,8 +44,46 @@ Orchestrates evidence collection over existing owners (specification #986,
   draft-only owner path that never writes Jira or publishes. Product-fix
   requires confirmed exact-target save/readback; same-episode path changes append
   one lineage. `review-batch` decides verification/RCA/lesson/plan independently.
+- `review-fix --input <JSON>` records the owner's 1-minute verdict on a fix as a
+  `human-review` event (ADR-0039 §2; the only writer of that kind, so `record` refuses
+  it). Input: `now`, `actor` and `reviewer` (the same human reviewer), `owner`,
+  `taskKey`, the card's `candidateRevision` and `expectedRevision` (`null` for the
+  first review, else the revision being corrected), `verdict`
+  (`accepted|edited|rejected`), `rootCause`, `fixQuality`, `reviewSeconds` (measured by
+  the agent from showing the card to the answer, above 0; stored with
+  `reviewSecondsSource: agent-measured`), `sourceRef` (where the owner answered, e.g.
+  the chat message reference) and an optional `note` (≤200 characters). Nothing is
+  defaulted. The reviewer must equal `QA_PROGRESS_APPROVED_REVIEWER` exactly (case and
+  spaces count). Through `bin/qa-skills run qa-progress`, the wrapper sources the
+  `.env` beside it (the primary checkout's) into the environment before node starts,
+  so a value there overrides an exported `QA_PROGRESS_APPROVED_REVIEWER`; the
+  environment wins only when run directly (`node skills/qa-progress/scripts/run.mjs`).
+  Either way node then falls back to the first `.env` file that exists: the primary
+  checkout's, so `~/.qa-skills/.env` is read only when the primary checkout has no `.env`
+  (an empty environment value counts as unset; a blank one matches no reviewer). An
+  unset value, a different reviewer, an actor that is not the reviewer, an owner skill
+  or an actor that recorded the task's events (both in any case) is refused with
+  `HUMAN_REVIEWER_REQUIRED` (exit 1). This proves policy, not identity: an agent with
+  access could still type the approved id, so `sourceRef` points every verdict back to
+  the owner's own words. Owner step O3a (once, on HANM8031-B): set
+  `QA_PROGRESS_APPROVED_REVIEWER=<your-reviewer-id>` (a plain id, no spaces or quotes)
+  in the primary checkout's gitignored `.env` (`~/Documents/Repository/qa-skills/.env`);
+  never commit a value. A candidate that is no longer the task's latest, or an expected
+  revision that is not the current one, is refused with `STALE_REVISION`. A
+  `product_bug` root cause stores `fixQuality` `wrong` with `fixQualityRule:
+  product-bug-test-change` (checklist step 8) and keeps the owner's own answer in
+  `answeredFixQuality`. A correction appends the next revision and never edits the
+  earlier one; an unchanged retry is a no-op. After a failed save (`STORE_BUSY` and
+  other exit-3 failures), re-send the original `review-fix` input unchanged, including `now`:
+  if the failed attempt did save, the identical resend is a replay no-op, while
+  a rebuilt input with a new `now` is refused with `STALE_REVISION`. The returned
+  `pendingImport` is the stored event, which `review-fix` refuses and `record` never
+  accepts.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
-  (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt"]`; `track-a` needs
+  (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt", "review-queue"]`;
+  `review-queue` lists each task's latest candidate as `pending` with its review card
+  (flags, diff summary, 3/3 and siblings, then the questions) until it has a
+  `human-review`, else as reviewed with every revision; `track-a` needs
   `cohort: {start, end}` and reports S/V/U/P, the 3/3 verification gate on a batch
   that reran every failed test the obligation names, `failedTcs` plus `failedTc`
   (2/3 = flaky, fewer = rerun-failed, none named = obligation-has-no-failed-test;
@@ -71,8 +109,8 @@ Orchestrates evidence collection over existing owners (specification #986,
   and coverage, a trend over the 4 previous weeks (weeks before capture began on
   2026-10-15 read `not captured` and their tasks stay hidden; the week of 10-12 is
   labelled `partial capture`), record completeness, and blockers (sources not
-  complete or stale, pending reviews, usage unavailable). Until
-  human-review events exist every verdict metric reads `unavailable (no verdict
+  complete or stale, pending reviews, usage unavailable). Until T11-05b reads the
+  `human-review` events every verdict metric reads `unavailable (no verdict
   source)`; the false-fix rate reads `unavailable (no agent_claimed_success source)`
   and tool calls `unavailable (no tool-call source)`. Per-accepted-fix cost
   (`cost-usd`), turns (`turns` = modelCalls), user turns (`user-turns`) and tokens
@@ -116,7 +154,7 @@ Scheduler-independent. No live network/label/send/publication.
 
 1. \`qa-skills run qa-progress --self-test\`
 2. \`replay --input <collect.json> --source-package <retained.json> --fixture-root <temp>\`
-3. \`status\` / \`backfill\` / \`record\` / \`labels\` / \`draft-rca\` / \`review-batch\` / \`carry-lessons\` / \`prepare-digest\` / \`select-goals\` as needed
+3. \`status\` / \`backfill\` / \`record\` / \`review-fix\` / \`labels\` / \`draft-rca\` / \`review-batch\` / \`carry-lessons\` / \`prepare-digest\` / \`select-goals\` as needed
 4. On \`STORE_BUSY\` / \`STALE_REVISION\`: wait, re-read, retry once
 5. Uncertain label/delivery: reconcile before retry
 6. Unset credentials and real writers stay disabled; offline proof never claims live qualification, #935 closure, or Ship
