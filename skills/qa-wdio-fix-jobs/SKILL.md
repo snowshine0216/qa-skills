@@ -135,6 +135,28 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
 - `usage`: only what the session runtime reports (`turns`, `tool-calls`,
   `tool-call-errors`, token categories, `wall-time-seconds`). Unreported usage stays
   unrecorded and shows as null with a reason.
+- `grok usage <session-id>` maps onto `usage` events with `status: reported`. It
+  reports session totals (plus per-turn rows; record only the totals), so record each
+  category with `cumulative: true`, one `meterId` per session and
+  `usageId: <session-id>:<category>`. Always read `grok usage` once, after the session
+  ends; an earlier complete total could otherwise survive a later incomplete one and
+  look covered.
+  - `costUsdTicks` / 1e10 → `cost-usd` with `unit: USD`, `costSource: reported` and
+    `costModel` = `primaryModelId`; never price tokens yourself.
+  - `modelCalls` → `turns`.
+  - `turnCount` → `user-turns`, never `turns`.
+  - `inputTokens` → `input-tokens`, `outputTokens` → `output-tokens`,
+    `cacheCreationTokens` → `cache-tokens`, `reasoningTokens` → `reasoning-tokens`;
+    leave `totalTokens` out so no token is counted twice.
+  - `apiDurationMs` is not recorded.
+  - `No usage recorded` (an error, exit 1) → record nothing for that session, not zeros.
+  - `usageIsIncomplete: true` → record no usage for that session (no tokens, turns,
+    user-turns or cost); the fix counts as not covered.
+  - `costIsPartial: true` with complete usage → skip `cost-usd` but record tokens,
+    turns and user-turns; `cost-usd` stays `reported` only, with no other status.
+  - A missing or renamed field → no event for that category, never 0.
+  - Caveat: these names come from the grok 1.0.25 schema, not checked against a live session;
+    if they don't match, skip and report it.
 
 ## 1. Extract
 

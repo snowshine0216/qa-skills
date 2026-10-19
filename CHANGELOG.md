@@ -1,3 +1,14 @@
+## [1.2.0.2] - 2026-10-19
+
+### Added
+
+- **Usage categories `cost-usd` and `user-turns` in the qa-progress recorder contract (T11-05 G2, refs #1005).** `cost-usd` is the USD the runtime reported for its model, never priced from tokens: it accepts only `status: reported`, with `unit: USD`, `costSource: reported` and `costModel`. `user-turns` holds the user turn count and is never `turns`, which keeps model calls.
+- **grok usage recording guidance in `qa-wdio-fix-jobs` SKILL.md.** `grok usage <session-id>` is read once after the session ends and recorded as cumulative per-session `usage` events (`costUsdTicks` / 1e10 → `cost-usd`, `modelCalls` → `turns`, `turnCount` → `user-turns`, token fields → token categories, `totalTokens` and `apiDurationMs` left out). Ruling R3: `usageIsIncomplete: true` records no usage for that session (the fix counts as not covered); `costIsPartial: true` skips only `cost-usd`; a missing or renamed field records no event for that category, never 0.
+
+### Fixed
+
+- `qa-progress report --as-of` and `status` `asOf` now refuse instants that are not a real calendar date and hour (`2027-02-30`, `T24:00`, `T23:60`, `T23:59:60`) instead of letting `Date.parse` roll them forward.
+
 ## [1.2.0.1] - 2026-10-19
 
 ### Added

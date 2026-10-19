@@ -34,6 +34,10 @@ export const gatedFix = (taskKey, day) => [...candidateFix(taskKey, day), rerunB
   usage(taskKey, at(day, 4), 'turns', 12), usage(taskKey, at(day, 4), 'input-tokens', 90000),
   usage(taskKey, at(day, 4), 'output-tokens', 4000)]
 
+// The same fix with the rest of what `grok usage` reports: turnCount as user-turns and the reported cost.
+export const meteredFix = (taskKey, day) => [...gatedFix(taskKey, day), usage(taskKey, at(day, 4), 'user-turns', 3),
+  { ...usage(taskKey, at(day, 4), 'cost-usd', 0.42), unit: 'USD', costSource: 'reported', costModel: 'grok-fixture-model' }]
+
 // A fix still in progress: started, one attempt, no candidate and no usage.
 export const openFix = (taskKey, day) => [start(taskKey, `2026-10-${day}T11:00:00+08:00`),
   attempt(taskKey, `2026-10-${day}T11:01:00+08:00`)]
