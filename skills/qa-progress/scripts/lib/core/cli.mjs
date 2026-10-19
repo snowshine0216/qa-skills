@@ -64,7 +64,8 @@ const OPERATION_RUNNERS = {
   'review-fix': (input, deps) => reviewFix(input, { store: deps.store, approvedReviewer: approvedReviewerOf(deps) }),
 }
 
-// Read only for review-fix; the environment wins over the shared local .env, as for every other qa-skills setting.
+// Read only for review-fix. Through bin/qa-skills the wrapper has already sourced the checkout's .env into
+// env, so its value overrides an exported one; run directly, env wins over the first .env file that exists.
 const approvedReviewerOf = ({ env, localConfig }) => mergeConfig(env, localConfig())[APPROVED_REVIEWER_KEY] ?? null
 
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.

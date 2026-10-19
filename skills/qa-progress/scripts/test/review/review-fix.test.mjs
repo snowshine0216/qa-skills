@@ -207,6 +207,7 @@ test('R-T11-06 a correction appends a revision and keeps the earlier one; a retr
   const first = answer('LibraryHomePage')
   expect((await space.review(first)).exitCode).toBe(0)
   expect(await space.review(first)).toMatchObject({ exitCode: 0, save: { replay: true }, review: { revision: 1 } })
+  expect(await space.review({ ...first, now: '2026-10-15T11:05:00+08:00' })).toMatchObject({ exitCode: 3, error: 'STALE_REVISION' })
   const corrected = await space.review(answer('LibraryHomePage', { now: '2026-10-15T12:00:00+08:00', expectedRevision: 1,
     verdict: 'edited', fixQuality: 'valid_alternative', reviewSeconds: 30 }))
   expect(corrected).toMatchObject({ exitCode: 0, review: { revision: 2, expectedRevision: 1, verdict: 'edited' } })
@@ -235,6 +236,19 @@ test('R-T11-06 after a failed save the original review-fix input is re-sent, not
   expect(await space.review(answer('LibraryHomePage'))).toMatchObject({ exitCode: 0, save: { replay: false }, review: { revision: 1 } })
   const skill = readFileSync(new URL('../../../SKILL.md', import.meta.url), 'utf8')
   expect(skill).toMatch(/re-send the original `review-fix` input/)
+  expect(skill).toMatch(/unchanged, including `now`/)
+  expect(skill).toMatch(/a rebuilt input with a new `now` is refused with\s+`STALE_REVISION`/)
+})
+
+test('fix-jobs step 7: the documented review-queue status input runs as written', async () => {
+  const fixJobs = readFileSync(new URL('../../../../qa-wdio-fix-jobs/SKILL.md', import.meta.url), 'utf8')
+  const step = fixJobs.match(/## 7\. Owner review([\s\S]*?)## Telemetry/)?.[1] ?? ''
+  const documented = JSON.parse(step.match(/```json\n(\{"views"[^\n]*\})\n```/)?.[1] ?? 'null')
+  const space = open()
+  await space.recordAll(oneFix('LibraryHomePage'))
+  const shown = await space.status(documented)
+  expect(shown).toMatchObject({ exitCode: 0, 'review-queue': { counts: { pending: 1, reviewed: 0 } } })
+  expect(await space.status({ views: ['review-queue'] })).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
 })
 
 test('R-T11-06 the qa-progress SKILL documents review-fix and the review-queue view', () => {
@@ -251,10 +265,15 @@ test('R-T11-06 the qa-progress SKILL documents review-fix and the review-queue v
   expect(skill).toMatch(/`answeredFixQuality`/)
   expect(skill).toMatch(/~\/\.qa-skills\/\.env` is read only when the primary checkout has no `\.env`/)
   expect(skill).toMatch(/~\/Documents\/Repository\/qa-skills\/\.env/)
+  expect(skill).toMatch(/a value there overrides an exported\s+`QA_PROGRESS_APPROVED_REVIEWER`/)
+  expect(skill).toMatch(/the\s+environment wins only when\s+run directly/)
+  expect(skill).toMatch(/O3a[^.]*: set\s+`QA_PROGRESS_APPROVED_REVIEWER=<your-reviewer-id>`[^.]*in the primary checkout's\s+gitignored `\.env`/)
+  expect(skill).not.toMatch(/O3a[^.]*in the environment or/)
 })
 
 test('R4 Q1 .env.example documents the approved reviewer with a placeholder only', () => {
   const example = readFileSync(new URL('../../../../../.env.example', import.meta.url), 'utf8')
   expect(example).toMatch(/^# QA_PROGRESS_APPROVED_REVIEWER=<your-reviewer-id>$/m)
   expect(example).not.toMatch(/^QA_PROGRESS_APPROVED_REVIEWER=/m)
+  expect(example).toMatch(/bin\/qa-skills sources this file before node starts/)
 })

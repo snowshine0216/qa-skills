@@ -54,23 +54,29 @@ Orchestrates evidence collection over existing owners (specification #986,
   `reviewSecondsSource: agent-measured`), `sourceRef` (where the owner answered, e.g.
   the chat message reference) and an optional `note` (≤200 characters). Nothing is
   defaulted. The reviewer must equal `QA_PROGRESS_APPROVED_REVIEWER` exactly (case and
-  spaces count), read from the environment, else from the first `.env` file that
-  exists: the primary checkout's, so `~/.qa-skills/.env` is read only when the primary checkout has no `.env`
+  spaces count). Through `bin/qa-skills run qa-progress`, the wrapper sources the
+  `.env` beside it (the primary checkout's) into the environment before node starts,
+  so a value there overrides an exported `QA_PROGRESS_APPROVED_REVIEWER`; the
+  environment wins only when run directly (`node skills/qa-progress/scripts/run.mjs`).
+  Either way node then falls back to the first `.env` file that exists: the primary
+  checkout's, so `~/.qa-skills/.env` is read only when the primary checkout has no `.env`
   (an empty environment value counts as unset; a blank one matches no reviewer). An
   unset value, a different reviewer, an actor that is not the reviewer, an owner skill
   or an actor that recorded the task's events (both in any case) is refused with
   `HUMAN_REVIEWER_REQUIRED` (exit 1). This proves policy, not identity: an agent with
   access could still type the approved id, so `sourceRef` points every verdict back to
   the owner's own words. Owner step O3a (once, on HANM8031-B): set
-  `QA_PROGRESS_APPROVED_REVIEWER=<your-reviewer-id>` in the environment or in the
-  primary checkout's gitignored `.env` (`~/Documents/Repository/qa-skills/.env`);
+  `QA_PROGRESS_APPROVED_REVIEWER=<your-reviewer-id>` (a plain id, no spaces or quotes)
+  in the primary checkout's gitignored `.env` (`~/Documents/Repository/qa-skills/.env`);
   never commit a value. A candidate that is no longer the task's latest, or an expected
   revision that is not the current one, is refused with `STALE_REVISION`. A
   `product_bug` root cause stores `fixQuality` `wrong` with `fixQualityRule:
   product-bug-test-change` (checklist step 8) and keeps the owner's own answer in
   `answeredFixQuality`. A correction appends the next revision and never edits the
   earlier one; an unchanged retry is a no-op. After a failed save (`STORE_BUSY` and
-  other exit-3 failures), re-send the original `review-fix` input; the returned
+  other exit-3 failures), re-send the original `review-fix` input unchanged, including `now`:
+  if the failed attempt did save, the identical resend is a replay no-op, while
+  a rebuilt input with a new `now` is refused with `STALE_REVISION`. The returned
   `pendingImport` is the stored event, which `review-fix` refuses and `record` never
   accepts.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`

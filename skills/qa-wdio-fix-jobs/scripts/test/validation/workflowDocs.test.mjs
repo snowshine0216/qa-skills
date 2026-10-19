@@ -158,6 +158,10 @@ describe("fix-jobs owner review (T11-03)", () => {
     expect(step).toMatch(/policy, not identity/);
     expect(step).toMatch(/~\/\.qa-skills\/\.env` is read only when the primary checkout has no `\.env`/);
     expect(step).toMatch(/re-send the original `review-fix` input/);
+    expect(step).toMatch(/```json\n\{"views": \["review-queue"\], "asOf": "[^"]+"\}\n```/);
+    expect(step).toMatch(/including `now`/);
+    expect(step).toMatch(/overrides an exported\s+`QA_PROGRESS_APPROVED_REVIEWER`/);
+    expect(step).not.toMatch(/O3a: the environment or/);
   });
 
   it("maps the checklist answers onto the human-review event", () => {
