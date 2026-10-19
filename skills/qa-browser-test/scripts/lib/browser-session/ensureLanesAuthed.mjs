@@ -6,16 +6,18 @@
 // Serialized per lane to protect the ~5-failed-login lockout budget. Password values are
 // read only during authentication, never persisted, and evidence is always redacted.
 
+import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
+import { assertRequiredLibraryAuthentication } from '../environment/libraryExecutionPolicy.mjs'
+import { assertProgressRecoveryClear } from '../progress-tracking/progressRecovery.mjs'
+import { prepareLaneAuthentication } from './ensureLanesAuthedPreparation.mjs'
+import { withLaneAuthenticationClaim } from './laneAuthenticationClaim.mjs'
+import { assertSessionNameFits, deriveLaneSessionName } from './sessionName.mjs'
 import { join } from 'node:path'
-import { classifyLaneOrigin, buildAuthPlan, unwrapEvalString } from './ensureLanesAuthedPlan.mjs'
-import { resolveLaneAccounts, resolveSparseLaneAccounts, formatLaneFallbackWarning } from './laneAuth.mjs'
-import { applyFixtureVisibility, formatFixtureVisibilityWarning } from './laneFixtureVisibility.mjs'
+import { classifyLaneOrigin, unwrapEvalString } from './ensureLanesAuthedPlan.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
-import { mergeConfig, loadDotenv, requireConfig } from '../../../../../lib/env.mjs'
 import { redactEvidenceObject } from '../../../../../lib/redaction.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
-import { applyInventoryLaneDefaults, effectiveInventoryLaneCount } from './inventoryLaneDefaults.mjs'
 import { prepareSessionTransition } from './sessionTransition.mjs'
 import { runPlaywrightCli } from './playwrightCliRunner.mjs'
 import { SESSION_OWNER_DIR } from './sessionOwnerDir.mjs'
@@ -63,13 +65,6 @@ async function fillCredentials(session, user, password, runCli) {
 const authFailure = ({ lane, session }, error) => ({
   lane, session, user: null, status: 'failed', final_origin: null, error,
 })
-
-function assertSparseCredentialsAvailable(accounts, onlyLanes) {
-  if (!onlyLanes || accounts.mode === 'parallel') return
-  const missing = accounts.reason?.detail
-  const detail = Array.isArray(missing) ? missing.join(', ') : accounts.reason?.code ?? 'unknown reason'
-  throw new Error(`ensureLanesAuthed: sparse lane credentials unavailable: ${detail}`)
-}
 
 // I/O: authenticate ONE lane — open/attach its session, land on appUrl, fill its own
 // account if a login page is detected, then re-read location.href and classify. Never
@@ -140,27 +135,17 @@ export async function ensureLanesAuthed({
     throw new Error('ensureLanesAuthed: lanes must be an integer lane count (see resolveLaneCount)')
   }
 
-  const inventoryDefaults = await applyInventoryLaneDefaults({
-    runDir, envInfo, lanes, repoRoot, runnableUnits, reservations,
-  })
-  const effectiveEnv = inventoryDefaults.envInfo
-  const effectiveLanes = effectiveInventoryLaneCount(lanes, inventoryDefaults.selection)
-  const appUrl = requireConfig(effectiveEnv, 'QA_APP_URL')
-  const headless = effectiveEnv.QA_BROWSER_HEADLESS !== 'false'
-  const accounts = onlyLanes
-    ? resolveSparseLaneAccounts(effectiveEnv, onlyLanes)
-    : resolveLaneAccounts(effectiveEnv, effectiveLanes)
-  assertSparseCredentialsAvailable(accounts, onlyLanes)
-  const decision = await applyFixtureVisibility(runDir, accounts, effectiveEnv)
-  if (decision.mode === 'serial-fallback') {
-    console.warn(decision.reason?.code === 'LANE_ACCOUNTS_CANNOT_SEE_FIXTURES'
-      ? formatFixtureVisibilityWarning(decision.reason)
-      : formatLaneFallbackWarning(decision.reason))
-  }
+  await assertProgressRecoveryClear(runDir)
+  assertSessionNameFits(deriveLaneSessionName(runDir, 1), 'buildAuthPlan')
+  return withLaneAuthenticationClaim(runDir,
+    () => prepareLaneAuthentication({ runDir, envInfo, lanes, repoRoot, runnableUnits, reservations, onlyLanes }),
+    (prepared) => authenticatePreparedLanes({ runDir, runCli, sessionOwnerDir, prepared }))
+}
 
-  const plan = buildAuthPlan(runDir, decision, effectiveEnv, onlyLanes)
+async function authenticatePreparedLanes({ runDir, runCli, sessionOwnerDir, prepared }) {
+  const { effectiveEnv, appUrl, headless, required, decision, reserved, plan } = prepared
   const configPath = effectiveEnv.QA_BROWSER_PLAYWRIGHT_CONFIG || join(runDir, 'context', 'playwright.config.json')
-  const laneResults = []
+  const laneResults = [...reserved]
   for (const target of plan) {
     // SERIALIZED — never Promise.all/concurrent (protects the lockout budget).
     laneResults.push(await authenticateOneSession({
@@ -171,6 +156,7 @@ export async function ensureLanesAuthed({
 
   const redacted = redactEvidenceObject({ checked_at: Date.now(), mode: decision.mode, lanes: laneResults })
   await writeJsonAtomic(join(runDir, 'lane_auth.json'), redacted)
+  if (required) assertRequiredLibraryAuthentication(redacted)
   return redacted
 }
 
@@ -182,9 +168,9 @@ export async function runEnsureLanesAuthedCli({ runDir } = {}) {
     console.error('Usage: runStage.mjs ensure-lanes-authed <runDir>')
     process.exit(1)
   }
-  const envInfo = mergeConfig(process.env, loadDotenv())
-  const lanes = resolveLaneCount(envInfo)
   try {
+    const envInfo = await readLaneRuntimeEnvironment(runDir)
+    const lanes = resolveLaneCount(envInfo)
     const result = await ensureLanesAuthed({ runDir, envInfo, lanes })
     console.log(JSON.stringify(result, null, 2))
     if (!result.lanes.every((lane) => lane.status === 'authed')) process.exit(1)

@@ -18,6 +18,7 @@
 // expects back.
 
 import { renderUnitScaffold } from './progressScaffold.mjs'
+import { renderEnvironment } from './environmentRendering.mjs'
 import { resolveCommonSetupRefs } from './commonSetup.mjs'
 import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
@@ -25,8 +26,6 @@ import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usa
 export const SHARD_PROMPT_TOO_LARGE = 'SHARD_PROMPT_TOO_LARGE'
 // Global constraint: "hard planner-prompt ... ceilings 64 KiB UTF-8 each".
 export const HARD_SHARD_PROMPT_CEILING_BYTES = 64 * 1024
-
-const ROLES = ['library', 'webstation', 'bi_web']
 
 class ShardContextError extends Error {
   constructor(code, message, context = {}) {
@@ -129,19 +128,13 @@ function renderReferencedBindings(scenarioIds, objects) {
   return bindings.map((b) => `- ${b.source_scenario_id}: ${b.dimension} = ${b.value} → ${b.fixture_name}`).join('\n')
 }
 
-// ── Environment (compact — role/slot names only, same shape testPlanBuilder
-// uses for its LLM-context env block; no full manifest reproduced here) ────
-function renderEnvironment(envInfo) {
-  if (!envInfo?.envs) {
-    return `- URL: ${envInfo?.url ?? ''}\n- User: ${envInfo?.user ?? ''}\n- Project: ${envInfo?.project ?? ''}`
+function assertShardPromptWithinCeiling(prompt, shardId) {
+  const bytes = byteLength(prompt)
+  if (bytes > HARD_SHARD_PROMPT_CEILING_BYTES) {
+    throw new ShardContextError(SHARD_PROMPT_TOO_LARGE,
+      `shard "${shardId}" prompt is ${bytes} bytes — over the ${HARD_SHARD_PROMPT_CEILING_BYTES}-byte hard planner-prompt ceiling`,
+      { shardId, bytes, ceilingBytes: HARD_SHARD_PROMPT_CEILING_BYTES })
   }
-  const rows = ROLES.map((role) => {
-    const roleEnv = envInfo.envs[role]
-    const urlSlots = Object.keys(roleEnv?.urls || {}).sort()
-    const userSlots = Object.keys(roleEnv?.users || {}).sort()
-    return `| ${role} | ${urlSlots.join(', ') || '(none)'} | ${userSlots.join(', ') || '(none)'} |`
-  })
-  return `| Role | URL slots | User slots |\n| --- | --- | --- |\n${rows.join('\n')}`
 }
 
 /**
@@ -203,15 +196,11 @@ ${renderEnvironment(envInfo)}
 2. Never add, remove, or rename a \`<!-- unit: ... -->\` anchor, a \`###\` heading, or any \`## \` section heading. Never add a new heading of your own — **the one exception is the \`## Usage\` section below, which is required, not optional.**
 3. Never change \`**Status:**\`, \`**Coverage depth:**\`, \`**Fixture:**\`, \`**Depends on:**\`, or any \`**Checks:**\` line — those are manifest-owned and immutable here; only their checkbox glyph changes later, during execution.
 4. Write Setup as natural-language browser instructions, replacing the placeholder step — never CLI syntax.
-5. Write to the exact file path you were given in the task — it already exists (pre-seeded); never create a new file and never write to the canonical test_progress/ directory directly.
+5. Preserve any pre-seeded Library lane access instruction verbatim in Setup; never copy its password into messages, JSON, or reports.
+6. Write to the exact file path you were given in the task — it already exists (pre-seeded); never create a new file and never write to the canonical test_progress/ directory directly.
 
 ${USAGE_REPORTING_INSTRUCTION}
 `
-  const bytes = byteLength(prompt)
-  if (bytes > HARD_SHARD_PROMPT_CEILING_BYTES) {
-    throw new ShardContextError(SHARD_PROMPT_TOO_LARGE,
-      `shard "${shard.id}" prompt is ${bytes} bytes — over the ${HARD_SHARD_PROMPT_CEILING_BYTES}-byte hard planner-prompt ceiling`,
-      { shardId: shard.id, bytes, ceilingBytes: HARD_SHARD_PROMPT_CEILING_BYTES })
-  }
+  assertShardPromptWithinCeiling(prompt, shard.id)
   return prompt
 }

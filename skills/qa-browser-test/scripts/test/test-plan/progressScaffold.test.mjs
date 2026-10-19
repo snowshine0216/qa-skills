@@ -381,3 +381,18 @@ describe('renderUnitScaffold — exclusive clone fixture line (S2.5)', () => {
     }
   })
 })
+
+describe('authorized local Library plan access', () => {
+  const planAccess = { library: { url: 'https://lab.example/Library', lanes: [1, 2, 3, 4, 5].map((laneId) => ({ laneId, user: `ai-admin-${laneId}`, password: 'synthetic-access-canary' })) } }
+
+  it('renders exact configured access in the header and assigned unit Setup', () => {
+    const manifest = baseManifest()
+    const header = buildProgressHeader({ manifest, envInfo: MULTI_ENV_INFO, planAccess })
+    expect(header).toContain('| 4 | https://lab.example/Library | ai-admin-4 | synthetic-access-canary | scenario-04 |')
+    expect(header).not.toContain('## Environment Pool')
+    const unit = manifest.execution_units[0]
+    const scaffold = renderUnitScaffold(unit, manifest, { planAccess })
+    expect(scaffold).toContain('Lane 4: navigate to https://lab.example/Library; sign in as ai-admin-4 using password synthetic-access-canary.')
+    expect(() => validateUnitBlock(scaffold, unit.id)).not.toThrow()
+  })
+})

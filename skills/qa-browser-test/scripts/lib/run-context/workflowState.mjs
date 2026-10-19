@@ -22,7 +22,7 @@
 //       See: skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs
 
 import { join } from 'node:path'
-import { mkdir } from 'node:fs/promises'
+import { prepareRunStateDirectory } from './stateDirectory.mjs'
 import { readJson, writeJsonAtomic, nowIso } from '../../../../../lib/json-io.mjs'
 import { mergeTraceWriteFailures, STICKY_FLAG_KEY } from '../../../../../lib/run-trace/stickyFlag.mjs'
 import { defaultRun, stampFinalization, stampRunFinalizeProvenance } from './runIdentity.mjs'
@@ -230,7 +230,7 @@ export function listPendingItems(task, stageKey) {
 
 // I/O: load state from runDir, creating defaults if needed
 export async function loadState(runDir, options = {}) {
-  await mkdir(runDir, { recursive: true })
+  await prepareRunStateDirectory(runDir)
   const taskPath = join(runDir, 'task.json')
   const runPath = join(runDir, 'run.json')
 

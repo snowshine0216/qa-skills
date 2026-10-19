@@ -1,6 +1,7 @@
 // skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs
 // Stage 6 orchestration; focused collaborators own state preparation, result
 // consumption, batch selection, lifecycle, progress initialization, and manifests.
+import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
 import { join } from 'node:path'
 import { beginStageWithEvent } from '../run-context/workflowState.mjs'
 import { stageAttemptFor } from '../run-context/continuationState.mjs'
@@ -20,6 +21,7 @@ import {
   completeExecutionWithNoSelection, dispatchSelectedBatch,
 } from './executionStageLifecycle.mjs'
 import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
+import { currentExecutionState, runWithExecutionAuthentication } from '../dispatch-control/executionAuthenticationEffects.mjs'
 import { persistTerminationWait } from '../coverage-contract/schedulerWaitPersist.mjs'
 import {
   freezePrerequisitesBeforeExecution, readCommittedExecutionPolicy,
@@ -29,26 +31,8 @@ import { advanceExecutionControl } from '../dispatch-control/executionControlAdv
 import { spawnSignal } from './spawnSignal.mjs'
 import { generateCoverageExecutionManifest } from '../coverage-contract/manifestGeneration.mjs'
 import { loadInvariantsDoc } from '../scenario-execution/executionDispatchManifest.mjs'
-/**
- * I/O: detect a frozen coverage-contract v3 manifest.
- *
- * `.catch(() => null)` normalizes a corrupt/unparseable manifest to "absent" for this
- * v3-detection read, exactly as the fix-A2 v2 guard does. readJson's `null` default only
- * covers ENOENT — a truncated/hand-mangled file still raises a raw JSON.parse SyntaxError.
- * Leaving that unguarded would let it escape AHEAD of the typed V2_MANIFEST_REQUIRED
- * decision this stage owns for exactly that shape (see unit-commit/reconciler.mjs, which
- * explicitly defers the corrupt case to runExecution). Unreadable bytes are not a v3
- * manifest, so failing to detect v3 and falling through to the v2 guard is the correct,
- * fail-closed reading.
- *
- * DELIBERATELY still a bare catch, unlike the guard sites, which were converted to
- * readJsonOrFailure. Nothing here renders a message, so there is nothing for a
- * reason to reach — and the reason is not lost, it is only deferred: every path
- * out of this null re-reads the same file where a message IS rendered. A v2
- * signal reaches assertV2ManifestForRun, which names the failure; anything else
- * reaches readExecutionInputs' unguarded readJson, which throws the attributed
- * JsonParseError. Adding an unread reason here would be ceremony.
- */
+// Corrupt v3 detection falls through to the attributed v2/input guards below.
+// Absence here never authorizes dispatch from an unreadable frozen manifest.
 async function readFrozenV3Manifest(runDir) {
   const manifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null).catch(() => null)
   return manifest?.coverage_contract_version === 3 ? manifest : null
@@ -169,10 +153,9 @@ async function runExecutionClaimed(state, opts) {
   })
   const capturedRun = await ensureRunCapture({ runPath: state.runPath, run: stagedRun })
 
-  // ---- Stage 6 scenario selection: serial single OR parallel lane batch (default 5) ----
   const batch = await selectExecutionBatch({
     runDir, task: stagedTask, scenarios, coverageManifest,
-    scenarioFilter: scope.expression ? scope.selected_ids.join(',') : null, env: process.env,
+    scenarioFilter: scope.expression ? scope.selected_ids.join(',') : null, env: await readLaneRuntimeEnvironment(runDir),
   })
   if (batch.selected.length === 0) {
     return await completeExecutionWithNoSelection({
@@ -186,15 +169,21 @@ async function runExecutionClaimed(state, opts) {
     stagedTask: taskAfterAbsenceSelection(batch, stagedTask), stagedRun: capturedRun, batch,
     envInfo, scenarios, coverageManifest, env: process.env,
     sessionOwnerDir: opts.sessionOwnerDir,
+    authenticationBoundary: opts.executionAuthentication,
+  })
+}
+
+function runExecutionWithLifecycle(state, opts) {
+  return runAfterLifecycleEffects({ ...opts, observedAt: opts.now,
+    beforeCapture: async (claim) => prepareExecutionControl((await currentExecutionState(state, opts)).task,
+      { ...opts, dispatchAdvanceClaim: claim }) }, async (claim, aggregate) => {
+    const current = await currentExecutionState(state, opts)
+    await validateExecutionPolicy(current.task, { ...opts, dispatchAdvanceClaim: claim })
+    return runExecutionClaimed(current, { ...opts, dispatchAdvanceClaim: claim,
+      aggregateDispatchOutcome: aggregate })
   })
 }
 
 export function runExecution(state, opts) {
-  return runAfterLifecycleEffects({ ...opts, observedAt: opts.now,
-    beforeCapture: (claim) => prepareExecutionControl(state.task,
-      { ...opts, dispatchAdvanceClaim: claim }) }, async (claim, aggregate) => {
-    await validateExecutionPolicy(state.task, { ...opts, dispatchAdvanceClaim: claim })
-    return runExecutionClaimed(state, { ...opts, dispatchAdvanceClaim: claim,
-      aggregateDispatchOutcome: aggregate })
-  })
+  return runWithExecutionAuthentication(state, opts, runExecutionWithLifecycle)
 }

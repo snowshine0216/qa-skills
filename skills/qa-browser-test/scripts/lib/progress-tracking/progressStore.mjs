@@ -1,16 +1,17 @@
+import { assertProgressRecoveryClear } from './progressRecovery.mjs'
 // I/O boundary: the canonical sharded progress store (Task 12 of
 // run-dir-sharding). Owns construction (initializeProgressStore), full
 // read-time validation (validateCanonicalProgress), the checkout/promote
 // repository for agent-edited shards, and the single-writer runtime unit
-// mutation path (mutateProgressUnit). See plan-shared-context.md:
+// mutation path (mutateProgressUnit), and validated sync-plan replacement. See plan-shared-context.md:
 //   - test_progress/ = manifest.json (lean) + header.md (static) +
 //     shards/<family>-NN.md (strict unit fragments only).
 //   - "Progress descriptors deliberately do not store live content digests
 //     because runtime-owned glyphs legitimately change in place; every read
 //     instead proves exact unit ownership/order against the manifest."
 //   - "Progress mutation stays single-writer through its repository" — this
-//     module therefore takes NO lock (unlike the objects store); there is
-//     never a second progress writer by contract.
+//     runtime mutation therefore takes no lock here. Preparation sync alone
+//     replaces canon under its caller-held commit lock and recovery journal.
 //
 // Layered on the pure Task 10/11 modules: progressLayout.mjs partitions and
 // assembles, progressFragment.mjs is the grammar authority,
@@ -19,12 +20,14 @@
 // the I/O and the read-time parity checks that tie those pieces to disk.
 
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { cp, lstat, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { readJson, writeFileAtomic } from '../../../../../lib/json-io.mjs'
-import { readObjectsManifest } from '../object-provisioning/objectsRepository.mjs'
+import { resolveUnitAccessSlots } from '../test-plan/planAccessSlots.mjs'
 import { buildProgressHeader, renderUnitScaffold } from '../test-plan/progressScaffold.mjs'
+import { assertUnitParity, assertUnitAccess } from './progressParity.mjs'
+import { resolveValidationContext } from './progressContext.mjs'
 import { partitionProgressUnits, assembleProgress } from './progressLayout.mjs'
 import { DEFAULT_PROGRESS_POLICY } from './progressPolicy.mjs'
 import { extractUnitBlocks, validateUnitBlock } from './progressFragment.mjs'
@@ -66,43 +69,9 @@ const V2_MONOLITH_MARKER_RE = /coverage_contract_version:\s*2\b/
 // fields legitimately drift from the fresh scaffold (Status + glyphs are
 // runtime's; Setup/Notes are planner's). Everything else validateProgressEdit
 // reports against a fresh scaffold is manifest-owned drift → rejection.
-const READ_TOLERATED_VIOLATIONS = new Set(['unauthorized_setup_change', 'unauthorized_notes_change'])
 
 const canonicalProgressDirectory = (runDir) => join(runDir, CANONICAL_DIRNAME)
 const shardCheckoutPath = (runDir, shardId) => join(runDir, STAGING_DIRNAME, CANONICAL_DIRNAME, `${shardId}.md`)
-
-// ── Shared context loader (init + validation MUST source identically) ───────
-
-// I/O: OBJECTS_MISSING → null; every other objects-repository error (corrupt
-// or ambiguous objects artifact) propagates — fail closed, never guess.
-async function loadObjectsAggregateOrNull(runDir) {
-  try {
-    return await readObjectsManifest(runDir)
-  } catch (error) {
-    if (error.code === 'OBJECTS_MISSING') return null
-    throw error
-  }
-}
-
-// I/O: the ONE loader initializeProgressStore, validateCanonicalProgress,
-// AND the progress migrator (run-artifacts/migrateProgressArtifact.mjs —
-// Task 18, the only reason this is exported) route through (Task 11
-// hand-off: if init rendered the header with objects=null while validation
-// recomputed with real objects, every run with prerequisites would fail
-// header validation). Explicitly passed fields win (focused tests); absent
-// fields load through the existing repositories.
-export async function resolveValidationContext(runDir, explicit = {}) {
-  const coverageManifest = explicit.coverageManifest !== undefined
-    ? explicit.coverageManifest
-    : await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-  const envInfo = explicit.envInfo !== undefined
-    ? explicit.envInfo
-    : await readJson(join(runDir, 'context', 'environment.json'), {})
-  const objectsAggregate = explicit.objectsAggregate !== undefined
-    ? explicit.objectsAggregate
-    : await loadObjectsAggregateOrNull(runDir)
-  return { coverageManifest, envInfo, objectsAggregate }
-}
 
 function requireCoverageManifest(context, runDir) {
   if (context.coverageManifest?.coverage_contract_version !== 2) {
@@ -278,7 +247,7 @@ function assertHeaderParity(structural, context) {
   const fresh = buildProgressHeader({
     manifest: context.coverageManifest,
     envInfo: context.envInfo,
-    objects: context.objectsAggregate,
+    objects: context.objectsAggregate, planAccess: context.planAccess,
   })
   if (structural.headerText !== fresh) {
     throw progressError(
@@ -294,24 +263,6 @@ function assertHeaderParity(structural, context) {
 // planner-owned (Setup, Notes) drift is tolerated; any manifest-owned drift
 // (title/source mapping, depth, fixture, dependencies, check id/text/order)
 // is a read-time rejection.
-function assertUnitParity(structural, coverageManifest) {
-  const blocksById = new Map(structural.shards.flatMap((s) => s.blocks).map((b) => [b.id, b.text]))
-  for (const unit of browserUnitsOf(coverageManifest)) {
-    const fresh = renderUnitScaffold(unit, coverageManifest)
-    const { violations } = validateProgressEdit({
-      before: fresh, after: blocksById.get(unit.id), actor: 'runtime', allowedUnitIds: [unit.id],
-    })
-    const parityViolations = violations.filter((v) => !READ_TOLERATED_VIOLATIONS.has(v.kind))
-    if (parityViolations.length > 0) {
-      throw progressError(
-        PROGRESS_UNIT_PARITY_VIOLATION,
-        `unit "${unit.id}" diverges from its manifest-owned scaffold: ${parityViolations.map((v) => v.kind).join(', ')}`,
-        { unitId: unit.id, violations: parityViolations },
-      )
-    }
-  }
-}
-
 // Pure: the derived Status Summary block — never persisted, always computed
 // from parsed statuses at assembly time (summaries are derived artifacts).
 function renderStatusSummary(summary) {
@@ -344,7 +295,7 @@ async function validateCanonicalTree(canonicalDir, context) {
   const structural = await readCanonicalDirectory(canonicalDir)
   assertUnitOrderParity(structural, context.coverageManifest)
   assertHeaderParity(structural, context)
-  assertUnitParity(structural, context.coverageManifest)
+  assertUnitParity(structural, context.coverageManifest, context.planAccess)
   const { assembledText, parsed } = assembleCanonical(structural)
   return {
     format: 'sharded',
@@ -372,9 +323,38 @@ async function validateCanonicalTree(canonicalDir, context) {
  * objects via objectsRepository (OBJECTS_MISSING → null).
  */
 export async function validateCanonicalProgress(runDir, validationContext = {}) {
+  await assertProgressRecoveryClear(runDir, validationContext.syncOperationId)
   const context = await resolveValidationContext(runDir, validationContext)
   requireCoverageManifest(context, runDir)
   return validateCanonicalTree(canonicalProgressDirectory(runDir), context)
+}
+
+// Preparation callers validate a complete external staging tree before publication.
+export async function validateProgressReplacement(stagedDirectory, validationContext) {
+  requireCoverageManifest(validationContext, stagedDirectory)
+  return validateCanonicalTree(stagedDirectory, validationContext)
+}
+
+// Raw-byte staging is owned here too; callers supply declared files, never raw
+// live-path writes. Staging is outside the named run for read-only sync previews.
+export async function stageProgressReplacement(stagedDirectory, { descriptorBytes, headerBytes, shards }, context) {
+  await mkdir(join(stagedDirectory, 'shards'), { recursive: true })
+  await writeFile(join(stagedDirectory, 'manifest.json'), descriptorBytes)
+  await writeFile(join(stagedDirectory, 'header.md'), headerBytes)
+  for (const shard of shards) await writeFile(join(stagedDirectory, 'shards', shard.file), shard.bytes)
+  return validateProgressReplacement(stagedDirectory, context)
+}
+
+// Caller owns withCommitLock and the hash-bound recovery journal. This boundary
+// alone replaces live progress; the original tree (including sidecars) is retained.
+export async function replaceCanonicalProgressLocked(runDir, { stagedDirectory, archiveDirectory, validationContext }) {
+  await assertProgressRecoveryClear(runDir, validationContext?.syncOperationId)
+  await mkdir(archiveDirectory, { recursive: true })
+  const localStaging = join(archiveDirectory, '.progress-candidate')
+  await cp(stagedDirectory, localStaging, { recursive: true, errorOnExist: true, force: false })
+  await validateProgressReplacement(localStaging, validationContext)
+  await rename(canonicalProgressDirectory(runDir), join(archiveDirectory, CANONICAL_DIRNAME))
+  await rename(localStaging, canonicalProgressDirectory(runDir))
 }
 
 // ── Initialization ──────────────────────────────────────────────────────────
@@ -420,6 +400,7 @@ async function writeCanonicalStaging(runDir, manifest, headerText, partition) {
  * reset of runtime-owned state.
  */
 export async function initializeProgressStore(runDir, inputs = {}) {
+  await assertProgressRecoveryClear(runDir)
   const context = await resolveValidationContext(runDir, inputs)
   requireCoverageManifest(context, runDir)
 
@@ -434,7 +415,8 @@ export async function initializeProgressStore(runDir, inputs = {}) {
   if (layout.canonicalPresent) return validateCanonicalTree(layout.canonicalDir, context)
 
   const policy = inputs.policy ?? DEFAULT_PROGRESS_POLICY
-  const partition = partitionProgressUnits(context.coverageManifest, renderUnitScaffold, policy)
+  const renderScaffold = (unit, manifest) => renderUnitScaffold(unit, manifest, { planAccess: context.planAccess })
+  const partition = partitionProgressUnits(context.coverageManifest, renderScaffold, policy)
   return installProgressFromPartition(runDir, partition, context)
 }
 
@@ -452,9 +434,10 @@ export async function initializeProgressStore(runDir, inputs = {}) {
  * initializeProgressStore, which refuses a coexisting legacy file outright.
  */
 export async function installProgressFromPartition(runDir, partition, context) {
+  await assertProgressRecoveryClear(runDir)
   const manifest = buildProgressManifest(partition)
   const headerText = buildProgressHeader({
-    manifest: context.coverageManifest, envInfo: context.envInfo, objects: context.objectsAggregate,
+    manifest: context.coverageManifest, envInfo: context.envInfo, objects: context.objectsAggregate, planAccess: context.planAccess,
   })
   const canonicalDir = canonicalProgressDirectory(runDir)
   const stagingDir = await writeCanonicalStaging(runDir, manifest, headerText, partition)
@@ -504,6 +487,7 @@ async function publishShardText(runDir, fileName, text) {
  * `allowedUnitIds` defaults to the shard's full membership.
  */
 export async function checkoutProgressShard(runDir, shardId, editSpec = {}) {
+  await assertProgressRecoveryClear(runDir)
   const structural = await readCanonicalDirectory(canonicalProgressDirectory(runDir))
   const shard = findShard(structural, shardId)
   const stagingPath = shardCheckoutPath(runDir, shardId)
@@ -536,7 +520,8 @@ async function readStagedText(stagingPath) {
  * units outside `allowedUnitIds`). A valid edit is normalized to the strict
  * block-joined shard shape, atomically published, and its staging removed.
  */
-export async function promoteProgressShard(runDir, checkout) {
+export async function promoteProgressShard(runDir, checkout, validationContext = {}) {
+  await assertProgressRecoveryClear(runDir)
   const structural = await readCanonicalDirectory(canonicalProgressDirectory(runDir))
   const shard = findShard(structural, checkout.shardId)
   if (sha256Bytes(shard.text) !== checkout.expectedSha256) {
@@ -560,7 +545,16 @@ export async function promoteProgressShard(runDir, checkout) {
   const blocks = extractUnitBlocks(staged) // PROGRESS_FRAGMENT_* propagate; staging stays
   assertEditAllowed({ before: shard.text, after: staged, actor: checkout.actor, allowedUnitIds: checkout.allowedUnitIds })
 
-  const promoted = blocks.map((b) => b.text).join('\n')
+  const context = await resolveValidationContext(runDir, validationContext)
+  const renderedBlocks = blocks.map((block) => {
+    const unit = context.coverageManifest?.execution_units?.find((u) => u.id === block.id)
+    if (!unit) return block
+    const text = resolveUnitAccessSlots(block.text, unit, context.planAccess)
+    assertUnitAccess(text, unit, context.planAccess)
+    return { ...block, text }
+  })
+  const promoted = renderedBlocks.map((b) => b.text).join('\n')
+  assertEditAllowed({ before: shard.text, after: promoted, actor: checkout.actor, allowedUnitIds: checkout.allowedUnitIds })
   await publishShardText(runDir, shard.descriptor.file, promoted)
   await unlink(checkout.stagingPath)
   return { shardId: checkout.shardId, text: promoted, changed: promoted !== shard.text }
@@ -597,6 +591,7 @@ async function refuseLegacyMutation(legacyPath, runDir) {
  * identical no-op that never rewrites the shard.
  */
 export async function mutateProgressUnit(runDir, unitId, actor, transform) {
+  await assertProgressRecoveryClear(runDir)
   const layout = await detectLayout(runDir)
   if (layout.legacyPresent && layout.canonicalPresent) {
     throw progressError(

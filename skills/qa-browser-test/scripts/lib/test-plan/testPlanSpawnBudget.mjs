@@ -17,6 +17,7 @@ import { finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { readProgressTextOrNull } from '../progress-tracking/progressRead.mjs'
 import { debugAppend, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
+import { insertLegacyPlanAccess } from './legacyPlanAccess.mjs'
 
 // Pure: how many spawn attempts this run has already charged to the test_plan stage.
 // Matches the per-stage counting every other spawning stage does
@@ -40,8 +41,9 @@ export async function resolveTestPlanResume(state, opts, spawnCount) {
   const { task, run } = state
   if (task.stages.test_plan.status !== 'in_progress') return null
 
-  const mdExists = (await readProgressTextOrNull(opts.runDir)) !== null
-  if (mdExists) {
+  const progressText = await readProgressTextOrNull(opts.runDir)
+  if (progressText !== null) {
+    await insertLegacyPlanAccess(opts.runDir, progressText)
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'test_plan', { runDir: opts.runDir })
     return { ...state, task: completedTask, run: completedRun }
   }

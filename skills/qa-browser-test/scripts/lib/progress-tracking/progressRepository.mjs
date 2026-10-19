@@ -22,6 +22,7 @@ import { materializeDerivedSnapshot } from '../run-artifacts/derivedSnapshot.mjs
 import { parseTestProgress } from './parseTestProgress.mjs'
 import { progressError } from './progressErrors.mjs'
 import { validateCanonicalProgress } from './progressStore.mjs'
+import { assertProgressRecoveryClear } from './progressRecovery.mjs'
 
 const LEGACY_FILENAME = 'test_progress.md'
 const CANONICAL_DIRNAME = 'test_progress'
@@ -77,7 +78,8 @@ async function readLegacy(legacyPath) {
  *
  * @returns {Promise<{ format: 'legacy'|'sharded', assembledText: string, parsed: object, sourcePaths: object }>}
  */
-export async function readProgress(runDir) {
+export async function readProgress(runDir, validationContext = {}) {
+  await assertProgressRecoveryClear(runDir, validationContext.syncOperationId)
   const legacyPath = join(runDir, LEGACY_FILENAME)
   const canonicalDir = join(runDir, CANONICAL_DIRNAME)
 
@@ -100,7 +102,7 @@ export async function readProgress(runDir) {
     )
   }
 
-  return legacyPresent ? readLegacy(legacyPath) : validateCanonicalProgress(runDir)
+  return legacyPresent ? readLegacy(legacyPath) : validateCanonicalProgress(runDir, validationContext)
 }
 
 /**
@@ -114,6 +116,7 @@ export async function readProgress(runDir) {
  * replaceObjectsManifest hardening).
  */
 export async function writeLegacyProgress(runDir, text) {
+  await assertProgressRecoveryClear(runDir)
   const canonicalDir = join(runDir, CANONICAL_DIRNAME)
   const canonicalStat = await statOrNull(canonicalDir)
   if (canonicalStat !== null && canonicalStat.isDirectory()) {
@@ -140,8 +143,8 @@ export async function writeLegacyProgress(runDir, text) {
  *
  * @returns {Promise<{ path: string, sha256: string, bytes: string }>}
  */
-export async function materializeProgressSnapshot(runDir) {
-  const { assembledText } = await readProgress(runDir)
+export async function materializeProgressSnapshot(runDir, validationContext = {}) {
+  const { assembledText } = await readProgress(runDir, validationContext)
   if (typeof assembledText !== 'string') {
     throw progressError(
       'PROGRESS_SNAPSHOT_UNAVAILABLE',

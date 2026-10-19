@@ -19,12 +19,9 @@
 // untouched.
 
 import { isSubObjectV1, parseMatrix } from './subObjectV1.mjs'
+import { renderPlanAccess, renderUnitAccess } from './planAccess.mjs'
 
-// Small, local duplicate of testPlanBuilder.mjs's own ROLES constant. Not
-// imported from there deliberately — testPlanBuilder.mjs imports FROM this
-// module (delegating its v2 rendering here), so importing the reverse direction
-// would create a two-file import cycle for the sake of sharing three strings.
-const ROLES = ['library', 'webstation', 'bi_web']
+import { formatEnvironmentPoolBlock } from './environmentRendering.mjs'
 
 function buildScenarioTitleIndex(manifest) {
   return new Map((manifest?.source_scenarios || []).map((s) => [s.id, s.title]))
@@ -93,7 +90,7 @@ function formatChecksList(unitId, checks) {
  * @param {object} manifest - the full coverage_execution_manifest (Task 3 shape)
  * @returns {string}
  */
-export function renderUnitScaffold(unit, manifest) {
+export function renderUnitScaffold(unit, manifest, { planAccess = null } = {}) {
   const scenarioTitleById = buildScenarioTitleIndex(manifest)
   const scenarioTitle = scenarioTitleById.get(unit.source_scenario_id) || unit.source_scenario_id
   return `<!-- unit: ${unit.id} -->
@@ -104,7 +101,7 @@ export function renderUnitScaffold(unit, manifest) {
 **Depends on:** ${formatDependsOnLine(unit.id, manifest.dependencies)}
 
 **Setup:**
-1. [ ] <natural language instruction — navigate to the fixture and prepare for checks>
+${renderUnitAccess(unit, planAccess)}${renderUnitAccess(unit, planAccess) ? 2 : 1}. [ ] <natural language instruction — navigate to the fixture and prepare for checks>
 
 **Checks:**
 ${formatChecksList(unit.id, manifest.checks)}
@@ -127,31 +124,6 @@ function formatUnsupportedExecutionUnitsSection(manifest, scenarioTitleById) {
     'or dispatched to a browser lane — they are tested manually.*'
   return ['## Unsupported Execution Units', '', '| Scenario | Surface | Mode | Execution |', '| --- | --- | --- | --- |',
     ...tableRows, '', note].join('\n')
-}
-
-// Pure: the `## Environment Pool` table for the persisted header — differs from
-// testPlanBuilder.mjs's LLM-context variant by omitting slot values (the table
-// is the source of truth; actual URLs/users live in environment.json). Returns
-// '' for legacy (flat url/user) envInfo, matching pre-extraction behavior.
-function formatEnvironmentPoolBlock(envInfo) {
-  if (!envInfo?.envs) return ''
-  const envs = envInfo.envs
-  const tableRows = ROLES.map((role) => {
-    const roleEnv = envs[role]
-    const urlSlots = Object.keys(roleEnv?.urls || {}).sort()
-    const userSlots = Object.keys(roleEnv?.users || {}).sort()
-    if (urlSlots.length === 0 && userSlots.length === 0) {
-      return `| ${role} | (not configured) | (not configured) |`
-    }
-    return `| ${role} | ${urlSlots.join(', ') || '(none)'} | ${userSlots.join(', ') || '(none)'} |`
-  })
-  return `## Environment Pool
-
-| Role | URL slots | User slots |
-| --- | --- | --- |
-${tableRows.join('\n')}
-
-*Slot values live in \`environment.json\`. Scenarios reference them below via \`{role.slot.url}\` / \`{role.slot.user}\`.*`
 }
 
 // Pure: exact-name Prerequisites summary for the legacy (flat) objects_to_create
@@ -203,13 +175,13 @@ function formatPrerequisiteSummary(objects) {
  * @param {{ manifest: object, envInfo: object, objects?: object|null }} args
  * @returns {string} header text, ending with exactly one trailing LF
  */
-export function buildProgressHeader({ manifest, envInfo, objects = null }) {
+export function buildProgressHeader({ manifest, envInfo, objects = null, planAccess = null }) {
   const scenarioTitleById = buildScenarioTitleIndex(manifest)
   const blocks = [
     `# Test Progress — ${envInfo?.project || 'ISSUE_KEY'}`,
     '<!-- coverage_contract_version: 2 -->',
     formatPrerequisiteSummary(objects),
-    formatEnvironmentPoolBlock(envInfo),
+    renderPlanAccess(planAccess, manifest) || formatEnvironmentPoolBlock(envInfo),
     formatUnsupportedExecutionUnitsSection(manifest, scenarioTitleById),
   ]
   return `${blocks.map((b) => b.trim()).filter(Boolean).join('\n\n')}\n`

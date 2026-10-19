@@ -1,6 +1,8 @@
+import { prepareRequiredLibraryDispatch } from '../browser-session/requiredLibraryDispatch.mjs'
 import { loadDotenv, mergeConfig } from '../../../../../lib/env.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
+import { executionAuthentication } from '../dispatch-control/executionAuthenticationEffects.mjs'
 
 const laneNumbers = (count) => Array.from({ length: count }, (_, index) => index + 1)
 const unitId = (unit) => unit?.id ?? unit?.unit_id
@@ -41,7 +43,7 @@ function unavailableInventoryLane({ onlyLanes, selectedUnits, selection, availab
   return onlyLanes.some((lane) => assignments.get(lane) !== unitId(selectedUnits[lane - 1]))
 }
 
-export async function prepareV3InventoryLaneDispatch({
+async function prepareLegacyV3InventoryLaneDispatch({
   runDir,
   envInfo,
   requestedLanes,
@@ -50,8 +52,7 @@ export async function prepareV3InventoryLaneDispatch({
   onlyLanes,
   repoRoot = resolveRepoRoot(),
   runtimeConfig = mergeConfig(process.env, loadDotenv()),
-  authenticate,
-  sessionOwnerDir,
+  authenticate, sessionOwnerDir, authenticationBoundary, selectionIdentity,
 }) {
   const dependencies = await loadLaneDependencies()
   const combinedEnv = { ...runtimeConfig, ...envInfo }
@@ -71,7 +72,7 @@ export async function prepareV3InventoryLaneDispatch({
 
   const authenticationLanes = onlyLanes ?? laneNumbers(laneCount)
 
-  const authentication = await (authenticate ?? dependencies.ensureLanesAuthed)({
+  const authentication = await executionAuthentication(authenticationBoundary, {
     runDir,
     envInfo: defaults.envInfo,
     lanes: laneCount,
@@ -80,7 +81,7 @@ export async function prepareV3InventoryLaneDispatch({
     runnableUnits: selectedUnits,
     reservations,
     sessionOwnerDir,
-  })
+  }, authenticate ?? dependencies.ensureLanesAuthed, selectionIdentity)
   if (authentication.mode !== 'parallel') {
     if (onlyLanes) throw new Error('coverage-contract v3 lane authentication failed; refusing staggered shared-session fallback')
     await persistSerialFallback(runDir, defaults.selection, authentication)
@@ -90,4 +91,11 @@ export async function prepareV3InventoryLaneDispatch({
     throw new Error('coverage-contract v3 lane authentication failed; refusing parallel dispatch')
   }
   return { envInfo: defaults.envInfo, laneCount: onlyLanes?.length ?? laneCount, authentication }
+}
+
+export async function prepareV3InventoryLaneDispatch(input) {
+  const required = await prepareRequiredLibraryDispatch({ ...input, laneCount: input.requestedLanes,
+    runnableUnits: input.selectedUnits })
+  if (required) return { ...required, laneCount: input.onlyLanes?.length ?? Math.min(input.selectedUnits.length, 5) }
+  return prepareLegacyV3InventoryLaneDispatch(input)
 }

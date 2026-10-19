@@ -50,10 +50,14 @@
 // actually about to dispatch on this round, never the full configured laneCount — a partial
 // replay must not re-spend a real login attempt against every lane's account when only a
 // subset is still pending.
+import { requiredLibraryRuntimeEnvironment } from '../environment/libraryExecutionPolicy.mjs'
+import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
+import { performDispatchEffect, revalidateDispatchLaneAuthentication } from './dispatchAuthenticationEffects.mjs'
+import { buildDispatchAuthenticationEffect } from './dispatchAuthenticationSelection.mjs'
+export { performDispatchEffect } from './dispatchAuthenticationEffects.mjs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
-import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
 import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { loadState } from '../run-context/workflowState.mjs'
 import { reconcileFromDisk } from '../unit-commit/reconciler.mjs'
@@ -64,7 +68,6 @@ import { loadExecBriefing, buildScenarioManifest, buildScenarioBatchManifest } f
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { resolveLaneAccounts, formatLaneFallbackWarning } from '../browser-session/laneAuth.mjs'
-import { ensureLanesAuthed } from '../browser-session/ensureLanesAuthed.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { markUnitDispatched } from '../unit-commit/runStageMarkDispatched.mjs'
@@ -79,11 +82,10 @@ import { validatePreparedBatch } from './preparedBatch.mjs'
 import {
   recordBooking, readBookingLedger, bookedNotLaunched, manifestUnitIds, manifestRequestFor,
 } from './bookingLedger.mjs'
-import { prepareScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
 import { resolvePinnedSessionOwnerDir } from '../browser-session/sessionOwnerDir.mjs'
 import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
 import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
-import { assertUnitsAdmission } from '../execution-control/scopedAdmission.mjs'
+import { publishExecutionManifest } from '../dispatch-control/executionManifestPublication.mjs'
 // Duplicated from prepBatch.mjs's identical private helpers — Task 7's file list does not
 // include modifying prepBatch.mjs (staging discipline), so these small pure functions are
 // kept in lockstep by hand rather than exported across an otherwise-untouched module.
@@ -284,13 +286,6 @@ function distinctLaneSessions(requests) {
   return seen
 }
 
-// Pure: map a set of lane SESSION NAMES back to their 1-based lane NUMBERS via this run's
-// laneMenu.
-function laneNumbersForSessions(runDir, laneCount, sessions) {
-  const wanted = new Set(sessions)
-  return laneMenu(runDir, laneCount).reduce((acc, session, i) => (wanted.has(session) ? [...acc, i + 1] : acc), [])
-}
-
 // CRITICAL-1 defense-in-depth: assert every PENDING request's stored `lane` is internally
 // consistent with the record BEFORE any of it is trusted for dispatch —
 //   (a) it names a real lane session for this run's laneCount (never a stray/tampered
@@ -329,19 +324,6 @@ function assertPendingLanesConsistent(runDir, laneCount, pending, parallel) {
 //
 // Only lanes pending this round are authenticated; partial replay must not spend a login
 // attempt against idle lanes because each attempt spends the shared lockout budget.
-async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions, envConfig, sessionOwnerDir }) {
-  if (record.lane_mode !== 'parallel') return
-  const onlyLanes = laneNumbersForSessions(runDir, laneCount, pendingLaneSessions)
-  const result = await ensureAuth({ runDir, envInfo: envConfig, lanes: laneCount, onlyLanes, sessionOwnerDir })
-  const failed = (result.lanes || []).filter((l) => l.status !== 'authed')
-  if (failed.length === 0) return
-  const detail = failed.map((l) => `lane ${l.lane}${l.session ? ` (${l.session})` : ''}: ${l.error ?? l.status}`).join('; ')
-  const err = new Error(`LANE_AUTH_FAILED: dispatch aborted before any attempt was spent — ${detail}`)
-  err.code = 'LANE_AUTH_FAILED'
-  err.lanes = failed
-  throw err
-}
-
 // I/O: build the launch manifest from already-rebuilt `entries` (reuses
 // buildScenarioBatchManifest/buildScenarioManifest — the SAME shape runExecution emits),
 // asserting every declared credential is present BEFORE anything is booked. `entries[i]
@@ -432,7 +414,7 @@ async function dispatchBatch(input) {
   const { record } = await loadPreparedBatchOrThrow(runDir)
   const effectiveSessionOwnerDir = resolvePinnedSessionOwnerDir({ persistedSessionOwnerDir: record.session_owner_dir,
     suppliedSessionOwnerDir: sessionOwnerDir, caller: 'dispatchBatch prepared batch' })
-  const envConfig = mergeConfig(process.env, loadDotenv())
+  const envConfig = await readLaneRuntimeEnvironment(runDir)
   const laneCount = resolveLaneCount(envConfig)
   warnOnLaneFallback(envConfig, laneCount)
   assertNoNonParallelFanout(record)
@@ -440,13 +422,13 @@ async function dispatchBatch(input) {
   const state = await loadState(runDir, { runId: process.env.RUN_ID || 'unknown', qaPlanPath: '', envs: null })
   const { task, run } = state
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
-  const envInfo = await readJson(join(runDir, 'context', 'environment.json'), {})
+  const envInfo = requiredLibraryRuntimeEnvironment(
+    await readJson(join(runDir, 'context', 'environment.json'), {}), envConfig)
   const invariantsDoc = await readJson(join(runDir, 'invariants.json'), null)
   if ((coverageManifest?.content_hash ?? null) !== record.manifest_content_hash) {
     throw staleError('coverage_execution_manifest.json content_hash no longer matches the prepared batch')
   }
-  // SAME reconcile sequence prep/runExecution run (CRITICAL PARITY FACT) — a byte-identical
-  // rebuild below depends on this running in the identical order.
+  // Keep the same reconcile order as preparation for a byte-identical prompt rebuild.
   const progressBeforeReconcile = await readProgressTextOrNull(runDir)
   const scenarioIdsForV2Guard = (task.scenarios || []).map((s) => s.id)
   if (hasV2Signal({ progressText: progressBeforeReconcile, scenarioIds: scenarioIdsForV2Guard })) {
@@ -505,19 +487,13 @@ async function dispatchBatch(input) {
   // lane/account — restating what the rebuild got; a divergence is loud (buildLaunchManifest).
   const dispatchEntries = entries.map((entry, i) => ({ ...entry, laneSession: pending[i].lane ?? undefined }))
   const pendingLaneSessions = parallel ? distinctLaneSessions(pending) : []
-  const effect = {
-    effect_id: JSON.stringify({ batch_hash: record.batch_hash,
-      units: dispatchEntries.map((entry) => entry.scenario.id), pendingLaneSessions,
-      sessionOwnerDir: effectiveSessionOwnerDir, laneCount, parallel }),
-    record, runDir, laneCount, pendingLaneSessions, envConfig,
-    sessionOwnerDir: effectiveSessionOwnerDir,
-    unitIds: dispatchEntries.map((entry) => entry.scenario.id),
-  }
+  const effect = buildDispatchAuthenticationEffect({ dispatchEntries, coverageManifest, record,
+    pendingLaneSessions, sessionOwnerDir: effectiveSessionOwnerDir, laneCount, parallel, runDir, envConfig })
   if (!input.effectReceipt) return { external_effect: effect }
   if (input.effectReceipt.effect_id !== effect.effect_id) {
     throw staleError('dispatch identity changed while authentication was in flight')
   }
-  await assertUnitsAdmission(runDir, pending.map((request) => request.unit_id), 'scenario')
+  const required = await revalidateDispatchLaneAuthentication(effect, input.effectReceipt, input.repoRoot)
   // ALL validations passed — this is the only place scenario_start/spawn get booked.
   const { manifest, manifestPath } = buildLaunchManifest(runDir, dispatchEntries, {
     parallel, laneSessions: pendingLaneSessions,
@@ -540,7 +516,8 @@ async function dispatchBatch(input) {
   // IMPORTANT 3: that ordering only covers a crash BEFORE the first booking. A crash BETWEEN
   // bookings is covered by the per-booking ledger inside bookPendingRequests, because this
   // manifest write is exactly what narrows away an earlier round's still-booked unit.
-  await writeJson(manifestPath, manifest)
+  await publishExecutionManifest({ runDir, manifestPath, manifest, unitIds: effect.unitIds,
+    authentication: required?.authentication, record: async () => {} })
   await bookPendingRequests({
     runDir, pending, manifest, manifestPath, batchHash: record.batch_hash, markDispatched,
     dispatchAdvanceClaim: input.dispatchAdvanceClaim,
@@ -557,13 +534,6 @@ async function dispatchBatch(input) {
     }),
   }
 }
-export async function performDispatchEffect(input, effect) {
-  await assertLanesAuthedIfParallel({ ...effect,
-    ensureAuth: input.ensureAuth ?? ensureLanesAuthed })
-  await prepareScreenshotStages({ sessionOwnerDir: effect.sessionOwnerDir,
-    runDir: effect.runDir, kind: 'scenario', unitIds: effect.unitIds,
-    clearScreenshots: input.clearStagedScreenshots })
-}
 async function dispatchBatchEntry(input = {}) {
   if (typeof input.runDir !== 'string' || input.runDir.length === 0) {
     throw new Error('dispatchBatch: runDir must be a non-empty string')
@@ -575,8 +545,8 @@ async function dispatchBatchEntry(input = {}) {
   const first = await runClaimed(input.effectReceipt ?? null)
   if (!first.external_effect) return first
   if (input.dispatchAdvanceClaim) return first
-  await performDispatchEffect(input, first.external_effect)
-  return runClaimed(first.external_effect)
+  const receipt = await performDispatchEffect(input, first.external_effect)
+  return runClaimed(receipt)
 }
 export { dispatchBatchEntry as dispatchBatch }
 

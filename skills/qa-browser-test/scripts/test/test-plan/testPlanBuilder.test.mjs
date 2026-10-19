@@ -749,3 +749,11 @@ describe('buildTestPlanPromptV2 — multi-edge / multi-fixture rendering', () =>
     expect(prompt).toContain('**Fixture:** QA-MetricType-Report, QA-AttrForm-Report')
   })
 })
+
+describe('required Library access policy legacy planning', () => {
+  it('supports the existing v1 planner without injecting runtime display credentials', () => {
+    expect(buildTestPlanPrompt({ title: 'Synthetic', scenarios: [] }, {
+      library_execution_policy: 'required-five-ai-admin-v1',
+    }, { strategyTestRunDir: '/tmp/synthetic' })).toContain('QA test plan builder')
+  })
+})

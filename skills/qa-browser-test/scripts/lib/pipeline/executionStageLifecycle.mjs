@@ -112,20 +112,19 @@ export async function completeExecutionWithNoSelection({
  */
 export async function dispatchSelectedBatch({
   state, runDir, task, run, stagedTask, stagedRun, batch, envInfo, scenarios, coverageManifest, env,
-  sessionOwnerDir,
+  sessionOwnerDir, authenticationBoundary,
 }) {
   const dispatchTask = clearStaleSchedulingBlocks(stagedTask, batch.selected, coverageManifest)
 
   assertStrategyTestRunDir(run)
   const invariantsDoc = await loadInvariantsDoc(runDir)
 
-  await initLegacyProgressFileIfMissing({ runDir, issueKey: task.run_id, envInfo, scenarios })
-
   const manifestPath = await prepareDispatchManifest({
     runDir, run, envInfo, invariantsDoc,
     selected: batch.selected, generationFor: batch.generationFor,
     laneCount: batch.laneCount, testable: batch.testable, env, coverageManifest,
-    sessionOwnerDir,
+    sessionOwnerDir, authenticationBoundary,
+    prepareProgress: () => initLegacyProgressFileIfMissing({ runDir, issueKey: task.run_id, envInfo, scenarios }),
   })
 
   // Emitting a manifest is not a dispatch and books no attempt — see #374 in

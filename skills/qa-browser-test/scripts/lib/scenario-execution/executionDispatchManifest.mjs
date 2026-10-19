@@ -1,15 +1,10 @@
 // skills/qa-browser-test/scripts/lib/scenario-execution/executionDispatchManifest.mjs
-// Extracted from pipeline/executionStage.mjs's runExecution (the 2026-07-28
-// runExecution decomposition follow-up). Owns everything between "this round's
-// batch is chosen" and "the spawn manifest is on disk": the Phase-2 invariants
-// document, the serial/parallel lane decision, and the manifest artifact itself.
-//
-// Prompt/scratch/lane assembly proper lives in executionRequests.mjs (shared with
-// prep-batch, batch/prepBatch.mjs) — what is here is only what belongs to THIS
-// dispatch round: deciding effectiveLanes/laneSessions, building the
-// spawn_manifest_* artifact, and its debug log.
+// Owns per-round lane/request assembly and manifest publication after selection.
+// Authentication effects unwind to the outer execution owner before browser I/O.
+import { hasRequiredLibraryPolicy } from '../environment/libraryExecutionPolicy.mjs'
+import { prepareRequiredLibraryDispatch } from '../browser-session/requiredLibraryDispatch.mjs'
 import { join } from 'node:path'
-import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
+import { readJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
@@ -20,6 +15,7 @@ import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { ensureScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
 import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
+import { publishExecutionManifest } from '../dispatch-control/executionManifestPublication.mjs'
 
 async function ensureScenarioScreenshotStages(ctx, entries) {
   // Manifest preparation may create its declared route, but must never erase it:
@@ -76,7 +72,7 @@ export async function loadInvariantsDoc(runDir) {
 async function buildParallelDispatch(ctx) {
   const { runDir, selected, laneCount } = ctx
   const effectiveLanes = Math.min(laneCount, selected.length)
-  const laneSessions = laneSessionNames(runDir, effectiveLanes)
+  const laneSessions = laneSessionNames(runDir, hasRequiredLibraryPolicy(ctx.envInfo) ? 5 : effectiveLanes)
   const { entries } = await buildExecutionRequests({ run: ctx.run }, {
     runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
     selected, generationFor: ctx.generationFor, parallel: true, laneSessions,
@@ -122,7 +118,7 @@ async function buildSerialDispatch(ctx) {
   return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
 }
 
-async function declareClassicDispatches(runDir, selected, manifest, manifestPath, sessionOwnerDir) {
+async function declareClassicDispatches(runDir, selected, manifest, manifestPath, sessionOwnerDir, commitClaim) {
   await recordStageDispatches(runDir, manifest.requests.map((request, index) => ({
     stage: 'execution',
     unit_kind: 'scenario',
@@ -137,7 +133,7 @@ async function declareClassicDispatches(runDir, selected, manifest, manifestPath
     manifest_path: manifestPath,
     request_index: index,
     ...dispatchLedgerEvidence(runDir, request),
-  })))
+  })), { commitClaim })
 }
 
 /**
@@ -176,10 +172,14 @@ async function declareClassicDispatches(runDir, selected, manifest, manifestPath
  */
 export async function prepareDispatchManifest({
   runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable, env,
-  coverageManifest, sessionOwnerDir = SESSION_OWNER_DIR,
+  coverageManifest, sessionOwnerDir = SESSION_OWNER_DIR, authenticate, runtimeConfig, authenticationBoundary, prepareProgress,
 }) {
+  const required = await prepareRequiredLibraryDispatch({ runDir, envInfo, laneCount, authenticate, runtimeConfig,
+    runnableUnits: selected, sessionOwnerDir, authenticationBoundary,
+    selectionIdentity: { selected, generations: selected.map((unit) => generationFor?.(unit.id)), coverageManifest } })
+  await prepareProgress?.()
   const ctx = {
-    runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
+    runDir, run, envInfo: required?.envInfo ?? envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
     briefingText: loadExecBriefing(), coverageManifest, sessionOwnerDir,
   }
   const { manifest, manifestPath } = laneCount > 1
@@ -187,7 +187,8 @@ export async function prepareDispatchManifest({
     : await buildSerialDispatch(ctx)
 
   assertRequiredEnv(manifest, env)
-  await declareClassicDispatches(runDir, selected, manifest, manifestPath, sessionOwnerDir)
-  await writeJson(manifestPath, manifest)
+  await publishExecutionManifest({ runDir, manifestPath, manifest,
+    unitIds: selected.map((unit) => unit.id), authentication: required?.authentication,
+    record: (commitClaim) => declareClassicDispatches(runDir, selected, manifest, manifestPath, sessionOwnerDir, commitClaim) })
   return manifestPath
 }

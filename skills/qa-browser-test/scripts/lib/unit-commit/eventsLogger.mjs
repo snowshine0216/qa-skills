@@ -4,6 +4,7 @@ import { readFile, appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { buildStartEvent, buildEndEvent } from '../../../../../lib/cost-tracker/index.mjs'
 import { withCommitLock } from './commitLock.mjs'
+import { assertLaneAuthenticationIdle } from '../browser-session/laneAuthenticationClaim.mjs'
 import { buildArtifactReadyEvent } from '../coverage-contract/producerIdentity.mjs'
 import { buildSchedulerWaitEvent } from '../coverage-contract/schedulerWaitReason.mjs'
 
@@ -56,12 +57,12 @@ export function resolveActiveUnitStart(events, { kind, unitId, attempt }) {
 }
 // Lockless body — read-modify-write. Only safe to call while the commit lock is held.
 async function appendEventLocked(runDir, event) {
+  if (event.kind === 'scenario_start') await assertLaneAuthenticationIdle(runDir)
   const existing = await readEvents(runDir)
   const key = idempotencyKey(event)
   if (existing.some(e => idempotencyKey(e) === key)) return
   await appendFile(join(runDir, EVENTS_FILE), JSON.stringify(event) + '\n', 'utf8')
 }
-// Public: takes the shared commit lock unless the caller already holds it (locked:true).
 export async function appendEvent(runDir, event, { locked = false, commitClaim } = {}) {
   if (locked) return appendEventLocked(runDir, event)
   return withCommitLock(runDir, () => appendEventLocked(runDir, event), { claim: commitClaim })
@@ -84,7 +85,6 @@ export async function appendScenarioEndEvent(runDir, { stage, attempt = 1, scena
     ...(canonicalResultSha256 !== undefined ? { canonical_result_sha256: canonicalResultSha256 } : {}),
   }, opts)
 }
-
 export async function appendProgressEvent(runDir, { stage, attempt = 1, resume_count, timestamp }) {
   await appendEvent(runDir, {
     kind: 'progress', stage, attempt, id: String(resume_count), resume_count, timestamp,
