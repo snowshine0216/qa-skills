@@ -2,11 +2,12 @@
 const isInstant = value => typeof value === 'string' && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value))
 const isText = value => typeof value === 'string' && value.trim() !== ''
 
-// Date.parse rolls 2027-02-30 into March; a real calendar date reads back as written (T11-05 QA F1).
+// Date.parse rolls 2027-02-30 into March and T24:00 into the next day; a real date and
+// hour read back as written (T11-05 QA F1, G2-F2).
 function isCalendarInstant(value) {
   if (!isInstant(value)) return false
-  const [, year, month, day] = (/^(\d{4})-(\d\d)-(\d\d)T/.exec(value) ?? []).map(Number)
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day
+  const [, year, month, day, hour] = (/^(\d{4})-(\d\d)-(\d\d)T(\d\d)/.exec(value) ?? []).map(Number)
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day && hour <= 23
 }
 
 export function assertCollectRequest(input) {
