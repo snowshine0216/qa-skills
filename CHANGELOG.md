@@ -13,6 +13,7 @@
 
 - Resolve mutable Library access references without changing declared restricted users or immutable check expectations, and preserve scenario filters during policy-only plan synchronization.
 - Preserve active lane sessions when authentication overlaps scenario admission.
+- Keep lifecycle work responsive during classic and v3 Library authentication, and revalidate dispatch state before publishing authenticated manifests.
 
 ## [1.1.0.0] - 2026-10-18
 
