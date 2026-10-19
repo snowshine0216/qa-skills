@@ -2,13 +2,12 @@ import { prepareRequiredLibraryDispatch } from '../browser-session/requiredLibra
 import { hasRequiredLibraryPolicy, librarySetupBlocked } from '../environment/libraryExecutionPolicy.mjs'
 import { assertProgressRecoveryClear } from '../progress-tracking/progressRecovery.mjs'
 
-export async function assertDispatchLaneAuthentication({ record, runDir, laneCount, ensureAuth, onlyLanes, envConfig, sessionOwnerDir }) {
+export async function assertDispatchLaneAuthentication({ record, runDir, laneCount, ensureAuth, onlyLanes, envConfig, sessionOwnerDir, repoRoot, authenticationBoundary }) {
   await assertProgressRecoveryClear(runDir)
   if (hasRequiredLibraryPolicy(envConfig)) {
     if (record.lane_mode !== 'parallel') throw librarySetupBlocked({ code: 'REQUIRED_LIBRARY_PARALLEL_BATCH' })
-    await prepareRequiredLibraryDispatch({ runDir, envInfo: envConfig, laneCount,
-      authenticate: ensureAuth, runtimeConfig: {}, sessionOwnerDir })
-    return
+    return prepareRequiredLibraryDispatch({ runDir, envInfo: envConfig, laneCount,
+      authenticate: ensureAuth, runtimeConfig: {}, sessionOwnerDir, repoRoot, authenticationBoundary })
   }
   if (record.lane_mode !== 'parallel') return
   const result = await ensureAuth({ runDir, envInfo: envConfig, lanes: laneCount, onlyLanes, sessionOwnerDir })

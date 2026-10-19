@@ -1,7 +1,8 @@
 import { commitUnit } from '../unit-commit/atomicUnitCommit.mjs'
 import { closeAndVerifyGone } from '../browser-session/laneRecovery.mjs'
 import { prepBatch } from '../batch/prepBatch.mjs'
-import { dispatchBatch, performDispatchEffect } from '../batch/dispatchBatch.mjs'
+import { dispatchBatch } from '../batch/dispatchBatch.mjs'
+import { performDispatchEffect } from '../batch/dispatchAuthenticationEffects.mjs'
 import { resumeStagePools as resumeStagePoolsDefault } from './stagePoolResume.mjs'
 import {
   captureAllDispatchLifecycles, finalizeAllDispatchLifecycles,
@@ -71,7 +72,7 @@ async function finalizeDispatchPoolOnDiskClaimed(input, captured, receipts, clai
   const launched = await dispatch({
     runDir, sessionOwnerDir: effectiveSessionOwnerDir,
     dispatchAdvanceClaim: claim, aggregateDispatchOutcome: aggregate,
-    effectReceipt: input.dispatchEffectReceipt,
+    effectReceipt: input.dispatchEffectReceipt, repoRoot: input.repoRoot,
   })
   if (launched.external_effect) return { ...base, ...launched }
   await acknowledgeTransitionOutcomes(runDir, legacy)
@@ -100,10 +101,10 @@ export async function advanceDispatchPoolOnDisk(input) {
       finalizeDispatchPoolOnDiskClaimed(normalized, first.captured, lifecycleReceipts, claim))
   })()
   if (outcome.external_effect) {
-    await performDispatchEffect(normalized, outcome.external_effect)
+    const dispatchEffectReceipt = await performDispatchEffect(normalized, outcome.external_effect)
     outcome = await withDispatchAdvanceLock(input.runDir, (claim) =>
       finalizeDispatchPoolOnDiskClaimed({ ...normalized,
-        dispatchEffectReceipt: outcome.external_effect }, first.captured, lifecycleReceipts, claim))
+        dispatchEffectReceipt }, first.captured, lifecycleReceipts, claim))
   }
   await launchFindingsSyncSupervisor(input.runDir)
   return outcome
