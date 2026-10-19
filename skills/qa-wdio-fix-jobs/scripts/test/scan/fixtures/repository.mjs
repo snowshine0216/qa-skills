@@ -6,9 +6,10 @@ import { dirname, join, relative } from 'node:path'
 import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 
 // A throwaway git repository standing in for a web-dossier worktree. Commits
-// ignore the user's global hooks, signing and identity.
+// ignore the user's global hooks, signing and identity, and never start a
+// background gc or maintenance that could repack a repository mid-test.
 const GIT_CONFIG = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
-  '-c', 'core.hooksPath=/dev/null']
+  '-c', 'core.hooksPath=/dev/null', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false']
 export const git = (root, args) => execFileSync('git', [...GIT_CONFIG, ...args], { cwd: root, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 
 export function writeFiles(root, files) {
