@@ -29,12 +29,19 @@ function number(key, value) {
 }
 
 function amount(key, metric) {
-  if (RATES.includes(key)) return `${Math.round(metric.value * 100)}%`
+  if (RATES.includes(key)) return percent(metric.value)
   return number(key, metric.value ?? metric.count)
 }
 
+const percent = value => `${Math.round(value * 100)}%`
+
+// Success by root cause lists each reviewed root cause as accepted / reviewed (rate).
+const rootCauseRates = metric => metric.byRootCause
+  .map(({ rootCause, numerator, denominator, value }) => `${rootCause} ${numerator}/${denominator} (${percent(value)})`).join(' · ')
+
 function figure(key, metric) {
   if (metric.state === 'unavailable') return 'unavailable'
+  if (metric.byRootCause) return rootCauseRates(metric)
   return metric.state === 'partial' ? `${amount(key, metric)} (partial)` : amount(key, metric)
 }
 
@@ -69,11 +76,17 @@ function trendSection({ trend, period }) {
     ...trend.map(item => row([label(item), ...trendCells(item)]))]
 }
 
+const counts = tally => Object.entries(tally).map(([name, count]) => `${name} ${count}`).join(' · ')
+
+// Item 3: the fix-quality mix shows how many `wrong` answers the product-bug rule forced.
 function evidenceSection({ completeness, verdicts }) {
+  const ofFixTasks = count => `${count}/${completeness.fixTasks}`
   return ['## P0/P1 evidence', '',
     `- Record completeness: unavailable (${completeness.complete.reasons.join('; ')}); ` +
-      `rerun batch ${completeness.rerunBatch}/${completeness.fixTasks}, usage ${completeness.usage}/${completeness.fixTasks}.`,
-    `- Verdicts: unavailable (${verdicts.reason}); P1 needs ${verdicts.p1Needs}.`]
+      `rerun batch ${ofFixTasks(completeness.rerunBatch)}, verdict ${ofFixTasks(completeness.verdict)}, ` +
+      `usage ${ofFixTasks(completeness.usage)}.`,
+    `- Verdicts: ${verdicts.count} of ${completeness.fixTasks} fix tasks (${counts(verdicts.mix)}); P1 needs ${verdicts.p1Needs}.`,
+    `- Fix quality: ${counts(verdicts.fixQuality)}; wrong forced by product-bug-test-change: ${verdicts.forcedWrong}.`]
 }
 
 const BLOCKER_LINES = {

@@ -1,6 +1,6 @@
 import { taskView } from '../recorder/tasks.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
-import { FIX_USAGE, NO_VERDICT_SOURCE, fixUsage, roadmapMetrics } from './track-a-roadmap.mjs'
+import { FIX_USAGE, fixUsage, roadmapMetrics, verdictOf, verdictSummary } from './track-a-roadmap.mjs'
 import { captureOf, isInCapturedWeek, trailingWeeks } from './weekly.mjs'
 
 // Weekly eval report (spec R-T11-08 weekly; ADR-0041): counts, rates and trend only,
@@ -22,8 +22,7 @@ export function composeWeeklyReport({ week, taskEvents, inventories }) {
     baseline: { targets: 'none', verdicts: 'none', until: BASELINE_UNTIL },
     trackA: { gate: gateSummary(fixTasks, week), metrics: roadmapMetrics(fixTasks) },
     trend: [...trailingWeeks(week), week].map(period => trendRow(recorded, period)),
-    evidence: { completeness: completeness(fixTasks), verdicts: { state: 'unavailable', reason: NO_VERDICT_SOURCE,
-      p1Needs: P1_VERDICT_EVIDENCE } },
+    evidence: { completeness: completeness(fixTasks), verdicts: verdictEvidence(fixTasks) },
     sources: inventories.map(sourceAtCutoff),
     blockers: [...sourceBlockers(inventories), ...reviewBlockers(recorded), ...usageBlockers(fixTasks)] }
 }
@@ -52,15 +51,18 @@ function trendRow(recorded, period) {
     turnsToSuccess: metrics.turnsToSuccess, costPerAcceptedFix: metrics.costPerAcceptedFix, falseFixRate: metrics.falseFixRate }
 }
 
-// P0 complete record: 3/3 batch, scan, verdict and usage. Scan and verdict have no source yet.
+// P0 complete record: 3/3 batch, scan, verdict and usage. The scan is not read here yet.
 const hasUsage = fix => RECORD_USAGE_MEASURES.every(measure => FIX_USAGE[measure](fixUsage(fix)) !== undefined)
 
 function completeness(fixTasks) {
   return { fixTasks: fixTasks.length,
     rerunBatch: fixTasks.filter(({ events }) => ofKind(events, 'rerun-batch').length > 0).length,
+    verdict: fixTasks.filter(fix => verdictOf(fix) !== null).length,
     usage: fixTasks.filter(hasUsage).length,
-    complete: { state: 'unavailable', reasons: [NO_SCAN_SOURCE, NO_VERDICT_SOURCE] } }
+    complete: { state: 'unavailable', reasons: [NO_SCAN_SOURCE] } }
 }
+
+const verdictEvidence = fixTasks => ({ state: 'available', ...verdictSummary(fixTasks), p1Needs: P1_VERDICT_EVIDENCE })
 
 const selectionOf = inventory => (inventory.selection.release ? { release: inventory.selection.release } : {})
 
@@ -75,9 +77,9 @@ function sourceBlockers(inventories) {
     ...selectionOf(inventory), status: inventory.status, freshness: inventory.freshness.state }))
 }
 
-// Every recorded candidate waits for a verdict until review capture exists (T11-03).
+// A current candidate without a review on it waits in the review queue (item 2).
 function reviewBlockers(recorded) {
-  const count = recorded.filter(({ task }) => task.candidates.length > 0).length
+  const count = recorded.filter(fix => fix.task.candidates.length > 0 && verdictOf(fix) === null).length
   return count === 0 ? [] : [{ kind: 'pending-reviews', count }]
 }
 

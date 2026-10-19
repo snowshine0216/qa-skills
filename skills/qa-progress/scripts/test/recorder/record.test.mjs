@@ -186,3 +186,27 @@ test('T11-05 G2 N3 user-turns takes the same amounts as turns, fractions include
     expect((await recordTurns('user-turns', index, amount)).exitCode).toBe(turns.exitCode)
   }
 })
+
+// T11-05b item 6 (ruling L1): an incomplete re-read of a resumed session is a valueless cumulative marker.
+const incompleteMarker = (taskKey, minute, category, fields = {}) => event(taskKey, `usage-${category}-reread`, 'usage', minute,
+  { meterId: 'fix-session', usageId: `${taskKey}-${category}`, allocation: { task: taskKey }, category, cumulative: true,
+    incomplete: true, ...fields })
+
+test('T11-05b item 6 an incomplete re-read records a marker with incomplete: true and no amount, for any category', async () => {
+  const space = open()
+  await recordAll(space, [roadmapStart('Resumed', 0), roadmapUsage('Resumed', 1, 'turns', 12, { cumulative: true }),
+    incompleteMarker('Resumed', 2, 'turns'), incompleteMarker('Resumed', 3, 'cost-usd')])
+  const refused = [
+    incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', amount: 12 }),
+    incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', amount: 0 }),
+    incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', status: 'reported' }),
+    incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', status: 'unavailable' }),
+    incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', unit: 'turns' }),
+    incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', cumulative: false }),
+    incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', incomplete: false }),
+    incompleteMarker('Resumed', 4, 'cost-usd', { eventId: 'marker-refused', costSource: 'reported', costModel: 'grok-fixture-model' }),
+    incompleteMarker('Resumed', 4, 'turns', { eventId: 'marker-refused', price: { rate: 1, currency: 'USD', priceTableVersion: 'p-1' } }),
+    roadmapUsage('Resumed', 4, 'turns', 12, { eventId: 'complete-refused', incomplete: false }),
+    roadmapUsage('Resumed', 4, 'turns', 12, { eventId: 'complete-refused', incomplete: true })]
+  for (const item of refused) expect(await space.record(item)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+})

@@ -44,6 +44,17 @@ export const openFix = (taskKey, day) => [start(taskKey, `2026-10-${day}T11:00:0
 
 export const lateStart = (taskKey, eventTime, now) => ({ ...start(taskKey, now), eventTime })
 
+// The owner's answer through review-fix. The approved reviewer is a synthetic id injected here, never the machine's own config.
+export const REVIEWER = 'synthetic-reviewer'
+const reviewerConfig = () => ({ env: { ...process.env, QA_PROGRESS_APPROVED_REVIEWER: REVIEWER }, localConfig: () => ({}) })
+export const verdict = (taskKey, day, fields = {}) => ({ now: at(day, 5), actor: REVIEWER, owner: OWNER, taskKey,
+  candidateRevision: `${taskKey}-c1`, expectedRevision: null, reviewer: REVIEWER, verdict: 'accepted', rootCause: 'locator',
+  fixQuality: 'same_as_i_would', reviewSeconds: 40, sourceRef: 'chat:synthetic-thread/message-1', ...fields })
+
+// A newer candidate after a review: the review chain resets and the fix waits for a verdict again.
+export const secondCandidate = (taskKey, day) => event(taskKey, 'candidate-2', 'candidate', at(day, 6),
+  { attempt: 1, candidateRevision: `${taskKey}-c2` })
+
 export function reportSpace() {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'qa-progress-report-'))
   const store = join(root, 'store')
@@ -53,6 +64,12 @@ export function reportSpace() {
     for (const item of events) {
       const result = await runQaProgressCli(['record', '--input', file(item), '--fixture-root', store])
       if (result.exitCode !== 0) throw new Error(`fixture event refused: ${item.taskKey}/${item.eventId}`)
+    }
+  }
+  async function review(answers) {
+    for (const answer of answers) {
+      const result = await runQaProgressCli(['review-fix', '--input', file(answer), '--fixture-root', store], reviewerConfig())
+      if (result.exitCode !== 0) throw new Error(`fixture review refused: ${answer.taskKey} ${result.error}`)
     }
   }
   const report = (asOf, { now = '2026-10-19T09:00:00+08:00', period = 'week', sources = SOURCES } = {}) =>
@@ -69,5 +86,5 @@ export function reportSpace() {
       expectedRevision: current.revisionId, actor: 'test-tamper', recordedAt: '2026-10-17T08:00:00+08:00' })
   }
   const readStored = id => evidenceStore().read(id)
-  return { root, store, record, report, collect, cli, readStored, appendRevision, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+  return { root, store, record, review, report, collect, cli, readStored, appendRevision, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }

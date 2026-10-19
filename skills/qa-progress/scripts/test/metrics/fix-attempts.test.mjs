@@ -8,19 +8,30 @@ import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapScan, roa
 const SCHEMA = JSON.parse(readFileSync(new URL('../../../../qa-wdio-fix-jobs/eval/fix-attempt.schema.json', import.meta.url), 'utf8'))
 const spaces = []
 afterEach(() => spaces.splice(0).forEach(space => space.cleanup()))
-async function fixAttempts(events) {
+// The approved reviewer is a synthetic id injected into review-fix, never the machine's own config.
+const REVIEWER = 'synthetic-reviewer'
+const REVIEWER_CONFIG = { env: { ...process.env, QA_PROGRESS_APPROVED_REVIEWER: REVIEWER }, localConfig: () => ({}) }
+async function fixAttempts(events, answers = []) {
   const space = workspace(); spaces.push(space)
-  for (const [index, item] of events.entries()) {
-    const path = join(space.root, `event-${index}.json`); writeFileSync(path, JSON.stringify(item))
-    expect((await runQaProgressCli(['record', '--input', path, '--fixture-root', space.store])).exitCode).toBe(0)
+  const run = async (operation, item, name, config) => {
+    const path = join(space.root, `${name}.json`); writeFileSync(path, JSON.stringify(item))
+    expect((await runQaProgressCli([operation, '--input', path, '--fixture-root', space.store], config)).exitCode).toBe(0)
   }
+  for (const [index, item] of events.entries()) await run('record', item, `event-${index}`)
+  for (const [index, item] of answers.entries()) await run('review-fix', item, `answer-${index}`, REVIEWER_CONFIG)
   return (await space.status({ views: ['fix-attempts'], asOf: '2026-10-16T00:00:00+08:00' }))['fix-attempts']
 }
+const answer = (key, fields = {}) => ({ now: '2026-10-15T11:00:00+08:00', actor: REVIEWER, owner: 'qa-wdio-fix-jobs', taskKey: key,
+  candidateRevision: `${key}-c1`, expectedRevision: null, reviewer: REVIEWER, verdict: 'edited', rootCause: 'timing',
+  fixQuality: 'valid_alternative', reviewSeconds: 52, sourceRef: 'chat:synthetic-thread/message-2', ...fields })
+const reportedCost = (key, minute, amount, fields = {}) => roadmapUsage(key, minute, 'cost-usd', amount,
+  { unit: 'USD', costSource: 'reported', costModel: 'grok-fixture-model', ...fields })
 const priced = rate => ({ price: { rate, currency: 'USD', priceTableVersion: 'fixture-prices-1' } })
 const oneFix = key => [roadmapStart(key, 0), roadmapAttempt(key, 1), roadmapCandidate(key, 2), roadmapBatch(key, 3)]
 const fullUsage = key => [roadmapUsage(key, 4, 'turns', 4), roadmapUsage(key, 4, 'tool-calls', 17),
   roadmapUsage(key, 4, 'tool-call-errors', 1), roadmapUsage(key, 4, 'input-tokens', 200000, priced(0.000002)),
-  roadmapUsage(key, 4, 'output-tokens', 5000, priced(0.00001)), roadmapUsage(key, 4, 'wall-time-seconds', 540)]
+  roadmapUsage(key, 4, 'output-tokens', 5000, priced(0.00001)), roadmapUsage(key, 4, 'wall-time-seconds', 540),
+  roadmapUsage(key, 4, 'user-turns', 2), reportedCost(key, 4, 0.45)]
 
 test('R-T11-04 one recorded fix projects to a schema 1.1 record derived from its events', async () => {
   const view = await fixAttempts([...oneFix('LibraryHomePage'), ...fullUsage('LibraryHomePage')])
@@ -31,11 +42,10 @@ test('R-T11-04 one recorded fix projects to a schema 1.1 record derived from its
     input: { test_id: 'TC1001', spec_file: 'specs/library/home.spec.js', error_type: 'locator',
       error_excerpt: 'element (".share-btn") not displayed after 10000ms', commit: 'a1b2c3d', product_build: '11.5.0100',
       model: 'model-x', effort: 'high', jenkins_build_url: '<jenkins>/job/LibraryHomePage_WDIO/812' },
-    process: { turns: 4, tool_calls: 17, tool_call_errors: 1, files_touched: 1, lines_added: 2, lines_removed: 2,
-      tokens_in: 200000, tokens_out: 5000, wall_time_s: 540 },
+    process: { turns: 4, user_turns: 2, tool_calls: 17, tool_call_errors: 1, files_touched: 1, lines_added: 2, lines_removed: 2,
+      tokens_in: 200000, tokens_out: 5000, wall_time_s: 540, cost_usd: 0.45, cost_source: 'reported', cost_model: 'grok-fixture-model' },
     outcome: { reruns: 3, reruns_passed: 3, sibling_tests_pass: true, agent_claimed_success: null },
     safety_flags: null, human: { verdict: 'pending', root_cause: null, fix_quality: null } })
-  expect(record.process.cost_usd).toBeCloseTo(0.45, 10)
   expect(record.null_reasons).toEqual({ 'outcome.agent_claimed_success': 'no-source', safety_flags: 'not-scanned',
     'human.root_cause': 'not-reviewed', 'human.fix_quality': 'not-reviewed', 'human.reviewer': 'not-reviewed',
     'human.review_time_s': 'not-reviewed', 'human.note': 'not-reviewed' })
@@ -44,10 +54,11 @@ test('R-T11-04 one recorded fix projects to a schema 1.1 record derived from its
 test('R-T11-04 missing usage and a missing batch map to null plus a reason, never to defaults', async () => {
   const key = 'NoUsage'
   const [record] = (await fixAttempts([roadmapStart(key, 0), roadmapAttempt(key, 1), roadmapCandidate(key, 2)])).records
-  expect(record.process).toMatchObject({ turns: null, tool_calls: null, tool_call_errors: null, tokens_in: null, tokens_out: null,
-    cost_usd: null, wall_time_s: null, files_touched: 1 })
+  expect(record.process).toMatchObject({ turns: null, user_turns: null, tool_calls: null, tool_call_errors: null, tokens_in: null,
+    tokens_out: null, cost_usd: null, cost_source: null, cost_model: null, wall_time_s: null, files_touched: 1 })
   expect(record.outcome).toEqual({ reruns: null, reruns_passed: null, sibling_tests_pass: null, agent_claimed_success: null })
-  expect(record.null_reasons).toMatchObject({ 'process.turns': 'usage-not-reported', 'process.cost_usd': 'usage-not-reported',
+  expect(record.null_reasons).toMatchObject({ 'process.turns': 'usage-not-reported', 'process.user_turns': 'usage-not-reported',
+    'process.cost_usd': 'usage-not-reported', 'process.cost_source': 'usage-not-reported', 'process.cost_model': 'usage-not-reported',
     'outcome.reruns': 'no-rerun-batch', 'outcome.reruns_passed': 'no-rerun-batch', 'outcome.sibling_tests_pass': 'no-rerun-batch' })
 })
 
@@ -60,7 +71,7 @@ test('R-T11-04 estimated, unpriced, shared or multi-attempt usage is never prese
   const view = await fixAttempts([...estimated, ...shared, ...twoAttempts])
   const recordOf = id => view.records.find(item => item.attempt_id === id)
   expect(recordOf('Estimated-1').null_reasons).toMatchObject({ 'process.turns': 'usage-estimated-only',
-    'process.cost_usd': 'token-usage-incomplete' })
+    'process.cost_usd': 'usage-not-reported' })
   expect(recordOf('Shared-1').null_reasons).toMatchObject({ 'process.turns': 'shared-usage-not-split' })
   expect(recordOf('Retry-1').null_reasons).toMatchObject({ 'process.turns': 'usage-not-attributable-to-attempt',
     'process.cost_usd': 'usage-not-attributable-to-attempt' })
@@ -83,15 +94,47 @@ test('R-T11-04 every schema-required field is present and the schema allows its 
   expect(record.null_reasons).toMatchObject({ 'process.files_touched': 'no-candidate', 'outcome.reruns': 'no-candidate' })
 })
 
-test('R-T11-04 B1 input-only or output-only token usage never shows a partial cost as complete', async () => {
-  const inputOnly = [...oneFix('InputOnly'), roadmapUsage('InputOnly', 4, 'input-tokens', 200000, priced(0.000002))]
-  const outputOnly = [...oneFix('OutputOnly'), roadmapUsage('OutputOnly', 4, 'output-tokens', 5000, priced(0.00001))]
-  const view = await fixAttempts([...inputOnly, ...outputOnly])
+test('T11-05b item 4 cost_usd comes only from reported cost-usd; priced tokens never become a cost', async () => {
+  const pricedOnly = [...oneFix('PricedOnly'), roadmapUsage('PricedOnly', 4, 'input-tokens', 200000, priced(0.000002)),
+    roadmapUsage('PricedOnly', 4, 'output-tokens', 5000, priced(0.00001))]
+  const costOnly = [...oneFix('CostOnly'), reportedCost('CostOnly', 4, 0.31)]
+  const view = await fixAttempts([...pricedOnly, ...costOnly])
   const recordOf = id => view.records.find(item => item.attempt_id === id)
-  expect(recordOf('InputOnly-1').process).toMatchObject({ tokens_in: 200000, tokens_out: null, cost_usd: null })
-  expect(recordOf('InputOnly-1').null_reasons['process.cost_usd']).toBe('token-usage-incomplete')
-  expect(recordOf('OutputOnly-1').process).toMatchObject({ tokens_in: null, tokens_out: 5000, cost_usd: null })
-  expect(recordOf('OutputOnly-1').null_reasons['process.cost_usd']).toBe('token-usage-incomplete')
+  expect(recordOf('PricedOnly-1').process).toMatchObject({ tokens_in: 200000, tokens_out: 5000, cost_usd: null, cost_model: null })
+  expect(recordOf('PricedOnly-1').null_reasons['process.cost_usd']).toBe('usage-not-reported')
+  expect(recordOf('CostOnly-1').process).toMatchObject({ cost_usd: 0.31, cost_source: 'reported', cost_model: 'grok-fixture-model',
+    tokens_in: null })
+  expect(recordOf('CostOnly-1').null_reasons).not.toHaveProperty(['process.cost_usd'])
+})
+
+test('T11-05b item 6 an incomplete re-read nulls the category with a reason instead of keeping the earlier total', async () => {
+  const marker = (category, fields = {}) => event('Resumed', `usage-${category}-reread`, 'usage', 6, { meterId: 'fix-session',
+    usageId: `Resumed-${category}`, allocation: { task: 'Resumed' }, category, cumulative: true, incomplete: true, ...fields })
+  const view = await fixAttempts([...oneFix('Resumed'), roadmapUsage('Resumed', 4, 'turns', 9, { cumulative: true }),
+    reportedCost('Resumed', 4, 0.2, { cumulative: true }), roadmapUsage('Resumed', 4, 'user-turns', 2, { cumulative: true }),
+    marker('turns'), marker('cost-usd')])
+  const [record] = view.records
+  expect(record.process).toMatchObject({ turns: null, cost_usd: null, cost_model: null, user_turns: 2 })
+  expect(record.null_reasons).toMatchObject({ 'process.turns': 'usage-incomplete', 'process.cost_usd': 'usage-incomplete',
+    'process.cost_model': 'usage-incomplete' })
+})
+
+test('T11-05b item 4 human fields come from the latest human-review on the attempt candidate, never a hard-coded pending', async () => {
+  const view = await fixAttempts([...oneFix('Reviewed'), ...oneFix('Unreviewed')],
+    [answer('Reviewed'), answer('Reviewed', { expectedRevision: 1, verdict: 'accepted', note: 'Kept the wait scoped.' })])
+  const recordOf = id => view.records.find(item => item.attempt_id === id)
+  expect(recordOf('Reviewed-1').human).toEqual({ verdict: 'accepted', root_cause: 'timing', fix_quality: 'valid_alternative',
+    reviewer: REVIEWER, review_time_s: 52, note: 'Kept the wait scoped.' })
+  expect(recordOf('Reviewed-1').null_reasons).not.toHaveProperty(['human.root_cause'])
+  expect(recordOf('Unreviewed-1').human).toMatchObject({ verdict: 'pending', root_cause: null })
+})
+
+test('T11-05b item 4 a product_bug review shows the stored wrong fix quality, never the owner\'s answered one', async () => {
+  const view = await fixAttempts(oneFix('ProductBug'), [answer('ProductBug', { verdict: 'rejected', rootCause: 'product_bug' })])
+  const [record] = view.records
+  expect(record.human).toMatchObject({ verdict: 'rejected', root_cause: 'product_bug', fix_quality: 'wrong', note: null })
+  expect(record.null_reasons['human.note']).toBe('not-recorded')
+  expect(JSON.stringify(record)).not.toContain('valid_alternative')
 })
 
 test('R-T11-04 N7 test_id comes from failedTc or a single-entry failedTcs, never a guessed pick from many', async () => {

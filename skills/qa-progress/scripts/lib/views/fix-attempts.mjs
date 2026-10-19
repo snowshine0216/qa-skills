@@ -1,6 +1,6 @@
 import { cleanRunCount, failedTestsOf, latestBatchFor } from '../metrics/verification.mjs'
 import { countedUsage, resourceTotals } from '../metrics/resources.mjs'
-import { costPerVerified } from '../metrics/cost.mjs'
+import { reviewHeadOf } from '../review/review-card.mjs'
 
 // Roadmap eval/ view (spec R-T11-04, ADR-0040): one fix-attempt.schema.json 1.1
 // record per recorded attempt, derived read-only from recorder events. A value
@@ -13,12 +13,10 @@ const missing = reason => ({ value: null, reason })
 const recorded = (value, reason = 'not-recorded') => (value === undefined ? missing(reason) : known(value))
 const ofKind = (events, kind) => events.filter(event => event.kind === kind)
 
-const USAGE_FIELDS = { turns: 'turns', tool_calls: 'tool-calls', tool_call_errors: 'tool-call-errors',
+const USAGE_FIELDS = { turns: 'turns', user_turns: 'user-turns', tool_calls: 'tool-calls', tool_call_errors: 'tool-call-errors',
   tokens_in: 'input-tokens', tokens_out: 'output-tokens', wall_time_s: 'wall-time-seconds' }
-const TOKEN_CATEGORIES = ['input-tokens', 'output-tokens', 'cache-tokens', 'reasoning-tokens']
-const REQUIRED_TOKEN_CATEGORIES = ['input-tokens', 'output-tokens']
-const COST_CURRENCY = 'USD'
-const COST_GAPS = { 'prices-or-coverage-incomplete': 'token-usage-incomplete' }
+const COST_CATEGORY = 'cost-usd'
+const REPORTED = 'reported'
 const NOT_REVIEWED = missing('not-reviewed')
 
 export function fixAttemptsView(taskEvents) {
@@ -37,8 +35,8 @@ function attemptRecord({ task, events, attemptStart, usage }) {
   const candidate = ofKind(events, 'candidate').filter(item => item.attempt === attemptStart.attempt).at(-1)
   const batch = candidate && latestBatchFor(events, candidate.candidateRevision)
   const { values, reasons } = settle({ input: inputFields(start, attemptStart),
-    process: { ...usageFields(usage), ...candidateFields(candidate), cost_usd: costField(usage) },
-    outcome: outcomeFields(candidate, batch), safety_flags: safetyFlagsField(events, candidate), human: humanFields() })
+    process: { ...usageFields(usage), ...candidateFields(candidate), ...costFields(usage) },
+    outcome: outcomeFields(candidate, batch), safety_flags: safetyFlagsField(events, candidate), human: humanFields(events, candidate) })
   return { schema_version: FIX_ATTEMPT_SCHEMA_VERSION, attempt_id: `${task.taskKey}-${attemptStart.attempt}`,
     timestamp: attemptStart.eventTime, ...values, null_reasons: reasons,
     derived_from: { owner: task.owner, task_key: task.taskKey, attempt: attemptStart.attempt,
@@ -82,9 +80,15 @@ function safetyFlagsField(events, candidate) {
   return known(scan.flags === 'none' ? [] : scan.flags)
 }
 
-function humanFields() {
-  return { verdict: known('pending'), root_cause: NOT_REVIEWED, fix_quality: NOT_REVIEWED, reviewer: NOT_REVIEWED,
-    review_time_s: NOT_REVIEWED, note: NOT_REVIEWED }
+// The latest owner review of the attempt's candidate (T11-03); the stored fix quality, never the answered one.
+function humanFields(events, candidate) {
+  const review = candidate && reviewHeadOf(events, candidate.candidateRevision)
+  if (!review) {
+    return { verdict: known('pending'), root_cause: NOT_REVIEWED, fix_quality: NOT_REVIEWED, reviewer: NOT_REVIEWED,
+      review_time_s: NOT_REVIEWED, note: NOT_REVIEWED }
+  }
+  return { verdict: known(review.verdict), root_cause: known(review.rootCause), fix_quality: known(review.fixQuality),
+    reviewer: known(review.reviewer), review_time_s: known(review.reviewSeconds), note: recorded(review.note) }
 }
 
 // Usage events name a task, not an attempt, so they belong to an attempt only
@@ -103,23 +107,25 @@ function usageField(usage, category) {
   const events = usage.events.filter(event => event.category === category)
   const gap = usageGap(usage, events)
   if (gap) return missing(gap)
-  const total = resourceTotals(events)[category]
-  return total.status === 'reported' ? known(total.amount) : missing(`usage-${total.status}-only`)
+  return reportedTotal(resourceTotals(events)[category])
 }
 
-// Cost is complete only when input and output tokens are both reported, and every
-// token event is reported and priced (the metrics/cost.mjs completeness rule).
-function costField(usage) {
-  const tokens = countedUsage(usage.events.filter(event => TOKEN_CATEGORIES.includes(event.category)))
-  const gap = usageGap(usage, tokens)
-  if (gap) return missing(gap)
-  const cost = costPerVerified({ verified: 1, usage: tokens, complete: hasInputAndOutput(tokens) })
-  if (cost.state !== 'available') return missing(COST_GAPS[cost.reason] ?? cost.reason)
-  return cost.currency === COST_CURRENCY ? known(cost.total) : missing('price-not-usd')
+const USAGE_STATUS_REASONS = { incomplete: 'usage-incomplete', estimated: 'usage-estimated-only', unavailable: 'usage-unavailable-only' }
+const reportedTotal = total => (total.status === REPORTED ? known(total.amount) : missing(USAGE_STATUS_REASONS[total.status]))
+
+// C1/G2-F1: cost is only the USD the runtime reported for its model, never priced from tokens.
+function costFields(usage) {
+  const cost = usageField(usage, COST_CATEGORY)
+  if (cost.value === null) return { cost_usd: cost, cost_source: cost, cost_model: cost }
+  return { cost_usd: cost, cost_source: known(REPORTED), cost_model: costModelField(usage) }
 }
 
-const hasInputAndOutput = tokens => REQUIRED_TOKEN_CATEGORIES.every(category =>
-  tokens.some(event => event.category === category && event.status === 'reported'))
+function costModelField(usage) {
+  const counted = countedUsage(usage.events.filter(event => event.category === COST_CATEGORY))
+  const models = [...new Set(counted.map(event => event.costModel))]
+  if (models.length > 1) return missing('multiple-cost-models')
+  return recorded(models[0], 'cost-model-not-reported')
+}
 
 function usageGap(usage, events) {
   if (usage.unattributableReason) return usage.unattributableReason
