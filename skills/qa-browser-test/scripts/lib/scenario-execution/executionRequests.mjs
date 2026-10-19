@@ -1,3 +1,4 @@
+import { libraryEntryAccess, assertRequiredLibraryBatch } from '../browser-session/requiredLibraryScheduling.mjs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
@@ -127,8 +128,10 @@ export async function buildExecutionRequests({ run }, opts) {
     // prompt names it as a literal (a dispatched subagent inherits no env). It travels back out
     // as `promptSession` so buildScenarioBatchManifest can refuse a request whose lane no longer
     // matches what its prompt teaches.
-    const promptSession = unitSessionName(runDir, laneSession)
-    const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, runDir, {
+    const access = libraryEntryAccess({ runDir, scenario, envInfo, coverageManifest,
+      laneSession, validate: Boolean(laneSessionFor) })
+    const promptSession = unitSessionName(runDir, access.laneSession)
+    const prompt = buildScenarioPrompt(scenario, access.envInfo, '', envInfo.headless, runDir, {
       ...promptOpts, generation, scratchDir, briefingText, sessionName: promptSession,
       sessionOwnerDir, provenAbsenceProjection: scenario.proven_absence_projection,
       ...(committedControl ? { executionControl: {
@@ -137,7 +140,7 @@ export async function buildExecutionRequests({ run }, opts) {
           unit_id: scenario.id, kind: 'scenario', generation },
       } } : {}),
     })
-    return { scenario, prompt, promptOpts, generation, laneSession, promptSession, scratchDir, sessionOwnerDir }
+    return { scenario, prompt, promptOpts, generation, laneSession: access.laneSession, promptSession, scratchDir, sessionOwnerDir }
   }
 
   // `laneSessionFor` overrides the round-robin with a per-unit lane the caller has already
@@ -149,8 +152,7 @@ export async function buildExecutionRequests({ run }, opts) {
   const entries = await entriesForProjected({
     projected, parallel, laneSessionFor, laneSessions, generationFor, buildEntry,
   })
-  await persistExecutionScenarioSidecars(entries)
-  return { entries }
+  return persistValidatedEntries(entries, envInfo, coverageManifest)
 }
 
 async function entriesForProjected({
@@ -168,4 +170,10 @@ async function entriesForProjected({
       : parallel ? laneSessions[assignments[i].lane - 1] : undefined
     return buildEntry(scenario, generationFor(scenario.id), laneSession)
   })
+}
+
+async function persistValidatedEntries(entries, envInfo, coverageManifest) {
+  assertRequiredLibraryBatch(entries.map((entry) => entry.scenario), envInfo, coverageManifest)
+  await persistExecutionScenarioSidecars(entries)
+  return { entries }
 }

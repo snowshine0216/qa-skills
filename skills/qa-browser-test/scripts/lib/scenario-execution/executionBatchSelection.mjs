@@ -3,6 +3,9 @@
 // runExecution decomposition follow-up). Owns Stage 6's scenario selection:
 // which units this dispatch round runs, how wide the fan-out is, and the
 // scope-fallback rules that keep an `--only`-style filter from wedging a resume.
+import { readRequiredLibraryReservations } from '../browser-session/requiredLibraryAuthReservations.mjs'
+import { hasRequiredLibraryPolicy } from '../environment/libraryExecutionPolicy.mjs'
+import { selectRequiredLibraryUnits } from '../browser-session/requiredLibraryScheduling.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
 import { buildEligibilityInputs } from '../coverage-contract/eligibilityInputs.mjs'
@@ -77,8 +80,11 @@ export async function selectExecutionBatch({ runDir, task, scenarios, coverageMa
     blocked.set(unit.id, { code: 'PREREQUISITE_HELD', detail: { unit_id: unit.id } })
   }
   const registry = await readKnownAbsences(runDir)
+  const active = hasRequiredLibraryPolicy(env)
+    ? (await readRequiredLibraryReservations(runDir)).map((row) => ({ id: row.unit_id })) : []
   const absenceSelection = await applyProvenAbsenceSelection({
-    runDir, task: taskAfterExpectedAbsent, eligible: controlled.admitted, registry,
+    runDir, task: taskAfterExpectedAbsent, eligible: hasRequiredLibraryPolicy(env)
+      ? selectRequiredLibraryUnits(controlled.admitted, { active, manifest: coverageManifest }) : controlled.admitted, registry,
     laneCount: laneCount > 1 ? laneCount : 1, generationFor,
   })
 

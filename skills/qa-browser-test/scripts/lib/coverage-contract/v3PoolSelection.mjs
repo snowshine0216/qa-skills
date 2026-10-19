@@ -1,3 +1,5 @@
+import { hasRequiredLibraryPolicy, librarySetupBlocked } from '../environment/libraryExecutionPolicy.mjs'
+import { isLibraryExecutionUnit, requiredLibraryLane, selectRequiredLibraryUnits } from '../browser-session/requiredLibraryScheduling.mjs'
 import { advanceDispatchPool } from '../dispatch-control/advanceDispatchPool.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
@@ -16,9 +18,7 @@ function activeScenarioStarts(events) {
   return [...active.values()]
 }
 
-export const resolveV3LaneLimit = (env) => env?.QA_BROWSER_PARALLEL === 'false'
-  ? 1
-  : resolveLaneCount(env)
+export const resolveV3LaneLimit = (env) => resolveLaneCount(env)
 
 function poolDecision({
   selected, events, laneLimit, occupancy, laneAccounts,
@@ -79,18 +79,23 @@ function inventoryUnitsByLane({ menu, active, assignments, scenarios, free, laun
 }
 
 export function planV3PoolLaunches({
-  runDir, selected, scenarios, events, dispatches, laneLimit, laneAccounts, manifest,
+  runDir, selected, scenarios, events, dispatches, laneLimit, laneAccounts, manifest, envInfo,
   last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
 }) {
   const sourceEvents = Array.isArray(events) ? events : []
   const active = activeScenarioStarts(sourceEvents)
   const occupancy = occupancyFromActive(active, dispatches)
   const projected = projectProducerAccounts(selected, manifest, sourceEvents)
+  const required = hasRequiredLibraryPolicy(envInfo)
+  const activeUnits = active.map((event) => scenarioFor(scenarios, identity(event)))
+  const eligible = required ? selectRequiredLibraryUnits(projected, { active: activeUnits, manifest }) : projected
   const decision = poolDecision({
-    selected: projected, events: sourceEvents, laneLimit, occupancy, laneAccounts,
+    selected: eligible, events: sourceEvents, laneLimit, occupancy, laneAccounts,
     last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
   })
   const launches = decision.launches.map((request) => request.unit).filter(Boolean)
+  const libraryRound = required && [...activeUnits, ...launches].some((unit) => isLibraryExecutionUnit(unit, manifest))
+  if (libraryRound) return requiredPoolPlan({ runDir, active, dispatches, launches, activeUnits, manifest, wait: decision.wait })
   if (active.length === 0 || laneLimit <= 1) {
     return {
       launches, laneSessions: null, laneNumbers: null, inventoryUnits: launches, reservations: [],
@@ -114,4 +119,17 @@ export function planV3PoolLaunches({
     launches: assignedLaunches, laneSessions: free, laneNumbers, inventoryUnits, reservations,
     wait: decision.wait,
   }
+}
+
+function requiredPoolPlan({ runDir, active, dispatches, launches, activeUnits, manifest, wait }) {
+    const menu = laneSessionNames(runDir, 5)
+    const assignments = active.map((event) => dispatchFor(dispatches, event))
+    if (assignments.some((row) => !row?.session || !menu.includes(row.session))) {
+      throw librarySetupBlocked({ code: 'REQUIRED_LIBRARY_ACTIVE_ACCOUNT', detail: 'active dispatch lacks an assigned lane identity' })
+    }
+    const reservations = accountReservations(assignments, active, menu)
+    const laneNumbers = launches.map((unit) => requiredLibraryLane(unit, manifest))
+    return { launches, laneNumbers, laneSessions: laneNumbers.map((lane) => menu[lane - 1]),
+      reservations, inventoryUnits: menu.map((_session, index) => [...activeUnits, ...launches]
+        .find((unit) => requiredLibraryLane(unit, manifest) === index + 1) ?? null), wait }
 }

@@ -1,3 +1,5 @@
+import { hasRequiredLibraryPolicy } from '../environment/libraryExecutionPolicy.mjs'
+import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
 import { join } from 'node:path'
 import { nowIso, readJson, writeJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
@@ -56,12 +58,12 @@ async function recordV3Dispatches(runDir, entries, manifest, manifestPath, paral
   })))
 }
 async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events, frozenManifest) {
-  const requestedLanes = resolveV3LaneLimit(process.env)
+  const requestedLanes = resolveV3LaneLimit({ ...mergeConfig(process.env, loadDotenv()), ...envInfo })
   const now = opts.now ?? nowIso()
   const dispatches = await readStageDispatches(opts.runDir, 'execution_v3')
   const pool = planV3PoolLaunches({
     runDir: opts.runDir, selected, scenarios: task.scenarios, events, dispatches, laneLimit: requestedLanes,
-    manifest: frozenManifest,
+    manifest: frozenManifest, envInfo,
     laneAccounts: laneAccountsFromAuth(await readJson(join(opts.runDir, 'lane_auth.json'), null)),
     last_progress_or_spawn_at: lastProgressOrSpawnAt(events), now,
   })
@@ -78,7 +80,7 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
   })
   const laneCount = lanePreparation.laneCount
   const batch = pool.launches.slice(0, laneCount)
-  const parallel = pool.laneSessions !== null || batch.length > 1
+  const parallel = hasRequiredLibraryPolicy(envInfo) || pool.laneSessions !== null || batch.length > 1
   const laneSessions = parallel
     ? (pool.laneSessions ?? laneSessionNames(opts.runDir, batch.length)).slice(0, batch.length)
     : null

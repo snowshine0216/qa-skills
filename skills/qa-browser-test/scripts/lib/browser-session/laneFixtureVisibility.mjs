@@ -15,6 +15,7 @@
 // Pure apart from applyFixtureVisibility at the bottom, which is the single I/O boundary:
 // it reads the objects manifest so ensureLanesAuthed does not have to know this check's inputs.
 
+import { hasRequiredLibraryPolicy, librarySetupBlocked } from '../environment/libraryExecutionPolicy.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 
 // Object types scoped to the creating USER rather than shared across a project. Deliberately
@@ -98,11 +99,20 @@ export function formatFixtureVisibilityWarning(reason) {
  */
 export async function applyFixtureVisibility(runDir, decision, envInfo) {
   if (decision.mode !== 'parallel') return decision
-  const manifest = await readObjectsManifest(runDir).catch(() => null)
+  const required = hasRequiredLibraryPolicy(envInfo)
+  const manifest = await readObjectsManifest(runDir).catch((error) => {
+    if (required) throw librarySetupBlocked({ code: 'LANE_FIXTURES_UNREADABLE', detail: 'cannot verify per-user fixture visibility from objects manifest' })
+    return null
+  })
+  const objects = manifest?.strategy_objects ?? manifest?.objects ?? []
+  if (required && perUserScopedObjects(objects).length > 0) {
+    throw librarySetupBlocked({ code: 'LANE_ACCOUNTS_CANNOT_SEE_FIXTURES',
+      detail: 'per-user fixture visibility for all assigned accounts requires preparation evidence' })
+  }
   const risk = laneFixtureVisibilityRisk({
     decision,
     creationUser: envInfo.QA_LIBRARY_DEFAULT_USER,
-    objects: manifest?.strategy_objects ?? [],
+    objects,
   })
   return risk ? { mode: 'serial-fallback', reason: risk } : decision
 }

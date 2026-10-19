@@ -1,3 +1,5 @@
+import { assertRequiredLibraryCapabilities } from './requiredLibraryInventory.mjs'
+import { hasRequiredLibraryPolicy, assertRequiredLibraryCount } from '../environment/libraryExecutionPolicy.mjs'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -15,6 +17,8 @@ const values = (value) => (Array.isArray(value) ? value : [])
 
 export const requiredUserCapabilities = (unit) => [...new Set([
   ...values(unit?.required_user_capabilities),
+  ...values(unit?.requiredCapabilities),
+  ...values(unit?.v3?.execution_target?.required_user_capabilities),
   ...values(unit?.execution_target?.required_user_capabilities),
   ...values(unit?.dependency_binding?.required_user_capabilities),
   ...values(unit?.required_initial_state).flatMap((entry) => {
@@ -33,7 +37,7 @@ async function manifestRunnableUnits(runDir) {
     const manifest = JSON.parse(await readFile(join(runDir, 'coverage_execution_manifest.json'), 'utf8'))
     return (manifest.execution_units ?? [])
       .filter((unit) => unit.priority === 'P0' && unit.route === 'browser' && unit.initial_status === 'pending')
-      .map((unit) => ({ id: unit.unit_id, requiredCapabilities: requiredUserCapabilities(unit) }))
+      .map((unit) => ({ id: unit.unit_id, surface: unit.surface, requiredCapabilities: requiredUserCapabilities(unit) }))
   } catch {
     return []
   }
@@ -41,6 +45,7 @@ async function manifestRunnableUnits(runDir) {
 
 const selectedRunnableUnits = (units) => values(units).map((unit) => unit && ({
   id: unit.id ?? unit.unit_id,
+  surface: unit.surface ?? unit.v3?.surface,
   requiredCapabilities: requiredUserCapabilities(unit),
 }))
 
@@ -126,6 +131,13 @@ const persistedSelection = ({ envId, storePath, metadataPath, metadataBytes, lan
 export async function applyInventoryLaneDefaults({
   runDir, envInfo, lanes, repoRoot, runnableUnits, reservations,
 }) {
+  if (hasRequiredLibraryPolicy(envInfo)) {
+    assertRequiredLibraryCount(envInfo, lanes)
+    const units = runnableUnits === undefined ? await manifestRunnableUnits(runDir) : selectedRunnableUnits(runnableUnits)
+    assertValidLaneReservations({ reservations, runnableUnits: units, maxLanes: lanes })
+    await assertRequiredLibraryCapabilities({ runDir, envInfo, repoRoot, units })
+    return withoutInventory(envInfo, reservations, lanes)
+  }
   const envUrl = pickEnvUrl(envInfo)
   const envId = envUrl ? envIdFromUrl(envUrl) : null
   const storePath = envId ? join(repoRoot, 'environments', envId, 'inventory') : null

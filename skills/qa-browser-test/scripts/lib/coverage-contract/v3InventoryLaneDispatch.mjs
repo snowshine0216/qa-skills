@@ -1,3 +1,4 @@
+import { prepareRequiredLibraryDispatch } from '../browser-session/requiredLibraryDispatch.mjs'
 import { loadDotenv, mergeConfig } from '../../../../../lib/env.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
@@ -41,7 +42,7 @@ function unavailableInventoryLane({ onlyLanes, selectedUnits, selection, availab
   return onlyLanes.some((lane) => assignments.get(lane) !== unitId(selectedUnits[lane - 1]))
 }
 
-export async function prepareV3InventoryLaneDispatch({
+async function prepareLegacyV3InventoryLaneDispatch({
   runDir,
   envInfo,
   requestedLanes,
@@ -90,4 +91,11 @@ export async function prepareV3InventoryLaneDispatch({
     throw new Error('coverage-contract v3 lane authentication failed; refusing parallel dispatch')
   }
   return { envInfo: defaults.envInfo, laneCount: onlyLanes?.length ?? laneCount, authentication }
+}
+
+export async function prepareV3InventoryLaneDispatch(input) {
+  const required = await prepareRequiredLibraryDispatch({ ...input, laneCount: input.requestedLanes,
+    runnableUnits: input.selectedUnits })
+  if (required) return { ...required, laneCount: input.onlyLanes?.length ?? Math.min(input.selectedUnits.length, 5) }
+  return prepareLegacyV3InventoryLaneDispatch(input)
 }

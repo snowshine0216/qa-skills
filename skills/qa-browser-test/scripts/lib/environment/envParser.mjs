@@ -11,6 +11,7 @@
 //   `pass_env` field naming the env var that holds the password at runtime.
 // - Library is required (at least one URL slot + one user slot).
 
+import { assertRequiredLibraryCount } from './libraryExecutionPolicy.mjs'
 import { MAX_LANES } from '../browser-session/sessionName.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
@@ -18,16 +19,15 @@ const ROLE_ENV_PREFIX = { library: 'QA_LIBRARY', webstation: 'QA_WEBSTATION', bi
 const SLOT_NAME_RE = /^[a-z][a-z0-9_]*$/
 const DEFAULT_SLOT_NAME = 'default'
 
-// Parallel is ON by default: an unset/unparseable lane count fans out to the full lane cap.
 const PARALLEL_DEFAULT_LANES = MAX_LANES
 const PARALLEL_OFF_RE = /^(false|0|no|off)$/i
 
-// Pure: resolve the Stage 6 lane count from the environment.
 //   - QA_BROWSER_PARALLEL in {false,0,no,off} → 1 (hard serial override, wins over LANES)
 //   - QA_BROWSER_LANES=<int>                  → clamp to [1, MAX_LANES]
 //   - unset / blank / non-numeric             → PARALLEL_DEFAULT_LANES (5)
 export function resolveLaneCount(env = {}) {
   const e = env ?? {}
+  assertRequiredLibraryCount(e)
   const parallel = e.QA_BROWSER_PARALLEL
   if (typeof parallel === 'string' && PARALLEL_OFF_RE.test(parallel.trim())) return 1
 

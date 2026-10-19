@@ -93,6 +93,8 @@ playwright-cli fill '#loginForm input[name=password]' "$QA_LIBRARY_DEFAULT_PASS"
 
 **Sourcing in one call and filling in the next is the failure this warns about, and it does not look like one.** \`$QA_LIBRARY_DEFAULT_PASS\` expands to EMPTY in the second shell, the guards above do not fire (they ran in the call that DID have the value), and the login is rejected with *"Incorrect username and/or password"* — a modal **indistinguishable from a genuinely wrong password**. A real executor lost an attempt to exactly this against a credential that was correct, so treat that modal as evidence of an empty value first and re-run the load and the fill together in one call before ever concluding the password is wrong. Attempts are not free: this environment disables the shared account after ~5 consecutive failures.
 
+Runtime references in Setup/Steps/Notes such as \`\${QA_LANE_1_PASS}\` represent exact values from this gitignored \`.env\`, even inside ordinary words. Expand once in memory before executing; never persist expanded prose.
+
 Never \`echo\`, \`cat\`, \`printenv\` or otherwise print these values, and never copy one into \`result.json\`, a finding, a screenshot or a report. Pass them only as a shell variable, exactly as the \`fill\` above does — \`--raw\` is what keeps the value out of your own Bash transcript, and \`set -x\` would defeat it by echoing the ARGV before the process starts.
 
 ## Scenario: scenario-01 — Login test (P1)

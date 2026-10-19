@@ -1,5 +1,6 @@
 import { withNamedRunLock } from '../unit-commit/commitLock.mjs'
 import { resolve } from 'node:path'
+import { assertProgressRecoveryClear } from '../progress-tracking/progressRecovery.mjs'
 
 const DISPATCH_ADVANCE_LOCK = '.dispatch-advance.lock'
 const claims = new WeakMap()
@@ -11,7 +12,8 @@ function invalidClaim() {
   return error
 }
 
-export function withDispatchAdvanceLock(runDir, advance, options = {}) {
+export async function withDispatchAdvanceLock(runDir, advance, options = {}) {
+  await assertProgressRecoveryClear(runDir)
   const canonicalRunDir = resolve(runDir)
   return withNamedRunLock(canonicalRunDir, DISPATCH_ADVANCE_LOCK, async () => {
     const claim = Object.freeze({ kind: 'dispatch-advance-claim' })
@@ -29,7 +31,7 @@ export function underDispatchAdvanceLock(runDir, claim, operation) {
   if (claim !== undefined) {
     const state = claims.get(claim)
     if (!state?.active || state.runDir !== resolve(runDir)) throw invalidClaim()
-    return operation(claim)
+    return assertProgressRecoveryClear(runDir).then(() => operation(claim))
   }
   return withDispatchAdvanceLock(runDir, operation)
 }

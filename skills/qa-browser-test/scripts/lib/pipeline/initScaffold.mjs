@@ -7,7 +7,8 @@ import { cp, mkdir, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
-import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
+import { REQUIRED_LIBRARY_POLICY } from '../environment/libraryExecutionPolicy.mjs'
+import { readJson, writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { debugAppend, formatDebugEntry } from '../run-context/debugLog.mjs'
 import { seedRunUsageFile } from '../../../../../lib/strategy-test/usageCapture.mjs'
 
@@ -63,6 +64,7 @@ export function buildEnvironmentData(task) {
     envs: task.envs || {},
     project: task.run_id,
     headless: task.flags?.headless ?? true,
+    ...(task.envs?.library ? { library_execution_policy: REQUIRED_LIBRARY_POLICY } : {}),
   }
 }
 
@@ -70,7 +72,10 @@ export function buildEnvironmentData(task) {
 // write into. Takes the task AFTER seed ingestion, so a seed-derived input is what
 // lands on disk.
 export async function writeRunScaffold(opts, contextDir, task) {
-  const envData = buildEnvironmentData(task)
+  const previous = await readJson(join(contextDir, 'environment.json'), null)
+  const { library_execution_policy: newPolicy, ...data } = buildEnvironmentData(task)
+  const policy = previous === null ? newPolicy : previous.library_execution_policy
+  const envData = { ...data, ...(policy ? { library_execution_policy: policy } : {}) }
   await writeJson(join(contextDir, 'environment.json'), envData)
   await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'init:env', envData))
 

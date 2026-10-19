@@ -15,6 +15,7 @@
 // Passwords are NEVER read into the return value — only the var NAME (`passVar`) is
 // returned; the value is read by the I/O layer at auth time (Task 5).
 
+import { hasRequiredLibraryPolicy, requiredLibraryAccounts } from '../environment/libraryExecutionPolicy.mjs'
 import { laneCredEnvVars } from './lanePreflight.mjs'
 import { MAX_LANES } from './sessionName.mjs'
 
@@ -120,6 +121,7 @@ function findDuplicateUsers(laneAccounts) {
  *   value reaching here is a caller bug and must fail loud rather than being coerced.
  */
 export function resolveLaneAccounts(envLike, laneCount) {
+  if (hasRequiredLibraryPolicy(envLike)) return requiredLibraryAccounts(envLike, laneCount)
   assertValidLaneCount(laneCount)
   if (laneCount === 1) return { mode: 'serial' }
 
@@ -156,6 +158,7 @@ export function resolveSparseLaneAccounts(envLike, laneNumbers) {
  * @returns {number} laneCount for `parallel`, otherwise 1.
  */
 export function effectiveLaneCount(decision, laneCount) {
+  if (decision?.mode === 'setup-blocked') return 0
   return decision?.mode === 'parallel' ? laneCount : 1
 }
 

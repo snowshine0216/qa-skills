@@ -1,6 +1,7 @@
 // skills/qa-browser-test/scripts/lib/pipeline/executionStage.mjs
 // Stage 6 orchestration; focused collaborators own state preparation, result
 // consumption, batch selection, lifecycle, progress initialization, and manifests.
+import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
 import { join } from 'node:path'
 import { beginStageWithEvent } from '../run-context/workflowState.mjs'
 import { stageAttemptFor } from '../run-context/continuationState.mjs'
@@ -169,10 +170,9 @@ async function runExecutionClaimed(state, opts) {
   })
   const capturedRun = await ensureRunCapture({ runPath: state.runPath, run: stagedRun })
 
-  // ---- Stage 6 scenario selection: serial single OR parallel lane batch (default 5) ----
   const batch = await selectExecutionBatch({
     runDir, task: stagedTask, scenarios, coverageManifest,
-    scenarioFilter: scope.expression ? scope.selected_ids.join(',') : null, env: process.env,
+    scenarioFilter: scope.expression ? scope.selected_ids.join(',') : null, env: await readLaneRuntimeEnvironment(runDir),
   })
   if (batch.selected.length === 0) {
     return await completeExecutionWithNoSelection({

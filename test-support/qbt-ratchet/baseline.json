@@ -129,10 +129,6 @@
       "lines": 376
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/test-plan/progressScaffold.mjs",
-      "lines": 216
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/test-plan/shardContext.mjs",
       "lines": 217
     },

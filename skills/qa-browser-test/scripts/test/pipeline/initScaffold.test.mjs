@@ -8,7 +8,7 @@ import { buildEnvironmentData, prepareContextDir, writeRunScaffold } from '../..
 describe('buildEnvironmentData', () => {
   it('projects envs, run_id and the headless flag', () => {
     expect(buildEnvironmentData({ envs: { library: { urls: {} } }, run_id: 'BCIN-1', flags: { headless: false } }))
-      .toEqual({ envs: { library: { urls: {} } }, project: 'BCIN-1', headless: false })
+      .toEqual({ envs: { library: { urls: {} } }, project: 'BCIN-1', headless: false, library_execution_policy: 'required-five-ai-admin-v1' })
   })
 
   it('defaults headless to TRUE when flags are absent', () => {
@@ -104,7 +104,7 @@ describe('writeRunScaffold', () => {
     await writeRunScaffold({ runDir }, contextDir, task)
     expect(existsSync(join(runDir, 'environment.json'))).toBe(false)
     expect(JSON.parse(readFileSync(join(contextDir, 'environment.json'), 'utf8')))
-      .toEqual({ envs: task.envs, project: 'BCIN-1', headless: true })
+      .toEqual({ envs: task.envs, project: 'BCIN-1', headless: true, library_execution_policy: 'required-five-ai-admin-v1' })
   })
 
   it('creates the screenshots and test-data subtrees later stages write into', async () => {
@@ -130,3 +130,14 @@ describe('writeRunScaffold', () => {
     await expect(writeRunScaffold({ runDir }, contextDir, task)).resolves.toBeUndefined()
   })
 })
+
+ it('preserves a historical environment without upgrading its recorded policy on resume', async () => {
+   const runDir = mkdtempSync(join(tmpdir(), 'qbt-historical-env-'))
+   const contextDir = join(runDir, 'context')
+   try {
+     await prepareContextDir({ runDir })
+     writeFileSync(join(contextDir, 'environment.json'), JSON.stringify({ envs: { library: { urls: {} } } }))
+     await writeRunScaffold({ runDir }, contextDir, { run_id: 'old', envs: { library: { urls: {} } } })
+     expect(JSON.parse(readFileSync(join(contextDir, 'environment.json'), 'utf8')).library_execution_policy).toBeUndefined()
+   } finally { rmSync(runDir, { recursive: true, force: true }) }
+ })

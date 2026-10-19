@@ -5,7 +5,7 @@
 // state machine (checkout/promote, attempt counting off events.jsonl,
 // structural completion gate).
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -74,6 +74,7 @@ function makeRunDir() {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   while (dirs.length > 0) rmSync(dirs.pop(), { recursive: true, force: true })
 })
 
@@ -564,5 +565,23 @@ describe('runProgressPlanningStage — rewrite requestId shard-order normalizati
     const wrongLexicographicId = computeRewriteRequestId({ ...base, allowedUnitIds: lexicographicIds, baseShardSha256: shardOrderResult.baseShardSha256 })
     expect(shardOrderResult.requestId).toBe(expectedShardOrderId)
     expect(shardOrderResult.requestId).not.toBe(wrongLexicographicId)
+  })
+})
+
+
+describe('required Library plan access planner boundary', () => {
+  it('keeps literal scaffold credentials pending for planning and out of the dispatch manifest', async () => {
+    const runDir = seedRun()
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ ...ENV_INFO, library_execution_policy: 'required-five-ai-admin-v1' }))
+    for (const lane of [1, 2, 3, 4, 5]) {
+      vi.stubEnv(`QA_LANE_${lane}_USER`, `ai-admin-${lane}`)
+      vi.stubEnv(`QA_LANE_${lane}_PASS`, 'synthetic-planner-canary')
+    }
+    const wave = await runWave(runDir)
+    expect(wave.completed).toBe(false)
+    expect(wave.manifest.requests).toHaveLength(3)
+    expect(JSON.stringify(wave.manifest)).not.toContain('synthetic-planner-canary')
+    const request = findRequestForShard(wave, 'library-01')
+    expect(readStaged(request)).toContain('synthetic-planner-canary')
   })
 })
