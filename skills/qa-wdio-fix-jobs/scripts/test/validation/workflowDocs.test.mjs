@@ -87,6 +87,17 @@ describe("fix-jobs recording", () => {
     expect(recording).toMatch(/cacheCreationTokens[^\n]*`cache-tokens`/);
     expect(recording).toMatch(/reasoningTokens[^\n]*`reasoning-tokens`/);
   });
+
+  it("follows ruling R3 for incomplete or partial grok usage and unverified field names", () => {
+    const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
+    const recording =
+      skill.match(/## Recording([\s\S]*?)## 1\. Extract/)?.[1] ?? "";
+    expect(recording).toMatch(/`usageIsIncomplete: true`[^\n]*record no usage/);
+    expect(recording).toMatch(/`costIsPartial: true`[^\n]*skip `cost-usd`/);
+    expect(recording).toMatch(/no other status/);
+    expect(recording).toMatch(/missing or renamed field[^\n]*never 0/i);
+    expect(recording).toMatch(/grok 1\.0\.25 schema[^\n]*not checked against a live session/);
+  });
 });
 
 describe("fix-jobs local green (ADR-0039 3/3 gate)", () => {

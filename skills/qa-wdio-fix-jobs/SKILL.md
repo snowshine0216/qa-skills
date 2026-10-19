@@ -147,6 +147,13 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
     `cacheCreationTokens` → `cache-tokens`, `reasoningTokens` → `reasoning-tokens`;
     leave `totalTokens` out so no token is counted twice.
   - `No usage recorded` (an error, exit 1) → record nothing for that session, not zeros.
+  - `usageIsIncomplete: true` → record no usage for that session (no tokens, turns,
+    user-turns or cost); the fix counts as not covered.
+  - `costIsPartial: true` with complete usage → skip `cost-usd` but record tokens,
+    turns and user-turns; `cost-usd` stays `reported` only, with no other status.
+  - A missing or renamed field → no event for that category, never 0.
+  - Caveat: these names come from the grok 1.0.25 schema, not checked against a live session;
+    if they don't match, skip and report it.
 
 ## 1. Extract
 
