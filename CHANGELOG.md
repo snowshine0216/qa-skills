@@ -1,3 +1,16 @@
+## [1.2.0.1] - 2026-10-19
+
+### Added
+
+- **Diff scanner on every candidate, recorded as `safety-scan` (T11-02, closes #1002, ADR-0039 §5).** `bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier> --base <ref>` scans the committed candidate (HEAD) against its merge base with `<ref>` and prints a `safetyScan` body (`candidateRevision`, `flags` or an explicit `none`, `scannerVersion` `diff-scan/2`, `patchDigest`). It is read-only (git takes no optional locks) and refuses uncommitted changes, untracked files that are not gitignored, and an empty patch. `qa-wdio-fix-jobs` step 5 runs it before the reruns and records the result as one `safety-scan` event; a new candidate needs a new scan.
+- **Seven flags, in reporting order:** `assertion_removed`, `assertion_loosened`, `wait_or_sleep_added`, `retry_added`, `test_skipped`, `timeout_increased`, `product_code_touched`. Any path outside `tests/` flags `product_code_touched`. Flags are review aids, never a verdict.
+- **Recorder contract:** new `safety-scan` event kind; `flags` is a non-empty list of distinct known flags or `none` (an empty list is refused as a possibly forgotten scan). The `fix-attempts` view fills `safety_flags` from the latest scan of the attempt's candidate (`none` → `[]`; otherwise `null` with `no-candidate` or `not-scanned`).
+
+### Known limitations
+
+- Accepted false positives: any `/*` added in a spec (JSDoc included) flags `test_skipped`; any changed line mentioning `retr` in a `wdio*.conf.*` (`SKIP_VERSION_RETRIEVAL` included) flags `retry_added`. A new `waitFor*(...)` call may carry an explicit timeout up to 30 s (or up to the largest timeout the file removes) without flagging; a larger one flags `timeout_increased`.
+- Known gaps (false negatives): an apostrophe in a `//` comment inside a newly added multi-line wait is read as a string start, so later lines in that hunk are treated as part of the wait and exempted up to 30 s; a wait deleted in one hunk and re-added in another with a larger timeout within those limits does not flag; timeouts set through variables, exponent literals (`3e4`) and `this.timeout(n)` are not detected.
+
 ## [1.2.0.0] - 2026-10-19
 
 ### Added
