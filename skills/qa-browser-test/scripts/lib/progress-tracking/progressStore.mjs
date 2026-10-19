@@ -24,6 +24,7 @@ import { cp, lstat, mkdir, readdir, readFile, rename, unlink, writeFile } from '
 import { join } from 'node:path'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { readJson, writeFileAtomic } from '../../../../../lib/json-io.mjs'
+import { resolveUnitAccessSlots } from '../test-plan/planAccessSlots.mjs'
 import { buildProgressHeader, renderUnitScaffold } from '../test-plan/progressScaffold.mjs'
 import { assertUnitParity, assertUnitAccess } from './progressParity.mjs'
 import { resolveValidationContext } from './progressContext.mjs'
@@ -545,11 +546,15 @@ export async function promoteProgressShard(runDir, checkout, validationContext =
   assertEditAllowed({ before: shard.text, after: staged, actor: checkout.actor, allowedUnitIds: checkout.allowedUnitIds })
 
   const context = await resolveValidationContext(runDir, validationContext)
-  for (const block of blocks) {
+  const renderedBlocks = blocks.map((block) => {
     const unit = context.coverageManifest?.execution_units?.find((u) => u.id === block.id)
-    if (unit) assertUnitAccess(block.text, unit, context.planAccess)
-  }
-  const promoted = blocks.map((b) => b.text).join('\n')
+    if (!unit) return block
+    const text = resolveUnitAccessSlots(block.text, unit, context.planAccess)
+    assertUnitAccess(text, unit, context.planAccess)
+    return { ...block, text }
+  })
+  const promoted = renderedBlocks.map((b) => b.text).join('\n')
+  assertEditAllowed({ before: shard.text, after: promoted, actor: checkout.actor, allowedUnitIds: checkout.allowedUnitIds })
   await publishShardText(runDir, shard.descriptor.file, promoted)
   await unlink(checkout.stagingPath)
   return { shardId: checkout.shardId, text: promoted, changed: promoted !== shard.text }
