@@ -15,6 +15,12 @@ export function assertStatusRequest(input) {
   if (!isInstant(input?.asOf)) throw new Error('INVALID_REQUEST')
 }
 
+// Only the weekly report exists so far (T11-07 adds month, T11-09 quarter); the cutoff cannot be in the future.
+export function assertReportRequest(input, { period, asOf }) {
+  if (period !== 'week' || !isInstant(asOf) || !isInstant(input?.now) || !isText(input.actor) || !Array.isArray(input.sources) ||
+    Date.parse(asOf) > Date.parse(input.now)) throw new Error('INVALID_REQUEST')
+}
+
 export function assertBackfillRequest(input) {
   if (!isInstant(input?.now) || !isText(input.actor) || !Array.isArray(input.records)) throw new Error('INVALID_REQUEST')
 }

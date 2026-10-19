@@ -1,3 +1,9 @@
+## [1.1.1.2] - 2026-10-19
+
+### Added
+
+- **qa-progress report --period week: frozen weekly Track A report snapshot; verdict-dependent metrics unavailable until T11-05b.** (T11-05, refs #1005)
+
 ## [1.1.1.1] - 2026-10-19
 
 ### Fixed
