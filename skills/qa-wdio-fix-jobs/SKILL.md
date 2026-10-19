@@ -220,12 +220,16 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> -
 
 Record its `safetyScan` output as one `safety-scan` event. Its flags
 (ADR-0039 §5) are review aids for the reviewer, not a verdict. A new candidate
-needs a new scan. Any added explicit timeout literal flags `timeout_increased`,
-since no default is read (a known false positive); timeouts set through variables,
-`1e4` literals or `this.timeout(n)` are not detected. Other accepted false positives:
-any `/*` added in a spec (JSDoc included) flags `test_skipped`, and any changed line
+needs a new scan. An explicit timeout literal on a newly added `waitFor*(...)` call does not flag
+(a diff hunk that removes no wait adds new waits). Raising or adding a timeout on an
+existing wait, and any other added timeout literal larger than every removed one
+(config, globals), flags `timeout_increased`, since no default is read; timeouts set
+through variables, `1e4` literals or `this.timeout(n)` are not detected. Accepted false
+positives: any `/*` added in a spec (JSDoc included) flags `test_skipped`, and any changed line
 mentioning `retr` in a `wdio*.conf.*` (`SKIP_VERSION_RETRIEVAL` included) flags
-`retry_added`. Gitignored files are not scanned, and the catch and block-comment
+`retry_added`. A strict matcher replaced by a weak one in the same hunk of a spec
+(a multi-line `since(...).expect(...)` chain included) flags `assertion_loosened`.
+Gitignored files are not scanned, and the catch, block-comment and chain-matcher
 rules apply only to `.spec.*` files.
 
 From web-dossier `tests/wdio`, run the extracted `tcList` three times on the

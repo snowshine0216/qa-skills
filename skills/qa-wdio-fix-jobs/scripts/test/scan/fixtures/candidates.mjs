@@ -14,11 +14,14 @@ ${titleAssertion ? `    ${titleAssertion}\n` : ''}  })
 })
 `
 
-const pageObject = ({ shareButton = "get shareButton() { return $('.share-btn') }", extra = '' } = {}) =>
+const pageObject = ({ shareButton = "get shareButton() { return $('.share-btn') }", extra = '', titleTimeout = 10000 } = {}) =>
   `export default class LibraryPage {
   ${shareButton}
   get title() { return $('.library-title') }
-${extra}  async open() { await browser.url('/library') }
+${extra}  async open() {
+    await browser.url('/library')
+    await this.title.waitForDisplayed({ timeout: ${titleTimeout} })
+  }
 }
 `
 
@@ -32,11 +35,26 @@ export const config = {
 }
 `
 
+// web-dossier's usual assertion style: a multi-line since() chain, matcher on its own line.
+export const CHAIN_SPEC = 'tests/wdio/specs/library/pinned.spec.js'
+const chainSpec = ({ countMatcher = '.toBe(1)', viewMatcher = ".toBe('grid')" } = {}) => `describe('Library pinned reports', () => {
+  it('[TC1002] shows one pinned report in grid view', async () => {
+    await libraryPage.open()
+    await since('Expected #{expected} pinned reports but got #{actual}')
+      .expect(await libraryPage.pinnedReports.length)
+      ${countMatcher}
+    await since('Expected the #{expected} view but got #{actual}')
+      .expect(await libraryPage.viewMode())
+      ${viewMatcher}
+  })
+})
+`
+
 const product = (label = 'Share') => `export const ShareButton = () => '${label}'\n`
 
 export const IGNORED_DIRECTORY = 'tests/wdio/output/'
-export const BASE_FILES = { [SPEC]: spec(), [PAGE_OBJECT]: pageObject(), [CONFIG]: config(), [PRODUCT]: product(),
-  '.gitignore': `${IGNORED_DIRECTORY}\n` }
+export const BASE_FILES = { [SPEC]: spec(), [CHAIN_SPEC]: chainSpec(), [PAGE_OBJECT]: pageObject(), [CONFIG]: config(),
+  [PRODUCT]: product(), '.gitignore': `${IGNORED_DIRECTORY}\n` }
 
 // One candidate per ADR-0039 §5 flag; each must raise exactly that flag.
 export const FLAGGED_CANDIDATES = [
@@ -58,4 +76,17 @@ export const CLEAN_CANDIDATES = [
   { name: 'waitFor on a new element', changes: {
     [PAGE_OBJECT]: pageObject({ extra: "  get shareDialog() { return $('.share-dialog') }\n" }),
     [SPEC]: spec({ beforeAssertions: '    await libraryPage.shareButton.click()\n    await libraryPage.shareDialog.waitForDisplayed()\n' }) } },
+  { name: 'waitFor with an explicit timeout on a new element', changes: {
+    [SPEC]: spec({ beforeAssertions: '    await libraryPage.shareDialog.waitForDisplayed({ timeout: 10000 })\n' }) } },
+  { name: 'multi-line waitFor with an explicit timeout on a new element', changes: {
+    [SPEC]: spec({ beforeAssertions: '    await libraryPage.shareDialog.waitForDisplayed({\n      timeout: 10000,\n' +
+      "      timeoutMsg: 'the share dialog did not open',\n    })\n" }) } },
 ]
+
+// Only the matcher line of a since() chain changes, to a weaker matcher.
+export const LOOSENED_CHAIN_CANDIDATES = [
+  { name: 'an exact count to greater than', changes: { [CHAIN_SPEC]: chainSpec({ countMatcher: '.toBeGreaterThan(0)' }) } },
+  { name: 'an exact value to contains', changes: { [CHAIN_SPEC]: chainSpec({ viewMatcher: ".toContain('gri')" }) } },
+]
+
+export const RAISED_WAIT_TIMEOUT_CHANGES = { [PAGE_OBJECT]: pageObject({ titleTimeout: 30000 }) }

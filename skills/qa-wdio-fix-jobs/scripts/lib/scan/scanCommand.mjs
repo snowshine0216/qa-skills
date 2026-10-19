@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto'
 import { execFile as execFileCallback } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -26,6 +26,7 @@ const revisionOf = async (worktreePath, ref) => (await git(worktreePath, ['rev-p
 const sha256 = text => createHash('sha256').update(text).digest('hex')
 
 export async function scanWorktree({ worktreePath, baseRef }) {
+  if (!isDirectory(worktreePath)) return refused(`worktree not found: ${worktreePath}`)
   try {
     const candidateRevision = await revisionOf(worktreePath, 'HEAD')
     const baseRevision = await revisionOf(worktreePath, baseRef)
@@ -38,6 +39,8 @@ export async function scanWorktree({ worktreePath, baseRef }) {
     return refused(`cannot scan the worktree: ${error.message.split('\n')[0]}`)
   }
 }
+
+const isDirectory = path => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
 
 const differsFromCandidate = async worktreePath =>
   (await git(worktreePath, ['status', '--porcelain', '--untracked-files=all'])).trim() !== ''

@@ -74,6 +74,15 @@ test('T11-02 scan refuses an unknown base and a missing argument', () => {
   expect(usage.stderr).toMatch(/scan --worktree <path> --base <ref>/)
 }, 3 * BASH_TIMEOUT_MS)
 
+test('T11-02 scan reports a worktree that does not exist as an error, like an unknown base', () => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'fix-jobs-scan-missing-'))
+  cleanups.push(() => rmSync(root, { recursive: true, force: true }))
+  const missing = join(root, 'no-such-worktree')
+  const scanned = scan(missing, 'main')
+  expect(scanned.status).toBe(3)
+  expect(lastJson(scanned.stdout)).toEqual({ ok: false, errors: [`worktree not found: ${missing}`] })
+}, 2 * BASH_TIMEOUT_MS)
+
 test('T11-02 scan arguments may come in any order; a flag without its value or a repeated flag is usage', () => {
   const candidate = openCandidate()
   const reordered = run(['scan', '--base', candidate.base, '--worktree', candidate.root], repository)

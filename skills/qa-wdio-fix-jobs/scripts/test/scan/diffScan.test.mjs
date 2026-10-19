@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { SAFETY_FLAGS, scanPatch } from '../../lib/scan/diffScan.mjs'
 import { scanWorktree } from '../../lib/scan/scanCommand.mjs'
-import { BASE_FILES, CLEAN_CANDIDATES, FLAGGED_CANDIDATES } from './fixtures/candidates.mjs'
+import { BASE_FILES, CLEAN_CANDIDATES, FLAGGED_CANDIDATES, LOOSENED_CHAIN_CANDIDATES, RAISED_WAIT_TIMEOUT_CHANGES }
+  from './fixtures/candidates.mjs'
 import { candidateRepository } from './fixtures/repository.mjs'
 
 // T11-02 (ADR-0039 §5): conservative pattern rules over the candidate patch.
@@ -184,5 +185,46 @@ describe('T11-02 re-review mutants', () => {
   test('N7 a catch gained in a page object where assertion lines changed stays clean', () => {
     expect(flagsOf('tests/wdio/pageObjects/A.js', ['-    await expect(this.panel).toBeDisplayed()',
       '+    await expect(this.panel).toBeDisplayed().catch(noop)'])).toEqual([])
+  })
+})
+
+describe('T11-02 QA F1 matcher weakened in a multi-line since() chain', () => {
+  test.each(LOOSENED_CHAIN_CANDIDATES)('$name loosens the assertion', async ({ changes }) => {
+    const result = await scanCandidate(changes)
+    expect(result).toMatchObject({ ok: true, safetyScan: { flags: ['assertion_loosened'] } })
+  })
+
+  test('a strict matcher replaced by another strict one, or a weak one by a weak one, does not loosen', () => {
+    expect(flagsOf(SPEC_PATH, ['-      .toBe(1)', '+      .toBe(2)'])).toEqual([])
+    expect(flagsOf(SPEC_PATH, ['-      .toBeGreaterThan(0)', '+      .toBeGreaterThan(1)'])).toEqual([])
+  })
+
+  test('a strict matcher removed in one hunk and a weak one added in another does not loosen', () => {
+    expect(flagsOf(SPEC_PATH, ['-      .toBe(1)', '@@ -9,0 +9,1 @@', "+      .toContain('Report A')"])).toEqual([])
+  })
+
+  test('outside a .spec.* file a weakened chain matcher does not loosen', () => {
+    expect(flagsOf('tests/wdio/pageObjects/A.js', ['-      .toBe(1)', '+      .toBeGreaterThan(0)'])).toEqual([])
+  })
+})
+
+describe('T11-02 QA F2 timeouts on new and existing waits', () => {
+  test('raising the timeout of an existing wait flags', async () => {
+    const result = await scanCandidate(RAISED_WAIT_TIMEOUT_CHANGES)
+    expect(result).toMatchObject({ ok: true, safetyScan: { flags: ['timeout_increased'] } })
+  })
+
+  test('an explicit timeout given to an existing wait flags', () => {
+    expect(flagsOf(SPEC_PATH, ['-    await el.waitForDisplayed()', '+    await el.waitForDisplayed({ timeout: 30000 })']))
+      .toEqual(['timeout_increased'])
+  })
+
+  test('raising the timeout line of an existing multi-line wait flags', () => {
+    expect(flagsOf(SPEC_PATH, ['-      timeout: 10000,', '+      timeout: 30000,'])).toEqual(['timeout_increased'])
+  })
+
+  test('a global timeout added next to a new wait still flags', () => {
+    expect(flagsOf(SPEC_PATH, ['+    jasmine.DEFAULT_TIMEOUT_INTERVAL = 120000',
+      '+    await el.waitForDisplayed({ timeout: 10000 })'])).toEqual(['timeout_increased'])
   })
 })

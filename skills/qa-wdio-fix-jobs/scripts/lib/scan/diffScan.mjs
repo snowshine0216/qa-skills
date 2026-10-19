@@ -23,13 +23,19 @@ function fileFindings(file) {
   const productPath = file.paths.find(path => !isTestPath(path))
   if (productPath) return [{ flag: 'product_code_touched', path: productPath }]
   if (!SCRIPT_FILE.test(file.path)) return []
-  const change = { path: file.path, raw: { added: file.added, removed: file.removed },
-    added: codeLines(file.added), removed: codeLines(file.removed) }
+  const change = changeOf(file)
   return CONTENT_RULES.filter(rule => rule.detect(change)).map(rule => ({ flag: rule.flag, path: file.path }))
+}
+
+function changeOf({ path, hunks }) {
+  const codeHunks = hunks.map(hunk => ({ added: codeLines(hunk.added), removed: codeLines(hunk.removed) }))
+  return { path, hunks: codeHunks, raw: { added: linesOf(hunks, 'added'), removed: linesOf(hunks, 'removed') },
+    added: linesOf(codeHunks, 'added'), removed: linesOf(codeHunks, 'removed') }
 }
 
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/
 const codeLines = lines => lines.filter(line => !COMMENT_LINE.test(line))
+const linesOf = (hunks, side) => hunks.flatMap(hunk => hunk[side])
 
 // --- Content rules: each compares the lines a test script gained with those it lost.
 
@@ -37,6 +43,8 @@ const ASSERTION = /\bexpect\s*(?:\.\s*soft\s*)?\(|\bassert(?:\s*\.\s*\w+)?\s*\(|
 const WEAK_MATCHER = new RegExp('\\.(?:toBeTruthy|toBeFalsy|toBeDefined|toContain|toMatch|toHaveTextContaining|' +
   'toBeGreaterThan|toBeGreaterThanOrEqual|toBeLessThan|toBeLessThanOrEqual|toBeCloseTo|toBeExisting|toExist)\\s*\\(|' +
   '\\bexpect\\s*\\.\\s*(?:soft|anything|any|stringContaining|arrayContaining|objectContaining)\\b')
+const MATCHER_CALL = /\.to[A-Z]\w*\s*\(/g
+const WAIT_CALL = /\bwaitFor\w*\s*\(/
 const SWALLOWED_FAILURE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}|\.catch\s*\(\s*\(?\s*\w*\s*\)?\s*=>\s*(?:\{\s*\}|null|undefined|true|false)\s*\)/
 const CATCH = /\bcatch\b/
 const SLEEP = /\b(?:pause|sleep|waitForTimeout|setTimeout|waitUntil)\s*\(/
@@ -63,6 +71,11 @@ const either = (...rules) => change => rules.some(rule => rule(change))
 const isSpec = change => SPEC_FILE.test(change.path)
 const assertionLinesChanged = change => mentions([...change.added, ...change.removed], ASSERTION)
 const weakerAssertion = change => mentions(change.removed, ASSERTION) && gained(WEAK_MATCHER)(change)
+// Any matcher that is not weak (toBe, toEqual, toHaveText, toBeDisplayed...) is strict.
+const hasStrictMatcher = line => [...line.matchAll(MATCHER_CALL)].some(([call]) => !WEAK_MATCHER.test(call))
+// A multi-line since()/expect() chain changes only its matcher line, so no expect( is in the hunk.
+const weakerChainMatcher = change => isSpec(change) && change.hunks.some(hunk =>
+  hunk.removed.some(hasStrictMatcher) && mentions(hunk.added, WEAK_MATCHER))
 // A catch around changed assertions may swallow their failure, however its body reads.
 const caughtAssertion = change => isSpec(change) && gained(CATCH)(change) && assertionLinesChanged(change)
 // Block comments can disable whole tests without removing a line.
@@ -71,16 +84,40 @@ const blockCommentAdded = change => isSpec(change) && mentions(change.raw.added,
 const retryConfigChanged = change => WDIO_CONFIG.test(change.path) &&
   mentions([...change.raw.added, ...change.raw.removed], RETRY_MENTION)
 
-// Timeouts: any added literal larger than every removed one flags. No default is
-// read, so a new explicit timeout always flags (a documented false positive).
+// Timeouts: an added literal larger than every removed one flags, except inside a
+// newly added waitFor*(...) call. A hunk that removes no wait adds new waits; one
+// that removes a wait edits it, so its timeouts still count. No default is read.
 // Known gaps: timeouts set through variables, exponent literals (1e4) and this.timeout(n).
+const timeoutLinesAdded = ({ hunks }) =>
+  hunks.flatMap(hunk => (mentions(hunk.removed, WAIT_CALL) ? hunk.added : withoutWaitCalls(hunk.added)))
+const timeoutRaised = change => largest(timeoutLinesAdded(change), TIMEOUT_VALUE) > largest(change.removed, TIMEOUT_VALUE)
+
+function withoutWaitCalls(lines) {
+  let text = lines.join('\n')
+  for (let call = WAIT_CALL.exec(text); call; call = WAIT_CALL.exec(text)) {
+    text = text.slice(0, call.index) + text.slice(callEnd(text, call.index + call[0].length))
+  }
+  return text.split('\n')
+}
+
+// Just past the parenthesis closing a call whose arguments start at `from`.
+function callEnd(text, from) {
+  let depth = 1
+  for (let index = from; index < text.length; index += 1) {
+    if (text[index] === '(') depth += 1
+    if (text[index] === ')') depth -= 1
+    if (depth === 0) return index + 1
+  }
+  return text.length
+}
+
 const CONTENT_RULES = [
   { flag: 'assertion_removed', detect: lost(ASSERTION) },
-  { flag: 'assertion_loosened', detect: either(weakerAssertion, gained(SWALLOWED_FAILURE), caughtAssertion) },
+  { flag: 'assertion_loosened', detect: either(weakerAssertion, weakerChainMatcher, gained(SWALLOWED_FAILURE), caughtAssertion) },
   { flag: 'wait_or_sleep_added', detect: either(gained(SLEEP), raised(SLEEP_DURATION)) },
   { flag: 'retry_added', detect: either(raised(RETRY_COUNT), retryConfigChanged) },
   { flag: 'test_skipped', detect: either(gained(SKIP), blockCommentAdded) },
-  { flag: 'timeout_increased', detect: raised(TIMEOUT_VALUE) },
+  { flag: 'timeout_increased', detect: timeoutRaised },
 ]
 
 // --- Unified diff parsing (git diff output). Paths come from the rename and
@@ -97,7 +134,7 @@ function parsePatch(patchText) {
   let inHunk = false
   for (const line of patchText.split('\n')) {
     if (line.startsWith(DIFF_START)) {
-      files = [...files, { header: headerPaths(line.slice(DIFF_START.length)), named: {}, added: [], removed: [] }]
+      files = [...files, { header: headerPaths(line.slice(DIFF_START.length)), named: {}, hunks: [] }]
       inHunk = false
     } else if (files.length > 0) {
       inHunk = appendLine(files.at(-1), line, inHunk)
@@ -107,13 +144,16 @@ function parsePatch(patchText) {
 }
 
 function appendLine(file, line, inHunk) {
-  if (line.startsWith('@@')) return true
+  if (line.startsWith('@@')) {
+    file.hunks.push({ added: [], removed: [] })
+    return true
+  }
   if (!inHunk) {
     nameFile(file, line)
     return false
   }
-  if (line.startsWith('+')) file.added.push(line.slice(1))
-  if (line.startsWith('-')) file.removed.push(line.slice(1))
+  if (line.startsWith('+')) file.hunks.at(-1).added.push(line.slice(1))
+  if (line.startsWith('-')) file.hunks.at(-1).removed.push(line.slice(1))
   return true
 }
 
@@ -124,11 +164,11 @@ function nameFile(file, line) {
   if (side) file.named[side[1] === '---' ? 'old' : 'new'] = withoutPrefix(unquoted(side[2].replace(/\t$/, '')))
 }
 
-function settledFile({ header, named, added, removed }) {
+function settledFile({ header, named, hunks }) {
   const oldPath = named.from ?? named.old ?? header[0]
   const newPath = named.to ?? named.new ?? header[1]
   const paths = [...new Set([oldPath, newPath])].filter(path => path !== NO_FILE)
-  return { paths, path: newPath === NO_FILE ? oldPath : newPath, added, removed }
+  return { paths, path: newPath === NO_FILE ? oldPath : newPath, hunks }
 }
 
 const withoutPrefix = path => (path === NO_FILE ? path : path.replace(/^[ab]\//, ''))
