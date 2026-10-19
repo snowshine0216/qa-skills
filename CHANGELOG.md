@@ -1,3 +1,13 @@
+## [1.2.0.3] - 2026-10-20
+
+### Added
+
+- **`qa-progress review-fix` records the owner's 1-minute fix review (T11-03, refs #1003).** It is the only writer of the new `human-review` event kind (`record` refuses it). Each verdict (`accepted|edited|rejected`) is bound to the task's current candidate revision and to the review revision it corrects; a candidate that is no longer the latest, or an expected revision that is not the current one, is refused with `STALE_REVISION` (exit 3). A correction appends the next revision and never edits the earlier one, and an identical resend (same input, including `now`) is a replay no-op.
+- **Owner-configured reviewer gate.** The reviewer must equal the actor and exactly match `QA_PROGRESS_APPROVED_REVIEWER` (environment, else the primary checkout's `.env`, else `~/.qa-skills/.env`; through `bin/qa-skills` the checkout's `.env` is sourced first and wins). An unset value, a different reviewer, an owner skill or a task actor (in any case) is refused with `HUMAN_REVIEWER_REQUIRED` (exit 1). A required `sourceRef` points each verdict back to the owner's own words; the gate proves policy, not identity. `.env.example` carries a placeholder; owner step O3a sets the value once.
+- **Review timing and fix quality.** `reviewSeconds` (above 0) is required and stored with `reviewSecondsSource: agent-measured`. A `product_bug` root cause stores `fixQuality: wrong` with `fixQualityRule: product-bug-test-change` and keeps the owner's own answer in `answeredFixQuality`.
+- **Review card and `review-queue` status view.** `status` `views` accepts `review-queue`: each task's latest candidate is listed as `pending` with its review card (flags, diff summary, 3/3 and siblings, then the questions) until it has a `human-review`, else as reviewed with every revision.
+- **`qa-wdio-fix-jobs` step 7 docs.** The fix-jobs SKILL.md documents the review step with a runnable `review-queue` status input, the retry rule (re-send the original input unchanged, including `now`) and the review-checklist mapping.
+
 ## [1.2.0.2] - 2026-10-19
 
 ### Added
