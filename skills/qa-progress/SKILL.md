@@ -29,7 +29,13 @@ Orchestrates evidence collection over existing owners (specification #986,
 - `record --input <JSON>` is the recorder ingress for originating owners (today
   `qa-wdio-fix-jobs`, through its `run.sh record`). A `task-start` must be saved
   before any other event of that task; a stable `eventId` makes retries no-ops; a
-  failed save returns `pendingImport` with its retry key.
+  failed save returns `pendingImport` with its retry key. Roadmap Track A capture
+  (ADR-0039/0040): a `rerun-batch` (candidate revision, configuration, exactly three
+  runs with retries and visible failures, sibling result, receipt) and optional
+  fields on `task-start` (spec file, error type and excerpt, automation commit,
+  product build, Jenkins URL), `attempt-start` (model, effort) and `candidate`
+  (files and lines changed, patch digest); usage adds `tool-call-errors` and
+  `wall-time-seconds`.
 - `labels --input <JSON>` plans and (with a fake writer) applies outcome-neutral
   `ai-fix-confirmation` intents. Real Jira label writes stay disabled without
   qualified setup. RTT inventory is the independent `rtt-eligible` source.
@@ -39,9 +45,13 @@ Orchestrates evidence collection over existing owners (specification #986,
   requires confirmed exact-target save/readback; same-episode path changes append
   one lineage. `review-batch` decides verification/RCA/lesson/plan independently.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
-  (`["attribution", "repair-tasks", "track-a", "rtt"]`; `track-a` needs
-  `cohort: {start, end}` and reports S/V/U/P, the verification gate, false fixes
-  and resource totals among recorded tasks only) and `freshness` (`{ "<sourceId>": { "maxAgeHours": n } }`).
+  (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt"]`; `track-a` needs
+  `cohort: {start, end}` and reports S/V/U/P, the 3/3 verification gate (2/3 =
+  flaky, pending), false fixes and resource totals among recorded tasks only;
+  `fix-attempts` derives one `fix-attempt.schema.json` 1.1 record per attempt, with
+  `null` plus a reason for every unrecorded field, see
+  `skills/qa-wdio-fix-jobs/eval/MAPPING.md`) and `freshness`
+  (`{ "<sourceId>": { "maxAgeHours": n } }`).
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).

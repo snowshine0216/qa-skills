@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
-import { falseFix, gateCases, tenStartCohort, usage } from './fixtures/track-a.mjs'
+import { falseFix, gateCases, rerunGateCases, tenStartCohort, usage } from './fixtures/track-a.mjs'
 
 const COHORT = { start: '2026-10-01T00:00:00+08:00', end: '2027-01-01T00:00:00+08:00' }
 const spaces = []
@@ -25,12 +25,37 @@ test('AC16 ten recorded starts with 6 V, 2 U and 2 P report S10 and 60%, with th
   expect(view.card).toContain('S 10 · V 6 · U 2 · P 2 · V/S 60%')
 })
 
-test('AC13/AC14 one or retry-dependent pass, a stale candidate, an unresolved exception and status-only premerge stay pending', async () => {
+test('R-T11-02 a 3/3 clean rerun batch with passing siblings on the latest candidate qualifies', async () => {
+  const view = await recorded(tenStartCohort)
+  expect(taskOf(view, 'V1')).toMatchObject({ disposition: 'V', gate: { qualified: true, candidateRevision: 'V1-c1', rerun: 'qualified',
+    batch: { clean: 3, runs: 3, siblings: 'pass', receiptRef: 'rerun:V1:batch-1' }, verifiedAt: '2026-10-15T10:00:00+08:00' } })
+})
+
+test('R-T11-02 2/3 is flaky, a retry or visible failure is not clean, fewer is failed and a sibling failure blocks', async () => {
+  const view = await recorded(rerunGateCases)
+  expect(taskOf(view, 'Flaky')).toMatchObject({ disposition: 'P', pendingReason: 'flaky',
+    gate: { qualified: false, rerun: 'flaky', batch: { clean: 2, runs: 3 }, reason: 'flaky-2-of-3' } })
+  expect(taskOf(view, 'Retried')).toMatchObject({ disposition: 'P', gate: { rerun: 'flaky', batch: { clean: 2 }, reason: 'flaky-2-of-3' } })
+  expect(taskOf(view, 'VisibleFailure')).toMatchObject({ disposition: 'P', gate: { rerun: 'flaky', reason: 'flaky-2-of-3' } })
+  expect(taskOf(view, 'Failed')).toMatchObject({ disposition: 'P', gate: { rerun: 'failed', batch: { clean: 1 },
+    reason: 'fewer-than-2-of-3-clean' } })
+  expect(taskOf(view, 'SiblingBroken')).toMatchObject({ disposition: 'P', gate: { qualified: false, rerun: 'qualified',
+    batch: { clean: 3, siblings: 'fail' }, reason: 'sibling-tests-failed' } })
+  expect(view.outcomes).toMatchObject({ V: 0, P: 7, pending: { blocked: 0, flaky: 3, unknown: 4 } })
+  expect(view.card).toContain('pending: blocked 0, flaky 3, unknown 4')
+})
+
+test('R-T11-02 the stale candidate rule holds and the removed two-local-run pairing no longer qualifies', async () => {
+  const view = await recorded(rerunGateCases)
+  expect(taskOf(view, 'Stale')).toMatchObject({ disposition: 'P', gate: { candidateRevision: 'Stale-c2', rerun: 'none',
+    reason: 'no-rerun-batch-on-current-candidate' } })
+  expect(taskOf(view, 'TwoLocalRuns')).toMatchObject({ disposition: 'P', gate: { rerun: 'none', reason: 'no-rerun-batch' } })
+})
+
+test('AC13/AC14 an unresolved exception and status-only premerge still stay pending after a 3/3 batch', async () => {
   const view = await recorded(gateCases)
-  expect(taskOf(view, 'Retried')).toMatchObject({ disposition: 'P', gate: { local: 'partial', reason: 'retry-dependent-or-single-pass' } })
-  expect(taskOf(view, 'Stale')).toMatchObject({ disposition: 'P', gate: { local: 'partial', reason: 'no-clean-runs-on-current-candidate' } })
-  expect(taskOf(view, 'Exception')).toMatchObject({ disposition: 'P', gate: { reason: 'unresolved-semantic-exception' } })
-  expect(taskOf(view, 'Shared')).toMatchObject({ disposition: 'P', gate: { local: 'qualified', premerge: 'insufficient',
+  expect(taskOf(view, 'Exception')).toMatchObject({ disposition: 'P', gate: { rerun: 'qualified', reason: 'unresolved-semantic-exception' } })
+  expect(taskOf(view, 'Shared')).toMatchObject({ disposition: 'P', gate: { rerun: 'qualified', premerge: 'insufficient',
     reason: 'shared-change-needs-associated-premerge-pass' } })
   expect(view.effects).toEqual({ ci: 0, repairs: 0 })
 })

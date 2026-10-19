@@ -8,7 +8,8 @@ export function outcomeSummary(tasks) {
   const pendingTasks = tasks.filter(task => task.disposition === 'P')
   return { S, V, U: count(tasks, task => task.disposition === 'U'), P: pendingTasks.length,
     pending: { blocked: count(pendingTasks, task => task.pendingReason === 'blocked'),
-      unknown: count(pendingTasks, task => task.pendingReason !== 'blocked') },
+      flaky: count(pendingTasks, task => task.pendingReason === 'flaky'),
+      unknown: count(pendingTasks, task => !['blocked', 'flaky'].includes(task.pendingReason)) },
     verifiedShare: S === 0 ? { state: 'unavailable', reason: 'no-qualifying-starts' } : { state: 'available', value: V / S },
     startCapture: 'results-among-recorded-tasks' }
 }

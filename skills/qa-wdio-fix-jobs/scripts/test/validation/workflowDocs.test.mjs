@@ -52,4 +52,37 @@ describe("fix-jobs recording", () => {
     expect(skill).toMatch(/task-start/);
     expect(skill).toMatch(/evaluation-feedback/);
   });
+
+  it("records the roadmap rerun batch, attempt and candidate fields", () => {
+    const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
+    expect(skill).toMatch(/rerun-batch/);
+    expect(skill).toMatch(/siblingResult/);
+    expect(skill).toMatch(/model.*effort/);
+    expect(skill).toMatch(/linesAdded/);
+  });
 });
+
+describe("fix-jobs local green (ADR-0039 3/3 gate)", () => {
+  const localGreen = () =>
+    read("skills/qa-wdio-fix-jobs/SKILL.md").match(
+      /## 5\. Local green([\s\S]*?)## 6\. CI green/,
+    )?.[1] ?? "";
+
+  it("reruns the failing tests three times on the exact candidate and records the batch", () => {
+    const step = localGreen();
+    expect(step).toMatch(/three times/i);
+    expect(step).toMatch(/exact candidate/i);
+    expect(step).toMatch(/rerun-batch/);
+    expect(step).toMatch(/sibling/i);
+    expect(step).toMatch(/2\/3[^\n]*flaky/i);
+    expect(step).not.toMatch(/at least twice/i);
+    expect(step).not.toMatch(/two consecutive local runs/i);
+  });
+
+  it("points the per-attempt records at the derived fix-attempts view", () => {
+    const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
+    expect(skill).toMatch(/--views fix-attempts|"fix-attempts"/);
+    expect(read("skills/qa-wdio-fix-jobs/eval/MAPPING.md")).toMatch(/null_reasons/);
+  });
+});
+

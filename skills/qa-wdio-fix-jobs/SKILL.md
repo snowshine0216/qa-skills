@@ -26,9 +26,12 @@ Human-invoked only (`disable-model-invocation: true`).
 
 - Methodology: [references/methodology.md](references/methodology.md)
 - Plan template: [references/plan-template.md](references/plan-template.md)
-- Fix-attempt evaluation: record each attempt as JSON matching
-  [eval/fix-attempt.schema.json](eval/fix-attempt.schema.json) (see
-  [eval/example-record.json](eval/example-record.json)), and review it with
+- Fix-attempt evaluation: never write attempt JSON by hand. Record the events
+  below; `qa-progress status --views fix-attempts` (input `"views": ["fix-attempts"]`)
+  derives one [eval/fix-attempt.schema.json](eval/fix-attempt.schema.json) 1.1
+  record per attempt, with a null plus a reason for anything not recorded (see
+  [eval/MAPPING.md](eval/MAPPING.md); [eval/example-record.json](eval/example-record.json)
+  is the earlier hand-written 1.0 shape). Review it with
   [eval/review-checklist.md](eval/review-checklist.md).
 
 ## Assertion changes need explicit approval (hard rule)
@@ -112,10 +115,24 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh record --input <event.json>
 
 Event `kind`: `task-start` (with `obligation`) first, then `session`, `attempt-start`
 (`initial` or `evaluation-feedback` only), `resume`, `commit`, `ci-rerun`,
-`checkpoint`, `candidate`, `interruption`, `contribution`, `pr-link` and `task-end`
-(`no-code`, `no-pr`, `failed`, `abandoned`, `candidate-produced`). Use a stable
-`eventId` so a retry is a no-op. Record human diagnosis, how-to or expected-behavior
-guidance as a `contribution`. If a save fails, keep the returned `pendingImport` and retry it.
+`checkpoint`, `candidate`, `rerun-batch`, `interruption`, `contribution`, `pr-link`,
+`usage` and `task-end` (`no-code`, `no-pr`, `failed`, `abandoned`, `candidate-produced`).
+Use a stable `eventId` so a retry is a no-op. Record human diagnosis, how-to or
+expected-behavior guidance as a `contribution`. If a save fails, keep the returned
+`pendingImport` and retry it.
+
+Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
+
+- `task-start`: `specFile`, `errorType` (`locator|timeout|assertion|data|env|crash|other`),
+  `errorExcerpt` (≤500 characters), `automationCommit`, `productBuild`, `jenkinsBuildUrl`.
+- `attempt-start`: the `model` and `effort` that actually ran.
+- `candidate`: `filesTouched`, `linesAdded`, `linesRemoved`, `patchDigest`.
+- `rerun-batch` (step 5): `candidateRevision`, `configuration` (`tests`, `build`,
+  `environment`), exactly three `runs` (`result`, `retries`, `visibleFailures`),
+  `siblingResult` (`pass|fail`) and `receiptRef`.
+- `usage`: only what the session runtime reports (`turns`, `tool-calls`,
+  `tool-call-errors`, token categories, `wall-time-seconds`). Unreported usage stays
+  unrecorded and shows as null with a reason.
 
 ## 1. Extract
 
@@ -191,11 +208,16 @@ status, and the checkout-local repository checker.
 
 ## 5. Local green
 
-From web-dossier `tests/wdio`, run the extracted `tcList` at least twice against
-the extracted `baseUrl`. Run the fresh `run.sh validate` command before each
-local run. Pass = those TCs `👉✅`.
+From web-dossier `tests/wdio`, run the extracted `tcList` three times on the
+exact candidate revision, against the extracted `baseUrl`, with the same build,
+environment and configuration. Run the fresh `run.sh validate` command before each
+local run. A run is clean only when those TCs show `👉✅` with no retry and no
+visible failure. Then run the other tests in the same spec (the siblings) on that
+candidate. Record the batch as one `rerun-batch` event: the three runs and the
+sibling result. A new candidate needs a new batch.
 
-**Done when:** two consecutive local runs show `👉✅` for every extracted TC.
+**Done when:** the recorded `rerun-batch` is 3/3 clean with siblings passing.
+2/3 is flaky, not a success; fewer than 2/3 is failed.
 
 ## 6. CI green
 

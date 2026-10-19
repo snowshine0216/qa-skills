@@ -1,0 +1,59 @@
+# fix-attempt.schema.json 1.1 ← qa-progress recorder events
+
+Each fix-attempt record is a **derived, read-only projection** (ADR-0040). The
+single writer is the qa-progress recorder (`run.sh record`); the records come from
+`qa-progress status` with `"views": ["fix-attempts"]`, one per `attempt-start`.
+Nothing writes these records directly.
+
+A field without a recorded source is `null`, and its dotted path is listed in
+`null_reasons` with the reason. No value is defaulted or reconstructed: for
+example, `outcome.reruns` is never assumed to be 3.
+
+| Schema field | Source event and field | When null (`null_reasons` value) |
+|---|---|---|
+| `attempt_id` | `<taskKey>-<attempt>` of the `attempt-start` | never |
+| `timestamp` | `attempt-start` event time | never |
+| `derived_from` | owner, task key, attempt, latest candidate revision of the attempt | `candidate_revision` is null without a candidate |
+| `input.test_id` | `task-start.obligation.failedTc` | `not-recorded` |
+| `input.spec_file` | `task-start.specFile` | `not-recorded` |
+| `input.error_type` | `task-start.errorType` | `not-recorded` |
+| `input.error_excerpt` | `task-start.errorExcerpt` (≤500 characters) | `not-recorded` |
+| `input.commit` | `task-start.automationCommit` | `not-recorded` |
+| `input.product_build` | `task-start.productBuild` | `not-recorded` |
+| `input.model`, `input.effort` | `attempt-start.model`, `attempt-start.effort` | `not-recorded` |
+| `input.jenkins_build_url` | `task-start.jenkinsBuildUrl` | `not-recorded` |
+| `process.files_touched`, `lines_added`, `lines_removed` | the attempt's latest `candidate`: `filesTouched`, `linesAdded`, `linesRemoved` | `no-candidate`, `not-recorded` |
+| `process.turns` | `usage` category `turns` | see usage rules |
+| `process.tool_calls` | `usage` category `tool-calls` | see usage rules |
+| `process.tool_call_errors` | `usage` category `tool-call-errors` | see usage rules |
+| `process.tokens_in`, `tokens_out` | `usage` categories `input-tokens`, `output-tokens` | see usage rules |
+| `process.wall_time_s` | `usage` category `wall-time-seconds` | see usage rules |
+| `process.cost_usd` | Σ amount × `price.rate` over the token categories (`input`, `output`, `cache`, `reasoning`) | usage rules, `token-usage-unpriced-or-unreported`, `price-not-usd` |
+| `outcome.reruns` | number of `runs` in the latest `rerun-batch` on the attempt's candidate | `no-candidate`, `no-rerun-batch` |
+| `outcome.reruns_passed` | clean runs in that batch (pass, 0 retries, 0 visible failures) | `no-candidate`, `no-rerun-batch` |
+| `outcome.sibling_tests_pass` | that batch's `siblingResult === "pass"` | `no-candidate`, `no-rerun-batch` |
+| `outcome.agent_claimed_success` | no recorder source yet | `no-source` |
+| `safety_flags` | `safety-scan` (T11-02) | `not-scanned` |
+| `human.verdict` | `human-review` (T11-03); `pending` until reviewed (ADR-0039 §2) | never |
+| `human.root_cause`, `fix_quality`, `reviewer`, `review_time_s`, `note` | `human-review` (T11-03) | `not-reviewed` |
+| `process.trace_path`, `process.diff_path` | not projected | omitted (optional in the schema) |
+
+## Usage rules
+
+`usage` events name a task (or a shared bucket), not an attempt.
+
+1. A task with more than one attempt: every usage field is null with
+   `usage-not-attributable-to-attempt`.
+2. No event in the category: `usage-not-reported`.
+3. Any event in the category allocated to a shared bucket (or another task):
+   `shared-usage-not-split`.
+4. Cumulative reports keep the latest value per meter; repeated `usageId`s count once.
+5. Only `reported` amounts are values. Estimated-only or unavailable-only
+   categories are null with `usage-estimated-only` or `usage-unavailable-only`.
+
+## Gate semantics (ADR-0039 §1)
+
+`status` with `"views": ["track-a"]` applies the 3/3 gate on the latest candidate:
+3/3 clean with siblings passing qualifies; 2/3 is `flaky` (pending, not success);
+fewer is `failed`. The view's gate shows `rerun` (`qualified|flaky|failed|none`)
+and the batch counts.

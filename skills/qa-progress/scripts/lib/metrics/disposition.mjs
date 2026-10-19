@@ -1,7 +1,7 @@
 import { FALSE_FIX_FINDINGS } from '../recorder/contract.mjs'
 import { verificationGate } from './verification.mjs'
 
-// Current task disposition V/U/P (spec R07, AC15/AC16). A confirmed false fix
+// Current task disposition V/U/P (spec R07, AC15/AC16; a flaky batch stays P, R-T11-02). A confirmed false fix
 // keeps the prior claim and re-gates only on evidence recorded after the review.
 const ofKind = (events, kind) => events.filter(event => event.kind === kind)
 const UNSUCCESSFUL = ['no-code', 'no-pr', 'failed', 'abandoned']
@@ -19,13 +19,16 @@ function falseFixState(events, obligation) {
     falseFix: { confirmed: true, findings: confirmed.map(review => review.finding), ignored } }
 }
 
-const pendingReason = events => (ofKind(events, 'blocked').length > 0 ? 'blocked' : 'unknown')
+function pendingReason(events, gate) {
+  if (ofKind(events, 'blocked').length > 0) return 'blocked'
+  return gate.rerun === 'flaky' ? 'flaky' : 'unknown'
+}
 
 export function taskOutcome(events, obligation) {
   const corrected = falseFixState(events, obligation)
   const gate = verificationGate(corrected.events, obligation)
   const end = ofKind(events, 'task-end').at(-1)
   const disposition = gate.qualified ? 'V' : UNSUCCESSFUL.includes(end?.disposition) ? 'U' : 'P'
-  return { disposition, ...(disposition === 'P' ? { pendingReason: pendingReason(corrected.events) } : {}), gate,
+  return { disposition, ...(disposition === 'P' ? { pendingReason: pendingReason(corrected.events, gate) } : {}), gate,
     priorClaims: corrected.priorClaims, falseFix: corrected.falseFix }
 }

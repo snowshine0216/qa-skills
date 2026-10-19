@@ -2,22 +2,27 @@ import { event, start } from '../../recorder/fixtures/events.mjs'
 
 // Real-shaped repair evidence for one start cohort. Every receipt is synthetic.
 const CONFIG = { tests: ['TC1001'], build: 'web-dossier@c1', environment: 'library-qa-1' }
+const CLEAN_RUN = { result: 'pass', retries: 0, visibleFailures: 0 }
+const CLEAN_BATCH = [CLEAN_RUN, CLEAN_RUN, CLEAN_RUN]
+export const runsWith = changes => CLEAN_BATCH.map((run, index) => ({ ...run, ...changes[index] }))
+
 export const localRun = (task, id, minute, fields = {}) => event(task, id, 'local-execution', minute,
   { attempt: 1, candidateRevision: `${task}-c1`, configuration: CONFIG, result: 'pass', retries: 0, visibleFailures: 0,
     receiptRef: `local:${task}:${id}`, ...fields })
+export const rerunBatch = (task, id, minute, fields = {}) => event(task, id, 'rerun-batch', minute,
+  { candidateRevision: `${task}-c1`, configuration: CONFIG, runs: CLEAN_BATCH, siblingResult: 'pass',
+    receiptRef: `rerun:${task}:${id}`, ...fields })
 const candidate = (task, minute, revision = `${task}-c1`, attempt = 1) =>
   event(task, `candidate-${revision}`, 'candidate', minute, { attempt, candidateRevision: revision })
 const attempt = (task, minute, number = 1, cause = 'initial') => event(task, `attempt-${number}`, 'attempt-start', minute, { attempt: number, cause })
 const completeSession = (task, minute) => event(task, 'session', 'session', minute,
   { sessionId: `s-${task}`, parentSessionId: null, relation: 'root', historyComplete: true })
 
-export function verifiedTask(task, minute) {
-  return [start(task, minute), completeSession(task, minute), attempt(task, minute), candidate(task, minute),
-    localRun(task, 'local-1', minute), localRun(task, 'local-2', minute)]
-}
+const candidateTask = (task, minute) => [start(task, minute), completeSession(task, minute), attempt(task, minute), candidate(task, minute)]
+export const verifiedTask = (task, minute) => [...candidateTask(task, minute), rerunBatch(task, 'batch-1', minute)]
 
 const ended = (task, minute, disposition) => [start(task, minute), attempt(task, minute), event(task, 'end', 'task-end', minute, { disposition })]
-const pending = (task, minute) => [start(task, minute), attempt(task, minute), candidate(task, minute), localRun(task, 'local-1', minute)]
+const pending = (task, minute) => [start(task, minute), attempt(task, minute), candidate(task, minute)]
 
 export const tenStartCohort = [
   ...['V1', 'V2', 'V3', 'V4', 'V5', 'V6'].flatMap((task, index) => verifiedTask(task, index)),
@@ -26,9 +31,19 @@ export const tenStartCohort = [
   start('P2', 13), attempt('P2', 13), event('P2', 'blocked', 'blocked', 13, { reason: 'library environment unavailable' }),
 ]
 
+const batchTask = (task, minute, fields) => [...candidateTask(task, minute), rerunBatch(task, 'batch-1', minute, fields)]
+
+export const rerunGateCases = [
+  ...batchTask('Flaky', 20, { runs: runsWith([{}, {}, { result: 'fail', visibleFailures: 1 }]) }),
+  ...batchTask('Retried', 21, { runs: runsWith([{ retries: 1 }]) }),
+  ...batchTask('VisibleFailure', 22, { runs: runsWith([{}, { visibleFailures: 1 }]) }),
+  ...batchTask('Failed', 23, { runs: runsWith([{ result: 'fail', visibleFailures: 1 }, { result: 'fail', visibleFailures: 2 }]) }),
+  ...batchTask('SiblingBroken', 24, { siblingResult: 'fail' }),
+  ...verifiedTask('Stale', 25), candidate('Stale', 26, 'Stale-c2', 1),
+  ...candidateTask('TwoLocalRuns', 27), localRun('TwoLocalRuns', 'local-1', 27), localRun('TwoLocalRuns', 'local-2', 27),
+]
+
 export const gateCases = [
-  ...verifiedTask('Retried', 20).slice(0, 5), localRun('Retried', 'local-2', 20, { retries: 1 }),
-  ...verifiedTask('Stale', 21), candidate('Stale', 25, 'Stale-c2', 1),
   ...verifiedTask('Exception', 22), event('Exception', 'exception', 'semantic-exception', 22,
     { candidateRevision: 'Exception-c1', state: 'unresolved', reviewRef: 'review:assertion-change' }),
   ...verifiedTask('Shared', 23).map(item => item.kind === 'task-start' ? { ...item, obligation: { ...item.obligation, sharedChange: true } } : item),

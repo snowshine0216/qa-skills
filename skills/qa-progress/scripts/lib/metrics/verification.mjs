@@ -1,19 +1,33 @@
-// Verification gate (spec R07, AC13/AC14): two clean, identical, same-candidate
-// local receipts, resolved semantic exceptions and, for shared changes, a
-// candidate-associated complete premerge pass. Nothing is inferred from green CI.
-const ofKind = (events, kind) => events.filter(event => event.kind === kind)
-const clean = run => run.result === 'pass' && run.retries === 0 && run.visibleFailures === 0
-const configKey = run => JSON.stringify([run.configuration.tests, run.configuration.build ?? null, run.configuration.environment ?? null])
+import { RERUNS_PER_BATCH } from '../recorder/contract.mjs'
 
-function localGate(events, revision) {
-  const runs = ofKind(events, 'local-execution')
-  const current = runs.filter(run => run.candidateRevision === revision)
-  const cleanRuns = current.filter(clean)
-  const pair = cleanRuns.find((run, index) => cleanRuns.slice(index + 1).some(other => configKey(other) === configKey(run)))
-  if (pair) return { local: 'qualified', at: cleanRuns.filter(run => configKey(run) === configKey(pair))[1].eventTime }
-  const stale = current.length === 0 && runs.length > 0
-  return { local: current.length + runs.length === 0 ? 'none' : 'partial',
-    reason: stale ? 'no-clean-runs-on-current-candidate' : 'retry-dependent-or-single-pass' }
+// Verification gate (spec R-T11-02, ADR-0039 §1): the latest candidate needs a
+// rerun batch with 3/3 clean runs and passing siblings, resolved semantic
+// exceptions and, for shared changes, a candidate-associated complete premerge
+// pass. 2/3 is flaky and fewer is failed. Nothing is inferred from green CI.
+const ofKind = (events, kind) => events.filter(event => event.kind === kind)
+const isClean = run => run.result === 'pass' && run.retries === 0 && run.visibleFailures === 0
+export const cleanRunCount = batch => batch.runs.filter(isClean).length
+
+const RERUN_REASONS = { flaky: 'flaky-2-of-3', failed: 'fewer-than-2-of-3-clean' }
+
+function rerunState(clean) {
+  if (clean === RERUNS_PER_BATCH) return 'qualified'
+  return clean === RERUNS_PER_BATCH - 1 ? 'flaky' : 'failed'
+}
+
+export const latestBatchFor = (events, revision) =>
+  ofKind(events, 'rerun-batch').filter(batch => batch.candidateRevision === revision).at(-1)
+
+function rerunGate(events, revision) {
+  const latest = latestBatchFor(events, revision)
+  if (!latest) {
+    const stale = ofKind(events, 'rerun-batch').length > 0
+    return { rerun: 'none', reason: stale ? 'no-rerun-batch-on-current-candidate' : 'no-rerun-batch' }
+  }
+  const batch = { clean: cleanRunCount(latest), runs: latest.runs.length, siblings: latest.siblingResult, receiptRef: latest.receiptRef }
+  const rerun = rerunState(batch.clean)
+  const reason = RERUN_REASONS[rerun] ?? (batch.siblings === 'pass' ? undefined : 'sibling-tests-failed')
+  return { rerun, batch, reason, at: latest.eventTime }
 }
 
 function premergeGate(events, revision, shared) {
@@ -32,12 +46,12 @@ function unresolvedException(events, revision) {
 
 export function verificationGate(events, obligation) {
   const candidate = ofKind(events, 'candidate').at(-1)
-  if (!candidate) return { qualified: false, local: 'none', premerge: 'not-evaluated', reason: 'no-candidate' }
+  if (!candidate) return { qualified: false, rerun: 'none', premerge: 'not-evaluated', reason: 'no-candidate' }
   const revision = candidate.candidateRevision
-  const local = localGate(events, revision)
+  const rerun = rerunGate(events, revision)
   const premerge = premergeGate(events, revision, obligation?.sharedChange === true)
-  const reason = local.reason ?? (unresolvedException(events, revision) ? 'unresolved-semantic-exception' : premerge.reason)
-  const at = [local.at, premerge.at].filter(Boolean).sort().at(-1)
-  return { qualified: reason === undefined, candidateRevision: revision, attempt: candidate.attempt, local: local.local,
-    premerge: premerge.premerge, ...(reason ? { reason } : { verifiedAt: at }) }
+  const reason = rerun.reason ?? (unresolvedException(events, revision) ? 'unresolved-semantic-exception' : premerge.reason)
+  const at = [rerun.at, premerge.at].filter(Boolean).sort().at(-1)
+  return { qualified: reason === undefined, candidateRevision: revision, attempt: candidate.attempt, rerun: rerun.rerun,
+    ...(rerun.batch ? { batch: rerun.batch } : {}), premerge: premerge.premerge, ...(reason ? { reason } : { verifiedAt: at }) }
 }

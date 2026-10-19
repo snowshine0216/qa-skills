@@ -3,7 +3,7 @@ import { taskOutcome } from './disposition.mjs'
 import { firstAttemptRate, outcomeSummary } from './outcomes.mjs'
 import { countedUsage, resourceTotals } from './resources.mjs'
 
-// Track A start-cohort view (spec R07/R08). Read-only: it never launches CI or repairs.
+// Track A start-cohort view (spec R07/R08, 3/3 gate per R-T11-02). Read-only: it never launches CI or repairs.
 const ofKind = (events, kind) => events.filter(event => event.kind === kind)
 const inCohort = (task, cohort) => Date.parse(task.startedAt) >= Date.parse(cohort.start) && Date.parse(task.startedAt) < Date.parse(cohort.end)
 
@@ -29,7 +29,8 @@ const percent = share => (share.state === 'available' ? `${Math.round(share.valu
 
 function card(outcomes) {
   return [`S ${outcomes.S} · V ${outcomes.V} · U ${outcomes.U} · P ${outcomes.P} · V/S ${percent(outcomes.verifiedShare)}`,
-    `pending: blocked ${outcomes.pending.blocked}, unknown ${outcomes.pending.unknown}; results among recorded tasks only`].join('\n')
+    `pending: blocked ${outcomes.pending.blocked}, flaky ${outcomes.pending.flaky}, unknown ${outcomes.pending.unknown}; ` +
+      'results among recorded tasks only'].join('\n')
 }
 
 function falseFixes(tasks) {

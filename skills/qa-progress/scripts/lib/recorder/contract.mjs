@@ -1,5 +1,5 @@
-// Recorder ingress contract (spec R05/R06). Originating owners emit facts as
-// they happen; nothing here infers an attempt, outcome or contribution.
+// Recorder ingress contract (spec R05/R06, amended by R-T11-01). Originating owners
+// emit facts as they happen; nothing here infers an attempt, outcome or contribution.
 export const OWNERS = ['qa-wdio-fix-jobs']
 export const SUBSTANTIVE_ACTIVITIES = ['diagnosis', 'solution', 'how-to', 'expected-behavior', 'correction']
 const ACTIVITIES = [...SUBSTANTIVE_ACTIVITIES, 'assignment', 'problem-description', 'approval', 'implementation']
@@ -12,12 +12,19 @@ const isPlain = value => value !== null && typeof value === 'object' && !Array.i
 export const FALSE_FIX_FINDINGS = ['weakened-assertion', 'original-obligation-failure', 'attributable-regression']
 const FINDINGS = [...FALSE_FIX_FINDINGS, 'suspicion', 'unrelated-red', 'unverified-rejection']
 export const USAGE_CATEGORIES = ['input-tokens', 'output-tokens', 'cache-tokens', 'reasoning-tokens', 'turns', 'tool-calls',
-  'agent-minutes', 'human-minutes']
+  'tool-call-errors', 'wall-time-seconds', 'agent-minutes', 'human-minutes']
+export const RERUNS_PER_BATCH = 3
+const ERROR_TYPES = ['locator', 'timeout', 'assertion', 'data', 'env', 'crash', 'other']
+const ERROR_EXCERPT_LIMIT = 500
 const isAllocation = value => isPlain(value) && (isText(value.task) ||
   (isText(value.sharedBucket) && Array.isArray(value.tasks) && value.tasks.length > 0 && value.tasks.every(isText)))
 const isPrice = value => isPlain(value) && Number.isFinite(value.rate) && value.rate >= 0 && isText(value.currency) &&
   isText(value.priceTableVersion)
 const isConfiguration = value => isPlain(value) && Array.isArray(value.tests) && value.tests.length > 0 && value.tests.every(isText)
+const isRunResult = value => isPlain(value) && ['pass', 'fail'].includes(value.result) && isCount(value.retries) &&
+  isCount(value.visibleFailures)
+const isRerunBatch = value => Array.isArray(value) && value.length === RERUNS_PER_BATCH && value.every(isRunResult)
+const isExcerpt = value => isText(value) && value.length <= ERROR_EXCERPT_LIMIT
 
 const KIND_FIELDS = {
   'task-start': { obligation: value => isText(value?.kind) },
@@ -34,6 +41,8 @@ const KIND_FIELDS = {
   contribution: { attempt: isAttempt, sessionId: isText, activity: oneOf(ACTIVITIES), contributor: oneOf(['human', 'ai', 'joint', 'unknown']),
     summary: isText, evidenceRef: isText },
   'pr-link': { repository: isText, number: Number.isInteger, relation: oneOf(['delivers', 'replacement', 'backport']) },
+  'rerun-batch': { candidateRevision: isText, configuration: isConfiguration, runs: isRerunBatch,
+    siblingResult: oneOf(['pass', 'fail']), receiptRef: isText },
   'local-execution': { attempt: isAttempt, candidateRevision: isText, configuration: isConfiguration, result: oneOf(['pass', 'fail']),
     retries: isCount, visibleFailures: isCount, receiptRef: isText },
   'premerge-evidence': { candidateRevision: isText, result: oneOf(['pass', 'fail']), association: oneOf(['candidate-associated', 'status-only']),
@@ -45,18 +54,35 @@ const KIND_FIELDS = {
     amount: value => Number.isFinite(value) && value >= 0, status: oneOf(['reported', 'estimated', 'unavailable']),
     cumulative: value => typeof value === 'boolean', unit: isText, price: isPrice },
 }
+// Optional roadmap fields (ADR-0039/0040): absent means "not recorded", never a default.
+const ROADMAP_FIELDS = {
+  'task-start': { specFile: isText, errorType: oneOf(ERROR_TYPES), errorExcerpt: isExcerpt, automationCommit: isText,
+    productBuild: isText, jenkinsBuildUrl: isText },
+  'attempt-start': { model: isText, effort: isText },
+  candidate: { filesTouched: isCount, linesAdded: isCount, linesRemoved: isCount, patchDigest: isText },
+}
 const OPTIONAL = { 'attempt-start': ['sessionId'], resume: ['sessionId'], usage: ['price'] }
 const ENVELOPE = ['now', 'actor', 'owner', 'taskKey', 'eventId', 'kind', 'eventTime']
 
-export function assertRecorderEvent(event) {
-  const fields = KIND_FIELDS[event?.kind]
-  if (!fields || !OWNERS.includes(event.owner) || ![event.actor, event.taskKey, event.eventId].every(isText) ||
-    !isInstant(event.now) || (event.eventTime !== undefined && !isInstant(event.eventTime))) {
-    throw new Error('INVALID_REQUEST')
-  }
-  const extra = Object.keys(event).filter(key => !ENVELOPE.includes(key) && !Object.hasOwn(fields, key))
-  const missing = Object.entries(fields).filter(([key, valid]) => !(OPTIONAL[event.kind]?.includes(key) && event[key] === undefined) &&
+const fieldsOf = kind => ({ ...KIND_FIELDS[kind], ...ROADMAP_FIELDS[kind] })
+const optionalOf = kind => [...(OPTIONAL[kind] ?? []), ...Object.keys(ROADMAP_FIELDS[kind] ?? {})]
+
+function hasValidEnvelope(event) {
+  return Object.hasOwn(KIND_FIELDS, event?.kind) && OWNERS.includes(event.owner) &&
+    [event.actor, event.taskKey, event.eventId].every(isText) && isInstant(event.now) &&
+    (event.eventTime === undefined || isInstant(event.eventTime))
+}
+
+function hasValidFields(event) {
+  const fields = fieldsOf(event.kind)
+  const optional = optionalOf(event.kind)
+  const unknown = Object.keys(event).filter(key => !ENVELOPE.includes(key) && !Object.hasOwn(fields, key))
+  const invalid = Object.entries(fields).filter(([key, valid]) => !(optional.includes(key) && event[key] === undefined) &&
     !valid(event[key]))
-  if (extra.length > 0 || missing.length > 0) throw new Error('INVALID_REQUEST')
+  return unknown.length === 0 && invalid.length === 0
+}
+
+export function assertRecorderEvent(event) {
+  if (!hasValidEnvelope(event) || !hasValidFields(event)) throw new Error('INVALID_REQUEST')
   return event
 }
