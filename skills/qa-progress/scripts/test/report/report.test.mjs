@@ -220,8 +220,18 @@ test('T11-05 G2 a fix recorded with cost-usd, turns, user-turns and tokens clear
 
 test('T11-05 QA F1 an --as-of calendar date that does not exist is refused, not rolled into the next month', async () => {
   const s = space()
-  for (const asOf of ['2027-02-30T00:00:00+08:00', '2027-02-29T12:00:00+08:00', '2026-11-31T00:00:00Z']) {
+  for (const asOf of ['2027-02-30T00:00:00+08:00', '2027-02-29T12:00:00+08:00', '2026-11-31T00:00:00Z',
+    '+002026-10-16T00:00:00Z', 'Fri Oct 16 2026 10:00:00 GMT+08:00']) {
     expect(await s.report(asOf, { now: '2027-03-09T09:00:00+08:00' })).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
   }
   expect(await s.report('2028-02-29T00:00:00+08:00', { now: '2028-03-01T09:00:00+08:00' })).toMatchObject({ exitCode: 0 })
+})
+
+test('T11-05 N5 status --input asOf refuses a calendar date that does not exist', async () => {
+  const s = space()
+  const status = asOf => s.cli(['status', '--input', { asOf }, '--fixture-root', s.store])
+  for (const asOf of ['2027-02-30T00:00:00+08:00', 'Fri Oct 16 2026 10:00:00 GMT+08:00']) {
+    expect(await status(asOf)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+  }
+  expect(await status('2028-02-29T00:00:00+08:00')).toMatchObject({ exitCode: 0 })
 })

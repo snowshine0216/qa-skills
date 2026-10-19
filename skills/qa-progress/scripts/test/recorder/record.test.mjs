@@ -168,8 +168,21 @@ test('T11-05 G2 grok usage records cost-usd (USD, reported, model) and user-turn
     reportedCost('Metered', 4, { eventId: 'cost-refused', unit: 'cost-usd' }),
     reportedCost('Metered', 4, { eventId: 'cost-refused', costSource: 'estimated' }),
     reportedCost('Metered', 4, { eventId: 'cost-refused', costModel: '' }),
+    reportedCost('Metered', 4, { eventId: 'cost-refused', status: 'estimated' }),
+    reportedCost('Metered', 4, { eventId: 'cost-refused', status: 'unavailable' }),
     roadmapUsage('Metered', 4, 'turns', 12, { eventId: 'turns-refused', costSource: 'reported', costModel: 'grok-fixture-model' }),
     event('Metered', 'blocked-refused', 'blocked', 4, { reason: 'waiting', category: 'cost-usd', unit: 'USD', costSource: 'reported',
       costModel: 'grok-fixture-model' })]
   for (const item of refused) expect(await space.record(item)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+})
+
+test('T11-05 G2 N3 user-turns takes the same amounts as turns, fractions included', async () => {
+  const space = open()
+  await recordAll(space, [roadmapStart('Turns', 0)])
+  const recordTurns = (category, index, amount) =>
+    space.record(roadmapUsage('Turns', index + 1, category, amount, { eventId: `${category}-${index}`, usageId: `${category}-${index}` }))
+  for (const [index, amount] of [0, 2.5, 12, -1, -0.5].entries()) {
+    const turns = await recordTurns('turns', index, amount)
+    expect((await recordTurns('user-turns', index, amount)).exitCode).toBe(turns.exitCode)
+  }
 })

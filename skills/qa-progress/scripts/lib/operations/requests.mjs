@@ -19,7 +19,7 @@ export function assertCollectRequest(input) {
 }
 
 export function assertStatusRequest(input) {
-  if (!isInstant(input?.asOf)) throw new Error('INVALID_REQUEST')
+  if (!isCalendarInstant(input?.asOf)) throw new Error('INVALID_REQUEST')
 }
 
 // Only the weekly report exists so far (T11-07 adds month, T11-09 quarter); the cutoff cannot be in the future.

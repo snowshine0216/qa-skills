@@ -135,12 +135,18 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
 - `usage`: only what the session runtime reports (`turns`, `tool-calls`,
   `tool-call-errors`, token categories, `wall-time-seconds`). Unreported usage stays
   unrecorded and shows as null with a reason.
-- `grok usage <session-id>` maps onto `usage` events with `status: reported`:
+- `grok usage <session-id>` maps onto `usage` events with `status: reported`. It
+  reports session totals (plus per-turn rows; record only the totals), so record each
+  category with `cumulative: true`, one `meterId` per session and
+  `usageId: <session-id>:<category>`; a later total then replaces the earlier one.
   - `costUsdTicks` / 1e10 → `cost-usd` with `unit: USD`, `costSource: reported` and
     `costModel` = `primaryModelId`; never price tokens yourself.
   - `modelCalls` → `turns`.
   - `turnCount` → `user-turns`, never `turns`.
-  - `No usage recorded` → record nothing for that session, not zeros.
+  - `inputTokens` → `input-tokens`, `outputTokens` → `output-tokens`,
+    `cacheCreationTokens` → `cache-tokens`, `reasoningTokens` → `reasoning-tokens`;
+    leave `totalTokens` out so no token is counted twice.
+  - `No usage recorded` (an error, exit 1) → record nothing for that session, not zeros.
 
 ## 1. Extract
 

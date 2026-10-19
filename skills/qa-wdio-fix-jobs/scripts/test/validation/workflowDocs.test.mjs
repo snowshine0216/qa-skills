@@ -73,6 +73,20 @@ describe("fix-jobs recording", () => {
     expect(recording).toMatch(/turnCount[^\n]*`user-turns`/);
     expect(recording).toMatch(/No usage recorded[^\n]*record nothing/);
   });
+
+  it("records grok usage session totals once per session and maps its token fields", () => {
+    const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
+    const recording =
+      skill.match(/## Recording([\s\S]*?)## 1\. Extract/)?.[1] ?? "";
+    expect(recording).toMatch(/session totals/);
+    expect(recording).toMatch(/`cumulative: true`/);
+    expect(recording).toMatch(/one `meterId` per session/);
+    expect(recording).toMatch(/`usageId: <session-id>:<category>`/);
+    expect(recording).toMatch(/inputTokens[^\n]*`input-tokens`/);
+    expect(recording).toMatch(/outputTokens[^\n]*`output-tokens`/);
+    expect(recording).toMatch(/cacheCreationTokens[^\n]*`cache-tokens`/);
+    expect(recording).toMatch(/reasoningTokens[^\n]*`reasoning-tokens`/);
+  });
 });
 
 describe("fix-jobs local green (ADR-0039 3/3 gate)", () => {

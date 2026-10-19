@@ -79,7 +79,7 @@ const ROADMAP_FIELDS = {
 }
 // C1/R2 G2: cost is the USD the runtime reported for its model, never priced from tokens.
 const CATEGORY_FIELDS = {
-  'cost-usd': { unit: oneOf(['USD']), costSource: oneOf(['reported']), costModel: isText },
+  'cost-usd': { status: oneOf(['reported']), unit: oneOf(['USD']), costSource: oneOf(['reported']), costModel: isText },
 }
 const OPTIONAL = { 'attempt-start': ['sessionId'], resume: ['sessionId'], usage: ['price'] }
 const ENVELOPE = ['now', 'actor', 'owner', 'taskKey', 'eventId', 'kind', 'eventTime']
