@@ -1,3 +1,19 @@
+## [1.2.0.0] - 2026-10-19
+
+### Added
+
+- Add preparation-only `sync-plan` for hand-edited browser test plans, preserving authored instructions, check identities and scope exclusions while refreshing snapshots and invalidating stale approval.
+- Require the five configured `ai-admin-1` through `ai-admin-5` accounts for new Library runs and explicitly upgraded runs, with fail-closed authentication and fixture checks.
+
+### Changed
+
+- Show configured Library access details literally in local human-readable test-plan Markdown while retaining credential projection in prompts and machine-control artifacts.
+
+### Fixed
+
+- Resolve mutable Library access references without changing declared restricted users or immutable check expectations, and preserve scenario filters during policy-only plan synchronization.
+- Preserve active lane sessions when authentication overlaps scenario admission.
+
 ## [1.1.0.0] - 2026-10-18
 
 ### Added
