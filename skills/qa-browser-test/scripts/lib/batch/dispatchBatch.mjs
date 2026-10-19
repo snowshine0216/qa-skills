@@ -52,10 +52,11 @@
 // subset is still pending.
 import { requiredLibraryRuntimeEnvironment } from '../environment/libraryExecutionPolicy.mjs'
 import { readLaneRuntimeEnvironment } from '../environment/laneRuntimeEnvironment.mjs'
-import { assertDispatchLaneAuthentication } from './dispatchLaneAuth.mjs'
+import { performDispatchEffect, revalidateDispatchLaneAuthentication } from './dispatchAuthenticationEffects.mjs'
+export { performDispatchEffect } from './dispatchAuthenticationEffects.mjs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
 import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { loadState } from '../run-context/workflowState.mjs'
 import { reconcileFromDisk } from '../unit-commit/reconciler.mjs'
@@ -66,7 +67,6 @@ import { loadExecBriefing, buildScenarioManifest, buildScenarioBatchManifest } f
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { resolveLaneAccounts, formatLaneFallbackWarning } from '../browser-session/laneAuth.mjs'
-import { ensureLanesAuthed } from '../browser-session/ensureLanesAuthed.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { markUnitDispatched } from '../unit-commit/runStageMarkDispatched.mjs'
@@ -81,11 +81,10 @@ import { validatePreparedBatch } from './preparedBatch.mjs'
 import {
   recordBooking, readBookingLedger, bookedNotLaunched, manifestUnitIds, manifestRequestFor,
 } from './bookingLedger.mjs'
-import { prepareScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
 import { resolvePinnedSessionOwnerDir } from '../browser-session/sessionOwnerDir.mjs'
 import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
 import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
-import { assertUnitsAdmission } from '../execution-control/scopedAdmission.mjs'
+import { publishExecutionManifest } from '../dispatch-control/executionManifestPublication.mjs'
 // Duplicated from prepBatch.mjs's identical private helpers — Task 7's file list does not
 // include modifying prepBatch.mjs (staging discipline), so these small pure functions are
 // kept in lockstep by hand rather than exported across an otherwise-untouched module.
@@ -284,13 +283,6 @@ function distinctLaneSessions(requests) {
     if (r.lane && !seen.includes(r.lane)) seen.push(r.lane)
   }
   return seen
-}
-
-// Pure: map a set of lane SESSION NAMES back to their 1-based lane NUMBERS via this run's
-// laneMenu.
-function laneNumbersForSessions(runDir, laneCount, sessions) {
-  const wanted = new Set(sessions)
-  return laneMenu(runDir, laneCount).reduce((acc, session, i) => (wanted.has(session) ? [...acc, i + 1] : acc), [])
 }
 
 // CRITICAL-1 defense-in-depth: assert every PENDING request's stored `lane` is internally
@@ -498,15 +490,14 @@ async function dispatchBatch(input) {
     effect_id: JSON.stringify({ batch_hash: record.batch_hash,
       units: dispatchEntries.map((entry) => entry.scenario.id), pendingLaneSessions,
       sessionOwnerDir: effectiveSessionOwnerDir, laneCount, parallel }),
-    record, runDir, laneCount, pendingLaneSessions, envConfig,
-    sessionOwnerDir: effectiveSessionOwnerDir,
+    record, runDir, laneCount, pendingLaneSessions, envConfig, sessionOwnerDir: effectiveSessionOwnerDir,
     unitIds: dispatchEntries.map((entry) => entry.scenario.id),
   }
   if (!input.effectReceipt) return { external_effect: effect }
   if (input.effectReceipt.effect_id !== effect.effect_id) {
     throw staleError('dispatch identity changed while authentication was in flight')
   }
-  await assertUnitsAdmission(runDir, pending.map((request) => request.unit_id), 'scenario')
+  const required = await revalidateDispatchLaneAuthentication(effect, input.effectReceipt, input.repoRoot)
   // ALL validations passed — this is the only place scenario_start/spawn get booked.
   const { manifest, manifestPath } = buildLaunchManifest(runDir, dispatchEntries, {
     parallel, laneSessions: pendingLaneSessions,
@@ -529,7 +520,8 @@ async function dispatchBatch(input) {
   // IMPORTANT 3: that ordering only covers a crash BEFORE the first booking. A crash BETWEEN
   // bookings is covered by the per-booking ledger inside bookPendingRequests, because this
   // manifest write is exactly what narrows away an earlier round's still-booked unit.
-  await writeJson(manifestPath, manifest)
+  await publishExecutionManifest({ runDir, manifestPath, manifest, unitIds: effect.unitIds,
+    authentication: required?.authentication, record: async () => {} })
   await bookPendingRequests({
     runDir, pending, manifest, manifestPath, batchHash: record.batch_hash, markDispatched,
     dispatchAdvanceClaim: input.dispatchAdvanceClaim,
@@ -546,15 +538,6 @@ async function dispatchBatch(input) {
     }),
   }
 }
-export async function performDispatchEffect(input, effect) {
-  await assertDispatchLaneAuthentication({ ...effect,
-    onlyLanes: effect.record.lane_mode === 'parallel'
-      ? laneNumbersForSessions(effect.runDir, effect.laneCount, effect.pendingLaneSessions) : [],
-    ensureAuth: input.ensureAuth ?? ensureLanesAuthed })
-  await prepareScreenshotStages({ sessionOwnerDir: effect.sessionOwnerDir,
-    runDir: effect.runDir, kind: 'scenario', unitIds: effect.unitIds,
-    clearScreenshots: input.clearStagedScreenshots })
-}
 async function dispatchBatchEntry(input = {}) {
   if (typeof input.runDir !== 'string' || input.runDir.length === 0) {
     throw new Error('dispatchBatch: runDir must be a non-empty string')
@@ -566,8 +549,8 @@ async function dispatchBatchEntry(input = {}) {
   const first = await runClaimed(input.effectReceipt ?? null)
   if (!first.external_effect) return first
   if (input.dispatchAdvanceClaim) return first
-  await performDispatchEffect(input, first.external_effect)
-  return runClaimed(first.external_effect)
+  const receipt = await performDispatchEffect(input, first.external_effect)
+  return runClaimed(receipt)
 }
 export { dispatchBatchEntry as dispatchBatch }
 
