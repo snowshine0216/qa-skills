@@ -278,6 +278,34 @@ before commit or push; a prior receipt cannot authorize later source changes.
 **Done when:** two consecutive Jenkins builds are `SUCCESS` with that
 ParametersAction identity.
 
+## 7. Owner review (end of session)
+
+At the end of every fix session that produced a candidate, read the review card from
+the primary checkout: `bin/qa-skills run qa-progress status --input <JSON>` with
+`"views": ["review-queue"]`. Show the task's `card` as written, in checklist order:
+flags → diff summary → 3/3 and siblings → verdict / root cause / fix quality
+([eval/review-checklist.md](eval/review-checklist.md)). Never fill in or suggest the verdict, root
+cause or fix quality; ask the owner and wait for the answer. Then record exactly what
+the owner said:
+
+```
+bin/qa-skills run qa-progress review-fix --input <JSON>
+```
+
+The input names `now`, `actor` and `reviewer` (both the owner, never the agent),
+`owner`, `taskKey`, the card's `candidateRevision` and `expectedRevision`, the
+owner's `verdict`, `rootCause` and `fixQuality`, `reviewSeconds` (from showing the
+card to the answer), `sourceRef` (the chat message reference of the owner's answer)
+and an optional `note` (≤200 characters). The reviewer must be the one the owner set
+once in `QA_PROGRESS_APPROVED_REVIEWER` (owner step O3a); otherwise, or if it is
+unset, the answer is refused with `HUMAN_REVIEWER_REQUIRED`. This check proves
+policy, not identity: the agent must only ever record the owner's own answer. If the owner does not
+answer, record nothing: the fix stays `pending` in the queue and can be reviewed
+later from any session on HANM8031-B. `STALE_REVISION` means a newer candidate or
+review exists: read the queue again. A correction is a new `review-fix` with
+`expectedRevision` set to the current `revision`; it appends a revision and never
+edits the earlier one.
+
 ## Telemetry (run last)
 
 ```bash

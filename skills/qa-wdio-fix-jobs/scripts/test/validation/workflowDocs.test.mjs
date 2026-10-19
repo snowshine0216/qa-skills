@@ -136,3 +136,36 @@ describe("fix-jobs local green (ADR-0039 3/3 gate)", () => {
   });
 });
 
+describe("fix-jobs owner review (T11-03)", () => {
+  const ownerReview = () =>
+    read("skills/qa-wdio-fix-jobs/SKILL.md").match(
+      /## 7\. Owner review([\s\S]*?)## Telemetry/,
+    )?.[1] ?? "";
+
+  it("shows the review-queue card at the end of the session and records only the owner's answer", () => {
+    const step = ownerReview();
+    expect(step).toMatch(/end of every fix session/);
+    expect(step).toMatch(/"views": \["review-queue"\]/);
+    expect(step).toMatch(/flags → diff summary → 3\/3 and siblings → verdict \/ root cause \/ fix quality/);
+    expect(step).toMatch(/Never fill in or suggest the verdict/);
+    expect(step).toMatch(/review-fix --input <JSON>/);
+    expect(step).toMatch(/`reviewSeconds`/);
+    expect(step).toMatch(/`expectedRevision`/);
+    expect(step).toMatch(/stays\s+`pending`/);
+    expect(step).toMatch(/appends a revision/);
+    expect(step).toMatch(/`sourceRef`/);
+    expect(step).toMatch(/`QA_PROGRESS_APPROVED_REVIEWER`/);
+    expect(step).toMatch(/policy, not identity/);
+  });
+
+  it("maps the checklist answers onto the human-review event", () => {
+    const checklist = read("skills/qa-wdio-fix-jobs/eval/review-checklist.md");
+    expect(checklist).toMatch(/`human-review`/);
+    expect(checklist).toMatch(/`review-fix`/);
+    for (const field of ["verdict", "rootCause", "fixQuality", "reviewer", "reviewSeconds", "note", "candidateRevision", "expectedRevision", "sourceRef", "reviewSecondsSource"]) {
+      expect(checklist).toMatch(new RegExp("`" + field + "`"));
+    }
+    expect(checklist).toMatch(/`product-bug-test-change`/);
+    expect(checklist).toMatch(/`pending`/);
+  });
+});
