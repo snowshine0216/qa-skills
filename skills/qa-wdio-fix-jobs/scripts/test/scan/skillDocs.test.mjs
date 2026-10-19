@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 
 // T11-02: the fix workflow scans every candidate before its rerun batch.
-const localGreen = () => readFileSync('skills/qa-wdio-fix-jobs/SKILL.md', 'utf8')
+const skillDoc = fileURLToPath(new URL('../../../SKILL.md', import.meta.url))
+const localGreen = () => readFileSync(skillDoc, 'utf8')
   .match(/## 5\. Local green([\s\S]*?)## 6\. CI green/)?.[1] ?? ''
 
 test('T11-02 step 5 scans the candidate and records safety-scan before the three reruns', () => {
