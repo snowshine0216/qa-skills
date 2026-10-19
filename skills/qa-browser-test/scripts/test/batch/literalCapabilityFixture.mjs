@@ -23,7 +23,7 @@ export function literalCapabilityFixture() {
   const fixture = executionFixture('classic')
   const manifest = { coverage_contract_version: 2, content_hash: 'literal-report-capability',
     source_scenarios: [{ id: 'scenario-03', title: 'Assigned report', priority: 'P0' }],
-    execution_units: [{ id: UNIT, unit_id: UNIT, source_scenario_id: 'scenario-03',
+    execution_units: [{ id: UNIT, source_scenario_id: 'scenario-03',
       surface: 'Library-Report', mode: 'authoring', kind: 'browser', coverage_depth: 'master',
       priority: 'P0', route: 'browser', initial_status: 'pending', required_user_capabilities: ['report-authoring'] }],
     checks: [{ check_id: 'check-author', check_kind: 'acceptance', unit_id: UNIT,
