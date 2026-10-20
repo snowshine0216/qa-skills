@@ -50,6 +50,15 @@ Orchestrates evidence collection over existing owners (specification #986,
   `miss-scan`), `hasLabel`, `status`, `resolution`, `resolvedAt` (converted to UTC+8), `firstSeenAt` and
   `candidateRevision` (digest of signal, label, status, resolution and resolvedAt); a revision is appended only when
   that digest changes. The `rtt-eligible` source is removed (`UNSUPPORTED_SOURCE`).
+  T13-10 (addendum A1 §3, D21-D23, Def-2) adds two more read-only, search-only Jira sources over the whole window
+  from `periodStart` (New York wall time, as above): `ai-labels` = `labels in (ai-discovered, ai-filed, ai-assisted,
+  ai-fix-confirmation, ai-escaped) AND created >= "<periodStart>" ORDER BY created ASC` (no issuetype filter), and the
+  miss check `ai-label-candidates` = `((reporter = <personal account> AND issuetype = Defect) OR labels = xuyin_q4_2026)
+  AND created >= "<periodStart>" AND (labels IS EMPTY OR labels not in (<the same five labels>)) ORDER BY created ASC`.
+  Each issue key (de-duplicated) becomes one inventory member with `signal` (`label` or `miss-scan`), `project`,
+  `issuetype`, `createdAt` (UTC+8), `aiLabels` (the five AI labels it carries, lowercase, any case in Jira; other
+  labels are not kept), `reporterIsOwner` and `q4Tracked`. `ai-escaped` is read but is not part of the AI-involved
+  (M12) union of ai-discovered, ai-filed, ai-assisted and ai-fix-confirmation.
 - `confirm-batch --input <JSON>` (T13-02, spec (c), amendment R6; input `now`, `actor` =
   QA Progress Reporter) writes one `qa-progress-confirm-batch` record (index
   `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1

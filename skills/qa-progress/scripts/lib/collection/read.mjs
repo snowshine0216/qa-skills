@@ -15,8 +15,8 @@ function departedIdentities(search, previous) {
     .map(member => ({ id: member.issueId, key: member.key }))
 }
 
-// T13-03 (amendment R10 Q9): the AI-close sources are search-only.
-const SEARCH_ONLY_KINDS = ['ai-close']
+// T13-03 (amendment R10 Q9) and T13-10: the AI-close and AI-label sources are search-only.
+const SEARCH_ONLY_KINDS = ['ai-close', 'ai-label']
 
 function historyTargets({ definition, search, previous, periodStart }) {
   if (SEARCH_ONLY_KINDS.includes(definition.kind)) return []
