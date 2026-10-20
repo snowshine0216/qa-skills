@@ -26,17 +26,9 @@
 //                              operator-granted-batch reset itself — see the task
 //                              report's Escalation section)
 //
-// Task 15 post-review fix (Important 2): coverage-contract/gateRouter.mjs now
-// ALSO persists `review_rewrite_requested` events (its own per-shard GATE
-// round budget, MAX_GATE_ROUNDS_PER_SHARD) — the SAME event kind this
-// module's review round uses, since progressPlanningStage.mjs's
-// persistRewriteRequestEvents is the only path able to re-dispatch an
-// already-promoted shard, for either origin. The two rounds are kept from
-// cross-consuming each other via an origin marker (`requested_by`: 'gate' |
-// 'review') on the persisted event, read back by the SHARED (no longer
-// duplicated here) unit-commit/rewriteRequestEvents.mjs helpers, filtered to
-// `origin: 'review'` throughout this module.
+// Rewrite budgets remain scoped to review origin, independently of gate/user requests.
 
+import { computeDescriptionRewriteId } from '../test-plan/checkpointDescriptionRewrite.mjs'
 import { readFile, unlink, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -143,7 +135,7 @@ async function loadReviewInputs(runDir) {
 // Pure: strict equality of the six flat input_hashes fields.
 function hashesMatch(a, b) {
   if (!a || !b) return false
-  return ['target_sha256', 'header_sha256', 'manifest_slice_sha256', 'source_slice_sha256', 'objects_slice_sha256', 'rubric_sha256']
+  return ['target_sha256', 'header_sha256', 'manifest_slice_sha256', 'source_slice_sha256', 'objects_slice_sha256', 'rubric_sha256', 'checkpoint_presentation_sha256']
     .every((key) => a[key] === b[key])
 }
 
@@ -230,11 +222,12 @@ async function settleAllShards(runDir, progress, { coverageManifest, parsedPlan,
   for (const shard of progress.shards) {
     const req = buildLocalReviewRequest({
       shard: { id: shard.id, unitIds: shard.unit_ids, text: shard.text },
-      headerText: progress.headerText, manifest: coverageManifest, parsedPlan, objects, rubrics: localRubrics, strategyTestRunDir,
+      checkpointPresentation: progress.checkpointPresentation, headerText: progress.headerText, manifest: coverageManifest, parsedPlan, objects, rubrics: localRubrics, strategyTestRunDir,
     })
     built.set(shard.id, req)
     settled.set(shard.id, await settleTarget(
-      runDir, shard.id, { kind: 'shard', shard_id: shard.id }, req, { shardUnitIds: shard.unit_ids, knownShardIds },
+      runDir, shard.id, { kind: 'shard', shard_id: shard.id }, req, { shardUnitIds: shard.unit_ids, knownShardIds, checkpointPresentationSha256: progress.checkpointPresentationSha256,
+        shardCheckIds: coverageManifest.checks.filter((c) => shard.unit_ids.includes(c.unit_id)).map((c) => c.check_id) },
     ))
   }
   return { built, settled }
@@ -254,11 +247,15 @@ async function emitRewriteRequestForFailure(runDir, shard, built, findings, even
   const allowedUnitIds = sortUnitIdsInShardOrder(shard.unit_ids, shard.unit_ids)
   const feedback = buildLocalRewriteFeedback(findings)
   const baseShardSha256 = built.inputHashes.target_sha256
-  const requestId = computeRewriteRequestId({ shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256 })
+  const descriptions = findings.filter((f) => f.rewrite_target === 'description')
+  const typed = descriptions.length ? { rewriteTarget: 'description', basePresentationSha256: built.inputHashes.checkpoint_presentation_sha256,
+    checkIds: [...new Set(descriptions.flatMap((f) => f.check_ids))] } : {}
+  const requestId = descriptions.length ? computeDescriptionRewriteId({ shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256, ...typed })
+    : computeRewriteRequestId({ shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256 })
   await appendReviewRewriteRequestedEvent(runDir, {
-    requestId, shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256, requestedBy: REVIEW_ORIGIN, timestamp: nowIso(),
+    requestId, shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256, ...typed, requestedBy: REVIEW_ORIGIN, timestamp: nowIso(),
   })
-  return { requestId, shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256, requestedBy: REVIEW_ORIGIN }
+  return { requestId, shardId: shard.id, allowedUnitIds, feedback, reviewRound, baseShardSha256, ...typed, requestedBy: REVIEW_ORIGIN }
 }
 
 // I/O: interpret every shard's settle decision — sorts each shard into exactly
@@ -275,8 +272,8 @@ async function processShardSettlements(runDir, progress, { built, settled }, eve
     const req = built.get(shard.id)
 
     if (decision.decision === 'pending') {
-      const activeRewrite = findActiveRewriteEvent(events, shard.id, req.inputHashes.target_sha256, REVIEW_ORIGIN)
-      if (activeRewrite) {
+      const activeRewrite = findActiveRewriteEvent(events, shard.id, req.inputHashes.target_sha256, REVIEW_ORIGIN, progress.checkpointPresentationSha256)
+      if (activeRewrite && (activeRewrite.rewrite_target !== 'description' || activeRewrite.base_presentation_sha256 === progress.checkpointPresentationSha256)) {
         rewriteRequests.push(rewriteRequestFromEvent(activeRewrite))
       } else {
         dispatchTargets.push({ id: shard.id, built: req })
@@ -293,8 +290,8 @@ async function processShardSettlements(runDir, progress, { built, settled }, eve
       // round is not new — re-surface the EXISTING request rather than burning
       // a second round for a digest that was already handled. Without this, a
       // late duplicate write could silently double-consume the round budget.
-      const alreadyActive = findActiveRewriteEvent(events, shard.id, req.inputHashes.target_sha256, REVIEW_ORIGIN)
-      rewriteRequests.push(alreadyActive
+      const alreadyActive = findActiveRewriteEvent(events, shard.id, req.inputHashes.target_sha256, REVIEW_ORIGIN, progress.checkpointPresentationSha256)
+      rewriteRequests.push(alreadyActive && (alreadyActive.rewrite_target !== 'description' || alreadyActive.base_presentation_sha256 === progress.checkpointPresentationSha256)
         ? rewriteRequestFromEvent(alreadyActive)
         : await emitRewriteRequestForFailure(runDir, shard, req, decision.result.findings, events))
     }
@@ -369,7 +366,7 @@ export async function runShardedReviewStage(state, opts) {
   // Header first — a header FAIL blocks immediately and must never even look at
   // shards ("never resets planner shards or regenerates identical header content").
   const headerBuilt = buildHeaderReviewRequest({
-    headerText: progress.headerText, manifest: coverageManifest, envInfo, objects, rubrics: headerApplicableRubrics(), strategyTestRunDir,
+    checkpointPresentation: progress.checkpointPresentation, headerText: progress.headerText, manifest: coverageManifest, envInfo, objects, rubrics: headerApplicableRubrics(), strategyTestRunDir,
   })
   const headerSettled = await settleTarget(runDir, HEADER_TARGET_ID, { kind: 'header' }, headerBuilt, {})
   if (headerSettled.decision === 'failed') {

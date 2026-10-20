@@ -1,3 +1,5 @@
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
+import { checkpointPresentationSha256 } from './checkpointPresentation.mjs'
 // I/O: collect fingerprint inputs from a named run dir. Plan bytes use hashPlanBytes
 // (verifyPlanDigest's sha256 pattern). Absent optional files hash as empty.
 
@@ -83,7 +85,7 @@ async function collectEnvBuildIdentity(runDir) {
   return readJson(join(runDir, 'context', 'environment.json'), null)
 }
 
-export async function collectPlanReuseContext(runDir) {
+export async function collectPlanReuseContext(runDir, { selectedPresentation, requestedPresentationFormat } = {}) {
   const planPath = join(runDir, 'context', 'qa_plan_input.md')
   const planBytes = existsSync(planPath) ? await readFile(planPath) : null
   const planText = planBytes ? planBytes.toString('utf8') : ''
@@ -94,7 +96,12 @@ export async function collectPlanReuseContext(runDir) {
     collectVersions(runDir, planText),
     collectEnvBuildIdentity(runDir),
   ])
+  const descriptor = await readJson(join(runDir, 'test_progress/manifest.json'), null)
+  const progress = descriptor?.checkpoint_presentation ? await readProgressOrNull(runDir) : null
+  const presentation = progress?.checkpointPresentation ?? selectedPresentation ?? null
   const payload = fingerprintPayload({
+    checkpointPresentationFormat: requestedPresentationFormat ?? presentation?.format ?? 'legacy-id-v1', checkpointGeneratorContractVersion: presentation?.generator_contract_version,
+    checkpointPresentationSha256: presentation ? checkpointPresentationSha256(presentation) : null,
     planSha256: hashPlanBytes(planBytes),
     scopeExpression: scopeExpressionFrom(scope, task),
     objectsSeedDigest: await hashIfPresent(join(runDir, 'objects_to_create.seed.json')),
@@ -104,7 +111,7 @@ export async function collectPlanReuseContext(runDir) {
     manifestSchemaVersion: versions.manifestSchemaVersion,
   })
   return {
-    payload,
+    payload, progress,
     fingerprint: fingerprintSha256(payload),
     run,
     task,

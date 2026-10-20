@@ -106,9 +106,21 @@ describe('deriveFacadeFindings honours the scope', () => {
     const qpoDefaultFindings = deriveFacadeFindings(inventory.modules)
     expect(qpoDefaultFindings.facadeRoutedImports).toEqual([])
 
-    // Pinned current counts under the qbt scope — update if the
-    // qa-browser-test tree's facade routing legitimately changes.
-    expect(qbtFindings.facadeRoutedImports.length).toBe(3)
+    // The current QBT routes are defectTriage -> defectFingerprint -> lib/redaction
+    // and legacyObjectAdapter -> componentReadiness -> advisoryClaims. The former
+    // checkJournal -> defectFingerprint -> lib/redaction route ceased to exist when
+    // checkJournal switched to the physical home directly: compare the original
+    // import at A147:skills/qa-browser-test/scripts/lib/coverage-contract/checkJournal.mjs:15
+    // with the current direct import at that path:10. Pin both surviving routes
+    // and the exact count so a real routing change still updates this inventory.
+    expect(qbtFindings.facadeRoutedImports).toContainEqual({
+      file: 'skills/qa-browser-test/scripts/lib/defect-detection/defectTriage.mjs',
+      line: 5,
+      name: 'redactEvidenceObject',
+      importedFrom: 'skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs',
+      physicalHome: 'lib/redaction.mjs',
+    })
+    expect(qbtFindings.facadeRoutedImports.length).toBe(2)
     expect(qbtFindings.unresolvableChains.length).toBe(0)
   })
 })

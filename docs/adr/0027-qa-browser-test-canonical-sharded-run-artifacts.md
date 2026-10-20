@@ -1,5 +1,7 @@
 # qa-browser-test replaces writable run-root monoliths with canonical sharded repositories, immutable snapshots, and explicit migration
 
+Prose presentation extends this decision in [ADR 0050](0050-qa-browser-checkpoint-presentation.md); manifest identity and journal authority remain unchanged.
+
 ## Status
 
 Accepted — 2026-07-22. Reshapes the on-disk storage of two artifacts [ADR 0024](0024-qa-browser-test-v2-authoritative-manifest-master-mode-and-secondary-fixture-parity.md) already defined — the `test_progress.md` Markdown projection (its decision 1) and the Stage-2 object dependency artifact its typed fixture bindings live in (its decision 3) — without changing manifest authority, execution-unit identity, master/secondary semantics, or check-journal ownership (its decision 8). `coverage_execution_manifest.json` itself is untouched and is not sharded by this ADR (Decision 12). Does not change QPO declaration grammar, coverage-spine validation, or golden-oracle credit.

@@ -1,3 +1,4 @@
+import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
 // Pure projection from a frozen coverage-contract v3 manifest to the scenario
 // shape the existing browser executor accepts. The manifest remains authoritative;
 // this is a dispatch view, not a second plan or progress store.
@@ -14,8 +15,9 @@ function checksById(manifest) {
 function stepsForUnit(unit, byId) {
   return (unit.check_ids ?? []).flatMap((id) => {
     const check = byId.get(id)
-    if (!check) return []
+    if (!check || typeof check.action !== 'string' || !check.action.trim() || typeof check.oracle !== 'string' || !check.oracle.trim()) throw checkpointError('CHECKPOINT_DESCRIPTION_INVALID', { checkId: id })
     return [{
+      description: `${check.action} → ${check.oracle}`,
       action: check.action,
       expected_result: check.oracle,
       blocking: unit.priority === 'P0' || unit.priority === 'P1',
@@ -46,6 +48,7 @@ export function projectV3Scenarios(manifest) {
       steps: stepsForUnit(unit, byId),
       depends_on: (unit.depends_on_campaigns ?? []).map((id) => `${id}:master`),
       v3: {
+        checkpoint_generator_contract_version: 1,
         campaign_id: unit.campaign_id,
         role: unit.role,
         canary_kind: unit.canary_kind,

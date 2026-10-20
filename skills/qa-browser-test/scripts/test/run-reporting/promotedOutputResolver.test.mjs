@@ -68,7 +68,7 @@ describe('resolvePromotedOutput + harvestStagedUsage', () => {
       stagedPath: stagingPath,
     })
 
-    const sidecarPath = join(runDir, 'test_progress', 'shards', `${LABEL}.usage.json`)
+    const sidecarPath = join(runDir, `${LABEL}.usage.json`)
     expect(existsSync(sidecarPath)).toBe(true)
     const sidecar = JSON.parse(readFileSync(sidecarPath, 'utf8'))
     expect(sidecar.input_tokens).toBe(INPUT_TOKENS)
@@ -106,7 +106,7 @@ describe('resolvePromotedOutput + harvestStagedUsage', () => {
       stagedPath: stagingPath,
     })
 
-    const sidecarPath = join(runDir, 'test_progress', 'shards', `${LABEL}.usage.json`)
+    const sidecarPath = join(runDir, `${LABEL}.usage.json`)
     expect(existsSync(sidecarPath)).toBe(false)
 
     unlinkSync(stagingPath)

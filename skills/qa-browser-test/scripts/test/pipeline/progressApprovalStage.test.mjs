@@ -970,3 +970,25 @@ describe('classifyFeedbackScopeResult (pure)', () => {
     expect(result.reason).toBe('snapshot_mismatch')
   })
 })
+
+it('rejects an approval of another presentation even when the Markdown snapshot digest is identical', async () => {
+  const { proseFixture, approveProseFixture } = await import('../progress-tracking/proseLifecycle.fixtures.mjs')
+  const { initializeProgressStore } = await import('../../lib/progress-tracking/progressStore.mjs')
+  const { mkdtemp, mkdir, writeFile, readFile, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = await mkdtemp(join(tmpdir(), 'prose-approval-digest-'))
+  try {
+    const ctx = proseFixture()
+    await mkdir(join(dir, 'context'), { recursive: true })
+    await writeFile(join(dir, 'context/qa_plan_input.md'), ctx.sourcePlanBytes)
+    await writeFile(join(dir, 'coverage_execution_manifest.json'), JSON.stringify(ctx.coverageManifest))
+    await initializeProgressStore(dir, ctx)
+    await approveProseFixture(dir, ctx, { run_id: 'test', stages: { test_plan: { status: 'completed' }, user_plan_approval: { status: 'in_progress' } } })
+    const task = JSON.parse(await readFile(join(dir, 'task.json'), 'utf8'))
+    await writeFile(join(dir, 'spawn_manifest_user_approval.json'), JSON.stringify({ snapshot_sha256: task.user_plan_approved_snapshot_sha256, checkpoint_presentation: { sha256: 'e'.repeat(64) } }))
+    await writeFile(join(dir, 'user_approval_result.json'), JSON.stringify({ approved: true, snapshot_sha256: task.user_plan_approved_snapshot_sha256 }))
+    await expect(runProgressApprovalStage({ task, run: { run_id: 'test' } }, { runDir: dir })).rejects.toMatchObject({ type: 'SpawnSignal' })
+    expect(await readFile(join(dir, 'events.jsonl'), 'utf8')).toContain('user_approval_result_stale')
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})

@@ -21,6 +21,9 @@ describe('preparation-only plan synchronization', () => {
     const sidecar = `test_progress/shards/test-plan-shard-${f.progress.shards[0].id}.usage.json`
     const usage = json({ input_tokens: 12, output_tokens: 8, tokens_source: 'agent_reported' })
     await writeFile(join(f.runDir, sidecar), usage)
+    const accountingSidecar = `test-plan-shard-${f.progress.shards[0].id}.usage.json`
+    const accountingUsage = json({ input_tokens: 18, output_tokens: 9, tokens_source: 'agent_reported' })
+    await writeFile(join(f.runDir, accountingSidecar), accountingUsage)
     const before = await tree(f.runDir)
     const dry = await syncPlan(f.runDir, { dryRun: true })
     expect(dry).toMatchObject({ status: 'valid', counts: { anchors: 4, sidecars: 1 } })
@@ -29,6 +32,9 @@ describe('preparation-only plan synchronization', () => {
     const actual = await readFile(f.path, 'utf8')
     expect(actual.replace(/^<!-- unit: .* -->\n/gm, '')).toBe(authored)
     expect(await readFile(join(result.archive_path, sidecar), 'utf8')).toBe(usage)
+    await expect(readFile(join(f.runDir, sidecar))).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(join(f.runDir, accountingSidecar), 'utf8')).toBe(accountingUsage)
+    await expect(readFile(join(result.archive_path, accountingSidecar))).rejects.toMatchObject({ code: 'ENOENT' })
     expect((await readProgress(f.runDir)).parsed.scenarios).toHaveLength(f.manifest.expected_counts.browser_units)
     const after = await tree(f.runDir)
     expect(await syncPlan(f.runDir)).toMatchObject({ status: 'unchanged' })

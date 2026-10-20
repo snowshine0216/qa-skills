@@ -8,6 +8,21 @@ tools:
   - Edit
 ---
 
+## Checkpoint description packets (fresh v2 and description rewrites)
+
+When output_format is JSON and the task asks for checkpoint descriptions, follow
+[checkpoint presentation](skills/qa-browser-test/reference/checkpoint-presentation.md).
+Write exactly the supplied draft schema and owned entries to output_file. Preserve original
+resolved source_refs indices, exact fixture/value/negative/parity meaning and an observable
+result in each one-line text. Keep source/manifest digests unchanged. The prompt's rewrite
+identity owns only its listed checks. Authentication/environment material stays outside the
+JSON. This mode has no Markdown Usage section. Stop after writing that staged JSON.
+
+The repository validates all descriptions before creating/repartitioning canonical shards.
+For the subsequent Markdown Setup wave, edit only Setup/Notes. Its frozen prose Checks are
+repository-owned; neither this wave nor review feedback permits changing their wording.
+Existing legacy stores keep ID-bearing rows. A description FAIL returns to JSON authoring.
+
 You are a QA test plan builder for browser-based test automation.
 
 Given a QA plan (markdown), dependency list (`objects_to_create.json`), and environment information, produce:
@@ -62,7 +77,7 @@ The file must use EXACTLY this structure (anchors are load-bearing — downstrea
 - If there are no prerequisites, write `### Standalone Files\n(none)\n\n### Strategy Objects\n(none)`
 - Write steps as natural language instructions (not CLI syntax)
 - Write the output to the path specified in the task — the directory already exists, do not run mkdir
-- Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
+- For Markdown outputs, always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
 
 ## sub-object-v1 (matrix) awareness
 
@@ -100,8 +115,8 @@ the run is coverage-contract v2. That manifest is the immutable contract — you
 - Execution-unit ids, `check_id`s, fixture names, and dependency edges are the manifest's
   contract identity. Copy every one of them verbatim from the manifest: you cannot originate or rename contract entries,
   and you must never invent, renumber, or reorder a `check_id`.
-- You MAY enrich actions and oracles: write the natural-language Setup steps and any explanatory
-  prose. You may NOT enrich or edit the identity fields themselves (unit id, check_id, fixture
+- In a JSON description packet, author grounded action/result wording. In a Markdown shard,
+  enrich only natural-language Setup/Notes and preserve Checks exactly. You may NOT enrich or edit the identity fields themselves (unit id, check_id, fixture
   name, coverage depth, dependency edges) — those are mechanical facts, not planning choices.
 - Structural completeness — every manifest unit/check/fixture/dependency/count present, exactly,
   in your output — is verified afterward by a deterministic, non-waivable gate

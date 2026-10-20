@@ -1,3 +1,4 @@
+import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
 // Pure join of per-scenario QA artifacts into an unredacted re-verification sidecar,
 // plus the spawn-manifest builder and the runReproReport edge function.
 // Pure functions at the core; file I/O only in runReproReport.
@@ -44,7 +45,7 @@ export function stepMarkers(steps, errors) {
     const n = idx + 1
     const err = errorForStep(errors, n)
     const marker = !err ? 'neutral' : isBlockCode(err.code) ? '🚫' : '❌'
-    return { n, action: step.action, marker }
+    return { n, action: step.description ?? step.action, marker }
   })
 }
 
@@ -121,6 +122,7 @@ function buildCoverageEvidence(checkResults) {
           action: c.action ?? null,
           expected: c.expected ?? null,
           status: c.status,
+          ...(c.description ? { description: c.description, credit_status: c.credit_status, presentation_compatibility: c.presentation_compatibility } : {}),
           coverage_depth: c.coverage_depth ?? null,
           evidence: c.evidence ?? null,
         }
@@ -128,6 +130,7 @@ function buildCoverageEvidence(checkResults) {
           dimension: c.dimension ?? null,
           value: c.value ?? null,
           status: c.status,
+          ...(c.description ? { description: c.description, credit_status: c.credit_status, presentation_compatibility: c.presentation_compatibility } : {}),
           coverage_depth: c.coverage_depth ?? null,
           evidence: c.evidence ?? null,
         }
@@ -136,7 +139,8 @@ function buildCoverageEvidence(checkResults) {
 
 export function buildJoinRecord({ scenarioId, status, parsedScenario, result, objects, env, attemptsDirs, testObjectRows = [], operatorPins = {}, resultsById }) {
   const errors = result?.errors || []
-  const steps = stepMarkers(parsedScenario?.steps || [], errors)
+  const proseChecks = (parsedScenario?.checks || []).filter((c) => c.description)
+  const steps = stepMarkers(parsedScenario?.steps || (proseChecks.length ? [...(parsedScenario?.setup_steps || []), ...proseChecks.map((c) => ({ action: c.description }))] : []), errors)
   const codes = [...new Set(errors.map((e) => e.code).filter(Boolean))]
   const evidence = selectEvidence(errors, attemptsDirs || [])
   return {
@@ -157,7 +161,11 @@ export function buildJoinRecord({ scenarioId, status, parsedScenario, result, ob
     no_structured_error: errors.length === 0,
     observations: result?.observations || [],
     evidence,
-    checks: buildCoverageEvidence(result?.check_results),
+    checks: buildCoverageEvidence((result?.check_results || []).map((c) => {
+      const current = proseChecks.find((row) => row.check_id === c.check_id)
+      return current ? { ...c, description: current.description, credit_status: current.credit_status, presentation_compatibility: current.presentation_compatibility } : c
+    })),
+    ...(parsedScenario?.credit_status !== undefined ? { credit_status: parsedScenario.credit_status } : {}),
   }
 }
 
@@ -194,9 +202,10 @@ export function buildV3ParsedScenarios(manifest) {
   return new Map(view.units.map((unit) => {
     const campaign = campaignById.get(unit.campaign_id)
     const titles = (campaign?.scenario_titles ?? []).filter(Boolean)
-    const steps = (unit.check_ids ?? []).flatMap((id) => {
+    const steps = (unit.check_ids ?? []).map((id) => {
       const check = checkById.get(id)
-      return check ? [{ action: check.action }] : []
+      if (!check?.action?.trim() || !check?.oracle?.trim()) throw checkpointError('CHECKPOINT_DESCRIPTION_INVALID', { checkId: id })
+      return { action: check.action, expected: check.oracle, description: `${check.action} → ${check.oracle}` }
     })
     return [unit.unit_id, {
       title: titles.length > 0 ? titles.join(' | ') : unit.display_id,
@@ -290,9 +299,9 @@ export async function runReproReport({ runId, runDir }) {
   if (isV3Run) {
     parsedById = buildV3ParsedScenarios(coverageManifest)
   } else {
-    let progressText
+    let progress
     try {
-      ;({ assembledText: progressText } = await readProgress(runDir))
+      ;(progress = await readProgress(runDir))
     } catch (err) {
       if (err.code !== 'PROGRESS_MISSING') throw err
       throw new Error(`test_progress.md is required when there are ${selected.length} fail/blocked scenario(s): ${err.message}`)
@@ -300,7 +309,7 @@ export async function runReproReport({ runId, runDir }) {
     // Read-only report over a settled run: degrade an unreadable Status rather than
     // crash. Nothing here dispatches, so the re-execution risk that justifies the
     // throw on the dispatch path cannot occur.
-    const parsed = parseTestProgress(progressText ?? '', { onUnknownStatus: 'degrade' })
+    const parsed = progress.parsed
     parsedById = new Map(parsed.scenarios.map((s) => [s.id, withManifestUses(s, coverageManifest)]))
   }
   // Objects (fail-closed facade read), env summary and the S5.2 Test objects table for ALL

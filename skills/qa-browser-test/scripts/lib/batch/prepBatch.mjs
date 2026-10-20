@@ -1,3 +1,4 @@
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 // Task 6 (checklist 3, batch orchestration ergonomics, fix A5/A8) — I/O layer for
 // `prep-batch`: deterministically prepare a dispatch batch's prompts/scratch dirs/lane
 // plan WITHOUT spending an attempt or appending an event. Reuses, never re-derives:
@@ -60,11 +61,11 @@ import { buildPreparedRequest } from './preparedRequestIdentity.mjs'
 // MINUS the task.json-repair half (reconcileScenariosWithTask / materializeAndQuarantine):
 // prepBatch never persists task.json, so it never needs to REPAIR it — only to read the
 // bodies test_progress.md (or, absent that, task.scenarios itself) already carries.
-function deriveScenarios({ task, testProgressText }) {
+function deriveScenarios({ task, testProgressText, progress }) {
   if (testProgressText === null) {
     return (task.scenarios || []).map((s) => ({ ...s, testable: true, steps: s.steps || [] }))
   }
-  const parsed = parseTestProgress(testProgressText)
+  const parsed = progress?.parsed ?? parseTestProgress(testProgressText)
   const { executable } = partitionExecutableScenarios(parsed.scenarios)
   return executable.map((s) => ({ ...s, testable: true }))
 }
@@ -150,7 +151,8 @@ export async function prepBatch({ runDir, sessionOwnerDir, dispatchAdvanceClaim 
   }
   const testProgressText = await readProgressTextOrNull(runDir)
 
-  const scenarios = deriveScenarios({ task, testProgressText })
+  const progress = await readProgressOrNull(runDir)
+  const scenarios = deriveScenarios({ task, testProgressText, progress })
   const { testable } = buildExecutionPlan(scenarios)
   const { generationFor, evaluate } = await buildEligibilityInputs({ task, runDir, coverageManifest })
 

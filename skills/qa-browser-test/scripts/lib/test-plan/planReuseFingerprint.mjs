@@ -6,6 +6,7 @@ import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { classifyRunInvalidation } from '../run-context/runInvalidation.mjs'
 
 const PAYLOAD_KEYS = Object.freeze([
+  'checkpoint_presentation_format', 'checkpoint_generator_contract_version', 'checkpoint_presentation_sha256',
   'coverage_contract_version',
   'env_build_identity',
   'manifest_schema_version',
@@ -31,9 +32,10 @@ export function fingerprintPayload({
   operatorAmendmentDigest,
   envBuildIdentity,
   coverageContractVersion,
-  manifestSchemaVersion,
+  manifestSchemaVersion, checkpointPresentationFormat, checkpointGeneratorContractVersion, checkpointPresentationSha256,
 } = {}) {
   return {
+    ...(checkpointPresentationFormat ? { checkpoint_presentation_format: checkpointPresentationFormat, checkpoint_generator_contract_version: checkpointGeneratorContractVersion ?? null, checkpoint_presentation_sha256: checkpointPresentationSha256 ?? null } : {}),
     coverage_contract_version: coverageContractVersion ?? null,
     env_build_identity: envBuildIdentity ?? null,
     manifest_schema_version: manifestSchemaVersion ?? null,
@@ -46,7 +48,8 @@ export function fingerprintPayload({
 
 export function fingerprintSha256(payload) {
   const body = payload && typeof payload === 'object' ? payload : {}
-  const canonical = Object.fromEntries(PAYLOAD_KEYS.map((key) => [key, body[key] ?? null]))
+  const keys = PAYLOAD_KEYS.filter((key) => !key.startsWith('checkpoint_') || Object.hasOwn(body, 'checkpoint_presentation_format'))
+  const canonical = Object.fromEntries(keys.map((key) => [key, body[key] ?? null]))
   return createHash('sha256').update(canonicalLeanJson(canonical)).digest('hex')
 }
 

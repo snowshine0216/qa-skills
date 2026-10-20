@@ -49,9 +49,9 @@ async function loadCopiedReviews(runDir) {
   return { reviewsById, shardBytesById }
 }
 
-export async function applyCopiedReviewSkip(runDir) {
+export async function applyCopiedReviewSkip(runDir, { force = false } = {}) {
   const sidecar = await readJson(join(runDir, 'context', 'plan_reuse.json'), null)
-  if (!Array.isArray(sidecar?.copied) || !sidecar.copied.includes('reviews/test-plan/')) {
+  if (!force && (!Array.isArray(sidecar?.copied) || !sidecar.copied.includes('reviews/test-plan/'))) {
     return { skip: [], rewrite: [] }
   }
   const loaded = await loadCopiedReviews(runDir)

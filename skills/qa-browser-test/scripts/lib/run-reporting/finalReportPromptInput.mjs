@@ -1,3 +1,4 @@
+import { unitCreditStatus } from '../progress-tracking/checkpointCredit.mjs'
 // skills/qa-browser-test/scripts/lib/run-reporting/finalReportPromptInput.mjs
 // Split out of run-reporting/finalReportStage.mjs's runFinalReport: the PURE assembly of
 // buildFinalReportPrompt's argument. Every field is passed through or derived from values
@@ -25,16 +26,22 @@ export function buildFinalReportPromptInput({
   task, runDir, reportPath, tally, snapshots, coverage,
   findingsSection, strategyTestRunDir, costReportAvailable, executionScope = null, testObjectsTable = null,
 }) {
+  const needsCreditProjection = (coverage.checkResults || []).some(hasPresentationCredit)
+  const scenarioResults = needsCreditProjection ? tally.allScenarioResults.map((result) => {
+    const checks = (coverage.checkResults || []).filter((c) => c.unit_id === result.scenario_id)
+    if (!checks.some(hasPresentationCredit)) return result
+    return { ...result, historical_status: result.status, status: unitCreditStatus(checks, result.status), check_results: checks }
+  }) : tally.allScenarioResults
   return {
     runId: task.run_id,
     runDir,
     // D3: total counts every planned scenario, including those with no result.json.
-    summary: { total: tally.allScenarioResults.length, ...tally.counts },
+    summary: { total: tally.allScenarioResults.length, ...reclassifiedCounts(tally, scenarioResults) },
     capture_failure_count: tally.captureFailureCount ?? 0,
     progressSnapshotPath: snapshots.progressSnapshotPath,
     objectsSnapshotPath: snapshots.objectsSnapshotPath,
     reviewSnapshotPath: snapshots.reviewSnapshotPath,
-    scenarioResults: tally.allScenarioResults,
+    scenarioResults,
     outputFile: reportPath,
     strategyTestRunDir,
     costReportAvailable,
@@ -51,4 +58,16 @@ export function buildFinalReportPromptInput({
     // S5.2: the pre-rendered `## Test objects` table (markdown) the summarizer copies verbatim.
     testObjectsTable: testObjectsMarkdown(testObjectsTable),
   }
+}
+
+function hasPresentationCredit(check) {
+  return ['unknown', 'mismatch', 'match'].includes(check.presentation_compatibility)
+    || check.presentation_compatibility === 'unobserved' && typeof check.description === 'string'
+}
+function reclassifiedCounts(tally, current) {
+  return current.reduce((counts, row, index) => {
+    const historical = tally.allScenarioResults[index].status
+    if (historical === row.status) return counts
+    return { ...counts, [historical]: Math.max(0, (counts[historical] ?? 0) - 1), [row.status]: (counts[row.status] ?? 0) + 1 }
+  }, tally.counts)
 }

@@ -19,7 +19,7 @@
 // read" and "the sidecar could not be written" were both just a missing number.
 import { constants } from 'node:fs'
 import { readFile, mkdir, open, lstat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
 import { unavailableCacheAndTools } from './usageEstimateFields.mjs'
 import { traceSilentFailure, describeCause } from '../trace/silentFailure.mjs'
@@ -46,7 +46,13 @@ const safeLabel = (value) => typeof value === 'string' && value.length > 0 && va
 
 export const sidecarPathFor = (req) => {
   if (!safeLabel(req?.label)) throw new Error('usage sidecar label must be a safe filename segment')
-  return join(dirname(req.outputFile), `${req.label}.usage.json`)
+  const outputDir = dirname(req.outputFile)
+  // Canonical progress contains only descriptor-declared files. Keep accounting
+  // at the run root, already consumed by cost snapshots, while the output stays
+  // readable at its promoted path. Staged inputs retain their sibling contract.
+  const canonicalShard = basename(outputDir) === 'shards' && basename(dirname(outputDir)) === 'test_progress'
+  const sidecarDir = canonicalShard ? dirname(dirname(outputDir)) : outputDir
+  return join(sidecarDir, `${req.label}.usage.json`)
 }
 
 /** I/O: write the estimated sidecar for one request. Never throws. */

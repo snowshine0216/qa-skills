@@ -268,6 +268,11 @@ _Avoid_: Fixture hint, planner-selected fixture, fuzzy object match.
 The smallest credited qa-browser-test v2 coverage observation for one exact source/execution/dimension/value tuple (or one explicit interaction). Its stable `check_id` fingerprints the coverage-contract version and exact tuple; it names the fixture, mode-specific action, value-specific observable oracle, evidence method, and terminal evidence. Identical dimension/value declarations deduplicate within a source scenario by exact membership only; separate dimensions never cross-product unless the source explicitly declares an interaction.
 _Avoid_: Step count, checkbox position, declaration-is-pass.
 
+**Checkpoint presentation**: A digest-bound unit/check-to-prose mapping for v2 progress.
+The frozen manifest owns identity; reviewed wording owns human action/result labels, and
+source_refs use original resolved source-step indices. Legacy ID rows remain supported;
+v3 projects action/oracle directly. See [ADR 0050](docs/adr/0050-qa-browser-checkpoint-presentation.md).
+
 **Check journal**:
 The append-only, attempt/generation-fenced event ledger for iteration/base check state (`pending | in_progress | pass | fail | blocked | flaky | invalidated | conditional`). It is authoritative for granular progress and fingerprint-gated resume; Markdown checkboxes, `steps_pass`, `check_results[]`, and reports are derived views. A value-specific failure is non-blocking by default, and a terminal state requires redacted evidence.
 _Avoid_: First-N checkbox reconciliation, mutable shared progress file, aggregate-only result.

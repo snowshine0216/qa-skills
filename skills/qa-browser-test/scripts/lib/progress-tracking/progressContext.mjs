@@ -1,3 +1,4 @@
+import { readCheckpointSidecar, resolveCheckpointContext } from './checkpointContext.mjs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
@@ -38,7 +39,18 @@ export async function resolveValidationContext(runDir, explicit = {}) {
     : await loadObjectsAggregateOrNull(runDir)
   const planAccess = explicit.planAccess !== undefined ? explicit.planAccess
     : await resolveStoredPlanAccess(runDir, envInfo, explicit.planAccessOptions)
-  return { coverageManifest, envInfo, objectsAggregate, planAccess }
+  const descriptor = await readJson(join(canonicalProgressDirectory(runDir), 'manifest.json'), null).catch((error) => {
+    if (error.code === 'JSON_PARSE_FAILED') throw Object.assign(new Error('PROGRESS_DIRECTORY_INVALID'), { code: 'PROGRESS_DIRECTORY_INVALID' })
+    throw error
+  })
+  const stored = await readCheckpointSidecar(canonicalProgressDirectory(runDir), descriptor?.checkpoint_presentation)
+  if (stored && explicit.checkpointPresentation && JSON.stringify(stored) !== JSON.stringify(explicit.checkpointPresentation)) {
+    // Canonical sorted key order may differ; digest comparison is performed below.
+    const { checkpointPresentationSha256 } = await import('../test-plan/checkpointPresentation.mjs')
+    if (checkpointPresentationSha256(stored) !== checkpointPresentationSha256(explicit.checkpointPresentation)) throw Object.assign(new Error('CHECKPOINT_PRESENTATION_DIGEST_MISMATCH'), { code: 'CHECKPOINT_PRESENTATION_DIGEST_MISMATCH' })
+  }
+  const checkpoint = await resolveCheckpointContext(runDir, { ...explicit, checkpointPresentation: stored ?? explicit.checkpointPresentation }, coverageManifest)
+  return { coverageManifest, envInfo, objectsAggregate, planAccess, ...checkpoint }
 }
 
 async function resolveStoredPlanAccess(runDir, envInfo, options) {

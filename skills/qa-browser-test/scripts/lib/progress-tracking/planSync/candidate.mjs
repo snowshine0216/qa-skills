@@ -1,3 +1,4 @@
+import { resolveCheckpointContext } from '../checkpointContext.mjs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { canonicalLeanJson } from '../../../../../../lib/canonical-json.mjs'
@@ -58,11 +59,12 @@ export async function prepareCandidate(runDir, tempDir, { current, task, adoptio
   const contract = rebuildContract(current, adoption, policy.envInfo, policy.upgrade)
   if (contract.objectsChanged && !captured['objects_to_create/']) reject('SYNC_OBJECTS_MIGRATION_REQUIRED')
   const shards = await buildShards(runDir, structural, contract, adoption)
-  const context = { coverageManifest: contract.manifest, envInfo: contract.envInfo, objectsAggregate: contract.objects, planAccess: policy.planAccess }
+  const checkpoint = await resolveCheckpointContext(runDir, { checkpointPresentation: structural.checkpointPresentation, sourcePlanBytes: contract.source.toString('utf8'), parsedPlan: contract.parsedPlan }, contract.manifest)
+  const context = { coverageManifest: contract.manifest, envInfo: contract.envInfo, objectsAggregate: contract.objects, planAccess: policy.planAccess, ...checkpoint }
   const stagedDirectory = join(tempDir, 'test_progress')
   const progress = await stageProgressReplacement(stagedDirectory, { ...structural, shards }, context)
     .catch((error) => enrichParityError(error, shards, contract.manifest))
-  const gate = validateProjection(contract.manifest, progress.parsed, contract.parsedPlan)
+  const gate = validateProjection(contract.manifest, progress.parsed, contract.parsedPlan, context)
   if (!gate.ok) reject('SYNC_COVERAGE_INVALID')
   const snapshot = await materializeProgressSnapshot(tempDir, context)
   const snapshotBytes = await optionalBytes(join(runDir, 'derived', `test_progress.${snapshot.sha256}.md`))

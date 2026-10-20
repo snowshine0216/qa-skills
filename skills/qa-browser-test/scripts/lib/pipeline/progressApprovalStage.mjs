@@ -96,6 +96,7 @@ import { beginStageWithEvent, finishStageWithEvent, resetStage, saveState } from
 import { debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { appendEvent, appendSpawnEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { readProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
+import { assertCheckpointReviewBindings, captureCheckpointReviewBindings } from '../progress-tracking/checkpointApproval.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { computeRewriteRequestId, sortUnitIdsInShardOrder } from './progressPlanningStage.mjs'
 import { countRewriteRoundsFor, findActiveRewriteEvent, rewriteRequestFromEvent } from '../unit-commit/rewriteRequestEvents.mjs'
@@ -203,6 +204,7 @@ async function buildApprovalManifestBase(runDir, { type, iteration }) {
     test_plan_path: snapshot.path,
     snapshot_path: snapshot.path,
     snapshot_sha256: snapshot.sha256,
+    ...(snapshot.checkpoint_presentation ? { checkpoint_presentation: snapshot.checkpoint_presentation } : {}),
     iteration,
   }
 }
@@ -229,15 +231,16 @@ async function dispatchApprovalManifest(state, opts, { begin }) {
   throw spawnSignal(manifestPath)
 }
 
-// I/O: complete the stage on `approved: true` — audit-binds the completed
-// approval to the digest it approved (`user_plan_approved_snapshot_sha256`),
-// for BOTH v1 and v2. Never calls saveState itself (mirrors every other
-// stage handler's completion path — main() persists a non-throwing return).
+// Complete approval bound to the immutable Markdown and optional presentation snapshots.
 async function completeApproval(state, opts) {
   const { task, run } = state
   const runDir = opts.runDir
+  const progress = await readProgress(runDir)
+  await captureCheckpointReviewBindings(runDir, progress)
   const snapshot = await materializeProgressSnapshot(runDir)
-  const approvedTask = { ...task, user_plan_approved_snapshot_sha256: snapshot.sha256 }
+  if (snapshot.sha256 !== sha256Bytes(progress.assembledText)) throw Object.assign(new Error('CHECKPOINT_GENERATION_STALE'), { code: 'CHECKPOINT_GENERATION_STALE' })
+  const approvedTask = { ...task, user_plan_approved_snapshot_sha256: snapshot.sha256,
+    ...(snapshot.checkpoint_presentation ? { user_plan_approved_checkpoint_presentation_sha256: snapshot.checkpoint_presentation.sha256 } : {}) }
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(approvedTask, run, 'user_plan_approval', { runDir })
   await debugAppend(runDir, formatDebugEntry(nowIso(), 'user_plan_approval:approved', {
     iteration: task.user_plan_approval_iteration ?? 0, snapshot_sha256: snapshot.sha256,
@@ -310,6 +313,12 @@ function assertApprovalPreconditions(task) {
       'before an approval request can be issued.'
     )
   }
+}
+
+async function assertV2ApprovalReady(task, runDir, progress) {
+  assertApprovalPreconditions(task)
+  await assertNoActiveHeaderSourceBlock(runDir)
+  await assertCheckpointReviewBindings(runDir, progress)
 }
 
 // Pure: bucket `unitIds` by the shard that owns each one (progress.shards,
@@ -604,15 +613,12 @@ async function consumeFeedbackScopeResult(state, opts, progress, scopeResult) {
 // for scope clarification, never guessing a shard).
 //
 // Critical 1 fix: `approved: true` is no longer trusted blindly. The digest
-// this approval decision was actually made against — the OPTIONAL
 // `result.snapshot_sha256` if the caller supplied it, else the digest
 // `spawn_manifest_user_approval.json` was last dispatched at — is compared
 // against the CURRENT assembled digest. A mismatch means the plan changed
 // (a shard rewrite/replan completed) since this approval was dispatched —
 // the result is preserved (never unlinked), a durable stale event is
 // recorded, and a fresh approval manifest is reissued at the current digest.
-// An approval is NEVER audit-bound (completeApproval) to a digest the
-// approver did not see.
 async function consumeApprovalResult(state, opts, progress, result) {
   const runDir = opts.runDir
   const approvalResultPath = join(runDir, 'user_approval_result.json')
@@ -624,7 +630,8 @@ async function consumeApprovalResult(state, opts, progress, result) {
       ? result.snapshot_sha256
       : (dispatchedManifest?.snapshot_sha256 ?? null)
 
-    if (approvedSnapshotSha256 !== currentSnapshot.sha256) {
+    const approvedPresentationSha256 = result.checkpoint_presentation_sha256 ?? dispatchedManifest?.checkpoint_presentation?.sha256 ?? null
+    if (approvedSnapshotSha256 !== currentSnapshot.sha256 || approvedPresentationSha256 !== (currentSnapshot.checkpoint_presentation?.sha256 ?? null)) {
       await appendEvent(runDir, {
         kind: 'user_approval_result_stale', stage: 'user_plan_approval', attempt: 1,
         id: `${approvedSnapshotSha256 ?? 'none'}::${currentSnapshot.sha256}`,
@@ -635,17 +642,8 @@ async function consumeApprovalResult(state, opts, progress, result) {
         `user_approval_result.json approves a stale snapshot (approved=${approvedSnapshotSha256 ?? '(unknown)'}, current=${currentSnapshot.sha256}) — the plan changed since this approval was dispatched`,
         'Moving the stale result out of the consumable path and reissuing the approval manifest at the current digest — an approval must never be laundered through a later, unrelated digest match.',
       ))
-      // Post-review fix (re-review Critical hole): preserving the stale
-      // result IN PLACE at user_approval_result.json was not enough — a
-      // digest-less {approved:true} (the documented, v1-compatible shape)
-      // implicitly re-arms itself the moment a LATER reissued manifest
-      // happens to carry the SAME digest it gets compared against on the
-      // next blind resume (readJson would read the identical file again,
-      // approvedSnapshotSha256 would resolve from the NOW-current dispatched
-      // manifest, and D2 === D2 would launder it through). Moving the file
-      // OUT of the path this function ever reads closes that permanently —
-      // the durable stale event above is the audit trail; this rename is
-      // what makes the file itself unreachable as a "pending result" again.
+      // Move stale approvals out of the consumable path: a digest-less result
+      // must never become valid merely because a later manifest was reissued.
       await rename(approvalResultPath, join(runDir, `user_approval_result.stale.${currentSnapshot.sha256.slice(0, 12)}.json`))
       return await dispatchApprovalManifest(state, opts, { begin: false })
     }
@@ -673,8 +671,7 @@ async function consumeApprovalResult(state, opts, progress, result) {
 async function runV2Approval(state, opts, progress) {
   const { task } = state
   const runDir = opts.runDir
-  assertApprovalPreconditions(task)
-  await assertNoActiveHeaderSourceBlock(runDir)
+  await assertV2ApprovalReady(task, runDir, progress)
 
   if (task.stages.user_plan_approval.status !== 'in_progress') {
     return await dispatchApprovalManifest(state, opts, { begin: true })
@@ -716,14 +713,16 @@ export async function runProgressApprovalStage(state, opts) {
   if (task.stages.user_plan_approval.status === 'completed') return state
 
   const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
+  const progress = await readProgress(opts.runDir)
   if (skipConfirm) {
+    if (progress.format === 'sharded') {
+      await assertV2ApprovalReady(task, opts.runDir, progress)
+    }
     const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-    const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'user_plan_approval', { runDir: opts.runDir })
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:skipped', { reason: 'skip_confirm' }))
-    return { ...state, task: t2, run: r2 }
+    return await completeApproval({ ...state, task: t1, run: r1 }, opts)
   }
 
-  const progress = await readProgress(opts.runDir)
   return progress.format === 'sharded'
     ? await runV2Approval(state, opts, progress)
     : await runLegacyApproval(state, opts)

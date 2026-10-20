@@ -1,3 +1,5 @@
+import { checkpointPresentationSha256 } from '../test-plan/checkpointPresentation.mjs'
+import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 // Pure: freeze a manifest content-addressably (ADR 0024 decision 1 / plan D1) and
 // decide which prior check results survive a fresh manifest regeneration (decision 9).
 // A manifest revision is never mutated in place — freezeManifest always computes a
@@ -100,13 +102,16 @@ export function freezeManifest(manifest) {
 // manifest exactly (plan D7 / D9 — "check, fixture, environment/build, and
 // execution-contract fingerprints"). No fuzzy matching; a mismatch on any dimension
 // drops the result (it must replay).
-export function carryForwardResults(newManifest, priorResults) {
+export function carryForwardResults(newManifest, priorResults, { checkpointPresentation = null } = {}) {
   const checksById = new Map((newManifest.checks || []).map((check) => [check.check_id, check]))
   const envKey = JSON.stringify(newManifest.env_build_identity ?? null)
 
   return (priorResults || []).filter((result) => {
     const check = checksById.get(result.check_id)
     if (!check) return false
+    const entry = checkpointPresentation?.entries.find((e) => e.check_id === check.check_id && e.unit_id === check.unit_id)
+    if ((result.checkpoint_presentation_sha256 ?? null) !== (checkpointPresentation ? checkpointPresentationSha256(checkpointPresentation) : null)) return false
+    if ((result.checkpoint_description_sha256 ?? null) !== (entry ? sha256Bytes(entry.text) : null)) return false
     const fixtureMatches = (result.fixture_name ?? null) === (check.fixture_name ?? null)
     const envMatches = JSON.stringify(result.env_build_identity ?? null) === envKey
     const contractMatches = result.contract_version === newManifest.coverage_contract_version

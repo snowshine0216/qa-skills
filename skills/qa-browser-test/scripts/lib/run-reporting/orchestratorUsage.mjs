@@ -104,7 +104,8 @@ async function collectEffectiveRequests(runDir) {
   }
   return [...unique.values()]
 }
-// JSON outputs use a confined sibling usage sidecar; their payload cannot carry markdown usage.
+// Resolve sidecars through the shared path boundary; canonical planner accounting
+// lives at the run root, while ordinary outputs retain their sibling sidecar.
 async function readJsonSidecarUsage(req) {
   const sidecarPath = sidecarPathFor(req)
   const [actualOutput, actualSidecar] = await Promise.all([
@@ -114,7 +115,7 @@ async function readJsonSidecarUsage(req) {
   const confined = actualOutput && actualSidecar && req.confinementRoot
     && pathInside(req.confinementRoot, actualOutput)
     && pathInside(req.confinementRoot, actualSidecar)
-    && dirname(actualOutput) === dirname(actualSidecar)
+    && dirname(sidecarPathFor({ ...req, outputFile: actualOutput })) === dirname(actualSidecar)
   if (!confined) return null
   const json = await readJsonFile(actualSidecar, null)
   if (!json) return null

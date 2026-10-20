@@ -72,25 +72,26 @@ export async function reconcileV2Monolith(runDir, markdown, parsed) {
   return { scenariosUpdated: projections.size, counts }
 }
 
-function applyProjectionToBlock(block, projection) {
+function applyProjectionToBlock(block, projection, options) {
   const withStatus = updateUnitStatus(block, projection.status, projection.reason)
   const withSteps = tickUnitSetupSteps(withStatus, {
     status: projection.status, stepsPass: projection.stepsPass,
   })
   return projection.checkResults.reduce(
-    (text, check) => updateCheckBoxById(text, check.check_id, check.status),
+    (text, check) => updateCheckBoxById(text, check.check_id, check.status, options),
     withSteps,
   )
 }
 
 export async function reconcileSharded(runDir, parsed) {
+  const progress = await readProgress(runDir)
   const projections = await loadUnitProjections(runDir, parsed.scenarios)
   const alreadyTerminal = parsed.scenarios.filter(
     (unit) => !projections.has(unit.id) && unit.status !== 'pending',
   ).length
   for (const [unitId, projection] of projections) {
     await mutateProgressUnit(runDir, unitId, 'runtime', (block) =>
-      applyProjectionToBlock(block, projection))
+      applyProjectionToBlock(block, projection, { ...progress, unitId }))
   }
   const { parsed: finalParsed } = await readProgress(runDir)
   return {
