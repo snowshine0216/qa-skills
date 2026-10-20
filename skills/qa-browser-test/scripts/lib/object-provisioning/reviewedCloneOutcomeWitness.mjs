@@ -28,35 +28,23 @@ function commit(aggregate, name, result, live) {
   return overlayNamedEntry(next, name, mergeCloneCommitFields({ entry, result, fields: {} }))
 }
 
-function observations(reviewed, components) {
-  const baseline = new Set((reviewed.components ?? []).map(canonicalLeanJson))
-  return components.map((row) => ({ row, fresh: Boolean(admitted({ components: [row] })),
-    reviewed: baseline.has(canonicalLeanJson(row)) }))
-}
-
-function precursor(aggregate, reviewed, prefix, live) {
-  // Reviewed legacy observations may survive verbatim but cannot be invented as
-  // fresh creator output. Fresh wrappers go through the real creator gate.
-  if (prefix.some((item) => !item.fresh && !item.reviewed)) return null
-  const fresh = prefix.filter((item) => item.fresh).map((item) => item.row)
-  return fresh.length ? commit(aggregate, reviewed.name, { components: fresh }, live) : aggregate
-}
-
-/** Pure inverse of the last clone commit: every retained-prefix/incoming-suffix
- * split, never a component-name partition. The actual reducers prove order,
- * baseline retention, metadata, identity folding and the completeness overlay.
- * O(n² + nb) work, O(n+b) working space, no history/subset search. */
+/** Pure inverse with two boundaries: C = P ++ S and P = B ++ F.
+ * The actual reducers retain B; only the exact fresh arrays F and S are
+ * submitted. Equal bytes never imply a reviewed row was untouched.
+ * O(n²(n+b)) component work, O(n+b) space; no history/subset search. */
 export function findCloneOutcomeWitness({ aggregate, reviewed, live }) {
   const components = live.components ?? []
-  const rows = observations(reviewed, components)
-  for (let split = 0; split <= components.length; split += 1) {
-    const prior = precursor(aggregate, reviewed, rows.slice(0, split), live)
-    if (!prior) continue
-    const suffix = components.slice(split)
+  for (let outer = 0; outer <= components.length; outer += 1) {
+    const suffix = components.slice(outer)
     const results = suffix.length ? [{ components: suffix }] : scalarResults()
-    for (const result of results) {
-      const candidate = commit(prior, reviewed.name, result, live)
-      if (candidate && equal(outcome(findNamedEntry(candidate, reviewed.name)), outcome(live))) return candidate
+    for (let inner = 0; inner <= outer; inner += 1) {
+      const fresh = components.slice(inner, outer)
+      const prior = fresh.length ? commit(aggregate, reviewed.name, { components: fresh }, live) : aggregate
+      if (!prior) continue
+      for (const result of results) {
+        const candidate = commit(prior, reviewed.name, result, live)
+        if (candidate && equal(outcome(findNamedEntry(candidate, reviewed.name)), outcome(live))) return candidate
+      }
     }
   }
   return null
