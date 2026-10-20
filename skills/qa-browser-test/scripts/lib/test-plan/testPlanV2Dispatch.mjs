@@ -10,10 +10,10 @@
 
 import { runDescriptionRewriteStage } from './checkpointDescriptionRewriteStage.mjs'
 import { pendingDescriptionSettlement } from './checkpointDescriptionPublication.mjs'
-import { existsSync } from 'node:fs'
 import { runCheckpointDescriptionStage } from './checkpointDescriptionStage.mjs'
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 import { runProgressPlanningStage } from '../pipeline/progressPlanningStage.mjs'
 import { loadPendingRewriteRequests } from './testPlanRewriteRequests.mjs'
 
@@ -35,10 +35,10 @@ export async function dispatchV2PlannerWave(state, opts) {
   const syncedState = freshTask ? { ...state, task: publishedSinceCapture ? freshTask
     : { ...task, scenarios: freshTask.scenarios ?? task.scenarios } } : state
   const rewriteRequests = await loadPendingRewriteRequests(opts.runDir)
-  const hasStore = existsSync(join(opts.runDir, 'test_progress'))
+  const progress = await readProgressOrNull(opts.runDir)
+  const hasStore = progress?.format === 'sharded'
   const resumed = hasStore || await pendingDescriptionSettlement(opts.runDir)
     ? await runDescriptionRewriteStage(syncedState, opts, rewriteRequests) : syncedState
-  const authored = existsSync(join(opts.runDir, 'test_progress')) || existsSync(join(opts.runDir, 'test_progress.md'))
-    ? null : await runCheckpointDescriptionStage(syncedState, opts)
+  const authored = progress ? null : await runCheckpointDescriptionStage(syncedState, opts)
   return runProgressPlanningStage(resumed, opts, { rewriteRequests: rewriteRequests.filter((r) => r.rewriteTarget !== 'description'), checkpointPresentation: authored?.presentation })
 }
