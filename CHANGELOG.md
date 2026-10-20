@@ -1,3 +1,14 @@
+## [1.2.0.7] - 2026-10-20
+
+### Changed
+
+- **`rca-orchestrator` retirement follow-up (T13-09b, refs #1038).** The SKILL.md and `run.sh` wording now says phase 4 exits 1 with `RETIRED` (was "non-zero"), matching the script. No behaviour change.
+- **Tighter retirement tests.** The phase 4 and `run.sh` tests pin exit status 1 exactly. A new test pins the phase 3 `SPAWN_MANIFEST:` early exit: exit 0, no `RETIRED`, one `node` call. The Jira guard is now an allowlist: the skill may run only `jira-cli/scripts/jira-run.sh`, and only as `issue view`, and its sources may not import or source a Jira client, send an HTTP `PUT`/`POST`/`PATCH`/`DELETE` or call a Jira REST path. Tests also pin that SKILL.md names no Feishu variable while `config/owner-manager-mapping.json` and `phase5_finalize.sh` are kept.
+
+### Removed
+
+- Dead code from the retired publish phase: the unused `BUILD_ADF_SH` path in `scripts/lib/common.sh` and the `dry_run` field seeded into a new `run.json` by `init_run_json`. The `jira_publish` seed stays, because `phase5_finalize.sh` still reads it.
+
 ## [1.2.0.6] - 2026-10-20
 
 ### Changed
