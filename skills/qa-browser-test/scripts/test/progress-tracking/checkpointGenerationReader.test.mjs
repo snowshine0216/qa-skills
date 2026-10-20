@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 it('never accepts mixed shards when a real publisher completes between shard reads', () => {
   const { QA_SKILLS_MAIN_ROOT: unused, ...env } = process.env
-  const child = spawnSync(process.execPath, [fileURLToPath(new URL('./fixtures/checkpointReaderRace.mjs', import.meta.url))], { encoding: 'utf8', env, timeout: 15000 })
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL('./fixtures/checkpointReaderRace.mjs', import.meta.url))], { encoding: 'utf8', env, timeout: NODE_TIMEOUT_MS })
   expect(child.status, child.stderr).toBe(0)
   const outcome = JSON.parse(child.stdout)
   expect(outcome.publicationFinished).toBe(true)

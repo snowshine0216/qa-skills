@@ -448,7 +448,7 @@ describe('runStage mark-scenario-dispatched', () => {
   })
 })
 
-it('freezes prose attempt authority at the real dispatch admission before a terminal verdict', async () => {
+it('freezes prose attempt authority at the real dispatch admission before a terminal verdict', { timeout: ONE_SPAWN_BUDGET_MS }, async () => {
   const { proseFixture, approveProseFixture } = await import('../progress-tracking/proseLifecycle.fixtures.mjs')
   const { initializeProgressStore } = await import('../../lib/progress-tracking/progressStore.mjs')
   const { checkpointPresentationSha256 } = await import('../../lib/test-plan/checkpointPresentation.mjs')

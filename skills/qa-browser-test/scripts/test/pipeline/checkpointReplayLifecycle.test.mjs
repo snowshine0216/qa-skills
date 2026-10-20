@@ -8,12 +8,17 @@ import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { seedCompletedProseFixture, approveProseFixture } from '../progress-tracking/proseLifecycle.fixtures.mjs'
 import { initializeProgressStore } from '../../lib/progress-tracking/progressStore.mjs'
 import { checkpointGenerationFingerprint, publishCheckpointGeneration } from '../../lib/progress-tracking/presentationPublication.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+
+const SETUP_HEADROOM_MS = 5000
+const LIFECYCLE_SPAWN_COUNT = 6
+const LIFECYCLE_TEST_TIMEOUT_MS = NODE_TIMEOUT_MS * LIFECYCLE_SPAWN_COUNT + SETUP_HEADROOM_MS
 
 const CLI = fileURLToPath(new URL('../../lib/pipeline/runStage.mjs', import.meta.url))
-const stage = (name, runDir, env = {}) => spawnSync(process.execPath, [CLI, name, runDir], { encoding: 'utf8', timeout: 15000, cwd: runDir, env: { PATH: process.env.PATH, HOME: runDir, ...env } })
+const stage = (name, runDir, env = {}) => spawnSync(process.execPath, [CLI, name, runDir], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS, cwd: runDir, env: { PATH: process.env.PATH, HOME: runDir, ...env } })
 const read = async (path) => JSON.parse(await readFile(path, 'utf8'))
 
-it.each([{ status: 'completed', format: 'prose' }, { status: 'skipped', format: 'prose' }, { status: 'completed', format: 'legacy' }])('public stages replay finalized $status A into $format', async ({ status, format }) => {
+it.each([{ status: 'completed', format: 'prose' }, { status: 'skipped', format: 'prose' }, { status: 'completed', format: 'legacy' }])('public stages replay finalized $status A into $format', { timeout: LIFECYCLE_TEST_TIMEOUT_MS }, async ({ status, format }) => {
   const root = await mkdtemp(join(tmpdir(), 'prose-stage-reopen-')), live = join(root, 'live'), candidate = join(root, 'candidate')
   try {
     const { A, history } = await seedCompletedProseFixture(live, status)
@@ -48,7 +53,7 @@ it.each([{ status: 'completed', format: 'prose' }, { status: 'skipped', format: 
     expect(manifest.requests[0].generation).toBe(2)
     expect(manifest.requests[0].dispatch.args.task).toContain(B.checkpointPresentation?.entries[0].text ?? A.coverageManifest.checks[0].check_id)
     const unitId = manifest.requests[0].dispatch.env.QA_BROWSER_UNIT_ID
-    const marked = spawnSync(process.execPath, [CLI, 'mark-scenario-dispatched', live, unitId, '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '2'], { encoding: 'utf8', timeout: 15000, cwd: live, env: { PATH: process.env.PATH, HOME: live } })
+    const marked = spawnSync(process.execPath, [CLI, 'mark-scenario-dispatched', live, unitId, '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '2'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS, cwd: live, env: { PATH: process.env.PATH, HOME: live } })
     expect(marked.status, marked.stderr).toBe(0)
     if (B.checkpointPresentation) expect((await read(join(live, 'scenarios', unitId, 'attempts/2/checkpoint_authority.json'))).checkpoint_presentation_sha256).toBe(request.checkpoint_presentation.sha256)
     for (const [path, digest] of Object.entries(history)) expect(sha256Bytes(await readFile(path))).toBe(digest)
