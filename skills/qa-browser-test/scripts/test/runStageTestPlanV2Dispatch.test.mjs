@@ -44,11 +44,20 @@ async function assertDescriptionWave(runDir) {
   return inputs
 }
 
-function assertProseBindings(runDir, prompt, staged, checks) {
+function assertProseBindings(runDir, prompt, staged, checks, unitIds) {
   const presentation = readRunJson(runDir, 'test_progress/checkpoints.json')
   const entries = presentation.entries.filter((e) => checks.some((c) => c.check_id === e.check_id))
   expect(entries.map((e) => e.check_id)).toEqual(checks.map((c) => c.check_id))
   expect(staged).toContain('**Checks:**')
+  const yourUnits = prompt.split(/## Your Units \(shard "[^"]+"\)\n\n/)[1]
+    .split('\n\n## Frozen Checkpoint Descriptions')[0].trimEnd()
+  const humanRows = checkRows(yourUnits)
+  const stagedRows = checkRows(staged)
+  expect(yourUnits).toBe(staged.trimEnd())
+  expect(humanRows).toEqual(stagedRows)
+  const orderedEntries = unitIds.flatMap((unitId) => entries.filter((entry) => entry.unit_id === unitId))
+  expect(humanRows).toEqual(orderedEntries.map((entry) => `- [ ] ${entry.text}`))
+  for (const row of humanRows) for (const check of checks) expect(row).not.toContain(check.check_id)
   // Structured frozen bindings retain IDs separately from human checklist rows.
   const bindingJson = prompt.split('## Frozen Checkpoint Descriptions (immutable)\n\n')[1]?.split('\n')[0]
   expect(JSON.parse(bindingJson)).toEqual(entries)
@@ -57,6 +66,11 @@ function assertProseBindings(runDir, prompt, staged, checks) {
     expect(staged).not.toContain(entry.check_id)
     expect(entry.source_refs.length).toBeGreaterThan(0)
   }
+}
+
+function checkRows(markdown) {
+  return markdown.split('**Checks:**\n').slice(1)
+    .flatMap((section) => section.split('\n').filter((line) => /^- \[[ x✓]\] /.test(line)))
 }
 
 function assertSetupWave(runDir) {
@@ -82,7 +96,7 @@ function assertSetupWave(runDir) {
     expect(args.task).toContain('**Checks:**')
     expect(args.task).not.toMatch(/## Manual Execution/)
     for (const unitId of shard.unit_ids) expect(staged).toContain(`<!-- unit: ${unitId} -->`)
-    assertProseBindings(runDir, args.task, staged, manifest.checks.filter((c) => shard.unit_ids.includes(c.unit_id)))
+    assertProseBindings(runDir, args.task, staged, manifest.checks.filter((c) => shard.unit_ids.includes(c.unit_id)), shard.unit_ids)
   }
   return wave
 }
