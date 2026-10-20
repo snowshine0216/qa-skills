@@ -155,3 +155,48 @@ test('T13-03 confirm refuses whole requests whose values do not fit the item kin
     { batchId: '2026-10-21-1', itemNo: 'R7', number: null, code: 'UNKNOWN_ITEM' }])
   expect(space.storeHash()).toBe(before)
 })
+
+// R11 (amends R10 Q2): on a labelled close, only an explicit yes/ok/{} after a saved `no` is recorded.
+async function labelledOverruled(space) {
+  await space.collectAiCloses(DAY1, aiClosePackage({ labelledIssues: [LABELLED], candidates: [OCT20_CLOSES[3]] }))
+  await space.batch(DAY1_BATCH)
+  await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'R2', { aiClose: false })])
+}
+
+test('T13-03 R11 a labelled close answered no, then yes, counts again: aiClose true saved as owner-corrected', async () => {
+  const space = open()
+  await labelledOverruled(space)
+  const reversed = await space.confirm(DAY2, [answer('2026-10-21-1', 'R2', { aiClose: true })])
+  expect(reversed.saved).toEqual([{ batchId: '2026-10-21-1', itemNo: 'R2', issueKey: 'SYN-201', aiClose: true,
+    basis: 'owner-corrected', revision: 2, replay: false }])
+  expect(await stateOf(space, 'SYN-201', DAY2)).toMatchObject({ state: 'counted-by-label' })
+  const before = space.storeHash()
+  expect((await space.confirm(DAY2, [answer('2026-10-21-1', 'R2')])).saved[0]).toMatchObject({ revision: 2, replay: true })
+  expect(space.storeHash()).toBe(before)
+})
+
+test('T13-03 R11 `{}` after a saved no also reverses it (explicit `Rn ok`)', async () => {
+  const space = open()
+  await labelledOverruled(space)
+  expect((await space.confirm(DAY2, [answer('2026-10-21-1', 'R2')])).saved[0])
+    .toMatchObject({ aiClose: true, basis: 'owner-corrected', revision: 2, replay: false })
+})
+
+test('T13-03 R11 yes on a labelled close with no earlier answer saves no record', async () => {
+  const space = open()
+  await space.collectAiCloses(DAY1, aiClosePackage({ labelledIssues: [LABELLED] }))
+  await space.batch(DAY1_BATCH)
+  const before = space.storeHash()
+  expect((await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'R1', { aiClose: true })])).saved[0])
+    .toMatchObject({ issueKey: 'SYN-201', basis: 'counted-by-label', revision: 0, replay: true })
+  expect(space.storeHash()).toBe(before)
+  expect(await stateOf(space, 'SYN-201', DAY1_LATER)).toMatchObject({ state: 'counted-by-label' })
+})
+
+test('T13-03 R11 `ok all` (mapped per the grammar: candidates only) never reverses an earlier no', async () => {
+  const space = open()
+  await labelledOverruled(space)
+  const okAll = await space.confirm(DAY2, [answer('2026-10-21-1', 'R1')])
+  expect(okAll.saved.map(saved => saved.issueKey)).toEqual(['SYN-104'])
+  expect(await stateOf(space, 'SYN-201', DAY2)).toMatchObject({ state: 'no' })
+})

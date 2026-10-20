@@ -106,7 +106,8 @@ Orchestrates evidence collection over existing owners (specification #986,
   bound to the issue key and the `candidateRevision` the batch showed; the latest answer wins). On a candidate,
   `{}` or `true` saves `aiClose: true` (`accepted-suggestion`) and `false` saves `aiClose: false`
   (`owner-corrected`). On a counted (labelled) item, `false` overrules the label (`owner-corrected`); `{}` and
-  `true` save nothing (`basis: counted-by-label`, `replay: true`). A candidate whose `candidateRevision` changed
+  `true` save nothing (`basis: counted-by-label`, `replay: true`) unless the latest saved answer is `false`: then
+  they save `aiClose: true` (`owner-corrected`; the latest answer wins, amendment R11). A candidate whose `candidateRevision` changed
   after the batch is refused with `STALE_REVISION` and asked again in the next batch.
 - `backfill --input <JSON>` imports supplied, evidence-linked records: `issue-attribution`
   (independent discovery/filing/assistance axes, disposition, source-backed or attested
@@ -262,7 +263,8 @@ an item it can't parse gets nothing saved and is asked about once.
 - `P3 loc 250` → `loc: 250` (also how a LOC that GitHub didn't give is set).
 - R items (AI closes, T13-03): `R1 yes`, `R1 ok` → `{}` (on a candidate: `aiClose: true`); `R1 no` →
   `aiClose: false`. `ok all` answers every candidate R item `{}` (yes) and leaves counted (labelled) R items
-  alone. A labelled close is overruled later with `<batchId> R2 no`.
+  out, so it never reverses an earlier `no`. A labelled close is overruled later with `<batchId> R2 no`; only an
+  explicit `R2 yes`/`R2 ok` (or `<batchId> R2 yes`) reverses that `no` (amendment R11).
 - Parts combine (`P3 assisted fixed 4`, `5: fixed 4, not fixed 1`); fields not mentioned keep
   the shown value.
 

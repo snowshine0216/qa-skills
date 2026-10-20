@@ -8,7 +8,8 @@ import { compareBatchIds, firstAskedIn } from './records.mjs'
 
 // T13-03 (spec (c)/(d), amendment R10): the R items of a confirm batch and the owner's answers to them.
 // A candidate (miss check) is asked `AI close?` until answered. A labelled close counts without an answer; it is
-// shown once, as a counted R item that the owner can overrule with `no`, and is never carried over.
+// shown once, as a counted R item that the owner can overrule with `no` (and reverse that with yes, R11), and is
+// never carried over.
 
 // Candidates with no answer, and every labelled close; confirm-batch keeps the labelled ones no batch has shown.
 export async function aiCloseQuestions(store, batches) {
@@ -47,27 +48,27 @@ export const aiCloseLine = (item, from) => `${item.itemNo} ${item.issueKey} ${st
 const shortTime = resolvedAt => (resolvedAt ? `${resolvedAt.slice(5, 10)} ${resolvedAt.slice(11, 16)}` : '–')
 
 // R10 Q6/Q7: an answer binds to the candidate revision the batch showed; {} and yes are aiClose true. On a counted
-// (labelled) item only `no` is saved; anything else leaves the label to count and writes nothing.
+// (labelled) item the label already says yes, so yes/ok/{} write nothing unless they reverse a saved `no` (R11);
+// `no`, and such a reversal, are owner-corrected.
 export async function confirmAiCloseItem(store, { batchId, itemNo, values, item }, input, envelope) {
   const reference = { batchId, itemNo, issueKey: item.issueKey }
   const candidate = await readCandidate(store, item.issueKey)
   if (candidate?.candidateRevision !== item.candidateRevision) return { ...reference, code: 'STALE_REVISION' }
   const aiClose = values.aiClose ?? true
-  if (item.counted && aiClose) return { ...reference, aiClose, basis: 'counted-by-label', ...await unchangedAnswer(store, item.issueKey) }
+  const current = await readAiCloseConfirmation(store, item.issueKey)
+  if (item.counted && aiClose && current?.snapshot.aiClose !== false) {
+    return { ...reference, aiClose, basis: 'counted-by-label', revision: current?.history.length ?? 0, replay: true }
+  }
   const payload = { schema: 'qa-progress/v1', type: 'ai-close-confirmation', issueKey: item.issueKey, batchId, itemNo,
-    candidateRevision: item.candidateRevision, aiClose, basis: aiClose ? 'accepted-suggestion' : 'owner-corrected',
+    candidateRevision: item.candidateRevision, aiClose, basis: aiClose && !item.counted ? 'accepted-suggestion' : 'owner-corrected',
     sourceRef: input.sourceRef, reviewer: input.reviewer }
-  return { ...reference, aiClose, ...await saveAiCloseConfirmation(store, payload, envelope) }
+  return { ...reference, aiClose, ...await saveAiCloseConfirmation(store, payload, current, envelope) }
 }
-
-const unchangedAnswer = async (store, issueKey) =>
-  ({ revision: (await readAiCloseConfirmation(store, issueKey))?.history.length ?? 0, replay: true })
 
 const isSameAnswer = (saved, answer) => saved.candidateRevision === answer.candidateRevision && saved.aiClose === answer.aiClose
 
-async function saveAiCloseConfirmation(store, payload, envelope) {
+async function saveAiCloseConfirmation(store, payload, current, envelope) {
   const id = aiCloseConfirmationRecordId(payload.issueKey)
-  const current = await readAiCloseConfirmation(store, payload.issueKey)
   if (current && isSameAnswer(current.snapshot, payload)) {
     await addToIndex(store, AI_CLOSE_CONFIRMATION_INDEX, [id], envelope)
     return { basis: current.snapshot.basis, revision: current.history.length, replay: true }
