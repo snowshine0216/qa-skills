@@ -11,7 +11,7 @@ command: bash skills/rca-orchestrator/scripts/run.sh
 > the owner picks candidates, the RCA bot drafts, the owner approves, and Jira Bot
 > posts the approved RCA as a Jira **comment**. The Jira description is never
 > modified. The publish phase (description overwrite plus manager-tag comment)
-> has been removed: `phase4_publish_jira.sh` exits non-zero with `RETIRED`, and
+> has been removed: `phase4_publish_jira.sh` exits 1 with `RETIRED`, and
 > `--dry-run` is gone. The directory stays until the owner decides to delete it.
 
 ## Preamble (run first)
@@ -36,7 +36,7 @@ Retired. It used to orchestrate the date-scoped RCA workflow: fetch candidate Ji
 bash skills/rca-orchestrator/scripts/run.sh [YYYY-MM-DD] [--reuse]
 ```
 
-The run always ends at phase 4 with `RETIRED` and a non-zero exit.
+The run always ends at phase 4 with `RETIRED` and exit 1.
 
 ## Flags
 
@@ -52,7 +52,7 @@ The run always ends at phase 4 with `RETIRED` and a non-zero exit.
 | 1 | `phase1_fetch_candidates.sh` | Call owner REST API → `manifest.json` |
 | 2 | `phase2_fetch_issues.sh` | Fetch Jira details + GitHub PR diffs → `rca-input/*.json` |
 | 3 | `phase3_generate_rcas.sh` | Spawn rca subagent per issue → `rca/*.md`; skip if `--reuse` |
-| 4 | `phase4_publish_jira.sh` | RETIRED: exits non-zero with `RETIRED` before reading any run state; writes nothing to Jira (ADR-0047) |
+| 4 | `phase4_publish_jira.sh` | RETIRED: exits 1 with `RETIRED` before reading any run state; writes nothing to Jira (ADR-0047) |
 | 5 | `phase5_finalize.sh` | Not reached: `run.sh` stops at phase 4 |
 
 ## Output Directory
@@ -103,7 +103,7 @@ Phases 0–2 run non-interactively. Phase 3 (RCA generation) emits a `SPAWN_MANI
 
 - Phase failures are persisted to `task.json` and `run.json.last_error`.
 - Per-issue failures don't block other issues.
-- Phase 4 always exits non-zero with `RETIRED`; that is the end of every run, not a failure to retry.
+- Phase 4 always exits 1 with `RETIRED`; that is the end of every run, not a failure to retry.
 
 ## Telemetry (run last)
 

@@ -74,7 +74,7 @@ if phase_not_done "${RUN_DATE}" "generate_rcas"; then
   fi
 fi
 
-# Phase 4 is RETIRED (ADR-0047): it exits non-zero with RETIRED, and under
+# Phase 4 is RETIRED (ADR-0047): it exits 1 with RETIRED, and under
 # `set -e` that ends the run here. Phase 5 (summary + Feishu) reported on what
 # phase 4 published, so it is no longer reached.
 bash "${SCRIPT_DIR}/phase4_publish_jira.sh" "${RUN_DATE}"

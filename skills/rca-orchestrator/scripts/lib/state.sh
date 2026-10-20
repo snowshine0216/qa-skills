@@ -29,7 +29,6 @@ init_run_json() {
       output_generated_at: null,
       jira_published_at: null,
       notification_pending: null,
-      dry_run: false,
       updated_at: $ts,
       subtask_timestamps: {},
       spawn_sessions: {},
