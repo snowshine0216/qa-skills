@@ -5,6 +5,7 @@ import { repairTasksView, taskView } from '../recorder/tasks.mjs'
 import { readTaskEvents } from '../operations/record.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
 import { aiClosesView } from '../rtt/ai-closes.mjs'
+import { aiLabelsView } from '../ai-labels/project.mjs'
 import { fixAttemptsView } from '../views/fix-attempts.mjs'
 import { reviewQueueView } from '../review/review-card.mjs'
 import { prTagsView } from './pull-requests.mjs'
@@ -36,6 +37,7 @@ const VIEWS = {
   'review-queue': async store => reviewQueueView(await recordedTasks(store)),
   rtt: async () => RTT_REPLACED,
   'ai-closes': async store => aiClosesView(store),
+  'ai-labels': async store => aiLabelsView(store),
   'pr-tags': async (store, input) => prTagsView(store, input.inventories),
   attribution: async store => attributionView((await readIndexed(store, 'findings'))
     .map(record => ({ ...record.snapshot, recordedAt: record.history[0].recordedAt }))),

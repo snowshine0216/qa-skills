@@ -11,6 +11,7 @@ import { collectDisposition, collectResult } from './collect-result.mjs'
 import { assertCollectRequest } from './requests.mjs'
 import { suggestPullRequests } from '../pr/suggest.mjs'
 import { saveAiCloseCandidates } from '../rtt/ai-closes.mjs'
+import { saveAiLabelIssues } from '../ai-labels/sources.mjs'
 
 const eventRecordsOf = (histories, fieldsRequested) => histories
   .filter(history => history.status === 'complete')
@@ -132,5 +133,7 @@ export async function collect(input, { store, readers }) {
   for (const definition of definitionsFor(input.sources)) {
     sources = [...sources, await collectSource({ definition, readers, store, context })]
   }
+  // T13-10 (R13.2): AI-label issue records need both AI-label reads of the run, so they are saved after every source.
+  await saveAiLabelIssues({ sources, store, envelope: context.envelope, now: input.now })
   return collectResult({ runId, input, sources, disposition: collectDisposition(sources) })
 }

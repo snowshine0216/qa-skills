@@ -1,3 +1,5 @@
+import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
+import { aiLabelIssueRecordId } from '../../../lib/ai-labels/sources.mjs'
 import { collectRequest } from '../../collection/fixtures/workspace.mjs'
 import { confirmSpace } from '../../confirm/fixtures/confirm-space.mjs'
 
@@ -45,19 +47,34 @@ export const OCT20_UNLABELLED = [
 
 const pagesOf = issuePages => issuePages.map((issues, index) => ({ token: index === 0 ? null : `page-${index + 1}`,
   response: { issues, ...(index < issuePages.length - 1 ? { nextPageToken: `page-${index + 2}` } : {}) } }))
-const searchEntry = (jql, issuePages) => ({ jql, pages: pagesOf(issuePages) })
+
+// A read that fails on its first page (`failed`) or after the pages given (`partial`).
+const FAILURES = {
+  failed: () => [{ token: null, error: { status: 503 } }],
+  partial: pages => [...pages.map((page, index) => (index === pages.length - 1
+    ? { ...page, response: { ...page.response, nextPageToken: 'page-failing' } } : page)),
+  { token: 'page-failing', error: { status: 503 } }],
+}
+const searchEntry = (jql, issuePages, failure = null) =>
+  ({ jql, pages: failure ? FAILURES[failure](pagesOf(issuePages)) : pagesOf(issuePages) })
 
 // One package answering both queries over the full window.
 export function aiLabelPackage({ labelled = OCT20_LABELLED, candidates = OCT20_UNLABELLED,
-  labelledPages = [labelled], candidatePages = [candidates] } = {}) {
+  labelledPages = [labelled], candidatePages = [candidates], labelledFailure = null, candidateFailure = null } = {}) {
   return { schema: 'qa-progress-source-package/v1', changelog: {},
-    search: [searchEntry(aiLabelsJql(WINDOW_BOUND), labelledPages), searchEntry(aiLabelCandidatesJql(WINDOW_BOUND), candidatePages)] }
+    search: [searchEntry(aiLabelsJql(WINDOW_BOUND), labelledPages, labelledFailure),
+      searchEntry(aiLabelCandidatesJql(WINDOW_BOUND), candidatePages, candidateFailure)] }
 }
 
-// The T13-02 confirm space plus AI-label collection and status.
+// The stored ai-label-issue record of an issue key (latest snapshot and every revision), from the fixture store only.
+export const storedAiLabelIssue = (space, issueKey) =>
+  createEvidenceStore({ fixtureRoot: space.store, collection: 'progress' }).read(aiLabelIssueRecordId(issueKey))
+
+// The T13-02 confirm space plus AI-label collection, status and the ai-labels view.
 export function aiLabelSpace(options) {
   const space = confirmSpace(options)
-  return { ...space,
-    collectAiLabels: (now, sourcePackage) => space.collect(collectRequest(now, { sources: AI_LABEL_SOURCES }), sourcePackage),
-    aiLabelStatus: async (asOf, views = []) => space.status({ sources: AI_LABEL_SOURCES, asOf, views }) }
+  const aiLabelStatus = async (asOf, views = []) => space.status({ sources: AI_LABEL_SOURCES, asOf, views })
+  return { ...space, aiLabelStatus,
+    collectAiLabels: (now, sourcePackage, sources = AI_LABEL_SOURCES) => space.collect(collectRequest(now, { sources }), sourcePackage),
+    aiLabelsView: async asOf => (await aiLabelStatus(asOf, ['ai-labels']))['ai-labels'] }
 }

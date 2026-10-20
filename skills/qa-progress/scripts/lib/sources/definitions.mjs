@@ -59,12 +59,14 @@ export const AI_LABELS = ['ai-discovered', 'ai-filed', 'ai-assisted', 'ai-fix-co
 export const Q4_TRACKING_LABEL = 'xuyin_q4_2026'
 const AI_LABEL_LIST = AI_LABELS.join(', ')
 const AI_LABEL_FIELDS = ['labels', 'issuetype', 'created', 'project', 'reporter']
+// Addendum §3: the label sources are small and read in pages of 100 (R13.6).
+const AI_LABEL_PAGE_SIZE = 100
 const createdFrom = periodStart => `created >= "${newYorkLowerBound(periodStart)}"`
 
 function aiLabelsDefinition() {
   return { sourceId: 'ai-labels', selection: {}, owner: 'ai-label-owner', kind: 'ai-label', signal: 'label', query: null,
     queryFor: ({ periodStart }) => `labels in (${AI_LABEL_LIST}) AND ${createdFrom(periodStart)} ORDER BY created ASC`,
-    fields: AI_LABEL_FIELDS, parameterVersion: 'ai-labels-query/v1' }
+    fields: AI_LABEL_FIELDS, pageSize: AI_LABEL_PAGE_SIZE, parameterVersion: 'ai-labels-query/v1' }
 }
 
 // The miss check: owner-reported Defects and Q4-tracked issues of any type that carry no AI label.
@@ -72,7 +74,7 @@ function aiLabelCandidatesDefinition() {
   return { sourceId: 'ai-label-candidates', selection: {}, owner: 'ai-label-owner', kind: 'ai-label', signal: 'miss-scan', query: null,
     queryFor: ({ periodStart }) => `((reporter = ${PERSONAL_ACCOUNT} AND issuetype = Defect) OR labels = ${Q4_TRACKING_LABEL}) ` +
       `AND ${createdFrom(periodStart)} AND (labels IS EMPTY OR labels not in (${AI_LABEL_LIST})) ORDER BY created ASC`,
-    fields: AI_LABEL_FIELDS, parameterVersion: 'ai-label-candidates-query/v1' }
+    fields: AI_LABEL_FIELDS, pageSize: AI_LABEL_PAGE_SIZE, parameterVersion: 'ai-label-candidates-query/v1' }
 }
 
 // A definition whose query depends on the run gets it here; the others keep their fixed query.

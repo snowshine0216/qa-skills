@@ -58,7 +58,21 @@ Orchestrates evidence collection over existing owners (specification #986,
   Each issue key (de-duplicated) becomes one inventory member with `signal` (`label` or `miss-scan`), `project`,
   `issuetype`, `createdAt` (UTC+8), `aiLabels` (the five AI labels it carries, lowercase, any case in Jira; other
   labels are not kept), `reporterIsOwner` and `q4Tracked`. `ai-escaped` is read but is not part of the AI-involved
-  (M12) union of ai-discovered, ai-filed, ai-assisted and ai-fix-confirmation.
+  (M12) union of ai-discovered, ai-filed, ai-assisted and ai-fix-confirmation. Both sources are read in pages of
+  100 (definition `pageSize`, sent as `maxResults`; sources without it send the same request as before).
+  After every source, collect keeps one `qa-progress-ai-label-issue` record per issue key (index `ai-label-issues`, id
+  `qp-ailabel-<digest(issueKey)>`; amendment R13): `issueKey`, `project`, `issuetype`, `createdAt`, `aiLabels`,
+  `signal`, `reporterIsOwner`, `q4Tracked`, `presence` (`listed|gone`), `factsDigest` (digest of aiLabels, issuetype,
+  createdAt, presence, reporterIsOwner and q4Tracked), `firstSeenAt` (kept across revisions) and `fetchedAt` (the
+  `now` of the run that wrote the revision). A revision is appended only when the digest changes. A key both queries
+  return in one run keeps signal `label`. `presence: gone` is set only when the run read both sources completely and
+  the issue is in neither; a partial, failed or withheld read, or a run of one source, never marks anything gone. A
+  gone revision keeps the last labels and signal; an issue back in either query gets a new `listed` revision.
+  `status --views ai-labels` lists one row per record, newest `createdAt` first, then key: `issueKey`, `project`,
+  `issuetype`, `createdAt` (UTC+8), `aiLabels`, `signal`, `presence`, `aiInvolved`, `hasAiEscaped`, plus a text line,
+  and a summary over listed issues only (gone rows are shown but never counted): the deduplicated AI-involved total,
+  a count for each of the five labels and the unlabelled-candidate (miss-scan) count. It has no confirmation state
+  (T13-11 adds D items).
 - `confirm-batch --input <JSON>` (T13-02, spec (c), amendment R6; input `now`, `actor` =
   QA Progress Reporter) writes one `qa-progress-confirm-batch` record (index
   `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1
