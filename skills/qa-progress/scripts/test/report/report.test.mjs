@@ -306,3 +306,13 @@ test('T11-05b N1 a week without its own scans is not "no safety-scan source" onc
   expect(report.markdown).toContain('- Record completeness: 0/1 complete; rerun batch 1/1, scan 0/1, verdict 0/1, usage 0/1.')
   expect(report.markdown).not.toContain('no safety-scan source')
 })
+
+// R8 D1: a record with scan, verdict and usage on the current candidate but no rerun batch is not complete.
+test('T11-05b R8 D1 a fix with scan, verdict and usage but no rerun batch is not a complete record', async () => {
+  const s = space()
+  await s.record([...meteredFix('NoBatch', 14).filter(item => item.kind !== 'rerun-batch'), safetyScan('NoBatch', 14)])
+  await s.review([verdict('NoBatch', 14)])
+  const { report } = await s.report(CUTOFF, { now: '2026-10-16T16:05:00+08:00' })
+  expect(report.evalReport.evidence.completeness).toEqual({ fixTasks: 1, rerunBatch: 0, scan: 1, verdict: 1, usage: 1,
+    complete: { state: 'available', count: 0 } })
+})

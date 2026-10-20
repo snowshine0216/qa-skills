@@ -152,6 +152,7 @@ Roadmap fields (ADR-0039/0040), recorded only when known and never guessed:
     still record tokens, turns and user-turns.
   - `modelCalls` → `turns`.
   - `turnCount` → `user-turns`, never `turns`.
+  - `turns` and `user-turns` amounts are whole numbers (integer ≥ 0); a fraction is refused.
   - `inputTokens` → `input-tokens`, `outputTokens` → `output-tokens`,
     `cacheCreationTokens` → `cache-tokens`, `reasoningTokens` → `reasoning-tokens`;
     leave `totalTokens` out so no token is counted twice.

@@ -176,15 +176,20 @@ test('T11-05 G2 grok usage records cost-usd (USD, reported, model) and user-turn
   for (const item of refused) expect(await space.record(item)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
 })
 
-test('T11-05 G2 N3 user-turns takes the same amounts as turns, fractions included', async () => {
+// R8 D4: turns and user-turns are whole counts (integer >= 0); other categories keep finite amounts >= 0.
+test('T11-05b R8 D4 turns and user-turns refuse a fraction or a negative at record time; other categories are unchanged', async () => {
   const space = open()
   await recordAll(space, [roadmapStart('Turns', 0)])
-  const recordTurns = (category, index, amount) =>
+  const recordUsage = (category, index, amount) =>
     space.record(roadmapUsage('Turns', index + 1, category, amount, { eventId: `${category}-${index}`, usageId: `${category}-${index}` }))
-  for (const [index, amount] of [0, 2.5, 12, -1, -0.5].entries()) {
-    const turns = await recordTurns('turns', index, amount)
-    expect((await recordTurns('user-turns', index, amount)).exitCode).toBe(turns.exitCode)
+  for (const category of ['turns', 'user-turns']) {
+    for (const [index, amount] of [0, 12].entries()) expect(await recordUsage(category, index, amount)).toMatchObject({ exitCode: 0 })
+    for (const [index, amount] of [2.5, 0.5, -1].entries()) {
+      expect(await recordUsage(category, index + 2, amount)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
+    }
   }
+  expect(await recordUsage('wall-time-seconds', 0, 2.5)).toMatchObject({ exitCode: 0 })
+  expect(await recordUsage('wall-time-seconds', 1, -1)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
 })
 
 // T11-05b item 6 (ruling L1): an incomplete re-read of a resumed session is a valueless cumulative marker.

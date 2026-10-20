@@ -169,6 +169,13 @@ describe("fix-jobs grok usage guidance (T11-05b G2-D1, L1, live check)", () => {
     expect(mapping).toMatch(/`incomplete: true`[^\n]*`usage-incomplete`/);
   });
 
+  it("documents turns and user-turns as whole counts: refused at record time, a stored fraction is invalid-turns (R8 D4)", () => {
+    const mapping = read("skills/qa-wdio-fix-jobs/eval/MAPPING.md").replace(/\s+/g, " ");
+    expect(mapping).toMatch(/`turns` and `user-turns` are whole counts: the recorder refuses a non-integer amount, and a stored non-integer \(recorded before that check\) makes the field null with `invalid-turns`; it is never rounded/);
+    expect(recording()).toMatch(/`turns` and `user-turns` amounts are whole numbers \(integer ≥ 0\); a fraction is refused/);
+    expect(read("skills/qa-progress/SKILL.md").replace(/\s+/g, " ")).toMatch(/a stored non-integer `turns` or `user-turns` leaves that fix not covered for it \(`invalid-turns`\), never rounded/);
+  });
+
   it("documents cost from more than one model as one summed reported cost with no model (R7)", () => {
     const mapping = read("skills/qa-wdio-fix-jobs/eval/MAPPING.md").replace(/\s+/g, " ");
     expect(mapping).toMatch(/counted `cost-usd` events name more than one `costModel`: `cost_usd` is the sum of their reported amounts, `cost_source` is `reported`, and `cost_model` is null with `multiple-cost-models`; there is no per-model split/);

@@ -85,11 +85,12 @@
   },
   "$defs": {
     "usageNullReason": {"enum": ["usage-not-attributable-to-attempt", "usage-not-reported", "shared-usage-not-split", "usage-incomplete", "usage-estimated-only", "usage-unavailable-only"]},
+    "userTurnsNullReason": {"enum": ["usage-not-attributable-to-attempt", "usage-not-reported", "shared-usage-not-split", "usage-incomplete", "usage-estimated-only", "usage-unavailable-only", "invalid-turns"]},
     "costModelNullReason": {"enum": ["usage-not-attributable-to-attempt", "usage-not-reported", "shared-usage-not-split", "usage-incomplete", "usage-estimated-only", "usage-unavailable-only", "multiple-cost-models"]}
   },
   "allOf": [
     {"if": {"properties": {"process": {"properties": {"user_turns": {"type": "null"}}, "required": ["user_turns"]}}},
-     "then": {"properties": {"null_reasons": {"required": ["process.user_turns"], "properties": {"process.user_turns": {"$ref": "#/$defs/usageNullReason"}}}}},
+     "then": {"properties": {"null_reasons": {"required": ["process.user_turns"], "properties": {"process.user_turns": {"$ref": "#/$defs/userTurnsNullReason"}}}}},
      "else": {"properties": {"null_reasons": {"not": {"required": ["process.user_turns"]}}}}},
     {"if": {"properties": {"process": {"properties": {"cost_source": {"type": "null"}}, "required": ["cost_source"]}}},
      "then": {"properties": {"null_reasons": {"required": ["process.cost_source"], "properties": {"process.cost_source": {"$ref": "#/$defs/usageNullReason"}}}}},

@@ -60,6 +60,9 @@ example, `outcome.reruns` is never assumed to be 3.
 7. When the counted `cost-usd` events name more than one `costModel`: `cost_usd` is the sum
    of their reported amounts, `cost_source` is `reported`, and `cost_model` is null with
    `multiple-cost-models`; there is no per-model split.
+8. `turns` and `user-turns` are whole counts: the recorder refuses a non-integer amount, and
+   a stored non-integer (recorded before that check) makes the field null with
+   `invalid-turns`; it is never rounded.
 
 ## Gate semantics (ADR-0039 §1)
 

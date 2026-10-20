@@ -129,7 +129,8 @@ Orchestrates evidence collection over existing owners (specification #986,
   (`user-turns`) and tokens (input + output, equal to grok's own total) average only
   the fixes that have them: unavailable at 0% coverage, `partial` with coverage below
   100%. A later cumulative reading of a meter replaces the earlier one, and an
-  `incomplete: true` re-read marker leaves that fix not covered. A session without
+  `incomplete: true` re-read marker leaves that fix not covered; a stored non-integer
+  `turns` or `user-turns` leaves that fix not covered for it (`invalid-turns`), never rounded. A session without
   `primaryModelId` records no `cost-usd`, so that fix is not covered for cost.
   Record completeness counts fixes with a rerun batch and a safety scan of the current
   candidate, a verdict and usage; it reads `unavailable (no safety-scan source)` until

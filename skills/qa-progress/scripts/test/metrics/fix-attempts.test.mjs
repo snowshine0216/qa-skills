@@ -5,6 +5,8 @@ import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
 import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapScan, roadmapStart, roadmapUsage } from '../recorder/fixtures/events.mjs'
 import { schemaErrors } from './fixtures/json-schema.mjs'
+import { taskView } from '../../lib/recorder/tasks.mjs'
+import { fixAttemptsView } from '../../lib/views/fix-attempts.mjs'
 
 const SCHEMA = JSON.parse(readFileSync(new URL('../../../../qa-wdio-fix-jobs/eval/fix-attempt.schema.json', import.meta.url), 'utf8'))
 const spaces = []
@@ -265,4 +267,21 @@ test('T11-05b R7 the schema refuses a null without its reason, a reason without 
     withProcess(full, { cost_model: 7 })]
   for (const record of refused) expect(schemaErrors(SCHEMA, record)).not.toEqual([])
   expect(schemaErrors(SCHEMA, withProcess(full, { cost_model: null }, { 'process.cost_model': 'multiple-cost-models' }))).toEqual([])
+})
+
+test('T11-05b R8 D3 user_turns, cost_source and cost_model are declared but optional in the schema', () => {
+  for (const field of NULLABLE) {
+    expect(SCHEMA.properties.process.properties).toHaveProperty([field])
+    expect(SCHEMA.properties.process.required).not.toContain(field)
+  }
+})
+
+// R8 D4: the recorder now refuses these, so a stored non-integer is replayed in memory, never written to a store.
+test('T11-05b R8 D4 a stored non-integer turns or user-turns is null with invalid-turns, never rounded', () => {
+  const stored = [...oneFix('Fraction'), roadmapUsage('Fraction', 4, 'turns', 2.5), roadmapUsage('Fraction', 4, 'user-turns', 1.5),
+    roadmapUsage('Fraction', 4, 'wall-time-seconds', 2.5)].map(item => ({ ...item, eventTime: item.now }))
+  const [record] = fixAttemptsView([{ task: taskView(stored), events: stored }]).records
+  expect(record.process).toMatchObject({ turns: null, user_turns: null, wall_time_s: 2.5 })
+  expect(record.null_reasons).toMatchObject({ 'process.turns': 'invalid-turns', 'process.user_turns': 'invalid-turns' })
+  expect(schemaErrors(SCHEMA, record)).toEqual([])
 })

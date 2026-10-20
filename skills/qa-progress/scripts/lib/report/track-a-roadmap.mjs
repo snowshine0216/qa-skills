@@ -1,4 +1,4 @@
-import { countedUsage, isIncomplete } from '../metrics/resources.mjs'
+import { countedUsage, isIncomplete, isInvalidTurns } from '../metrics/resources.mjs'
 import { taskOutcome } from '../metrics/disposition.mjs'
 import { FIX_QUALITIES, PRODUCT_BUG_RULE, ROOT_CAUSES, VERDICTS } from '../recorder/contract.mjs'
 import { currentCandidateOf, reviewHeadOf } from '../review/review-card.mjs'
@@ -64,10 +64,11 @@ function median(values) {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
-// An incomplete re-read on any meter leaves the whole category not covered (ruling L1).
+// An incomplete re-read on any meter (ruling L1) or a stored non-integer turn count (R8 D4)
+// leaves the whole category not covered.
 function reportedAmount(usage, category) {
   const counted = usage.filter(event => event.category === category)
-  if (counted.some(isIncomplete)) return undefined
+  if (counted.some(event => isIncomplete(event) || isInvalidTurns(event))) return undefined
   const reported = counted.filter(event => event.status === 'reported')
   return reported.length === 0 ? undefined : total(reported.map(event => event.amount))
 }

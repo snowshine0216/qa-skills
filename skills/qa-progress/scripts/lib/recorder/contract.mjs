@@ -94,8 +94,11 @@ const ROADMAP_FIELDS = {
   candidate: { filesTouched: isCount, linesAdded: isCount, linesRemoved: isCount, patchDigest: isText },
 }
 // C1/R2 G2: cost is the USD the runtime reported for its model, never priced from tokens.
+// R8 D4: turns (modelCalls) and user-turns (turnCount) are whole counts.
 const CATEGORY_FIELDS = {
   'cost-usd': { status: oneOf(['reported']), unit: oneOf(['USD']), costSource: oneOf(['reported']), costModel: isText },
+  turns: { amount: isCount },
+  'user-turns': { amount: isCount },
 }
 // T11-05b ruling L1: an incomplete re-read of a session is a valueless cumulative marker
 // (no amount, status, unit, price or cost fields), so no stale or partial figure is stored.

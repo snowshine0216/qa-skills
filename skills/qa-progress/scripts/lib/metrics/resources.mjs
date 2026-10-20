@@ -6,6 +6,10 @@ const byTime = (left, right) => Date.parse(left.eventTime) - Date.parse(right.ev
 const usageKeyOf = event => event.usageId ?? `${event.meterId}:${event.eventTime}`
 const meterCategoryOf = event => `${event.meterId}:${event.category}`
 export const isIncomplete = event => event.incomplete === true
+// R8 D4: a turn count stored before the recorder refused fractions; it is never rounded.
+const TURN_CATEGORIES = ['turns', 'user-turns']
+export const isInvalidTurns = event => TURN_CATEGORIES.includes(event.category) && event.amount !== undefined &&
+  !Number.isInteger(event.amount)
 
 // The last event per key, from events already in time order.
 const latestPer = (ordered, keyOf) => [...new Map(ordered.map(event => [keyOf(event), event])).values()]

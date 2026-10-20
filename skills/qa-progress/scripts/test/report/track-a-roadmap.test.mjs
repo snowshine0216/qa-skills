@@ -115,3 +115,12 @@ test('T11-05b item 6 an incomplete marker on any meter leaves the fix not covere
   const accepted = reviewedFix('Resumed', [review('Resumed', 1, 3)], [usage('turns', 10), marker])
   expect(roadmapMetrics([accepted]).turnsToSuccess).toMatchObject({ state: 'unavailable', reason: 'no coverage' })
 })
+
+test('T11-05b R8 D4 a stored non-integer turns or user-turns leaves that fix not covered, never rounded', () => {
+  const fraction = reviewedFix('Fraction', [review('Fraction', 1, 3)], [usage('turns', 2.5), usage('user-turns', 1.5), usage('cost-usd', 0.5)])
+  const whole = reviewedFix('Whole', [review('Whole', 1, 3)], [usage('turns', 4), usage('user-turns', 2)])
+  const metrics = roadmapMetrics([fraction, whole])
+  expect(metrics.turnsToSuccess).toMatchObject({ state: 'partial', value: 4, coverage: { withValue: 1, acceptedFixes: 2 } })
+  expect(metrics.userTurnsPerAcceptedFix).toMatchObject({ state: 'partial', value: 2, coverage: { withValue: 1, acceptedFixes: 2 } })
+  expect(metrics.costPerAcceptedFix).toMatchObject({ value: 0.5, coverage: { withValue: 1 } })
+})

@@ -1,5 +1,5 @@
 import { cleanRunCount, failedTestsOf, latestBatchFor } from '../metrics/verification.mjs'
-import { countedUsage, resourceTotals } from '../metrics/resources.mjs'
+import { countedUsage, isInvalidTurns, resourceTotals } from '../metrics/resources.mjs'
 import { reviewHeadOf } from '../review/review-card.mjs'
 
 // Roadmap eval/ view (spec R-T11-04, ADR-0040): one fix-attempt.schema.json 1.1
@@ -107,6 +107,7 @@ function usageField(usage, category) {
   const events = usage.events.filter(event => event.category === category)
   const gap = usageGap(usage, events)
   if (gap) return missing(gap)
+  if (countedUsage(events).some(isInvalidTurns)) return missing('invalid-turns')
   return reportedTotal(resourceTotals(events)[category])
 }
 
