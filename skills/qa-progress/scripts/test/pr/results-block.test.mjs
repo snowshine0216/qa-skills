@@ -87,6 +87,7 @@ const SECRETS = [
   ...[
     'WEB_SERVER_PASSWORD=Fixture123', 'DB_PASSWORD=Fixture123', 'HEADLESS_PASSWORD=Fixture123', 'webServerPassword=Fixture123',
     'access_token=Fixture123', 'client_secret=Fixture123', 'id_token=Fixture123', 'passwd=Fixture123', '--password Fixture123',
+    '--db-password Fixture123',
     '"password": "Fixture123"', 'auth=Fixture123', 'credentials=Fixture123',
   ].map(shape => [`a ${shape.replace('Fixture123', '…')} assignment`, block({ tcsNotFixed: [{ id: 'TC00003_03', reason: `run with ${shape}` }] }), 'Fixture123']),
   ['a Jenkins API token', block({ jira: `QAC-0001 ${FAKE_JENKINS_TOKEN}` }), FAKE_JENKINS_TOKEN],
@@ -112,6 +113,7 @@ const NOT_SECRETS = [
   ['a long run-scoped runDir', { runDir: 'output/qa-browser-test/QAC-1234/runs/2026-10-19T09-30-00Z/A1B2' }],
   ['a long word-built job name', { jenkins: ['https://ci.example.test/job/Web_Dossier_Regression_Nightly_Grid01/7/'] }],
   ['a 40-hex commit SHA starting with 11', { jira: 'QAC-0001 11a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0' }],
+  ['a 40-hex commit SHA with 11 inside', { jira: `QAC-0001 abcdef11${'0123456789abcdef'.repeat(2)}` }],
   ['11 followed by 31 hex characters', { jira: `QAC-0001 ${FAKE_JENKINS_TOKEN.slice(0, 33)}` }],
   ['a Bearer value of 15 characters', { jira: `QAC-0001 Bearer ${'f'.repeat(15)}` }],
   ['a 31-character token-like run', { jira: `QAC-0001 ${TOKEN_31}` }],

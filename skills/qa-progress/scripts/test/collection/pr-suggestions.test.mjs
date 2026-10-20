@@ -333,6 +333,7 @@ test.each([
   ['a TC moved between lists', { tcsFixed: ['TC00001_01'], tcsNotFixed: [...NOT_FIXED, { id: 'TC00002_02', reason: 'r' }] }],
   ['a changed title word', { title: 'QAC-569; stabilize import oracles' }],
   ['a title space removed', { title: 'QAC-569;stabilize export oracles' }],
+  ['a title case change', { title: 'qac-569; stabilize export oracles' }],
 ])('T13-01 R4 %s still changes the facts digest', (_name, variant) => {
   expect(digestOf(variant)).not.toBe(digestOf())
 })
