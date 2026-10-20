@@ -1,3 +1,26 @@
+## [1.2.0.4] - 2026-10-20
+
+### Added
+
+- **Verdict metrics read the owner's `human-review` events (T11-05b, refs #1023).** A fix's verdict is the latest review revision on its current candidate; a review of an older candidate no longer counts, so that fix is pending again. The weekly report now gives the success rate (3/3 plus an `accepted` or `edited` verdict, over all started fix tasks) with the accepted-only count beside it, success by root cause over reviewed fixes, the verdict and fix-quality mix (including how many `wrong` answers the product-bug rule forced) and a pending-reviews blocker for current candidates with no review. Turns, user turns, tokens and cost per accepted fix are computed from those accepted fixes.
+- **Record completeness counts its four parts:** a rerun batch and a safety scan on the current candidate, a verdict and usage. Until a safety scan is recorded on any task in the snapshot the complete figure stays unavailable; after that it is a count.
+- **Incomplete usage marker.** A `usage` event with `incomplete: true` is a valueless cumulative marker (`meterId`, `usageId`, `allocation`, `category`, `cumulative: true`; no amount, status, unit, price or cost fields) for an incomplete re-read of a resumed session. As the latest reading it leaves the category `incomplete`: the `fix-attempts` view shows null with `usage-incomplete`, the report leaves that fix not covered, and the earlier total never counts.
+- **`fix-attempts` view fields `user_turns`, `cost_source` and `cost_model`,** and `human.*` filled from the latest review of the attempt's candidate (the stored `fixQuality`, never `answeredFixQuality`).
+
+### Changed
+
+- **Cost is reported-only.** `cost_usd` is the `cost-usd` usage the runtime reported (`cost_source: reported`), never priced from token counts; the token-pricing path and its `token-usage-incomplete`, `mixed-currency` and `price-not-usd` reasons are gone. Cost from more than one model sums the reported amounts and leaves `cost_model` null with `multiple-cost-models`. The `qa-wdio-fix-jobs` grok guidance skips `cost-usd` when `primaryModelId` is missing.
+- **Usage readings replace, never add.** Events are ordered by event time first, then the latest reading per `usageId` and the latest cumulative reading per meter and category count, so a re-read of a resumed session is a cumulative replacement.
+- **`eval/MAPPING.md` and `fix-attempt.schema.json`** document the new fields and rules. The schema declares `user_turns`, `cost_source` and `cost_model` (all optional) and pairs each null with its `null_reasons` entry, including `invalid-turns` for `user_turns` and `multiple-cost-models` for `cost_model`.
+
+### Fixed
+
+- **Turn counts must be whole numbers.** The recorder refuses a non-integer `turns` or `user-turns` amount. A non-integer stored before this check is never rounded: the view shows null with `invalid-turns` and the report leaves that fix not covered.
+
+### Known limitations
+
+- The incomplete-marker and partial-cost paths are tested on synthetic fixtures only; no live grok session checked carried `usageIsIncomplete` or `costIsPartial`. Whether cache-creation tokens sit inside `inputTokens` is unverified, and the `costUsdTicks` → USD factor (1e10) comes from the spec.
+
 ## [1.2.0.3] - 2026-10-20
 
 ### Added
