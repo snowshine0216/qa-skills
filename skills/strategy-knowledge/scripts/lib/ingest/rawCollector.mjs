@@ -41,8 +41,9 @@ const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
  *   `runs` and collects nothing. Opt-in on purpose — callers that still use the
  *   flat layout (cmd-collect.mjs, qa-browser-test) pass nothing and are
  *   unaffected.
- * @returns {Promise<{ collected: string[], warnings: string[], refused?: boolean }>}
- *   `refused` is set only by the `rca` source (see rcaSource.mjs).
+ * @returns {Promise<{ collected: string[], warnings: string[], refused?: boolean, compileRun?: string }>}
+ *   `refused` and `compileRun` (the `<KEY>/<commentId>` that compile takes) are set only by the `rca`
+ *   source (see rcaSource.mjs).
  */
 export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
   if (!ALLOWED_SOURCES.has(source)) {
@@ -58,6 +59,10 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
 
   const sourceRunDir = opts.sourceRunDir || join(outputDir, source, runKey)
 
+  // An approved, posted RCA has its own contract (rcaSource.mjs); a refusal, including a missing run dir,
+  // sets `refused`.
+  if (source === RCA_SOURCE) return collectRca({ runDir: sourceRunDir, runKey, rawDir })
+
   // Non-fatal: source run dir doesn't exist
   if (!existsSync(sourceRunDir)) {
     return {
@@ -65,9 +70,6 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
       warnings: [`No output found for ${source}/${runKey}: directory not found`],
     }
   }
-
-  // An approved, posted RCA has its own contract (rcaSource.mjs); a refusal sets `refused`.
-  if (source === RCA_SOURCE) return collectRca({ runDir: sourceRunDir, runKey, rawDir })
 
   const { files, warnings, destSegment } = gatherCollectableFiles(sourceRunDir)
 

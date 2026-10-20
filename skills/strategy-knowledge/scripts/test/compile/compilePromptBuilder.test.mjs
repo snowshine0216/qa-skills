@@ -65,6 +65,8 @@ describe('truncateRawContent', () => {
 describe('buildSlug', () => {
   it('lowercases, hyphenates, and appends runKey', () => {
     expect(buildSlug('Login Flow Patterns!', 'BCIN-2681')).toBe('login-flow-patterns-BCIN-2681')
+    // T13-07: an RCA revision run path stays one flat slug.
+    expect(buildSlug('Stale cache key', 'QAC-90001/1000001')).toBe('stale-cache-key-QAC-90001-1000001')
   })
 })
 

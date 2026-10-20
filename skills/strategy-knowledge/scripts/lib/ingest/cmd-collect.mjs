@@ -90,7 +90,8 @@ try {
 
   console.log('')
   console.log('[strategy-knowledge] New test lessons available.')
-  console.log(`  Run: bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${runKey}`)
+  // An RCA compiles one collected revision, so the advisory names <KEY>/<commentId> (review B1).
+  console.log(`  Run: bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${result.compileRun ?? runKey}`)
 
 } catch (err) {
   console.error(`[collect] Error: ${err.message}`)

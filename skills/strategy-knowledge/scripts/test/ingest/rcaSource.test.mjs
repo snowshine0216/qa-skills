@@ -1,7 +1,7 @@
 // T13-07 (#1036): the `rca` collect source. An approved, posted RCA (output/rca/<KEY>/rca.md + meta.json)
 // is copied into knowledge/raw/rca/<KEY>/<jiraCommentId>/. Synthetic keys, ids and names only.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -14,6 +14,18 @@ const META = { issueKey: KEY, jiraCommentId: '1000001', approvalRef: 'rca-bot-ch
 const { jiraCommentId: _id, ...noCommentId } = META
 const { approvalRef: _ref, ...noApprovalRef } = META
 const RCA = '# RCA QAC-90001\n\n## 1. Summary\nReported by Synthetic Customer Co after the 26.10 upgrade.\n\n## 2. Root cause\nA stale cache key.\n'
+
+// Synthetic secret shapes, built at run time.
+const SECRET_SHAPES = [
+  ['a GitHub token', `ghp_${'x'.repeat(36)}`],
+  ['a Slack bot token', `xoxb-${'1'.repeat(12)}-fixture`],
+  ['an AWS access key id', `AKIA${'X'.repeat(16)}`],
+  ['a JWT', `eyJ${'a'.repeat(12)}.eyJ${'b'.repeat(12)}.${'c'.repeat(12)}`],
+  ['a private key block', '-----BEGIN RSA PRIVATE KEY-----'],
+  ['a URL with user and password', 'https://builder:Fixture123@ci.example.test/job/7/'],
+  ['a prefixed password assignment', 'WEB_SERVER_PASSWORD=Fixture123'],
+  ['a --password flag with a space', '--password Fixture123'],
+]
 
 let root, outputDir, rawDir
 beforeEach(() => {
@@ -67,10 +79,24 @@ describe('rca collect source', () => {
     ['issueKey names another issue', { meta: { ...META, issueKey: 'QAC-90002' } }, /issueKey/],
     ['approvedAt is missing', { meta: { ...META, approvedAt: undefined } }, /approvedAt/],
     ['approvedAt is not an instant with a zone', { meta: { ...META, approvedAt: '2026-10-20 10:00' } }, /approvedAt/],
+    // R4 hardening 6: a 'T' instant without a zone, an impossible calendar date, an impossible time.
+    ['approvedAt has no zone', { meta: { ...META, approvedAt: '2026-10-20T10:00:00' } }, /approvedAt/],
+    ['approvedAt is an impossible date', { meta: { ...META, approvedAt: '2026-02-30T10:00:00+08:00' } }, /approvedAt/],
+    ['approvedAt is an impossible time', { meta: { ...META, approvedAt: '2026-10-20T25:00:00+08:00' } }, /approvedAt/],
+    // R4 hardening 5: one comment has one id; no zero or zero-padded ids, at most 20 digits.
+    ['jiraCommentId is 0', { meta: { ...META, jiraCommentId: '0' } }, /jiraCommentId/],
+    ['jiraCommentId is zero-padded', { meta: { ...META, jiraCommentId: '00001000001' } }, /jiraCommentId/],
+    ['jiraCommentId has 21 digits', { meta: { ...META, jiraCommentId: `1${'0'.repeat(20)}` } }, /jiraCommentId/],
+    // R4 hardening 2: only the four contract keys.
+    ['meta.json has an unknown key', { meta: { ...META, customerEmail: 'someone@synthetic.example' } },
+      /^Refused rca\/QAC-90001: meta\.json allows only issueKey, jiraCommentId, approvalRef, approvedAt$/],
     ['rca.md is missing', { rca: null }, /rca\.md/],
     ['rca.md is blank', { rca: '  \n' }, /rca\.md/],
     ['rca.md carries a secret', { rca: `${RCA}\nRepro: password: Fixture123\n` }, /secret/],
     ['meta.json carries a secret', { meta: { ...META, approvalRef: 'msg?token=abc123' } }, /secret/],
+    // R4 hardening 1: secret shapes the customer-defect scan misses, in rca.md and in meta.json values.
+    ...SECRET_SHAPES.map(([name, value]) => [`rca.md carries ${name}`, { rca: `${RCA}\nRepro: ${value}\n` }, /secret-scan-failed/]),
+    ...SECRET_SHAPES.map(([name, value]) => [`meta.json approvalRef carries ${name}`, { meta: { ...META, approvalRef: `chat ${value}` } }, /secret-scan-failed/]),
   ]
   it.each(REFUSED)('refuses the RCA when %s and writes nothing', async (_name, run, reason) => {
     writeRun(run)
@@ -129,9 +155,59 @@ describe('rca collect source', () => {
     expect(readFileSync(join(revisionDir(), 'meta.json'), 'utf8')).toBe(original)
   })
 
-  it('reports a missing run dir like the other sources', async () => {
+  it('refuses a missing run dir (R4 hardening 7: like any refused RCA)', async () => {
     const result = await collect(outputDir, 'rca', KEY, rawDir)
-    expect(result).toEqual({ collected: [], warnings: [`No output found for rca/${KEY}: directory not found`] })
+    expect(result).toEqual({ collected: [], refused: true,
+      warnings: [`Refused rca/${KEY}: output/rca/${KEY} not found (nothing approved to collect)`] })
+  })
+
+  it('accepts a 20-digit comment id and an RCA that only mentions passwords and tokens as words', async () => {
+    const id = `1${'0'.repeat(19)}`
+    writeRun({ meta: { ...META, jiraCommentId: id }, rca: `${RCA}\nThe password field and token expiry were not involved.\n` })
+    const result = await collect(outputDir, 'rca', KEY, rawDir)
+    expect(result).toMatchObject({ refused: false, warnings: [] })
+    expect(readdirSync(join(rawDir, 'rca', KEY))).toEqual([id])
+  })
+
+  it('returns the compile run path <KEY>/<commentId> for the advisory (review B1)', async () => {
+    writeRun()
+    expect(await collect(outputDir, 'rca', KEY, rawDir)).toMatchObject({ compileRun: `${KEY}/${META.jiraCommentId}` })
+  })
+
+  // R4 hardening 3: symlinks are refused at the source and at the destination; nothing is written.
+  const SYMLINKS = [
+    ['rca.md', () => { writeRun({ rca: null }); writeFileSync(join(root, 'elsewhere.md'), RCA); symlinkSync(join(root, 'elsewhere.md'), join(outputDir, 'rca', KEY, 'rca.md')) }],
+    ['meta.json', () => { writeRun({ meta: null }); writeFileSync(join(root, 'elsewhere.json'), JSON.stringify(META)); symlinkSync(join(root, 'elsewhere.json'), join(outputDir, 'rca', KEY, 'meta.json')) }],
+    ['the run dir', () => { const real = writeRun(); const moved = join(root, 'real-run'); mkdirSync(moved); for (const name of ['rca.md', 'meta.json']) writeFileSync(join(moved, name), readFileSync(join(real, name))); rmSync(real, { recursive: true }); symlinkSync(moved, real) }],
+  ]
+  it.each(SYMLINKS)('refuses a symlinked %s and writes nothing', async (name, arrange) => {
+    arrange()
+    const result = await collect(outputDir, 'rca', KEY, rawDir)
+    expect(result).toMatchObject({ collected: [], refused: true })
+    expect(result.warnings[0]).toMatch(/symlink/)
+    expect(existsSync(join(rawDir, 'rca'))).toBe(false)
+  })
+
+  it('refuses a symlinked raw/rca destination and writes nothing through it', async () => {
+    writeRun()
+    const outside = join(root, 'outside')
+    mkdirSync(outside)
+    mkdirSync(rawDir, { recursive: true })
+    symlinkSync(outside, join(rawDir, 'rca'))
+    const result = await collect(outputDir, 'rca', KEY, rawDir)
+    expect(result).toMatchObject({ collected: [], refused: true })
+    expect(result.warnings[0]).toMatch(/symlink/)
+    expect(readdirSync(outside)).toEqual([])
+  })
+
+  it('clears a stale staging dir left by a dead process before collecting (R4 hardening 4)', async () => {
+    writeRun()
+    const stale = join(rawDir, 'rca', KEY, `${META.jiraCommentId}.collecting-99999`)
+    mkdirSync(stale, { recursive: true })
+    writeFileSync(join(stale, 'rca.md'), 'half')
+    const result = await collect(outputDir, 'rca', KEY, rawDir)
+    expect(result.collected).toHaveLength(2)
+    expect(readdirSync(join(rawDir, 'rca', KEY))).toEqual([META.jiraCommentId])
   })
 })
 
@@ -140,13 +216,20 @@ describe('run.sh collect --source rca (CLI)', () => {
   const run = () => spawnSync(process.execPath, [CMD, join(root, 'knowledge'), '--source', 'rca', '--run', KEY],
     { encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, OUTPUT_DIR_OVERRIDE: outputDir } })
 
-  it('collects into the revision dir and prints the compile advisory', () => {
+  it('collects into the revision dir and prints the compile advisory for that revision (review B1)', () => {
     writeRun()
     const result = run()
     expect(result.status).toBe(0)
     expect(result.stdout).toContain(`[collect] Collected 2 files from rca/${KEY}`)
     expect(result.stdout).toContain(`raw/rca/${KEY}/${META.jiraCommentId}/rca.md`)
+    expect(result.stdout).toContain(`run.sh compile --source rca --run ${KEY}/${META.jiraCommentId}\n`)
     expect(existsSync(join(revisionDir(), 'meta.json'))).toBe(true)
+  })
+
+  it('a missing output/rca/<KEY> exits 1 (R4 hardening 7)', () => {
+    const result = run()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/Refused rca\/QAC-90001: output\/rca\/QAC-90001 not found/)
   })
 
   it('a refused RCA exits non-zero with the reason, so the RCA bot cannot report it as collected', () => {
