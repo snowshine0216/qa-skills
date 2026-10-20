@@ -40,7 +40,7 @@ const normalTitle = title => (typeof title === 'string' ? title.trim().replace(/
 const normalBlock = block => (block.state === 'valid'
   ? { ...block, tcsFixed: sortedUnique(block.tcsFixed), tcsNotFixed: byId(block.tcsNotFixed) } : block)
 
-const factsDigestOf = ({ title, headRef, loc, resultsBlock }) =>
+export const factsDigestOf = ({ title, headRef, loc, resultsBlock }) =>
   digestValue({ title: normalTitle(title), headRef, loc, resultsBlock: normalBlock(resultsBlock) })
 
 // The facts of one read. An unavailable read keeps the search facts only; nothing is guessed (R1 G3).
