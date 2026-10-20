@@ -3,13 +3,18 @@ import { spawnSync } from 'node:child_process'
 import { mkdtemp, realpath, rm, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { repoRoot } from '../../../../../test-support/testRoots.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { migrationFixture } from './fixtures/checkpoint-presentation/migrationFixture.mjs'
 import { applyCheckpointMigration, previewCheckpointMigration, recoverCheckpointMigration } from '../../lib/run-artifacts/checkpointMigration.mjs'
-const cli = resolve('skills/qa-browser-test/scripts/migrate-checkpoint-presentation.mjs')
-const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
+const REPO_ROOT = repoRoot()
+const cli = resolve(REPO_ROOT, 'skills/qa-browser-test/scripts/migrate-checkpoint-presentation.mjs')
+const SETUP_HEADROOM_MS = 5000
+const FOUR_SPAWN_TEST_TIMEOUT_MS = NODE_TIMEOUT_MS * 4 + SETUP_HEADROOM_MS
+const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
-it('runs preview, apply, repeated apply and recover through the public executable', async () => {
+it('runs preview, apply, repeated apply and recover through the public executable', { timeout: FOUR_SPAWN_TEST_TIMEOUT_MS }, async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'checkpoint-cli-')))
   try {
     const f = await migrationFixture(root)
@@ -103,7 +108,7 @@ it('reports a typed dependency failure when the required display context is unav
     const f = await migrationFixture(root)
     await writeFile(join(f.runDir, 'context/environment.json'), JSON.stringify({ library_execution_policy: 'required-five-ai-admin-v1' }))
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^QA_(LANE_|LIBRARY_|APP_)/.test(name)))
-    const result = spawnSync(process.execPath, [cli, 'preview', f.runDir, '--presentation', f.presentation, '--review-artifact', f.reviewArtifact, '--output', f.output, '--config-root', root], { encoding: 'utf8', env })
+    const result = spawnSync(process.execPath, [cli, 'preview', f.runDir, '--presentation', f.presentation, '--review-artifact', f.reviewArtifact, '--output', f.output, '--config-root', root], { encoding: 'utf8', env, timeout: NODE_TIMEOUT_MS })
     expect(result.status).toBe(3)
     expect(JSON.parse(result.stderr).code).toBe('CHECKPOINT_MIGRATION_DISPLAY_CONTEXT_REQUIRED')
   } finally { await rm(root, { recursive: true, force: true }) }
