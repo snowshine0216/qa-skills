@@ -100,7 +100,7 @@ async function runOrchestratorEmit() {
     console.error(`Error: raw directory not found at ${rawRunDir}. Run 'collect' first.`)
     process.exit(1)
   }
-  const rawContent = truncateRawContent(readRawFiles(rawRunDir))
+  const rawContent = truncateRawContent(readRawFiles(rawRunDir, { source }))
   const catalogSlugs = loadCatalogSlugs(knowledgeDir)
   const nowIso = new Date().toISOString()
   const prompt = buildCompilePrompt(source, runKey, rawContent, catalogSlugs, nowIso)

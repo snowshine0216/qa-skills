@@ -67,3 +67,27 @@ it('with --llm-output, writes the article under a flat slug that names the revis
   expect(result.status).toBe(0)
   expect(existsSync(join(kb, 'operational', `stale-cache-key-${KEY}-1000001.md`))).toBe(true)
 })
+
+// QA (T13-07 pre-ship): compile writes spawn_manifest_compile.json and llm_compile_output.md into the revision
+// dir, so a second compile must not read an earlier LLM output back in as raw input. For rca only the
+// collected rca.md and meta.json are raw input.
+it('a second compile of the same revision reads only rca.md and meta.json, never an earlier LLM output', () => {
+  const EARLIER_OUTPUT = 'EARLIER-LLM-OUTPUT-MARKER-5d1c'
+  const promptOf = result => JSON.parse(readFileSync(result.stdout.match(/^SPAWN_MANIFEST: (.+)$/m)[1], 'utf8')).requests[0].dispatch.args.task
+  const first = compile('--source', 'rca', '--run', REVISION)
+  expect(first.status).toBe(0)
+  // Where compile tells the agent to write its output: the revision dir itself.
+  const outputFile = join(kb, 'raw', 'rca', KEY, '1000001', 'llm_compile_output.md')
+  expect(readFileSync(join(kb, 'raw', 'rca', KEY, '1000001', 'spawn_manifest_compile.json'), 'utf8')).toContain(outputFile)
+  writeFileSync(outputFile, `---\ntitle: Stale cache key\ntype: operational\ntags: [regression]\nsource: rca/${REVISION}\n` +
+    `source_files: []\ncreated_at: 2026-10-20T00:00:00Z\nupdated_at: 2026-10-20T00:00:00Z\nstatus: draft\n---\n\n# Stale cache key\n\n${EARLIER_OUTPUT}`)
+  expect(compile('--source', 'rca', '--run', REVISION, '--llm-output', outputFile).status).toBe(0)
+  const second = compile('--source', 'rca', '--run', REVISION)
+  expect(second.status).toBe(0)
+  const prompt = promptOf(second)
+  expect(prompt).not.toContain(EARLIER_OUTPUT)
+  expect(prompt).not.toContain('### File: llm_compile_output.md')
+  expect(prompt).toContain(RCA_TEXT)
+  expect(prompt).toContain('### File: rca.md')
+  expect(prompt).toContain('### File: meta.json')
+})

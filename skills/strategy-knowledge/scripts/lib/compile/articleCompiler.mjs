@@ -83,7 +83,18 @@ export async function compileFromLlmOutput({ source, runKey, llmOutput, knowledg
   return { articlePath, warnings }
 }
 
-function readRawFiles(rawRunDir) {
+// T13-07 QA: compile writes its manifest and the agent's llm_compile_output.md into the run dir, so an rca
+// revision's raw input is only what collect copied there. Other sources keep reading every .md (T13-F4 / #1047).
+const RCA_RAW_FILES = ['rca.md', 'meta.json']
+
+function readRcaRawFiles(rawRunDir) {
+  return RCA_RAW_FILES.filter((name) => existsSync(join(rawRunDir, name)))
+    .map((name) => `### File: ${name}\n\n${readFileSync(join(rawRunDir, name), 'utf-8')}`)
+    .join('\n\n---\n\n')
+}
+
+function readRawFiles(rawRunDir, { source } = {}) {
+  if (source === 'rca') return readRcaRawFiles(rawRunDir)
   const parts = []
   try {
     const entries = readdirSync(rawRunDir)
