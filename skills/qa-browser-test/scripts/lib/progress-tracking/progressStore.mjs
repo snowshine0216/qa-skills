@@ -1,4 +1,5 @@
 import { readCanonicalGeneration } from './checkpointGenerationReader.mjs'
+import { assertCheckpointHumanText } from './checkpointHumanReferences.mjs'
 import { writeCanonicalStaging, copyCheckpointPreparation } from './checkpointStorage.mjs'
 import { projectCheckpointCredit } from './checkpointCredit.mjs'
 import { checkpointDescriptor, readCheckpointSidecar } from './checkpointContext.mjs'
@@ -275,6 +276,7 @@ function assembleCanonical(structural, context, creditSummary) {
 // test_progress/ or an init staging directory pre-publication).
 async function validateCanonicalTree(canonicalDir, context, runDir) {
   const structural = await readCanonicalDirectory(canonicalDir)
+  assertCheckpointHumanText([structural.headerText, ...structural.shards.map((shard) => shard.text)].join('\n'), context.checkpointPresentation)
   if (checkpointPresentationSha256(structural.checkpointPresentation ?? null) !== checkpointPresentationSha256(context.checkpointPresentation ?? null)) throw checkpointError('CHECKPOINT_PRESENTATION_DIGEST_MISMATCH')
   if (context.checkpointPresentation) {
     const proof = validateCheckpointPresentation(context.checkpointPresentation, { manifest: context.coverageManifest, parsedPlan: context.parsedPlan, sourcePlanSha256: context.sourcePlanSha256 })
@@ -542,6 +544,7 @@ export async function promoteProgressShard(runDir, checkout, validationContext =
     return { ...block, text }
   })
   const promoted = renderedBlocks.map((b) => b.text).join('\n')
+  assertCheckpointHumanText(promoted, context.checkpointPresentation)
   assertEditAllowed({ before: shard.text, after: promoted, actor: checkout.actor, allowedUnitIds: checkout.allowedUnitIds })
   if (context.checkpointPresentation) parseTestProgress(promoted, context)
   await publishShardText(runDir, shard.descriptor.file, promoted)

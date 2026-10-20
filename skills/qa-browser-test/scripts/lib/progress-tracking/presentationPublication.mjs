@@ -81,6 +81,7 @@ export async function publishCheckpointGeneration(runDir, input, { faultPoint } 
   return withCommitLock(runDir, async () => {
     if (await readJson(marker(runDir), null)) throw checkpointError('CHECKPOINT_RECOVERY_REQUIRED')
     await ownerFence(runDir)
+    await input.revalidate?.()
     await assertSafePath(runDir, input.archiveDirectory)
     const live = join(runDir, 'test_progress')
     if (await checkpointGenerationFingerprint(live) !== input.expectedCurrentGeneration) throw checkpointError('CHECKPOINT_GENERATION_STALE')
@@ -96,13 +97,15 @@ export async function publishCheckpointGeneration(runDir, input, { faultPoint } 
     if (await checkpointGenerationFingerprint(staged) !== candidateGeneration) throw checkpointError('CHECKPOINT_GENERATION_STALE')
     await validateProgressReplacement(staged, input.validationContext)
     const intent = { schema: 'qa-browser-checkpoint-generation/v1', publication_id: publicationId, archive, staged, old: input.expectedCurrentGeneration,
-      next: await checkpointGenerationFingerprint(staged), replacements }
+      next: await checkpointGenerationFingerprint(staged), replacements,
+      ...(input.recoveryFences ? { recovery_fences: input.recoveryFences, recovery_external: input.recoveryExternal } : {}) }
     for (const path of Object.keys(replacements)) {
       const bytes = await readFile(join(runDir, path)).catch((error) => { if (error.code === 'ENOENT') return null; throw error })
       await assertSafePath(runDir, join(archive, 'pointers', path))
       if (bytes) await writeFileAtomic(join(archive, 'pointers', path), bytes)
     }
     await ownerFence(runDir)
+    await input.revalidate?.()
     await assertSource(runDir, input.validationContext)
     if (await checkpointGenerationFingerprint(live) !== intent.old) throw checkpointError('CHECKPOINT_GENERATION_STALE')
     await writeIntent(runDir, intent)
@@ -119,13 +122,17 @@ export async function publishCheckpointGeneration(runDir, input, { faultPoint } 
     return { snapshot, generation: intent.next, archiveDirectory: archive }
   })
 }
-export async function recoverCheckpointGeneration(runDir, { validationContext } = {}) {
+export async function recoverCheckpointGeneration(runDir, { validationContext, revalidate } = {}) {
   return withCommitLock(runDir, async () => {
     const record = await readJson(marker(runDir), null)
     if (!record) return { recovered: false }
     const { intent } = record
     if (record.sha256 !== sha256Bytes(canonicalLeanJson(intent)) || intent.schema !== 'qa-browser-checkpoint-generation/v1') throw checkpointError('CHECKPOINT_RECOVERY_REQUIRED')
     await assertSafePath(runDir, intent.archive)
+    await ownerFence(runDir)
+    await assertRecoveryFences(runDir, intent.recovery_fences)
+    await revalidate?.(intent)
+    replacementsOf(intent.replacements)
     const live = join(runDir, 'test_progress')
     const fingerprint = await optionalFingerprint(live)
     if (fingerprint === intent.next) {
@@ -140,6 +147,17 @@ export async function recoverCheckpointGeneration(runDir, { validationContext } 
     await unlink(marker(runDir))
     return { recovered: true, generation: await checkpointGenerationFingerprint(live) }
   })
+}
+
+async function assertRecoveryFences(runDir, fences = {}) {
+  for (const [path, expected] of Object.entries(fences)) {
+    if (path.split('/').includes('..') || path.startsWith('/')) throw checkpointError('CHECKPOINT_RECOVERY_REQUIRED')
+    const target = join(runDir, path)
+    await assertSafePath(runDir, target)
+    const stat = await lstat(target).catch((error) => { if (error.code === 'ENOENT') return null; throw error })
+    const actual = !stat ? null : stat.isDirectory() ? sha256Bytes(canonicalLeanJson((await readdir(target)).sort())) : sha256Bytes(await readFile(target))
+    if (actual !== expected) throw checkpointError('CHECKPOINT_GENERATION_STALE')
+  }
 }
 
 async function invalidatedPointers(runDir, replacements, changed, publicationId) {
