@@ -1,3 +1,4 @@
+import { loadReviewedFixtureInputs, captureReviewedFixtureInputs } from '../review/reviewedFixtureInputs.mjs'
 import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
@@ -16,9 +17,10 @@ import { validateShardReviewResult } from '../review/shardReviewResult.mjs'
 export async function assertCheckpointReviewBindings(runDir, progress, { validationContext, admitted = false } = {}) {
   if (!progress.checkpointPresentation) return
   const context = await resolveValidationContext(runDir, validationContext)
+  const fixtures = await loadReviewedFixtureInputs(runDir, context.objectsAggregate, progress.checkpointPresentation, context.coverageManifest, { admitted })
   const common = { headerText: progress.headerText, manifest: context.coverageManifest,
     parsedPlan: parseQaPlan(context.sourcePlanBytes.toString('utf8')), envInfo: context.envInfo,
-    objects: context.objectsAggregate, checkpointPresentation: progress.checkpointPresentation }
+    ...fixtures, checkpointPresentation: progress.checkpointPresentation }
   const knownShardIds = progress.shards.map((s) => s.id)
   for (const id of ['header', ...knownShardIds]) {
     const review = await readJson(join(runDir, 'reviews/test-plan', `${id}.json`), null)
@@ -35,14 +37,16 @@ export async function assertCheckpointReviewBindings(runDir, progress, { validat
       : buildHeaderReviewInputHashes({ ...common, rubrics: headerApplicableRubrics() })
     if (Object.keys(expected).some((key) => review.input_hashes[key] !== expected[key])) throw checkpointError('CHECKPOINT_REVIEW_REQUIRED')
   }
+  return fixtures
 }
 
 // Immutable raw targets retain the review's exact target hash despite runtime
 // glyph/Status projections. Their static content must also match the approved
 // aggregate, checked below; a new target can never authorize a stale snapshot.
 export async function captureCheckpointReviewBindings(runDir, progress, validationContext) {
-  await assertCheckpointReviewBindings(runDir, progress, { validationContext })
+  const fixtures = await assertCheckpointReviewBindings(runDir, progress, { validationContext })
   if (!progress.checkpointPresentation) return
+  await captureReviewedFixtureInputs(runDir, fixtures, progress.checkpointPresentation)
   for (const shard of progress.shards) {
     const review = await readJson(join(runDir, 'reviews/test-plan', `${shard.id}.json`), null)
     if (sha256Bytes(shard.text) !== review.input_hashes.target_sha256) continue

@@ -1,3 +1,4 @@
+import { leanObjectEntry, headerObjectsSummary, fixtureBinding } from './fixtureReviewProjection.mjs'
 import { checkpointHeaderContext } from './checkpointHeaderContext.mjs'
 import { descriptionSourceContext } from '../test-plan/checkpointDescriptionContext.mjs'
 import { checkpointPresentationSha256 } from '../test-plan/checkpointPresentation.mjs'
@@ -138,33 +139,21 @@ function referencedFixtureNames(unitIds, checks) {
   return [...new Set((checks || []).filter((c) => unitIds.includes(c.unit_id)).map((c) => c.fixture_name).filter(Boolean))]
 }
 
-// Shared by header summary and local objects slice: names/types/flags/locations,
-// never scenarios[], creation_steps, or when_to_use.
-function leanObjectEntry(entry) {
-  return {
-    name: entry.name,
-    object_type: entry.object_type,
-    created: entry.created,
-    reused_from_inventory: entry.reused_from_inventory,
-    target_location: entry.target_location,
-  }
-}
-
-function localObjectsSlice(unitIds, manifest, parsedPlan, objects) {
+function localObjectsSlice(unitIds, manifest, parsedPlan, objects, binding) {
   const fixtureNames = referencedFixtureNames(unitIds, manifest?.checks)
   const scenarioIds = scenarioIdsForUnits(unitIds, manifest)
-  if (!objects) return { fixture_names: fixtureNames, objects: [], bindings: [] }
+  if (!objects) return { ...binding, fixture_names: fixtureNames, objects: [], bindings: [] }
   if (isSubObjectV1(objects)) {
     const model = parseMatrix(objects)
     const byName = new Map(Object.values(model.objectsById).map((o) => [o.name, o]))
     const matched = fixtureNames.map((n) => byName.get(n)).filter(Boolean).map((o) => ({ id: o.id, name: o.name, type: o.type }))
-    return { fixture_names: fixtureNames, objects: matched, bindings: [] }
+    return { ...binding, fixture_names: fixtureNames, objects: matched, bindings: [] }
   }
   const byName = new Map([...(objects.strategy_objects || []), ...(objects.standalone_files || [])].map((o) => [o.name, o]))
   const matched = fixtureNames.map((n) => byName.get(n)).filter(Boolean).map(leanObjectEntry)
   const scenarioSet = new Set(scenarioIds)
   const bindings = (objects.iteration_fixture_bindings || []).filter((b) => scenarioSet.has(b.source_scenario_id))
-  return { fixture_names: fixtureNames, objects: matched, bindings }
+  return { ...binding, fixture_names: fixtureNames, objects: matched, bindings }
 }
 
 // ── Rendering shared by both target kinds ───────────────────────────────────
@@ -219,10 +208,10 @@ const HEADER_FINDING_SHAPE_EXAMPLE = '{ "rubric_id": "...", "message": "...", "c
  * @returns {{ prompt: string, inputHashes: object }}
  */
 // Pure: the same exact slices feed prompt rendering and approval validation.
-function localReviewInputs({ shard, headerText, manifest, parsedPlan, objects, rubrics, checkpointPresentation }) {
+function localReviewInputs({ shard, headerText, manifest, parsedPlan, objects, rubrics, checkpointPresentation, bindReviewedFixtures = true }) {
   const manifestSliceObj = localManifestSlice(shard.unitIds, manifest)
   const sourceSliceObj = localSourceSlice(shard.unitIds, manifest, parsedPlan)
-  const objectsSliceObj = localObjectsSlice(shard.unitIds, manifest, parsedPlan, objects)
+  const objectsSliceObj = localObjectsSlice(shard.unitIds, manifest, parsedPlan, objects, fixtureBinding(objects, checkpointPresentation, bindReviewedFixtures))
   const manifestSliceBytes = canonicalLeanJson(manifestSliceObj)
   const sourceSliceBytes = canonicalLeanJson(sourceSliceObj)
   const objectsSliceBytes = canonicalLeanJson(objectsSliceObj)
@@ -315,24 +304,6 @@ function headerManifestSummary(manifest) {
   }
 }
 
-// Pure: header objects ground truth needs fixture names/types/created-or-reused
-// flags/target_location + counts — never scenarios[], creation_steps, when_to_use,
-// or full binding rows. Embedding the whole objects JSON blows the 64 KiB
-// reviewer-prompt ceiling (BCIN-9123: ~50 KiB of strategy_objects). Summarize instead.
-function headerObjectsSummary(objects) {
-  const o = objects ?? {}
-  const strategy_objects = (o.strategy_objects || []).map(leanObjectEntry)
-  const standalone_files = (o.standalone_files || []).map(leanObjectEntry)
-  return {
-    strategy_objects,
-    standalone_files,
-    strategy_objects_count: strategy_objects.length,
-    standalone_files_count: standalone_files.length,
-    iteration_fixture_bindings_count: (o.iteration_fixture_bindings || []).length,
-    acceptance_fixture_bindings_count: (o.acceptance_fixture_bindings || []).length,
-  }
-}
-
 /**
  * Pure: build the structured HEADER review request — prompt text plus the expected
  * `input_hashes` the reviewer must echo back. Manifest and objects ground truth are
@@ -343,9 +314,9 @@ function headerObjectsSummary(objects) {
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
-function headerReviewInputs({ headerText, manifest, envInfo, objects, rubrics, checkpointPresentation }) {
+function headerReviewInputs({ headerText, manifest, envInfo, objects, rubrics, checkpointPresentation, bindReviewedFixtures = true }) {
   const manifestSummary = headerManifestSummary(manifest)
-  const objectsSummary = headerObjectsSummary(objects)
+  const objectsSummary = headerObjectsSummary(objects, checkpointPresentation, bindReviewedFixtures)
   const manifestSliceBytes = canonicalLeanJson(manifestSummary)
   const sourceSliceBytes = canonicalLeanJson(envInfo ?? {})
   const objectsSliceBytes = canonicalLeanJson(objectsSummary)

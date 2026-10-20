@@ -35,7 +35,7 @@ export async function approveProseFixture(runDir, context, task = {}, { stageOnl
     await writeFile(join(runDir, reviewDirectory, `${id}.json`), JSON.stringify({ target, verdict: 'PASS', scores: Object.fromEntries(rubrics.map((r) => [r.id, 8])), findings: [], input_hashes: built.inputHashes }))
   }
   if (stageOnly) return
-  await (await import('../../lib/progress-tracking/checkpointApproval.mjs')).captureCheckpointReviewBindings(runDir, progress, context)
+  await (await import('../../lib/progress-tracking/checkpointApproval.mjs')).captureCheckpointReviewBindings(runDir, progress, { ...context, objectsAggregate: common.objects })
   await writeFile(join(runDir, 'task.json'), JSON.stringify({ ...task, stages: { ...task.stages, review: { status: 'completed' } }, user_plan_approved_snapshot_sha256: snapshot.sha256, user_plan_approved_checkpoint_presentation_sha256: checkpointPresentationSha256(context.checkpointPresentation) }))
 }
 
