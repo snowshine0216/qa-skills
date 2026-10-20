@@ -46,6 +46,7 @@ it.each([
   ['a zero-padded comment id', ['--source', 'rca', '--run', `${KEY}/01000001`]],
   ['a revision path for another source', ['--source', 'qa-browser-test', '--run', REVISION]],
   ['a revision path with traversal', ['--source', 'rca', '--run', `${KEY}/../1000001`]],
+  ['a revision path with a trailing suffix', ['--source', 'rca', '--run', `${REVISION}x`]],
 ])('rejects %s as an invalid run key (exit 2)', (_name, args) => {
   const result = compile(...args)
   expect(result.status).toBe(2)

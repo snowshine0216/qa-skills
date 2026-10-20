@@ -93,6 +93,7 @@ describe('rca collect source', () => {
     ['rca.md is missing', { rca: null }, /rca\.md/],
     ['rca.md is blank', { rca: '  \n' }, /rca\.md/],
     ['rca.md carries a secret', { rca: `${RCA}\nRepro: password: Fixture123\n` }, /secret/],
+    ['rca.md carries a secret only the customer-defect scan knows', { rca: `${RCA}\nRepro: client_secret: Fixture123\n` }, /secret-scan-failed/],
     ['meta.json carries a secret', { meta: { ...META, approvalRef: 'msg?token=abc123' } }, /secret/],
     // R4 hardening 1: secret shapes the customer-defect scan misses, in rca.md and in meta.json values.
     ...SECRET_SHAPES.map(([name, value]) => [`rca.md carries ${name}`, { rca: `${RCA}\nRepro: ${value}\n` }, /secret-scan-failed/]),
