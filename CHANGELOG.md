@@ -1,3 +1,15 @@
+## [1.2.0.6] - 2026-10-20
+
+### Changed
+
+- **`rca-orchestrator` is retired (T13-09, refs #1038, ADR-0047).** Customer RCAs now come from the RCA bot: Jira Bot runs the candidate query, the owner picks candidates, the RCA bot drafts, the owner approves and Jira Bot posts the RCA as a Jira comment; the description is never modified. The skill is marked DEPRECATED in its SKILL.md and `run.sh` usage, and the directory stays until the owner decides to delete it. Phases 0–3 (resume check, fetch candidates, fetch issues, generate RCAs locally) still run.
+- **A run now always ends at phase 4 with `RETIRED` and exit 1.** `phase4_publish_jira.sh` prints `RETIRED: rca-orchestrator phase 4 (publish to Jira) was removed by T13 (ADR-0047).` to stderr and exits 1 before reading any run state, so no path through the skill writes to Jira. A phase-4 run, or a zero-candidate run (which used to go on to phase 5 and could exit 0), now exits 1 with `RETIRED`; a wrapper that treated exit 0 as success will see 1. Phase 5 (summary and Feishu) is no longer reached. A fresh run that stops after phase 3 to emit `SPAWN_MANIFEST:` still exits 0.
+
+### Removed
+
+- The publish phase: `scripts/lib/publish-jira.mjs` (Jira description overwrite plus the manager-tag comment), `set_jira_publish_result`, the `OWNER_MANAGER_MAPPING` path, and the `--dry-run` flag (now refused as an unknown option). The Feishu variables are dropped from the SKILL's required environment; the Jira variables are used only for the phase 2 read.
+- Test references to the retired publish phase in `tests/bash/orchestrator-paths.bats` and `test-support/tests/mainGuardSymlink.test.mjs`; `scripts/retirement.test.mjs` pins the new behaviour.
+
 ## [1.2.0.5] - 2026-10-20
 
 ### Added
