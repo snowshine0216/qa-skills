@@ -102,7 +102,8 @@ export function buildSlug(title, runKey) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
-  return `${titlePart}-${runKey}`
+  // An RCA revision run path (<KEY>/<commentId>) stays one flat file name.
+  return `${titlePart}-${runKey.replaceAll('/', '-')}`
 }
 
 export function stripCodeFences(text) {

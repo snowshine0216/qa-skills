@@ -71,11 +71,20 @@ function defaultPaths() {
   }
 }
 
+// T13-07 (R5): an RCA compiles one collected revision, raw/rca/<KEY>/<commentId>/, which this wrapper
+// cannot name; compiling raw/rca/<KEY> would dispatch the compiler with no RCA text. Refused, not supported.
+const RCA_SOURCE = 'rca'
+const refuseRca = runKey => ({ compiled: false, reason: 'rca-needs-explicit-path',
+  error: `injectKnowledge does not compile rca; run collect --source rca --run ${runKey}, ` +
+    `then compile --source rca --run ${runKey}/<commentId>` })
+
 /**
  * Collect raw outputs for a source/runKey and compile them into a wiki article.
  * opts.force compiles even when the existing article still covers this raw content.
+ * The rca source is refused before anything is collected (see refuseRca).
  */
 export async function injectKnowledge(source, runKey, runDir, opts = {}) {
+  if (source === RCA_SOURCE) return refuseRca(runKey)
   const paths = defaultPaths()
   const outputDir = opts.outputDir ?? paths.outputDir
   const knowledgeDir = opts.knowledgeDir ?? paths.knowledgeDir
