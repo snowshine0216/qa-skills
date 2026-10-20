@@ -45,10 +45,13 @@ async function withBatchItems(store, answers) {
 }
 
 async function confirmItem(store, answer, input, envelope) {
-  if (!answer.item) return { batchId: answer.batchId, itemNo: answer.itemNo, number: null, code: 'UNKNOWN_ITEM' }
+  if (!answer.item) return { batchId: answer.batchId, itemNo: answer.itemNo, ...unknownSubjectOf(answer.itemNo), code: 'UNKNOWN_ITEM' }
   if (answer.item.subject === 'ai-close') return confirmAiCloseItem(store, answer, input, envelope)
   return confirmPullRequestItem(store, answer, input, envelope)
 }
+
+// An unknown item names no subject: `number: null` for a P item, `issueKey: null` for an R item (review NB3).
+const unknownSubjectOf = itemNo => (itemNo.startsWith('R') ? { issueKey: null } : { number: null })
 
 async function confirmPullRequestItem(store, { batchId, itemNo, values, item }, input, envelope) {
   const reference = { batchId, itemNo, number: item.number }

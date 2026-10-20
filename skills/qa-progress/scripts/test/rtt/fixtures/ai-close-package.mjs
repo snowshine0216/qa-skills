@@ -1,3 +1,5 @@
+import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
+import { candidateRecordId } from '../../../lib/rtt/ai-closes.mjs'
 import { collectRequest } from '../../collection/fixtures/workspace.mjs'
 import { confirmSpace } from '../../confirm/fixtures/confirm-space.mjs'
 
@@ -39,6 +41,18 @@ export function aiClosePackage({ labelledIssues = [], candidates = [], candidate
   return { schema: 'qa-progress-source-package/v1', changelog: {},
     search: [searchEntry(aiClosesJql(FIRST_RUN_BOUND), [labelledIssues]), candidateEntry] }
 }
+
+// A miss check whose last page fails after the pages given: the read is partial, not failed.
+export function withFailingLastCandidatePage(sourcePackage) {
+  const [labelEntry, candidateEntry] = sourcePackage.search
+  const pages = candidateEntry.pages.map((page, index) => (index === candidateEntry.pages.length - 1
+    ? { ...page, response: { ...page.response, nextPageToken: 'page-failing' } } : page))
+  return { ...sourcePackage, search: [labelEntry, { ...candidateEntry, pages: [...pages, { token: 'page-failing', error: { status: 503 } }] }] }
+}
+
+// The stored candidate record (latest snapshot and every revision), read from the fixture store only.
+export const storedCandidate = (space, issueKey) =>
+  createEvidenceStore({ fixtureRoot: space.store, collection: 'progress' }).read(candidateRecordId(issueKey))
 
 // The T13-02 confirm space plus AI-close collection and the ai-closes view.
 export function aiCloseSpace(options) {

@@ -44,7 +44,8 @@ Orchestrates evidence collection over existing owners (specification #986,
   "<periodStart>" ORDER BY resolved ASC`, and the miss check `ai-close-candidates` = `issuetype = Defect AND
   statusCategory = Done AND status CHANGED BY <personal account> AFTER "<bound>" AND (labels IS EMPTY OR labels !=
   ai-fix-confirmation) ORDER BY resolved DESC`, whose bound is `periodStart` on its first run and afterwards the
-  start (`now`) of its last successful run minus 2 days. Each issue key (de-duplicated) is stored as one
+  start of its last successful run minus 2 days. That start is the run's input `now`, so the caller must set `now`
+  to the moment the run starts (not a later or rounded time), or the 2-day overlap shrinks. Each issue key (de-duplicated) is stored as one
   `qa-progress-ai-close-candidate` record (index `ai-close-candidates`): `issueKey`, `signal` (`label` or
   `miss-scan`), `hasLabel`, `status`, `resolution`, `resolvedAt` (converted to UTC+8), `firstSeenAt` and
   `candidateRevision` (digest of signal, label, status, resolution and resolvedAt); a revision is appended only when
@@ -93,7 +94,7 @@ Orchestrates evidence collection over existing owners (specification #986,
   saved value equals the current suggestion, else `owner-corrected`, R8: so `ok` on a
   pre-filled earlier answer that differs from the new suggestion is `owner-corrected`; TC lists
   kept only while the saved counts are the results block's) and `refused[]` with `UNKNOWN_ITEM` (no such item in that batch,
-  `number: null`), `STALE_REVISION` (the PR's facts digest changed after the batch),
+  `number: null`, or `issueKey: null` for an R item), `STALE_REVISION` (the PR's facts digest changed after the batch),
   `KIND_REQUIRED` (kind `unknown`, shown or given) or `COUNTS_REQUIRED` (a blank count not
   given explicitly). A confirmed `loc` may be `null` when GitHub gave no counts (shown as `–`);
   the owner can set it with `loc`. Refused and unanswered items carry over. A confirmation binds to

@@ -103,6 +103,8 @@ test('T13-03 R10 unanswered candidates carry over first (oldest batch first), th
   expect(third.lines).toEqual(['Batch 2026-10-23-1', `R1 ${R_LINES.syn101} (from 10-21)`, `R2 ${R_LINES.syn102} (from 10-22)`,
     'R3 SYN-109 Done (Fixed) 10-22 10:00 · label: no · AI close?', `R4 ${R_LINES.syn201}`])
   expect(third.carriedOver).toEqual(['R1', 'R2'])
+  // The view names the latest batch item that showed each issue.
+  expect(await stateOf(space, 'SYN-101', DAY3_BATCH)).toMatchObject({ state: 'unanswered', batchId: '2026-10-23-1', itemNo: 'R1' })
 })
 
 test('T13-03 R10 a same-day rerun returns the batch that showed a labelled close and writes nothing', async () => {
@@ -126,6 +128,16 @@ test('T13-03 R10 STALE_REVISION when a candidate changed after the batch; it is 
   expect(refused).toMatchObject({ exitCode: 0, saved: [], refused: [{ batchId: '2026-10-21-1', itemNo: 'R1', issueKey: 'SYN-102', code: 'STALE_REVISION' }] })
   const second = await space.batch(DAY2_BATCH)
   expect(second.lines).toEqual(['Batch 2026-10-22-1', 'R1 SYN-102 Done (Duplicate) 10-21 08:00 · label: no · AI close?'])
+})
+
+test('T13-03 review NB1 a status change alone (same resolution) is a new candidate revision: STALE_REVISION', async () => {
+  const space = open()
+  await space.collectAiCloses(DAY1, aiClosePackage({ candidates: [OCT20_CLOSES[1]] }))
+  await space.batch(DAY1_BATCH)
+  const closed = closedDefect(91002, 'SYN-102', { resolved: '2026-10-20T08:40:00.000+0800', status: 'Closed' })
+  await space.collectAiCloses(DAY2, aiClosePackage({ candidatesAfter: DAY2_BOUND, candidates: [closed] }))
+  expect((await space.confirm(DAY2, [answer('2026-10-21-1', 'R1')])).refused).toEqual([
+    { batchId: '2026-10-21-1', itemNo: 'R1', issueKey: 'SYN-102', code: 'STALE_REVISION' }])
 })
 
 test('T13-03 R10 an answered candidate is not re-asked, even after it gains the label or changes', async () => {
@@ -152,7 +164,7 @@ test('T13-03 confirm refuses whole requests whose values do not fit the item kin
     expect(await space.confirm(DAY1_LATER, answers), JSON.stringify(answers)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
   }
   expect((await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'R7')])).refused).toEqual([
-    { batchId: '2026-10-21-1', itemNo: 'R7', number: null, code: 'UNKNOWN_ITEM' }])
+    { batchId: '2026-10-21-1', itemNo: 'R7', issueKey: null, code: 'UNKNOWN_ITEM' }])
   expect(space.storeHash()).toBe(before)
 })
 

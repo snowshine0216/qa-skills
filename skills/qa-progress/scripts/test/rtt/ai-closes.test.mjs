@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, test } from 'vitest'
 import { DAY1, DAY2, DAY3 } from '../confirm/fixtures/confirm-space.mjs'
 import { AI_SOURCES, FIRST_RUN_BOUND, OCT20_CLOSES, aiClosePackage, aiCloseSpace, aiClosesJql, candidatesJql, closedDefect,
-  labelled } from './fixtures/ai-close-package.mjs'
+  labelled, storedCandidate, withFailingLastCandidatePage } from './fixtures/ai-close-package.mjs'
 
 // T13-03 (spec (b)/(d), amendment R10): the read-only Jira sources `ai-closes` (label query) and
 // `ai-close-candidates` (miss check) store qa-progress-ai-close-candidate records; `status --views ai-closes` lists them.
@@ -79,18 +79,34 @@ test('T13-03 every resolution counts: each labelled close is counted by its labe
   expect(rows.map(row => [row.resolution, row.state])).toEqual(resolutions.map(resolution => [resolution, 'counted-by-label']).reverse())
 })
 
-test('T13-03 a record appends a revision only when its candidate facts change; an unchanged re-read is a no-op', async () => {
+test('T13-03 a record appends a revision only when its candidate facts change; firstSeenAt is kept across revisions', async () => {
   const space = open()
+  const revisionsOf = async () => Promise.all(OCT20_CLOSES.map(async issue => (await storedCandidate(space, issue.key)).history.length))
   await space.collectAiCloses(DAY1, aiClosePackage({ candidates: OCT20_CLOSES }))
   await space.collectAiCloses(DAY2, aiClosePackage({ candidatesAfter: '2026-10-18 19:00', candidates: OCT20_CLOSES }))
-  const candidateFiles = () => Object.entries(space.storeBytes()).filter(([, bytes]) => bytes.includes('"ai-close-candidate"'))
-  expect(candidateFiles()).toHaveLength(4)
-  const before = candidateFiles().map(([, bytes]) => bytes)
+  expect(await revisionsOf()).toEqual([1, 1, 1, 1])
   const relabelled = labelled(91002, 'SYN-102', { resolved: '2026-10-20T08:40:00.000+0800' })
   await space.collectAiCloses(DAY3, aiClosePackage({ labelledIssues: [relabelled], candidatesAfter: '2026-10-19 19:00' }))
-  const changed = candidateFiles().filter(([, bytes]) => !before.includes(bytes))
-  expect(changed).toHaveLength(1)
+  expect(await revisionsOf()).toEqual([1, 2, 1, 1])
+  expect((await storedCandidate(space, 'SYN-102')).snapshot).toMatchObject({ signal: 'label', firstSeenAt: DAY1 })
   expect((await rowsOf(space)).find(row => row.issueKey === 'SYN-102')).toMatchObject({ signal: 'label', state: 'counted-by-label' })
+})
+
+test('T13-03 review NB1 candidates from a partial read are still saved', async () => {
+  const space = open()
+  const collected = await space.collectAiCloses(DAY1, withFailingLastCandidatePage(aiClosePackage({ candidates: [OCT20_CLOSES[0]] })))
+  expect(collected).toMatchObject({ exitCode: 0, disposition: 'partial' })
+  expect((await rowsOf(space, DAY1)).map(row => row.issueKey)).toEqual(['SYN-101'])
+})
+
+test('T13-03 R10 a miss-check bound in the repeated 11-01 hour is written "2026-11-01 00:59" in the query', async () => {
+  const space = open()
+  // Cursor 2026-11-03T13:30+08:00 − 2 days = 2026-11-01T13:30+08:00 = 01:30 EDT, inside the repeated hour.
+  await space.collectAiCloses('2026-11-03T13:30:00+08:00', aiClosePackage())
+  const second = await space.collectAiCloses('2026-11-04T07:00:00+08:00', aiClosePackage({ candidatesAfter: '2026-11-01 00:59' }))
+  expect(second).toMatchObject({ exitCode: 0, disposition: 'complete' })
+  expect(receiptOf(await space.aiStatus('2026-11-04T07:00:00+08:00', []), 'ai-close-candidates').definition.query)
+    .toBe(candidatesJql('2026-11-01 00:59'))
 })
 
 test('T13-03 rtt-eligible is no longer a source, and the rtt view reads "unavailable (replaced by ai-closes)"', async () => {
