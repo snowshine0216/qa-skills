@@ -14,6 +14,7 @@ function entriesMatch(baseline, live) {
     if (before.length !== after.length) fail()
     const names = before.map((e) => e.id ?? `${e.object_type}:${e.name}`)
     if (new Set(names).size !== names.length) fail()
+    if (before.some((entry, i) => entry.object_id != null && entry.object_id !== after[i].object_id)) fail()
     if (before.some((entry, i) => entry.id !== after[i].id || entry.name !== after[i].name || entry.object_type !== after[i].object_type)) fail()
   }
 }

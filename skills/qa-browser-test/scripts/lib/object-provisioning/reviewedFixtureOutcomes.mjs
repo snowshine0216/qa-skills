@@ -1,9 +1,11 @@
 import { updateEntryStatus, isValidStatus } from './objectsManifest.mjs'
 import { validateComponentRecord } from './componentReadiness.mjs'
-import { cloneIdentityFromResult, findNamedEntry, mergeCloneCommitFields, overlayNamedEntry } from './cloneRecipe.mjs'
+import { cloneIdentityFromResult, findNamedEntry } from './cloneRecipe.mjs'
+import { checkComponentAwareResult } from '../unit-commit/commitResultValidation.mjs'
+import { findCloneOutcomeWitness } from './reviewedCloneOutcomeWitness.mjs'
 import { buildObjectEntryFields } from '../unit-commit/commitObjectManifestSync.mjs'
-import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
+import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
 
 const fail = () => { throw checkpointError('CHECKPOINT_REVIEW_REQUIRED') }
 const own = (value, key) => Object.hasOwn(value, key)
@@ -11,8 +13,9 @@ const timestamp = (value) => value === null || typeof value === 'string' && Numb
 const strings = (value) => Array.isArray(value) && value.every((s) => typeof s === 'string')
 
 function componentObservation(component) {
-  const record = component.verification ?? component
+  const record = component?.verification ?? component
   if (!validateComponentRecord(record).ok) fail()
+  if (component.verification && component.status !== record.status) fail()
   // Optional record/wrapper metadata is accepted and persisted by the domain
   // projection. Preserve that observation schema after its real validation.
   return structuredClone(component)
@@ -22,6 +25,10 @@ export function permittedGeneratedIdentity(reviewed, live) {
   if (reviewed.object_id != null || live.object_id == null) return {}
   if (reviewed.created === true || reviewed.reused_from_inventory === true || reviewed.source === 'inventory') fail()
   if (typeof live.object_id !== 'string' || !/^[a-f0-9]{32}$/i.test(live.object_id)) fail()
+  // Clone commits prove identity through their complete operation witness. A
+  // fresh scalar creation may seed it before a later failed identity replaces
+  // its ready record; the actual latest ready reducer still has to match.
+  if (reviewed.source === 'clone' && own(live, 'result_path')) return { object_id: live.object_id }
   if (Array.isArray(live.components)) {
     const identity = cloneIdentityFromResult({ result: { components: live.components.map(componentObservation) } })
     if (identity?.object_id !== live.object_id) fail()
@@ -53,23 +60,21 @@ function replayCommittedOutcome(aggregate, reviewed, live, standalone) {
   const unitId = reviewed.id ?? reviewed.name
   const fields = outcomeFields(reviewed, live, standalone)
   const ordinary = updateEntryStatus(aggregate, unitId, fields)
-  if (standalone || reviewed.id !== undefined || !fields.components?.length) return ordinary
-  if (findNamedEntry(ordinary, unitId)?.source !== 'clone') return ordinary
-  // Retry storage retains ready components omitted from the latest result;
-  // completeness names those omissions, rather than gaps in the merged array.
-  const omitted = new Set(live.errors.filter((e) => e?.code === 'CLONE_COMPONENT_MISSING').map((e) => e.component_id))
-  const result = { components: fields.components.filter((c) => !omitted.has(c.component_id)) }
-  if (!result.components.length) return ordinary
-  const retained = fields.components.filter((c) => omitted.has(c.component_id))
-  const prior = retained.length ? updateEntryStatus(aggregate, unitId, { components: retained }) : aggregate
-  const next = updateEntryStatus(prior, unitId, { ...fields, components: result.components })
-  const entry = findNamedEntry(next, unitId)
-  const patch = mergeCloneCommitFields({ entry, result, fields: {} })
-  // A commit overlays clone completeness AFTER component status derives created.
-  // Ordinary status updates remain valid; only the exact domain overlay may
-  // explain this additional partial outcome, never arbitrary live result fields.
-  if (!patch.errors || canonicalLeanJson(patch.errors) !== canonicalLeanJson(live.errors)) return ordinary
-  return overlayNamedEntry(next, unitId, patch)
+  // Preserve the typed bare-record, matrix and standalone lifecycle adapters.
+  const typed = (!fields.components || fields.components.length > 0) && (fields.components ?? []).every((row) => !row.verification
+    || checkComponentAwareResult({ components: [row] }).ok
+    || (reviewed.components ?? []).some((prior) => canonicalLeanJson(prior) === canonicalLeanJson(row)))
+  const clone = !standalone && reviewed.id === undefined && findNamedEntry(aggregate, unitId)?.source === 'clone'
+  const identity = cloneIdentityFromResult({ result: fields })
+  const ordinaryClone = !live.errors.some((error) => error?.code === 'CLONE_COMPONENT_MISSING')
+    && (!identity || identity.object_id === live.object_id)
+  if (typed && (!clone || ordinaryClone) && canonicalLeanJson(findNamedEntry(ordinary, unitId) ?? null) === canonicalLeanJson(live)) return ordinary
+  if (clone) {
+    const candidate = findCloneOutcomeWitness({ aggregate, reviewed, live })
+    if (!candidate) fail()
+    return candidate
+  }
+  return ordinary
 }
 
 function validCreatedObservation(aggregate, reviewed, live, standalone) {
@@ -99,7 +104,6 @@ export function replayFixtureOutcome(aggregate, reviewed, live, standalone) {
     if (!Array.isArray(live.errors)) fail()
     next = updateEntryStatus(next, unitId, { errors: structuredClone(live.errors) })
   }
-  if (own(live, 'result_path')) next = replayCommittedOutcome(next, reviewed, live, standalone)
   const opaque = {}
   for (const key of ['env_info', 'created_at', 'updated_at', 'findings_synced_files']) {
     if (!own(live, key)) continue
@@ -108,5 +112,6 @@ export function replayFixtureOutcome(aggregate, reviewed, live, standalone) {
     if (key === 'env_info' && (!live[key] || typeof live[key] !== 'object' || Array.isArray(live[key]))) fail()
     opaque[key] = live[key]
   }
-  return Object.keys(opaque).length ? updateEntryStatus(next, unitId, opaque) : next
+  if (Object.keys(opaque).length) next = updateEntryStatus(next, unitId, opaque)
+  return own(live, 'result_path') ? replayCommittedOutcome(next, reviewed, live, standalone) : next
 }
