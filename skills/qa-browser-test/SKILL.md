@@ -3,8 +3,7 @@ name: qa-browser-test
 disable-model-invocation: true
 description: >
   Browser-based test execution for QA plans — 10-stage pipeline. Knowledge retrieval
-  and capture are delegated to skills/strategy-test; subagents invoke
-  Skill({skill:"strategy-test"}) lazily and capture findings via bin/strategy-test-run.
+  and capture are delegated to skills/strategy-test; subagents invoke Skill({skill:"strategy-test"}) lazily and capture findings via bin/strategy-test-run.
 command: bash skills/qa-browser-test/scripts/run.sh
 ---
 
