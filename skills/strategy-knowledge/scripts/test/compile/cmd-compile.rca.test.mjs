@@ -70,11 +70,14 @@ it('with --llm-output, writes the article under a flat slug that names the revis
 
 // QA (T13-07 pre-ship): compile writes spawn_manifest_compile.json and llm_compile_output.md into the revision
 // dir, so a second compile must not read an earlier LLM output back in as raw input. For rca only the
-// collected rca.md and meta.json are raw input.
+// collected rca.md is prompt input; meta.json stays in the revision dir as provenance (Code-Plan 13:12).
 // Three compiles, each bounded by NODE_TIMEOUT_MS, plus setup headroom (lib/tests/spawn-timeout-budget).
 const THREE_COMPILES_BUDGET_MS = 70000
-it('a second compile of the same revision reads only rca.md and meta.json, never an earlier LLM output', () => {
+it('a second compile of the same revision prompts with rca.md only: no earlier LLM output, no meta.json', () => {
   const EARLIER_OUTPUT = 'EARLIER-LLM-OUTPUT-MARKER-5d1c'
+  const META_MARKER = 'META-PROVENANCE-MARKER-9e2b'
+  writeFileSync(join(kb, 'raw', 'rca', KEY, '1000001', 'meta.json'),
+    JSON.stringify({ issueKey: KEY, jiraCommentId: '1000001', approvalRef: `chat:${META_MARKER}`, approvedAt: '2026-10-20T00:00:00+08:00' }))
   const promptOf = result => JSON.parse(readFileSync(result.stdout.match(/^SPAWN_MANIFEST: (.+)$/m)[1], 'utf8')).requests[0].dispatch.args.task
   const first = compile('--source', 'rca', '--run', REVISION)
   expect(first.status).toBe(0)
@@ -91,5 +94,6 @@ it('a second compile of the same revision reads only rca.md and meta.json, never
   expect(prompt).not.toContain('### File: llm_compile_output.md')
   expect(prompt).toContain(RCA_TEXT)
   expect(prompt).toContain('### File: rca.md')
-  expect(prompt).toContain('### File: meta.json')
+  expect(prompt).not.toContain(META_MARKER)
+  expect(prompt).not.toContain('### File: meta.json')
 }, THREE_COMPILES_BUDGET_MS)
