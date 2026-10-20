@@ -32,7 +32,16 @@ function suggestedTags({ title, headRef, additions, deletions, block }) {
 
 // What an owner confirms (amendment R2): title, branch, LOC and results block. updatedAt and fetchedAt are
 // not in it, so the digest is stable across re-reads of unchanged facts. T13-02 binds confirmations to it.
-const factsDigestOf = ({ title, headRef, loc, resultsBlock }) => digestValue({ title, headRef, loc, resultsBlock })
+// Amendment R4: TC order and duplicates, and title whitespace, are not changes an owner would confirm, so
+// the digest is taken over sorted, de-duplicated TC lists and a trimmed, single-spaced title.
+const sortedUnique = ids => [...new Set(ids)].sort()
+const byId = entries => sortedUnique(entries.map(entry => entry.id)).map(id => entries.find(entry => entry.id === id))
+const normalTitle = title => (typeof title === 'string' ? title.trim().replace(/\s+/g, ' ') : title)
+const normalBlock = block => (block.state === 'valid'
+  ? { ...block, tcsFixed: sortedUnique(block.tcsFixed), tcsNotFixed: byId(block.tcsNotFixed) } : block)
+
+const factsDigestOf = ({ title, headRef, loc, resultsBlock }) =>
+  digestValue({ title: normalTitle(title), headRef, loc, resultsBlock: normalBlock(resultsBlock) })
 
 // The facts of one read. An unavailable read keeps the search facts only; nothing is guessed (R1 G3).
 export function suggestionFacts(item, read) {

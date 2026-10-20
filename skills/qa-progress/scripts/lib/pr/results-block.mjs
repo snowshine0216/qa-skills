@@ -3,7 +3,8 @@
 // block gives blank TC counts: `absent` (no block) or `invalid` with a reason. A malformed ai-qa fence is
 // invalid, not absent; a block quoted inside a fence of four or more backticks is an example and ignored.
 // The block is published on GitHub, so a secret-shaped value refuses it ('possible secret'); words alone
-// (TokenRefresh_01, "login tokens expire") do not. The value is never echoed.
+// (TokenRefresh_01, "login tokens expire") do not. The value is never echoed. A secret key may carry a
+// prefix (DB_PASSWORD, webServerPassword, access_token), a closing quote ("password": ...) or be a --flag.
 const KEYS = ['schema', 'kind', 'jira', 'tcsFixed', 'tcsNotFixed', 'jenkins', 'runDir']
 const NOT_FIXED_KEYS = ['id', 'reason']
 const KINDS = ['ai-fix', 'new-automation']
@@ -18,10 +19,15 @@ const MALFORMED_OPENS = [
   [/^```[ \t]*ai-qa\b/, 'invalid-info-string'],
 ]
 
-const SECRET_ASSIGNMENT = /\b(pass(word)?|pwd|secret|token|api[_-]?key)\s*[:=]\s*\S+/i
+const SECRET_KEY = 'pass(?:word)?|passwd|pwd|secret|token|api[_-]?key|auth|credentials'
+const SECRET_ASSIGNMENT = new RegExp(`(?:${SECRET_KEY})["']?\\s*[:=]\\s*\\S+`, 'i')
+const SECRET_FLAG = new RegExp(`--[\\w.-]*(?:${SECRET_KEY})\\s+\\S+`, 'i')
+const JENKINS_TOKEN = /\b11[0-9a-f]{32}\b/
+const BEARER_TOKEN = /Bearer\s+\S{16,}/
 const KEY_PREFIX = /(?:^|[^A-Za-z0-9])(?:ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|glpat-|xox[abprs]-|sk-|sk_live_|rk_live_|AKIA|ASIA|AIza)[A-Za-z0-9_-]{12,}/
 const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/
 const USERINFO_URL = /[a-z][a-z0-9+.-]*:\/\/[^/\s?#]*@/i
+const SECRET_SHAPES = [SECRET_ASSIGNMENT, SECRET_FLAG, KEY_PREFIX, JENKINS_TOKEN, BEARER_TOKEN, PRIVATE_KEY, USERINFO_URL]
 const TOKEN_RUN = /[A-Za-z0-9+=_-]{32,}/g
 class InvalidBlock extends Error {}
 const refuse = reason => { throw new InvalidBlock(reason) }
@@ -43,8 +49,7 @@ const classChangeRate = text => [...text].slice(1).filter((char, index) => class
 const isTokenLike = run => /[a-z]/.test(run) && /[A-Z]/.test(run) && /\d/.test(run) &&
   entropyOf(run) >= 3.5 && classChangeRate(run) >= 0.45
 
-const looksSecret = text => SECRET_ASSIGNMENT.test(text) || KEY_PREFIX.test(text) || PRIVATE_KEY.test(text) ||
-  USERINFO_URL.test(text) || (text.match(TOKEN_RUN) ?? []).some(isTokenLike)
+const looksSecret = text => SECRET_SHAPES.some(shape => shape.test(text)) || (text.match(TOKEN_RUN) ?? []).some(isTokenLike)
 
 function refuseSecrets(json) {
   if (stringsIn(json).some(looksSecret)) refuse('possible secret')

@@ -4,7 +4,8 @@ import { afterEach, expect, test } from 'vitest'
 import { githubPackage, githubSearch, pullDetail, pullDetailError, pullRequest } from './fixtures/github-package.mjs'
 import { FIRST_CAPTURE, SECOND_CAPTURE, collectRequest, workspace } from './fixtures/workspace.mjs'
 import { createEvidenceStore } from '../../../../../lib/q4-workflow/evidence/store.mjs'
-import { suggestPullRequests, suggestionRecordId } from '../../lib/pr/suggest.mjs'
+import { suggestPullRequests, suggestionFacts, suggestionRecordId } from '../../lib/pr/suggest.mjs'
+import { lastGoodOf } from '../../lib/status/pull-requests.mjs'
 
 // T13-01 (spec (a)/(b), amendment R1): collect reads each in-scope merged PR once through GET pulls/{n},
 // stores a pr-suggestion record, and re-reads only when the PR changed or its last read was unavailable.
@@ -212,6 +213,26 @@ test('T13-01 B1: a run interrupted after a suggestion append still lists that PR
   expect(storeBytes(space)).toEqual(before)
 })
 
+test('T13-01 review N11: a run whose index write fails lists every PR once a later run completes', async () => {
+  const space = open()
+  const store = progressStore(space)
+  const failingIndex = { ...store, append: async record => {
+    if (record.kind === 'qa-progress-index') throw new Error('EIO: simulated index write error')
+    return store.append(record)
+  } }
+  await expect(suggestDirect(failingIndex, [PRS.fixed, PRS.failing], [DETAILS.fixed, DETAILS.failing]))
+    .rejects.toThrow('EIO: simulated index write error')
+  expect(await store.read('qp-index-pr-suggestions')).toBeNull()
+  // The rerun reads nothing (both PRs unchanged and read fine) but must index both.
+  const rerun = await collect(space, SECOND_CAPTURE, search(PRS.fixed, PRS.failing), [])
+  expect(rerun).toMatchObject({ exitCode: 0, disposition: 'complete' })
+  const view = await prTags(space, SECOND_CAPTURE)
+  expect(view.pullRequests.map(item => [item.number, item.revisions])).toEqual([[202, 1], [201, 1]])
+  const before = storeBytes(space)
+  await collect(space, SECOND_CAPTURE, search(PRS.fixed, PRS.failing), [])
+  expect(storeBytes(space)).toEqual(before)
+})
+
 test('T13-01 N8: a suggestion append is read back; a mismatched read-back fails the run before the index is written', async () => {
   const space = open()
   const store = progressStore(space)
@@ -237,6 +258,8 @@ test('T13-01 R2 a failed re-read keeps the last good suggestion reachable, shown
     lastGood: { revision: 1, fetchedAt: FIRST_CAPTURE, factsDigest: good.factsDigest, title: good.title, headRef: 'qa/QAC-0001-grid',
       additions: 849, deletions: 0, resultsBlock: { state: 'absent' }, suggested: good.suggested } })
   expect(view).toMatchObject({ unread: 0, stale: 1 })
+  // Review N13: T13-02 derives the same last good read from the record.
+  expect(lastGoodOf(await progressStore(space).read(suggestionRecordId(202)))).toEqual(tagOf(view, 202).lastGood)
   expect(view.lines).toContain('#202 qa/QAC-0001-grid · new-automation (branch) · assisted: no · fixed – / not fixed – · ' +
     'LOC 849 (+849/−0) · stale read (detail unavailable, HTTP 502; last good read 2026-10-13T10:00:00+08:00) · confirmation: none')
   // Still failing: the same stale view, no new revision. Recovered: the fresh read replaces it.
@@ -279,4 +302,37 @@ test('T13-01 R2 the facts digest changes with the title, branch, LOC or results 
     digests.push(tagOf(await prTags(space, day), 201).factsDigest)
   }
   expect(new Set(digests).size).toBe(digests.length)
+})
+
+// Amendment R4: the digest normalises what an owner would not call a change: TC order and duplicates,
+// and whitespace around or inside the title. A real change to a TC id or the title still changes it.
+const digestOf = ({ title = 'QAC-569; stabilize export oracles', tcsFixed = ['TC00001_01', 'TC00002_02'],
+  tcsNotFixed = [{ id: 'TC00003_03', reason: 'product defect QAC-0002' }, { id: 'TC00004_04', reason: 'flaky grid' }] } = {}) => {
+  const body = `\`\`\`ai-qa\n${JSON.stringify({ schema: 'ai-qa/v1', kind: 'ai-fix', tcsFixed, tcsNotFixed })}\n\`\`\``
+  const { response } = pullDetail(201, { headRef: 'fix/export-oracles-20261009', additions: 230, deletions: 39,
+    mergedAt: '2026-10-09T02:00:00Z', body })
+  return suggestionFacts({ ...PRS.fixed, title }, { state: 'ok', pull: response }).factsDigest
+}
+const NOT_FIXED = [{ id: 'TC00003_03', reason: 'product defect QAC-0002' }, { id: 'TC00004_04', reason: 'flaky grid' }]
+
+test.each([
+  ['reordered fixed TCs', { tcsFixed: ['TC00002_02', 'TC00001_01'] }],
+  ['reordered not-fixed TCs', { tcsNotFixed: [...NOT_FIXED].reverse() }],
+  ['duplicated fixed TCs', { tcsFixed: ['TC00001_01', 'TC00002_02', 'TC00001_01'] }],
+  ['duplicated not-fixed TCs', { tcsNotFixed: [...NOT_FIXED, NOT_FIXED[0]] }],
+  ['a title with trailing whitespace', { title: 'QAC-569; stabilize export oracles \t' }],
+  ['a title with leading whitespace', { title: '  QAC-569; stabilize export oracles' }],
+  ['a title with doubled internal spaces', { title: 'QAC-569;  stabilize export\t oracles' }],
+])('T13-01 R4 %s give the same facts digest', (_name, variant) => {
+  expect(digestOf(variant)).toBe(digestOf())
+})
+
+test.each([
+  ['a changed fixed TC id', { tcsFixed: ['TC00001_01', 'TC00002_03'] }],
+  ['a changed not-fixed TC id', { tcsNotFixed: [NOT_FIXED[0], { ...NOT_FIXED[1], id: 'TC00004_05' }] }],
+  ['a TC moved between lists', { tcsFixed: ['TC00001_01'], tcsNotFixed: [...NOT_FIXED, { id: 'TC00002_02', reason: 'r' }] }],
+  ['a changed title word', { title: 'QAC-569; stabilize import oracles' }],
+  ['a title space removed', { title: 'QAC-569;stabilize export oracles' }],
+])('T13-01 R4 %s still changes the facts digest', (_name, variant) => {
+  expect(digestOf(variant)).not.toBe(digestOf())
 })

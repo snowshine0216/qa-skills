@@ -100,7 +100,8 @@ Orchestrates evidence collection over existing owners (specification #986,
   `pr-tags` lists each suggested PR (newest number first) with its suggested tags,
   `confirmation: {state: "none"}` until T13-02, its detail-read state and one text line
   each (`unread` when no detail read ever succeeded; `stale read` with the latest good revision
-  as `lastGood` while re-reads fail), a stable `factsDigest` (title, branch, LOC, results block),
+  as `lastGood` while re-reads fail), a stable `factsDigest` (title, branch, LOC, results block; TC lists sorted and de-duplicated,
+  title trimmed and single-spaced),
   plus `open: n, asked after merge` and the
   closed-unmerged numbers when `sources` includes `automation-prs`;
   `review-queue` lists each task's latest candidate as `pending` with its review card

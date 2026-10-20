@@ -56,6 +56,18 @@ test.each(INVALID)('T13-01 %s makes the block invalid with a reason and no TC li
 // Amendment R2 (1): the guard looks for secret-shaped values, not words. Synthetic values built at run time.
 const FAKE_PAT = `ghp_${'x'.repeat(36)}`
 const TOKEN_LIKE = 'aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3'
+const FAKE_JENKINS_TOKEN = `11${'0123456789abcdef'.repeat(2)}`
+const TOKEN_32 = 'aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW'
+const TOKEN_31 = TOKEN_32.slice(0, 31)
+// 4 symbols x4 + 8 symbols x2 over 32 chars: entropy 5 - 48/32 = 3.5 exactly; 24 of 31 class changes.
+const ENTROPY_3_5 = 'aB3daB3daB3daB3deF5ghJ7keF5ghJ7k'
+// 4x4, 6x2, 1x3, 1x1 over 32 chars: entropy 3.476, just under the gate; 24 of 31 class changes.
+const ENTROPY_UNDER = 'aB3daB3daB3daB3deF5ghJeF5ghJkMkk'
+// 41 chars, 18 of 40 class changes (exactly 0.45), and 17 of 40 (0.425); entropy 5.2.
+const CHANGE_RATE_0_45 = 'a1B2c3D4e5F6g7H8i9JKLMNOPQRSTUVWXYZABCDEF'
+const CHANGE_RATE_UNDER = 'a1B2c3D4e5F6g7H8iJKLMNOPQRSTUVWXYZABCDEFG'
+// Upper and lower case alternating, high entropy, but no digit.
+const NO_DIGIT = 'aBcDeFgHiJkLmNoPqRsTuVwXyZaBcDeFgH'
 const SECRETS = [
   ['a password assignment', block({ runDir: 'output/run --password=fixture' }), 'fixture'],
   ['a pass: assignment', block({ tcsNotFixed: [{ id: 'TC00003_03', reason: 'login with pass: Fixture123' }] }), 'Fixture123'],
@@ -71,6 +83,18 @@ const SECRETS = [
   ['a private key header', block({ jira: '-----BEGIN RSA PRIVATE KEY-----' }), 'PRIVATE KEY'],
   ['a long high-entropy token', block({ tcsNotFixed: [{ id: 'TC00003_03', reason: `cookie ${TOKEN_LIKE}` }] }), TOKEN_LIKE],
   ['a URL with userinfo', block({ jenkins: ['https://builder:hunter2@ci.example.test/job/Fixture_Job/7/'] }), 'hunter2'],
+  // Review B2: the key may follow a prefix (snake or camel case), a closing quote, or be a --flag with a space.
+  ...[
+    'WEB_SERVER_PASSWORD=Fixture123', 'DB_PASSWORD=Fixture123', 'HEADLESS_PASSWORD=Fixture123', 'webServerPassword=Fixture123',
+    'access_token=Fixture123', 'client_secret=Fixture123', 'id_token=Fixture123', 'passwd=Fixture123', '--password Fixture123',
+    '"password": "Fixture123"', 'auth=Fixture123', 'credentials=Fixture123',
+  ].map(shape => [`a ${shape.replace('Fixture123', '…')} assignment`, block({ tcsNotFixed: [{ id: 'TC00003_03', reason: `run with ${shape}` }] }), 'Fixture123']),
+  ['a Jenkins API token', block({ jira: `QAC-0001 ${FAKE_JENKINS_TOKEN}` }), FAKE_JENKINS_TOKEN],
+  ['a Bearer token of 16 characters', block({ jira: `QAC-0001 Bearer ${'f'.repeat(16)}` }), 'f'.repeat(16)],
+  // Review N10: each token-like gate holds at its boundary (values worked out in the comments).
+  ['a 32-character token-like run', block({ jira: `QAC-0001 ${TOKEN_32}` }), TOKEN_32],
+  ['a token-like run with entropy exactly 3.5', block({ jira: `QAC-0001 ${ENTROPY_3_5}` }), ENTROPY_3_5],
+  ['a token-like run with a class change rate exactly 0.45', block({ jira: `QAC-0001 ${CHANGE_RATE_0_45}` }), CHANGE_RATE_0_45],
 ]
 test.each(SECRETS)('T13-01 R2 %s makes the block invalid as "possible secret" without echoing the value', (_name, text, value) => {
   const parsed = parseResultsBlock(body(text))
@@ -87,6 +111,13 @@ const NOT_SECRETS = [
   ['a dashed key-like word', { jira: 'QAC-0001 risk-assessment-with-a-long-name' }],
   ['a long run-scoped runDir', { runDir: 'output/qa-browser-test/QAC-1234/runs/2026-10-19T09-30-00Z/A1B2' }],
   ['a long word-built job name', { jenkins: ['https://ci.example.test/job/Web_Dossier_Regression_Nightly_Grid01/7/'] }],
+  ['a 40-hex commit SHA starting with 11', { jira: 'QAC-0001 11a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0' }],
+  ['11 followed by 31 hex characters', { jira: `QAC-0001 ${FAKE_JENKINS_TOKEN.slice(0, 33)}` }],
+  ['a Bearer value of 15 characters', { jira: `QAC-0001 Bearer ${'f'.repeat(15)}` }],
+  ['a 31-character token-like run', { jira: `QAC-0001 ${TOKEN_31}` }],
+  ['a token-like run with entropy just under 3.5', { jira: `QAC-0001 ${ENTROPY_UNDER}` }],
+  ['a token-like run with a class change rate just under 0.45', { jira: `QAC-0001 ${CHANGE_RATE_UNDER}` }],
+  ['a token-like run without a digit', { jira: `QAC-0001 ${NO_DIGIT}` }],
 ]
 test.each(NOT_SECRETS)('T13-01 R2 %s is not a secret: the block stays valid', (_name, overrides) => {
   expect(parseResultsBlock(body(block(overrides)))).toMatchObject({ state: 'valid' })

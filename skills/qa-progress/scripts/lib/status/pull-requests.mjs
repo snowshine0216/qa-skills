@@ -30,7 +30,8 @@ const OPEN_STATES = ['open', 'draft']
 const blank = value => (value === null || value === undefined ? '–' : value)
 const isOk = snapshot => snapshot.detail.state === 'ok'
 
-function lastGoodOf(record) {
+// The latest ok revision while the current read is unavailable, else null. Exported for T13-02.
+export function lastGoodOf(record) {
   if (isOk(record.snapshot)) return null
   const index = record.history.findLastIndex(entry => isOk(entry.snapshot))
   if (index < 0) return null
