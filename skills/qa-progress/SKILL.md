@@ -82,7 +82,7 @@ Orchestrates evidence collection over existing owners (specification #986,
   answered; once answered it is not asked again, even if it later gains the label.
 - `confirm --input <JSON>` (T13-02) appends `qa-progress-pr-confirmation` revisions (index
   `pr-confirmations`). Input: `now`, `actor`, `reviewer`, `sourceRef` (the chat message of the
-  owner's reply; required, one line of at most 200 characters, never secret-shaped), `answers: [{batchId, itemNo, values}]` with `values` keys
+  owner's reply; required, one line of at most 200 characters, never secret-shaped), optional `okAll` (boolean, R12), `answers: [{batchId, itemNo, values}]` with `values` keys
   `kind` (`ai-fix|new-automation|other`), `humanAssisted`, `tcsFixedCount`,
   `tcsNotFixedCount`, `loc` (counts and `loc` whole numbers 0–10,000,000); `{}` means ok as shown. `reviewer` must equal the approved
   reviewer `QA_PROGRESS_APPROVED_REVIEWER` (env, else the local `.env`), else
@@ -104,12 +104,15 @@ Orchestrates evidence collection over existing owners (specification #986,
   (`replay: true`) whatever `sourceRef` or `now`. This proves policy, not identity.
   T13-03: an R item takes only `values: {aiClose: true|false}` (any other key, or a P item with `aiClose`, is
   `INVALID_REQUEST`). It appends `qa-progress-ai-close-confirmation` revisions (index `ai-close-confirmations`,
-  bound to the issue key and the `candidateRevision` the batch showed; the latest answer wins). On a candidate,
+  bound to the issue key; the latest answer wins). On a candidate,
   `{}` or `true` saves `aiClose: true` (`accepted-suggestion`) and `false` saves `aiClose: false`
   (`owner-corrected`). On a counted (labelled) item, `false` overrules the label (`owner-corrected`); `{}` and
   `true` save nothing (`basis: counted-by-label`, `replay: true`) unless the latest saved answer is `false`: then
-  they save `aiClose: true` (`owner-corrected`; the latest answer wins, amendment R11). A candidate whose `candidateRevision` changed
-  after the batch is refused with `STALE_REVISION` and asked again in the next batch.
+  they save `aiClose: true` (`owner-corrected`; the latest answer wins, amendment R11). Only an unanswered candidate
+  the label does not count is refused with `STALE_REVISION` when its `candidateRevision` changed after the batch (it
+  is asked again in the next batch); a counted item, or an issue key with an earlier answer, takes the answer and saves
+  it with the current `candidateRevision` (amendment R12). The optional request-level `okAll: true` (set by the Reporter
+  for the owner's `ok all`) makes counted items no-ops and never turns a saved `aiClose: false` into `true`.
 - `backfill --input <JSON>` imports supplied, evidence-linked records: `issue-attribution`
   (independent discovery/filing/assistance axes, disposition, source-backed or attested
   provenance, actual or `null` dates), `pr-classification` (title first, then
@@ -263,8 +266,8 @@ an item it can't parse gets nothing saved and is asked about once.
   `P3 fixed 0 notfixed 0`.
 - `P3 loc 250` → `loc: 250` (also how a LOC that GitHub didn't give is set).
 - R items (AI closes, T13-03): `R1 yes`, `R1 ok` → `{}` (on a candidate: `aiClose: true`); `R1 no` →
-  `aiClose: false`. `ok all` answers every candidate R item `{}` (yes) and leaves counted (labelled) R items
-  out, so it never reverses an earlier `no`. A labelled close is overruled later with `<batchId> R2 no`; only an
+  `aiClose: false`. `ok all` answers every R item `{}` with the request marked `okAll: true`: candidates save yes,
+  counted (labelled) items save nothing, and an earlier `no` is never reversed (amendment R12). A labelled close is overruled later with `<batchId> R2 no`; only an
   explicit `R2 yes`/`R2 ok` (or `<batchId> R2 yes`) reverses that `no` (amendment R11).
 - Parts combine (`P3 assisted fixed 4`, `5: fixed 4, not fixed 1`); fields not mentioned keep
   the shown value.

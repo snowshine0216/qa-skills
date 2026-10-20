@@ -47,22 +47,33 @@ export const aiCloseLine = (item, from) => `${item.itemNo} ${item.issueKey} ${st
 
 const shortTime = resolvedAt => (resolvedAt ? `${resolvedAt.slice(5, 10)} ${resolvedAt.slice(11, 16)}` : '–')
 
-// R10 Q6/Q7: an answer binds to the candidate revision the batch showed; {} and yes are aiClose true. On a counted
-// (labelled) item the label already says yes, so yes/ok/{} write nothing unless they reverse a saved `no` (R11);
-// `no`, and such a reversal, are owner-corrected.
+// R10 Q7: {} and yes are aiClose true. R12: only an unanswered candidate the label does not count is bound to the
+// revision the batch showed (STALE_REVISION); otherwise the answer binds to the issue key and is saved with the current
+// candidateRevision (latest wins). `no`, and a yes that reverses a saved `no` (R11), are owner-corrected.
 export async function confirmAiCloseItem(store, { batchId, itemNo, values, item }, input, envelope) {
   const reference = { batchId, itemNo, issueKey: item.issueKey }
   const candidate = await readCandidate(store, item.issueKey)
-  if (candidate?.candidateRevision !== item.candidateRevision) return { ...reference, code: 'STALE_REVISION' }
-  const aiClose = values.aiClose ?? true
   const current = await readAiCloseConfirmation(store, item.issueKey)
-  if (item.counted && aiClose && current?.snapshot.aiClose !== false) {
-    return { ...reference, aiClose, basis: 'counted-by-label', revision: current?.history.length ?? 0, replay: true }
-  }
+  if (!item.counted && !current && candidate?.candidateRevision !== item.candidateRevision) return { ...reference, code: 'STALE_REVISION' }
+  const aiClose = values.aiClose ?? true
+  if (aiClose && keepsSavedAnswer(item, current, input.okAll)) return { ...reference, ...savedAnswerOf(item, current), replay: true }
   const payload = { schema: 'qa-progress/v1', type: 'ai-close-confirmation', issueKey: item.issueKey, batchId, itemNo,
-    candidateRevision: item.candidateRevision, aiClose, basis: aiClose && !item.counted ? 'accepted-suggestion' : 'owner-corrected',
+    candidateRevision: candidate.candidateRevision, aiClose, basis: aiClose && !item.counted ? 'accepted-suggestion' : 'owner-corrected',
     sourceRef: input.sourceRef, reviewer: input.reviewer }
   return { ...reference, aiClose, ...await saveAiCloseConfirmation(store, payload, current, envelope) }
+}
+
+// A yes that writes nothing: on a counted item, unless it reverses a saved `no` (R11); under `ok all` (R12), on a
+// counted item or over a saved `no`.
+function keepsSavedAnswer(item, current, okAll) {
+  const reversesNo = current?.snapshot.aiClose === false
+  return okAll ? item.counted || reversesNo : item.counted && !reversesNo
+}
+
+function savedAnswerOf(item, current) {
+  const aiClose = current?.snapshot.aiClose ?? true
+  const basis = aiClose && item.counted ? 'counted-by-label' : current.snapshot.basis
+  return { aiClose, basis, revision: current?.history.length ?? 0 }
 }
 
 const isSameAnswer = (saved, answer) => saved.candidateRevision === answer.candidateRevision && saved.aiClose === answer.aiClose

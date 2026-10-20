@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
 import { DAY1, DAY1_BATCH, DAY1_LATER, DAY2, DAY2_BATCH, DAY3, DAY3_BATCH, FIRST_ITEMS, FIRST_PULLS, answer } from '../confirm/fixtures/confirm-space.mjs'
-import { OCT20_CLOSES, aiClosePackage, aiCloseSpace, closedDefect, labelled } from './fixtures/ai-close-package.mjs'
+import { OCT20_CLOSES, aiClosePackage, aiCloseSpace, closedDefect, labelled, storedCandidate, storedConfirmation } from './fixtures/ai-close-package.mjs'
 
 // T13-03 (spec (c)/(d), amendment R10): confirm-batch asks about AI-close candidates as R items, shows each newly
 // labelled close once as a counted R item, and confirm saves `aiClose: true|false`.
@@ -163,6 +163,7 @@ test('T13-03 confirm refuses whole requests whose values do not fit the item kin
     [answer('2026-10-21-1', 'R1', { aiClose: 'yes' })], [answer('2026-10-21-1', 'R0')]]) {
     expect(await space.confirm(DAY1_LATER, answers), JSON.stringify(answers)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
   }
+  expect(await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'R1')], { okAll: 'yes' })).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
   expect((await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'R7')])).refused).toEqual([
     { batchId: '2026-10-21-1', itemNo: 'R7', issueKey: null, code: 'UNKNOWN_ITEM' }])
   expect(space.storeHash()).toBe(before)
@@ -211,4 +212,60 @@ test('T13-03 R11 `ok all` (mapped per the grammar: candidates only) never revers
   const okAll = await space.confirm(DAY2, [answer('2026-10-21-1', 'R1')])
   expect(okAll.saved.map(saved => saved.issueKey)).toEqual(['SYN-104'])
   expect(await stateOf(space, 'SYN-201', DAY2)).toMatchObject({ state: 'no' })
+})
+
+// R12 (review B1): STALE_REVISION only for an unanswered candidate the label does not count. A labelled item, or an
+// issue key with an earlier answer, takes the answer and saves it with the current candidateRevision.
+const currentRevisionOf = async (space, issueKey) => (await storedCandidate(space, issueKey)).snapshot.candidateRevision
+
+test('T13-03 R12 a labelled close that moved Done->Closed after posting: `R2 no` saves, a later `R2 yes` undoes it', async () => {
+  const space = open()
+  await space.collectAiCloses(DAY1, aiClosePackage({ labelledIssues: [LABELLED], candidates: [OCT20_CLOSES[3]] }))
+  await space.batch(DAY1_BATCH)
+  const closed = labelled(92001, 'SYN-201', { resolved: '2026-10-20T09:10:00.000+0800', status: 'Closed' })
+  await space.collectAiCloses(DAY2, aiClosePackage({ labelledIssues: [closed], candidatesAfter: DAY2_BOUND }))
+  const no = await space.confirm(DAY2, [answer('2026-10-21-1', 'R2', { aiClose: false })])
+  expect(no).toMatchObject({ refused: [], saved: [{ issueKey: 'SYN-201', aiClose: false, basis: 'owner-corrected', revision: 1, replay: false }] })
+  expect((await storedConfirmation(space, 'SYN-201')).snapshot.candidateRevision).toBe(await currentRevisionOf(space, 'SYN-201'))
+  expect((await space.confirm(DAY3, [answer('2026-10-21-1', 'R2', { aiClose: true })])).saved).toMatchObject([
+    { issueKey: 'SYN-201', aiClose: true, basis: 'owner-corrected', revision: 2, replay: false }])
+  expect(await stateOf(space, 'SYN-201')).toMatchObject({ status: 'Closed', state: 'counted-by-label' })
+})
+
+test('T13-03 R12 a yes candidate whose resolution changed: `<batchId> R1 no` saves against the current revision', async () => {
+  const space = open()
+  await space.collectAiCloses(DAY1, aiClosePackage({ candidates: [OCT20_CLOSES[1]] }))
+  await space.batch(DAY1_BATCH)
+  await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'R1')])
+  const reresolved = closedDefect(91002, 'SYN-102', { resolved: '2026-10-21T08:00:00.000+0800', resolution: 'Duplicate' })
+  await space.collectAiCloses(DAY2, aiClosePackage({ candidatesAfter: DAY2_BOUND, candidates: [reresolved] }))
+  const no = await space.confirm(DAY2, [answer('2026-10-21-1', 'R1', { aiClose: false })])
+  expect(no).toMatchObject({ refused: [], saved: [{ issueKey: 'SYN-102', aiClose: false, basis: 'owner-corrected', revision: 2, replay: false }] })
+  expect((await storedConfirmation(space, 'SYN-102')).snapshot.candidateRevision).toBe(await currentRevisionOf(space, 'SYN-102'))
+  expect(await stateOf(space, 'SYN-102')).toMatchObject({ resolution: 'Duplicate', state: 'no' })
+})
+
+test('T13-03 R12 an `ok all` request (okAll: true) never turns a saved no into yes, labelled or candidate', async () => {
+  const space = open()
+  await labelledOverruled(space)
+  await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'R1', { aiClose: false })])
+  const before = space.storeHash()
+  const okAll = await space.confirm(DAY2, [answer('2026-10-21-1', 'R1'), answer('2026-10-21-1', 'R2')], { okAll: true })
+  expect(okAll).toMatchObject({ exitCode: 0, refused: [], saved: [
+    { issueKey: 'SYN-104', aiClose: false, basis: 'owner-corrected', revision: 1, replay: true },
+    { issueKey: 'SYN-201', aiClose: false, basis: 'owner-corrected', revision: 1, replay: true }] })
+  expect(space.storeHash()).toBe(before)
+  expect(await stateOf(space, 'SYN-104', DAY2)).toMatchObject({ state: 'no' })
+  expect(await stateOf(space, 'SYN-201', DAY2)).toMatchObject({ state: 'no' })
+})
+
+test('T13-03 R12 under okAll a counted label item is a no-op and an unanswered candidate saves yes', async () => {
+  const space = open()
+  await space.collectAiCloses(DAY1, aiClosePackage({ labelledIssues: [LABELLED], candidates: [OCT20_CLOSES[3]] }))
+  await space.batch(DAY1_BATCH)
+  const okAll = await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'R1'), answer('2026-10-21-1', 'R2')], { okAll: true })
+  expect(okAll.saved).toMatchObject([
+    { issueKey: 'SYN-104', aiClose: true, basis: 'accepted-suggestion', revision: 1, replay: false },
+    { issueKey: 'SYN-201', aiClose: true, basis: 'counted-by-label', revision: 0, replay: true }])
+  expect(await storedConfirmation(space, 'SYN-201')).toBeNull()
 })

@@ -1,5 +1,5 @@
 import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
-import { candidateRecordId } from '../../../lib/rtt/ai-closes.mjs'
+import { aiCloseConfirmationRecordId, candidateRecordId } from '../../../lib/rtt/ai-closes.mjs'
 import { collectRequest } from '../../collection/fixtures/workspace.mjs'
 import { confirmSpace } from '../../confirm/fixtures/confirm-space.mjs'
 
@@ -53,6 +53,10 @@ export function withFailingLastCandidatePage(sourcePackage) {
 // The stored candidate record (latest snapshot and every revision), read from the fixture store only.
 export const storedCandidate = (space, issueKey) =>
   createEvidenceStore({ fixtureRoot: space.store, collection: 'progress' }).read(candidateRecordId(issueKey))
+
+// The stored AI-close confirmation of an issue key (latest snapshot and every revision), from the fixture store only.
+export const storedConfirmation = (space, issueKey) =>
+  createEvidenceStore({ fixtureRoot: space.store, collection: 'progress' }).read(aiCloseConfirmationRecordId(issueKey))
 
 // The T13-02 confirm space plus AI-close collection and the ai-closes view.
 export function aiCloseSpace(options) {

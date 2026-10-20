@@ -35,7 +35,7 @@ export function assertConfirmBatchRequest(input) {
   if (!hasOnlyKeys(input, ['now', 'actor']) || !isInstant(input.now) || !isText(input.actor)) throw new Error('INVALID_REQUEST')
 }
 
-const CONFIRM_KEYS = ['now', 'actor', 'reviewer', 'sourceRef', 'answers']
+const CONFIRM_KEYS = ['now', 'actor', 'reviewer', 'sourceRef', 'answers', 'okAll']
 const BATCH_ID = /^\d{4}-\d\d-\d\d-[1-9]\d*$/
 const ITEM_NO = /^[PR][1-9]\d*$/
 // Counts and LOC are whole numbers up to a sane cap, so no unsafe or absurd integer is ever saved (review N1).
@@ -46,6 +46,8 @@ const isFlag = value => typeof value === 'boolean'
 const PR_VALUE_RULES = { kind: value => ['ai-fix', 'new-automation', 'other', 'unknown'].includes(value), humanAssisted: isFlag,
   tcsFixedCount: isCount, tcsNotFixedCount: isCount, loc: isCount }
 // T13-03 (amendment R10): an R item (AI close) takes only `aiClose`.
+// R12: `okAll: true` marks a request the Reporter built from the owner's `ok all`.
+const isOptionalFlag = value => value === undefined || isFlag(value)
 const AI_CLOSE_VALUE_RULES = { aiClose: isFlag }
 const valueRulesOf = itemNo => (itemNo.startsWith('R') ? AI_CLOSE_VALUE_RULES : PR_VALUE_RULES)
 
@@ -58,7 +60,7 @@ const isAnswer = answer => hasOnlyKeys(answer, ['batchId', 'itemNo', 'values']) 
 
 export function assertConfirmRequest(input) {
   if (!hasOnlyKeys(input, CONFIRM_KEYS) || !isInstant(input.now) || !isText(input.actor) || !Array.isArray(input.answers) ||
-    input.answers.length === 0 || !input.answers.every(isAnswer)) throw new Error('INVALID_REQUEST')
+    input.answers.length === 0 || !input.answers.every(isAnswer) || !isOptionalFlag(input.okAll)) throw new Error('INVALID_REQUEST')
   const items = input.answers.map(({ batchId, itemNo }) => `${batchId} ${itemNo}`)
   if (new Set(items).size !== items.length) throw new Error('INVALID_REQUEST')
 }
