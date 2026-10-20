@@ -1,4 +1,5 @@
 import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
+import { isFenceDelimiter, isSectionHeader, V2_SECTION_KEYS } from './progressGrammar.mjs'
 const glyphs = { ' ': 'pending', x: 'pass', X: 'pass', '!': 'fail', '~': 'blocked' }
 export function checkpointDescription(presentation, unitId, checkId) {
   const entries = presentation?.entries?.filter((e) => e.unit_id === unitId && e.check_id === checkId) || []
@@ -29,6 +30,20 @@ export function resolveCheckpointRows({ unitId, lines, presentation, expectedChe
   return rows
 }
 
+function uniqueChecksSection(lines, start, limit, unitId) {
+  let inFence = false
+  const sections = []
+  for (let i = start + 1; i < limit; i += 1) {
+    const fence = isFenceDelimiter(lines[i])
+    if (fence) inFence = !inFence
+    if (!inFence && !fence && isSectionHeader(lines[i], V2_SECTION_KEYS) === 'Checks') sections.push(i)
+  }
+  if (sections.length > 1) throw checkpointError('CHECKPOINT_CHECKS_SECTION_DUPLICATE', { unitId })
+  if (!sections.length) throw checkpointError('CHECKPOINT_ROW_MISSING', { unitId })
+  if (lines[sections[0]] !== '**Checks:**') throw checkpointError('CHECKPOINT_ROW_UNKNOWN', { unitId })
+  return sections[0]
+}
+
 export function updateProseCheckpoint(md, checkId, status, { checkpointPresentation, unitId, coverageManifest }) {
   checkpointDescription(checkpointPresentation, unitId, checkId)
   if (!coverageManifest) throw checkpointError('CHECKPOINT_PRESENTATION_REQUIRED')
@@ -38,8 +53,7 @@ export function updateProseCheckpoint(md, checkId, status, { checkpointPresentat
   const start = headers[0]
   const end = lines.findIndex((line, i) => i > start && /^#{2,3} /.test(line))
   const limit = end < 0 ? lines.length : end
-  const checksStart = lines.findIndex((line, i) => i > start && i < limit && line === '**Checks:**')
-  if (checksStart < 0) throw checkpointError('CHECKPOINT_ROW_MISSING', { unitId })
+  const checksStart = uniqueChecksSection(lines, start, limit, unitId)
   const nextSection = lines.findIndex((line, i) => i > checksStart && i < limit && /^\*\*[^*]+:\*\*/.test(line))
   const checksEnd = nextSection < 0 ? limit : nextSection
   const body = lines.slice(checksStart + 1, checksEnd)

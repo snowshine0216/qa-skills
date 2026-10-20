@@ -96,6 +96,7 @@ import { beginStageWithEvent, finishStageWithEvent, resetStage, saveState } from
 import { debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { appendEvent, appendSpawnEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { readProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
+import { assertCheckpointReviewBindings } from '../progress-tracking/checkpointApproval.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { computeRewriteRequestId, sortUnitIdsInShardOrder } from './progressPlanningStage.mjs'
 import { countRewriteRoundsFor, findActiveRewriteEvent, rewriteRequestFromEvent } from '../unit-commit/rewriteRequestEvents.mjs'
@@ -309,6 +310,12 @@ function assertApprovalPreconditions(task) {
       'before an approval request can be issued.'
     )
   }
+}
+
+async function assertV2ApprovalReady(task, runDir, progress) {
+  assertApprovalPreconditions(task)
+  await assertNoActiveHeaderSourceBlock(runDir)
+  await assertCheckpointReviewBindings(runDir, progress)
 }
 
 // Pure: bucket `unitIds` by the shard that owns each one (progress.shards,
@@ -661,8 +668,7 @@ async function consumeApprovalResult(state, opts, progress, result) {
 async function runV2Approval(state, opts, progress) {
   const { task } = state
   const runDir = opts.runDir
-  assertApprovalPreconditions(task)
-  await assertNoActiveHeaderSourceBlock(runDir)
+  await assertV2ApprovalReady(task, runDir, progress)
 
   if (task.stages.user_plan_approval.status !== 'in_progress') {
     return await dispatchApprovalManifest(state, opts, { begin: true })
@@ -704,14 +710,16 @@ export async function runProgressApprovalStage(state, opts) {
   if (task.stages.user_plan_approval.status === 'completed') return state
 
   const skipConfirm = task.flags?.skip_confirm || process.env.QA_BROWSER_SKIP_CONFIRM === 'true'
+  const progress = await readProgress(opts.runDir)
   if (skipConfirm) {
+    if (progress.format === 'sharded') {
+      await assertV2ApprovalReady(task, opts.runDir, progress)
+    }
     const { task: t1, run: r1 } = await beginStageWithEvent(task, run, 'user_plan_approval', { runDir: opts.runDir })
-    const { task: t2, run: r2 } = await finishStageWithEvent(t1, r1, 'user_plan_approval', { runDir: opts.runDir })
     await debugAppend(opts.runDir, formatDebugEntry(nowIso(), 'user_plan_approval:skipped', { reason: 'skip_confirm' }))
-    return { ...state, task: t2, run: r2 }
+    return await completeApproval({ ...state, task: t1, run: r1 }, opts)
   }
 
-  const progress = await readProgress(opts.runDir)
   return progress.format === 'sharded'
     ? await runV2Approval(state, opts, progress)
     : await runLegacyApproval(state, opts)

@@ -1,3 +1,4 @@
+import { checkpointHeaderContext } from './checkpointHeaderContext.mjs'
 import { descriptionSourceContext } from '../test-plan/checkpointDescriptionContext.mjs'
 import { checkpointPresentationSha256 } from '../test-plan/checkpointPresentation.mjs'
 import { finalizeReviewRequest, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
@@ -349,7 +350,7 @@ export function buildHeaderReviewRequest({ headerText, manifest, envInfo, object
   const target = { kind: 'header' }
   const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
-  const prompt = `${checkpointPresentation ? `## Frozen checkpoint presentation\n${canonicalLeanJson({ ...checkpointPresentation, entries: checkpointPresentation.entries.filter((e) => typeof shard !== 'undefined' && shard.unitIds.includes(e.unit_id)) })}\n\nJudge checkpoint_actionability and checkpoint_semantic_fidelity inside the existing step-quality and coverage rubric scores. Review every supplied acceptance, iteration, parity and negative check against source action/oracle, value, fixture and prerequisites. Exact identity validation does not prove semantic fidelity.\n` : ''}${preamble}
+  const prompt = `${checkpointHeaderContext(checkpointPresentation)}${preamble}
 # Structured Test-Plan Review — shared header
 
 You are reviewing the SHARED header of a coverage-contract v2 test plan — its
