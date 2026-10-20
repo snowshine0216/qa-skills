@@ -1,10 +1,9 @@
 #!/usr/bin/env bats
 # Tests for critical orchestrator paths with real subprocess execution
 #
-# This test suite covers three critical orchestrator patterns that previously had zero test coverage:
+# This test suite covers two critical orchestrator patterns that previously had zero test coverage:
 # 1. skills/rca-orchestrator/scripts/phase3_generate_rcas.sh --post handler: Post-processing after subagent spawning
-# 2. skills/rca-orchestrator/scripts/run.sh SPAWN_MANIFEST detection: Early exit when manifest is detected
-# 3. skills/qa-summary/scripts/orchestrate.sh SPAWN_BRIDGE branching: Different behavior based on SPAWN_BRIDGE env var
+# 2. skills/qa-summary/scripts/orchestrate.sh SPAWN_BRIDGE branching: Different behavior based on SPAWN_BRIDGE env var
 #
 # Tests use real subprocess execution of the actual scripts with controlled fixtures and env var overrides for isolation.
 
@@ -169,105 +168,7 @@ EOF
     cleanup_test_dir
 }
 
-# Test 2: skills/rca-orchestrator/scripts/run.sh SPAWN_MANIFEST detection
-# NOTE: Unit-level coverage for the SPAWN_MANIFEST detection/extraction regex lives
-# in `tests/bash/spawn-manifest.bats` (32 tests for the exact grep/sed patterns used
-# here). This placeholder tracks the remaining gap: the end-to-end `run.sh` early-exit
-# path, which needs a mocked RCA runtime to execute without a live API.
-@test "rca-orchestrator run.sh detects SPAWN_MANIFEST and exits early" {
-    skip "End-to-end run.sh exit path needs mocked RCA runtime; regex logic covered by spawn-manifest.bats"
-    setup_test_dir "orchestrator_spawn_manifest"
-
-    export DEFAULT_RUN_TZ="America/New_York"
-    RUN_DATE="2025-01-15-test-$$"  # Use unique date to avoid conflicts
-
-    # Create realistic directory structure in the actual output location
-    RUN_DIR="${REPO_ROOT}/output/rca-orchestrator/${RUN_DATE}"
-    mkdir -p "${RUN_DIR}/rca-input" "${RUN_DIR}/rca"
-
-    # Create manifest.json with test issues
-    cat > "${RUN_DIR}/manifest.json" << EOF
-{
-  "run_date": "${RUN_DATE}",
-  "total_issues": 1,
-  "issues": [
-    {"issue_key": "TEST-001"}
-  ]
-}
-EOF
-
-    # Create required state files
-    cat > "${RUN_DIR}/task.json" << EOF
-{
-  "run_key": "${RUN_DATE}",
-  "overall_status": "in_progress",
-  "current_phase": "generate_rcas",
-  "created_at": "2025-01-15T10:00:00Z",
-  "updated_at": "2025-01-15T10:00:00Z",
-  "phases": {},
-  "items": {
-    "TEST-001": {"status": "pending"}
-  }
-}
-EOF
-
-    # Create run.json for run tracking
-    cat > "${RUN_DIR}/run.json" << EOF
-{
-  "data_fetched_at": null,
-  "output_generated_at": null,
-  "jira_published_at": null,
-  "feishu_published_at": null,
-  "notification_pending": null,
-  "dry_run": false,
-  "updated_at": "2025-01-15T10:00:00Z",
-  "subtask_timestamps": {},
-  "spawn_sessions": {},
-  "jira_publish": {},
-  "last_error": null
-}
-EOF
-
-    cat > "${RUN_DIR}/state.json" << EOF
-{
-  "run_date": "${RUN_DATE}",
-  "phases": {
-    "fetch_candidates": {"status": "completed"},
-    "fetch_issues": {"status": "completed"},
-    "generate_rcas": {"status": "pending"}
-  },
-  "spawn_sessions": {}
-}
-EOF
-
-    # Create RCA input file so phase3 can generate a manifest
-    echo '{"issue_key": "TEST-001", "summary": "Test issue"}' > "${RUN_DIR}/rca-input/TEST-001.json"
-
-    # Set environment to trigger SPAWN_MANIFEST path
-    export SPAWN_BRIDGE="orchestrator"
-    # Set a dummy API URL to avoid missing env var error
-    export RCA_ORCHESTRATOR_OWNER_API_URL="http://localhost:3000/test"
-
-    # Test the actual run.sh script with dry-run to avoid API calls
-    run bash "${REPO_ROOT}/skills/rca-orchestrator/scripts/run.sh" "${RUN_DATE}" "--dry-run"
-
-    # Clean up test files immediately
-    rm -rf "${RUN_DIR}"
-
-    [ "$status" -eq 0 ]
-
-    # Verify SPAWN_MANIFEST detection behavior
-    [[ "$output" == *"SPAWN_MANIFEST:"* ]]
-
-    # Should not continue to phase 4 (no "publish_jira" in output)
-    [[ "$output" != *"publish_jira"* ]]
-
-    unset SPAWN_BRIDGE
-    unset RCA_ORCHESTRATOR_OWNER_API_URL
-    cleanup_test_dir
-}
-
-# Test 3: skills/qa-summary/scripts/orchestrate.sh SPAWN_BRIDGE branching
+# Test 2: skills/qa-summary/scripts/orchestrate.sh SPAWN_BRIDGE branching
 # NOTE: The SPAWN_BRIDGE=orchestrator condition itself is covered by unit tests in
 # `tests/bash/spawn-manifest.bats` (see "SPAWN_BRIDGE=orchestrator branch" cases).
 # The placeholder below tracks the remaining gap: exercising the actual
@@ -277,7 +178,7 @@ EOF
     skip "End-to-end orchestrate.sh needs Node deps and phase-script scaffolding; branch condition covered by spawn-manifest.bats"
 }
 
-# Test 4: Integration test - verify real subprocess calls work as expected
+# Test 3: Integration test - verify real subprocess calls work as expected
 @test "orchestrator scripts can be called as real subprocesses with controlled fixtures" {
     setup_test_dir "orchestrator_integration"
 
@@ -299,7 +200,7 @@ EOF
     cleanup_test_dir
 }
 
-# Test 5: Error handling in real orchestrator scripts
+# Test 4: Error handling in real orchestrator scripts
 @test "orchestrator scripts handle missing files and invalid states gracefully" {
     setup_test_dir "orchestrator_error_handling"
 
