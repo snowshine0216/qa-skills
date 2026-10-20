@@ -904,35 +904,89 @@ _Avoid_: Population filter, In Triage, treating unlabeled remainder as out of th
 Elapsed calendar time from a Customer Defect's Jira `created` to its first changelog transition into a Done-category status, falling back to `resolutiondate` when that transition is missing. Computed only for currently Done tickets, every resolution. Aggregated as median and p75 per Defect Release. Open tickets are excluded. Waiting time is not subtracted.
 _Avoid_: Age (now minus created), CSS SLA, Time to first response, business days, mean as the primary series, subtracting waiting-on-customer, In Triage enteredAt, Escalated-at as the start, `statuscategorychangedate`, Defect Release set as the end, a `Fixed` resolution (that name is not used).
 
-### QA progress Track A and Track B (T11, ADR-0039–0043)
+### QA progress PR, RTT and RCA evidence (T13, ADR-0044–0049)
 
-**Fix task**:
-One failed WDIO job/TC obligation that a repair started on. The unit of every Track A rate and interval.
-_Avoid_: fix, ticket, run
+These terms replace the T11 Track A terms (fix task, fix attempt, rerun batch, flaky (Track A), human verdict, accepted fix, false fix, safety flag), which are retired by ADR-0044. The Track B terms below still stand.
 
-**Fix attempt**:
-One repair cycle within a fix task that produces or evaluates a candidate (#978 rule: evaluation feedback starts a new attempt).
-_Avoid_: retry, rerun
+#### PR work
 
-**Rerun batch**:
-Three consecutive executions of the failing tests on one candidate revision and configuration.
-_Avoid_: retry
+**In-scope PR**:
+A `mstr-kiai/web-dossier` pull request authored by `xuyin_mstr` with the GitHub label `Test Automation`, merged on or after 2026-10-01 00:00 (UTC+8).
+_Avoid_: automation PR, MR
 
-**Flaky (Track A)**:
-A rerun batch with 2/3 clean passes. Not a success.
+**AI-fix PR**:
+An in-scope PR whose confirmed kind is `ai-fix`: an AI agent repaired failing existing WDIO automation (qa-wdio-fix-jobs; habitually titled `QAC-569; …`, branch `fix/…`).
+_Avoid_: fix, repair task, maintenance PR
 
-**Human verdict**:
-The owner's `accepted | edited | rejected` judgment on a fix task, with root cause and fix quality.
-_Avoid_: approval, sign-off
+**New-automation PR**:
+An in-scope PR whose confirmed kind is `new-automation`: an AI agent authored new WDIO coverage (qa-wdio-author; habitually titled `<KEY>: WDIO coverage …`, branch `qa/…`).
+_Avoid_: new feature PR, authored PR
 
-**Accepted fix**:
-A fix task with 3/3 and a human verdict of accepted or edited.
+**Other PR**:
+An in-scope PR the owner confirms as neither kind (for example hand-written work). Listed, never counted.
 
-**False fix**:
-A fix task that reached 3/3 with a success claim and was then rejected (or judged wrong), or confirmed later as weakening behavior.
+**Results block**:
+The single machine-readable `ai-qa` block that the AI writes into the body of every PR it opens, listing the TCs fixed or covered, the TCs not fixed, and the Jenkins builds.
+_Avoid_: PR summary, AI-QA section
 
-**Safety flag**:
-A diff-scanner finding on a candidate patch. A review aid, not a verdict.
+**Suggested tag**:
+A tag value the collector derives for a PR (kind, human-assisted, TCs fixed / not fixed, LOC). It never counts in a metric on its own.
+_Avoid_: guess, auto tag
+
+**Confirmed tag**:
+The owner's accepted or corrected tag value for a PR, as of its latest confirmation revision. Only confirmed tags count.
+_Avoid_: final tag, verified tag
+
+**Human-assisted**:
+A confirmed PR flag meaning the owner contributed to the change beyond review (diagnosis, code, direction). It starts as `false`.
+_Avoid_: edited, joint, human verdict
+
+**TCs fixed**:
+For an AI-fix PR, the test cases the PR makes pass. For a new-automation PR, the test cases it adds. Identified by TC id.
+_Avoid_: tests fixed, specs fixed
+
+**TCs not fixed**:
+Test cases in the PR's scope that the AI attempted and left failing, each with a reason.
+_Avoid_: failed fixes, false fixes
+
+**LOC**:
+A PR's additions plus deletions across all files, as GitHub reports them.
+_Avoid_: lines changed (ambiguous), diff size
+
+**Confirmation batch**:
+The numbered list of open questions (PR tags and AI-close candidates) that QA Progress Reporter posts once a day after the 07:00 collect.
+_Avoid_: review card, review queue
+
+**Confirmation coverage**:
+Confirmed in-scope PRs over all in-scope PRs in the period (and the same for AI-close candidates).
+
+#### RTT
+
+**AI close**:
+A defect closed under the owner's Jira account by an AI agent after its own fix confirmation, whatever the resolution.
+_Avoid_: AI fix, AI-verified fix, auto-close
+
+**RTT (count)**:
+The number of confirmed AI closes in a period.
+_Avoid_: fix-confirmation population, rtt-eligible
+
+**AI-close candidate**:
+A Done defect that the owner's account transitioned and that lacks the `ai-fix-confirmation` label. It counts only once the owner confirms it as an AI close.
+
+#### RCA
+
+**RCA candidate**:
+A customer defect (Affected Customers set; BCFR, BCED, BCDA, BCVE or BCIN) that is Done with a resolution other than Will Not Fix, Duplicate or Not Reproducible, and has no RCA yet.
+_Avoid_: requires_rca item
+
+**Approved RCA**:
+An RCA draft the owner approved word for word. Only approved RCAs are posted as Jira comments and collected into strategy-knowledge.
+_Avoid_: published RCA, final RCA
+
+**RCA stage**:
+How far one RCA candidate has got: `candidate-approved`, `draft-approved`, `posted`, `knowledge-collected`.
+
+### QA progress Track B (T11, ADR-0041–0043)
 
 **Baseline period**:
 The time before owner-approved targets (until the first quarterly review). Reports show trends only.
