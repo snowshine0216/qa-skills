@@ -1,3 +1,4 @@
+import { readCheckpointSidecar } from '../checkpointContext.mjs'
 import { lstat, readFile, readdir } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { legacyPlannerOutputFile } from '../progressRepository.mjs'
@@ -58,9 +59,12 @@ function validUsage(bytes) {
 }
 
 export async function readCanonicalInputs(runDir, manifest) {
-  if (JSON.stringify((await readdir(join(runDir, 'test_progress'))).sort()) !== JSON.stringify(['header.md', 'manifest.json', 'shards'])) reject('SYNC_UNKNOWN_STRUCTURAL_FILE')
   const descriptorBytes = await readFile(join(runDir, 'test_progress/manifest.json'))
   const descriptor = parseJson(descriptorBytes)
+  const expectedEntries = descriptor.checkpoint_presentation ? ['checkpoints.json', 'header.md', 'manifest.json', 'shards'] : ['header.md', 'manifest.json', 'shards']
+  if (JSON.stringify((await readdir(join(runDir, 'test_progress'))).sort()) !== JSON.stringify(expectedEntries)) reject('SYNC_UNKNOWN_STRUCTURAL_FILE')
+  const checkpointPresentation = await readCheckpointSidecar(join(runDir, 'test_progress'), descriptor.checkpoint_presentation)
+  const checkpointBytes = checkpointPresentation ? await readFile(join(runDir, 'test_progress/checkpoints.json')) : null
   const shards = descriptor.shards
   if (!Array.isArray(shards) || shards.some((s) => !/^[a-z0-9-]+$/.test(s.id) || s.file !== `${s.id}.md`)) reject('SYNC_DESCRIPTOR_INVALID')
   const allowed = shards.map((s) => s.file)
@@ -75,6 +79,6 @@ export async function readCanonicalInputs(runDir, manifest) {
   const ids = shards.flatMap((s) => s.unit_ids)
   const expected = manifest.execution_units.filter((unit) => unit.kind === 'browser').map((unit) => unit.id)
   if (JSON.stringify(descriptor.unit_order) !== JSON.stringify(expected) || new Set(ids).size !== expected.length) reject('SYNC_DESCRIPTOR_INVALID')
-  return { descriptor, descriptorBytes, sidecars: extras.map((name) => join('test_progress/shards', name)),
+  return { descriptor, descriptorBytes, checkpointPresentation, checkpointBytes, sidecars: extras.map((name) => join('test_progress/shards', name)),
     headerBytes: await readFile(join(runDir, 'test_progress/header.md')) }
 }

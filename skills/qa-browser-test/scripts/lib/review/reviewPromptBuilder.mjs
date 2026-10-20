@@ -1,3 +1,4 @@
+import { checkpointPresentationSha256 } from '../test-plan/checkpointPresentation.mjs'
 import { finalizeReviewRequest, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
 export { REVIEW_PROMPT_TOO_LARGE, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
 import { buildRubrics, formatReviewPrompt } from './reviewRubrics.mjs'
@@ -215,7 +216,7 @@ const HEADER_FINDING_SHAPE_EXAMPLE = '{ "rubric_id": "...", "message": "...", "c
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
-export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPlan, objects, rubrics, strategyTestRunDir }) {
+export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPlan, objects, rubrics, strategyTestRunDir, checkpointPresentation = null }) {
   const manifestSliceObj = localManifestSlice(shard.unitIds, manifest)
   const sourceSliceObj = localSourceSlice(shard.unitIds, manifest, parsedPlan)
   const objectsSliceObj = localObjectsSlice(shard.unitIds, manifest, parsedPlan, objects)
@@ -227,11 +228,12 @@ export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPla
   const inputHashes = reviewInputFingerprint({
     targetBytes: shard.text, headerBytes: headerText,
     manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
+    checkpointPresentationSha256: checkpointPresentation ? checkpointPresentationSha256(checkpointPresentation) : null,
   })
   const target = { kind: 'shard', shard_id: shard.id }
   const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
-  const prompt = `${preamble}
+  const prompt = `${checkpointPresentation ? `## Frozen checkpoint presentation\n${canonicalLeanJson({ ...checkpointPresentation, entries: checkpointPresentation.entries.filter((e) => typeof shard !== 'undefined' && shard.unitIds.includes(e.unit_id)) })}\n\nJudge checkpoint_actionability and checkpoint_semantic_fidelity inside the existing step-quality and coverage rubric scores. Review every supplied acceptance, iteration, parity and negative check against source action/oracle, value, fixture and prerequisites. Exact identity validation does not prove semantic fidelity.\n` : ''}${preamble}
 # Structured Test-Plan Review — shard "${shard.id}"
 
 You are reviewing ONE shard of a larger coverage-contract v2 test plan. Structural
@@ -330,7 +332,7 @@ function headerObjectsSummary(objects) {
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
-export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir }) {
+export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir, checkpointPresentation = null }) {
   const manifestSummary = headerManifestSummary(manifest)
   const objectsSummary = headerObjectsSummary(objects)
   const manifestSliceBytes = canonicalLeanJson(manifestSummary)
@@ -341,11 +343,12 @@ export function buildHeaderReviewRequest({ headerText, manifest, envInfo, object
   const inputHashes = reviewInputFingerprint({
     targetBytes: headerText, headerBytes: headerText,
     manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
+    checkpointPresentationSha256: checkpointPresentation ? checkpointPresentationSha256(checkpointPresentation) : null,
   })
   const target = { kind: 'header' }
   const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
-  const prompt = `${preamble}
+  const prompt = `${checkpointPresentation ? `## Frozen checkpoint presentation\n${canonicalLeanJson({ ...checkpointPresentation, entries: checkpointPresentation.entries.filter((e) => typeof shard !== 'undefined' && shard.unitIds.includes(e.unit_id)) })}\n\nJudge checkpoint_actionability and checkpoint_semantic_fidelity inside the existing step-quality and coverage rubric scores. Review every supplied acceptance, iteration, parity and negative check against source action/oracle, value, fixture and prerequisites. Exact identity validation does not prove semantic fidelity.\n` : ''}${preamble}
 # Structured Test-Plan Review — shared header
 
 You are reviewing the SHARED header of a coverage-contract v2 test plan — its

@@ -42,13 +42,13 @@ export async function runCoverageGate(runDir) {
   const progress = await readProgressOrNull(runDir)
   if (progress === null) return { manifest, gate: null, qaPlanText: null, progress: null }
 
-  const parsedTestProgress = parseTestProgress(progress.assembledText)
+  const parsedTestProgress = progress.parsed
 
   const qaPlanPath = join(runDir, 'context', 'qa_plan_input.md')
   const qaPlanText = existsSync(qaPlanPath) ? await readFile(qaPlanPath, 'utf8') : ''
   const parsedSourcePlan = parseQaPlan(qaPlanText)
 
-  const gate = validateProjection(manifest, parsedTestProgress, parsedSourcePlan)
+  const gate = validateProjection(manifest, parsedTestProgress, parsedSourcePlan, progress)
   return { manifest, gate, qaPlanText, progress }
 }
 

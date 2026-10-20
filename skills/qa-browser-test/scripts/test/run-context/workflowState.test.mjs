@@ -759,3 +759,17 @@ describe('appendSpawnHistory and recordItemCompletion are removed', () => {
     expect(mod.recordItemCompletion).toBeUndefined()
   })
 })
+
+it('does not accept an earlier report completion for a later checkpoint publication', () => {
+  const task = { stages: { final_report: { status: 'completed' } }, checkpoint_publication_id: 'B', final_report_checkpoint_publication_id: 'A' }
+  expect(isRunCompleted(task)).toBe(false)
+  expect(isRunCompleted({ ...task, final_report_checkpoint_publication_id: 'B' })).toBe(true)
+})
+
+it.each(['completed', 'skipped'])('finishes the current publication report with %s credit', (status) => {
+  const task = { ...defaultTask('R', '/p', null, {}), checkpoint_publication_id: 'B', final_report_checkpoint_publication_id: 'A' }
+  const { task: finished } = finishStage(task, defaultRun('R'), 'final_report', { status })
+  expect(finished.final_report_checkpoint_publication_id).toBe('B')
+  expect(isRunCompleted(finished)).toBe(true)
+  expect(task.final_report_checkpoint_publication_id).toBe('A')
+})

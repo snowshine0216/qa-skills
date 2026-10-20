@@ -1,3 +1,4 @@
+import { currentCheckpointResults } from '../progress-tracking/checkpointCredit.mjs'
 // showStatus.mjs — render run status to stdout.
 //
 // Usage (CLI):
@@ -63,7 +64,8 @@ export function formatScenarioTable(task, metas, manifest = null) {
     const meta = metas?.[s.id]
     const wikiCol = meta?.wiki_articles != null ? String(meta.wiki_articles) : '-'
     const fbCol = meta?.fallback_used ? ' [fallback]' : ''
-    return `  ${icon(s.status)} ${String(s.id ?? '').padEnd(16)} ${String(s.title ?? '').padEnd(30)} ${String(s.status ?? '').padEnd(10)} wiki:${wikiCol}${fbCol}`
+    const status = s.credit_status && s.credit_status !== s.status ? `${s.status} (historical; current credit: ${s.credit_status})` : s.status
+    return `  ${icon(s.credit_status ?? s.status)} ${String(s.id ?? '').padEnd(16)} ${String(s.title ?? '').padEnd(30)} ${String(status ?? '').padEnd(10)} wiki:${wikiCol}${fbCol}`
   })
   return rows.join('\n')
 }
@@ -83,7 +85,7 @@ export function buildSetupStepsCounts(v2Scenarios) {
 // stale projection can never undercount Total. `missing`/`extra` surface the raw drift
 // (before materialization) as a diagnostic, never silently absorbed.
 export function buildScenarioTotals({ manifest, taskScenarios = [] } = {}) {
-  const countBy = (scenarios, status) => scenarios.filter((s) => s.status === status).length
+  const countBy = (scenarios, status) => scenarios.filter((s) => (s.credit_status ?? s.status) === status).length
   if (!manifest) {
     return {
       total: taskScenarios.length,
@@ -152,6 +154,7 @@ export function buildStatusJson(task, run, metas, checkResultsById = {}, coverag
       title: s.title ?? '',
       priority: s.priority ?? '',
       status: s.status ?? 'pending',
+      ...(s.credit_status !== undefined ? { credit_status: s.credit_status } : {}),
       steps_pass: s.steps_pass ?? 0,
       wiki_articles: meta?.wiki_articles ?? null,
       lessons_in: meta?.lessons_in ?? null,
@@ -217,23 +220,11 @@ function loadCheckResultsById(runDir, scenarios) {
 
 // coverage-contract v2 (Task 8): the run-level three-level coverage summary. Returns
 // null for a v1 run (no coverage_execution_manifest.json on disk at all) so both the
-// --json and plain-text CLI paths simply skip coverage reporting for v1 runs, unchanged
-// from before. A manifest that IS present but unreadable/unparseable (truncated write,
-// disk corruption) is a materially different case — that run HAS a v2 coverage contract,
-// it just can't be read right now — so it must never collapse to the same null "no v2
-// run" result as a genuinely v1 run (P0 fail-loud fix). readJsonSync's swallow-ENOENT-
-// and-everything-else behavior stays exactly as-is for every OTHER file this module
-// reads (task.json's absence is already handled by its own explicit caller-side check;
-// the rest are best-effort optional sidecars where silent-null is the correct default).
-// I/O: read-only setup-step counts via the progress repository. Read-only: never
-// dispatches, and is the tool you reach for when a run already looks wrong — so an
-// absent/unreadable/canonical-only-stub progress artifact degrades to null here
-// instead of crashing Status.
+// Status reads use the repository context and retain strict presentation validation.
 async function loadSetupSteps(runDir) {
   try {
-    const { assembledText } = await readProgress(runDir)
-    if (typeof assembledText !== 'string') return null
-    return buildSetupStepsCounts(parseTestProgress(assembledText, { onUnknownStatus: 'degrade' }).scenarios)
+    const progress = await readProgress(runDir)
+    return buildSetupStepsCounts(progress.parsed.scenarios)
   } catch {
     return null
   }
@@ -253,7 +244,11 @@ async function loadCoverageSummary(runDir, checkResultsById) {
   const reviewWaiver = readJsonSync(join(runDir, 'review_waiver.json'))
   const setupSteps = await loadSetupSteps(runDir)
 
-  const checkResults = Object.values(checkResultsById || {}).flat()
+  let checkResults = Object.values(checkResultsById || {}).flat()
+  if (coverageManifest.coverage_contract_version === 2) {
+    const progress = await readProgress(runDir).catch((error) => { if (error.code === 'PROGRESS_MISSING') return null; throw error })
+    if (progress?.checkpointPresentation || checkResults.some((c) => c.presentation_provenance)) checkResults = await currentCheckpointResults(runDir, coverageManifest, progress ?? {})
+  }
   const unitJournal = coverageManifest.coverage_contract_version === 3
     ? readJsonSync(join(runDir, 'coverage_v3_unit_journal.json')) : null
   return buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver, unitJournal })
@@ -323,12 +318,17 @@ async function main() {
   const current = await readRunInvalidation(runDir)
 
   const taskPath = join(runDir, 'task.json')
-  const task = readJsonSync(taskPath)
+  let task = readJsonSync(taskPath)
   if (!task) {
     console.error(`Error: Cannot read task.json from ${runDir}`)
     process.exit(1)
   }
 
+  const progress = await readProgress(runDir).catch((error) => { if (error.code === 'PROGRESS_MISSING') return null; throw error })
+  if (progress?.parsed?.scenarios.some((s) => s.credit_status !== undefined)) {
+    const byId = new Map(progress.parsed.scenarios.map((s) => [s.id, s]))
+    task = { ...task, scenarios: (task.scenarios || []).map((s) => ({ ...s, credit_status: byId.get(s.id)?.credit_status ?? s.status })) }
+  }
   const run = readJsonSync(join(runDir, 'run.json'), {})
   const metas = loadMetas(runDir, task.scenarios ?? [])
 

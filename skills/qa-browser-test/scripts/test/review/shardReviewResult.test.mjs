@@ -411,3 +411,9 @@ describe('aggregateReviewReport', () => {
     expect(md).toMatch(/pending/i)
   })
 })
+
+it('binds prose review fingerprints to the exact presentation digest', async () => {
+  const { reviewInputFingerprint } = await import('../../lib/review/shardReviewResult.mjs')
+  const materials = { targetBytes: 'a', headerBytes: 'b', manifestSliceBytes: 'c', sourceSliceBytes: 'd', objectsSliceBytes: 'e', rubricBytes: 'f', checkpointPresentationSha256: 'a'.repeat(64) }
+  expect(reviewInputFingerprint(materials).checkpoint_presentation_sha256).toBe('a'.repeat(64))
+})

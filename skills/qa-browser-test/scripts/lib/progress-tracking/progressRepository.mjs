@@ -1,3 +1,4 @@
+import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 // I/O boundary: the single legacy-compatible read/write seam for
 // test_progress artifacts. Since Task 12 the canonical branch is a REAL
 // sharded read — full structural + parity validation and interleaved
@@ -57,6 +58,7 @@ async function readLegacy(legacyPath) {
   const assembledText = await readFile(legacyPath, 'utf8')
   return {
     format: 'legacy',
+    checkpointPresentation: null, checkpointPresentationSha256: null,
     assembledText,
     parsed: parseTestProgress(assembledText),
     sourcePaths: { legacyPath },
@@ -144,7 +146,7 @@ export async function writeLegacyProgress(runDir, text) {
  * @returns {Promise<{ path: string, sha256: string, bytes: string }>}
  */
 export async function materializeProgressSnapshot(runDir, validationContext = {}) {
-  const { assembledText } = await readProgress(runDir, validationContext)
+  const { assembledText, checkpointPresentation } = await readProgress(runDir, validationContext)
   if (typeof assembledText !== 'string') {
     throw progressError(
       'PROGRESS_SNAPSHOT_UNAVAILABLE',
@@ -152,5 +154,7 @@ export async function materializeProgressSnapshot(runDir, validationContext = {}
       { runDir },
     )
   }
-  return materializeDerivedSnapshot({ runDir, stem: 'test_progress', extension: 'md', bytes: assembledText })
+  const presentation = checkpointPresentation ? await materializeDerivedSnapshot({ runDir, stem: 'checkpoints', extension: 'json', bytes: canonicalLeanJson(checkpointPresentation) }) : null
+  const snapshot = await materializeDerivedSnapshot({ runDir, stem: 'test_progress', extension: 'md', bytes: assembledText })
+  return { ...snapshot, checkpoint_presentation: presentation ? { path: presentation.path, sha256: presentation.sha256 } : null }
 }

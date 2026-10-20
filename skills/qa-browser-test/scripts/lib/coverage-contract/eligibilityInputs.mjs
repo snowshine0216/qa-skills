@@ -1,3 +1,5 @@
+import { refreshTaskCredit, effectiveSetupJournal } from '../progress-tracking/checkpointCredit.mjs'
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 import { join } from 'node:path'
 import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 import { statusForScheduling, buildDependencyView, isSchedulingBlocked } from './unitScheduling.mjs'
@@ -23,12 +25,13 @@ import { readJson } from '../../../../../lib/json-io.mjs'
 // (eligibility.mjs's findBlockingSetupCheck — truthiness-equivalent to isUnitBlockedBySetup,
 // so this widening changes no dispatch DECISION, only what gets reported) and stores
 // `{ blocked: true, check_id, status }` for a blocked unit, `{ blocked: false }` otherwise.
-export async function computeSetupBlockedUnits(runDir, manifest) {
+export async function computeSetupBlockedUnits(runDir, manifest, context) {
+  const current = context ?? await readProgressOrNull(runDir)
   const unitIds = (manifest.execution_units || []).filter((u) => u.kind === 'browser').map((u) => u.id)
   const blocked = new Map()
   for (const unitId of unitIds) {
     const journal = await readJson(unitCheckJournalPath(scenarioContainerDir(runDir, unitId)), [])
-    const blockingCheck = findBlockingSetupCheck(journal)
+    const blockingCheck = findBlockingSetupCheck(effectiveSetupJournal(journal, manifest, current ?? {}))
     blocked.set(unitId, blockingCheck
       ? { blocked: true, check_id: blockingCheck.check_id, status: blockingCheck.status }
       : { blocked: false })
@@ -83,7 +86,9 @@ export async function computeSetupBlockedUnits(runDir, manifest) {
 // reads/evaluate get built — so its selection can never drift from runExecution's own.
 // "REUSE it, never re-derive eligibility."
 export async function buildEligibilityInputs({ task, runDir, coverageManifest }) {
-  // Per-scenario attempt count comes from events.jsonl scenario_start events (one per dispatch).
+  const progress = await readProgressOrNull(runDir)
+  const currentScenarios = refreshTaskCredit(task, progress)
+  const currentById = new Map(currentScenarios.map((s) => [s.id, s]))
   const eventsForRetry = await readEvents(runDir)
   const attemptCount = (id) => eventsForRetry.filter(
     (e) => e.kind === 'scenario_start' && e.stage === 'execution' && e.scenario_id === id,
@@ -94,12 +99,10 @@ export async function buildEligibilityInputs({ task, runDir, coverageManifest })
   // it used to, so rebuilding a manifest could exhaust MAX_SPAWN_ATTEMPTS without the
   // scenario ever having run. Computed once here and threaded through the manifest builders.
   const generationFor = (id) => attemptCount(id) + 1
-  const statusById = new Map((task.scenarios || []).map((s) => [s.id, statusForScheduling(s)]))
-  const passedSet = new Set((task.scenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
+  const statusById = new Map(currentScenarios.map((s) => [s.id, statusForScheduling(s)]))
+  const passedSet = new Set(currentScenarios.filter((s) => statusForScheduling(s) === 'pass').map((s) => s.id))
 
   const objectsManifestForGate = await readObjectsManifest(runDir)
-  // Task 5 (checklist 2, fix A4): id/name -> entry lookup for the object-component gate —
-  // built once here (same manifest read every other gate in this function already uses),
   // never re-read per-candidate. `execution_units` (schema-2 only) is where a frozen
   // manifest MAY carry a per-unit `requires_object_components` passthrough (manifestBuilder.
   // mjs's own generation is untouched by this task); v1/matrix runs have no execution_units
@@ -119,7 +122,7 @@ export async function buildEligibilityInputs({ task, runDir, coverageManifest })
     }
   }
 
-  const setupBlockedByUnit = coverageManifest ? await computeSetupBlockedUnits(runDir, coverageManifest) : new Map()
+  const setupBlockedByUnit = coverageManifest ? await computeSetupBlockedUnits(runDir, coverageManifest, progress) : new Map()
 
   const dependencyViewFor = (s) => {
     if (matrixModel) {
@@ -146,7 +149,7 @@ export async function buildEligibilityInputs({ task, runDir, coverageManifest })
     // are present (resolveRequirements) — see the comment on executionUnitsById above.
     const requiresObjectComponents = resolveRequirements(s, executionUnitsById.get(s.id))
     return evaluateUnitEligibility({
-      scenario: s,
+      scenario: { ...s, credit_status: currentById.get(s.id)?.credit_status ?? s.credit_status },
       dependencyView: dependencyViewFor(s),
       statusById,
       events: eventsForRetry,
@@ -176,8 +179,10 @@ export async function buildEligibilityInputs({ task, runDir, coverageManifest })
 // remains a true no-op: task.json (and every other artifact) untouched, same as before
 // this fix.
 export async function hasReopenableBlockedUnit({ task, runDir }) {
-  const reopenCandidates = (task.scenarios || []).filter((s) =>
-    isSchedulingBlocked(s) && s.status_reason.code !== 'RETRY_EXHAUSTED')
+  const current = await readProgressOrNull(runDir)
+  const freshById = new Map((current?.parsed?.scenarios || []).map((s) => [s.id, s]))
+  const reopenCandidates = (task.scenarios || []).map((s) => ({ ...s, credit_status: freshById.get(s.id)?.credit_status })).filter((s) =>
+    s.credit_status === 'pending' || (isSchedulingBlocked(s) && s.status_reason.code !== 'RETRY_EXHAUSTED'))
   if (reopenCandidates.length === 0) return false
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   const { evaluate } = await buildEligibilityInputs({ task, runDir, coverageManifest })

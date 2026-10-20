@@ -1,3 +1,4 @@
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 import { libraryEntryAccess, assertRequiredLibraryBatch } from '../browser-session/requiredLibraryScheduling.mjs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -115,24 +116,25 @@ export async function buildExecutionRequests({ run }, opts) {
   if (!strategyTestRunDir) {
     throw new Error('buildExecutionRequests: run.strategy_test_run_dir is missing — Stage 1 must complete first')
   }
+  const progress = await readProgressOrNull(runDir)
+  const approvedSnapshot = progress?.checkpointPresentation ? (await readJson(join(runDir, 'task.json'), {})).user_plan_approved_snapshot_sha256 : null
+  const currentById = new Map((progress?.parsed?.scenarios || []).map((s) => [s.id, s]))
   const committedControl = opts.executionControl ?? await readCommittedExecutionPolicy(runDir)
 
-  const buildEntry = (scenario, rawGeneration, laneSession) => {
+  const buildEntry = (selectedScenario, rawGeneration, laneSession) => {
+    const scenario = progress?.checkpointPresentation ? { ...selectedScenario, ...currentById.get(selectedScenario.id), checkpoint_presentation_sha256: progress.checkpointPresentationSha256, checkpoint_snapshot_sha256: approvedSnapshot } : selectedScenario
     const generation = rawGeneration ?? 1
     const promptOpts = derivePhase2PromptOpts({
       scenario, strategyTestRunDir, invariants: invariantsDoc,
       capture: run.capture, probes: run.probes, coverageManifest,
     })
     const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, generation)
-    // The session this unit will dispatch on, resolved BEFORE the prompt is built because the
-    // prompt names it as a literal (a dispatched subagent inherits no env). It travels back out
-    // as `promptSession` so buildScenarioBatchManifest can refuse a request whose lane no longer
-    // matches what its prompt teaches.
     const access = libraryEntryAccess({ runDir, scenario, envInfo, coverageManifest,
       laneSession, validate: Boolean(laneSessionFor) })
     const promptSession = unitSessionName(runDir, access.laneSession)
     const prompt = buildScenarioPrompt(scenario, access.envInfo, '', envInfo.headless, runDir, {
       ...promptOpts, generation, scratchDir, briefingText, sessionName: promptSession,
+      checkpointPresentation: progress?.checkpointPresentation, coverageManifest,
       sessionOwnerDir, provenAbsenceProjection: scenario.proven_absence_projection,
       ...(committedControl ? { executionControl: {
         policy: committedControl.policy,

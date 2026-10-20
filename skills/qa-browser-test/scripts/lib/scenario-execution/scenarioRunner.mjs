@@ -1,3 +1,5 @@
+import { checkpointPresentationSha256 } from '../test-plan/checkpointPresentation.mjs'
+import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 // Orchestration: per-scenario execution with lesson propagation.
 //
 // Pure functions handle sorting, filtering, and prompt building.
@@ -124,7 +126,9 @@ function formatSetupSteps(setupSteps) {
 // necessarily its live journal status).
 function formatChecksForDispatch(checks) {
   if (!checks || checks.length === 0) return 'No predefined checks.'
-  return checks.map((c, i) => `${i + 1}. \`${c.check_id}\` (projected status: ${c.status})`).join('\n')
+  const checklist = checks.map((c, i) => `${i + 1}. ${c.description ?? `\`${c.check_id}\``} (projected status: ${c.credit_status ?? c.status})`).join('\n')
+  const binding = checks.some((c) => c.description) ? `\n\nStructured mark-check binding (IDs are tool coordinates):\n${JSON.stringify(checks.map((c) => ({ check_id: c.check_id, status: c.credit_status ?? c.status, description: c.description })))}` : ''
+  return checklist + binding
 }
 
 // Pure: the full v2 "Steps" replacement section — Setup Steps, then the Checks this
@@ -380,6 +384,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
         // destructuring default in the prompt fired only on `undefined`, so at `null` the
         // prompt taught `<id>:local:null:1` while this said 1.
         generation: gen,
+        ...(scenario.checkpoint_presentation_sha256 ? { checkpoint_presentation_sha256: scenario.checkpoint_presentation_sha256, checkpoint_snapshot_sha256: scenario.checkpoint_snapshot_sha256 } : {}),
         ...(attemptScoped ? { parallel: false } : {}),
   }
   return { requests: [stampDispatchAttempt(request, {
@@ -492,7 +497,7 @@ export function filterByIds(scenarios, idsString) {
 // independently via canCarryForwardCheck (checkResult.mjs): a passed prior result carries
 // forward only when its fixture/env-build/contract fingerprint still matches the current
 // manifest; any mismatch marks it `invalidate: true` and forces a fresh dispatch.
-export function planCheckResume({ unit, checks, priorCheckResults = [], manifest }) {
+export function planCheckResume({ unit, checks, priorCheckResults = [], manifest, checkpointPresentation = null }) {
   const priorByCheckId = new Map((priorCheckResults || []).map((r) => [r.check_id, r]))
   const replayAll = unit?.resume_scope === 'unit'
 
@@ -507,7 +512,10 @@ export function planCheckResume({ unit, checks, priorCheckResults = [], manifest
     if (prior.status !== 'pass') {
       return { check_id: check.check_id, action: 'dispatch', invalidate: false, reason: 'not_pass' }
     }
+    const entry = checkpointPresentation?.entries.find((e) => e.unit_id === check.unit_id && e.check_id === check.check_id)
     const currentFingerprint = {
+      checkpoint_presentation_sha256: checkpointPresentation ? checkpointPresentationSha256(checkpointPresentation) : null,
+      checkpoint_description_sha256: entry ? sha256Bytes(entry.text) : null,
       check_id: check.check_id,
       fixture_name: check.fixture_name ?? null,
       env_build_identity: manifest?.env_build_identity ?? null,
@@ -546,8 +554,8 @@ export function buildCheckEventsForAttempt({ outcomes, attempt, generation }) {
 // continues to use buildExecutionPlan/sortByDependency.
 // F7: scenariosFromMatrix(model) is computed once here (not per-candidate) to avoid O(n²).
 export function selectNextUnblockedScenario(scenarios, taskScenarios, model, opts = {}) {
-  const statusById = new Map((taskScenarios || []).map((s) => [s.id, s.status]))
-  const passedSet = new Set((taskScenarios || []).filter((s) => s.status === 'pass').map((s) => s.id))
+  const statusById = new Map((taskScenarios || []).map((s) => [s.id, s.credit_status ?? s.status]))
+  const passedSet = new Set((taskScenarios || []).filter((s) => (s.credit_status ?? s.status) === 'pass').map((s) => s.id))
   // Precompute the full scenario list once so isScenarioUnblocked doesn't rebuild it per candidate.
   const allScenarios = scenariosFromMatrix(model)
   for (const scenario of scenarios) {

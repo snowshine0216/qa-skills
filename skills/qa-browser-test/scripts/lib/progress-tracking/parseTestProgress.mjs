@@ -1,3 +1,5 @@
+import { resolveCheckpointRows } from './checkpointResolution.mjs'
+import { checkpointError, PRESENTATION_MARKER } from '../test-plan/checkpointPresentation.mjs'
 // Pure: parse a structured test_progress.md (produced by qa-test-planner) into
 // scenarios with title, priority, status, uses, steps, expected, notes.
 //
@@ -115,7 +117,7 @@ function parseChecksBlock(body) {
   return checks
 }
 
-function buildScenarioV2(headerLine, sectionMap, onUnknownStatus) {
+function buildScenarioV2(headerLine, sectionMap, onUnknownStatus, options) {
   const header = headerLine.match(V2_HEADER_RE)
   const id = header[1]
   const title = header[2].trim()
@@ -130,7 +132,7 @@ function buildScenarioV2(headerLine, sectionMap, onUnknownStatus) {
     depends_on: (sectionMap['Depends on'] || '').trim(),
     uses: parseUsesBlock(sectionMap.Uses || ''),
     setup_steps: parseStepsBlock(sectionMap.Setup || ''),
-    checks: parseChecksBlock(sectionMap.Checks || ''),
+    checks: options.checkpointPresentation ? resolveCheckpointRows({ unitId: id, lines: (sectionMap.Checks || '').split('\n'), presentation: options.checkpointPresentation, expectedCheckIds: options.coverageManifest.checks.filter((c) => c.unit_id === id).map((c) => c.check_id) }) : parseChecksBlock(sectionMap.Checks || ''),
     expected: (sectionMap.Expected || '').trim(),
     notes: (sectionMap.Notes || '').trim(),
   }
@@ -140,7 +142,7 @@ function buildScenarioV2(headerLine, sectionMap, onUnknownStatus) {
 // shape (header → section-key-bucketed body → flush) but keyed by
 // V2_HEADER_RE/V2_SECTION_KEYS so `**Checks:**`/`**Setup:**` are recognized as
 // their own buckets and never fall through into `Uses` or any other section.
-function parseScenariosV2(lines, onUnknownStatus) {
+function parseScenariosV2(lines, onUnknownStatus, options) {
   const raw = []
   let i = 0
   while (i < lines.length) {
@@ -155,7 +157,7 @@ function parseScenariosV2(lines, onUnknownStatus) {
 
     const flush = () => {
       if (currentSection !== null) {
-        foldSection(sectionMap, currentSection, currentBuf.join('\n').replace(/^\s+|\s+$/g, ''))
+        foldSection(sectionMap, currentSection, options.checkpointPresentation ? currentBuf.join('\n').replace(/^\n+|\n+$/g, '') : currentBuf.join('\n').replace(/^\s+|\s+$/g, ''))
       }
       currentSection = null
       currentBuf = []
@@ -165,7 +167,7 @@ function parseScenariosV2(lines, onUnknownStatus) {
     while (i < lines.length) {
       const line = lines[i]
       const fence = isFenceDelimiter(line)
-      if (!inFence && !fence && isBlockTerminator(line)) break
+      if (!inFence && !fence && (isBlockTerminator(line) || (options.checkpointPresentation && /^<!-- unit: \S+ -->$/.test(line)))) break
       if (fence) inFence = !inFence
       const sectionKey = inFence || fence ? null : isSectionHeader(line, V2_SECTION_KEYS)
       if (sectionKey) {
@@ -180,11 +182,12 @@ function parseScenariosV2(lines, onUnknownStatus) {
     }
     flush()
 
-    raw.push(buildScenarioV2(headerLine, sectionMap, onUnknownStatus))
+    raw.push(buildScenarioV2(headerLine, sectionMap, onUnknownStatus, options))
   }
 
   // Deduplicate by id — last entry wins (mirrors the v1 loop's dedup rule).
   const byId = new Map()
+  if (options.checkpointPresentation && new Set(raw.map((s) => s.id)).size !== raw.length) throw checkpointError('CHECKPOINT_ROW_DUPLICATE')
   for (const s of raw) byId.set(s.id, s)
   return [...byId.values()]
 }
@@ -215,20 +218,19 @@ function buildScenario(headerLine, sectionMap, sidOverride = null, onUnknownStat
   }
 }
 
-export function parseTestProgress(markdownText, { onUnknownStatus = 'throw' } = {}) {
+export function parseTestProgress(markdownText, { onUnknownStatus = 'throw', checkpointPresentation, coverageManifest } = {}) {
   const text = markdownText || ''
+  const options = { checkpointPresentation, coverageManifest }
+  if (text.includes('checkpoint_presentation_format:') && !text.includes(PRESENTATION_MARKER)) throw checkpointError('CHECKPOINT_PRESENTATION_UNSUPPORTED')
+  if ((text.includes(PRESENTATION_MARKER) || checkpointPresentation) && (!checkpointPresentation || !coverageManifest)) throw checkpointError('CHECKPOINT_PRESENTATION_REQUIRED')
 
   // v2 branch — wholly separate from the v1 loop below; only taken when the
   // document carries the coverage_contract_version: 2 marker (Task 4).
-  if (isV2Document(text)) {
-    const scenarios = redactParsedPlanAccess(parseScenariosV2(text.split('\n'), onUnknownStatus), text)
+  if (isV2Document(text) || checkpointPresentation) {
+    const scenarios = redactParsedPlanAccess(parseScenariosV2(text.split('\n'), onUnknownStatus, options), text)
     return { scenarios, status_summary: summarizeProgressStatuses(scenarios) }
   }
 
-  // v1 branch — UNCHANGED from before Task 4. Every existing test in this
-  // file exercises this exact code path (none of the fixtures above carry the
-  // v2 marker), which is the regression proof that v1 parsing/output is
-  // byte-identical to before v2 support was added.
   const lines = text.split('\n')
   const raw = []
 
@@ -301,7 +303,7 @@ export function reconcileScenariosWithTask(parsedScenarios, taskScenarios = []) 
   const taskById = new Map(taskScenarios.map(s => [s.id, s]))
   return parsedScenarios.map(parsed => {
     const taskEntry = taskById.get(parsed.id)
-    if (!taskEntry) return parsed
+    if (!taskEntry || parsed.credit_status !== undefined) return parsed
     if (TERMINAL.has(taskEntry.status)) {
       return { ...parsed, status: taskEntry.status }
     }

@@ -77,3 +77,55 @@ describe('final report findings artifact', () => {
     }
   })
 })
+
+it('does not close a cached completed A report after a published presentation requires replay', async () => {
+  const { seedCompletedProseFixture } = await import('../progress-tracking/proseLifecycle.fixtures.mjs')
+  const { initializeProgressStore } = await import('../../lib/progress-tracking/progressStore.mjs')
+  const { checkpointGenerationFingerprint, publishCheckpointGeneration } = await import('../../lib/progress-tracking/presentationPublication.mjs')
+  const { runFinalReport } = await import('../../lib/run-reporting/finalReportStage.mjs')
+  const { mkdtemp, readFile, rm } = await import('node:fs/promises')
+  const root = await mkdtemp(join(tmpdir(), 'prose-report-replay-')), runDir = join(root, 'live'), candidate = join(root, 'candidate')
+  try {
+    const { A } = await seedCompletedProseFixture(runDir)
+    const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
+    const run = { ...JSON.parse(await readFile(join(runDir, 'run.json'), 'utf8')), pw_session_closed_at: 'synthetic' }
+    const B = { ...A, checkpointPresentation: { ...A.checkpointPresentation, entries: A.checkpointPresentation.entries.map((e) => ({ ...e, text: `${e.text} Confirm once.` })) } }
+    await initializeProgressStore(candidate, B)
+    await publishCheckpointGeneration(runDir, { stagedDirectory: join(candidate, 'test_progress'), expectedCurrentGeneration: await checkpointGenerationFingerprint(join(runDir, 'test_progress')), validationContext: B, archiveDirectory: join(runDir, 'archive/B') })
+    await expect(runFinalReport({ task, run }, { runDir })).rejects.toMatchObject({ code: 'FINAL_REPORT_INPUT_STALE' })
+    expect(await readFile(join(runDir, 'final_report.md'), 'utf8')).toBe('Immutable historical A report\n')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+it('requires fresh approval and never consumes the previous report as a new publication result', async () => {
+  const { seedCompletedProseFixture, approveProseFixture } = await import('../progress-tracking/proseLifecycle.fixtures.mjs')
+  const { initializeProgressStore, mutateProgressUnit } = await import('../../lib/progress-tracking/progressStore.mjs')
+  const { checkpointGenerationFingerprint, publishCheckpointGeneration } = await import('../../lib/progress-tracking/presentationPublication.mjs')
+  const { runFinalReport } = await import('../../lib/run-reporting/finalReportStage.mjs')
+  const { mkdtemp, readFile, writeFile, access, rm } = await import('node:fs/promises')
+  const { sha256Bytes } = await import('../../../../../lib/canonical-json.mjs')
+  const root = await mkdtemp(join(tmpdir(), 'prose-report-artifact-')), runDir = join(root, 'live'), candidate = join(root, 'candidate')
+  const load = async () => ({ task: JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8')), run: { ...JSON.parse(await readFile(join(runDir, 'run.json'), 'utf8')), pw_session_closed_at: 'synthetic' }, taskPath: join(runDir, 'task.json'), runPath: join(runDir, 'run.json') })
+  try {
+    const { A } = await seedCompletedProseFixture(runDir)
+    await initializeProgressStore(candidate, A)
+    await mutateProgressUnit(candidate, A.coverageManifest.execution_units[0].id, 'planner', (text) => text.replace('natural language instruction', 'Generation B preparation'), A)
+    await publishCheckpointGeneration(runDir, { stagedDirectory: join(candidate, 'test_progress'), expectedCurrentGeneration: await checkpointGenerationFingerprint(join(runDir, 'test_progress')), validationContext: A, archiveDirectory: join(runDir, 'archive/B') })
+    await expect(runFinalReport(await load(), { runDir })).rejects.toMatchObject({ code: 'FINAL_REPORT_INPUT_STALE' })
+    expect(await readFile(join(runDir, 'final_report.md'), 'utf8')).toBe('Immutable historical A report\n')
+    const current = await load()
+    const task = { ...current.task, stages: { ...current.task.stages, execution: { status: 'completed' }, user_plan_approval: { status: 'completed' } } }
+    await approveProseFixture(runDir, A, task)
+    await expect(runFinalReport(await load(), { runDir })).rejects.toMatchObject({ type: 'SpawnSignal' })
+    await expect(access(join(runDir, 'final_report.md'))).rejects.toMatchObject({ code: 'ENOENT' })
+    const hash = sha256Bytes('Immutable historical A report\n')
+    expect(await readFile(join(runDir, 'derived', `final_report.${hash}.md`), 'utf8')).toBe('Immutable historical A report\n')
+    const waiting = await load()
+    expect(waiting.task.final_report_checkpoint_publication_id).toBe(waiting.task.checkpoint_publication_id)
+    await expect(runFinalReport(waiting, { runDir })).rejects.toMatchObject({ type: 'SpawnSignal' })
+    expect((await load()).task.stages.final_report.status).toBe('in_progress')
+    await writeFile(join(runDir, 'final_report.md'), 'Current B report\n')
+    const finished = await runFinalReport(await load(), { runDir })
+    expect(finished.task.stages.final_report.status).toBe('completed')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})

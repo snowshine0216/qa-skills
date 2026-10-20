@@ -8,7 +8,7 @@ import { reviewResultSummaryFile } from '../../review/shardedReviewStage.mjs'
 import { parseJson, optionalBytes } from './inputs.mjs'
 
 function expectedReviews(progress, contract, strategyTestRunDir) {
-  const common = { manifest: contract.manifest, objects: contract.objects, strategyTestRunDir, headerText: progress.headerText }
+  const common = { checkpointPresentation: progress.checkpointPresentation, manifest: contract.manifest, objects: contract.objects, strategyTestRunDir, headerText: progress.headerText }
   const header = buildHeaderReviewRequest({ ...common, envInfo: contract.envInfo, rubrics: headerApplicableRubrics() })
   return { header, ...Object.fromEntries(progress.shards.map((shard) => [shard.id,
     buildLocalReviewRequest({ ...common, shard: { id: shard.id, unitIds: shard.unit_ids, text: shard.text },
@@ -71,7 +71,7 @@ export async function invalidateStaleArtifacts(runDir, { progress, contract, sna
     || task.user_plan_approved_snapshot_sha256 && task.user_plan_approved_snapshot_sha256 !== snapshot.sha256
   const reviewedTask = reviewStale ? resetStage(task, 'review') : task
   const reset = approvalStale ? resetStage(reviewedTask, 'user_plan_approval') : reviewedTask
-  const { user_plan_approved_snapshot_sha256: oldDigest, ...withoutApproval } = reset
+  const { user_plan_approved_snapshot_sha256: oldDigest, user_plan_approved_checkpoint_presentation_sha256: oldPresentation, ...withoutApproval } = reset
   const nextTask = approvalStale ? withoutApproval : reset
   return { task: nextTask, archive: [...stale.map((entry) => entry.path), ...summary, ...controls.archive, ...staleApprovals],
     replacements: controls.replacements, staleReviews: stale.length, staleApprovals: staleApprovals.length }

@@ -1,3 +1,4 @@
+import { checkpointDescription } from '../progress-tracking/checkpointResolution.mjs'
 // skills/qa-browser-test/scripts/lib/run-reporting/verificationEvidence.mjs
 // PURE: the report's PER-SCENARIO evidence block — how each scenario was checked.
 //
@@ -75,12 +76,12 @@ const verificationRow = (entry) => `| ${vcell(entry.step)} | ${vcell(entry.metho
 // than only standing in for a missing one: it is the coordinate the frozen manifest
 // ordered the check under, and a row a reader cannot trace back to the manifest is
 // most of the way to being unverifiable itself.
-const checkLabel = (check) => (check.action
+const checkLabel = (check) => (check.description ?? (check.action
   ? `${check.action} (\`${check.check_id}\`)`
-  : `\`${check.check_id}\``)
+  : `\`${check.check_id}\``))
 
 const checkRow = (check) => `| ${vcell(checkLabel(check))} | ${NO_METHOD} `
-  + `| ${vcell(check.expected)} | — | ${vcell(check.status)} `
+  + `| ${vcell(check.expected)} | — | ${vcell(check.credit_status && check.credit_status !== check.status ? `${check.status} (historical; current credit: ${check.credit_status}, presentation: ${check.presentation_compatibility})` : check.status)} `
   + `| ${vcell([check.evidence, screenshotList(check.screenshots)].filter(Boolean).join(' · '))} |`
 
 const TABLE_HEAD = ['| check / step | method | expected | observed | status | evidence |', '|---|---|---|---|---|---|']
@@ -98,7 +99,7 @@ const TABLE_HEAD = ['| check / step | method | expected | observed | status | ev
 //                          Matched by field, and only for a scenario with no array of
 //                          its own, so a row is never rendered twice.
 const checksFor = (checkResults, scenarioId) => (checkResults || []).filter((check) => (
-  check.source_scenario_id === scenarioId || (!check.source_scenario_id && check.unit_id === scenarioId)
+  check.unit_id === scenarioId || check.source_scenario_id === scenarioId
 ))
 
 function checksOf(result, checkResults) {
@@ -106,9 +107,13 @@ function checksOf(result, checkResults) {
   return own.length > 0 ? own : checksFor(checkResults, result.scenario_id)
 }
 
-function verificationBlock(result, checkResults) {
+function verificationBlock(result, checkResults, checkpointPresentation) {
   const recorded = Array.isArray(result.verification) ? result.verification : []
-  const checks = recorded.length > 0 ? [] : checksOf(result, checkResults)
+  const checks = recorded.length > 0 ? [] : checksOf(result, checkResults).map((check) => {
+    const current = checkResults.find((c) => c.check_id === check.check_id)
+    const unitId = current?.unit_id ?? check.unit_id ?? result.scenario_id
+    return { ...check, ...((checkpointPresentation || current?.description || ['unknown', 'mismatch', 'match'].includes(current?.presentation_compatibility)) ? current : {}), ...(checkpointPresentation ? { description: checkpointDescription(checkpointPresentation, unitId, check.check_id) } : {}) }
+  })
   const rows = [...recorded.map(verificationRow), ...checks.map(checkRow)]
   const header = `### ${result.scenario_id} — ${String(result.status || 'unknown').toUpperCase()}`
 
@@ -128,14 +133,14 @@ function verificationBlock(result, checkResults) {
  * reads alongside the pass/fail matrix rather than in a second arrangement the
  * reader has to reconcile.
  */
-export function formatVerificationEvidence(scenarioResults = [], checkResults = []) {
+export function formatVerificationEvidence(scenarioResults = [], checkResults = [], { checkpointPresentation } = {}) {
   const results = Array.isArray(scenarioResults) ? scenarioResults : []
   if (results.length === 0) return ''
   return [
     '',
     '## Verification evidence per scenario (use as ground truth)',
     '',
-    ...results.map((result) => verificationBlock(result, checkResults)),
+    ...results.map((result) => verificationBlock(result, checkResults, checkpointPresentation)),
   ].join('\n')
 }
 

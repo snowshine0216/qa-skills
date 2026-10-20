@@ -1,3 +1,4 @@
+import { prepareCheckpointReportState } from '../progress-tracking/checkpointReportState.mjs'
 // skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs
 // Slice 6 (Task 11) of the runStage.mjs decomposition (see
 // docs/2026-07-27-qa-browser-test-runstage-decomposition/). Relocated verbatim
@@ -112,7 +113,8 @@ function assertCoverageManifestIntegrity(task, manifest) {
   if (manifest?.coverage_contract_version === 3) assertV3ManifestIntegrity(manifest)
 }
 
-export async function runFinalReport(state, opts) {
+export async function runFinalReport(inputState, opts) {
+  const state = await prepareCheckpointReportState(inputState, opts)
   const { task, run } = state
   const stage = task.stages.final_report
   if (stage?.status === 'completed') {

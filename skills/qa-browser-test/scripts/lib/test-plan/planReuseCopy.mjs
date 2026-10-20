@@ -1,3 +1,8 @@
+import { assertCheckpointReviewBindings } from '../progress-tracking/checkpointApproval.mjs'
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
+import { copyProgressPreparation } from '../progress-tracking/progressStore.mjs'
+import { materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
+import { applyCopiedReviewSkip } from './planReuseReviewSkip.mjs'
 // I/O: copy allowlisted frozen Stage 3/4 artifacts into dest runDir and record
 // context/plan_reuse.json. Never copies scenarios/, events.jsonl, result.json,
 // screenshots, or execution_scope.json.
@@ -49,14 +54,23 @@ async function copyAllowlisted(sourceRunDir, destRunDir) {
     if (!existsSync(sourcePath)) continue
     const destPath = resolveInside(destRunDir, rel)
     await mkdir(dirname(destPath), { recursive: true })
-    await cp(sourcePath, destPath, { recursive: true })
+    if (rel === 'test_progress/' && existsSync(join(sourcePath, 'manifest.json'))) await copyProgressPreparation(sourceRunDir, destRunDir)
+    else await cp(sourcePath, destPath, { recursive: true })
     copied.push(rel)
   }
   return copied
 }
 
 export async function applyPlanReuseCopy({ destRunDir, sourceRunDir, decision, fingerprint }) {
+  if (decision?.reuse && existsSync(join(sourceRunDir, 'test_progress/manifest.json'))) {
+    const source = await readProgressOrNull(sourceRunDir)
+    await assertCheckpointReviewBindings(sourceRunDir, source)
+  }
   const copied = decision?.reuse === true ? await copyAllowlisted(sourceRunDir, destRunDir) : []
+  if (decision?.reuse && existsSync(join(destRunDir, 'test_progress/manifest.json'))) {
+    await materializeProgressSnapshot(destRunDir)
+    await applyCopiedReviewSkip(destRunDir, { force: true })
+  }
   const sidecar = {
     source_run_dir: sourceRunDir,
     fingerprint: fingerprint ?? null,
@@ -69,8 +83,8 @@ export async function applyPlanReuseCopy({ destRunDir, sourceRunDir, decision, f
 }
 
 export async function runPlanReuseAttempt({ destRunDir, sourceRunDir, flagPresent }) {
-  const dest = await collectPlanReuseContext(destRunDir)
   const source = await collectPlanReuseContext(sourceRunDir)
+  const dest = await collectPlanReuseContext(destRunDir, { selectedPresentation: source.progress?.checkpointPresentation })
   let decision = decidePlanReuse({
     flagPresent: Boolean(flagPresent),
     sourceInvalidated: sourceIsInvalidated(source),

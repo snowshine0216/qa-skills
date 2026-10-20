@@ -1,3 +1,4 @@
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 import { access, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic, nowIso } from '../../../../../lib/json-io.mjs'
@@ -387,6 +388,13 @@ async function reconcileFromDisk(runDir, { activeUnit }) {
         steps_total: r.result.steps_total ?? s.steps_total ?? 0,
       }
     })
-    await writeJsonAtomic(join(runDir, 'task.json'), { ...task, stages, scenarios, updated_at: nowIso() })
+    const progress = await readProgressOrNull(runDir)
+    const freshById = new Map((progress?.parsed?.scenarios || []).map((s) => [s.id, s]))
+    const credited = scenarios.map((s) => {
+      const { credit_status: cached, ...historical } = s
+      const fresh = freshById.get(s.id)
+      return fresh?.credit_status !== undefined ? { ...historical, credit_status: fresh.credit_status } : historical
+    })
+    await writeJsonAtomic(join(runDir, 'task.json'), { ...task, stages, scenarios: credited, updated_at: nowIso() })
   }
 }

@@ -143,7 +143,7 @@ async function loadReviewInputs(runDir) {
 // Pure: strict equality of the six flat input_hashes fields.
 function hashesMatch(a, b) {
   if (!a || !b) return false
-  return ['target_sha256', 'header_sha256', 'manifest_slice_sha256', 'source_slice_sha256', 'objects_slice_sha256', 'rubric_sha256']
+  return ['target_sha256', 'header_sha256', 'manifest_slice_sha256', 'source_slice_sha256', 'objects_slice_sha256', 'rubric_sha256', 'checkpoint_presentation_sha256']
     .every((key) => a[key] === b[key])
 }
 
@@ -230,7 +230,7 @@ async function settleAllShards(runDir, progress, { coverageManifest, parsedPlan,
   for (const shard of progress.shards) {
     const req = buildLocalReviewRequest({
       shard: { id: shard.id, unitIds: shard.unit_ids, text: shard.text },
-      headerText: progress.headerText, manifest: coverageManifest, parsedPlan, objects, rubrics: localRubrics, strategyTestRunDir,
+      checkpointPresentation: progress.checkpointPresentation, headerText: progress.headerText, manifest: coverageManifest, parsedPlan, objects, rubrics: localRubrics, strategyTestRunDir,
     })
     built.set(shard.id, req)
     settled.set(shard.id, await settleTarget(
@@ -369,7 +369,7 @@ export async function runShardedReviewStage(state, opts) {
   // Header first — a header FAIL blocks immediately and must never even look at
   // shards ("never resets planner shards or regenerates identical header content").
   const headerBuilt = buildHeaderReviewRequest({
-    headerText: progress.headerText, manifest: coverageManifest, envInfo, objects, rubrics: headerApplicableRubrics(), strategyTestRunDir,
+    checkpointPresentation: progress.checkpointPresentation, headerText: progress.headerText, manifest: coverageManifest, envInfo, objects, rubrics: headerApplicableRubrics(), strategyTestRunDir,
   })
   const headerSettled = await settleTarget(runDir, HEADER_TARGET_ID, { kind: 'header' }, headerBuilt, {})
   if (headerSettled.decision === 'failed') {
