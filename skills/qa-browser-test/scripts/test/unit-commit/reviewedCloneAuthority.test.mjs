@@ -12,6 +12,8 @@ import { buildObjectEntryLookup, findUnmetObjectRequirement } from '../../lib/co
 import { observation, productionOutcome, STATIC_NEGATIVES } from '../object-provisioning/reviewedCloneWitness.fixtures.mjs'
 import { cloneFixture, patchClone } from '../object-provisioning/reviewedCloneOutcome.fixtures.mjs'
 
+import { prefixBaselines, prefixRetries } from '../object-provisioning/reviewedClonePrefix.fixtures.mjs'
+
 const cases = [['complete', ['title', 'object_id']], ['title_only', ['title']], ['identity_only', ['object_id']]]
 it.each(cases)('preserves immutable approval and existing terminal authority after a real %s mirror and dispatch', async (_name, ids) => {
   const runDir = await mkdtemp(join(tmpdir(), 'reviewed-clone-authority-'))
@@ -139,5 +141,31 @@ it('pins an explicitly reviewed existing partial ID before public replay while s
     expect(await existingHistory(runDir, history)).toEqual(history)
     if (process.env.QBT_T15_HISTORY_EVIDENCE) await writeFile(`${process.env.QBT_T15_HISTORY_EVIDENCE}.pin.json`,
       JSON.stringify({ case: 'pin', before: history, after: await existingHistory(runDir, history) }, null, 2))
+  } finally { await rm(runDir, { recursive: true, force: true }) }
+})
+
+it.each(prefixBaselines())('admits exact retained baseline prefix $index through locked mirrors and preserves authority/history', async ({ index: caseIndex, baseline, components }) => {
+  const runDir = await mkdtemp(join(tmpdir(), 'reviewed-clone-prefix-'))
+  try {
+    const f = await approvedCloneRun(runDir, baseline), history = await frozenHistory(f)
+    for (const [index, result] of prefixRetries(components).entries()) {
+      const live = await mirrorCloneResult(runDir, result, index + 1)
+      await publicPositiveAndNegatives(f, live, history)
+      if (index === 0) expect(findNamedEntry(live, 'Scratch').components.slice(0, components.length)).toEqual(components)
+      const lookup = buildObjectEntryLookup(live)
+      const required = ['title', 'object_id'].map((component_id) => ({ object: 'Scratch', component_id }))
+      const unmet = findUnmetObjectRequirement(required, lookup)
+      const eligibility = evaluateUnitEligibility({ scenario: { id: 'consumer' }, dependencyView: { id: 'consumer', dependencies: [] },
+        statusById: new Map([['consumer', 'pending']]), events: [], maxSpawnAttempts: 3, attemptCount: 0,
+        requiresObjectComponents: required, objectEntries: lookup })
+      const ready = [true, true, true, true, false, false, true][index]
+      expect(unmet === null).toBe(ready)
+      expect(eligibility.eligible).toBe(ready)
+      expect(await existingHistory(runDir, history)).toEqual(history)
+    }
+    const events = (await readFile(join(runDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+    expect(events.some((event) => event.kind === 'scenario_end')).toBe(false)
+    if (process.env.QBT_T16_HISTORY_EVIDENCE) await writeFile(`${process.env.QBT_T16_HISTORY_EVIDENCE}.${caseIndex}.json`,
+      JSON.stringify({ case: caseIndex, before: history, after: await existingHistory(runDir, history) }, null, 2))
   } finally { await rm(runDir, { recursive: true, force: true }) }
 })
