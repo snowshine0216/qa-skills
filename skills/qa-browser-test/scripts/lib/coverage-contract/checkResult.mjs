@@ -1,3 +1,5 @@
+import { checkpointPresentationSha256 } from '../test-plan/checkpointPresentation.mjs'
+import { sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 // Pure: derive result.json's v2 check_results[] from a check journal (checkJournal.mjs)
 // and the immutable manifest (Task 3), and decide single-check carry-forward eligibility
 // for redispatch/resume (Task 6, ADR 0024 D7/D9).
@@ -28,8 +30,22 @@ function defaultStatusFor(check) {
 // than a guessed default. dimension/value/action/expected all pass through verbatim
 // (undefined on the check becomes null here, same `?? null` convention as fixture_name/
 // coverage_depth/status_kind above) — never inferred from one another.
-function toCheckResult(check, event, manifest) {
+function toCheckResult(check, event, manifest, presentation) {
+  const authority = event?.presentation_provenance ?? null
+  const entry = presentation?.entries.find((e) => e.check_id === check.check_id && e.unit_id === check.unit_id)
+  const compatibility = !event ? 'unobserved' : !presentation ? (authority ? 'mismatch' : 'legacy') : !authority ? 'unknown'
+    : authority.checkpoint_presentation_sha256 === checkpointPresentationSha256(presentation)
+      && authority.checkpoint_description_sha256 === sha256Bytes(entry?.text ?? '')
+      && authority.coverage_manifest_content_hash === manifest.content_hash
+      && authority.source_plan_sha256 === presentation.source_plan_sha256 ? 'match' : 'mismatch'
+  const status = event ? event.status : defaultStatusFor(check)
   return {
+    presentation_provenance: authority ? structuredClone(authority) : null,
+    checkpoint_presentation_sha256: authority?.checkpoint_presentation_sha256 ?? null,
+    checkpoint_description_sha256: authority?.checkpoint_description_sha256 ?? null,
+    presentation_compatibility: compatibility,
+    credit_status: ['unknown', 'mismatch'].includes(compatibility) && !(check.status_kind === 'conditional' && status === 'conditional') ? 'pending' : status,
+    ...(entry ? { description: entry.text } : {}),
     check_id: check.check_id,
     source_scenario_id: check.source_scenario_id,
     unit_id: check.unit_id,
@@ -53,18 +69,18 @@ function toCheckResult(check, event, manifest) {
 // Pure: check_results[] for result.json — one entry per `manifest.checks` member, each
 // carrying its terminal status (or manifest-declared default), evidence pointer,
 // coverage_depth, and fixture/contract/env-build fingerprints.
-export function deriveCheckResults(journal, manifest) {
+export function deriveCheckResults(journal, manifest, { checkpointPresentation = null } = {}) {
   const checks = manifest?.checks || []
   const latest = latestEventsByCheck(journal || [])
-  return checks.map((check) => toCheckResult(check, latest.get(check.check_id) || null, manifest))
+  return checks.map((check) => toCheckResult(check, latest.get(check.check_id) || null, manifest, checkpointPresentation))
 }
 
 // Pure: merge check_results + coverage_depth into an existing (v1-shaped) result.json
 // object WITHOUT touching any v1 field — steps_total/steps_pass and every other v1 key
 // pass through completely unchanged, so v1 readers see byte-identical values for the
 // fields they already know about. Returns a NEW object; never mutates v1Result or journal.
-export function extendResultWithChecks(v1Result, journal, manifest, unit) {
-  const check_results = deriveCheckResults(journal, manifest)
+export function extendResultWithChecks(v1Result, journal, manifest, unit, options = {}) {
+  const check_results = deriveCheckResults(journal, manifest, options)
   return {
     ...v1Result,
     check_results,
@@ -83,7 +99,7 @@ export function extendResultWithChecks(v1Result, journal, manifest, unit) {
 // Diagnostic input only: this decides nothing about a unit's status or exit code.
 export function pendingRequiredCheckIds(checkResults) {
   return (checkResults || [])
-    .filter((r) => r?.status === 'pending' && r?.status_kind !== 'conditional')
+    .filter((r) => effectiveCheckStatus(r) === 'pending' && r?.status_kind !== 'conditional')
     .map((r) => r.check_id)
     .sort()
 }
@@ -96,10 +112,14 @@ export function pendingRequiredCheckIds(checkResults) {
 // planCheckResume for the caller that builds `cur`).
 export function canCarryForwardCheck(prev, cur) {
   if (!prev || !cur) return false
-  if (prev.status !== 'pass') return false
+  if (effectiveCheckStatus(prev) !== 'pass' || ['unknown', 'mismatch'].includes(cur.presentation_compatibility)) return false
+  if ((prev.checkpoint_presentation_sha256 ?? null) !== (cur.checkpoint_presentation_sha256 ?? null)) return false
+  if ((prev.checkpoint_description_sha256 ?? null) !== (cur.checkpoint_description_sha256 ?? null)) return false
   if (prev.check_id !== cur.check_id) return false
   if ((prev.fixture_name ?? null) !== (cur.fixture_name ?? null)) return false
   if (JSON.stringify(prev.env_build_identity ?? null) !== JSON.stringify(cur.env_build_identity ?? null)) return false
   if ((prev.contract_version ?? null) !== (cur.contract_version ?? null)) return false
   return true
 }
+
+export const effectiveCheckStatus = (row) => row?.credit_status ?? row?.status

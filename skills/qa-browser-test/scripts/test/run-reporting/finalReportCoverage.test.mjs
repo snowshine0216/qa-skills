@@ -209,3 +209,18 @@ describe('loadCoverageStatus — v2 run (manifest present)', () => {
     expect(out.coverageStatus.review_waived).toBe(false)
   }))
 })
+
+it('marks deterministic v3 report descriptions with the generator contract version', async () => {
+  const { loadCoverageStatus } = await import('../../lib/run-reporting/finalReportCoverage.mjs')
+  const { mkdtemp, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const runDir = await mkdtemp(join(tmpdir(), 'v3-description-report-'))
+  try {
+    const manifest = { coverage_contract_version: 3, content_hash: 'unchanged', campaigns: [], execution_units: [{ unit_id: 'sort:master', role: 'master', initial_status: 'pending', route: 'browser', check_ids: ['sort'] }], checks: [{ check_id: 'sort', action: 'Open Sort', oracle: 'The Sort panel appears' }] }
+    const before = JSON.stringify(manifest)
+    const result = await loadCoverageStatus({ runDir, coverageManifest: manifest, scenarioResults: [{ scenario_id: 'sort:master', check_results: [{ check_id: 'sort', status: 'pass' }] }] })
+    expect(result.checkResults[0]).toMatchObject({ description: 'Open Sort → The Sort panel appears', checkpoint_generator_contract_version: 1 })
+    expect(JSON.stringify(manifest)).toBe(before)
+  } finally { await rm(runDir, { recursive: true, force: true }) }
+})

@@ -1,5 +1,7 @@
 # qa-browser-test v2 uses an authoritative execution manifest, exhaustive master mode, and secondary fixture-group parity
 
+Prose presentation extends this decision in [ADR 0050](0050-qa-browser-checkpoint-presentation.md); manifest identity and journal authority remain unchanged.
+
 ## Status
 
 Accepted — 2026-07-15. Extends [ADR 0012](0012-scenario-matrix-applies-to-line-parser-lenient-validator-strict.md) from parsed matrix context to stable logical execution units, amends its v2 non-browser semantics from manual delegation to unsupported/partial accounting, and closes [ADR 0018](0018-declared-dimension-iteration-is-credited-coverage.md)'s deferred executor-side consumer responsibility. It does not change QPO declaration grammar, surface vocabulary, spine validation, or golden-oracle credit.

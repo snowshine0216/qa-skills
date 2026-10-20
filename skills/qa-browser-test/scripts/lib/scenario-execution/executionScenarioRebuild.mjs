@@ -1,3 +1,4 @@
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 // skills/qa-browser-test/scripts/lib/scenario-execution/executionScenarioRebuild.mjs
 // Extracted from pipeline/executionStage.mjs's runExecution (the 2026-07-28
 // runExecution decomposition follow-up). Owns rebuilding the two views Stage 6
@@ -54,6 +55,7 @@ async function rebuildScenarioEntry({ runDir, scenario, existing }) {
     title: scenario.title,
     priority: scenario.priority,
     status: mappedStatus,
+    ...(scenario.credit_status !== undefined ? { credit_status: scenario.credit_status } : {}),
     steps_total: (scenario.steps || []).length,
     steps_pass: isTerminal ? (existing.steps_pass ?? 0) : 0,
     lessons_captured: isTerminal ? (existing.lessons_captured ?? 0) : 0,
@@ -113,7 +115,8 @@ export function scenariosFromTaskState(task) {
  * (steps=[] & checks=[]) fell out of dispatch. v1 documents are byte-identical.
  */
 export async function rebuildExecutionScenarios({ runDir, task, testProgressText, coverageManifest }) {
-  const parsed = parseTestProgress(testProgressText)
+  const progress = await readProgressOrNull(runDir)
+  const parsed = progress?.parsed ?? parseTestProgress(testProgressText)
   const { executable, empty: nonExecutableUnits } = partitionExecutableScenarios(parsed.scenarios)
   announceNonExecutableUnits(nonExecutableUnits)
 

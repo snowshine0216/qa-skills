@@ -70,9 +70,10 @@ function validateTarget(target) {
 // checked by the caller once `kind` is known, not here — this only validates
 // shape (exact keys, each a 64-hex-char SHA-256 digest).
 function validateInputHashes(inputHashes) {
-  const errors = exactKeyErrors(inputHashes, INPUT_HASH_KEYS, 'input_hashes')
+  const keys = inputHashes?.checkpoint_presentation_sha256 !== undefined ? [...INPUT_HASH_KEYS, 'checkpoint_presentation_sha256'] : INPUT_HASH_KEYS
+  const errors = exactKeyErrors(inputHashes, keys, 'input_hashes')
   if (isPlainObject(inputHashes)) {
-    for (const key of INPUT_HASH_KEYS) {
+    for (const key of keys) {
       const value = inputHashes[key]
       if (value !== undefined && (typeof value !== 'string' || !SHA256_HEX_RE.test(value))) {
         errors.push(`input_hashes.${key} must be a 64-character hex SHA-256 digest`)
@@ -96,8 +97,13 @@ function validateScores(scores, applicableRubrics) {
 
 function validateLocalFinding(finding, index, shardId, context) {
   const where = `findings[${index}]`
-  const errors = exactKeyErrors(finding, LOCAL_FINDING_KEYS, where)
+  const errors = exactKeyErrors(finding, finding?.rewrite_target !== undefined ? [...LOCAL_FINDING_KEYS, 'rewrite_target', 'check_ids'] : LOCAL_FINDING_KEYS, where)
   if (!isPlainObject(finding)) return errors
+  if (finding.rewrite_target === 'description' && !context.checkpointPresentationSha256) errors.push('CHECKPOINT_REVIEW_REQUIRED')
+  if (finding.rewrite_target !== undefined && (!['setup', 'description'].includes(finding.rewrite_target)
+    || !Array.isArray(finding.check_ids) || (finding.rewrite_target === 'description' && !finding.check_ids.length)
+    || new Set(finding.check_ids || []).size !== finding.check_ids?.length
+    || finding.check_ids?.some((id) => typeof id !== 'string' || (context.shardCheckIds && !context.shardCheckIds.includes(id))))) errors.push(`${where}.rewrite_target/check_ids invalid`)
   if (typeof finding.rubric_id !== 'string') errors.push(`${where}.rubric_id must be a string`)
   if (typeof finding.message !== 'string' || finding.message.length === 0) errors.push(`${where}.message must be a non-empty string`)
   if (finding.shard_id !== shardId) errors.push(`${where}.shard_id ("${finding.shard_id}") must equal the target shard "${shardId}"`)
@@ -163,6 +169,7 @@ export function validateShardReviewResult(candidate, context = {}) {
     errors.push(`target.shard_id "${shardId}" is not a known shard`)
   }
 
+  if (context.checkpointPresentationSha256 && candidate.input_hashes?.checkpoint_presentation_sha256 !== context.checkpointPresentationSha256) errors.push('CHECKPOINT_REVIEW_REQUIRED')
   if (candidate.input_hashes !== undefined) errors.push(...validateInputHashes(candidate.input_hashes))
   if (kind === 'header' && isPlainObject(candidate.input_hashes) &&
       candidate.input_hashes.target_sha256 !== undefined && candidate.input_hashes.header_sha256 !== undefined &&
@@ -192,17 +199,10 @@ export function validateShardReviewResult(candidate, context = {}) {
   return { ok: true, result: JSON.parse(JSON.stringify(candidate)) }
 }
 
-/**
- * Pure: the six input-hash fields of `input_hashes`, computed from the exact
- * UTF-8 byte materials a review target was built from. The STAGE (caller) is
- * responsible for slicing/rendering these byte strings identically both when
- * building the review prompt and when settling a staged result — this function
- * only hashes whatever it is given.
- *
- * @param {{ targetBytes: string, headerBytes: string, manifestSliceBytes: string, sourceSliceBytes: string, objectsSliceBytes: string, rubricBytes: string }} materials
- */
-export function reviewInputFingerprint({ targetBytes, headerBytes, manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes }) {
+// Digest every exact review material; prose adds its independent frozen presentation binding.
+export function reviewInputFingerprint({ targetBytes, headerBytes, manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes, checkpointPresentationSha256 }) {
   return {
+    ...(checkpointPresentationSha256 ? { checkpoint_presentation_sha256: checkpointPresentationSha256 } : {}),
     target_sha256: sha256Bytes(targetBytes),
     header_sha256: sha256Bytes(headerBytes),
     manifest_slice_sha256: sha256Bytes(manifestSliceBytes),

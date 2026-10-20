@@ -23,6 +23,7 @@ import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
+import { completeProseTestPlan } from './review/fixtures/proseReviewPlanner.mjs'
 import { localApplicableRubrics, headerApplicableRubrics } from '../lib/review/reviewRubrics.mjs'
 
 // Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
@@ -32,10 +33,10 @@ import { localApplicableRubrics, headerApplicableRubrics } from '../lib/review/r
 // test-support/spawnResilient.mjs states and lib/spawnTimeoutBudget.mjs enforces,
 // now including spawns reached through a helper and repeated by a loop.
 //
-// 3 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
-const THREE_SPAWN_BUDGET_MS = 125000
-// 6 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
-const SIX_SPAWN_BUDGET_MS = 245000
+// 4 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const FOUR_SPAWN_BUDGET_MS = 165000
+// 7 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
+const SEVEN_SPAWN_BUDGET_MS = 285000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -148,33 +149,11 @@ function runStage(runDir, stage) {
   return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir], { env: { ...process.env, QA_CLARIFICATION_LEGACY: '1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 }
 
-// Fill every unit's Setup placeholder in a staged shard file, exactly as the
-// planner would — mirrors progressPlanningStage.test.mjs's fillSetup, generalized
-// to every unit block in the file (this fixture's shards need every unit filled
-// before the wave can complete).
-function fillAllUnits(path) {
-  const text = readFileSync(path, 'utf8')
-  const filled = text.replace(/(\*\*Setup:\*\*\n)1\. \[ \] .*/g, '$11. [ ] Filled by test')
-  writeFileSync(path, filled)
-}
-
-// Drives test_plan waves to completion via real subprocess invocations.
-function completeV2TestPlan(runDir) {
-  let result = runStage(runDir, 'test_plan')
-  expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
-  let wave = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_test_plan.json'), 'utf8'))
-  for (const req of wave.requests) fillAllUnits(req.dispatch.args.output_file)
-
-  result = runStage(runDir, 'test_plan')
-  expect(result.status).toBe(0)
-  expect(existsSync(join(runDir, 'test_progress', 'manifest.json'))).toBe(true)
-}
-
 describe('runStage — coverage-contract v2 review delegates to runShardedReviewStage', () => {
-  it('dispatches a per-target (header + shard) JSON review manifest, never the v1 single-request Markdown review', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
+  it('dispatches a per-target (header + shard) JSON review manifest, never the v1 single-request Markdown review', { timeout: FOUR_SPAWN_BUDGET_MS }, async () => {
     const runDir = seedV2ReviewRunDir('CC-V2-REVIEW-DELEGATE')
     try {
-      completeV2TestPlan(runDir)
+      await completeProseTestPlan(runDir, runStage)
 
       const result = runStage(runDir, 'review')
       const stderr = result.stderr || ''
@@ -241,10 +220,10 @@ function findReviewRequest(manifest, targetId) {
 }
 
 describe('runStage — v2 rewriteRequests reconstruct from events.jsonl (no side file)', () => {
-  it('a FAILing shard drives a real rewrite dispatch, then a SECOND rewrite attempt after an unresolved staged edit — review_rewrite_requests.json is never created', { timeout: SIX_SPAWN_BUDGET_MS }, () => {
+  it('a FAILing shard drives a real rewrite dispatch, then a SECOND rewrite attempt after an unresolved staged edit — review_rewrite_requests.json is never created', { timeout: SEVEN_SPAWN_BUDGET_MS }, async () => {
     const runDir = seedV2ReviewRunDir('CC-V2-REWRITE-EVENTS')
     try {
-      completeV2TestPlan(runDir)
+      await completeProseTestPlan(runDir, runStage)
 
       // Round 1: dispatch review for every target.
       let result = runStage(runDir, 'review')

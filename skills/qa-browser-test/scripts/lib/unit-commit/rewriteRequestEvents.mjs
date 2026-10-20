@@ -50,10 +50,11 @@ export function countRewriteRoundsFor(events, shardId, origin) {
  * Scoped by origin so a gate-driven request and a review-driven request that
  * happen to share a digest are never confused for each other.
  */
-export function findActiveRewriteEvent(events, shardId, baseShardSha256, origin) {
+export function findActiveRewriteEvent(events, shardId, baseShardSha256, origin, presentationSha256) {
   return (events || []).find((e) =>
     e.kind === 'review_rewrite_requested' && e.shard_id === shardId
-    && e.base_shard_sha256 === baseShardSha256 && originOf(e) === origin)
+    && e.base_shard_sha256 === baseShardSha256 && originOf(e) === origin
+    && (e.rewrite_target !== 'description' || !presentationSha256 || e.base_presentation_sha256 === presentationSha256))
 }
 
 /**
@@ -61,9 +62,13 @@ export function findActiveRewriteEvent(events, shardId, baseShardSha256, origin)
  * `review_rewrite_requested` event, including its origin.
  */
 export function rewriteRequestFromEvent(event) {
+  if (event.rewrite_target !== undefined && !['setup', 'description'].includes(event.rewrite_target)) throw new Error('CHECKPOINT_REWRITE_TARGET_INVALID')
   return {
     requestId: event.request_id, shardId: event.shard_id, allowedUnitIds: event.allowed_unit_ids,
     feedback: event.feedback, reviewRound: event.review_round, baseShardSha256: event.base_shard_sha256,
     requestedBy: originOf(event),
+    ...(event.rewrite_target ? { rewriteTarget: event.rewrite_target } : {}),
+    ...(event.check_ids ? { checkIds: event.check_ids } : {}),
+    ...(event.base_presentation_sha256 ? { basePresentationSha256: event.base_presentation_sha256 } : {}),
   }
 }

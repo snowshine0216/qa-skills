@@ -43,14 +43,14 @@ function unitIndex(manifest) {
 }
 
 // ── This shard's own units/checks (the exact scaffold shape shards store) ──
-function renderShardUnits(unitIds, manifest, unitById) {
+function renderShardUnits(unitIds, manifest, unitById, checkpointPresentation) {
   return unitIds.map((id) => {
     const unit = unitById.get(id)
     if (!unit) {
       throw new ShardContextError('SHARD_UNIT_NOT_IN_MANIFEST',
         `shard references unit "${id}" not present in the coverage execution manifest`, { unitId: id })
     }
-    return renderUnitScaffold(unit, manifest)
+    return renderUnitScaffold(unit, manifest, { checkpointPresentation })
   }).join('\n')
 }
 
@@ -153,7 +153,7 @@ function assertShardPromptWithinCeiling(prompt, shardId) {
  * @param {{ shard: { id: string, family: string, unit_ids: string[] }, manifest: object, parsedPlan: object, objects: object|null, envInfo: object }} args
  * @returns {string}
  */
-export function buildShardContext({ shard, manifest, parsedPlan, objects, envInfo }) {
+export function buildShardContext({ shard, manifest, parsedPlan, objects, envInfo, checkpointPresentation = null }) {
   const unitIds = shard.unit_ids || []
   const unitById = unitIndex(manifest)
   const scenarioIds = scenarioIdsForUnits(unitIds, unitById)
@@ -164,7 +164,9 @@ export function buildShardContext({ shard, manifest, parsedPlan, objects, envInf
 
 ## Your Units (shard "${shard.id}")
 
-${renderShardUnits(unitIds, manifest, unitById)}
+${renderShardUnits(unitIds, manifest, unitById, checkpointPresentation)}
+
+${checkpointPresentation ? `## Frozen Checkpoint Descriptions (immutable)\n\n${JSON.stringify(checkpointPresentation.entries.filter((e) => unitIds.includes(e.unit_id)))}\n` : ''}
 
 ## Referenced Scenarios
 

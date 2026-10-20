@@ -1,3 +1,5 @@
+import { refreshCheckpointResults } from '../progress-tracking/checkpointCredit.mjs'
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 // skills/qa-browser-test/scripts/lib/run-reporting/finalReportCoverage.mjs
 // Split out of run-reporting/finalReportStage.mjs's runFinalReport: the coverage-contract
 // inputs the final-report prompt carries — the run's three-level coverage summary (Task 8),
@@ -83,14 +85,21 @@ export async function loadCoverageStatus({ runDir, coverageManifest, scenarioRes
   const gateWaivers = (await readJson(join(runDir, 'coverage_v3_metrics.json'), null))?.gate_waivers ?? []
   if (!coverageManifest) return { coverageStatus: null, checkResults: [], gateWaivers }
 
-  const checkResults = flattenCheckResults(scenarioResults)
+  let checkResults = flattenCheckResults(scenarioResults)
   const reviewWaiver = await readJson(join(runDir, 'review_waiver.json'), null)
   if (coverageManifest.coverage_contract_version === 3) {
+    const byId = new Map((coverageManifest.checks || []).map((c) => [c.check_id, c]))
+    checkResults = checkResults.map((row) => {
+      const c = byId.get(row.check_id)
+      if (!c || !c.action?.trim() || !c.oracle?.trim()) throw Object.assign(new Error('CHECKPOINT_DESCRIPTION_INVALID'), { code: 'CHECKPOINT_DESCRIPTION_INVALID' })
+      return { ...row, checkpoint_generator_contract_version: 1, action: c.action, expected: c.oracle, description: `${c.action} → ${c.oracle}` }
+    })
     const journal = await readJson(join(runDir, 'coverage_v3_unit_journal.json'), { events: [] })
     return { coverageStatus: buildV3CoverageSummary({ manifest: coverageManifest, journal, reviewWaiver }), checkResults, gateWaivers }
   }
-  const progressText = await readProgressTextOrNull(runDir)
-  const setupSteps = progressText !== null ? buildSetupStepsCounts(parseTestProgress(progressText).scenarios) : null
+  const progress = await readProgressOrNull(runDir)
+  checkResults = await refreshCheckpointResults(runDir, coverageManifest, checkResults, progress)
+  const setupSteps = progress ? buildSetupStepsCounts(progress.parsed.scenarios) : null
   const coverageStatus = buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
   return { coverageStatus, checkResults, gateWaivers }
 }

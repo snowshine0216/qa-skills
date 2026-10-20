@@ -194,3 +194,11 @@ describe('buildFinalReportPromptInput (pure)', () => {
     expect(tally).toEqual(snapshot)
   })
 })
+
+it.each(['mismatch', 'unobserved'])('reports current unit and summary credit for %s historical PASS evidence', (compatibility) => {
+  const coverage = { ...COVERAGE, checkResults: [{ unit_id: 'scenario-01', check_id: 'c1', status: 'pass', credit_status: 'pending', status_kind: 'required', description: 'Open Sort; Sort appears.', presentation_compatibility: compatibility }] }
+  const result = build({ coverage })
+  expect(result.scenarioResults[0]).toMatchObject({ status: 'pending', historical_status: 'pass' })
+  expect(result.summary).toMatchObject({ total: 2, pass: 0, blocked: 1, pending: 1 })
+  expect(TALLY.allScenarioResults[0].status).toBe('pass')
+})

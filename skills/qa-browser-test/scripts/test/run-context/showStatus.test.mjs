@@ -772,3 +772,10 @@ describe('showStatus invalidation', () => {
     expect(existsSync(join(runDir, 'run_usage.json'))).toBe(false)
   })
 })
+
+it('shows historical terminal status with pending credit and counts only current PASS credit', async () => {
+  const { buildScenarioTotals } = await import('../../lib/run-context/showStatus.mjs')
+  const scenarios = [{ id: 'scenario-01', status: 'pass', credit_status: 'pending' }]
+  expect(buildScenarioTotals({ taskScenarios: scenarios }).pass).toBe(0)
+  expect(formatScenarioTable({ scenarios })).toContain('historical; current credit: pending')
+})

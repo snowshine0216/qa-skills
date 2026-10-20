@@ -1,3 +1,4 @@
+import { updateProseCheckpoint } from './checkpointResolution.mjs'
 // Pure: markdown transforms for in-place updates to test_progress content.
 //
 // Stage 4 (subagent) writes the initial test_progress.md with deterministic
@@ -178,19 +179,9 @@ export function updateMatrixObjectRow(md, objectId) {
 // reused here so a check's checkbox state reads identically to a step's.
 const CHECK_ID_GLYPH = { pass: 'x', fail: '!', blocked: '~' }
 
-/**
- * Pure: update EXACTLY the `**Checks:**` line carrying `checkId`, by content —
- * never by position (first-N). The check_id is backtick-quoted in the line
- * (`- [ ] \`<checkId>\` ...`), so a target id that happens to be a text prefix
- * of a sibling id (e.g. "abc" vs "abcdef") never cross-matches: the closing
- * backtick bounds the match exactly.
- *
- * @param {string} md
- * @param {string} checkId
- * @param {'pass'|'fail'|'blocked'} status
- * @returns {string} Updated markdown (unchanged when checkId is not found)
- */
-export function updateCheckBoxById(md, checkId, status) {
+export function updateCheckBoxById(md, checkId, status, options = {}) {
+  if (options.checkpointPresentation) return updateProseCheckpoint(md, checkId, status, options)
+  if (md.includes('checkpoint_presentation_format:')) throw Object.assign(new Error('CHECKPOINT_PRESENTATION_REQUIRED'), { code: 'CHECKPOINT_PRESENTATION_REQUIRED' })
   const escaped = checkId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const glyph = CHECK_ID_GLYPH[status] ?? ' '
   const pattern = new RegExp(`^(\\s*-\\s*)\\[.\\](\\s*\`${escaped}\`.*)$`, 'm')

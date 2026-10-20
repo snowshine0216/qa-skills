@@ -1,3 +1,5 @@
+import { validatePresentationProvenance, checkpointEventAuthority } from '../progress-tracking/checkpointProvenance.mjs'
+export { validatePresentationProvenance } from '../progress-tracking/checkpointProvenance.mjs'
 // Pure: an append-only, attempt/generation-fenced per-unit check journal (ADR 0024
 // decision 8 / plan D7, Task 6). A journal is a plain array of check events, oldest
 // first. appendCheckEvent NEVER mutates the array (or any event) passed in — it always
@@ -5,14 +7,7 @@
 // insufficient terminal evidence) it throws and the caller's original journal reference
 // is untouched.
 //
-// Two orthogonal concerns live here because both are journal-shape invariants, not
-// business logic a caller could get wrong: (1) a terminal check (pass/fail/blocked)
-// must carry redacted evidence before the transition is recorded — enforced INSIDE
-// appendCheckEvent so no caller can bypass it; (2) a shared "setup" event's fail/blocked
-// status blocks remaining checks in the unit, while a "value" event's fail never does —
-// queried via isUnitBlockedBySetup/canRunMoreChecks so the dispatcher (scenarioRunner.mjs
-// / atomicUnitCommit.mjs) can decide whether to keep going without re-deriving the rule.
-import { redactEvidenceObject } from '../defect-detection/defectFingerprint.mjs'
+import { redactEvidenceObject } from '../../../../../lib/redaction.mjs'
 
 export const CHECK_STATUSES = Object.freeze([
   'pending', 'in_progress', 'pass', 'fail', 'blocked', 'flaky', 'invalidated', 'conditional',
@@ -48,7 +43,10 @@ function rejectedError(message, code) {
 // both plain arrays of event objects `{ check_id, status, kind, attempt, generation,
 // evidence, ts }`. `kind` defaults to 'value' — pass 'setup' for a unit's shared
 // setup/dependency check so isUnitBlockedBySetup can distinguish it.
+
+
 export function appendCheckEvent(journal, event) {
+  validatePresentationProvenance(event?.presentation_provenance)
   const base = Array.isArray(journal) ? journal : []
   if (!event || typeof event.check_id !== 'string' || event.check_id.length === 0) {
     throw rejectedError('appendCheckEvent: event.check_id is required', 'CHECK_ID_REQUIRED')
@@ -74,6 +72,7 @@ export function appendCheckEvent(journal, event) {
   }
 
   const entry = {
+    ...checkpointEventAuthority(base, event, generation),
     check_id: event.check_id,
     status: event.status,
     kind: event.kind ?? 'value',
@@ -164,8 +163,7 @@ export function appendUnitEvent(journal, event) {
   }]
 }
 
-// Pure: the attempt a unit's latest journal event claims. An event written before
-// the `attempt` field existed counts as attempt 1.
+// Pure: the attempt claimed by the latest unit event.
 export function journaledAttempt(journal, unitId) {
   const list = journal || []
   for (let i = list.length - 1; i >= 0; i -= 1) {
@@ -178,7 +176,7 @@ export function journaledAttempt(journal, unitId) {
 export function latestEventForCheck(journal, checkId) {
   const list = journal || []
   for (let i = list.length - 1; i >= 0; i -= 1) {
-    if (list[i].check_id === checkId) return list[i]
+    if (list[i].check_id === checkId) { validatePresentationProvenance(list[i].presentation_provenance); return structuredClone(list[i]) }
   }
   return null
 }
@@ -186,6 +184,9 @@ export function latestEventForCheck(journal, checkId) {
 // Pure: check_id -> latest event, insertion order of first appearance.
 export function latestEventsByCheck(journal) {
   const map = new Map()
-  for (const e of journal || []) map.set(e.check_id, e)
+  for (const e of journal || []) {
+    validatePresentationProvenance(e.presentation_provenance)
+    map.set(e.check_id, structuredClone(e))
+  }
   return map
 }

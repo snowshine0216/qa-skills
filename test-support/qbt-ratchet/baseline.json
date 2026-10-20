@@ -212,11 +212,6 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs",
-      "name": "consumeApprovalResult",
-      "lines": 55
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs",
       "name": "runLegacyApproval",
       "lines": 52
     },

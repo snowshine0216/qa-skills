@@ -3,8 +3,7 @@ name: qa-browser-test
 disable-model-invocation: true
 description: >
   Browser-based test execution for QA plans — 10-stage pipeline. Knowledge retrieval
-  and capture are delegated to skills/strategy-test; subagents invoke
-  Skill({skill:"strategy-test"}) lazily and capture findings via bin/strategy-test-run.
+  and capture are delegated to skills/strategy-test; subagents invoke Skill({skill:"strategy-test"}) lazily and capture findings via bin/strategy-test-run.
 command: bash skills/qa-browser-test/scripts/run.sh
 ---
 
@@ -46,7 +45,7 @@ stop boundary. See [adaptive execution](references/adaptive-execution.md).
 | 2 | Dependency Classification | `qa-dep-classifier` writes (or audits + enriches) `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` + optional `objects_audit_report.md` |
 | 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields | `profiles_snapshot.json` |
 | 2.7 | Test Object Manifest | one row per fixture alias (bound scenarios, access, inventory candidates, decision); exclusive clones for mutating binders, see [reference/fixture-isolation.md](reference/fixture-isolation.md); `--objects-manifest-only` writes it and exits, see [reference/cli-flags.md](reference/cli-flags.md) `--objects-manifest-only` | `test_objects_manifest.{json,md}` |
-| 3 | Test Plan Creation | v2 plans: orchestrator generates + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 2`) first; `qa-test-planner` fills the canonical `test_progress/` store shard-by-shard in resumable waves (v1: monolithic `test_progress.md`) — see `templates/test_progress.md`, **Coverage Contract v2**, and **Canonical Run Artifacts & Migration** below. Opt-in `--reuse-plan-from <runDir>` copies frozen Stage 3/4 artifacts only when a complete fingerprint matches; invalidated runs are ineligible. | `coverage_execution_manifest.json` (v2 only), `test_progress/` (v2) / `test_progress.md` (v1) |
+| 3 | Test Plan Creation | v2 plans: planner stages grounded JSON checkpoint descriptions before canonical initialization; complete prose determines sharding, then the Setup wave runs. Orchestrator generates + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 2`) first; `qa-test-planner` fills the canonical `test_progress/` store shard-by-shard in resumable waves (v1: monolithic `test_progress.md`) — see `templates/test_progress.md`, **Coverage Contract v2**, and **Canonical Run Artifacts & Migration** below. Opt-in `--reuse-plan-from <runDir>` copies frozen Stage 3/4 artifacts only when a complete fingerprint matches; invalidated runs are ineligible. | `coverage_execution_manifest.json` (v2 only), `test_progress/` (v2) / `test_progress.md` (v1) |
 | 4 | Review | `qa-test-reviewer` validates the plan against rubrics. v2: a non-waivable deterministic structural gate (manifest ⇄ projection) runs first, then per-target reviews (header + every shard, content-hash-bound, per-shard rewrite rounds); only qualitative findings reach the review-exhaustion three-choice flow — see **Coverage Contract v2** | `reviews/test-plan/` (v2) / `review_result.md` (v1) |
 | 4.5 | User Plan Approval | Pauses for human review against an immutable snapshot digest; supports `--skip-confirm` | `user_approval_result.json` |
 | 5 | Object Creation | Independent objects/files overlap up to `QA_BROWSER_LANES`; matrix, dependencies, and same-object retries stay serial. See **Stage 5 Protocol**. | `objects_to_create.json` updated, `objects/<name>/{result,meta,usage}.json + screenshots/` per object |
@@ -353,6 +352,14 @@ The same reference governs credential storage and plan rendering: preserve the e
 machine JSON/prompt/log masking; the authorized local plan Markdown exception displays
 required Library lane access only in the plan header, Setup and derived snapshots.
 Read its compatibility rules before rendering canonical-v2, historical-v1 or v3 plans.
+
+## Checkpoint presentation
+
+Before authoring a fresh v2 plan, handling a description FAIL, parsing prose snapshots or
+resuming interrupted wording publication, read [checkpoint presentation](reference/checkpoint-presentation.md).
+Dispatch JSON description packets through the existing planner manifest, then resume for
+immutable-Checks Setup planning. Existing stores retain their declared legacy/prose format;
+v3 retains direct manifest projection.
 
 ## Hand-edited plan preparation
 

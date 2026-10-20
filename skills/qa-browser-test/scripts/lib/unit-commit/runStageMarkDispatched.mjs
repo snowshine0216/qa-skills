@@ -1,3 +1,4 @@
+import { freezeCheckpointAttemptAuthority } from './checkpointAttemptAuthority.mjs'
 import { mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { readJson, nowIso, parseJsonNamed } from '../../../../../lib/json-io.mjs'
@@ -14,11 +15,9 @@ import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBou
 import { assertUnitAdmission } from '../execution-control/scopedAdmission.mjs'
 import { withCommitLock } from './commitLock.mjs'
 import { drainCheckpoints } from '../execution-control/controllerRepository.mjs'
-
 function requestUnitId(request) {
   return dispatchOf(request).env?.QA_BROWSER_UNIT_ID
 }
-
 function assertOutputPathOwned({ runDir, kind, unitId, attempt, subagent, outputPath }) {
   if (outputPath === undefined || (kind === 'object' && subagent === 'qa-standalone-file-creator')) return
   const containerDir = kind === 'object' ? objectContainerDir(runDir, unitId)
@@ -32,13 +31,11 @@ function assertOutputPathOwned({ runDir, kind, unitId, attempt, subagent, output
     `Dispatch output path for ${kind} ${unitId} generation ${attempt} is not canonical or attempt-owned: ${outputPath}`,
   )
 }
-
 function correlationError(code, message) {
   const error = new Error(message)
   error.code = code
   return error
 }
-
 async function readManifestRequests(manifestPath) {
   if (!manifestPath) {
     throw correlationError('DISPATCH_MANIFEST_REQUIRED', 'Dispatch manifest path is required before marking a launch')
@@ -90,6 +87,7 @@ function outputPathFromManifest(manifestPath, requests, unitId, attempt, expecte
     outputPath,
     agentName: dispatchOf(request).agentName,
     screenshotWriteDir: dispatchOf(request).env?.QA_BROWSER_SCREENSHOT_DIR,
+    checkpointPresentationSha256: request.checkpoint_presentation_sha256, checkpointSnapshotSha256: request.checkpoint_snapshot_sha256,
   }
 }
 
@@ -119,9 +117,11 @@ async function resolveDispatchCorrelation(input) {
     runDir, kind, unitId, attempt,
     subagent: manifestCorrelation?.agentName ?? subagent,
     outputPath: correlatedOutputPath,
+    checkpointPresentationSha256: manifestCorrelation.checkpointPresentationSha256, checkpointSnapshotSha256: manifestCorrelation.checkpointSnapshotSha256,
   })
   return {
     outputPath: correlatedOutputPath,
+    checkpointPresentationSha256: manifestCorrelation.checkpointPresentationSha256, checkpointSnapshotSha256: manifestCorrelation.checkpointSnapshotSha256,
     screenshotWriteDir: exactClassicScreenshotWriteDir({
       runDir, kind, unitId, correlation: manifestCorrelation,
     }),
@@ -166,6 +166,7 @@ export async function markUnitDispatchedClaimed({
     const before = await countFindings(stRunDir)
     await writeFindingsBeforeCache(containerDir, before)
   }
+  if (kind === 'scenario') await freezeCheckpointAttemptAuthority({ runDir, kind, unitId, attempt, generation: attempt, requireProposed: true, proposedPresentationSha256: correlation.checkpointPresentationSha256, proposedSnapshotSha256: correlation.checkpointSnapshotSha256 })
   const stage = kind === 'object' ? 'object_creation' : 'execution'
   const ts = nowIso()
   if (objectLike) {

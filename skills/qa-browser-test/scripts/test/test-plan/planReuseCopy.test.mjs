@@ -206,3 +206,28 @@ describe('plan reuse copy', () => {
     expect(existsSync(join(destDir, 'coverage_execution_manifest.json'))).toBe(false)
   })
 })
+
+it('resets reused prose runtime glyphs and never copies source attempt or journal history', async () => {
+  const { proseFixture } = await import('../progress-tracking/proseLifecycle.fixtures.mjs')
+  const { initializeProgressStore, mutateProgressUnit } = await import('../../lib/progress-tracking/progressStore.mjs')
+  const { updateCheckBoxById } = await import('../../lib/progress-tracking/progressMdWriter.mjs')
+  const { readProgress } = await import('../../lib/progress-tracking/progressRepository.mjs')
+  const source = mkdtempSync(join(tmpdir(), 'prose-reuse-source-')), dest = mkdtempSync(join(tmpdir(), 'prose-reuse-dest-'))
+  try {
+    const ctx = proseFixture(), c = ctx.coverageManifest.checks[0]
+    for (const dir of [source, dest]) {
+      mkdirSync(join(dir, 'context'), { recursive: true })
+      writeFileSync(join(dir, 'context/qa_plan_input.md'), ctx.sourcePlanBytes)
+      writeJson(join(dir, 'coverage_execution_manifest.json'), ctx.coverageManifest)
+    }
+    await initializeProgressStore(source, ctx)
+    const { approveProseFixture } = await import('../progress-tracking/proseLifecycle.fixtures.mjs')
+    await approveProseFixture(source, ctx)
+    await mutateProgressUnit(source, c.unit_id, 'runtime', (block) => updateCheckBoxById(block, c.check_id, 'pass', { ...ctx, unitId: c.unit_id }), ctx)
+    await applyPlanReuseCopy({ sourceRunDir: source, destRunDir: dest, decision: { reuse: true } })
+    const copied = await readProgress(dest, ctx)
+    expect(copied.parsed.scenarios[0].checks[0].status).toBe('pending')
+    expect(copied.parsed.scenarios[0].credit_status).toBe('pending')
+    expect(existsSync(join(dest, 'scenarios'))).toBe(false)
+  } finally { rmSync(source, { recursive: true, force: true }); rmSync(dest, { recursive: true, force: true }) }
+})

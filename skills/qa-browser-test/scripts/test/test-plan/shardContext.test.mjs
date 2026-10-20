@@ -139,6 +139,32 @@ describe('buildShardContext — inclusion', () => {
     expect(prompt).toContain('scenario-001: rows = 86 → QA-Dash')
   })
 
+  it('renders supplied frozen descriptions in the human checklist and retains structured bindings', () => {
+    const checks = manifest().checks.filter((check) => LIBRARY_SHARD.unit_ids.includes(check.unit_id))
+    const entries = checks.map((check, index) => ({
+      unit_id: check.unit_id,
+      check_id: check.check_id,
+      text: `Frozen description ${index + 1}`,
+      source_refs: [{ scenario_id: 'scenario-001', step_index: 0 }],
+    }))
+    const prompt = context({ checkpointPresentation: { format: 'prose-v1', entries } })
+    const yourUnits = prompt.split('## Your Units (shard "library-01")\n\n')[1]
+      .split('\n\n## Frozen Checkpoint Descriptions')[0]
+    const humanRows = yourUnits.split('**Checks:**\n').slice(1)
+      .flatMap((section) => section.split('\n').filter((line) => line.startsWith('- [')))
+
+    expect(humanRows).toEqual(entries.map((entry) => `- [ ] ${entry.text}`))
+    expect(humanRows.every((line) => checks.every((check) => !line.includes(check.check_id)))).toBe(true)
+    expect(prompt).toContain('## Frozen Checkpoint Descriptions (immutable)')
+    expect(prompt).toContain('"check_id":"chk-001a"')
+    expect(Buffer.byteLength(prompt, 'utf8')).toBeLessThanOrEqual(HARD_SHARD_PROMPT_CEILING_BYTES)
+  })
+
+  it('keeps the legacy hash checklist when no presentation is supplied', () => {
+    expect(context()).toContain('- [ ] `chk-001a` rows = 86 (fixture: QA-Dash)')
+    expect(context()).not.toContain('## Frozen Checkpoint Descriptions (immutable)')
+  })
+
   it('includes environment data', () => {
     const prompt = context()
     expect(prompt).toContain('library')
@@ -208,6 +234,16 @@ describe('buildShardContext — size bound', () => {
     } catch (err) {
       expect(err.code).toBe(SHARD_PROMPT_TOO_LARGE)
     }
+  })
+
+  it('counts frozen source prose bytes against the hard prompt ceiling', () => {
+    const check = manifest().checks[0]
+    const checkpointPresentation = { format: 'prose-v1', entries: [{
+      unit_id: check.unit_id, check_id: check.check_id, text: 'x'.repeat(HARD_SHARD_PROMPT_CEILING_BYTES),
+      source_refs: [{ scenario_id: 'scenario-001', step_index: 0 }],
+    }] }
+    expect(() => context({ shard: { ...LIBRARY_SHARD, unit_ids: [check.unit_id] }, checkpointPresentation }))
+      .toThrow(/SHARD_PROMPT_TOO_LARGE/)
   })
 })
 

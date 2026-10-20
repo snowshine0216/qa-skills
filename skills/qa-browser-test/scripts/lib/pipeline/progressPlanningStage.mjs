@@ -221,12 +221,12 @@ function attemptCountFor(events, shardId, rewrite) {
 // I/O: check out + build the dispatch entry for one still-pending shard.
 // Safe to call now — the caller has already confirmed (via settleStagedShard)
 // there is nothing in staging worth preserving.
-async function buildShardDispatch({ runDir, shardId, shardDescr, rewrite, attempt, coverageManifest, parsedPlan, objects, envInfo }) {
+async function buildShardDispatch({ runDir, shardId, shardDescr, rewrite, attempt, coverageManifest, parsedPlan, objects, envInfo, checkpointPresentation }) {
   const allowedUnitIds = rewrite ? rewrite.allowedUnitIds : shardDescr.unit_ids
   const checkout = await checkoutProgressShard(runDir, shardId, { actor: 'planner', allowedUnitIds })
   const context = buildShardContext({
     shard: { id: shardDescr.id, family: shardDescr.family, unit_ids: allowedUnitIds },
-    manifest: coverageManifest, parsedPlan, objects, envInfo,
+    manifest: coverageManifest, parsedPlan, objects, envInfo, checkpointPresentation,
   })
   const promptText = rewrite ? wrapWithFeedback(context, rewrite.feedback) : context
   const label = rewrite ? `test-plan-rewrite-${rewrite.requestId.slice(0, 12)}` : `test-plan-shard-${shardId}`
@@ -275,14 +275,14 @@ async function appendDispatchEvent(runDir, dispatch, manifestPath) {
  * @param {{ runDir: string }} opts
  * @param {{ rewriteRequests?: Array<{ shardId: string, allowedUnitIds?: string[], feedback: string, reviewRound: number, baseShardSha256: string, requestedBy?: 'gate'|'review'|'user' }> }} [extra]
  */
-export async function runProgressPlanningStage(state, opts, { rewriteRequests = [] } = {}) {
+export async function runProgressPlanningStage(state, opts, { rewriteRequests = [], checkpointPresentation } = {}) {
   const { task, run } = state
   const runDir = opts.runDir
 
-  const structural = await initializeProgressStore(runDir, {})
+  const structural = await initializeProgressStore(runDir, { checkpointPresentation })
   const { coverageManifest, parsedPlan, envInfo, objects, planAccess } = await loadPlanningInputs(runDir)
 
-  const freshTextByShardId = freshScaffoldTextByShardId(coverageManifest, structural.manifest.policy, planAccess)
+  const freshTextByShardId = freshScaffoldTextByShardId(coverageManifest, structural.manifest.policy, planAccess, structural.checkpointPresentation)
 
   const events = await readEvents(runDir)
 
@@ -322,7 +322,7 @@ export async function runProgressPlanningStage(state, opts, { rewriteRequests = 
     }
 
     dispatches.push(await buildShardDispatch({
-      runDir, shardId, shardDescr, rewrite, attempt: attemptCount + 1, coverageManifest, parsedPlan, objects, envInfo,
+      runDir, shardId, shardDescr, rewrite, attempt: attemptCount + 1, coverageManifest, parsedPlan, objects, envInfo, checkpointPresentation: structural.checkpointPresentation,
     }))
   }
 

@@ -1,3 +1,4 @@
+import { effectiveCheckStatus } from './checkResult.mjs'
 // Pure: strict status-precedence aggregation over an immutable coverage-contract
 // manifest's checks[] (Task 3) and their corresponding check_results[] (Task 6's
 // deriveCheckResults, post-activation per Task 7). ADR 0024 decision 11 / plan D8/D11
@@ -40,7 +41,7 @@ function resultsById(checkResults) {
 }
 
 function statusOf(byId, checkId) {
-  return byId.get(checkId)?.status ?? null
+  return effectiveCheckStatus(byId.get(checkId)) ?? null
 }
 
 function isPass(byId, checkId) {
@@ -104,9 +105,9 @@ function buildCounts(manifest, checkResults, byId) {
     conditional_total: conditional.length,
     conditional_activated: activatedConditional.length,
     conditional_activated_pass: passCountOf(activatedConditional),
-    fail: results.filter((r) => FAIL_STATUSES.has(r.status)).length,
-    blocked: results.filter((r) => r.status === 'blocked').length,
-    pass: results.filter((r) => r.status === 'pass').length,
+    fail: results.filter((r) => FAIL_STATUSES.has(effectiveCheckStatus(r))).length,
+    blocked: results.filter((r) => effectiveCheckStatus(r) === 'blocked').length,
+    pass: results.filter((r) => effectiveCheckStatus(r) === 'pass').length,
   }
 }
 
@@ -114,8 +115,8 @@ function computeBaseStatus(manifest, checkResults, byId) {
   const checks = manifest?.checks || []
   const results = checkResults || []
 
-  if (results.some((r) => FAIL_STATUSES.has(r.status))) return 'fail'
-  if (results.some((r) => r.status === 'blocked')) return 'blocked'
+  if (results.some((r) => FAIL_STATUSES.has(effectiveCheckStatus(r)))) return 'fail'
+  if (results.some((r) => effectiveCheckStatus(r) === 'blocked')) return 'blocked'
 
   const executionUnits = manifest?.execution_units || []
   const hasUnsupported = executionUnits.some((u) => u.kind === 'unsupported')

@@ -1,3 +1,4 @@
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 // Task 7 (checklist 3, batch orchestration ergonomics, fix A5/A6) — I/O layer for
 // `dispatch-batch`: the ONE place a prepared batch (batches/prepared_batch.json, written by
 // prep-batch/prepBatch.mjs) turns into real scenario_start/spawn events — i.e. the
@@ -89,11 +90,11 @@ import { publishExecutionManifest } from '../dispatch-control/executionManifestP
 // Duplicated from prepBatch.mjs's identical private helpers — Task 7's file list does not
 // include modifying prepBatch.mjs (staging discipline), so these small pure functions are
 // kept in lockstep by hand rather than exported across an otherwise-untouched module.
-function deriveScenarios({ task, testProgressText }) {
+function deriveScenarios({ task, testProgressText, progress }) {
   if (testProgressText === null) {
     return (task.scenarios || []).map((s) => ({ ...s, testable: true, steps: s.steps || [] }))
   }
-  const parsed = parseTestProgress(testProgressText)
+  const parsed = progress?.parsed ?? parseTestProgress(testProgressText)
   const { executable } = partitionExecutableScenarios(parsed.scenarios)
   return executable.map((s) => ({ ...s, testable: true }))
 }
@@ -439,7 +440,8 @@ async function dispatchBatch(input) {
   }
   if (progressBeforeReconcile !== null) await reconcileProgress(runDir)
   const testProgressText = await readProgressTextOrNull(runDir)
-  const scenarios = deriveScenarios({ task, testProgressText })
+  const progress = await readProgressOrNull(runDir)
+  const scenarios = deriveScenarios({ task, testProgressText, progress })
   const events = await readEvents(runDir)
   const pending = record.requests.filter((r) => !isAlreadyDispatched(events, r))
   const alreadyDispatched = record.requests.filter((r) => isAlreadyDispatched(events, r))

@@ -447,3 +447,27 @@ describe('runStage mark-scenario-dispatched', () => {
     })
   })
 })
+
+it('freezes prose attempt authority at the real dispatch admission before a terminal verdict', { timeout: ONE_SPAWN_BUDGET_MS }, async () => {
+  const { proseFixture, approveProseFixture } = await import('../progress-tracking/proseLifecycle.fixtures.mjs')
+  const { initializeProgressStore } = await import('../../lib/progress-tracking/progressStore.mjs')
+  const { checkpointPresentationSha256 } = await import('../../lib/test-plan/checkpointPresentation.mjs')
+  const ctx = proseFixture(), unitId = ctx.coverageManifest.execution_units[0].id
+  const runDir = mkdtempSync(join(tmpdir(), 'prose-real-admission-'))
+  try {
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context/qa_plan_input.md'), ctx.sourcePlanBytes)
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(ctx.coverageManifest))
+    await initializeProgressStore(runDir, ctx)
+    await approveProseFixture(runDir, ctx, { run_id: 'R', stages: { execution: { status: 'pending' } }, scenarios: [{ id: unitId, status: 'pending' }] })
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'R' }))
+    const manifestPath = join(runDir, 'spawn_manifest_prose.json')
+    writeManifest(manifestPath, [{ ...request({ unitId, generation: 1 }), checkpoint_presentation_sha256: checkpointPresentationSha256(ctx.checkpointPresentation), checkpoint_snapshot_sha256: JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).user_plan_approved_snapshot_sha256 }])
+    const result = run(['mark-scenario-dispatched', runDir, unitId, '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+    expect(result.status, result.stderr).toBe(0)
+    const authorityPath = join(runDir, 'scenarios', unitId, 'attempts/1/checkpoint_authority.json')
+    expect(JSON.parse(readFileSync(authorityPath, 'utf8'))).toMatchObject({ unit_id: unitId, generation: 1, checkpoint_presentation_sha256: checkpointPresentationSha256(ctx.checkpointPresentation) })
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.some((e) => e.kind === 'scenario_start' && e.id === unitId)).toBe(true)
+  } finally { rmSync(runDir, { recursive: true, force: true }) }
+})

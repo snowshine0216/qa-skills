@@ -3,6 +3,7 @@
 Approval-gated browser execution of a promoted QA plan.
 
 **Agent contract:** [`SKILL.md`](SKILL.md) (do not copy it here).
+**Checkpoint authoring and compatibility:** [checkpoint presentation](reference/checkpoint-presentation.md).
 **Lifecycle:** [`docs/qa-plan-testing-lifecycle.md`](../../docs/qa-plan-testing-lifecycle.md).
 
 ## In the five-skill graph

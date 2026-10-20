@@ -54,7 +54,7 @@ describe('harvestStagedUsage', () => {
       stagedPath,
     })
 
-    const sidecarPath = join(runDir, 'test_progress', 'shards', `${PLANNER_LABEL}.usage.json`)
+    const sidecarPath = join(runDir, `${PLANNER_LABEL}.usage.json`)
     expect(result.harvested).toBe(true)
     expect(existsSync(sidecarPath)).toBe(true)
     expect(JSON.parse(readFileSync(sidecarPath, 'utf8'))).toMatchObject({
@@ -77,7 +77,7 @@ describe('harvestStagedUsage', () => {
       stagedPath,
     })
 
-    const sidecarPath = join(runDir, 'test_progress', 'shards', `${PLANNER_LABEL}.usage.json`)
+    const sidecarPath = join(runDir, `${PLANNER_LABEL}.usage.json`)
     expect(result.harvested).toBe(false)
     expect(existsSync(sidecarPath)).toBe(false)
   })
@@ -147,7 +147,7 @@ describe('harvestPlannerShardUsage', () => {
 
     const result = await harvestPlannerShardUsage({ runDir, shardId: 'library-01', stagedPath })
 
-    const sidecarPath = join(runDir, 'test_progress', 'shards', `${PLANNER_LABEL}.usage.json`)
+    const sidecarPath = join(runDir, `${PLANNER_LABEL}.usage.json`)
     expect(result.harvested).toBe(true)
     expect(existsSync(sidecarPath)).toBe(true)
     expect(JSON.parse(readFileSync(sidecarPath, 'utf8'))).toMatchObject({
@@ -166,7 +166,7 @@ describe('harvestPlannerShardUsage', () => {
     const result = await harvestPlannerShardUsage({ runDir, shardId: 'library-01', stagedPath })
 
     expect(result.harvested).toBe(false)
-    expect(existsSync(join(runDir, 'test_progress', 'shards', `${PLANNER_LABEL}.usage.json`))).toBe(false)
+    expect(existsSync(join(runDir, `${PLANNER_LABEL}.usage.json`))).toBe(false)
   })
 })
 

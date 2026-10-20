@@ -1,3 +1,7 @@
+import { leanObjectEntry, headerObjectsSummary, fixtureBinding } from './fixtureReviewProjection.mjs'
+import { checkpointHeaderContext } from './checkpointHeaderContext.mjs'
+import { descriptionSourceContext } from '../test-plan/checkpointDescriptionContext.mjs'
+import { checkpointPresentationSha256 } from '../test-plan/checkpointPresentation.mjs'
 import { finalizeReviewRequest, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
 export { REVIEW_PROMPT_TOO_LARGE, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
 import { buildRubrics, formatReviewPrompt } from './reviewRubrics.mjs'
@@ -135,33 +139,21 @@ function referencedFixtureNames(unitIds, checks) {
   return [...new Set((checks || []).filter((c) => unitIds.includes(c.unit_id)).map((c) => c.fixture_name).filter(Boolean))]
 }
 
-// Shared by header summary and local objects slice: names/types/flags/locations,
-// never scenarios[], creation_steps, or when_to_use.
-function leanObjectEntry(entry) {
-  return {
-    name: entry.name,
-    object_type: entry.object_type,
-    created: entry.created,
-    reused_from_inventory: entry.reused_from_inventory,
-    target_location: entry.target_location,
-  }
-}
-
-function localObjectsSlice(unitIds, manifest, parsedPlan, objects) {
+function localObjectsSlice(unitIds, manifest, parsedPlan, objects, binding) {
   const fixtureNames = referencedFixtureNames(unitIds, manifest?.checks)
   const scenarioIds = scenarioIdsForUnits(unitIds, manifest)
-  if (!objects) return { fixture_names: fixtureNames, objects: [], bindings: [] }
+  if (!objects) return { ...binding, fixture_names: fixtureNames, objects: [], bindings: [] }
   if (isSubObjectV1(objects)) {
     const model = parseMatrix(objects)
     const byName = new Map(Object.values(model.objectsById).map((o) => [o.name, o]))
     const matched = fixtureNames.map((n) => byName.get(n)).filter(Boolean).map((o) => ({ id: o.id, name: o.name, type: o.type }))
-    return { fixture_names: fixtureNames, objects: matched, bindings: [] }
+    return { ...binding, fixture_names: fixtureNames, objects: matched, bindings: [] }
   }
   const byName = new Map([...(objects.strategy_objects || []), ...(objects.standalone_files || [])].map((o) => [o.name, o]))
   const matched = fixtureNames.map((n) => byName.get(n)).filter(Boolean).map(leanObjectEntry)
   const scenarioSet = new Set(scenarioIds)
   const bindings = (objects.iteration_fixture_bindings || []).filter((b) => scenarioSet.has(b.source_scenario_id))
-  return { fixture_names: fixtureNames, objects: matched, bindings }
+  return { ...binding, fixture_names: fixtureNames, objects: matched, bindings }
 }
 
 // ── Rendering shared by both target kinds ───────────────────────────────────
@@ -215,10 +207,11 @@ const HEADER_FINDING_SHAPE_EXAMPLE = '{ "rubric_id": "...", "message": "...", "c
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
-export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPlan, objects, rubrics, strategyTestRunDir }) {
+// Pure: the same exact slices feed prompt rendering and approval validation.
+function localReviewInputs({ shard, headerText, manifest, parsedPlan, objects, rubrics, checkpointPresentation, bindReviewedFixtures = true }) {
   const manifestSliceObj = localManifestSlice(shard.unitIds, manifest)
   const sourceSliceObj = localSourceSlice(shard.unitIds, manifest, parsedPlan)
-  const objectsSliceObj = localObjectsSlice(shard.unitIds, manifest, parsedPlan, objects)
+  const objectsSliceObj = localObjectsSlice(shard.unitIds, manifest, parsedPlan, objects, fixtureBinding(objects, checkpointPresentation, bindReviewedFixtures))
   const manifestSliceBytes = canonicalLeanJson(manifestSliceObj)
   const sourceSliceBytes = canonicalLeanJson(sourceSliceObj)
   const objectsSliceBytes = canonicalLeanJson(objectsSliceObj)
@@ -227,11 +220,20 @@ export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPla
   const inputHashes = reviewInputFingerprint({
     targetBytes: shard.text, headerBytes: headerText,
     manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
+    checkpointPresentationSha256: checkpointPresentation ? checkpointPresentationSha256(checkpointPresentation) : null,
   })
+  return { manifestSliceObj, sourceSliceObj, objectsSliceObj, inputHashes }
+}
+export function buildLocalReviewInputHashes(input) {
+  return localReviewInputs(input).inputHashes
+}
+
+export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPlan, objects, rubrics, strategyTestRunDir, checkpointPresentation = null }) {
+  const { manifestSliceObj, sourceSliceObj, objectsSliceObj, inputHashes } = localReviewInputs({ shard, headerText, manifest, parsedPlan, objects, rubrics, checkpointPresentation })
   const target = { kind: 'shard', shard_id: shard.id }
   const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
-  const prompt = `${preamble}
+  const prompt = `${checkpointPresentation ? `## Resolved checkpoint source context\n${canonicalLeanJson(descriptionSourceContext(shard.unitIds, manifest, parsedPlan))}\n\nFor a description finding, use existing step_specificity or iteration_execution_quality scores and include rewrite_target: "description" plus exact owned check_ids in that finding. Setup-only findings retain their historical four-field shape. A description failure requires staged JSON reauthoring; a Setup edit cannot repair it.\n\n## Frozen checkpoint presentation\n${canonicalLeanJson({ ...checkpointPresentation, entries: checkpointPresentation.entries.filter((e) => typeof shard !== 'undefined' && shard.unitIds.includes(e.unit_id)) })}\n\nJudge checkpoint_actionability and checkpoint_semantic_fidelity inside the existing step-quality and coverage rubric scores. Review every supplied acceptance, iteration, parity and negative check against source action/oracle, value, fixture and prerequisites. Exact identity validation does not prove semantic fidelity.\n` : ''}${preamble}
 # Structured Test-Plan Review — shard "${shard.id}"
 
 You are reviewing ONE shard of a larger coverage-contract v2 test plan. Structural
@@ -302,24 +304,6 @@ function headerManifestSummary(manifest) {
   }
 }
 
-// Pure: header objects ground truth needs fixture names/types/created-or-reused
-// flags/target_location + counts — never scenarios[], creation_steps, when_to_use,
-// or full binding rows. Embedding the whole objects JSON blows the 64 KiB
-// reviewer-prompt ceiling (BCIN-9123: ~50 KiB of strategy_objects). Summarize instead.
-function headerObjectsSummary(objects) {
-  const o = objects ?? {}
-  const strategy_objects = (o.strategy_objects || []).map(leanObjectEntry)
-  const standalone_files = (o.standalone_files || []).map(leanObjectEntry)
-  return {
-    strategy_objects,
-    standalone_files,
-    strategy_objects_count: strategy_objects.length,
-    standalone_files_count: standalone_files.length,
-    iteration_fixture_bindings_count: (o.iteration_fixture_bindings || []).length,
-    acceptance_fixture_bindings_count: (o.acceptance_fixture_bindings || []).length,
-  }
-}
-
 /**
  * Pure: build the structured HEADER review request — prompt text plus the expected
  * `input_hashes` the reviewer must echo back. Manifest and objects ground truth are
@@ -330,9 +314,9 @@ function headerObjectsSummary(objects) {
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
-export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir }) {
+function headerReviewInputs({ headerText, manifest, envInfo, objects, rubrics, checkpointPresentation, bindReviewedFixtures = true }) {
   const manifestSummary = headerManifestSummary(manifest)
-  const objectsSummary = headerObjectsSummary(objects)
+  const objectsSummary = headerObjectsSummary(objects, checkpointPresentation, bindReviewedFixtures)
   const manifestSliceBytes = canonicalLeanJson(manifestSummary)
   const sourceSliceBytes = canonicalLeanJson(envInfo ?? {})
   const objectsSliceBytes = canonicalLeanJson(objectsSummary)
@@ -341,11 +325,20 @@ export function buildHeaderReviewRequest({ headerText, manifest, envInfo, object
   const inputHashes = reviewInputFingerprint({
     targetBytes: headerText, headerBytes: headerText,
     manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
+    checkpointPresentationSha256: checkpointPresentation ? checkpointPresentationSha256(checkpointPresentation) : null,
   })
+  return { manifestSummary, objectsSummary, inputHashes }
+}
+export function buildHeaderReviewInputHashes(input) {
+  return headerReviewInputs(input).inputHashes
+}
+
+export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir, checkpointPresentation = null }) {
+  const { manifestSummary, objectsSummary, inputHashes } = headerReviewInputs({ headerText, manifest, envInfo, objects, rubrics, checkpointPresentation })
   const target = { kind: 'header' }
   const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
-  const prompt = `${preamble}
+  const prompt = `${checkpointHeaderContext(checkpointPresentation)}${preamble}
 # Structured Test-Plan Review — shared header
 
 You are reviewing the SHARED header of a coverage-contract v2 test plan — its

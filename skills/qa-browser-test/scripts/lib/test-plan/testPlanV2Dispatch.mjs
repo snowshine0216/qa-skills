@@ -8,8 +8,12 @@
 // into it, not a second copy of it — which is exactly why it stayed narrow enough
 // to be lifted out whole.
 
+import { runDescriptionRewriteStage } from './checkpointDescriptionRewriteStage.mjs'
+import { pendingDescriptionSettlement } from './checkpointDescriptionPublication.mjs'
+import { runCheckpointDescriptionStage } from './checkpointDescriptionStage.mjs'
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
+import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 import { runProgressPlanningStage } from '../pipeline/progressPlanningStage.mjs'
 import { loadPendingRewriteRequests } from './testPlanRewriteRequests.mjs'
 
@@ -27,7 +31,14 @@ export async function dispatchV2PlannerWave(state, opts) {
   // freeze happened this call) reads back the identical array, so this is a no-op in
   // every other case.
   const freshTask = await readJson(join(opts.runDir, 'task.json'), null)
-  const syncedState = freshTask ? { ...state, task: { ...task, scenarios: freshTask.scenarios ?? task.scenarios } } : state
+  const publishedSinceCapture = freshTask?.checkpoint_publication_id && freshTask.checkpoint_publication_id !== task.checkpoint_publication_id
+  const syncedState = freshTask ? { ...state, task: publishedSinceCapture ? freshTask
+    : { ...task, scenarios: freshTask.scenarios ?? task.scenarios } } : state
   const rewriteRequests = await loadPendingRewriteRequests(opts.runDir)
-  return runProgressPlanningStage(syncedState, opts, { rewriteRequests })
+  const progress = await readProgressOrNull(opts.runDir)
+  const hasStore = progress?.format === 'sharded'
+  const resumed = hasStore || await pendingDescriptionSettlement(opts.runDir)
+    ? await runDescriptionRewriteStage(syncedState, opts, rewriteRequests) : syncedState
+  const authored = progress ? null : await runCheckpointDescriptionStage(syncedState, opts)
+  return runProgressPlanningStage(resumed, opts, { rewriteRequests: rewriteRequests.filter((r) => r.rewriteTarget !== 'description'), checkpointPresentation: authored?.presentation })
 }
