@@ -55,9 +55,9 @@ describe('rca collect source', () => {
   })
 
   const REFUSED = [
-    ['meta.json is missing', { meta: null }, /meta\.json/],
-    ['meta.json is not JSON', { meta: '{"issueKey":' }, /meta\.json/],
-    ['meta.json is not an object', { meta: '["x"]' }, /meta\.json/],
+    ['meta.json is missing', { meta: null }, /meta\.json is missing/],
+    ['meta.json is not JSON', { meta: '{"issueKey":' }, /meta\.json is not parseable JSON/],
+    ['meta.json is not an object', { meta: '["x"]' }, /meta\.json must be a JSON object/],
     ['jiraCommentId is missing', { meta: noCommentId }, /jiraCommentId/],
     ['jiraCommentId is empty', { meta: { ...META, jiraCommentId: '' } }, /jiraCommentId/],
     ['jiraCommentId is a number, not a string', { meta: { ...META, jiraCommentId: 1000001 } }, /jiraCommentId/],
@@ -116,6 +116,17 @@ describe('rca collect source', () => {
     expect(result.warnings).toHaveLength(1)
     expect(result.warnings[0]).toMatch(/^Refused rca\/QAC-90001: .*1000001.*already collected with different content/)
     expect(readFileSync(join(revisionDir(), 'rca.md'), 'utf8')).toBe(RCA)
+  })
+
+  it('refuses a meta.json-only change under an already collected comment id and keeps the original', async () => {
+    writeRun()
+    await collect(outputDir, 'rca', KEY, rawDir)
+    const original = readFileSync(join(revisionDir(), 'meta.json'), 'utf8')
+    writeRun({ meta: { ...META, approvalRef: 'rca-bot-chat:msg-0099' } })
+    const result = await collect(outputDir, 'rca', KEY, rawDir)
+    expect(result.collected).toEqual([])
+    expect(result.warnings).toEqual([expect.stringMatching(/^Refused rca\/QAC-90001: .*1000001.*already collected with different content/)])
+    expect(readFileSync(join(revisionDir(), 'meta.json'), 'utf8')).toBe(original)
   })
 
   it('reports a missing run dir like the other sources', async () => {
