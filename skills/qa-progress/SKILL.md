@@ -21,6 +21,22 @@ Orchestrates evidence collection over existing owners (specification #986,
   `principal`, `sources`, optional `overlapCursor`.
   `automation-prs` reads only `mstr-kiai/web-dossier` PRs labelled `Test Automation`
   by `xuyin_mstr`, in every state, as delivery evidence (never verification or starts).
+  T13 (ADR-0044/0045, query `automation-prs-query/v2` adds `updated_at`): each PR merged
+  on or after 2026-10-01 00:00 (UTC+8) gets one read-only `gh api -X GET
+  repos/mstr-kiai/web-dossier/pulls/{n}` while it has no suggestion, its `updated_at`
+  changed, or its last detail read was unavailable (retried every run). It stores a
+  `qa-progress-pr-suggestion` record (index `pr-suggestions`) only when the facts change:
+  head ref, additions/deletions/changed files, `bodyDigest` (the body itself is never
+  stored), the parsed `ai-qa/v1` results block (`valid|absent|invalid` + reason) and the
+  suggested tags (kind and basis from the block, else branch `fix/`|`qa/` and title
+  `QAC-569;`|`<KEY>: WDIO coverage` read together, agreement → basis `branch`,
+  disagreement → `unknown`/`conflict`, none → `unknown`/`no-match`; human-assisted
+  `false`; TC lists and counts from a valid block, else `null`; LOC = additions +
+  deletions). A failed read stores the search facts only (`detail: unavailable` with the
+  HTTP status, `suggested` and `resultsBlock` `null`) and keeps the receipt `partial`
+  (gap `detail-unavailable`; the receipt's `details` gives `{inScope, ok, unavailable}`). Open and
+  closed-unmerged PRs get no detail read.
+  Suggestions never count on their own; only owner confirmations will (T13-02).
 - `backfill --input <JSON>` imports supplied, evidence-linked records: `issue-attribution`
   (independent discovery/filing/assistance axes, disposition, source-backed or attested
   provenance, actual or `null` dates), `pr-classification` (title first, then
@@ -80,7 +96,14 @@ Orchestrates evidence collection over existing owners (specification #986,
   `pendingImport` is the stored event, which `review-fix` refuses and `record` never
   accepts.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
-  (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt", "review-queue"]`;
+  (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt", "review-queue", "pr-tags"]`;
+  `pr-tags` lists each suggested PR (newest number first) with its suggested tags,
+  `confirmation: {state: "none"}` until T13-02, its detail-read state and one text line
+  each (`unread` when no detail read ever succeeded; `stale read` with the latest good revision
+  as `lastGood` while re-reads fail), a stable `factsDigest` (title, branch, LOC, results block; TC lists sorted and de-duplicated,
+  title trimmed and single-spaced),
+  plus `open: n, asked after merge` and the
+  closed-unmerged numbers when `sources` includes `automation-prs`;
   `review-queue` lists each task's latest candidate as `pending` with its review card
   (flags, diff summary, 3/3 and siblings, then the questions) until it has a
   `human-review`, else as reviewed with every revision; `track-a` needs

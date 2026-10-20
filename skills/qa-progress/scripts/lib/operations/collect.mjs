@@ -9,6 +9,7 @@ import { eventRecordId, inventoryKeyOf, inventoryRecordId, receiptRecordId, runI
 import { acceptRecord, appendAccepted, verifiedReadback } from '../ledger/append.mjs'
 import { collectDisposition, collectResult } from './collect-result.mjs'
 import { assertCollectRequest } from './requests.mjs'
+import { suggestPullRequests } from '../pr/suggest.mjs'
 
 const eventRecordsOf = (histories, fieldsRequested) => histories
   .filter(history => history.status === 'complete')
@@ -81,16 +82,30 @@ async function advanceInventory({ store, envelope, receipt, read, inventory, inv
   return { read, saved: [savedOf('receipt', receipt.saved), savedOf('inventory', saved)], inventoryPayload, inventoryRef: saved.ref }
 }
 
+// PR detail reads (T13-01, amendment R1): any unavailable detail keeps the source partial.
+async function pullRequestDetails({ definition, search, readers, store, envelope, now }) {
+  if (definition.kind !== 'pull-request') return null
+  return suggestPullRequests({ items: search.issues, store, envelope, readPull: readers.github?.pullDetail ?? null, now })
+}
+
+function withDetailGaps(read, details) {
+  if (!details || details.gaps.length === 0) return read
+  return { ...read, status: read.status === 'complete' ? 'partial' : read.status, gaps: [...read.gaps, ...details.gaps] }
+}
+
 async function collectSource({ definition, readers, store, context }) {
   const { runId, envelope, input } = context
   const inventoryKey = inventoryKeyOf(definition)
   const inventory = { id: inventoryRecordId(inventoryKey), sourceKey: `inventory:${inventoryKey}:${runId}` }
   const previous = await predecessorInventory(store, inventory.id, inventory.sourceKey)
   const { search, histories } = await readSource({ definition, readers, previous, periodStart: input.periodStart })
-  const { read, events, conflicts, unsafe, counts } = await settleEvents({ definition, search, histories, store, envelope,
-    periodStart: input.periodStart })
-  const receiptPayload = sourceReceipt({ boundDefinition: boundDefinition(definition, input.principal), runId, asOf: input.now,
-    overlapCursor: input.overlapCursor, search, histories, status: read.status, conflicts, events: counts, unsafe })
+  const settled = await settleEvents({ definition, search, histories, store, envelope, periodStart: input.periodStart })
+  const { events, conflicts, unsafe, counts } = settled
+  const details = await pullRequestDetails({ definition, search, readers, store, envelope, now: input.now })
+  const read = withDetailGaps(settled.read, details)
+  const receiptPayload = { ...sourceReceipt({ boundDefinition: boundDefinition(definition, input.principal), runId, asOf: input.now,
+    overlapCursor: input.overlapCursor, search, histories, status: read.status, conflicts, events: counts, unsafe }),
+  ...(details ? { details: details.details } : {}) }
   const receipt = await saveReceipt(store, { id: receiptRecordId(inventoryKey, runId), kind: 'qa-progress-source-receipt',
     sourceKey: `receipt:${inventoryKey}:${runId}`, payload: receiptPayload }, envelope)
   const inventoryOf = (sourceRead, receiptRef) => nextInventory({ previous, definition, read: sourceRead, asOf: input.now, receiptRef })
