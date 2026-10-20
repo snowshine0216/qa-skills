@@ -94,15 +94,27 @@ const ROADMAP_FIELDS = {
   candidate: { filesTouched: isCount, linesAdded: isCount, linesRemoved: isCount, patchDigest: isText },
 }
 // C1/R2 G2: cost is the USD the runtime reported for its model, never priced from tokens.
+// R8 D4: turns (modelCalls) and user-turns (turnCount) are whole counts.
 const CATEGORY_FIELDS = {
   'cost-usd': { status: oneOf(['reported']), unit: oneOf(['USD']), costSource: oneOf(['reported']), costModel: isText },
+  turns: { amount: isCount },
+  'user-turns': { amount: isCount },
 }
+// T11-05b ruling L1: an incomplete re-read of a session is a valueless cumulative marker
+// (no amount, status, unit, price or cost fields), so no stale or partial figure is stored.
+const INCOMPLETE_USAGE_FIELDS = { meterId: isText, usageId: isText, allocation: isAllocation, category: oneOf(USAGE_CATEGORIES),
+  cumulative: value => value === true, incomplete: value => value === true }
+const isIncompleteUsage = event => event.kind === 'usage' && Object.hasOwn(event, 'incomplete')
 const OPTIONAL = { 'attempt-start': ['sessionId'], resume: ['sessionId'], usage: ['price'], [HUMAN_REVIEW]: ['note', 'fixQualityRule', 'answeredFixQuality'] }
 const ENVELOPE = ['now', 'actor', 'owner', 'taskKey', 'eventId', 'kind', 'eventTime']
 
 // Only usage has a `category` field, so any other kind naming one is refused as unknown.
-const fieldsOf = event => ({ ...KIND_FIELDS[event.kind], ...ROADMAP_FIELDS[event.kind], ...CATEGORY_FIELDS[event.category] })
-const optionalOf = kind => [...(OPTIONAL[kind] ?? []), ...Object.keys(ROADMAP_FIELDS[kind] ?? {})]
+function fieldsOf(event) {
+  if (isIncompleteUsage(event)) return INCOMPLETE_USAGE_FIELDS
+  return { ...KIND_FIELDS[event.kind], ...ROADMAP_FIELDS[event.kind], ...CATEGORY_FIELDS[event.category] }
+}
+const optionalOf = event => (isIncompleteUsage(event) ? []
+  : [...(OPTIONAL[event.kind] ?? []), ...Object.keys(ROADMAP_FIELDS[event.kind] ?? {})])
 
 function hasValidEnvelope(event) {
   return Object.hasOwn(KIND_FIELDS, event?.kind) && OWNERS.includes(event.owner) &&
@@ -112,7 +124,7 @@ function hasValidEnvelope(event) {
 
 function hasValidFields(event) {
   const fields = fieldsOf(event)
-  const optional = optionalOf(event.kind)
+  const optional = optionalOf(event)
   const unknown = Object.keys(event).filter(key => !ENVELOPE.includes(key) && !Object.hasOwn(fields, key))
   const invalid = Object.entries(fields).filter(([key, valid]) => !(optional.includes(key) && event[key] === undefined) &&
     !valid(event[key]))

@@ -96,7 +96,7 @@ describe("fix-jobs recording", () => {
     expect(recording).toMatch(/`costIsPartial: true`[^\n]*skip `cost-usd`/);
     expect(recording).toMatch(/no other status/);
     expect(recording).toMatch(/missing or renamed field[^\n]*never 0/i);
-    expect(recording).toMatch(/grok 1\.0\.25 schema[^\n]*not checked against a live session/);
+    expect(recording).not.toMatch(/not checked against a live session/);
   });
 
   it("reads grok usage once after the session ends and records neither apiDurationMs nor totalTokens", () => {
@@ -107,6 +107,112 @@ describe("fix-jobs recording", () => {
     expect(recording).toMatch(/`apiDurationMs`[^\n]*not recorded/);
     expect(recording).toMatch(/leave `totalTokens` out/);
     expect(recording).not.toMatch(/record `?totalTokens`?/);
+  });
+});
+
+describe("fix-jobs grok usage guidance (T11-05b G2-D1, L1, live check)", () => {
+  const recording = () =>
+    (read("skills/qa-wdio-fix-jobs/SKILL.md").match(/## Recording([\s\S]*?)## 1\. Extract/)?.[1] ?? "")
+      .replace(/\s+/g, " ");
+
+  it("names the allocation, unit, eventId, meterId and usageId conventions and where the totals sit", () => {
+    const text = recording();
+    expect(text).toMatch(/`allocation: \{ "task": "<taskKey>" \}`/);
+    expect(text).toMatch(/only when the task has exactly one attempt/);
+    expect(text).toMatch(/`unit`: `tokens` for token categories, `turns` for `turns` and `user-turns`, `USD` for `cost-usd`/);
+    expect(text).toMatch(/USD = `costUsdTicks` \/ 1e10/);
+    expect(text).toMatch(/`eventId: usage:<session-id>:<category>:<read>`/);
+    expect(text).toMatch(/`meterId: grok:<session-id>`/);
+    expect(text).toMatch(/totals sit in the top-level `session` object; ignore the `turns` rows and `modelUsage`/);
+  });
+
+  it("re-reads a resumed session under the same meter and usage ids: complete replaces, incomplete leaves a valueless marker", () => {
+    const text = recording();
+    expect(text).toMatch(/resume without `--fork-session`/);
+    expect(text).toMatch(/re-read `grok usage <session-id>` at the end of the resumed session under the same `meterId` and `usageId`/);
+    expect(text).toMatch(/a complete re-read replaces the earlier totals; it is never added to them/);
+    expect(text).toMatch(/`usageIsIncomplete: true` on a re-read → record a valueless marker per category \(`incomplete: true`, no `amount`/);
+    expect(text).toMatch(/`costIsPartial: true` on a re-read → the same marker for `cost-usd` only/);
+    expect(text).not.toMatch(/a later total then replaces the earlier one/);
+  });
+
+  it("records the live check: absent flags mean false and overlapping token categories are never summed", () => {
+    const text = recording();
+    expect(text).toMatch(/absent `usageIsIncomplete` or `costIsPartial` means false/);
+    expect(text).toMatch(/`cachedReadTokens` is inside `inputTokens` and `reasoningTokens` inside `outputTokens`/);
+    expect(text).toMatch(/tokens = `input-tokens` \+ `output-tokens`, which equals grok's own `totalTokens`/);
+    expect(text).toMatch(/checked against 34 live sessions on 2026-10-20/);
+  });
+
+  it("marks what the live check could not show: cache creation inside input, and the two flags (T11-05c, #1027)", () => {
+    const text = recording();
+    expect(text).toMatch(/whether `cacheCreationTokens` sits inside `inputTokens` is unverified \(it was 0 in all 34 live sessions\)/);
+    expect(text).toMatch(/match, except `usageIsIncomplete` and `costIsPartial`, which no live session carried/);
+    expect(text).toMatch(/flag-true path is checked in T11-05c \(#1027\)/);
+    expect(text).not.toMatch(/cache and reasoning tokens are never added/);
+  });
+
+  it("skips cost-usd when primaryModelId is missing but keeps the other categories (R6 Q-A)", () => {
+    const text = recording();
+    expect(text).toMatch(/`primaryModelId` missing → skip `cost-usd`, so the fix counts as not covered for cost; still record tokens, turns and user-turns/);
+    expect(text).not.toMatch(/`cost_model: null`/);
+  });
+
+  it("maps the fix-attempts fields onto reported cost, user turns, the owner's verdict and the incomplete marker (R6 Q-B)", () => {
+    const mapping = read("skills/qa-wdio-fix-jobs/eval/MAPPING.md");
+    expect(mapping).not.toMatch(/price\.rate/);
+    expect(mapping).toMatch(/\| `process\.user_turns` \| `usage` category `user-turns` \|/);
+    expect(mapping).toMatch(/\| `process\.cost_usd` \| `usage` category `cost-usd`[^|]*reported[^|]*\|/);
+    expect(mapping).toMatch(/\| `process\.cost_source` \|/);
+    expect(mapping).toMatch(/\| `process\.cost_model` \| `costModel` of the counted `cost-usd` events \|/);
+    expect(mapping).toMatch(/latest `human-review` revision on the attempt's candidate/);
+    expect(mapping).toMatch(/`incomplete: true`[^\n]*`usage-incomplete`/);
+  });
+
+  it("documents turns and user-turns as whole counts: refused at record time, a stored fraction is invalid-turns (R8 D4)", () => {
+    const mapping = read("skills/qa-wdio-fix-jobs/eval/MAPPING.md").replace(/\s+/g, " ");
+    expect(mapping).toMatch(/`turns` and `user-turns` are whole counts: the recorder refuses a non-integer amount, and a stored non-integer \(recorded before that check\) makes the field null with `invalid-turns`; it is never rounded/);
+    expect(recording()).toMatch(/`turns` and `user-turns` amounts are whole numbers \(integer ≥ 0\); a fraction is refused/);
+    expect(read("skills/qa-progress/SKILL.md").replace(/\s+/g, " ")).toMatch(/a stored non-integer `turns` or `user-turns` leaves that fix not covered for it \(`invalid-turns`\), never rounded/);
+  });
+
+  it("documents cost from more than one model as one summed reported cost with no model (R7)", () => {
+    const mapping = read("skills/qa-wdio-fix-jobs/eval/MAPPING.md").replace(/\s+/g, " ");
+    expect(mapping).toMatch(/counted `cost-usd` events name more than one `costModel`: `cost_usd` is the sum of their reported amounts, `cost_source` is `reported`, and `cost_model` is null with `multiple-cost-models`; there is no per-model split/);
+  });
+
+  it("says where the recorded totals appear in the report and the fix-attempts view", () => {
+    const text = recording();
+    expect(text).toMatch(/report: Turns to success, User turns per accepted fix, Tokens per accepted fix, Cost per accepted fix \(USD\)/);
+    expect(text).toMatch(/fix-attempts view: `process\.turns`, `user_turns`, `tokens_in`, `tokens_out`, `cost_usd`, `cost_source`, `cost_model`/);
+  });
+});
+
+describe("qa-progress report verdicts (T11-05b)", () => {
+  const skill = () => read("skills/qa-progress/SKILL.md").replace(/\s+/g, " ");
+
+  it("reads the owner's human-review verdicts with edited counted as accepted and pending kept out of verdict denominators", () => {
+    const text = skill();
+    expect(text).toMatch(/latest `human-review` revision on the task's current candidate/);
+    expect(text).toMatch(/`edited` counts as accepted, with the accepted-only count beside it/);
+    expect(text).toMatch(/stays `pending`, is excluded from verdict denominators and is counted under blockers/);
+    expect(text).toMatch(/`wrong` verdicts forced by `fixQualityRule: product-bug-test-change`/);
+    expect(text).toMatch(/`answeredFixQuality` is never shown/);
+    expect(text).not.toMatch(/Until T11-05b reads/);
+  });
+
+  it("documents the fix-attempts user_turns and the reported-only cost", () => {
+    const text = skill();
+    expect(text).toMatch(/`user_turns` from `user-turns`/);
+    expect(text).toMatch(/`cost_usd` only from reported `cost-usd` events/);
+    expect(text).toMatch(/A session without `primaryModelId` records no `cost-usd`, so that fix is not covered for cost/);
+  });
+
+  it("counts pending reviews and record completeness on the current candidate (N1, N2, N5)", () => {
+    const text = skill();
+    expect(text).toMatch(/A fix with no candidate yet has nothing to review and is not pending/);
+    expect(text).toMatch(/a rerun batch and a safety scan of the current candidate, a verdict and usage/);
+    expect(text).toMatch(/until a safety scan is recorded on any task in the snapshot, not only this week's/);
   });
 });
 

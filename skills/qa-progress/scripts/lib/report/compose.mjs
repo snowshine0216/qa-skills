@@ -1,6 +1,8 @@
 import { taskView } from '../recorder/tasks.mjs'
+import { currentCandidateOf } from '../review/review-card.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
-import { FIX_USAGE, NO_VERDICT_SOURCE, fixUsage, roadmapMetrics } from './track-a-roadmap.mjs'
+import { latestBatchFor } from '../metrics/verification.mjs'
+import { FIX_USAGE, awaitsReview, fixUsage, roadmapMetrics, verdictOf, verdictSummary } from './track-a-roadmap.mjs'
 import { captureOf, isInCapturedWeek, trailingWeeks } from './weekly.mjs'
 
 // Weekly eval report (spec R-T11-08 weekly; ADR-0041): counts, rates and trend only,
@@ -22,8 +24,7 @@ export function composeWeeklyReport({ week, taskEvents, inventories }) {
     baseline: { targets: 'none', verdicts: 'none', until: BASELINE_UNTIL },
     trackA: { gate: gateSummary(fixTasks, week), metrics: roadmapMetrics(fixTasks) },
     trend: [...trailingWeeks(week), week].map(period => trendRow(recorded, period)),
-    evidence: { completeness: completeness(fixTasks), verdicts: { state: 'unavailable', reason: NO_VERDICT_SOURCE,
-      p1Needs: P1_VERDICT_EVIDENCE } },
+    evidence: { completeness: completeness(fixTasks, recorded), verdicts: verdictEvidence(fixTasks) },
     sources: inventories.map(sourceAtCutoff),
     blockers: [...sourceBlockers(inventories), ...reviewBlockers(recorded), ...usageBlockers(fixTasks)] }
 }
@@ -52,15 +53,31 @@ function trendRow(recorded, period) {
     turnsToSuccess: metrics.turnsToSuccess, costPerAcceptedFix: metrics.costPerAcceptedFix, falseFixRate: metrics.falseFixRate }
 }
 
-// P0 complete record: 3/3 batch, scan, verdict and usage. Scan and verdict have no source yet.
-const hasUsage = fix => RECORD_USAGE_MEASURES.every(measure => FIX_USAGE[measure](fixUsage(fix)) !== undefined)
-
-function completeness(fixTasks) {
-  return { fixTasks: fixTasks.length,
-    rerunBatch: fixTasks.filter(({ events }) => ofKind(events, 'rerun-batch').length > 0).length,
-    usage: fixTasks.filter(hasUsage).length,
-    complete: { state: 'unavailable', reasons: [NO_SCAN_SOURCE, NO_VERDICT_SOURCE] } }
+// P0 complete record: rerun batch and safety scan of the current candidate, verdict and usage.
+const onCurrentCandidate = hasOnRevision => ({ events }) => {
+  const candidate = currentCandidateOf(events)
+  return candidate !== null && hasOnRevision(events, candidate.candidateRevision)
 }
+const hasRerunBatch = onCurrentCandidate((events, revision) => latestBatchFor(events, revision) !== undefined)
+const hasCurrentScan = onCurrentCandidate((events, revision) =>
+  ofKind(events, 'safety-scan').some(scan => scan.candidateRevision === revision))
+const hasUsage = fix => RECORD_USAGE_MEASURES.every(measure => FIX_USAGE[measure](fixUsage(fix)) !== undefined)
+const hasVerdict = fix => verdictOf(fix) !== null
+
+const RECORD_PARTS = { rerunBatch: hasRerunBatch, scan: hasCurrentScan, verdict: hasVerdict, usage: hasUsage }
+const isComplete = fix => Object.values(RECORD_PARTS).every(hasPart => hasPart(fix))
+
+// R6/N1: until a safety scan is recorded on any task in the snapshot (not only this
+// week's), no record can be complete, so the figure stays unavailable.
+function completeness(fixTasks, recorded) {
+  const parts = Object.fromEntries(Object.entries(RECORD_PARTS).map(([name, hasPart]) => [name, fixTasks.filter(hasPart).length]))
+  const scansRecorded = recorded.some(({ events }) => ofKind(events, 'safety-scan').length > 0)
+  return { fixTasks: fixTasks.length, ...parts,
+    complete: scansRecorded ? { state: 'available', count: fixTasks.filter(isComplete).length }
+      : { state: 'unavailable', reasons: [NO_SCAN_SOURCE] } }
+}
+
+const verdictEvidence = fixTasks => ({ state: 'available', ...verdictSummary(fixTasks), p1Needs: P1_VERDICT_EVIDENCE })
 
 const selectionOf = inventory => (inventory.selection.release ? { release: inventory.selection.release } : {})
 
@@ -75,9 +92,10 @@ function sourceBlockers(inventories) {
     ...selectionOf(inventory), status: inventory.status, freshness: inventory.freshness.state }))
 }
 
-// Every recorded candidate waits for a verdict until review capture exists (T11-03).
+// A current candidate without a review on it waits in the review queue (item 2), across
+// every recorded task; the verdict evidence counts the same kind of fix within the week.
 function reviewBlockers(recorded) {
-  const count = recorded.filter(({ task }) => task.candidates.length > 0).length
+  const count = recorded.filter(awaitsReview).length
   return count === 0 ? [] : [{ kind: 'pending-reviews', count }]
 }
 

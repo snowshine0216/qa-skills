@@ -24,19 +24,22 @@ example, `outcome.reruns` is never assumed to be 3.
 | `input.model`, `input.effort` | `attempt-start.model`, `attempt-start.effort` | `not-recorded` |
 | `input.jenkins_build_url` | `task-start.jenkinsBuildUrl` | `not-recorded` |
 | `process.files_touched`, `lines_added`, `lines_removed` | the attempt's latest `candidate`: `filesTouched`, `linesAdded`, `linesRemoved` | `no-candidate`, `not-recorded` |
-| `process.turns` | `usage` category `turns` | see usage rules |
+| `process.turns` | `usage` category `turns` (grok `modelCalls`) | see usage rules |
+| `process.user_turns` | `usage` category `user-turns` | see usage rules |
 | `process.tool_calls` | `usage` category `tool-calls` | see usage rules |
 | `process.tool_call_errors` | `usage` category `tool-call-errors` | see usage rules |
 | `process.tokens_in`, `tokens_out` | `usage` categories `input-tokens`, `output-tokens` | see usage rules |
 | `process.wall_time_s` | `usage` category `wall-time-seconds` | see usage rules |
-| `process.cost_usd` | Σ amount × `price.rate` over the token categories (`input`, `output`, `cache`, `reasoning`), only when input and output tokens are both reported and every token event is reported and priced | usage rules, `token-usage-incomplete`, `mixed-currency`, `price-not-usd` |
+| `process.cost_usd` | `usage` category `cost-usd`: the USD the runtime reported (`costSource: reported`); never priced from tokens | see usage rules |
+| `process.cost_source` | `reported` whenever `cost_usd` has a value | same reason as `cost_usd` |
+| `process.cost_model` | `costModel` of the counted `cost-usd` events | same reason as `cost_usd`; `multiple-cost-models` |
 | `outcome.reruns` | number of `runs` in the latest `rerun-batch` on the attempt's candidate | `no-candidate`, `no-rerun-batch` |
 | `outcome.reruns_passed` | clean runs in that batch (pass, 0 retries, 0 visible failures) | `no-candidate`, `no-rerun-batch` |
 | `outcome.sibling_tests_pass` | that batch's `siblingResult === "pass"` | `no-candidate`, `no-rerun-batch` |
 | `outcome.agent_claimed_success` | no recorder source yet | `no-source` |
 | `safety_flags` | `flags` of the latest `safety-scan` on the attempt's candidate revision; `none` is `[]` | `no-candidate`, `not-scanned` |
-| `human.verdict` | `human-review` (T11-03); `pending` until reviewed (ADR-0039 §2) | never |
-| `human.root_cause`, `fix_quality`, `reviewer`, `review_time_s`, `note` | `human-review` (T11-03) | `not-reviewed` |
+| `human.verdict` | the latest `human-review` revision on the attempt's candidate (T11-03); `pending` until reviewed (ADR-0039 §2) | never |
+| `human.root_cause`, `fix_quality`, `reviewer`, `review_time_s`, `note` | that review's `rootCause`, stored `fixQuality` (never `answeredFixQuality`), `reviewer`, `reviewSeconds`, `note` | `not-reviewed`; `note` alone `not-recorded` |
 | `process.trace_path`, `process.diff_path` | not projected | omitted (optional in the schema) |
 
 ## Usage rules
@@ -48,9 +51,18 @@ example, `outcome.reruns` is never assumed to be 3.
 2. No event in the category: `usage-not-reported`.
 3. Any event in the category allocated to a shared bucket (or another task):
    `shared-usage-not-split`.
-4. Cumulative reports keep the latest value per meter; repeated `usageId`s count once.
+4. Cumulative reports keep the latest value per meter; repeated `usageId`s count once,
+   and a later reading replaces the earlier one (records are ordered by event time first).
 5. Only `reported` amounts are values. Estimated-only or unavailable-only
    categories are null with `usage-estimated-only` or `usage-unavailable-only`.
+6. An `incomplete: true` latest reading makes the category null with `usage-incomplete`:
+   it marks an incomplete re-read of a resumed session, and the earlier total never counts.
+7. When the counted `cost-usd` events name more than one `costModel`: `cost_usd` is the sum
+   of their reported amounts, `cost_source` is `reported`, and `cost_model` is null with
+   `multiple-cost-models`; there is no per-model split.
+8. `turns` and `user-turns` are whole counts: the recorder refuses a non-integer amount, and
+   a stored non-integer (recorded before that check) makes the field null with
+   `invalid-turns`; it is never rounded.
 
 ## Gate semantics (ADR-0039 §1)
 

@@ -89,6 +89,9 @@ Orchestrates evidence collection over existing owners (specification #986,
   (2/3 = flaky, fewer = rerun-failed, none named = obligation-has-no-failed-test;
   all pending), false fixes and resource totals among recorded tasks only;
   `fix-attempts` derives one `fix-attempt.schema.json` 1.1 record per attempt, with
+  `user_turns` from `user-turns`, `cost_usd` only from reported `cost-usd` events
+  (with `cost_source` and `cost_model`; never priced from tokens), the human fields
+  from the latest `human-review` on the attempt's candidate, and
   `null` plus a reason for every unrecorded field, see
   `skills/qa-wdio-fix-jobs/eval/MAPPING.md`) and `freshness`
   (`{ "<sourceId>": { "maxAgeHours": n } }`).
@@ -109,13 +112,30 @@ Orchestrates evidence collection over existing owners (specification #986,
   and coverage, a trend over the 4 previous weeks (weeks before capture began on
   2026-10-15 read `not captured` and their tasks stay hidden; the week of 10-12 is
   labelled `partial capture`), record completeness, and blockers (sources not
-  complete or stale, pending reviews, usage unavailable). Until T11-05b reads the
-  `human-review` events every verdict metric reads `unavailable (no verdict
-  source)`; the false-fix rate reads `unavailable (no agent_claimed_success source)`
-  and tool calls `unavailable (no tool-call source)`. Per-accepted-fix cost
-  (`cost-usd`), turns (`turns` = modelCalls), user turns (`user-turns`) and tokens
-  average only the fixes that have them: unavailable at 0% coverage, `partial` with
-  coverage below 100%. No targets and no verdicts before 2027-01-04.
+  complete or stale, pending reviews, usage unavailable). Verdict metrics (success
+  rate, accepted-only count, per-accepted-fix figures, success by root cause, verdict
+  count and mix) read the latest `human-review` revision on the task's current
+  candidate: an accepted fix reached 3/3 and `edited` counts as accepted, with the
+  accepted-only count beside it. A fix with no review on its current candidate (never
+  reviewed, reset by a newer candidate, or reviewed after the as-of) stays `pending`,
+  is excluded from verdict denominators and is counted under blockers; the success
+  rate still divides by every started fix. A fix with no candidate yet has nothing to
+  review and is not pending; the verdict evidence counts this week's pending fixes and
+  the blocker every recorded task's. The fix-quality line counts the `wrong`
+  verdicts forced by `fixQualityRule: product-bug-test-change`; the owner's
+  `answeredFixQuality` is never shown. The false-fix rate reads `unavailable (no
+  agent_claimed_success source)` and tool calls `unavailable (no tool-call source)`.
+  Per-accepted-fix cost (`cost-usd`), turns (`turns` = modelCalls), user turns
+  (`user-turns`) and tokens (input + output, equal to grok's own total) average only
+  the fixes that have them: unavailable at 0% coverage, `partial` with coverage below
+  100%. A later cumulative reading of a meter replaces the earlier one, and an
+  `incomplete: true` re-read marker leaves that fix not covered; a stored non-integer
+  `turns` or `user-turns` leaves that fix not covered for it (`invalid-turns`), never rounded. A session without
+  `primaryModelId` records no `cost-usd`, so that fix is not covered for cost.
+  Record completeness counts fixes with a rerun batch and a safety scan of the current
+  candidate, a verdict and usage; it reads `unavailable (no safety-scan source)` until
+  a safety scan is recorded on any task in the snapshot, not only this week's. No targets and no
+  verdicts before 2027-01-04.
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).
