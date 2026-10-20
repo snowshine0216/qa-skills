@@ -131,7 +131,7 @@ function validateParity(manifest, parsedTestProgress) {
  *
  * @returns {{ ok: boolean, violations: Array<{ kind: string, detail: object }> }}
  */
-export function validateProjection(manifest, parsedTestProgress, parsedSourcePlan) {
+export function validateProjection(manifest, parsedTestProgress, parsedSourcePlan, { checkpointPresentation } = {}) {
   const scenariosById = new Map((parsedTestProgress?.scenarios || []).map((s) => [s.id, s]))
   const sourceScenariosById = new Map((parsedSourcePlan?.scenarios || []).map((s) => [s.id, s]))
   const dependencies = manifest?.dependencies || []
@@ -147,6 +147,12 @@ export function validateProjection(manifest, parsedTestProgress, parsedSourcePla
 
   const violations = [
     ...unitViolations,
+    ...(checkpointPresentation ? browserUnits.flatMap((unit) => {
+      const rows = scenariosById.get(unit.id)?.checks || []
+      const entries = checkpointPresentation.entries.filter((e) => e.unit_id === unit.id)
+      return rows.length !== entries.length || rows.some((row, i) => row.check_id !== entries[i]?.check_id || row.description !== entries[i]?.text)
+        ? [{ kind: 'checkpoint_projection_mismatch', detail: { unit_id: unit.id } }] : []
+    }) : []),
     ...validateCounts(manifest, parsedTestProgress),
     ...validateOracles(manifest, sourceScenariosById),
     ...validateParity(manifest, parsedTestProgress),

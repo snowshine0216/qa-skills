@@ -13,11 +13,11 @@ export function assertUnitAccess(text, unit, planAccess) {
   }
 }
 
-export function assertUnitParity(structural, coverageManifest, planAccess) {
+export function assertUnitParity(structural, coverageManifest, planAccess, checkpointPresentation) {
   const blocksById = new Map(structural.shards.flatMap((s) => s.blocks).map((b) => [b.id, b.text]))
   for (const unit of browserUnitsOf(coverageManifest)) {
     assertUnitAccess(blocksById.get(unit.id), unit, planAccess)
-    const fresh = renderUnitScaffold(unit, coverageManifest)
+    const fresh = renderUnitScaffold(unit, coverageManifest, { checkpointPresentation })
     const { violations } = validateProgressEdit({
       before: fresh, after: blocksById.get(unit.id), actor: 'runtime', allowedUnitIds: [unit.id],
     })

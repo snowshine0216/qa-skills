@@ -1,3 +1,5 @@
+import { checkpointDescription } from '../progress-tracking/checkpointResolution.mjs'
+import { PRESENTATION_MARKER } from './checkpointPresentation.mjs'
 // Pure: deterministic header + per-unit scaffold rendering for coverage-contract
 // v2 test_progress documents. Extracted from testPlanBuilder.mjs's v2 rendering
 // branch (Task 4's buildTestPlanPromptV2) into a single source of truth: both the
@@ -90,7 +92,7 @@ function formatChecksList(unitId, checks) {
  * @param {object} manifest - the full coverage_execution_manifest (Task 3 shape)
  * @returns {string}
  */
-export function renderUnitScaffold(unit, manifest, { planAccess = null } = {}) {
+export function renderUnitScaffold(unit, manifest, { planAccess = null, checkpointPresentation = null } = {}) {
   const scenarioTitleById = buildScenarioTitleIndex(manifest)
   const scenarioTitle = scenarioTitleById.get(unit.source_scenario_id) || unit.source_scenario_id
   return `<!-- unit: ${unit.id} -->
@@ -104,7 +106,7 @@ export function renderUnitScaffold(unit, manifest, { planAccess = null } = {}) {
 ${renderUnitAccess(unit, planAccess)}${renderUnitAccess(unit, planAccess) ? 2 : 1}. [ ] <natural language instruction — navigate to the fixture and prepare for checks>
 
 **Checks:**
-${formatChecksList(unit.id, manifest.checks)}
+${checkpointPresentation ? manifest.checks.filter((c) => c.unit_id === unit.id).map((c) => `- [ ] ${checkpointDescription(checkpointPresentation, unit.id, c.check_id)}`).join('\n') : formatChecksList(unit.id, manifest.checks)}
 `
 }
 
@@ -175,11 +177,12 @@ function formatPrerequisiteSummary(objects) {
  * @param {{ manifest: object, envInfo: object, objects?: object|null }} args
  * @returns {string} header text, ending with exactly one trailing LF
  */
-export function buildProgressHeader({ manifest, envInfo, objects = null, planAccess = null }) {
+export function buildProgressHeader({ manifest, envInfo, objects = null, planAccess = null, checkpointPresentation = null }) {
   const scenarioTitleById = buildScenarioTitleIndex(manifest)
   const blocks = [
     `# Test Progress — ${envInfo?.project || 'ISSUE_KEY'}`,
     '<!-- coverage_contract_version: 2 -->',
+    checkpointPresentation ? PRESENTATION_MARKER : '',
     formatPrerequisiteSummary(objects),
     renderPlanAccess(planAccess, manifest) || formatEnvironmentPoolBlock(envInfo),
     formatUnsupportedExecutionUnitsSection(manifest, scenarioTitleById),

@@ -1,3 +1,4 @@
+const evidenceStatus = (c) => c.credit_status && c.credit_status !== c.status ? `${c.status} (historical; current credit: ${c.credit_status}, presentation: ${c.presentation_compatibility})` : c.status
 // skills/qa-browser-test/scripts/lib/run-reporting/coverageEvidence.mjs
 // PURE: the report's RUN-WIDE evidence roll-up, by (dimension, value) and by
 // (action, expected).
@@ -13,13 +14,13 @@
 
 // Pure: one evidence row for an ITERATION check_result (dimension, value).
 function formatDimensionEvidenceRow(c) {
-  return `- (${c.dimension}, ${c.value}) — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
+  return `- ${c.description ?? `(${c.dimension}, ${c.value})`} — unit \`${c.unit_id ?? ''}\` — **${evidenceStatus(c)}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
 }
 
 // Pure: one evidence row for an ACCEPTANCE check_result (action/expected, no dimension/
 // value) — fix A3 part 3, Task 8.
 function formatAcceptanceEvidenceRow(c) {
-  return `- ${c.action} → ${c.expected} — unit \`${c.unit_id ?? ''}\` — **${c.status}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
+  return `- ${c.description ?? `${c.action} → ${c.expected}`} — unit \`${c.unit_id ?? ''}\` — **${evidenceStatus(c)}** — evidence: ${c.evidence ? JSON.stringify(c.evidence) : '(none)'}`
 }
 
 // Pure: coverage-contract v2 (Task 8) — one evidence pointer per check, sorted within
@@ -35,7 +36,7 @@ function formatAcceptanceEvidenceRow(c) {
 export function formatCoverageEvidenceSection(checkResults) {
   const all = checkResults || []
   const acceptanceRows = all.filter((c) => c.check_kind === 'acceptance')
-  const dimensionRows = all.filter((c) => c.check_kind !== 'acceptance' && c.dimension != null && c.value != null)
+  const dimensionRows = all.filter((c) => c.check_kind !== 'acceptance' && (c.description || c.dimension != null && c.value != null))
   if (acceptanceRows.length === 0 && dimensionRows.length === 0) return ''
 
   const sortedDimension = [...dimensionRows].sort((a, b) =>

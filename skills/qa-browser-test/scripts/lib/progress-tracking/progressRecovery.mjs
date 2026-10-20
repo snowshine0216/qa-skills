@@ -4,6 +4,8 @@ import { progressError } from './progressErrors.mjs'
 
 // A partially published sync must never enter ordinary planning or execution reads.
 export async function assertProgressRecoveryClear(runDir, operationId) {
+  const checkpoint = await readFile(join(runDir, 'checkpoint_generation_recovery.json'), 'utf8').catch((error) => { if (error.code === 'ENOENT') return null; throw error })
+  if (checkpoint !== null) throw progressError('CHECKPOINT_RECOVERY_REQUIRED', 'CHECKPOINT_RECOVERY_REQUIRED', {})
   const raw = await readFile(join(runDir, 'sync_plan_recovery.json'), 'utf8')
     .catch((error) => { if (error.code === 'ENOENT') return null; throw error })
   if (raw === null) return

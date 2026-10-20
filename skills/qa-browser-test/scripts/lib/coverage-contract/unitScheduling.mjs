@@ -46,7 +46,7 @@ export function isSchedulingBlocked(scenario) {
 // it at the cap, so it is re-evaluated and re-blocked with the identical reason rather
 // than ever actually redispatching (controller resolution #5).
 export function statusForScheduling(scenario) {
-  return isSchedulingBlocked(scenario) ? 'pending' : scenario.status
+  return scenario.credit_status ?? (isSchedulingBlocked(scenario) ? 'pending' : scenario.status)
 }
 
 // Pure: is an objects-manifest entry ready, for the progress-header prerequisites table

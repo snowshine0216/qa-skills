@@ -160,11 +160,11 @@ export function updateScenarioStatus(task, scenarioId, status, details = {}, { m
   return { ...task, scenarios, updated_at: timestamp }
 }
 
-// Pure: check if the run is completed
-// final_report is the final stage; it may be 'completed' or 'skipped' (non-fatal)
+// Completion belongs to the current publication; completed/skipped legacy reports remain final.
 export function isRunCompleted(task) {
   const finStatus = task.stages?.final_report?.status
-  return finStatus === 'completed' || finStatus === 'skipped'
+  const currentReport = !task.checkpoint_publication_id || task.final_report_checkpoint_publication_id === task.checkpoint_publication_id
+  return currentReport && (finStatus === 'completed' || finStatus === 'skipped')
 }
 
 // Pure: mark a stage in_progress, setting started_at; run is unchanged.
@@ -190,7 +190,6 @@ export function beginStage(task, run, stageKey, stageDetails = {}) {
 // Pure: mark a stage as completed or skipped — returns updated task + run.
 // status: 'completed' | 'skipped'
 // extra: optional object merged into the stage entry (e.g., { skipped_reason: '...' })
-// run is returned unchanged.
 export function finishStage(task, run, stageKey, { status = 'completed', skipped_reason, stageDetails = {} } = {}) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
@@ -207,6 +206,7 @@ export function finishStage(task, run, stageKey, { status = 'completed', skipped
   const updatedTask = {
     ...task,
     status: taskStatus,
+    ...(stageKey === 'final_report' && task.checkpoint_publication_id ? { final_report_checkpoint_publication_id: task.checkpoint_publication_id } : {}),
     stages: { ...task.stages, [stageKey]: updatedStage },
     updated_at: timestamp,
   }

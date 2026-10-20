@@ -1,3 +1,5 @@
+import { resolveValidationContext } from '../progress-tracking/progressContext.mjs'
+import { unitCreditStatus } from '../progress-tracking/checkpointCredit.mjs'
 // Phase 2 of a unit commit (atomicUnitCommit.mjs's commitUnitLocked): fold this pass's
 // derived facts — canonical error codes, and the coverage-contract v2 check results — into
 // the unit's result.json, writing it back only when the document actually changed.
@@ -87,7 +89,10 @@ async function extendWithUnitChecks({ runDir, containerDir, kind, unitId, projec
 
   const journal = await readJson(unitCheckJournalPath(containerDir), [])
   const unit = (coverageManifest.execution_units || []).find((u) => u.id === unitId) || null
-  const extended = extendResultWithChecks(projected, journal, { ...coverageManifest, checks: unitChecks }, unit)
+  const context = await resolveValidationContext(runDir, { coverageManifest })
+  const rows = extendResultWithChecks(projected, journal, { ...coverageManifest, checks: unitChecks }, unit, context)
+  const extended = context.checkpointPresentation || journal.some((e) => e.presentation_provenance)
+    ? { ...rows, credit_status: unitCreditStatus(rows.check_results, projected.status) } : rows
 
   // Diagnostic ONLY (P1 #374): committing with required checks still `pending` is a
   // coverage hole the operator has to act on, and until now nothing said WHICH checks

@@ -1,24 +1,10 @@
+import { readCanonicalGeneration } from './checkpointGenerationReader.mjs'
+import { writeCanonicalStaging, copyCheckpointPreparation } from './checkpointStorage.mjs'
+import { projectCheckpointCredit } from './checkpointCredit.mjs'
+import { checkpointDescriptor, readCheckpointSidecar } from './checkpointContext.mjs'
+import { checkpointError, checkpointPresentationSha256, validateCheckpointPresentation } from '../test-plan/checkpointPresentation.mjs'
+import { validateProjection } from '../coverage-contract/coverageValidator.mjs'
 import { assertProgressRecoveryClear } from './progressRecovery.mjs'
-// I/O boundary: the canonical sharded progress store (Task 12 of
-// run-dir-sharding). Owns construction (initializeProgressStore), full
-// read-time validation (validateCanonicalProgress), the checkout/promote
-// repository for agent-edited shards, and the single-writer runtime unit
-// mutation path (mutateProgressUnit), and validated sync-plan replacement. See plan-shared-context.md:
-//   - test_progress/ = manifest.json (lean) + header.md (static) +
-//     shards/<family>-NN.md (strict unit fragments only).
-//   - "Progress descriptors deliberately do not store live content digests
-//     because runtime-owned glyphs legitimately change in place; every read
-//     instead proves exact unit ownership/order against the manifest."
-//   - "Progress mutation stays single-writer through its repository" — this
-//     runtime mutation therefore takes no lock here. Preparation sync alone
-//     replaces canon under its caller-held commit lock and recovery journal.
-//
-// Layered on the pure Task 10/11 modules: progressLayout.mjs partitions and
-// assembles, progressFragment.mjs is the grammar authority,
-// progressScaffold.mjs renders the deterministic header/unit scaffolds, and
-// progressEditPolicy.mjs arbitrates actor-owned diffs. This module only adds
-// the I/O and the read-time parity checks that tie those pieces to disk.
-
 import { randomUUID } from 'node:crypto'
 import { cp, lstat, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -62,13 +48,7 @@ const CANONICAL_DIRNAME = 'test_progress'
 const STAGING_DIRNAME = '.staging'
 const TOP_LEVEL_ENTRIES = ['header.md', 'manifest.json', 'shards']
 const MANIFEST_REQUIRED_FIELDS = ['artifact_type', 'layout_version', 'policy', 'unit_order', 'shards']
-// Same marker parseTestProgress.mjs's isV2Document keys on — duplicated (not
-// imported) because that detector is deliberately private to the parser.
 const V2_MONOLITH_MARKER_RE = /coverage_contract_version:\s*2\b/
-// Actor-permission violation kinds a READ tolerates: runtime/planner-owned
-// fields legitimately drift from the fresh scaffold (Status + glyphs are
-// runtime's; Setup/Notes are planner's). Everything else validateProgressEdit
-// reports against a fresh scaffold is manifest-owned drift → rejection.
 
 const canonicalProgressDirectory = (runDir) => join(runDir, CANONICAL_DIRNAME)
 const shardCheckoutPath = (runDir, shardId) => join(runDir, STAGING_DIRNAME, CANONICAL_DIRNAME, `${shardId}.md`)
@@ -209,11 +189,13 @@ async function readVerifiedShard(canonicalDir, descriptor) {
 // local order, fragment grammar. No validationContext needed at this layer.
 async function readCanonicalDirectory(canonicalDir) {
   const topEntries = await readdirOrThrow(canonicalDir, canonicalDir)
-  assertExactEntries(topEntries, TOP_LEVEL_ENTRIES, canonicalDir, 'top-level')
+
 
   const manifestRaw = await readRequiredText(join(canonicalDir, 'manifest.json'), canonicalDir)
   const manifest = parseManifestJson(manifestRaw, canonicalDir)
   validateManifestShape(manifest, canonicalDir)
+  assertExactEntries(topEntries, manifest.checkpoint_presentation ? [...TOP_LEVEL_ENTRIES, 'checkpoints.json'] : TOP_LEVEL_ENTRIES, canonicalDir, 'top-level')
+  const checkpointPresentation = await readCheckpointSidecar(canonicalDir, manifest.checkpoint_presentation)
 
   const headerText = await readRequiredText(join(canonicalDir, 'header.md'), canonicalDir)
 
@@ -224,7 +206,7 @@ async function readCanonicalDirectory(canonicalDir) {
   for (const descriptor of manifest.shards) {
     shards.push(await readVerifiedShard(canonicalDir, descriptor))
   }
-  return { canonicalDir, manifest, headerText, shards }
+  return { canonicalDir, manifest, headerText, shards, checkpointPresentation }
 }
 
 // ── Context parity + assembly ───────────────────────────────────────────────
@@ -247,7 +229,7 @@ function assertHeaderParity(structural, context) {
   const fresh = buildProgressHeader({
     manifest: context.coverageManifest,
     envInfo: context.envInfo,
-    objects: context.objectsAggregate, planAccess: context.planAccess,
+    objects: context.objectsAggregate, planAccess: context.planAccess, checkpointPresentation: context.checkpointPresentation,
   })
   if (structural.headerText !== fresh) {
     throw progressError(
@@ -280,31 +262,45 @@ function renderStatusSummary(summary) {
 
 // Pure: assemble the global interleaved document, then re-assemble with the
 // summary derived from the first pass's parsed statuses.
-function assembleCanonical(structural) {
+function assembleCanonical(structural, context, creditSummary) {
   const shardTexts = structural.shards.map((s) => s.text)
   const base = { headerText: structural.headerText, unitOrder: structural.manifest.unit_order, shardTexts }
   const draft = assembleProgress(base)
-  const summary = renderStatusSummary(parseTestProgress(draft).status_summary)
+  const summary = renderStatusSummary(creditSummary ?? parseTestProgress(draft, context).status_summary)
   const assembledText = assembleProgress({ ...base, summary })
-  return { assembledText, parsed: parseTestProgress(assembledText) }
+  return { assembledText, parsed: parseTestProgress(assembledText, context) }
 }
 
 // Shared validation body for a canonical tree at any path (the run's live
 // test_progress/ or an init staging directory pre-publication).
-async function validateCanonicalTree(canonicalDir, context) {
+async function validateCanonicalTree(canonicalDir, context, runDir) {
   const structural = await readCanonicalDirectory(canonicalDir)
+  if (checkpointPresentationSha256(structural.checkpointPresentation ?? null) !== checkpointPresentationSha256(context.checkpointPresentation ?? null)) throw checkpointError('CHECKPOINT_PRESENTATION_DIGEST_MISMATCH')
+  if (context.checkpointPresentation) {
+    const proof = validateCheckpointPresentation(context.checkpointPresentation, { manifest: context.coverageManifest, parsedPlan: context.parsedPlan, sourcePlanSha256: context.sourcePlanSha256 })
+    if (!proof.ok) throw checkpointError(proof.violations[0].kind, { violations: proof.violations })
+  }
   assertUnitOrderParity(structural, context.coverageManifest)
   assertHeaderParity(structural, context)
-  assertUnitParity(structural, context.coverageManifest, context.planAccess)
-  const { assembledText, parsed } = assembleCanonical(structural)
+  assertUnitParity(structural, context.coverageManifest, context.planAccess, context.checkpointPresentation)
+  const { assembledText, parsed } = assembleCanonical(structural, context)
+  const credited = runDir ? await projectCheckpointCredit(runDir, parsed, context) : parsed
+  const projectedText = credited.scenarios.some((s) => s.credit_status !== undefined) ? assembleCanonical(structural, context, credited.status_summary).assembledText : assembledText
+  if (context.checkpointPresentation) {
+    const proof = validateProjection(context.coverageManifest, parsed, context.parsedPlan, context)
+    if (!proof.ok) throw checkpointError('CHECKPOINT_PRESENTATION_MEMBERSHIP', { violations: proof.violations })
+  }
   return {
     format: 'sharded',
+    checkpointPresentation: context.checkpointPresentation ?? null,
+    checkpointPresentationSha256: context.checkpointPresentationSha256 ?? (context.checkpointPresentation ? checkpointPresentationSha256(context.checkpointPresentation) : null),
+    coverageManifest: context.coverageManifest,
     manifest: structural.manifest,
     headerText: structural.headerText,
     unitOrder: structural.manifest.unit_order,
     shards: structural.shards.map((s) => ({ ...s.descriptor, text: s.text })),
-    assembledText,
-    parsed,
+    assembledText: projectedText,
+    parsed: credited,
     sourcePaths: {
       canonicalDir,
       manifestPath: join(canonicalDir, 'manifest.json'),
@@ -314,19 +310,14 @@ async function validateCanonicalTree(canonicalDir, context) {
   }
 }
 
-/**
- * I/O: fully validate the canonical sharded progress under `runDir` and
- * return the assembled aggregate. `validationContext` may explicitly supply
- * `{ coverageManifest, envInfo, objectsAggregate }` (focused tests); absent
- * fields load through the existing repositories — coverage manifest from
- * coverage_execution_manifest.json, envInfo from context/environment.json,
- * objects via objectsRepository (OBJECTS_MISSING → null).
- */
+/** Read and validate one canonical generation; explicit context supports isolated fixtures. */
 export async function validateCanonicalProgress(runDir, validationContext = {}) {
   await assertProgressRecoveryClear(runDir, validationContext.syncOperationId)
-  const context = await resolveValidationContext(runDir, validationContext)
-  requireCoverageManifest(context, runDir)
-  return validateCanonicalTree(canonicalProgressDirectory(runDir), context)
+  return readCanonicalGeneration(runDir, canonicalProgressDirectory(runDir), async () => {
+    const context = await resolveValidationContext(runDir, validationContext)
+    requireCoverageManifest(context, runDir)
+    return validateCanonicalTree(canonicalProgressDirectory(runDir), context, runDir)
+  }, validationContext.syncOperationId)
 }
 
 // Preparation callers validate a complete external staging tree before publication.
@@ -337,10 +328,11 @@ export async function validateProgressReplacement(stagedDirectory, validationCon
 
 // Raw-byte staging is owned here too; callers supply declared files, never raw
 // live-path writes. Staging is outside the named run for read-only sync previews.
-export async function stageProgressReplacement(stagedDirectory, { descriptorBytes, headerBytes, shards }, context) {
+export async function stageProgressReplacement(stagedDirectory, { descriptorBytes, headerBytes, shards, checkpointBytes }, context) {
   await mkdir(join(stagedDirectory, 'shards'), { recursive: true })
   await writeFile(join(stagedDirectory, 'manifest.json'), descriptorBytes)
   await writeFile(join(stagedDirectory, 'header.md'), headerBytes)
+  if (checkpointBytes) await writeFile(join(stagedDirectory, 'checkpoints.json'), checkpointBytes)
   for (const shard of shards) await writeFile(join(stagedDirectory, 'shards', shard.file), shard.bytes)
   return validateProgressReplacement(stagedDirectory, context)
 }
@@ -375,16 +367,6 @@ function buildProgressManifest(partition) {
 // Plain writes are fine here — the directory-level rename in
 // initializeProgressStore is the atomicity boundary, mirroring objectsStore's
 // staging-then-promote shape.
-async function writeCanonicalStaging(runDir, manifest, headerText, partition) {
-  const stagingDir = join(runDir, STAGING_DIRNAME, `${CANONICAL_DIRNAME}-init-${process.pid}-${randomUUID()}`)
-  await mkdir(join(stagingDir, 'shards'), { recursive: true })
-  await Promise.all([
-    writeFile(join(stagingDir, 'manifest.json'), canonicalLeanJson(manifest), 'utf8'),
-    writeFile(join(stagingDir, 'header.md'), headerText, 'utf8'),
-    ...partition.shards.map((s) => writeFile(join(stagingDir, 'shards', `${s.id}.md`), s.text, 'utf8')),
-  ])
-  return stagingDir
-}
 
 /**
  * I/O: create the canonical test_progress/ directory for a v2 run. `inputs`
@@ -415,7 +397,7 @@ export async function initializeProgressStore(runDir, inputs = {}) {
   if (layout.canonicalPresent) return validateCanonicalTree(layout.canonicalDir, context)
 
   const policy = inputs.policy ?? DEFAULT_PROGRESS_POLICY
-  const renderScaffold = (unit, manifest) => renderUnitScaffold(unit, manifest, { planAccess: context.planAccess })
+  const renderScaffold = (unit, manifest) => renderUnitScaffold(unit, manifest, { planAccess: context.planAccess, checkpointPresentation: context.checkpointPresentation })
   const partition = partitionProgressUnits(context.coverageManifest, renderScaffold, policy)
   return installProgressFromPartition(runDir, partition, context)
 }
@@ -435,15 +417,16 @@ export async function initializeProgressStore(runDir, inputs = {}) {
  */
 export async function installProgressFromPartition(runDir, partition, context) {
   await assertProgressRecoveryClear(runDir)
-  const manifest = buildProgressManifest(partition)
+  const descriptor = checkpointDescriptor(context.checkpointPresentation)
+  const manifest = { ...buildProgressManifest(partition), ...(descriptor ? { checkpoint_presentation: descriptor } : {}) }
   const headerText = buildProgressHeader({
-    manifest: context.coverageManifest, envInfo: context.envInfo, objects: context.objectsAggregate, planAccess: context.planAccess,
+    manifest: context.coverageManifest, envInfo: context.envInfo, objects: context.objectsAggregate, planAccess: context.planAccess, checkpointPresentation: context.checkpointPresentation,
   })
   const canonicalDir = canonicalProgressDirectory(runDir)
-  const stagingDir = await writeCanonicalStaging(runDir, manifest, headerText, partition)
+  const stagingDir = await writeCanonicalStaging(runDir, manifest, headerText, partition, context)
   await validateCanonicalTree(stagingDir, context) // construction proof before publication
   await rename(stagingDir, canonicalDir)
-  return validateCanonicalTree(canonicalDir, context)
+  return validateCanonicalTree(canonicalDir, context, runDir)
 }
 
 // ── Checkout / promote ──────────────────────────────────────────────────────
@@ -486,9 +469,13 @@ async function publishShardText(runDir, fileName, text) {
  * `{ stagingPath, shardId, expectedSha256, allowedUnitIds, actor }` —
  * `allowedUnitIds` defaults to the shard's full membership.
  */
-export async function checkoutProgressShard(runDir, shardId, editSpec = {}) {
+export async function checkoutProgressShard(runDir, shardId, editSpec = {}, validationContext = {}) {
   await assertProgressRecoveryClear(runDir)
   const structural = await readCanonicalDirectory(canonicalProgressDirectory(runDir))
+  if (structural.checkpointPresentation) {
+    if (editSpec.actor === 'migration') throw progressError(PROGRESS_EDIT_REJECTED, 'prose requires whole-generation publication', {})
+    await validateCanonicalTree(structural.canonicalDir, await resolveValidationContext(runDir, validationContext), runDir)
+  }
   const shard = findShard(structural, shardId)
   const stagingPath = shardCheckoutPath(runDir, shardId)
   await writeFileAtomic(stagingPath, shard.text)
@@ -546,6 +533,7 @@ export async function promoteProgressShard(runDir, checkout, validationContext =
   assertEditAllowed({ before: shard.text, after: staged, actor: checkout.actor, allowedUnitIds: checkout.allowedUnitIds })
 
   const context = await resolveValidationContext(runDir, validationContext)
+  if (context.checkpointPresentation && checkout.actor === 'migration') throw progressError(PROGRESS_EDIT_REJECTED, 'prose requires whole-generation publication', {})
   const renderedBlocks = blocks.map((block) => {
     const unit = context.coverageManifest?.execution_units?.find((u) => u.id === block.id)
     if (!unit) return block
@@ -555,6 +543,7 @@ export async function promoteProgressShard(runDir, checkout, validationContext =
   })
   const promoted = renderedBlocks.map((b) => b.text).join('\n')
   assertEditAllowed({ before: shard.text, after: promoted, actor: checkout.actor, allowedUnitIds: checkout.allowedUnitIds })
+  if (context.checkpointPresentation) parseTestProgress(promoted, context)
   await publishShardText(runDir, shard.descriptor.file, promoted)
   await unlink(checkout.stagingPath)
   return { shardId: checkout.shardId, text: promoted, changed: promoted !== shard.text }
@@ -590,7 +579,7 @@ async function refuseLegacyMutation(legacyPath, runDir) {
  * rewritten. Deterministic: an identical repeated mutation is a byte-
  * identical no-op that never rewrites the shard.
  */
-export async function mutateProgressUnit(runDir, unitId, actor, transform) {
+export async function mutateProgressUnit(runDir, unitId, actor, transform, validationContext = {}) {
   await assertProgressRecoveryClear(runDir)
   const layout = await detectLayout(runDir)
   if (layout.legacyPresent && layout.canonicalPresent) {
@@ -605,6 +594,7 @@ export async function mutateProgressUnit(runDir, unitId, actor, transform) {
     throw progressError(PROGRESS_MISSING, `no test_progress artifact found under ${runDir}`, { runDir })
   }
 
+  await validateCanonicalProgress(runDir, validationContext)
   const structural = await readCanonicalDirectory(layout.canonicalDir)
   const shard = structural.shards.find((s) => s.descriptor.unit_ids.includes(unitId))
   if (!shard) {
@@ -613,6 +603,11 @@ export async function mutateProgressUnit(runDir, unitId, actor, transform) {
 
   const before = shard.blocks.find((b) => b.id === unitId).text
   const after = transform(before)
+  if (structural.checkpointPresentation) {
+    if (actor === 'migration') throw progressError(PROGRESS_EDIT_REJECTED, 'prose changes require whole-generation publication', {})
+    const context = await resolveValidationContext(runDir, validationContext)
+    parseTestProgress(after, context)
+  }
   validateUnitBlock(after, unitId) // PROGRESS_FRAGMENT_* on malformed transform output
   assertEditAllowed({ before, after, actor, allowedUnitIds: [unitId] })
 
@@ -621,4 +616,9 @@ export async function mutateProgressUnit(runDir, unitId, actor, transform) {
   const nextShardText = shard.blocks.map((b) => (b.id === unitId ? after : b.text)).join('\n')
   await publishShardText(runDir, shard.descriptor.file, nextShardText)
   return { unitId, shardId: shard.descriptor.id, changed: true, text: after }
+}
+
+// Static reuse never imports the source run's observed glyphs or attempt history.
+export function copyProgressPreparation(sourceRunDir, destRunDir) {
+  return copyCheckpointPreparation(sourceRunDir, destRunDir, { validateCanonicalProgress, validateProgressReplacement, resolveValidationContext })
 }

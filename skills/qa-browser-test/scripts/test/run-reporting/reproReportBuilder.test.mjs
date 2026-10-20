@@ -749,7 +749,7 @@ describe('buildV3ParsedScenarios (pure — coverage-contract v3 parsedScenario s
     const a = parsedById.get('campaign_aaa11111:master')
     expect(a.title).toBe('Snapshot Type column shows correctly')
     expect(a.priority).toBe('P1')
-    expect(a.steps).toEqual([{ action: 'Do the A thing' }])
+    expect(a.steps).toEqual([{ action: 'Do the A thing', description: 'Do the A thing → A thing works', expected: 'A thing works' }])
   })
 
   it('falls back to unit.display_id for title when campaign.scenario_titles is empty (never fabricates a title)', () => {

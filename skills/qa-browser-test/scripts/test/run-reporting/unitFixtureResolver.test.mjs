@@ -21,8 +21,8 @@ function v3Manifest(overrides = {}) {
     execution_units: [v3Unit()],
     campaigns: [{ id: 'c1', scenario_titles: ['t'] }],
     checks: [
-      { check_id: 'chk-1', unit_id: UNIT_ID, fixture_name: 'RPT_S36_AddRF' },
-      { check_id: 'chk-2', unit_id: UNIT_ID, fixture_name: 'RPT_S36_AddRF' },
+      { check_id: 'chk-1', unit_id: UNIT_ID, fixture_name: 'RPT_S36_AddRF', action: 'Open RPT_S36_AddRF', oracle: 'The report opens' },
+      { check_id: 'chk-2', unit_id: UNIT_ID, fixture_name: 'RPT_S36_AddRF', action: 'Inspect the report grid', oracle: 'The grid is visible' },
     ],
     fixture_groups: [],
     ...overrides,
@@ -74,7 +74,7 @@ describe('fixtureNamesForUnit + withManifestUses', () => {
     const v2Manifest = {
       coverage_contract_version: 2,
       execution_units: [{ id: UNIT_ID, surface: 'Library-Report', mode: 'authoring' }],
-      checks: [{ check_id: 'chk-1', unit_id: UNIT_ID, fixture_name: 'RPT_S36_AddRF' }],
+      checks: [{ check_id: 'chk-1', unit_id: UNIT_ID, fixture_name: 'RPT_S36_AddRF', action: 'Open RPT_S36_AddRF', oracle: 'The report opens' }],
     }
     expect(withManifestUses({ id: UNIT_ID, uses: [] }, v2Manifest).uses).toEqual(['RPT_S36_AddRF'])
   })

@@ -1,0 +1,53 @@
+import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
+const glyphs = { ' ': 'pending', x: 'pass', X: 'pass', '!': 'fail', '~': 'blocked' }
+export function checkpointDescription(presentation, unitId, checkId) {
+  const entries = presentation?.entries?.filter((e) => e.unit_id === unitId && e.check_id === checkId) || []
+  if (entries.length !== 1) throw checkpointError('CHECKPOINT_PRESENTATION_MEMBERSHIP', { unitId, checkId })
+  return entries[0].text
+}
+export function resolveCheckpointRows({ unitId, lines, presentation, expectedCheckIds, requireOrder = true }) {
+  if (!presentation) throw checkpointError('CHECKPOINT_PRESENTATION_REQUIRED', { unitId })
+  const entries = presentation.entries.filter((e) => e.unit_id === unitId)
+  const seen = new Set()
+  const rows = lines.filter((line) => line.trim() !== '').map((line) => {
+    const match = line.match(/^- \[(.)\] (.+)$/u)
+    if (!match) throw checkpointError('CHECKPOINT_ROW_UNKNOWN', { unitId })
+    if (!Object.hasOwn(glyphs, match[1])) throw checkpointError('CHECKPOINT_GLYPH_INVALID', { unitId })
+    const candidates = entries.filter((e) => e.text === match[2])
+    if (candidates.length > 1) throw checkpointError('CHECKPOINT_DESCRIPTION_AMBIGUOUS', { unitId })
+    if (!candidates.length) throw checkpointError('CHECKPOINT_ROW_UNKNOWN', { unitId })
+    const { check_id, text } = candidates[0]
+    if (seen.has(check_id)) throw checkpointError('CHECKPOINT_ROW_DUPLICATE', { unitId, checkId: check_id })
+    seen.add(check_id)
+    const status = glyphs[match[1]]
+    return { check_id, status, done: status === 'pass', description: text }
+  })
+  if (rows.length !== expectedCheckIds.length || expectedCheckIds.some((id) => !seen.has(id))) {
+    throw checkpointError('CHECKPOINT_ROW_MISSING', { unitId })
+  }
+  if (requireOrder && rows.some((r, i) => r.check_id !== expectedCheckIds[i])) throw checkpointError('CHECKPOINT_ROW_ORDER', { unitId })
+  return rows
+}
+
+export function updateProseCheckpoint(md, checkId, status, { checkpointPresentation, unitId, coverageManifest }) {
+  checkpointDescription(checkpointPresentation, unitId, checkId)
+  if (!coverageManifest) throw checkpointError('CHECKPOINT_PRESENTATION_REQUIRED')
+  const lines = md.split('\n')
+  const headers = lines.flatMap((line, i) => line.startsWith(`### ${unitId} — `) ? [i] : [])
+  if (headers.length !== 1) throw checkpointError(headers.length ? 'CHECKPOINT_ROW_DUPLICATE' : 'CHECKPOINT_ROW_MISSING', { unitId })
+  const start = headers[0]
+  const end = lines.findIndex((line, i) => i > start && /^#{2,3} /.test(line))
+  const limit = end < 0 ? lines.length : end
+  const checksStart = lines.findIndex((line, i) => i > start && i < limit && line === '**Checks:**')
+  if (checksStart < 0) throw checkpointError('CHECKPOINT_ROW_MISSING', { unitId })
+  const nextSection = lines.findIndex((line, i) => i > checksStart && i < limit && /^\*\*[^*]+:\*\*/.test(line))
+  const checksEnd = nextSection < 0 ? limit : nextSection
+  const body = lines.slice(checksStart + 1, checksEnd)
+  resolveCheckpointRows({ unitId, lines: body, presentation: checkpointPresentation,
+    expectedCheckIds: coverageManifest.checks.filter((c) => c.unit_id === unitId).map((c) => c.check_id) })
+  const description = checkpointDescription(checkpointPresentation, unitId, checkId)
+  const target = lines.findIndex((line, i) => i > checksStart && i < checksEnd && line.slice(6) === description)
+  const glyph = { pass: 'x', fail: '!', blocked: '~', pending: ' ', conditional: ' ', invalidated: ' ', in_progress: ' ', flaky: '!' }[status]
+  if (glyph === undefined || target < 0) throw checkpointError('CHECKPOINT_GLYPH_INVALID', { unitId, checkId })
+  return lines.map((line, i) => i === target ? `- [${glyph}] ${description}` : line).join('\n')
+}
