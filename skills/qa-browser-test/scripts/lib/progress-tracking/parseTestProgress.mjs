@@ -40,11 +40,15 @@ function isSidComment(line) {
   return SID_RE.test(line.trim())
 }
 
-// Fold a freshly-read section body into the section map. Last-wins for every key
-// except Status, where the FIRST glyph-bearing value is authoritative: executors
+// Fold a freshly-read section body into the section map. Prose Checks must be
+// unique. Other fields are last-wins except Status: the FIRST glyph-bearing value
+// is authoritative because executors
 // append their own **Status:** lines inside a block, and last-wins lets that noise
 // outvote what the author wrote.
-function foldSection(sectionMap, key, value) {
+function foldSection(sectionMap, key, value, rejectDuplicateChecks = false) {
+  if (rejectDuplicateChecks && key === 'Checks' && Object.hasOwn(sectionMap, 'Checks')) {
+    throw checkpointError('CHECKPOINT_CHECKS_SECTION_DUPLICATE')
+  }
   const statusAlreadyAuthored = key === 'Status'
     && sectionMap.Status !== undefined
     && parseStatusLine(sectionMap.Status) !== null
@@ -157,7 +161,7 @@ function parseScenariosV2(lines, onUnknownStatus, options) {
 
     const flush = () => {
       if (currentSection !== null) {
-        foldSection(sectionMap, currentSection, options.checkpointPresentation ? currentBuf.join('\n').replace(/^\n+|\n+$/g, '') : currentBuf.join('\n').replace(/^\s+|\s+$/g, ''))
+        foldSection(sectionMap, currentSection, options.checkpointPresentation ? currentBuf.join('\n').replace(/^\n+|\n+$/g, '') : currentBuf.join('\n').replace(/^\s+|\s+$/g, ''), Boolean(options.checkpointPresentation))
       }
       currentSection = null
       currentBuf = []
