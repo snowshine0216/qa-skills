@@ -1,5 +1,5 @@
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
-import { appendAccepted } from '../ledger/append.mjs'
+import { appendAccepted, verifiedReadback } from '../ledger/append.mjs'
 import { addToIndex } from '../ledger/index.mjs'
 import { guessKind } from './kind.mjs'
 import { parseResultsBlock } from './results-block.mjs'
@@ -59,32 +59,36 @@ async function readDetail(readPull, number) {
   }
 }
 
-// A revision is appended only when the facts change. The revision number is part of the source key, so
-// facts that return to an earlier value append a new revision instead of replaying the old one.
+// A revision is appended only when the facts change, and is read back like every other writer's record.
+// The revision number is part of the source key, so facts that return to an earlier value append a new
+// revision instead of replaying the old one.
 async function saveSuggestion(store, record, facts, envelope, now) {
   const latest = record?.snapshot ?? null
-  if (latest && digestValue(withoutFetchedAt(latest)) === digestValue(facts)) return false
+  if (latest && digestValue(withoutFetchedAt(latest)) === digestValue(facts)) return
   const revision = (record?.history.length ?? 0) + 1
-  await appendAccepted(store, { id: suggestionRecordId(facts.number), kind: 'qa-progress-pr-suggestion',
+  const receipt = await appendAccepted(store, { id: suggestionRecordId(facts.number), kind: 'qa-progress-pr-suggestion',
     sourceKey: `pr-suggestion:${REPOSITORY}#${facts.number}:r${revision}:${digestValue(facts)}`,
     payload: { ...facts, fetchedAt: now } }, envelope)
-  return true
+  await verifiedReadback(store, receipt)
 }
 
 // The summary is the detail state of every in-scope PR after this run, not the reads it made, so an
 // exact replay (which reads nothing new) gives identical receipt bytes. An unavailable PR is always
 // re-read, so every PR not read this run is `ok`.
+// Every in-scope PR has a record once the loop ends, and all of them are re-added to the index each run
+// (as record.mjs and report.mjs do on replay): a run interrupted between an append and the index write
+// is repaired by the next run, and an unchanged index is not rewritten, so exact replays stay byte-identical.
 export async function suggestPullRequests({ items, store, envelope, readPull, now }) {
   const inScope = items.filter(isInScope)
-  let unavailable = [], savedIds = []
+  let unavailable = []
   for (const item of inScope) {
     const record = await store.read(suggestionRecordId(item.number))
     if (!needsRead(record?.snapshot ?? null, item)) continue
     const facts = suggestionFacts(item, await readDetail(readPull, item.number))
     if (facts.detail.state === 'unavailable') unavailable = [...unavailable, { number: item.number, httpStatus: facts.detail.httpStatus }]
-    if (await saveSuggestion(store, record, facts, envelope, now)) savedIds = [...savedIds, suggestionRecordId(item.number)]
+    await saveSuggestion(store, record, facts, envelope, now)
   }
-  if (savedIds.length > 0) await addToIndex(store, SUGGESTION_INDEX, savedIds, envelope)
+  await addToIndex(store, SUGGESTION_INDEX, inScope.map(item => suggestionRecordId(item.number)), envelope)
   return { details: { inScope: inScope.length, ok: inScope.length - unavailable.length, unavailable },
     gaps: unavailable.map(({ number, httpStatus }) => ({ code: 'detail-unavailable', number, httpStatus })) }
 }

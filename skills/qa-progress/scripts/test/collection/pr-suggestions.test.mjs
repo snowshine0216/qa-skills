@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { githubPackage, githubSearch, pullDetail, pullDetailError, pullRequest } from './fixtures/github-package.mjs'
 import { FIRST_CAPTURE, SECOND_CAPTURE, collectRequest, workspace } from './fixtures/workspace.mjs'
+import { createEvidenceStore } from '../../../../../lib/q4-workflow/evidence/store.mjs'
+import { suggestPullRequests, suggestionRecordId } from '../../lib/pr/suggest.mjs'
 
 // T13-01 (spec (a)/(b), amendment R1): collect reads each in-scope merged PR once through GET pulls/{n},
 // stores a pr-suggestion record, and re-reads only when the PR changed or its last read was unavailable.
@@ -176,4 +178,44 @@ test('T13-01 an invalid results block is shown with its reason and leaves the TC
     suggested: { kind: 'ai-fix', kindBasis: 'branch', tcsFixed: null, tcsNotFixed: null, tcsFixedCount: null, tcsNotFixedCount: null, loc: 269 } })
   expect(view.lines).toContain('#201 fix/export-oracles-20261009 · ai-fix (branch) · assisted: no · fixed – / not fixed – · ' +
     'LOC 269 (+230/−39) · results block invalid (multiple-blocks) · confirmation: none')
+})
+
+// Review B1/N8: suggestPullRequests called directly over the same temp store, with one store call made to fail.
+const progressStore = space => createEvidenceStore({ fixtureRoot: space.store, collection: 'progress' })
+const readPullOf = details => async number => details.find(detail => detail.number === number).response
+const suggestDirect = (store, items, details) => suggestPullRequests({ items, store, readPull: readPullOf(details),
+  envelope: { actor: 'qa-progress-collector', recordedAt: FIRST_CAPTURE }, now: FIRST_CAPTURE })
+
+test('T13-01 B1: a run interrupted after a suggestion append still lists that PR once a later run completes', async () => {
+  const space = open()
+  const store = progressStore(space)
+  let suggestionAppends = 0
+  const failingSecondAppend = { ...store, append: async record => {
+    if (record.kind === 'qa-progress-pr-suggestion' && ++suggestionAppends === 2) throw new Error('EIO: simulated disk error')
+    return store.append(record)
+  } }
+  await expect(suggestDirect(failingSecondAppend, [PRS.fixed, PRS.failing], [DETAILS.fixed, DETAILS.failing]))
+    .rejects.toThrow('EIO: simulated disk error')
+  expect((await store.read(suggestionRecordId(201)))?.history).toHaveLength(1)
+  // The rerun skips 201 (updated_at unchanged, last read ok) but must still index it.
+  const rerun = await collect(space, SECOND_CAPTURE, search(PRS.fixed, PRS.failing), [DETAILS.failing])
+  expect(rerun).toMatchObject({ exitCode: 0, disposition: 'complete' })
+  const status = await space.status({ sources: PR_SOURCES, asOf: SECOND_CAPTURE, views: ['pr-tags'] })
+  expect(status.inventories[0].receipt.details).toEqual({ inScope: 2, ok: 2, unavailable: [] })
+  expect(status['pr-tags'].pullRequests.map(item => [item.number, item.revisions])).toEqual([[202, 1], [201, 1]])
+  // Replaying the completed run changes no byte.
+  const before = storeBytes(space)
+  await collect(space, SECOND_CAPTURE, search(PRS.fixed, PRS.failing), [DETAILS.failing])
+  expect(storeBytes(space)).toEqual(before)
+})
+
+test('T13-01 N8: a suggestion append is read back; a mismatched read-back fails the run before the index is written', async () => {
+  const space = open()
+  const store = progressStore(space)
+  const badReadback = { ...store, read: async (id, options) => {
+    const record = await store.read(id, options)
+    return options?.revision && id === suggestionRecordId(201) ? { ...record, digest: 'f'.repeat(64) } : record
+  } }
+  await expect(suggestDirect(badReadback, [PRS.fixed], [DETAILS.fixed])).rejects.toThrow('READBACK_FAILURE')
+  expect(await store.read('qp-index-pr-suggestions')).toBeNull()
 })
