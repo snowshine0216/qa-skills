@@ -71,6 +71,8 @@ it('with --llm-output, writes the article under a flat slug that names the revis
 // QA (T13-07 pre-ship): compile writes spawn_manifest_compile.json and llm_compile_output.md into the revision
 // dir, so a second compile must not read an earlier LLM output back in as raw input. For rca only the
 // collected rca.md and meta.json are raw input.
+// Three compiles, each bounded by NODE_TIMEOUT_MS, plus setup headroom (lib/tests/spawn-timeout-budget).
+const THREE_COMPILES_BUDGET_MS = 70000
 it('a second compile of the same revision reads only rca.md and meta.json, never an earlier LLM output', () => {
   const EARLIER_OUTPUT = 'EARLIER-LLM-OUTPUT-MARKER-5d1c'
   const promptOf = result => JSON.parse(readFileSync(result.stdout.match(/^SPAWN_MANIFEST: (.+)$/m)[1], 'utf8')).requests[0].dispatch.args.task
@@ -90,4 +92,4 @@ it('a second compile of the same revision reads only rca.md and meta.json, never
   expect(prompt).toContain(RCA_TEXT)
   expect(prompt).toContain('### File: rca.md')
   expect(prompt).toContain('### File: meta.json')
-})
+}, THREE_COMPILES_BUDGET_MS)
