@@ -1,6 +1,6 @@
 # qa-browser-test replaces writable run-root monoliths with canonical sharded repositories, immutable snapshots, and explicit migration
 
-Prose presentation extends this decision in [ADR 0044](0044-qa-browser-checkpoint-presentation.md); manifest identity and journal authority remain unchanged.
+Prose presentation extends this decision in [ADR 0050](0050-qa-browser-checkpoint-presentation.md); manifest identity and journal authority remain unchanged.
 
 ## Status
 

@@ -1,6 +1,6 @@
 # qa-browser-test v2 uses an authoritative execution manifest, exhaustive master mode, and secondary fixture-group parity
 
-Prose presentation extends this decision in [ADR 0044](0044-qa-browser-checkpoint-presentation.md); manifest identity and journal authority remain unchanged.
+Prose presentation extends this decision in [ADR 0050](0050-qa-browser-checkpoint-presentation.md); manifest identity and journal authority remain unchanged.
 
 ## Status
 
