@@ -97,22 +97,6 @@ set_run_field() {
   jq "$2 | .updated_at = \"${ts}\"" "${run_file}" > "${tmp}" && mv "${tmp}" "${run_file}"
 }
 
-set_jira_publish_result() {
-  local run_file tmp ts
-  run_file="$(run_dir "$1")/run.json"
-  tmp="$(mktemp)"
-  ts="$(timestamp_utc)"
-  jq \
-    --arg key "$2" \
-    --argjson desc "$3" \
-    --argjson comment "$4" \
-    --arg status "$5" \
-    --arg ts "${ts}" \
-    '.jira_publish[$key] = {description_updated: $desc, comment_added: $comment, status: $status} |
-     .updated_at = $ts' \
-    "${run_file}" > "${tmp}" && mv "${tmp}" "${run_file}"
-}
-
 mark_phase_failed() {
   local run_date="$1" phase="$2" exit_code="$3" failed_command="$4"
   local task_file run_file tmp ts

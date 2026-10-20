@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { collectRequest } from '../collection/fixtures/workspace.mjs'
 import { failedSecondPagePackage, firstCapturePackage } from '../collection/fixtures/jira-package.mjs'
-import { candidateFix, gatedFix, lateStart, meteredFix, openFix, reportSpace, rerunBatch } from './fixtures/weekly.mjs'
+import { candidateFix, gatedFix, lateStart, meteredFix, openFix, reportSpace, rerunBatch, safetyScan, secondCandidate, verdict } from './fixtures/weekly.mjs'
 
 const spaces = []
 afterEach(() => spaces.splice(0).forEach(space => space.cleanup()))
@@ -19,15 +19,15 @@ No qualifying events.
 
 | Metric | Value | n | Numerator / denominator | Coverage |
 |---|---|---|---|---|
-| Fix success rate | unavailable (no verdict source) | 0 | – / 0 | – |
-| Accepted only | unavailable (no verdict source) | 0 | – | – |
-| Turns to success | unavailable (no verdict source) | 0 | – | – |
-| User turns per accepted fix | unavailable (no verdict source) | 0 | – | – |
-| Tokens per accepted fix | unavailable (no verdict source) | 0 | – | – |
-| Cost per accepted fix (USD) | unavailable (no verdict source) | 0 | – | – |
+| Fix success rate | unavailable (no fix tasks) | 0 | 0 / 0 | – |
+| Accepted only | 0 | 0 | – | – |
+| Turns to success | unavailable (no accepted fixes) | 0 | – | 0/0 |
+| User turns per accepted fix | unavailable (no accepted fixes) | 0 | – | 0/0 |
+| Tokens per accepted fix | unavailable (no accepted fixes) | 0 | – | 0/0 |
+| Cost per accepted fix (USD) | unavailable (no accepted fixes) | 0 | – | 0/0 |
 | Tool calls per attempt | unavailable (no tool-call source) | 0 | – | – |
 | False-fix rate | unavailable (no agent_claimed_success source) | 0 | – | – |
-| Success by root cause | unavailable (no verdict source) | 0 | – | – |
+| Success by root cause | unavailable (no verdicts) | 0 | – | – |
 
 ## Trend
 
@@ -41,8 +41,9 @@ No qualifying events.
 
 ## P0/P1 evidence
 
-- Record completeness: unavailable (no safety-scan source; no verdict source); rerun batch 0/0, usage 0/0.
-- Verdicts: unavailable (no verdict source); P1 needs 50–100 fix records with verdicts.
+- Record completeness: unavailable (no safety-scan source); rerun batch 0/0, scan 0/0, verdict 0/0, usage 0/0.
+- Verdicts: 0 of 0 fix tasks (accepted 0 · edited 0 · rejected 0); P1 needs 50–100 fix records with verdicts.
+- Fix quality: same_as_i_would 0 · valid_alternative 0 · hacky 0 · wrong 0; wrong forced by product-bug-test-change: 0.
 
 ## Blockers
 
@@ -57,16 +58,17 @@ test('R-T11-08 golden: an empty week says "no qualifying events" and keeps every
   expect(result.report.markdown).toBe(EMPTY_WEEK)
 })
 
-test('R-T11-08 Friday partial: the week to date shows the 3/3 gate, unavailable verdict metrics, evidence and blockers', async () => {
+test('R-T11-08 Friday partial: the week to date shows the 3/3 gate, verdict metrics without a review, evidence and blockers', async () => {
   const s = space()
   await s.record([...gatedFix('HomeGrid', 14), ...openFix('ShareDialog', 15)])
   const { report } = await s.report('2026-10-16T16:00:00+08:00', { now: '2026-10-16T16:05:00+08:00' })
   expect(report.period).toMatchObject({ start: '2026-10-12T00:00:00+08:00', partial: true, cutoff: '2026-10-16T16:00:00+08:00' })
   expect(report.markdown).toContain('As of 2026-10-16 16:00 UTC+8 · partial week')
   expect(report.evalReport.trackA.gate).toEqual({ started: 2, qualified: 1, unresolved: 0, pending: 1 })
-  expect(report.evalReport.trackA.metrics.costPerAcceptedFix).toMatchObject({ state: 'unavailable', reason: 'no verdict source' })
-  expect(report.evalReport.evidence.completeness).toMatchObject({ fixTasks: 2, rerunBatch: 1, usage: 0,
-    complete: { state: 'unavailable', reasons: ['no safety-scan source', 'no verdict source'] } })
+  expect(report.evalReport.trackA.metrics.costPerAcceptedFix).toMatchObject({ state: 'unavailable', reason: 'no accepted fixes' })
+  expect(report.evalReport.evidence.completeness).toMatchObject({ fixTasks: 2, rerunBatch: 1, scan: 0, verdict: 0, usage: 0,
+    complete: { state: 'unavailable', reasons: ['no safety-scan source'] } })
+  expect(report.evalReport.evidence.verdicts).toMatchObject({ count: 0, pending: 1 })
   expect(report.evalReport.blockers).toEqual([
     { kind: 'source', sourceId: 'customer-rca', status: 'not-read', freshness: 'unknown' },
     { kind: 'pending-reviews', count: 1 },
@@ -154,7 +156,7 @@ test('N4 trend weeks after capture began show their counts; earlier weeks read n
   expect(report.evalReport.trend.map(row => [row.period.start.slice(0, 10), row.capture === 'not-captured' ? 'not captured' : row.fixTasks]))
     .toEqual([['2026-09-21', 'not captured'], ['2026-09-28', 'not captured'], ['2026-10-05', 'not captured'],
       ['2026-10-12', 1], ['2026-10-19', 1]])
-  expect(report.markdown).toContain('| 2026-10-12 → 2026-10-19 (partial capture) | 1 | unavailable | unavailable | unavailable | unavailable |')
+  expect(report.markdown).toContain('| 2026-10-12 → 2026-10-19 (partial capture) | 1 | 0% | unavailable | unavailable | unavailable |')
   expect(report.evalReport.trend.map(row => row.capture)).toEqual(['not-captured', 'not-captured', 'not-captured', 'partial', 'full'])
 })
 
@@ -240,4 +242,77 @@ test('T11-05 N5 status --input asOf refuses a calendar date that does not exist'
     expect(await status(asOf)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
   }
   for (const asOf of ['2028-02-29T00:00:00+08:00', LAST_SECOND]) expect(await status(asOf)).toMatchObject({ exitCode: 0 })
+})
+
+// T11-05b items 1-3: the owner's human-review verdicts drive every verdict metric.
+test('T11-05b golden: the latest human-review per current candidate drives the verdict metrics; edited counts as accepted', async () => {
+  const s = space()
+  await s.record([...meteredFix('Accepted', 14), ...gatedFix('Edited', 14), ...gatedFix('Rejected', 15), ...gatedFix('Unreviewed', 15),
+    ...gatedFix('Reset', 15)])
+  await s.review([verdict('Accepted', 14), verdict('Edited', 14, { verdict: 'edited', rootCause: 'timing', fixQuality: 'hacky' }),
+    verdict('Rejected', 15, { verdict: 'rejected', rootCause: 'product_bug', fixQuality: 'same_as_i_would' }), verdict('Reset', 15)])
+  await s.record([secondCandidate('Reset', 15)])
+  const { report } = await s.report(CUTOFF, { now: '2026-10-16T16:05:00+08:00' })
+  const rows = ['| Fix success rate | 40% | 5 | 2 / 5 | – |', '| Accepted only | 1 | 5 | – | – |',
+    '| Turns to success | 12 | 2 | 24 / 2 | 2/2 |', '| User turns per accepted fix | 3 (partial) | 2 | 3 / 1 | 1/2 |',
+    '| Tokens per accepted fix | 94000 | 2 | 188000 / 2 | 2/2 |', '| Cost per accepted fix (USD) | 0.42 (partial) | 2 | 0.42 / 1 | 1/2 |',
+    '| False-fix rate | unavailable (no agent_claimed_success source) | 5 | – | – |',
+    '| Success by root cause | locator 1/1 (100%) · timing 1/1 (100%) · product_bug 0/1 (0%) | 3 | – | – |',
+    '| 2026-10-12 → 2026-10-19 (this week, partial capture) | 5 | 40% | 12 | 0.42 (partial) | unavailable |',
+    '- Record completeness: unavailable (no safety-scan source); rerun batch 4/5, scan 0/5, verdict 3/5, usage 1/5.',
+    '- Verdicts: 3 of 5 fix tasks (accepted 1 · edited 1 · rejected 1); P1 needs 50–100 fix records with verdicts.',
+    '- Fix quality: same_as_i_would 1 · valid_alternative 0 · hacky 1 · wrong 1; wrong forced by product-bug-test-change: 1.',
+    '- Pending reviews: 2.']
+  for (const line of rows) expect(report.markdown.split('\n')).toContain(line)
+  expect(report.evalReport.evidence.verdicts).toEqual({ state: 'available', count: 3, pending: 2,
+    mix: { accepted: 1, edited: 1, rejected: 1 }, fixQuality: { same_as_i_would: 1, valid_alternative: 0, hacky: 1, wrong: 1 },
+    forcedWrong: 1, p1Needs: '50–100 fix records with verdicts' })
+  expect(report.evalReport.blockers).toContainEqual({ kind: 'pending-reviews', count: 2 })
+  expect(JSON.stringify(report)).not.toContain('answeredFixQuality')
+})
+
+test('T11-05b item 2 a review recorded after the cutoff leaves the fix pending in that snapshot', async () => {
+  const s = space()
+  await s.record(gatedFix('LateReview', 14))
+  await s.review([{ ...verdict('LateReview', 14), now: '2026-10-16T17:00:00+08:00' }])
+  const { report } = await s.report(CUTOFF, { now: '2026-10-16T17:30:00+08:00' })
+  expect(report.evalReport.trackA.metrics.successRate).toMatchObject({ numerator: 0, denominator: 1 })
+  expect(report.evalReport.evidence.verdicts).toMatchObject({ count: 0, pending: 1 })
+  expect(report.evalReport.blockers).toContainEqual({ kind: 'pending-reviews', count: 1 })
+})
+
+// R6: T11-02 landed, so recorded safety scans replace the 'no safety-scan source' reason.
+test('T11-05b R6 once safety scans exist, record completeness counts only fixes with batch and scan on the current candidate, verdict and usage', async () => {
+  const s = space()
+  await s.record([...meteredFix('Complete', 14), safetyScan('Complete', 14), ...gatedFix('Unscanned', 14),
+    ...gatedFix('Rescanned', 15), safetyScan('Rescanned', 15), ...gatedFix('ScannedOnly', 15), safetyScan('ScannedOnly', 15),
+    ...candidateFix('NoBatch', 15)])
+  await s.review([verdict('Complete', 14)])
+  await s.record([secondCandidate('Rescanned', 15)])
+  const { report } = await s.report(CUTOFF, { now: '2026-10-16T16:05:00+08:00' })
+  expect(report.evalReport.evidence.completeness).toEqual({ fixTasks: 5, rerunBatch: 3, scan: 2, verdict: 1, usage: 1,
+    complete: { state: 'available', count: 1 } })
+  expect(report.markdown).toContain('- Record completeness: 1/5 complete; rerun batch 3/5, scan 2/5, verdict 1/5, usage 1/5.')
+  expect(report.markdown).not.toContain('no safety-scan source')
+})
+
+// N1: whether scans exist is read across every recorded task, so a scan-less week still counts complete records.
+test('T11-05b N1 a week without its own scans is not "no safety-scan source" once any recorded task has one', async () => {
+  const s = space()
+  await s.record([...gatedFix('ScannedLastWeek', 15), safetyScan('ScannedLastWeek', 15), ...gatedFix('ThisWeek', 20)])
+  const { report } = await s.report('2026-10-23T16:00:00+08:00', { now: '2026-10-23T16:05:00+08:00' })
+  expect(report.evalReport.evidence.completeness).toEqual({ fixTasks: 1, rerunBatch: 1, scan: 0, verdict: 0, usage: 0,
+    complete: { state: 'available', count: 0 } })
+  expect(report.markdown).toContain('- Record completeness: 0/1 complete; rerun batch 1/1, scan 0/1, verdict 0/1, usage 0/1.')
+  expect(report.markdown).not.toContain('no safety-scan source')
+})
+
+// R8 D1: a record with scan, verdict and usage on the current candidate but no rerun batch is not complete.
+test('T11-05b R8 D1 a fix with scan, verdict and usage but no rerun batch is not a complete record', async () => {
+  const s = space()
+  await s.record([...meteredFix('NoBatch', 14).filter(item => item.kind !== 'rerun-batch'), safetyScan('NoBatch', 14)])
+  await s.review([verdict('NoBatch', 14)])
+  const { report } = await s.report(CUTOFF, { now: '2026-10-16T16:05:00+08:00' })
+  expect(report.evalReport.evidence.completeness).toEqual({ fixTasks: 1, rerunBatch: 0, scan: 1, verdict: 1, usage: 1,
+    complete: { state: 'available', count: 0 } })
 })

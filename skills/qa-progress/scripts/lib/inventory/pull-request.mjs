@@ -8,7 +8,7 @@ function lifecycleState(item) {
 
 export const projectPullRequest = item => ({ issueId: String(item.id), key: `web-dossier#${item.number}`, number: item.number,
   title: item.title ?? null, state: lifecycleState(item), createdAt: item.created_at ?? null, closedAt: item.closed_at ?? null,
-  mergedAt: item.pull_request?.merged_at ?? null, authorLogin: item.user?.login ?? null,
+  mergedAt: item.pull_request?.merged_at ?? null, updatedAt: item.updated_at ?? null, authorLogin: item.user?.login ?? null,
   labels: (item.labels ?? []).map(label => label.name), membership: 'member', reason: 'matches-automation-pr-query',
   starts: 'not-from-pr-discovery',
   delivery: { evidence: 'pr-metadata', verification: 'not-established',

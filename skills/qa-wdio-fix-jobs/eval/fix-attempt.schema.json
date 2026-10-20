@@ -28,6 +28,7 @@
       "required": ["turns", "tool_calls", "files_touched", "lines_added", "lines_removed", "tokens_in", "tokens_out", "cost_usd", "wall_time_s"],
       "properties": {
         "turns": {"type": ["integer", "null"]},
+        "user_turns": {"type": ["integer", "null"], "minimum": 0, "description": "grok turnCount; null pairs with null_reasons[\"process.user_turns\"]"},
         "tool_calls": {"type": ["integer", "null"]},
         "tool_call_errors": {"type": ["integer", "null"]},
         "files_touched": {"type": ["integer", "null"]},
@@ -36,6 +37,8 @@
         "tokens_in": {"type": ["integer", "null"]},
         "tokens_out": {"type": ["integer", "null"]},
         "cost_usd": {"type": ["number", "null"]},
+        "cost_source": {"type": ["string", "null"], "enum": ["reported", null], "description": "null pairs with null_reasons[\"process.cost_source\"]"},
+        "cost_model": {"type": ["string", "null"], "description": "null pairs with null_reasons[\"process.cost_model\"]"},
         "wall_time_s": {"type": ["number", "null"]},
         "trace_path": {"type": "string", "description": "path to full transcript/trace"},
         "diff_path": {"type": "string", "description": "path to the patch file"}
@@ -79,5 +82,21 @@
         "candidate_revision": {"type": ["string", "null"]}
       }
     }
-  }
+  },
+  "$defs": {
+    "usageNullReason": {"enum": ["usage-not-attributable-to-attempt", "usage-not-reported", "shared-usage-not-split", "usage-incomplete", "usage-estimated-only", "usage-unavailable-only"]},
+    "userTurnsNullReason": {"enum": ["usage-not-attributable-to-attempt", "usage-not-reported", "shared-usage-not-split", "usage-incomplete", "usage-estimated-only", "usage-unavailable-only", "invalid-turns"]},
+    "costModelNullReason": {"enum": ["usage-not-attributable-to-attempt", "usage-not-reported", "shared-usage-not-split", "usage-incomplete", "usage-estimated-only", "usage-unavailable-only", "multiple-cost-models"]}
+  },
+  "allOf": [
+    {"if": {"properties": {"process": {"properties": {"user_turns": {"type": "null"}}, "required": ["user_turns"]}}},
+     "then": {"properties": {"null_reasons": {"required": ["process.user_turns"], "properties": {"process.user_turns": {"$ref": "#/$defs/userTurnsNullReason"}}}}},
+     "else": {"properties": {"null_reasons": {"not": {"required": ["process.user_turns"]}}}}},
+    {"if": {"properties": {"process": {"properties": {"cost_source": {"type": "null"}}, "required": ["cost_source"]}}},
+     "then": {"properties": {"null_reasons": {"required": ["process.cost_source"], "properties": {"process.cost_source": {"$ref": "#/$defs/usageNullReason"}}}}},
+     "else": {"properties": {"null_reasons": {"not": {"required": ["process.cost_source"]}}}}},
+    {"if": {"properties": {"process": {"properties": {"cost_model": {"type": "null"}}, "required": ["cost_model"]}}},
+     "then": {"properties": {"null_reasons": {"required": ["process.cost_model"], "properties": {"process.cost_model": {"$ref": "#/$defs/costModelNullReason"}}}}},
+     "else": {"properties": {"null_reasons": {"not": {"required": ["process.cost_model"]}}}}}
+  ]
 }
