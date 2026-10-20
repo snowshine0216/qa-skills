@@ -1,3 +1,15 @@
+## [1.2.0.7] - 2026-10-20
+
+### Fixed
+
+- Browser test plans and human execution/report views show reviewed action/result prose, with stable checkpoint identities retained in structured metadata.
+- Keep review, approval, execution credit and exact status updates bound to frozen checkpoint wording while retaining legacy-plan and history compatibility.
+- Keep planner usage sidecars outside canonical progress shards during terminal commits and continuation.
+
+### Added
+
+- Controlled checkpoint-presentation preview, apply and recovery with source/owner fences and preserved execution history.
+
 ## [1.2.0.6] - 2026-10-20
 
 ### Changed
