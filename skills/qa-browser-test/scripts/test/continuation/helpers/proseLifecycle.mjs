@@ -1,5 +1,5 @@
 import { expect } from 'vitest'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sha256Bytes } from '../../../../../../lib/canonical-json.mjs'
 import { readProgress } from '../../../lib/progress-tracking/progressRepository.mjs'
@@ -48,5 +48,20 @@ export async function commitPassingExecution(runDir, error, sessionOwnerDir) {
     writeFileSync(outputPath, JSON.stringify({ scenario_id: unitId, status: 'pass', steps_total: 1, steps_pass: 1,
       observations: [], lessons: [] }))
     await commitUnit({ ...identity, outputPath, agentName: request.dispatch.agentName, sessionOwnerDir })
+    await assertCanonicalUsage(runDir)
+  }
+}
+
+async function assertCanonicalUsage(runDir) {
+  const progress = await readProgress(runDir)
+  expect(readdirSync(join(runDir, 'test_progress/shards')).sort()).toEqual(progress.shards.map((s) => s.file).sort())
+  const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
+  for (const shard of progress.shards) {
+    const label = `test-plan-shard-${shard.id}`
+    const sidecar = JSON.parse(readFileSync(join(runDir, `${label}.usage.json`), 'utf8'))
+    expect(sidecar.tokens_source).toBe('estimated_backfill')
+    expect(sidecar.output_tokens).toBeGreaterThan(0)
+    expect(usage.captured_keys).toContain(label)
+    expect(usage.totals.output_tokens).toBeGreaterThanOrEqual(sidecar.output_tokens)
   }
 }

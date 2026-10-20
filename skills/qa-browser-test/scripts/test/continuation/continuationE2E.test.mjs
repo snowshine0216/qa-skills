@@ -49,16 +49,6 @@ function objectNames(manifest) {
   return (manifest.requests ?? []).map((req) => req.dispatch?.args?.label).filter(Boolean)
 }
 
-// Existing fixture isolation: usage aggregation backfills beside promoted planner outputs.
-// Its canonical-shard sidecar placement is reported separately; this test owns temp evidence only.
-function stripProgressUsageSidecars(runDir) {
-  const shardsDir = join(runDir, 'test_progress', 'shards')
-  if (!existsSync(shardsDir)) return
-  for (const name of readdirSync(shardsDir)) {
-    if (name.endsWith('.usage.json')) rmSync(join(shardsDir, name))
-  }
-}
-
 async function markCloneCreated(runDir) {
   await updateObjectsManifest(runDir, (aggregate) => ({
     ...aggregate,
@@ -133,7 +123,7 @@ describe('continuation E2E', () => {
     process.env.QA_BROWSER_ENVS_JSON = JSON.stringify(ENVS)
     process.env.QA_LIBRARY_DEFAULT_USER = 'qa'
     process.env.QA_LIBRARY_DEFAULT_PASS = 'secret'
-    process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE = '1'
+    delete process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE
   })
 
   afterEach(() => {
@@ -201,7 +191,6 @@ describe('continuation E2E', () => {
     await settle(runDir, 'test_plan', async (error) => {
       await fillPlannerWave(runDir, spawnManifest(error))
     })
-    stripProgressUsageSidecars(runDir)
     await settle(runDir, 'review', async (error) => fillPassingReviews(runDir, spawnManifest(error)))
     await settle(runDir, 'user_plan_approval', async (error) => fillApproval(runDir, spawnManifest(error)))
 
@@ -211,7 +200,6 @@ describe('continuation E2E', () => {
     await settle(runDir, 'execution', async (error) => {
       expect(executionUnitIds(spawnManifest(error))).toEqual([UNIT_01])
       await commitPassingExecution(runDir, error, join(tmpRoot, 'session-owner'))
-      stripProgressUsageSidecars(runDir)
     })
     await settle(runDir, 'knowledge_save', async () => {
       throw new Error('segment-1 knowledge_save must not spawn')
@@ -250,7 +238,6 @@ describe('continuation E2E', () => {
         if (name === 'execution') {
           expect(executionUnitIds(manifest)).toEqual([UNIT_02])
           await commitPassingExecution(runDir, error, join(tmpRoot, 'session-owner'))
-          stripProgressUsageSidecars(runDir)
           return
         }
         if (name === 'final_report') {
