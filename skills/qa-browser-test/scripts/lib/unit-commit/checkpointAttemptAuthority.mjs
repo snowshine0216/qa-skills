@@ -82,4 +82,3 @@ export function checkpointEventProvenance(authority, checkId) {
     checkpoint_description_sha256: check.checkpoint_description_sha256,
     attempt_authority_sha256: sha256Bytes(canonicalLeanJson(authority)) }
 }
-
