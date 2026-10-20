@@ -53,6 +53,32 @@ function aiCloseCandidatesDefinition() {
     fields: AI_CLOSE_FIELDS, parameterVersion: 'ai-close-candidates-query/v1' }
 }
 
+// T13-10 (addendum A1 §3, D21-D23, Def-2): read-only searches for owner AI labels over the whole window from the
+// fixed tracking start (New York wall time), whatever periodStart the run gives (R13.7). `ai-escaped` is fetched
+// here but stays out of the AI-involved union (D27).
+export const AI_LABELS = ['ai-discovered', 'ai-filed', 'ai-assisted', 'ai-fix-confirmation', 'ai-escaped']
+export const Q4_TRACKING_LABEL = 'xuyin_q4_2026'
+const AI_LABEL_LIST = AI_LABELS.join(', ')
+const AI_LABEL_FIELDS = ['labels', 'issuetype', 'created', 'project', 'reporter']
+// Addendum §3: the label sources are small and read in pages of 100 (R13.6).
+const AI_LABEL_PAGE_SIZE = 100
+export const AI_LABEL_TRACKING_START = '2026-10-01T00:00:00+08:00'
+const CREATED_FROM_TRACKING_START = `created >= "${newYorkLowerBound(AI_LABEL_TRACKING_START)}"`
+
+function aiLabelsDefinition() {
+  return { sourceId: 'ai-labels', selection: {}, owner: 'ai-label-owner', kind: 'ai-label', signal: 'label', 
+    query: `labels in (${AI_LABEL_LIST}) AND ${CREATED_FROM_TRACKING_START} ORDER BY created ASC`,
+    fields: AI_LABEL_FIELDS, pageSize: AI_LABEL_PAGE_SIZE, parameterVersion: 'ai-labels-query/v1' }
+}
+
+// The miss check: owner-reported Defects and Q4-tracked issues of any type that carry no AI label.
+function aiLabelCandidatesDefinition() {
+  return { sourceId: 'ai-label-candidates', selection: {}, owner: 'ai-label-owner', kind: 'ai-label', signal: 'miss-scan', 
+    query: `((reporter = ${PERSONAL_ACCOUNT} AND issuetype = Defect) OR labels = ${Q4_TRACKING_LABEL}) ` +
+      `AND ${CREATED_FROM_TRACKING_START} AND (labels IS EMPTY OR labels not in (${AI_LABEL_LIST})) ORDER BY created ASC`,
+    fields: AI_LABEL_FIELDS, pageSize: AI_LABEL_PAGE_SIZE, parameterVersion: 'ai-label-candidates-query/v1' }
+}
+
 // A definition whose query depends on the run gets it here; the others keep their fixed query.
 export const withRunQuery = (definition, bounds) =>
   (definition.queryFor ? { ...definition, query: definition.queryFor(bounds) } : definition)
@@ -66,6 +92,8 @@ const DEFINERS = {
   },
   'ai-closes': () => [aiClosesDefinition()],
   'ai-close-candidates': () => [aiCloseCandidatesDefinition()],
+  'ai-labels': () => [aiLabelsDefinition()],
+  'ai-label-candidates': () => [aiLabelCandidatesDefinition()],
 }
 
 export function definitionsFor(sources) {

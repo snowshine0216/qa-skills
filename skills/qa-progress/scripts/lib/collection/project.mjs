@@ -2,7 +2,9 @@ import { classifyCustomer, projectCustomer } from '../inventory/customer.mjs'
 import { ownerChanges, projectFeature } from '../inventory/feature.mjs'
 import { projectPullRequest } from '../inventory/pull-request.mjs'
 import { projectRtt } from '../inventory/rtt.mjs'
-import { projectAiClose, uniqueByKey } from '../inventory/ai-close.mjs'
+import { projectAiClose } from '../inventory/ai-close.mjs'
+import { projectAiLabel } from '../inventory/ai-label.mjs'
+import { uniqueByKey } from '../inventory/unique.mjs'
 
 const UNCONFIGURED_ACTION = 'Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN for a qualified read principal, or replay a retained --source-package.'
 
@@ -23,8 +25,10 @@ const rttProjection = ({ search }) => ({ observed: search.issues.map(projectRtt)
   qualified: search.qualified === true })
 const aiCloseProjection = ({ definition, search }) =>
   ({ observed: uniqueByKey(search.issues).map(issue => projectAiClose(issue, definition)), memberUpdates: {} })
+const aiLabelProjection = ({ definition, search }) =>
+  ({ observed: uniqueByKey(search.issues).map(issue => projectAiLabel(issue, definition)), memberUpdates: {} })
 const PROJECTIONS = { customer: customerProjection, feature: featureProjection, 'pull-request': pullRequestProjection, rtt: rttProjection,
-  'ai-close': aiCloseProjection }
+  'ai-close': aiCloseProjection, 'ai-label': aiLabelProjection }
 
 function searchGaps(search) {
   if (search.status === 'complete') return []

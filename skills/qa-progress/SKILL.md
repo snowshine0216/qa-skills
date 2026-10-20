@@ -50,6 +50,31 @@ Orchestrates evidence collection over existing owners (specification #986,
   `miss-scan`), `hasLabel`, `status`, `resolution`, `resolvedAt` (converted to UTC+8), `firstSeenAt` and
   `candidateRevision` (digest of signal, label, status, resolution and resolvedAt); a revision is appended only when
   that digest changes. The `rtt-eligible` source is removed (`UNSUPPORTED_SOURCE`).
+  T13-10 (addendum A1 §3, D21-D23, Def-2) adds two more read-only, search-only Jira sources over the whole window
+  from the fixed tracking start 2026-10-01T00:00+08:00 (`AI_LABEL_TRACKING_START`, New York wall time
+  "2026-09-30 12:00"; the input `periodStart` is ignored, amendment R13.7): `ai-labels` = `labels in (ai-discovered,
+  ai-filed, ai-assisted, ai-fix-confirmation, ai-escaped) AND created >= "2026-09-30 12:00" ORDER BY created ASC` (no
+  issuetype filter), and the miss check `ai-label-candidates` = `((reporter = <personal account> AND issuetype = Defect)
+  OR labels = xuyin_q4_2026) AND created >= "2026-09-30 12:00" AND (labels IS EMPTY OR labels not in (<the same five
+  labels>)) ORDER BY created ASC`.
+  Each issue key (de-duplicated) becomes one inventory member with `signal` (`label` or `miss-scan`), `project`,
+  `issuetype`, `createdAt` (UTC+8), `aiLabels` (the five AI labels it carries, lowercase, any case in Jira; other
+  labels are not kept), `reporterIsOwner` and `q4Tracked`. `ai-escaped` is read but is not part of the AI-involved
+  (M12) union of ai-discovered, ai-filed, ai-assisted and ai-fix-confirmation. Both sources are read in pages of
+  100 (definition `pageSize`, sent as `maxResults`; sources without it send the same request as before).
+  After every source, collect keeps one `qa-progress-ai-label-issue` record per issue key (index `ai-label-issues`, id
+  `qp-ailabel-<digest(issueKey)>`; amendment R13): `issueKey`, `project`, `issuetype`, `createdAt`, `aiLabels`,
+  `signal`, `reporterIsOwner`, `q4Tracked`, `presence` (`listed|gone`), `factsDigest` (digest of aiLabels, issuetype,
+  createdAt, presence, reporterIsOwner and q4Tracked), `firstSeenAt` (kept across revisions) and `fetchedAt` (the
+  `now` of the run that wrote the revision). A revision is appended only when the digest changes. A key both queries
+  return in one run keeps signal `label`. `presence: gone` is set only when the run read both sources completely and
+  the issue is in neither; a partial, failed or withheld read, or a run of one source, never marks anything gone. A
+  gone revision keeps the last labels and signal; an issue back in either query gets a new `listed` revision.
+  `status --views ai-labels` lists one row per record, newest `createdAt` first, then key: `issueKey`, `project`,
+  `issuetype`, `createdAt` (UTC+8), `aiLabels`, `signal`, `presence`, `aiInvolved`, `hasAiEscaped`, plus a text line,
+  and a summary over listed issues only (gone rows are shown but never counted): the deduplicated AI-involved total,
+  a count for each of the five labels and the unlabelled-candidate (miss-scan) count. It has no confirmation state
+  (T13-11 adds D items).
 - `confirm-batch --input <JSON>` (T13-02, spec (c), amendment R6; input `now`, `actor` =
   QA Progress Reporter) writes one `qa-progress-confirm-batch` record (index
   `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1

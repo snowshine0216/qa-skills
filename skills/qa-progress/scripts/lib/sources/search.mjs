@@ -12,6 +12,9 @@ const pageData = response => Object.fromEntries(Object.entries(response).filter(
 const pageReceipt = (response, index) => ({ index, issueCount: response.issues?.length ?? 0,
   responseDigest: digestValue(pageData(response)), terminal: !response.nextPageToken })
 
+// T13-10 (R13.6): a definition may fix its page size; one without it sends the same body as before.
+const searchBody = ({ query, fields, pageSize }) => ({ jql: query, fields, ...(pageSize ? { maxResults: pageSize } : {}) })
+
 export async function readSearch(definition, request) {
   let responses = []
   const recordingRequest = async (...args) => {
@@ -21,8 +24,7 @@ export async function readSearch(definition, request) {
   }
   const pagesRead = () => responses.map(pageReceipt)
   try {
-    const { issues } = await searchJqlPages({}, { jql: definition.query, fields: definition.fields },
-      { request: recordingRequest })
+    const { issues } = await searchJqlPages({}, searchBody(definition), { request: recordingRequest })
     return { status: 'complete', terminalReached: true, issues, pages: pagesRead() }
   } catch (error) {
     return { status: readStatusOf(error), terminalReached: false, error: readError(error), pages: pagesRead(),

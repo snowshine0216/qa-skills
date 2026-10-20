@@ -1,3 +1,17 @@
+## [1.2.0.12] - 2026-10-20
+
+### Added
+- qa-progress (T13-10, addendum A1 §3–§4, D21–D23, Def-2, amendment R13): two read-only, search-only Jira sources, `ai-labels` (issues carrying any of ai-discovered, ai-filed, ai-assisted, ai-fix-confirmation, ai-escaped) and the miss check `ai-label-candidates` (owner-reported Defects and `xuyin_q4_2026` issues with no AI label). Both always read from the fixed tracking start 2026-10-01 00:00 UTC+8 (`created >= "2026-09-30 12:00"` New York time) whatever `periodStart` the run gives (R13.7), in pages of 100.
+- qa-progress: collect keeps one `qa-progress-ai-label-issue` record per issue key (index `ai-label-issues`) with AI labels lowercased in canonical order, `signal` (`label` wins over `miss-scan`), `reporterIsOwner`, `q4Tracked`, `presence` and a `factsDigest`; a revision is appended only when the digest changes. `presence: gone` is set only after a run that read both sources completely.
+- qa-progress: `status --views ai-labels` lists one row per record (newest created first) with a summary over listed issues: deduplicated AI-involved total (ai-escaped is shown per row but kept out of that total), a count per label and the unlabelled-candidate count.
+
+### Changed
+- qa-progress: Jira search sends `maxResults` only for a definition that sets `pageSize`; other sources send the same request as before. `uniqueByKey` moved to `inventory/unique.mjs` and is shared by the AI-close and AI-label projections.
+
+### Known limitations
+- `project` is not part of `factsDigest` (as R13.3 specifies), so an issue moved to another project keeps its old project key until another digest fact changes.
+- The view has no confirmation state yet (T13-11 adds D items).
+
 ## [1.2.0.11] - 2026-10-20
 
 ### Fixed

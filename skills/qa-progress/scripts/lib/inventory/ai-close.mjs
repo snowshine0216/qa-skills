@@ -10,6 +10,3 @@ export function projectAiClose(issue, definition) {
     signal: definition.signal, hasLabel: (fields.labels ?? []).includes(AI_CLOSE_LABEL), status: fields.status?.name ?? null,
     resolution: fields.resolution?.name ?? null, resolvedAt: utc8InstantOf(fields.resolutiondate) }
 }
-
-// R10 Q1: an issue returned twice (e.g. on two pages) is one member.
-export const uniqueByKey = issues => issues.filter((issue, index) => issues.findIndex(other => other.key === issue.key) === index)
