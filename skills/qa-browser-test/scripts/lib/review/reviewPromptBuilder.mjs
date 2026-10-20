@@ -1,3 +1,4 @@
+import { descriptionSourceContext } from '../test-plan/checkpointDescriptionContext.mjs'
 import { checkpointPresentationSha256 } from '../test-plan/checkpointPresentation.mjs'
 import { finalizeReviewRequest, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
 export { REVIEW_PROMPT_TOO_LARGE, HARD_REVIEW_PROMPT_CEILING_BYTES, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES } from './reviewPromptPolicy.mjs'
@@ -233,7 +234,7 @@ export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPla
   const target = { kind: 'shard', shard_id: shard.id }
   const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
-  const prompt = `${checkpointPresentation ? `## Frozen checkpoint presentation\n${canonicalLeanJson({ ...checkpointPresentation, entries: checkpointPresentation.entries.filter((e) => typeof shard !== 'undefined' && shard.unitIds.includes(e.unit_id)) })}\n\nJudge checkpoint_actionability and checkpoint_semantic_fidelity inside the existing step-quality and coverage rubric scores. Review every supplied acceptance, iteration, parity and negative check against source action/oracle, value, fixture and prerequisites. Exact identity validation does not prove semantic fidelity.\n` : ''}${preamble}
+  const prompt = `${checkpointPresentation ? `## Resolved checkpoint source context\n${canonicalLeanJson(descriptionSourceContext(shard.unitIds, manifest, parsedPlan))}\n\nFor a description finding, use existing step_specificity or iteration_execution_quality scores and include rewrite_target: "description" plus exact owned check_ids in that finding. Setup-only findings retain their historical four-field shape. A description failure requires staged JSON reauthoring; a Setup edit cannot repair it.\n\n## Frozen checkpoint presentation\n${canonicalLeanJson({ ...checkpointPresentation, entries: checkpointPresentation.entries.filter((e) => typeof shard !== 'undefined' && shard.unitIds.includes(e.unit_id)) })}\n\nJudge checkpoint_actionability and checkpoint_semantic_fidelity inside the existing step-quality and coverage rubric scores. Review every supplied acceptance, iteration, parity and negative check against source action/oracle, value, fixture and prerequisites. Exact identity validation does not prove semantic fidelity.\n` : ''}${preamble}
 # Structured Test-Plan Review — shard "${shard.id}"
 
 You are reviewing ONE shard of a larger coverage-contract v2 test plan. Structural

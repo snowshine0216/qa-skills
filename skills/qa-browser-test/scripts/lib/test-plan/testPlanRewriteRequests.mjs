@@ -8,6 +8,7 @@
 // it, which is an import cycle — and cycles are a ratchet finding with exactly two
 // baselined.
 
+import { rewriteRequestFromEvent } from '../unit-commit/rewriteRequestEvents.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 
 // Task 14 (Increment 3 — "Add structured per-shard qualitative review"): the
@@ -31,8 +32,5 @@ export async function loadPendingRewriteRequests(runDir) {
   const events = await readEvents(runDir)
   return events
     .filter((e) => e.kind === 'review_rewrite_requested')
-    .map((e) => ({
-      requestId: e.request_id, shardId: e.shard_id, allowedUnitIds: e.allowed_unit_ids,
-      feedback: e.feedback, reviewRound: e.review_round, baseShardSha256: e.base_shard_sha256,
-    }))
+    .map(rewriteRequestFromEvent)
 }

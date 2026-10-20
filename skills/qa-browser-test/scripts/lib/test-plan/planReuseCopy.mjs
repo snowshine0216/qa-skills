@@ -82,9 +82,9 @@ export async function applyPlanReuseCopy({ destRunDir, sourceRunDir, decision, f
   return { decision, copied, fingerprint: sidecar.fingerprint, sidecar }
 }
 
-export async function runPlanReuseAttempt({ destRunDir, sourceRunDir, flagPresent }) {
+export async function runPlanReuseAttempt({ destRunDir, sourceRunDir, flagPresent, requestedPresentationFormat }) {
   const source = await collectPlanReuseContext(sourceRunDir)
-  const dest = await collectPlanReuseContext(destRunDir, { selectedPresentation: source.progress?.checkpointPresentation })
+  const dest = await collectPlanReuseContext(destRunDir, { selectedPresentation: source.progress?.checkpointPresentation, requestedPresentationFormat })
   let decision = decidePlanReuse({
     flagPresent: Boolean(flagPresent),
     sourceInvalidated: sourceIsInvalidated(source),

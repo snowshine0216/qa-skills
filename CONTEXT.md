@@ -956,3 +956,8 @@ None yet. Future ones go here with a resolution.
 > **Dev**: Why not just a snapshot article?
 >
 > **QA**: Snapshot articles describe one feature; they're not reusable. XF pattern articles are the generalized failure mechanism — the same article fires for any feature whose `applies_when` matches. That's the whole point of the closed loop with gap-miner.
+
+**Checkpoint presentation**: A digest-bound unit/check-to-prose mapping for v2 progress.
+The frozen manifest owns identity; reviewed wording owns human action/result labels, and
+source_refs use original resolved source-step indices. Legacy ID rows remain supported;
+v3 projects action/oracle directly. See [ADR 0044](docs/adr/0044-qa-browser-checkpoint-presentation.md).

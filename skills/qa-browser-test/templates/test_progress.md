@@ -1,12 +1,13 @@
 # test_progress.md — Template (Stage 3)
 
-Stage 3 (`qa-test-planner`) writes this content. Stages 5 and 6 update it in place using
-deterministic section anchors.
+Stage 3 stages descriptions and Setup; the repository renders canonical v2 content.
+See [checkpoint presentation](../reference/checkpoint-presentation.md) for the JSON prepass,
+source refs, review routing and recovery. Stages 5 and 6 update runtime fields using stable identity.
 
 > **Canonical storage (ADR 0027).** On every NEW coverage-contract v2 run this content
 > lives as the canonical `test_progress/` DIRECTORY — `manifest.json` (unit order + shard
 > membership), `header.md` (the static blocks below, without a persisted Status Summary),
-> and `shards/<family>-NN.md` (strict `<!-- unit: id -->` fragments). The planner never
+> `checkpoints.json` (digest-bound prose identity), and `shards/<family>-NN.md` (strict `<!-- unit: id -->` fragments). The planner never
 > writes the directory itself: each wave dispatch edits a pre-seeded
 > `.staging/test_progress/<shard>.md` checkout that the store validates and promotes.
 > The Status Summary is DERIVED at read time; immutable aggregate snapshots land at
@@ -85,7 +86,8 @@ gate (chapter N+1 scenarios stay blocked until every chapter N scenario PASSES).
 
 A v2 run is projected from `coverage_execution_manifest.json` (ADR 0024) instead of the QA
 plan's `### scenario-NN` scenarios directly. It is detected purely by content — the
-`<!-- coverage_contract_version: 2 -->` marker near the top of the file — never by a caller
+`<!-- coverage_contract_version: 2 -->
+<!-- checkpoint_presentation_format: prose-v1 -->` marker near the top of the file — never by a caller
 flag. **Everything above (the v1 format, its legend, and the sub-object-v1/matrix format) is
 unaffected and continues to apply exactly as documented when this marker is absent.**
 
@@ -119,8 +121,8 @@ unaffected and continues to apply exactly as documented when this marker is abse
 1. [ ] Navigate to QA-MetricType-Report and open it for authoring
 
 **Checks:**
-- [ ] `<check_id>` metric-data-type = Date (fixture: QA-MetricType-Report)
-- [ ] `<check_id>` metric-data-type = String (fixture: QA-MetricType-Report)
+- [ ] In QA-MetricType-Report, choose Date; the metric displays Date values correctly.
+- [ ] In QA-MetricType-Report, choose String; the metric displays String values correctly.
 
 <!-- unit: scenario-04--Library-Report--consumption -->
 ### scenario-04--Library-Report--consumption — <title> (Library-Report/consumption)
@@ -133,7 +135,7 @@ unaffected and continues to apply exactly as documented when this marker is abse
 1. [ ] Open QA-MetricType-Report for consumption
 
 **Checks:**
-- [ ] `<check_id>` metric-data-type = Date (fixture: QA-MetricType-Report)
+- [ ] In QA-MetricType-Report, choose Date; the metric displays Date values correctly.
 ```
 
 ### Key differences from v1
@@ -147,18 +149,20 @@ unaffected and continues to apply exactly as documented when this marker is abse
 
 ### Checks list format and identity
 
-Every `**Checks:**` line carries its manifest `check_id` **verbatim**, backtick-quoted so it can
-be matched exactly (never by position):
+New v2 stores use `prose-v1`: each row is exactly `- [<glyph>] <action and observable result>`.
+The descriptor and `checkpoints.json` bind exact unit+text to immutable manifest IDs;
+Markdown contains no checkpoint hashes or hidden ID legend. The JSON prepass completes
+before partitioning; ordinary Setup planners leave Checks byte-for-byte unchanged.
+`updateCheckBoxById` receives validated presentation+manifest context and changes only
+the exact target's glyph. Text/order/membership failures reject rather than using position.
+
+Historical `legacy-id-v1` stores keep their original rows indefinitely:
 
 ```
 - [ ] `<check_id>` <dimension> = <value> (fixture: <fixture_name>)
 ```
 
-`check_id`s are immutable identity from the frozen manifest — the planner copies them, never
-invents, renumbers, or reorders them. `updateCheckBoxById(md, checkId, status)`
-(`progressMdWriter.mjs`) and `reconcileChecksById(md, checkResults)`
-(`progressReconciler.mjs`) update/reconcile exactly the one line carrying a given `check_id`;
-neither ever ticks "the first N boxes."
+Existing descriptors choose their own format. The new default never converts them.
 
 ### Step Checkbox Legend (shared with v1)
 

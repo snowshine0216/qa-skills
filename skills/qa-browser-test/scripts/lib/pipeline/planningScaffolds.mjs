@@ -3,8 +3,8 @@ import { partitionProgressUnits } from '../progress-tracking/progressLayout.mjs'
 import { DEFAULT_PROGRESS_POLICY } from '../progress-tracking/progressPolicy.mjs'
 import { renderUnitScaffold } from '../test-plan/progressScaffold.mjs'
 
-export function freshScaffoldTextByShardId(coverageManifest, policy, planAccess) {
-  const renderScaffold = (unit, manifest) => renderUnitScaffold(unit, manifest, { planAccess })
+export function freshScaffoldTextByShardId(coverageManifest, policy, planAccess, checkpointPresentation = null) {
+  const renderScaffold = (unit, manifest) => renderUnitScaffold(unit, manifest, { planAccess, checkpointPresentation })
   const partition = partitionProgressUnits(coverageManifest, renderScaffold, policy || DEFAULT_PROGRESS_POLICY)
   return new Map(partition.shards.map((shard) => [shard.id, shard.text]))
 }

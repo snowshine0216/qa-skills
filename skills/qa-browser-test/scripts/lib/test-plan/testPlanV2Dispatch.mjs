@@ -8,6 +8,10 @@
 // into it, not a second copy of it — which is exactly why it stayed narrow enough
 // to be lifted out whole.
 
+import { runDescriptionRewriteStage } from './checkpointDescriptionRewriteStage.mjs'
+import { pendingDescriptionSettlement } from './checkpointDescriptionPublication.mjs'
+import { existsSync } from 'node:fs'
+import { runCheckpointDescriptionStage } from './checkpointDescriptionStage.mjs'
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
 import { runProgressPlanningStage } from '../pipeline/progressPlanningStage.mjs'
@@ -27,7 +31,14 @@ export async function dispatchV2PlannerWave(state, opts) {
   // freeze happened this call) reads back the identical array, so this is a no-op in
   // every other case.
   const freshTask = await readJson(join(opts.runDir, 'task.json'), null)
-  const syncedState = freshTask ? { ...state, task: { ...task, scenarios: freshTask.scenarios ?? task.scenarios } } : state
+  const publishedSinceCapture = freshTask?.checkpoint_publication_id && freshTask.checkpoint_publication_id !== task.checkpoint_publication_id
+  const syncedState = freshTask ? { ...state, task: publishedSinceCapture ? freshTask
+    : { ...task, scenarios: freshTask.scenarios ?? task.scenarios } } : state
   const rewriteRequests = await loadPendingRewriteRequests(opts.runDir)
-  return runProgressPlanningStage(syncedState, opts, { rewriteRequests })
+  const hasStore = existsSync(join(opts.runDir, 'test_progress'))
+  const resumed = hasStore || await pendingDescriptionSettlement(opts.runDir)
+    ? await runDescriptionRewriteStage(syncedState, opts, rewriteRequests) : syncedState
+  const authored = existsSync(join(opts.runDir, 'test_progress')) || existsSync(join(opts.runDir, 'test_progress.md'))
+    ? null : await runCheckpointDescriptionStage(syncedState, opts)
+  return runProgressPlanningStage(resumed, opts, { rewriteRequests: rewriteRequests.filter((r) => r.rewriteTarget !== 'description'), checkpointPresentation: authored?.presentation })
 }

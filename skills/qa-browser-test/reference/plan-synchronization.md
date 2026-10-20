@@ -1,5 +1,10 @@
 # Preparation-only plan synchronization
 
+For frozen prose Checks and description review failures, use the staged authoring path in
+[checkpoint presentation](checkpoint-presentation.md). Source amendments invalidate description
+binding and require new descriptions, semantic review and approval; sync never silently drops
+a prose sidecar or converts its rows to legacy IDs.
+
 After hand-editing a canonical coverage-v2 plan, run:
 
 ```bash
