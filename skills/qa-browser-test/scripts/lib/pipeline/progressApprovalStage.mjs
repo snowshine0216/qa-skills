@@ -96,7 +96,7 @@ import { beginStageWithEvent, finishStageWithEvent, resetStage, saveState } from
 import { debugAppend, formatDebugEntry, formatProblemEntry } from '../run-context/debugLog.mjs'
 import { appendEvent, appendSpawnEvent, appendReviewRewriteRequestedEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { readProgress, materializeProgressSnapshot } from '../progress-tracking/progressRepository.mjs'
-import { assertCheckpointReviewBindings } from '../progress-tracking/checkpointApproval.mjs'
+import { assertCheckpointReviewBindings, captureCheckpointReviewBindings } from '../progress-tracking/checkpointApproval.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { computeRewriteRequestId, sortUnitIdsInShardOrder } from './progressPlanningStage.mjs'
 import { countRewriteRoundsFor, findActiveRewriteEvent, rewriteRequestFromEvent } from '../unit-commit/rewriteRequestEvents.mjs'
@@ -235,7 +235,10 @@ async function dispatchApprovalManifest(state, opts, { begin }) {
 async function completeApproval(state, opts) {
   const { task, run } = state
   const runDir = opts.runDir
+  const progress = await readProgress(runDir)
+  await captureCheckpointReviewBindings(runDir, progress)
   const snapshot = await materializeProgressSnapshot(runDir)
+  if (snapshot.sha256 !== sha256Bytes(progress.assembledText)) throw Object.assign(new Error('CHECKPOINT_GENERATION_STALE'), { code: 'CHECKPOINT_GENERATION_STALE' })
   const approvedTask = { ...task, user_plan_approved_snapshot_sha256: snapshot.sha256,
     ...(snapshot.checkpoint_presentation ? { user_plan_approved_checkpoint_presentation_sha256: snapshot.checkpoint_presentation.sha256 } : {}) }
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(approvedTask, run, 'user_plan_approval', { runDir })

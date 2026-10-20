@@ -70,6 +70,8 @@ export async function readCheckpointAttemptAuthority(input) {
   }
   if (!stored) throw checkpointError('CHECKPOINT_ATTEMPT_AUTHORITY_REQUIRED')
   if (canonicalLeanJson(current) !== canonicalLeanJson(stored)) throw checkpointError('CHECKPOINT_ATTEMPT_AUTHORITY_MISMATCH')
+  const task = await readJson(join(input.runDir, 'task.json'), null)
+  await assertCheckpointApproval(input, task ?? {}, current, await readProgress(input.runDir, input.validationContext))
   return stored
 }
 export function checkpointEventProvenance(authority, checkId) {
