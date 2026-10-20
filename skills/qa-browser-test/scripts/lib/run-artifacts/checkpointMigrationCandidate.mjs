@@ -5,6 +5,7 @@ import { buildProgressHeader } from '../test-plan/progressScaffold.mjs'
 import { checkpointDescriptor } from '../progress-tracking/checkpointContext.mjs'
 import { checkpointError, PRESENTATION_MARKER } from '../test-plan/checkpointPresentation.mjs'
 import { extractUnitBlocks } from '../progress-tracking/progressFragment.mjs'
+import { rewriteCheckpointChecksSection } from '../progress-tracking/checkpointSections.mjs'
 import { renderHumanCheckpointReferences } from '../progress-tracking/checkpointHumanReferences.mjs'
 import { stageProgressReplacement } from '../progress-tracking/progressStore.mjs'
 import { childPath, readMigrationJson, safePath } from './checkpointMigrationFiles.mjs'
@@ -38,15 +39,13 @@ export function assertMechanicalHeader(baseline, context, presentation) {
 }
 
 function proseBlock(block, presentation) {
-  let checks = false
-  return block.text.split('\n').map((line) => {
-    if (/^\*\*\w[\w ]*:\*\*/.test(line)) checks = line === '**Checks:**'
-    if (!checks || !line.trim() || line === '**Checks:**') return line
+  return rewriteCheckpointChecksSection(block.text, block.id, (rows) => rows.map((line) => {
+    if (!line.trim()) return line
     const row = /^- \[([ xX!~?\-])\] `([a-f0-9]{64})`(?: .*)?$/.exec(line)
     const entry = row && presentation.entries.find((entry) => entry.unit_id === block.id && entry.check_id === row[2])
     if (!entry) throw checkpointError('CHECKPOINT_ROW_UNKNOWN', { unit_id: block.id })
     return `- [${row[1]}] ${entry.text}`
-  }).join('\n')
+  }))
 }
 
 export function migrationCandidateFiles(baseline, context, presentation) {
