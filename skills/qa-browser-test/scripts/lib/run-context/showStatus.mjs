@@ -1,4 +1,4 @@
-import { currentCheckpointResults } from '../progress-tracking/checkpointCredit.mjs'
+import { refreshCheckpointResults } from '../progress-tracking/checkpointCredit.mjs'
 // showStatus.mjs — render run status to stdout.
 //
 // Usage (CLI):
@@ -247,7 +247,7 @@ async function loadCoverageSummary(runDir, checkResultsById) {
   let checkResults = Object.values(checkResultsById || {}).flat()
   if (coverageManifest.coverage_contract_version === 2) {
     const progress = await readProgress(runDir).catch((error) => { if (error.code === 'PROGRESS_MISSING') return null; throw error })
-    if (progress?.checkpointPresentation || checkResults.some((c) => c.presentation_provenance)) checkResults = await currentCheckpointResults(runDir, coverageManifest, progress ?? {})
+    checkResults = await refreshCheckpointResults(runDir, coverageManifest, checkResults, progress)
   }
   const unitJournal = coverageManifest.coverage_contract_version === 3
     ? readJsonSync(join(runDir, 'coverage_v3_unit_journal.json')) : null

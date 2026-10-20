@@ -1,4 +1,4 @@
-import { currentCheckpointResults } from '../progress-tracking/checkpointCredit.mjs'
+import { refreshCheckpointResults } from '../progress-tracking/checkpointCredit.mjs'
 import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 // skills/qa-browser-test/scripts/lib/run-reporting/finalReportCoverage.mjs
 // Split out of run-reporting/finalReportStage.mjs's runFinalReport: the coverage-contract
@@ -98,9 +98,7 @@ export async function loadCoverageStatus({ runDir, coverageManifest, scenarioRes
     return { coverageStatus: buildV3CoverageSummary({ manifest: coverageManifest, journal, reviewWaiver }), checkResults, gateWaivers }
   }
   const progress = await readProgressOrNull(runDir)
-  if (progress?.checkpointPresentation || checkResults.some((c) => c.presentation_provenance)) {
-    checkResults = await currentCheckpointResults(runDir, coverageManifest, progress ?? {})
-  }
+  checkResults = await refreshCheckpointResults(runDir, coverageManifest, checkResults, progress)
   const setupSteps = progress ? buildSetupStepsCounts(progress.parsed.scenarios) : null
   const coverageStatus = buildCoverageSummary({ manifest: coverageManifest, checkResults, setupSteps, reviewWaiver })
   return { coverageStatus, checkResults, gateWaivers }
