@@ -1,27 +1,9 @@
-// Supplied RTT eligible inventory and linked FC work fixtures. Synthetic only.
+// Linked FC work fixtures for the labels operation (T13-08 removes it). Synthetic only.
 import { digestBytes } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
 import { runFixConfirmation } from '../../../../../fix-confirmation/scripts/lib/domains/confirmation/workflow.mjs'
 
-export const RTT_QUERY = 'supplied:daily-rtt-eligible/v0-unqualified'
 const target = { artifact: 'rtt-build', environment: 'library-rtt', configuration: 'cfg-1' }
-const targetB = { artifact: 'rtt-build-b', environment: 'library-rtt', configuration: 'cfg-2' }
-
-export const member = (id, key, disposition, extras = {}) => ({
-  issueId: String(id), key, disposition, selection: { basis: 'daily-rtt-eligible', notInferredFrom: ['customer-rca', 'feature-obligations', 'automation-prs'] },
-  ...extras })
-
-export function rttPackage(members, { qualified = false } = {}) {
-  return { schema: 'qa-progress-source-package/v1', search: [], changelog: {},
-    rtt: { query: RTT_QUERY, qualified, parameterVersion: 'rtt-eligible/v0-unqualified', members } }
-}
-
-export const eligibleCensus = rttPackage([
-  member(30001, 'RTT-1', 'eligible'),
-  member(30002, 'RTT-2', 'skipped', { skipReason: 'out-of-window' }),
-  member(30003, 'RTT-3', 'cannot-check', { reason: 'environment-unavailable' }),
-  member(30004, 'RTT-4', 'no-artifact', { reason: 'build-missing' }),
-])
 
 const inputFor = (workId, jiraKey, sourceKey, overrides = {}) => ({
   apiVersion: 'q4-workflow/v1', workId, sourceKey, actor: 'fixture-operator', permitted: true,

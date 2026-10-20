@@ -15,7 +15,11 @@ function departedIdentities(search, previous) {
     .map(member => ({ id: member.issueId, key: member.key }))
 }
 
+// T13-03 (amendment R10 Q9): the AI-close sources are search-only.
+const SEARCH_ONLY_KINDS = ['ai-close']
+
 function historyTargets({ definition, search, previous, periodStart }) {
+  if (SEARCH_ONLY_KINDS.includes(definition.kind)) return []
   const observed = definition.kind === 'customer'
     ? search.issues.filter(issue => needsHistory(issue, periodStart))
     : search.issues

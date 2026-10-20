@@ -4,12 +4,14 @@ import { addToIndex, readIndexed } from '../ledger/index.mjs'
 import { assertConfirmBatchRequest } from '../operations/requests.mjs'
 import { REPOSITORY, SUGGESTION_INDEX } from '../pr/suggest.mjs'
 import { factsLine, yesNo } from '../status/pull-requests.mjs'
-import { BATCH_INDEX, batchRecordId, compareBatchIds, confirmableFactsOf, confirmationStateOf, readBatches,
+import { BATCH_INDEX, batchRecordId, compareBatchIds, confirmableFactsOf, confirmationStateOf, firstAskedIn, itemKey, readBatches,
   readConfirmation } from './records.mjs'
+import { aiCloseLine, aiCloseQuestions, notShownIn, numberedAiCloseItems } from './ai-close.mjs'
 
 // confirm-batch (T13-02, spec (c), amendment R6): one numbered batch of the merged in-scope PRs whose current
 // facts have no confirmation. Carried-over items come first (oldest first), then new ones by PR number
-// descending. A same-day rerun writes a new batch only when the item set changed; an empty batch is not stored.
+// descending. T13-03 (amendment R10) adds R items, numbered separately after the P items: AI-close candidates
+// with no answer, then labelled closes no batch has shown yet (counted; shown once). A same-day rerun writes a new batch only when the item set changed; an empty batch is not stored.
 // Today's batches are found by their record ids, so a run that stopped between a batch record and its index
 // write is repaired, never renumbered or revised (review B1b).
 const OPERATION = 'confirm-batch'
@@ -17,7 +19,6 @@ const NOTHING = 'Nothing to confirm'
 const UTC8_MS = 8 * 60 * 60 * 1000
 const dateOf = instant => new Date(Date.parse(instant) + UTC8_MS).toISOString().slice(0, 10)
 const sameDay = (leftBatchId, rightBatchId) => leftBatchId.slice(0, 10) === rightBatchId.slice(0, 10)
-const itemKey = item => `${item.number}:${item.factsDigest}`
 
 export async function confirmBatch(input, { store }) {
   assertConfirmBatchRequest(input)
@@ -26,14 +27,23 @@ export async function confirmBatch(input, { store }) {
   const pullRequests = await readPullRequests(store)
   const unreadLines = pullRequests.filter(pr => !pr.facts).map(unreadLine)
   const batches = await batchesWithToday(store, today, envelope)
-  const questions = pullRequests.filter(pr => pr.facts && pr.state !== 'confirmed').map(pr => questionOf(pr, batches))
-  if (questions.length === 0) return result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines])
+  const prQuestions = pullRequests.filter(pr => pr.facts && pr.state !== 'confirmed').map(pr => questionOf(pr, batches))
+  const aiCloses = await aiCloseQuestions(store, batches)
+  const open = [...prQuestions, ...aiCloses.candidates]
+  const newlyLabelled = notShownIn(aiCloses.labelled, batches)
+  if (open.length === 0 && newlyLabelled.length === 0) return result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines])
   const latestToday = batches.filter(batch => batch.batchId.startsWith(`${today}-`)).at(-1) ?? null
-  if (latestToday && sameItems(latestToday.items, questions)) return result(latestToday, false, batchLines(latestToday, unreadLines))
-  const batch = numberedBatch(nextBatchId(today, latestToday), input.now, questions)
+  if (latestToday && sameItems(latestToday.items, [...open, ...labelledShownOnlyIn(latestToday, aiCloses.labelled, batches)])) {
+    return result(latestToday, false, batchLines(latestToday, unreadLines))
+  }
+  const batch = numberedBatch(nextBatchId(today, latestToday), input.now, prQuestions, { candidates: aiCloses.candidates, labelled: newlyLabelled })
   await saveBatch(store, batch, envelope)
   return result(batch, true, batchLines(batch, unreadLines))
 }
+
+// A same-day rerun compares against the latest batch as it was written: the labelled closes it showed first.
+const labelledShownOnlyIn = (latestToday, labelled, batches) =>
+  notShownIn(labelled, batches.filter(batch => batch.batchId !== latestToday.batchId))
 
 const result = ({ batchId, preparedAt = null, items, carriedOver }, written, lines) =>
   ({ apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, batchId, written, preparedAt, items, carriedOver, lines })
@@ -73,9 +83,6 @@ const ownerSetValuesOf = ({ kind, humanAssisted, tcsFixedCount, tcsNotFixedCount
 
 const blockSummaryOf = block => (block.state === 'invalid' ? { state: 'invalid', reason: block.reason } : { state: block.state })
 
-const firstAskedIn = (batches, question) =>
-  batches.find(batch => batch.items.some(item => itemKey(item) === itemKey(question)))?.batchId ?? null
-
 // R6.8: a re-ask pre-fills the earlier answer for the owner-set fields (kind, human-assisted, and the counts
 // when the owner corrected them); LOC and the results block always show the new facts. R8: each pre-filled field
 // also names what the suggestion now says when that differs (see earlierAnswerNotes).
@@ -104,12 +111,19 @@ const sameItems = (items, questions) =>
 
 const nextBatchId = (today, latestToday) => `${today}-${latestToday ? Number(latestToday.batchId.slice(11)) + 1 : 1}`
 
-function numberedBatch(batchId, preparedAt, questions) {
+function numberedBatch(batchId, preparedAt, prQuestions, aiCloses) {
+  const pullRequests = numberedPullRequests(batchId, prQuestions)
+  const aiCloseItems = numberedAiCloseItems(batchId, aiCloses.candidates, aiCloses.labelled)
+  return { batchId, preparedAt, items: [...pullRequests.items, ...aiCloseItems.items],
+    carriedOver: [...pullRequests.carriedOver, ...aiCloseItems.carriedOver] }
+}
+
+function numberedPullRequests(batchId, questions) {
   const carried = questions.filter(question => question.firstAskedIn !== null)
     .sort((left, right) => compareBatchIds(left.firstAskedIn, right.firstAskedIn) || right.number - left.number)
   const asked = questions.filter(question => question.firstAskedIn === null).map(question => ({ ...question, firstAskedIn: batchId }))
   const items = [...carried, ...asked].map((question, index) => ({ itemNo: `P${index + 1}`, ...question }))
-  return { batchId, preparedAt, items, carriedOver: items.slice(0, carried.length).map(item => item.itemNo) }
+  return { items, carriedOver: items.slice(0, carried.length).map(item => item.itemNo) }
 }
 
 async function saveBatch(store, batch, envelope) {
@@ -123,9 +137,13 @@ async function saveBatch(store, batch, envelope) {
 const batchLines = (batch, unreadLines) => [`Batch ${batch.batchId}`, ...batch.items.map(item => itemLine(batch.batchId, item)), ...unreadLines]
 
 function itemLine(batchId, item) {
+  const from = sameDay(item.firstAskedIn, batchId) ? '' : ` (from ${item.firstAskedIn.slice(5, 10)})`
+  return item.subject === 'ai-close' ? aiCloseLine(item, from) : pullRequestLine(item, from)
+}
+
+function pullRequestLine(item, from) {
   const staleRead = item.staleRead ? ` · stale read (HTTP ${item.staleRead.httpStatus ?? '–'})` : ''
   const changed = item.factsChanged ? ' · facts changed' : ''
-  const from = sameDay(item.firstAskedIn, batchId) ? '' : ` (from ${item.firstAskedIn.slice(5, 10)})`
   return `${item.itemNo} ${factsLine({ ...item, suggested: item.shown }, earlierAnswerNotes(item))}${staleRead}${changed}${from}`
 }
 

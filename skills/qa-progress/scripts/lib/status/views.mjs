@@ -4,7 +4,7 @@ import { TASK_INDEX } from '../recorder/plan.mjs'
 import { repairTasksView, taskView } from '../recorder/tasks.mjs'
 import { readTaskEvents } from '../operations/record.mjs'
 import { trackAView } from '../metrics/track-a.mjs'
-import { rttView } from '../rtt/view.mjs'
+import { aiClosesView } from '../rtt/ai-closes.mjs'
 import { fixAttemptsView } from '../views/fix-attempts.mjs'
 import { reviewQueueView } from '../review/review-card.mjs'
 import { prTagsView } from './pull-requests.mjs'
@@ -26,17 +26,16 @@ async function trackA(store, input) {
   return trackAView(await recordedTasks(store), input.cohort)
 }
 
-async function rtt(store, input) {
-  const inventory = (input.inventories ?? []).find(item => item.sourceId === 'rtt-eligible') ?? null
-  return rttView(store, { fcStore: input.fcStore ?? null, inventory })
-}
+// T13-03 (amendment R10 Q4): the rtt-eligible source is gone; its modules are deleted in T13-08.
+const RTT_REPLACED = 'unavailable (replaced by ai-closes)'
 
 const VIEWS = {
   'repair-tasks': async store => repairTasksView((await recordedTasks(store)).map(({ task }) => task)),
   'track-a': trackA,
   'fix-attempts': async store => fixAttemptsView(await recordedTasks(store)),
   'review-queue': async store => reviewQueueView(await recordedTasks(store)),
-  rtt,
+  rtt: async () => RTT_REPLACED,
+  'ai-closes': async store => aiClosesView(store),
   'pr-tags': async (store, input) => prTagsView(store, input.inventories),
   attribution: async store => attributionView((await readIndexed(store, 'findings'))
     .map(record => ({ ...record.snapshot, recordedAt: record.history[0].recordedAt }))),
