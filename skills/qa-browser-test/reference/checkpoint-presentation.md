@@ -46,6 +46,13 @@ Unit anchors remain stable. The repository resolves exact unit+text to the manif
 order is validated after resolution and never assigns identity. Same text across units is
 legal; duplicate text within one unit is ambiguous.
 
+The entire canonical human Markdown must be free of known manifest checkpoint IDs,
+including Setup, Notes and comments. Prose store validation and planner promotion reject
+them with `CHECKPOINT_HUMAN_ID_FORBIDDEN`. Refer to the grounded action/result description
+and its unit when naming another case. Unrelated product identifiers retain their exact
+values. Tool-command identities belong in structured dispatch bindings outside human plan
+Markdown; the manifest, presentation sidecar and journals continue to use full check IDs.
+
 Setup planners edit only Setup/Notes in a staged shard. Canonical Checks wording is frozen;
 runtime can change only glyphs through the ID-targeted repository API. Parsers, snapshots,
 review, approval and execution need validated presentation+manifest context. A standalone
@@ -87,3 +94,70 @@ manifest projection: descriptions derive from its action and oracle without a v2
 sidecar. Migration of an already-executed run is a separate controlled preview/apply/recover
 operation requiring exact source/identity/evidence preservation, semantic review and the
 publisher's no-active-owner fence. New authoring does not authorize migration or execution.
+
+## Explicit presentation migration
+
+Run the dedicated entrypoint; legacy layout migration remains a separate operation:
+
+```sh
+node skills/qa-browser-test/scripts/migrate-checkpoint-presentation.mjs preview <run-dir> --presentation <runtime-draft.json> --review-artifact <review-input.json> --output <new-sibling-run-dir>
+node skills/qa-browser-test/scripts/migrate-checkpoint-presentation.mjs apply <run-dir> --candidate <sibling-run-dir>/checkpoint-migration.json
+node skills/qa-browser-test/scripts/migrate-checkpoint-presentation.mjs recover <run-dir>
+```
+
+Preview never writes the source. Source, destination and input paths reject symlink
+traversal; an occupied sibling is never overwritten. A required display configuration can
+be selected with `--config-root <primary-checkout>` on preview/recover. Missing display
+inputs yield `CHECKPOINT_MIGRATION_DISPLAY_CONTEXT_REQUIRED`; they do not authorize a
+header/setup rewrite. The only mechanical header change is the prose-format marker.
+
+`--review-artifact` accepts exactly the recorded-review conversion route
+`qa-browser-checkpoint-review-conversion-input/v1`:
+
+```json
+{
+  "schema": "qa-browser-checkpoint-review-conversion-input/v1",
+  "review_manifest": {"file": "semantic-review-manifest.json", "sha256": "<file digest>"},
+  "source_draft": {"file": "checkpoint-presentation.source-draft.json", "sha256": "<file digest>"},
+  "primary_reviews": ["shard.semantic-review.json"],
+  "correction_reviews": ["independent-corrections.json"]
+}
+```
+
+Files resolve relative to this input, with no traversal. The manifest schema is
+`qbt-checkpoint-semantic-review-manifest/v1`; the source draft is
+`qbt-reviewed-checkpoint-source-draft/v1` with `runtime_supported:false`. Evidence files use
+`qbt-checkpoint-semantic-review-draft/v1`, exact source/manifest bindings, per-ID text/refs,
+`grounded` or `needs_change` dispositions and recorded reasons. Primary reviews must cover
+every check exactly once. Each `needs_change` entry requires one independently recorded
+`grounded` confirmation; confirmations cannot replace an already-grounded primary entry.
+All evidence file hashes, counts, final wording and refs are verified. Generic PASS JSON,
+unsupported revision mappings and unbound prose are rejected with `CHECKPOINT_REVIEW_REQUIRED`.
+
+The historical description digest hashes `JSON.stringify(sourceDraft.entries)` in its
+recorded order. The converter independently orders by manifest, validates with the runtime
+presentation validator, and binds the canonical full-document digest. Its typed conversion
+receipt certifies the recorded dispositions' bindings; it grants neither a new reviewer
+verdict, user approval nor execution credit. Fixture blockers retain their recorded
+classifications and remain separate execution-readiness gates.
+
+For an isolated historical replay, add `--historical-originals <originals.json>`. This
+catalog binds the exact source run and each historical shard's filename, byte count and
+SHA-256 under its sibling `originals/` directory. Historical identities/statuses are
+reported separately from live rows and byte digests; a historical preview is always
+`apply_ready:false`. It cannot overwrite later exclusions, scope or unreviewed instructions.
+
+Migration replaces human checkpoint references with the exact reviewed description and
+unit label, preserving surrounding actions, fixture names and conditions. It does not
+rewrite JSON identities or machine commands. A command binding embedded in human Markdown
+requires separate structured placement and fails with `CHECKPOINT_HUMAN_COMMAND_BINDING_REQUIRED`.
+The complete staged tree and raw human Markdown are validated, including unchanged size
+ceilings, original check membership/statuses and source/history evidence fingerprints.
+
+Apply revalidates source, live generation, candidate, semantic evidence and history under
+the existing commit lock and active-owner/dispatch/authentication fences. Whole-generation
+publication retains the old tree and immutable snapshots, resets current review/approval,
+and leaves execution blocked. Recovery verifies input-byte fences before completing or
+restoring a generation; repeated recovery is harmless and a restored old generation can
+retry with a fresh retained archive. A changed input yields a typed stale rejection.
+Neither apply nor recover launches a browser, resumes execution or grants PASS.
