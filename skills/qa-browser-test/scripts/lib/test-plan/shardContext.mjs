@@ -153,7 +153,7 @@ function assertShardPromptWithinCeiling(prompt, shardId) {
  * @param {{ shard: { id: string, family: string, unit_ids: string[] }, manifest: object, parsedPlan: object, objects: object|null, envInfo: object }} args
  * @returns {string}
  */
-export function buildShardContext({ shard, manifest, parsedPlan, objects, envInfo }) {
+export function buildShardContext({ shard, manifest, parsedPlan, objects, envInfo, checkpointPresentation = null }) {
   const unitIds = shard.unit_ids || []
   const unitById = unitIndex(manifest)
   const scenarioIds = scenarioIdsForUnits(unitIds, unitById)
@@ -165,6 +165,8 @@ export function buildShardContext({ shard, manifest, parsedPlan, objects, envInf
 ## Your Units (shard "${shard.id}")
 
 ${renderShardUnits(unitIds, manifest, unitById)}
+
+${checkpointPresentation ? `## Frozen Checkpoint Descriptions (immutable)\n\n${JSON.stringify(checkpointPresentation.entries.filter((e) => unitIds.includes(e.unit_id)))}\n` : ''}
 
 ## Referenced Scenarios
 

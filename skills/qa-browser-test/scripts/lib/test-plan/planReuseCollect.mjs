@@ -85,7 +85,7 @@ async function collectEnvBuildIdentity(runDir) {
   return readJson(join(runDir, 'context', 'environment.json'), null)
 }
 
-export async function collectPlanReuseContext(runDir, { selectedPresentation } = {}) {
+export async function collectPlanReuseContext(runDir, { selectedPresentation, requestedPresentationFormat } = {}) {
   const planPath = join(runDir, 'context', 'qa_plan_input.md')
   const planBytes = existsSync(planPath) ? await readFile(planPath) : null
   const planText = planBytes ? planBytes.toString('utf8') : ''
@@ -100,7 +100,7 @@ export async function collectPlanReuseContext(runDir, { selectedPresentation } =
   const progress = descriptor?.checkpoint_presentation ? await readProgressOrNull(runDir) : null
   const presentation = progress?.checkpointPresentation ?? selectedPresentation ?? null
   const payload = fingerprintPayload({
-    checkpointPresentationFormat: presentation?.format ?? 'legacy-id-v1', checkpointGeneratorContractVersion: presentation?.generator_contract_version,
+    checkpointPresentationFormat: requestedPresentationFormat ?? presentation?.format ?? 'legacy-id-v1', checkpointGeneratorContractVersion: presentation?.generator_contract_version,
     checkpointPresentationSha256: presentation ? checkpointPresentationSha256(presentation) : null,
     planSha256: hashPlanBytes(planBytes),
     scopeExpression: scopeExpressionFrom(scope, task),

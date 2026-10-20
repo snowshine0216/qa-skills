@@ -97,8 +97,13 @@ function validateScores(scores, applicableRubrics) {
 
 function validateLocalFinding(finding, index, shardId, context) {
   const where = `findings[${index}]`
-  const errors = exactKeyErrors(finding, LOCAL_FINDING_KEYS, where)
+  const errors = exactKeyErrors(finding, finding?.rewrite_target !== undefined ? [...LOCAL_FINDING_KEYS, 'rewrite_target', 'check_ids'] : LOCAL_FINDING_KEYS, where)
   if (!isPlainObject(finding)) return errors
+  if (finding.rewrite_target === 'description' && !context.checkpointPresentationSha256) errors.push('CHECKPOINT_REVIEW_REQUIRED')
+  if (finding.rewrite_target !== undefined && (!['setup', 'description'].includes(finding.rewrite_target)
+    || !Array.isArray(finding.check_ids) || (finding.rewrite_target === 'description' && !finding.check_ids.length)
+    || new Set(finding.check_ids || []).size !== finding.check_ids?.length
+    || finding.check_ids?.some((id) => typeof id !== 'string' || (context.shardCheckIds && !context.shardCheckIds.includes(id))))) errors.push(`${where}.rewrite_target/check_ids invalid`)
   if (typeof finding.rubric_id !== 'string') errors.push(`${where}.rubric_id must be a string`)
   if (typeof finding.message !== 'string' || finding.message.length === 0) errors.push(`${where}.message must be a non-empty string`)
   if (finding.shard_id !== shardId) errors.push(`${where}.shard_id ("${finding.shard_id}") must equal the target shard "${shardId}"`)

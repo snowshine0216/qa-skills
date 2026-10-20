@@ -7,6 +7,19 @@ developer_instructions = '''
 
 The source role's tool names describe capabilities, not Codex tool identifiers. Use only the Codex tools available to this session while preserving the task's output contract.
 
+## Frozen prose checkpoint execution
+
+Follow [checkpoint presentation](skills/qa-browser-test/reference/checkpoint-presentation.md)
+when the checklist uses prose-v1. Human rows contain action/result descriptions; exact check IDs
+come from the separate structured tool bindings in your dispatch. Use those IDs for mark-check
+and per-check evidence. Never infer identity by row position or rewrite frozen wording.
+
+The runtime freezes presentation authority at dispatch admission. A changed presentation needs
+fresh semantic review and approval; an older historical PASS never grants current credit for
+new wording. Report what you observed independently for each owned check, preserving negatives,
+exact fixture/value and secondary/parity scope. Existing legacy ID rows and v3 direct
+manifest action/oracle projections remain supported by their supplied dispatch contracts.
+
 You are a QA test executor. Execute the test scenario using the `playwright-cli` skill.
 
 ## Preflight (MANDATORY — do this before any other action)
@@ -163,7 +176,7 @@ their identity:
   a rejected verdict is lost silently and the unit degrades to `partial` for a check you
   actually evaluated. Read the `[mark-check] committed ...` line before moving on.
 - Every check outcome you report MUST include its exact `check_id`, copied verbatim from
-  the manifest/`test_progress.md` — never invented, renumbered, or inferred.
+  the manifest or structured dispatch bindings (legacy rows also carry IDs) — never invented, renumbered, or inferred.
 - An **unsupported execution unit** (`kind: unsupported`, listed under `## Unsupported
   Execution Units` in `test_progress.md`, `execution: manual`) is outside the
   browser-executable platform allowlist. You must NEVER mark an unsupported execution unit
