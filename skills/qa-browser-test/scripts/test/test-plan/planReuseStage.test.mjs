@@ -11,6 +11,7 @@ import { initializeProgressStore } from '../../lib/progress-tracking/progressSto
 import { createCheckpointPresentation } from '../../lib/test-plan/checkpointPresentation.mjs'
 import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
 import { approveProseFixture } from '../progress-tracking/proseLifecycle.fixtures.mjs'
+import { buildExecutionScope } from '../../lib/scenario-execution/executionScope.mjs'
 
 const PLAN = `Metric Data Type QA Plan
 - Formatting
@@ -26,7 +27,7 @@ const ENV = { project: 'ORD', envs: {} }
 const SEED = { strategy_objects: [{ name: 'QA-MetricType-Report' }] }
 const OBJECTS = { standalone_files: [], strategy_objects: [{ name: 'QA-MetricType-Report', covers_iterates: [{ dimension: 'metric-data-type', values: ['Date'] }] }],
   iteration_fixture_bindings: [{ source_scenario_id: 'scenario-01', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-MetricType-Report' }] }
-const SCOPE = { selected_ids: ['scenario-01--Library-Report--authoring'] }
+const SELECTED_UNIT = 'scenario-01--Library-Report--authoring'
 const SPAWN_MANIFEST = 'spawn_manifest_test_plan.json'
 
 function writeJson(path, value) {
@@ -40,15 +41,21 @@ function seedContext(dir) {
   writeJson(join(dir, 'context', 'environment.json'), ENV)
   writeJson(join(dir, 'objects_to_create.seed.json'), SEED)
   writeJson(join(dir, 'objects_to_create.json'), OBJECTS)
-  writeJson(join(dir, 'execution_scope.json'), SCOPE)
   writeJson(join(dir, 'run.json'), { invalidated: false })
   writeJson(join(dir, 'task.json'), { flags: {} })
+}
+
+function writeScope(dir, manifest) {
+  writeJson(join(dir, 'execution_scope.json'), buildExecutionScope({
+    expression: SELECTED_UNIT, candidates: manifest.execution_units, sourceDigest: manifest.content_hash,
+  }))
 }
 
 // Positive reuse uses a valid reviewed prose candidate under the new-v2 default.
 // The separate public-stage default suite retains real legacy-source/resume controls.
 async function seedSourceArtifacts(dir) {
   const coverageManifest = await generateCoverageExecutionManifest(dir)
+  writeScope(dir, coverageManifest)
   const context = { coverageManifest, parsedPlan: parseQaPlan(PLAN), sourcePlanBytes: PLAN,
     sourcePlanSha256: hashPlanBytes(PLAN), envInfo: ENV, objectsAggregate: OBJECTS, planAccess: null }
   const checkpointPresentation = createCheckpointPresentation({ manifest: coverageManifest, ...context,
@@ -77,6 +84,7 @@ describe('runTestPlan — reuse-plan-from', () => {
     seedContext(sourceDir)
     await seedSourceArtifacts(sourceDir)
     seedContext(runDir)
+    writeScope(runDir, JSON.parse(readFileSync(join(sourceDir, 'coverage_execution_manifest.json'), 'utf8')))
   })
 
   afterEach(() => {
