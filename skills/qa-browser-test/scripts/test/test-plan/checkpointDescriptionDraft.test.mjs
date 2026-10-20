@@ -11,3 +11,9 @@ it('validates exact packet membership and source binding without claiming semant
     expect(validateDescriptionDraft(invalid, packet, context).ok).toBe(false)
   }
 })
+it('surfaces a presentation validator programming failure instead of classifying it as an invalid draft', () => {
+  const context = proseFixture(), packet = buildDescriptionPackets(context)[0]
+  const draft = draftFor(context, packet)
+  expect(() => validateDescriptionDraft(draft, packet, { ...context,
+    parsedPlan: { ...context.parsedPlan, scenarios: {} } })).toThrow(TypeError)
+})

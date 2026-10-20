@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -26,7 +26,8 @@ import {
   shaMap,
 } from './helpers/seedCompletedV2Run.mjs'
 
-const SETUP_STEP_LINE_RE = /(\*\*Setup:\*\*\n)1\. \[ \] .*/
+import { fillPlannerWave } from './helpers/fillPlannerWave.mjs'
+import { fillPassingReviews, fillApproval, commitPassingExecution } from './helpers/proseLifecycle.mjs'
 const SESSION_OPTS = {
   authenticateObjectSessions: async () => [],
   closeObjectSessions: async () => [],
@@ -48,32 +49,14 @@ function objectNames(manifest) {
   return (manifest.requests ?? []).map((req) => req.dispatch?.args?.label).filter(Boolean)
 }
 
-function fillPlannerWave(manifest) {
-  for (const request of manifest.requests ?? []) {
-    const output = request.dispatch.args.output_file
-    const blocks = extractUnitBlocks(readFileSync(output, 'utf8'))
-    const updated = blocks.map((block) => block.text.replace(
-      SETUP_STEP_LINE_RE, `$11. [ ] Fill ${block.id}`,
-    )).join('\n')
-    writeFileSync(output, updated)
-  }
-}
-
+// Existing fixture isolation: usage aggregation backfills beside promoted planner outputs.
+// Its canonical-shard sidecar placement is reported separately; this test owns temp evidence only.
 function stripProgressUsageSidecars(runDir) {
   const shardsDir = join(runDir, 'test_progress', 'shards')
   if (!existsSync(shardsDir)) return
   for (const name of readdirSync(shardsDir)) {
     if (name.endsWith('.usage.json')) rmSync(join(shardsDir, name))
   }
-}
-
-function writePassResult(runDir, unitId) {
-  const dir = join(runDir, 'scenarios', unitId)
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'result.json'), JSON.stringify({
-    scenario_id: unitId, status: 'pass', steps_total: 1, steps_pass: 1,
-    observations: [], lessons: [],
-  }))
 }
 
 async function markCloneCreated(runDir) {
@@ -85,18 +68,6 @@ async function markCloneCreated(runDir) {
         : entry
     )),
   }))
-}
-
-function withCompleted(task, keys) {
-  return {
-    ...task,
-    stages: Object.fromEntries(Object.entries(task.stages).map(([key, stage]) => [
-      key,
-      keys.includes(key)
-        ? { ...stage, status: 'completed', started_at: stage.started_at ?? '2026-09-16T00:00:00.000Z', completed_at: '2026-09-16T00:00:00.000Z' }
-        : stage,
-    ])),
-  }
 }
 
 function unitBlockMap(progressRoot) {
@@ -187,7 +158,7 @@ describe('continuation E2E', () => {
   async function invoke(runDir, stage) {
     const state = await load(runDir)
     try {
-      const result = await STAGE_HANDLERS[stage](state, { runDir, ...SESSION_OPTS })
+      const result = await STAGE_HANDLERS[stage](state, { runDir, ...SESSION_OPTS, sessionOwnerDir: join(tmpRoot, 'session-owner') })
       await saveState(result)
       return { state: result }
     } catch (error) {
@@ -225,19 +196,22 @@ describe('continuation E2E', () => {
     expect(manifestState.task.stages.test_objects_manifest.deferred).toBe(1)
     await advertiseCloneCoverage(runDir)
 
+    const planning = await load(runDir)
+    await saveState({ ...planning, task: { ...planning.task, flags: { ...planning.task.flags, skip_confirm: false } } })
     await settle(runDir, 'test_plan', async (error) => {
-      fillPlannerWave(spawnManifest(error))
+      await fillPlannerWave(runDir, spawnManifest(error))
     })
     stripProgressUsageSidecars(runDir)
-    const planned = await load(runDir)
-    await saveState({ ...planned, task: withCompleted(planned.task, ['review', 'user_plan_approval']) })
+    await settle(runDir, 'review', async (error) => fillPassingReviews(runDir, spawnManifest(error)))
+    await settle(runDir, 'user_plan_approval', async (error) => fillApproval(runDir, spawnManifest(error)))
 
     await settle(runDir, 'object_creation', async (error) => {
       throw new Error(`segment-1 object_creation must not dispatch: ${error.manifestPath}`)
     })
     await settle(runDir, 'execution', async (error) => {
       expect(executionUnitIds(spawnManifest(error))).toEqual([UNIT_01])
-      writePassResult(runDir, UNIT_01)
+      await commitPassingExecution(runDir, error, join(tmpRoot, 'session-owner'))
+      stripProgressUsageSidecars(runDir)
     })
     await settle(runDir, 'knowledge_save', async () => {
       throw new Error('segment-1 knowledge_save must not spawn')
@@ -275,7 +249,8 @@ describe('continuation E2E', () => {
         }
         if (name === 'execution') {
           expect(executionUnitIds(manifest)).toEqual([UNIT_02])
-          writePassResult(runDir, UNIT_02)
+          await commitPassingExecution(runDir, error, join(tmpRoot, 'session-owner'))
+          stripProgressUsageSidecars(runDir)
           return
         }
         if (name === 'final_report') {

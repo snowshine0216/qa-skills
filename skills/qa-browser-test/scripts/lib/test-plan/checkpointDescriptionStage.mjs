@@ -19,10 +19,15 @@ export async function loadDescriptionContext(runDir) {
 async function readDraft(path, packet, context) {
   const bytes = await readFile(path).catch((e) => { if (e.code === 'ENOENT') return null; throw e })
   if (!bytes || bytes.length > DESCRIPTION_DRAFT_CEILING) return null
+  let draft
   try {
-    const valid = validateDescriptionDraft(JSON.parse(bytes), packet, context)
-    return valid.ok ? { entries: valid.entries, sha256: sha256Bytes(bytes) } : null
-  } catch { return null }
+    draft = JSON.parse(bytes)
+  } catch (error) {
+    if (error instanceof SyntaxError) return null
+    throw error
+  }
+  const valid = validateDescriptionDraft(draft, packet, context)
+  return valid.ok ? { entries: valid.entries, sha256: sha256Bytes(bytes) } : null
 }
 export async function runCheckpointDescriptionStage(state, opts, extra = {}) {
   const { runDir } = opts
