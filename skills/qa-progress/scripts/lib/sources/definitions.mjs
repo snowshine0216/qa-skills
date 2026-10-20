@@ -24,7 +24,7 @@ function featureDefinition(release) {
 function automationPrDefinition() {
   return { sourceId: 'automation-prs', selection: {}, owner: 'automation-owner', kind: 'pull-request', transport: 'github',
     query: 'repo:mstr-kiai/web-dossier is:pr label:"Test Automation" author:xuyin_mstr',
-    fields: ['title', 'state', 'draft', 'pull_request', 'labels', 'user'], parameterVersion: 'automation-prs-query/v1' }
+    fields: ['title', 'state', 'draft', 'pull_request', 'labels', 'user', 'updated_at'], parameterVersion: 'automation-prs-query/v2' }
 }
 
 function rttDefinition() {
