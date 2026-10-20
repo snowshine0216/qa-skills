@@ -28,7 +28,7 @@ export async function withPullRequestFacts(store, inventory) {
 // Refined G3 (amendment R2): while reads fail, the latest good revision stays reachable as `lastGood` and
 // the line is a 'stale read'; 'unread' is only a PR that never had a successful read.
 const OPEN_STATES = ['open', 'draft']
-export const blank = value => (value === null || value === undefined ? '–' : value)
+const blank = value => (value === null || value === undefined ? '–' : value)
 const isOk = snapshot => snapshot.detail.state === 'ok'
 
 // The latest ok revision while the current read is unavailable, else null.

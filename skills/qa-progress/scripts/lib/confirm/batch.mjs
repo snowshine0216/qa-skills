@@ -3,7 +3,7 @@ import { appendAccepted, verifiedReadback } from '../ledger/append.mjs'
 import { addToIndex, readIndexed } from '../ledger/index.mjs'
 import { assertConfirmBatchRequest } from '../operations/requests.mjs'
 import { REPOSITORY, SUGGESTION_INDEX } from '../pr/suggest.mjs'
-import { blank, factsLine, yesNo } from '../status/pull-requests.mjs'
+import { factsLine, yesNo } from '../status/pull-requests.mjs'
 import { BATCH_INDEX, batchRecordId, compareBatchIds, confirmableFactsOf, confirmationStateOf, readBatches,
   readConfirmation } from './records.mjs'
 
@@ -130,7 +130,8 @@ function itemLine(batchId, item) {
 }
 
 // R8: `(earlier answer)` when the earlier answer equals the new suggestion, else both, e.g.
-// `(earlier answer; now suggests new-automation)`, `(earlier answer; block now says 4 / 0)`.
+// `(earlier answer; now suggests new-automation)`, `(earlier answer; block now says 4 / 0)`, or, when the new
+// facts give no counts (no results block), `(earlier answer; no block now)` (R9.2).
 function earlierAnswerNotes({ factsChanged, shown, nowSuggests, countsFromEarlierAnswer }) {
   if (!factsChanged) return {}
   const note = (same, now) => (same ? ' (earlier answer)' : ` (earlier answer; ${now})`)
@@ -138,5 +139,6 @@ function earlierAnswerNotes({ factsChanged, shown, nowSuggests, countsFromEarlie
     assisted: note(shown.humanAssisted === nowSuggests.humanAssisted, `now suggests ${yesNo(nowSuggests.humanAssisted)}`) }
   if (!countsFromEarlierAnswer) return notes
   const sameCounts = shown.tcsFixedCount === nowSuggests.tcsFixedCount && shown.tcsNotFixedCount === nowSuggests.tcsNotFixedCount
-  return { ...notes, counts: note(sameCounts, `block now says ${blank(nowSuggests.tcsFixedCount)} / ${blank(nowSuggests.tcsNotFixedCount)}`) }
+  const blockNow = nowSuggests.tcsFixedCount === null ? 'no block now' : `block now says ${nowSuggests.tcsFixedCount} / ${nowSuggests.tcsNotFixedCount}`
+  return { ...notes, counts: note(sameCounts, blockNow) }
 }

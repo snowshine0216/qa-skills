@@ -73,6 +73,15 @@ test('T13-02 R7 a mixed reply saves its valid items; an unknown item and an unkn
   expect([206, 202, 201].map(number => tagOf(view, number).confirmation.state)).toEqual(['none', 'confirmed', 'confirmed'])
 })
 
+test('T13-02 review NB1 two different unknown items are each refused; the valid item beside them is saved', async () => {
+  const space = await batched(open())
+  const result = await space.confirm(DAY1_LATER, [answer(B1, 'P9'), answer(B1, 'P3'), answer(B1, 'P10')])
+  expect(result).toMatchObject({ exitCode: 0, operation: 'confirm' })
+  expect(result.saved.map(item => [item.itemNo, item.number])).toEqual([['P3', 201]])
+  expect(result.refused).toEqual([{ batchId: B1, itemNo: 'P9', number: null, code: 'UNKNOWN_ITEM' },
+    { batchId: B1, itemNo: 'P10', number: null, code: 'UNKNOWN_ITEM' }])
+})
+
 test('T13-02 R7 a null LOC is confirmed as missing and the owner can set it with `loc`', async () => {
   const space = open()
   await space.collectPrs(DAY1, [PRS.noLineCounts], [DETAILS.noLineCounts])
@@ -296,6 +305,15 @@ test('T13-02 R8 counts the owner corrected show both values; ok keeps them as ow
   const confirmed = tagOf(await space.prTags(DAY2_BATCH), 201).confirmation.confirmed
   expect(confirmed).toMatchObject({ tcsFixedCount: 3, tcsNotFixedCount: 0 })
   expect(confirmed).not.toHaveProperty('tcsFixed')
+})
+
+test('T13-02 R9.2 counts the owner corrected, when the new facts have no results block, read `no block now`', async () => {
+  const space = await batched(open())
+  await space.confirm(DAY1_LATER, [answer(B1, 'P3', { tcsFixedCount: 3, tcsNotFixedCount: 0 })])
+  await recollect(space, DAY2, PRS.fix.title, { body: '' })
+  const line = (await space.batch(DAY2_BATCH)).lines.find(text => text.includes('#201'))
+  expect(line).toContain(' · fixed 3 / not fixed 0 (earlier answer; no block now) · LOC 269')
+  expect(line).toMatch(/ · facts changed$/)
 })
 
 test('T13-02 R8 taking the block counts on a re-ask is an accepted suggestion and keeps the TC lists', async () => {

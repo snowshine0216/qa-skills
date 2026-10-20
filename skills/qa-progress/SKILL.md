@@ -45,7 +45,8 @@ Orchestrates evidence collection over existing owners (specification #986,
   and owner-corrected counts, each marked `(earlier answer)`, or with what the new facts say
   when that differs (amendment R8): `ai-fix (earlier answer; now suggests new-automation)`,
   `assisted: yes (earlier answer; now suggests no)`,
-  `fixed 3 / not fixed 0 (earlier answer; block now says 4 / 0)`; LOC and results block show
+  `fixed 3 / not fixed 0 (earlier answer; block now says 4 / 0)`, or `(earlier answer; no block now)`
+  when the new facts have no results block; LOC and results block show
   the new facts; the line ends `· facts changed`) and carried-over ones. Every batch renumbers: carried-over items first
   (oldest first, `(from MM-DD)` = UTC+8 date of the first batch that asked about that exact
   number and facts digest, omitted on that same day), then new ones by PR number descending.
@@ -56,7 +57,9 @@ Orchestrates evidence collection over existing owners (specification #986,
   set of (number, facts digest) items changed, else returns the existing batch with
   `written: false`; with nothing to ask, nothing is stored and the line is `Nothing to confirm`.
   Today's batches are found by record id, so a run stopped between a batch and its index write
-  is repaired by the next run, not renumbered.
+  is repaired by the next run, not renumbered. A batch that crashed before posting and is rerun the
+  next day stays unindexed, and its items reappear as new, without `(from MM-DD)`; nothing is lost,
+  since that batch was never posted (amendment R9.1).
 - `confirm --input <JSON>` (T13-02) appends `qa-progress-pr-confirmation` revisions (index
   `pr-confirmations`). Input: `now`, `actor`, `reviewer`, `sourceRef` (the chat message of the
   owner's reply; required, one line of at most 200 characters, never secret-shaped), `answers: [{batchId, itemNo, values}]` with `values` keys
