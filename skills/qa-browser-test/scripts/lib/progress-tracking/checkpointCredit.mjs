@@ -32,6 +32,23 @@ export async function currentCheckpointResults(runDir, manifest, context = {}) {
   return groups.flat()
 }
 
+// Refresh only units with presentation-aware authority. Unaffected legacy result
+// rows remain supported even when their original journals are unavailable.
+export async function refreshCheckpointResults(runDir, manifest, cached, progress) {
+  const credited = new Set((progress?.parsed?.scenarios || [])
+    .filter((scenario) => scenario.credit_status !== undefined).map((scenario) => scenario.id))
+  const checks = new Map((manifest.checks || []).map((check) => [check.check_id, check]))
+  const recorded = new Set(cached.filter((row) => row.presentation_provenance)
+    .map((row) => row.unit_id ?? checks.get(row.check_id)?.unit_id))
+  const units = (manifest.execution_units || []).filter((unit) => unit.kind === 'browser'
+    && (progress?.checkpointPresentation || credited.has(unit.id) || recorded.has(unit.id)))
+  if (!units.length) return cached
+  const refreshing = new Set(units.map((unit) => unit.id))
+  const retained = cached.filter((row) => !refreshing.has(row.unit_id ?? checks.get(row.check_id)?.unit_id))
+  const fresh = await currentCheckpointResults(runDir, { ...manifest, execution_units: units }, progress ?? {})
+  return [...retained, ...fresh]
+}
+
 export function refreshTaskCredit(task, progress) {
   const current = new Map((progress?.parsed?.scenarios || []).map((s) => [s.id, s]))
   return (task.scenarios || []).map((s) => {
