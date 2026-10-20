@@ -191,7 +191,12 @@ Orchestrates evidence collection over existing owners (specification #986,
   `product_bug` root cause stores `fixQuality` `wrong` with `fixQualityRule:
   product-bug-test-change` (checklist step 8) and keeps the owner's own answer in
   `answeredFixQuality`. A correction appends the next revision and never edits the
-  earlier one; an unchanged retry is a no-op. After a failed save (`STORE_BUSY` and
+  earlier one; an unchanged retry is a no-op. `STORE_BUSY` means a live writer holds
+  the store's `.writer-lock`; stderr names it (`store busy: <lock path> is held (<owner>)`).
+  A lock left by a killed writer (its PID is dead on this host, or its owner cannot be
+  checked and it is more than 10 minutes old) is removed on the next save, which writes
+  `stale lock removed (<reason>: <owner>)` to stderr and retries once; a live writer's
+  lock is never removed. After a failed save (`STORE_BUSY` and
   other exit-3 failures), re-send the original `review-fix` input unchanged, including `now`:
   if the failed attempt did save, the identical resend is a replay no-op, while
   a rebuilt input with a new `now` is refused with `STALE_REVISION`. The returned
@@ -335,6 +340,6 @@ Scheduler-independent. No live network/label/send/publication.
 1. \`qa-skills run qa-progress --self-test\`
 2. \`replay --input <collect.json> --source-package <retained.json> --fixture-root <temp>\`
 3. \`status\` / \`backfill\` / \`record\` / \`review-fix\` / \`labels\` / \`draft-rca\` / \`review-batch\` / \`carry-lessons\` / \`prepare-digest\` / \`select-goals\` as needed
-4. On \`STORE_BUSY\` / \`STALE_REVISION\`: wait, re-read, retry once
+4. On \`STORE_BUSY\` / \`STALE_REVISION\`: wait, re-read, retry once (a \`.writer-lock\` left by a killed writer is removed on the next save with a \`stale lock removed (...)\` stderr line; never delete a lock by hand)
 5. Uncertain label/delivery: reconcile before retry
 6. Unset credentials and real writers stay disabled; offline proof never claims live qualification, #935 closure, or Ship
