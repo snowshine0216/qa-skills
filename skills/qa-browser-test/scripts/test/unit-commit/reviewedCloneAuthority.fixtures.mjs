@@ -7,12 +7,12 @@ import { installObjectsManifest, readObjectsManifest } from '../../lib/object-pr
 import { initializeProgressStore } from '../../lib/progress-tracking/progressStore.mjs'
 import { freezeCheckpointAttemptAuthority } from '../../lib/unit-commit/checkpointAttemptAuthority.mjs'
 import { mirrorObjectStatus } from '../../lib/unit-commit/commitObjectManifestSync.mjs'
-import { checkComponentAwareResult } from '../../lib/unit-commit/commitResultValidation.mjs'
+import { assessCommitResult, checkComponentAwareResult } from '../../lib/unit-commit/commitResultValidation.mjs'
 import { withCommitLock } from '../../lib/unit-commit/commitLock.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
 
-export async function approvedCloneRun(runDir) {
-  await installObjectsManifest(runDir, cloneFixture(), { expectedFormat: 'missing' })
+export async function approvedCloneRun(runDir, initialObjects = cloneFixture()) {
+  await installObjectsManifest(runDir, initialObjects, { expectedFormat: 'missing' })
   const baseline = await readObjectsManifest(runDir)
   const context = { ...proseFixture(), objectsAggregate: baseline }
   await mkdir(join(runDir, 'context'), { recursive: true })
@@ -27,10 +27,14 @@ export async function approvedCloneRun(runDir) {
 }
 
 export async function mirrorClone(runDir, ids, attempt = 1) {
-  const result = cloneResult(ids), validation = checkComponentAwareResult(result)
-  if (!validation.ok) throw new Error('Result failed the real component gate')
+  return mirrorCloneResult(runDir, cloneResult(ids), attempt)
+}
+
+export async function mirrorCloneResult(runDir, result, attempt = 1) {
+  const assessed = assessCommitResult(result, 'object'), validation = checkComponentAwareResult(result)
+  if (!assessed.isValid || !validation.ok) throw new Error('Result failed the real creator gate')
   await withCommitLock(runDir, () => mirrorObjectStatus({ runDir, unitId: 'Scratch', result,
-    objectStatus: validation.status, canonicalErrors: [], attempt, hasComponents: true }))
+    objectStatus: validation.status, canonicalErrors: result.errors ?? [], attempt, hasComponents: assessed.hasComponents }))
   return readObjectsManifest(runDir)
 }
 

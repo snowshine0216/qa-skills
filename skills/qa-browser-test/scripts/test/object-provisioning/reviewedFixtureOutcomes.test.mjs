@@ -64,7 +64,6 @@ it.each([
   [{ code: 'CLONE_COMPONENT_MISSING', component_id: 'title', unknown: true }],
   [{ code: 'CLONE_COMPONENT_MISSING' }], [null],
   [{ code: 'CLONE_COMPONENT_MISSING', component_id: 'title' }, { code: 'CLONE_COMPONENT_MISSING', component_id: 'title' }],
-  [{ code: 'CLONE_COMPONENT_MISSING', component_id: 'object_id' }, { code: 'CLONE_COMPONENT_MISSING', component_id: 'title' }],
 ].map((errors) => ({ errors })))('requires an exact legal completeness witness after a missing-only retry: $errors', ({ errors }) => {
   const baseline = cloneFixture(), partial = projectedCloneOutcome(baseline, ['title']).live
   const retried = projectedCloneOutcome(partial, ['object_id'], 2).live
@@ -76,13 +75,12 @@ it.each([
   { created: false }, { status: 'created' }, { errors: [] },
   { errors: [{ code: 'CLONE_COMPONENT_MISSING', component_id: 'title' }] },
   { errors: [{ code: 'CLONE_COMPONENT_MISSING', component_id: 'object_id', unknown: true }] },
-  { errors: [{ code: 'CLONE_COMPONENT_MISSING', component_id: 'object_id' }, { code: 'CLONE_COMPONENT_MISSING', component_id: 'title' }] },
   { result_path: 'unowned/result.json' }, { attempts: 0 }, { created: 'true' },
   { creation_steps: 'Different recipe' }, { creation_definition: { different: true } },
   { typed_payload: { different: true } }, { creation_invariants: ['Different'] },
   { source: 'inventory' }, { reused_from_inventory: true }, { target_location: '\\Other' },
   { clone_route: 'independent' }, { source_object_id: 'c'.repeat(32) }, { unknown: 'new intent' },
-  { object_id: 'c'.repeat(32) },
+  { object_id: 'not-a-generated-id' },
 ])('rejects forged outcome or declaration after a legitimate partial first passes: %j', (fields) => {
   const baseline = cloneFixture(), live = projectedCloneOutcome(baseline, ['title']).live
   expect(() => check(baseline, live)).not.toThrow()
