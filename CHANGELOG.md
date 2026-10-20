@@ -1,4 +1,4 @@
-## [1.2.0.10] - 2026-10-20
+## [1.2.0.11] - 2026-10-20
 
 ### Fixed
 
@@ -10,6 +10,25 @@
 ### Added
 
 - Controlled checkpoint-presentation preview, apply and recovery with source/owner fences and preserved execution history.
+
+## [1.2.0.10] - 2026-10-20
+
+### Added
+
+- **AI-close sources in qa-progress `collect` (T13-03, refs #1032, spec #1029, part of #976; ADR-0046).** Two read-only, search-only Jira sources (no changelog reads, no Jira writes): `ai-closes` (`labels = ai-fix-confirmation AND issuetype = Defect AND statusCategory = Done AND resolved >= "<periodStart>"`) and the miss check `ai-close-candidates` (Done defects whose status the owner's account changed after the bound, without the label). The miss check's bound is `periodStart` on its first run, then the start (input `now`) of its last successful run minus 2 days. Each issue key is stored as one `qa-progress-ai-close-candidate` record (index `ai-close-candidates`) with signal, label, status, resolution, `resolvedAt` (UTC+8), `firstSeenAt` and a `candidateRevision` digest; a revision is appended only when that digest changes.
+- **America/New_York wall time for JQL dates.** Every bound is written as `YYYY-MM-DD HH:mm` New York time with DST applied (`2026-10-01T00:00+08:00` → `2026-09-30 12:00`, `2026-11-02T00:00+08:00` → `2026-11-01 11:00`); a lower bound inside the repeated 11-01 01:xx hour is written `2026-11-01 00:59`.
+- **R items in `confirm-batch`.** AI closes are numbered `R1…` after the P items: carried-over candidates, then unanswered candidates, then labelled closes not shown before, each newest `resolvedAt` first. A candidate reads `… · label: no · AI close?` and is asked until answered; a labelled close reads `… · label: yes · counted`, counts without an answer whatever its resolution, and is shown in one batch only.
+- **`confirm` takes `aiClose: true|false` on R items** (any other key on an R item, or `aiClose` on a P item, is `INVALID_REQUEST`), appending `qa-progress-ai-close-confirmation` revisions (index `ai-close-confirmations`; the latest answer wins). `no` overrules a label; only an explicit `yes`/`ok` reverses a saved `no` (R11). Only an unanswered, uncounted candidate whose `candidateRevision` changed after the batch is refused with `STALE_REVISION` (R12). The request-level `okAll: true` makes counted items no-ops and never turns a saved `no` into `yes`. An unknown R item is `UNKNOWN_ITEM` with `issueKey: null`.
+- **`status --views ai-closes`:** one row per AI-close record, newest `resolvedAt` first, with its state (`counted-by-label`, `yes`, `no` or `unanswered`) and the last batch item that showed it. The reply grammar in SKILL.md gains `R1 yes`, `R1 no` and the `ok all` rule for R items.
+
+### Removed
+
+- The `rtt-eligible` source (`UNSUPPORTED_SOURCE`); the `rtt` status view now reads `unavailable (replaced by ai-closes)`. Its modules and the `labels` operation are removed later in T13-08.
+
+### Known limitations
+
+- The miss check's 2-day overlap assumes the caller passes the real run start as `now`; a later or rounded `now` shrinks it.
+- Carried over, unchanged: a killed write can leave the store's `.writer-lock` (`STORE_BUSY`, follow-up #1043), and the shared `assertSafeContent` misses key prefixes and high-entropy values (follow-up #1042).
 
 ## [1.2.0.9] - 2026-10-20
 
