@@ -21,8 +21,6 @@ DEFAULT_RUN_TZ="${RCA_ORCHESTRATOR_TZ:-Asia/Shanghai}"
 
 # Skill helper paths
 JIRA_CLI_SCRIPTS="${CODE_ROOT}/skills/jira-cli/scripts"
-BUILD_ADF_SH="${JIRA_CLI_SCRIPTS}/build-adf.sh"
-OWNER_MANAGER_MAPPING="${SKILL_ROOT}/config/owner-manager-mapping.json"
 
 run_dir() {
   printf '%s\n' "${RUNS_ROOT}/$1"

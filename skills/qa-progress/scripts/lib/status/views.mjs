@@ -7,6 +7,7 @@ import { trackAView } from '../metrics/track-a.mjs'
 import { rttView } from '../rtt/view.mjs'
 import { fixAttemptsView } from '../views/fix-attempts.mjs'
 import { reviewQueueView } from '../review/review-card.mjs'
+import { prTagsView } from './pull-requests.mjs'
 
 export async function recordedTasks(store) {
   let tasks = []
@@ -36,6 +37,7 @@ const VIEWS = {
   'fix-attempts': async store => fixAttemptsView(await recordedTasks(store)),
   'review-queue': async store => reviewQueueView(await recordedTasks(store)),
   rtt,
+  'pr-tags': async (store, input) => prTagsView(store, input.inventories),
   attribution: async store => attributionView((await readIndexed(store, 'findings'))
     .map(record => ({ ...record.snapshot, recordedAt: record.history[0].recordedAt }))),
 }

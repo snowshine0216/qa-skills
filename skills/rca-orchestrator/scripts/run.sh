@@ -7,10 +7,13 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 usage() {
   cat <<'EOF'
-Usage: bash skills/rca-orchestrator/scripts/run.sh [YYYY-MM-DD] [--dry-run] [--reuse]
+Usage: bash skills/rca-orchestrator/scripts/run.sh [YYYY-MM-DD] [--reuse]
+
+DEPRECATED (T13, ADR-0047): RCAs come from the RCA bot and are posted by Jira Bot
+as comments. Phases 0-3 still run; phase 4 (publish to Jira) is RETIRED and
+stops the run, so phase 5 is never reached.
 
   YYYY-MM-DD   Date to run for (default: today in Asia/Shanghai)
-  --dry-run    Phases 0-3 run; phases 4-5 log what WOULD happen (no Jira/Feishu calls)
   --reuse      Phase 3: skip RCA generation if output/<date>/rca/ISSUE_KEY.md already exists
 EOF
 }
@@ -22,12 +25,10 @@ fi
 
 # Parse args
 RUN_DATE=""
-DRY_RUN=""
 REUSE=""
 
 for arg in "$@"; do
   case "${arg}" in
-    --dry-run) DRY_RUN="true" ;;
     --reuse)   REUSE="true" ;;
     --*)
       printf 'Unknown option: %s\n\n' "${arg}" >&2
@@ -45,10 +46,9 @@ done
 RUN_DATE="${RUN_DATE:-$(TZ="${DEFAULT_RUN_TZ}" date +%Y-%m-%d)}"
 
 # Export control flags for child scripts
-export RUN_MODE="${DRY_RUN:+dry_run}"
 export REUSE_OUTPUT="${REUSE:-}"
 
-log_info "=== RCA Orchestrator: ${RUN_DATE} [dry_run=${RUN_MODE:-no}, reuse=${REUSE_OUTPUT:-no}] ==="
+log_info "=== RCA Orchestrator: ${RUN_DATE} [reuse=${REUSE_OUTPUT:-no}] ==="
 
 phase0_output=$(bash "${SCRIPT_DIR}/phase0_check_resume.sh" "${RUN_DATE}")
 printf '%s\n' "${phase0_output}"
@@ -74,12 +74,7 @@ if phase_not_done "${RUN_DATE}" "generate_rcas"; then
   fi
 fi
 
-if phase_not_done "${RUN_DATE}" "publish_jira"; then
-  bash "${SCRIPT_DIR}/phase4_publish_jira.sh" "${RUN_DATE}"
-fi
-
-if phase_not_done "${RUN_DATE}" "finalize"; then
-  bash "${SCRIPT_DIR}/phase5_finalize.sh" "${RUN_DATE}"
-fi
-
-log_info "=== RCA Orchestrator Complete: ${RUN_DATE} ==="
+# Phase 4 is RETIRED (ADR-0047): it exits 1 with RETIRED, and under
+# `set -e` that ends the run here. Phase 5 (summary + Feishu) reported on what
+# phase 4 published, so it is no longer reached.
+bash "${SCRIPT_DIR}/phase4_publish_jira.sh" "${RUN_DATE}"
