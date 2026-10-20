@@ -1,4 +1,4 @@
-export const OPERATIONS = ['collect', 'status', 'backfill', 'record', 'labels', 'draft-rca', 'review-batch', 'carry-lessons', 'prepare-digest', 'select-goals', 'replay', 'report', 'review-fix']
+export const OPERATIONS = ['collect', 'status', 'backfill', 'record', 'labels', 'draft-rca', 'review-batch', 'carry-lessons', 'prepare-digest', 'select-goals', 'replay', 'report', 'review-fix', 'confirm-batch', 'confirm']
 const FLAGS = ['--input', '--fixture-root', '--main-root', '--source-package', '--owner', '--fc-fixture-root', '--label-writer', '--rca-owner-root', '--knowledge-root', '--delivery-writer', '--period',
   '--as-of']
 

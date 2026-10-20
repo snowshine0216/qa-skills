@@ -29,6 +29,33 @@ export function assertReportRequest(input, { period, asOf }) {
     Date.parse(asOf) > Date.parse(input.now)) throw new Error('INVALID_REQUEST')
 }
 
+// T13-02 (amendment R6). Only the request's own shape is checked here; the reviewer and sourceRef policy is the
+// confirm module's, and each answer's item is resolved against its stored batch.
+export function assertConfirmBatchRequest(input) {
+  if (!hasOnlyKeys(input, ['now', 'actor']) || !isInstant(input.now) || !isText(input.actor)) throw new Error('INVALID_REQUEST')
+}
+
+const CONFIRM_KEYS = ['now', 'actor', 'reviewer', 'sourceRef', 'answers']
+const BATCH_ID = /^\d{4}-\d\d-\d\d-[1-9]\d*$/
+const ITEM_NO = /^P[1-9]\d*$/
+const isCount = value => Number.isInteger(value) && value >= 0
+const VALUE_RULES = { kind: value => ['ai-fix', 'new-automation', 'other'].includes(value), humanAssisted: value => typeof value === 'boolean',
+  tcsFixedCount: isCount, tcsNotFixedCount: isCount, loc: isCount }
+
+const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const hasOnlyKeys = (value, keys) => isPlainObject(value) && Object.keys(value).every(key => keys.includes(key))
+const isValues = values => hasOnlyKeys(values, Object.keys(VALUE_RULES)) &&
+  Object.entries(values).every(([key, value]) => VALUE_RULES[key](value))
+const isAnswer = answer => hasOnlyKeys(answer, ['batchId', 'itemNo', 'values']) && BATCH_ID.test(answer.batchId ?? '') &&
+  ITEM_NO.test(answer.itemNo ?? '') && isValues(answer.values)
+
+export function assertConfirmRequest(input) {
+  if (!hasOnlyKeys(input, CONFIRM_KEYS) || !isInstant(input.now) || !isText(input.actor) || !Array.isArray(input.answers) ||
+    input.answers.length === 0 || !input.answers.every(isAnswer)) throw new Error('INVALID_REQUEST')
+  const items = input.answers.map(({ batchId, itemNo }) => `${batchId} ${itemNo}`)
+  if (new Set(items).size !== items.length) throw new Error('INVALID_REQUEST')
+}
+
 export function assertBackfillRequest(input) {
   if (!isInstant(input?.now) || !isText(input.actor) || !Array.isArray(input.records)) throw new Error('INVALID_REQUEST')
 }

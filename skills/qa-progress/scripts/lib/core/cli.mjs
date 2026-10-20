@@ -19,10 +19,12 @@ import { replay } from '../operations/replay.mjs'
 import { report } from '../operations/report.mjs'
 import { reviewFix } from '../review/fix-review.mjs'
 import { approvedReviewerOf } from '../confirm/reviewer.mjs'
+import { confirmBatch } from '../confirm/batch.mjs'
+import { confirm } from '../confirm/confirm.mjs'
 import { operationFailure } from './failure.mjs'
 import { OPERATIONS, parseOptions } from './options.mjs'
 
-const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report|review-fix> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
+const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report|review-fix|confirm-batch|confirm> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
 
 function readJson(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('INVALID_JSON_INPUT') }
@@ -63,6 +65,8 @@ const OPERATION_RUNNERS = {
   replay: (input, deps) => replay(input, { store: deps.store, readers: sourceReaders(deps.options) }),
   report: (input, deps) => report(input, { store: deps.store, period: deps.options['--period'], asOf: deps.options['--as-of'] }),
   'review-fix': (input, deps) => reviewFix(input, { store: deps.store, approvedReviewer: approvedReviewerOf(deps) }),
+  'confirm-batch': (input, deps) => confirmBatch(input, { store: deps.store }),
+  confirm: (input, deps) => confirm(input, { store: deps.store, approvedReviewer: approvedReviewerOf(deps) }),
 }
 
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.
