@@ -42,8 +42,11 @@ Orchestrates evidence collection over existing owners (specification #986,
   `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1
   per day) listing every merged in-scope PR whose current facts have no confirmation: new
   PRs, PRs whose facts digest changed (the earlier answer pre-filled for kind, human-assisted
-  and owner-corrected counts; LOC and results block show the new facts; marked
-  `facts changed`) and carried-over ones. Every batch renumbers: carried-over items first
+  and owner-corrected counts, each marked `(earlier answer)`, or with what the new facts say
+  when that differs (amendment R8): `ai-fix (earlier answer; now suggests new-automation)`,
+  `assisted: yes (earlier answer; now suggests no)`,
+  `fixed 3 / not fixed 0 (earlier answer; block now says 4 / 0)`; LOC and results block show
+  the new facts; the line ends `· facts changed`) and carried-over ones. Every batch renumbers: carried-over items first
   (oldest first, `(from MM-DD)` = UTC+8 date of the first batch that asked about that exact
   number and facts digest, omitted on that same day), then new ones by PR number descending.
   It returns `lines` to post (`Batch <batchId>`, then
@@ -52,18 +55,22 @@ Orchestrates evidence collection over existing owners (specification #986,
   never read, which can't be confirmed). A rerun writes a new batch (next seq) only if the
   set of (number, facts digest) items changed, else returns the existing batch with
   `written: false`; with nothing to ask, nothing is stored and the line is `Nothing to confirm`.
+  Today's batches are found by record id, so a run stopped between a batch and its index write
+  is repaired by the next run, not renumbered.
 - `confirm --input <JSON>` (T13-02) appends `qa-progress-pr-confirmation` revisions (index
   `pr-confirmations`). Input: `now`, `actor`, `reviewer`, `sourceRef` (the chat message of the
-  owner's reply; required), `answers: [{batchId, itemNo, values}]` with `values` keys
+  owner's reply; required, one line of at most 200 characters, never secret-shaped), `answers: [{batchId, itemNo, values}]` with `values` keys
   `kind` (`ai-fix|new-automation|other`), `humanAssisted`, `tcsFixedCount`,
-  `tcsNotFixedCount`, `loc`; `{}` means ok as shown. `reviewer` must equal the approved
+  `tcsNotFixedCount`, `loc` (counts and `loc` whole numbers 0–10,000,000); `{}` means ok as shown. `reviewer` must equal the approved
   reviewer `QA_PROGRESS_APPROVED_REVIEWER` (env, else the local `.env`), else
   `HUMAN_REVIEWER_REQUIRED` (exit 1, nothing saved); it may be the same as `actor`. Only a
-  malformed request (bad JSON or types, missing fields, duplicate items) or an unknown
-  `batchId` is `INVALID_REQUEST` for the whole request, before any write (amendment R7).
+  malformed request (bad JSON or types, missing fields, a bad `sourceRef`, duplicate items, the
+  same PR answered through two batches) or an unknown `batchId` is `INVALID_REQUEST` (exit 1)
+  for the whole request, before any write (amendment R7).
   Each answer is then judged on its own: `saved[]` (basis `accepted-suggestion` when every
-  value equals the shown one, else `owner-corrected`; TC lists kept only while the counts are
-  the shown ones) and `refused[]` with `UNKNOWN_ITEM` (no such item in that batch,
+  saved value equals the current suggestion, else `owner-corrected`, R8: so `ok` on a
+  pre-filled earlier answer that differs from the new suggestion is `owner-corrected`; TC lists
+  kept only while the saved counts are the results block's) and `refused[]` with `UNKNOWN_ITEM` (no such item in that batch,
   `number: null`), `STALE_REVISION` (the PR's facts digest changed after the batch),
   `KIND_REQUIRED` (kind `unknown`, shown or given) or `COUNTS_REQUIRED` (a blank count not
   given explicitly). A confirmed `loc` may be `null` when GitHub gave no counts (shown as `–`);
@@ -210,7 +217,9 @@ an item it can't parse gets nothing saved and is asked about once.
 - `ok all`: every confirmable item as shown (`values: {}`). Items with kind `unknown` or blank
   TC counts are left out and asked about once.
 - `ok all except P3, P5`: those items get no answer and carry over.
-- `P3 ok`: `{}`.
+- `P3 ok`: `{}`. On a re-asked (`facts changed`) item this keeps the earlier answer as shown,
+  not what the suggestion now says; to take that, name it (`P3 fixed 4 notfixed 0`, `P3 kind
+  new-automation`, `P3 not assisted`).
 - `P3 assisted` → `humanAssisted: true`; `P3 not assisted` → `humanAssisted: false`.
 - `P3 kind ai-fix|new-automation|other` → `kind`.
 - `P3 fixed 4 notfixed 1` (also `not fixed 1`, and `fixed 4, not fixed 1`) →

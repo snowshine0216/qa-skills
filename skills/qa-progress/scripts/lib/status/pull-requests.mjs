@@ -28,7 +28,7 @@ export async function withPullRequestFacts(store, inventory) {
 // Refined G3 (amendment R2): while reads fail, the latest good revision stays reachable as `lastGood` and
 // the line is a 'stale read'; 'unread' is only a PR that never had a successful read.
 const OPEN_STATES = ['open', 'draft']
-const blank = value => (value === null || value === undefined ? '–' : value)
+export const blank = value => (value === null || value === undefined ? '–' : value)
 const isOk = snapshot => snapshot.detail.state === 'ok'
 
 // The latest ok revision while the current read is unavailable, else null.
@@ -58,14 +58,16 @@ function confirmationOf(record, facts) {
 
 // One PR's facts as the owner sees them: branch, kind and basis, assisted, TC counts, LOC, results block problems.
 // `suggested` is whatever values are being shown (the suggestion, or a batch item's pre-filled values).
-export function factsLine({ number, headRef, additions, deletions, resultsBlock, suggested }) {
+// `notes` (confirm-batch re-asks, R8) replace the kind's basis and annotate assisted and the counts.
+export function factsLine({ number, headRef, additions, deletions, resultsBlock, suggested }, notes = {}) {
   const { kind, kindBasis, humanAssisted, tcsFixedCount, tcsNotFixedCount, loc } = suggested
   const invalid = resultsBlock.state === 'invalid' ? ` · results block invalid (${resultsBlock.reason})` : ''
-  return `#${number} ${blank(headRef)} · ${kind} (${kindBasis}) · assisted: ${yesNo(humanAssisted)} · ` +
-    `fixed ${blank(tcsFixedCount)} / not fixed ${blank(tcsNotFixedCount)} · LOC ${blank(loc)} (+${blank(additions)}/−${blank(deletions)})${invalid}`
+  return `#${number} ${blank(headRef)} · ${kind} (${notes.kind ?? kindBasis}) · assisted: ${yesNo(humanAssisted)}${notes.assisted ?? ''} · ` +
+    `fixed ${blank(tcsFixedCount)} / not fixed ${blank(tcsNotFixedCount)}${notes.counts ?? ''} · ` +
+    `LOC ${blank(loc)} (+${blank(additions)}/−${blank(deletions)})${invalid}`
 }
 
-const yesNo = flag => (flag ? 'yes' : 'no')
+export const yesNo = flag => (flag ? 'yes' : 'no')
 
 function confirmationLine({ state, confirmed, basis, revision }) {
   if (state === 'none') return ' · confirmation: none'

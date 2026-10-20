@@ -38,7 +38,9 @@ export function assertConfirmBatchRequest(input) {
 const CONFIRM_KEYS = ['now', 'actor', 'reviewer', 'sourceRef', 'answers']
 const BATCH_ID = /^\d{4}-\d\d-\d\d-[1-9]\d*$/
 const ITEM_NO = /^P[1-9]\d*$/
-const isCount = value => Number.isInteger(value) && value >= 0
+// Counts and LOC are whole numbers up to a sane cap, so no unsafe or absurd integer is ever saved (review N1).
+const MAX_COUNT = 10_000_000
+const isCount = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNT
 // `unknown` is a well-formed kind; confirm refuses that item with KIND_REQUIRED (R7).
 const VALUE_RULES = { kind: value => ['ai-fix', 'new-automation', 'other', 'unknown'].includes(value), humanAssisted: value => typeof value === 'boolean',
   tcsFixedCount: isCount, tcsNotFixedCount: isCount, loc: isCount }

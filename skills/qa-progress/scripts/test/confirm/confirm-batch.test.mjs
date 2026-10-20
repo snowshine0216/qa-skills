@@ -1,6 +1,9 @@
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { DAY1, DAY1_BATCH, DAY1_LATER, DAY2, DAY2_BATCH, DAY3_BATCH, DETAILS, FIRST_ITEMS, FIRST_PULLS, PRS, answer,
   confirmSpace } from './fixtures/confirm-space.mjs'
+import { pullDetail } from '../collection/fixtures/github-package.mjs'
 
 // T13-02 (spec (b)/(c), amendments R2 and R6): confirm-batch writes one numbered batch of the merged in-scope PRs
 // whose current facts have no confirmation, and returns the lines QA Progress Reporter posts.
@@ -103,4 +106,38 @@ test('T13-02 confirm-batch refuses a malformed request before any write', async 
     expect(await space.run('confirm-batch', input)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
   }
   expect(space.storeBytes()).toEqual({})
+})
+
+// --- Review round (13:34) ------------------------------------------------------------------------------------
+const BATCH_INDEX_FILE = 'qp-index-confirm-batches.json'
+const historyOf = (space, name) => JSON.parse(space.storeBytes()[name]).history
+
+test('T13-02 review B1b a rerun after an interrupted batch write (record saved, index not) reuses that batch and repairs the index', async () => {
+  const space = open()
+  const first = await firstBatch(space)
+  rmSync(join(space.store, BATCH_INDEX_FILE))
+  const rerun = await space.batch(DAY1_LATER)
+  expect(rerun).toMatchObject({ exitCode: 0, batchId: '2026-10-21-1', written: false, lines: first.lines })
+  expect(historyOf(space, BATCH_INDEX_FILE).at(-1).snapshot.entries).toEqual(['qp-batch-2026-10-21-1'])
+  expect(historyOf(space, 'qp-batch-2026-10-21-1.json')).toHaveLength(1)
+})
+
+test('T13-02 review B1b after an interrupted batch write, a changed item set takes the next seq; the earlier batch is never revised', async () => {
+  const space = open()
+  await firstBatch(space)
+  rmSync(join(space.store, BATCH_INDEX_FILE))
+  await space.confirm(DAY1_LATER, [answer('2026-10-21-1', 'P3')])
+  expect(await space.batch(DAY1_LATER)).toMatchObject({ exitCode: 0, batchId: '2026-10-21-2', written: true })
+  expect(historyOf(space, 'qp-batch-2026-10-21-1.json')).toHaveLength(1)
+  expect(historyOf(space, BATCH_INDEX_FILE).at(-1).snapshot.entries).toEqual(['qp-batch-2026-10-21-1', 'qp-batch-2026-10-21-2'])
+})
+
+test('T13-02 review N2 a same-day facts change (same PR numbers, new digest) writes a new batch', async () => {
+  const space = open()
+  await firstBatch(space)
+  await space.collectPrs(DAY1_LATER, [...FIRST_ITEMS.filter(item => item.number !== 202), { ...PRS.coverage, updated_at: '2026-10-21T05:00:00Z' }],
+    [pullDetail(202, { headRef: 'qa/QAC-0001-grid', additions: 900, deletions: 0, mergedAt: '2026-10-20T02:00:00Z', body: '' })])
+  const second = await space.batch(DAY1_LATER)
+  expect(second).toMatchObject({ batchId: '2026-10-21-2', written: true })
+  expect(second.lines.find(line => line.includes('#202'))).toContain('LOC 900')
 })
