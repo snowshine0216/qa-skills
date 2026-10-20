@@ -1,6 +1,7 @@
 # Track A fix metrics follow the career roadmap (amends #978 metrics-v1)
 
 Status: accepted (owner approval 2026-10-19, T11 package). Spec: qa-progress spec v1.1 (amends #986).
+Superseded by: ADR-0044 (T13, 2026-10-20 UTC+8). AI-fix work is measured from GitHub PRs only; the Track A fix-session metrics below are dropped.
 
 #978 metrics-v1 used two clean local runs, no routine human acceptance, no confidence intervals, and cost per verified task. The owner ruled that the roadmap wins, so that Track A answers "the test passes ≠ it's fixed" with a human verdict and honest small-sample ranges. Changes:
 
