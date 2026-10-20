@@ -3,6 +3,7 @@
 // Validated closed_defect_record.json dests to <key>/<closureRevision>/.
 // No LLM involved — pure file copy with validation.
 // Allowlisted JSON: knowledge_feedback_results.json and closed_defect_record.json.
+// The `rca` source copies rca.md + meta.json to rca/<key>/<jiraCommentId>/ (rcaSource.mjs).
 // Each is validated before copy; a failed sidecar is refused, never collected.
 
 import { mkdirSync, readdirSync, statSync, copyFileSync, existsSync, readFileSync } from 'node:fs'
@@ -13,10 +14,11 @@ import {
   validateCustomerDefectRecord,
 } from './customerDefectRecordValidator.mjs'
 import { validateFeedbackEvidence } from './feedbackEvidenceValidator.mjs'
+import { RCA_SOURCE, collectRca } from './rcaSource.mjs'
 
 // Allowed source skills (allowlist)
 const ALLOWED_SOURCES = new Set([
-  'qa-plan-orchestrator', 'qa-browser-test', 'defects-analysis', 'customer-defect-triage',
+  'qa-plan-orchestrator', 'qa-browser-test', 'defects-analysis', 'customer-defect-triage', RCA_SOURCE,
 ])
 
 // The ONLY JSON basename the collector may take, validated before collection.
@@ -39,7 +41,8 @@ const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
  *   `runs` and collects nothing. Opt-in on purpose — callers that still use the
  *   flat layout (cmd-collect.mjs, qa-browser-test) pass nothing and are
  *   unaffected.
- * @returns {Promise<{ collected: string[], warnings: string[] }>}
+ * @returns {Promise<{ collected: string[], warnings: string[], refused?: boolean }>}
+ *   `refused` is set only by the `rca` source (see rcaSource.mjs).
  */
 export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
   if (!ALLOWED_SOURCES.has(source)) {
@@ -62,6 +65,9 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
       warnings: [`No output found for ${source}/${runKey}: directory not found`],
     }
   }
+
+  // An approved, posted RCA has its own contract (rcaSource.mjs); a refusal sets `refused`.
+  if (source === RCA_SOURCE) return collectRca({ runDir: sourceRunDir, runKey, rawDir })
 
   const { files, warnings, destSegment } = gatherCollectableFiles(sourceRunDir)
 

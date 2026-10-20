@@ -176,12 +176,14 @@ unscored. Baseline changes require a separate digest-bound adjudication. See
 Copy `.md` output files from a source skill run into `knowledge/raw/<source>/<key>/`.
 Also mirrors the `context/` subdirectory if present.
 
-- `--source`: source skill name (`qa-browser-test`, `qa-plan-orchestrator`, `defects-analysis`, `customer-defect-triage`)
+- `--source`: source skill name (`qa-browser-test`, `qa-plan-orchestrator`, `defects-analysis`, `customer-defect-triage`, `rca`)
 - `--run`: Jira issue key (e.g. `BCIN-1234`)
 
 After a successful collect, prints an advisory with the next `compile` command.
 
 Closed customer-defect records are an accepted collect source (`customer-defect-triage`). Collection copies `closed_defect_record.json` only after fail-closed schema, secret-scan, and `validateClosedDefectRecord` checks, together with the paired `closed-defect.md` when that JSON is valid, into `knowledge/raw/customer-defect-triage/<issueKey>/<closureRevision>/`. Same-revision re-collect is idempotent; a later closure of the same issue does not overwrite an earlier raw revision. Incomplete closures stay in raw inventory; only ready records compile to `status: draft`. Reviewed promotion remains the existing human `promote` workflow and is never written by collect or compile.
+
+Approved, posted RCAs are an accepted collect source (`rca`). `collect --source rca --run <KEY>` copies only `output/rca/<KEY>/rca.md` and its `meta.json` (`{issueKey, jiraCommentId, approvalRef, approvedAt}`) into `knowledge/raw/rca/<KEY>/<jiraCommentId>/`. It refuses the RCA, writes nothing and exits 1 when `meta.json` lacks `jiraCommentId` or `approvalRef`, when `issueKey` is not `<KEY>`, `jiraCommentId` is not a digit string, `approvedAt` is not an ISO instant with a zone, `rca.md` is empty, or either file fails the existing secret scan. Customer names are not redacted; the secret scan is the only content-safety rule. Re-collecting the same comment id with the same bytes is a no-op; different bytes under a collected comment id are refused and never overwrite it; a new comment id is a new revision dir beside the earlier ones. `compile` and the human `promote` are unchanged.
 
 ### `compile --source <skill> --run <key>`
 
