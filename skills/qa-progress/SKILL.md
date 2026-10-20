@@ -37,6 +37,18 @@ Orchestrates evidence collection over existing owners (specification #986,
   (gap `detail-unavailable`; the receipt's `details` gives `{inScope, ok, unavailable}`). Open and
   closed-unmerged PRs get no detail read.
   Suggestions never count on their own; only owner confirmations do (T13-02).
+  T13-03 (ADR-0046, spec (d), amendment R10) adds two read-only, search-only Jira sources (no changelog
+  reads, no Jira writes), with every date bound written as America/New_York wall time (`YYYY-MM-DD HH:mm`,
+  DST applied; a lower bound inside the repeated 11-01 01:xx hour is written `2026-11-01 00:59`):
+  `ai-closes` = `labels = ai-fix-confirmation AND issuetype = Defect AND statusCategory = Done AND resolved >=
+  "<periodStart>" ORDER BY resolved ASC`, and the miss check `ai-close-candidates` = `issuetype = Defect AND
+  statusCategory = Done AND status CHANGED BY <personal account> AFTER "<bound>" AND (labels IS EMPTY OR labels !=
+  ai-fix-confirmation) ORDER BY resolved DESC`, whose bound is `periodStart` on its first run and afterwards the
+  start (`now`) of its last successful run minus 2 days. Each issue key (de-duplicated) is stored as one
+  `qa-progress-ai-close-candidate` record (index `ai-close-candidates`): `issueKey`, `signal` (`label` or
+  `miss-scan`), `hasLabel`, `status`, `resolution`, `resolvedAt` (converted to UTC+8), `firstSeenAt` and
+  `candidateRevision` (digest of signal, label, status, resolution and resolvedAt); a revision is appended only when
+  that digest changes. The `rtt-eligible` source is removed (`UNSUPPORTED_SOURCE`).
 - `confirm-batch --input <JSON>` (T13-02, spec (c), amendment R6; input `now`, `actor` =
   QA Progress Reporter) writes one `qa-progress-confirm-batch` record (index
   `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1
@@ -60,6 +72,13 @@ Orchestrates evidence collection over existing owners (specification #986,
   is repaired by the next run, not renumbered. A batch that crashed before posting and is rerun the
   next day stays unindexed, and its items reappear as new, without `(from MM-DD)`; nothing is lost,
   since that batch was never posted (amendment R9.1).
+  T13-03 (amendment R10) adds R items, numbered separately (`R1`…) after the P items: carried-over
+  candidates (oldest batch first), then AI-close candidates with no answer, then labelled closes no earlier batch
+  has shown; each group newest `resolvedAt` first, then by key. Lines read
+  `R1 SYN-101 Done (Not Reproducible) 10-20 08:32 · label: no · AI close?` and, for a labelled close,
+  `R2 SYN-102 Done (Fixed) 10-20 08:40 · label: yes · counted`. A labelled close counts without an answer,
+  whatever its resolution, and is shown in one batch only (never carried over). A candidate is asked until
+  answered; once answered it is not asked again, even if it later gains the label.
 - `confirm --input <JSON>` (T13-02) appends `qa-progress-pr-confirmation` revisions (index
   `pr-confirmations`). Input: `now`, `actor`, `reviewer`, `sourceRef` (the chat message of the
   owner's reply; required, one line of at most 200 characters, never secret-shaped), `answers: [{batchId, itemNo, values}]` with `values` keys
@@ -82,6 +101,13 @@ Orchestrates evidence collection over existing owners (specification #986,
   invalidate it, a changed digest makes it `stale` (not counted) until re-confirmed. The
   latest revision wins and history is kept; the same values for the same facts are a no-op
   (`replay: true`) whatever `sourceRef` or `now`. This proves policy, not identity.
+  T13-03: an R item takes only `values: {aiClose: true|false}` (any other key, or a P item with `aiClose`, is
+  `INVALID_REQUEST`). It appends `qa-progress-ai-close-confirmation` revisions (index `ai-close-confirmations`,
+  bound to the issue key and the `candidateRevision` the batch showed; the latest answer wins). On a candidate,
+  `{}` or `true` saves `aiClose: true` (`accepted-suggestion`) and `false` saves `aiClose: false`
+  (`owner-corrected`). On a counted (labelled) item, `false` overrules the label (`owner-corrected`); `{}` and
+  `true` save nothing (`basis: counted-by-label`, `replay: true`). A candidate whose `candidateRevision` changed
+  after the batch is refused with `STALE_REVISION` and asked again in the next batch.
 - `backfill --input <JSON>` imports supplied, evidence-linked records: `issue-attribution`
   (independent discovery/filing/assistance axes, disposition, source-backed or attested
   provenance, actual or `null` dates), `pr-classification` (title first, then
@@ -99,7 +125,8 @@ Orchestrates evidence collection over existing owners (specification #986,
   `wall-time-seconds`.
 - `labels --input <JSON>` plans and (with a fake writer) applies outcome-neutral
   `ai-fix-confirmation` intents. Real Jira label writes stay disabled without
-  qualified setup. RTT inventory is the independent `rtt-eligible` source.
+  qualified setup. Retired by ADR-0046 (T13-08 removes it); RTT now comes from the
+  `ai-closes` and `ai-close-candidates` sources.
 - `draft-rca --input <JSON> --rca-owner-root <dir>` drafts one unreviewed short
   RCA after verified workaround (or later product-fix) save/readback through a
   draft-only owner path that never writes Jira or publishes. Product-fix
@@ -141,7 +168,11 @@ Orchestrates evidence collection over existing owners (specification #986,
   `pendingImport` is the stored event, which `review-fix` refuses and `record` never
   accepts.
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
-  (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt", "review-queue", "pr-tags"]`;
+  (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt", "review-queue", "pr-tags", "ai-closes"]`;
+  `rtt` reads `unavailable (replaced by ai-closes)`; `ai-closes` lists one row per AI-close record, newest
+  `resolvedAt` first: `issueKey`, `signal`, `status`, `resolution`, `resolvedAt` (UTC+8), `state`
+  (`counted-by-label`, `yes`, `no` or `unanswered`; a `no` overrules a label) and the `batchId`/`itemNo` of the
+  last batch item that showed it, plus one text line each;
   `pr-tags` lists each suggested PR (newest number first) with its suggested tags,
   its confirmation (`none`, `confirmed` or `stale`, with the latest answer and its `history`;
   line suffix `· confirmation: none` or
@@ -229,6 +260,9 @@ an item it can't parse gets nothing saved and is asked about once.
   `tcsFixedCount: 4, tcsNotFixedCount: 1`. Blank counts are confirmed only this way, e.g.
   `P3 fixed 0 notfixed 0`.
 - `P3 loc 250` → `loc: 250` (also how a LOC that GitHub didn't give is set).
+- R items (AI closes, T13-03): `R1 yes`, `R1 ok` → `{}` (on a candidate: `aiClose: true`); `R1 no` →
+  `aiClose: false`. `ok all` answers every candidate R item `{}` (yes) and leaves counted (labelled) R items
+  alone. A labelled close is overruled later with `<batchId> R2 no`.
 - Parts combine (`P3 assisted fixed 4`, `5: fixed 4, not fixed 1`); fields not mentioned keep
   the shown value.
 

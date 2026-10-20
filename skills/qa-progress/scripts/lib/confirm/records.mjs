@@ -35,6 +35,13 @@ export function compareBatchIds(left, right) {
   return leftDate === rightDate ? leftSeq - rightSeq : leftDate.localeCompare(rightDate)
 }
 
+// One question's identity across batches: a PR's (number, facts digest) or an AI close's (key, candidate revision).
+export const itemKey = item => (item.subject === 'ai-close' ? `${item.issueKey}:${item.candidateRevision}` : `${item.number}:${item.factsDigest}`)
+
+// The batch that first asked this exact question, else null.
+export const firstAskedIn = (batches, question) =>
+  batches.find(batch => batch.items.some(item => itemKey(item) === itemKey(question)))?.batchId ?? null
+
 export async function readBatches(store) {
   return (await readIndexed(store, BATCH_INDEX)).map(record => record.snapshot)
     .sort((left, right) => compareBatchIds(left.batchId, right.batchId))

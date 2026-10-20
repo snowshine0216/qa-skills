@@ -1,4 +1,4 @@
-import { boundDefinition, definitionsFor } from '../sources/definitions.mjs'
+import { boundDefinition, definitionsFor, withRunQuery } from '../sources/definitions.mjs'
 import { readSource } from '../collection/read.mjs'
 import { failedRead, projectRead } from '../collection/project.mjs'
 import { sourceReceipt } from '../collection/receipt.mjs'
@@ -10,6 +10,7 @@ import { acceptRecord, appendAccepted, verifiedReadback } from '../ledger/append
 import { collectDisposition, collectResult } from './collect-result.mjs'
 import { assertCollectRequest } from './requests.mjs'
 import { suggestPullRequests } from '../pr/suggest.mjs'
+import { saveAiCloseCandidates } from '../rtt/ai-closes.mjs'
 
 const eventRecordsOf = (histories, fieldsRequested) => histories
   .filter(history => history.status === 'complete')
@@ -88,20 +89,31 @@ async function pullRequestDetails({ definition, search, readers, store, envelope
   return suggestPullRequests({ items: search.issues, store, envelope, readPull: readers.github?.pullDetail ?? null, now })
 }
 
+// T13-03: AI-close members become candidate records; a withheld (unsafe) read has no members and saves none.
+async function aiCloseCandidates({ definition, read, store, envelope, now }) {
+  if (definition.kind !== 'ai-close') return
+  await saveAiCloseCandidates({ members: read.observed, store, envelope, now })
+}
+
 function withDetailGaps(read, details) {
   if (!details || details.gaps.length === 0) return read
   return { ...read, status: read.status === 'complete' ? 'partial' : read.status, gaps: [...read.gaps, ...details.gaps] }
 }
 
-async function collectSource({ definition, readers, store, context }) {
+// R10 Q1: the miss check's cursor is the start of its last successful run.
+const runQueryBounds = (input, previous) => ({ periodStart: input.periodStart, cursor: previous?.lastSuccessful?.asOf ?? null })
+
+async function collectSource({ definition: sourceDefinition, readers, store, context }) {
   const { runId, envelope, input } = context
-  const inventoryKey = inventoryKeyOf(definition)
+  const inventoryKey = inventoryKeyOf(sourceDefinition)
   const inventory = { id: inventoryRecordId(inventoryKey), sourceKey: `inventory:${inventoryKey}:${runId}` }
   const previous = await predecessorInventory(store, inventory.id, inventory.sourceKey)
+  const definition = withRunQuery(sourceDefinition, runQueryBounds(input, previous))
   const { search, histories } = await readSource({ definition, readers, previous, periodStart: input.periodStart })
   const settled = await settleEvents({ definition, search, histories, store, envelope, periodStart: input.periodStart })
   const { events, conflicts, unsafe, counts } = settled
   const details = await pullRequestDetails({ definition, search, readers, store, envelope, now: input.now })
+  await aiCloseCandidates({ definition, read: settled.read, store, envelope, now: input.now })
   const read = withDetailGaps(settled.read, details)
   const receiptPayload = { ...sourceReceipt({ boundDefinition: boundDefinition(definition, input.principal), runId, asOf: input.now,
     overlapCursor: input.overlapCursor, search, histories, status: read.status, conflicts, events: counts, unsafe }),

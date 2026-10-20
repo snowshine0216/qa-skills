@@ -37,20 +37,24 @@ export function assertConfirmBatchRequest(input) {
 
 const CONFIRM_KEYS = ['now', 'actor', 'reviewer', 'sourceRef', 'answers']
 const BATCH_ID = /^\d{4}-\d\d-\d\d-[1-9]\d*$/
-const ITEM_NO = /^P[1-9]\d*$/
+const ITEM_NO = /^[PR][1-9]\d*$/
 // Counts and LOC are whole numbers up to a sane cap, so no unsafe or absurd integer is ever saved (review N1).
 const MAX_COUNT = 10_000_000
 const isCount = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNT
 // `unknown` is a well-formed kind; confirm refuses that item with KIND_REQUIRED (R7).
-const VALUE_RULES = { kind: value => ['ai-fix', 'new-automation', 'other', 'unknown'].includes(value), humanAssisted: value => typeof value === 'boolean',
+const isFlag = value => typeof value === 'boolean'
+const PR_VALUE_RULES = { kind: value => ['ai-fix', 'new-automation', 'other', 'unknown'].includes(value), humanAssisted: isFlag,
   tcsFixedCount: isCount, tcsNotFixedCount: isCount, loc: isCount }
+// T13-03 (amendment R10): an R item (AI close) takes only `aiClose`.
+const AI_CLOSE_VALUE_RULES = { aiClose: isFlag }
+const valueRulesOf = itemNo => (itemNo.startsWith('R') ? AI_CLOSE_VALUE_RULES : PR_VALUE_RULES)
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const hasOnlyKeys = (value, keys) => isPlainObject(value) && Object.keys(value).every(key => keys.includes(key))
-const isValues = values => hasOnlyKeys(values, Object.keys(VALUE_RULES)) &&
-  Object.entries(values).every(([key, value]) => VALUE_RULES[key](value))
+const isValues = (values, rules) => hasOnlyKeys(values, Object.keys(rules)) &&
+  Object.entries(values).every(([key, value]) => rules[key](value))
 const isAnswer = answer => hasOnlyKeys(answer, ['batchId', 'itemNo', 'values']) && BATCH_ID.test(answer.batchId ?? '') &&
-  ITEM_NO.test(answer.itemNo ?? '') && isValues(answer.values)
+  typeof answer.itemNo === 'string' && ITEM_NO.test(answer.itemNo) && isValues(answer.values, valueRulesOf(answer.itemNo))
 
 export function assertConfirmRequest(input) {
   if (!hasOnlyKeys(input, CONFIRM_KEYS) || !isInstant(input.now) || !isText(input.actor) || !Array.isArray(input.answers) ||

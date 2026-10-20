@@ -1,0 +1,81 @@
+import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
+import { appendAccepted, verifiedReadback } from '../ledger/append.mjs'
+import { addToIndex } from '../ledger/index.mjs'
+import { yesNo } from '../status/pull-requests.mjs'
+import { AI_CLOSE_CONFIRMATION_INDEX, aiCloseConfirmationRecordId, byResolvedDesc, readAiCloseConfirmation, readCandidate,
+  readCandidates, statusText } from '../rtt/ai-closes.mjs'
+import { compareBatchIds, firstAskedIn } from './records.mjs'
+
+// T13-03 (spec (c)/(d), amendment R10): the R items of a confirm batch and the owner's answers to them.
+// A candidate (miss check) is asked `AI close?` until answered. A labelled close counts without an answer; it is
+// shown once, as a counted R item that the owner can overrule with `no`, and is never carried over.
+
+// Candidates with no answer, and every labelled close; confirm-batch keeps the labelled ones no batch has shown.
+export async function aiCloseQuestions(store, batches) {
+  let candidates = [], labelled = []
+  for (const candidate of await readCandidates(store)) {
+    if (candidate.signal === 'label') labelled = [...labelled, questionOf(candidate, null)]
+    else if (!await readAiCloseConfirmation(store, candidate.issueKey)) candidates = [...candidates, questionOf(candidate, batches)]
+  }
+  return { candidates, labelled }
+}
+
+const questionOf = ({ issueKey, candidateRevision, signal, hasLabel, status, resolution, resolvedAt }, batches) => {
+  const question = { subject: 'ai-close', ref: issueKey, issueKey, candidateRevision, signal, hasLabel, status, resolution, resolvedAt,
+    counted: signal === 'label' }
+  return { ...question, firstAskedIn: batches ? firstAskedIn(batches, question) : null }
+}
+
+// R10 Q3: "newly labelled" = not shown in any of these batches.
+export const notShownIn = (labelled, batches) =>
+  labelled.filter(question => !batches.some(batch => batch.items.some(item => item.issueKey === question.issueKey)))
+
+// R10 Q5: carried candidates (oldest batch first), then new candidates, then newly labelled; each by resolvedAt desc, key.
+export function numberedAiCloseItems(batchId, candidates, labelled) {
+  const carried = candidates.filter(question => question.firstAskedIn !== null)
+    .sort((left, right) => compareBatchIds(left.firstAskedIn, right.firstAskedIn) || byResolvedDesc(left, right))
+  const asked = [...candidates.filter(question => question.firstAskedIn === null).sort(byResolvedDesc), ...[...labelled].sort(byResolvedDesc)]
+    .map(question => ({ ...question, firstAskedIn: batchId }))
+  const items = [...carried, ...asked].map((question, index) => ({ itemNo: `R${index + 1}`, ...question }))
+  return { items, carriedOver: items.slice(0, carried.length).map(item => item.itemNo) }
+}
+
+// `R1 SYN-101 Done (Not Reproducible) 10-20 08:32 · label: no · AI close?` or `… · label: yes · counted`.
+export const aiCloseLine = (item, from) => `${item.itemNo} ${item.issueKey} ${statusText(item)} ${shortTime(item.resolvedAt)} · ` +
+  `label: ${yesNo(item.hasLabel)} · ${item.counted ? 'counted' : 'AI close?'}${from}`
+
+const shortTime = resolvedAt => (resolvedAt ? `${resolvedAt.slice(5, 10)} ${resolvedAt.slice(11, 16)}` : '–')
+
+// R10 Q6/Q7: an answer binds to the candidate revision the batch showed; {} and yes are aiClose true. On a counted
+// (labelled) item only `no` is saved; anything else leaves the label to count and writes nothing.
+export async function confirmAiCloseItem(store, { batchId, itemNo, values, item }, input, envelope) {
+  const reference = { batchId, itemNo, issueKey: item.issueKey }
+  const candidate = await readCandidate(store, item.issueKey)
+  if (candidate?.candidateRevision !== item.candidateRevision) return { ...reference, code: 'STALE_REVISION' }
+  const aiClose = values.aiClose ?? true
+  if (item.counted && aiClose) return { ...reference, aiClose, basis: 'counted-by-label', ...await unchangedAnswer(store, item.issueKey) }
+  const payload = { schema: 'qa-progress/v1', type: 'ai-close-confirmation', issueKey: item.issueKey, batchId, itemNo,
+    candidateRevision: item.candidateRevision, aiClose, basis: aiClose ? 'accepted-suggestion' : 'owner-corrected',
+    sourceRef: input.sourceRef, reviewer: input.reviewer }
+  return { ...reference, aiClose, ...await saveAiCloseConfirmation(store, payload, envelope) }
+}
+
+const unchangedAnswer = async (store, issueKey) =>
+  ({ revision: (await readAiCloseConfirmation(store, issueKey))?.history.length ?? 0, replay: true })
+
+const isSameAnswer = (saved, answer) => saved.candidateRevision === answer.candidateRevision && saved.aiClose === answer.aiClose
+
+async function saveAiCloseConfirmation(store, payload, envelope) {
+  const id = aiCloseConfirmationRecordId(payload.issueKey)
+  const current = await readAiCloseConfirmation(store, payload.issueKey)
+  if (current && isSameAnswer(current.snapshot, payload)) {
+    await addToIndex(store, AI_CLOSE_CONFIRMATION_INDEX, [id], envelope)
+    return { basis: current.snapshot.basis, revision: current.history.length, replay: true }
+  }
+  const revision = (current?.history.length ?? 0) + 1
+  const receipt = await appendAccepted(store, { id, kind: 'qa-progress-ai-close-confirmation',
+    sourceKey: `ai-close-confirmation:${payload.issueKey}:r${revision}:${digestValue(payload)}`, payload }, envelope)
+  await verifiedReadback(store, receipt)
+  await addToIndex(store, AI_CLOSE_CONFIRMATION_INDEX, [receipt.id], envelope)
+  return { basis: payload.basis, revision, replay: false }
+}

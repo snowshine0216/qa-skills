@@ -5,9 +5,10 @@ import { assertConfirmRequest } from '../operations/requests.mjs'
 import { REPOSITORY, suggestionRecordId } from '../pr/suggest.mjs'
 import { CONFIRMATION_INDEX, batchRecordId, confirmableFactsOf, confirmationRecordId, readConfirmation } from './records.mjs'
 import { assertOwnerAnswer } from './reviewer.mjs'
+import { confirmAiCloseItem } from './ai-close.mjs'
 
 // confirm (T13-02, spec (b)/(c), amendments R2, R6, R7 and R8): appends the owner's answers, as mapped by QA Progress
-// Reporter, as pr-confirmation revisions bound to (number, factsDigest). Only a malformed request, an unknown
+// Reporter, as pr-confirmation revisions bound to (number, factsDigest). R items (T13-03, R10) are answered in ai-close.mjs. Only a malformed request, an unknown
 // batch or one PR answered twice refuses the whole request; each answer is otherwise judged on its own: valid ones are saved, the rest are
 // refused with a code (UNKNOWN_ITEM, STALE_REVISION, KIND_REQUIRED, COUNTS_REQUIRED) and stay open. The latest revision wins;
 // an answer with the same values for the same facts is a no-op whatever its sourceRef or time. Basis is judged
@@ -29,7 +30,7 @@ export async function confirm(input, { store, approvedReviewer }) {
   return { apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, recordedAt: input.now, saved, refused }
 }
 
-// Every answer must name a stored batch, and no PR may be answered twice (through two batches), else nothing is
+// Every answer must name a stored batch, and no PR or AI close may be answered twice (through two batches), else nothing is
 // written. An item number that batch doesn't have is refused for that answer only (`item` null).
 async function withBatchItems(store, answers) {
   let resolved = []
@@ -38,13 +39,18 @@ async function withBatchItems(store, answers) {
     if (!batch) throw new Error('INVALID_REQUEST')
     resolved = [...resolved, { ...answer, item: batch.snapshot.items.find(entry => entry.itemNo === answer.itemNo) ?? null }]
   }
-  const numbers = resolved.filter(answer => answer.item).map(answer => answer.item.number)
-  if (new Set(numbers).size !== numbers.length) throw new Error('INVALID_REQUEST')
+  const subjects = resolved.filter(answer => answer.item).map(answer => answer.item.ref)
+  if (new Set(subjects).size !== subjects.length) throw new Error('INVALID_REQUEST')
   return resolved
 }
 
-async function confirmItem(store, { batchId, itemNo, values, item }, input, envelope) {
-  if (!item) return { batchId, itemNo, number: null, code: 'UNKNOWN_ITEM' }
+async function confirmItem(store, answer, input, envelope) {
+  if (!answer.item) return { batchId: answer.batchId, itemNo: answer.itemNo, number: null, code: 'UNKNOWN_ITEM' }
+  if (answer.item.subject === 'ai-close') return confirmAiCloseItem(store, answer, input, envelope)
+  return confirmPullRequestItem(store, answer, input, envelope)
+}
+
+async function confirmPullRequestItem(store, { batchId, itemNo, values, item }, input, envelope) {
   const reference = { batchId, itemNo, number: item.number }
   const facts = confirmableFactsOf(await store.read(suggestionRecordId(item.number)))
   const confirmed = valuesAsConfirmed(item.shown, values)

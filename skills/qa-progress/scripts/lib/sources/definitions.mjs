@@ -1,4 +1,6 @@
 // Accepted source boundaries (spec R01/R02, AC70). Definitions are pure values.
+import { newYorkLowerBound } from '../core/ny-time.mjs'
+
 export const JIRA_SITE = 'strategyagile.atlassian.net'
 export const SITE_SLUG = 'strategyagile'
 export const PERSONAL_ACCOUNT = '5c6689ca27daf22edc5dc5be'
@@ -27,11 +29,33 @@ function automationPrDefinition() {
     fields: ['title', 'state', 'draft', 'pull_request', 'labels', 'user', 'updated_at'], parameterVersion: 'automation-prs-query/v2' }
 }
 
-function rttDefinition() {
-  return { sourceId: 'rtt-eligible', selection: {}, owner: 'rtt-owner', kind: 'rtt', transport: 'rtt',
-    query: 'supplied:daily-rtt-eligible/v0-unqualified', fields: ['disposition', 'workIds'],
-    parameterVersion: 'rtt-eligible/v0-unqualified' }
+// T13-03 (spec (d), amendment R10): read-only searches for AI closes. Each query names its lower bound as New York
+// wall time, so the query is bound per run (`queryFor`) from periodStart and, for the miss check, the cursor.
+export const AI_CLOSE_LABEL = 'ai-fix-confirmation'
+const AI_CLOSE_FIELDS = ['labels', 'resolution', 'resolutiondate', 'status']
+const MISS_CHECK_LOOKBACK_MS = 2 * 24 * 60 * 60 * 1000
+
+function aiClosesDefinition() {
+  return { sourceId: 'ai-closes', selection: {}, owner: 'rtt-owner', kind: 'ai-close', signal: 'label', query: null,
+    queryFor: ({ periodStart }) => `labels = ${AI_CLOSE_LABEL} AND issuetype = Defect AND statusCategory = Done ` +
+      `AND resolved >= "${newYorkLowerBound(periodStart)}" ORDER BY resolved ASC`,
+    fields: AI_CLOSE_FIELDS, parameterVersion: 'ai-closes-query/v1' }
 }
+
+// The miss check asks from the start of its last successful run minus 2 days; its first run asks from periodStart.
+const missCheckFrom = ({ periodStart, cursor }) =>
+  (cursor ? new Date(Date.parse(cursor) - MISS_CHECK_LOOKBACK_MS).toISOString() : periodStart)
+
+function aiCloseCandidatesDefinition() {
+  return { sourceId: 'ai-close-candidates', selection: {}, owner: 'rtt-owner', kind: 'ai-close', signal: 'miss-scan', query: null,
+    queryFor: bounds => `issuetype = Defect AND statusCategory = Done AND status CHANGED BY ${PERSONAL_ACCOUNT} ` +
+      `AFTER "${newYorkLowerBound(missCheckFrom(bounds))}" AND (labels IS EMPTY OR labels != ${AI_CLOSE_LABEL}) ORDER BY resolved DESC`,
+    fields: AI_CLOSE_FIELDS, parameterVersion: 'ai-close-candidates-query/v1' }
+}
+
+// A definition whose query depends on the run gets it here; the others keep their fixed query.
+export const withRunQuery = (definition, bounds) =>
+  (definition.queryFor ? { ...definition, query: definition.queryFor(bounds) } : definition)
 
 const DEFINERS = {
   'automation-prs': () => [automationPrDefinition()],
@@ -40,7 +64,8 @@ const DEFINERS = {
     if (!Array.isArray(source.releases) || source.releases.length === 0) throw new Error('INVALID_RELEASE')
     return source.releases.map(featureDefinition)
   },
-  'rtt-eligible': () => [rttDefinition()],
+  'ai-closes': () => [aiClosesDefinition()],
+  'ai-close-candidates': () => [aiCloseCandidatesDefinition()],
 }
 
 export function definitionsFor(sources) {
@@ -52,8 +77,7 @@ export function definitionsFor(sources) {
   })
 }
 
-const TRANSPORTS = { jira: { site: JIRA_SITE, secretNames: SECRET_NAMES }, github: { site: 'github.com', secretNames: ['GH_TOKEN'] },
-  rtt: { site: 'supplied-rtt', secretNames: [] } }
+const TRANSPORTS = { jira: { site: JIRA_SITE, secretNames: SECRET_NAMES }, github: { site: 'github.com', secretNames: ['GH_TOKEN'] } }
 
 export const boundDefinition = (definition, principal) => ({ sourceId: definition.sourceId, owner: definition.owner,
   ...TRANSPORTS[definition.transport ?? 'jira'], principal, query: definition.query, fieldsRequested: definition.fields,
