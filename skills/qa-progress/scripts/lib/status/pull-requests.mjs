@@ -24,21 +24,39 @@ export async function withPullRequestFacts(store, inventory) {
 
 // `status --views pr-tags` (T13-01): each in-scope merged PR with its suggested tags, its confirmation state
 // (none until T13-02) and its detail-read state. Open PRs are only counted; closed-unmerged ones only listed.
+// Refined G3 (amendment R2): while reads fail, the latest good revision stays reachable as `lastGood` and
+// the line is a 'stale read'; 'unread' is only a PR that never had a successful read.
 const OPEN_STATES = ['open', 'draft']
 const blank = value => (value === null || value === undefined ? '–' : value)
+const isOk = snapshot => snapshot.detail.state === 'ok'
+
+function lastGoodOf(record) {
+  if (isOk(record.snapshot)) return null
+  const index = record.history.findLastIndex(entry => isOk(entry.snapshot))
+  if (index < 0) return null
+  const { title, headRef, additions, deletions, changedFiles, resultsBlock, suggested, factsDigest, fetchedAt } = record.history[index].snapshot
+  return { revision: index + 1, revisionId: record.history[index].revisionId, fetchedAt, factsDigest: factsDigest ?? null,
+    title, headRef, additions, deletions, changedFiles, resultsBlock, suggested }
+}
 
 function tagOf(record) {
   const { schema: _schema, type: _type, repository: _repository, ...facts } = record.snapshot
-  return { ...facts, confirmation: { state: 'none' }, revisions: record.history.length }
+  return { ...facts, confirmation: { state: 'none' }, revisions: record.history.length, lastGood: lastGoodOf(record) }
+}
+
+function readLine(number, read, note) {
+  const { kind, kindBasis, humanAssisted, tcsFixedCount, tcsNotFixedCount, loc } = read.suggested
+  const invalid = read.resultsBlock.state === 'invalid' ? ` · results block invalid (${read.resultsBlock.reason})` : ''
+  return `#${number} ${blank(read.headRef)} · ${kind} (${kindBasis}) · assisted: ${humanAssisted ? 'yes' : 'no'} · ` +
+    `fixed ${blank(tcsFixedCount)} / not fixed ${blank(tcsNotFixedCount)} · LOC ${blank(loc)} (+${blank(read.additions)}/−${blank(read.deletions)})` +
+    `${invalid}${note} · confirmation: none`
 }
 
 function lineOf(tag) {
-  if (tag.detail.state !== 'ok') return `#${tag.number} · unread (detail unavailable, HTTP ${blank(tag.detail.httpStatus)}) · confirmation: none`
-  const { kind, kindBasis, humanAssisted, tcsFixedCount, tcsNotFixedCount, loc } = tag.suggested
-  const invalid = tag.resultsBlock.state === 'invalid' ? ` · results block invalid (${tag.resultsBlock.reason})` : ''
-  return `#${tag.number} ${blank(tag.headRef)} · ${kind} (${kindBasis}) · assisted: ${humanAssisted ? 'yes' : 'no'} · ` +
-    `fixed ${blank(tcsFixedCount)} / not fixed ${blank(tcsNotFixedCount)} · LOC ${blank(loc)} (+${blank(tag.additions)}/−${blank(tag.deletions)})` +
-    `${invalid} · confirmation: none`
+  if (isOk(tag)) return readLine(tag.number, tag, '')
+  const failure = `detail unavailable, HTTP ${blank(tag.detail.httpStatus)}`
+  if (!tag.lastGood) return `#${tag.number} · unread (${failure}) · confirmation: none`
+  return readLine(tag.number, tag.lastGood, ` · stale read (${failure}; last good read ${tag.lastGood.fetchedAt})`)
 }
 
 export async function prTagsView(store, inventories = []) {
@@ -47,6 +65,7 @@ export async function prTagsView(store, inventories = []) {
   const open = members === null ? null : members.filter(member => OPEN_STATES.includes(member.state)).length
   const closedUnmerged = members === null ? null : members.filter(member => member.state === 'closed-unmerged').map(member => member.number)
   return { repository: REPOSITORY, inScopeFrom: IN_SCOPE_FROM, pullRequests, open, closedUnmerged,
-    unread: pullRequests.filter(tag => tag.detail.state !== 'ok').length,
+    unread: pullRequests.filter(tag => !isOk(tag) && !tag.lastGood).length,
+    stale: pullRequests.filter(tag => !isOk(tag) && tag.lastGood).length,
     lines: [...pullRequests.map(lineOf), ...(open === null ? [] : [`open: ${open}, asked after merge`])] }
 }

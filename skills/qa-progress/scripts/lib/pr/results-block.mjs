@@ -1,15 +1,28 @@
-// The `ai-qa/v1` results block (T13 spec (a), D10): one fenced block with info string `ai-qa`, holding JSON,
-// written into a PR body by the AI that opened it. Anything else than exactly one well-formed block gives
-// blank TC counts: `absent` (no block) or `invalid` with a reason. The block is published on GitHub, so a
-// credential-looking value refuses it outright.
-const FENCE = /^```ai-qa[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm
+// The `ai-qa/v1` results block (T13 spec (a), D10, amendment R2): one fenced block with info string `ai-qa`,
+// holding JSON, written into a PR body by the AI that opened it. Anything else than exactly one well-formed
+// block gives blank TC counts: `absent` (no block) or `invalid` with a reason. A malformed ai-qa fence is
+// invalid, not absent; a block quoted inside a fence of four or more backticks is an example and ignored.
+// The block is published on GitHub, so a secret-shaped value refuses it ('possible secret'); words alone
+// (TokenRefresh_01, "login tokens expire") do not. The value is never echoed.
 const KEYS = ['schema', 'kind', 'jira', 'tcsFixed', 'tcsNotFixed', 'jenkins', 'runDir']
 const NOT_FIXED_KEYS = ['id', 'reason']
 const KINDS = ['ai-fix', 'new-automation']
 const TC_ID = /^[A-Za-z0-9_.-]{3,64}$/
-const CREDENTIAL_WORD = /password|token|secret/i
-const USERINFO_URL = /[a-z][a-z0-9+.-]*:\/\/[^/\s?#]*@/i
 
+const BLOCK_OPEN = /^```ai-qa[ \t]*$/
+const BLOCK_CLOSE = /^```[ \t]*$/
+const QUOTE_OPEN = /^ {0,3}(`{4,})/
+const MALFORMED_OPENS = [
+  [/^[ \t]+(?:`{3,}|~{3,})[ \t]*ai-qa\b/, 'indented-fence'],
+  [/^~{3,}[ \t]*ai-qa\b/, 'tilde-fence'],
+  [/^```[ \t]*ai-qa\b/, 'invalid-info-string'],
+]
+
+const SECRET_ASSIGNMENT = /\b(pass(word)?|pwd|secret|token|api[_-]?key)\s*[:=]\s*\S+/i
+const KEY_PREFIX = /(?:^|[^A-Za-z0-9])(?:ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|glpat-|xox[abprs]-|sk-|sk_live_|rk_live_|AKIA|ASIA|AIza)[A-Za-z0-9_-]{12,}/
+const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/
+const USERINFO_URL = /[a-z][a-z0-9+.-]*:\/\/[^/\s?#]*@/i
+const TOKEN_RUN = /[A-Za-z0-9+=_-]{32,}/g
 class InvalidBlock extends Error {}
 const refuse = reason => { throw new InvalidBlock(reason) }
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -18,8 +31,23 @@ const isText = value => typeof value === 'string' && value.trim() !== ''
 const stringsIn = value => (typeof value === 'string' ? [value]
   : Array.isArray(value) || isObject(value) ? Object.values(value).flatMap(stringsIn) : [])
 
-function refuseCredentials(json) {
-  if (stringsIn(json).some(text => CREDENTIAL_WORD.test(text) || USERINFO_URL.test(text))) refuse('credential-like-value')
+const entropyOf = text => [...new Set(text)].reduce((bits, char) => {
+  const share = text.split(char).length - 1
+  return bits - (share / text.length) * Math.log2(share / text.length)
+}, 0)
+const classOf = char => (/[a-z]/.test(char) ? 'lower' : /[A-Z]/.test(char) ? 'upper' : /\d/.test(char) ? 'digit' : 'other')
+const classChangeRate = text => [...text].slice(1).filter((char, index) => classOf(char) !== classOf(text[index])).length / (text.length - 1)
+
+// A long run that mixes cases and digits, with high entropy and frequent class changes: random tokens
+// change class about every other character, word-built ids (camel or snake case) about every third.
+const isTokenLike = run => /[a-z]/.test(run) && /[A-Z]/.test(run) && /\d/.test(run) &&
+  entropyOf(run) >= 3.5 && classChangeRate(run) >= 0.45
+
+const looksSecret = text => SECRET_ASSIGNMENT.test(text) || KEY_PREFIX.test(text) || PRIVATE_KEY.test(text) ||
+  USERINFO_URL.test(text) || (text.match(TOKEN_RUN) ?? []).some(isTokenLike)
+
+function refuseSecrets(json) {
+  if (stringsIn(json).some(looksSecret)) refuse('possible secret')
 }
 
 function refuseUnknownKeys(json) {
@@ -55,7 +83,7 @@ function validBlock(text) {
   let json
   try { json = JSON.parse(text) } catch { refuse('invalid-json') }
   if (!isObject(json)) refuse('invalid-json')
-  refuseCredentials(json)
+  refuseSecrets(json)
   refuseUnknownKeys(json)
   if (json.schema !== 'ai-qa/v1') refuse('invalid-schema')
   if (!KINDS.includes(json.kind)) refuse('invalid-kind')
@@ -63,12 +91,41 @@ function validBlock(text) {
   return { state: 'valid', kind: json.kind, ...optionalFields(json), tcsFixed, tcsNotFixed }
 }
 
+const closingIndex = (lines, from, isClose) => {
+  const offset = lines.slice(from).findIndex(isClose)
+  return offset < 0 ? -1 : from + offset
+}
+
+// Every ai-qa fence in the body, outside quotes: `{ text }` for a well-formed one, `{ reason }` otherwise.
+function fencesIn(body) {
+  const lines = body.split(/\r?\n/)
+  let fences = [], index = 0
+  while (index < lines.length) {
+    const quote = QUOTE_OPEN.exec(lines[index])
+    if (quote) {
+      const quoteClose = new RegExp(`^ {0,3}\`{${quote[1].length},}[ \\t]*$`)
+      const end = closingIndex(lines, index + 1, line => quoteClose.test(line))
+      index = end < 0 ? lines.length : end + 1
+    } else if (BLOCK_OPEN.test(lines[index])) {
+      const end = closingIndex(lines, index + 1, line => BLOCK_CLOSE.test(line))
+      fences = [...fences, end < 0 ? { reason: 'unterminated-fence' } : { text: lines.slice(index + 1, end).join('\n') }]
+      index = end < 0 ? lines.length : end + 1
+    } else {
+      const malformed = MALFORMED_OPENS.find(([pattern]) => pattern.test(lines[index]))
+      if (malformed) fences = [...fences, { reason: malformed[1] }]
+      index += 1
+    }
+  }
+  return fences
+}
+
 export function parseResultsBlock(body) {
-  const blocks = typeof body === 'string' ? [...body.matchAll(FENCE)].map(match => match[1]) : []
-  if (blocks.length === 0) return { state: 'absent' }
+  const fences = typeof body === 'string' ? fencesIn(body) : []
+  if (fences.length === 0) return { state: 'absent' }
   try {
-    if (blocks.length > 1) refuse('multiple-blocks')
-    return validBlock(blocks[0])
+    if (fences.length > 1) refuse('multiple-blocks')
+    if (fences[0].reason) refuse(fences[0].reason)
+    return validBlock(fences[0].text)
   } catch (error) {
     if (!(error instanceof InvalidBlock)) throw error
     return { state: 'invalid', reason: error.message }

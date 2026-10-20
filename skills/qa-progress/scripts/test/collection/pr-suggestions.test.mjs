@@ -66,11 +66,12 @@ test('T13-01 one detail 404 marks that PR unread and the receipt partial; open, 
   expect(tagOf(view, 202)).toEqual({ number: 202, title: 'QAC-0001: WDIO coverage for grid', state: 'merged',
     mergedAt: '2026-10-10T02:00:00Z', updatedAt: '2026-10-10T02:00:00Z', headRef: null, additions: null, deletions: null,
     changedFiles: null, detail: { state: 'unavailable', httpStatus: 404 }, bodyDigest: null, resultsBlock: null, suggested: null,
-    confirmation: { state: 'none' }, revisions: 1, fetchedAt: FIRST_CAPTURE })
+    confirmation: { state: 'none' }, revisions: 1, fetchedAt: FIRST_CAPTURE, lastGood: null })
   expect(tagOf(view, 206).suggested).toMatchObject({ kind: 'unknown', kindBasis: 'no-match', tcsFixed: null, tcsNotFixed: null,
     tcsFixedCount: null, tcsNotFixedCount: null, loc: 2 })
   expect(tagOf(view, 206).resultsBlock).toEqual({ state: 'absent' })
-  expect(view).toMatchObject({ open: 2, closedUnmerged: [204], unread: 1 })
+  expect(tagOf(view, 201)).toMatchObject({ lastGood: null, factsDigest: expect.stringMatching(/^[0-9a-f]{64}$/) })
+  expect(view).toMatchObject({ open: 2, closedUnmerged: [204], unread: 1, stale: 0 })
   expect(view.lines).toEqual([
     '#206 docs/helpers · unknown (no-match) · assisted: no · fixed – / not fixed – · LOC 2 (+1/−1) · confirmation: none',
     '#202 · unread (detail unavailable, HTTP 404) · confirmation: none',
@@ -147,9 +148,11 @@ test('T13-01 a changed updated_at gives a detail read and a new suggestion revis
 test('T13-01 a changed updated_at with identical detail facts is still a new revision (updatedAt is a fact)', async () => {
   const space = open()
   await collect(space, FIRST_CAPTURE, ALL, [DETAILS.fixed, DETAILS.failing, DETAILS.boundary])
+  const factsDigest = tagOf(await prTags(space, FIRST_CAPTURE), 206).factsDigest
   const touched = { ...PRS.boundary, updated_at: '2026-10-12T02:00:00Z' }
   await collect(space, SECOND_CAPTURE, search(PRS.fixed, PRS.failing, PRS.open, PRS.unmerged, PRS.early, touched), [DETAILS.boundary])
-  expect(tagOf(await prTags(space, SECOND_CAPTURE), 206)).toMatchObject({ revisions: 2, updatedAt: '2026-10-12T02:00:00Z' })
+  // The facts digest (title, branch, LOC, results block) is stable: updatedAt and fetchedAt are not in it.
+  expect(tagOf(await prTags(space, SECOND_CAPTURE), 206)).toMatchObject({ revisions: 2, updatedAt: '2026-10-12T02:00:00Z', factsDigest })
 })
 
 test('T13-01 facts that return to an earlier revision append a new revision, never a source conflict', async () => {
@@ -218,4 +221,62 @@ test('T13-01 N8: a suggestion append is read back; a mismatched read-back fails 
   } }
   await expect(suggestDirect(badReadback, [PRS.fixed], [DETAILS.fixed])).rejects.toThrow('READBACK_FAILURE')
   expect(await store.read('qp-index-pr-suggestions')).toBeNull()
+})
+
+// Amendment R2, refined G3: a failed read never hides the last good suggestion; 'unread' means never read.
+test('T13-01 R2 a failed re-read keeps the last good suggestion reachable, shown as a stale read', async () => {
+  const space = open()
+  await collect(space, FIRST_CAPTURE, ALL, [DETAILS.fixed, DETAILS.failing, DETAILS.boundary])
+  const good = tagOf(await prTags(space, FIRST_CAPTURE), 202)
+  const touched = { ...PRS.failing, updated_at: '2026-10-12T02:00:00Z' }
+  const failed = await collect(space, SECOND_CAPTURE, search(PRS.fixed, touched, PRS.boundary), [pullDetailError(202, 502)])
+  expect(failed).toMatchObject({ disposition: 'partial' })
+  let view = await prTags(space, SECOND_CAPTURE)
+  expect(tagOf(view, 202)).toMatchObject({ revisions: 2, detail: { state: 'unavailable', httpStatus: 502 }, suggested: null,
+    updatedAt: '2026-10-12T02:00:00Z', fetchedAt: SECOND_CAPTURE,
+    lastGood: { revision: 1, fetchedAt: FIRST_CAPTURE, factsDigest: good.factsDigest, title: good.title, headRef: 'qa/QAC-0001-grid',
+      additions: 849, deletions: 0, resultsBlock: { state: 'absent' }, suggested: good.suggested } })
+  expect(view).toMatchObject({ unread: 0, stale: 1 })
+  expect(view.lines).toContain('#202 qa/QAC-0001-grid · new-automation (branch) · assisted: no · fixed – / not fixed – · ' +
+    'LOC 849 (+849/−0) · stale read (detail unavailable, HTTP 502; last good read 2026-10-13T10:00:00+08:00) · confirmation: none')
+  // Still failing: the same stale view, no new revision. Recovered: the fresh read replaces it.
+  await collect(space, THIRD_CAPTURE, search(PRS.fixed, touched, PRS.boundary), [pullDetailError(202, 502)])
+  expect(tagOf(await prTags(space, THIRD_CAPTURE), 202)).toMatchObject({ revisions: 2, lastGood: { revision: 1 } })
+  await collect(space, '2026-10-16T10:00:00+08:00', search(PRS.fixed, touched, PRS.boundary), [DETAILS.failing])
+  view = await prTags(space, '2026-10-16T10:00:00+08:00')
+  expect(tagOf(view, 202)).toMatchObject({ revisions: 3, detail: { state: 'ok' }, lastGood: null, factsDigest: good.factsDigest })
+  expect(view).toMatchObject({ unread: 0, stale: 0 })
+})
+
+test('T13-01 R2 the stale view points at the latest good revision, not the first', async () => {
+  const space = open()
+  const at = day => `2026-10-${day}T10:00:00+08:00`
+  const withFailing = updatedAt => search(PRS.fixed, { ...PRS.failing, updated_at: updatedAt }, PRS.boundary)
+  await collect(space, at('13'), withFailing('2026-10-10T02:00:00Z'), [DETAILS.fixed, DETAILS.failing, DETAILS.boundary])
+  const edited = pullDetail(202, { headRef: 'qa/QAC-0001-grid-v2', additions: 900, deletions: 1, mergedAt: '2026-10-10T02:00:00Z', body: '' })
+  await collect(space, at('14'), withFailing('2026-10-11T02:00:00Z'), [edited])
+  await collect(space, at('15'), withFailing('2026-10-12T02:00:00Z'), [pullDetailError(202, 404)])
+  expect(tagOf(await prTags(space, at('15')), 202)).toMatchObject({ revisions: 3,
+    lastGood: { revision: 2, headRef: 'qa/QAC-0001-grid-v2', fetchedAt: at('14'), suggested: { loc: 901 } } })
+})
+
+test('T13-01 R2 the facts digest changes with the title, branch, LOC or results block', async () => {
+  const space = open()
+  await collect(space, FIRST_CAPTURE, search(PRS.fixed), [DETAILS.fixed])
+  const digests = [tagOf(await prTags(space, FIRST_CAPTURE), 201).factsDigest]
+  const variants = [
+    [{ title: 'QAC-569; retitled' }, {}],
+    [{}, { headRef: 'fix/other-branch' }],
+    [{}, { additions: 231 }],
+    [{}, { body: 'no block any more' }],
+  ]
+  for (const [index, [search_, detail]] of variants.entries()) {
+    const day = `2026-10-${20 + index}T10:00:00+08:00`
+    const item = { ...PRS.fixed, ...search_, updated_at: `2026-10-${20 + index}T02:00:00Z` }
+    const pull = pullDetail(201, { headRef: 'fix/export-oracles-20261009', additions: 230, deletions: 39, changedFiles: 13,
+      mergedAt: '2026-10-09T02:00:00Z', body: `${BLOCK}\n`, ...detail })
+    await collect(space, day, search(item), [pull])
+    digests.push(tagOf(await prTags(space, day), 201).factsDigest)
+  }
+  expect(new Set(digests).size).toBe(digests.length)
 })

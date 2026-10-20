@@ -38,17 +38,68 @@ const INVALID = [
   ['a TC id outside the pattern', body(block({ tcsFixed: ['TC 1'] })), 'invalid-tc-id'],
   ['a TC id that is too short', body(block({ tcsFixed: ['T1'] })), 'invalid-tc-id'],
   ['a TC in both lists', body(block({ tcsFixed: ['TC00003_03'] })), 'tc-in-both-lists'],
-  ['a URL with userinfo', body(block({ jenkins: ['https://builder:hunter2@ci.example.test/job/Fixture_Job/7/'] })), 'credential-like-value'],
-  ['a value containing password', body(block({ runDir: 'output/run --password=fixture' })), 'credential-like-value'],
-  ['a value containing token (any case)', body(block({ tcsNotFixed: [{ id: 'TC00003_03', reason: 'expired Token' }] })), 'credential-like-value'],
-  ['a value containing secret', body(block({ jira: 'secret-QAC' })), 'credential-like-value'],
   ['a non-http Jenkins URL', body(block({ jenkins: ['ftp://ci.example.test/job/7/'] })), 'invalid-jenkins'],
   ['an absolute runDir', body(block({ runDir: '/Users/fixture/output/run' })), 'invalid-run-dir'],
   ['an empty jira', body(block({ jira: '' })), 'invalid-jira'],
+  // Amendment R2 (2): a malformed ai-qa fence is invalid with a reason, never silently absent.
+  ['an unterminated fence', body(`\`\`\`ai-qa\n${JSON.stringify({ schema: 'ai-qa/v1' })}`), 'unterminated-fence'],
+  ['an indented fence', body(block().split('\n').map(line => `  ${line}`).join('\n')), 'indented-fence'],
+  ['a ~~~ fence', body(block().replaceAll('```', '~~~')), 'tilde-fence'],
+  ['an "ai-qa json" info string', body(block().replace('```ai-qa', '```ai-qa json')), 'invalid-info-string'],
+  ['a malformed fence next to a valid block', body(block(), block().replaceAll('```', '~~~')), 'multiple-blocks'],
 ]
 
 test.each(INVALID)('T13-01 %s makes the block invalid with a reason and no TC lists', (_name, text, reason) => {
   expect(parseResultsBlock(text)).toEqual({ state: 'invalid', reason })
+})
+
+// Amendment R2 (1): the guard looks for secret-shaped values, not words. Synthetic values built at run time.
+const FAKE_PAT = `ghp_${'x'.repeat(36)}`
+const TOKEN_LIKE = 'aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3'
+const SECRETS = [
+  ['a password assignment', block({ runDir: 'output/run --password=fixture' }), 'fixture'],
+  ['a pass: assignment', block({ tcsNotFixed: [{ id: 'TC00003_03', reason: 'login with pass: Fixture123' }] }), 'Fixture123'],
+  ['a pwd= assignment', block({ jira: 'QAC-0001 pwd=Fixture123' }), 'Fixture123'],
+  ['a secret assignment', block({ tcsNotFixed: [{ id: 'TC00003_03', reason: 'secret = Fixture123' }] }), 'Fixture123'],
+  ['a token assignment in any case', block({ tcsNotFixed: [{ id: 'TC00003_03', reason: 'TOKEN:Fixture123' }] }), 'Fixture123'],
+  ['an api_key assignment', block({ jira: 'QAC-0001 api_key=Fixture123' }), 'Fixture123'],
+  ['an api-key assignment', block({ jira: 'QAC-0001 api-key: Fixture123' }), 'Fixture123'],
+  ['an apikey assignment', block({ jira: 'QAC-0001 apikey=Fixture123' }), 'Fixture123'],
+  ['a known key prefix (GitHub PAT)', block({ tcsNotFixed: [{ id: 'TC00003_03', reason: `used ${FAKE_PAT}` }] }), FAKE_PAT],
+  ['a known key prefix (Slack)', block({ jira: `xoxb-${'1'.repeat(12)}-fixture` }), 'xoxb-'],
+  ['a known key prefix (AWS)', block({ jira: `AKIA${'X'.repeat(16)}` }), 'AKIA'],
+  ['a private key header', block({ jira: '-----BEGIN RSA PRIVATE KEY-----' }), 'PRIVATE KEY'],
+  ['a long high-entropy token', block({ tcsNotFixed: [{ id: 'TC00003_03', reason: `cookie ${TOKEN_LIKE}` }] }), TOKEN_LIKE],
+  ['a URL with userinfo', block({ jenkins: ['https://builder:hunter2@ci.example.test/job/Fixture_Job/7/'] }), 'hunter2'],
+]
+test.each(SECRETS)('T13-01 R2 %s makes the block invalid as "possible secret" without echoing the value', (_name, text, value) => {
+  const parsed = parseResultsBlock(body(text))
+  expect(parsed).toEqual({ state: 'invalid', reason: 'possible secret' })
+  expect(JSON.stringify(parsed)).not.toContain(value)
+})
+
+const NOT_SECRETS = [
+  ['a TC id containing Token', { tcsFixed: ['TokenRefresh_01'] }],
+  ['a long, word-built TC id', { tcsFixed: ['TokenRefresh_01_LoginTokensExpireAfterIdle_Long'] }],
+  ['a reason mentioning tokens', { tcsNotFixed: [{ id: 'TC00003_03', reason: 'login tokens expire' }] }],
+  ['a reason mentioning password and secret as words', { tcsNotFixed: [{ id: 'TC00003_03', reason: 'password reset page; secret menu hidden' }] }],
+  ['a commit SHA in a reason', { tcsNotFixed: [{ id: 'TC00003_03', reason: 'fixed by 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b' }] }],
+  ['a dashed key-like word', { jira: 'QAC-0001 risk-assessment-with-a-long-name' }],
+  ['a long run-scoped runDir', { runDir: 'output/qa-browser-test/QAC-1234/runs/2026-10-19T09-30-00Z/A1B2' }],
+  ['a long word-built job name', { jenkins: ['https://ci.example.test/job/Web_Dossier_Regression_Nightly_Grid01/7/'] }],
+]
+test.each(NOT_SECRETS)('T13-01 R2 %s is not a secret: the block stays valid', (_name, overrides) => {
+  expect(parseResultsBlock(body(block(overrides)))).toMatchObject({ state: 'valid' })
+})
+
+// Amendment R2 (3): a block quoted inside a fence of four or more backticks is an example, not the block.
+test.each([
+  ['a ````md quote', body(`\`\`\`\`md\n${block()}\n\`\`\`\``), { state: 'absent' }],
+  ['a ````` quote', body(`\`\`\`\`\`\n${block()}\n\`\`\`\`\``), { state: 'absent' }],
+  ['an unterminated ```` quote', body(`\`\`\`\`md\n${block()}`), { state: 'absent' }],
+  ['a quote before the real block', body(`\`\`\`\`md\n${block({ kind: 'new-automation' })}\n\`\`\`\``, block()), { state: 'valid', kind: 'ai-fix' }],
+])('T13-01 R2 an ai-qa block inside %s is ignored', (_name, text, expected) => {
+  expect(parseResultsBlock(text)).toMatchObject(expected)
 })
 
 test('T13-01 a body without an ai-qa block, or with only another fenced block, is absent', () => {

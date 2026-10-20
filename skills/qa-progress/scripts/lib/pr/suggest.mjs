@@ -30,6 +30,10 @@ function suggestedTags({ title, headRef, additions, deletions, block }) {
     loc: isCount(additions) && isCount(deletions) ? additions + deletions : null }
 }
 
+// What an owner confirms (amendment R2): title, branch, LOC and results block. updatedAt and fetchedAt are
+// not in it, so the digest is stable across re-reads of unchanged facts. T13-02 binds confirmations to it.
+const factsDigestOf = ({ title, headRef, loc, resultsBlock }) => digestValue({ title, headRef, loc, resultsBlock })
+
 // The facts of one read. An unavailable read keeps the search facts only; nothing is guessed (R1 G3).
 export function suggestionFacts(item, read) {
   const base = searchFacts(item)
@@ -41,8 +45,9 @@ export function suggestionFacts(item, read) {
   const facts = { ...base, mergedAt: pull.merged_at ?? base.mergedAt, headRef: pull.head?.ref ?? null,
     additions: pull.additions ?? null, deletions: pull.deletions ?? null, changedFiles: pull.changed_files ?? null }
   const block = parseResultsBlock(pull.body)
-  return { ...facts, detail: { state: 'ok' }, bodyDigest: digestValue(pull.body ?? ''), resultsBlock: block,
-    suggested: suggestedTags({ ...facts, block }) }
+  const suggested = suggestedTags({ ...facts, block })
+  return { ...facts, detail: { state: 'ok' }, bodyDigest: digestValue(pull.body ?? ''), resultsBlock: block, suggested,
+    factsDigest: factsDigestOf({ title: facts.title, headRef: facts.headRef, loc: suggested.loc, resultsBlock: block }) }
 }
 
 const withoutFetchedAt = ({ fetchedAt: _fetchedAt, ...facts }) => facts
