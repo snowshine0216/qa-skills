@@ -1,5 +1,6 @@
 import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
 import { isFenceDelimiter, isSectionHeader, V2_SECTION_KEYS } from './progressGrammar.mjs'
+import { findUnitBlockSpans } from './progressFragment.mjs'
 const glyphs = { ' ': 'pending', x: 'pass', X: 'pass', '!': 'fail', '~': 'blocked' }
 export function checkpointDescription(presentation, unitId, checkId) {
   const entries = presentation?.entries?.filter((e) => e.unit_id === unitId && e.check_id === checkId) || []
@@ -48,13 +49,29 @@ export function updateProseCheckpoint(md, checkId, status, { checkpointPresentat
   checkpointDescription(checkpointPresentation, unitId, checkId)
   if (!coverageManifest) throw checkpointError('CHECKPOINT_PRESENTATION_REQUIRED')
   const lines = md.split('\n')
-  const headers = lines.flatMap((line, i) => line.startsWith(`### ${unitId} — `) ? [i] : [])
-  if (headers.length !== 1) throw checkpointError(headers.length ? 'CHECKPOINT_ROW_DUPLICATE' : 'CHECKPOINT_ROW_MISSING', { unitId })
-  const start = headers[0]
-  const end = lines.findIndex((line, i) => i > start && /^#{2,3} /.test(line))
-  const limit = end < 0 ? lines.length : end
+  const spans = findUnitBlockSpans(lines).filter((span) => span.id === unitId)
+  if (spans.length > 1) throw checkpointError('CHECKPOINT_ROW_DUPLICATE', { unitId })
+  let fenced = false
+  const headers = lines.flatMap((line, i) => {
+    const fence = isFenceDelimiter(line)
+    const inside = fenced || fence
+    if (fence) fenced = !fenced
+    return !inside && line.startsWith(`### ${unitId} — `) ? [i] : []
+  })
+  const anchor = spans[0]?.start
+  const limit = spans[0]?.end ?? lines.length
+  const unitHeaders = headers.filter((index) => index > (anchor ?? -1) && index < limit)
+  const start = unitHeaders.length === 1 ? unitHeaders[0] : -1
+  if (unitHeaders.length !== 1) throw checkpointError(unitHeaders.length ? 'CHECKPOINT_ROW_DUPLICATE' : 'CHECKPOINT_ROW_MISSING', { unitId })
+  if (start < 0) throw checkpointError('CHECKPOINT_ROW_MISSING', { unitId })
   const checksStart = uniqueChecksSection(lines, start, limit, unitId)
-  const nextSection = lines.findIndex((line, i) => i > checksStart && i < limit && /^\*\*[^*]+:\*\*/.test(line))
+  let inFence = false
+  const nextSection = lines.findIndex((line, i) => {
+    if (i <= checksStart || i >= limit) return false
+    const fence = isFenceDelimiter(line)
+    if (fence) inFence = !inFence
+    return !inFence && !fence && /^\*\*[^*]+:\*\*/.test(line)
+  })
   const checksEnd = nextSection < 0 ? limit : nextSection
   const body = lines.slice(checksStart + 1, checksEnd)
   resolveCheckpointRows({ unitId, lines: body, presentation: checkpointPresentation,

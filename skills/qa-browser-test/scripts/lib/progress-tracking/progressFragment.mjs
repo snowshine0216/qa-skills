@@ -125,6 +125,23 @@ export function validateUnitBlock(text, expectedUnit) {
   return true
 }
 
+/** Pure: locate unit boundaries using only anchors outside fenced examples. */
+export function findUnitBlockSpans(lines) {
+  const insideFence = computeFenceFlags(lines)
+  const anchors = lines.flatMap((line, start) => {
+    if (insideFence[start]) return []
+    const match = ANCHOR_RE.exec(line.trim())
+    return match ? [{ id: match[1], start }] : []
+  })
+  const seen = new Set()
+  for (const { id } of anchors) {
+    if (seen.has(id)) throw progressError(PROGRESS_FRAGMENT_DUPLICATE_ANCHOR,
+      `duplicate unit anchor "${id}" — the same unit id anchors more than one block`, { unitId: id })
+    seen.add(id)
+  }
+  return anchors.map((anchor, index) => ({ ...anchor, end: anchors[index + 1]?.start ?? lines.length }))
+}
+
 /**
  * Pure: split `markdown` into well-formed unit fragments, one per top-level
  * `<!-- unit: id -->` anchor (anchors inside fenced code blocks never
@@ -138,32 +155,9 @@ export function validateUnitBlock(text, expectedUnit) {
  */
 export function extractUnitBlocks(markdown) {
   const lines = normalizeLineEndings(markdown).split('\n')
-  const insideFence = computeFenceFlags(lines)
-
-  const anchors = []
-  lines.forEach((line, i) => {
-    if (insideFence[i]) return
-    const match = ANCHOR_RE.exec(line.trim())
-    if (match) anchors.push({ id: match[1], lineIndex: i })
-  })
-
-  const seen = new Set()
-  for (const anchor of anchors) {
-    if (seen.has(anchor.id)) {
-      throw progressError(
-        PROGRESS_FRAGMENT_DUPLICATE_ANCHOR,
-        `duplicate unit anchor "${anchor.id}" — the same unit id anchors more than one block`,
-        { unitId: anchor.id },
-      )
-    }
-    seen.add(anchor.id)
-  }
-
-  return anchors.map((anchor, index) => {
-    const start = anchor.lineIndex
-    const end = index + 1 < anchors.length ? anchors[index + 1].lineIndex : lines.length
+  return findUnitBlockSpans(lines).map(({ id, start, end }) => {
     const text = trimToSingleTrailingLf(lines.slice(start, end))
-    validateUnitBlock(text, anchor.id)
-    return { id: anchor.id, text }
+    validateUnitBlock(text, id)
+    return { id, text }
   })
 }
