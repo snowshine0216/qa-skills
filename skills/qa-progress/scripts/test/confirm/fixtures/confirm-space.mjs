@@ -29,6 +29,7 @@ export const PRS = {
   helpers: merged(206, 'Update helpers'),
   unread: merged(208, 'QAC-569; never read'),
   late: merged(209, 'QAC-569; later fix'),
+  noLineCounts: merged(210, 'QAC-569; no line counts'),
 }
 const detail = (number, headRef, additions, deletions, body = '') =>
   pullDetail(number, { headRef, additions, deletions, mergedAt: '2026-10-20T02:00:00Z', body })
@@ -38,6 +39,8 @@ export const DETAILS = {
   helpers: detail(206, 'docs/helpers', 1, 1),
   unread: pullDetailError(208, 404),
   late: detail(209, 'fix/later-20261021', 10, 2),
+  // GitHub gave no additions/deletions, so LOC is null (R7).
+  noLineCounts: detail(210, 'fix/no-line-counts', undefined, undefined, BLOCK),
 }
 export const FIRST_ITEMS = [PRS.fix, PRS.coverage, PRS.helpers, PRS.unread]
 export const FIRST_PULLS = [DETAILS.fix, DETAILS.coverage, DETAILS.helpers, DETAILS.unread]

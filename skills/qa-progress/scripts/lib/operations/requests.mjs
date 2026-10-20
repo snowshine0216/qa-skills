@@ -29,7 +29,7 @@ export function assertReportRequest(input, { period, asOf }) {
     Date.parse(asOf) > Date.parse(input.now)) throw new Error('INVALID_REQUEST')
 }
 
-// T13-02 (amendment R6). Only the request's own shape is checked here; the reviewer and sourceRef policy is the
+// T13-02 (amendments R6, R7). Only the request's own shape is checked here; the reviewer and sourceRef policy is the
 // confirm module's, and each answer's item is resolved against its stored batch.
 export function assertConfirmBatchRequest(input) {
   if (!hasOnlyKeys(input, ['now', 'actor']) || !isInstant(input.now) || !isText(input.actor)) throw new Error('INVALID_REQUEST')
@@ -39,7 +39,8 @@ const CONFIRM_KEYS = ['now', 'actor', 'reviewer', 'sourceRef', 'answers']
 const BATCH_ID = /^\d{4}-\d\d-\d\d-[1-9]\d*$/
 const ITEM_NO = /^P[1-9]\d*$/
 const isCount = value => Number.isInteger(value) && value >= 0
-const VALUE_RULES = { kind: value => ['ai-fix', 'new-automation', 'other'].includes(value), humanAssisted: value => typeof value === 'boolean',
+// `unknown` is a well-formed kind; confirm refuses that item with KIND_REQUIRED (R7).
+const VALUE_RULES = { kind: value => ['ai-fix', 'new-automation', 'other', 'unknown'].includes(value), humanAssisted: value => typeof value === 'boolean',
   tcsFixedCount: isCount, tcsNotFixedCount: isCount, loc: isCount }
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)

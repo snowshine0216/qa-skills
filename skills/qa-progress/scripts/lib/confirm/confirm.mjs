@@ -6,9 +6,10 @@ import { REPOSITORY, suggestionRecordId } from '../pr/suggest.mjs'
 import { CONFIRMATION_INDEX, batchRecordId, confirmableFactsOf, confirmationRecordId, readConfirmation } from './records.mjs'
 import { assertOwnerAnswer } from './reviewer.mjs'
 
-// confirm (T13-02, spec (b)/(c), amendments R2 and R6): appends the owner's answers, as mapped by QA Progress
-// Reporter, as pr-confirmation revisions bound to (number, factsDigest). Each answer is judged on its own: valid
-// ones are saved, the rest are refused with a code and stay open for the next batch. The latest revision wins;
+// confirm (T13-02, spec (b)/(c), amendments R2, R6 and R7): appends the owner's answers, as mapped by QA Progress
+// Reporter, as pr-confirmation revisions bound to (number, factsDigest). Only a malformed request or an unknown
+// batch refuses the whole request; each answer is otherwise judged on its own: valid ones are saved, the rest are
+// refused with a code (UNKNOWN_ITEM, STALE_REVISION, KIND_REQUIRED, COUNTS_REQUIRED) and stay open. The latest revision wins;
 // an answer with the same values for the same facts is a no-op whatever its sourceRef or time.
 const OPERATION = 'confirm'
 const CONFIRMED_KEYS = ['kind', 'humanAssisted', 'tcsFixedCount', 'tcsNotFixedCount', 'loc']
@@ -27,18 +28,20 @@ export async function confirm(input, { store, approvedReviewer }) {
   return { apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, recordedAt: input.now, saved, refused }
 }
 
-// Every answer must name an item of a stored batch; a wrong reference is a mapping error, refused before any write.
+// Every answer must name a stored batch, else nothing is written. An item number that batch doesn't have is
+// refused for that answer only (`item` null).
 async function withBatchItems(store, answers) {
   let resolved = []
   for (const answer of answers) {
-    const item = (await store.read(batchRecordId(answer.batchId)))?.snapshot.items.find(entry => entry.itemNo === answer.itemNo)
-    if (!item) throw new Error('INVALID_REQUEST')
-    resolved = [...resolved, { ...answer, item }]
+    const batch = await store.read(batchRecordId(answer.batchId))
+    if (!batch) throw new Error('INVALID_REQUEST')
+    resolved = [...resolved, { ...answer, item: batch.snapshot.items.find(entry => entry.itemNo === answer.itemNo) ?? null }]
   }
   return resolved
 }
 
 async function confirmItem(store, { batchId, itemNo, values, item }, input, envelope) {
+  if (!item) return { batchId, itemNo, number: null, code: 'UNKNOWN_ITEM' }
   const reference = { batchId, itemNo, number: item.number }
   const refusal = await refusalOf(store, item, valuesAsConfirmed(item.shown, values))
   if (refusal) return { ...reference, code: refusal }

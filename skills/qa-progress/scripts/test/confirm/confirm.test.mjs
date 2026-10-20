@@ -34,10 +34,11 @@ test('T13-02 the reviewer may also be the envelope actor', async () => {
   expect(await space.confirm(DAY1_LATER, [answer(B1, 'P3')], { actor: REVIEWER })).toMatchObject({ exitCode: 0, refused: [] })
 })
 
-test('T13-02 malformed answers, unknown batches or items and an `unknown` kind value are INVALID_REQUEST before any write', async () => {
+test('T13-02 R7 only a malformed request or an unknown batch is INVALID_REQUEST, refused whole before any write', async () => {
   const space = await batched(open())
   const before = space.storeHash()
-  for (const answers of [[], [answer('2026-10-20-1', 'P1')], [answer(B1, 'P9')], [answer(B1, '3')], [answer(B1, 'P3', { kind: 'unknown' })],
+  for (const answers of [[], [answer('2026-10-20-1', 'P1')], [answer(B1, 'P3'), answer('2026-10-20-1', 'P1')], [answer(B1, '3')],
+    [answer(B1, 'P3', { kind: 'manual' })],
     [answer(B1, 'P3', { loc: -1 })], [answer(B1, 'P3', { humanAssisted: 'yes' })], [answer(B1, 'P3', { colour: 'red' })],
     [answer(B1, 'P3'), answer(B1, 'P3')], [answer(B1, 'P3', { tcsFixedCount: 1.5 })]]) {
     expect(await space.confirm(DAY1_LATER, answers), JSON.stringify(answers)).toMatchObject({ exitCode: 1, error: 'INVALID_REQUEST' })
@@ -56,6 +57,35 @@ test('T13-02 R6 refusal is per item: valid items are saved, unknown kind and bla
     { batchId: B1, itemNo: 'P2', number: 202, code: 'COUNTS_REQUIRED' }])
   const other = await space.confirm(DAY1_LATER, [answer(B1, 'P1', { kind: 'other' }), answer(B1, 'P2', { tcsFixedCount: 0 })])
   expect(other.refused.map(item => item.code)).toEqual(['COUNTS_REQUIRED', 'COUNTS_REQUIRED'])
+})
+
+test('T13-02 R7 a mixed reply saves its valid items; an unknown item and an unknown kind are refused per item', async () => {
+  const space = await batched(open())
+  const result = await space.confirm(DAY1_LATER, [answer(B1, 'P9'), answer(B1, 'P1', { kind: 'unknown', tcsFixedCount: 0, tcsNotFixedCount: 0 }),
+    answer(B1, 'P2', { tcsFixedCount: 0, tcsNotFixedCount: 0 }), answer(B1, 'P3')])
+  expect(result).toMatchObject({ exitCode: 0, operation: 'confirm' })
+  expect(result.saved.map(item => [item.itemNo, item.number, item.revision])).toEqual([['P2', 202, 1], ['P3', 201, 1]])
+  expect(result.refused).toEqual([{ batchId: B1, itemNo: 'P9', number: null, code: 'UNKNOWN_ITEM' },
+    { batchId: B1, itemNo: 'P1', number: 206, code: 'KIND_REQUIRED' }])
+  const view = await space.prTags(DAY1_LATER)
+  expect([206, 202, 201].map(number => tagOf(view, number).confirmation.state)).toEqual(['none', 'confirmed', 'confirmed'])
+})
+
+test('T13-02 R7 a null LOC is confirmed as missing and the owner can set it with `loc`', async () => {
+  const space = open()
+  await space.collectPrs(DAY1, [PRS.noLineCounts], [DETAILS.noLineCounts])
+  const batch = await space.batch(DAY1_BATCH)
+  expect(batch.lines[1]).toBe('P1 #210 fix/no-line-counts · ai-fix (results-block) · assisted: no · fixed 2 / not fixed 1 · LOC – (+–/−–)')
+  expect((await space.confirm(DAY1_LATER, [answer(B1, 'P1')])).saved).toEqual([{ batchId: B1, itemNo: 'P1', number: 210,
+    basis: 'accepted-suggestion', revision: 1, replay: false }])
+  let tag = tagOf(await space.prTags(DAY1_LATER), 210)
+  expect(tag.confirmation.confirmed.loc).toBeNull()
+  expect(tag.confirmation.confirmed).not.toHaveProperty('loc', 0)
+  expect((await space.prTags(DAY1_LATER)).lines[0]).toMatch(/· confirmed: ai-fix, assisted no, fixed 2 \/ not fixed 1, LOC – \(accepted-suggestion, r1\)$/)
+  const set = await space.confirm(DAY1_LATER, [answer(B1, 'P1', { loc: 250 })])
+  expect(set.saved).toEqual([{ batchId: B1, itemNo: 'P1', number: 210, basis: 'owner-corrected', revision: 2, replay: false }])
+  tag = tagOf(await space.prTags(DAY1_LATER), 210)
+  expect(tag.confirmation.confirmed).toMatchObject({ loc: 250, tcsFixedCount: 2, tcsNotFixedCount: 1 })
 })
 
 test('T13-02 blank counts are confirmed only from explicit values, as owner-corrected, without TC lists', async () => {

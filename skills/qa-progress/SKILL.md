@@ -58,13 +58,16 @@ Orchestrates evidence collection over existing owners (specification #986,
   `kind` (`ai-fix|new-automation|other`), `humanAssisted`, `tcsFixedCount`,
   `tcsNotFixedCount`, `loc`; `{}` means ok as shown. `reviewer` must equal the approved
   reviewer `QA_PROGRESS_APPROVED_REVIEWER` (env, else the local `.env`), else
-  `HUMAN_REVIEWER_REQUIRED` (exit 1, nothing saved); it may be the same as `actor`. A malformed
-  request or an answer naming no stored batch item is `INVALID_REQUEST` before any write.
+  `HUMAN_REVIEWER_REQUIRED` (exit 1, nothing saved); it may be the same as `actor`. Only a
+  malformed request (bad JSON or types, missing fields, duplicate items) or an unknown
+  `batchId` is `INVALID_REQUEST` for the whole request, before any write (amendment R7).
   Each answer is then judged on its own: `saved[]` (basis `accepted-suggestion` when every
   value equals the shown one, else `owner-corrected`; TC lists kept only while the counts are
-  the shown ones) and `refused[]` with `STALE_REVISION` (the PR's facts digest changed after
-  the batch), `KIND_REQUIRED` (kind still `unknown`) or `COUNTS_REQUIRED` (a blank count not
-  given explicitly). Refused and unanswered items carry over. A confirmation binds to
+  the shown ones) and `refused[]` with `UNKNOWN_ITEM` (no such item in that batch,
+  `number: null`), `STALE_REVISION` (the PR's facts digest changed after the batch),
+  `KIND_REQUIRED` (kind `unknown`, shown or given) or `COUNTS_REQUIRED` (a blank count not
+  given explicitly). A confirmed `loc` may be `null` when GitHub gave no counts (shown as `–`);
+  the owner can set it with `loc`. Refused and unanswered items carry over. A confirmation binds to
   (number, facts digest): a re-read with the same digest keeps it, a failed re-read does not
   invalidate it, a changed digest makes it `stale` (not counted) until re-confirmed. The
   latest revision wins and history is kept; the same values for the same facts are a no-op
@@ -213,7 +216,7 @@ an item it can't parse gets nothing saved and is asked about once.
 - `P3 fixed 4 notfixed 1` (also `not fixed 1`, and `fixed 4, not fixed 1`) →
   `tcsFixedCount: 4, tcsNotFixedCount: 1`. Blank counts are confirmed only this way, e.g.
   `P3 fixed 0 notfixed 0`.
-- `P3 loc 250` → `loc: 250`.
+- `P3 loc 250` → `loc: 250` (also how a LOC that GitHub didn't give is set).
 - Parts combine (`P3 assisted fixed 4`, `5: fixed 4, not fixed 1`); fields not mentioned keep
   the shown value.
 
