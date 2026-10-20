@@ -1,3 +1,21 @@
+## [1.2.0.9] - 2026-10-20
+
+### Added
+
+- **qa-progress `confirm-batch` (T13-02, refs #1031, spec #1029, part of #976).** Writes one numbered `qa-progress-confirm-batch` record (index `confirm-batches`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`) listing every merged in-scope PR whose current facts have no confirmation: carried-over items first (oldest first, marked `(from MM-DD)`), then new ones by PR number descending. A PR whose facts digest changed is re-asked with the earlier answer pre-filled and marked `(earlier answer)`, plus what the new facts now suggest when that differs (`… no block now` when the results block is gone), and the line ends `· facts changed`. It returns the lines to post, with `stale read (HTTP n)` on PRs whose re-read failed and `unread` info lines for PRs never read. A same-day rerun writes a new batch only when the set of (number, facts digest) items changed; with nothing to ask nothing is stored (`Nothing to confirm`). A run stopped between a batch and its index write is repaired by the next run, not renumbered.
+- **qa-progress `confirm`.** Appends `qa-progress-pr-confirmation` revisions (index `pr-confirmations`) from the owner's answers (`answers: [{batchId, itemNo, values}]`; `values` may set `kind`, `humanAssisted`, `tcsFixedCount`, `tcsNotFixedCount` and `loc`; `{}` means ok as shown). `reviewer` must equal `QA_PROGRESS_APPROVED_REVIEWER`, else `HUMAN_REVIEWER_REQUIRED`; `sourceRef` (the owner's chat reply) is required, one line of at most 200 characters, and refused when secret-shaped. A malformed request or unknown `batchId` is `INVALID_REQUEST` before any write. Each answer is then judged on its own: saved with basis `accepted-suggestion` or `owner-corrected`, or refused with `UNKNOWN_ITEM`, `STALE_REVISION` (facts changed after the batch), `KIND_REQUIRED` or `COUNTS_REQUIRED`; refused and unanswered items carry over. A confirmation binds to (number, facts digest): a changed digest makes it `stale` until re-confirmed. The latest revision wins with history kept, and the same values for the same facts are a replay no-op. A confirmed `loc` may be `null` when GitHub gave no counts, and the owner can set it.
+- **`status` view `pr-tags` shows confirmations** (`none`, `confirmed` or `stale`, with the latest answer and its history), e.g. `· confirmed: ai-fix, assisted no, fixed 2 / not fixed 1, LOC 269 (accepted-suggestion, r2)`.
+- **Confirmation reply grammar** in the qa-progress SKILL.md: the contract QA Progress Reporter uses to map the owner's reply (`ok all`, `ok all except P3`, `P3 assisted`, `P3 kind …`, `P3 fixed 4 notfixed 1`, `P3 loc 250`) to one `confirm` input. The CLI never parses replies.
+
+### Changed
+
+- The `QA_PROGRESS_APPROVED_REVIEWER` lookup moved from the CLI into `confirm/reviewer.mjs` and is shared by `review-fix` and `confirm`; `review-fix` behaves as before.
+
+### Known limitations
+
+- **`sourceRef` accepts some token-shaped values** (QA F1): `ghp_…`, `AKIA…`, `sk-…`, `glpat-…`, `AIza…`, `xoxb-…`, `--token X` and long high-entropy strings pass and are stored, because the shared `assertSafeContent` guard has no key-prefix or entropy rules. Password assignments, `token:`, `Bearer …` and credential URLs are refused. Follow-up: #1042.
+- **A stale store `.writer-lock`** (pre-existing since T13-01): a process killed while holding the store lock leaves `.writer-lock`, and every later run gets `STORE_BUSY` (exit 3) until it is removed by hand; after that the next run repairs the index. Follow-up: #1043.
+
 ## [1.2.0.8] - 2026-10-20
 
 ### Added
