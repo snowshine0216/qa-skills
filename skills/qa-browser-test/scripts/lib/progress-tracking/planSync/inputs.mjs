@@ -3,7 +3,6 @@ import { lstat, readFile, readdir } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { legacyPlannerOutputFile } from '../progressRepository.mjs'
 import { legacyObjectsManifestFile } from '../../object-provisioning/objectsRepository.mjs'
-import { sidecarPathFor } from '../../run-reporting/depClassifierUsageBackfill.mjs'
 import { totalsFromUsageJson } from '../../run-reporting/usageRecord.mjs'
 import { digest, reject } from './diagnostics.mjs'
 
@@ -68,7 +67,9 @@ export async function readCanonicalInputs(runDir, manifest) {
   const shards = descriptor.shards
   if (!Array.isArray(shards) || shards.some((s) => !/^[a-z0-9-]+$/.test(s.id) || s.file !== `${s.id}.md`)) reject('SYNC_DESCRIPTOR_INVALID')
   const allowed = shards.map((s) => s.file)
-  const sidecars = shards.map((s) => relative(runDir, sidecarPathFor({ label: `test-plan-shard-${s.id}`, outputFile: join(runDir, 'test_progress/shards', s.file) })))
+  // Recognize only the historical shard-local accounting path for explicit sync archival.
+  // New runtime writes use the run-root path and must not grant that path canonical status.
+  const sidecars = shards.map((shard) => join('test_progress/shards', `test-plan-shard-${shard.id}.usage.json`))
   const extras = (await readdir(join(runDir, 'test_progress/shards'))).filter((name) => !allowed.includes(name))
   for (const name of extras) {
     const path = join('test_progress/shards', name)
