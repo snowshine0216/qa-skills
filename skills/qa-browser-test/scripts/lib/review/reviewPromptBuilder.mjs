@@ -218,7 +218,8 @@ const HEADER_FINDING_SHAPE_EXAMPLE = '{ "rubric_id": "...", "message": "...", "c
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
-export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPlan, objects, rubrics, strategyTestRunDir, checkpointPresentation = null }) {
+// Pure: the same exact slices feed prompt rendering and approval validation.
+function localReviewInputs({ shard, headerText, manifest, parsedPlan, objects, rubrics, checkpointPresentation }) {
   const manifestSliceObj = localManifestSlice(shard.unitIds, manifest)
   const sourceSliceObj = localSourceSlice(shard.unitIds, manifest, parsedPlan)
   const objectsSliceObj = localObjectsSlice(shard.unitIds, manifest, parsedPlan, objects)
@@ -232,6 +233,14 @@ export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPla
     manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
     checkpointPresentationSha256: checkpointPresentation ? checkpointPresentationSha256(checkpointPresentation) : null,
   })
+  return { manifestSliceObj, sourceSliceObj, objectsSliceObj, inputHashes }
+}
+export function buildLocalReviewInputHashes(input) {
+  return localReviewInputs(input).inputHashes
+}
+
+export function buildLocalReviewRequest({ shard, headerText, manifest, parsedPlan, objects, rubrics, strategyTestRunDir, checkpointPresentation = null }) {
+  const { manifestSliceObj, sourceSliceObj, objectsSliceObj, inputHashes } = localReviewInputs({ shard, headerText, manifest, parsedPlan, objects, rubrics, checkpointPresentation })
   const target = { kind: 'shard', shard_id: shard.id }
   const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
@@ -334,7 +343,7 @@ function headerObjectsSummary(objects) {
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
-export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir, checkpointPresentation = null }) {
+function headerReviewInputs({ headerText, manifest, envInfo, objects, rubrics, checkpointPresentation }) {
   const manifestSummary = headerManifestSummary(manifest)
   const objectsSummary = headerObjectsSummary(objects)
   const manifestSliceBytes = canonicalLeanJson(manifestSummary)
@@ -347,6 +356,14 @@ export function buildHeaderReviewRequest({ headerText, manifest, envInfo, object
     manifestSliceBytes, sourceSliceBytes, objectsSliceBytes, rubricBytes,
     checkpointPresentationSha256: checkpointPresentation ? checkpointPresentationSha256(checkpointPresentation) : null,
   })
+  return { manifestSummary, objectsSummary, inputHashes }
+}
+export function buildHeaderReviewInputHashes(input) {
+  return headerReviewInputs(input).inputHashes
+}
+
+export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir, checkpointPresentation = null }) {
+  const { manifestSummary, objectsSummary, inputHashes } = headerReviewInputs({ headerText, manifest, envInfo, objects, rubrics, checkpointPresentation })
   const target = { kind: 'header' }
   const preamble = buildPreamble({ runDir: strategyTestRunDir }) + '\n\n' + PLAN_ACCESS_REFERENCE_LEGEND
 
