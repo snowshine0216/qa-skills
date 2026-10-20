@@ -15,7 +15,7 @@ const inventoryOf = (status, sourceId) => status.inventories.find(item => item.s
 const membersOf = async (space, sourceId) => inventoryOf(await space.aiLabelStatus(DAY1), sourceId).members
 const memberFacts = member => [member.key, member.signal, member.aiLabels, member.reporterIsOwner, member.q4Tracked]
 
-test('T13-10 the JQL strings match addendum §3 exactly, bound to periodStart as New York wall time', async () => {
+test('T13-10 the JQL strings match addendum §3 exactly, bound to the tracking start as New York wall time', async () => {
   const space = open()
   expect(await space.collectAiLabels(DAY1, aiLabelPackage())).toMatchObject({ exitCode: 0, disposition: 'complete' })
   const status = await space.aiLabelStatus(DAY1)
@@ -89,10 +89,14 @@ test('T13-10 the sources are search-only (no changelog read) and no Jira write p
     expect(inventoryOf(status, sourceId).receipt.history).toEqual({ status: 'not-required', issues: [] })
     expect(inventoryOf(status, sourceId).receipt.definition.fieldsRequested).toEqual(['labels', 'issuetype', 'created', 'project', 'reporter'])
   }
-  for (const path of ['../../lib/ai-labels/project.mjs', '../../lib/inventory/ai-label.mjs']) {
+  for (const path of ['../../lib/ai-labels/project.mjs', '../../lib/ai-labels/sources.mjs', '../../lib/inventory/ai-label.mjs']) {
     const source = readFileSync(new URL(path, import.meta.url), 'utf8')
     expect(source, path).not.toMatch(/jira\/client|jiraRequest|adapters\.mjs|'(?:PUT|POST|DELETE)'|transitions|\/rest\/api/)
   }
+  // The search reader may take only the paged search from the Jira client, and names no write verb or endpoint itself.
+  const search = readFileSync(new URL('../../lib/sources/search.mjs', import.meta.url), 'utf8')
+  expect(search.match(/import \{([^}]*)\} from '[^']*jira\/client\.mjs'/)[1].trim()).toBe('searchJqlPages')
+  expect(search).not.toMatch(/jiraRequest|adapters\.mjs|'(?:PUT|POST|DELETE)'|transitions|\/rest\/api/)
 })
 
 test('T13-10 only the reporter flag is kept from the reporter field, never the account itself', async () => {

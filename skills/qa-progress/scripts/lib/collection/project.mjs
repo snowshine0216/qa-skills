@@ -2,8 +2,9 @@ import { classifyCustomer, projectCustomer } from '../inventory/customer.mjs'
 import { ownerChanges, projectFeature } from '../inventory/feature.mjs'
 import { projectPullRequest } from '../inventory/pull-request.mjs'
 import { projectRtt } from '../inventory/rtt.mjs'
-import { projectAiClose, uniqueByKey } from '../inventory/ai-close.mjs'
+import { projectAiClose } from '../inventory/ai-close.mjs'
 import { projectAiLabel } from '../inventory/ai-label.mjs'
+import { uniqueByKey } from '../inventory/unique.mjs'
 
 const UNCONFIGURED_ACTION = 'Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN for a qualified read principal, or replay a retained --source-package.'
 

@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from 'vitest'
 import { DAY1, DAY2, DAY3 } from '../confirm/fixtures/confirm-space.mjs'
+import { collectRequest } from '../collection/fixtures/workspace.mjs'
 import { aiLabelIssueRecordId, factsDigestOf } from '../../lib/ai-labels/sources.mjs'
-import { OCT20_LABELLED, OCT20_UNLABELLED, aiLabelPackage, aiLabelSpace, jiraIssue, storedAiLabelIssue } from './fixtures/ai-label-package.mjs'
+import { AI_LABEL_SOURCES, OCT20_LABELLED, OCT20_UNLABELLED, WINDOW_BOUND, aiLabelPackage, aiLabelSpace, jiraIssue,
+  storedAiLabelIssue } from './fixtures/ai-label-package.mjs'
 
 // T13-10 (addendum A1 §4, amendment R13.2-R13.5): collect keeps one qa-progress-ai-label-issue record per issue key
 // across both AI-label sources, appending a revision only when its facts digest changes.
@@ -112,4 +114,16 @@ test('T13-10 R13.2 a single-source run marks nothing gone', async () => {
       candidates: without(OCT20_UNLABELLED, 'SYN-506') }), [{ sourceId }])
     for (const key of ['SYN-409', 'SYN-506']) expect((await latestOf(space, key)).presence, `${sourceId} ${key}`).toBe('listed')
   }
+})
+
+test('T13-10 R13.7 a later collect with a weekly periodStart still asks from the tracking start and marks nothing gone', async () => {
+  const space = open()
+  await space.collectAiLabels(DAY1, aiLabelPackage())
+  const weekly = await space.collect(collectRequest(DAY2, { sources: AI_LABEL_SOURCES, periodStart: '2026-10-15T00:00:00+08:00' }),
+    aiLabelPackage())
+  expect(weekly).toMatchObject({ exitCode: 0, disposition: 'complete' })
+  const status = await space.aiLabelStatus(DAY2)
+  expect(status.inventories.map(inventory => inventory.receipt.definition.query.match(/created >= "([^"]+)"/)[1]))
+    .toEqual([WINDOW_BOUND, WINDOW_BOUND])
+  for (const key of ALL_KEYS) expect((await revisionsOf(space, key)).map(revision => revision.presence), key).toEqual(['listed'])
 })

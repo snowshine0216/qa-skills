@@ -1,7 +1,7 @@
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { appendAccepted, verifiedReadback } from '../ledger/append.mjs'
 import { addToIndex, readIndexed } from '../ledger/index.mjs'
-import { uniqueByKey } from '../inventory/ai-close.mjs'
+import { uniqueByKey } from '../inventory/unique.mjs'
 
 // T13-10 (addendum A1 §4, amendment R13.2-R13.5): collect keeps one qa-progress-ai-label-issue per issue key across
 // the `ai-labels` (signal `label`) and `ai-label-candidates` (signal `miss-scan`) reads, appending a revision only when

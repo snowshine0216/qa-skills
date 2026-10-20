@@ -64,7 +64,7 @@ test('T13-10 R13.1 gone rows are shown but left out of every total', async () =>
   expect(view.rows).toHaveLength(15)
   expect(view.rows.filter(row => row.presence === 'gone').map(row => [row.issueKey, row.aiLabels, row.signal])).toEqual([
     ['SYN-409', ['ai-assisted'], 'label'], ['SYN-506', [], 'miss-scan'], ['SYN-403', ['ai-discovered', 'ai-assisted'], 'label']])
-  expect(view.lines[0]).toBe('SYN-409 · SYN Defect · created 2026-10-20 10:30 (UTC+8) · ai-assisted · label · gone · AI-involved')
+  expect(view.lines[0]).toBe('SYN-409 · SYN Defect · created 2026-10-20 10:30 (UTC+8) · ai-assisted · label · gone')
   expect(view.summary).toEqual({ aiInvolved: 7, labels: { 'ai-discovered': 4, 'ai-filed': 3, 'ai-assisted': 2,
     'ai-fix-confirmation': 0, 'ai-escaped': 0 }, unlabelledCandidates: 5 })
 })

@@ -51,10 +51,12 @@ Orchestrates evidence collection over existing owners (specification #986,
   `candidateRevision` (digest of signal, label, status, resolution and resolvedAt); a revision is appended only when
   that digest changes. The `rtt-eligible` source is removed (`UNSUPPORTED_SOURCE`).
   T13-10 (addendum A1 §3, D21-D23, Def-2) adds two more read-only, search-only Jira sources over the whole window
-  from `periodStart` (New York wall time, as above): `ai-labels` = `labels in (ai-discovered, ai-filed, ai-assisted,
-  ai-fix-confirmation, ai-escaped) AND created >= "<periodStart>" ORDER BY created ASC` (no issuetype filter), and the
-  miss check `ai-label-candidates` = `((reporter = <personal account> AND issuetype = Defect) OR labels = xuyin_q4_2026)
-  AND created >= "<periodStart>" AND (labels IS EMPTY OR labels not in (<the same five labels>)) ORDER BY created ASC`.
+  from the fixed tracking start 2026-10-01T00:00+08:00 (`AI_LABEL_TRACKING_START`, New York wall time
+  "2026-09-30 12:00"; the input `periodStart` is ignored, amendment R13.7): `ai-labels` = `labels in (ai-discovered,
+  ai-filed, ai-assisted, ai-fix-confirmation, ai-escaped) AND created >= "2026-09-30 12:00" ORDER BY created ASC` (no
+  issuetype filter), and the miss check `ai-label-candidates` = `((reporter = <personal account> AND issuetype = Defect)
+  OR labels = xuyin_q4_2026) AND created >= "2026-09-30 12:00" AND (labels IS EMPTY OR labels not in (<the same five
+  labels>)) ORDER BY created ASC`.
   Each issue key (de-duplicated) becomes one inventory member with `signal` (`label` or `miss-scan`), `project`,
   `issuetype`, `createdAt` (UTC+8), `aiLabels` (the five AI labels it carries, lowercase, any case in Jira; other
   labels are not kept), `reporterIsOwner` and `q4Tracked`. `ai-escaped` is read but is not part of the AI-involved
