@@ -1,3 +1,26 @@
+## [1.2.0.8] - 2026-10-20
+
+### Added
+
+- **strategy-knowledge `rca` collect source (T13-07, refs #1036, spec #1029, part of #976; ADR-0047).** `collect --source rca --run <KEY>` takes an approved RCA that Jira Bot has posted as a comment: it copies only `output/rca/<KEY>/rca.md` and its `meta.json` (exactly `{issueKey, jiraCommentId, approvalRef, approvedAt}`) into `knowledge/raw/rca/<KEY>/<jiraCommentId>/`, writing the bytes it checked through a staging dir that is renamed into place. One comment id is one immutable revision: the same bytes again are a no-op, different bytes are refused and never overwrite it, and a new comment id is a new revision beside the earlier ones. The advisory names the next step, `compile --source rca --run <KEY>/<commentId>`.
+- **Fail-closed checks.** The RCA is refused (exit 1, nothing written) when the run dir is missing, `meta.json` is unparseable, lacks `jiraCommentId` or `approvalRef` or has any other key, `issueKey` is not `<KEY>`, `jiraCommentId` is not a 1–20 digit string without a leading zero, `approvedAt` is not a real ISO instant with a zone, `rca.md` is empty, the run dir, either file or the `raw/rca` destination is a symlink, or either file fails the secret scan (the customer-defect scan plus GitHub and Slack tokens, AWS key ids, JWTs, private key blocks, `user:password@` URLs, password assignments and `--password <value>`). Customer names are not redacted. An unexpected I/O error is raised after the staging dir and an empty key dir are removed.
+- **`compile --source rca --run <KEY>/<commentId>`** compiles one collected revision; its prompt input is only `rca.md` (`meta.json` stays as provenance), and the article slug ends `-<KEY>-<commentId>`. A bare `<KEY>` is refused with exit 1. `injectKnowledge` refuses the `rca` source (`rca-needs-explicit-path`) and names the collect and compile commands. Other sources compile exactly as before.
+
+### Known limitations
+
+- The secret scan does not catch some token shapes (for example `--token X`, `"token": "x"`, `sk-`, `glpat-`, `AIza` keys, `aws_secret_access_key=`, Jenkins tokens, `GH_TOKEN:`), and it over-refuses prose such as `Token: expired` or `Password: reset`.
+
+## [1.2.0.7] - 2026-10-20
+
+### Changed
+
+- **`rca-orchestrator` retirement follow-up (T13-09b, refs #1038).** The SKILL.md and `run.sh` wording now says phase 4 exits 1 with `RETIRED` (was "non-zero"), matching the script. No behaviour change.
+- **Tighter retirement tests.** The phase 4 and `run.sh` tests pin exit status 1 exactly. A new test pins the phase 3 `SPAWN_MANIFEST:` early exit: exit 0, no `RETIRED`, one `node` call. The Jira guard is now an allowlist: the skill may run only `jira-cli/scripts/jira-run.sh`, and only as `issue view`, and its sources may not import or source a Jira client, send an HTTP `PUT`/`POST`/`PATCH`/`DELETE` or call a Jira REST path. Tests also pin that SKILL.md names no Feishu variable while `config/owner-manager-mapping.json` and `phase5_finalize.sh` are kept.
+
+### Removed
+
+- Dead code from the retired publish phase: the unused `BUILD_ADF_SH` path in `scripts/lib/common.sh` and the `dry_run` field seeded into a new `run.json` by `init_run_json`. The `jira_publish` seed stays, because `phase5_finalize.sh` still reads it.
+
 ## [1.2.0.6] - 2026-10-20
 
 ### Changed

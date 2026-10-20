@@ -14,12 +14,13 @@ function usage() {
   console.log('Usage: cmd-collect.mjs <knowledge-dir> --source <skill> --run <key>')
   console.log('')
   console.log('Options:')
-  console.log('  --source <skill>   Source skill: qa-plan-orchestrator | qa-browser-test | defects-analysis')
+  console.log('  --source <skill>   Source skill: qa-plan-orchestrator | qa-browser-test | defects-analysis | customer-defect-triage | rca')
   console.log('  --run <key>        Jira issue key (e.g., BCIN-2681)')
   console.log('')
   console.log('Examples:')
   console.log('  run.sh collect --source qa-browser-test --run BCIN-2681')
   console.log('  run.sh collect --source qa-plan-orchestrator --run BCED-4945')
+  console.log('  run.sh collect --source rca --run BCIN-1234   (approved, posted RCA: output/rca/<key>/rca.md + meta.json)')
 }
 
 const knowledgeDir = process.argv[2]
@@ -64,6 +65,12 @@ const rawDir = join(knowledgeDir, 'raw')
 try {
   const result = await collect(outputDir, source, runKey, rawDir)
 
+  // A refused RCA is a failure, not an empty collect: its caller must not report it as collected.
+  if (result.refused) {
+    for (const w of result.warnings) console.error(`[collect] ${w}`)
+    process.exit(1)
+  }
+
   if (result.warnings.length > 0) {
     for (const w of result.warnings) {
       console.warn(`[collect] Warning: ${w}`)
@@ -83,7 +90,8 @@ try {
 
   console.log('')
   console.log('[strategy-knowledge] New test lessons available.')
-  console.log(`  Run: bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${runKey}`)
+  // An RCA compiles one collected revision, so the advisory names <KEY>/<commentId> (review B1).
+  console.log(`  Run: bash skills/strategy-knowledge/scripts/run.sh compile --source ${source} --run ${result.compileRun ?? runKey}`)
 
 } catch (err) {
   console.error(`[collect] Error: ${err.message}`)
