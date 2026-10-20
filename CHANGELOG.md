@@ -1,3 +1,21 @@
+## [1.2.0.5] - 2026-10-20
+
+### Added
+
+- **qa-progress PR-suggestion tracer (T13-01, refs #1030, spec #1029, part of #976).** `collect` on `automation-prs` (query `automation-prs-query/v2`, now with `updated_at`) gives each `mstr-kiai/web-dossier` PR merged on or after 2026-10-01 00:00 (UTC+8) one read-only `GET repos/mstr-kiai/web-dossier/pulls/{n}` while it has no suggestion, its `updated_at` changed, or its last detail read was unavailable. It appends a `qa-progress-pr-suggestion` record (index `pr-suggestions`, read back after each write) only when the facts change: head ref, additions/deletions/changed files, a `bodyDigest` (the body is never stored), the parsed results block and the suggested tags. Open and closed-unmerged PRs get no detail read. Suggestions never count on their own; only owner confirmations will (T13-02).
+- **`ai-qa/v1` results-block parser.** Exactly one fenced `ai-qa` JSON block in the PR body is `valid` (kind, Jira, `tcsFixed`, `tcsNotFixed` with reasons, Jenkins, run dir); no block is `absent`; anything else is `invalid` with a reason (a tilde, indented or unterminated fence, a bad info string, invalid JSON, schema or kind, unknown keys, bad TC lists or ids, more than one block). A block quoted inside a fence of four or more backticks is ignored. A secret-shaped value (credential assignments including prefixed, quoted and `--flag` keys, known key prefixes, Jenkins and Bearer tokens, private keys, userinfo URLs, high-entropy mixed runs) refuses the block as `possible secret` without echoing it.
+- **Suggested tags.** Kind comes from a valid block, else from the branch (`fix/` → ai-fix, `qa/` → new-automation) and title (`QAC-569;`, `<KEY>: WDIO coverage`) read together: agreement or a single match gives that kind with its basis, disagreement is `unknown`/`conflict`, nothing is `unknown`/`no-match`. Human-assisted starts `false`; TC lists and counts come only from a valid block; LOC is additions + deletions.
+- **`status` view `pr-tags`.** Each suggested PR, newest first, with its tags, `confirmation: none` until T13-02, its detail-read state, a stable `factsDigest` (title, branch, LOC, results block; TC lists sorted and de-duplicated, title trimmed and single-spaced) and one text line. A PR whose detail never read is `unread`; while re-reads fail, the latest good revision stays visible as `lastGood` with a `stale read` note. With `automation-prs` inventories it adds `open: n, asked after merge` and the closed-unmerged numbers.
+- **ADRs 0044–0049 and the T13 glossary in CONTEXT.md:** AI-fix work is measured from GitHub PRs only (0044, superseding 0039 and 0040), PR tags are suggested then owner-confirmed (0045), RTT counts AI closes by label plus a miss check (0046), customer RCAs come from an RCA bot as Jira comments (0047), roadmap P3 is a separate eval project (0048), and Wilson intervals apply to PR-based rates (0049).
+
+### Changed
+
+- A failed PR detail read keeps the `automation-prs` source `partial` with a `detail-unavailable` gap (PR number and HTTP status), stores only the search facts with `suggested` and `resultsBlock` null, and is retried every run. The receipt carries `details: {inScope, ok, unavailable}`.
+
+### Known limitations
+
+- The secret guard over-refuses some harmless reasons (for example `pass: 3/3`, `token: expired`, `auth: ...`); such a block is `invalid` and its TC counts stay blank for the owner to confirm.
+
 ## [1.2.0.4] - 2026-10-20
 
 ### Added
