@@ -21,7 +21,7 @@ test('registry discovers the skill and self-tests from outside the repository', 
     const child = spawnSync('bash', [bin, 'run', 'qa-progress', '--self-test'],
       { cwd: space.root, encoding: 'utf8', env: { ...process.env, QA_SKILLS_TELEMETRY: 'off' }, timeout: BASH_TIMEOUT_MS })
     expect(child.status).toBe(0)
-    expect(lastJson(child.stdout)).toMatchObject({ loaded: true, operations: ['collect', 'status', 'backfill', 'record', 'labels', 'draft-rca', 'review-batch', 'carry-lessons', 'prepare-digest', 'select-goals', 'replay', 'report', 'review-fix'], operationalProof: false })
+    expect(lastJson(child.stdout)).toMatchObject({ loaded: true, operations: ['collect', 'status', 'backfill', 'record', 'labels', 'draft-rca', 'review-batch', 'carry-lessons', 'prepare-digest', 'select-goals', 'replay', 'report', 'review-fix', 'confirm-batch', 'confirm'], operationalProof: false })
   } finally { space.cleanup() }
 }, BASH_TIMEOUT_MS + 5000)
 

@@ -36,7 +36,52 @@ Orchestrates evidence collection over existing owners (specification #986,
   HTTP status, `suggested` and `resultsBlock` `null`) and keeps the receipt `partial`
   (gap `detail-unavailable`; the receipt's `details` gives `{inScope, ok, unavailable}`). Open and
   closed-unmerged PRs get no detail read.
-  Suggestions never count on their own; only owner confirmations will (T13-02).
+  Suggestions never count on their own; only owner confirmations do (T13-02).
+- `confirm-batch --input <JSON>` (T13-02, spec (c), amendment R6; input `now`, `actor` =
+  QA Progress Reporter) writes one `qa-progress-confirm-batch` record (index
+  `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1
+  per day) listing every merged in-scope PR whose current facts have no confirmation: new
+  PRs, PRs whose facts digest changed (the earlier answer pre-filled for kind, human-assisted
+  and owner-corrected counts, each marked `(earlier answer)`, or with what the new facts say
+  when that differs (amendment R8): `ai-fix (earlier answer; now suggests new-automation)`,
+  `assisted: yes (earlier answer; now suggests no)`,
+  `fixed 3 / not fixed 0 (earlier answer; block now says 4 / 0)`, or `(earlier answer; no block now)`
+  when the new facts have no results block; LOC and results block show
+  the new facts; the line ends `· facts changed`) and carried-over ones. Every batch renumbers: carried-over items first
+  (oldest first, `(from MM-DD)` = UTC+8 date of the first batch that asked about that exact
+  number and facts digest, omitted on that same day), then new ones by PR number descending.
+  It returns `lines` to post (`Batch <batchId>`, then
+  `P3 #25170 fix/… · ai-fix (branch) · assisted: no · fixed 6 / not fixed 1 · LOC 269 (+230/−39)`,
+  with `· stale read (HTTP n)` while re-reads fail, then `unread: #n (…)` info lines for PRs
+  never read, which can't be confirmed). A rerun writes a new batch (next seq) only if the
+  set of (number, facts digest) items changed, else returns the existing batch with
+  `written: false`; with nothing to ask, nothing is stored and the line is `Nothing to confirm`.
+  Today's batches are found by record id, so a run stopped between a batch and its index write
+  is repaired by the next run, not renumbered. A batch that crashed before posting and is rerun the
+  next day stays unindexed, and its items reappear as new, without `(from MM-DD)`; nothing is lost,
+  since that batch was never posted (amendment R9.1).
+- `confirm --input <JSON>` (T13-02) appends `qa-progress-pr-confirmation` revisions (index
+  `pr-confirmations`). Input: `now`, `actor`, `reviewer`, `sourceRef` (the chat message of the
+  owner's reply; required, one line of at most 200 characters, never secret-shaped), `answers: [{batchId, itemNo, values}]` with `values` keys
+  `kind` (`ai-fix|new-automation|other`), `humanAssisted`, `tcsFixedCount`,
+  `tcsNotFixedCount`, `loc` (counts and `loc` whole numbers 0–10,000,000); `{}` means ok as shown. `reviewer` must equal the approved
+  reviewer `QA_PROGRESS_APPROVED_REVIEWER` (env, else the local `.env`), else
+  `HUMAN_REVIEWER_REQUIRED` (exit 1, nothing saved); it may be the same as `actor`. Only a
+  malformed request (bad JSON or types, missing fields, a bad `sourceRef`, duplicate items, the
+  same PR answered through two batches) or an unknown `batchId` is `INVALID_REQUEST` (exit 1)
+  for the whole request, before any write (amendment R7).
+  Each answer is then judged on its own: `saved[]` (basis `accepted-suggestion` when every
+  saved value equals the current suggestion, else `owner-corrected`, R8: so `ok` on a
+  pre-filled earlier answer that differs from the new suggestion is `owner-corrected`; TC lists
+  kept only while the saved counts are the results block's) and `refused[]` with `UNKNOWN_ITEM` (no such item in that batch,
+  `number: null`), `STALE_REVISION` (the PR's facts digest changed after the batch),
+  `KIND_REQUIRED` (kind `unknown`, shown or given) or `COUNTS_REQUIRED` (a blank count not
+  given explicitly). A confirmed `loc` may be `null` when GitHub gave no counts (shown as `–`);
+  the owner can set it with `loc`. Refused and unanswered items carry over. A confirmation binds to
+  (number, facts digest): a re-read with the same digest keeps it, a failed re-read does not
+  invalidate it, a changed digest makes it `stale` (not counted) until re-confirmed. The
+  latest revision wins and history is kept; the same values for the same facts are a no-op
+  (`replay: true`) whatever `sourceRef` or `now`. This proves policy, not identity.
 - `backfill --input <JSON>` imports supplied, evidence-linked records: `issue-attribution`
   (independent discovery/filing/assistance axes, disposition, source-backed or attested
   provenance, actual or `null` dates), `pr-classification` (title first, then
@@ -98,7 +143,10 @@ Orchestrates evidence collection over existing owners (specification #986,
 - `status --input <JSON>` is read-only: `sources`, `asOf`, optional `views`
   (`["attribution", "repair-tasks", "track-a", "fix-attempts", "rtt", "review-queue", "pr-tags"]`;
   `pr-tags` lists each suggested PR (newest number first) with its suggested tags,
-  `confirmation: {state: "none"}` until T13-02, its detail-read state and one text line
+  its confirmation (`none`, `confirmed` or `stale`, with the latest answer and its `history`;
+  line suffix `· confirmation: none` or
+  `· confirmed: ai-fix, assisted no, fixed 2 / not fixed 1, LOC 269 (accepted-suggestion, r2)`,
+  plus `· confirmation stale` when the facts digest changed), its detail-read state and one text line
   each (`unread` when no detail read ever succeeded; `stale read` with the latest good revision
   as `lastGood` while re-reads fail), a stable `factsDigest` (title, branch, LOC, results block; TC lists sorted and de-duplicated,
   title trimmed and single-spaced),
@@ -159,6 +207,30 @@ Orchestrates evidence collection over existing owners (specification #986,
   candidate, a verdict and usage; it reads `unavailable (no safety-scan source)` until
   a safety scan is recorded on any task in the snapshot, not only this week's. No targets and no
   verdicts before 2027-01-04.
+
+## Confirmation reply grammar (QA Progress Reporter's mapping contract)
+
+The Reporter parses the owner's reply; the CLI never does. It maps the reply to one `confirm`
+input and echoes back what was saved and what was refused, item by item. It never guesses:
+an item it can't parse gets nothing saved and is asked about once.
+
+- Case-insensitive; items are separated by `;` or newlines. A reply without a batch id answers
+  the latest posted batch; `<batchId> P3 …` (e.g. `2026-10-21-1 P3 assisted`) answers an older
+  batch (a later correction appends a revision). A bare number is a P item (`3: …` = `P3 …`).
+- `ok all`: every confirmable item as shown (`values: {}`). Items with kind `unknown` or blank
+  TC counts are left out and asked about once.
+- `ok all except P3, P5`: those items get no answer and carry over.
+- `P3 ok`: `{}`. On a re-asked (`facts changed`) item this keeps the earlier answer as shown,
+  not what the suggestion now says; to take that, name it (`P3 fixed 4 notfixed 0`, `P3 kind
+  new-automation`, `P3 not assisted`).
+- `P3 assisted` → `humanAssisted: true`; `P3 not assisted` → `humanAssisted: false`.
+- `P3 kind ai-fix|new-automation|other` → `kind`.
+- `P3 fixed 4 notfixed 1` (also `not fixed 1`, and `fixed 4, not fixed 1`) →
+  `tcsFixedCount: 4, tcsNotFixedCount: 1`. Blank counts are confirmed only this way, e.g.
+  `P3 fixed 0 notfixed 0`.
+- `P3 loc 250` → `loc: 250` (also how a LOC that GitHub didn't give is set).
+- Parts combine (`P3 assisted fixed 4`, `5: fixed 4, not fixed 1`); fields not mentioned keep
+  the shown value.
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).
