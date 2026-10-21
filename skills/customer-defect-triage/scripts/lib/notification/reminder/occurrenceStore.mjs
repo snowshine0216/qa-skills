@@ -7,7 +7,7 @@ import { acquireHourLock } from '../../deploy/publicationLock.mjs'
 const SCHEMA = 'customer-defect-triage/reminder-occurrences/v1'
 const statuses = ['pending', 'sending', 'delivered', 'failed', 'uncertain', 'cancelled', 'missed']
 const empty = () => ({ schemaVersion: SCHEMA, occurrences: [] })
-const validOccurrence = (item) => item && item.queue === 'no-progress' && item.channel === 'teams'
+const validOccurrence = (item) => item && ['no-progress', 'human-review'].includes(item.queue) && item.channel === 'teams'
   && typeof item.id === 'string' && typeof item.cycleAt === 'string'
   && (item.snapshotId === null || /^[a-f0-9]{64}$/.test(item.snapshotId))
   && statuses.includes(item.status) && Number.isSafeInteger(item.attempts)
@@ -52,10 +52,18 @@ export const createReminderOccurrenceStore = ({ outputDir, io = {}, lockIO = {} 
   })
   return Object.freeze({
     read,
+    claimMany: (inputs) => change((state) => {
+      const result = inputs.reduce((acc, input) => {
+        const next = claimOccurrence(acc.state, input)
+        return { state: next.state, value: [...acc.value, next.value] }
+      }, { state, value: [] })
+      return result.value.some((item) => item.status === 'busy')
+        ? { state, value: [] } : result
+    }),
     ensure: (input) => change((state) => ensureOccurrence(state, input)),
     claim: (input) => change((state) => claimOccurrence(state, input)),
     cancelClaim: (id, now) => change((state) => cancelOccurrence(state, id, now)),
     receipt: (id, receipt) => change((state) => recordReceipt(state, id, receipt)),
-    miss: (cycleAt, now) => change((state) => missOccurrence(state, cycleAt, now)),
+    miss: (cycleAt, now, queue) => change((state) => missOccurrence(state, cycleAt, now, queue)),
   })
 }

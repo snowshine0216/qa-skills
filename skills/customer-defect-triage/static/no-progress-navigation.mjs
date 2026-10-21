@@ -1,7 +1,7 @@
 import { toSearch } from './state.mjs'
 
 export const pinnedNoProgressQuery = (query, triage) =>
-  query.view === 'no-progress' && triage.snapshot?.id && !query.snapshot
+  ['no-progress', 'human-review'].includes(query.view) && triage.snapshot?.id && !query.snapshot
     ? { ...query, snapshot: triage.snapshot.id } : query
 
 export const handleGroupClick = (event, query, navigate) => {

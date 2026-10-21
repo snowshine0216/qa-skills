@@ -18,3 +18,7 @@ export const openLatestStatus = (trigger) => {
   body.textContent = trigger.getAttribute('data-latest-status') ?? ''
   dialog.showModal()
 }
+
+export const bindAppEvents = (app, handlers) => {
+  for (const [event, handler] of Object.entries(handlers)) app.addEventListener(event, handler)
+}

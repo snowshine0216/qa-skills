@@ -36,8 +36,10 @@ async function withSettingsLock(root, io, operation) {
 const readSaved = async (path, io) => {
   try {
     const value = JSON.parse(await (io.readFile ?? readFile)(path, 'utf8'))
-    if (!validSettings(value)) throw new Error('invalid_settings')
-    return value
+    const migrated = value && !Object.hasOwn(value, 'humanReviewEnabled')
+      ? { ...value, humanReviewEnabled: true } : value
+    if (!validSettings(migrated)) throw new Error('invalid_settings')
+    return migrated
   } catch (error) {
     if (error.code === 'ENOENT') return null
     throw Object.assign(new Error('notification_settings_unavailable'), { cause: error })

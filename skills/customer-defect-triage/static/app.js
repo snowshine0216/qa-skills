@@ -1,6 +1,7 @@
-import { openAssign, openLatestStatus } from './app-actions.mjs'
-import { saveReminderSetting, settingsStateOf } from './notification-settings.mjs'
+import { openAssign, openLatestStatus, bindAppEvents } from './app-actions.mjs'
+import { saveReminderSetting, settingsStateOf, paintSavedSettings } from './notification-settings.mjs'
 import { handleGroupClick, handleGroupSearch, pinnedNoProgressQuery } from './no-progress-navigation.mjs'
+import { renderHumanReview } from './render-human-review.mjs'
 import { renderNoProgressGroups } from './no-progress-groups.mjs'
 import { assignIssue, loadJournal, loadNotificationSettings, loadOperators, loadSummaries,
   loadSummary, loadTriage } from './api.js'
@@ -45,6 +46,7 @@ const paintMain = () => {
       dates: state.summaryDates, date: state.query.date, quarter: state.query.quarter,
     })
   }
+  else if (state.query.view === 'human-review') main.innerHTML = renderHumanReview(state.triage, state.query)
   else if (state.query.view === 'no-progress') main.innerHTML = renderNoProgressGroups(state.triage, state.query)
   else if (state.query.view === 'journal') main.innerHTML = renderJournal({ journal: state.journal, filters: state.query })
   else {
@@ -87,7 +89,7 @@ const loadView = async ({ generation }) => {
     state.summary = (await loadSummary(state.query.date, state.query.quarter)).body ?? {}
   }
   else if (state.query.view === 'journal') state.journal = (await loadJournal(state.query)).body ?? { entries: [] }
-  else if (state.query.view === 'live' || state.query.view === 'no-progress') {
+  else if (['live', 'no-progress', 'human-review'].includes(state.query.view)) {
     state.triage = (await loadTriage(state.query)).body ?? state.triage
   }
   if (!refresh.isCurrent(generation)) return
@@ -181,6 +183,7 @@ const saveReminderSettingInput = async (input) => {
   state.notificationSettings = await saveReminderSetting({ input,
     current: state.notificationSettings, announce })
   state.notificationSettingsSaving = false
+  paintSavedSettings(paintView, input)
 }
 window.addEventListener('popstate', () => {
   state.query = parseView(location.search)
@@ -192,9 +195,6 @@ window.addEventListener('resize', () => {
   state.layout = next
   refresh.requestPaint()
 })
-app.addEventListener('click', onClick)
-app.addEventListener('change', onChange)
-app.addEventListener('input', onChange)
-app.addEventListener('submit', onSubmit)
+bindAppEvents(app, { click: onClick, change: onChange, input: onChange, submit: onSubmit })
 app.addEventListener('cancel', guardAssignCancel, true)
 await load()

@@ -1,4 +1,5 @@
-import { validSnapshot } from '../snapshot/schema.mjs'
+import { validReminderSnapshot } from '../snapshot/reminder.mjs'
+import { validSnapshot as validNoProgressSnapshot } from '../snapshot/schema.mjs'
 import { createServer } from 'node:http'
 import { DEFAULT_BIND } from './constants.mjs'
 import { handleRequest } from './router.mjs'
@@ -11,7 +12,7 @@ export const createTriageServer = (options = {}) => {
   const snapshotStore = options.snapshotStore ?? {
     read: async (id) => retained.get(id) ?? null,
     write: async (snapshot) => {
-      if (!validSnapshot(snapshot)) throw new Error('invalid_snapshot')
+      if (!validNoProgressSnapshot(snapshot) && !validReminderSnapshot(snapshot)) throw new Error('invalid_snapshot')
       retained.set(snapshot.id, structuredClone(snapshot))
     },
   }

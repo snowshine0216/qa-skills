@@ -10,7 +10,7 @@ it('deduplicates same-hour reuse, later refresh, restart, and concurrent publica
   await h.refresh()
   await h.refresh('2026-11-09T02:00:00.000Z')
   expect(reminders(h)).toHaveLength(1)
-  expect((await occurrences(h)).find((item) => item.cycleAt === DUE)).toMatchObject({ status: 'delivered', attempts: 1 })
+  expect((await occurrences(h)).find((item) => item.cycleAt === DUE && item.queue === 'no-progress')).toMatchObject({ status: 'delivered', attempts: 1 })
 })
 
 it.each(['network timeout', 'rejected'])('retries %s on the same occurrence and snapshot', async (message) => {
@@ -30,7 +30,7 @@ it('OFF cancels an uncertain occurrence and ON does not retry the disabled cycle
   await h.refresh(DUE, { clients: { postAdaptiveCard: async () => { throw new Error('network timeout') } } })
   await http.update(0, false)
   expect((await h.refresh('2026-11-09T02:00:00.000Z')).notification.reminder.status).toBe('disabled')
-  expect((await occurrences(h)).find((item) => item.cycleAt === DUE)).toMatchObject({
+  expect((await occurrences(h)).find((item) => item.cycleAt === DUE && item.queue === 'no-progress')).toMatchObject({
     status: 'cancelled', attempts: 1, receipts: [{ status: 'uncertain' }],
   })
   await http.update(1, true)
@@ -69,7 +69,7 @@ it('records confirmed success truthfully when OFF arrives during an in-flight Te
   await http.update(1, true)
   await h.refresh('2026-11-09T02:00:00.000Z')
   expect(reminders(h)).toHaveLength(1)
-  expect((await occurrences(h)).find((item) => item.cycleAt === DUE).status).toBe('delivered')
+  expect((await occurrences(h)).find((item) => item.cycleAt === DUE && item.queue === 'no-progress').status).toBe('delivered')
 })
 
 it('also suppresses an uncertain retry when OFF→ON occurs entirely between refreshes', async () => {
@@ -79,7 +79,7 @@ it('also suppresses an uncertain retry when OFF→ON occurs entirely between ref
   await http.update(0, false)
   await http.update(1, true)
   expect((await h.refresh('2026-11-09T03:00:00.000Z')).notification.reminder.status).toBe('disabled')
-  expect((await occurrences(h)).find((item) => item.cycleAt === DUE)).toMatchObject({
+  expect((await occurrences(h)).find((item) => item.cycleAt === DUE && item.queue === 'no-progress')).toMatchObject({
     status: 'cancelled', attempts: 1, receipts: [{ status: 'uncertain' }],
   })
   expect(reminders(h)).toHaveLength(0)

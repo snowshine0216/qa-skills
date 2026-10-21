@@ -3,9 +3,11 @@ import { hasJsonContentType, isSameOrigin, readJsonBody } from './security.mjs'
 
 const SETTINGS_PATH = '/api/notification-settings'
 const validUpdate = (body) => body && typeof body === 'object' && !Array.isArray(body)
-  && JSON.stringify(Object.keys(body).toSorted()) === JSON.stringify(['expectedRevision', 'noProgressEnabled'])
+  && Object.keys(body).every((key) => ['expectedRevision', 'noProgressEnabled', 'humanReviewEnabled'].includes(key))
+  && ['noProgressEnabled', 'humanReviewEnabled'].some((key) => Object.hasOwn(body, key))
   && Number.isSafeInteger(body.expectedRevision) && body.expectedRevision >= 0
-  && typeof body.noProgressEnabled === 'boolean'
+  && ['noProgressEnabled', 'humanReviewEnabled'].filter((key) => Object.hasOwn(body, key))
+    .every((key) => typeof body[key] === 'boolean')
 
 const bodyOf = (settings, now = new Date().toISOString()) => ({
   ...settings, nextReminderAt: nextReminderAt(now), cadenceDays: 14,
