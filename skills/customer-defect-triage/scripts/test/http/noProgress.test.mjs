@@ -83,7 +83,7 @@ it('reads a persisted reminder snapshot after restart without using the live rea
   try {
     const saved = createNoProgressSnapshot({ projection: projection(), kind: 'reminder' })
     await createSnapshotStore({ outputDir: root }).write(saved)
-    const base = await start({ snapshotStore: createSnapshotStore({ outputDir: root }),
+    const base = await start({ outputDir: root,
       readProjection: async () => { throw new Error('must not read live for a pinned snapshot') } })
     const response = await fetch(`${base}/api/triage?view=no-progress&snapshot=${saved.id}&responsibleQe=${encodeURIComponent(OWNER)}`)
     expect(response.status).toBe(200)
