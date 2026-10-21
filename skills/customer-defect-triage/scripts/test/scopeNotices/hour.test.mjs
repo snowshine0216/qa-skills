@@ -1,11 +1,27 @@
 import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 import { join } from 'node:path'
+import mentionDirectory from '../../../config/teams-mention-directory.json' with { type: 'json' }
 import { buildAdaptiveCardPayload } from '../../../../../lib/teams/client.mjs'
 import { buildTriageViewModel } from '../../lib/view/triage.mjs'
+import { scopeCard } from '../../lib/scopeNotices/card.mjs'
 import { notifyScopeHour } from '../../lib/scopeNotices/hour.mjs'
 import { refreshHour } from '../../../deploy/refresh-hour.mjs'
 import { bundle, harness } from '../biIntake/fixtures.mjs'
+
+it('routes a mapped-project scope Defect card by project instead of its CSS alias', () => {
+  const h = {
+    issueKey: 'BCVE-1055', issueType: 'Defect', summary: 'Synthetic scope notice',
+    jiraUrl: 'https://strategyagile.atlassian.net/browse/BCVE-1055',
+    assigneeName: 'Qiong Wu', scopeVerdict: 'Needs scope review',
+    scopeReason: 'Synthetic missing ownership evidence',
+  }
+  const card = scopeCard(h, {
+    directory: mentionDirectory,
+    approval: { decision: 'approved', version: mentionDirectory.version },
+  })
+  expect(card.mentions.map((mention) => mention.mentioned.id)).toEqual(['yaolli@microstrategy.com'])
+})
 
 const hostile = (row) => ({ ...row, issueType: 'Story', customerIssueKind: 'enhancement',
   summary: 'Enhancement <at>CSS</at> &lt;at&gt;QE&lt;/at&gt; <@person> [~accountid:css]',
