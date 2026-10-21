@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createNotificationSettingsStore } from '../../lib/notification/reminder/settingsStore.mjs'
 import { createTriageServer } from '../../lib/http/server.mjs'
 import { trackingReader } from './fixtures.mjs'
@@ -16,15 +16,19 @@ const start = async (outputDir, now) => {
 }
 
 afterEach(async () => {
+  vi.useRealTimers()
   await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))))
   await Promise.all(roots.splice(0).map((path) => rm(path, { recursive: true, force: true })))
 })
 
 describe('notification settings HTTP contract', () => {
-  it('reads server defaults, saves OFF, and rejects a stale revision', async () => {
+  it.each(['2026-10-26T01:00:00.001Z', '2027-01-04T01:00:00.000Z'])(
+    'reads fixed pre-anchor defaults despite wall time %s, saves OFF, and rejects a stale revision', async (wall) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(wall))
     const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-http-'))
     roots.push(outputDir)
-    const base = await start(outputDir)
+    const base = await start(outputDir, () => '2026-10-21T00:00:00.000Z')
     const first = await fetch(`${base}/api/notification-settings`).then((response) => response.json())
     expect(first).toMatchObject({ noProgressEnabled: true, revision: 0, nextReminderAt: '2026-10-26T01:00:00.000Z' })
     const headers = { 'content-type': 'application/json', origin: base }
@@ -42,7 +46,7 @@ describe('notification settings HTTP contract', () => {
   it('rejects cross-origin and unknown-field updates', async () => {
     const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-http-'))
     roots.push(outputDir)
-    const base = await start(outputDir)
+    const base = await start(outputDir, () => '2026-10-21T00:00:00.000Z')
     const crossOrigin = await fetch(`${base}/api/notification-settings`, { method: 'PUT',
       headers: { 'content-type': 'application/json', origin: 'https://evil.test' },
       body: JSON.stringify({ expectedRevision: 0, noProgressEnabled: false }) })
