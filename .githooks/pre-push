@@ -28,15 +28,15 @@ set -uo pipefail
 
 ZERO_SHA="0000000000000000000000000000000000000000"
 
-# The five suites .github/workflows/tests.yml runs, in the same order.
+# The five suites .github/workflows/tests.yml runs.
 # THE TWO LISTS MUST AGREE — tests/bash/pre-push-hook.bats reads both files and
 # compares them, so a suite added to one and not the other fails the build
 # rather than quietly halving the scope.
 #
-# lib/q4-workflow/tests/evidence/ is the shared evidence store (writer lock,
-# atomic writes) that five q4 skills write through. Only that subdirectory: the
-# rest of lib/q4-workflow/tests/ fails in a linked worktree, so naming the
-# parent would refuse every push made from one.
+# lib/q4-workflow/tests/evidence/ tests the shared evidence store (writer lock,
+# atomic writes) that the q4 workflow skills write through. Only that
+# subdirectory: the rest of lib/q4-workflow/tests/ fails in a linked worktree,
+# so naming the parent would refuse every push made from one.
 SUITES=(
   lib/tests/
   lib/run-trace/tests/
