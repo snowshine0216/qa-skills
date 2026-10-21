@@ -3,13 +3,14 @@ import { execFileSync } from 'node:child_process'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { reduceFixtureProjection } from '../../lib/lifecycle/fixtureReduce.mjs'
 import { renderLifecycleReview } from '../../lib/lifecycle/review.mjs'
 
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/multi-generation-timeline.json', import.meta.url), 'utf8'))
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-  cwd: here, encoding: 'utf8',
+  cwd: here, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS,
 }).trim()
 const repoRelativeTestDirectory = relative(repoRoot, here)
 const copiedRuntimeTestDirectory = relative(repoRoot, resolve(
