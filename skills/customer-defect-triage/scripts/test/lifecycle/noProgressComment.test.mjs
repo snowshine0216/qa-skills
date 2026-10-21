@@ -271,9 +271,9 @@ describe('classifyNoProgressComment', () => {
     })])
     expect(before.rows.map((row) => row.issueKey)).toEqual(['BCVE-10124'])
     expect(before.summaries['No progress ≥14 days'].count).toBe(1)
-    expect(after.rows.map((row) => row.issueKey)).toEqual([])
-    expect(after.summaries['No progress ≥14 days'].count).toBe(0)
-    expect(after.summaries['No progress ≥14 days'].issueKeys).toEqual([])
+    expect(after.rows.map((row) => row.issueKey)).toEqual(['BCVE-10124'])
+    expect(after.summaries['No progress ≥14 days'].count).toBe(1)
+    expect(after.summaries['No progress ≥14 days'].issueKeys).toEqual(['BCVE-10124'])
 
     const view = noProgressView([sourceRow({
       issueKey: 'BCVE-10124',

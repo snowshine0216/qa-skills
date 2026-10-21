@@ -1,0 +1,35 @@
+.np-view { margin: 1.5rem 0; max-width: 100%; }
+.np-view h2 { font-size: 1.65rem; margin: .4rem 0 .8rem; }
+.np-overview { display: flex; gap: 1.5rem; align-items: baseline; flex-wrap: wrap; margin: 1.2rem 0 .4rem; }
+.np-overview strong { color: var(--amber); font-family: var(--mono); font-size: 1.35rem; }
+.np-search { display: grid; gap: .4rem; margin: 1.5rem 0 1rem; max-width: 38rem; }
+.np-search > div { display: flex; gap: .6rem; }
+.np-search input { min-width: 0; flex: 1; }
+.np-search button, .np-search input { min-height: 44px; }
+.np-group { border: 1px solid var(--rule); margin: .8rem 0; background: var(--panel); }
+.np-group h3 { margin: 0; }
+.np-group h3 button { border: 0; border-radius: 0; text-align: left; background: var(--panel); color: var(--ink); width: 100%; padding: 1rem; display: flex; gap: .7rem; flex-wrap: wrap; align-items: center; }
+.np-group-link { display: inline-flex; align-items: center; min-height: 44px; margin: 0 1rem .7rem; }
+.np-group-count { font-size: .85rem; font-weight: normal; color: var(--muted); margin-left: auto; }
+.np-pages { padding: .8rem 1rem; display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; font-size: .85rem; }
+.np-pages a { min-height: 44px; display: inline-flex; align-items: center; }
+.np-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.np-table th, .np-table td { text-align: left; padding: 1rem; border-top: 1px solid var(--rule); vertical-align: top; overflow-wrap: anywhere; }
+.np-table th { font-size: .78rem; color: var(--muted); }
+.np-table th:first-child { width: 39%; }
+.np-table th:nth-child(2) { width: 23%; }
+.np-table th:nth-child(3) { width: 14%; }
+.np-table td p { margin: .4rem 0 0; }
+.np-table a { color: var(--cyan); font-family: var(--mono); }
+.np-group button:focus-visible, .np-view a:focus-visible, .np-view input:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+@media (max-width: 620px) {
+  .views a { display: inline-block; margin-right: .6rem; margin-bottom: .4rem; }
+  .np-view h2 { font-size: 1.35rem; }
+  .np-group-count { margin-left: 1.2rem; width: 100%; }
+  .np-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .np-table tr { display: block; border-top: 2px solid var(--rule); }
+  .np-table td { display: block; border: 0; padding: .6rem 1rem; }
+  .np-table td::before { content: attr(data-label); display: block; font-size: .7rem; text-transform: uppercase; color: var(--muted); margin-bottom: .3rem; }
+  .np-overview { gap: .5rem; }
+  .np-pages { gap: .7rem; }
+}

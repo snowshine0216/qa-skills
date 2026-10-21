@@ -1,3 +1,4 @@
+import { largeProjection } from '../snapshot/fixtures.mjs'
 import { biFixture } from './bi-fixture.mjs'
 import { createTriageServer } from '../../lib/http/server.mjs'
 import { applyAssignment, liveSnapshot, pendingSnapshot } from './fixtures.mjs'
@@ -66,7 +67,8 @@ export const startFixtureServer = async () => {
       assignMode = 'complete'
     },
     use(name) {
-      if (name === 'bi') snapshot = biSnapshot
+      if (name === 'confirmed-groups') snapshot = largeProjection()
+      else if (name === 'bi') snapshot = biSnapshot
       else if (name === 'others-empty') snapshot = othersEmptySnapshot
       else if (name === 'others-managed') snapshot = othersManagedSnapshot
       else if (name === 'pending') snapshot = pendingSnapshot()
