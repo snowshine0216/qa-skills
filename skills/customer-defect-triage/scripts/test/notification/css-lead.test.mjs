@@ -59,7 +59,7 @@ describe('cssLeadName', () => {
 const approval = { decision: 'approved', version: mentionDirectory.version }
 
 const row = (overrides = {}) => ({
-  issueKey: 'BCDA-1',
+  issueKey: 'QAC-1',
   needsAttention: true,
   currentAssignee: { displayName: 'Qiong Wu' },
   disposition: 'human_review_required',

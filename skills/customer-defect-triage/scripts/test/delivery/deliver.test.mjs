@@ -267,7 +267,7 @@ describe('deliverOutboxItem', () => {
       .toContain('yaolli@microstrategy.com')
   })
 
-  it('skips a missing CSS-lead email and still posts the card', async () => {
+  it('withholds a mapped-project card when its required lead is absent from the directory', async () => {
     const posted = []
     const entries = mentionDirectory.entries.filter((entry) => entry.displayName !== 'yaolli')
     const partial = { ...mentionDirectory, version: mentionDirectory.version, entries }
@@ -285,9 +285,11 @@ describe('deliverOutboxItem', () => {
       now: WED_HOURLY,
       env: { TEAMS_WEBHOOK_URL: 'https://example.webhook.office.com/test' },
     })
-    expect(receipt.sent).toBe(true)
-    expect(posted).toHaveLength(1)
-    expect(JSON.stringify(posted[0].mentions ?? [])).not.toContain('yaolli@microstrategy.com')
+    expect(receipt).toMatchObject({
+      status: 'failed', reason: 'required_project_lead_unavailable', sent: false,
+    })
+    expect(JSON.stringify(receipt.payload)).toContain('Required project lead mention unavailable')
+    expect(posted).toEqual([])
   })
 
   it('skips attention-entry send when the webhook is unset and no client is injected', async () => {
