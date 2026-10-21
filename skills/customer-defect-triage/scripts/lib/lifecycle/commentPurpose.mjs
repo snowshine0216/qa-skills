@@ -3,14 +3,20 @@ import { adfToText } from '../../../../../lib/jira/adf.mjs'
 // Only explicit non-progress clauses are excluded. A mixed acknowledgement with
 // another substantive clause retains the existing human/QE progress policy.
 const NON_PROGRESS = [
-  /^(?:ack(?:nowledged)?|noted|thanks?(?: you)?|thank you|received|understood|ok(?:ay)?)[.!]*$/i,
-  /^(?:(?:we are |i am |still )?waiting(?: for (?:an? )?(?:update|response|reply))?|still pending)$/i,
+  /^(?:ack(?:nowledged)?|noted|received|understood|ok(?:ay)?)$/i,
+  /^(?:thanks?|thank you)(?: for (?:the )?update)?$/i,
+  /^(?:(?:we are |i am |still )?waiting(?: for (?:an? )?(?:update|response|reply|(?:the )?customer(?: feedback)?))?|still pending)$/i,
   /^(?:no (?:new )?(?:progress|updates?|change)|(?:nothing|no news) (?:new|to report)|status unchanged)(?: yet)?$/i,
   /^(?:(?:cosmetic|formatting|typo|spelling)(?:[- ]only)?(?: update| change| correction| fix)?(?: only)?|(?:fixed|corrected) (?:a )?(?:typo|spelling|formatting)(?: in (?:the )?(?:title|summary|comment))?)$/i,
+  /^(?:已?收到|知悉|已知悉|感谢更新|谢谢更新|感谢告知|谢谢告知|暂无(?:新)?进展|没有(?:新)?进展|仍在等待客户(?:反馈)?|等待客户(?:反馈)?|无(?:其他)?(?:实质)?(?:进展|更新|变化))$/,
+  /^(?:仅|只)(?:修改|调整|修正|更正)(?:了)?(?:标题|摘要|描述)?(?:格式|错别字|拼写|标点)(?:而已)?$/,
 ]
+
+const clauses = (text) => String(text ?? '').normalize('NFKC').toLowerCase()
+  .replace(/[\s\u3000]+/g, ' ').split(/[.!?,;:。；，、！？\n]+/).map(clause => clause.trim()).filter(Boolean)
 
 export const isExplicitNonProgressComment = (comment) => {
   const text = comment.bodyText ?? comment.excerpt ?? adfToText(comment.body)
-  const clauses = String(text ?? '').split(/[.;,!\n]+/).map(clause => clause.trim()).filter(Boolean)
-  return clauses.length > 0 && clauses.every(clause => NON_PROGRESS.some(pattern => pattern.test(clause)))
+  const parts = clauses(text)
+  return parts.length > 0 && parts.every(clause => NON_PROGRESS.some(pattern => pattern.test(clause)))
 }
