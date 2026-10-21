@@ -16,10 +16,11 @@ load 'helpers/test_helper'
 HOOK() { echo "$QA_SKILLS_ROOT/.githooks/pre-push"; }
 WORKFLOW() { echo "$QA_SKILLS_ROOT/.github/workflows/tests.yml"; }
 
-# Both files spell the suites as bare `<dir>/tests/` paths — the hook in a
-# bash array, the workflow in a line-continued `npx vitest run`. One regex
-# reads both, which is the point: a list that can only be compared by eye is a
-# list that drifts.
+# Both files spell the suites as `<dir>/tests/` paths, optionally narrowed to a
+# subdirectory (`lib/q4-workflow/tests/evidence/`) — the hook in a bash array,
+# the workflow in a line-continued `npx vitest run`. One regex reads both, which
+# is the point: a list that can only be compared by eye is a list that drifts.
+# It prints one suite per line, so a suite can be checked by exact match.
 #
 # Scoped to the declaration BLOCK in each file rather than run over the whole
 # file. Both carry prose naming other suite directories — the workflow's header
@@ -27,11 +28,12 @@ WORKFLOW() { echo "$QA_SKILLS_ROOT/.github/workflows/tests.yml"; }
 # whole-file grep would read those as scope and report a drift that is a
 # sentence.
 suites_in() {
-    sed -n "$2" "$1" | grep -oE '(^|[[:space:]])[a-z][a-z0-9/-]*tests/' | tr -d '[:space:]' | sort -u
+    sed -n "$2" "$1" | grep -oE '(^|[[:space:]])[a-z][a-z0-9/-]*tests/([a-z0-9-]+/)*' | tr -d '[:blank:]' | sort -u
 }
 
 hook_suites() { suites_in "$(HOOK)" '/^SUITES=(/,/^)/p'; }
 workflow_suites() { suites_in "$(WORKFLOW)" '/npx vitest run/,$p'; }
+lists_suite() { grep -qxF -- "$2" <<<"$1"; }
 
 @test "the hook exists and is executable" {
     [ -f "$(HOOK)" ]
@@ -47,13 +49,32 @@ workflow_suites() { suites_in "$(WORKFLOW)" '/npx vitest run/,$p'; }
     [ "$from_hook" = "$from_workflow" ]
 }
 
-@test "the hook names all four measured suites" {
+@test "the hook names all five measured suites" {
     local suites
     suites="$(hook_suites)"
-    [[ "$suites" == *"lib/tests/"* ]]
-    [[ "$suites" == *"lib/run-trace/tests/"* ]]
-    [[ "$suites" == *"test-support/tests/"* ]]
-    [[ "$suites" == *"tools/run-dashboard/tests/"* ]]
+    lists_suite "$suites" lib/tests/
+    lists_suite "$suites" lib/run-trace/tests/
+    lists_suite "$suites" test-support/tests/
+    lists_suite "$suites" tools/run-dashboard/tests/
+    lists_suite "$suites" lib/q4-workflow/tests/evidence/
+}
+
+# The evidence suite is a subdirectory on purpose: the rest of
+# lib/q4-workflow/tests/ fails in a linked worktree (customer-facts resolves its
+# installed source through the node_modules symlink), so naming the parent
+# would refuse every push made from one.
+@test "the hook runs only the evidence part of lib/q4-workflow/tests/" {
+    run lists_suite "$(hook_suites)" lib/q4-workflow/tests/
+    assert_failure
+}
+
+@test "the suite reader keeps a suite nested below a tests/ directory" {
+    local declaration="$TEST_TEMP_DIR/suites.sh"
+    printf 'SUITES=(\n  lib/tests/\n  lib/q4-workflow/tests/evidence/\n)\n' > "$declaration"
+
+    run suites_in "$declaration" '/^SUITES=(/,/^)/p'
+    assert_success
+    [ "$output" = "$(printf '%s\n' lib/q4-workflow/tests/evidence/ lib/tests/)" ]
 }
 
 @test "a delete-only push runs no tests" {

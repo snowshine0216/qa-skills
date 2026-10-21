@@ -5,7 +5,7 @@
 // spawn site with no runDir, a dispatch outside its bracket, or a stale
 // baseline entry fails here naming the file and the numbers.
 //
-// IT IS IN THIS DIRECTORY ON PURPOSE. `test-support/tests/` is one of the four
+// IT IS IN THIS DIRECTORY ON PURPOSE. `test-support/tests/` is one of the five
 // scopes .github/workflows/tests.yml and .githooks/pre-push run. A gate outside
 // that list is a check nobody runs, which is the exact thing plan S11 §1
 // existed to prevent.
