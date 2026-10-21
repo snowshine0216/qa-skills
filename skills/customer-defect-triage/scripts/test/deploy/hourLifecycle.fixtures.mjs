@@ -32,8 +32,7 @@ export function change(source, at, items, overrides) {
 export const releaseChange = (fromString, toString) => ({ field: 'Target Version',
   fieldId: fields.release.fieldId, fromString, toString })
 export async function http(h, projection) {
-  const server = createTriageServer({ outputDir: h.outputDir, readProjection: async () => projection,
-    snapshotStore: createSnapshotStore({ outputDir: h.outputDir }) })
+  const server = createTriageServer({ outputDir: h.outputDir, readProjection: async () => projection })
   servers.push(server)
   await new Promise(r => server.listen(0, '127.0.0.1', r))
   return `http://127.0.0.1:${server.address().port}`

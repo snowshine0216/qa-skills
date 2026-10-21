@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { processNoProgressReminder } from '../../../lib/notification/reminder/service.mjs'
 import { createNotificationSettingsStore } from '../../../lib/notification/reminder/settingsStore.mjs'
 
@@ -15,7 +15,10 @@ const NOW = '2026-11-09T01:00:00.000Z'
 const projection = { rows: [], generatedAt: NOW, revision: 'hour-1',
   health: { status: 'ok', freshness: NOW } }
 
-afterEach(async () => Promise.all(roots.splice(0).map((path) => rm(path, { recursive: true, force: true }))))
+afterEach(async () => {
+  vi.useRealTimers()
+  await Promise.all(roots.splice(0).map((path) => rm(path, { recursive: true, force: true })))
+})
 
 it('sends one explicit zero-count card and retains confirmed delivery across repeated refreshes', async () => {
   const outputDir = await output()
@@ -42,15 +45,30 @@ it('defers retained or partial projections and suppresses corrupt saved settings
 })
 
 it('does not send the current cycle after disable and same-cycle re-enable', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2027-01-04T12:00:00.000Z'))
   const outputDir = await output()
-  const settings = createNotificationSettingsStore({ outputDir })
+  const settings = createNotificationSettingsStore({ outputDir, now: () => NOW })
+  const posted = []
   await settings.update({ expectedRevision: 0, noProgressEnabled: false, humanReviewEnabled: false })
   const input = { outputDir, projection, now: NOW, settingsStore: settings,
     operationalBaseUrl: 'https://triage.example.test/',
-    clients: { postAdaptiveCard: async () => { throw new Error('should_not_send') } } }
+    clients: { postAdaptiveCard: async (...args) => posted.push(args) } }
   expect(await processNoProgressReminder(input)).toMatchObject({ status: 'disabled' })
   await settings.update({ expectedRevision: 1, noProgressEnabled: true })
-  expect(await processNoProgressReminder(input)).toMatchObject({ status: 'cancelled' })
+  expect(await processNoProgressReminder(input)).toMatchObject({ status: 'disabled' })
+  expect(posted).toEqual([])
+  const state = JSON.parse(await (await import('node:fs/promises')).readFile(
+    join(outputDir, 'runtime/reminders/v1.json'), 'utf8'))
+  const due = state.occurrences.filter((item) => item.cycleAt === NOW)
+  expect(due).toHaveLength(2)
+  expect(due).toEqual(expect.arrayContaining([
+      expect.objectContaining({ queue: 'no-progress', status: 'cancelled', attempts: 0 }),
+      expect.objectContaining({ queue: 'human-review', status: 'cancelled', attempts: 0 }),
+  ]))
+  const savedSettings = await settings.read()
+  expect(savedSettings.notBefore.noProgressEnabled).toBe('2026-11-23T01:00:00.000Z')
+  expect(Date.parse(savedSettings.notBefore.noProgressEnabled)).toBeGreaterThan(Date.parse(NOW))
 })
 
 it('retries an uncertain post with the same occurrence and immutable snapshot', async () => {
