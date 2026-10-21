@@ -173,6 +173,7 @@ export const createT15JiraServeOptions = ({ readFile, projectionPath, liveRoster
   )
   const readProjection = async () => snapshot ?? (snapshot = await load())
   return {
+    outputDir: deps.outputDir,
     readProjection,
     assignmentAdapter: createJiraAssignmentAdapter({
       ...deps,

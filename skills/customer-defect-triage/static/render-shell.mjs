@@ -1,4 +1,5 @@
 import { formatFreshness } from './format-freshness.mjs'
+import { renderNotificationSettings } from './render-notification-settings.mjs'
 
 const escape = (value) => String(value ?? '')
   .replaceAll('&', '&amp;')
@@ -9,7 +10,7 @@ const escape = (value) => String(value ?? '')
 export const optionHtml = (value, label, selected) =>
   `<option value="${escape(value)}"${selected ? ' selected' : ''}>${escape(label)}</option>`
 
-export const renderShell = ({ view, freshness, live }) => `
+export const renderShell = ({ view, freshness, live, notificationSettings, settingsError, settingsSaving }) => `
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="masthead">
     <div class="masthead-brand">
@@ -18,6 +19,7 @@ export const renderShell = ({ view, freshness, live }) => `
       <p class="freshness">Jira freshness ${escape(formatFreshness(freshness))}</p>
     </div>
   </header>
+  ${renderNotificationSettings({ settings: notificationSettings, error: settingsError, saving: settingsSaving })}
   <nav class="views" aria-label="Triage views">
     <a href="/" data-view-link="live" aria-current="${view === 'live' ? 'page' : 'false'}">Live triage</a>
     <a href="/?view=no-progress" data-view-link="no-progress" aria-current="${view === 'no-progress' ? 'page' : 'false'}">No progress ≥14 days</a>

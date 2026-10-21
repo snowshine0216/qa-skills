@@ -15,9 +15,13 @@ const json = async (response) => {
 export const getJson = (path) => fetch(path).then(json)
 
 export const postJson = async (path, body) => {
+  return writeJson(path, body, 'POST')
+}
+
+const writeJson = async (path, body, method) => {
   try {
     return await json(await fetch(path, {
-      method: 'POST',
+      method,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     }))
@@ -25,6 +29,8 @@ export const postJson = async (path, body) => {
     return { response: null, body: null, parseOk: false, transport: true }
   }
 }
+
+export const putJson = (path, body) => writeJson(path, body, 'PUT')
 
 const query = (params) => {
   const search = new URLSearchParams()
@@ -48,5 +54,7 @@ export const loadTriage = (filters) => getJson(`/api/triage${query(filters)}`)
 export const loadSummaries = () => getJson('/api/summaries')
 export const loadSummary = (date, quarter) => getJson(`/api/summary${query({ date, quarter })}`)
 export const loadJournal = (filters) => getJson(`/api/journal${journalQuery(filters)}`)
+export const loadNotificationSettings = () => getJson('/api/notification-settings')
+export const saveNotificationSettings = (body) => putJson('/api/notification-settings', body)
 
 export const assignIssue = (issueKey, body) => postJson(`/api/issues/${encodeURIComponent(issueKey)}/assign`, body)
