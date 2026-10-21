@@ -1,0 +1,104 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createNotificationSettingsStore } from '../../lib/notification/reminder/settingsStore.mjs'
+import { createTriageServer } from '../../lib/http/server.mjs'
+import { trackingReader } from './fixtures.mjs'
+
+const roots = []
+const servers = []
+const start = async (outputDir, now) => {
+  const server = createTriageServer({ ...trackingReader(), outputDir, now })
+  servers.push(server)
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  return `http://127.0.0.1:${server.address().port}`
+}
+
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))))
+  await Promise.all(roots.splice(0).map((path) => rm(path, { recursive: true, force: true })))
+})
+
+describe('notification settings HTTP contract', () => {
+  it('reads server defaults, saves OFF, and rejects a stale revision', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-http-'))
+    roots.push(outputDir)
+    const base = await start(outputDir)
+    const first = await fetch(`${base}/api/notification-settings`).then((response) => response.json())
+    expect(first).toMatchObject({ noProgressEnabled: true, revision: 0, nextReminderAt: '2026-10-26T01:00:00.000Z' })
+    const headers = { 'content-type': 'application/json', origin: base }
+    const saved = await fetch(`${base}/api/notification-settings`, { method: 'PUT', headers,
+      body: JSON.stringify({ expectedRevision: first.revision, noProgressEnabled: false }) })
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toMatchObject({ noProgressEnabled: false, revision: 1 })
+    const stale = await fetch(`${base}/api/notification-settings`, { method: 'PUT', headers,
+      body: JSON.stringify({ expectedRevision: first.revision, noProgressEnabled: true }) })
+    expect(stale.status).toBe(409)
+    expect(await stale.json()).toMatchObject({ error: 'stale_revision', current: { noProgressEnabled: false } })
+    expect(await createNotificationSettingsStore({ outputDir }).read()).toMatchObject({ noProgressEnabled: false })
+  })
+
+  it('rejects cross-origin and unknown-field updates', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-http-'))
+    roots.push(outputDir)
+    const base = await start(outputDir)
+    const crossOrigin = await fetch(`${base}/api/notification-settings`, { method: 'PUT',
+      headers: { 'content-type': 'application/json', origin: 'https://evil.test' },
+      body: JSON.stringify({ expectedRevision: 0, noProgressEnabled: false }) })
+    const unknown = await fetch(`${base}/api/notification-settings`, { method: 'PUT',
+      headers: { 'content-type': 'application/json', origin: base },
+      body: JSON.stringify({ expectedRevision: 0, noProgressEnabled: false, humanReviewEnabled: false }) })
+    expect(crossOrigin.status).toBe(403)
+    expect(unknown.status).toBe(400)
+  })
+})
+
+it('persists server-timed re-enable barriers across restart and preserves an already-ON update', async () => {
+  const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-http-'))
+  roots.push(outputDir)
+  let now = '2026-11-09T02:00:00.000Z'
+  const base = await start(outputDir, () => now)
+  const update = async (expectedRevision, noProgressEnabled) => fetch(`${base}/api/notification-settings`, {
+    method: 'PUT', headers: { 'content-type': 'application/json', origin: base },
+    body: JSON.stringify({ expectedRevision, noProgressEnabled }),
+  }).then((response) => response.json())
+  await update(0, false)
+  const enabled = await update(1, true)
+  expect(enabled.notBefore).toEqual({ noProgressEnabled: '2026-11-23T01:00:00.000Z' })
+  expect(enabled.nextReminderAt).toBe('2026-11-23T01:00:00.000Z')
+  now = '2026-11-23T02:00:00.000Z'
+  expect((await update(2, true)).notBefore).toEqual(enabled.notBefore)
+  expect((await createNotificationSettingsStore({ outputDir }).read()).notBefore).toEqual(enabled.notBefore)
+})
+
+it('rejects client timing and nonboolean values and reports corrupt storage as unavailable', async () => {
+  const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-http-'))
+  roots.push(outputDir)
+  const base = await start(outputDir, () => '2026-11-09T02:00:00.000Z')
+  for (const extra of [{ noProgressEnabled: 'false' }, { now: '2026-10-01T00:00:00.000Z' }, { notBefore: {} }]) {
+    const result = await fetch(`${base}/api/notification-settings`, { method: 'PUT',
+      headers: { 'content-type': 'application/json', origin: base },
+      body: JSON.stringify({ expectedRevision: 0, noProgressEnabled: true, ...extra }),
+    })
+    expect(result.status).toBe(400)
+  }
+  const { mkdir, writeFile } = await import('node:fs/promises')
+  await mkdir(join(outputDir, 'runtime/notification-settings'), { recursive: true })
+  await writeFile(join(outputDir, 'runtime/notification-settings/v1.json'), '{broken')
+  expect((await fetch(`${base}/api/notification-settings`)).status).toBe(503)
+})
+
+it('passes the controlled service clock through the actual serve adapter', async () => {
+  const { runTriageServe } = await import('../../lib/http/serve.mjs')
+  const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-serve-'))
+  roots.push(outputDir)
+  const result = await runTriageServe({ args: ['--port', '0', '--output-dir', outputDir], runtime: {
+    readProjection: trackingReader().readProjection, now: () => '2027-01-04T01:00:00.000Z',
+  } })
+  servers.push(result.server)
+  const base = `http://127.0.0.1:${result.bind.port}`
+  expect(await fetch(`${base}/api/notification-settings`).then((response) => response.json())).toMatchObject({
+    nextReminderAt: '2027-01-18T01:00:00.000Z', noProgressEnabled: true,
+  })
+})

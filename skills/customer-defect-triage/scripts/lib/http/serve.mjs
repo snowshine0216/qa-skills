@@ -50,6 +50,9 @@ export const runTriageServe = async ({ args = [], runtime = {} } = {}) => {
   const outputDir = optionValue(args, '--output-dir') ?? runtime.canonicalRoot ?? CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT
   const server = createTriageServer({
     snapshotStore: runtime.snapshotStore ?? createSnapshotStore({ outputDir }),
+    notificationSettingsStore: runtime.notificationSettingsStore,
+    outputDir,
+    now: runtime.now,
     readProjection,
     assignmentAdapter: runtime.assignmentAdapter,
   })

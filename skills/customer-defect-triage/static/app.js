@@ -1,13 +1,16 @@
+import { openAssign, openLatestStatus } from './app-actions.mjs'
+import { saveReminderSetting, settingsStateOf } from './notification-settings.mjs'
 import { handleGroupClick, handleGroupSearch, pinnedNoProgressQuery } from './no-progress-navigation.mjs'
 import { renderNoProgressGroups } from './no-progress-groups.mjs'
-import { assignIssue, loadJournal, loadOperators, loadSummaries, loadSummary, loadTriage } from './api.js'
+import { assignIssue, loadJournal, loadNotificationSettings, loadOperators, loadSummaries,
+  loadSummary, loadTriage } from './api.js'
 import { renderOthers } from './others.mjs'
 import { renderJournal } from './render-journal.mjs'
 import { renderLive } from './render-live.mjs'
 import { renderShell } from './render-shell.mjs'
 import { renderSummary } from './render-summary.mjs'
 import {
-  closeAssignChrome, guardAssignCancel, isAssignDialogBusy, openAssignDialog, syncAssignSubmit,
+  closeAssignChrome, guardAssignCancel, isAssignDialogBusy, syncAssignSubmit,
 } from './assign-actions.mjs'
 import { submitAssignIssue } from './assign-submit.mjs'
 import { layoutOf, parseView, readOperator, resolveOperator, toSearch, writeOperator } from './state.mjs'
@@ -23,6 +26,9 @@ const state = {
   journal: { entries: [] },
   drafts: {},
   live: '',
+  notificationSettings: null,
+  notificationSettingsError: 'Loading shared settings…',
+  notificationSettingsSaving: false,
   layout: layoutOf(window.innerWidth),
 }
 const announce = (message) => {
@@ -59,15 +65,20 @@ const paintView = () => {
     operator: state.operator,
     freshness: state.triage.freshness ?? state.summary.freshness,
     live: state.live,
+    notificationSettings: state.notificationSettings,
+    settingsError: state.notificationSettingsError,
+    settingsSaving: state.notificationSettingsSaving,
   })
   paintMain()
 }
-
 let refresh
 const loadView = async ({ generation }) => {
-  const operators = await loadOperators()
+  const [operators, notificationSettings] = await Promise.all([
+    loadOperators(), loadNotificationSettings(),
+  ])
   if (!refresh.isCurrent(generation)) return
   state.operators = operators.body ?? { operators: [] }
+  Object.assign(state, settingsStateOf(notificationSettings))
   state.operator = resolveOperator(readOperator(), state.operators)
   if (readOperator() && !state.operator) writeOperator(null)
   if (state.query.view === 'summary') {
@@ -85,7 +96,6 @@ const loadView = async ({ generation }) => {
   state.query = pinned
   refresh.requestPaint(generation)
 }
-
 refresh = createViewRefresh({ isBusy: busyAssignDialog, load: loadView, paint: paintView })
 const load = () => refresh.requestLoad(state.query)
 const navigate = (search) => {
@@ -96,16 +106,6 @@ const navigate = (search) => {
 const setDraft = (issueKey, patch) => {
   state.drafts = { ...state.drafts, [issueKey]: { ...state.drafts[issueKey], ...patch } }
   if (!document.getElementById('assign-dialog')?.open) paintMain()
-}
-const openAssign = (issueKey) => {
-  const row = state.triage.rows.find((item) => item.issueKey === issueKey)
-  openAssignDialog({
-    dialog: document.getElementById('assign-dialog'),
-    row,
-    draft: state.drafts[issueKey] ?? {},
-    operator: state.operator,
-    roster: state.triage.roster,
-  })
 }
 const submitAssign = async (issueKey) => {
   const applied = await submitAssignIssue({
@@ -127,13 +127,6 @@ const submitAssign = async (issueKey) => {
   })
   if (applied?.nextOperator) state.operator = applied.nextOperator
 }
-const openLatestStatus = (trigger) => {
-  const dialog = document.getElementById('latest-status-dialog')
-  const body = dialog?.querySelector('[data-latest-status-body]')
-  if (!dialog || !body) return
-  body.textContent = trigger.getAttribute('data-latest-status') ?? ''
-  dialog.showModal()
-}
 const onClick = (event) => {
   if (handleGroupClick(event, state.query, navigate)) return
   const link = event.target.closest('[data-view-link]')
@@ -150,7 +143,7 @@ const onClick = (event) => {
   if (closeAssignChrome(event)) return
   const issue = event.target.closest('[data-issue]')
   if (!issue) return
-  if (event.target.matches('[data-action="assign"]')) openAssign(issue.dataset.issue)
+  if (event.target.matches('[data-action="assign"]')) openAssign({ issueKey: issue.dataset.issue, triage: state.triage, drafts: state.drafts, operator: state.operator })
   if (event.target.matches('[data-action="refresh"]')) {
     setDraft(issue.dataset.issue, { error: null })
     load()
@@ -165,6 +158,11 @@ const onSubmit = (event) => {
   if (dialog?.dataset.issue) submitAssign(dialog.dataset.issue)
 }
 const onChange = (event) => {
+  const notificationSetting = event.target.closest('[data-notification-setting]')
+  if (notificationSetting) {
+    saveReminderSettingInput(notificationSetting)
+    return
+  }
   const dialog = event.target.closest('#assign-dialog')
   if (dialog) {
     syncAssignSubmit(dialog)
@@ -177,7 +175,13 @@ const onChange = (event) => {
     navigate(toSearch({ ...state.query, ...data }))
   }
 }
-
+const saveReminderSettingInput = async (input) => {
+  if (!state.notificationSettings || state.notificationSettingsSaving) return
+  state.notificationSettingsSaving = true
+  state.notificationSettings = await saveReminderSetting({ input,
+    current: state.notificationSettings, announce })
+  state.notificationSettingsSaving = false
+}
 window.addEventListener('popstate', () => {
   state.query = parseView(location.search)
   load()

@@ -9,6 +9,7 @@ import { attachNoProgressEvidence } from '../lifecycle/noProgressEvidence.mjs'
 import { persistResolvedHour, resolveHourProjection } from './hourProjection.mjs'
 import { loadMentionApproval, prepareAttentionHour, deliverAttentionHour,
   readPreviousHourProjection } from '../notification/attention-hour.mjs'
+import { processNoProgressReminder } from '../notification/reminder/service.mjs'
 import { prepareScopeHour, deliverScopeHour } from '../scopeNotices/hour.mjs'
 import { ingestBi } from '../biIntake/intake.mjs'
 import { buildProjection } from './buildHour.mjs'
@@ -69,11 +70,13 @@ async function finishHour(options, prepared) {
       join(outputDir, 'runtime/approvals/teams-mention-directory.json')),
   })
   const scopeNotification = await deliverScopeHour({ ...options, prepared: scope })
+  const reminder = await processNoProgressReminder({ ...options,
+    projection: resolved.projection, reused: resolved.reused })
   const { healthAlert } = await recordIssueHealth({ outputDir, issueFailures: bi?.issueFailures ?? [], now: options.now, clients: options.clients, env: options.env })
   const result = bi?.issueFailures?.length ? { ...legacy.result, status: 'partial' } : legacy.result
   return { result, state: legacy.state, projection: resolved.projection, projectionPath,
     notification: { ...notification, receipts: [...notification.receipts, ...scopeNotification.receipts],
-      scope: scopeNotification, healthAlert }, bi, reused: resolved.reused,
+      scope: scopeNotification, reminder, healthAlert }, bi, reused: resolved.reused,
     ...partialFailure(bi?.issueFailures) }
 }
 

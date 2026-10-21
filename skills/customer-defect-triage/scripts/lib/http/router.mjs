@@ -2,6 +2,7 @@ import { createMutationHandlers, mutationResult } from './mutations.mjs'
 import { createReadHandlers } from './reads.mjs'
 import { hasJsonContentType, isSameOrigin, readJsonBody, writeError, writeJson } from './security.mjs'
 import { serveStatic } from './static.mjs'
+import { dispatchNotificationSettings } from './notificationSettings.mjs'
 
 const ISSUE = /^\/api\/issues\/([^/]+)\/(assign|repair-assignment-comment)$/
 
@@ -54,6 +55,9 @@ export const handleRequest = async (request, response, options) => {
   const reads = createReadHandlers(options.readProjection, { snapshotStore: options.snapshotStore })
   const mutations = createMutationHandlers(options.assignmentAdapter)
   try {
+    const settings = await dispatchNotificationSettings(options.notificationSettingsStore,
+      request, parseUrl(request), options.now?.() ?? new Date().toISOString())
+    if (settings) return writeJson(response, settings.status, settings.body)
     const read = await dispatchRead(reads, request)
     if (read?.error === 'snapshot_unavailable') return writeJson(response, 404, read)
     if (read?.error === 'not_found') return writeError(response, 404, 'not_found')

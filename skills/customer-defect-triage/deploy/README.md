@@ -112,6 +112,8 @@ bash skills/customer-defect-triage/scripts/run.sh run-once --resume \
 
 Shadow hours stay observe-only: do not treat unapproved proposals as accepted actions and do not release notification outbox items from an incomplete or redacted candidate.
 
+No-progress reminders run from the successful hourly refresh. Their saved service preference is under `<output-dir>/runtime/notification-settings/v1.json`; a missing file defaults ON, while invalid or unreadable bytes pause reminder delivery and surface an operational error. The reminder schedule is anchored to Monday 26 October 2026 at 09:00 Asia/Shanghai and repeats every fourteen days. Configure `CUSTOMER_DEFECT_TRIAGE_BASE_URL` in the existing refresh environment with the operational serve URL so reminder links open the service through its configured address; the sender does not invent a host or embed one in the card.
+
 Canary hours use the same manual `runCli` driver and the same production root. Record a stricter subset of the approved shadow cohorts and issue keys, and bind mode `mutation-and-delivery` on the immutable scope. Channel receipts must come from real sends. The authorized canary delivery window for `run-2026-08-15T09` has already been used.
 
 ## Agreed 7.5 pilot sequence
