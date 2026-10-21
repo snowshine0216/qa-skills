@@ -503,7 +503,7 @@ describe('buildTriageViewModel', () => {
     expect(live.rows.some((row) => row.issueKey === 'BCIN-9182')).toBe(false)
   })
 
-  it('scopes no-progress view to tagged stale rows and keeps chrome when none are tagged', () => {
+  it('scopes no-progress to open lifecycle-stale rows and keeps chrome when empty', () => {
     const scheduledStale = sourceRow({
       issueKey: 'BCIN-9182',
       project: { key: 'BCIN' },
@@ -524,10 +524,8 @@ describe('buildTriageViewModel', () => {
       noProgressRow(), sourceRow(), scheduledStale, aliasStale,
     ], { view: 'no-progress' })
     expect(view.view).toBe('No progress ≥14 days')
-    expect(view.totalCount).toBe(3)
-    expect(view.rows.map((row) => row.issueKey).toSorted()).toEqual([
-      'BCIN-9182', 'BCVE-2', 'BCVE-9312',
-    ])
+    expect(view.totalCount).toBe(1)
+    expect(view.rows.map((row) => row.issueKey)).toEqual(['BCVE-2'])
     expect(parseTriageQuery(new URLSearchParams('view=no-progress')).view).toBe('no-progress')
     const empty = model([sourceRow()], { view: 'no-progress' })
     expect(empty.view).toBe('No progress ≥14 days')
@@ -695,7 +693,7 @@ describe('buildTriageViewModel', () => {
     expect(view.attentionRows.map((row) => row.issueKey)).not.toContain('BCFR-9001')
   })
 
-  it('keeps 26.12 scheduled-stale on no-progress and off live triage', () => {
+  it('excludes a lifecycle exit from no-progress even with old comments and stale flags', () => {
     const scheduledStale = sourceRow({
       issueKey: 'BCIN-2612',
       project: { key: 'BCIN' },
@@ -709,7 +707,7 @@ describe('buildTriageViewModel', () => {
     const live = model([sourceRow(), scheduledStale])
     expect(live.rows.map((row) => row.issueKey)).toEqual(['BCDA-1'])
     const stale = model([sourceRow(), scheduledStale], { view: 'no-progress' })
-    expect(stale.rows.map((row) => row.issueKey)).toContain('BCIN-2612')
+    expect(stale.rows.map((row) => row.issueKey)).not.toContain('BCIN-2612')
   })
 
   it('keeps accepted both-hit AI proposed when a human also commented', () => {
@@ -796,7 +794,7 @@ describe('buildTriageViewModel', () => {
     expect(view.summaries['No progress ≥14 days'].count).toBe(0)
   })
 
-  it('selects the four live-probe keys that have old comments and false legacy flags', () => {
+  it('excludes old-comment probe rows that have exited triage', () => {
     const asOf = '2026-09-15T01:00:06.602Z'
     const lastCommentAt = '2026-09-01T01:00:06.602Z'
     const probe = (issueKey) => sourceRow({
@@ -818,9 +816,8 @@ describe('buildTriageViewModel', () => {
     const view = model(keys.map(probe), { view: 'no-progress' }, {
       health: { status: 'ok', freshness: asOf, revision: 'rev-1' },
     })
-    expect(view.rows.map((row) => row.issueKey).toSorted()).toEqual([...keys].toSorted())
-    expect(view.summaries['No progress ≥14 days'].count).toBe(keys.length)
-    expect(view.summaries['No progress ≥14 days'].issueKeys.toSorted()).toEqual([...keys].toSorted())
+    expect(view.rows).toEqual([])
+    expect(view.summaries['No progress ≥14 days'].count).toBe(0)
   })
 
   it('keeps the no-progress metric on the unfiltered fetched universe', () => {
@@ -828,6 +825,7 @@ describe('buildTriageViewModel', () => {
       sourceRow({
         issueKey: 'BCVE-10124',
         company: 'Acme',
+        lastMeaningfulProgressAt: '2026-07-20T00:00:00.000Z',
         noProgress14Days: false,
         stale14d: false,
         noProgressComment: eligibleNoProgressComment(),
@@ -835,6 +833,7 @@ describe('buildTriageViewModel', () => {
       sourceRow({
         issueKey: 'BCIN-9373',
         company: 'Beta',
+        lastMeaningfulProgressAt: '2026-07-20T00:00:00.000Z',
         noProgress14Days: false,
         stale14d: false,
         noProgressComment: eligibleNoProgressComment(),
@@ -891,6 +890,7 @@ describe('buildTriageViewModel', () => {
     const view = model([sourceRow({
       issueKey: 'BCIN-9373',
       updatedAt,
+      lastMeaningfulProgressAt: '2026-07-20T00:00:00.000Z',
       noProgressComment: dto,
     })], { view: 'no-progress' })
     expect(view.rows[0].noProgressComment).toEqual(dto)

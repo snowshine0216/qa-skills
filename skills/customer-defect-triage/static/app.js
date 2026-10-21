@@ -1,3 +1,5 @@
+import { handleGroupClick, handleGroupSearch, pinnedNoProgressQuery } from './no-progress-navigation.mjs'
+import { renderNoProgressGroups } from './no-progress-groups.mjs'
 import { assignIssue, loadJournal, loadOperators, loadSummaries, loadSummary, loadTriage } from './api.js'
 import { renderOthers } from './others.mjs'
 import { renderJournal } from './render-journal.mjs'
@@ -10,7 +12,6 @@ import {
 import { submitAssignIssue } from './assign-submit.mjs'
 import { layoutOf, parseView, readOperator, resolveOperator, toSearch, writeOperator } from './state.mjs'
 import { createViewRefresh } from './view-refresh.mjs'
-
 const app = document.getElementById('app')
 const state = {
   query: parseView(location.search),
@@ -24,15 +25,12 @@ const state = {
   live: '',
   layout: layoutOf(window.innerWidth),
 }
-
 const announce = (message) => {
   state.live = message
   const node = document.querySelector('[data-live-region]')
   if (node) node.textContent = message
 }
-
 const busyAssignDialog = () => isAssignDialogBusy(document.getElementById('assign-dialog'))
-
 const paintMain = () => {
   const main = document.getElementById('main')
   if (!main) return
@@ -41,6 +39,7 @@ const paintMain = () => {
       dates: state.summaryDates, date: state.query.date, quarter: state.query.quarter,
     })
   }
+  else if (state.query.view === 'no-progress') main.innerHTML = renderNoProgressGroups(state.triage, state.query)
   else if (state.query.view === 'journal') main.innerHTML = renderJournal({ journal: state.journal, filters: state.query })
   else {
     main.innerHTML = renderLive({
@@ -53,7 +52,6 @@ const paintMain = () => {
     }) + (state.query.view === 'live' ? renderOthers(state.triage) : '')
   }
 }
-
 const paintView = () => {
   app.innerHTML = renderShell({
     view: state.query.view,
@@ -82,23 +80,23 @@ const loadView = async ({ generation }) => {
     state.triage = (await loadTriage(state.query)).body ?? state.triage
   }
   if (!refresh.isCurrent(generation)) return
+  const pinned = pinnedNoProgressQuery(state.query, state.triage)
+  if (pinned !== state.query) history.replaceState({}, '', toSearch(pinned))
+  state.query = pinned
   refresh.requestPaint(generation)
 }
 
 refresh = createViewRefresh({ isBusy: busyAssignDialog, load: loadView, paint: paintView })
 const load = () => refresh.requestLoad(state.query)
-
 const navigate = (search) => {
   history.pushState({}, '', search || '/')
   state.query = parseView(location.search)
   return load()
 }
-
 const setDraft = (issueKey, patch) => {
   state.drafts = { ...state.drafts, [issueKey]: { ...state.drafts[issueKey], ...patch } }
   if (!document.getElementById('assign-dialog')?.open) paintMain()
 }
-
 const openAssign = (issueKey) => {
   const row = state.triage.rows.find((item) => item.issueKey === issueKey)
   openAssignDialog({
@@ -109,7 +107,6 @@ const openAssign = (issueKey) => {
     roster: state.triage.roster,
   })
 }
-
 const submitAssign = async (issueKey) => {
   const applied = await submitAssignIssue({
     dialog: document.getElementById('assign-dialog'),
@@ -130,7 +127,6 @@ const submitAssign = async (issueKey) => {
   })
   if (applied?.nextOperator) state.operator = applied.nextOperator
 }
-
 const openLatestStatus = (trigger) => {
   const dialog = document.getElementById('latest-status-dialog')
   const body = dialog?.querySelector('[data-latest-status-body]')
@@ -138,8 +134,8 @@ const openLatestStatus = (trigger) => {
   body.textContent = trigger.getAttribute('data-latest-status') ?? ''
   dialog.showModal()
 }
-
 const onClick = (event) => {
+  if (handleGroupClick(event, state.query, navigate)) return
   const link = event.target.closest('[data-view-link]')
   if (link) {
     event.preventDefault()
@@ -160,15 +156,14 @@ const onClick = (event) => {
     load()
   }
 }
-
 const onSubmit = (event) => {
+  if (handleGroupSearch(event, state.query, navigate)) return
   const form = event.target.closest('[data-assign-form]')
   if (!form) return
   event.preventDefault()
   const dialog = form.closest('#assign-dialog')
   if (dialog?.dataset.issue) submitAssign(dialog.dataset.issue)
 }
-
 const onChange = (event) => {
   const dialog = event.target.closest('#assign-dialog')
   if (dialog) {

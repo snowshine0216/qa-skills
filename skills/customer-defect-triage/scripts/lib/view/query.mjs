@@ -109,4 +109,7 @@ export const parseTriageQuery = (params) => Object.freeze({
   processing: params.get('processing') || PROCESSING_ALL,
   view: params.get('view') || undefined,
   qe: params.get('qe') || undefined,
+  responsibleQe: params.get('responsibleQe') || undefined,
+  snapshot: params.get('snapshot') || undefined,
+  page: params.get('page') || undefined,
 })

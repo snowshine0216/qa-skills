@@ -51,10 +51,11 @@ const dispatchMutation = async (mutations, request) => {
 }
 
 export const handleRequest = async (request, response, options) => {
-  const reads = createReadHandlers(options.readProjection)
+  const reads = createReadHandlers(options.readProjection, { snapshotStore: options.snapshotStore })
   const mutations = createMutationHandlers(options.assignmentAdapter)
   try {
     const read = await dispatchRead(reads, request)
+    if (read?.error === 'snapshot_unavailable') return writeJson(response, 404, read)
     if (read?.error === 'not_found') return writeError(response, 404, 'not_found')
     if (read) return writeJson(response, 200, read)
     const write = await dispatchMutation(mutations, request)
