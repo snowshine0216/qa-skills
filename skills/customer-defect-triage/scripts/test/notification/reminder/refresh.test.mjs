@@ -6,7 +6,7 @@ it('retains lifecycle-stale legacy and in-scope BI issues from fake Jira in the 
   const result = await h.refresh()
   expect(result.reused).toBe(false)
   expect(result.notification.reminder.status).toBe('delivered')
-  const item = (await occurrences(h)).find((item) => item.cycleAt === DUE)
+  const item = (await occurrences(h)).find((item) => item.cycleAt === DUE && item.queue === 'no-progress')
   const snapshot = await retainedSnapshot(h, item.snapshotId)
   expect(snapshot.rows.map((row) => row.issueKey).sort()).toEqual(['BCFR-10', 'BI-1'])
   expect(reminders(h)).toHaveLength(1)

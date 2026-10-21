@@ -16,7 +16,7 @@ it.each([
   expect(result.notification.reminder.status).toBe(status)
   expect(reminders(h)).toHaveLength(sends)
   if (!sends && now === '2026-11-09T16:00:00.000Z') {
-    expect((await occurrences(h)).find((item) => item.cycleAt === DUE).status).toBe('missed')
+    expect((await occurrences(h)).find((item) => item.cycleAt === DUE && item.queue === 'no-progress').status).toBe('missed')
   }
 })
 

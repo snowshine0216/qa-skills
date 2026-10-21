@@ -15,7 +15,7 @@ export const parseView = (search) => {
   const params = new URLSearchParams(search)
   const view = params.get('view')
   return {
-    view: view === 'summary' || view === 'journal' || view === 'no-progress' ? view : 'live',
+    view: view === 'summary' || view === 'journal' || view === 'no-progress' || view === 'human-review' ? view : 'live',
     q: params.get('q') || '',
     project: params.get('project') || '',
     priority: params.get('priority') || '',

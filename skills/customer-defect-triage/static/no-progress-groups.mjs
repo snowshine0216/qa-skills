@@ -38,6 +38,7 @@ export const renderNoProgressGroups = (triage, filters) => {
     <h2 id="np-heading">No progress ≥14 days</h2>
     <p class="no-progress-note">At least 14 × 24 hours since the last meaningful progress in the current triage lifecycle, including weekends. Cosmetic comments, fetches, notifications and acknowledgements do not reset the clock.</p>
     <div class="np-overview"><strong>${triage.totalCount} issues</strong><span>As of ${escape(formatWhen(triage.snapshot?.asOf))}</span></div>
+    ${triage.humanReviewHref ? `<p><a data-view-link href="${escape(triage.humanReviewHref)}">Needs human review in this snapshot</a></p>` : ''}
     <p class="meta">Snapshot ${escape(triage.snapshot?.id?.slice(0, 12))} · ${escape(triage.snapshot?.kind)} · This retained view does not change when live data changes.</p>
     <form class="np-search" role="search"><label for="np-search">Search issue key or summary</label><div><input id="np-search" type="search" name="q" value="${escape(filters.q)}"><button type="submit">Search</button></div></form>
     <p class="meta" role="status">${triage.matchingCount} matching issues across ${triage.groups.length} owner groups</p>

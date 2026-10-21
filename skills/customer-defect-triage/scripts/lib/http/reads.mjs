@@ -1,3 +1,5 @@
+import { createReminderSnapshot, noProgressSection } from '../snapshot/reminder.mjs'
+import { buildHumanReviewView } from '../view/humanReview.mjs'
 import { createNoProgressSnapshot } from '../snapshot/schema.mjs'
 import { buildNoProgressView } from '../view/noProgress.mjs'
 import { validateOperatorDirectory } from '../operator/directory.mjs'
@@ -38,14 +40,19 @@ export const createReadHandlers = (readProjection, { snapshotStore } = {}) => {
     health: async () => healthOf(await load()),
     operators: async () => operatorsOf(await load()),
     triage: async (filters) => {
-      if (filters?.view !== 'no-progress') return buildTriageViewModel({ projection: await load(), filters })
+      if (!['no-progress', 'human-review'].includes(filters?.view)) return buildTriageViewModel({ projection: await load(), filters })
       try {
         const snapshot = filters.snapshot
           ? await snapshotStore?.read(filters.snapshot)
-          : createNoProgressSnapshot({ projection: await load() })
+          : filters.view === 'human-review' ? createReminderSnapshot({ projection: await load(), kind: 'hourly' })
+            : createNoProgressSnapshot({ projection: await load() })
         if (!snapshot) return { error: 'snapshot_unavailable', snapshot: { id: filters.snapshot } }
         if (!filters.snapshot) await snapshotStore?.write(snapshot)
-        return buildNoProgressView(snapshot, filters)
+        if (filters.view === 'human-review') return snapshot.humanReview
+          ? buildHumanReviewView(snapshot, filters)
+          : { error: 'snapshot_unavailable', snapshot: { id: filters.snapshot } }
+        return { ...buildNoProgressView(noProgressSection(snapshot), filters),
+          humanReviewHref: snapshot.humanReview ? `/?view=human-review&snapshot=${snapshot.id}` : null }
       } catch {
         return { error: 'snapshot_unavailable', snapshot: { id: filters.snapshot ?? null } }
       }

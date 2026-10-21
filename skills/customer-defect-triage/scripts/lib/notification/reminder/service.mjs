@@ -1,121 +1,126 @@
-import { postAdaptiveCard } from '../../../../../../lib/teams/client.mjs'
-import { createNoProgressSnapshot } from '../../snapshot/schema.mjs'
+import { createReminderSnapshot } from '../../snapshot/reminder.mjs'
 import { createSnapshotStore } from '../../snapshot/store.mjs'
 import { dueCycleAt, expiredCyclesAt, nextReminderAt } from './schedule.mjs'
 import { createNotificationSettingsStore } from './settingsStore.mjs'
 import { createReminderOccurrenceStore } from './occurrenceStore.mjs'
-import { buildNoProgressReminderCard } from './card.mjs'
+import { occurrenceId } from './occurrence.mjs'
+import { buildCombinedReminderCard } from './combinedCard.mjs'
+import { deliverReminder } from './delivery.mjs'
 
-const idOf = (cycleAt) => `no-progress:teams:${cycleAt}`
-const enabledFor = (settings, cycleAt) => settings.noProgressEnabled
-  && (!settings.notBefore?.noProgressEnabled || cycleAt >= settings.notBefore.noProgressEnabled)
-const operationalFailure = (error) => ({ status: 'operational_error', reason: error.message })
+const QUEUES = ['no-progress', 'human-review']
+const settingOf = (queue) => queue === 'no-progress' ? 'noProgressEnabled' : 'humanReviewEnabled'
+const enabledFor = (settings, cycleAt, queue) => settings[settingOf(queue)]
+  && (!settings.notBefore?.[settingOf(queue)] || cycleAt >= settings.notBefore[settingOf(queue)])
+const final = (item) => ['delivered', 'cancelled', 'missed'].includes(item?.status)
+const failure = (error) => ({ status: 'operational_error', reason: error.message })
+const resultOf = (items, fallback) => ({ status: items[0]?.status ?? fallback,
+  occurrence: items[0], occurrences: items })
 
-const send = async ({ card, clients, env }) => {
-  if (!env?.TEAMS_WEBHOOK_URL && !clients?.postAdaptiveCard) {
-    throw Object.assign(new Error('teams_webhook_missing'), { type: 'MISSING_WEBHOOK' })
-  }
-  await (clients?.postAdaptiveCard ?? postAdaptiveCard)(
-    env?.TEAMS_WEBHOOK_URL, card.body, card.actions, [],
-  )
+const completedResult = (items, settings, cycleAt) => {
+  const occurrences = items.map(({ item }) => item).filter(Boolean)
+  const delivered = occurrences.find((item) => item.status === 'delivered')
+  return { occurrences, occurrence: delivered ?? occurrences[0], status: delivered ? 'delivered'
+    : QUEUES.some((queue) => enabledFor(settings, cycleAt, queue)) ? 'cancelled' : 'disabled' }
 }
 
-const deliveryReceipt = async ({ occurrenceStore, id, card, clients, env, now }) => {
-  try {
-    await send({ card, clients, env })
-    return occurrenceStore.receipt(id, { status: 'success', reason: null, at: now,
-      sent: true, payload: card.payload })
-  } catch (error) {
-    const uncertain = error?.type === 'SEND_FAILURE'
-      || /timeout|ECONNRESET|network|429|502|503|504/i.test(error?.message ?? '')
-    return occurrenceStore.receipt(id, { status: uncertain ? 'uncertain' : 'failed',
-      reason: error?.type ?? error?.message ?? 'send_failed', at: now, sent: false,
-      payload: card.payload })
-  }
-}
-
-const latestOccurrence = async (occurrenceStore, cycleAt) => {
+const reconcile = async ({ occurrenceStore, settings, cycleAt, now }) => {
   const state = await occurrenceStore.read()
-  return state.occurrences.find((item) => item.id === idOf(cycleAt)) ?? null
-}
-
-const cancelIfDisabled = async ({ occurrenceStore, cycleAt, now }) => {
-  const current = await latestOccurrence(occurrenceStore, cycleAt)
-  const occurrence = current ?? await occurrenceStore.ensure({ cycleAt, snapshotId: null, now })
-  if (!['pending', 'failed', 'uncertain'].includes(occurrence.status)) return occurrence
-  return occurrenceStore.claim({ id: occurrence.id, enabled: false, now })
-}
-
-const prepareSnapshot = async ({ projection, snapshotStore }) => {
-  const snapshot = createNoProgressSnapshot({ projection, kind: 'reminder' })
-  await snapshotStore.write(snapshot)
-  return snapshot
-}
-
-const cardFor = async ({ current, cycleAt, projection, snapshotStore, baseUrl }) => {
-  const snapshot = current?.snapshotId
-    ? await snapshotStore.read(current.snapshotId)
-    : await prepareSnapshot({ projection, snapshotStore })
-  if (!snapshot) throw new Error('reminder_snapshot_unavailable')
-  return { snapshot, card: buildNoProgressReminderCard({ snapshot,
-    operationalBaseUrl: baseUrl, nextAt: nextReminderAt(cycleAt) }) }
-}
-
-const expireMissed = async ({ occurrenceStore, now }) => Promise.all(
-  expiredCyclesAt(now).map((cycleAt) => occurrenceStore.miss(cycleAt, now)),
-)
-
-const deliverCurrent = async ({ current, card, cycleAt, occurrenceStore, settingsStore, clients, env, now }) => {
-  try {
-    const claim = await occurrenceStore.claim({ id: current.id, enabled: true, now })
-    if (claim.status !== 'sending') return { status: claim.status, occurrence: claim }
-    const settings = await settingsStore.read()
-    if (!enabledFor(settings, cycleAt)) {
-      return { status: 'disabled', occurrence: await occurrenceStore.cancelClaim(current.id, now) }
+  const items = []
+  for (const queue of QUEUES) {
+    const id = occurrenceId(cycleAt, queue)
+    let item = state.occurrences.find((entry) => entry.id === id)
+    if (!enabledFor(settings, cycleAt, queue)) {
+      item ??= await occurrenceStore.ensure({ cycleAt, queue, now })
+      item = await occurrenceStore.claim({ id, enabled: false, now })
     }
-    const receipt = await deliveryReceipt({ occurrenceStore, id: current.id, card, clients, env, now })
-    return { status: receipt.status, occurrence: receipt }
-  } catch (error) {
-    try { await occurrenceStore.cancelClaim(current.id, now) } catch { /* preserve primary failure */ }
-    return operationalFailure(error)
+    items.push({ queue, item })
   }
+  return items
 }
+const prepare = async ({ eligible, projection, snapshotStore, occurrenceStore, cycleAt, now }) => {
+  const retained = await Promise.all(eligible.filter(({ item }) => item?.snapshotId)
+    .map(async ({ item }) => snapshotStore.read(item.snapshotId)))
+  if (retained.some((snapshot) => !snapshot)) throw new Error('reminder_snapshot_unavailable')
+  const shared = retained.find((snapshot) => snapshot.humanReview)
+  const needsSnapshot = eligible.some(({ item }) => !item?.snapshotId)
+  const snapshot = shared ?? (needsSnapshot ? createReminderSnapshot({ projection }) : null)
+  if (snapshot && !shared) await snapshotStore.write(snapshot)
+  const sections = []
+  for (const { queue, item } of eligible) {
+    const original = item?.snapshotId
+      ? retained.find((saved) => saved.id === item.snapshotId) : snapshot
+    if (!original) throw new Error('reminder_snapshot_unavailable')
+    const occurrence = await occurrenceStore.ensure({ cycleAt, queue, snapshotId: original.id, now })
+    sections.push({ ...occurrence, snapshot: original })
+  }
+  return sections
+}
+const claimAndSend = async ({ sections, settingsStore, occurrenceStore, cycleAt, now, ...options }) => {
+  const claims = occurrenceStore.claimMany
+    ? await occurrenceStore.claimMany(sections.map(({ id }) => ({ id, enabled: true, now })))
+    : await Promise.all(sections.map(({ id }) => occurrenceStore.claim({ id, enabled: true, now })))
+  if (!claims.length) return { status: 'busy' }
+  const active = sections.filter(({ id }) => claims.some((claim) => claim.id === id && claim.status === 'sending'))
+  if (!active.length) return resultOf(claims, 'idle')
+  let settings
+  try { settings = await settingsStore.read() }
+  catch (error) {
+    return failClaims(occurrenceStore, active, error, now)
+  }
+  const enabled = []
+  for (const section of active) {
+    if (enabledFor(settings, cycleAt, section.queue)) enabled.push(section)
+    else await occurrenceStore.cancelClaim(section.id, now)
+  }
+  if (!enabled.length) {
+    const cancelled = await Promise.all(active.map(({ id }) => findOccurrence(occurrenceStore, id)))
+    return { status: 'disabled', occurrence: cancelled[0], occurrences: cancelled }
+  }
+  let card
+  try { card = buildCombinedReminderCard({ sections: enabled,
+    operationalBaseUrl: options.operationalBaseUrl, nextAt: nextReminderAt(cycleAt) }) }
+  catch (error) { return failClaims(occurrenceStore, enabled, error, now) }
+  return deliverReminder({ ...options, sections: enabled, card, occurrenceStore, now })
+}
+const failClaims = async (store, sections, error, now) => {
+  for (const { id } of sections) await store.receipt(id,
+    { status: 'failed', reason: error.message, sent: false, at: now })
+  return failure(error)
+}
+const deliverBatches = async (options) => {
+  const ids = [...new Set(options.sections.map((section) => section.snapshot.id))]
+  const results = []
+  for (const id of ids) results.push(await claimAndSend({ ...options,
+    sections: options.sections.filter((section) => section.snapshot.id === id) }))
+  const occurrences = results.flatMap((result) => result.occurrences ?? (result.occurrence ? [result.occurrence] : []))
+  return { ...results.find((result) => result.status !== 'delivered') ?? results[0], occurrences }
+}
+const findOccurrence = async (store, id) => (await store.read()).occurrences.find((item) => item.id === id)
 
 export async function processNoProgressReminder({ outputDir, projection, now, reused = false,
   env = process.env, clients = {}, operationalBaseUrl,
   settingsStore = createNotificationSettingsStore({ outputDir }),
   occurrenceStore = createReminderOccurrenceStore({ outputDir }),
   snapshotStore = createSnapshotStore({ outputDir }) } = {}) {
-  let settings
-  try { settings = await settingsStore.read() }
-  catch (error) { return operationalFailure(error) }
-
-  const cycleAt = dueCycleAt(now)
-  let missedCycles
-  try { missedCycles = await expireMissed({ occurrenceStore, now }) }
-  catch (error) { return operationalFailure(error) }
-  if (!cycleAt) return { status: 'idle', missedCycles }
-  if (!enabledFor(settings, cycleAt)) {
-    try { return { status: 'disabled', occurrence: await cancelIfDisabled({ occurrenceStore, cycleAt, now }) } }
-    catch (error) { return operationalFailure(error) }
-  }
-  if (reused || projection?.health?.status !== 'ok') return { status: 'deferred', reason: 'fresh_projection_required' }
-
-  let current
-  try { current = await latestOccurrence(occurrenceStore, cycleAt) }
-  catch (error) { return operationalFailure(error) }
-  if (['delivered', 'cancelled', 'missed'].includes(current?.status)) return { status: current.status, occurrence: current }
-
-  let snapshot
-  let card
   try {
-    ({ snapshot, card } = await cardFor({ current, cycleAt, projection, snapshotStore,
-      baseUrl: operationalBaseUrl ?? env.CUSTOMER_DEFECT_TRIAGE_BASE_URL }))
-    current = await occurrenceStore.ensure({ cycleAt, snapshotId: snapshot.id, now })
-  } catch (error) {
-    return { status: 'deferred', reason: error.message }
-  }
-
-  return deliverCurrent({ current, card, cycleAt, occurrenceStore, settingsStore, clients, env, now })
-
+    const settings = await settingsStore.read()
+    const missedCycles = []
+    for (const cycle of expiredCyclesAt(now)) for (const queue of QUEUES) {
+      missedCycles.push(await occurrenceStore.miss(cycle, now, queue))
+    }
+    const cycleAt = dueCycleAt(now)
+    if (!cycleAt) return { status: 'idle', missedCycles }
+    const items = await reconcile({ occurrenceStore, settings, cycleAt, now })
+    const eligible = items.filter(({ queue, item }) => enabledFor(settings, cycleAt, queue) && !final(item))
+    if (!eligible.length) return completedResult(items, settings, cycleAt)
+    if (reused || projection?.health?.status !== 'ok') return { status: 'deferred', reason: 'fresh_projection_required' }
+    // Validate the current publication even when the original immutable snapshot is retained for retry.
+    let sections
+    try {
+      createReminderSnapshot({ projection })
+      sections = await prepare({ eligible, projection, snapshotStore, occurrenceStore, cycleAt, now })
+    } catch (error) { return { status: 'deferred', reason: error.message } }
+    return await deliverBatches({ sections, settingsStore, occurrenceStore, cycleAt, now, clients, env,
+      operationalBaseUrl: operationalBaseUrl ?? env.CUSTOMER_DEFECT_TRIAGE_BASE_URL })
+  } catch (error) { return failure(error) }
 }

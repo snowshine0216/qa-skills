@@ -48,7 +48,7 @@ describe('notification settings HTTP contract', () => {
       body: JSON.stringify({ expectedRevision: 0, noProgressEnabled: false }) })
     const unknown = await fetch(`${base}/api/notification-settings`, { method: 'PUT',
       headers: { 'content-type': 'application/json', origin: base },
-      body: JSON.stringify({ expectedRevision: 0, noProgressEnabled: false, humanReviewEnabled: false }) })
+      body: JSON.stringify({ expectedRevision: 0, noProgressEnabled: false, unknownSetting: false }) })
     expect(crossOrigin.status).toBe(403)
     expect(unknown.status).toBe(400)
   })
@@ -100,5 +100,28 @@ it('passes the controlled service clock through the actual serve adapter', async
   const base = `http://127.0.0.1:${result.bind.port}`
   expect(await fetch(`${base}/api/notification-settings`).then((response) => response.json())).toMatchObject({
     nextReminderAt: '2027-01-18T01:00:00.000Z', noProgressEnabled: true,
+  })
+})
+
+it('saves human review independently with shared CAS, invalid values and service-timed re-enable', async () => {
+  const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-human-'))
+  roots.push(outputDir)
+  const base = await start(outputDir, () => '2026-11-09T02:00:00.000Z')
+  const update = (body) => fetch(`${base}/api/notification-settings`, { method: 'PUT',
+    headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify(body) })
+  expect((await update({ expectedRevision: 0, humanReviewEnabled: 'false' })).status).toBe(400)
+  const first = await update({ expectedRevision: 0, humanReviewEnabled: false })
+  expect(await first.json()).toMatchObject({ revision: 1, humanReviewEnabled: false, noProgressEnabled: true })
+  const stale = await update({ expectedRevision: 0, noProgressEnabled: false })
+  expect(stale.status).toBe(409)
+  expect(await stale.json()).toMatchObject({ current: { noProgressEnabled: true, humanReviewEnabled: false } })
+  const second = await update({ expectedRevision: 1, noProgressEnabled: false })
+  expect(await second.json()).toMatchObject({ revision: 2, noProgressEnabled: false, humanReviewEnabled: false })
+  const enabled = await update({ expectedRevision: 2, humanReviewEnabled: true })
+  expect(await enabled.json()).toMatchObject({ revision: 3, noProgressEnabled: false, humanReviewEnabled: true,
+    notBefore: { humanReviewEnabled: '2026-11-23T01:00:00.000Z' } })
+  const secondClient = await start(outputDir, () => '2026-11-09T02:00:00.000Z')
+  expect(await fetch(`${secondClient}/api/notification-settings`).then((response) => response.json())).toMatchObject({
+    revision: 3, noProgressEnabled: false, humanReviewEnabled: true,
   })
 })
