@@ -1,3 +1,4 @@
+import { hourLifecycle } from './hourLifecycle.mjs'
 import { adfToText } from '../../../../../lib/jira/adf.mjs'
 import { needsAttention, supportSnowLinkExcerpt } from '../view/attention.mjs'
 import { mentionDisplayNames, affectedCustomersText, latestStatusText } from '../view/presentation.mjs'
@@ -132,5 +133,6 @@ export function hourRow(ingested, bundle, now) {
     issueFingerprint: ingested.fingerprint,
     ...hourProgressFields(ingested, fields, comments, latestComment),
     ...hourMembershipFields(ingested),
+    ...hourLifecycle(ingested, bundle, now),
   }
 }
