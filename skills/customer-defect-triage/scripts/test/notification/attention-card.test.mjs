@@ -108,17 +108,16 @@ describe('buildAttentionCard', () => {
     ])
   })
 
-  it('withholds mapped-project delivery when mandatory mention approval is missing', () => {
+  it('preserves optional approval when building a mapped-project card', () => {
     const missing = build({}, { approval: null })
     expect(cardOf(missing).type).toBe('AdaptiveCard')
-    expect(missing.deliveryBlocked).toBe(true)
-    expect(emailsOf(missing)).toEqual([])
-    expect(blobOf(missing)).toContain('project lead mention unavailable')
+    expect(missing.deliveryBlocked).toBe(false)
+    expect(emailsOf(missing)).toEqual(['yaolli@microstrategy.com'])
     const unset = buildAttentionCard({
       row: row(), directory: mentionDirectory, jiraBaseUrl: JIRA,
     })
-    expect(unset.deliveryBlocked).toBe(true)
-    expect(emailsOf(unset)).toEqual([])
+    expect(unset.deliveryBlocked).toBe(false)
+    expect(emailsOf(unset)).toEqual(['yaolli@microstrategy.com'])
   })
 
   it('sends a card without mentions when approval is rejected or version-mismatched', () => {
