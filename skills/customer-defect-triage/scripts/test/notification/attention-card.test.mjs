@@ -108,23 +108,27 @@ describe('buildAttentionCard', () => {
     ])
   })
 
-  it('still mentions when approval is missing', () => {
+  it('withholds mapped-project delivery when mandatory mention approval is missing', () => {
     const missing = build({}, { approval: null })
     expect(cardOf(missing).type).toBe('AdaptiveCard')
-    expect(emailsOf(missing)).toEqual(['yaolli@microstrategy.com'])
-    expect(blobOf(missing)).toContain('<at>yaolli@microstrategy.com</at>')
+    expect(missing.deliveryBlocked).toBe(true)
+    expect(emailsOf(missing)).toEqual([])
+    expect(blobOf(missing)).toContain('project lead mention unavailable')
     const unset = buildAttentionCard({
       row: row(), directory: mentionDirectory, jiraBaseUrl: JIRA,
     })
-    expect(emailsOf(unset)).toEqual(['yaolli@microstrategy.com'])
+    expect(unset.deliveryBlocked).toBe(true)
+    expect(emailsOf(unset)).toEqual([])
   })
 
   it('sends a card without mentions when approval is rejected or version-mismatched', () => {
     const rejected = build({}, { approval: { decision: 'rejected', version: mentionDirectory.version } })
     expect(cardOf(rejected).type).toBe('AdaptiveCard')
+    expect(rejected.deliveryBlocked).toBe(true)
     expect(blobOf(rejected)).toContain('BCFR-6150')
     expect(blobOf(rejected)).not.toContain('<at>')
     const stale = build({}, { approval: { decision: 'approved', version: 'stale' } })
+    expect(stale.deliveryBlocked).toBe(true)
     expect(blobOf(stale)).not.toContain('<at>')
   })
 
@@ -139,13 +143,24 @@ describe('buildAttentionCard', () => {
     })
   })
 
-  it('sends an escalated Defect to the channel with no mention and no assignment', () => {
+  it('keeps an escalated mapped Defect tagged with its project lead and no assignment', () => {
     const built = build({ issueType: 'Defect', escalated: true })
     expect(built.body[0]).toMatchObject({ text: 'Defect', weight: 'Bolder', size: 'ExtraLarge', color: 'Attention' })
-    expect(emailsOf(built)).toEqual([])
-    expect(blobOf(built)).not.toContain('<at>')
+    expect(emailsOf(built)).toEqual(['yaolli@microstrategy.com'])
+    expect(blobOf(built)).toContain('<at>yaolli@microstrategy.com</at>')
     expect(blobOf(built)).not.toContain('lizhu')
     expect(assignmentPolicyOf(row({ escalated: true }))).toMatchObject({ allowed: false })
+  })
+
+  it('keeps a conflicting CSS alias from adding a second lead to an accepted QE overlap', () => {
+    const built = build({
+      issueKey: 'BCVE-91',
+      currentAssignee: { displayName: 'Qiong Wu' },
+      disposition: 'accepted',
+      proposedQePOC: { accountId: LIVE_ACCOUNT_IDS.yaolli, displayName: 'yaolli' },
+      proposalConfidence: 0.82,
+    })
+    expect(emailsOf(built)).toEqual(['yaolli@microstrategy.com'])
   })
 
   it('returns a payload that matches buildAdaptiveCardPayload', () => {
