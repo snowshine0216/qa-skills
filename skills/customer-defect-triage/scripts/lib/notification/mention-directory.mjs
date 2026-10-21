@@ -74,7 +74,7 @@ const requiredLeadEntry = ({ row, directory, approval }) => {
   let validated
   try { validated = validateMentionDirectory(directory) }
   catch { return { complete: false, reason: 'invalid_mention_directory', mentions: Object.freeze([]) } }
-  if (approval?.decision !== 'approved' || approval.version !== validated.version) {
+  if (!mentionApprovalMatches(validated, approval)) {
     return { complete: false, reason: 'project_lead_approval_required', mentions: Object.freeze([]) }
   }
   const lead = lookupMentionEntry(validated, { displayName: name })

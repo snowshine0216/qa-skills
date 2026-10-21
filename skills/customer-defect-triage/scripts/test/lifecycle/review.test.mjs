@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { reduceFixtureProjection } from '../../lib/lifecycle/fixtureReduce.mjs'
@@ -7,6 +8,13 @@ import { renderLifecycleReview } from '../../lib/lifecycle/review.mjs'
 
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/multi-generation-timeline.json', import.meta.url), 'utf8'))
 const here = dirname(fileURLToPath(import.meta.url))
+const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+  cwd: here, encoding: 'utf8',
+}).trim()
+const repoRelativeTestDirectory = relative(repoRoot, here)
+const copiedRuntimeTestDirectory = relative(repoRoot, resolve(
+  repoRoot, 'output/customer-defect-triage', repoRelativeTestDirectory,
+))
 const journals = fixture.journals
 const allEventIds = Object.values(journals).flat().map((event) => event.eventId)
 const cited = (markdown) => [...markdown.matchAll(/journal:\s+(\S+)/g)].map((match) => match[1])
@@ -71,7 +79,11 @@ describe('renderLifecycleReview', () => {
       'cmd-3201-assign', 'warn-3104', 'prog-3006-status', 'delta-3001-enter', 'delta-3019-cosmetic',
       'carry-3022-late', 'rcpt-3201-teams', 'rcpt-3201-feishu',
     ]))
-    expect(here.includes('/output/customer-defect-triage')).toBe(false)
+    expect(repoRelativeTestDirectory).toBe('skills/customer-defect-triage/scripts/test/lifecycle')
+    expect(copiedRuntimeTestDirectory).toBe(
+      'output/customer-defect-triage/skills/customer-defect-triage/scripts/test/lifecycle',
+    )
+    expect(copiedRuntimeTestDirectory).not.toBe(repoRelativeTestDirectory)
     expect(markdown).toContain('## Identity map')
     expect(markdown).toMatch(/\|\s*qe-1\s*\|\s*qe-1\s*\|/)
     expect(markdown).toMatch(/\|\s*assignee-1\s*\|\s*assignee-1\s*\|/)
