@@ -1,3 +1,14 @@
+## [1.3.0] - 2026-10-22
+
+### Added
+- Customer Defect Triage now supports separate shared, default-on reminders for No progress ≥14 days and Needs human review. Reminders follow an anchored 14-day cadence on Mondays at 09:00 Asia/Shanghai, starting 26 October 2026.
+- Reminder details group issues by confirmed QE, with snapshot-aware counts, search, pagination, and human-review fields for browsing the full queue.
+
+### Fixed
+- Individual alerts now mention the configured project lead across all six supported projects, including support-owned issues without an AI proposal.
+- Paragraph-only acknowledgements retain their intended meaning when calculating meaningful progress.
+- Reminder delivery rechecks saved settings and cycle expiry at the send boundary, recording durable outcomes truthfully when a queue is disabled or a cycle expires.
+
 ## [1.2.0.13] - 2026-10-21
 
 ### Fixed
