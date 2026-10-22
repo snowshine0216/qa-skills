@@ -1,3 +1,4 @@
+import { createSnapshotStore } from '../snapshot/store.mjs'
 import { readdir, readFile } from 'node:fs/promises'
 import directory from '../../../config/operator-directory.json' with { type: 'json' }
 import { optionValue } from '../cli-options.mjs'
@@ -46,7 +47,12 @@ export const runTriageServe = async ({ args = [], runtime = {} } = {}) => {
   const readProjection = typeof runtime.readProjection === 'function'
     ? runtime.readProjection
     : await diskProjectionReader({ args, runtime })
+  const outputDir = optionValue(args, '--output-dir') ?? runtime.canonicalRoot ?? CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT
   const server = createTriageServer({
+    snapshotStore: runtime.snapshotStore ?? createSnapshotStore({ outputDir }),
+    notificationSettingsStore: runtime.notificationSettingsStore,
+    outputDir,
+    now: runtime.now,
     readProjection,
     assignmentAdapter: runtime.assignmentAdapter,
   })

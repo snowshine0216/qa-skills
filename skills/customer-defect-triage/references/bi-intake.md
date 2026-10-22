@@ -38,16 +38,19 @@ Conservative unknowns need source ownership metadata, not a guessed QE owner.
 Only confirmed managed, operationally eligible BI records enter normal triage and
 existing attention delivery. Out-of-scope and needs-scope-review records persist
 but are hidden from normal views and proposals. Their Others presentation and
-Teams notice share the stored assessment. A Story notice has no mention. A Defect
-notice mentions only the assignee's CSS lead when the directory lists that lead.
+Teams notice share the stored assessment. A Story notice has no mention. A BI
+Defect scope notice mentions only the assignee's CSS lead when the directory lists
+that lead. The six mapped non-BI project leads apply to eligible individual defect
+attention cards as described in [project-lead routing](project-lead-routing.md).
 A lone supportsnow comment does not count as a look-in, and neither do exactly two comments whose timestamps are within 10 minutes. Any other human comment suppresses the notice. Lifecycle-inactive
 managed records retain their in-scope assessment, independently of grouping.
 
 Candidate restrictions apply to actual Jira project BI before ranking. The
 current approved roster authorizes no BI candidates. Such a ticket still appears
 in normal triage, with no QE proposal/tag and disabled assignment; a confirmed
-managed domain never grants assignment permission. Existing eligible CSS-lead
-attention mentions still apply. Assignment/operator approval controls remain.
+managed domain never grants assignment permission. Existing eligible BI-lane
+CSS-lead attention mentions still apply. Assignment/operator approval controls
+remain.
 
 Production snapshots use the canonical customer-defect-triage output root:
 `bi-intake/runs/<hour-run-id>/source/snapshot.json`, with checksum-bound atomic

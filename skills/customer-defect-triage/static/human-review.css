@@ -1,0 +1,11 @@
+.review-links { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+.review-cards { display: grid; gap: 1rem; }
+.review-card { border: 1px solid var(--rule); border-left: 3px solid var(--amber); padding: 1.2rem; background: var(--panel); }
+.review-card h3 { margin: 0.7rem 0 1rem; overflow-wrap: anywhere; }
+.review-card dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 1.5rem; }
+.review-card dt { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.25rem; }
+.review-card dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .review-card { padding: 0.85rem; }
+  .review-card dl { grid-template-columns: 1fr; }
+}

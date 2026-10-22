@@ -1,3 +1,7 @@
+import { createReminderSnapshot, noProgressSection } from '../snapshot/reminder.mjs'
+import { buildHumanReviewView } from '../view/humanReview.mjs'
+import { createNoProgressSnapshot } from '../snapshot/schema.mjs'
+import { buildNoProgressView } from '../view/noProgress.mjs'
 import { validateOperatorDirectory } from '../operator/directory.mjs'
 import { parseJournalQuery, buildJournalViewModel } from '../view/journal.mjs'
 import { parseTriageQuery } from '../view/query.mjs'
@@ -27,7 +31,7 @@ const healthOf = (snapshot) => ({
   disk: snapshot?.health?.disk ?? null,
 })
 
-export const createReadHandlers = (readProjection) => {
+export const createReadHandlers = (readProjection, { snapshotStore } = {}) => {
   if (typeof readProjection !== 'function') {
     throw new Error('Read handlers require a projection reader')
   }
@@ -35,7 +39,24 @@ export const createReadHandlers = (readProjection) => {
   return Object.freeze({
     health: async () => healthOf(await load()),
     operators: async () => operatorsOf(await load()),
-    triage: async (filters) => buildTriageViewModel({ projection: await load(), filters }),
+    triage: async (filters) => {
+      if (!['no-progress', 'human-review'].includes(filters?.view)) return buildTriageViewModel({ projection: await load(), filters })
+      try {
+        const snapshot = filters.snapshot
+          ? await snapshotStore?.read(filters.snapshot)
+          : filters.view === 'human-review' ? createReminderSnapshot({ projection: await load(), kind: 'hourly' })
+            : createNoProgressSnapshot({ projection: await load() })
+        if (!snapshot) return { error: 'snapshot_unavailable', snapshot: { id: filters.snapshot } }
+        if (!filters.snapshot) await snapshotStore?.write(snapshot)
+        if (filters.view === 'human-review') return snapshot.humanReview
+          ? buildHumanReviewView(snapshot, filters)
+          : { error: 'snapshot_unavailable', snapshot: { id: filters.snapshot } }
+        return { ...buildNoProgressView(noProgressSection(snapshot), filters),
+          humanReviewHref: snapshot.humanReview ? `/?view=human-review&snapshot=${snapshot.id}` : null }
+      } catch {
+        return { error: 'snapshot_unavailable', snapshot: { id: filters.snapshot ?? null } }
+      }
+    },
     summary: async (filters) => {
       const snap = await load()
       const today = primaryWindow(filters?.now).date

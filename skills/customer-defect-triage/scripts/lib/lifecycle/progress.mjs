@@ -1,3 +1,4 @@
+import { isExplicitNonProgressComment } from './commentPurpose.mjs'
 import { eventTime, toEpochMs } from './identity.mjs'
 
 const QUALIFYING_KINDS = new Set([
@@ -63,7 +64,7 @@ export const commentProgressObservations = (comments = [], classifyAuthorKind) =
     return {
       at: comment.created ?? comment.updated,
       authorKind,
-      kind: human ? 'progress_comment' : 'cosmetic',
+      kind: human && !isExplicitNonProgressComment(comment) ? 'progress_comment' : 'cosmetic',
     }
   })
 

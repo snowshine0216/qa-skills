@@ -78,6 +78,12 @@ export const deliverOutboxItem = async ({
   }
   try {
     if (item.kind === 'attention-entry') {
+      if (built?.deliveryBlocked === true) {
+        return receipt(item, {
+          status: 'failed', reason: 'required_project_lead_unavailable', sent: false,
+          payload: attentionPayload(built), recordedAt: now ?? null,
+        })
+      }
       const sent = await sendAttentionCard(built, clients, env)
       if (sent.skipped) {
         return receipt(item, {

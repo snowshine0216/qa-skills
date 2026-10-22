@@ -8,12 +8,6 @@ import {
   assertVisibleText, fillAssignDialog, finishJourney, openView, prepareCaptureDir, recordOperator,
   writeAccessibility,
 } from './journeys.mjs'
-import {
-  EMPTY_OLD_KEY, NO_PROGRESS_EXPLANATION, OLD_COMMENT_KEY,
-} from './no-progress-fixtures.mjs'
-import {
-  assertNoProgressCopy, captureNoProgressEvidence, clickNoProgressMetric,
-} from './no-progress-journey.mjs'
 
 let harness
 
@@ -228,51 +222,21 @@ test('processed-non-triage', async ({ page }) => {
   await finishJourney(page, 'processed-non-triage')
 })
 
-test('no-progress tab explains last-comment age and preserves the live view', async ({ page }) => {
-  test.setTimeout(120_000)
-  harness.use('no-progress-comments')
+test('no-progress opens confirmed snapshot groups and preserves the live view', async ({ page }) => {
+  harness.use('confirmed-groups')
   await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url, '/?view=no-progress')
+  await expect(page.getByRole('heading', { name: 'No progress ≥14 days', exact: true })).toBeVisible()
+  await expect(page.getByText('78 issues', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/snapshot=[a-f0-9]{64}/)
+  await page.getByRole('button', { name: 'Expand yaoli', exact: true }).click()
+  await expect(page.locator('[data-issue-key]')).toHaveCount(25)
+  await expect(page.getByText('Showing 1–25 of 76 matching issues').first()).toBeVisible()
+  await assertNoClip(page)
+  await page.locator('nav.views a[data-view-link="live"]').click()
+  harness.reset()
   await openView(page, harness.url)
-  await expect(page.getByText(NO_PROGRESS_EXPLANATION, { exact: true })).toHaveCount(0)
-  await clickNoProgressMetric(page)
-  await expect(page).toHaveURL(/view=no-progress/)
-  await assertNoProgressCopy(page, { columns: 'desktop' })
-  await assertNoClip(page)
-  await captureNoProgressEvidence(page, 'desktop.png')
-
-  await page.locator('form.filters select[name="project"]').selectOption('BCIN')
-  await expect(page).toHaveURL(/project=BCIN/)
-  await expect(row(page, OLD_COMMENT_KEY)).toBeVisible()
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(page.locator('form.filters select[name="project"]')).toHaveValue('BCIN')
-  await expect(row(page, OLD_COMMENT_KEY)).toBeVisible()
-  await page.locator('nav.views a[data-view-link="live"]').click()
   await expect(row(page, 'BCDA-1')).toBeVisible()
-  await expect(row(page, EMPTY_OLD_KEY)).toHaveCount(0)
-
-  await page.setViewportSize({ width: 390, height: 844 })
-  harness.use('no-progress-comments')
-  await openView(page, harness.url, '/?view=no-progress')
-  await assertNoProgressCopy(page, { columns: 'mobile' })
-  await assertNoClip(page)
-  await captureNoProgressEvidence(page, 'mobile.png')
-
-  harness.use('incomplete')
-  await openView(page, harness.url, '/?view=no-progress')
-  await expect(page.locator('[data-no-progress-evidence]')).toBeVisible()
-  await expect(page.locator('[data-no-progress-evidence]')).toContainText(/incomplete/i)
-  await expect(page.locator('[data-no-progress-evidence]')).not.toContainText('4')
-  await captureNoProgressEvidence(page, 'incomplete.png')
-  await page.locator('nav.views a[data-view-link="live"]').click()
-  await expect(row(page, 'BCDA-1')).toBeVisible()
-  await page.locator('nav.views a[data-view-link="summary"]').click()
-  await expect(page.getByRole('heading', { name: 'End-of-day summary' })).toBeVisible()
-
-  harness.use('no-progress-commented')
-  await openView(page, harness.url, '/?view=no-progress')
-  await expect(page.locator('[data-summary="No progress ≥14 days"] .count')).toHaveText('2')
-  await expect(row(page, EMPTY_OLD_KEY)).toHaveCount(0)
-  await expect(row(page, OLD_COMMENT_KEY)).toBeVisible()
 })
 
 

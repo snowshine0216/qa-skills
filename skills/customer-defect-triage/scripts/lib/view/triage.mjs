@@ -1,5 +1,5 @@
 import { buildOthersRows } from './others.mjs'
-import { isNoProgressRow } from '../lifecycle/noProgressComment.mjs'
+import { noProgressRows } from '../lifecycle/noProgress.mjs'
 import { noProgressEvidenceFrom } from '../lifecycle/noProgressEvidence.mjs'
 import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
 import { isLiveUnscheduledOverlayExcluded } from '../source-policy.mjs'
@@ -26,8 +26,8 @@ const hasLegacyStaleFlag = (row) => row?.noProgress14Days === true || row?.stale
 const isStaleOnly = (row) =>
   hasLegacyStaleFlag(row) && row?.escalated !== true && row?.unscheduled !== true
 
-const viewRowsOf = (rows, filters) => {
-  if (isNoProgressView(filters)) return rows.filter(isNoProgressRow)
+const viewRowsOf = (rows, filters, projection) => {
+  if (isNoProgressView(filters)) return noProgressRows(projection)
   return rows.filter((row) => isLiveViewMember(row, (item) => !isStaleOnly(item)))
 }
 
@@ -41,11 +41,11 @@ const sourceProjectsOf = (value) => Array.isArray(value) && value.length > 0
 
 export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
   const fetched = Array.isArray(projection?.rows) ? projection.rows : []
-  const rows = viewRowsOf(fetched, filters)
+  const rows = viewRowsOf(fetched, filters, projection)
   const overlayRows = rows.map(overlayDisplayRow)
   const visible = sortRows(filterRows(overlayRows, filters), filters).map((row) =>
     buildTriageRow(row, projection?.jiraBaseUrl))
-  const stale = fetched.filter(isNoProgressRow)
+  const stale = noProgressRows(projection)
   const summaries = {
     ...slimSummaries(deriveTriageSummaries(overlayRows)),
     [NO_PROGRESS]: Object.freeze({

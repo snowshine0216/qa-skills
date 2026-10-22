@@ -4,6 +4,7 @@ import { LIVE_CONFIDENCE_THRESHOLD } from '../proposal/precision.mjs'
 import { sha256 } from '../sha256.mjs'
 import { isChannelOnlyIssue } from '../view/issue-kind.mjs'
 import { cssLeadName } from './css-lead.mjs'
+import { projectLeadName } from './project-lead.mjs'
 
 export const MENTION_SCHEMA = 'customer-defect-triage/teams-mention-directory/v1'
 
@@ -67,6 +68,24 @@ const mentionIdsFor = (row) => {
   return ids
 }
 
+const requiredLeadEntry = ({ row, directory, approval }) => {
+  const name = projectLeadName(row)
+  if (!name || row?.issueType === 'Story' || row?.customerIssueKind === 'enhancement') return null
+  let validated
+  try { validated = validateMentionDirectory(directory) }
+  catch { return { complete: false, reason: 'invalid_mention_directory', mentions: Object.freeze([]) } }
+  if (!mentionApprovalMatches(validated, approval)) {
+    return { complete: false, reason: 'project_lead_approval_required', mentions: Object.freeze([]) }
+  }
+  const lead = lookupMentionEntry(validated, { displayName: name })
+  if (!lead) return { complete: false, reason: 'project_lead_missing_from_directory', mentions: Object.freeze([]) }
+  const targets = [{ accountId: lead.accountId }, ...(shouldMentionProposed(row)
+    ? [{ accountId: proposedAccountId(row) }] : [])]
+  const mentions = collapseEntries(validated, targets)
+    .map((entry) => createMentionEntity(entry.corpEmail, entry.displayName))
+  return { complete: true, reason: null, mentions: Object.freeze(mentions) }
+}
+
 const collapseEntries = (directory, targets) => {
   const seen = new Set()
   const entries = []
@@ -79,8 +98,16 @@ const collapseEntries = (directory, targets) => {
   return entries
 }
 
-export const resolveAttentionMentions = ({ row, directory, approval } = {}) => {
-  if (isChannelOnlyIssue(row) || !mentionApprovalMatches(directory, approval)) return Object.freeze([])
-  return Object.freeze(collapseEntries(directory, mentionIdsFor(row)).map((entry) =>
-    createMentionEntity(entry.corpEmail, entry.displayName)))
+export const resolveAttentionMentionRouting = ({ row, directory, approval } = {}) => {
+  const required = requiredLeadEntry({ row, directory, approval })
+  if (required) return Object.freeze({ ...required, required: true })
+  if (isChannelOnlyIssue(row) || !mentionApprovalMatches(directory, approval)) {
+    return Object.freeze({ complete: true, reason: null, required: false, mentions: Object.freeze([]) })
+  }
+  const mentions = collapseEntries(directory, mentionIdsFor(row)).map((entry) =>
+    createMentionEntity(entry.corpEmail, entry.displayName))
+  return Object.freeze({ complete: true, reason: null, required: false, mentions: Object.freeze(mentions) })
 }
+
+export const resolveAttentionMentions = (options = {}) =>
+  resolveAttentionMentionRouting(options).mentions

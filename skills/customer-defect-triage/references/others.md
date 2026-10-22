@@ -22,8 +22,10 @@ outgoing Teams notice. The notice follows the attention-card layout. Its heading
 is the Scope Verdict. Company, priority and status, assignee, latest comment, and
 last update stay. Issue type replaces Category, and the Scope Verdict with its
 short reason replaces the AI proposal. A Story is shown as a customer enhancement
-and has no Teams mention. A Defect mentions the assignee's CSS lead when that lead
-is in the approved directory, and never a proposed QE. Mention-shaped text copied
+and has no Teams mention. A BI Defect scope notice mentions the assignee's CSS
+lead when that lead is in the directory, and never a proposed QE. The six mapped
+non-BI individual defect attention cards use their project lead as described in
+[project-lead routing](project-lead-routing.md). Mention-shaped text copied
 from Jira is not turned into a mention. A lone supportsnow comment does not block the notice, and neither do exactly two comments within 10 minutes. Any other human comment blocks the notice, including
 a later change of verdict, issue type, or summary. A Jira Integration comment does
 not. Notices use the existing TEAMS_WEBHOOK_URL configuration and do not read

@@ -199,18 +199,22 @@ describe('refresh-hour attention-entry delivery', () => {
     expect(JSON.stringify(posted[0].payload)).toContain('yaolli@microstrategy.com')
   })
 
-  it('skips a missing CSS-lead email and still posts', async () => {
+  it('withholds a mapped Defect card when its required lead is absent', async () => {
     const { posted, clients } = captureCard()
     const entries = mentionDirectory.entries.filter((entry) => entry.displayName !== 'yaolli')
-    await notify({
+    const result = await notify({
       previousProjection: projection([attentionRow({ needsAttention: false })]),
       nextProjection: projection([attentionRow()]),
       clients,
       mentionDirectory: { ...mentionDirectory, entries },
       mentionApproval: { decision: 'approved', version: mentionDirectory.version },
     })
-    expect(posted).toHaveLength(1)
-    expect(JSON.stringify(posted[0].mentions ?? [])).not.toContain('yaolli@microstrategy.com')
+    expect(result.receipts[0]).toMatchObject({
+      status: 'failed', reason: 'required_project_lead_unavailable', sent: false,
+    })
+    expect(JSON.stringify(result.receipts[0].payload))
+      .toContain('Required project lead mention unavailable')
+    expect(posted).toEqual([])
   })
 })
 
