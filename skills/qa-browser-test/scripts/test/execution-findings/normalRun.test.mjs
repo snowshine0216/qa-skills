@@ -21,7 +21,7 @@ function makeRun(version) {
   return runDir
 }
 
-describe('fresh normal execution finding producer', () => {
+function registerExecutorCaptureAndProgressCase() {
   it.each([1, 2])('captures through the v%s executor command and exposes live progress before a result', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, (version) => {
     const runDir = makeRun(version)
     const prompt = buildScenarioPrompt({ id: 'save-revenue', title: 'Save Revenue Overview', steps: [] }, {}, '', true,
@@ -49,6 +49,9 @@ describe('fresh normal execution finding producer', () => {
     expect(JSON.parse(read.stdout).records).toHaveLength(1)
     expect(JSON.parse(readFileSync(join(runDir, 'task.json'))).scenarios[0].status).toBe('running')
   })
+}
+
+function registerConcurrentProcessEnrichmentCase() {
   it('serializes independent processes that enrich one shared issue without losing acknowledgements', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, async () => {
     const runDir = makeRun(1)
     const execute = promisify(execFile)
@@ -67,7 +70,9 @@ describe('fresh normal execution finding producer', () => {
     expect(state.records[0].history).toHaveLength(6)
     expect(state.records[0].affected_cases).toHaveLength(6)
   })
+}
 
+function registerConfiguredSecretLoadingCase() {
   it('loads configured suffix PASS secrets from the primary root for a standalone-clone CLI', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, () => {
     const runDir = makeRun(1)
     const sourceRoot = mkdtempSync(join(tmpdir(), 'qbt-primary-'))
@@ -90,7 +95,9 @@ describe('fresh normal execution finding producer', () => {
       expect(readFileSync(join(runDir, JSON.parse(captured.stdout).record_path), 'utf8')).not.toContain(secret)
     }
   })
+}
 
+function registerAutomaticPrimaryConfigCase() {
   it('finds the run primary checkout config without a root override or clone-local env file', () => {
     const sourceRoot = mkdtempSync(join(tmpdir(), 'qbt-primary-auto-'))
     roots.push(sourceRoot)
@@ -112,5 +119,11 @@ describe('fresh normal execution finding producer', () => {
     expect(markdown).not.toContain('primary-auto-secret')
     expect(markdown).toContain('Tool echoed [REDACTED].')
   })
+}
 
+describe('fresh normal execution finding producer', () => {
+  registerExecutorCaptureAndProgressCase()
+  registerConcurrentProcessEnrichmentCase()
+  registerConfiguredSecretLoadingCase()
+  registerAutomaticPrimaryConfigCase()
 })

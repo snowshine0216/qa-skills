@@ -34,7 +34,7 @@ const issue = (overrides = {}) => ({
 })
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))) })
 
-describe('execution finding public capture/read lifecycle', () => {
+function registerReadableCaptureCase() {
   it('persists a readable issue and index before any terminal scenario result, retaining recovery history', async () => {
     const runDir = await run()
     const captured = await captureExecutionFinding({ runDir, finding: issue(), now: '2026-10-22T01:00:00Z' })
@@ -60,6 +60,9 @@ describe('execution finding public capture/read lifecycle', () => {
     expect(recovered.history.map((row) => row.observed_at)).toEqual(['2026-10-22T01:00:00Z', '2026-10-22T01:00:20Z'])
     expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8')).scenarios).toEqual([])
   })
+}
+
+function registerIndexObjectNamesCase() {
   it('identifies exact known objects in the index when the case and action use generic names', async () => {
     const runDir = await run()
     await captureExecutionFinding({ runDir, finding: issue({ title: 'Save timed out',
@@ -71,6 +74,9 @@ describe('execution finding public capture/read lifecycle', () => {
       expect(index).toContain(name)
     }
   })
+}
+
+function registerConcurrentObservationCase() {
   it('keeps concurrent observations and idempotent retries and repairs a missing index', async () => {
     const runDir = await run()
     const captured = await captureExecutionFinding({ runDir, finding: issue() })
@@ -85,6 +91,9 @@ describe('execution finding public capture/read lifecycle', () => {
     expect(await readFile(join(runDir, state.index_path), 'utf8')).toContain('Revenue Overview')
     expect(readExecutionFindings(runDir).records[0].history).toHaveLength(9)
   })
+}
+
+function registerSecretRedactionCase() {
   it('redacts short known secrets, URL credentials and tokens across records, history and index', async () => {
     const runDir = await run()
     const result = await captureExecutionFinding({ runDir, secrets: ['pw'], finding: issue({
@@ -101,7 +110,9 @@ describe('execution finding public capture/read lifecycle', () => {
     expect(bytes).toContain('project=Sales')
     expect(bytes).toContain('[REDACTED]')
   })
+}
 
+function registerPartialAndReferenceCase() {
   it('keeps truthful partial captures and refuses reference-only complete recipes', async () => {
     const runDir = await run()
     await captureExecutionFinding({ runDir, finding: { category: 'issue', observation_id: 'partial',
@@ -113,6 +124,9 @@ describe('execution finding public capture/read lifecycle', () => {
       title: 'Observation obs-008 failed', object_names: ['fixture-A'], steps: ['See failed.md for steps.'] }) })
     expect(readExecutionFindings(runDir).records.every((row) => row.readiness.state === 'partial')).toBe(true)
   })
+}
+
+function registerTraversalAndContextCase() {
   it('rejects traversal, cross-run context and symlinked stores without touching external bytes', async () => {
     const runDir = await run()
     const outside = await run()
@@ -123,6 +137,9 @@ describe('execution finding public capture/read lifecycle', () => {
     await expect(captureExecutionFinding({ runDir, finding: issue() })).rejects.toThrow('FINDING_REFERENCE')
     expect(await readFile(join(outside, 'run.json'), 'utf8')).toContain('run-one')
   })
+}
+
+function registerUnwritableStoreCase() {
   it('bounds persistence retries and visibly pauses only the affected executor when the store is unwritable', async () => {
     const runDir = await run()
     await writeFile(join(runDir, 'execution-findings'), 'not a directory')
@@ -135,7 +152,9 @@ describe('execution finding public capture/read lifecycle', () => {
     expect(state.failures[0]).toMatchObject({ unit_id: 'case-one', paused: true })
     expect(state.failures[0].next_action).toContain('Restore writable')
   })
+}
 
+function registerForgedPointerAndSessionUrlCase() {
   it('redacts session URL path/query secrets and refuses forged cross-run record pointers on read', async () => {
     const runDir = await run()
     const result = await captureExecutionFinding({ runDir, finding: issue({
@@ -148,5 +167,15 @@ describe('execution finding public capture/read lifecycle', () => {
     expect(readExecutionFindings(runDir).records).toHaveLength(0)
     expect(readExecutionFindings(runDir).errors[0].code).toBe('EXECUTION_FINDINGS_UNREADABLE')
   })
+}
 
+describe('execution finding public capture/read lifecycle', () => {
+  registerReadableCaptureCase()
+  registerIndexObjectNamesCase()
+  registerConcurrentObservationCase()
+  registerSecretRedactionCase()
+  registerPartialAndReferenceCase()
+  registerTraversalAndContextCase()
+  registerUnwritableStoreCase()
+  registerForgedPointerAndSessionUrlCase()
 })
