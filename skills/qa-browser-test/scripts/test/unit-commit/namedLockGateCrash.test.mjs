@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
 import { withNamedLockGate } from '../../lib/unit-commit/namedLockGate.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
@@ -30,8 +29,7 @@ describe('named reclaim gate crash recovery', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'gate-crash-'))
     dirs.push(runDir)
     const lockPath = join(runDir, '.dispatch-advance.lock')
-    const moduleUrl = pathToFileURL(join(process.cwd(),
-      'skills/qa-browser-test/scripts/lib/unit-commit/namedLockGate.mjs')).href
+    const moduleUrl = new URL('../../lib/unit-commit/namedLockGate.mjs', import.meta.url).href
     const script = `import { withNamedLockGate } from '${moduleUrl}';
       await withNamedLockGate(${JSON.stringify(lockPath)}, async () => {
         console.log('ACQUIRED'); await new Promise(() => {});

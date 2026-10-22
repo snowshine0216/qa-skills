@@ -1,0 +1,17 @@
+export const finding = (overrides = {}) => ({
+  category: 'issue', observation_id: 'save-timeout', title: 'Revenue Overview Save timed out',
+  affected_cases: [{ id: 'scenario-01', name: 'Save Revenue Overview' }],
+  context: { unit_id: 'scenario-01', mode: 'normal', attempt: 1, environment: 'QA East',
+    project: 'Sales Analytics', build: '2026.10', url: 'https://qa.example/app#/reports/revenue',
+    username: 'sales.author', role: 'Author' },
+  object_names: ['Revenue Overview', 'Shared Reports > Sales', 'Region equals North America'],
+  prerequisites: ['Revenue Overview exists in Shared Reports > Sales and sales.author has edit access.'],
+  steps: ['Open Shared Reports > Sales.', 'Open Revenue Overview.', 'Click Save.'],
+  expected: 'Revenue Overview saves with the Region equals North America filter.',
+  actual: 'The Save dialog displays Document model load timeout.',
+  current_state: 'Revenue Overview remains open with the Save dialog visible.',
+  next_action: 'Click OK in the Save dialog.', reset: 'Close Revenue Overview without saving.',
+  disposition: 'Observed timeout; reproducibility not established.', trials: '1 failure in 1 attempt.',
+  controls: 'Same account and build; no refresh.', limitations: 'Only Save was attempted.',
+  observation: 'Save displayed Document model load timeout.', ...overrides,
+})

@@ -1,3 +1,4 @@
+import { readExecutorHandoff } from '../execution-findings/resume.mjs'
 import { readProgressOrNull } from '../progress-tracking/progressRead.mjs'
 import { libraryEntryAccess, assertRequiredLibraryBatch } from '../browser-session/requiredLibraryScheduling.mjs'
 import { mkdir } from 'node:fs/promises'
@@ -116,7 +117,7 @@ export async function buildExecutionRequests({ run }, opts) {
   if (!strategyTestRunDir) {
     throw new Error('buildExecutionRequests: run.strategy_test_run_dir is missing — Stage 1 must complete first')
   }
-  const progress = await readProgressOrNull(runDir)
+  const [progress, executionHandoff] = await Promise.all([readProgressOrNull(runDir), readExecutorHandoff({ runDir, selected })])
   const approvedSnapshot = progress?.checkpointPresentation ? (await readJson(join(runDir, 'task.json'), {})).user_plan_approved_snapshot_sha256 : null
   const currentById = new Map((progress?.parsed?.scenarios || []).map((s) => [s.id, s]))
   const committedControl = opts.executionControl ?? await readCommittedExecutionPolicy(runDir)
@@ -133,7 +134,7 @@ export async function buildExecutionRequests({ run }, opts) {
       laneSession, validate: Boolean(laneSessionFor) })
     const promptSession = unitSessionName(runDir, access.laneSession)
     const prompt = buildScenarioPrompt(scenario, access.envInfo, '', envInfo.headless, runDir, {
-      ...promptOpts, generation, scratchDir, briefingText, sessionName: promptSession,
+      ...promptOpts, generation, scratchDir, briefingText, sessionName: promptSession, executionHandoff,
       checkpointPresentation: progress?.checkpointPresentation, coverageManifest,
       sessionOwnerDir, provenAbsenceProjection: scenario.proven_absence_projection,
       ...(committedControl ? { executionControl: {

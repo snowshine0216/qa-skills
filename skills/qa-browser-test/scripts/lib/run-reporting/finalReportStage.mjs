@@ -157,7 +157,7 @@ export async function runFinalReport(inputState, opts) {
 
   const { buildFinalReportPrompt } = await import('./finalReportBuilder.mjs')
   const prompt = buildFinalReportPrompt(buildFinalReportPromptInput({
-    task, runDir: opts.runDir, reportPath, tally, snapshots: enrichment.snapshots, testObjectsTable: enrichment.testObjectsTable, coverage, findingsSection, strategyTestRunDir,
+    task, runDir: opts.runDir, reportPath, tally, snapshots: enrichment.snapshots, executionFindings: enrichment.executionFindings, reportSecrets: enrichment.reportSecrets, testObjectsTable: enrichment.testObjectsTable, coverage, findingsSection, strategyTestRunDir,
     costReportAvailable: existsSync(join(strategyTestRunDir, 'cost_report.json')),
     executionScope: run.execution_scope ?? null,
   }))

@@ -15,7 +15,7 @@ You are the re-verification reporter. You turn an already-structured join sideca
 
 # Inputs (your task prompt names absolute paths for these)
 
-- `reverification_data.json` (the **join sidecar**) — read THIS for all per-scenario data. Shape: `{ run_id, environment: { url, user, password, pass_env, project_id }, counts: { failed, blocked }, scenarios: [ { scenario_id, title, priority, status, steps_total, steps_pass, codes, knowledge_required, env, uses, derived_objects, steps, expected, where_broke, no_structured_error, observations, evidence: { key, galleryDir } } ], test_objects: [ { unit_id, alias, role, title, object_id, folder_path, open_url, source } ] }`. `uses[]` is bindings-first; use its resolved object fields and `derived_objects[]` only as stored. The sidecar is live run-output evidence: copy hosts, tokens, and passwords verbatim.
+- `reverification_data.json` (the **join sidecar**) — read THIS for all per-scenario data. Shape: `{ run_id, environment: { url, user, pass_env, project_id }, counts: { failed, blocked }, scenarios: [ { scenario_id, title, priority, status, steps_total, steps_pass, codes, knowledge_required, env, uses, derived_objects, steps, expected, where_broke, no_structured_error, observations, evidence: { key, galleryDir } } ], test_objects: [ { unit_id, alias, role, title, object_id, folder_path, open_url, source } ] }`. `uses[]` is bindings-first; use its resolved object fields and `derived_objects[]` only as stored. The sidecar is a sanitized report projection: preserve safe observed hosts/account names and explicitly redacted secret components. Use `pass_env` as a credential source reference.
 - `final_report.md` — read its `### Code: <CODE>` headings and qa-report-evidence/v1 finding blocks. Read legacy `**Root cause: ...**` labels as a prior claim for grouping continuity, never as causal proof. Blocked failures may appear under `### Blocked — Code: DEPENDENCY_BLOCKED`.
 
 # What to write (to the output_file named in your task, via the Write tool)
@@ -24,8 +24,7 @@ Output ONLY the markdown body — no commentary, no fences. Mirror `skills/qa-br
 
 ## (a) Header
 - `# QA Re-verification Report — <run_id>`
-- Copy `environment.url`, `user`, `password`, and `project_id` into `**Environment:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>` — verbatim live URL, user, password, and project id from the sidecar.
-- When `password === null` or `password` is missing, write `(password env <environment.pass_env> not set)` in the Password slot.
+- Copy safe `environment.url`, `user`, and `project_id` into `**Environment:** <url> · **User:** <user> · **Credential source:** environment variable `<pass_env>` · **Project:** <project_id>`. A missing reference is `Unavailable — credential source not recorded`; never resolve or print its value. Label configured identity as configured unless the case observations confirm it.
 - Counts: `N failed, M blocked` from `counts`.
 - One-line legend: `✅ pass · ❌ fail · 🚫 blocked · ⚠️ mixed`.
 
@@ -62,14 +61,14 @@ One dossier per scenario in the sidecar, cross-referencing its cluster. Every do
 **Priority:** <priority> · **Status:** <status-glyph> <STATUS> (<steps_pass>/<steps_total> steps passed) · **Cluster:** <Cx> · **Codes:** <codes joined>
 
 **Setup / Preconditions**
-- **Env:** copy `environment.url`, `user`, `password`, and `project_id` as **Env:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id> (same Password-null rule as the header).
+- **Env:** repeat this case’s observed URL/account/role/project/build/environment from its findings. Use **Credential source:** environment variable `<pass_env>`; missing facts stay unavailable. The configured environment summary cannot replace observed identity.
 - **Object under test:** for each `uses` entry → `<alias>` (<role>, <source>) → type `<object_type>`, id `<object_id>`, at `<folder_path>`; unresolved entries as plain names; never invent an id or URL.
 - **Objects for this scenario**
   Table `| Role | Title (search Reports tab) | Object id | Folder | Open |` from this scenario's `uses[]` in order, then `derived_objects[]`. Append ` (inferred from evidence)` to a derived title with `provenance: inferred`. When a `uses` entry has `source_oid`, add a `Do not touch` row whose Object id is that `source_oid`. When `derived_objects` is empty or missing, write `No Save As copy / overwrite target was recorded for this scenario` after the uses rows. Unresolved `uses` entries (no `resolved: true`) get Title = name and Object id `oid not recorded`.
 - **Knowledge needed:** <knowledge_required>
 
 **Reproduce**
-<numbered step list from `steps[]`; prefix each with its marker glyph — neutral renders as ✅ for a step that ran without an error, ❌/🚫 from the marker. Use the `marker` field verbatim for ❌/🚫; render `neutral` as ✅.>
+<one action per numbered step. `steps[]` comes from the authored plan: label it intended unless same-case admitted observations prove an actual action. A neutral marker proves neither execution nor success. Separate the findings’ actual actions from intended unattempted steps, preserving ❌/🚫 attribution.>
 
 **Expected:** <expected>
 
@@ -88,9 +87,20 @@ One dossier per scenario in the sidecar, cross-referencing its cluster. Every do
 # Rules
 - Output ONLY the file body — no fences, no preamble, no chain-of-thought.
 - Never invent scenarios, codes, or screenshots not in the sidecar.
-- Copy sidecar strings as stored; do not mask hosts, tokens, or passwords.
+- Preserve safe hosts, names and evidence paths as stored; retain explicitly redacted secrets. Print credential source references only, including when a legacy input contains raw credentials.
 - Screenshot and evidence paths are sidecar-only. Do not copy a path from final_report.md when it is absent from sidecar `evidence.key` and `evidence.galleryDir`.
 - Keep each dossier tight. The sidecar wins status, checks, scope, and supplied coordinates. Current-scenario admitted final-report text may supplement only missing, nonconflicting object/data/action/permissions/history context when cited; never borrow sibling values.
 - Follow the qa-report-evidence/v1 policy supplied in the task prompt; report generation proposes retests and does not execute them.
 - `steps_pass` is a passed-step count, never an executed-step count. Render it only as passed/total; do not infer how many steps ran.
 - Name a completed check only from admitted `checks[]`, with its check ID/action and status. Keep a passing check distinct from the scenario's overall status.
+
+## Execution findings and detailed handoffs
+
+Before writing any case account, read `skills/qa-browser-test/references/execution-findings/reporting.md`.
+The sidecar's `execution_findings` links the same durable records as the final report, including
+recovered/resolved history. Each scenario's `execution_findings` is its applicable subset.
+Include the general index/record links; keep dossiers restricted to the sidecar failed/blocked scenarios.
+Every detailed reproduction/resume manifest you emit follows that contract too: substantive prose,
+full names, complete prerequisites, actual versus intended actions, inline results, original decision,
+current/reset state, next action, and qualified trials/limits. Repeat necessary context in each case;
+Supporting Evidence links remain optional. Missing observations stay explicitly unavailable.

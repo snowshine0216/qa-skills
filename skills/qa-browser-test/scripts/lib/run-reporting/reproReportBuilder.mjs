@@ -1,6 +1,5 @@
+import { collectExecutionFindingReport, executionFindingsForUnit, redactExecutionFindingReport, EXECUTION_FINDING_REPORT_RULES } from './executionFindingReports.mjs'
 import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
-// Pure join of per-scenario QA artifacts into an unredacted re-verification sidecar,
-// plus the spawn-manifest builder and the runReproReport edge function.
 // Pure functions at the core; file I/O only in runReproReport.
 
 import { join, dirname, resolve } from 'node:path'
@@ -16,7 +15,8 @@ import { admitReproScenarioResults, writeNoFailuresReproReport } from './reproRe
 import { resolveUnitUses, rowsForUnit } from './testObjectsTable.mjs'
 import { readReportContext, readJsonSafe } from './testObjectsTableIo.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
-import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
+import { redactReportValue } from './reportRedaction.mjs'
+import { runtimeSecrets } from '../execution-findings/redaction.mjs'
 import { summarizeEnv, envWithProjectId } from './reproEnvSummary.mjs'
 import { derivedObjectsForUnit } from './derivedObjects.mjs'
 import { formatReportEvidenceContract } from './reportEvidenceContract.mjs'
@@ -172,15 +172,16 @@ export function buildJoinRecord({ scenarioId, status, parsedScenario, result, ob
 // S5.2: `testObjects` is the loadTestObjectsTable result — its rows cover ALL admitted
 // report scenarios (top-level `test_objects`), and each dossier's uses[] is bindings-first
 // (rowsForUnit). Reports are persisted in the gitignored run directory with live evidence.
-export function buildSidecar({ runId, env, taskScenarios, parsedById, resultsById, objects, attemptsDirsById, testObjects = null, operatorPins = {} }) {
+export function buildSidecar({ runId, env, taskScenarios, parsedById, resultsById, objects, attemptsDirsById, testObjects = null, operatorPins = {}, executionFindings = null, secrets = [] }) {
   const selected = selectFailedBlocked(taskScenarios)
   const counts = selected.reduce(
     (acc, s) => ({ failed: acc.failed + (s.status === 'fail' ? 1 : 0), blocked: acc.blocked + (s.status === 'blocked' ? 1 : 0) }),
     { failed: 0, blocked: 0 },
   )
-  const environment = envWithProjectId({ env, objects })
+  const { password, ...safeEnv } = env ?? {}
+  const environment = envWithProjectId({ env: safeEnv, objects })
   const scenarios = selected.map((s) =>
-    buildJoinRecord({
+    ({ ...buildJoinRecord({
       scenarioId: s.id, status: s.status,
       parsedScenario: parsedById.get(s.id) || null,
       result: resultsById.get(s.id) || null,
@@ -188,9 +189,11 @@ export function buildSidecar({ runId, env, taskScenarios, parsedById, resultsByI
       attemptsDirs: attemptsDirsById.get(s.id) || [],
       testObjectRows: rowsForUnit(testObjects?.rows ?? [], s.id),
       operatorPins, resultsById,
-    }),
+    }), ...(executionFindings ? { execution_findings: executionFindingsForUnit(executionFindings, s.id) } : {}) }),
   )
-  return { run_id: runId, environment, counts, scenarios, test_objects: testObjects?.rows ?? [] }
+  const sidecar = redactReportValue({ run_id: runId, environment, counts, scenarios, test_objects: testObjects?.rows ?? [], ...(executionFindings ? { execution_findings: executionFindings } : {}) }, [...secrets, password])
+  const findings = redactExecutionFindingReport(executionFindings, [...secrets, password], runId)
+  return { ...sidecar, ...(executionFindings ? { execution_findings: findings, scenarios: sidecar.scenarios.map((row, i) => ({ ...row, execution_findings: executionFindingsForUnit(findings, selected[i].id) })) } : {}) }
 }
 
 // Pure: v3 parsedById (no test_progress.md). Titles/steps from campaigns + checks;
@@ -234,6 +237,7 @@ export function buildReproManifest({ runDir, sidecarPath }) {
     `Write the re-verification report to \`${outputFile}\` via the Write tool. Output ONLY the file body — no commentary, no fences.`,
     `Follow the format in \`${templatePath}\`.`,
     '',
+    EXECUTION_FINDING_REPORT_RULES,
     formatReportEvidenceContract(undefined, { includeReproDossierRules: true }),
   ].join('\n')
   return {
@@ -315,14 +319,14 @@ export async function runReproReport({ runId, runDir }) {
   // Objects (fail-closed facade read), env summary and the S5.2 Test objects table for ALL
   // admitted report scenarios — dossiers exist only for fail/blocked, test_objects[] for every unit.
   const { objects, testObjects } = await readReportContext({ runDir, coverageManifest, unitIds: reportScenarios.map((s) => s.id) })
-  const env = summarizeEnv({ envJson: await readJsonSafe(join(runDir, 'context', 'environment.json'), {}), config: mergeConfig(process.env, loadDotenv()) })
+  const env = summarizeEnv({ envJson: await readJsonSafe(join(runDir, 'context', 'environment.json'), {}) })
 
   const attemptsDirsById = new Map()
   for (const s of selected) {
     attemptsDirsById.set(s.id, await listAttemptsDirs(runDir, s.id))
   }
 
-  const sidecar = buildSidecar({ runId, env, taskScenarios: reportScenarios, parsedById, resultsById, objects, attemptsDirsById, testObjects, operatorPins: await readJsonSafe(join(runDir, 'derived_objects.json'), {}) })
+  const sidecar = buildSidecar({ runId, env, taskScenarios: reportScenarios, parsedById, resultsById, objects, attemptsDirsById, testObjects, operatorPins: await readJsonSafe(join(runDir, 'derived_objects.json'), {}), executionFindings: collectExecutionFindingReport(runDir), secrets: runtimeSecrets({ runDir }) })
   const sidecarPath = join(runDir, 'reverification_data.json')
   await writeFile(sidecarPath, JSON.stringify(sidecar, null, 2) + '\n', 'utf8')
 

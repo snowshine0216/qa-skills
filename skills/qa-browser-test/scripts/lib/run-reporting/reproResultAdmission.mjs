@@ -1,3 +1,4 @@
+import { collectExecutionFindingReport, formatExecutionFindingReport } from './executionFindingReports.mjs'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import {
@@ -45,6 +46,7 @@ export async function admitReproScenarioResults({ runDir, taskScenarios, selecte
 
 export async function writeNoFailuresReproReport({ runId, runDir, reportPath }) {
   await mkdir(runDir, { recursive: true })
-  await writeFile(reportPath, `# QA Re-verification Report — ${runId}\n\nNo failed or blocked scenarios in this run.\n`, 'utf8')
+  const findings = formatExecutionFindingReport(collectExecutionFindingReport(runDir))
+  await writeFile(reportPath, `# QA Re-verification Report — ${runId}\n\nNo failed or blocked scenarios in this run.\n\n${findings}`, 'utf8')
   return { manifestPath: null, reportPath }
 }

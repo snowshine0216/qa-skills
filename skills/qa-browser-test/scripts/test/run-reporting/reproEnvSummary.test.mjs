@@ -13,31 +13,29 @@ const ENV_JSON = {
 }
 
 describe('summarizeEnv', () => {
-  it('summarizeEnv resolves the password through the injected config and reports null when the pass_env is unset', () => {
+  it('summarizeEnv retains only the credential source reference even when config contains its value', () => {
     expect(summarizeEnv({ envJson: ENV_JSON, config: { QA_LIBRARY_DEFAULT_PASS: 'pw-fixture' } })).toEqual({
       url: LIBRARY_URL,
       user: 'mstr1',
       pass_env: 'QA_LIBRARY_DEFAULT_PASS',
-      password: 'pw-fixture',
       project_id: null,
     })
-    expect(summarizeEnv({ envJson: ENV_JSON, config: {} }).password).toBeNull()
+    expect(summarizeEnv({ envJson: ENV_JSON, config: {} })).not.toHaveProperty('password')
   })
 
-  it('reports password null when the config value is an empty string', () => {
+  it('does not add a password field when config has an empty value', () => {
     expect(summarizeEnv({
       envJson: ENV_JSON,
       config: { QA_LIBRARY_DEFAULT_PASS: '' },
-    }).password).toBeNull()
+    })).not.toHaveProperty('password')
   })
 
-  it('reports empty user and null password when users are missing', () => {
+  it('reports missing configured identity and credential reference when users are absent', () => {
     const envJson = { envs: { library: { urls: { default: LIBRARY_URL } } } }
     expect(summarizeEnv({ envJson, config: { QA_LIBRARY_DEFAULT_PASS: 'pw-fixture' } })).toEqual({
       url: LIBRARY_URL,
       user: '',
       pass_env: null,
-      password: null,
       project_id: null,
     })
   })
@@ -49,7 +47,6 @@ describe('envWithProjectId', () => {
       url: LIBRARY_URL,
       user: 'mstr1',
       pass_env: 'QA_LIBRARY_DEFAULT_PASS',
-      password: 'pw-fixture',
       project_id: null,
     }
     const objects = {

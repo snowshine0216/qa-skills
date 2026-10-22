@@ -1,5 +1,7 @@
 // Pure: prompt + spawn-manifest builders for the final_report stage.
 
+import { EXECUTION_FINDING_REPORT_RULES, formatExecutionFindingReport, redactExecutionFindingReport } from './executionFindingReports.mjs'
+import { redactText } from '../execution-findings/redaction.mjs'
 import { join } from 'node:path'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { renderSummaryCounts } from './finalReportSummaryCounts.mjs'
@@ -25,7 +27,7 @@ import { formatReportEvidenceContract } from './reportEvidenceContract.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
 
 export function buildFinalReportPrompt({
-  runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
+  runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '', executionFindings = null, secrets = [],
   coverageStatus = null, checkResults = [], gateWaivers = [], knowledgeSaveSkipped = null,
   promotionSummary = null, capture_failure_count = 0,
   executionScope = null, families = null, testObjectsTable = null,
@@ -58,7 +60,7 @@ export function buildFinalReportPrompt({
   const progressUsageRef = progressSnapshotPath ? `\`${progressSnapshotPath}\`` : '(progress snapshot unavailable)'
   const reviewUsageRef = reviewSnapshotPath ? `\`${reviewSnapshotPath}\`` : '(review snapshot unavailable)'
 
-  return `You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
+  const prompt = redactText(`You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
 
 ## Inputs (already on disk)
 
@@ -134,6 +136,7 @@ ${testObjectsTable ? `\n${testObjectsTable}\n(The Test objects table above is pr
 
 ${renderScenarioRows({ rendered, families })}
 ${formatVerificationEvidence(rendered, checkResults)}${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
+${EXECUTION_FINDING_REPORT_RULES}
 ${candidateTriageReportSection(runDir)}
 
 ${formatReportEvidenceContract(undefined, { includeFinalReportFormat: true })}
@@ -144,8 +147,10 @@ ${formatReportEvidenceContract(undefined, { includeFinalReportFormat: true })}
 - Keep observed findings independent from causal confidence and follow the report evidence contract for every group.
 - Copy admitted screenshot and evidence locators byte-for-byte; never normalize, shorten, rebase, or fabricate an alternate path.
 ${VERIFICATION_BREVITY_RULE}
+- Execution finding accounts and detailed reproduction/resume accounts are exempt from global brevity; preserve full standalone recipes.
 - Do not hallucinate metadata — read the inputs.
-`
+`, secrets)
+  return `${prompt}\n${formatExecutionFindingReport(redactExecutionFindingReport(executionFindings, secrets, runId))}`
 }
 
 export function buildFinalReportManifest(runDir, prompt) {

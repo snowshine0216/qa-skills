@@ -185,7 +185,7 @@ untruncatable; only the promoted canonical object store is.
 bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan output/qa-plan-orchestrator/BCIN-2681/qa_plan_final.md --request-file /tmp/operator-request.txt \
   --library-url https://tec.labs/MicroStrategyLibrary \
-  --library-user mstr1:123456
+  --library-user "${QA_LIBRARY_DEFAULT_USER}:${QA_LIBRARY_DEFAULT_PASS}"
 # Resume interrupted run
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
 # Continue a completed run with an additional --scenario; see reference/continuation.md
@@ -198,7 +198,7 @@ bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan output/qa-plan-orchestrator/BCDA-9155/qa_plan_final.md \
   --objects-to-create output/qa-plan-orchestrator/BCDA-9155/objects_to_create.json \
   --library-url https://tec.labs/MicroStrategyLibrary \
-  --library-user mstr1:123456
+  --library-user "${QA_LIBRARY_DEFAULT_USER}:${QA_LIBRARY_DEFAULT_PASS}"
 ```
 
 See `reference/cli-flags.md` for full flag tables, multi-user/slot examples, and URL conventions.
@@ -228,7 +228,7 @@ output/qa-browser-test/<FEATURE_KEY>/runs/<RUN_ID>/
 ├── objects/<name>/              ← Stage 5: result.json, meta.json, usage.json, screenshots/
 └── scenarios/<id>/              ← Stage 6: result.json, meta.json, usage.json, screenshots/
 ```
-Stage 8.6 `reverification_data.json` and `reverification_report.md` live under gitignored `output/` and hold the live lab password, so keep them off Jira/GitHub/Teams; other artifacts keep today's masking.
+Stage 8.6 `reverification_data.json` and `reverification_report.md` retain credential source references and redact credential values. Read [execution findings reporting](references/execution-findings/reporting.md) before rendering or reviewing these handoffs.
 Canonical and legacy forms of the same artifact never legitimately coexist — ordinary reads
 fail closed on that ambiguity; only `migrate-run-artifacts` resolves it (see **Canonical Run
 Artifacts & Migration**).
@@ -355,13 +355,13 @@ Read its compatibility rules before rendering canonical-v2, historical-v1 or v3 
 
 ## Checkpoint presentation
 
-Before authoring a fresh v2 plan, handling a description FAIL, parsing prose snapshots or
-resuming interrupted wording publication, read [checkpoint presentation](reference/checkpoint-presentation.md).
-Dispatch JSON description packets through the existing planner manifest, then resume for
-immutable-Checks Setup planning. Existing stores retain their declared legacy/prose format;
-v3 retains direct manifest projection.
+Before authoring a fresh v2 plan, handling a description FAIL, parsing prose snapshots or resuming interrupted wording publication, read [checkpoint presentation](reference/checkpoint-presentation.md).
+Dispatch JSON description packets through the existing planner manifest, then resume for immutable-Checks Setup planning.
+Existing stores retain their declared legacy/prose format; v3 retains direct manifest projection.
 
 ## Hand-edited plan preparation
+
+For operator-authorized browser execution from edited H3 Setup/Checks, read [edited-plan execution](references/edited-plan/execution.md) for prepare, interrupted active-request resume, findings capture, exclusions and commit.
 
 Run `sync-plan <runDir> --dry-run` before applying hand edits to canonical coverage-v2
 preparation state. For explicit source/check adoption, required-pool upgrades, stale

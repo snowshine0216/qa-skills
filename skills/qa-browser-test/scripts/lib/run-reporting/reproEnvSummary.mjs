@@ -1,18 +1,12 @@
 // Pure Library env summary for the re-verification sidecar: URL, user,
-// pass_env name, resolved password (or null). project_id is filled later
-// from the first enriched strategy object. No I/O; config is injected.
+// credential environment-variable reference. project_id is filled later
+// from the first enriched strategy object. Credential values never enter reports.
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.length > 0
 }
 
-function resolvePassword({ passEnv, config }) {
-  if (!isNonEmptyString(passEnv)) return null
-  const value = config?.[passEnv]
-  return isNonEmptyString(value) ? value : null
-}
-
-export function summarizeEnv({ envJson, config } = {}) {
+export function summarizeEnv({ envJson } = {}) {
   const lib = envJson?.envs?.library || {}
   const firstUser = Object.values(lib.users || {})[0]
   const pass_env = firstUser?.pass_env ?? null
@@ -20,7 +14,6 @@ export function summarizeEnv({ envJson, config } = {}) {
     url: lib.urls?.default ?? '',
     user: firstUser?.user ?? '',
     pass_env,
-    password: resolvePassword({ passEnv: pass_env, config }),
     project_id: null,
   }
 }

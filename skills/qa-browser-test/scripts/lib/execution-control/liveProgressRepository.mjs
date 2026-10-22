@@ -1,3 +1,5 @@
+import { readExecutionFindings } from '../execution-findings/storage.mjs'
+import { executionFindingsStatus } from '../execution-findings/status.mjs'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative } from 'node:path'
@@ -171,7 +173,7 @@ export function collectLiveProgressInputs(runDir, { now = new Date().toISOString
   const named = [['task', task], ['run', run], ['manifest', manifest], ['controller', controller], ['ticks', ticks], ['lanes', lanes], ['usage', usage], ['behavioral_findings', behavioral], ['behavioral_triage', behavioralTriage], ...findings.sources, ...policy.sources, ...exploration.sources, ...versionInputs.sources, ...v1.sources]
   const events = controller.value ?? []; return { now, runId: task.value?.run_id ?? null, version: versionInputs.version, manifest: manifest.value, task: task.value, journal: versionInputs.journal, checkJournals: versionInputs.checkJournals, resultsById: v1.values, observations: events.filter((event) => event.observation_kind),
     blockers: blockersFrom(events, task.value?.run_id), ticks: ticks.value ?? [], auxiliary: auxiliary.value,
-    findings: findings.value, behavioralFindings: { ...gatedBehavioral, evidence_path: join(runDir, 'behavioral_findings.jsonl') }, explorationRisk: exploration.value, lanes: lanes.value, usage: usage.value,
+    executionFindings: executionFindingsStatus(readExecutionFindings(runDir)), findings: findings.value, behavioralFindings: { ...gatedBehavioral, evidence_path: join(runDir, 'behavioral_findings.jsonl') }, explorationRisk: exploration.value, lanes: lanes.value, usage: usage.value,
     policyState: policy.state === 'legacy' ? (rawPolicy.state ?? policy.state) : policy.state, policyMode: policy.mode === 'legacy' ? (rawPolicy.mode ?? policy.mode) : policy.mode,
     persistedControlState: run.value?.control_state, policyAdmission: rawPolicy.admission, sourceVersions: Object.fromEntries(named.map(([name, source]) => [name, source.meta])),
     eventCursor: controller.meta.cursor ?? 0, inputErrors: [task.error, run.error, manifest.error, controller.error, ticks.error, auxiliary.error, lanes.error, usage.error, rawPolicy.error, behavioral.error, behavioralTriage.error, ...(behavioral.errors ?? []).map((error) => ({ source: 'behavioral_findings.jsonl', ...error })), ...behavioralGateErrors.map((error) => ({ source: 'defect_candidates_triage.json', ...error })), ...findings.errors, ...policy.errors, ...exploration.errors, ...versionInputs.errors, ...v1.errors].filter(Boolean) }

@@ -20,6 +20,8 @@ import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, attemptResultPath, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock, provenAbsenceCitationBlock, renderRecoveryBudgetBlock } from './unitPromptBlocks.mjs'
+import { executionIssuesBlock } from '../execution-findings/prompt.mjs'
+import { executionResumeBlock } from '../execution-findings/resumePrompt.mjs'
 import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { classifyExpectedAbsent, renderExpectedAbsentBlock } from './expectedAbsent.mjs'
@@ -305,13 +307,12 @@ ${renderProbeSections({ scenarioId: scenario.id, c3Enabled, c2Probes, boundInvar
 
 ${executionInstructionsBlock(opts.executionControl)}
 
-${findingsCaptureBlock(findingsArgs)}
+${executionResumeBlock({ handoff: opts.executionHandoff, unitId: scenario.id })}${executionIssuesBlock({ runDir: outputDir, scenario, generation, scratchDir, mode: opts.executionMode })}${findingsCaptureBlock(findingsArgs)}
 
 ${staleCorrectionBlock(findingsArgs)}
 
 ${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir, sessionOwnerDir, c3Enabled })}`
 }
-
 // Pure: build spawn manifest for one scenario.
 // A lane session controls browser concurrency; `attemptScoped` controls output ownership.
 // Either option fences result/usage under attempts/<gen>, while only laneSession changes the

@@ -39,6 +39,22 @@ You are a QA test executor. Execute the test scenario using the `playwright-cli`
    attach is retired; see `skills/strategy-test/interaction-skills/named-session.md`.
 4. Read the `orchestrator_preamble` embedded in the task prompt — follow every instruction it contains.
 
+## Immediate execution issues
+
+Capture each meaningful product, automation or tool problem at recognition, before recovery
+and before the terminal result, using the dispatch's **Execution issues — capture immediately**
+command. Follow `skills/qa-browser-test/references/execution-findings/capture.md` for exact
+names, actual URL/user, complete numbered actions and inline results/state/next action.
+Save truthful partial details immediately; retain the returned record identity and append
+recovery observations to it, including when the case passes. Routine successful waits need
+no issue. Missing details alone do not pause execution.
+
+Run capture unpiped and verify `stored:true`. On any capture failure, pause this affected
+executor before another browser action or terminal result, preserve the payload, and surface
+the failure to the orchestrator. Retry the same observation after correcting input/storage.
+These operational issue records are separate from reusable knowledge and behavioral findings;
+keep the actual test verdict and manifest/check accounting unchanged.
+
 ## Work-kind discriminator
 
 Read `QA_BROWSER_WORK_KIND` from the dispatch metadata. When it is `auxiliary`, follow the
@@ -57,7 +73,7 @@ For each step:
 3. If step succeeds: record PASS, take a screenshot, move to next step
 4. If step fails:
    a. Take a screenshot of the current state
-   b. Try up to 2 recovery attempts (different selectors, wait longer, etc.)
+   b. Capture an execution issue immediately, then try up to 2 recovery attempts (different selectors, wait longer, etc.)
    c. If recovered: record PASS with a lesson about what worked
    d. If not recovered: record FAIL or BLOCKED
    e. Write a structured lesson about the discovery

@@ -342,7 +342,7 @@ describe('buildSidecar — propagates per-check evidence (Task 8)', () => {
 })
 
 describe('buildSidecar', () => {
-  it('buildSidecar carries the env host, password and observation text verbatim (no redaction)', () => {
+  it('buildSidecar preserves host identity while redacting credential values and secret URL components', () => {
     const sidecar = buildSidecar({
       runId: 'BCIN-8099',
       env: { url: 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary', user: 'mstr1', password: 'pw-fixture' },
@@ -359,9 +359,9 @@ describe('buildSidecar', () => {
     expect(sidecar.counts).toEqual({ failed: 1, blocked: 0 })
     expect(sidecar.scenarios).toHaveLength(1) // pass excluded
     expect(JSON.stringify(sidecar)).toContain('labs.microstrategy.com')
-    expect(JSON.stringify(sidecar)).toContain('SECRET123')
-    expect(JSON.stringify(sidecar)).not.toContain('[REDACTED')
-    expect(sidecar.environment.password).toBe('pw-fixture')
+    expect(JSON.stringify(sidecar)).not.toContain('SECRET123')
+    expect(JSON.stringify(sidecar)).toContain('[REDACTED')
+    expect(sidecar.environment).not.toHaveProperty('password')
     expect(Array.isArray(sidecar.scenarios[0].derived_objects)).toBe(true)
     // S5.2: a sidecar built without a Test objects table still carries the key, empty.
     expect(sidecar.test_objects).toEqual([])
@@ -393,7 +393,7 @@ describe('buildSidecar', () => {
     expect(sidecar.scenarios[0].uses[0]).toMatchObject({ name: 'RPT_IntelligentCube', resolved: true, open_url: labUrl, source: 'created', identity_source: 'object_result', target_location: '/Shared Reports/BCIN-8099' })
     expect(sidecar.scenarios[0].uses[0].components).toBeDefined()
     expect(sidecar.environment.url).toBe('https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary')
-    expect(sidecar.scenarios[0].observations).toEqual(['leak ?authToken=SECRET123'])
+    expect(sidecar.scenarios[0].observations).toEqual(['leak ?authToken=[REDACTED]'])
   })
 })
 
@@ -514,13 +514,13 @@ describe('runReproReport (edge I/O)', () => {
     expect(report).toContain('No failed or blocked scenarios in this run.')
   })
 
-  it('writes host and observation secrets verbatim on the on-disk sidecar', async () => {
+  it('preserves the safe host and redacts secret observations on the on-disk sidecar', async () => {
     const runDir = makeRunDirFixture(dir, { runId: 'BCIN-8099', scenarios: [{ id: 'scenario-11', status: 'fail' }] })
     await runReproReport({ runId: 'BCIN-8099', runDir })
     const raw = await readFile(join(runDir, 'reverification_data.json'), 'utf8')
-    expect(raw).toContain('LEAKME')
-    expect(raw).toContain('authToken=LEAKME')
-    expect(raw).not.toContain('[REDACTED')
+    expect(raw).not.toContain('LEAKME')
+    expect(raw).toContain('authToken=[REDACTED]')
+    expect(raw).not.toContain('pw-fixture')
     expect(raw).toContain('labs.microstrategy.com')
   })
 
@@ -670,8 +670,8 @@ describe('runReproReport (edge I/O)', () => {
     expect(sidecar.scenarios[0].uses).toHaveLength(1)
     expect(sidecar.scenarios[0].uses[0]).toMatchObject({ name: 'RPT_IntelligentCube', resolved: true, object_id: createdId, open_url: labUrl, target_location: '/Shared Reports/BCIN-8099', source_oid: sourceId, role: 'clone of RPT_Source', identity_source: 'object_result' })
     expect(sidecar.environment.url).toBe('https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary')
-    expect(raw).toContain('LEAKME')
-    expect(raw).toContain('authToken=LEAKME')
+    expect(raw).not.toContain('LEAKME')
+    expect(raw).toContain('authToken=[REDACTED]')
     expect(raw.split('labs.microstrategy.com').length - 1).toBe(5) // environment, dossier env, two test_objects rows, and one uses entry
   })
 
@@ -855,7 +855,7 @@ describe('runReproReport — coverage-contract v3 (no test_progress.md by design
     await expect(runReproReport({ runId: 'BCIN-9004', runDir })).rejects.toThrow(/test_progress\.md/)
   })
 
-  it('runReproReport writes an unredacted sidecar whose scenarios carry resolved uses and derived_objects', async () => {
+  it('runReproReport writes a credential-free sidecar whose scenarios carry resolved uses and derived_objects', async () => {
     const objectId = 'CE96279168440DB5893D4AA70911AEEA'
     const copyOid = 'A7825FC4E9426ADFC0FD138BB6CF66CB'
     const runDir = makeV3RunDirFixture(dir, {
@@ -900,8 +900,8 @@ describe('runReproReport — coverage-contract v3 (no test_progress.md by design
     const sidecar = JSON.parse(raw)
     expect(sidecar.scenarios[0].uses[0].object_id).toBe(objectId)
     expect(sidecar.scenarios[0].derived_objects[0].provenance).toBe('inferred')
-    expect(sidecar.environment.password).toBe('pw-fixture')
-    expect(raw).not.toContain('[REDACTED')
+    expect(sidecar.environment).not.toHaveProperty('password')
+    expect(raw).not.toContain('pw-fixture')
   })
 })
 

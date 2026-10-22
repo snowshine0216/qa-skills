@@ -1,3 +1,4 @@
+import { formatExecutionFindings } from '../execution-findings/status.mjs'
 import { readVersionedExecutionState } from './versionAdapters.mjs'
 const OPEN_STATES = new Set(['confirmed', 'diagnosing', 'reprobe_requested']), BEHAVIORAL_STATES = Object.freeze(['candidate', 'confirmed', 'inconclusive', 'disproved'])
 const BEHAVIORAL_SCHEMA = 'qbt-behavioral-finding/v1', RISK_STATES = Object.freeze(['proposed', 'running', 'blocked', 'inconclusive', 'budget_exhausted', 'cancelled', 'passed', 'finding', 'not_explored'])
@@ -175,7 +176,7 @@ export function buildLiveProgress(input) {
       checks: heldSummary(execution.checks, heldIds), auxiliary: auxiliarySummary(input.auxiliary ?? [], heldIds) },
     policy_admission: input.policyAdmission ?? null,
     blockers, observations: input.observations ?? [], findings: findingProjection(input.findings),
-    behavioral_findings: behavioralFindingProjection(input.behavioralFindings),
+    execution_findings: input.executionFindings ?? null, behavioral_findings: behavioralFindingProjection(input.behavioralFindings),
     exploration_risk: explorationRiskProjection(input.explorationRisk), lanes: input.lanes ?? null,
     liveness: { parent: { observed_at: parent?.observed_at ?? null, status: ageStatus(input.now, parent?.observed_at) },
       child: { observed_at: child?.observed_at ?? null, status: ageStatus(input.now, child?.observed_at) },
@@ -195,5 +196,5 @@ export function formatLiveProgress(live) {
   return ['Current execution:',
     `  control: ${live.control_state}  source state: ${sourceState}`,
     `  units: ${units.total ?? 'unknown'}  held attempted: ${units.held_attempted ?? 'unknown'}  held unattempted: ${units.held_unattempted ?? 'unknown'}`,
-    `  next action: ${live.next_action?.action ?? 'unavailable'}${blocker}`].join('\n')
+    `  next action: ${live.next_action?.action ?? 'unavailable'}${blocker}`, ...formatExecutionFindings(live.execution_findings)].join('\n')
 }
