@@ -15,3 +15,13 @@ test('T13-02 an ill-formed batchId is INVALID_REQUEST before any read', () => {
     expect(() => assertConfirmRequest(request(batchId)), batchId).toThrow('INVALID_REQUEST')
   }
 })
+
+test('T13-11 D values check shape only, leaving vocabulary refusals to individual items', () => {
+  const withValues = values => ({ ...request('2026-10-21-1'), answers: [{ batchId: '2026-10-21-1', itemNo: 'D1', values }] })
+  for (const values of [{}, { labels: [] }, { labels: ['AI-Discovered', 'unknown', 'discovered'] }]) {
+    expect(() => assertConfirmRequest(withValues(values))).not.toThrow()
+  }
+  for (const values of [{ labels: 'discovered' }, { labels: [1] }, { aiClose: true }, { kind: 'other' }]) {
+    expect(() => assertConfirmRequest(withValues(values))).toThrow('INVALID_REQUEST')
+  }
+})

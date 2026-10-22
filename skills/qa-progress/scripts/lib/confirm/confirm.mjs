@@ -6,6 +6,7 @@ import { REPOSITORY, suggestionRecordId } from '../pr/suggest.mjs'
 import { CONFIRMATION_INDEX, batchRecordId, confirmableFactsOf, confirmationRecordId, readConfirmation } from './records.mjs'
 import { assertOwnerAnswer } from './reviewer.mjs'
 import { confirmAiCloseItem } from './ai-close.mjs'
+import { confirmAiLabelItem } from './ai-label.mjs'
 
 // confirm (T13-02, spec (b)/(c), amendments R2, R6, R7 and R8): appends the owner's answers, as mapped by QA Progress
 // Reporter, as pr-confirmation revisions bound to (number, factsDigest). R items (T13-03, R10) are answered in ai-close.mjs. Only a malformed request, an unknown
@@ -21,13 +22,14 @@ export async function confirm(input, { store, approvedReviewer }) {
   assertOwnerAnswer(input, approvedReviewer)
   const answers = await withBatchItems(store, input.answers)
   const envelope = { actor: input.actor, recordedAt: input.now }
-  let saved = [], refused = []
+  let saved = [], refused = [], labelWrites = []
   for (const answer of answers) {
-    const outcome = await confirmItem(store, answer, input, envelope)
+    const { labelWrite, ...outcome } = await confirmItem(store, answer, input, envelope)
     if (outcome.code) refused = [...refused, outcome]
     else saved = [...saved, outcome]
+    if (labelWrite) labelWrites = [...labelWrites, labelWrite]
   }
-  return { apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, recordedAt: input.now, saved, refused }
+  return { apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, recordedAt: input.now, saved, refused, labelWrites }
 }
 
 // Every answer must name a stored batch, and no PR or AI close may be answered twice (through two batches), else nothing is
@@ -39,7 +41,7 @@ async function withBatchItems(store, answers) {
     if (!batch) throw new Error('INVALID_REQUEST')
     resolved = [...resolved, { ...answer, item: batch.snapshot.items.find(entry => entry.itemNo === answer.itemNo) ?? null }]
   }
-  const subjects = resolved.filter(answer => answer.item).map(answer => answer.item.ref)
+  const subjects = resolved.filter(answer => answer.item).map(({ item }) => `${item.subject}:${item.ref}`)
   if (new Set(subjects).size !== subjects.length) throw new Error('INVALID_REQUEST')
   return resolved
 }
@@ -47,11 +49,12 @@ async function withBatchItems(store, answers) {
 async function confirmItem(store, answer, input, envelope) {
   if (!answer.item) return { batchId: answer.batchId, itemNo: answer.itemNo, ...unknownSubjectOf(answer.itemNo), code: 'UNKNOWN_ITEM' }
   if (answer.item.subject === 'ai-close') return confirmAiCloseItem(store, answer, input, envelope)
+  if (answer.item.subject === 'ai-label') return confirmAiLabelItem(store, answer, input, envelope)
   return confirmPullRequestItem(store, answer, input, envelope)
 }
 
 // An unknown item names no subject: `number: null` for a P item, `issueKey: null` for an R item (review NB3).
-const unknownSubjectOf = itemNo => (itemNo.startsWith('R') ? { issueKey: null } : { number: null })
+const unknownSubjectOf = itemNo => (itemNo.startsWith('P') ? { number: null } : { issueKey: null })
 
 async function confirmPullRequestItem(store, { batchId, itemNo, values, item }, input, envelope) {
   const reference = { batchId, itemNo, number: item.number }

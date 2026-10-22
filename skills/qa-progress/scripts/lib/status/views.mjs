@@ -9,6 +9,7 @@ import { aiLabelsView } from '../ai-labels/project.mjs'
 import { fixAttemptsView } from '../views/fix-attempts.mjs'
 import { reviewQueueView } from '../review/review-card.mjs'
 import { prTagsView } from './pull-requests.mjs'
+import { AI_LABEL_CONFIRMATION_INDEX } from '../confirm/ai-label.mjs'
 
 export async function recordedTasks(store) {
   let tasks = []
@@ -30,6 +31,15 @@ async function trackA(store, input) {
 // T13-03 (amendment R10 Q4): the rtt-eligible source is gone; its modules are deleted in T13-08.
 const RTT_REPLACED = 'unavailable (replaced by ai-closes)'
 
+async function aiLabelConfirmations(store) {
+  const rows = (await readIndexed(store, AI_LABEL_CONFIRMATION_INDEX))
+    .map(({ snapshot: { issueKey, labels, basis, labelWrite, batchId, itemNo, factsDigest } }) =>
+      ({ issueKey, labels, basis, labelWrite: labelWrite ? 'pending' : 'none', batchId, itemNo, factsDigest }))
+    .sort((left, right) => left.issueKey.localeCompare(right.issueKey, 'en', { numeric: true }))
+  return { rows, lines: rows.map(row => `${row.issueKey} · ${row.labels.join(' ') || 'none'} · ${row.basis}` +
+    ` · labelWrite: ${row.labelWrite} · ${row.batchId} ${row.itemNo}`) }
+}
+
 const VIEWS = {
   'repair-tasks': async store => repairTasksView((await recordedTasks(store)).map(({ task }) => task)),
   'track-a': trackA,
@@ -38,6 +48,7 @@ const VIEWS = {
   rtt: async () => RTT_REPLACED,
   'ai-closes': async store => aiClosesView(store),
   'ai-labels': async store => aiLabelsView(store),
+  'ai-label-confirmations': aiLabelConfirmations,
   'pr-tags': async (store, input) => prTagsView(store, input.inventories),
   attribution: async store => attributionView((await readIndexed(store, 'findings'))
     .map(record => ({ ...record.snapshot, recordedAt: record.history[0].recordedAt }))),
