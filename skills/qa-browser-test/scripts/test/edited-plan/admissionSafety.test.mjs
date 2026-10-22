@@ -33,21 +33,9 @@ function writePassingResult(outputFile, observed = 'Observed the saved group aft
   }))
 }
 
-describe('edited-plan admission safety', () => {
-  let runDir
-  let credentialsFile
-
-  beforeEach(() => {
-    runDir = mkdtempSync(join(tmpdir(), 'edited-plan-safety-'))
-    credentialsFile = join(runDir, '.credentials.env')
-    writeFileSync(credentialsFile, 'QA_LANE_1_USER=ai-admin-1\nQA_LANE_1_PASS=swordfish\n')
-    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ pw_session_name: 'qa-base' }))
-    writeShard(runDir, 'library-01.md', unit())
-  })
-
-  afterEach(() => rmSync(runDir, { recursive: true, force: true }))
-
+function registerFreshOutputIdentityCase(getState) {
   it('uses fresh output and screenshot identities for a repeated scenario in another shard', async () => {
+    const { runDir, credentialsFile } = getState()
     const first = await prepareEditedPlan({ runDir, shard: 'library-01.md', credentialsFile })
     writePassingResult(first.request.dispatch.args.output_file)
     await commitEditedPlan({ runDir, shard: 'library-01.md' })
@@ -60,8 +48,11 @@ describe('edited-plan admission safety', () => {
     expect(existsSync(second.request.dispatch.args.output_file)).toBe(false)
     await expect(commitEditedPlan({ runDir, shard: 'library-02.md' })).rejects.toThrow(/ENOENT/)
   })
+}
 
+function registerConcurrentAdmissionCase(getState) {
   it('admits only one concurrent prepare for different shards in the same run', async () => {
+    const { runDir, credentialsFile } = getState()
     writeShard(runDir, 'library-02.md', `### scenario-other — other\n**Setup:**\n1. [ ] Open.\n**Checks:**\n- [ ] Visible.\n**Notes:** none.\n`)
     const results = await Promise.allSettled([
       prepareEditedPlan({ runDir, shard: 'library-01.md', credentialsFile }),
@@ -73,8 +64,11 @@ describe('edited-plan admission safety', () => {
     const ledger = JSON.parse(readFileSync(join(runDir, 'edited-plan', 'ledger.json'), 'utf8'))
     expect(Object.values(ledger.shards).filter((state) => state.active_request)).toHaveLength(1)
   })
+}
 
+function registerCredentialRedactionCase(getState) {
   it('redacts short credentials in the manifest, snapshot, and committed result', async () => {
+    const { runDir, credentialsFile } = getState()
     writeFileSync(credentialsFile, 'QA_LANE_1_USER=ai-admin-1\nQA_LANE_1_PASS=x\nQA_LANE_2_TOKEN=xy\n')
     writeShard(runDir, 'library-01.md', unit('2. [ ] Use passcode x and token xy only if authentication has expired.'))
     const prepared = await prepareEditedPlan({ runDir, shard: 'library-01.md', credentialsFile })
@@ -92,12 +86,35 @@ describe('edited-plan admission safety', () => {
     expect(result).not.toContain('passcode x')
     expect(result).not.toContain('token xy')
   })
+}
 
+function registerUnsafeSessionRejectionCase(getState) {
   it('rejects unsafe and over-budget session names before writing an admission', async () => {
+    const { runDir, credentialsFile } = getState()
     for (const session of ['qa-base;touch', 'qa-session-name-that-is-too-long']) {
       await expect(prepareEditedPlan({ runDir, shard: 'library-01.md', session, credentialsFile }))
         .rejects.toThrow(/session-safe|budget/i)
     }
     expect(existsSync(join(runDir, 'edited-plan', 'ledger.json'))).toBe(false)
   })
+}
+
+describe('edited-plan admission safety', () => {
+  let runDir
+  let credentialsFile
+
+  beforeEach(() => {
+    runDir = mkdtempSync(join(tmpdir(), 'edited-plan-safety-'))
+    credentialsFile = join(runDir, '.credentials.env')
+    writeFileSync(credentialsFile, 'QA_LANE_1_USER=ai-admin-1\nQA_LANE_1_PASS=swordfish\n')
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ pw_session_name: 'qa-base' }))
+    writeShard(runDir, 'library-01.md', unit())
+  })
+
+  afterEach(() => rmSync(runDir, { recursive: true, force: true }))
+  const getState = () => ({ runDir, credentialsFile })
+  registerFreshOutputIdentityCase(getState)
+  registerConcurrentAdmissionCase(getState)
+  registerCredentialRedactionCase(getState)
+  registerUnsafeSessionRejectionCase(getState)
 })
