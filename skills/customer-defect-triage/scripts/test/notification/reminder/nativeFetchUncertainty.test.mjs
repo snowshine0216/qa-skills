@@ -54,10 +54,10 @@ it.each(nativeFetchFailures)('keeps %s uncertain across both durable queues and 
 })
 
 it.each([
-  ['missing webhook', { TEAMS_WEBHOOK_URL: '' }, 0],
-  ['invalid webhook URL', { TEAMS_WEBHOOK_URL: 'http://example.test/private-token' }, 0],
-  ['HTTP 400 rejection', null, 1],
-])('keeps deterministic %s failures failed', async (label, envOverrides, expectedFetches) => {
+  ['missing webhook', { TEAMS_WEBHOOK_URL: '' }, 0, 'teams_webhook_missing'],
+  ['invalid webhook URL', { TEAMS_WEBHOOK_URL: 'http://example.test/private-token' }, 0, 'teams_webhook_url_invalid'],
+  ['HTTP 400 rejection', null, 1, 'teams_webhook_rejected_400'],
+])('keeps deterministic %s failures failed', async (label, envOverrides, expectedFetches, reason) => {
   const h = await fixture({ noProgressOnly: false })
   let calls = 0
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
@@ -71,7 +71,7 @@ it.each([
   expect(result.notification.reminder.status).toBe('failed')
   expect(saved).toHaveLength(2)
   for (const item of saved) expect(item).toMatchObject({ status: 'failed', attempts: 1,
-    receipts: [{ status: 'failed', sent: false }] })
+    receipts: [{ status: 'failed', reason, sent: false }] })
   if (label === 'HTTP 400 rejection') {
     expect(saved.map((item) => item.receipts[0].reason)).toEqual([
       'teams_webhook_rejected_400', 'teams_webhook_rejected_400',
@@ -84,4 +84,21 @@ it.each([
     ])
     expect(saved.some((item) => item.receipts[0].reason.includes('private-token'))).toBe(false)
   }
+})
+
+it('keeps a native fetch failure with ERR_INVALID_URL failed and sanitizes its durable reason', async () => {
+  const h = await fixture({ noProgressOnly: false })
+  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed', {
+    cause: Object.assign(new TypeError('Invalid URL https://example.invalid/private-url-secret'), {
+      code: 'ERR_INVALID_URL',
+    }),
+  }))
+  expect((await h.refresh(DUE, { clients: {} })).notification.reminder.status).toBe('failed')
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch.mock.calls[0][1].method).toBe('POST')
+  const saved = await due(h)
+  expect(saved).toHaveLength(2)
+  for (const item of saved) expect(item).toMatchObject({ status: 'failed', attempts: 1,
+    receipts: [{ status: 'failed', reason: 'ERR_INVALID_URL', sent: false, at: DUE }] })
+  expect(JSON.stringify(saved)).not.toContain('private-url-secret')
 })
