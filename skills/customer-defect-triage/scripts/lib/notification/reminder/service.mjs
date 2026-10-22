@@ -105,14 +105,15 @@ export async function processNoProgressReminder({ outputDir, projection, now, cl
   occurrenceStore = createReminderOccurrenceStore({ outputDir }),
   snapshotStore = createSnapshotStore({ outputDir }) } = {}) {
   try {
+    const eligibilityNow = clock()
     const settings = await settingsStore.read()
     const missedCycles = []
-    for (const cycle of expiredCyclesAt(now)) for (const queue of QUEUES) {
-      missedCycles.push(await occurrenceStore.miss(cycle, now, queue))
+    for (const cycle of expiredCyclesAt(eligibilityNow)) for (const queue of QUEUES) {
+      missedCycles.push(await occurrenceStore.miss(cycle, eligibilityNow, queue))
     }
-    const cycleAt = dueCycleAt(now)
+    const cycleAt = dueCycleAt(eligibilityNow)
     if (!cycleAt) return { status: 'idle', missedCycles }
-    const items = await reconcile({ occurrenceStore, settings, cycleAt, now })
+    const items = await reconcile({ occurrenceStore, settings, cycleAt, now: eligibilityNow })
     const eligible = items.filter(({ queue, item }) => enabledFor(settings, cycleAt, queue) && !final(item))
     if (!eligible.length) return completedResult(items, settings, cycleAt)
     if (reused || projection?.health?.status !== 'ok') return { status: 'deferred', reason: 'fresh_projection_required' }
@@ -120,9 +121,11 @@ export async function processNoProgressReminder({ outputDir, projection, now, cl
     let sections
     try {
       createReminderSnapshot({ projection })
-      sections = await prepare({ eligible, projection, snapshotStore, occurrenceStore, cycleAt, now })
+      sections = await prepare({ eligible, projection, snapshotStore, occurrenceStore,
+        cycleAt, now: eligibilityNow })
     } catch (error) { return { status: 'deferred', reason: error.message } }
-    return await deliverBatches({ sections, settingsStore, occurrenceStore, cycleAt, now, clock, clients, env,
+    return await deliverBatches({ sections, settingsStore, occurrenceStore, cycleAt,
+      now: eligibilityNow, clock, clients, env,
       operationalBaseUrl: operationalBaseUrl ?? env.CUSTOMER_DEFECT_TRIAGE_BASE_URL })
   } catch (error) { return failure(error) }
 }
