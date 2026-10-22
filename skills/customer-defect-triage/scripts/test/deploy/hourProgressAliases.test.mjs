@@ -46,6 +46,38 @@ async function verifyRefreshReported(project, text) {
   await verifyRefresh(project, [text])
 }
 
+const commentParagraphs = (texts) => comment('', { body: { type: 'doc', version: 1,
+  content: texts.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })) } })
+
+it.each(projects)('preserves %s inactivity across acknowledgement paragraphs while separate progress still advances', async project => {
+  const sources = [
+    bundle(`${project}-1`, { updated: ENTRY }, [commentParagraphs(['Thanks', 'Noted'])]),
+    bundle(`${project}-2`, { updated: ENTRY }, [comment('Thanks; Noted.')]),
+    bundle(`${project}-3`, { updated: ENTRY }, [commentParagraphs(['　谢谢　', '已收到'])]),
+    bundle(`${project}-4`, { updated: ENTRY }, [comment('Thanks\r\nNoted')]),
+    bundle(`${project}-5`, { updated: ENTRY }, [
+      commentParagraphs(['Thanks', 'Reproduced the issue and attached logs.']),
+    ]),
+  ]
+  const h = await fixture(sources)
+  const result = await h.refresh()
+  expect(Object.fromEntries(result.projection.rows.map(row => [row.issueKey, row.lastMeaningfulProgressAt]))).toEqual({
+    [`${project}-1`]: '2026-10-01T00:00:00.000Z',
+    [`${project}-2`]: '2026-10-01T00:00:00.000Z',
+    [`${project}-3`]: '2026-10-01T00:00:00.000Z',
+    [`${project}-4`]: '2026-10-01T00:00:00.000Z',
+    [`${project}-5`]: ENTRY,
+  })
+  const saved = await snapshot(h, result)
+  expect(saved.noProgress.rows.map(row => row.issueKey).sort()).toEqual([
+    `${project}-1`, `${project}-2`, `${project}-3`, `${project}-4`,
+  ].sort())
+  expect(JSON.stringify(h.posted.at(-1))).toContain('Open all 4 issues')
+  const base = await http(h, result.projection)
+  const response = await fetch(`${base}/api/triage?view=no-progress&responsibleQe=unassigned&snapshot=${saved.id}`)
+  expect((await response.json()).totalCount).toBe(4)
+})
+
 it.each(projects)('keeps the closed %s alias family stale and mixed/unknown clauses progressing', async project => {
   const mixed = aliases.map((alias, i) => `${alias} ${substantive[i % substantive.length]}`)
   await verifyRefresh(project, aliases, [...mixed, ...substantive,

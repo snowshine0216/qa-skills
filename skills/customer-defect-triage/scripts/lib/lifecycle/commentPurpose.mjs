@@ -13,7 +13,8 @@ const NON_PROGRESS = [
 ]
 
 const clauses = (text) => String(text ?? '').normalize('NFKC').toLowerCase()
-  .replace(/[\s\u3000]+/g, ' ').split(/[.!?,;:。；，、！？\n]+/).map(clause => clause.trim()).filter(Boolean)
+  .split(/[.!?,;:。；，、！？\r\n]+/)
+  .map(clause => clause.replace(/[\s\u3000]+/g, ' ').trim()).filter(Boolean)
 
 export const isExplicitNonProgressComment = (comment) => {
   const text = comment.bodyText ?? comment.excerpt ?? adfToText(comment.body)
