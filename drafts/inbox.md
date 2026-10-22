@@ -1865,3 +1865,17 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - User confirmed that the investigation should report the behavior exercised on **BE Synthèse**. The reproduced calendar failure is the result to lead with; an unused object's execution failure must not replace that actual result.
 - User accepted the concise outcome, environment, steps, actual-versus-expected, code-path, assessment/next-action and screenshot format, and explicitly requested refreshing the reusable template and shipping the changes to main.
 - The observed failure is reproduced; historical regression remains unproven without an equivalent earlier working Library build. Case evidence and the accepted scope are retained under `output/customer-defect-analysis/BCDA-11956/`.
+
+
+## 2026-10-22 — BCIN-9416 filter command eligibility (operator draft)
+
+- User revised the current authored browser plan: Replace Report Filter with a shortcut, Replace Report Filter with a copy/embedded definition, and Remove Shortcut to Filter execute only when the current report filter is unmodified, irrespective of active-data versus paused retrieval.
+- User explicitly selected “Visible but disabled after an edit” for the modified-filter replacement menu expectation. This replaces the previous paused-only / active-unavailable test oracle.
+- Updated draft scope is the BCIN-9416 run20261019T024433Z-9127c8be current test_progress/shards. Browser testing is paused for user review; this is a user-supplied domain draft, not a deployed-build verification or permanent skill instruction.
+
+
+## 2026-10-22 — BCIN-9416 detailed oracle exception (operator draft)
+
+- User explicitly approved “Prepare the detailed oracle copy” after reviewing the proposal to extend an isolated duplicate of existing unfiltered RPT_NoFilter_x03 with existing Day/Month fields and the exact qualification Cost metric. This is a run-scoped exception to the authored no-fresh-oracle-fixture rule; original/shared sources remain unchanged. Exact target5A8369B6444A89C4E3CBB9BA377EE085 and boundaries are in the BCIN-9416 run work/resume-20261022/operator-oracle-exception.json. Validation is required before oracle use; complex/rank/YTD coverage is not automatically proved.
+
+- 2026-10-22T03:21:51.619085+00:00 User domain clarification for BCIN-9416 browser QA: Remove Shortcut to Filter removes both report-level link and all report-filter qualifications; accepted empty-filter data oracle applies under unchanged view/security context. Run record: /Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9416/runs/20261019T024433Z-9127c8be/work/resume-20261022/operator-detach-contract.json. Draft only.

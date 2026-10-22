@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-9416",
+  "entry": {
+    "design_ingestion": "ingest",
+    "seed_confluence_url": "https://microstrategy.atlassian.net/wiki/spaces/~kawang/pages/6790774933/BCIN-9416+support+embedding+Filter+in+Report+Editor",
+    "decided_by": "xuyin",
+    "decided_at": "2026-10-16T02:15:58.496Z"
+  }
+}

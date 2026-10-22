@@ -1,0 +1,88 @@
+# Handoff: lean QA pipeline (`qa-test-plan` + `qa-test-run`)
+
+New session: run `/mattpocock-skills implement-spec https://github.com/xuyin_mstr/qa-skills/issues/1080` and read this file first.
+
+## Active work
+
+- **Goal and accepted scope:** replace the heavy `qa-plan-orchestrator` and `qa-browser-test` with two lean skills.
+  - **`qa-test-plan`:** writes one human-editable `test-plan.md`, first a skeleton, then after approval the detailed plan with test objects.
+  - **`qa-test-run`:** runs an approved plan one case at a time and writes a live run folder with one self-contained file per finding. It applies a reproduction gate before anything becomes a defect candidate.
+  - **Around them:** a shared reader for the `qa-plans` documents, one bot file per Grok bot, the Orchestrator bot dispatching on gates a person sets, Jira and automation handoffs, a false-alarm benchmark, a pilot on BCIN-9416 / BCIN-152, cutover, hold, and retirement of the old skills.
+  - All of it is approved through the wayfinder map and the spec. The build may proceed without new scope questions.
+- **Spec and ticket links:**
+  - Spec: [Spec: lean QA pipeline](https://github.com/xuyin_mstr/qa-skills/issues/1080), labelled `ready-for-agent`. It has 14 sub-issues with native blocking edges.
+  - Decision record: [Lean QA pipeline map](https://github.com/xuyin_mstr/qa-skills/issues/1070). It is complete with 8 closed tickets, and the newer decisions are in its comments, not its top post.
+- **Integration branch and current commit:** none yet. Base is `main` @ `470ed60b0` (Merge PR #1060). Create an integration branch for this spec, for example `codex/lean-qa-pipeline`.
+- **Tickets in dependency order:**
+
+  | # | Ticket | Label | Blocked by | State |
+  | --- | --- | --- | --- | --- |
+  | 1 | [Shared reader: plan documents and the plan-approved gate](https://github.com/xuyin_mstr/qa-skills/issues/1081) | agent | none | **ready** |
+  | 2 | [qa-test-plan: skeleton stage](https://github.com/xuyin_mstr/qa-skills/issues/1082) | agent | 1 | blocked |
+  | 3 | [qa-test-plan: detailed stage with test objects and split](https://github.com/xuyin_mstr/qa-skills/issues/1083) | agent | 2 | blocked |
+  | 4 | [qa-test-plan: optional one-way XMind export](https://github.com/xuyin_mstr/qa-skills/issues/1084) | agent | 1 | blocked |
+  | 5 | [Shared reader: run results and the defect/automation gates](https://github.com/xuyin_mstr/qa-skills/issues/1085) | agent | 1 | blocked |
+  | 6 | [qa-test-run: run cases with live files and resume](https://github.com/xuyin_mstr/qa-skills/issues/1086) | agent | 3, 5 | blocked |
+  | 7 | [qa-test-run: reproduction gate and handoff tables](https://github.com/xuyin_mstr/qa-skills/issues/1087) | agent | 6 | blocked |
+  | 8 | [qa-test-run: benchmark script and BENCHMARK.md](https://github.com/xuyin_mstr/qa-skills/issues/1088) | agent | 5 | blocked |
+  | 9 | [qa-plans repo and bot files (runtime via code-engine)](https://github.com/xuyin_mstr/qa-skills/issues/1089) | agent + Grok check by xuyin | 5 | blocked |
+  | 10 | [qa-wdio-author reads approved automation rows](https://github.com/xuyin_mstr/qa-skills/issues/1090) | agent | 5 | blocked |
+  | 11 | [qa-summary and strategy-knowledge read qa-plans](https://github.com/xuyin_mstr/qa-skills/issues/1091) | agent | 5 | blocked |
+  | 12 | [Pilot BCIN-9416 and BCIN-152 against the validation bars](https://github.com/xuyin_mstr/qa-skills/issues/1092) | human | 7, 9 | blocked |
+  | 13 | [Cut over the Grok bots and hold](https://github.com/xuyin_mstr/qa-skills/issues/1093) | human | 12 | blocked |
+  | 14 | [Retire qa-plan-orchestrator and qa-browser-test](https://github.com/xuyin_mstr/qa-skills/issues/1094) | human | 13 | blocked |
+
+  No ticket is assigned or in progress.
+- **Active owned worktrees:** none for this work. All `/tmp/wf-*` worktrees from planning were removed. The other worktrees listed by `git worktree list` (under `~/.codex/worktrees/` and `qa-skills-worktrees/`) belong to other work; don't touch them.
+
+## Evidence and decisions
+
+- **Completed so far: planning only.** No product code has been written. Branches pushed, never merged, with no PRs:
+  - `prototype/test-plan-template`: BCIN-8171 skeleton and detailed `test-plan.md`. Golden fixture for ticket 1.
+  - `prototype/test-results-template`: a BCIN-8171 run folder with `test-results.md` plus issue, blocker and excluded finding files. Golden fixture for ticket 5. **The repo `.gitignore` has `**/runs`**, so `runs/` fixtures need `git add -f`, or a fixture directory name other than `runs`.
+  - `research/old-qa-skills-keep-drop`: what product knowledge to fold into the new references, item by item.
+  - `research/grok-runner-conventions`: CLI facts only. **Its runtime-pilot proposal is superseded by `code-engine`** (see below).
+- **Review findings:** none; there is no implementation yet.
+- **Accepted decisions** live in the spec; zoom into the map tickets for detail. The ones a builder most often needs:
+  - Skill budget: SKILL.md ≤ 150 lines, ≤ 3 reference files, no mandatory scripts, no evidence IDs, sidecars or hashes in human-facing output, and an `.agents/skills` symlink for each new skill.
+  - The new test skill is named **`qa-test-run`**, not `qa-browser-test`, so both can coexist during the hold.
+  - **Nothing may break the old skills before ticket 14.** Dependents (`qa-wdio-author`, `qa-summary`, `strategy-knowledge`, `strategy-object-inventory`) gain the new format alongside the old one.
+  - One code seam: the shared reader. Everything else (gates, benchmark, XMind, `qa-wdio-author`, `qa-summary`, `strategy-knowledge`) reads through it.
+  - **Runtime switching uses the Grok bots' existing `code-engine` rule.** This replaces the spec's runtime paragraph and pilot; see the [amendment comment on the spec](https://github.com/xuyin_mstr/qa-skills/issues/1080#issuecomment-6352529843).
+    - `code-engine on` runs on Codex;
+    - `code-engine off` sends everything back to the native Grok bots (the default);
+    - `code-engine use cursor` switches to Cursor, after `cursor-agent login` once;
+    - `code-engine status` shows what's active.
+
+    Skills and bot files stay runtime-agnostic, and run headers record the engine from `code-engine status`.
+  - **Grok verification is human.** Any acceptance check that needs the Grok bots (ticket 9's Grok section, ticket 12, ticket 13) is done by xuyin inside Grok. The implementing agent stops there with a checklist and resumes when xuyin reports.
+  - Precision targets: ≥ 90% for the one-time pilot and ≥ 50% for the ongoing benchmark.
+  - TDD is mandatory, per `AGENTS.md`. Read `docs/agents/skill-layout.md` before adding skill code.
+- **Known gaps and open questions:**
+  - BCIN-152's known-issue list will be provided by xuyin before ticket 12. Keep it outside anything the bots can read, outside both repos.
+  - GitHub Actions is disabled by enterprise policy, so the **pre-push hook is the only test gate**. Never use `--no-verify`.
+  - The pre-push hook needs `node_modules` in each worktree. Run `npm ci` inside the worktree. During planning, a symlink to the main checkout's `node_modules` combined with a concurrent `npm ci` wiped the main install. Don't symlink while other agents share a terminal.
+  - The main checkout has user changes that are not part of this work: `drafts/inbox.md` (modified) and `skills/qa-plan-orchestrator/references/design-map/BCIN-9416.json` (untracked). Leave them alone.
+  - The repo-local git identity is now `xuyin` / `xuyin@strategy.com` (it was `Test` / `test@example.com`).
+
+## Resume
+
+- **Remaining work in dependency order:**
+  1. Ticket 1.
+  2. Then, in parallel: 2, 4, 5.
+  3. Then: 3 after 2; 8, 9, 10, 11 after 5; 6 after 3 and 5. Ticket 9's Grok checks pause for xuyin.
+  4. Then 7.
+  5. Then the human tickets: 12 (pilot, needs xuyin, the browser environment and credentials), 13 (Grok UI cutover by xuyin), 14 (deletion approved by xuyin at the time).
+- **Environment and account facts** (names only, never values):
+  - GitHub CLI `gh` is authenticated as `xuyin_mstr`; the repo is `xuyin_mstr/qa-skills`.
+  - Test accounts are referenced by env vars such as `QA_USER_AUTHOR` / `QA_USER_LIMITED` (prototype names; the real names get confirmed during ticket 6).
+  - `~/.qa-skills/.env` holds local settings.
+  - Run `cursor-agent login` once before `code-engine use cursor`. It was not logged in at research time. Codex CLI is logged in.
+  - The `qa-plans` repo is to be created at `~/Documents/Repository/qa-plans` in ticket 9.
+- **Exact next action:** in a new session, from `/Users/xuyin/Documents/Repository/qa-skills`, run:
+
+  ```
+  /mattpocock-skills implement-spec https://github.com/xuyin_mstr/qa-skills/issues/1080
+  ```
+
+  It should take ticket 1, [Shared reader: plan documents and the plan-approved gate](https://github.com/xuyin_mstr/qa-skills/issues/1081), first, on its own worktree branched from the integration branch.
