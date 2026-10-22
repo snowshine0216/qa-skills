@@ -9,7 +9,7 @@ name: Tests
 # `gh api repos/xuyin_mstr/qa-skills/actions/permissions` answers
 # `{"enabled":false}`, `PUT ... enabled=true` returns 204 and reads back false,
 # and only a GitHub Enterprise admin can change it. That request was made and
-# declined. `.githooks/pre-push` runs THE SAME FOUR DIRECTORIES on every push
+# declined. `.githooks/pre-push` runs THE SAME FIVE SUITES on every push
 # and is what actually executes today; install it with `npm run hooks:install`.
 # tests/bash/pre-push-hook.bats reads both files and compares the two lists, so
 # a suite added to one and not the other fails the build.
@@ -31,6 +31,14 @@ name: Tests
 #
 # `test-support/tests/` is in scope on purpose: it is where the ratchet gate
 # tests live, so the trace ratchet of S11 §2 lands somewhere that actually runs.
+#
+# Added later, measured on its own (3 consecutive runs, all green):
+#
+#   lib/q4-workflow/tests/evidence/   3 files    62 tests   ~5 s   shared evidence store + writer lock
+#
+# Only that subdirectory: the rest of lib/q4-workflow/tests/ fails in a linked
+# worktree (customer-facts resolves its installed source through the
+# node_modules symlink), so naming the parent would refuse every push from one.
 #
 # Widening this is a real decision, not a cleanup. Add a directory only after
 # measuring it green across repeated runs — do NOT assume a path is stable
@@ -76,4 +84,5 @@ jobs:
             lib/tests/ \
             lib/run-trace/tests/ \
             test-support/tests/ \
-            tools/run-dashboard/tests/
+            tools/run-dashboard/tests/ \
+            lib/q4-workflow/tests/evidence/

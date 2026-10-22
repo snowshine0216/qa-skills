@@ -1,9 +1,12 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
 import { workspace } from '../collection/fixtures/workspace.mjs'
 import { event, roadmapAttempt, roadmapBatch, roadmapCandidate, roadmapScan, roadmapStart, roadmapUsage, start, threeTaskDay } from './fixtures/events.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const spaces = []
 afterEach(() => spaces.splice(0).forEach(space => space.cleanup()))
@@ -66,6 +69,20 @@ test('AC10 restart replays identical events as no-ops and a busy store yields a 
   const busy = await space.record(threeTaskDay[5])
   expect(busy).toMatchObject({ exitCode: 3, error: 'STORE_BUSY', save: { status: 'not-saved' },
     pendingImport: { retryKey: 'recorder:qa-wdio-fix-jobs:LibraryHomePage:diagnosis-1', event: { kind: 'contribution' } } })
+})
+
+test('T13-F2 a lock left by a killed recorder (dead PID on this host) is removed with a warning and the next save succeeds', async () => {
+  const space = open()
+  await recordAll(space, threeTaskDay.slice(0, 5))
+  const lock = join(space.store, '.writer-lock')
+  mkdirSync(lock)
+  const killed = spawnSync(process.execPath, ['-e', ''], { timeout: NODE_TIMEOUT_MS }).pid
+  writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: killed, hostname: hostname(), acquiredAt: new Date().toISOString() }))
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+  try {
+    expect(await space.record(threeTaskDay[5])).toMatchObject({ exitCode: 0, save: { status: 'saved' } })
+    expect(stderr.mock.calls.map(([text]) => String(text)).join('')).toMatch(/stale lock removed \(dead-pid: pid \d+/)
+  } finally { stderr.mockRestore() }
 })
 
 test('R-T11-01 a fix session records roadmap task-start, attempt, candidate, rerun-batch and usage fields', async () => {

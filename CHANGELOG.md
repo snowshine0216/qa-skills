@@ -1,3 +1,17 @@
+## [1.2.0.13] - 2026-10-21
+
+### Fixed
+- q4 evidence store (T13-F2, used by qa-progress): a `.writer-lock` left by a killed writer no longer blocks the store with `STORE_BUSY` until someone deletes it by hand. The lock is now a directory with an `owner.json` (PID, hostname, acquisition time, random token). On a busy lock the writer removes it with a `stale lock removed (<reason>: <owner>)` stderr warning and retries once when its PID is dead on this host (`dead-pid`), or when its owner cannot be checked (another host, missing or unreadable owner) and its time is more than 10 minutes away from now (`expired`; configurable via `staleAfterMs`). Stale-lock breakers take turns under a `.writer-lock.break` mutex that expires after 30 s, and a lock changed meanwhile is never moved. A writer releases only a lock that carries its own token.
+
+### Changed
+- A live writer's lock is never broken: `STORE_BUSY` stays fail-fast, now with a `store busy: <lock path> is held (<owner>)` stderr line and a `lockPath` on the error. The atomic temp-file and rename write path (`publishAtomic`) is unchanged.
+- Pre-push (N4 option 1): `.githooks/pre-push` and the dormant `.github/workflows/tests.yml` now run a fifth suite, `lib/q4-workflow/tests/evidence/` (only that subdirectory, because the rest of `lib/q4-workflow/tests/` fails in a linked worktree). The pre-push run grows to about 166 files and 2893 tests.
+- qa-progress SKILL.md and the fix-confirmation review contract describe the stale-lock break and the single automatic retry.
+
+### Known limitations
+- If a breaker is killed while holding the break mutex, two writers could both take the expired mutex at the same instant 30 s later. This is a theoretical race and was not reproduced in QA or review.
+- PID reuse after a crash can make a dead holder look alive on the same host, so `STORE_BUSY` stays until that PID goes away.
+
 ## [1.2.0.12] - 2026-10-20
 
 ### Added
