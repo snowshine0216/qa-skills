@@ -1,3 +1,14 @@
+## v1.4.0 — 2026-10-22
+
+### Added
+- QA browser tests save a separate readable file for each issue, blocker, and excluded case, with exact safe URLs, users, object names, numbered actions, observed results, and resume instructions.
+- Live progress, final reports, and reproduction manifests share the finding index and durable histories across normal, edited-plan, and resumed runs.
+
+### Fixed
+- Interrupted or concurrent finding captures retain acknowledged observations and recover their index on resume; repeated logging failures visibly hold affected work.
+- Credential redaction covers authored plan metadata and encoded values while preserving admitted report links and typed execution metadata.
+- Edited-plan runs reject existing unsafe linked output paths before reading or writing generated control files, results, and screenshots.
+
 ## [1.3.0] - 2026-10-22
 
 ### Added
