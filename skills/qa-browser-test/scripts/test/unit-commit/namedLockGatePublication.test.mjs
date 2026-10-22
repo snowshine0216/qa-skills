@@ -51,7 +51,6 @@ describe('named lock gate publication', () => {
     const fileHandlePrototype = Object.getPrototypeOf(probe)
     await probe.close()
     const publication = pauseFirstAcquiredPublication(fileHandlePrototype)
-
     let releaseSecond
     const secondReleased = new Promise((resolve) => { releaseSecond = resolve })
     let notifySecondEntered
