@@ -79,6 +79,23 @@ test('T13-11 D items first asked together keep created-desc ordering when carrie
   ])
 })
 
+test('T13-11 D items first asked together use issue key to break carried created-at ties', async () => {
+  const space = open()
+  const higherKey = candidate('SYN-106')
+  const lowerKey = candidate('SYN-105')
+  await space.collectAiLabels(DAY1, packageOf([higherKey, lowerKey]))
+
+  const first = await space.batch(DAY1_BATCH)
+  expect(first.items.map(item => item.issueKey)).toEqual(['SYN-105', 'SYN-106'])
+
+  await space.collectAiLabels(DAY2, packageOf([higherKey, lowerKey]))
+  const carried = await space.batch(DAY2_BATCH)
+  expect(carried.carriedOver).toEqual(['D1', 'D2'])
+  expect(carried.items.map(({ itemNo, issueKey, firstAskedIn }) => [itemNo, issueKey, firstAskedIn])).toEqual([
+    ['D1', 'SYN-105', '2026-10-21-1'], ['D2', 'SYN-106', '2026-10-21-1'],
+  ])
+})
+
 test('T13-11 labelled and gone issues are excluded; changed D digests create a new same-day question identity', async () => {
   const space = open()
   await space.collectAiLabels(DAY1, packageOf([candidate()]))
