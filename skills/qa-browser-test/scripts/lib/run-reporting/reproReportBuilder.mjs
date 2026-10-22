@@ -1,7 +1,5 @@
-import { collectExecutionFindingReport, executionFindingsForUnit, EXECUTION_FINDING_REPORT_RULES } from './executionFindingReports.mjs'
+import { collectExecutionFindingReport, executionFindingsForUnit, redactExecutionFindingReport, EXECUTION_FINDING_REPORT_RULES } from './executionFindingReports.mjs'
 import { checkpointError } from '../test-plan/checkpointPresentation.mjs'
-// Pure join of per-scenario QA artifacts into a sanitized re-verification sidecar,
-// plus the spawn-manifest builder and the runReproReport edge function.
 // Pure functions at the core; file I/O only in runReproReport.
 
 import { join, dirname, resolve } from 'node:path'
@@ -193,7 +191,9 @@ export function buildSidecar({ runId, env, taskScenarios, parsedById, resultsByI
       operatorPins, resultsById,
     }), ...(executionFindings ? { execution_findings: executionFindingsForUnit(executionFindings, s.id) } : {}) }),
   )
-  return redactReportValue({ run_id: runId, environment, counts, scenarios, test_objects: testObjects?.rows ?? [], ...(executionFindings ? { execution_findings: executionFindings } : {}) }, [...secrets, password])
+  const sidecar = redactReportValue({ run_id: runId, environment, counts, scenarios, test_objects: testObjects?.rows ?? [], ...(executionFindings ? { execution_findings: executionFindings } : {}) }, [...secrets, password])
+  const findings = redactExecutionFindingReport(executionFindings, [...secrets, password], runId)
+  return { ...sidecar, ...(executionFindings ? { execution_findings: findings, scenarios: sidecar.scenarios.map((row, i) => ({ ...row, execution_findings: executionFindingsForUnit(findings, selected[i].id) })) } : {}) }
 }
 
 // Pure: v3 parsedById (no test_progress.md). Titles/steps from campaigns + checks;

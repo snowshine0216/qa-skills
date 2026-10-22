@@ -1,6 +1,6 @@
 // Pure: prompt + spawn-manifest builders for the final_report stage.
 
-import { EXECUTION_FINDING_REPORT_RULES, formatExecutionFindingReport } from './executionFindingReports.mjs'
+import { EXECUTION_FINDING_REPORT_RULES, formatExecutionFindingReport, redactExecutionFindingReport } from './executionFindingReports.mjs'
 import { redactText } from '../execution-findings/redaction.mjs'
 import { join } from 'node:path'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
@@ -60,7 +60,7 @@ export function buildFinalReportPrompt({
   const progressUsageRef = progressSnapshotPath ? `\`${progressSnapshotPath}\`` : '(progress snapshot unavailable)'
   const reviewUsageRef = reviewSnapshotPath ? `\`${reviewSnapshotPath}\`` : '(review snapshot unavailable)'
 
-  return redactText(`You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
+  const prompt = redactText(`You are a QA run summarizer. Build the final, customer-facing report for run ${runId}.
 
 ## Inputs (already on disk)
 
@@ -136,7 +136,6 @@ ${testObjectsTable ? `\n${testObjectsTable}\n(The Test objects table above is pr
 
 ${renderScenarioRows({ rendered, families })}
 ${formatVerificationEvidence(rendered, checkResults)}${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}
-${formatExecutionFindingReport(executionFindings)}
 ${EXECUTION_FINDING_REPORT_RULES}
 ${candidateTriageReportSection(runDir)}
 
@@ -151,6 +150,7 @@ ${VERIFICATION_BREVITY_RULE}
 - Execution finding accounts and detailed reproduction/resume accounts are exempt from global brevity; preserve full standalone recipes.
 - Do not hallucinate metadata — read the inputs.
 `, secrets)
+  return `${prompt}\n${formatExecutionFindingReport(redactExecutionFindingReport(executionFindings, secrets, runId))}`
 }
 
 export function buildFinalReportManifest(runDir, prompt) {
