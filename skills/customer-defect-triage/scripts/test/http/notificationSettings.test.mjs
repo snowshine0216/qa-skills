@@ -22,6 +22,31 @@ afterEach(async () => {
 })
 
 describe('notification settings HTTP contract', () => {
+  it('rejects malformed JSON without changing settings and remains usable', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'triage-settings-http-'))
+    roots.push(outputDir)
+    const base = await start(outputDir, () => '2026-10-21T00:00:00.000Z')
+    const headers = { 'content-type': 'application/json', origin: base }
+    const malformed = await fetch(`${base}/api/notification-settings`, {
+      method: 'PUT', headers, body: '{broken', signal: AbortSignal.timeout(1000),
+    })
+    expect(malformed.status).toBe(400)
+    expect(await malformed.json()).toEqual({ error: 'invalid_json' })
+
+    const unchanged = await fetch(`${base}/api/notification-settings`).then((response) => response.json())
+    expect(unchanged).toMatchObject({ revision: 0, noProgressEnabled: true, humanReviewEnabled: true })
+
+    const empty = await fetch(`${base}/api/notification-settings`, { method: 'PUT', headers, body: '' })
+    expect(empty.status).toBe(400)
+    expect(await empty.json()).toEqual({ error: 'invalid_notification_settings' })
+
+    const valid = await fetch(`${base}/api/notification-settings`, {
+      method: 'PUT', headers, body: JSON.stringify({ expectedRevision: 0, noProgressEnabled: false }),
+    })
+    expect(valid.status).toBe(200)
+    expect(await valid.json()).toMatchObject({ revision: 1, noProgressEnabled: false, humanReviewEnabled: true })
+  })
+
   it.each(['2026-10-26T01:00:00.001Z', '2027-01-04T01:00:00.000Z'])(
     'reads fixed pre-anchor defaults despite wall time %s, saves OFF, and rejects a stale revision', async (wall) => {
     vi.useFakeTimers({ toFake: ['Date'] })

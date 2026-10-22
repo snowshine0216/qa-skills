@@ -46,8 +46,9 @@ export const readJsonBody = (request) => new Promise((resolve, reject) => {
   request.on('end', () => {
     if (settled) return
     try {
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
       settled = true
-      resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'))
+      resolve(body)
     } catch {
       fail(400, 'invalid_json')
     }
