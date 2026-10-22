@@ -24,7 +24,12 @@ export const deliverReminder = async ({ sections, card, clients, env, occurrence
   let outcome
   try {
     if (!env?.TEAMS_WEBHOOK_URL && !clients?.postAdaptiveCard) throw new Error('teams_webhook_missing')
-    await (clients?.postAdaptiveCard ?? postAdaptiveCard)(env?.TEAMS_WEBHOOK_URL, card.body, card.actions, [])
+    if (clients?.postAdaptiveCard) {
+      await clients.postAdaptiveCard(env?.TEAMS_WEBHOOK_URL, card.body, card.actions, [])
+    } else {
+      // Durable claims own retries so current settings and expiry guard every POST.
+      await postAdaptiveCard(env?.TEAMS_WEBHOOK_URL, card.body, card.actions, [], { maxRetries: 0 })
+    }
     outcome = { status: 'success', reason: null, sent: true }
   } catch (error) { outcome = outcomeOf(error) }
   return saveOutcome({ sections, card, occurrenceStore }, outcome, clock())
