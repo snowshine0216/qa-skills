@@ -19,13 +19,16 @@ function encodedPattern(value) {
     ? part.replace(/[a-f]/gi, (letter) => `[${letter.toLowerCase()}${letter.toUpperCase()}]`)
     : escapePattern(part)).join('')
 }
+function characterPattern(character, form) {
+  const encoded = [...new TextEncoder().encode(character)]
+    .map((byte) => `%${byte.toString(16).padStart(2, '0')}`).join('')
+  return `(?:${escapePattern(character)}|${encodedPattern(encoded)}${form && character === ' ' ? '|\\+' : ''})`
+}
 function scrubKnown(value, secrets, form = false) {
-  const variants = secrets.flatMap((secret) => [
-    { text: secret, encoded: false }, { text: encodeURIComponent(secret), encoded: true },
-    ...(form ? [{ text: encodeURIComponent(secret).replaceAll('%20', '+'), encoded: true }] : []),
-  ]).sort((a, b) => b.text.length - a.text.length)
-  return variants.reduce((text, variant) => text.replace(new RegExp(variant.encoded
-    ? encodedPattern(variant.text) : escapePattern(variant.text), 'g'), '[REDACTED]'), value)
+  return [...secrets].sort((a, b) => b.length - a.length).reduce((text, secret) => {
+    const pattern = [...secret].map((character) => characterPattern(character, form)).join('')
+    return text.replace(new RegExp(pattern, 'g'), '[REDACTED]')
+  }, value)
 }
 export function redactText(value, secrets = []) {
   const redacted = value.replace(/(https?:\/\/)[^\s/@]+(?::[^\s/@]*)?@/gi, '$1[REDACTED]@')

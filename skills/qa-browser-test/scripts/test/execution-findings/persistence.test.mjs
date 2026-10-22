@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'n
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { captureExecutionFinding } from '../../lib/execution-findings/lifecycle.mjs'
+import { readExecutionFindings } from '../../lib/execution-findings/storage.mjs'
 import { finding } from '../run-reporting/fixtures/executionFindings.mjs'
 
 const roots = []
@@ -33,4 +34,27 @@ it('keeps findings private across replacement and cleans temporary capture bytes
   expect(entries.filter((name) => name.endsWith('.tmp'))).toEqual([])
   const record = JSON.parse(await readFile(join(runDir, captured.record_path.replace(/\.md$/, '.json')), 'utf8'))
   expect(record.history.map((row) => row.observation_id)).toContain('index-failed')
+})
+
+it.each([
+  ['trial$value', '%74rial%24value'], ['trial value', '%74rial+value'],
+  ['éclair/试', '%c3%a9%63lair%2f%e8%af%95'],
+])('scrubs equivalent single-layer known credentials from public capture JSON and Markdown: %s', async (secret, encoded) => {
+  const runDir = await mkdtemp(join(tmpdir(), 'qbt-url-credential-'))
+  roots.push(runDir)
+  const url = `https://qa.example/Library?return=${encoded}&region=East`
+  const captured = await captureExecutionFinding({ runDir, secrets: [secret], finding: finding({
+    observation_id: 'single-encoding', context: { unit_id: 'case-safe', mode: 'normal', url },
+  }) })
+  expect(captured.stored).toBe(true)
+  const index = readExecutionFindings(runDir)
+  const record = index.records.find((item) => item.record_id === captured.record_id)
+  expect(record.context.url).toBe('https://qa.example/Library?return=[REDACTED]&region=East')
+  const json = await readFile(join(runDir, captured.record_path.replace(/\.md$/, '.json')), 'utf8')
+  const markdown = await readFile(join(runDir, captured.record_path), 'utf8')
+  for (const content of [json, markdown]) {
+    expect(content).not.toContain(encoded)
+    expect(content).toContain('region=East')
+    expect(content).toContain('sales.author')
+  }
 })
