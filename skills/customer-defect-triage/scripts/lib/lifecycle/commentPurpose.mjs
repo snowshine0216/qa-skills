@@ -1,4 +1,4 @@
-import { commentSemanticText } from './commentText.mjs'
+import { commentSemanticBlocks } from './commentText.mjs'
 
 // Only explicit non-progress clauses are excluded. A mixed acknowledgement with
 // another substantive clause retains the existing human/QE progress policy.
@@ -16,9 +16,16 @@ const clauses = (text) => String(text ?? '').normalize('NFKC').toLowerCase()
   .split(/[.!?,;:。；，、！？\r\n]+/)
   .map(clause => clause.replace(/[\s\u3000]+/g, ' ').trim()).filter(Boolean)
 
-export const isExplicitNonProgressComment = (comment) => {
-  const { text, complete } = commentSemanticText(comment)
-  if (!complete) return false
+const isNonProgressText = (text) => {
   const parts = clauses(text)
   return parts.length > 0 && parts.every(clause => NON_PROGRESS.some(pattern => pattern.test(clause)))
+}
+
+export const isExplicitNonProgressComment = (comment) => {
+  const { blocks, complete } = commentSemanticBlocks(comment)
+  if (!complete) return false
+  const visible = blocks.filter(text => String(text).trim())
+  // Accept independent acknowledgement lines or one known phrase within a block.
+  return visible.length > 0 && visible.every(text => isNonProgressText(text)
+    || isNonProgressText(text.replace(/[\r\n]+/g, ' ')))
 }
