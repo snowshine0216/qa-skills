@@ -7,6 +7,38 @@ import { withNamedLockGate } from '../../lib/unit-commit/namedLockGate.mjs'
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+function pauseFirstAcquiredPublication(fileHandlePrototype) {
+  const originalWriteFile = fileHandlePrototype.writeFile
+  let release
+  const released = new Promise((resolve) => { release = resolve })
+  let notifyStarted
+  const started = new Promise((resolve) => { notifyStarted = resolve })
+  fileHandlePrototype.writeFile = async function delayedFirstHolder(data, ...args) {
+    if (notifyStarted && String(data).includes('"acquired_at"')) {
+      const notify = notifyStarted
+      notifyStarted = null
+      notify()
+      await released
+    }
+    return originalWriteFile.call(this, data, ...args)
+  }
+  return { started, release, restore: () => { fileHandlePrototype.writeFile = originalWriteFile } }
+}
+
+function createOwnerTracker(gatePath) {
+  let active = 0
+  let maximum = 0
+  const enter = () => {
+    const holder = JSON.parse(readFileSync(`${gatePath}.reclaim`, 'utf8'))
+    expect(holder).toMatchObject({ protocol_version: 1, pid: process.pid,
+      hostname: expect.any(String), token: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      acquired_at: expect.any(Number) })
+    active += 1
+    maximum = Math.max(maximum, active)
+  }
+  return { enter, leave: () => { active -= 1 }, active: () => active, maximum: () => maximum }
+}
+
 describe('named lock gate publication', () => {
   const tempDirs = []
   afterEach(() => tempDirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
@@ -18,44 +50,22 @@ describe('named lock gate publication', () => {
     const probe = await open(join(dir, 'probe'), 'w')
     const fileHandlePrototype = Object.getPrototypeOf(probe)
     await probe.close()
-    const originalWriteFile = fileHandlePrototype.writeFile
-    let releasePublication
-    const publicationReleased = new Promise((resolve) => { releasePublication = resolve })
-    let publicationBlocked
-    const publicationStarted = new Promise((resolve) => { publicationBlocked = resolve })
-    fileHandlePrototype.writeFile = async function delayedFirstHolder(data, ...args) {
-      if (publicationBlocked && String(data).includes('"acquired_at"')) {
-        const notify = publicationBlocked
-        publicationBlocked = null
-        notify()
-        await publicationReleased
-      }
-      return originalWriteFile.call(this, data, ...args)
-    }
+    const publication = pauseFirstAcquiredPublication(fileHandlePrototype)
 
     let releaseSecond
     const secondReleased = new Promise((resolve) => { releaseSecond = resolve })
     let notifySecondEntered
     const secondEntered = new Promise((resolve) => { notifySecondEntered = resolve })
-    let active = 0
-    let maximum = 0
-    const enter = () => {
-      const holder = JSON.parse(readFileSync(`${gatePath}.reclaim`, 'utf8'))
-      expect(holder).toMatchObject({ protocol_version: 1, pid: process.pid,
-        hostname: expect.any(String), token: expect.stringMatching(/^[0-9a-f-]{36}$/),
-        acquired_at: expect.any(Number) })
-      active += 1
-      maximum = Math.max(maximum, active)
-    }
+    const owners = createOwnerTracker(gatePath)
     let first, second
     try {
-      first = withNamedLockGate(gatePath, async () => { enter(); active -= 1; return 'first' }, { retryMs: 1, timeoutMs: 150 })
-      await publicationStarted
+      first = withNamedLockGate(gatePath, async () => { owners.enter(); owners.leave(); return 'first' }, { retryMs: 1, timeoutMs: 150 })
+      await publication.started
       second = withNamedLockGate(gatePath, async () => {
-        enter()
+        owners.enter()
         notifySecondEntered()
         await secondReleased
-        active -= 1
+        owners.leave()
         return 'second'
       }, { retryMs: 1, timeoutMs: 150 })
       const preReleaseState = await Promise.race([
@@ -63,20 +73,20 @@ describe('named lock gate publication', () => {
         delay(30).then(() => 'blocked'),
       ])
       expect(preReleaseState).toBe('entered')
-      releasePublication()
+      publication.release()
       await delay(10)
-      expect(active).toBe(1)
+      expect(owners.active()).toBe(1)
       releaseSecond()
 
       await expect(Promise.all([first, second])).resolves.toEqual(['first', 'second'])
-      expect(maximum).toBe(1)
+      expect(owners.maximum()).toBe(1)
       expect(existsSync(`${gatePath}.reclaim`)).toBe(false)
       expect(readdirSync(dir)).toEqual(['probe'])
     } finally {
-      releasePublication()
+      publication.release()
       releaseSecond()
       await Promise.allSettled([first, second])
-      fileHandlePrototype.writeFile = originalWriteFile
+      publication.restore()
     }
   })
 })
