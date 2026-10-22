@@ -1,4 +1,4 @@
-import { adfToText } from '../../../../../lib/jira/adf.mjs'
+import { commentSemanticText } from './commentText.mjs'
 
 // Only explicit non-progress clauses are excluded. A mixed acknowledgement with
 // another substantive clause retains the existing human/QE progress policy.
@@ -17,7 +17,8 @@ const clauses = (text) => String(text ?? '').normalize('NFKC').toLowerCase()
   .map(clause => clause.replace(/[\s\u3000]+/g, ' ').trim()).filter(Boolean)
 
 export const isExplicitNonProgressComment = (comment) => {
-  const text = comment.bodyText ?? comment.excerpt ?? adfToText(comment.body)
+  const { text, complete } = commentSemanticText(comment)
+  if (!complete) return false
   const parts = clauses(text)
   return parts.length > 0 && parts.every(clause => NON_PROGRESS.some(pattern => pattern.test(clause)))
 }
