@@ -9,6 +9,7 @@ import { tally } from './state.mjs'
 import { editedPlanDir, writeSnapshot } from './store.mjs'
 import { requireSessionName } from '../browser-session/sessionName.mjs'
 import { manifestPathFor, stagingDir } from './paths.mjs'
+import { assertEditedPlanOutputs } from './outputConfinement.mjs'
 
 export async function reuseActiveRequest({ priorShard, parsed, scenario, session, sessionOwnerDir,
   credentialsFile, runDir, shard }) {
@@ -37,6 +38,8 @@ export async function writePreparedRequest(ctx) {
   const unit = redactUnit(sourceUnit, secrets)
   const snapshotDir = join(editedPlanDir(runDir), 'source-snapshots', shard.replace(/\.md$/, ''))
   const snapshot = join(snapshotDir, `${unit.id}.${unit.sourceDigest}.md`)
+  const manifestPath = manifestPathFor(runDir, shard)
+  assertEditedPlanOutputs(runDir, [snapshot, active.output_file, manifestPath])
   const snapshotText = `${unit.body}\n`
   const snapshotDigest = digestText(snapshotText)
   await writeSnapshot(snapshot, snapshotText)
@@ -57,7 +60,6 @@ export async function writePreparedRequest(ctx) {
     sourceSnapshot: snapshot, sourceDigest: unit.sourceDigest,
     snapshotDigest, screenshotDir: screenshot,
   })
-  const manifestPath = manifestPathFor(runDir, shard)
   await writeJson(manifestPath, manifest)
   return { state: 'dispatch', manifestPath, request: manifest.requests[0], tally: tally(scoped) }
 }

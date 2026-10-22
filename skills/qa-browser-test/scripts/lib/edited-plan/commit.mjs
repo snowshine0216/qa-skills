@@ -1,7 +1,8 @@
 import { credentialValues } from '../execution-findings/redaction.mjs'
 import { readJson, writeJsonAtomic as writeJson } from '../../../../../lib/json-io.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
+import { confinedPath } from '../execution-findings/validation.mjs'
 import { parseEditedPlanShard } from './parser.mjs'
 import { redactResult, redactText, redactUnit } from './redaction.mjs'
 import { validateEditedPlanResult } from './result.mjs'
@@ -35,14 +36,15 @@ export async function commitEditedPlanLocked({ runDir: absoluteRunDir, shard }) 
   const credentials = await resolveCredentials(shardState.credentials_file, owner)
   const secrets = credentialValues(credentials.config)
   const normalizedUnit = redactUnit(unit, secrets)
-  const raw = JSON.parse(await readFile(record.output_file, 'utf8'))
+  const output = confinedPath(absoluteRunDir, relative(absoluteRunDir, record.output_file))
+  const raw = JSON.parse(await readFile(output, 'utf8'))
   validateEditedPlanResult(raw, normalizedUnit)
   const prefix = screenshotPrefix(activeId, shard, record.attempt)
   const sanitized = redactResult(raw, normalizedUnit, secrets, prefix)
-  await writeFile(record.output_file, `${JSON.stringify(sanitized, null, 2)}\n`)
+  await writeFile(output, `${JSON.stringify(sanitized, null, 2)}\n`)
   assertScreenshotReferences(sanitized, prefix)
   await copyEditedPlanScreenshots({
-    stagingDir: stagingDir(owner, activeId, shard, record.attempt), runDir: absoluteRunDir,
+    stagingDir: stagingDir(owner, activeId, shard, record.attempt), stagingRoot: owner, runDir: absoluteRunDir,
     scenarioId: activeId, shard, attempt: record.attempt, redactName: (name) => redactText(name, secrets),
   })
   await assertCitedScreenshots({
