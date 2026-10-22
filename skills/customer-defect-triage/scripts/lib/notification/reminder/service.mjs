@@ -55,32 +55,34 @@ const prepare = async ({ eligible, projection, snapshotStore, occurrenceStore, c
   }
   return sections
 }
-const claimAndSend = async ({ sections, settingsStore, occurrenceStore, cycleAt, now, ...options }) => {
+const claimAndSend = async ({ sections, settingsStore, occurrenceStore, cycleAt, now, clock, ...options }) => {
+  const claimedAt = clock()
   const claims = occurrenceStore.claimMany
-    ? await occurrenceStore.claimMany(sections.map(({ id }) => ({ id, enabled: true, now })))
-    : await Promise.all(sections.map(({ id }) => occurrenceStore.claim({ id, enabled: true, now })))
+    ? await occurrenceStore.claimMany(sections.map(({ id }) => ({ id, enabled: true, now: claimedAt })))
+    : await Promise.all(sections.map(({ id }) => occurrenceStore.claim({ id, enabled: true, now: claimedAt })))
   if (!claims.length) return { status: 'busy' }
   const active = sections.filter(({ id }) => claims.some((claim) => claim.id === id && claim.status === 'sending'))
   if (!active.length) return resultOf(claims, 'idle')
-  let settings
-  try { settings = await settingsStore.read() }
-  catch (error) {
-    return failClaims(occurrenceStore, active, error, now)
+  let remaining = active
+  while (remaining.length) {
+    let settings
+    try { settings = await settingsStore.read() }
+    catch (error) { return failClaims(occurrenceStore, remaining, error, clock()) }
+    const disabled = remaining.filter((section) => !enabledFor(settings, cycleAt, section.queue))
+    if (disabled.length) {
+      for (const section of disabled) await occurrenceStore.cancelClaim(section.id, clock())
+      remaining = remaining.filter((section) => enabledFor(settings, cycleAt, section.queue))
+      // Cancellation awaited persistence: saved settings must be read again before transport.
+      continue
+    }
+    let card
+    try { card = buildCombinedReminderCard({ sections: remaining,
+      operationalBaseUrl: options.operationalBaseUrl, nextAt: nextReminderAt(cycleAt) }) }
+    catch (error) { return failClaims(occurrenceStore, remaining, error, clock()) }
+    return deliverReminder({ ...options, sections: remaining, card, occurrenceStore, now, clock })
   }
-  const enabled = []
-  for (const section of active) {
-    if (enabledFor(settings, cycleAt, section.queue)) enabled.push(section)
-    else await occurrenceStore.cancelClaim(section.id, now)
-  }
-  if (!enabled.length) {
-    const cancelled = await Promise.all(active.map(({ id }) => findOccurrence(occurrenceStore, id)))
-    return { status: 'disabled', occurrence: cancelled[0], occurrences: cancelled }
-  }
-  let card
-  try { card = buildCombinedReminderCard({ sections: enabled,
-    operationalBaseUrl: options.operationalBaseUrl, nextAt: nextReminderAt(cycleAt) }) }
-  catch (error) { return failClaims(occurrenceStore, enabled, error, now) }
-  return deliverReminder({ ...options, sections: enabled, card, occurrenceStore, now })
+  const cancelled = await Promise.all(active.map(({ id }) => findOccurrence(occurrenceStore, id)))
+  return { status: 'disabled', occurrence: cancelled[0], occurrences: cancelled }
 }
 const failClaims = async (store, sections, error, now) => {
   for (const { id } of sections) await store.receipt(id,
@@ -97,7 +99,7 @@ const deliverBatches = async (options) => {
 }
 const findOccurrence = async (store, id) => (await store.read()).occurrences.find((item) => item.id === id)
 
-export async function processNoProgressReminder({ outputDir, projection, now, reused = false,
+export async function processNoProgressReminder({ outputDir, projection, now, clock = () => now, reused = false,
   env = process.env, clients = {}, operationalBaseUrl,
   settingsStore = createNotificationSettingsStore({ outputDir }),
   occurrenceStore = createReminderOccurrenceStore({ outputDir }),
@@ -120,7 +122,7 @@ export async function processNoProgressReminder({ outputDir, projection, now, re
       createReminderSnapshot({ projection })
       sections = await prepare({ eligible, projection, snapshotStore, occurrenceStore, cycleAt, now })
     } catch (error) { return { status: 'deferred', reason: error.message } }
-    return await deliverBatches({ sections, settingsStore, occurrenceStore, cycleAt, now, clients, env,
+    return await deliverBatches({ sections, settingsStore, occurrenceStore, cycleAt, now, clock, clients, env,
       operationalBaseUrl: operationalBaseUrl ?? env.CUSTOMER_DEFECT_TRIAGE_BASE_URL })
   } catch (error) { return failure(error) }
 }
