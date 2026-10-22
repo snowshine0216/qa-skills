@@ -16,6 +16,8 @@ it.each([
   ['mixed plain body', { body: 'Thanks. Reproduced the issue.' }],
   ['mixed bodyText', { bodyText: 'Thanks. Attached logs.' }],
   ['unknown excerpt', { excerpt: 'Review approved.' }],
+  ['plain paragraph fragments', { body: 'Thanks\nfor the update.' }],
+  ['bodyText paragraph fragments', { bodyText: 'Thanks\r\nfor the update.', excerpt: 'Noted.' }],
   ['empty bodyText priority', { bodyText: '', excerpt: 'Thanks.' }],
   ['missing text', {}],
   ['empty raw body over hints', { body: { type: 'doc', content: [] }, bodyText: 'Thanks.' }],

@@ -7,19 +7,28 @@ const BLOCKS = new Set([
   'expand', 'nestedExpand',
 ])
 
-const semanticAdfText = (node) => {
-  if (!node || typeof node !== 'object') return { text: '', complete: false }
-  if (node.type === 'text') return { text: node.text ?? '', complete: typeof node.text === 'string' }
-  if (node.type === 'hardBreak') return { text: '\n', complete: true }
-  const children = Array.isArray(node.content) ? node.content.map(semanticAdfText) : []
+const semanticAdfParts = (node) => {
+  if (!node || typeof node !== 'object') return { parts: [], complete: false }
+  if (node.type === 'text') return { parts: [node.text ?? ''], complete: typeof node.text === 'string' }
+  if (node.type === 'hardBreak') return { parts: ['\n'], complete: true }
+  const children = Array.isArray(node.content) ? node.content.map(semanticAdfParts) : []
   const block = BLOCKS.has(node.type)
   return {
-    text: children.map(child => child.text).join('') + (block ? '\n' : ''),
+    parts: [...(block ? [null] : []), ...children.flatMap(child => child.parts), ...(block ? [null] : [])],
     complete: block && Array.isArray(node.content) && children.every(child => child.complete),
   }
 }
 
-export const commentSemanticText = (comment) => {
-  if (comment.body && typeof comment.body === 'object') return semanticAdfText(comment.body)
-  return { text: comment.bodyText ?? comment.excerpt ?? comment.body ?? '', complete: true }
+// Block boundaries cannot be normalized away like a paragraph's soft linebreak.
+const appendPart = (blocks, part) => part === null
+  ? [...blocks, '']
+  : [...blocks.slice(0, -1), blocks.at(-1) + part]
+
+export const commentSemanticBlocks = (comment) => {
+  if (comment.body && typeof comment.body === 'object') {
+    const { parts, complete } = semanticAdfParts(comment.body)
+    return { blocks: parts.reduce(appendPart, ['']), complete }
+  }
+  const text = comment.bodyText ?? comment.excerpt ?? comment.body ?? ''
+  return { blocks: String(text).split(/[\r\n]+/), complete: true }
 }
