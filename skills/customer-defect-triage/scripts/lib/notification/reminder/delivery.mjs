@@ -13,19 +13,18 @@ const errorChain = (error) => {
   return chain
 }
 
-const httpFailureReason = (error) => {
-  const match = /Teams webhook (rejected payload|error) \((\d{3})\)/i.exec(error?.message ?? '')
-  return match ? `teams_webhook_${match[1] === 'error' ? 'error' : 'rejected'}_${match[2]}` : null
+const providerFailureOf = (error) => {
+  const match = /^Teams webhook (rejected payload|error) \((\d{3})\):/i.exec(error?.message ?? '')
+  return match ? { status: Number(match[2]), kind: match[1] === 'error' ? 'error' : 'rejected' } : null
 }
 
-const reasonOf = (error, chain) => {
+const reasonOf = (error, chain, providerFailure) => {
+  if (providerFailure) return `teams_webhook_${providerFailure.kind}_${providerFailure.status}`
   if (error?.type) return error.type
   const code = chain.find((entry) => typeof entry.code === 'string')?.code
   if (code) return code
   const nativeName = chain.find((entry) => entry.name === 'AbortError' || entry.name === 'TimeoutError')?.name
   if (nativeName) return nativeName
-  const httpReason = httpFailureReason(error)
-  if (httpReason) return httpReason
   if (/teams_webhook_missing/i.test(error?.message ?? '')) return 'teams_webhook_missing'
   if (/Webhook URL must/i.test(error?.message ?? '')) return 'teams_webhook_url_invalid'
   const message = error?.message ?? ''
@@ -35,10 +34,10 @@ const reasonOf = (error, chain) => {
   return message || error?.name || 'send_failed'
 }
 
-const isUncertain = (error, chain) => {
+const isUncertain = (chain, providerFailure) => {
+  if (providerFailure) return [429, 502, 503, 504].includes(providerFailure.status)
   if (chain.some((entry) => entry.type === 'SEND_FAILURE')) return true
   if (chain.some((entry) => entry.code === 'ERR_INVALID_URL')) return false
-  if (httpFailureReason(error) && !/\((?:429|502|503|504)\)/.test(error.message)) return false
   return chain.some((entry) => entry.name === 'AbortError'
     || entry.name === 'TimeoutError'
     || /^(?:UND_ERR_(?:HEADERS_TIMEOUT|CONNECT_TIMEOUT|BODY_TIMEOUT|SOCKET|ABORTED)|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ECONNREFUSED)$/i.test(entry.code ?? '')
@@ -48,8 +47,9 @@ const isUncertain = (error, chain) => {
 
 const outcomeOf = (error) => {
   const chain = errorChain(error)
-  return { status: isUncertain(error, chain) ? 'uncertain' : 'failed',
-    reason: reasonOf(error, chain), sent: false }
+  const providerFailure = providerFailureOf(error)
+  return { status: isUncertain(chain, providerFailure) ? 'uncertain' : 'failed',
+    reason: reasonOf(error, chain, providerFailure), sent: false }
 }
 const saveOutcome = async ({ sections, card, occurrenceStore }, outcome, at) => {
   const occurrences = []
