@@ -36,6 +36,23 @@ test('T13-11 a D answer stores canonical short labels and returns the exact hash
   expect(space.storeHash()).toBe(before)
 })
 
+test('T13-11 a corrected D answer hashes its actual revision-two confirmation id', async () => {
+  const space = await batched(open())
+  await space.confirm(DAY1_LATER, [answer(B1, 'D1', { labels: ['discovered'] })])
+
+  const correction = await space.confirm(DAY2, [answer(B1, 'D1', { labels: ['filed'] })])
+  const record = await space.confirmation('SYN-101')
+  const confirmationId = `${record.id}:r2`
+  const expectedSha256 = createHash('sha256').update(
+    `{"addLabels":["ai-filed"],"confirmationId":"${confirmationId}","issueKey":"SYN-101"}`,
+  ).digest('hex')
+
+  expect(correction).toMatchObject({ saved: [{ revision: 2, replay: false }], labelWrites: [{
+    issueKey: 'SYN-101', addLabels: ['ai-filed'], confirmationId, sha256: expectedSha256,
+  }] })
+  expect(record.snapshot.labelWrite).toEqual({ labels: ['ai-filed'], sha256: expectedSha256 })
+})
+
 test('T13-11 bad, forbidden, duplicate and missing D labels are refused per item while valid answers save', async () => {
   const space = open()
   const cases = [

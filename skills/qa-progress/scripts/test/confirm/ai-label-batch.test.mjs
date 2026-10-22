@@ -60,6 +60,25 @@ test('T13-11 unanswered D items carry oldest batch first, renumber daily, and sa
   expect((await space.batch(DAY3_BATCH)).items.map(item => item.issueKey)).toEqual(['SYN-101', 'SYN-102', 'SYN-103'])
 })
 
+test('T13-11 D items first asked together keep created-desc ordering when carried', async () => {
+  const space = open()
+  const older = candidate('SYN-101', { created: '2026-10-16T10:00:00.000+0800' })
+  const newer = candidate('SYN-102', { created: '2026-10-17T10:00:00.000+0800' })
+  await space.collectAiLabels(DAY1, packageOf([older, newer]))
+
+  const first = await space.batch(DAY1_BATCH)
+  expect(first.items.map(({ issueKey, firstAskedIn }) => [issueKey, firstAskedIn])).toEqual([
+    ['SYN-102', '2026-10-21-1'], ['SYN-101', '2026-10-21-1'],
+  ])
+
+  await space.collectAiLabels(DAY2, packageOf([older, newer]))
+  const carried = await space.batch(DAY2_BATCH)
+  expect(carried.carriedOver).toEqual(['D1', 'D2'])
+  expect(carried.items.map(({ itemNo, issueKey, firstAskedIn }) => [itemNo, issueKey, firstAskedIn])).toEqual([
+    ['D1', 'SYN-102', '2026-10-21-1'], ['D2', 'SYN-101', '2026-10-21-1'],
+  ])
+})
+
 test('T13-11 labelled and gone issues are excluded; changed D digests create a new same-day question identity', async () => {
   const space = open()
   await space.collectAiLabels(DAY1, packageOf([candidate()]))

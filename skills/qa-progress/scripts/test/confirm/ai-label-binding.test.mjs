@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
 import { DAY1, DAY1_BATCH, DAY1_LATER, DAY2, DAY2_BATCH, DAY3_BATCH, answer } from './fixtures/confirm-space.mjs'
-import { B1, aiLabelConfirmSpace, candidate, packageOf } from './fixtures/ai-label-space.mjs'
+import { B1, aiLabelConfirmSpace, aiLabelPackage, candidate, packageOf } from './fixtures/ai-label-space.mjs'
 import { storedAiLabelIssue } from '../ai-labels/fixtures/ai-label-package.mjs'
 
 const spaces = []
@@ -48,3 +48,24 @@ test('T13-11 stale D facts refuse only when re-asked; a pending write accepts a 
     candidateRevision: current.revisionId })
   expect(corrected.labelWrites[0].confirmationId).toMatch(/:r2$/)
 })
+
+test.each([
+  ['labelled', { labels: ['discovered'] }],
+  ['gone', { labels: [] }],
+])('T13-11 an unanswered candidate that becomes %s accepts its old-batch answer without STALE_REVISION',
+  async (state, values) => {
+    const space = await batched(open())
+    const currentPackage = state === 'labelled'
+      ? aiLabelPackage({ labelled: [candidate('SYN-101', { labels: ['ai-discovered'] })], candidates: [] })
+      : packageOf([])
+    await space.collectAiLabels(DAY2, currentPackage)
+
+    expect(await space.batch(DAY2_BATCH)).toMatchObject({ batchId: null, items: [], lines: ['Nothing to confirm'] })
+    const result = await space.confirm(DAY2_BATCH, [answer(B1, 'D1', values)])
+    const current = await storedAiLabelIssue(space, 'SYN-101')
+
+    expect(result).toMatchObject({ refused: [], saved: [{ issueKey: 'SYN-101', revision: 1 }], labelWrites: [] })
+    expect((await space.confirmation('SYN-101')).snapshot).toMatchObject({
+      factsDigest: current.snapshot.factsDigest, candidateRevision: current.revisionId,
+    })
+  })
