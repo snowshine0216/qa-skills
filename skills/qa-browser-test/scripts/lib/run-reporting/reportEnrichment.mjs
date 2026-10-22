@@ -9,6 +9,8 @@
 // fail-closed path, and a corrupt objects store yields a table without aggregate identity
 // rather than a failed report. The repro path (testObjectsTableIo.readReportContext) keeps
 // its fail-closed read.
+import { runtimeSecrets } from '../execution-findings/redaction.mjs'
+import { collectExecutionFindingReport } from './executionFindingReports.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { materializeFinalReportSnapshots } from './finalReportSnapshots.mjs'
 import { loadTestObjectsTable } from './testObjectsTableIo.mjs'
@@ -24,5 +26,5 @@ export async function collectReportEnrichment({ runDir, coverageManifest, tally 
     materializeFinalReportSnapshots(runDir),
     loadTestObjectsTable({ runDir, coverageManifest, unitIds: renderedUnitIds(tally), objects }),
   ])
-  return { snapshots, testObjectsTable }
+  return { snapshots, testObjectsTable, executionFindings: collectExecutionFindingReport(runDir), reportSecrets: runtimeSecrets({ runDir }) }
 }

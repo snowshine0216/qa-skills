@@ -82,3 +82,17 @@ Do NOT write `<runDir>/cost_report.json` or `<runDir>/cost_report.md`.
   whether to trust the matrix, so an omitted check is what makes it worse than absent.
 - If `result.json` is missing for a scenario listed in `task.json`, include the scenario in the matrix with status `MISSING_RESULT`.
 - Always include the `## Usage` section exactly as instructed in the prompt. Do not omit it — the cost tracker relies on it.
+
+## Execution findings and detailed handoffs
+
+Before writing final-report case accounts or any detailed reproduction/resume manifest, read
+`skills/qa-browser-test/references/execution-findings/reporting.md`. Use the execution findings
+embedded in the dispatch: preserve run-relative record/index links and recovered/resolved history.
+Include a general Execution findings section even when a recovered issue’s scenario passed.
+Keep navigation concise with plain descriptions and full identifying names. Detailed accounts repeat
+prerequisites, observed context, one action per numbered step, inline results, current/reset state,
+exact next action, original decision and qualified trials/limits. Actual steps and intended actions
+stay separate; unknown facts remain unavailable. Supporting Evidence links are optional proof.
+Use credential source references and preserve explicit redaction; never read or print credential values.
+Detailed execution finding and reproduction/resume accounts are exempt from global brevity and
+aggregation rules; keep the complete recipe inline. Readiness is advisory; deterministic field checks do not establish semantic readability or UI exactness.

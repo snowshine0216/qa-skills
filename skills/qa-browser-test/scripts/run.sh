@@ -56,6 +56,12 @@ Env-var equivalents (flag always wins):
   where <ROLE> is LIBRARY, WEBSTATION, or BI.
 
 Optional:
+  edited-plan <runDir> --shard <name.md> [--scenario <exact-id>] [--session <name>]
+                     [--credentials-file <gitignored-env>] [--session-owner-dir <checkout>]
+                                   Execute hand-edited H3 units in the same run with a
+                                   separate result ledger.
+  edited-plan-commit <runDir> --shard <name.md>
+                                   Validate and commit the active edited-plan result.
   --objects-to-create <path>       Pre-existing objects_to_create.json (rich or flat schema).
                                    Stage 2 audits and enriches it against the QA plan
                                    instead of regenerating from scratch.
@@ -172,15 +178,15 @@ Examples:
   # Basic run (single library URL + user)
   bash run.sh --qa-plan plan.md \
     --library-url https://tec.labs/MicroStrategyLibrary \
-    --library-user mstr1:123456
+    --library-user "${QA_LIBRARY_DEFAULT_USER}:${QA_LIBRARY_DEFAULT_PASS}"
 
   # Multiple library users + a webstation surface (BCIN-2681 shape)
   bash run.sh --qa-plan plan.md \
     --library-url    https://tec.labs/MicroStrategyLibrary \
-    --library-user   admin=mstr1:123456 \
+    --library-user   admin="${QA_LIBRARY_DEFAULT_USER}:${QA_LIBRARY_DEFAULT_PASS}" \
     --library-user   user2=user2:userpass \
     --webstation-url https://tec.labs/MicroStrategyLibrary/apps/admin-modeling \
-    --webstation-user admin=mstr1:123456 \
+    --webstation-user admin="${QA_LIBRARY_DEFAULT_USER}:${QA_LIBRARY_DEFAULT_PASS}" \
     --no-headless
 
   # Resume failed run, single scenario, non-headless browser
@@ -215,6 +221,26 @@ source "${SCRIPT_DIR}/lib/common.sh"
 # every skill's run.sh to it rather than this one alone.
 # shellcheck source=../../../lib/bash/nodeRuntime.sh
 source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+
+# Explicit operator path for hand-edited progress shards. This early dispatch never loads
+# the legacy pipeline, so obsolete frozen projection validation cannot block the authored
+# Setup/Checks. It writes only the run-local edited-plan ledger and attempt containers.
+if [[ "${1:-}" == "edited-plan" || "${1:-}" == "edited-plan-commit" ]]; then
+  EDITED_PLAN_VERB="${1}"
+  shift
+  if [[ $# -lt 3 ]]; then
+    printf 'Error: %s requires <runDir> --shard <name.md>\n\n' "${EDITED_PLAN_VERB}" >&2
+    usage >&2
+    exit 1
+  fi
+  load_node_runtime
+  if [[ "${EDITED_PLAN_VERB}" == "edited-plan-commit" ]]; then
+    node "${SCRIPT_DIR}/runEditedPlan.mjs" commit "$@"
+  else
+    node "${SCRIPT_DIR}/runEditedPlan.mjs" prepare "$@"
+  fi
+  exit $?
+fi
 
 if [[ "${1:-}" == "sync-plan" ]]; then
   load_node_runtime

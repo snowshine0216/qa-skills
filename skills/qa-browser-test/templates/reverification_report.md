@@ -10,7 +10,7 @@ the agent writes this prose. Dossiers cover every **failed and blocked** scenari
 ```markdown
 # QA Re-verification Report — <runId>
 
-**Environment:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>
+**Environment:** <url> · **User:** <user> · **Credential source:** environment variable `<pass_env>` · **Project:** <project_id>
 **Counts:** N failed · M blocked
 **Legend:** ✅ pass · ❌ fail · 🚫 blocked · ⚠️ mixed
 
@@ -33,7 +33,7 @@ the agent writes this prose. Dossiers cover every **failed and blocked** scenari
 **Priority:** P1 · **Status:** ❌ FAIL (2/5 steps passed) · **Cluster:** C3 · **Codes:** OPERATION_ABSENT, UI_CONTROL_ABSENT
 
 **Setup / Preconditions**
-- **Env:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>
+- **Env:** <url> · **User:** <user> · **Credential source:** environment variable `<pass_env>` · **Project:** <project_id>
 - **Objects for this scenario** (this dossier's `uses[]` then `derived_objects[]`)
 
 | Role | Title (search Reports tab) | Object id | Folder | Open |
@@ -44,7 +44,7 @@ the agent writes this prose. Dossiers cover every **failed and blocked** scenari
 
 When `derived_objects` is empty: No Save As copy / overwrite target was recorded for this scenario
 When `identity_source` is `manifest_only`: Object id cell is `oid not recorded`
-When `password` is `null`: Password slot is `(password env <pass_env> not set)`
+When `pass_env` is absent: `Unavailable — credential source not recorded`. Never resolve or print credential values; preserve explicitly redacted URL components.
 - **Knowledge needed:** <knowledge_required>
 
 **Reproduce**
@@ -77,9 +77,9 @@ When `password` is `null`: Password slot is `(password env <pass_env> not set)`
 
 | Section | Source | Rule |
 |---|---|---|
-| Header / Env | sidecar `environment` (`url`, `user`, `password`, `project_id`) | `**Environment:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>` in the header and every dossier Env line — verbatim live URL, user, password, and project id from the sidecar. `password === null` or missing → `(password env <pass_env> not set)`. |
+| Header / Env | sidecar `environment` (`url`, `user`, `pass_env`, `project_id`) | Use **Credential source:** environment variable `<pass_env>` and safe context. Configured identity stays configured unless observed in the case findings; credential values are excluded and secret URL components remain explicitly redacted. |
 | Objects for this scenario | this dossier's `uses[]` then `derived_objects[]` | Same columns minus Scn. `identity_source` `manifest_only` → Object id `oid not recorded`. `source_oid` present → a `Do not touch` row. `provenance: inferred` → append ` (inferred from evidence)` to the title. Empty `derived_objects` → `No Save As copy / overwrite target was recorded for this scenario`. |
-| Reproduce markers | sidecar `steps[].marker` | ❌/🚫 verbatim; `neutral` renders ✅. **Never** from `[x]`/`[!]`/`[~]` checkboxes — those disagree with `result.json`. |
+| Reproduce markers | sidecar `steps[]` and case findings | Authored steps are intended unless admitted same-case observations prove execution. Neutral markers prove neither an actual action nor success. Preserve ❌/🚫 attribution and separate actual from unattempted steps. |
 | Where it broke | sidecar `where_broke[]` | One row per failing/blocked step only. Empty `errors[]` → "No structured error recorded" + list `observations`. |
 | Evidence | sidecar `evidence` | Inline markdown images, run-relative paths so the viewer renders them. `evidence.key` shots tagged **KEY**; gallery = `evidence.galleryDir`. |
 | Evidence authority | sidecar `evidence.key`, `evidence.galleryDir` | Screenshot and evidence paths are sidecar-only. Do not copy a path from final_report.md when it is absent from sidecar `evidence.key` and `evidence.galleryDir`. |
@@ -122,3 +122,15 @@ The run's overall coverage status (from `final_report.md`'s **Coverage Status** 
 computed by `statusAggregate.mjs`) uses the vocabulary `fail | blocked | partial |
 pass_with_parity | pass` — always render `pass_with_parity` and `partial` distinctly from
 a bare `pass`; never rewrite them to "pass" for brevity.
+
+## Execution findings and standalone accounts
+
+Before writing a dossier or any detailed reproduction/resume manifest, read
+`skills/qa-browser-test/references/execution-findings/reporting.md`.
+Include the general `execution_findings` index/record links and recovered/resolved history.
+Use each dossier's applicable subset; preserve the existing failed/blocked dossier scope.
+Each detailed account repeats full observed names, URL/account/role/environment/project/build,
+prerequisites, current/reset state, one action per numbered step, inline expected/actual results,
+original disposition/reason, exact next action and qualified trials/controls/limitations.
+Separate actual attempts from intended actions. Unknown facts stay explicitly unavailable.
+Supporting Evidence links are optional proof and cannot replace required inline facts.

@@ -11,7 +11,7 @@ import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
 import { runV3Execution } from '../coverage-contract/v3ExecutionDispatch.mjs'
 import { consumeScenarioResults } from '../scenario-execution/consumeScenarioResults.mjs'
 import { ensureRunCapture } from '../defect-detection/captureProbe.mjs'
-import { selectExecutionBatch } from '../scenario-execution/executionBatchSelection.mjs'
+import { selectResumableExecutionBatch } from '../execution-findings/resumeSelection.mjs'
 import {
   projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioExpression,
 } from '../scenario-execution/executionScope.mjs'
@@ -31,6 +31,7 @@ import { advanceExecutionControl } from '../dispatch-control/executionControlAdv
 import { spawnSignal } from './spawnSignal.mjs'
 import { generateCoverageExecutionManifest } from '../coverage-contract/manifestGeneration.mjs'
 import { loadInvariantsDoc } from '../scenario-execution/executionDispatchManifest.mjs'
+import { captureOrchestratorDispositions } from '../execution-findings/orchestratorDispositions.mjs'
 // Corrupt v3 detection falls through to the attributed v2/input guards below.
 // Absence here never authorizes dispatch from an unreadable frozen manifest.
 async function readFrozenV3Manifest(runDir) {
@@ -132,16 +133,12 @@ async function runExecutionClaimed(state, opts) {
   if (await haltIfTerminationRequired(runDir, lifecycle, opts.now)) return state
   const frozenV3Manifest = await readFrozenV3Manifest(runDir)
   if (frozenV3Manifest) {
-    // Classic dispatch performs its single validated read inside dispatchSelectedBatch;
-    // v3 branches before that boundary, so it must capture the same source type here.
+    // v3 needs the same capture source before branching past classic dispatch.
     const run = await ensureRunCapture({ runPath: state.runPath, run: state.run })
     return runFrozenV3Execution(state, opts, run, lifecycle, frozenV3Manifest)
   }
   const prepared = await prepareExecutionState({ task, runDir })
   const { scenarios, coverageManifest, hasStructuredScenarios, envInfo } = prepared
-  // Consume any completed scenario results from prior subagent rounds. The progress
-  // reconciler above has already projected every on-disk result into structured v1/v2
-  // progress; this folds result detail into task.json and emits scenario_end.
   const consumedTask = await consumeScenarioResults({
     runDir, task: prepared.task, coverageManifest, hasStructuredScenarios,
   })
@@ -151,12 +148,17 @@ async function runExecutionClaimed(state, opts) {
   const { scope, scopedTask, task: stagedTask, run: stagedRun } = await beginScopedLegacyExecution({
     consumedTask, run: state.run, runDir, opts, scenarios, coverageManifest,
   })
+  await captureOrchestratorDispositions({ runDir, task: scopedTask, scenarios, scope, coverageManifest, now: opts.now })
   const capturedRun = await ensureRunCapture({ runPath: state.runPath, run: stagedRun })
 
-  const batch = await selectExecutionBatch({
+  const batch = await selectResumableExecutionBatch({
     runDir, task: stagedTask, scenarios, coverageManifest,
     scenarioFilter: scope.expression ? scope.selected_ids.join(',') : null, env: await readLaneRuntimeEnvironment(runDir),
   })
+  await captureOrchestratorDispositions({ runDir, task: taskAfterAbsenceSelection(batch, scopedTask),
+    scenarios, scope, coverageManifest, blocked: batch.blocked, now: opts.now })
+  if (batch.selected.length === 0 && batch.findings_paused) return { ...state, task: stagedTask, run: capturedRun }
+
   if (batch.selected.length === 0) {
     return await completeExecutionWithNoSelection({
       state, runDir, task: taskAfterAbsenceSelection(batch, stagedTask), stagedRun: capturedRun,

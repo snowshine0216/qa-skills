@@ -6,16 +6,16 @@ const readRepoFile = (relativePath) =>
   readFileSync(resolve(process.cwd(), relativePath), 'utf8')
 
 describe('reverification report template and reporter agent', () => {
-  it('reverification template and reporter agent describe per-dossier object tables and an unredacted env line', () => {
+  it('reverification template and reporter agent describe per-dossier object tables and credential source references', () => {
     const template = readRepoFile('skills/qa-browser-test/templates/reverification_report.md')
     const agent = readRepoFile('.claude/agents/qa-repro-reporter.agent.md')
 
     expect(template).toContain('Objects for this scenario')
     expect(agent).toContain('Objects for this scenario')
-    expect(template).toContain('**Password:**')
-    expect(agent).toContain('**Password:**')
-    expect(template).not.toMatch(/redact/i)
-    expect(agent).not.toMatch(/redact/i)
+    expect(template).toContain('**Credential source:**')
+    expect(agent).toContain('**Credential source:**')
+    expect(template).toContain('redacted')
+    expect(agent).toContain('redacted')
     expect(agent).toContain('inferred from evidence')
     expect(agent).toContain('derived_objects')
     expect(template).toContain('Test objects (all scenarios)')
@@ -95,4 +95,17 @@ describe('reverification report template and reporter agent', () => {
       expect(text).toContain('Do not copy a path from final_report.md when it is absent from sidecar `evidence.key` and `evidence.galleryDir`')
     }
   })
+})
+
+it('requires standalone case prose for dossiers and every emitted detailed reproduction/resume manifest', () => {
+  const contract = readRepoFile('skills/qa-browser-test/references/execution-findings/reporting.md')
+  for (const phrase of ['one action per numbered step', 'Supporting Evidence', 'actual observed username',
+    'intended', 'unknown', 'closed-book', 'original disposition', 'credential source']) expect(contract).toContain(phrase)
+  for (const path of ['.claude/agents/qa-repro-reporter.agent.md', '.claude/agents/qa-run-summarizer.agent.md',
+    'skills/qa-browser-test/templates/reverification_report.md']) {
+    const text = readRepoFile(path)
+    expect(text).toContain('references/execution-findings/reporting.md')
+    expect(text).not.toContain('copy hosts, tokens, and passwords verbatim')
+    expect(text).not.toContain('render `neutral` as ✅')
+  }
 })

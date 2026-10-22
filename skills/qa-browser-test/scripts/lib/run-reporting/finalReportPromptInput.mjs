@@ -24,7 +24,7 @@ const testObjectsMarkdown = (table) => {
 
 export function buildFinalReportPromptInput({
   task, runDir, reportPath, tally, snapshots, coverage,
-  findingsSection, strategyTestRunDir, costReportAvailable, executionScope = null, testObjectsTable = null,
+  findingsSection, strategyTestRunDir, costReportAvailable, executionFindings = null, reportSecrets = [], executionScope = null, testObjectsTable = null,
 }) {
   const needsCreditProjection = (coverage.checkResults || []).some(hasPresentationCredit)
   const scenarioResults = needsCreditProjection ? tally.allScenarioResults.map((result) => {
@@ -46,6 +46,8 @@ export function buildFinalReportPromptInput({
     strategyTestRunDir,
     costReportAvailable,
     findingsSection,
+    executionFindings,
+    secrets: reportSecrets,
     coverageStatus: coverage.coverageStatus,
     checkResults: coverage.checkResults,
     gateWaivers: coverage.gateWaivers,

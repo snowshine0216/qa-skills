@@ -22,7 +22,7 @@ export function v3DispatchEntries(selected, envInfo, run, opts, events, laneSess
       coverageManifest: opts.coverageManifest,
     })
     const prompt = buildScenarioPrompt(scenario, promptEnvironment, '', envInfo.headless, opts.runDir, {
-      ...promptOpts, generation, sessionName: promptSession,
+      ...promptOpts, generation, sessionName: promptSession, executionHandoff: opts.executionHandoff, executionMode: 'v3',
       sessionOwnerDir: opts.sessionOwnerDir ?? SESSION_OWNER_DIR,
       provenAbsenceProjection: scenario.proven_absence_projection,
       ...(opts.executionControl ? { executionControl: {

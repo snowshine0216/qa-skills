@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +11,7 @@ describe('named lock gate publication', () => {
   const tempDirs = []
   afterEach(() => tempDirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
 
-  it('does not expose an empty gate that a contender can restore without an owner', async () => {
+  it('allows complete publication past an unpublished contender while serializing actual owners', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'named-gate-publication-'))
     tempDirs.push(dir)
     const gatePath = join(dir, 'commit.lock')
@@ -37,27 +37,45 @@ describe('named lock gate publication', () => {
     const secondReleased = new Promise((resolve) => { releaseSecond = resolve })
     let notifySecondEntered
     const secondEntered = new Promise((resolve) => { notifySecondEntered = resolve })
+    let active = 0
+    let maximum = 0
+    const enter = () => {
+      const holder = JSON.parse(readFileSync(`${gatePath}.reclaim`, 'utf8'))
+      expect(holder).toMatchObject({ protocol_version: 1, pid: process.pid,
+        hostname: expect.any(String), token: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        acquired_at: expect.any(Number) })
+      active += 1
+      maximum = Math.max(maximum, active)
+    }
+    let first, second
     try {
-      const first = withNamedLockGate(gatePath, async () => 'first', { retryMs: 1, timeoutMs: 150 })
+      first = withNamedLockGate(gatePath, async () => { enter(); active -= 1; return 'first' }, { retryMs: 1, timeoutMs: 150 })
       await publicationStarted
-      const second = withNamedLockGate(gatePath, async () => {
+      second = withNamedLockGate(gatePath, async () => {
+        enter()
         notifySecondEntered()
         await secondReleased
+        active -= 1
         return 'second'
       }, { retryMs: 1, timeoutMs: 150 })
       const preReleaseState = await Promise.race([
         secondEntered.then(() => 'entered'),
         delay(30).then(() => 'blocked'),
       ])
-      expect(preReleaseState).toBe('blocked')
+      expect(preReleaseState).toBe('entered')
       releasePublication()
+      await delay(10)
+      expect(active).toBe(1)
       releaseSecond()
 
       await expect(Promise.all([first, second])).resolves.toEqual(['first', 'second'])
+      expect(maximum).toBe(1)
       expect(existsSync(`${gatePath}.reclaim`)).toBe(false)
+      expect(readdirSync(dir)).toEqual(['probe'])
     } finally {
       releasePublication()
       releaseSecond()
+      await Promise.allSettled([first, second])
       fileHandlePrototype.writeFile = originalWriteFile
     }
   })

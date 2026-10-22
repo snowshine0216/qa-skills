@@ -5,7 +5,7 @@ import { nowIso, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mj
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { loadV3Runtime, ingestV3Results, collectV3FeedbackAttempts, syncV3TaskScenarios, v3Completion, appliedGateWaivers } from './v3ExecutionRuntime.mjs'
-import { selectV3Runnable, exhaustedUnitMessage } from './v3RunnableSelection.mjs'
+import { exhaustedUnitMessage } from './v3RunnableSelection.mjs'
 import { assertV3RunMayComplete, formatAppliedWaiver } from './v3CompletionGates.mjs'
 import { classifyIdleDispatch, deadlockMessage, awaitingInflightMessage } from './v3IdleDispatch.mjs'
 import { lastProgressOrSpawnAt } from './schedulerWaitReason.mjs'
@@ -29,12 +29,12 @@ import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
 import { v3DispatchEntries } from './v3DispatchEntries.mjs'
 import { applyV3ProvenAbsences } from './v3ProvenAbsenceDisposition.mjs'
 import { readCommittedExecutionPolicy } from '../execution-control/policyRepository.mjs'
-import { filterUnitsByScopedAdmission } from '../execution-control/scopedAdmission.mjs'
-import { applyV3ScopedAdmission } from '../execution-control/v3Recovery.mjs'
 import { runAfterLifecycleEffects } from '../dispatch-control/lifecycleEffectBoundary.mjs'
 import { scenarioAttemptCounter } from './v3AttemptCounter.mjs'
 import { publishV3Execution } from './v3ExecutionPublication.mjs'
 import { currentExecutionState, runWithExecutionAuthentication } from '../dispatch-control/executionAuthenticationEffects.mjs'
+import { readV3FindingsHandoff } from './v3ExecutionFindings.mjs'
+import { prepareV3ExecutionSelection } from './v3ExecutionSelection.mjs'
 export { resolveV3LaneLimit, selectV3PoolLaunches } from './v3PoolSelection.mjs'
 export { v3DispatchEntries, applyV3ProvenAbsences }
 async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events, frozenManifest) {
@@ -136,30 +136,24 @@ async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   const { scope, scenarios } = prepared
   const updatedTask = { ...state.task, scenarios }
   const scopedRun = { ...run, execution_scope: scope }
+  const executionHandoff = await readV3FindingsHandoff({ runDir: opts.runDir, scenarios, runtime, manifest: frozenManifest, now: opts.now })
+  const dispatchOpts = { ...opts, executionHandoff }
   const started = await beginStageWithEvent(updatedTask, scopedRun, 'execution', { runDir: opts.runDir })
   let { task: stagedTask, run: stagedRun } = started
   if (runtime.document.paused) throw new Error('coverage-contract v3 execution is paused by an auth/environment/build-health failure')
   const events = await readEvents(opts.runDir)
-  const selected = selectV3Runnable(scenarios, runtime, { ...opts, scenarioFilter: null }, events)
-  let { runnable } = selected
-  const controlled = await applyV3ScopedAdmission({ runDir: opts.runDir, runnable, state,
-    stagedTask, stagedRun, filter: filterUnitsByScopedAdmission, save: saveState })
-  if (controlled.pausedState) return controlled.pausedState; runnable = controlled.runnable
-  const { exhausted } = selected
-  if (runnable.length > 0) {
-    const disposition = await applyV3ProvenAbsences({
-      runDir: opts.runDir, task: stagedTask, runnable, runtime, events,
-    })
-    runtime = disposition.runtime
-    stagedTask = disposition.task
-    runnable = disposition.runnable
-  }
+  const selected = await prepareV3ExecutionSelection({ state, opts: dispatchOpts, runtime,
+    task: stagedTask, run: stagedRun, scenarios, events })
+  if (selected.pausedState) return selected.pausedState
+  const { runnable, exhausted } = selected
+  runtime = selected.runtime; stagedTask = selected.task
   if (runnable.length > 0) {
     await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'execution' })
     const envInfo = requiredLibraryRuntimeEnvironment(await readJson(
       join(opts.runDir, 'context', 'environment.json'), {}), mergeConfig(process.env, loadDotenv()))
-    return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events, frozenManifest)
+    return emitV3ExecutionManifest(state, dispatchOpts, stagedTask, stagedRun, runnable, envInfo, events, frozenManifest)
   }
+  if (selected.findings_paused) return { ...state, task: stagedTask, run: stagedRun }
   if (exhausted.length > 0) throw new Error(exhaustedUnitMessage(exhausted))
   const idle = classifyIdleDispatch(
     runtime.view, deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events)),

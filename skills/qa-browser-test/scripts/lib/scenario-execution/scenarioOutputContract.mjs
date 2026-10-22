@@ -48,6 +48,10 @@ import { behavioralCandidateContractProse, behavioralCandidateShapeExample } fro
 
 /** Pure: the prose defining `verification[]` and its method vocabulary. */
 export const verificationContractProse = () => `
+Execution issues must already be captured with stored:true before writing this result. On a failed
+capture, pause this executor and preserve its observation payload; retry capture before continuing.
+A recovered issue remains in its separate execution record while this result retains its actual verdict.
+
 \`verification[]\` is HOW you checked each thing — one entry per check, and it is what the
 final report's Verification Detail section is built from. \`method\` must be one of:
   - \`dom_probe\` — you read the DOM or a computed style and asserted on it

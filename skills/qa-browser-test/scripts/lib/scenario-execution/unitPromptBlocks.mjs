@@ -64,7 +64,7 @@ The mstrmojo dashboard editor is sensitive to over-driving. Pace **every browser
 4. Retry the action **once**.
 5. **Do NOT reload** — a reload discards unsaved edits and is not needed; the editor self-heals after dismiss+pause.
 
-If the error persists after one retry, record it as a real finding (not a transient) and continue.
+Capture an execution issue immediately before this retry; append the recovery or persistent failure to that same record.
 
 > See \`skills/strategy-test/interaction-skills/waits.md\` (§ "Library dashboard editor — pacing, navigation, and transient alerts") and \`skills/strategy-test/domain-skills/library/selector-catalog.md\` (§ "Transient server errors during Copy/Duplicate") for the full recipe.`
 }
@@ -99,7 +99,7 @@ For each step:
 3. If step succeeds: record PASS, move to next step.
 4. If step fails:
    a. Take a screenshot of the current state.
-   b. Try up to 2 recovery attempts (different selectors, wait longer, etc.).
+   b. Capture an execution issue immediately, then try up to 2 recovery attempts (different selectors, wait longer, etc.).
    c. If recovered: record PASS and capture a finding (see below) describing the recovery.
    d. If not recovered: record FAIL or BLOCKED.
 5. If a step is marked blocking=true and fails: stop the scenario and record all remaining steps as BLOCKED.
