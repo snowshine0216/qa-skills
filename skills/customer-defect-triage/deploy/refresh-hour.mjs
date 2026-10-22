@@ -36,10 +36,12 @@ const unusedRunId = async (now, outputDir) => {
 
 export async function refreshHour(options = {}) {
   const outputDir = options.outputDir ?? OUTPUT_DIR
-  const now = options.now ?? new Date().toISOString()
+  // Explicit now keeps replay callers deterministic unless they also supply a live clock.
+  const clock = options.clock ?? (options.now == null ? () => new Date().toISOString() : () => options.now)
+  const now = options.now ?? clock()
   const runId = options.runId ?? await unusedRunId(now, outputDir)
   if (!/^run-\d{4}-\d{2}-\d{2}T\d{2}(?:-\d{2})?$/.test(runId)) throw new Error('Invalid hourly run ID')
-  return runHourRefresh({ currentCommit, ...options, outputDir, now, runId })
+  return runHourRefresh({ currentCommit, ...options, outputDir, now, runId, clock })
 }
 
 const main = async () => {

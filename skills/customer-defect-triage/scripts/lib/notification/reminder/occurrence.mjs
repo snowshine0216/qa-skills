@@ -55,7 +55,7 @@ export const recordReceipt = (state, id, receipt) => {
   if (!current) throw new Error('reminder_occurrence_missing')
   if (current.status === 'delivered') return { state, value: current }
   const status = receipt.status === 'success' || receipt.status === 'confirmed' ? 'delivered'
-    : receipt.status === 'uncertain' ? 'uncertain' : 'failed'
+    : receipt.status === 'missed' ? 'missed' : receipt.status === 'uncertain' ? 'uncertain' : 'failed'
   const finalStatus = ['missed', 'cancelled'].includes(current.status) && status !== 'delivered'
     ? current.status : status
   const saved = { ...current, status: finalStatus, claimUntil: null,
