@@ -1,8 +1,9 @@
+import { credentialValues } from '../execution-findings/redaction.mjs'
 import { readJson, writeJsonAtomic as writeJson } from '../../../../../lib/json-io.mjs'
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { parseEditedPlanShard } from './parser.mjs'
-import { credentialValues } from './redaction.mjs'
+import { redactLedger, redactUnit } from './redaction.mjs'
 import { reconcileUnits, selectUnits, tally } from './state.mjs'
 import { ledgerPath } from './store.mjs'
 import { assertRunWideAdmission } from './admission.mjs'
@@ -34,21 +35,26 @@ export async function prepareEditedPlanLocked({ runDir: absoluteRunDir, shard, s
     selected: scenario ? parsed.units.filter((row) => row.id === scenario) : parsed.units })
   const selected = selectUnits(parsed.units, scenario)
   const run = await readJson(join(absoluteRunDir, 'run.json'), {})
-  const ledger = ledgerBase(absoluteRunDir, await readJson(ledgerPath(absoluteRunDir)))
-  const priorShard = ledger.shards[shard] ?? { units: [] }
+  const priorLedger = ledgerBase(absoluteRunDir, await readJson(ledgerPath(absoluteRunDir)))
+  const priorShard = priorLedger.shards[shard] ?? { units: [] }
   const owner = resolve(sessionOwnerDir ?? priorShard.session_owner_dir ?? process.cwd())
   const credentials = await resolveCredentials(credentialsFile ?? priorShard.credentials_file, owner)
   const secrets = credentialValues(credentials.config)
+  const ledger = redactLedger(priorLedger, secrets)
   assertRunWideAdmission(ledger, shard)
   await captureEditedPlanExclusions({ runDir: absoluteRunDir, shard, units: parsed.units, secrets })
   const reused = await reuseActiveRequest({
     priorShard, parsed, scenario, session, sessionOwnerDir, credentialsFile,
     runDir: absoluteRunDir, shard,
   })
-  if (reused) return writePreparedRequest({ runDir: absoluteRunDir, shard, parsed,
-    active: reused.record, credentials, secrets, owner: priorShard.session_owner_dir,
-    run, scoped: [reused.record], session: reused.session, executionHandoff })
-  const units = reconcileUnits(parsed.units, priorShard.units, {
+  if (reused) {
+    const prepared = await writePreparedRequest({ runDir: absoluteRunDir, shard, parsed,
+      active: reused.record, credentials, secrets, owner: priorShard.session_owner_dir,
+      run, scoped: [reused.record], session: reused.session, executionHandoff })
+    await writeJson(ledgerPath(absoluteRunDir), ledger)
+    return prepared
+  }
+  const units = reconcileUnits(parsed.units.map((unit) => redactUnit(unit, secrets)), ledger.shards[shard]?.units, {
     outputFile: (id, attempt) => outputFile(absoluteRunDir, shard, id, attempt),
   })
   const scoped = selectedRecords(units, selected)

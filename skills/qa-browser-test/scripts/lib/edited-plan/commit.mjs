@@ -1,14 +1,16 @@
+import { credentialValues } from '../execution-findings/redaction.mjs'
 import { readJson, writeJsonAtomic as writeJson } from '../../../../../lib/json-io.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseEditedPlanShard } from './parser.mjs'
-import { credentialValues, redactJson, redactUnit } from './redaction.mjs'
+import { redactResult, redactText, redactUnit } from './redaction.mjs'
 import { validateEditedPlanResult } from './result.mjs'
 import { tally } from './state.mjs'
 import { assertCitedScreenshots, copyEditedPlanScreenshots } from './screenshots.mjs'
 import { ledgerPath } from './store.mjs'
 import { stagingDir } from './paths.mjs'
 import { assertInputs, resolveCredentials } from './inputs.mjs'
+import { assertScreenshotReferences, screenshotPrefix } from './screenshotReferences.mjs'
 import { readExecutorHandoff } from '../execution-findings/resume.mjs'
 
 export async function commitEditedPlanLocked({ runDir: absoluteRunDir, shard }) {
@@ -31,14 +33,17 @@ export async function commitEditedPlanLocked({ runDir: absoluteRunDir, shard }) 
   if (!unit || unit.sourceDigest !== record.source_digest) throw new Error('EDITED_PLAN_SOURCE_CHANGED: prepare again')
   const owner = shardState.session_owner_dir
   const credentials = await resolveCredentials(shardState.credentials_file, owner)
-  const normalizedUnit = redactUnit(unit, credentialValues(credentials.config))
+  const secrets = credentialValues(credentials.config)
+  const normalizedUnit = redactUnit(unit, secrets)
   const raw = JSON.parse(await readFile(record.output_file, 'utf8'))
   validateEditedPlanResult(raw, normalizedUnit)
-  const sanitized = redactJson(raw, credentialValues(credentials.config))
+  const prefix = screenshotPrefix(activeId, shard, record.attempt)
+  const sanitized = redactResult(raw, normalizedUnit, secrets, prefix)
   await writeFile(record.output_file, `${JSON.stringify(sanitized, null, 2)}\n`)
+  assertScreenshotReferences(sanitized, prefix)
   await copyEditedPlanScreenshots({
     stagingDir: stagingDir(owner, activeId, shard, record.attempt), runDir: absoluteRunDir,
-    scenarioId: activeId, shard, attempt: record.attempt,
+    scenarioId: activeId, shard, attempt: record.attempt, redactName: (name) => redactText(name, secrets),
   })
   await assertCitedScreenshots({
     result: sanitized, runDir: absoluteRunDir, scenarioId: activeId, shard, attempt: record.attempt,

@@ -1,9 +1,9 @@
 import { access, copyFile, mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
-const SCREENSHOT = /^\d{3}-[a-z0-9]+(?:-[a-z0-9]+)*\.png$/
+import { isScreenshotName, screenshotName, screenshotPrefix } from './screenshotReferences.mjs'
 
-export async function copyEditedPlanScreenshots({ stagingDir, runDir, scenarioId, shard, attempt }) {
+export async function copyEditedPlanScreenshots({ stagingDir, runDir, scenarioId, shard, attempt, redactName = (name) => name }) {
   let entries
   try {
     entries = await readdir(stagingDir, { withFileTypes: true })
@@ -11,8 +11,9 @@ export async function copyEditedPlanScreenshots({ stagingDir, runDir, scenarioId
     if (error.code === 'ENOENT') return []
     throw error
   }
-  const names = entries.filter((entry) => entry.isFile() && SCREENSHOT.test(entry.name))
+  const names = entries.filter((entry) => entry.isFile() && isScreenshotName(entry.name))
     .map((entry) => entry.name).sort()
+  if (names.some((name) => redactName(name) !== name)) throw new Error('EDITED_PLAN_SCREENSHOT_INVALID: credential-bearing filename')
   const destination = join(runDir, 'scenarios', scenarioId, 'edited-plan', 'shards', shard.replace(/\.md$/, ''), 'attempts', String(attempt), 'screenshots')
   await mkdir(destination, { recursive: true })
   await Promise.all(names.map((name) => copyFile(join(stagingDir, name), join(destination, name))))
@@ -20,11 +21,10 @@ export async function copyEditedPlanScreenshots({ stagingDir, runDir, scenarioId
 }
 
 export async function assertCitedScreenshots({ result, runDir, scenarioId, shard, attempt }) {
-  const prefix = `scenarios/${scenarioId}/edited-plan/shards/${shard.replace(/\.md$/, '')}/attempts/${attempt}/screenshots/`
+  const prefix = screenshotPrefix(scenarioId, shard, attempt)
   const refs = result.verification.flatMap((row) => row.screenshots ?? [])
   for (const ref of refs) {
-    const name = typeof ref === 'string' && ref.startsWith(prefix) ? ref.slice(prefix.length) : ''
-    if (!SCREENSHOT.test(name)) throw new Error(`EDITED_PLAN_SCREENSHOT_INVALID: ${ref}`)
+    screenshotName(ref, prefix)
     try {
       await access(join(runDir, ref))
     } catch {
