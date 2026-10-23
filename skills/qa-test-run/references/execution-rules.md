@@ -2,7 +2,7 @@
 
 ## Where to write
 
-Use the primary repository's `qa-plans/<KEY>/runs/<YYYYMMDD-HHMM>/` folder for mutable run files. Keep screenshots under that run's `evidence/` and self-contained case records under `findings/`. Each run folder is new, including a selected-case rerun.
+Use the primary repository's `qa-plans/<KEY>/runs/<YYYYMMDD-HHMM>/` folder for mutable run files. Store screenshots under `evidence/`, issue records (including recovered tool and automation problems) under `findings/issues/`, blockers under `findings/blockers/`, and exclusions under `findings/excluded/`. Create these directories explicitly in each run. Each run is new, including a selected-case rerun.
 
 ## Before you start
 
@@ -18,6 +18,8 @@ Use one agent and one case at a time. For every planned step, act, check the sta
 
 A known product gap is blocked after one confirmation. A fixture invisible to the executing account is blocked. Treat unexpected cross-user state as possible contention and stop the affected cases until isolated. Don't turn console or network noise into a product defect without user-visible impact.
 
-Write the live index after every case and the finding file as soon as the problem is seen. A finding names all cases stopped by a shared cause. Keep defect candidates suspected until 3/3 reproductions include a fresh session, setup and permissions are ruled out, expected behavior has a cited source, and the record is Jira-ready. Human verdicts alone control later Jira work.
+Write the live index after every case and the finding file as soon as the problem is seen. For each product issue, make no more than three total tries and ensure one is a fresh session: sign out, sign in, then hard reload. Record the timestamp, outcome, session freshness, and `Seen N of 3` in Attempts. Before finishing, fill all four reproduction checks: 3 of 3 including fresh session; objects reopened and matched to the plan and permissions checked; expected result traced to an acceptance criterion, design, or linked defect; Jira-ready record complete. Name a passing neighboring control when one exists. Only issues passing every check become `product (confirmed)` and enter the Defect candidates table with Verdict, Reason, and Jira blank. Every unmet check stays `product (suspected)`, lists what is missing, its limit, and a concrete next action, and stays out of Defect candidates. Tool, automation, setup, blocker, and excluded findings never enter that table.
+
+For a shared cause, record each stopped case, the exact step reached, and how to resume it. Keep human verdicts as the only control for later Jira work. When resuming, read the results index and every finding file, including its attempts, gate checklist, stopped cases, and human-edited cells. Put durable product lessons at `skills/strategy-test/drafts/inbox.md`; synthetic fixtures write no production lesson.
 
 When resuming, read `test-results.md` and `findings/` before selecting a case. Preserve finished evidence and every human-edited Verdict, Reason, Approve, Jira, or Spec cell. Start a fresh timestamped partial run for selected reruns. Never change the approved plan. Put suggested corrections in Notes for next time and durable product lessons in the strategy-test inbox.
