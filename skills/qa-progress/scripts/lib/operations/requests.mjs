@@ -37,7 +37,7 @@ export function assertConfirmBatchRequest(input) {
 
 const CONFIRM_KEYS = ['now', 'actor', 'reviewer', 'sourceRef', 'answers', 'okAll']
 const BATCH_ID = /^\d{4}-\d\d-\d\d-[1-9]\d*$/
-const ITEM_NO = /^[PR][1-9]\d*$/
+const ITEM_NO = /^[PRD][1-9]\d*$/
 // Counts and LOC are whole numbers up to a sane cap, so no unsafe or absurd integer is ever saved (review N1).
 const MAX_COUNT = 10_000_000
 const isCount = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNT
@@ -49,7 +49,8 @@ const PR_VALUE_RULES = { kind: value => ['ai-fix', 'new-automation', 'other', 'u
 // R12: `okAll: true` marks a request the Reporter built from the owner's `ok all`.
 const isOptionalFlag = value => value === undefined || isFlag(value)
 const AI_CLOSE_VALUE_RULES = { aiClose: isFlag }
-const valueRulesOf = itemNo => (itemNo.startsWith('R') ? AI_CLOSE_VALUE_RULES : PR_VALUE_RULES)
+const AI_LABEL_VALUE_RULES = { labels: value => Array.isArray(value) && value.every(label => typeof label === 'string') }
+const valueRulesOf = itemNo => ({ P: PR_VALUE_RULES, R: AI_CLOSE_VALUE_RULES, D: AI_LABEL_VALUE_RULES }[itemNo[0]])
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const hasOnlyKeys = (value, keys) => isPlainObject(value) && Object.keys(value).every(key => keys.includes(key))

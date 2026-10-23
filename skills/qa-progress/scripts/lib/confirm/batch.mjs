@@ -7,6 +7,7 @@ import { factsLine, yesNo } from '../status/pull-requests.mjs'
 import { BATCH_INDEX, batchRecordId, compareBatchIds, confirmableFactsOf, confirmationStateOf, firstAskedIn, itemKey, readBatches,
   readConfirmation } from './records.mjs'
 import { aiCloseLine, aiCloseQuestions, notShownIn, numberedAiCloseItems } from './ai-close.mjs'
+import { aiLabelLine, aiLabelQuestions, numberedAiLabelItems } from './ai-label.mjs'
 
 // confirm-batch (T13-02, spec (c), amendment R6): one numbered batch of the merged in-scope PRs whose current
 // facts have no confirmation. Carried-over items come first (oldest first), then new ones by PR number
@@ -29,21 +30,25 @@ export async function confirmBatch(input, { store }) {
   const batches = await batchesWithToday(store, today, envelope)
   const prQuestions = pullRequests.filter(pr => pr.facts && pr.state !== 'confirmed').map(pr => questionOf(pr, batches))
   const aiCloses = await aiCloseQuestions(store, batches)
-  const open = [...prQuestions, ...aiCloses.candidates]
-  const newlyLabelled = notShownIn(aiCloses.labelled, batches)
+  const aiLabels = await aiLabelQuestions(store, batches)
+  const open = [...prQuestions, ...aiCloses.candidates, ...aiLabels]
+  const newlyLabelled = notShownIn(aiCloses.labelled, aiCloseBatches(batches))
   if (open.length === 0 && newlyLabelled.length === 0) return result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines])
   const latestToday = batches.filter(batch => batch.batchId.startsWith(`${today}-`)).at(-1) ?? null
   if (latestToday && sameItems(latestToday.items, [...open, ...labelledShownOnlyIn(latestToday, aiCloses.labelled, batches)])) {
     return result(latestToday, false, batchLines(latestToday, unreadLines))
   }
-  const batch = numberedBatch(nextBatchId(today, latestToday), input.now, prQuestions, { candidates: aiCloses.candidates, labelled: newlyLabelled })
+  const batch = numberedBatch(nextBatchId(today, latestToday), input.now, prQuestions,
+    { candidates: aiCloses.candidates, labelled: newlyLabelled }, aiLabels)
   await saveBatch(store, batch, envelope)
   return result(batch, true, batchLines(batch, unreadLines))
 }
 
 // A same-day rerun compares against the latest batch as it was written: the labelled closes it showed first.
 const labelledShownOnlyIn = (latestToday, labelled, batches) =>
-  notShownIn(labelled, batches.filter(batch => batch.batchId !== latestToday.batchId))
+  notShownIn(labelled, aiCloseBatches(batches.filter(batch => batch.batchId !== latestToday.batchId)))
+
+const aiCloseBatches = batches => batches.map(batch => ({ ...batch, items: batch.items.filter(item => item.subject === 'ai-close') }))
 
 const result = ({ batchId, preparedAt = null, items, carriedOver }, written, lines) =>
   ({ apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, batchId, written, preparedAt, items, carriedOver, lines })
@@ -111,11 +116,12 @@ const sameItems = (items, questions) =>
 
 const nextBatchId = (today, latestToday) => `${today}-${latestToday ? Number(latestToday.batchId.slice(11)) + 1 : 1}`
 
-function numberedBatch(batchId, preparedAt, prQuestions, aiCloses) {
+function numberedBatch(batchId, preparedAt, prQuestions, aiCloses, aiLabels) {
   const pullRequests = numberedPullRequests(batchId, prQuestions)
   const aiCloseItems = numberedAiCloseItems(batchId, aiCloses.candidates, aiCloses.labelled)
-  return { batchId, preparedAt, items: [...pullRequests.items, ...aiCloseItems.items],
-    carriedOver: [...pullRequests.carriedOver, ...aiCloseItems.carriedOver] }
+  const aiLabelItems = numberedAiLabelItems(batchId, aiLabels)
+  return { batchId, preparedAt, items: [...pullRequests.items, ...aiCloseItems.items, ...aiLabelItems.items],
+    carriedOver: [...pullRequests.carriedOver, ...aiCloseItems.carriedOver, ...aiLabelItems.carriedOver] }
 }
 
 function numberedPullRequests(batchId, questions) {
@@ -138,6 +144,7 @@ const batchLines = (batch, unreadLines) => [`Batch ${batch.batchId}`, ...batch.i
 
 function itemLine(batchId, item) {
   const from = sameDay(item.firstAskedIn, batchId) ? '' : ` (from ${item.firstAskedIn.slice(5, 10)})`
+  if (item.subject === 'ai-label') return aiLabelLine(item, from)
   return item.subject === 'ai-close' ? aiCloseLine(item, from) : pullRequestLine(item, from)
 }
 

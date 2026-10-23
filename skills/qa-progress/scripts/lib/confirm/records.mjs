@@ -36,7 +36,10 @@ export function compareBatchIds(left, right) {
 }
 
 // One question's identity across batches: a PR's (number, facts digest) or an AI close's (key, candidate revision).
-export const itemKey = item => (item.subject === 'ai-close' ? `${item.issueKey}:${item.candidateRevision}` : `${item.number}:${item.factsDigest}`)
+export const itemKey = item => {
+  if (item.subject === 'ai-close') return `${item.issueKey}:${item.candidateRevision}`
+  return `${item.subject === 'ai-label' ? item.issueKey : item.number}:${item.factsDigest}`
+}
 
 // The batch that first asked this exact question, else null.
 export const firstAskedIn = (batches, question) =>

@@ -105,6 +105,16 @@ Orchestrates evidence collection over existing owners (specification #986,
   `R2 SYN-102 Done (Fixed) 10-20 08:40 · label: yes · counted`. A labelled close counts without an answer,
   whatever its resolution, and is shown in one batch only (never carried over). A candidate is asked until
   answered; once answered it is not asked again, even if it later gains the label.
+  T13-11 adds D items (`subject: ai-label`, `ref: issueKey`), numbered separately after R items.
+  Listed `miss-scan` issues without a valid answer are asked: carried first by oldest batch, then new by
+  `createdAt` descending, then key. A line reads
+  `D1 SYN-101 Defect · created 10-17 · reported by you · AI labels: none · which apply?`.
+  Q4-only issues show `· xuyin_q4_2026` instead of `· reported by you`; issues in both show both.
+  Created dates and `(from MM-DD)` use UTC+8; carry-over dates bind to the first batch asking the exact
+  `(issueKey, factsDigest)` and are omitted that same day. `none` is final for that digest. A changed digest
+  re-asks a still-unlabelled issue with `· earlier answer: none` (or space-separated short labels) before
+  `· which apply? · facts changed`; the prior answer needs reconfirmation. Labelled/gone issues are excluded.
+  An answer with a non-null pending `labelWrite` never re-asks, even after a digest change (D30).
 - `confirm --input <JSON>` (T13-02) appends `qa-progress-pr-confirmation` revisions (index
   `pr-confirmations`). Input: `now`, `actor`, `reviewer`, `sourceRef` (the chat message of the
   owner's reply; required, one line of at most 200 characters, never secret-shaped), optional `okAll` (boolean, R12), `answers: [{batchId, itemNo, values}]` with `values` keys
@@ -138,6 +148,30 @@ Orchestrates evidence collection over existing owners (specification #986,
   is asked again in the next batch); a counted item, or an issue key with an earlier answer, takes the answer and saves
   it with the current `candidateRevision` (amendment R12). The optional request-level `okAll: true` (set by the Reporter
   for the owner's `ok all`) makes counted items no-ops and never turns a saved `aiClose: false` into `true`.
+  T13-11: a D item takes `values: {labels: [...]}` (optional array of strings; wrong shape is
+  `INVALID_REQUEST`). Short or full `ai-*` names are case-insensitive; stored labels are short names in
+  canonical order `discovered`, `filed`, `assisted`. `[]` (also `['none']`) means none. Vocabulary errors
+  refuse only that item: `LABEL_NOT_ALLOWED` for fix-confirmation/escaped (short or full) or none mixed with
+  labels, `UNKNOWN_LABEL`, `DUPLICATE_LABEL` after normalization, and `LABELS_REQUIRED` for `{}` without
+  `okAll`. `UNKNOWN_ITEM` has `issueKey: null`. Valid items in the same reply still save; an R and D item
+  for the same issue are independent. Facts-drift `STALE_REVISION` applies only when the current issue would re-ask;
+  otherwise an old-batch correction binds to the current facts digest and candidate ledger revision. A concurrent
+  confirmation change can also return `STALE_REVISION` without saving that item: re-read and explicitly retry the
+  answer; never automatically retry a label write.
+  Each answer appends `qa-progress-ai-label-confirmation` (index `ai-label-confirmations`,
+  id `qp-ailblconf-<digest(issueKey)>`): issueKey, batchId, itemNo, candidateRevision, factsDigest, labels,
+  labelWrite, basis, sourceRef, reviewer. Explicit answers use `owner-answer`; new D items under
+  `okAll: true` plus `{}` save none with `ok-all-none`. A pre-filled re-ask under `okAll` keeps its earlier
+  answer and appends `owner-answer` bound to the current digest. Same labels and digest replay without a
+  new revision, regardless of time/sourceRef, and repair an interrupted index write.
+  `labelWrite` is null for none or labels already present; otherwise it contains only absent full labels
+  and `sha256 = digestValue({issueKey, addLabels, confirmationId})` using canonical JSON, where
+  `confirmationId = <recordId>:r<revision>`. The result's `labelWrites[]` returns
+  `{issueKey, addLabels, confirmationId, batchId, itemNo, sourceRef, sha256}` for Jira Bot, including on
+  replay with the saved provenance. Confirmation is effective immediately while the write is pending;
+  this operation never writes Jira. Dropping a landed label removes nothing: tell the owner to remove
+  it in Jira; that landed label keeps counting. `status --views ai-label-confirmations` is read-only:
+  latest rows show issueKey, labels, basis, labelWrite (`pending|none`), batchId, itemNo, factsDigest.
 - `backfill --input <JSON>` imports supplied, evidence-linked records: `issue-attribution`
   (independent discovery/filing/assistance axes, disposition, source-backed or attested
   provenance, actual or `null` dates), `pr-classification` (title first, then
@@ -299,6 +333,17 @@ an item it can't parse gets nothing saved and is asked about once.
   `aiClose: false`. `ok all` answers every R item `{}` with the request marked `okAll: true`: candidates save yes,
   counted (labelled) items save nothing, and an earlier `no` is never reversed (amendment R12). A labelled close is overruled later with `<batchId> R2 no`; only an
   explicit `R2 yes`/`R2 ok` (or `<batchId> R2 yes`) reverses that `no` (amendment R11).
+- D items (AI labels, T13-11): `D1 discovered` → `{labels: ['discovered']}`;
+  `D1 discovered filed` → `{labels: ['discovered', 'filed']}`; `D1 assisted` → `{labels: ['assisted']}`;
+  `D1 none` → `{labels: []}`. Short or full names (`ai-discovered`, `ai-filed`, `ai-assisted`) are
+  case-insensitive. Reject fix-confirmation/escaped (including full `ai-*` names), unknown words,
+  duplicates, or none mixed with labels, and ask once; never guess.
+  `ok all` maps each D item to `{}` with request-level `okAll: true`: new items save none and write
+  nothing; pre-filled re-asks retain their earlier answer bound to the current digest.
+  `ok all except D1, D3` omits those answers, so they carry over. `<batchId> D1 discovered` corrects
+  an older batch with a new revision (latest wins; a replay is a no-op). Echo returned `labelWrites[]`
+  to Jira Bot exactly; the owner's D answer authorizes only those additions. If an answer drops a
+  label already in Jira, tell the owner to remove it there; no removal is authorized by `confirm`.
 - Parts combine (`P3 assisted fixed 4`, `5: fixed 4, not fixed 1`); fields not mentioned keep
   the shown value.
 
