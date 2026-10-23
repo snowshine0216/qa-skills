@@ -14,8 +14,9 @@ function usage() {
   console.log('Usage: cmd-collect.mjs <knowledge-dir> --source <skill> --run <key>')
   console.log('')
   console.log('Options:')
-  console.log('  --source <skill>   Source skill: qa-plan-orchestrator | qa-browser-test | defects-analysis | customer-defect-triage | rca')
+  console.log('  --source <skill>   Source skill: qa-plan-orchestrator | qa-browser-test | defects-analysis | customer-defect-triage | rca | qa-plans')
   console.log('  --run <key>        Jira issue key (e.g., BCIN-2681)')
+  console.log('  --qa-run <dir>     Explicit qa-plans <FEATURE>/runs/<run-id> (required only with --source qa-plans)')
   console.log('')
   console.log('Examples:')
   console.log('  run.sh collect --source qa-browser-test --run BCIN-2681')
@@ -34,10 +35,12 @@ if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-
 const args = process.argv.slice(3)
 let source = null
 let runKey = null
+let qaRun = null
 
 try {
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--source') { const r = expectValue(args, i, '--source'); source = r.value; i = r.nextIndex }
+    else if (args[i] === '--qa-run') { const r = expectValue(args, i, '--qa-run'); qaRun = r.value; i = r.nextIndex }
     else if (args[i] === '--run') { const r = expectValue(args, i, '--run'); runKey = r.value; i = r.nextIndex }
   }
 } catch (err) {
@@ -55,15 +58,20 @@ if (!source || !runKey) {
   process.exit(2)
 }
 
+if ((source === 'qa-plans' && !qaRun) || (qaRun && source !== 'qa-plans')) {
+  console.error('Error: --qa-run is required for --source qa-plans and is only valid with that source')
+  process.exit(2)
+}
+
 // OUTPUT_DIR_OVERRIDE is a test-only escape hatch that lets unit tests point
 // the collect at a scoped tmp dir instead of the real repo `output/`, which
 // prevents cross-test contamination (see Issue #111).
-const outputDir = process.env.OUTPUT_DIR_OVERRIDE
-  || join(resolveMainRepoRoot({ env: process.env }), 'output')
+const outputDir = source === 'qa-plans' ? null
+  : process.env.OUTPUT_DIR_OVERRIDE || join(resolveMainRepoRoot({ env: process.env }), 'output')
 const rawDir = join(knowledgeDir, 'raw')
 
 try {
-  const result = await collect(outputDir, source, runKey, rawDir)
+  const result = await collect(outputDir, source, runKey, rawDir, qaRun ? { sourceRunDir: qaRun } : {})
 
   // A refused RCA is a failure, not an empty collect: its caller must not report it as collected.
   if (result.refused) {

@@ -7,6 +7,13 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Lean QA human rollout
+
+- [ ] Verify the six bot sources and code-engine behavior in Grok (#1089), using `docs/handoffs/lean-qa-grok-checklist.md`.
+- [ ] Run the blind BCIN-152 / BCIN-9416 pilot against the accepted validation bars (#1092).
+- [ ] Perform the human cutover and hold for at least two weeks and three real features (#1093).
+- [ ] Obtain explicit deletion approval at retirement time before removing the old skills (#1094).
+
 ## Followups — diagnosis repair hardening (v0.18.0.9)
 
 - [ ] **Bind legacy reverification retests to canonical sidecar checks.** Some `verification[]` retests are not represented in the unchanged QBT sidecar `checks[]`; decide the migration contract before treating them as completed checks.

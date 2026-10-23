@@ -1,0 +1,51 @@
+---
+name: qa-test-plan
+description: Draft or continue a feature QA plan through its human-approved skeleton and detailed stages.
+version: 0.1.0
+command: echo "doc-only skill — follow the planning instructions in SKILL.md"
+disable-model-invocation: true
+---
+
+# QA test plan
+
+Given a Jira feature key, create or continue `qa-plans/<KEY>/test-plan.md`. Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [coverage guide](references/coverage.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
+
+## Helper loading
+
+Load helper instructions at the branch below; keep their findings in this plan. Resolve installed `mattpocock-skills:grilling`, `mattpocock-skills:research`, and `mattpocock-skills:domain-modeling` through the session skill catalog and read the returned `SKILL.md` paths. Repository helpers have the paths below. If a helper is unavailable, record the gap and continue only with supported facts. Reuse guidance without starting a helper's separate reproduction, publishing, or artifact workflow; honor its invocation restrictions.
+
+- Before asking unresolved scope or expectation questions, load `mattpocock-skills:grilling`; apply its decision dependencies while asking **one question at a time**, as this plan requires.
+- Before gathering source facts, load `mattpocock-skills:research`; follow claims to primary sources. Reuse `skills/jira-cli/SKILL.md` for Jira, `skills/confluence/SKILL.md` for Confluence, and `skills/github/SKILL.md` for linked implementation evidence as needed. Keep research notes in Context.
+- When terms or object relationships are ambiguous, load `mattpocock-skills:domain-modeling`; check the glossary, clarify the term with a concrete example, and record the owner's resolution without inventing product behavior.
+- When linked customer defects inform scope or regression, load `skills/customer-defect-analysis/SKILL.md` and its complaint-identity guidance to distinguish the original complaint, related observations, and unknowns. Planning consumes sourced findings; a new reproduction or RCA is separate work.
+- Before selecting product checks for a surface or object, load `skills/strategy-test/SKILL.md`, then only its relevant Topic Map entries. Treat operational knowledge as hints subordinate to Jira/design evidence.
+- When identifying reusable test objects, load `skills/strategy-object-inventory/SKILL.md`; query only when the environment and needed capability are known. If not known in the skeleton, keep them as questions; resolve the detailed object table in the detailed stage.
+
+## Skeleton stage
+
+1. Read the feature, comments, acceptance criteria, and linked issues in Jira. Record each source read under Context. Follow linked/child defects of the feature and relevant siblings back to their expected behavior; add regression cases or a one-line reason they do not apply. Skim `knowledge/domain/` and `knowledge/operational/` for hints subordinate to Jira/design. Keep source statements distinct from inference.
+2. Once, ask the owner for the design document or an explicit “no design”, and for the Figma file or frames. If either is unavailable or unanswered, record it as an open question; do not infer design decisions.
+3. Once, ask whether this feature ports a legacy surface. If yes or unresolved, inspect a relevant sourced capability matrix when one exists. Cover its dimensions and retain every `Unconfirmed` item as an open question. Do not treat WebStation as proof of native Workstation behavior.
+4. Search `knowledge/cross_functional/` for relevant patterns. Check each candidate's `applies_when` against the feature and apply `skip_if` first; when it matches, write a case under its `target_category`. Keep no more than five scenarios per pattern.
+5. Draft the short skeleton from the template. Use global `TC-01` IDs and one line per case. Include the Component header (source value or `Unknown`), fixed categories, free-form subcategories, editable team-standard defaults, a reason for every empty category, and coverage rows that point to cases that exist.
+6. Check the [coverage guide](references/coverage.md) and [surfaces and objects guide](references/surfaces-and-objects.md) against the evidence. Add only applicable checks; preserve unknowns as questions instead of filling gaps with guesses.
+7. Ask unresolved questions one at a time in chat, in priority order. Keep every unanswered question in the file. When the owner answers, move it to Assumptions with the answer and who supplied it. The owner may also edit the file directly.
+8. Present the skeleton and check it against the self-review in the template. Keep it within 60 lines plus 1.5 lines per case. Set `Status: skeleton` and stop for owner review.
+
+The owner alone opens the detailed stage by changing the status to `skeleton-approved` or explicitly saying so in chat. A chat approval must be recorded in Context with who approved and when. If neither source proves approval, keep `Status: skeleton` and stop. Do not infer approval from silence, a request to finish, or the plan's content.
+
+## Detailed stage
+
+Continue the same plan only when its status is `skeleton-approved` or Context records the owner's explicit chat approval. Move each answered question to Assumptions with the answer and responder; leave unanswered questions visible and ask for missing decisions. Preserve the approved case IDs, intent, and scope. Ask the owner before changing scope.
+
+Load `strategy-object-inventory` and query it only after the environment and needed capability are known. Add only objects used by cases. Use one row per physical object; put aliases in that row. Record exactly one status: `existing`, `to-create`, `to-create (unverified)`, or `prerequisite`. For an inventory match, record its location and verified capabilities. A name-only match proves existence only; it does not prove the capability a case needs. Give each new object a concrete creation recipe. Mark a recipe `to-create (unverified)` when it or a required capability lacks evidence, and state what must be verified. Treat accounts, environment, build, browser, data, and manual tools as prerequisites. Refer to accounts by environment-variable name only; never copy credential values.
+
+Add Environment and data with the environment URL/name, build, browsers, and required data. Expand every approved case-list ID into exactly one block with `Pre:`, numbered actions, and an indented `→` expected result for each observable action. Keep variations as ordinary numbered steps beginning `Repeat with ...`, with their expected outcomes. Include adjacent regression cases or suites and useful default exit criteria: all P0 pass with no open blocker or critical defect; every P1 has a result and any failure has a defect or recorded waiver; every to-create object is created, reopened, and recorded in the inventory.
+
+Keep case blocks in `test-plan.md` through 40 cases and about 600 lines. Above either limit, replace the affected category's blocks there with one relative link such as `[Functional cases](cases/functional.md)` and put those same blocks in `cases/functional.md`. Preserve the category tree and global IDs; each block lives in one place. Keep Context, Open questions, Assumptions, Scope, Risks, Coverage, Test objects, Environment and data, Regression, and Exit criteria in the main file. Set `Status: detailed` only after every listed case has a block, every object has a valid status and use, all environment and regression details are present, and the shared reader accepts the plan. Stop for the owner; only the owner opens final execution by setting `Status: approved`.
+
+## Completion
+
+Optional: run `node skills/qa-test-plan/scripts/xmind.mjs <feature-dir> <output.xmind>` to export a one-way XMind copy; edits in XMind do not sync back.
+
+The skeleton is ready when the shared plan reader accepts it, all coverage references resolve, all empty categories explain why, the skeleton line budget holds, and the owner can review its one-line approval gate. The detailed stage is ready when the same reader accepts all main-file or linked cases and the separate final `approved` gate remains closed.

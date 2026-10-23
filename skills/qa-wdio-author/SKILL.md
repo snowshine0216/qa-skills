@@ -19,7 +19,7 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # qa-wdio-author
 
-Authors Library WDIO from a QPO `qa_plan_final.md` into a **skill-managed**
+Authors Library WDIO from approved `qa-plans` automation rows or a QPO `qa_plan_final.md` into a **skill-managed**
 web-dossier worktree (`WEB_DOSSIER_ROOT` / `QA_WDIO_WORKTREE`), never a
 Documents checkout. The machine authority is the approved
 `ledger/automation_contract.json` plus `context/page_object_reuse.json`.
@@ -36,7 +36,7 @@ Halt/resume is CLI.
 
 ```
 Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--env-url <https Library URL>] \
-  --qa-plan <path> --automation-user <name> [--ineligible-user <name>] \
+  (--qa-plan <path> | --qa-run <feature/runs/run>) --automation-user <name> [--ineligible-user <name>] \
   [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \
   [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \
   [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]
@@ -49,7 +49,7 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
 - `--approve-plan` before the plan halt is usage exit **1**.
 - `--plan-feedback FEEDBACK_FILE` at `plan-unconfirmed` revises the plan; it never approves. Mutually exclusive with `--approve-plan`.
 - `--supersede-run <id>` mints a v3 successor and cannot combine with `--resume`.
-- New runs mint `wdio-author-contract/v3`. `--resume` of unfinished `wdio-author-contract/v1` or `wdio-author-contract/v2` stays on that version; never upgraded in place. `--legacy-plan` / `QA_CLARIFICATION_LEGACY=1` permits absence of `qa_clarification_closure.json` only.
+- QPO runs mint `wdio-author-contract/v3`; `--qa-run` uses the existing v2 contract without clarification sidecars. `--resume` of unfinished `wdio-author-contract/v1` or `wdio-author-contract/v2` stays on that version; never upgraded in place. `--legacy-plan` / `QA_CLARIFICATION_LEGACY=1` permits absence of `qa_clarification_closure.json` only.
 - Operator-ask halt: exit **5**. Local-red, CI-red, and author-gate fail: exit **3**
   (no `HALT_REASON:`). Resolve-run refusal is also exit **3**.
 - Always pass `--request-file` with the operator's verbatim request.
@@ -61,6 +61,11 @@ local_run → pr → ci_job → ci_run → finalize.
 
 Stage labels and halt sites live in [references/stage-legend.md](references/stage-legend.md).
 Do not copy that table here.
+
+### Approved run input
+Use `--qa-run /path/to/qa-plans/<FEATURE>/runs/<run>` for approved passed cases.
+The reader supplies full cases and used objects; successful author confirmation fills Spec. Selection stays fixed on resume. See [input and writeback](../../lib/qa-plans/README.md#automation-author-input-and-writeback).
+`--qa-plan` retains its exact basename and sidecar rules; the input flags are mutually exclusive.
 
 ### Analyze
 
@@ -132,7 +137,7 @@ the direct repository checker, approved reuse identity, and actual changed-path
 validation. Local execution and `addCommitPush` stop before side effects on any
 failure.
 
-Inputs halt `inputs-unconfirmed` until `--qa-plan` and `--automation-user`
+Inputs halt `inputs-unconfirmed` until one input mode and `--automation-user`
 (and `--ineligible-user` when the plan requires it) are confirmed, and until
 the QPO sidecar or the E2E-table fallback yields at least one Library
 requirement.
