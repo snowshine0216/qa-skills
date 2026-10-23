@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 # QA test plan
 
-Given a Jira feature key, create or continue `qa-plans/<KEY>/test-plan.md`. Keep the plan readable and editable by its owner. Read the [skeleton template](templates/skeleton.md), [coverage guide](references/coverage.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
+Given a Jira feature key, create or continue `qa-plans/<KEY>/test-plan.md`. Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [coverage guide](references/coverage.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
 
 ## Helper loading
 
@@ -32,12 +32,18 @@ Load helper instructions at the branch below; keep their findings in this plan. 
 7. Ask unresolved questions one at a time in chat, in priority order. Keep every unanswered question in the file. When the owner answers, move it to Assumptions with the answer and who supplied it. The owner may also edit the file directly.
 8. Present the skeleton and check it against the self-review in the template. Keep it within 60 lines plus 1.5 lines per case. Set `Status: skeleton` and stop for owner review.
 
-The owner alone opens the next stage by changing the status to `skeleton-approved` or saying so in chat. Never approve on the owner's behalf.
+The owner alone opens the detailed stage by changing the status to `skeleton-approved` or explicitly saying so in chat. A chat approval must be recorded in Context with who approved and when. If neither source proves approval, keep `Status: skeleton` and stop. Do not infer approval from silence, a request to finish, or the plan's content.
 
 ## Detailed stage
 
-Continue the same file only after skeleton approval. Follow the #1083 contract in the existing plan or user-provided instructions: expand cases, identify objects and environment, and add regression and exit criteria. Ask for missing decisions; preserve unanswered items. Keep the approved skeleton's intent visible and let the owner decide any scope change.
+Continue the same plan only when its status is `skeleton-approved` or Context records the owner's explicit chat approval. Move each answered question to Assumptions with the answer and responder; leave unanswered questions visible and ask for missing decisions. Preserve the approved case IDs, intent, and scope. Ask the owner before changing scope.
+
+Load `strategy-object-inventory` and query it only after the environment and needed capability are known. Add only objects used by cases. Use one row per physical object; put aliases in that row. Record exactly one status: `existing`, `to-create`, `to-create (unverified)`, or `prerequisite`. For an inventory match, record its location and verified capabilities. A name-only match proves existence only; it does not prove the capability a case needs. Give each new object a concrete creation recipe. Mark a recipe `to-create (unverified)` when it or a required capability lacks evidence, and state what must be verified. Treat accounts, environment, build, browser, data, and manual tools as prerequisites. Refer to accounts by environment-variable name only; never copy credential values.
+
+Add Environment and data with the environment URL/name, build, browsers, and required data. Expand every approved case-list ID into exactly one block with `Pre:`, numbered actions, and an indented `→` expected result for each observable action. Keep variations as ordinary numbered steps beginning `Repeat with ...`, with their expected outcomes. Include adjacent regression cases or suites and useful default exit criteria: all P0 pass with no open blocker or critical defect; every P1 has a result and any failure has a defect or recorded waiver; every to-create object is created, reopened, and recorded in the inventory.
+
+Keep case blocks in `test-plan.md` through 40 cases and about 600 lines. Above either limit, replace the affected category's blocks there with one relative link such as `[Functional cases](cases/functional.md)` and put those same blocks in `cases/functional.md`. Preserve the category tree and global IDs; each block lives in one place. Keep Context, Open questions, Assumptions, Scope, Risks, Coverage, Test objects, Environment and data, Regression, and Exit criteria in the main file. Set `Status: detailed` only after every listed case has a block, every object has a valid status and use, all environment and regression details are present, and the shared reader accepts the plan. Stop for the owner; only the owner opens final execution by setting `Status: approved`.
 
 ## Completion
 
-The skeleton is ready when the shared plan reader accepts it, all coverage references resolve, all empty categories explain why, the line budget holds, and the owner can change the single status line to approve it.
+The skeleton is ready when the shared plan reader accepts it, all coverage references resolve, all empty categories explain why, the skeleton line budget holds, and the owner can review its one-line approval gate. The detailed stage is ready when the same reader accepts all main-file or linked cases and the separate final `approved` gate remains closed.

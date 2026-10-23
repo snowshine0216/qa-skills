@@ -1,5 +1,18 @@
 # Handoff: lean QA pipeline (`qa-test-plan` + `qa-test-run`)
 
+## Implementation in progress — 2026-10-23
+
+The planning handoff below is historical. Resume the existing implementation; do not create another integration branch.
+
+- Integration: `codex/lean-qa-pipeline` in `/Users/xuyin/.codex/worktrees/e05d/qa-skills`, based on `main` at `0971bcda393a1af796837dadcca1a8f2c4b995b7`.
+- Ownership: run `lean-1080-20261023`, coordinator `lean-1080-coordinator`; use the registered ownership helper and preserve foreign worktrees.
+- Closed with implementation/evidence: #1081, #1082, #1083, #1085, #1088. Active: #1086 execution/resume skill and #1090 automation input/writeback. The remaining graph and worker identities are in the live state below.
+- Live state: `/Users/xuyin/Documents/Repository/qa-skills/output/lean-qa-pipeline/1080/HANDOFF.md`, `queue.json`, and `PROGRESS.md`; evidence is in that same directory. Read these before dispatch or cleanup.
+- The owner explicitly approved continuing with proven baseline full-suite failures recorded, while requiring new-code checks to pass. Do not ask again or claim the full suite is green. Current code and affected regression checks pass; isolated baseline comparisons are retained.
+- Grok checks, the BCIN-152/BCIN-9416 pilot, cutover/hold, and retirement remain human gates. Synthetic fixture approvals are test inputs and do not approve real plans or replace the pilot. No Ship or main merge is authorized.
+
+## Original planning handoff
+
 New session: run `/mattpocock-skills implement-spec https://github.com/xuyin_mstr/qa-skills/issues/1080` and read this file first.
 
 ## Active work
