@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { runPhase0 } from '../../lib/run-lifecycle/phase0.mjs';
 import { runPhase2 } from '../../lib/defects/phase2.mjs';
 import { runPhase3 } from '../../lib/draft-generation/phase3.mjs';
@@ -74,7 +75,8 @@ it('blocks phase 0 clearly on a mismatched feature rather than falling back to l
 
 it('passes QA_PLANS_RUN_DIR through the real orchestration entrypoint to phase 1', async () => {
   const { runDir, qaRunDir } = await fixture({ state: 'running (TC-06)' });
-  const result = spawnSync('bash', [resolve('skills/qa-summary/scripts/orchestrate.sh'), 'BCIN-8171', runDir], {
+  const orchestrate = fileURLToPath(new URL('../../orchestrate.sh', import.meta.url));
+  const result = spawnSync('bash', [orchestrate, 'BCIN-8171', runDir], {
     encoding: 'utf8', timeout: 15000,
     env: { ...process.env, QA_PLANS_RUN_DIR: qaRunDir, CONFLUENCE_PAGE_ID: '123', TEST_SPAWN_OUTPUT_MODE: '', REFRESH_MODE: '' },
   });

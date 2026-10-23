@@ -1,6 +1,14 @@
 function cell(value) {
   return String(value).replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ');
 }
+function linkLabel(value) {
+  return String(value).replaceAll('\\', '\\\\').replaceAll('[', '\\[').replaceAll(']', '\\]')
+    .replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ');
+}
+function sourceLink(candidate) {
+  const path = candidate.sourcePath.split('/').map(encodeURIComponent).join('/');
+  return `[${linkLabel(`${candidate.feature}/${candidate.run} · ${candidate.id}`)}](${path}#defect-candidates)`;
+}
 function precision(row) {
   if (!row.denominator) return '0 / 0 (no data)';
   return `${row.numerator} / ${row.denominator} (${(100 * row.numerator / row.denominator).toFixed(1)}%)`;
@@ -29,6 +37,10 @@ function jiraSections(jira) {
 export function renderBenchmark(metrics, jira) {
   return ['# QA benchmark', '', lastWindow(metrics.last), '', `Window: ${new Date(metrics.start).toISOString()} through ${new Date(metrics.end).toISOString()} (inclusive, last 30 days).`,
     'Precision = (real + duplicate) / (real + duplicate + false-alarm). Human verdicts remain the record.', '',
+    '## Awaiting verdict candidates', '', 'All blank-verdict candidates from nonfuture run history, including runs older than 30 days. Grouped awaiting counts in the tables below use the last 30 days.', '',
+    ...(metrics.awaitingCandidates.length
+      ? metrics.awaitingCandidates.map(candidate => `- ${sourceLink(candidate)}`)
+      : ['No candidates awaiting verdict.']), '',
     '## Overall', '', table([{ name: 'Overall', ...metrics.overall }]), '',
     '## Per run', '', table(metrics.runs), '', '## Per feature', '', table(metrics.features), '',
     '## Per runner / model', '', table(metrics.runners), '', '## False-alarm reasons', '', '| Reason | Count |', '| --- | --- |',

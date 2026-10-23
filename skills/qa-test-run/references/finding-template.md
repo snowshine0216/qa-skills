@@ -29,9 +29,11 @@ Write one self-contained file as soon as each issue, blocker, excluded case, or 
 - Other prerequisites: <verified data, setup, and state>
 
 ## Steps
-1. Action: <one action using exact UI labels>
+For an excluded case, list every intended action from the plan and label each `Action: not attempted`. Record `Actual: not observed`; do not invent observations or screenshots. Its attempt count is `0` and the exclusion reason is explicit.
+
+1. Action: <not attempted — intended action, for an excluded case; otherwise the observed action>
    - Expected: <observable result and acceptance criterion, design, or linked defect source>
-   - Actual: <observed result at this step>
+   - Actual: <not observed for excluded cases; otherwise the observed result>
    - Evidence: <relative screenshot path or none and why>
 
 ## Attempts
