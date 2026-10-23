@@ -19,7 +19,7 @@ Load helper instructions at the branch below; keep their findings in this plan. 
 - When terms or object relationships are ambiguous, load `mattpocock-skills:domain-modeling`; check the glossary, clarify the term with a concrete example, and record the owner's resolution without inventing product behavior.
 - When linked customer defects inform scope or regression, load `skills/customer-defect-analysis/SKILL.md` and its complaint-identity guidance to distinguish the original complaint, related observations, and unknowns. Planning consumes sourced findings; a new reproduction or RCA is separate work.
 - Before selecting product checks for a surface or object, load `skills/strategy-test/SKILL.md`, then only its relevant Topic Map entries. Treat operational knowledge as hints subordinate to Jira/design evidence.
-- When identifying reusable test objects, load `skills/strategy-object-inventory/SKILL.md`; query only when the environment and needed capability are known. If not known in the skeleton, keep them as questions; resolve the detailed object table in #1083.
+- When identifying reusable test objects, load `skills/strategy-object-inventory/SKILL.md`; query only when the environment and needed capability are known. If not known in the skeleton, keep them as questions; resolve the detailed object table in the detailed stage.
 
 ## Skeleton stage
 

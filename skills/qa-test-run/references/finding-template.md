@@ -7,7 +7,7 @@ Write one self-contained file as soon as each issue, blocker, excluded case, or 
 
 - Kind/state: <product (suspected)|product (confirmed)|automation|tool|blocker|excluded> / <state>
 - Cases: <case IDs that encountered this finding>
-- Seen: <N of M observations or attempts; M is 3 only for a product reproduction gate>
+- Seen: <N of M actual attempts; zero attempts means 0 of 0>
 - Stopped cases: <case ID, step reached, and exact resume instruction for each; or none>
 
 ## Where
@@ -29,15 +29,20 @@ Write one self-contained file as soon as each issue, blocker, excluded case, or 
 - Other prerequisites: <verified data, setup, and state>
 
 ## Steps
-For an excluded case, list every intended action from the plan and label each `Action: not attempted`. Record `Actual: not observed`; do not invent observations or screenshots. Its attempt count is `0` and the exclusion reason is explicit.
 
-1. Action: <not attempted — intended action, for an excluded case; otherwise the observed action>
+For a never-started case, retain every intended action as `Action: not attempted`, with `Actual: not observed`, zero attempts, and the reason. Use `not run` for an exclusion; a setup blocker can be `blocked` with zero actions and attempts. Record no invented observations or screenshots.
+
+For a partially executed case that is blocked or stopped, preserve every performed action, timestamps, observed Actual, screenshots, and actual attempt count. Mark only untouched remaining actions `Action: not attempted` and `Actual: not observed`; explain why and how to resume in Stopped cases and Next action. Record the appropriate blocker or issue, including when the remaining work was excluded. Never zero existing attempts or replace observed Actual with `not observed`.
+
+1. Action: <performed action, or not attempted — intended action only if untouched>
    - Expected: <observable result and acceptance criterion, design, or linked defect source>
-   - Actual: <not observed for excluded cases; otherwise the observed result>
+   - Actual: <observed result, or not observed only if untouched>
    - Evidence: <relative screenshot path or none and why>
 
 ## Attempts
-- <timestamp>: <observed result and attempt N of M, or state that no product attempt was made>
+- <timestamp>: <actual attempt number, observed outcome, and session freshness; or zero attempts and reason>
+
+Report Seen N of M: N is reproductions and M is the actual number of attempts. For the product gate M is at most three; list missing tries when fewer than three were attempted. Count performed tries only. Confirmation still requires completed 3 of 3 plus every check below.
 
 ## Reproduction gate checklist (product issues)
 
