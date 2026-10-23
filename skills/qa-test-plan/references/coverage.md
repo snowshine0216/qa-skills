@@ -1,22 +1,48 @@
 # Coverage guide
 
-Apply each lens when the feature evidence makes it relevant; record a reason when it is not. Never turn a checklist into filler cases.
+Use these questions on every feature. Evidence establishes applicability; add only supported checks and put unknown scope or expected behavior in Open questions. Explain meaningful exclusions without padding the case list. Collapsing values to one representative needs a stated reason.
+
+## Interrogation axes
+
+Use sourced capability dimensions and relevant sibling plans first, then this product backstop. Select values relevant to the feature; the bank alone does not establish support or an expected result. Platform coordinates and legal modes are in the surfaces and objects guide.
+
+| Axis | Values to consider |
+|---|---|
+| Data types | Integer, Long, Float, Double, Big Decimal, Date, DateTime, Time, Text, HTML |
+| Object types | Derived metric, metric (OP), derived attribute, custom group, multi-form attribute, consolidation |
+| Structure permutations | Flat grid, cross-tab, hierarchical/nested, subtotaled, with-page-by |
+| Render modes | Incremental fetch, outline compact, outline standard, threshold formatting |
+| Settings & persistence | Default setting, changed setting persisted across reopen, checkbox default/persistence |
+| Platform legs | Library Report / Dashboard ModernGridViz / Dashboard ClassicGridViz / Document; BI Web Report / Document; Workstation new/old editor; Developer; iOS; Android |
 
 ## Completeness lenses
 
-- Set membership: additions, removals, partial selection, and the whole set.
-- Negative visibility: items or actions that must not appear.
-- Internal-model parity: saved state agrees with what the user sees.
-- Composition matrix: important combinations of controls and values.
-- Path parity: the same operation works from each supported entry path.
-- Unit versus container: behavior for one item and a collection.
-- Cross-boundary reference clearing: copied, moved, or deleted items leave no stale references.
-- Negative of positive: verify the inverse of an important positive behavior.
-- Cross-reference family enumeration: every related reference type is handled.
+- Set membership: does a relationship cover all, none, partial, empty, single, and relevant maximum membership?
+- Negative visibility: where must a new action be hidden across modes, surfaces, roles, types, and ineligible states?
+- Internal-model parity: when the design specifies internal state, does it agree with the visible outcome and subsequent operation?
+- Composition matrix: which combinations of independent controls or values change behavior?
+- Path parity: does each operation work through supported entry paths, undo/redo, and save/reload?
+- Unit versus container: does behavior work for a single item and its collection?
+- Cross-boundary reference clearing: do copy, move, and delete leave stale references across containers?
+- Negative of positive: what must remain unchanged or unavailable when the positive condition is absent?
+- Cross-reference family enumeration: are all related reference types handled, including less visible siblings?
 
-## Conditional states and values
+## Conditional mode-state bank
 
-Use the mode-state bank only when its trigger applies: outline, subtotal visibility, empty container, active search, view-mode toggle, and enter-child-then-return. Consider temporal, null-or-absent, zero/falsy, unknown-enum fallback, delimiter/special-character, and locale-format boundaries. State why values were collapsed when the feature combines them.
+Check each trigger even when no defect names the state. Exercise a transition only when evidence establishes its trigger; ask about an unclear contract rather than assuming the expected outcome.
+
+| State | Applies when | Transitions and outcome to establish |
+|---|---|---|
+| Outline | A grid/report surface supports outline render modes | Enter/exit outline; toggle a hierarchical option while in outline; assert actual behavior (such as sort executing), beyond checkbox state. |
+| Subtotal visibility | The feature reads, changes, or renders subtotal settings or subtotaled structures | Subtotal None versus visible; hidden subtotal with option visibility in menus/dropdowns. |
+| Empty container | The feature enumerates or renders folders, panels, lists, or other containers | Empty → populate → re-render; switch modes while empty (for example Tree → Flat). |
+| Active search | Search/filter operates over navigable content | Search → navigate away (such as folder switch) → return; check stale results and restored context. |
+| View-mode toggle | At least two presentation modes show the same data | Toggle with selection, sort, or filter applied; check carry-over or a sourced reset. |
+| Enter child and return | Navigation follows a hierarchy, nested container, or drill path | Enter child → return to parent; check restored sort, selection, and scroll. |
+
+## Value boundaries
+
+Consider temporal, null-or-absent, zero/falsy, unknown-enum fallback, delimiter/special-character, and locale-format boundaries. Select only feature-relevant values; keep an unspecified fallback, threshold, or exact rendering result as a question. For a new visible transition, establish trigger → affected property → expected transition → observable oracle; presence alone may miss the behavior. Cover localized dialog strings when dialogs apply.
 
 ## Journey sizing
 
@@ -24,6 +50,4 @@ For a user-facing feature, consider one happy path, one interruption, and one er
 
 ## Cross-functional patterns
 
-Search the knowledge articles for related interactions. For each candidate, honor its `applies_when` and `skip_if`; `skip_if` wins. Use its `target_category` and preserve the article's source. Limit each pattern to five scenarios. Linked defects with relevant behavior become explicit regression coverage.
-
-Source guides: `skills/qa-plan-orchestrator/references/coverage-completeness-lenses.md`, `interrogation-taxonomy.md`, `value-boundary-classes.md`, `e2e-coverage-rules.md`, and the applicable `knowledge/cross_functional/xf_*.md` articles.
+Search `knowledge/cross_functional/` for related interactions (such as sort, filters, page-by, drill, custom sort, export, prompts, security filters, and authoring/consumption). For each candidate, honor its `applies_when` and `skip_if`; `skip_if` wins. Use its `target_category` and preserve the article's source. Limit each pattern to five scenarios. Linked defects with relevant behavior become explicit regression coverage.

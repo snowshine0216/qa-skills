@@ -18,6 +18,7 @@ describe('skeleton plan contract', () => {
       const ids = new Set(plan.cases.map(({ id }) => id));
 
       expect(plan.status).toBe('skeleton');
+      expect(plan.header.component).toBe('Unknown');
       expect(plan.categories.map(({ name }) => name)).toEqual([
         'E2E', 'Functional', 'X-Func', 'Error', 'Regression', 'Compatibility',
         'Security', 'i18n', 'Accessibility', 'Performance', 'Out of scope',
