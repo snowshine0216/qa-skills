@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { nowIso, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { stampStartProvenance } from '../../../../../lib/run-trace/stampProvenance.mjs'
-import { CONTRACT_SCHEMA_VERSION } from '../contract/schema.mjs'
+import { CONTRACT_SCHEMA_VERSION, CONTRACT_SCHEMA_VERSION_V2 } from '../contract/schema.mjs'
 import { PROFILE_GENERIC_V2, stagesForProfile } from './stagePipeline.mjs'
 
 const defaultStage = (status = 'pending') => ({
@@ -46,11 +46,11 @@ export function defaultTask(feature, parsed = {}, { runId, profile } = {}) {
   }
 }
 
-export function defaultRun(feature, { runId, profile } = {}) {
+export function defaultRun(feature, { runId, profile, qaRun } = {}) {
   return {
     run_id: runId || feature,
     feature,
-    contract_schema_version: CONTRACT_SCHEMA_VERSION,
+    contract_schema_version: qaRun ? CONTRACT_SCHEMA_VERSION_V2 : CONTRACT_SCHEMA_VERSION,
     workflow: { profile: profile || PROFILE_GENERIC_V2 },
     run_key: randomUUID(),
     started_at: nowIso(),

@@ -14,11 +14,12 @@ import {
   validateCustomerDefectRecord,
 } from './customerDefectRecordValidator.mjs'
 import { validateFeedbackEvidence } from './feedbackEvidenceValidator.mjs'
+import { QA_PLANS_SOURCE, collectQaPlans } from './qaPlansSource.mjs'
 import { RCA_SOURCE, collectRca } from './rcaSource.mjs'
 
 // Allowed source skills (allowlist)
 const ALLOWED_SOURCES = new Set([
-  'qa-plan-orchestrator', 'qa-browser-test', 'defects-analysis', 'customer-defect-triage', RCA_SOURCE,
+  'qa-plan-orchestrator', 'qa-browser-test', 'defects-analysis', 'customer-defect-triage', RCA_SOURCE, QA_PLANS_SOURCE,
 ])
 
 // The ONLY JSON basename the collector may take, validated before collection.
@@ -34,13 +35,7 @@ const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
  * @param {string} source - Source skill name (allowlisted)
  * @param {string} runKey - Jira issue key (e.g., 'BCIN-2681')
  * @param {string} rawDir - Path to knowledge/raw/ staging directory
- * @param {{ sourceRunDir?: string }} [opts] - sourceRunDir overrides the derived
- *   output/<source>/<runKey> path. Needed since S0 made qa-plan-orchestrator
- *   run-scoped: its artifacts live at output/<source>/<key>/runs/<run-id>/, so
- *   the derived path now resolves to a directory holding only `latest` and
- *   `runs` and collects nothing. Opt-in on purpose — callers that still use the
- *   flat layout (cmd-collect.mjs, qa-browser-test) pass nothing and are
- *   unaffected.
+ * @param {{ sourceRunDir?: string }} [opts] - explicit source directory (required for qa-plans)
  * @returns {Promise<{ collected: string[], warnings: string[], refused?: boolean, compileRun?: string }>}
  *   `refused` and `compileRun` (the `<KEY>/<commentId>` that compile takes) are set only by the `rca`
  *   source (see rcaSource.mjs).
@@ -57,6 +52,7 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
     )
   }
 
+  if (source === QA_PLANS_SOURCE) return collectQaPlans({ runDir: opts.sourceRunDir, runKey, rawDir })
   const sourceRunDir = opts.sourceRunDir || join(outputDir, source, runKey)
 
   // An approved, posted RCA has its own contract (rcaSource.mjs); a refusal, including a missing run dir,

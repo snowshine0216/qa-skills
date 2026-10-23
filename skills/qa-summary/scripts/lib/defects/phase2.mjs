@@ -11,6 +11,7 @@
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { emitQaPlansDefectSummary } from './qaPlansDefectSummary.mjs';
 import { resolveQaSummaryRepoRoot } from '../repo-paths/resolveQaSummaryRepoRoot.mjs';
 import {
   buildSubagentPrompt,
@@ -168,7 +169,8 @@ export async function runPhase2(featureKey, runDir, mode = 'main', deps = {}) {
     return 2;
   }
 
-  const defectsRunRoot = resolveRunRoot(task.defects_run_root, runDir);
+  if (task.qa_plans_run_dir && mode !== '--post') return emitQaPlansDefectSummary({ featureKey, runDir, task });
+  const defectsRunRoot = task.qa_plans_run_dir ? runDir : resolveRunRoot(task.defects_run_root, runDir);
   if (!defectsRunRoot) {
     console.error('BLOCKED: Missing config-resolved defects_run_root in task.json');
     return 2;

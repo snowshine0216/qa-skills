@@ -94,6 +94,7 @@ function readRcaRawFiles(rawRunDir) {
 }
 
 function readRawFiles(rawRunDir, { source } = {}) {
+  if (source === 'qa-plans') return readFileSync(join(rawRunDir, 'qa-plans-source.md'), 'utf8')
   if (source === 'rca') return readRcaRawFiles(rawRunDir)
   const parts = []
   try {

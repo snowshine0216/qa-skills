@@ -1,3 +1,16 @@
+## v1.5.0 — 2026-10-23
+
+### Added
+- Lean QA planning and execution skills use human-editable plans, explicit approval gates, live case results, per-finding evidence, and resumable execution.
+- Approved run results can feed automation authoring, summaries and knowledge collection; optional XMind export and a local false-alarm benchmark share the same readers.
+- Six bot source files and a Grok verification checklist support staged rollout through the existing code-engine controls.
+
+### Fixed
+- Concurrent Jira and automation writeback preserve completed cells, and interrupted author-input publication can recover on resume.
+
+### Rollout
+- Existing QA skills and defaults remain available. Grok verification, the blind pilot, cutover/hold and retirement remain open human work under #1089 and #1092–#1094.
+
 ## v1.4.0 — 2026-10-22
 
 ### Added
