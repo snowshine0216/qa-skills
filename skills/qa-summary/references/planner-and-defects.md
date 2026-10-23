@@ -2,7 +2,7 @@
 
 ## Planner Artifact Lookup
 
-The workflow must resolve planner artifacts in this order:
+Without an explicit `qa-plans` run, the workflow resolves legacy planner artifacts in this order:
 
 1. `planner_plan_path` provided explicitly by the caller or the user
 2. `<planner_run_root>/<feature-key>/qa_plan_final.md`
@@ -15,6 +15,29 @@ Rules:
 - `planner_run_root` comes from `config/runtime-sources.json` unless the caller provides an explicit per-run override.
 - If `qa_plan_final.md` cannot be resolved, the workflow must stop and ask the user to provide the QA plan in Markdown.
 - If both `final_plan_summary_<feature-key>.md` and `qa_plan_final.md` are missing, the workflow must block and request a QA plan Markdown file from the user.
+
+## Explicit qa-plans run
+
+```bash
+QA_PLANS_RUN_DIR=/path/to/qa-plans/BCIN-8171/runs/2026-10-23-1405 \
+  bash skills/qa-summary/scripts/orchestrate.sh BCIN-8171
+```
+
+Phase 0 also accepts `input.qa_plans_run_dir`; it persists the resolved path in
+`task.json` for Phase 1 and resumes. This explicit input takes precedence over
+legacy planner settings. The shared `readContext` reader loads the run's linked
+plan, split cases and findings, checks the requested feature against the plan's
+Jira field, and refuses missing, malformed or escaping input. No latest-run
+selection, sidecar, checksum, extra source document or source edit is required.
+
+Phase 1 includes structured cases, plan objects, live results, run objects,
+findings, next actions and candidate verdicts in `planner_summary_seed.md`.
+It uses parsed plan owner/release as metadata fallback and puts unresolved
+findings in `known_limitations_seed.json`. Summarize running/paused runs as
+incomplete, preserve their remaining work and stated exit criteria, and treat
+blank candidate verdicts/approvals as pending. A finished partial run still has
+its recorded gaps. Copying these documents grants no defect, automation or
+publishing approval. Existing summary review and publishing gates still apply.
 
 ## Feature Overview Extraction (Section 1)
 

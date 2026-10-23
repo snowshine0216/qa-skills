@@ -279,6 +279,7 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
     featureKey,
     plannerRunRoot: task.planner_run_root,
     plannerPlanPath: task.planner_plan_path,
+    qaPlansRunDir: task.qa_plans_run_dir,
     runDir,
   });
 
@@ -303,13 +304,16 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
     'utf8'
   );
 
-  const jiraMeta = await fetchJiraFeatureMeta(featureKey);
+  const jiraMetaRaw = await fetchJiraFeatureMeta(featureKey);
+  const jiraMeta = resolved.source === 'qa-plans'
+    ? { ...resolved.featureMetadata, ...Object.fromEntries(Object.entries(jiraMetaRaw || {}).filter(([, value]) => value != null)) }
+    : jiraMetaRaw;
   const subtaskKeys = mergeFeatureChildKeys(
     jiraMeta?.subtasks,
     fetchFeatureChildKeys(featureKey),
   );
 
-  const planMarkdownForFallback = resolved.planPath
+  const planMarkdownForFallback = resolved.source !== 'qa-plans' && resolved.planPath
     ? await readFile(resolved.planPath, 'utf8').catch(() => '')
     : '';
   let resolvedSummary = jiraMeta?.summary ?? null;
@@ -327,7 +331,7 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
 
   const featureOverview = await buildFeatureOverviewTable({
     featureKey,
-    planPath: resolved.planPath,
+    planPath: resolved.source === 'qa-plans' ? null : resolved.planPath,
     summaryPath: resolved.summaryPath,
     jiraMetadata: jiraMeta,
     jiraBaseUrl: process.env.JIRA_BASE_URL,
@@ -357,7 +361,7 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
   );
 
   // Extract background/solution seed from planner design artifacts
-  const plannerContextDir = resolved.planPath ? join(resolved.planPath, '..', 'context') : null;
+  const plannerContextDir = resolved.source !== 'qa-plans' && resolved.planPath ? join(resolved.planPath, '..', 'context') : null;
   let confluenceDesignText = '';
   let deepResearchSynthesisText = '';
   if (plannerContextDir) {
@@ -379,7 +383,7 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
   const combinedForSeed = [confluenceDesignText, deepResearchSynthesisText]
     .filter(Boolean)
     .join('\n\n');
-  let bgSeed = extractBackgroundSolutionSeed(combinedForSeed || resolved.seedMarkdown || '');
+  let bgSeed = extractBackgroundSolutionSeed(resolved.source === 'qa-plans' ? '' : combinedForSeed || resolved.seedMarkdown || '');
 
   if (!bgSeed.backgroundText && !bgSeed.solutionText) {
     const jiraDescText = await fetchJiraDescriptionText(featureKey);
@@ -419,7 +423,9 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
   );
 
   const planMarkdownRaw = planMarkdownForFallback;
-  const klSeed = extractKnownLimitationsSeed(
+  const klSeed = resolved.source === 'qa-plans'
+    ? { lines: resolved.knownLimitations, raw: '' }
+    : extractKnownLimitationsSeed(
     planMarkdownRaw || combinedForSeed || resolved.seedMarkdown || '',
     []
   );

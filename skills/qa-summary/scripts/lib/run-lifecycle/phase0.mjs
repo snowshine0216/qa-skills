@@ -6,6 +6,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveQaPlansArtifact } from '../planner-artifacts/qaPlansArtifact.mjs';
 import { detectReportState } from './detectReportState.mjs';
 import { resolveQaSummaryRepoRoot } from '../repo-paths/resolveQaSummaryRepoRoot.mjs';
 
@@ -128,6 +129,15 @@ export async function runPhase0(featureKey, runDir, input = {}) {
   }
 
   let resolvedPlanPath = null;
+  const qaPlansRunDir = input.qa_plans_run_dir || existingTask?.qa_plans_run_dir || null;
+  if (qaPlansRunDir) {
+    try {
+      resolvedPlanPath = (await resolveQaPlansArtifact({ featureKey, qaPlansRunDir })).planPath;
+    } catch (error) {
+      console.error(`BLOCKED: ${error.message}`);
+      return 2;
+    }
+  }
 
   if (selectedMode === 'proceed') {
     const { existsSync } = await import('node:fs');
@@ -139,9 +149,9 @@ export async function runPhase0(featureKey, runDir, input = {}) {
     const plannerFeatureRunDir =
       resolveLatestRunDirIn({ outputRoot: join(repoRoot, plannerRunRoot), feature: featureKey })
       || join(repoRoot, plannerRunRoot, featureKey);
-    const planPath = input.planner_plan_path
+    const planPath = resolvedPlanPath || (input.planner_plan_path
       ? resolve(input.planner_plan_path)
-      : join(plannerFeatureRunDir, 'qa_plan_final.md');
+      : join(plannerFeatureRunDir, 'qa_plan_final.md'));
     const planFound = existsSync(planPath);
 
     // 1b. Confluence info check
@@ -209,6 +219,7 @@ export async function runPhase0(featureKey, runDir, input = {}) {
     config_path: configPath,
     report_state: reportState,
     selected_mode: selectedMode,
+    qa_plans_run_dir: qaPlansRunDir ? resolve(qaPlansRunDir) : null,
     planner_run_root: plannerRunRoot,
     planner_plan_path: input.planner_plan_path || null,
     planner_plan_resolved_path: resolvedPlanPath,
@@ -291,6 +302,7 @@ async function main() {
     planner_run_root: process.env.PLANNER_RUN_ROOT,
     defects_run_root: process.env.DEFECTS_RUN_ROOT,
     planner_plan_path: process.env.PLANNER_PLAN_PATH,
+    qa_plans_run_dir: process.env.QA_PLANS_RUN_DIR,
     refresh_mode: process.env.REFRESH_MODE,
     publish_mode: process.env.PUBLISH_MODE,
     parent_page_id: process.env.PARENT_PAGE_ID,
