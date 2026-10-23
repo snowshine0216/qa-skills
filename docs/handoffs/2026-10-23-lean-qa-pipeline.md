@@ -1,15 +1,18 @@
 # Handoff: lean QA pipeline (`qa-test-plan` + `qa-test-run`)
 
-## Implementation in progress — 2026-10-23
+## Implementation state — 2026-10-23
 
-The planning handoff below is historical. Resume the existing implementation; do not create another integration branch.
+Resume this implementation; the original planning notes below are historical.
 
-- Integration: `codex/lean-qa-pipeline` in `/Users/xuyin/.codex/worktrees/e05d/qa-skills`, based on `main` at `0971bcda393a1af796837dadcca1a8f2c4b995b7`.
-- Ownership: run `lean-1080-20261023`, coordinator `lean-1080-coordinator`; use the registered ownership helper and preserve foreign worktrees.
-- Closed with implementation/evidence: #1081, #1082, #1083, #1085, #1088. Active: #1086 execution/resume skill and #1090 automation input/writeback. The remaining graph and worker identities are in the live state below.
-- Live state: `/Users/xuyin/Documents/Repository/qa-skills/output/lean-qa-pipeline/1080/HANDOFF.md`, `queue.json`, and `PROGRESS.md`; evidence is in that same directory. Read these before dispatch or cleanup.
-- The owner explicitly approved continuing with proven baseline full-suite failures recorded, while requiring new-code checks to pass. Do not ask again or claim the full suite is green. Current code and affected regression checks pass; isolated baseline comparisons are retained.
-- Grok checks, the BCIN-152/BCIN-9416 pilot, cutover/hold, and retirement remain human gates. Synthetic fixture approvals are test inputs and do not approve real plans or replace the pilot. No Ship or main merge is authorized.
+- **Scope:** #1080 and linked #1081–#1094, including the accepted `code-engine` amendment. Build artifacts are on `codex/lean-qa-pipeline` in `/Users/xuyin/.codex/worktrees/e05d/qa-skills`, based on `0971bcda393a1af796837dadcca1a8f2c4b995b7`. No push, PR, Ship, or protected-branch merge has occurred.
+- **Build:** shared plan/run/context readers and human gates; lean planning and execution skills; optional XMind and benchmark tools; additive author, summary and knowledge inputs; six bot files. Existing formats and old skills remain available.
+- **Data repository:** `/Users/xuyin/Documents/Repository/qa-plans`, clean local branch `codex/lean-qa-plans`, initial README/ignore commit `61408a2408a83de2dff70cba7a84003683ecac8b`. Nested `evidence/` is ignored; no remote or production feature data was created.
+- **Verification:** exact revisions, final checks, independent Standards/Spec dispositions, acceptance mapping and declared gaps are maintained at `/Users/xuyin/Documents/Repository/qa-skills/output/lean-qa-pipeline/1080/build-verification.md`. Read its current status before human checks. A real controlled Playwright interruption resumed in a fresh executor without rerunning the saved case; plan/evidence were preserved. The later formatting replay produced canonical finding paths and closed handoff gates. These explicitly synthetic fixtures do not approve real plans or replace the human pilot.
+- **Accepted exception:** the owner approved continuing with proven full-suite baseline failures recorded, requiring new-code checks to pass. See `t1081-baseline-diagnosis.md` and the captured full-suite log in the same output directory. Never claim the full suite is green or ask for the same exception again. Introduced timeout and export-overwrite findings were repaired separately.
+- **Human boundary:** #1089 Grok verification remains open, followed by #1092 blind BCIN-152/BCIN-9416 pilot, #1093 cutover and hold (at least two weeks and three real features), then #1094 explicit deletion approval at that time. Existing Grok setup texts have not changed. The sealed BCIN-152 issue list belongs outside both repositories and all bot-readable context.
+- **Next human action:** follow [the Grok checklist](lean-qa-grok-checklist.md) against this integration checkout, using the separate data repository. Report actual replies, gate behavior and engine/run-header evidence. Do not point Grok at primary `main` expecting the new files to be there. No release authority is inferred.
+- **Durable coordinator state:** `HANDOFF.md`, `queue.json`, `PROGRESS.md`, issue snapshots and per-ticket evidence under the output directory above. Ownership run `lean-1080-20261023`, coordinator `lean-1080-coordinator`; inspect its state and registered paths before future Git mutation. Preserve foreign worktrees. The stale `q4-935-20261012` record was already backed up and retired with explicit owner approval.
+- **Routing audit:** native observations preserve configured role/model/effort, but the completion audit remains unverified because child metadata records coordinator cwd for commands actually executed in owned worker checkouts. This limitation and pending human tickets prevent a full-workflow completion claim.
 
 ## Original planning handoff
 
