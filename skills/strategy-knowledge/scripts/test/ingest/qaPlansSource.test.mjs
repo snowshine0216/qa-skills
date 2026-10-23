@@ -81,17 +81,28 @@ it('refuses account secrets in referenced Markdown before staging any files', as
   await expect(readdir(kb)).rejects.toThrow(/ENOENT/);
 });
 
-it('keeps the collected snapshot unchanged on identical or changed re-collection', async () => {
-  const { kb, runDir, resultPath } = await fixture();
+it('refreshes a live run after human status and verdict edits without changing another run', async () => {
+  const { kb, runDir, resultPath, root } = await fixture({ state: 'paused: waiting for verdict' });
+  const other = await contextFixture(join(root, 'qa-plans'), { runId: 'other-run' });
   const raw = join(kb, 'raw');
   const collectRun = () => collect('/unused', 'qa-plans', 'BCIN-8171', raw, { sourceRunDir: runDir });
   const first = await collectRun();
+  const second = await collect('/unused', 'qa-plans', 'BCIN-8171', raw, { sourceRunDir: other.runDir });
+  const otherPath = second.collected.find(path => path.endsWith('/test-results.md'));
+  const otherBytes = await readFile(otherPath, 'utf8');
   expect((await collectRun()).collected).toEqual([]);
-  const staged = first.collected.find(path => path.endsWith('/test-results.md'));
-  const before = await readFile(staged, 'utf8');
-  await writeFile(resultPath, (await readFile(resultPath, 'utf8')).replace('verify source', 'source verified'));
-  await expect(collectRun()).rejects.toThrow(/already collected with different content/);
-  expect(await readFile(staged, 'utf8')).toBe(before);
+  const edited = (await readFile(resultPath, 'utf8')).replace('paused: waiting for verdict', 'finished').replace('needs-info | verify source', 'real | source verified');
+  await writeFile(resultPath, edited);
+  const refreshed = await collectRun();
+  expect(refreshed.compileRun).toBe(first.compileRun);
+  const compiled = cli(kb, ['--source', 'qa-plans', '--run', first.compileRun], 'compile/cmd-compile.mjs');
+  expect(compiled.status, compiled.stderr).toBe(0);
+  const manifest = await readFile(join(kb, 'raw/qa-plans', first.compileRun, 'spawn_manifest_compile.json'), 'utf8');
+  expect(manifest).toContain('Run state: finished');
+  expect(manifest).toContain('real | source verified');
+  expect(manifest).not.toContain('paused: waiting for verdict');
+  expect(await readFile(otherPath, 'utf8')).toBe(otherBytes);
+  expect(await readFile(resultPath, 'utf8')).toBe(edited);
 });
 
 it('refuses a staging directory symlink before writing outside knowledge staging', async () => {

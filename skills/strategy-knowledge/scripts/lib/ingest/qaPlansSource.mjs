@@ -56,7 +56,7 @@ async function writeSnapshot(files, destDir, rawDir) {
   const staging = await mkdtemp(join(dirname(destDir), '.collecting-'));
   try {
     for (const file of files) {
-      const path = join(staging, file.path);
+      const path = join(staging, 'snapshot', file.path);
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, file.text);
     }
@@ -68,9 +68,14 @@ async function writeSnapshot(files, destDir, rawDir) {
         return readFile(path, 'utf8').then(text => text === file.text).catch(() => false);
       }));
       if (unchanged.every(Boolean)) return [];
-      throw new Error('qa-plans run already collected with different content; keep the snapshot and collect a new run');
+      await rename(destDir, join(staging, 'previous'));
     }
-    await rename(staging, destDir);
+    try {
+      await rename(join(staging, 'snapshot'), destDir);
+    } catch (error) {
+      if (existing) await rename(join(staging, 'previous'), destDir);
+      throw error;
+    }
     return files.map(file => join(destDir, file.path));
   } finally {
     await rm(staging, { recursive: true, force: true });

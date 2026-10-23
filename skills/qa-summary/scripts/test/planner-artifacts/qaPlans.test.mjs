@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runPhase0 } from '../../lib/run-lifecycle/phase0.mjs';
+import { runPhase2 } from '../../lib/defects/phase2.mjs';
+import { runPhase3 } from '../../lib/draft-generation/phase3.mjs';
 import { runPhase1 } from '../../lib/planner-artifacts/phase1.mjs';
 import { contextFixture } from '../../../../../lib/qa-plans/tests/context/fixture.mjs';
 
@@ -81,4 +83,28 @@ it('passes QA_PLANS_RUN_DIR through the real orchestration entrypoint to phase 1
   const seed = await readFile(join(runDir, 'context/planner_summary_seed.md'), 'utf8');
   expect(seed).toContain('Run state: running: TC-06');
   expect(seed).toContain('Run is incomplete');
+});
+
+it('uses only qa-plans context from phase 1 through phase 2 into the real draft manifest', async () => {
+  const { runDir, qaRunDir } = await fixture({ state: 'paused: waiting for rights' });
+  expect(await runPhase0('BCIN-8171', runDir, { qa_plans_run_dir: qaRunDir, confluence_page_id: '123' })).toBe(0);
+  expect(await runPhase1('BCIN-8171', runDir)).toBe(0);
+  expect(await runPhase2('BCIN-8171', runDir)).toBe(0);
+  const phase2 = await readFile(join(runDir, 'phase2_defect_summary_manifest.json'), 'utf8');
+  expect(phase2).toContain('planner_summary_seed.md');
+  expect(phase2).toContain('qa-plans');
+  expect(phase2).not.toContain('/defects-analysis/');
+  // Fake only the LLM output boundary; all phase routing and file I/O stays real.
+  await writeFile(join(runDir, 'context/no_defects.json'), JSON.stringify({
+    noDefectsFound: true, totalDefects: 0, openDefects: 0, resolvedDefects: 0, defects: [], prs: [],
+  }));
+  expect(await runPhase2('BCIN-8171', runDir, '--post')).toBe(0);
+  expect(await runPhase3('BCIN-8171', runDir)).toBe(0);
+  const phase3 = await readFile(join(runDir, 'phase3_spawn_manifest.json'), 'utf8');
+  expect(phase3).toContain('planner_summary_seed.md');
+  expect(phase3).toContain('incomplete');
+  const source = await readFile(join(runDir, 'context/planner_summary_seed.md'), 'utf8');
+  for (const text of ['paused: waiting for rights', 'needs-info', 'retest with throttled network', 'not met']) expect(source).toContain(text);
+  const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+  expect(task.overall_status).not.toBe('approved');
 });

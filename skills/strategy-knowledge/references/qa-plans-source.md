@@ -24,9 +24,10 @@ in referenced Markdown refuse the entire collect before staging. Local reference
 must stay inside the feature. A top-level `qa-plans-source.md` contains all collected
 source text with links rebased for compilation, retaining findings and next actions.
 
-A collect publishes the snapshot atomically. Re-collecting identical source bytes
-is a no-op. Changed content under an already collected run is refused; retain that
-snapshot and collect a new run ID. Multiple runs have independent destinations.
+A collect prepares every document before publishing the staged snapshot. Identical
+source bytes are a no-op; a changed live run refreshes its own destination, including
+human status/verdict edits. The previous snapshot is restored if publication fails.
+Multiple runs have independent destinations.
 The command never edits source snapshots, compiles articles or changes a human gate.
 
 The advisory names the exact next command:

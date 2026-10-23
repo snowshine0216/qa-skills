@@ -36,8 +36,11 @@ It uses parsed plan owner/release as metadata fallback and puts unresolved
 findings in `known_limitations_seed.json`. Summarize running/paused runs as
 incomplete, preserve their remaining work and stated exit criteria, and treat
 blank candidate verdicts/approvals as pending. A finished partial run still has
-its recorded gaps. Copying these documents grants no defect, automation or
-publishing approval. Existing summary review and publishing gates still apply.
+its recorded gaps. Phase 2 uses this captured seed for defect context without requiring a separate
+legacy defect report. Its defect counts cover only recorded Jira-keyed rows; zero
+recorded keys does not imply zero product findings. The draft retains unfiled
+findings and incomplete execution from the seed. Copying these documents grants no
+defect, automation or publishing approval. Existing summary review and publishing gates still apply.
 
 ## Feature Overview Extraction (Section 1)
 
