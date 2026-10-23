@@ -1,5 +1,5 @@
 # <Feature title>
-Owner: <name> · Release: <release> · Jira: <KEY> · Design: <link or no design>
+Owner: <name> · Release: <release> · Jira: <KEY> · Design: <link or no design> · Component: <Jira component or Unknown>
 Status: skeleton
 
 ## Context
