@@ -6,18 +6,69 @@ import { expect, it } from 'vitest';
 const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const document = path => readFile(resolve(skillRoot, path), 'utf8');
 
-it('tells an operator how to record each intended action for a deliberately unrun case', async () => {
+it('separates never-started records from partial execution without erasing evidence', async () => {
   const [execution, finding, results] = await Promise.all([
     document('references/execution-rules.md'),
     document('references/finding-template.md'),
     document('references/results-template.md'),
   ]);
-  expect(execution).toMatch(/deliberately excluded case[\s\S]*intended case action[\s\S]*Action: not attempted/i);
-  expect(finding).toMatch(/excluded[\s\S]*every intended action[\s\S]*not attempted/i);
-  expect(finding).toMatch(/Actual:[^\n]*not observed/i);
-  expect(finding).toMatch(/attempt count[^\n]*0/i);
+  for (const text of [execution, finding, results]) {
+    const neverStarted = text.split('\n\n').find(paragraph => paragraph.startsWith('For a never-started case'));
+    expect(neverStarted).toContain('Action: not attempted');
+    expect(neverStarted).toContain('Actual: not observed');
+    expect(neverStarted).toContain('zero attempts');
+    expect(neverStarted).toContain('setup blocker');
+    const partial = text.split('\n\n').find(paragraph => paragraph.startsWith('For a partially executed case'));
+    expect(partial).toContain('timestamps, observed Actual, screenshots, and actual attempt count');
+    expect(partial).toContain('only untouched remaining actions');
+    expect(partial).toContain('resume');
+  }
   expect(results).toMatch(/not run[^\n]*reason/i);
   expect(results).toMatch(/excluded findings never enter that table/i);
+});
+
+it('counts performed product tries separately from the three-try confirmation requirement', async () => {
+  const [execution, finding] = await Promise.all([
+    document('references/execution-rules.md'), document('references/finding-template.md'),
+  ]);
+  for (const text of [execution, finding]) {
+    expect(text).toContain('Seen N of M');
+    expect(text).toContain('M is the actual number of attempts');
+    expect(text).toContain('missing tries');
+    expect(text).toContain('3 of 3');
+  }
+  expect(execution).not.toContain('`Seen N of 3`');
+});
+
+it('places runs in the explicitly supplied separate qa-plans data repository', async () => {
+  const text = await document('references/execution-rules.md');
+  expect(text).toContain('~/Documents/Repository/qa-plans');
+  expect(text).toContain('separate `qa-plans` data repository');
+  expect(text).toContain('injected fixture root');
+});
+
+it('illustrates a two-step partial stop retaining step 1 evidence and one actual attempt', async () => {
+  const example = await document('scripts/test/execution/fixtures/partial-stop.md');
+  const [performed, untouched] = example.split('2. Action:');
+  expect(performed).toContain('1. Action: Open the report.');
+  expect(performed).toContain('Actual: report title is Counter.');
+  expect(performed).toContain('2026-10-23T09:34:12+08:00');
+  expect(performed).toContain('evidence/TC-01-step-1.png');
+  expect(performed).not.toContain('not attempted');
+  expect(untouched).toContain('not attempted — apply the Region filter.');
+  expect(untouched).toContain('Actual: not observed');
+  expect(untouched).toContain('Actual attempt count: 1');
+  expect(untouched).toContain('resumes TC-01 at step 2');
+});
+
+it('illustrates a never-started exclusion with both intended steps and zero attempts', async () => {
+  const example = await document('scripts/test/execution/fixtures/never-started.md');
+  expect(example).toContain('excluded / not run');
+  expect(example.match(/Action: not attempted/g)).toHaveLength(2);
+  expect(example.match(/Actual: not observed/g)).toHaveLength(2);
+  expect(example).toContain('Seen: 0 of 0');
+  expect(example).toContain('Actual attempt count: 0');
+  expect(example).not.toContain('.png');
 });
 
 it("gives the optional benchmark's real CLI command and usage reference", async () => {
