@@ -179,6 +179,8 @@ Also mirrors the `context/` subdirectory if present.
 - `--source`: source skill name (`qa-browser-test`, `qa-plan-orchestrator`, `defects-analysis`, `customer-defect-triage`, `rca`)
 - `--run`: Jira issue key (e.g. `BCIN-1234`)
 
+For `--source qa-plans`, pass an explicit `--qa-run` directory and follow the [qa-plans source contract](references/qa-plans-source.md).
+
 After a successful collect, prints an advisory with the next `compile` command.
 
 Closed customer-defect records are an accepted collect source (`customer-defect-triage`). Collection copies `closed_defect_record.json` only after fail-closed schema, secret-scan, and `validateClosedDefectRecord` checks, together with the paired `closed-defect.md` when that JSON is valid, into `knowledge/raw/customer-defect-triage/<issueKey>/<closureRevision>/`. Same-revision re-collect is idempotent; a later closure of the same issue does not overwrite an earlier raw revision. Incomplete closures stay in raw inventory; only ready records compile to `status: draft`. Reviewed promotion remains the existing human `promote` workflow and is never written by collect or compile.

@@ -7,6 +7,7 @@ import { readFile, access } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveQaPlansArtifact } from './qaPlansArtifact.mjs';
 import { resolveQaSummaryRepoRoot } from '../repo-paths/resolveQaSummaryRepoRoot.mjs';
 import { resolveLatestRunDirIn } from '../../../../../lib/run-trace/resolveRunDir.mjs';
 
@@ -47,7 +48,8 @@ function resolvePlanPath(plannerPlanPath, repoRoot, runDirPlanner) {
   return resolve(repoRootForResolve, plannerPlanPath);
 }
 
-export async function resolvePlannerArtifact({ featureKey, plannerRunRoot, plannerPlanPath, runDir }) {
+export async function resolvePlannerArtifact({ featureKey, plannerRunRoot, plannerPlanPath, runDir, qaPlansRunDir }) {
+  if (qaPlansRunDir) return resolveQaPlansArtifact({ featureKey, qaPlansRunDir });
   if (!plannerRunRoot) throw new Error('plannerRunRoot is required');
   const repoRoot = runDir ? resolveQaSummaryRepoRoot(runDir) : process.cwd();
   const resolvedPlannerRoot = resolve(repoRoot, plannerRunRoot);

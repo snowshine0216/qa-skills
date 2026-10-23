@@ -28,6 +28,8 @@ Generates a per-feature QA summary report by orchestrating across multiple phase
 bash skills/qa-summary/scripts/orchestrate.sh <ISSUE_KEY>
 ```
 
+For an explicit `qa-plans` run, set `QA_PLANS_RUN_DIR`; read the [new input contract](references/planner-and-defects.md#explicit-qa-plans-run) before Phase 0.
+
 ## Output
 
 ```
