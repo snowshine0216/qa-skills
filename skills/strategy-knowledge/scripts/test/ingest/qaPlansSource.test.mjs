@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { collect } from '../../lib/ingest/rawCollector.mjs';
 import { contextFixture } from '../../../../../lib/qa-plans/tests/context/fixture.mjs';
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs';
 
 const roots = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -15,10 +16,10 @@ async function fixture(options) {
 }
 function cli(kb, args, command = 'ingest/cmd-collect.mjs') {
   return spawnSync(process.execPath, [resolve(`skills/strategy-knowledge/scripts/lib/${command}`), kb, ...args],
-    { encoding: 'utf8', timeout: 15000, env: { ...process.env, QA_SKILLS_MAIN_ROOT: '/does-not-exist' } });
+    { encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, QA_SKILLS_MAIN_ROOT: '/does-not-exist' } });
 }
 
-it('collects only explicit run documents with split cases and findings and a usable compile input', async () => {
+it('collects only explicit run documents with split cases and findings and a usable compile input', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, async () => {
   const { root, kb, runDir, resultPath } = await fixture({ split: true, state: 'paused: waiting for user' });
   const before = await readFile(resultPath, 'utf8');
   await writeFile(join(runDir, '.env'), 'QA_PASSWORD=private');
@@ -53,7 +54,7 @@ it('keeps multiple explicit runs in separate deterministic staging directories',
   expect(await readdir(join(raw, 'qa-plans/BCIN-8171'))).toEqual(['2026-10-23-1405', 'second-run']);
 });
 
-it('requires --qa-run with a value and rejects it for legacy sources', async () => {
+it('requires --qa-run with a value and rejects it for legacy sources', { timeout: 4 * NODE_TIMEOUT_MS + 5000 }, async () => {
   const { kb, runDir } = await fixture();
   for (const args of [[], ['--qa-run'], ['--qa-run', '--other']]) {
     const result = cli(kb, ['--source', 'qa-plans', '--run', 'BCIN-8171', ...args]);
