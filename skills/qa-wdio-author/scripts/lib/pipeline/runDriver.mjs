@@ -81,7 +81,7 @@ async function mintState(resolved, parsed, argv, superseded) {
   const runId = resolved.runId || basename(resolved.runDir)
   const identity = identityFor(runId)
   const task = defaultTask(parsed.feature, parsed, identity)
-  const minted = stampRunStart(defaultRun(parsed.feature, identity), {
+  const minted = stampRunStart(defaultRun(parsed.feature, { ...identity, qaRun: parsed.qaRun }), {
     mainRoot: resolved.mainRoot,
     argv,
   })
@@ -114,7 +114,7 @@ async function loadOrMint(resolved, parsed, argv, superseded) {
   return {
     task: loaded.task || defaultTask(parsed.feature, parsed, identityFor(runId)),
     run: loaded.run || stampRunStart(
-      defaultRun(parsed.feature, identityFor(runId)),
+      defaultRun(parsed.feature, { ...identityFor(runId), qaRun: parsed.qaRun }),
       { mainRoot: resolved.mainRoot, argv },
     ),
   }

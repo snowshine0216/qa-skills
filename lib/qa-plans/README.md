@@ -159,3 +159,31 @@ the same `{ open: false, filePath, problem }` / exit 3 contract as `plan-approve
 The exact run and four finding-file fixtures from `prototype/test-results-template`
 are tracked under `tests/fixtures/run-golden/`. Variants use those Markdown bytes
 and temporary folders; no user's live run directory is read or modified.
+
+
+## Automation author input and writeback
+
+`automation/input.mjs` exposes `readAutomationInput({ runDir, feature })`. It reads
+the run and its feature-local `test-plan.md` through the shared readers, checks
+plan approval and Jira/folder identity, then selects approved empty-Spec rows with
+one passed result, `automate: yes`, and a detailed block. It returns
+`{ run, plan, selected: [{ row, case, objects }] }`. Objects match explicit Used by
+case IDs or object references in the raw case block. Completed rows are excluded
+by default; `allowCompleted` and `caseIds` support an existing author's resume.
+
+`automation/writeSpecs.mjs` exposes
+`writeAutomationSpecs({ runDir, feature, updates: [{ case, spec }] })`. It rechecks
+the plan and current run gates, refuses ambiguous cases or conflicting filled
+Spec cells, and treats an identical completed cell as an idempotent retry.
+
+The reader-owned `results/writeCells.mjs` restricts updates to approved Spec cells
+and real-verdict Jira cells, using parsed source row/column metadata. It preserves
+all other bytes, including CRLF, escaped pipes, spacing and human verdicts. It
+checks for changes before atomic publication and supports injected read/write I/O
+for tests. A change detected during that read/write boundary requires a retry;
+external editors should avoid saving over the same run during publication.
+
+The author adapter retains every source action in order. Consecutive setup actions
+without a local outcome are grouped through the next explicit source expectation
+in its existing internal requirements/procedure format. A trailing action without
+a following explicit expectation refuses input; the adapter never invents one.
