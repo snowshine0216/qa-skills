@@ -2,7 +2,7 @@
 
 Status: **pending human verification**. No Grok check or pilot has passed in this build.
 
-Use the bot sources in `/Users/xuyin/.codex/worktrees/e05d/qa-skills/bots/`; use `/Users/xuyin/Documents/Repository/qa-plans` only as the separate plan/run data root. Keep all checks in an explicit synthetic test folder. Do not point the bot at a real feature or issue.
+After confirming the build PR has merged, update the chosen qa-skills source checkout and use its `bots/` sources. The primary checkout is `/Users/xuyin/Documents/Repository/qa-skills`; preserve any local changes when updating it. Use `/Users/xuyin/Documents/Repository/qa-plans` only as the separate plan/run data root. Keep all checks in an explicit synthetic test folder. Do not point the bot at a real feature or issue.
 
 | Check | Expected observation | Evidence to report | Status |
 | --- | --- | --- | --- |
