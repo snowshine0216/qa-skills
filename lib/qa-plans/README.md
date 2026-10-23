@@ -182,3 +182,8 @@ all other bytes, including CRLF, escaped pipes, spacing and human verdicts. It
 checks for changes before atomic publication and supports injected read/write I/O
 for tests. A change detected during that read/write boundary requires a retry;
 external editors should avoid saving over the same run during publication.
+
+The author adapter retains every source action in order. Consecutive setup actions
+without a local outcome are grouped through the next explicit source expectation
+in its existing internal requirements/procedure format. A trailing action without
+a following explicit expectation refuses input; the adapter never invents one.

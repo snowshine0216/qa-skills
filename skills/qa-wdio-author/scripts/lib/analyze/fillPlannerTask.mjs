@@ -94,5 +94,5 @@ export function fillPlannerTask({
     template,
   )
   if (!qaRun) return prompt
-  return `${prompt}\n## Approved run input\n\nThe extract contains only approved, passed source cases. Each source_case contains the full detailed block, prerequisites, steps and expectations; test_objects contains the exact used-object rows and recipes. Author exactly these cases. Keep each source_case.id as its selected_cases id and its purpose and objects from the extract. Copy every source step into the procedure, preserving expectations and prerequisites. Do not infer object capabilities from names. Use the existing v2 contract; this input has no clarification sidecar.\n`
+  return `${prompt}\n## Approved run input\n\nThe extract contains only approved, passed source cases. Each source_case contains the full detailed block, prerequisites, steps and expectations; test_objects contains the exact used-object rows and recipes. Author exactly these cases. Keep each source_case.id as its selected_cases id and its purpose and objects from the extract. Retain every source action in order, grouping consecutive setup actions through their next explicit source outcome as shown in requirements.steps; preserve prerequisites and every expectation. Do not infer object capabilities from names. Use the existing v2 contract; this input has no clarification sidecar.\n`
 }

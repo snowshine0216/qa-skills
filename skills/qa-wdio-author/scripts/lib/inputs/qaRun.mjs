@@ -34,8 +34,7 @@ async function persistInput(runDir, input) {
     id: item.id, source_kind: 'operator_request',
     title: purpose(item), priority: item.priority,
     targets: [{ surface: item.surface, mode: item.mode }],
-    steps: item.steps.filter(step => step.expected.length)
-      .map(step => ({ action: step.text, expected: step.expected.join('\n') })),
+    steps: requirementSteps(item),
   }))
   await writeJsonAtomic(e2eSuggestionsExtractPath(runDir), { selected_cases, skips: [] })
   await writeJsonAtomic(automationRequirementsPath(runDir), { requirements })
@@ -47,4 +46,16 @@ function assertUnchangedSource(previous, input) {
   if (JSON.stringify(current) !== JSON.stringify(original)) {
     throw new Error('approved source cases or objects changed; start a new author run')
   }
+}
+
+function requirementSteps(item) {
+  const grouped = item.steps.reduce(({ rows, pending }, step) => {
+    const actions = [...pending, step.text]
+    if (!step.expected.length) return { rows, pending: actions }
+    return { rows: [...rows, { action: actions.join('\n'), expected: step.expected.join('\n') }], pending: [] }
+  }, { rows: [], pending: [] })
+  if (grouped.pending.length) {
+    throw new Error(`${item.id} has an action with no following explicit expected result`)
+  }
+  return grouped.rows
 }

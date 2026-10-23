@@ -117,10 +117,21 @@ it('feeds golden cases with setup-only steps into the existing v2 promotion seam
   const { writeJsonAtomic } = await import('../../../../../lib/json-io.mjs')
   const { promoteDraft } = await import('../../lib/analyze/promoteDraft.mjs')
   const { requirements } = await readJson(automationRequirementsPath(root))
+  expect(requirements[0].steps).toEqual([{
+    action: 'Sort by Owner, ascending. Note the top row.\nOpen the child list of attribute `Category`, then go back.',
+    expected: 'Owner is still ascending, the same top row shows, and there is no second sort.',
+  }])
   const contract = structuredClone(loadContractFixture('v2-actionable'))
   contract.requirements = requirements
   contract.selected_cases[0].source_requirement_ids = [requirements[0].id]
   contract.coverage_map[0].requirement_id = requirements[0].id
   await writeJsonAtomic(contractDraftPath(root), contract)
   expect(await promoteDraft({ runDir: root })).toMatchObject({ ok: true })
+})
+
+it('refuses an action after the final explicit outcome instead of inventing an oracle', async () => {
+  const fixture = seedQaRun(root)
+  writeFileSync(fixture.planPath, fixture.plan.replace('#### Developer parity',
+    '4. Change another setting.\n\n#### Developer parity'))
+  expect((await confirmFixture(fixture)).missing.join(' ')).toContain('no following explicit expected result')
 })
