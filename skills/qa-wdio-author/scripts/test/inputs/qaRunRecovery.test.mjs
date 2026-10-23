@@ -7,13 +7,18 @@ import { fileURLToPath } from 'node:url'
 import { automationRequirementsPath, e2eSuggestionsExtractPath } from '../../lib/contract/paths.mjs'
 import { retainedSourceRequirements } from '../../lib/inputs/automationRequirements.mjs'
 import { seedQaRun } from './fixtures/qaRun.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+
+const SETUP_HEADROOM_MS = 5000
+const TWO_NODE_SPAWN_TEST_TIMEOUT_MS = NODE_TIMEOUT_MS * 2 + SETUP_HEADROOM_MS
+const THREE_NODE_SPAWN_TEST_TIMEOUT_MS = NODE_TIMEOUT_MS * 3 + SETUP_HEADROOM_MS
 
 let root
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'qa-author-recovery-')) })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 const confirm = request => JSON.parse(execFileSync(process.execPath,
   [fileURLToPath(new URL('./fixtures/qaRunProcess.mjs', import.meta.url)), JSON.stringify(request)],
-  { encoding: 'utf8' }))
+  { encoding: 'utf8', timeout: NODE_TIMEOUT_MS }))
 
 it('recovers the unchanged selected input after a second-publication failure across process restarts', () => {
   const source = seedQaRun(root)
@@ -35,7 +40,7 @@ it('recovers the unchanged selected input after a second-publication failure acr
   expect(readFileSync(e2eSuggestionsExtractPath(runDir), 'utf8')).toBe(extract)
   expect(readFileSync(source.planPath, 'utf8')).toBe(source.plan)
   expect(readFileSync(source.resultsPath, 'utf8')).toBe(source.results)
-})
+}, THREE_NODE_SPAWN_TEST_TIMEOUT_MS)
 
 function acceptedInput() {
   const source = seedQaRun(root)
@@ -59,7 +64,7 @@ it.each(['missing', 'truncated', 'wrong shape', 'changed requirement'])('repairs
   expect(resume(state).missing).toEqual([])
   expect(readFileSync(path, 'utf8')).toBe(state.requirements)
   expect(readFileSync(e2eSuggestionsExtractPath(state.runDir), 'utf8')).toBe(state.extract)
-})
+}, TWO_NODE_SPAWN_TEST_TIMEOUT_MS)
 
 it('preserves valid artifact bytes, the original selection, and completed author stages', () => {
   const state = acceptedInput()
@@ -76,7 +81,7 @@ it('preserves valid artifact bytes, the original selection, and completed author
   expect(retry.task.stages).toEqual(task.stages)
   expect(readFileSync(path, 'utf8')).toBe(compact)
   expect(readFileSync(e2eSuggestionsExtractPath(state.runDir), 'utf8')).toBe(state.extract)
-})
+}, TWO_NODE_SPAWN_TEST_TIMEOUT_MS)
 
 it.each([
   ['approval', 'results', '| yes | |', '| [ ] | |', /approval revoked/],
@@ -94,7 +99,7 @@ it.each([
   expect(existsSync(automationRequirementsPath(state.runDir))).toBe(false)
   expect(readFileSync(path, 'utf8')).toBe(changed)
   expect(readFileSync(e2eSuggestionsExtractPath(state.runDir), 'utf8')).toBe(state.extract)
-})
+}, TWO_NODE_SPAWN_TEST_TIMEOUT_MS)
 
 it.each(['missing', 'invalid selection', 'truncated'])('refuses %s source extract rather than selecting different cases on resume', damage => {
   const state = acceptedInput()
@@ -106,4 +111,4 @@ it.each(['missing', 'invalid selection', 'truncated'])('refuses %s source extrac
   expect(readFileSync(automationRequirementsPath(state.runDir), 'utf8')).toBe(state.requirements)
   if (damage === 'missing') expect(existsSync(path)).toBe(false)
   else expect(readFileSync(path, 'utf8')).toBe(damage === 'truncated' ? '{' : '{}')
-})
+}, TWO_NODE_SPAWN_TEST_TIMEOUT_MS)
