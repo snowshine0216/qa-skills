@@ -91,8 +91,15 @@ async function saveConfirmation(store, payload, current, candidate, envelope) {
   const labelWrite = addLabels.length ? { labels: addLabels,
     sha256: digestValue({ issueKey: payload.issueKey, addLabels, confirmationId: `${id}:r${revision}` }) } : null
   const saved = { ...payload, labelWrite }
-  const receipt = await appendAccepted(store, { id, kind: 'qa-progress-ai-label-confirmation',
-    sourceKey: `ai-label-confirmation:${payload.issueKey}:r${revision}:${digestValue(saved)}`, payload: saved }, envelope)
+  let receipt
+  try {
+    receipt = await appendAccepted(store, { id, kind: 'qa-progress-ai-label-confirmation',
+      sourceKey: `ai-label-confirmation:${payload.issueKey}:r${revision}:${digestValue(saved)}`, payload: saved,
+      expectedRevision: current?.revisionId ?? null }, envelope)
+  } catch (error) {
+    if (error.message !== 'STALE_REVISION') throw error
+    return { code: 'STALE_REVISION' }
+  }
   await verifiedReadback(store, receipt)
   await addToIndex(store, AI_LABEL_CONFIRMATION_INDEX, [id], envelope)
   return savedAnswerOf(saved, id, revision, false)

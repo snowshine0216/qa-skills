@@ -7,9 +7,11 @@ async function acceptedEnvelope(store, id, sourceKey, envelope) {
   return { current, envelope: accepted ? { actor: accepted.actor, recordedAt: accepted.recordedAt } : envelope }
 }
 
-export async function appendAccepted(store, { id, kind, sourceKey, payload }, envelope) {
+export async function appendAccepted(store, { id, kind, sourceKey, payload, expectedRevision }, envelope) {
   const { current, envelope: accepted } = await acceptedEnvelope(store, id, sourceKey, envelope)
-  const saved = await store.append({ id, kind, sourceKey, payload, expectedRevision: current?.revisionId ?? null, ...accepted })
+  // Revision-bound payloads must retain the caller's precondition, including null.
+  const predecessor = expectedRevision === undefined ? current?.revisionId ?? null : expectedRevision
+  const saved = await store.append({ id, kind, sourceKey, payload, expectedRevision: predecessor, ...accepted })
   return saved.receipt
 }
 
