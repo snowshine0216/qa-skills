@@ -22,6 +22,8 @@ it('separates never-started records from partial execution without erasing evide
     expect(partial).toContain('timestamps, observed Actual, screenshots, and actual attempt count');
     expect(partial).toContain('only untouched remaining actions');
     expect(partial).toContain('resume');
+    expect(partial).toContain('retain `fail`');
+    expect(partial).toContain('`blocked` only when no expectation failure was observed');
   }
   expect(results).toMatch(/not run[^\n]*reason/i);
   expect(results).toMatch(/excluded findings never enter that table/i);
@@ -45,6 +47,26 @@ it('places runs in the explicitly supplied separate qa-plans data repository', a
   expect(text).toContain('~/Documents/Repository/qa-plans');
   expect(text).toContain('separate `qa-plans` data repository');
   expect(text).toContain('injected fixture root');
+  expect(text).toContain('For normal production runs');
+  expect(text).toContain('injected fixture root may live under the primary');
+  expect(text).not.toContain('outside the `qa-skills` checkout and its `output/` tree');
+});
+
+it('illustrates retaining an observed failure while only untouched remaining work is stopped', async () => {
+  const [failure, blocker] = await Promise.all([
+    document('scripts/test/execution/fixtures/partial-failure.md'),
+    document('scripts/test/execution/fixtures/partial-stop.md'),
+  ]);
+  expect(failure).toContain('Case result: fail');
+  expect(failure).toContain('Actual: report title is Error.');
+  expect(failure).toContain('evidence/TC-03-step-1.png');
+  expect(failure).toContain('2026-10-23T09:35:12+08:00');
+  expect(failure).toContain('Actual attempt count: 1');
+  expect(failure).toContain('Seen: 1 of 1 actual attempts');
+  expect(failure).toContain('missing tries 2 and 3');
+  expect(failure).toContain('2. Action: not attempted');
+  expect(blocker).toContain('Case result: blocked');
+  expect(blocker).toContain('Actual: report title is Counter.');
 });
 
 it('illustrates a two-step partial stop retaining step 1 evidence and one actual attempt', async () => {
