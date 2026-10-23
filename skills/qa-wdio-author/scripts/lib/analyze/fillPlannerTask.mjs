@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONTRACT_SCHEMA_VERSION } from '../contract/schema.mjs'
+import { CONTRACT_SCHEMA_VERSION, CONTRACT_SCHEMA_VERSION_V2 } from '../contract/schema.mjs'
 
 const TEMPLATE_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -57,6 +57,7 @@ export function fillPlannerTask({
   requestKind,
   requestValue,
   qaPlanPath,
+  qaRun,
   extractPath,
   checkoutRoot,
   inventoryPath,
@@ -79,7 +80,7 @@ export function fillPlannerTask({
     inventoryPath,
     reuseEvidencePath,
     draftPath,
-    schemaVersion: CONTRACT_SCHEMA_VERSION,
+    schemaVersion: qaRun ? CONTRACT_SCHEMA_VERSION_V2 : CONTRACT_SCHEMA_VERSION,
     requirementsPath,
     revisionInputs: revisionInputsText({
       requirementsPath,
@@ -88,8 +89,10 @@ export function fillPlannerTask({
       planFeedbackPath,
     }),
   }
-  return TOKENS.reduce(
+  const prompt = TOKENS.reduce(
     (text, [token, key]) => text.replaceAll(token, String(values[key] ?? '')),
     template,
   )
+  if (!qaRun) return prompt
+  return `${prompt}\n## Approved run input\n\nThe extract contains only approved, passed source cases. Each source_case contains the full detailed block, prerequisites, steps and expectations; test_objects contains the exact used-object rows and recipes. Author exactly these cases. Keep each source_case.id as its selected_cases id and its purpose and objects from the extract. Copy every source step into the procedure, preserving expectations and prerequisites. Do not infer object capabilities from names. Use the existing v2 contract; this input has no clarification sidecar.\n`
 }

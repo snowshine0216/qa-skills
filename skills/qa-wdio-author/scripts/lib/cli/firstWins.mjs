@@ -4,6 +4,7 @@ export const FIRST_WINS_FLAGS = Object.freeze({
   env: '--env',
   env_url: '--env-url',
   qa_plan: '--qa-plan',
+  qa_run: '--qa-run',
   automation_user: '--automation-user',
   ineligible_user: '--ineligible-user',
   bind_map: '--bind-map',

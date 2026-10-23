@@ -2,7 +2,7 @@ import { canonicalizeLibraryUrl } from './libraryUrl.mjs'
 
 export const USAGE = [
   'Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--env-url <https Library URL>] \\',
-  '  --qa-plan <path> --automation-user <name> [--ineligible-user <name>] \\',
+  '  (--qa-plan <path> | --qa-run <feature/runs/run>) --automation-user <name> [--ineligible-user <name>] \\',
   '  [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \\',
   '  [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \\',
   '  [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]',
@@ -20,6 +20,7 @@ const VALUE_FLAGS = Object.freeze({
   '--env': 'env',
   '--env-url': 'envUrl',
   '--qa-plan': 'qaPlan',
+  '--qa-run': 'qaRun',
   '--automation-user': 'automationUser',
   '--ineligible-user': 'ineligibleUser',
   '--bind-map': 'bindMap',
@@ -131,6 +132,7 @@ export function parseArgs(argv = [], config) {
   }
 
   if (!feature.trim()) throw new UsageError('FEATURE is required')
+  if (parsed.qaRun && parsed.qaPlan) throw new UsageError('--qa-run and --qa-plan are mutually exclusive')
   const env = resolveEnv(parsed, config)
   return { ...parsed, ...env, feature: feature.trim() }
 }
