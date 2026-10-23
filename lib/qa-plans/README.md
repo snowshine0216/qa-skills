@@ -193,9 +193,18 @@ Spec cells, and treats an identical completed cell as an idempotent retry.
 The reader-owned `results/writeCells.mjs` restricts updates to approved Spec cells
 and real-verdict Jira cells, using parsed source row/column metadata. It preserves
 all other bytes, including CRLF, escaped pipes, spacing and human verdicts. It
-checks for changes before atomic publication and supports injected read/write I/O
-for tests. A change detected during that read/write boundary requires a retry;
-external editors should avoid saving over the same run during publication.
+serializes bot writers across processes using a mutex keyed by the canonical run
+file, reading fresh rows and gates inside the lock before selecting edits. Filled
+cells refuse conflicting values. The SQLite mutex releases on exit or crash; its
+sidecar must not be deleted while writers are active. It also checks for source
+changes before atomic publication and supports injected read/write I/O for tests.
+A detected change requires a retry; external editors should avoid saving over the
+same run during publication.
+
+On author resume, the retained selected cases and objects must still match the
+approved source. Missing or corrupt derived automation requirements are rebuilt
+from that unchanged selection; valid artifact bytes and completed stages remain
+intact. A missing or invalid retained selection refuses resume.
 
 The author adapter retains every source action in order. Consecutive setup actions
 without a local outcome are grouped through the next explicit source expectation
