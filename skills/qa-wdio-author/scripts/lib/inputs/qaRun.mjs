@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { readAutomationInput } from '../../../../../lib/qa-plans/automation/input.mjs'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { applyFirstWins } from '../cli/firstWins.mjs'
@@ -13,11 +14,13 @@ export async function consumeQaRun({ task, parsed, feature, runDir, environments
   const stamped = applyFirstWins(task, { qa_run: parsed.qaRun }, { environments })
   try {
     const prior = task.qa_run && runDir ? await readJson(e2eSuggestionsExtractPath(runDir), null) : null
-    const previous = prior?.selected_cases
+    const previous = persistedSelection(prior, task)
     const input = await readAutomationInput({ runDir: stamped.qa_run, feature,
       allowCompleted: Boolean(previous), caseIds: previous?.map(item => item.source_case.id) })
-    if (previous) assertUnchangedSource(previous, input)
-    else if (runDir) await persistInput(runDir, input)
+    if (previous) {
+      assertUnchangedSource(previous, input)
+      await ensureRequirements(runDir, input)
+    } else if (runDir) await persistInput(runDir, input)
     return { task: { ...stamped, qa_plan: input.plan.filePath }, errors: [],
       planText: input.selected.map(item => item.case.rawBlock).join('\n') }
   } catch (error) {
@@ -25,19 +28,43 @@ export async function consumeQaRun({ task, parsed, feature, runDir, environments
   }
 }
 
+function persistedSelection(prior, task) {
+  if (prior === null && !task.qa_plan) return null
+  const selected = prior?.selected_cases
+  if (!Array.isArray(selected) || !selected.length
+    || !selected.every(item => typeof item?.source_case?.id === 'string' && Array.isArray(item.test_objects))) {
+    throw new Error('persisted source selection is incomplete; start a new author run')
+  }
+  return selected
+}
+
 async function persistInput(runDir, input) {
   const selected_cases = input.selected.map(({ case: item, objects }) => ({
     purpose: purpose(item), objects: objects.map(object => object.object),
     source_case: item, test_objects: objects,
   }))
-  const requirements = input.selected.map(({ case: item }) => ({
+  const requirements = sourceRequirements(input)
+  await writeJsonAtomic(e2eSuggestionsExtractPath(runDir), { selected_cases, skips: [] })
+  await writeJsonAtomic(automationRequirementsPath(runDir), { requirements })
+}
+
+function sourceRequirements(input) {
+  return input.selected.map(({ case: item }) => ({
     id: item.id, source_kind: 'operator_request',
     title: purpose(item), priority: item.priority,
     targets: [{ surface: item.surface, mode: item.mode }],
     steps: requirementSteps(item),
   }))
-  await writeJsonAtomic(e2eSuggestionsExtractPath(runDir), { selected_cases, skips: [] })
-  await writeJsonAtomic(automationRequirementsPath(runDir), { requirements })
+}
+
+async function ensureRequirements(runDir, input) {
+  const path = automationRequirementsPath(runDir)
+  const expected = { requirements: sourceRequirements(input) }
+  const current = await readJson(path, null).catch(error => {
+    if (error instanceof SyntaxError) return null
+    throw error
+  })
+  if (!isDeepStrictEqual(current, expected)) await writeJsonAtomic(path, expected)
 }
 
 function assertUnchangedSource(previous, input) {
