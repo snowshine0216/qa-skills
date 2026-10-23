@@ -1,3 +1,11 @@
+## v1.5.1 — 2026-10-23
+
+### Added
+- QA progress daily confirmations include D items for AI-label candidates, carry-over and corrections, add-only label-write handoffs, and a read-only confirmation status view.
+
+### Fixed
+- Concurrent confirmations refuse stale answer revisions and preserve successful records in confirmation indexes; explicit retries and replays retain matching label-write hashes.
+
 ## v1.5.0 — 2026-10-23
 
 ### Added
