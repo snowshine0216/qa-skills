@@ -197,7 +197,10 @@ serializes bot writers across processes using a mutex keyed by the canonical run
 file, reading fresh rows and gates inside the lock before selecting edits. Filled
 cells refuse conflicting values. The SQLite mutex releases on exit or crash; its
 sidecar must not be deleted while writers are active. It also checks for source
-changes before atomic publication and supports injected read/write I/O for tests.
+changes before atomic publication. Before SQLite opens, the mutex database and
+its journal/WAL/shared-memory companions must be absent or single-link regular
+files; symbolic links, hardlinks and nonregular paths are visibly refused.
+The writer supports injected read/write I/O for tests.
 A detected change requires a retry; external editors should avoid saving over the
 same run during publication.
 
