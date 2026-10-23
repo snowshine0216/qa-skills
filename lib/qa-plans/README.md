@@ -93,7 +93,7 @@ is injected, with CRLF normalized to LF. Both return plain data:
 | `results` | Rows with `case`, `priority`, `category` (full category/subcategory context), `result`, `finding` |
 | `findings` | Rows with `finding`, `kind`, `cases`, `state`, `nextAction`, `verdict` (empty when the optional Verdict column is absent) |
 | `testObjects` | Rows with `object`, `planStatus`, `whatHappened`, `verified`, `inInventory` |
-| `defectCandidates` | Rows with `id`, `finding`, `severity`, `verdict`, `reason`, `jira` |
+| `defectCandidates` | Rows with `id`, `finding`, `severity`, `verdict`, `reason`, `reasonCategory`, `jira` |
 | `automationCandidates` | Rows with `case`, `priority`, `title`, `approve`, `spec` |
 | `notes` | Text under `Notes for next time` |
 
@@ -110,9 +110,20 @@ Result values are `pass`, `fail`, `blocked`, `not run`, `running`; priorities ar
 `P0`, `P1`, `P2`. Finding kinds are `product (confirmed)`, `product (suspected)`,
 `tool`, `automation`, `blocker`, `excluded`; the prototype's `setup` and `manual`
 classifications also remain valid. State and next action are free text. Verdict
-is exactly blank, `real`, `duplicate`, `false-alarm`, or `needs-info`; Reason is
-exactly blank, `env`, `test-object`, `plan`, `tool`, or `by-design`. These values
-remain distinct. Object plan statuses use the plan reader's four status values.
+is exactly blank, `real`, `duplicate`, `false-alarm`, or `needs-info`. Reason is
+preserved as full plain text. It is free text for blank, `real`, `duplicate`, and
+`needs-info` verdicts, so a duplicate may carry its existing Jira key. For a
+`false-alarm`, a blank Reason is allowed while the row is being edited; any
+nonblank Reason must begin with exactly `env`, `test-object`, `plan`, `tool`, or
+`by-design`, followed by end-of-text or a colon, hyphen, en dash, em dash, or
+whitespace boundary. The boundary may be followed by a human note. Thus bare
+codes such as `env` remain valid and unchanged, as do `env: browser outage`,
+`test-object - stale fixture`, and `plan wrong expectation`; `environment` and
+`environment/not-a-code` are invalid prefixes. `reasonCategory` is null for a
+blank Reason or any non-`false-alarm` verdict, and is the validated category code
+for a nonblank `false-alarm` Reason. The raw Reason, `rawCells`, and source row
+metadata are preserved. Object plan statuses use the plan reader's four status
+values.
 
 Semantic cells remove bold/code formatting and decode escaped pipes. Every row
 also carries `rawCells` (cell formatting retained, escaped pipes decoded),
