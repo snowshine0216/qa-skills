@@ -1,6 +1,6 @@
 # Finding file
 
-Write one self-contained file as soon as each issue, blocker, excluded case, or recovered tool problem appears. Store issue records (including tool and automation issues) in `findings/issues/`, blockers in `findings/blockers/`, and deliberately unrun or out-of-scope cases in `findings/excluded/`. Put every additional case stopped by a shared cause in the issue file's `Stopped cases` list, with the step reached and exact resume instruction.
+Write one self-contained file as soon as each issue, blocker, excluded case, or recovered tool problem appears. Use the run root resolved in [execution rules](execution-rules.md): a separate data repository for normal production, or an explicitly injected fixture root that may be under primary output. Store issue records (including tool and automation issues) in `findings/issues/`, blockers in `findings/blockers/`, and deliberately unrun or out-of-scope cases in `findings/excluded/`. Put every additional case stopped by a shared cause in the issue file's `Stopped cases` list, with the step reached and exact resume instruction.
 
 ```markdown
 # <Finding ID>: <short description>
@@ -32,7 +32,7 @@ Write one self-contained file as soon as each issue, blocker, excluded case, or 
 
 For a never-started case, retain every intended action as `Action: not attempted`, with `Actual: not observed`, zero attempts, and the reason. Use `not run` for an exclusion; a setup blocker can be `blocked` with zero actions and attempts. Record no invented observations or screenshots.
 
-For a partially executed case that is blocked or stopped, preserve every performed action, timestamps, observed Actual, screenshots, and actual attempt count. Mark only untouched remaining actions `Action: not attempted` and `Actual: not observed`; explain why and how to resume in Stopped cases and Next action. Record the appropriate blocker or issue, including when the remaining work was excluded. Never zero existing attempts or replace observed Actual with `not observed`.
+For a partially executed case that is blocked or stopped, preserve every performed action, timestamps, observed Actual, screenshots, and actual attempt count. Mark only untouched remaining actions `Action: not attempted` and `Actual: not observed`; explain why and how to resume in Stopped cases and Next action. If an expectation already failed, retain `fail`; use `blocked` only when no expectation failure was observed and remaining work cannot continue, including deliberate exclusion of that work. Record the appropriate blocker or issue and link the Results row with that case result. Never zero existing attempts or replace observed Actual with `not observed`.
 
 1. Action: <performed action, or not attempted — intended action only if untouched>
    - Expected: <observable result and acceptance criterion, design, or linked defect source>

@@ -5,6 +5,7 @@ hypothetical prior records, not evidence of a live browser run by this test.
 
 - Kind/state: blocker / blocked
 - Cases: TC-01
+- Case result: blocked
 - Seen: 0 of 1 actual attempts
 - Stopped cases: TC-01, after step 1; resume step 2 after owner restores scope.
 - Reason: owner excluded remaining work after the report was verified.
