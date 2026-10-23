@@ -16,6 +16,8 @@ EXPECTED_SKILLS=(
   qa-plan-gap-miner
   qa-plan-orchestrator
   qa-summary
+  qa-test-plan
+  qa-test-run
   qa-wdio-author
   qa-wdio-fix-jobs
   strategy-knowledge

@@ -1,5 +1,5 @@
 import { readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readRun } from '../../../../../lib/qa-plans/readRun.mjs';
 
@@ -15,7 +15,10 @@ export async function readRuns(root) {
   const groups = await Promise.all(features.map(async feature => {
     const runsRoot = join(root, feature, 'runs');
     const names = await runNames(runsRoot);
-    return Promise.all(names.map(async name => ({ ...await readRun(join(runsRoot, name)), feature, name })));
+    return Promise.all(names.map(async name => {
+      const run = await readRun(join(runsRoot, name));
+      return { ...run, feature, name, sourcePath: relative(root, run.filePath).split(sep).join('/') };
+    }));
   }));
   return groups.flat();
 }

@@ -6,7 +6,7 @@ Create `qa-plans/<KEY>/runs/<YYYYMMDD-HHMM>/test-results.md` and the sibling dir
 # Test Results: <KEY> <feature>
 
 Plan: [test-plan.md](../../test-plan.md) (Status at run: approved)
-Run: <timestamp> · Env: <URL> · Build: <build> · Project: <project> · Browser: <browser> · User: `<ENV_VAR>` (env var; <role>) · Runner: <runtime> · Model: <actual model or unavailable> · Tester: <name>
+Run: <ISO-8601 timestamp with explicit offset> · Env: <URL> · Build: <build> · Project: <project> · Browser: <browser> · User: `<ENV_VAR>` (env var; <role>) · Runner: <runtime> · Model: <actual model or unavailable> · Tester: <name>
 Run state: **running (TC-01)**
 
 ## Summary
@@ -46,5 +46,7 @@ Exit criteria: **pending**. <explanation>
 ```
 
 Keep all headers and blank candidate tables so `readRun` can consume every checkpoint. Use only `pass`, `fail`, `blocked`, `not run`, or live-only `running`. Every blocked or not-run row has a reason. `pass` requires evidence for every expected result. Findings include issues, blockers, exclusions, and recovered tool failures; link each row to its file under the exact directory above and keep the file self-contained. Product findings begin as `product (suspected)`.
+
+For a deliberately excluded case, retain the intended actions in its finding and mark every action `not attempted`; record zero attempts, `Actual: not observed`, and the exclusion reason. Use `not run` if it was skipped before execution and `blocked` if execution began and then stopped. Excluded findings never enter Defect candidates.
 
 Add only fully confirmed product issues to Defect candidates, and leave Verdict, Reason, and Jira blank for human review. The gate requires 3 of 3 timestamped attempts, including a fresh session with sign-out/in and hard reload; verified setup (objects reopened and matched to the plan, with permissions checked); an expected result traced to an acceptance criterion, design, or linked defect; and a complete Jira-ready record. Name a passing neighboring control case when one exists. Any unmet check stays `product (suspected)`, names exactly what is missing, and remains out of Defect candidates. Tool, automation, setup, blocker, and excluded findings never enter that table. Add every passed `automate: yes` case to Automation candidates, ordered P0 first and then by priority and case order; leave Approve and Spec blank. Only a human verdict of `real` can authorize a Jira handoff. Preserve verdict, reason, Jira, Approve, and Spec cells when resuming. Suggested fixes go in Notes for next time, never in the approved plan.

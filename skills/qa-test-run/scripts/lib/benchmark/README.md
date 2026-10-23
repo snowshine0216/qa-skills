@@ -22,9 +22,16 @@ including old runs outside the metric window; they are never silently omitted.
 - The last 30 days are the inclusive interval `[now − 30 × 24 hours, now]`.
   All local runs are read, and only runs in that interval enter the four summary
   tables, false-alarm reason counts, held-back and awaiting-verdict counts.
+  The separate awaiting-verdict list includes every blank-verdict candidate in
+  nonfuture history, including runs older than 30 days, with a link to its
+  Defect candidates section in the source `test-results.md`. List order is by
+  run timestamp, feature, run name, then candidate document order; identical
+  candidate IDs in separate runs remain separate linked entries.
 - Header timestamps determine history; filesystem mtime and run folder names do
   not supply dates. Explicit ISO offsets are honored. Offset-free prototype
-  timestamps use the owner's Asia/Shanghai `+08:00`, independent of host TZ.
+  timestamps and existing `YYYYMMDD-HHMM` run headers use the owner's
+  Asia/Shanghai `+08:00`, independent of host TZ. New run headers should use
+  ISO-8601 timestamps with an explicit offset.
 - The last 10 judged candidates span all nonfuture run history. Blank and
   `needs-info` verdicts are excluded before taking the final 10. Equal timestamps
   sort by feature name, then run name, then original candidate document order.

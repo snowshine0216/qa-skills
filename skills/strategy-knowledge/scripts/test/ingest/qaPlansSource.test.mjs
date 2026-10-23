@@ -1,7 +1,8 @@
 import { afterEach, expect, it } from 'vitest';
 import { mkdtemp, readFile, readdir, rm, writeFile, mkdir, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { collect } from '../../lib/ingest/rawCollector.mjs';
 import { contextFixture } from '../../../../../lib/qa-plans/tests/context/fixture.mjs';
@@ -15,7 +16,8 @@ async function fixture(options) {
   return { root, kb: join(root, 'knowledge'), ...await contextFixture(join(root, 'qa-plans'), options) };
 }
 function cli(kb, args, command = 'ingest/cmd-collect.mjs') {
-  return spawnSync(process.execPath, [resolve(`skills/strategy-knowledge/scripts/lib/${command}`), kb, ...args],
+  const script = resolve(dirname(fileURLToPath(import.meta.url)), '../../lib', command);
+  return spawnSync(process.execPath, [script, kb, ...args],
     { encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, QA_SKILLS_MAIN_ROOT: '/does-not-exist' } });
 }
 

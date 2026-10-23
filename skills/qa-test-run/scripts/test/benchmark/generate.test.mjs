@@ -38,6 +38,34 @@ it('reports all fixed reason categories and blank reasons without counting dupli
   expect(report).not.toContain('| env |');
 });
 
+it('lists every nonfuture blank-verdict candidate with a resolving source link, including older history', async () => {
+  const root = await setup();
+  await run(root, { feature: 'BCIN-1', name: 'old & run', timestamp: '2026-08-01T09:00:00Z', candidates: [['']] });
+  await run(root, { feature: 'BCIN-1', name: 'recent', candidates: [['']] });
+  await run(root, { feature: 'BCIN-2', name: 'future', timestamp: '2026-10-24T10:00:00Z', candidates: [['']] });
+  await generateBenchmark({ root, now, jira: offline });
+  const report = await readFile(join(root, 'BENCHMARK.md'), 'utf8');
+  expect(report).toContain('All blank-verdict candidates from nonfuture run history, including runs older than 30 days. Grouped awaiting counts in the tables below use the last 30 days.');
+  expect(report).toContain('[BCIN-1/old & run · DC-1](BCIN-1/runs/old%20%26%20run/test-results.md#defect-candidates)');
+  expect(report).toContain('[BCIN-1/recent · DC-1](BCIN-1/runs/recent/test-results.md#defect-candidates)');
+  expect(report).toContain('| Overall | 0 / 0 (no data) | 0 | 0 | 1 |');
+  expect(report).not.toContain('| BCIN-1/old & run |');
+  expect(report).not.toContain('BCIN-2/future');
+  for (const href of report.matchAll(/\]\(([^)]+#defect-candidates)\)/g)) {
+    const [path] = href[1].split('#');
+    const source = await readFile(join(root, decodeURIComponent(path)), 'utf8');
+    expect(source).toContain('## Defect candidates');
+  }
+});
+
+it('states honestly when no candidates await a verdict', async () => {
+  const root = await setup();
+  await run(root, { candidates: [['real']] });
+  await generateBenchmark({ root, now, jira: offline });
+  const report = await readFile(join(root, 'BENCHMARK.md'), 'utf8');
+  expect(report).toContain('No candidates awaiting verdict.');
+});
+
 it('does not silently skip a run directory with no results document', async () => {
   const root = await setup();
   const source = await run(root);

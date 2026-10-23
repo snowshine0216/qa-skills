@@ -37,6 +37,14 @@ it('uses inclusive 30-day bounds and owner-local naive timestamps independently 
   expect(text).toContain('Last 10 judged candidates: 3 / 4 (75.0%); 4 available.');
 });
 
+it('benchmarks existing compact run timestamps as owner-local Shanghai time', async () => {
+  const text = await report(root => run(root, {
+    name: '20261023-0931', timestamp: '20261023-0931', candidates: [['real']],
+  }));
+  expect(text).toContain('| Overall | 1 / 1 (100.0%) | 0 | 0 | 0 |');
+  expect(text).toContain('| BCIN-1/20261023-0931 | 1 / 1 (100.0%)');
+});
+
 it('shows no data clearly and does not highlight a below-target window with fewer than 10 judged candidates', async () => {
   const empty = await report(async () => {});
   expect(empty).toContain('| Overall | 0 / 0 (no data) | 0 | 0 | 0 |');
@@ -57,4 +65,5 @@ it('breaks equal run timestamps by feature/run name and candidate document order
 
 it('rejects impossible local calendar dates rather than rolling them into another month', async () => {
   await expect(report(root => run(root, { timestamp: '2026-02-30 14:05' }))).rejects.toThrow(/test-results.md: invalid run timestamp/);
+  await expect(report(root => run(root, { timestamp: '20260230-1405' }))).rejects.toThrow(/test-results.md: invalid run timestamp/);
 });
