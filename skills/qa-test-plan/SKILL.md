@@ -46,4 +46,6 @@ Keep case blocks in `test-plan.md` through 40 cases and about 600 lines. Above e
 
 ## Completion
 
+Optional: run `node skills/qa-test-plan/scripts/xmind.mjs <feature-dir> <output.xmind>` to export a one-way XMind copy; edits in XMind do not sync back.
+
 The skeleton is ready when the shared plan reader accepts it, all coverage references resolve, all empty categories explain why, the skeleton line budget holds, and the owner can review its one-line approval gate. The detailed stage is ready when the same reader accepts all main-file or linked cases and the separate final `approved` gate remains closed.
