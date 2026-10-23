@@ -1,3 +1,4 @@
+import { writeQaRunSpecs } from './writeQaRunSpecs.mjs'
 // I/O: contract-driven author close gate. Marker strings are not part of it.
 import { execFileSync } from 'node:child_process'
 import { readJson } from '../../../../../lib/json-io.mjs'
@@ -133,13 +134,16 @@ export async function confirmAuthor(options = {}) {
     runDir, worktreePath, contract, checksOk,
     changedPaths: after.changedPaths, helperErrors,
   })
+  const evaluation = await writeQaRunSpecs({
+    runDir, task, contract, evaluation: checked.evaluation,
+  })
   await persistAuthorValidation({
-    runDir, evaluation: checked.evaluation, changedPaths: after.changedPaths,
+    runDir, evaluation, changedPaths: after.changedPaths,
     allowlist: approvedPathAllowlist(contract), policy: after.policy,
   })
   return {
     worktreePath,
-    evaluation: checked.evaluation,
+    evaluation,
     receiptMissing: !checked.gathered.receipt.exists,
     helperErrors,
     authorizationErrors: [],

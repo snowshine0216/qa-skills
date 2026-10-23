@@ -17,6 +17,7 @@ import { consumeE2eSuggestions } from './e2eSuggestions.mjs'
 import { latestQaPlanHint } from './latestQaPlanHint.mjs'
 import { missingInputFields } from './missingFields.mjs'
 import { privilegeHideRequiresIneligibleUser } from './privilegeHide.mjs'
+import { consumeQaRun } from './qaRun.mjs'
 import { qaPlanPathErrors } from './qaPlanPath.mjs'
 
 const present = (value) => String(value ?? '').trim()
@@ -136,8 +137,14 @@ export async function confirmInputs({
 } = {}) {
   const { environments } = loadAuthorConfig()
   const afterEnv = applyFirstWins(task, envIncoming(parsed), { environments })
-  const { task: afterPlan, qaPlanErrors } = await stampQaPlan(afterEnv, parsed, environments)
-  const planText = await readPlanText(afterPlan.qa_plan)
+  const lean = parsed.qaRun || task.qa_run
+  const source = lean
+    ? await consumeQaRun({ task: afterEnv, parsed, feature: feature || parsed.feature, runDir, environments })
+    : null
+  const { task: afterPlan, qaPlanErrors } = source
+    ? { task: source.task, qaPlanErrors: source.errors }
+    : await stampQaPlan(afterEnv, parsed, environments)
+  const planText = source ? source.planText ?? '' : await readPlanText(afterPlan.qa_plan)
   const requireIneligibleUser = present(afterPlan.qa_plan)
     ? privilegeHideRequiresIneligibleUser(planText)
     : false
@@ -147,7 +154,7 @@ export async function confirmInputs({
     environments,
     env,
   )
-  const e2eMissing = await consumeStampedPlan({
+  const e2eMissing = lean ? [] : await consumeStampedPlan({
     qaPlanPath: next.qa_plan,
     qaPlanErrors,
     runDir,

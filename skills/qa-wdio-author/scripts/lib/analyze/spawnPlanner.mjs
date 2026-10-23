@@ -74,6 +74,7 @@ function plannerTaskText({ runDir, parsed, task, checkoutRoot, outputFile }) {
     requestKind: classified.kind,
     requestValue: classified.value,
     qaPlanPath: qaPlanPathOf(parsed, task),
+    qaRun: task.qa_run,
     extractPath: e2eSuggestionsExtractPath(runDir),
     checkoutRoot: checkoutRootOf(checkoutRoot),
     inventoryPath: sourceInventoryPath(runDir),
