@@ -3,6 +3,9 @@
 - Role: create one Jira Defect for a human-confirmed defect candidate.
 - Skill: none; use the existing `jira-cli` helper.
 - Gate: use `realDefectRows(await readRun(runDir), { actionableOnly: true })`; only a person's exact `Verdict: real` is eligible. Recheck before create and writeback; skip nonblank Jira cells and never retry a row with a key.
+- Context: load `readContext({ runDir, featureKey })`; use its confined `context.documents` for the finding, `context.plan.header.component` for Component, and `context.run.header.build` for affects version.
 - Mapping: project from feature-key prefix; type `Defect`; parent = feature key; summary = finding title; description = Where, Before you start, Steps with expected/actual, Attempts and Limits; Attachments = evidence screenshots; affects version = run build; severity/priority = proposed value or human override; component = plan header `Component:`; label = `qa-bot-found`.
-- Handoff: after confirmed create/read, call `writeRunCells({ runDir, selectEdits })` from `lib/qa-plans/results/writeCells.mjs` with the returned Jira key. The writer re-reads the row and gate and preserves all other cells and bytes. Never set Verdict or overwrite Jira.
+- Refusal: missing required mapping or setup, unknown Component, or unknown affects version means stop and ask; never guess a field value.
+- Handoff: snapshot candidate `rawLine`; after confirmed create/read, `writeRunCells({ runDir, selectEdits: fresh => ... })` must select the unique current candidate: exactly one fresh `realDefectRows(fresh, { actionableOnly: true })` row with that id and unchanged `rawLine`; return `[{ row, column: 'Jira', value: key }]`. The writer checks current gate/source and preserves other bytes; never set Verdict or overwrite Jira.
+- Recovery: if creation succeeds but writeback fails, stop and report the created key for reconciliation; never create again automatically.
 - Runtime: follow `code-engine` (off/default=native, on=Codex, use cursor after `cursor-agent login`, status=active engine).
