@@ -3,6 +3,11 @@
 Status: approved
 Owner: xuyin · Release: 26.08 · Jira: BCIN-8171 · Design: no design · Component: Library
 
+## Test objects
+
+| Object | Kind | Status | Where / how to create | Used by |
+| --- | --- | --- | --- | --- |
+
 ## Cases
 
 ### E2E

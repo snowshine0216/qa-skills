@@ -33,8 +33,11 @@ The return value contains:
   CRLF is normalized to LF. Comments and fenced examples do not create cases or
   approval status.
 - `testObjects`: rows `{ object, kind, status, where, usedBy }`. `object` removes
-  its surrounding code ticks; other cells retain Markdown. `usedBy` is free text.
+  its surrounding code ticks; other cells retain Markdown, with escaped cell
+  pipes decoded. `usedBy` is free text. Table border pipes are optional.
   Status values retain their spelling, including `to-create (unverified)`.
+  Detailed and approved plans require the table; an empty header/separator table
+  explicitly represents no objects. Skeleton stages may omit it.
 
 The grammar uses `## Cases`, `### Category`, `#### Subcategory`, then skeleton
 `- TC-01 [P0] Title (surface / mode; automate: yes)` or detailed
@@ -42,7 +45,10 @@ The grammar uses `## Cases`, `### Category`, `#### Subcategory`, then skeleton
 Detailed blocks use `Pre:`, numbered steps, and `→` expectations. In a split plan,
 each `### Category` links its single `cases/<category>.md` file. That file starts
 with subcategories or an optional matching `### Category` heading and uses the
-same case grammar. Nested case links are rejected.
+same case grammar. Skeleton bullets may also use `*` or `+` and up to three
+leading spaces. Split inclusions are standalone inline links in the category
+index, before its cases/subcategories; ordinary source links in case bodies are
+retained. Reference-style inclusions and nested case links fail explicitly.
 
 Recognized statuses are exactly `skeleton`, `skeleton-approved`, `detailed`, and
 `approved`. Only `approved` opens `isPlanApproved(plan)`.
