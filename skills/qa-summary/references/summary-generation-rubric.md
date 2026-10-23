@@ -84,6 +84,18 @@ No section may be omitted. No additional top-level sections may be inserted betw
   ```
 - Adjust the note dynamically: if P0 defects exist, state which P0s were found; if P2 defects exist, include them.
 
+### qa-plans live execution context
+
+When `planner_summary_seed.md` identifies `Source: qa-plans`, use its shared-reader
+structured plan and run data. Distinguish planned cases from observed execution.
+Report running/paused state as incomplete; preserve partial results, exit-criteria
+verdict, blockers, suspected issues, next actions and pending human verdicts.
+Use live regression results in Section 9 and automation candidate decisions in
+Section 10. An approved automation row authorizes work; only a recorded Spec is
+evidence of implemented automation. Candidate rows are not Jira defects until a
+Jira key is present. Keep unresolved findings from `known_limitations_seed.json`
+in Section 11. Follow the normal section formats and approval gates.
+
 ### Section 6. Test Coverage
 
 - **Required**: Bullet list only.

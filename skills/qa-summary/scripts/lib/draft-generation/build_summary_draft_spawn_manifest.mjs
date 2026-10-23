@@ -46,6 +46,8 @@ Read these files:
 - \`${runDir}/context/background_solution_seed.md\` — optional additional context
 - \`${runDir}/context/known_limitations_seed.json\` — pre-extracted known limitations for Section 11
 
+When the planner seed identifies qa-plans, preserve running/paused state as incomplete and retain pending verdicts, suspected findings, next actions and exit criteria. Defect JSON counts only recorded Jira-keyed rows; zero such rows does not mean no product issues. Use the complete captured seed for execution evidence.
+
 ## Required Output Files
 
 Write exactly these three files:

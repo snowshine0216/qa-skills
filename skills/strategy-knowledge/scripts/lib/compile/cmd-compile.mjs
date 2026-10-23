@@ -19,6 +19,8 @@ import { buildFuseCompilePrompt } from '../fuse/fusePromptBuilder.mjs'
 import { expectValue, RequiredValueError } from '../cli-argparse/expectValue.mjs'
 import { isCapabilityMatrixEntry } from '../capability-guard/capabilityMatrixGuard.mjs'
 
+import { QA_PLANS_RUN } from '../ingest/qaPlansSource.mjs'
+
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
 // T13-07 (R4 G1=A): an RCA is compiled one collected revision at a time, raw/rca/<KEY>/<commentId>/.
 const RCA_SOURCE = 'rca'
@@ -72,7 +74,8 @@ if (source === RCA_SOURCE && JIRA_KEY_REGEX.test(runKey)) {
   console.error(`Error: --source rca needs --run <KEY>/<commentId> (a collected revision under raw/rca/${runKey}/).`)
   process.exit(1)
 }
-const isValidRun = source === RCA_SOURCE ? RCA_REVISION_REGEX.test(runKey) : JIRA_KEY_REGEX.test(runKey)
+const isValidRun = source === 'qa-plans' ? QA_PLANS_RUN.test(runKey)
+  : source === RCA_SOURCE ? RCA_REVISION_REGEX.test(runKey) : JIRA_KEY_REGEX.test(runKey)
 if (!isValidRun) {
   console.error(`Error: invalid run key '${runKey}'. Expected Jira key format${source === RCA_SOURCE ? ' <KEY>/<commentId>' : ''}.`)
   process.exit(2)

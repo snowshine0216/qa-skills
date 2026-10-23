@@ -7,7 +7,8 @@
 import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync,
   renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { redactRecord, redactText } from '../../../../customer-defect-triage/scripts/lib/redact-sensitive.mjs'
+import { redactRecord } from '../../../../customer-defect-triage/scripts/lib/redact-sensitive.mjs'
+import { hasSourceSecrets } from './sourceSecrets.mjs'
 
 export const RCA_SOURCE = 'rca'
 const META_KEYS = ['issueKey', 'jiraCommentId', 'approvalRef', 'approvedAt']
@@ -18,18 +19,6 @@ const MISSING = {
   'rca.md': 'rca.md is missing',
 }
 
-// Secret shapes the customer-defect scan misses (review N1). Checked over the raw text of both files, so
-// meta.json values are covered too.
-const PASSWORD_KEY = 'password|passwd|pwd'
-const SECRET_SHAPES = [
-  /(?:^|[^A-Za-z0-9])(?:ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[abprs]-)[A-Za-z0-9_-]{12,}/,
-  /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
-  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/,
-  /[a-z][a-z0-9+.-]*:\/\/[^/\s?#@:]+:[^/\s?#@]+@/i,
-  new RegExp(`(?:${PASSWORD_KEY})["']?\\s*[:=]\\s*\\S+`, 'i'),
-  new RegExp(`--[\\w.-]*(?:${PASSWORD_KEY})\\s+\\S+`, 'i'),
-]
 
 class Refusal extends Error {}
 const refuse = reason => { throw new Refusal(reason) }
@@ -81,8 +70,7 @@ function checkMeta(meta, runKey) {
 }
 
 function checkSecrets(rcaText, metaText, meta) {
-  if (redactText(rcaText).findings.length > 0 || redactRecord(meta).quarantine.required ||
-    [rcaText, metaText].some(text => SECRET_SHAPES.some(shape => shape.test(text)))) refuse('secret-scan-failed')
+  if (redactRecord(meta).quarantine.required || [rcaText, metaText].some(hasSourceSecrets)) refuse('secret-scan-failed')
 }
 
 function readCheckedRun(runDir, runKey) {
