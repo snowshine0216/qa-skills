@@ -154,8 +154,10 @@ Orchestrates evidence collection over existing owners (specification #986,
   refuse only that item: `LABEL_NOT_ALLOWED` for fix-confirmation/escaped (short or full) or none mixed with
   labels, `UNKNOWN_LABEL`, `DUPLICATE_LABEL` after normalization, and `LABELS_REQUIRED` for `{}` without
   `okAll`. `UNKNOWN_ITEM` has `issueKey: null`. Valid items in the same reply still save; an R and D item
-  for the same issue are independent. `STALE_REVISION` applies only when the current issue would re-ask;
-  otherwise an old-batch correction binds to the current facts digest and candidate ledger revision.
+  for the same issue are independent. Facts-drift `STALE_REVISION` applies only when the current issue would re-ask;
+  otherwise an old-batch correction binds to the current facts digest and candidate ledger revision. A concurrent
+  confirmation change can also return `STALE_REVISION` without saving that item: re-read and explicitly retry the
+  answer; never automatically retry a label write.
   Each answer appends `qa-progress-ai-label-confirmation` (index `ai-label-confirmations`,
   id `qp-ailblconf-<digest(issueKey)>`): issueKey, batchId, itemNo, candidateRevision, factsDigest, labels,
   labelWrite, basis, sourceRef, reviewer. Explicit answers use `owner-answer`; new D items under
