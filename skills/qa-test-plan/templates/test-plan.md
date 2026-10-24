@@ -59,6 +59,17 @@ For the skeleton, use global `TC-01` IDs and one line per case. Keep Component s
 
 Leave the detailed-stage sections below untouched until the owner approves the skeleton. Answers to open questions must name who supplied them when moved to Assumptions.
 
+## Run order
+
+Optional. When parallelism matters: groups `G1..Gn`, each with mode (parallel/serial/sequential) and dependency (after: Gx). List shared fixtures (created once, read-only) vs per-lane copies; list case IDs per group. `qa-test-run` consumes it: default 4 lanes, max 5. Absent = 1 lane.
+
+- G1: sequential
+  - Fixtures: <setup shared fixtures once; list which stay read-only vs which each lane copies>
+  - Cases: TC-01, TC-02
+- G2: parallel (after G1)
+  - Fixtures: <each lane sets up independently; or shares state>
+  - Cases: TC-03, TC-04
+
 ## Test objects
 
 | Object | Kind | Status | Where / how to create | Used by |
