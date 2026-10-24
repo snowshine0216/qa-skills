@@ -79,6 +79,20 @@ function aiLabelCandidatesDefinition() {
     fields: AI_LABEL_FIELDS, pageSize: AI_LABEL_PAGE_SIZE, parameterVersion: 'ai-label-candidates-query/v1' }
 }
 
+// A2-03 (#1117): RTT verification sources, read like `ai-closes` (search-only). During migration the pass source
+// also reads `ai-fix-confirmation`; an issue found by more than one source counts once (lib/rtt/ai-verify.mjs).
+export const AI_VERIFY_SOURCE_IDS = ['ai-verify-pass', 'ai-verify-failed', 'ai-verify-blocked']
+const AI_VERIFY_LABELS = { 'ai-verify-pass': ['ai-verify-pass', 'ai-fix-confirmation'],
+  'ai-verify-failed': ['ai-verify-failed'], 'ai-verify-blocked': ['ai-verify-blocked'] }
+const labelClause = labels => (labels.length === 1 ? `labels = ${labels[0]}` : `labels in (${labels.join(', ')})`)
+
+function aiVerifyDefinition(sourceId) {
+  return { sourceId, selection: {}, owner: 'rtt-owner', kind: 'ai-verify', signal: 'label',
+    query: `${labelClause(AI_VERIFY_LABELS[sourceId])} AND ${CREATED_FROM_TRACKING_START} ORDER BY created ASC`,
+    fields: ['labels', 'issuetype', 'status', 'resolution', 'comment'], pageSize: AI_LABEL_PAGE_SIZE,
+    parameterVersion: `${sourceId}-query/v1` }
+}
+
 // A definition whose query depends on the run gets it here; the others keep their fixed query.
 export const withRunQuery = (definition, bounds) =>
   (definition.queryFor ? { ...definition, query: definition.queryFor(bounds) } : definition)
@@ -94,6 +108,7 @@ const DEFINERS = {
   'ai-close-candidates': () => [aiCloseCandidatesDefinition()],
   'ai-labels': () => [aiLabelsDefinition()],
   'ai-label-candidates': () => [aiLabelCandidatesDefinition()],
+  ...Object.fromEntries(AI_VERIFY_SOURCE_IDS.map(sourceId => [sourceId, () => [aiVerifyDefinition(sourceId)]])),
 }
 
 export function definitionsFor(sources) {

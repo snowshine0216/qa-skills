@@ -191,6 +191,19 @@ Orchestrates evidence collection over existing owners (specification #986,
   `ai-fix-confirmation` intents. Real Jira label writes stay disabled without
   qualified setup. Retired by ADR-0046 (T13-08 removes it); RTT now comes from the
   `ai-closes` and `ai-close-candidates` sources.
+- RTT verification sources (A2-03, #1117): `ai-verify-pass`, `ai-verify-failed`,
+  `ai-verify-blocked` are read-only Jira label searches (`lib/rtt/ai-verify.mjs`).
+  During migration `ai-fix-confirmation` is read as `ai-verify-pass`; an issue
+  with old and new labels counts once. The label decides the outcome. Jira Bot
+  writes one reason comment per outcome, on its own line:
+  `ai-verify: <outcome> [<code>] — <note>` (outcome `pass|failed|blocked`;
+  separator `—` or `--`; case-insensitive; the newest matching comment wins).
+  Codes: failed `fix-not-working`, `regression-found`; blocked
+  `build-not-deployed`, `env-down`, `access-denied`, `data-missing`,
+  `steps-unclear`; pass sub-reason `not-reproducible` (counted as passed).
+  A missing or unrecognised code on failed/blocked reads `unknown` and keeps the
+  note; a comment without a valid `ai-verify:` line is malformed and ignored.
+  Example: `ai-verify: blocked env-down — 502 on Library login`.
 - `draft-rca --input <JSON> --rca-owner-root <dir>` drafts one unreviewed short
   RCA after verified workaround (or later product-fix) save/readback through a
   draft-only owner path that never writes Jira or publishes. Product-fix
