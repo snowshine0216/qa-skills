@@ -79,6 +79,12 @@ function aiLabelCandidatesDefinition() {
     fields: AI_LABEL_FIELDS, pageSize: AI_LABEL_PAGE_SIZE, parameterVersion: 'ai-label-candidates-query/v1' }
 }
 
+// Addendum A2 feature-testing source: the local qa-plans tree, windowed from periodStart to the run's now.
+function qaPlansDefinition() {
+  return { sourceId: 'qa-plans', selection: {}, owner: 'feature-testing-owner', kind: 'qa-plans', transport: 'qa-plans',
+    query: 'runs/*/test-results.md by Run: start in [periodStart, now)', fields: [], parameterVersion: 'qa-plans-runs/v1' }
+}
+
 // A definition whose query depends on the run gets it here; the others keep their fixed query.
 export const withRunQuery = (definition, bounds) =>
   (definition.queryFor ? { ...definition, query: definition.queryFor(bounds) } : definition)
@@ -94,6 +100,7 @@ const DEFINERS = {
   'ai-close-candidates': () => [aiCloseCandidatesDefinition()],
   'ai-labels': () => [aiLabelsDefinition()],
   'ai-label-candidates': () => [aiLabelCandidatesDefinition()],
+  'qa-plans': () => [qaPlansDefinition()],
 }
 
 export function definitionsFor(sources) {
@@ -105,7 +112,8 @@ export function definitionsFor(sources) {
   })
 }
 
-const TRANSPORTS = { jira: { site: JIRA_SITE, secretNames: SECRET_NAMES }, github: { site: 'github.com', secretNames: ['GH_TOKEN'] } }
+const TRANSPORTS = { jira: { site: JIRA_SITE, secretNames: SECRET_NAMES }, github: { site: 'github.com', secretNames: ['GH_TOKEN'] },
+  'qa-plans': { site: 'local-qa-plans', secretNames: [] } }
 
 export const boundDefinition = (definition, principal) => ({ sourceId: definition.sourceId, owner: definition.owner,
   ...TRANSPORTS[definition.transport ?? 'jira'], principal, query: definition.query, fieldsRequested: definition.fields,

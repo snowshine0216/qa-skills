@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { loadDotenv, mergeConfig } from '../../../../../lib/env.mjs';
-import { timestamp } from './dates.mjs';
+import { timestamp } from '../../../../../lib/qa-plans/run-reader/timestamp.mjs';
 import { classifyJira } from './jiraMetrics.mjs';
 
 const executeFile = promisify(execFile);

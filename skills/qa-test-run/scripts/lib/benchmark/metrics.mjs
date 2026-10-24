@@ -1,4 +1,4 @@
-import { timestamp } from './dates.mjs';
+import { inWindow } from '../../../../../lib/qa-plans/run-reader/readRuns.mjs';
 
 export function counts(runs) {
   const candidates = runs.flatMap(run => run.defectCandidates);
@@ -39,8 +39,9 @@ function awaitingCandidates(runs, end) {
 export function summarize(runs, now) {
   const end = now.getTime();
   const start = end - 30 * 24 * 60 * 60 * 1000;
-  const dated = runs.map(run => ({ ...run, time: timestamp(run.header.timestamp, run.filePath) }));
-  const recent = dated.filter(run => run.time >= start && run.time <= end);
+  const dated = runs;
+  // Inclusive 30-day view expressed as the shared {start, end} window (end exclusive, so +1 ms).
+  const recent = dated.filter(run => inWindow(run.time, { start: new Date(start).toISOString(), end: new Date(end + 1).toISOString() }));
   return { start, end, overall: counts(recent), reasons: reasonCounts(recent.flatMap(run => run.defectCandidates)), last: lastJudged(dated, end),
     awaitingCandidates: awaitingCandidates(dated, end),
     runs: grouped(recent, run => `${run.feature}/${run.name}`), features: grouped(recent, run => run.feature),

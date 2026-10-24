@@ -5,6 +5,7 @@ import { projectRtt } from '../inventory/rtt.mjs'
 import { projectAiClose } from '../inventory/ai-close.mjs'
 import { projectAiLabel } from '../inventory/ai-label.mjs'
 import { uniqueByKey } from '../inventory/unique.mjs'
+import { QA_PLANS_UNCONFIGURED_ACTION } from '../sources/qa-plans-adapter.mjs'
 
 const UNCONFIGURED_ACTION = 'Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN for a qualified read principal, or replay a retained --source-package.'
 
@@ -27,12 +28,13 @@ const aiCloseProjection = ({ definition, search }) =>
   ({ observed: uniqueByKey(search.issues).map(issue => projectAiClose(issue, definition)), memberUpdates: {} })
 const aiLabelProjection = ({ definition, search }) =>
   ({ observed: uniqueByKey(search.issues).map(issue => projectAiLabel(issue, definition)), memberUpdates: {} })
-const PROJECTIONS = { customer: customerProjection, feature: featureProjection, 'pull-request': pullRequestProjection, rtt: rttProjection,
+const qaPlansProjection = ({ search }) => ({ observed: search.issues, memberUpdates: {} })
+const PROJECTIONS = { 'qa-plans': qaPlansProjection, customer: customerProjection, feature: featureProjection, 'pull-request': pullRequestProjection, rtt: rttProjection,
   'ai-close': aiCloseProjection, 'ai-label': aiLabelProjection }
 
-function searchGaps(search) {
+function searchGaps(search, unconfiguredAction = UNCONFIGURED_ACTION) {
   if (search.status === 'complete') return []
-  if (search.error?.code === 'SOURCE_UNCONFIGURED') return [{ code: 'source-unconfigured', action: UNCONFIGURED_ACTION }]
+  if (search.error?.code === 'SOURCE_UNCONFIGURED') return [{ code: 'source-unconfigured', action: unconfiguredAction }]
   return [{ code: `search-${search.status}`, pagesRead: search.pages.length, httpStatus: search.error?.status ?? null,
     omissions: search.omissions ?? [] }]
 }
@@ -57,8 +59,12 @@ export const failedRead = (read, gap) => ({ observed: [], memberUpdates: {}, sea
 export function projectRead({ definition, search, histories, conflicts, periodStart }) {
   const project = PROJECTIONS[definition.kind]
   const projected = project({ definition, search, histories, periodStart })
-  const gaps = [...searchGaps(search), ...historyGaps(histories), ...conflictGaps(conflicts),
+  const qaPlans = definition.kind === 'qa-plans'
+  const runGaps = (search.skipped ?? []).map(entry => ({ code: 'run-malformed', sourcePath: entry.sourcePath, error: entry.error }))
+  const gaps = [...searchGaps(search, qaPlans ? QA_PLANS_UNCONFIGURED_ACTION : UNCONFIGURED_ACTION), ...runGaps,
+    ...historyGaps(histories), ...conflictGaps(conflicts),
     ...(definition.kind === 'rtt' && search.qualified !== true ? [{ code: 'rtt-source-unqualified',
       action: 'Qualify the remote daily RTT selector before claiming a complete denominator.' }] : [])]
-  return { ...projected, searchStatus: search.status, status: readStatus({ search, histories, conflicts }), gaps }
+  const status = readStatus({ search, histories, conflicts })
+  return { ...projected, searchStatus: search.status, status: status === 'complete' && runGaps.length ? 'partial' : status, gaps }
 }
