@@ -4,6 +4,7 @@ import { projectPullRequest } from '../inventory/pull-request.mjs'
 import { projectRtt } from '../inventory/rtt.mjs'
 import { projectAiClose } from '../inventory/ai-close.mjs'
 import { projectAiLabel } from '../inventory/ai-label.mjs'
+import { projectAiVerify } from '../inventory/ai-verify.mjs'
 import { uniqueByKey } from '../inventory/unique.mjs'
 
 const UNCONFIGURED_ACTION = 'Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN for a qualified read principal, or replay a retained --source-package.'
@@ -27,8 +28,9 @@ const aiCloseProjection = ({ definition, search }) =>
   ({ observed: uniqueByKey(search.issues).map(issue => projectAiClose(issue, definition)), memberUpdates: {} })
 const aiLabelProjection = ({ definition, search }) =>
   ({ observed: uniqueByKey(search.issues).map(issue => projectAiLabel(issue, definition)), memberUpdates: {} })
+const aiVerifyProjection = ({ definition, search }) => projectAiVerify({ definition, search })
 const PROJECTIONS = { customer: customerProjection, feature: featureProjection, 'pull-request': pullRequestProjection, rtt: rttProjection,
-  'ai-close': aiCloseProjection, 'ai-label': aiLabelProjection }
+  'ai-close': aiCloseProjection, 'ai-label': aiLabelProjection, 'ai-verify': aiVerifyProjection }
 
 function searchGaps(search) {
   if (search.status === 'complete') return []
@@ -57,8 +59,9 @@ export const failedRead = (read, gap) => ({ observed: [], memberUpdates: {}, sea
 export function projectRead({ definition, search, histories, conflicts, periodStart }) {
   const project = PROJECTIONS[definition.kind]
   const projected = project({ definition, search, histories, periodStart })
-  const gaps = [...searchGaps(search), ...historyGaps(histories), ...conflictGaps(conflicts),
+  const gaps = [...searchGaps(search), ...historyGaps(histories), ...conflictGaps(conflicts), ...(projected.gaps ?? []),
     ...(definition.kind === 'rtt' && search.qualified !== true ? [{ code: 'rtt-source-unqualified',
       action: 'Qualify the remote daily RTT selector before claiming a complete denominator.' }] : [])]
-  return { ...projected, searchStatus: search.status, status: readStatus({ search, histories, conflicts }), gaps }
+  const status = readStatus({ search, histories, conflicts })
+  return { ...projected, searchStatus: search.status, status: status === 'complete' && projected.gaps?.length ? 'partial' : status, gaps }
 }

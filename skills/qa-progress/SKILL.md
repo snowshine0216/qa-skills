@@ -192,7 +192,11 @@ Orchestrates evidence collection over existing owners (specification #986,
   qualified setup. Retired by ADR-0046 (T13-08 removes it); RTT now comes from the
   `ai-closes` and `ai-close-candidates` sources.
 - RTT verification sources (A2-03, #1117): `ai-verify-pass`, `ai-verify-failed`,
-  `ai-verify-blocked` are read-only Jira label searches (`lib/rtt/ai-verify.mjs`).
+  `ai-verify-blocked` are read-only, search-only Jira sources collected into the
+  source inventory (`lib/rtt/ai-verify.mjs`); collection does not read changelog.
+  The reason parser reads Jira's `fields.comment.comments[].body`; missing or
+  malformed comments retain `reasonComment: missing`, and a declared truncated
+  comment page makes the inventory partial without claiming a newest reason.
   During migration `ai-fix-confirmation` is read as `ai-verify-pass`; an issue
   with old and new labels counts once. The label decides the outcome. Jira Bot
   writes one reason comment per outcome, on its own line:
