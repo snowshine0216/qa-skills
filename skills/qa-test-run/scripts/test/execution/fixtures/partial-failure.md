@@ -6,7 +6,7 @@ hypothetical prior records, not evidence of a live browser run by this test.
 - Kind/state: product (suspected) / open
 - Cases: TC-03
 - Case result: fail
-- Seen: 1 of 1 actual attempts
+- Seen: 2 of 2 actual attempts
 - Stopped cases: TC-03, after step 1 failed; resume step 2 after owner restores scope.
 - Reason: owner stopped remaining work after the observed title failure.
 
@@ -22,10 +22,11 @@ hypothetical prior records, not evidence of a live browser run by this test.
    - Evidence: none; owner stopped work before step 2.
 
 ## Attempts
-- 2026-10-23T09:35:12+08:00: attempt 1; title mismatch observed in existing session; stopped before step 2. Actual attempt count: 1.
+- 2026-10-23T09:35:12+08:00: attempt 1; title mismatch observed in existing session.
+- 2026-10-23T09:41:03+08:00: attempt 2; fresh session (sign out, sign in, hard reload); title mismatch again; stopped before step 2. Actual attempt count: 2.
 
 ## Limits
-- Reproduction gate incomplete: missing tries 2 and 3, including a fresh session; setup, expected source, and Jira-ready checks remain unverified. Keep suspected and out of Defect candidates.
+- Reproduction gate incomplete: missing try 3; setup, expected source, and Jira-ready checks remain unverified. Keep suspected and out of Defect candidates.
 
 ## Next action
 - Owner restores scope; runner completes missing checks and resumes TC-03 at step 2, retaining the failed result and step 1 evidence.

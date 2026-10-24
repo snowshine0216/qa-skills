@@ -1,47 +1,59 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { approvedAutomationRows, readRun, realDefectRows } from '../../../../../lib/qa-plans/readRun.mjs';
+import { approvedAutomationRows, readRun, realDefectRows, validateRunDir } from '../../../../../lib/qa-plans/readRun.mjs';
 
-const fixture = await readFile(new URL('./fixtures/run.md', import.meta.url), 'utf8');
+const fixtureDir = fileURLToPath(new URL('./fixtures/readable-run', import.meta.url));
 const findingTemplate = await readFile(new URL('../../../references/finding-template.md', import.meta.url), 'utf8');
 const resultsTemplate = await readFile(new URL('../../../references/results-template.md', import.meta.url), 'utf8');
 const executionRules = await readFile(new URL('../../../references/execution-rules.md', import.meta.url), 'utf8');
 const skill = await readFile(new URL('../../../SKILL.md', import.meta.url), 'utf8');
 
-async function readFixture(text = fixture) {
+async function copyFixture() {
   const dir = await mkdtemp(join(tmpdir(), 'qa-test-run-reproduction-'));
-  await writeFile(join(dir, 'test-results.md'), text);
-  return { dir, run: await readRun(dir), cleanup: () => rm(dir, { recursive: true, force: true }) };
+  await cp(fixtureDir, dir, { recursive: true });
+  return { dir, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
-it('keeps suspected and excluded findings out of the defect candidate gate', async () => {
-  const { run, cleanup } = await readFixture();
+it('keeps suspected, intermittent, tool, blocker, and excluded findings out of the defect candidate gate', async () => {
+  const run = await readRun(fixtureDir);
+  expect(run.findings.map(row => row.kind)).toEqual([
+    'product (confirmed)', 'product (suspected)', 'product (intermittent)', 'tool', 'blocker', 'excluded',
+  ]);
+  expect(run.defectCandidates.map(row => row.finding)).toEqual(['[I-01](findings/issues/I-01.md)']);
+  expect(realDefectRows(run)).toEqual([]);
+  expect(run.automationCandidates.map(row => [row.case, row.priority, row.approve, row.spec])).toEqual([
+    ['TC-01', 'P0', '', ''], ['TC-04', 'P0', '', ''],
+  ]);
+  expect(approvedAutomationRows(run)).toEqual([]);
+});
+
+it('passes run validation as the reference example of a readable run', async () => {
+  expect(await validateRunDir(fixtureDir)).toMatchObject({ ok: true, problems: [] });
+});
+
+it('rejects a confirmed issue that was only seen once', async () => {
+  const { dir, cleanup } = await copyFixture();
   try {
-    expect(run.findings.map(row => row.kind)).toEqual([
-      'product (suspected)', 'product (suspected)', 'tool', 'blocker', 'excluded',
-    ]);
-    expect(run.defectCandidates).toHaveLength(1);
-    expect(realDefectRows(run)).toEqual([]);
-    expect(run.automationCandidates.map(row => [row.case, row.priority, row.approve, row.spec])).toEqual([
-      ['TC-06', 'P0', '', ''], ['TC-08', 'P0', '', ''], ['TC-07', 'P1', '', ''],
-    ]);
-    expect(approvedAutomationRows(run)).toEqual([]);
+    const path = join(dir, 'findings/issues/I-01.md');
+    await writeFile(path, (await readFile(path, 'utf8')).replace('Seen: 3 of 3', 'Seen: 1 of 3'));
+    const result = await validateRunDir(dir);
+    expect(result.ok).toBe(false);
+    expect(result.problems.map(item => item.problem)).toEqual(expect.arrayContaining([expect.stringMatching(/^confirmed-gate/)]));
   } finally {
     await cleanup();
   }
 });
 
 it('opens Jira handoff only after a human marks a confirmed candidate real', async () => {
-  const { dir, run, cleanup } = await readFixture();
+  const { dir, cleanup } = await copyFixture();
   try {
-    expect(run.defectCandidates[0]).toMatchObject({ verdict: '', reason: '', jira: '' });
-    expect(realDefectRows(run)).toEqual([]);
-
-    await writeFile(join(dir, 'test-results.md'), fixture.replace(
-      '| DC-01 | findings/issues/I-03.md | Major | | | |',
-      '| DC-01 | findings/issues/I-03.md | Major | real | owner confirmed | |',
+    const path = join(dir, 'test-results.md');
+    await writeFile(path, (await readFile(path, 'utf8')).replace(
+      '| DC-01 | [I-01](findings/issues/I-01.md) | High | | | |',
+      '| DC-01 | [I-01](findings/issues/I-01.md) | High | real | owner confirmed | |',
     ));
     expect(realDefectRows(await readRun(dir))).toMatchObject([
       { id: 'DC-01', verdict: 'real', reason: 'owner confirmed', jira: '' },
@@ -51,36 +63,21 @@ it('opens Jira handoff only after a human marks a confirmed candidate real', asy
   }
 });
 
-it('documents the complete reproduction checklist and deterministic handoff locations', async () => {
-  for (const section of ['## Where', '## Before you start', '## Steps', '## Attempts', '## Reproduction gate checklist', '## Limits', '## Next action']) {
+it('documents the reader report, audit trail, gate checks, and handoff locations', () => {
+  for (const section of ['## Summary', '## Environment', '## Steps to reproduce', 'Issue here', '## Actual', '## Expected', 'Audit issue', 'Attempts', 'Gate']) {
     expect(findingTemplate).toContain(section);
   }
-  for (const check of ['3 of 3 tries', 'fresh session', 'setup ruled out', 'expected result traced', 'Jira-ready record']) {
+  for (const check of ['3 of 3', 'fresh session', 'setup ruled out', 'expected result traced', 'reader report complete', 'Jira description verbatim']) {
     expect(findingTemplate.toLowerCase()).toContain(check.toLowerCase());
   }
-  for (const path of ['findings/issues/', 'findings/blockers/', 'findings/excluded/']) {
+  for (const path of ['findings/issues/', 'findings/blockers/', 'findings/excluded/', 'audit/I-NN.md', 'audit/cases/', '## Read this first', '### Blocked by cause']) {
     expect(resultsTemplate).toContain(path);
+  }
+  for (const rule of ['at least 2 of 3', 'product (intermittent)', 'Run state: paused', 'Gaps', 'Replay those written steps verbatim', 'BUG_<KEY>_<I-NN>', 'validate-run']) {
+    expect(executionRules).toContain(rule);
   }
   expect(executionRules).toContain('skills/strategy-test/drafts/inbox.md');
   expect(skill).toContain('skills/strategy-test/drafts/inbox.md');
-  expect(executionRules).toContain('step reached');
-  expect(executionRules).toContain('resume');
-
-  const examples = await Promise.all([
-    'findings/issues/I-01-one-of-three.md',
-    'findings/issues/I-02-missing-setup.md',
-    'findings/issues/I-03-confirmed-unjudged.md',
-    'findings/issues/T-01-recovered-tool.md',
-    'findings/blockers/B-01-setup.md',
-    'findings/excluded/X-01-manual.md',
-  ].map(path => readFile(new URL(`./fixtures/${path}`, import.meta.url), 'utf8')));
-  expect(examples[0]).toContain('Seen: 1 of 3 attempts');
-  expect(examples[0]).toContain('attempts 2 and 3 missing');
-  expect(examples[1]).toContain('Setup ruled out: no');
-  expect(examples[1]).toContain('Gate result: product (suspected)');
-  expect(examples[2]).toContain('Gate result: product (confirmed)');
-  expect(examples[2]).toContain('awaiting human verdict');
-  expect(examples[3]).toContain('Kind/state: tool / recovered');
-  expect(examples[4]).toContain('Kind/state: blocker / blocked');
-  expect(examples[5]).toContain('Kind/state: excluded / not run');
+  expect(skill).toContain('validate-run');
+  expect(findingTemplate).toContain('Resume:');
 });

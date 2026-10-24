@@ -2,28 +2,54 @@
 
 ## Where to write
 
-For normal production runs, use the explicitly supplied or configured separate `qa-plans` data repository (standard root `~/Documents/Repository/qa-plans`). An explicitly injected fixture root may live under the primary `qa-skills` checkout's `output/` tree, per repository artifact policy. Write mutable run files to `<qa-plans-root>/<KEY>/runs/<YYYYMMDD-HHMM>/` under the resolved root. Store screenshots under `evidence/`, issue records (including recovered tool and automation problems) under `findings/issues/`, blockers under `findings/blockers/`, and exclusions under `findings/excluded/`. Create these directories explicitly in each run. Each run is new, including a selected-case rerun.
+For normal production runs, use the explicitly supplied or configured separate `qa-plans` data repository (standard root `~/Documents/Repository/qa-plans`). An explicitly injected fixture root may live under the primary `qa-skills` checkout's `output/` tree, per repository artifact policy. Each run gets `<qa-plans-root>/<KEY>/runs/<YYYYMMDD-HHMM>/`, laid out as in the [results format](results-template.md). A selected rerun is a new partial run folder; resuming a paused run continues in the same folder.
 
 ## Before you start
 
 Read the plan through `readPlan(featureDir)` and check it with `isPlanApproved(plan)`. Exact `approved` is the only open status. Do this before browser navigation, object creation, or other live effects. Use the environment named in the plan when it differs from a default.
 
-Resolve all existing objects through `strategy-object-inventory`; inventory presence establishes only recorded capabilities. Create all `to-create` objects before the first case. Reopen each created object, inspect its actual capability on the case's surface, and record it with `strategy-object-inventory`. If a fixture is inaccessible, unsupported, or cannot be verified, block affected cases and state the reason.
+Mark every case the plan labels manual, owner-only, or out of scope as `not run` with an `X-NN` excluded record before execution starts. Those cases never become blocked.
+
+Resolve existing objects through `strategy-object-inventory`; inventory presence establishes only recorded capabilities. Create shared `to-create` objects once, before any lane starts, reopen each, verify its capability on the case's surface, and record it with `strategy-object-inventory`. Shared fixtures stay read-only for the rest of the run. An inaccessible or unverifiable fixture is one setup blocker for the cases that need it.
 
 Load `strategy-test`, `playwright-cli`, and `strategy-object-inventory`. Read `login.md`, `waits.md`, and only the object-type topics needed by the plan. If a real failure needs diagnosis, load `diagnosing-bugs`.
 
+## Lanes and the coordinator
+
+The plan's `Run order` section lists groups as `parallel` or `serial` with `after:` dependencies. Run its parallel groups across lanes: 4 lanes by default, at most 5, and never more than the lane accounts available. A plan without `Run order` runs in one lane. Each lane signs in with its own account (`QA_LANE_n_USER`) and works in its own test subfolder; it copies any shared fixture it must change.
+
+The parent is the **coordinator** and the only writer of `test-results.md` and the reader files under `findings/`. Lanes write their case logs to `audit/cases/TC-NN.md`, save screenshots under `evidence/`, and report raw observations to the coordinator. The coordinator merges the same symptom from several lanes into one finding, assigns lane-neutral IDs (`I-01`, `B-01`, `X-01`), writes the reader reports, and updates the index after every case. Lane names appear only under `audit/`.
+
 ## Case loop
 
-Use one agent and one case at a time. For every planned step, act, check the stated observable expectation, then capture a screenshot. Refresh browser evidence after substantial state changes. Record the verification method actually used. Allow at most two recovery attempts for a tool problem. Routine successful waits and retries need no finding; a recovered tool problem in a passing case does. A blocked step stops remaining steps; preserve any already observed case failure. Without an observed failure, missing evidence supports a blocked result, never a pass.
+For every planned step, act, check the stated observable expectation, then capture a screenshot. Allow at most two recovery attempts for a tool problem; a recovered tool problem becomes a `tool` issue only when it changes how the next person must run the step.
 
-A known product gap is blocked after one confirmation. A fixture invisible to the executing account is blocked. Treat unexpected cross-user state as possible contention and stop the affected cases until isolated. Don't turn console or network noise into a product defect without user-visible impact.
+Classify each case by what was observed:
 
-For a never-started case, retain every intended action in its finding as `Action: not attempted`, with `Actual: not observed`, zero attempts, and the reason. A deliberate exclusion is `not run`; a setup blocker can be `blocked` with zero actions and attempts. Excluded cases never become product candidates.
+- **pass**: the main path's expected results were all observed. Variants the run did not reach go in the Results Finding cell as `Gaps: <variants>` and in the summary's gap count; gaps leave the result `pass` and never affect exit criteria.
+- **fail**: an expectation failed and the written repro reproduced it at least 2 of 3 times. A 1-of-3 observation is a `product (intermittent)` issue; the case takes the result of its remaining evidence.
+- **blocked**: the main path could not be completed for a case-specific reason (fixture, permission, plan ambiguity, tool). Link the `B-NN` record for that cause; many cases share one record.
+- **not run**: excluded before the run, or never reached because the run paused.
 
-For a partially executed case that is blocked or stopped, preserve every performed action, timestamps, observed Actual, screenshots, and actual attempt count. Mark only untouched remaining actions `Action: not attempted` and `Actual: not observed`; explain why they stopped and how to resume. If an expectation already failed, retain `fail`; use `blocked` only when no expectation failure was observed and remaining work cannot continue, including deliberate exclusion of that work. Record the appropriate blocker or issue and link the Results row with that case result. Never zero existing attempts or replace observed Actual with `not observed`.
+A failure later traced to the wrong object, data, or permissions is a setup blocker; rerun the case after fixing the setup.
 
-Write the live index after every case and the finding file as soon as the problem is seen. For each product issue, make no more than three total tries and ensure one is a fresh session: sign out, sign in, then hard reload. Record each actual attempt's timestamp, outcome, and session freshness. Report `Seen N of M`: N is reproductions and M is the actual number of attempts, at most three for this gate. List missing tries explicitly when fewer than three were attempted; planned tries are not performed tries. Before finishing, fill all four reproduction checks: completed 3 of 3 including fresh session; objects reopened and matched to the plan and permissions checked; expected result traced to an acceptance criterion, design, or linked defect; Jira-ready record complete. Name a passing neighboring control when one exists. Only issues passing every check become `product (confirmed)` and enter the Defect candidates table with Verdict, Reason, and Jira blank. Every unmet check stays `product (suspected)`, lists what is missing, its limit, and a concrete next action, and stays out of Defect candidates. Tool, automation, setup, blocker, and excluded findings never enter that table.
+**Run-wide outage.** When the environment, login, or a shared account is down for every lane, set `Run state: paused: <cause>`, pause all lanes together, and write one `B-NN` run-level blocker. Cases already started keep their evidence; untouched cases stay `not run` with `run paused (B-NN)` as the reason. Resume in the same run folder once the cause clears.
 
-For a shared cause, record each stopped case, the exact step reached, and how to resume it. Keep human verdicts as the only control for later Jira work. When resuming, read the results index and every finding file, including its attempts, gate checklist, stopped cases, and human-edited cells. Put durable product lessons at `skills/strategy-test/drafts/inbox.md`; synthetic fixtures write no production lesson.
+For a never-started case, its audit case log retains every intended action as `Action: not attempted`, with `Actual: not observed`, zero attempts, and the reason. A setup blocker can be `blocked` with zero actions and attempts; a deliberate exclusion is `not run`.
 
-When resuming, read `test-results.md` and `findings/` before selecting a case. Preserve finished evidence and every human-edited Verdict, Reason, Approve, Jira, or Spec cell. Start a fresh timestamped partial run for selected reruns. Never change the approved plan. Put suggested corrections in Notes for next time and durable product lessons in the strategy-test inbox.
+For a partially executed case that is blocked or stopped, preserve every performed action, timestamps, observed Actual, screenshots, and actual attempt count in its audit case log. Mark only untouched remaining actions `Action: not attempted` and `Actual: not observed`, and say where to resume. If an expectation already failed and reproduced at least 2 of 3, retain `fail`; use `blocked` only when no reproduced failure was observed and remaining work cannot continue. A single observation whose tries were cut short stays a `product (suspected)` issue that lists its missing tries, and the case is blocked under the cause that stopped it.
+
+## Reproducing a product issue
+
+1. Write the minimal **Steps to reproduce** first, in the reader issue format: from login, through the direct URL of a dedicated repro object, to the step marked `Issue here`. When setup is needed, save that object as `BUG_<KEY>_<I-NN>` in the plan's test folder and keep it.
+2. Replay those written steps verbatim for each try, at most three tries. One try is a fresh session: sign out, sign in, then hard reload. Fix the written steps when a replay shows they are wrong, then restart the tries.
+3. Record `Seen N of M`: N is reproductions and M is the actual number of attempts. List missing tries when M is below 3.
+4. Fill the gate in `audit/I-NN.md`: 3 of 3 including the fresh session; setup ruled out (objects reopened and matched to the plan, user rights checked); expected result traced to an acceptance criterion, design, or linked defect; reader report complete. Name a passing neighboring control case when one exists.
+
+Kind follows the gate: all four checks pass → `product (confirmed)`, which enters Defect candidates with Verdict, Reason, and Jira blank. Seen 2 or 3 with a check unmet → `product (suspected)`, which states what is missing. Seen 1 → `product (intermittent)`. Only confirmed issues enter Defect candidates.
+
+## Finishing and resuming
+
+Before finishing, run `node lib/qa-plans/cli.mjs validate-run <runDir>` and fix every problem it reports. Run it after each case as well; it checks the index, every linked finding, and the reader-report rules.
+
+When resuming, read `test-results.md`, `findings/`, and `audit/` before selecting a case. Preserve finished evidence and every human-edited Verdict, Reason, Approve, Jira, or Spec cell. Never change the approved plan. Put suggested plan corrections in Notes for next time and durable product lessons in `skills/strategy-test/drafts/inbox.md`; synthetic fixtures write no production lesson.

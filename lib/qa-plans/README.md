@@ -108,7 +108,7 @@ not agreement between Summary totals and Results.
 
 Result values are `pass`, `fail`, `blocked`, `not run`, `running`; priorities are
 `P0`, `P1`, `P2`. Finding kinds are `product (confirmed)`, `product (suspected)`,
-`tool`, `automation`, `blocker`, `excluded`; the prototype's `setup` and `manual`
+`product (intermittent)`, `tool`, `automation`, `blocker`, `excluded`; the prototype's `setup` and `manual`
 classifications also remain valid. State and next action are free text. Verdict
 is exactly blank, `real`, `duplicate`, `false-alarm`, or `needs-info`. Reason is
 preserved as full plain text. It is free text for blank, `real`, `duplicate`, and
@@ -155,6 +155,35 @@ Both run CLI checks use `actionableOnly: true`, preventing a filled Jira/Spec
 cell from scheduling duplicate work. They return `{ open, rows, filePath }` as
 JSON, with exit 0 when any actionable row exists and exit 1 otherwise. Errors use
 the same `{ open: false, filePath, problem }` / exit 3 contract as `plan-approved`.
+
+### Readable-results validator
+
+`validateRunDir(runDir)` (also exported from `readRun.mjs`) checks that a run is
+readable by a person: it reads `test-results.md` through `readRun`, the
+`## Read this first` index (placed before `## Summary`, with `### Issues found`
+and `### Blocked by cause`), and every linked `findings/issues/I-*.md` and
+`findings/blockers/B-*.md` file. It returns `{ ok, filePath, problems }`, where
+each problem is `{ file, problem }`, `file` is run-relative, and `problem`
+starts with its rule name (`read-this-first`, `fail-link`, `fail-repro`,
+`issues-found`, `blocked-link`, `blocked-by-cause`, `not-run-reason`,
+`kind-mismatch`, `blocker-format`, `defect-candidate`, `broken-link`,
+`link-outside`, or an issue-report lint rule). It throws only when
+`test-results.md` itself cannot be read or parsed. `readRun` does not require
+the index, so older runs stay readable.
+
+`lintIssueReport({ text, filePath })` is the pure issue-report linter. It returns
+`{ id, title, kind, severity, seen, cases, auditLink, problems }` and collects
+problems (`title`, `kind`, `seen`, `confirmed-gate`, `intermittent-gate`,
+`audit`, `section:<Name>`, `steps`, `issue-here`, `summary-length`, `guid`,
+`alias`, `squashed`, `length`) instead of throwing.
+
+```sh
+node lib/qa-plans/cli.mjs validate-run /path/to/run
+```
+
+The CLI prints `{ ok, filePath, problems }` and exits 0 when clean, 1 with
+problems, and 3 when `test-results.md` is unreadable (the read error is the only
+problem) or on bad usage.
 
 The exact run and four finding-file fixtures from `prototype/test-results-template`
 are tracked under `tests/fixtures/run-golden/`. Variants use those Markdown bytes

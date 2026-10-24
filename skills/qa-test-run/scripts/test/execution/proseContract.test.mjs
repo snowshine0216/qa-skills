@@ -12,21 +12,35 @@ it('separates never-started records from partial execution without erasing evide
     document('references/finding-template.md'),
     document('references/results-template.md'),
   ]);
-  for (const text of [execution, finding, results]) {
-    const neverStarted = text.split('\n\n').find(paragraph => paragraph.startsWith('For a never-started case'));
-    expect(neverStarted).toContain('Action: not attempted');
-    expect(neverStarted).toContain('Actual: not observed');
-    expect(neverStarted).toContain('zero attempts');
-    expect(neverStarted).toContain('setup blocker');
-    const partial = text.split('\n\n').find(paragraph => paragraph.startsWith('For a partially executed case'));
-    expect(partial).toContain('timestamps, observed Actual, screenshots, and actual attempt count');
-    expect(partial).toContain('only untouched remaining actions');
-    expect(partial).toContain('resume');
-    expect(partial).toContain('retain `fail`');
-    expect(partial).toContain('`blocked` only when no expectation failure was observed');
-  }
+  const neverStarted = execution.split('\n\n').find(paragraph => paragraph.startsWith('For a never-started case'));
+  expect(neverStarted).toContain('Action: not attempted');
+  expect(neverStarted).toContain('Actual: not observed');
+  expect(neverStarted).toContain('zero attempts');
+  expect(neverStarted).toContain('setup blocker');
+  const partial = execution.split('\n\n').find(paragraph => paragraph.startsWith('For a partially executed case'));
+  expect(partial).toContain('timestamps, observed Actual, screenshots, and actual attempt count');
+  expect(partial).toContain('only untouched remaining actions');
+  expect(partial).toContain('resume');
+  expect(partial).toContain('reproduced at least 2 of 3, retain `fail`');
+  expect(partial).toContain('`blocked` only when no reproduced failure was observed');
+  expect(finding).toContain('`Action: not attempted` and `Actual: not observed`');
   expect(results).toMatch(/not run[^\n]*reason/i);
-  expect(results).toMatch(/excluded findings never enter that table/i);
+  expect(results).toMatch(/excluded findings never enter defect candidates/i);
+});
+
+it('pauses a run-wide outage instead of blocking every remaining case', async () => {
+  const execution = await document('references/execution-rules.md');
+  const outage = execution.split('\n\n').find(paragraph => paragraph.startsWith('**Run-wide outage.**'));
+  expect(outage).toContain('Run state: paused: <cause>');
+  expect(outage).toContain('one `B-NN` run-level blocker');
+  expect(outage).toContain('stay `not run`');
+  expect(outage).toContain('same run folder');
+});
+
+it('keeps a passed main path a pass when variants are unreached', async () => {
+  const execution = await document('references/execution-rules.md');
+  expect(execution).toMatch(/\*\*pass\*\*[^\n]*Gaps: <variants>[^\n]*never affect exit criteria/);
+  expect(execution).toMatch(/manual, owner-only, or out of scope as `not run`/);
 });
 
 it('counts performed product tries separately from the three-try confirmation requirement', async () => {
@@ -61,9 +75,9 @@ it('illustrates retaining an observed failure while only untouched remaining wor
   expect(failure).toContain('Actual: report title is Error.');
   expect(failure).toContain('evidence/TC-03-step-1.png');
   expect(failure).toContain('2026-10-23T09:35:12+08:00');
-  expect(failure).toContain('Actual attempt count: 1');
-  expect(failure).toContain('Seen: 1 of 1 actual attempts');
-  expect(failure).toContain('missing tries 2 and 3');
+  expect(failure).toContain('Actual attempt count: 2');
+  expect(failure).toContain('Seen: 2 of 2 actual attempts');
+  expect(failure).toContain('missing try 3');
   expect(failure).toContain('2. Action: not attempted');
   expect(blocker).toContain('Case result: blocked');
   expect(blocker).toContain('Actual: report title is Counter.');
