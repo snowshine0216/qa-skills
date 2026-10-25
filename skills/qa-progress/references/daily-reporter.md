@@ -29,7 +29,8 @@ view over saved evidence; it does not change the weekly report contract.
 1. Build one request containing `runId`, fixed `now: T`, optional `scheduledAt`,
    `actor: "QA Progress Reporter"`, and the existing `principal` and `sources`.
    Save the invocation JSON at `output/qa-progress/daily/requests/<runId>.json`.
-   Capture `T` once and reuse the exact request and stable `runId` on retries.
+   Capture `T` once and reuse the exact request and stable `runId` on ordinary
+   non-conflict artifact retries.
    The CLI owns internal `context/request.json` and its request hash beneath
    the run package; keep the invocation file outside that package.
 2. Run the daily operation from the primary checkout. The current CLI contract
@@ -65,6 +66,23 @@ view over saved evidence; it does not change the weekly report contract.
    `lines` as the second message. Keep historical backlog count/reference
    separate from daily confirmation lines. Use the saved IDs and lines without
    recomputing figures in prose.
+
+## Troubleshooting
+
+For ordinary non-conflict artifact failures, retry the same runId with the
+unchanged request to resume its saved package without recollection.
+
+`DAILY_CANDIDATE_CONFLICT` and `DAILY_BATCH_RECOVERY_CONFLICT` are intentional
+preservation refusals (exit 3). An unverifiable intent or foreign canonical
+advance must preserve the old run and newer facts and answers; never force the
+historical snapshot or rewrite facts. Report the conflict and inspect
+`output/qa-progress/daily/runs/<runId>/ledger/status.json`. The public response
+keeps `save.status: unknown` because earlier writes may already exist; retain
+the saved failed ledger status and all evidence. When appropriate, start a
+fresh run at current T with a new runId, saved at
+`output/qa-progress/daily/requests/<runId>.json`. There is no automatic retry
+loop or migration for these conflicts. Do not modify the old request or
+canonical facts to make a conflicted run complete.
 
 ## Safety and incomplete sources
 

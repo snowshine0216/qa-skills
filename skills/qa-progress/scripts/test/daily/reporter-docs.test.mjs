@@ -12,3 +12,18 @@ test.each(['README.md', 'skills/qa-progress/references/daily-reporter.md'])(
     expect(text).toContain('true/false/awaiting')
   },
 )
+
+test.each(['README.md', 'skills/qa-progress/references/daily-reporter.md'])(
+  '%s distinguishes preservation conflicts from ordinary artifact retries', path => {
+    const text = readFileSync(new URL(path, root), 'utf8').replace(/\s+/g, ' ')
+    expect(text).toContain('DAILY_CANDIDATE_CONFLICT')
+    expect(text).toContain('DAILY_BATCH_RECOVERY_CONFLICT')
+    expect(text).toContain('ledger/status.json')
+    expect(text).toContain('newer facts and answers')
+    expect(text).toContain('current T')
+    expect(text).toContain('new runId')
+    expect(text).toContain('ordinary non-conflict artifact failures')
+    expect(text).toContain('never force the historical snapshot or rewrite facts')
+    expect(text).toContain('no automatic retry loop or migration')
+  },
+)

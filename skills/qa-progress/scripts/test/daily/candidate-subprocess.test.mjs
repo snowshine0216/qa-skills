@@ -32,6 +32,8 @@ test.each(cases)('CLI refuses %s foreign confirmed facts after %s without recoll
     const before = storeBytes(s)
     const child = retry(s)
     expect(child.status, child.stderr || child.stdout).toBe(3)
+    expect(JSON.parse(child.stdout)).toMatchObject({ exitCode: 3, error: 'DAILY_CANDIDATE_CONFLICT',
+      save: { status: 'unknown', action: expect.stringContaining('newer facts and answers') } })
     expect(JSON.parse(readFileSync(join(runDir(s), 'ledger/status.json')))).toMatchObject({
       complete: false, status: 'failed', code: 'DAILY_CANDIDATE_CONFLICT',
     })

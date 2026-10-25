@@ -324,8 +324,9 @@ bash skills/qa-progress/scripts/run.sh daily \
 
 Capture execution instant `T` once and choose one stable `runId`. Save the
 invocation JSON at `output/qa-progress/daily/requests/<runId>.json` and reuse
-that exact request on retries. The CLI owns the internal `context/request.json`
-and request hash beneath the run package; the invocation file lives outside it.
+that exact request on ordinary non-conflict artifact retries. The CLI owns the
+internal `context/request.json` and request hash beneath the run package; the
+invocation file lives outside it.
 
 Feature testing uses TC Summary counts: handled = total − notRun (pass + fail +
 blocked), succeeded = pass, failed = fail, blocked = blocked. The row is labelled
@@ -341,8 +342,19 @@ must identify the primary checkout so a temporary worktree never becomes the
 production data root. Use a sanitized source package for offline replay. The
 daily operation does not narrow or replace broad historical `collect` behavior.
 Partial or unavailable sources remain explicit in the saved report; unknown
-metrics are not treated as zero. Retry the same `runId` to resume its saved
-package without creating a new identity.
+metrics are not treated as zero. For ordinary non-conflict artifact failures,
+retry the same `runId` with the unchanged request to resume its saved package
+without recollecting or creating a new identity.
+
+`DAILY_CANDIDATE_CONFLICT` and `DAILY_BATCH_RECOVERY_CONFLICT` are intentional
+preservation refusals (exit 3), including unverifiable intent or a foreign
+canonical advance. Preserve the old run and newer facts and answers; never
+force the historical snapshot or rewrite facts. Report the conflict and inspect
+`output/qa-progress/daily/runs/<runId>/ledger/status.json`. The public response
+keeps `save.status: unknown` because earlier writes may already exist. When
+appropriate, start a fresh run at current T with a new runId and a new request
+file at `output/qa-progress/daily/requests/<runId>.json`. There is no automatic
+retry loop or migration for these conflicts.
 
 For the Reporter sequence, schedule transition, delivery order and write
 restrictions, read [the canonical daily Reporter instructions](skills/qa-progress/references/daily-reporter.md).
