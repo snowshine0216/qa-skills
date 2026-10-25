@@ -35,7 +35,7 @@ async function execute(input, window, paths, deps) {
     const collectionHash = hash(readFileSync(collectionPath))
     const provenance = [{ id: 'source/collection.json', revisionId: collectionHash, hash: collectionHash },
       ...await saveDailyCandidates(collection, input, deps.store)]
-    const batch = await confirmBatch({ now: input.now, actor: input.actor }, { store: deps.store, window })
+    const batch = await confirmBatch({ now: input.now, actor: input.actor }, { store: deps.store, window, candidateEvents: collection.candidateEvents })
     const batchRecord = batch.batchId ? await deps.store.read(`qp-batch-${batch.batchId}`) : null
     const batchRefs = batchRecord ? [{ id: batchRecord.receipt.id, revisionId: batchRecord.revisionId, hash: batchRecord.digest }] : []
     const confirmation = { batchId: batch.batchId, items: batch.items, lines: batch.lines,

@@ -163,9 +163,11 @@
     const lines = element('ul')
     report.confirmation.lines.forEach(line => lines.append(element('li', '', line)))
     section.append(lines)
-    const backlog = report.confirmation.backlog
-    const backlogText = `${backlog.count} historical pending items${backlog.reference ? ` · ${backlog.reference}` : ''}`
-    section.append(element('p', 'backlog', `Separate backlog: ${backlogText}`))
+    const backlog = element('p', 'backlog', 'Separate backlog: ')
+    const link = element('a', '', `${report.confirmation.backlog.count} historical pending items`)
+    link.setAttribute('href', 'confirmation.json')
+    backlog.append(link)
+    section.append(backlog)
     return section
   }
 

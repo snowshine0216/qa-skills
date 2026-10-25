@@ -43,7 +43,7 @@ view over saved evidence; it does not change the weekly report contract.
 3. Wait for the operation to finish persisting the complete run package. Check
    `output/qa-progress/daily/runs/<runId>/ledger/manifest.json`,
    `reports/report.json`, `reports/index.html`, the local `reports/assets/`,
-   `confirmation.json`, and the complete HTML folder ZIP. Report the saved
+   `reports/confirmation.json`, and `reports.zip` (the complete HTML folder). Report the saved
    status and any gaps from the model; never replace unknown values with zero.
 4. Extract the report ZIP. For a reliable local preview, serve only the
    extracted reports directory:

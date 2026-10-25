@@ -34,6 +34,7 @@ test.each(Object.keys(queries))('public daily CLI preserves millisecond D/R boun
     expect(collection.observations.map(item => item.key)).toEqual(expected)
     expect(new Set(report.confirmation.items.map(item => item.issueKey))).toEqual(new Set(expected))
     expect(new Set(collection.observations.map(item => item.time))).toEqual(new Set([TIMES[1], TIMES[2]]))
-    expect(report.confirmation.items.every(item => Date.parse(item.shown?.createdAt ?? item.resolvedAt) >= Date.parse(TIMES[1]))).toBe(true)
+    expect(collection.candidateEvents).toHaveLength(20)
+    expect(collection.candidateEvents.find(item => item.key === 'SYN-4').time).toBe(NOW)
   } finally { s.cleanup() }
 })

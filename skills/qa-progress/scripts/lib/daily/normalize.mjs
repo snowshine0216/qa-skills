@@ -21,25 +21,25 @@ function verification(issue) {
 // The general inventory intentionally stores coarse display times. Daily admission
 // must retain provider precision and calendar validity from the authoritative fields.
 const providerTime = value => typeof value === 'string' ? value.replace(/([+-]\d\d)(\d\d)$/, '$1:$2') : null
-function preciseCandidates(members, issues, kind) {
-  const field = { 'ai-close': ['resolvedAt', 'resolutiondate'], 'ai-label': ['createdAt', 'created'] }[kind]
-  if (!field) return members
-  return members.map(member => {
-    const raw = providerTime(issues.find(issue => issue.key === member.key)?.fields?.[field[1]])
-    const time = instant(raw) ? `${new Date(Date.parse(raw) + 28800000).toISOString().slice(0, -1)}+08:00` : raw
-    return { ...member, [field[0]]: time }
-  })
+function preciseTime(member, issues, kind) {
+  const field = { 'ai-close': 'resolutiondate', 'ai-label': 'created' }[kind]
+  return field ? providerTime(issues.find(issue => issue.key === member.key)?.fields?.[field]) : eventTime(member, kind)
 }
 const eventTime = (member, kind) => ({ 'ai-close': member.resolvedAt, 'ai-label': member.createdAt,
   'qa-plans': member.startedAt, 'ai-verify': member.time, 'pull-request': member.mergedAt }[kind])
 export function normalizeRead({ definition, search, histories, window }) {
   const projected = projectRead({ definition, search, histories, conflicts: [], periodStart: window.start })
   const verified = definition.kind === 'ai-verify' ? search.issues.map(verification) : []
-  const members = definition.kind === 'ai-verify' ? verified.flatMap(item => item.member ? [item.member] : []) : preciseCandidates(projected.observed, search.issues, definition.kind)
-  const timed = members.map(member => ({ member, time: eventTime(member, definition.kind) }))
+  const members = definition.kind === 'ai-verify' ? verified.flatMap(item => item.member ? [item.member] : []) : projected.observed
+  const timed = members.map(member => ({ member, time: preciseTime(member, search.issues, definition.kind) }))
   const gaps = [...projected.gaps, ...verified.flatMap(item => item.gap ? [item.gap] : []),
     ...timed.filter(({ time }) => !instant(time)).map(({ member, time }) => timeGap(member.key, time))]
   const status = gaps.length && projected.status === 'complete' ? 'partial' : projected.status
-  return { status, gaps, observed: timed.filter(({ time }) => inWindow(time, window))
+  // Retain excluded membership evidence too: coarse saved facts may otherwise
+  // admit an exact-end event or exclude an exact-start event during confirmation.
+  const candidateEvents = ['ai-label', 'ai-close'].includes(definition.kind) ? timed.map(({ member, time }) => ({
+    kind: definition.kind, key: member.key, time: instant(time) ? new Date(time).toISOString() : null,
+  })) : []
+  return { status, gaps, candidateEvents, observed: timed.filter(({ time }) => inWindow(time, window))
     .map(({ member, time }) => ({ ...member, sourceId: definition.sourceId, kind: definition.kind, time: new Date(time).toISOString() })) }
 }

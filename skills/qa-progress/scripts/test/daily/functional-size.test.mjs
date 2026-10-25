@@ -5,6 +5,12 @@ const root = new URL('../../../../../', import.meta.url)
 const owned = [
   'skills/qa-progress/scripts/lib/daily/assets/daily-report.js',
   'skills/qa-progress/scripts/lib/daily/normalize.mjs',
+  'skills/qa-progress/scripts/lib/daily/collect.mjs',
+  'skills/qa-progress/scripts/lib/daily/confirmation.mjs',
+  'skills/qa-progress/scripts/lib/daily/run.mjs',
+  'skills/qa-progress/scripts/test/daily/preservation.test.mjs',
+  'skills/qa-progress/scripts/test/daily/fixtures/preservation.mjs',
+  'skills/qa-progress/scripts/test/daily/backlog-link.test.mjs',
   'skills/qa-progress/scripts/lib/confirm/batch.mjs',
   'skills/qa-progress/scripts/lib/confirm/batch-publication.mjs',
   'skills/qa-progress/scripts/test/daily/precision.test.mjs',

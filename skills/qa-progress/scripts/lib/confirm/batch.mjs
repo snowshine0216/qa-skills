@@ -31,7 +31,7 @@ export async function confirmBatch(input, deps) {
   throw new Error('BATCH_ALLOCATION_CONTENTION')
 }
 
-async function prepareBatch(input, { store, window }) {
+async function prepareBatch(input, { store, window, candidateEvents }) {
   const envelope = { actor: input.actor, recordedAt: input.now }
   const today = dateOf(input.now)
   const pullRequests = await readPullRequests(store)
@@ -40,10 +40,10 @@ async function prepareBatch(input, { store, window }) {
   const allPrs = pullRequests.filter(pr => pr.facts && pr.state !== 'confirmed').map(pr => ({ ...questionOf(pr, batches),
     ...(window && { mergedAt: pr.facts.mergedAt }) }))
   const allCloses = await aiCloseQuestions(store, batches), allLabels = await aiLabelQuestions(store, batches)
-  const timestampGaps = window ? candidateTimeGaps([...allPrs, ...allCloses.candidates, ...allCloses.labelled, ...allLabels]) : undefined
-  const backlog = window ? historicalQuestions([...allPrs, ...allCloses.candidates, ...allLabels], window, batches) : undefined
-  const prQuestions = dailyQuestions(allPrs, window), aiLabels = dailyQuestions(allLabels, window)
-  const aiCloses = { candidates: dailyQuestions(allCloses.candidates, window), labelled: dailyQuestions(allCloses.labelled, window) }
+  const timestampGaps = window ? candidateTimeGaps([...allPrs, ...allCloses.candidates, ...allCloses.labelled, ...allLabels], candidateEvents) : undefined
+  const backlog = window ? historicalQuestions([...allPrs, ...allCloses.candidates, ...allLabels], window, batches, candidateEvents) : undefined
+  const prQuestions = dailyQuestions(allPrs, window, candidateEvents), aiLabels = dailyQuestions(allLabels, window, candidateEvents)
+  const aiCloses = { candidates: dailyQuestions(allCloses.candidates, window, candidateEvents), labelled: dailyQuestions(allCloses.labelled, window, candidateEvents) }
   const open = [...prQuestions, ...aiCloses.candidates, ...aiLabels]
   const newlyLabelled = notShownIn(aiCloses.labelled, aiCloseBatches(batches))
   if (open.length === 0 && newlyLabelled.length === 0) return result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines], backlog, timestampGaps)
