@@ -1,9 +1,4 @@
-(() => {
-  const modelNode = document.getElementById('daily-report-model')
-  const root = document.getElementById('app')
-  if (!modelNode || !root) return
-
-  const report = JSON.parse(modelNode.textContent)
+{
   const stateLabels = { complete: 'Complete', partial: 'Partial', unavailable: 'Unavailable', failed: 'Failed', stale: 'Stale', malformed: 'Malformed', denied: 'Denied' }
   const names = { rtt: 'RTT verification', 'script-fix': 'Script fix', rca: 'RCA', 'feature-testing': 'Feature testing' }
   const element = (tag, className, value) => {
@@ -27,7 +22,7 @@
   }
   const countText = value => value === null || value === undefined ? 'unavailable' : String(value)
 
-  function shanghai(instant) {
+  const shanghai = (instant) => {
     const date = new Date(instant)
     if (Number.isNaN(date.valueOf())) return String(instant)
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(date)
@@ -35,7 +30,7 @@
     return `${value('year')}-${value('month')}-${value('day')} ${value('hour')}:${value('minute')}:${value('second')} UTC+8`
   }
 
-  function tabs() {
+  const tabs = () => {
     const nav = element('nav', 'tabs')
     ;[['Daily', true], ['Weekly', false], ['Monthly', false], ['Quarterly', false]].forEach(([label, active]) => {
       const button = element('button', active ? 'on' : '', label)
@@ -47,7 +42,7 @@
     return nav
   }
 
-  function detailsTable(stream) {
+  const detailsTable = (stream) => {
     const items = (stream.details || []).filter(item => item.outcome === 'failed' || item.outcome === 'blocked')
     const table = element('table', 'items')
     const head = element('thead')
@@ -65,7 +60,7 @@
     return table
   }
 
-  function streamRow(stream) {
+  const streamRow = (stream) => {
     const row = element('tr', 'row')
     const nameCell = element('td')
     const toggle = element('button', 'stream-toggle', `▸ ${stream.name}`)
@@ -113,7 +108,7 @@
     return [row, detail]
   }
 
-  function streamTable() {
+  const streamTable = (report) => {
     const table = element('table', 'streams')
     const head = element('thead')
     const header = element('tr')
@@ -125,7 +120,7 @@
     return table
   }
 
-  function rcaSection() {
+  const rcaSection = (report) => {
     const section = element('section', 'cols')
     const added = element('div')
     append(added, element('h2', '', 'RCAs added'), element('p', '', report.rca.added === null ? 'unavailable' : report.rca.added))
@@ -141,7 +136,7 @@
     return section
   }
 
-  function evidenceSections() {
+  const evidenceSections = (report) => {
     const section = element('section', 'evidence')
     const sourceList = element('ul', 'source-list')
     report.sources.forEach(source => {
@@ -162,7 +157,7 @@
     return section
   }
 
-  function confirmationSection() {
+  const confirmationSection = (report) => {
     const section = element('section', 'confirmation')
     append(section, element('h2', '', 'Daily confirmation'), element('p', '', report.confirmation.batchId || 'No daily confirmation batch.'))
     const lines = element('ul')
@@ -174,11 +169,16 @@
     return section
   }
 
-  const main = element('main', 'va')
-  const header = element('header', 'page-header')
-  append(header, element('h1', '', 'QA progress'), tabs())
-  const windowLabel = `Daily window: ${shanghai(report.window.start)} → ${shanghai(report.window.end)} · Asia/Shanghai`
-  const status = element('p', `report-status status-${report.status}`, `Run ${report.runId} · ${stateLabels[report.status] || report.status}`)
-  append(main, header, element('p', 'win', windowLabel), status, streamTable(), rcaSection(), evidenceSections(), confirmationSection())
-  root.append(main)
-})()
+  const modelNode = document.getElementById('daily-report-model')
+  const root = document.getElementById('app')
+  if (modelNode && root) {
+    const report = JSON.parse(modelNode.textContent)
+    const main = element('main', 'va')
+    const header = element('header', 'page-header')
+    append(header, element('h1', '', 'QA progress'), tabs())
+    const windowLabel = `Daily window: ${shanghai(report.window.start)} → ${shanghai(report.window.end)} · Asia/Shanghai`
+    const status = element('p', `report-status status-${report.status}`, `Run ${report.runId} · ${stateLabels[report.status] || report.status}`)
+    append(main, header, element('p', 'win', windowLabel), status, streamTable(report), rcaSection(report), evidenceSections(report), confirmationSection(report))
+    root.append(main)
+  }
+}
