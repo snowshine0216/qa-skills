@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { runQaProgressCli } from '../../lib/core/cli.mjs'
+import { createEvidenceStore } from '../../../../../lib/q4-workflow/evidence/store.mjs'
 import { snapshot, tempTree, writeRun } from '../../../../../lib/qa-plans/run-reader/tests/fixtures.mjs'
 
 const cleanups = []
@@ -18,7 +19,7 @@ function space() {
   writeFileSync(input, JSON.stringify(REQUEST))
   const collect = (env, localConfig = () => ({})) =>
     runQaProgressCli(['collect', '--input', input, '--fixture-root', join(root, 'store')], { env, localConfig })
-  return { collect }
+  return { collect, input, store: join(root, 'store') }
 }
 
 function plansTree() {
@@ -43,6 +44,29 @@ test('the qa-plans source reads the period runs from QA_PLANS_ROOT, lists a malf
     trueFails: [{ id: 'DC-1', verdict: 'real', jira: 'BCIN-9' }], blocked: [{ kind: 'setup', cases: 'TC-11' }] })
   expect(result.gaps).toContainEqual(expect.objectContaining({ sourceId: 'qa-plans', code: 'run-malformed',
     sourcePath: 'BCIN-1/runs/broken/test-results.md' }))
+})
+
+test('a malformed run with an unsafe diagnostic is listed safely beside the good run and persists a partial inventory', async () => {
+  const root = plansTree()
+  writeRun(root, { name: 'good' })
+  writeRun(root, { name: 'broken', start: 'password=synthetic-review-placeholder' })
+  const before = snapshot(root)
+  const working = space()
+  const result = await runQaProgressCli(['collect', '--input', working.input, '--fixture-root', working.store], {
+    env: { QA_PLANS_ROOT: root }, localConfig: () => ({}),
+  })
+  expect(snapshot(root)).toEqual(before)
+  expect(result).toMatchObject({ exitCode: 0, disposition: 'partial', effects: { externalWrites: 0 } })
+  const inventory = result.inventories.find(item => item.sourceId === 'qa-plans')
+  expect(inventory.members.map(member => member.key)).toEqual(['BCIN-1/good'])
+  expect(inventory.gaps).toContainEqual(expect.objectContaining({ code: 'run-malformed',
+    sourcePath: 'BCIN-1/runs/broken/test-results.md', error: 'Skipped run diagnostic omitted because it contains unsafe content.' }))
+  expect(JSON.stringify(result)).not.toContain('synthetic-review-placeholder')
+  const stored = await createEvidenceStore({ fixtureRoot: working.store }).read(inventory.inventoryId)
+  expect(stored.snapshot).toMatchObject({ status: 'partial', members: [{ key: 'BCIN-1/good' }],
+    gaps: expect.arrayContaining([expect.objectContaining({ code: 'run-malformed',
+      error: 'Skipped run diagnostic omitted because it contains unsafe content.' })]) })
+  expect(JSON.stringify(stored.snapshot)).not.toContain('synthetic-review-placeholder')
 })
 
 test('a clean tree makes the qa-plans source complete; QA_PLANS_ROOT may come from local config', async () => {
