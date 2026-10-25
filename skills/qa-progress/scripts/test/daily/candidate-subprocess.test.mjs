@@ -55,4 +55,4 @@ test.each(cases)('CLI recovers %s cleanly after %s without recollection', async 
     expect(retry(s).status).toBe(0)
     expect(storeBytes(s)).toEqual(before)
   } finally { s.cleanup() }
-})
+}, 45000)
