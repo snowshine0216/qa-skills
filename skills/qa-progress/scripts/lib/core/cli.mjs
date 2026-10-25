@@ -3,6 +3,7 @@ import { createEvidenceStore } from '../../../../../lib/q4-workflow/evidence/sto
 import { loadDotenv } from '../../../../../lib/env.mjs'
 import { liveRequest, packageRequest } from '../sources/adapters.mjs'
 import { liveSearchPage, packageSearchPage } from '../sources/github-adapters.mjs'
+import { daily } from '../daily/run.mjs'
 import { collect } from '../operations/collect.mjs'
 import { status } from '../operations/status.mjs'
 import { backfill } from '../operations/backfill.mjs'
@@ -25,7 +26,7 @@ import { confirm } from '../confirm/confirm.mjs'
 import { operationFailure } from './failure.mjs'
 import { OPERATIONS, parseOptions } from './options.mjs'
 
-const USAGE = 'qa-progress <collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report|review-fix|confirm-batch|confirm> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
+const USAGE = 'qa-progress <daily|collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report|review-fix|confirm-batch|confirm> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
 
 function readJson(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('INVALID_JSON_INPUT') }
@@ -89,7 +90,7 @@ function fcStoreOf(options, env) {
   return createEvidenceStore({ mainRoot: options['--main-root'], fixtureRoot: options['--fc-fixture-root'], env, collection: 'fc' })
 }
 
-export async function runQaProgressCli(argv, { env = process.env, localConfig = loadDotenv } = {}) {
+export async function runQaProgressCli(argv, { env = process.env, localConfig = loadDotenv, dailyRenderer, dailyFault } = {}) {
   try {
     const options = parseOptions(argv)
     if (options.operation.startsWith('--')) return informational(options.operation)
@@ -97,6 +98,8 @@ export async function runQaProgressCli(argv, { env = process.env, localConfig = 
     const store = createEvidenceStore({ mainRoot: options['--main-root'], fixtureRoot: options['--fixture-root'], env,
       collection: 'progress' })
     const deps = { store, fcStore: fcStoreOf(options, env), options, env, localConfig }
+    if (options.operation === 'daily') return await daily(input, { store, readers: () => sourceReaders(options, deps),
+      fixtureRoot: options['--fixture-root'], mainRoot: options['--main-root'], env, render: dailyRenderer, fault: dailyFault })
     if (options.operation === 'collect') return await collect(input, { store, readers: sourceReaders(options, deps) })
     return await OPERATION_RUNNERS[options.operation](input, deps)
   } catch (error) { return operationFailure(error) }

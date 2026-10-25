@@ -1,3 +1,4 @@
+import { candidateTimeGaps, dailyQuestions, historicalQuestions } from '../daily/confirmation.mjs'
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { appendAccepted, verifiedReadback } from '../ledger/append.mjs'
 import { addToIndex, readIndexed } from '../ledger/index.mjs'
@@ -21,27 +22,31 @@ const UTC8_MS = 8 * 60 * 60 * 1000
 const dateOf = instant => new Date(Date.parse(instant) + UTC8_MS).toISOString().slice(0, 10)
 const sameDay = (leftBatchId, rightBatchId) => leftBatchId.slice(0, 10) === rightBatchId.slice(0, 10)
 
-export async function confirmBatch(input, { store }) {
+export async function confirmBatch(input, { store, window }) {
   assertConfirmBatchRequest(input)
   const envelope = { actor: input.actor, recordedAt: input.now }
   const today = dateOf(input.now)
   const pullRequests = await readPullRequests(store)
   const unreadLines = pullRequests.filter(pr => !pr.facts).map(unreadLine)
   const batches = await batchesWithToday(store, today, envelope)
-  const prQuestions = pullRequests.filter(pr => pr.facts && pr.state !== 'confirmed').map(pr => questionOf(pr, batches))
-  const aiCloses = await aiCloseQuestions(store, batches)
-  const aiLabels = await aiLabelQuestions(store, batches)
+  const allPrs = pullRequests.filter(pr => pr.facts && pr.state !== 'confirmed').map(pr => ({ ...questionOf(pr, batches),
+    ...(window && { mergedAt: pr.facts.mergedAt }) }))
+  const allCloses = await aiCloseQuestions(store, batches), allLabels = await aiLabelQuestions(store, batches)
+  const timestampGaps = window ? candidateTimeGaps([...allPrs, ...allCloses.candidates, ...allCloses.labelled, ...allLabels]) : undefined
+  const backlog = window ? historicalQuestions([...allPrs, ...allCloses.candidates, ...allLabels], window, batches) : undefined
+  const prQuestions = dailyQuestions(allPrs, window), aiLabels = dailyQuestions(allLabels, window)
+  const aiCloses = { candidates: dailyQuestions(allCloses.candidates, window), labelled: dailyQuestions(allCloses.labelled, window) }
   const open = [...prQuestions, ...aiCloses.candidates, ...aiLabels]
   const newlyLabelled = notShownIn(aiCloses.labelled, aiCloseBatches(batches))
-  if (open.length === 0 && newlyLabelled.length === 0) return result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines])
+  if (open.length === 0 && newlyLabelled.length === 0) return result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines], backlog, timestampGaps)
   const latestToday = batches.filter(batch => batch.batchId.startsWith(`${today}-`)).at(-1) ?? null
   if (latestToday && sameItems(latestToday.items, [...open, ...labelledShownOnlyIn(latestToday, aiCloses.labelled, batches)])) {
-    return result(latestToday, false, batchLines(latestToday, unreadLines))
+    return result(latestToday, false, batchLines(latestToday, unreadLines), backlog, timestampGaps)
   }
   const batch = numberedBatch(nextBatchId(today, latestToday), input.now, prQuestions,
     { candidates: aiCloses.candidates, labelled: newlyLabelled }, aiLabels)
   await saveBatch(store, batch, envelope)
-  return result(batch, true, batchLines(batch, unreadLines))
+  return result(batch, true, batchLines(batch, unreadLines), backlog, timestampGaps)
 }
 
 // A same-day rerun compares against the latest batch as it was written: the labelled closes it showed first.
@@ -50,8 +55,8 @@ const labelledShownOnlyIn = (latestToday, labelled, batches) =>
 
 const aiCloseBatches = batches => batches.map(batch => ({ ...batch, items: batch.items.filter(item => item.subject === 'ai-close') }))
 
-const result = ({ batchId, preparedAt = null, items, carriedOver }, written, lines) =>
-  ({ apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, batchId, written, preparedAt, items, carriedOver, lines })
+const result = ({ batchId, preparedAt = null, items, carriedOver }, written, lines, backlog, gaps) =>
+  ({ apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, batchId, written, preparedAt, items, carriedOver, lines, ...(backlog && { backlog, gaps }) })
 
 async function readPullRequests(store) {
   let pullRequests = []
