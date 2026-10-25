@@ -6,17 +6,7 @@ import { projectAiClose } from '../inventory/ai-close.mjs'
 import { projectAiLabel } from '../inventory/ai-label.mjs'
 import { uniqueByKey } from '../inventory/unique.mjs'
 import { QA_PLANS_UNCONFIGURED_ACTION } from '../sources/qa-plans-adapter.mjs'
-import { assertSafeContent } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
-
-function safeRunDiagnostic(error) {
-  try {
-    assertSafeContent({ error })
-    return error
-  } catch (cause) {
-    if (cause.message !== 'UNSAFE_CONTENT') throw cause
-    return 'Skipped run diagnostic omitted because it contains unsafe content.'
-  }
-}
+import { malformedRunGap } from './qa-plans-gaps.mjs'
 
 const UNCONFIGURED_ACTION = 'Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN for a qualified read principal, or replay a retained --source-package.'
 
@@ -71,8 +61,7 @@ export function projectRead({ definition, search, histories, conflicts, periodSt
   const project = PROJECTIONS[definition.kind]
   const projected = project({ definition, search, histories, periodStart })
   const qaPlans = definition.kind === 'qa-plans'
-  const runGaps = (search.skipped ?? []).map(entry => ({ code: 'run-malformed', sourcePath: entry.sourcePath,
-    error: safeRunDiagnostic(entry.error) }))
+  const runGaps = (search.skipped ?? []).map(malformedRunGap)
   const gaps = [...searchGaps(search, qaPlans ? QA_PLANS_UNCONFIGURED_ACTION : UNCONFIGURED_ACTION), ...runGaps,
     ...historyGaps(histories), ...conflictGaps(conflicts),
     ...(definition.kind === 'rtt' && search.qualified !== true ? [{ code: 'rtt-source-unqualified',
