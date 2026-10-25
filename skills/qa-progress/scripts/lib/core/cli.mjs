@@ -1,8 +1,11 @@
+import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { readFileSync } from 'node:fs'
 import { createEvidenceStore } from '../../../../../lib/q4-workflow/evidence/store.mjs'
 import { loadDotenv } from '../../../../../lib/env.mjs'
 import { liveRequest, packageRequest } from '../sources/adapters.mjs'
 import { liveSearchPage, packageSearchPage } from '../sources/github-adapters.mjs'
+import { historyQaPlansRead } from '../history/qa-plans.mjs'
+import { captureHistory } from '../history/capture.mjs'
 import { daily } from '../daily/run.mjs'
 import { collect } from '../operations/collect.mjs'
 import { status } from '../operations/status.mjs'
@@ -26,7 +29,7 @@ import { confirm } from '../confirm/confirm.mjs'
 import { operationFailure } from './failure.mjs'
 import { OPERATIONS, parseOptions } from './options.mjs'
 
-const USAGE = 'qa-progress <daily|collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report|review-fix|confirm-batch|confirm> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
+const USAGE = 'qa-progress <capture-history|daily|collect|status|backfill|record|labels|draft-rca|review-batch|carry-lessons|prepare-digest|select-goals|replay|report|review-fix|confirm-batch|confirm> --input <JSON> [--fixture-root <temp store> | --main-root <primary checkout>] [--source-package <retained JSON>] [--fc-fixture-root <fc store>] [--label-writer fake|real] [report: --period week --as-of <instant>]'
 
 function readJson(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')) } catch { throw new Error('INVALID_JSON_INPUT') }
@@ -74,7 +77,8 @@ const OPERATION_RUNNERS = {
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.
 // The qa-plans tree is always local and read-only; its root is QA_PLANS_ROOT from the environment or shared .env.
 function sourceReaders(options, deps) {
-  const qaPlans = qaPlansRead(qaPlansRootOf(deps), { requireSummary: options.operation === 'daily' })
+  const qaPlans = options.operation === 'capture-history' ? historyQaPlansRead(qaPlansRootOf(deps))
+    : qaPlansRead(qaPlansRootOf(deps), { requireSummary: options.operation === 'daily' })
   if (!options['--source-package']) return { jira: liveRequest(), github: liveSearchPage(), rtt: liveRttRead(), qaPlans }
   const sourcePackage = readJson(options['--source-package'])
   return { jira: packageRequest(sourcePackage), github: packageSearchPage(sourcePackage), rtt: packageRttRead(sourcePackage), qaPlans }
@@ -95,6 +99,10 @@ export async function runQaProgressCli(argv, { env = process.env, localConfig = 
     const options = parseOptions(argv)
     if (options.operation.startsWith('--')) return informational(options.operation)
     const input = withOwner(readJson(options['--input']), options['--owner'])
+    if (options.operation === 'capture-history') return await captureHistory(input, {
+      fixtureRoot: options['--fixture-root'], mainRoot: options['--main-root'], env,
+      readers: sourceReaders(options, { env, localConfig }),
+      sourcePackageDigest: options['--source-package'] ? digestValue(readJson(options['--source-package'])) : null })
     const store = createEvidenceStore({ mainRoot: options['--main-root'], fixtureRoot: options['--fixture-root'], env,
       collection: 'progress' })
     const deps = { store, fcStore: fcStoreOf(options, env), options, env, localConfig }
