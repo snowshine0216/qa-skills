@@ -295,6 +295,35 @@ Jenkins pipelines follow `docs/jenkins-setup.md`. The `Jenkinsfile` runs
 daily RCA at 8:00 AM Asia/Shanghai on weekdays. Customer Defect Triage uses
 `jenkins/customer-defect-triage.Jenkinsfile` for hourly `run-once`.
 
+## QA progress daily report
+
+The `daily` operation builds one read-only QA progress report from a fixed
+trailing 24-hour window. It stores the model, local HTML/assets, provenance,
+confirmation data, manifest and complete HTML ZIP beneath the primary checkout:
+`output/qa-progress/daily/runs/<runId>/`. Open `reports/index.html` directly;
+the page and its relative assets work offline through `file://`. Extract the ZIP
+before opening the HTML when reviewing a delivered package.
+
+```bash
+bash skills/qa-progress/scripts/run.sh daily \
+  --input <request.json> \
+  --main-root <primary-checkout> \
+  [--source-package <sanitized-source-package.json>]
+```
+
+The request fixes `runId`, `now` (the actual run instant), `actor`, `principal`
+and configured `sources`; `scheduledAt` is optional. The operation uses
+`[now - 24 hours, now)` and displays the bounds in Asia/Shanghai. `--main-root`
+must identify the primary checkout so a temporary worktree never becomes the
+production data root. Use a sanitized source package for offline replay. The
+daily operation does not narrow or replace broad historical `collect` behavior.
+Partial or unavailable sources remain explicit in the saved report; unknown
+metrics are not treated as zero. Retry the same `runId` to resume its saved
+package without creating a new identity.
+
+For the Reporter sequence, schedule transition, delivery order and write
+restrictions, read [the canonical daily Reporter instructions](skills/qa-progress/references/daily-reporter.md).
+
 ## qa-wdio-fix-jobs
 
 Human-only loop for **failed Library WDIO Jenkins jobs**. Change oracles (named-probe
