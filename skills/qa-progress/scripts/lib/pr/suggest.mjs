@@ -106,3 +106,9 @@ export async function suggestPullRequests({ items, store, envelope, readPull, no
   return { details: { inScope: inScope.length, ok: inScope.length - unavailable.length, unavailable },
     gaps: unavailable.map(({ number, httpStatus }) => ({ code: 'detail-unavailable', number, httpStatus })) }
 }
+
+// Shared boundary for sanitized daily snapshots; uses the same identities and immutable writer.
+export async function saveSuggestionFacts({ store, facts, envelope, now }) {
+  await saveSuggestion(store, await store.read(suggestionRecordId(facts.number)), facts, envelope, now)
+  await addToIndex(store, SUGGESTION_INDEX, [suggestionRecordId(facts.number)], envelope)
+}
