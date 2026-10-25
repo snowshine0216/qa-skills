@@ -1,13 +1,16 @@
 import { outcomeOfLabels, verifyItemOf } from '../rtt/ai-verify.mjs'
 import { uniqueByKey } from './unique.mjs'
 
+const INLINE_TEXT_BLOCKS = new Set(['paragraph', 'heading', 'codeBlock'])
+
 const textOf = value => {
   if (typeof value === 'string') return value
   if (!value || typeof value !== 'object') return ''
   if (typeof value.text === 'string') return value.text
+  if (value.type === 'hardBreak') return '\n'
   if (!Array.isArray(value.content)) return ''
   const children = value.content.map(textOf).filter(Boolean)
-  return children.join(value.type === 'paragraph' ? '' : '\n')
+  return children.join(INLINE_TEXT_BLOCKS.has(value.type) ? '' : '\n')
 }
 
 const commentPageOf = issue => {

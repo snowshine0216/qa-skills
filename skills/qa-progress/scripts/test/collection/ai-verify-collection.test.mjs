@@ -72,6 +72,22 @@ test('failed and blocked sources persist parsed reasons and expose missing or ma
     code: 'env-down', note: 'login returned 502', reasonComment: 'ok' }])
 })
 
+test('public collect extracts a blocked reason after an ADF hard break without external writes', async () => {
+  const body = { type: 'doc', content: [{ type: 'paragraph', content: [
+    { type: 'text', text: 'Bot run 42' }, { type: 'hardBreak' },
+    { type: 'text', text: 'ai-verify: blocked env-down — login returned 502' },
+  ] }] }
+  const { result, inventory } = await collectOne('ai-verify-blocked', [
+    { id: '71009', key: 'RTT-109', fields: { labels: ['ai-verify-blocked'], comment: {
+      startAt: 0, maxResults: 20, total: 1, comments: [{ body }],
+    } } },
+  ])
+
+  expect(result).toMatchObject({ exitCode: 0, disposition: 'complete', effects: { externalWrites: 0 } })
+  expect(inventory).toMatchObject({ status: 'complete', members: [{ issueId: '71009', key: 'RTT-109',
+    outcome: 'blocked', code: 'env-down', note: 'login returned 502', reasonComment: 'ok' }] })
+})
+
 test('declared comment truncation keeps the source partial and does not claim the available comment is complete', async () => {
   const { result, inventory } = await collectOne('ai-verify-blocked', [
     issue(71006, 'RTT-106', ['ai-verify-blocked'], ['ai-verify: blocked env-down — maybe newest'], 3),
