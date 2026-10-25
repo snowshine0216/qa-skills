@@ -33,6 +33,9 @@ test('writes local Layout A assets and reports the staged paths', async () => {
   expect(assets[0]).toContain('overflow-x: auto')
   expect(assets[0]).toContain('table-layout: fixed')
   expect(assets[0]).toContain('.streams td:nth-child(5)')
+  expect(assets[0]).toContain('white-space: nowrap')
+  expect(assets[0]).not.toContain('.streams th, .streams td { overflow-wrap: anywhere; }')
+  expect(assets[0]).toContain('.items td { overflow-wrap: anywhere; }')
 })
 
 test('serializes hostile source strings as inert data and renders all honest states', async () => {
@@ -77,7 +80,12 @@ test('serializes hostile source strings as inert data and renders all honest sta
   const zeroHandled = document.querySelectorAll('.streams tbody > tr.row')[3]
   expect(zeroHandled.querySelector('td:nth-child(3)').textContent).toBe('0')
   expect(zeroHandled.querySelector('td:nth-child(3)').textContent).not.toContain('%')
-  expect(document.querySelector('.streams tbody > tr.row td:nth-child(3) .success-percent').textContent).toBe('25%')
+  expect(document.querySelectorAll('.streams tbody > tr.row')[0].querySelector('td:nth-child(3)').textContent).toBe('1 (25%)')
+  const unavailableMetrics = document.querySelectorAll('.streams tbody > tr.row')[1].querySelectorAll('td:nth-child(n+2):nth-child(-n+5)')
+  expect([...unavailableMetrics].map(cell => cell.textContent)).toEqual(['—', '—', '—', '—'])
+  unavailableMetrics.forEach(cell => {
+    expect(cell.querySelector('[aria-label="Unavailable"][title="Unavailable"]')).not.toBeNull()
+  })
   const toggle = document.querySelector('.stream-toggle')
   toggle.click()
   expect(toggle.getAttribute('aria-expanded')).toBe('true')

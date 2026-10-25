@@ -14,6 +14,17 @@
   }
   const append = (parent, ...children) => children.forEach(child => parent.append(child))
   const stateBadge = state => element('span', `state state-${state}`, stateLabels[state] || state)
+  const unavailableMetric = () => {
+    const value = element('span', 'unavailable-metric', '—')
+    value.setAttribute('aria-label', 'Unavailable')
+    value.title = 'Unavailable'
+    return value
+  }
+  const metricCell = (value, className = '') => {
+    const cell = element('td', className)
+    cell.append(value === null || value === undefined ? unavailableMetric() : document.createTextNode(String(value)))
+    return cell
+  }
   const countText = value => value === null || value === undefined ? 'unavailable' : String(value)
 
   function shanghai(instant) {
@@ -83,17 +94,19 @@
     const handledLabel = stream.handled === 0
       ? stream.state === 'complete' ? 'none in the last 24 hours' : '0 observed'
       : countText(stream.handled)
-    const handled = element('td', '', handledLabel)
+    const handled = metricCell(stream.handled === null || stream.handled === undefined ? null : handledLabel)
     if (typeof stream.inProgress === 'number' && stream.inProgress > 0) {
       handled.append(element('small', 'subvalue', `In progress: ${stream.inProgress}`))
     }
-    const succeeded = element('td')
-    succeeded.textContent = countText(stream.succeeded)
+    const successRate = typeof stream.handled === 'number' && stream.handled > 0 && typeof stream.succeeded === 'number'
+      ? ` (${Math.round(stream.succeeded / stream.handled * 100)}%)`
+      : ''
+    const succeeded = metricCell(typeof stream.succeeded === 'number' ? `${stream.succeeded}${successRate}` : stream.succeeded)
     if (typeof stream.handled === 'number' && stream.handled > 0 && typeof stream.succeeded === 'number') {
-      succeeded.append(element('small', 'success-percent', `${Math.round(stream.succeeded / stream.handled * 100)}%`))
+      succeeded.setAttribute('aria-label', `${stream.succeeded}${successRate}`)
     }
-    const failed = element('td', 'fail', countText(stream.failed))
-    const blocked = element('td', 'block', countText(stream.blocked))
+    const failed = metricCell(stream.failed, 'fail')
+    const blocked = metricCell(stream.blocked, 'block')
     const trend = element('td', 'trend-unavailable', 'unavailable')
     const quality = element('td', '', stream.quality || 'unavailable')
     append(row, nameCell, handled, succeeded, failed, blocked, trend, quality)
