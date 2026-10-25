@@ -300,9 +300,20 @@ daily RCA at 8:00 AM Asia/Shanghai on weekdays. Customer Defect Triage uses
 The `daily` operation builds one read-only QA progress report from a fixed
 trailing 24-hour window. It stores the model, local HTML/assets, provenance,
 confirmation data, manifest and complete HTML ZIP beneath the primary checkout:
-`output/qa-progress/daily/runs/<runId>/`. Open `reports/index.html` directly;
-the page and its relative assets work offline through `file://`. Extract the ZIP
-before opening the HTML when reviewing a delivered package.
+`output/qa-progress/daily/runs/<runId>/`. Extract the ZIP, then serve only its
+`reports` directory for a reliable local review:
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 \
+  --directory <extracted-run>/reports
+```
+
+Open `http://127.0.0.1:8765/index.html`. The page uses local assets and makes no
+external requests. The daily operation uses only these sources:
+`automation-prs`, `ai-closes`, `ai-close-candidates`, `ai-labels`,
+`ai-label-candidates`, `ai-verify-pass`, `ai-verify-failed`,
+`ai-verify-blocked`, and `qa-plans`. It leaves broad `customer-rca` and
+`feature-obligations` use in existing general and weekly collection.
 
 ```bash
 bash skills/qa-progress/scripts/run.sh daily \

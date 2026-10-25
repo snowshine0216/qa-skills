@@ -24,6 +24,7 @@ function pageHtml(report) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="qa-progress-schema" content="qa-progress-daily/v1">
   <title>QA progress · Daily</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="assets/daily-report.css">
 </head>
 <body>

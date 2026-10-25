@@ -67,25 +67,30 @@
     detail.hidden = true
     const detailCell = element('td')
     detailCell.colSpan = 7
-    detailCell.append(detailsTable(stream))
+    const detailsScroll = element('div', 'details-scroll')
+    detailsScroll.append(detailsTable(stream))
+    detailCell.append(detailsScroll)
     detail.append(detailCell)
     toggle.addEventListener('click', () => {
       detail.hidden = !detail.hidden
       toggle.setAttribute('aria-expanded', String(!detail.hidden))
       toggle.textContent = `${detail.hidden ? '▸' : '▾'} ${stream.name}`
     })
-    append(nameCell, toggle, element('div', 'stream-state', stateBadge(stream.state)))
+    const streamState = element('div', 'stream-state')
+    streamState.append(stateBadge(stream.state))
+    append(nameCell, toggle, streamState)
 
     const handledLabel = stream.handled === 0
       ? stream.state === 'complete' ? 'none in the last 24 hours' : '0 observed'
       : countText(stream.handled)
     const handled = element('td', '', handledLabel)
-    const progress = stream.inProgress === null ? 'In progress unavailable' : `In progress: ${stream.inProgress}`
-    handled.append(element('small', 'subvalue', progress))
+    if (typeof stream.inProgress === 'number' && stream.inProgress > 0) {
+      handled.append(element('small', 'subvalue', `In progress: ${stream.inProgress}`))
+    }
     const succeeded = element('td')
     succeeded.textContent = countText(stream.succeeded)
     if (typeof stream.handled === 'number' && stream.handled > 0 && typeof stream.succeeded === 'number') {
-      succeeded.append(element('small', 'subvalue', `${Math.round(stream.succeeded / stream.handled * 100)}%`))
+      succeeded.append(element('small', 'success-percent', `${Math.round(stream.succeeded / stream.handled * 100)}%`))
     }
     const failed = element('td', 'fail', countText(stream.failed))
     const blocked = element('td', 'block', countText(stream.blocked))
@@ -159,7 +164,7 @@
   const main = element('main', 'va')
   const header = element('header', 'page-header')
   append(header, element('h1', '', 'QA progress'), tabs())
-  const windowLabel = `Daily window: ${shanghai(report.window.start)} → ${shanghai(report.window.end)} · [start, end) · Asia/Shanghai`
+  const windowLabel = `Daily window: ${shanghai(report.window.start)} → ${shanghai(report.window.end)} · Asia/Shanghai`
   const status = element('p', `report-status status-${report.status}`, `Run ${report.runId} · ${stateLabels[report.status] || report.status}`)
   append(main, header, element('p', 'win', windowLabel), status, streamTable(), rcaSection(), evidenceSections(), confirmationSection())
   root.append(main)
