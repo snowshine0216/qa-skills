@@ -2,6 +2,11 @@
 
 ### Added
 - qa-plans adds a shared, windowed read-only run reader, and qa-progress adds a feature-testing source.
+- QA progress collects read-only RTT verification inventories from `ai-verify-pass`, `ai-verify-failed` and `ai-verify-blocked`, including transitional `ai-fix-confirmation` labels and parsed reason comments.
+
+### Fixed
+- Malformed verification outcome names are ignored safely; truncated comment pages keep verification inventories partial.
+- RTT verification searches include older defects without changing the creation cutoff for AI-label discovery.
 
 ## v1.5.1 — 2026-10-23
 

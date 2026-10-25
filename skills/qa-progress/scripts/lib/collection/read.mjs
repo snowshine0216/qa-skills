@@ -16,7 +16,7 @@ function departedIdentities(search, previous) {
 }
 
 // T13-03 (amendment R10 Q9) and T13-10: the AI-close and AI-label sources are search-only.
-const SEARCH_ONLY_KINDS = ['ai-close', 'ai-label']
+const SEARCH_ONLY_KINDS = ['ai-close', 'ai-label', 'ai-verify']
 
 function historyTargets({ definition, search, previous, periodStart }) {
   if (SEARCH_ONLY_KINDS.includes(definition.kind)) return []

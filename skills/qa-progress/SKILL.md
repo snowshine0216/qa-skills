@@ -57,12 +57,6 @@ Orchestrates evidence collection over existing owners (specification #986,
   issuetype filter), and the miss check `ai-label-candidates` = `((reporter = <personal account> AND issuetype = Defect)
   OR labels = xuyin_q4_2026) AND created >= "2026-09-30 12:00" AND (labels IS EMPTY OR labels not in (<the same five
   labels>)) ORDER BY created ASC`.
-  A2-06 (#1120) adds the local, read-only `qa-plans` source. Its root is `QA_PLANS_ROOT` (environment, then the
-  shared `.env`). It reads `<feature>/runs/*/test-results.md` through `lib/qa-plans/run-reader/readRuns.mjs` with the
-  window `[periodStart, now)` by each run's `Run:` start. Each run is one member with `inProgress` (running/paused)
-  and a `summary` (Summary TC counts; true fails = verdict real|duplicate with Jira; false fails = false-alarm with
-  reason; awaiting = blank|needs-info; blocked = Findings kind blocker|setup|excluded). A malformed run is skipped
-  and listed as a `run-malformed` gap (source partial); a missing or unreadable root makes the source failed.
   Each issue key (de-duplicated) becomes one inventory member with `signal` (`label` or `miss-scan`), `project`,
   `issuetype`, `createdAt` (UTC+8), `aiLabels` (the five AI labels it carries, lowercase, any case in Jira; other
   labels are not kept), `reporterIsOwner` and `q4Tracked`. `ai-escaped` is read but is not part of the AI-involved
@@ -81,6 +75,12 @@ Orchestrates evidence collection over existing owners (specification #986,
   and a summary over listed issues only (gone rows are shown but never counted): the deduplicated AI-involved total,
   a count for each of the five labels and the unlabelled-candidate (miss-scan) count. It has no confirmation state
   (T13-11 adds D items).
+  A2-06 (#1120) adds the local, read-only `qa-plans` source. Its root is `QA_PLANS_ROOT` (environment, then the
+  shared `.env`). It reads `<feature>/runs/*/test-results.md` through `lib/qa-plans/run-reader/readRuns.mjs` with the
+  window `[periodStart, now)` by each run's `Run:` start. Each run is one member with `inProgress` (running/paused)
+  and a `summary` (Summary TC counts; true fails = verdict real|duplicate with Jira; false fails = false-alarm with
+  reason; awaiting = blank|needs-info; blocked = Findings kind blocker|setup|excluded). A malformed run is skipped
+  and listed as a `run-malformed` gap (source partial); a missing or unreadable root makes the source failed.
 - `confirm-batch --input <JSON>` (T13-02, spec (c), amendment R6; input `now`, `actor` =
   QA Progress Reporter) writes one `qa-progress-confirm-batch` record (index
   `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1
@@ -197,6 +197,26 @@ Orchestrates evidence collection over existing owners (specification #986,
   `ai-fix-confirmation` intents. Real Jira label writes stay disabled without
   qualified setup. Retired by ADR-0046 (T13-08 removes it); RTT now comes from the
   `ai-closes` and `ai-close-candidates` sources.
+- RTT verification sources (A2-03, #1117): `ai-verify-pass`, `ai-verify-failed`,
+  `ai-verify-blocked` are read-only, search-only Jira sources collected into the
+  source inventory (`lib/rtt/ai-verify.mjs`); collection does not read changelog.
+  These RTT queries have no issue-creation cutoff: a September defect verified in October belongs to the
+  verification population, including the transitional `ai-fix-confirmation` label. AI-label discovery keeps
+  its separate creation cutoff.
+  The reason parser reads Jira's `fields.comment.comments[].body`; missing or
+  malformed comments retain `reasonComment: missing`, and a declared truncated
+  comment page makes the inventory partial without claiming a newest reason.
+  During migration `ai-fix-confirmation` is read as `ai-verify-pass`; an issue
+  with old and new labels counts once. The label decides the outcome. Jira Bot
+  writes one reason comment per outcome, on its own line:
+  `ai-verify: <outcome> [<code>] — <note>` (outcome `pass|failed|blocked`;
+  separator `—` or `--`; case-insensitive; the newest matching comment wins).
+  Codes: failed `fix-not-working`, `regression-found`; blocked
+  `build-not-deployed`, `env-down`, `access-denied`, `data-missing`,
+  `steps-unclear`; pass sub-reason `not-reproducible` (counted as passed).
+  A missing or unrecognised code on failed/blocked reads `unknown` and keeps the
+  note; a comment without a valid `ai-verify:` line is malformed and ignored.
+  Example: `ai-verify: blocked env-down — 502 on Library login`.
 - `draft-rca --input <JSON> --rca-owner-root <dir>` drafts one unreviewed short
   RCA after verified workaround (or later product-fix) save/readback through a
   draft-only owner path that never writes Jira or publishes. Product-fix

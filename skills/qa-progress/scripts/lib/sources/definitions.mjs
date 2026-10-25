@@ -79,6 +79,20 @@ function aiLabelCandidatesDefinition() {
     fields: AI_LABEL_FIELDS, pageSize: AI_LABEL_PAGE_SIZE, parameterVersion: 'ai-label-candidates-query/v1' }
 }
 
+// A2-03 (#1117): RTT verification sources, read like `ai-closes` (search-only). During migration the pass source
+// also reads `ai-fix-confirmation`; an issue found by more than one source counts once (lib/rtt/ai-verify.mjs).
+export const AI_VERIFY_SOURCE_IDS = ['ai-verify-pass', 'ai-verify-failed', 'ai-verify-blocked']
+const AI_VERIFY_LABELS = { 'ai-verify-pass': ['ai-verify-pass', 'ai-fix-confirmation'],
+  'ai-verify-failed': ['ai-verify-failed'], 'ai-verify-blocked': ['ai-verify-blocked'] }
+const labelClause = labels => (labels.length === 1 ? `labels = ${labels[0]}` : `labels in (${labels.join(', ')})`)
+
+function aiVerifyDefinition(sourceId) {
+  return { sourceId, selection: {}, owner: 'rtt-owner', kind: 'ai-verify', signal: 'label',
+    query: `${labelClause(AI_VERIFY_LABELS[sourceId])} ORDER BY created ASC`,
+    fields: ['labels', 'issuetype', 'status', 'resolution', 'comment'], pageSize: AI_LABEL_PAGE_SIZE,
+    parameterVersion: `${sourceId}-query/v1` }
+}
+
 // Addendum A2 feature-testing source: the local qa-plans tree, windowed from periodStart to the run's now.
 function qaPlansDefinition() {
   return { sourceId: 'qa-plans', selection: {}, owner: 'feature-testing-owner', kind: 'qa-plans', transport: 'qa-plans',
@@ -101,6 +115,7 @@ const DEFINERS = {
   'ai-labels': () => [aiLabelsDefinition()],
   'ai-label-candidates': () => [aiLabelCandidatesDefinition()],
   'qa-plans': () => [qaPlansDefinition()],
+  ...Object.fromEntries(AI_VERIFY_SOURCE_IDS.map(sourceId => [sourceId, () => [aiVerifyDefinition(sourceId)]])),
 }
 
 export function definitionsFor(sources) {
