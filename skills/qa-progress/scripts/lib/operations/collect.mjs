@@ -110,7 +110,7 @@ async function collectSource({ definition: sourceDefinition, readers, store, con
   const inventory = { id: inventoryRecordId(inventoryKey), sourceKey: `inventory:${inventoryKey}:${runId}` }
   const previous = await predecessorInventory(store, inventory.id, inventory.sourceKey)
   const definition = withRunQuery(sourceDefinition, runQueryBounds(input, previous))
-  const { search, histories } = await readSource({ definition, readers, previous, periodStart: input.periodStart })
+  const { search, histories } = await readSource({ definition, readers, previous, periodStart: input.periodStart, now: input.now })
   const settled = await settleEvents({ definition, search, histories, store, envelope, periodStart: input.periodStart })
   const { events, conflicts, unsafe, counts } = settled
   const details = await pullRequestDetails({ definition, search, readers, store, envelope, now: input.now })

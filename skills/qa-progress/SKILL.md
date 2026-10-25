@@ -75,6 +75,12 @@ Orchestrates evidence collection over existing owners (specification #986,
   and a summary over listed issues only (gone rows are shown but never counted): the deduplicated AI-involved total,
   a count for each of the five labels and the unlabelled-candidate (miss-scan) count. It has no confirmation state
   (T13-11 adds D items).
+  A2-06 (#1120) adds the local, read-only `qa-plans` source. Its root is `QA_PLANS_ROOT` (environment, then the
+  shared `.env`). It reads `<feature>/runs/*/test-results.md` through `lib/qa-plans/run-reader/readRuns.mjs` with the
+  window `[periodStart, now)` by each run's `Run:` start. Each run is one member with `inProgress` (running/paused)
+  and a `summary` (Summary TC counts; true fails = verdict real|duplicate with Jira; false fails = false-alarm with
+  reason; awaiting = blank|needs-info; blocked = Findings kind blocker|setup|excluded). A malformed run is skipped
+  and listed as a `run-malformed` gap (source partial); a missing or unreadable root makes the source failed.
 - `confirm-batch --input <JSON>` (T13-02, spec (c), amendment R6; input `now`, `actor` =
   QA Progress Reporter) writes one `qa-progress-confirm-batch` record (index
   `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1
@@ -194,6 +200,9 @@ Orchestrates evidence collection over existing owners (specification #986,
 - RTT verification sources (A2-03, #1117): `ai-verify-pass`, `ai-verify-failed`,
   `ai-verify-blocked` are read-only, search-only Jira sources collected into the
   source inventory (`lib/rtt/ai-verify.mjs`); collection does not read changelog.
+  These RTT queries have no issue-creation cutoff: a September defect verified in October belongs to the
+  verification population, including the transitional `ai-fix-confirmation` label. AI-label discovery keeps
+  its separate creation cutoff.
   The reason parser reads Jira's `fields.comment.comments[].body`; missing or
   malformed comments retain `reasonComment: missing`, and a declared truncated
   comment page makes the inventory partial without claiming a newest reason.

@@ -9,6 +9,7 @@ import { backfill } from '../operations/backfill.mjs'
 import { record } from '../operations/record.mjs'
 import { runLabels, createFakeLabelWriter, createRealLabelWriter } from '../rtt/labels.mjs'
 import { liveRttRead, packageRttRead } from '../sources/rtt-adapters.mjs'
+import { qaPlansRead } from '../sources/qa-plans-adapter.mjs'
 import { draftRca } from '../rca/dispatch.mjs'
 import { createDraftOnlyRcaOwner } from '../rca/owner.mjs'
 import { reviewBatch } from '../rca/review-batch.mjs'
@@ -62,7 +63,7 @@ const OPERATION_RUNNERS = {
     return prepareDigest(input, { store: deps.store, delivery: writer })
   },
   'select-goals': (input, deps) => selectGoals(input, { store: deps.store }),
-  replay: (input, deps) => replay(input, { store: deps.store, readers: sourceReaders(deps.options) }),
+  replay: (input, deps) => replay(input, { store: deps.store, readers: sourceReaders(deps.options, deps) }),
   report: (input, deps) => report(input, { store: deps.store, period: deps.options['--period'], asOf: deps.options['--as-of'] }),
   'review-fix': (input, deps) => reviewFix(input, { store: deps.store, approvedReviewer: approvedReviewerOf(deps) }),
   'confirm-batch': (input, deps) => confirmBatch(input, { store: deps.store }),
@@ -70,10 +71,17 @@ const OPERATION_RUNNERS = {
 }
 
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.
-function sourceReaders(options) {
-  if (!options['--source-package']) return { jira: liveRequest(), github: liveSearchPage(), rtt: liveRttRead() }
+// The qa-plans tree is always local and read-only; its root is QA_PLANS_ROOT from the environment or shared .env.
+function sourceReaders(options, deps) {
+  const qaPlans = qaPlansRead(qaPlansRootOf(deps))
+  if (!options['--source-package']) return { jira: liveRequest(), github: liveSearchPage(), rtt: liveRttRead(), qaPlans }
   const sourcePackage = readJson(options['--source-package'])
-  return { jira: packageRequest(sourcePackage), github: packageSearchPage(sourcePackage), rtt: packageRttRead(sourcePackage) }
+  return { jira: packageRequest(sourcePackage), github: packageSearchPage(sourcePackage), rtt: packageRttRead(sourcePackage), qaPlans }
+}
+
+function qaPlansRootOf({ env, localConfig }) {
+  if (env.QA_PLANS_ROOT) return env.QA_PLANS_ROOT
+  try { return localConfig()?.QA_PLANS_ROOT ?? null } catch { return null }
 }
 
 function fcStoreOf(options, env) {
@@ -89,7 +97,7 @@ export async function runQaProgressCli(argv, { env = process.env, localConfig = 
     const store = createEvidenceStore({ mainRoot: options['--main-root'], fixtureRoot: options['--fixture-root'], env,
       collection: 'progress' })
     const deps = { store, fcStore: fcStoreOf(options, env), options, env, localConfig }
-    if (options.operation === 'collect') return await collect(input, { store, readers: sourceReaders(options) })
+    if (options.operation === 'collect') return await collect(input, { store, readers: sourceReaders(options, deps) })
     return await OPERATION_RUNNERS[options.operation](input, deps)
   } catch (error) { return operationFailure(error) }
 }

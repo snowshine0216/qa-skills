@@ -83,3 +83,33 @@ test('declared comment truncation keeps the source partial and does not claim th
   expect(inventory).toMatchObject({ status: 'partial', completeWatermark: null, members: [{ issueId: '71006', key: 'RTT-106',
     outcome: 'blocked', code: 'unknown', note: '', reasonComment: 'truncated' }] })
 })
+
+test.each(['constructor', '__proto__', 'prototype', 'unknown'])(
+  'public collect ignores malformed outcome %s and retains the label-derived verification', async outcome => {
+    const { result, inventory } = await collectOne('ai-verify-failed', [
+      issue(71007, 'RTT-107', ['ai-verify-failed'], [`ai-verify: ${outcome} unexpected note`]),
+    ])
+    expect(result).toMatchObject({ exitCode: 0, disposition: 'complete', effects: { externalWrites: 0 } })
+    expect(inventory).toMatchObject({ status: 'complete', currentMatches: 1, members: [{
+      issueId: '71007', key: 'RTT-107', outcome: 'failed', code: 'unknown', note: '', reasonComment: 'missing',
+    }] })
+  })
+
+test.each(['ai-verify-pass', 'ai-fix-confirmation'])(
+  'public collect retains a September defect verified in October via %s', async label => {
+    const space = open()
+    const oldDefect = issue(71008, 'RTT-108', [label], ['ai-verify: pass — verified October 25'])
+    const sourcePackage = { schema: 'qa-progress-source-package/v1', search: [{
+      jql: 'labels in (ai-verify-pass, ai-fix-confirmation) ORDER BY created ASC',
+      pages: [{ token: null, response: { issues: [{ ...oldDefect, fields: { ...oldDefect.fields,
+        created: '2026-09-20T10:00:00+08:00', issuetype: { name: 'Defect' } } }] } }],
+    }] }
+    const now = '2026-10-25T10:00:00+08:00'
+    const result = await space.collect({ now, actor: 'qa-progress-collector', principal: 'fixture-package-reader',
+      periodStart: PERIOD_START, sources: [{ sourceId: 'ai-verify-pass' }] }, sourcePackage)
+    expect(result).toMatchObject({ exitCode: 0, disposition: 'complete', effects: { externalWrites: 0 } })
+    const status = await space.status({ sources: [{ sourceId: 'ai-verify-pass' }], asOf: now })
+    expect(status.inventories[0]).toMatchObject({ status: 'complete', currentMatches: 1,
+      members: [{ issueId: '71008', key: 'RTT-108', outcome: 'pass', reasonComment: 'ok' }],
+      receipt: { history: { status: 'not-required' } } })
+  })

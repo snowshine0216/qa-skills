@@ -30,7 +30,7 @@ export function parseVerifyComment(text) {
   if (typeof text !== 'string') return MALFORMED
   const match = verifyLine(text)
   const outcome = match?.[1].toLowerCase()
-  if (!outcome || !VERIFY_CODES[outcome]) return MALFORMED
+  if (!outcome || !Object.hasOwn(VERIFY_CODES, outcome)) return MALFORMED
   return { ok: true, outcome, ...codeAndNote(outcome, match[2]) }
 }
 

@@ -26,6 +26,8 @@ describe('parseVerifyComment', () => {
 
   test.each([
     ['looks good to me'], ['ai-verify: maybe — not sure'], ['ai-verify:'], [''], [null], [42],
+    ['ai-verify: constructor unexpected note'], ['ai-verify: __proto__ unexpected note'],
+    ['ai-verify: prototype unexpected note'], ['ai-verify: unknown unexpected note'],
   ])('%j is malformed', text => expect(parseVerifyComment(text)).toEqual({ ok: false, reason: 'malformed' }))
 })
 
@@ -44,6 +46,17 @@ test('the three sources are defined; pass also reads ai-fix-confirmation during 
   expect(defs[1].query).toContain('labels = ai-verify-failed')
   expect(defs[2].query).toContain('labels = ai-verify-blocked')
   expect(defs.every(d => d.kind === 'ai-verify' && d.signal === 'label')).toBe(true)
+})
+
+test('RTT verification queries include older defects while AI-label discovery keeps its creation cutoff', () => {
+  const defs = definitionsFor(AI_VERIFY_SOURCE_IDS.map(sourceId => ({ sourceId })))
+  expect(defs.map(definition => definition.query)).toEqual([
+    'labels in (ai-verify-pass, ai-fix-confirmation) ORDER BY created ASC',
+    'labels = ai-verify-failed ORDER BY created ASC',
+    'labels = ai-verify-blocked ORDER BY created ASC',
+  ])
+  const discovery = definitionsFor([{ sourceId: 'ai-labels' }, { sourceId: 'ai-label-candidates' }])
+  expect(discovery.every(definition => definition.query.includes('created >= "2026-09-30 12:00"'))).toBe(true)
 })
 
 // Jira is stubbed at the reader boundary: one search per source, one comment read per issue.
