@@ -1,32 +1,19 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import { inspectSource } from '../../../../../test-support/functional-size-gate.mjs'
 const root = new URL('../../../../../', import.meta.url)
-const owned = [
-  'skills/qa-progress/scripts/lib/daily/assets/daily-report.js',
-  'skills/qa-progress/scripts/lib/daily/feature.mjs',
-  'skills/qa-progress/scripts/lib/sources/qa-plans-adapter.mjs',
-  'skills/qa-progress/scripts/lib/core/cli.mjs',
-  'skills/qa-progress/scripts/test/daily/feature.test.mjs',
-  'skills/qa-progress/scripts/test/daily/feature-metrics.test.mjs',
-  'skills/qa-progress/scripts/test/daily/fixtures/feature.mjs',
-  'skills/qa-progress/scripts/test/daily/reporter-docs.test.mjs',
-  'skills/qa-progress/scripts/lib/daily/normalize.mjs',
-  'skills/qa-progress/scripts/lib/daily/collect.mjs',
-  'skills/qa-progress/scripts/lib/daily/confirmation.mjs',
-  'skills/qa-progress/scripts/lib/daily/run.mjs',
-  'skills/qa-progress/scripts/test/daily/preservation.test.mjs',
-  'skills/qa-progress/scripts/test/daily/fixtures/preservation.mjs',
-  'skills/qa-progress/scripts/test/daily/backlog-link.test.mjs',
-  'skills/qa-progress/scripts/lib/confirm/batch.mjs',
-  'skills/qa-progress/scripts/lib/confirm/batch-publication.mjs',
-  'skills/qa-progress/scripts/test/daily/precision.test.mjs',
-  'skills/qa-progress/scripts/test/daily/provider-time.test.mjs',
-  'skills/qa-progress/scripts/test/daily/functional-size.test.mjs',
-  'skills/qa-progress/scripts/test/daily/fixtures/cli.mjs',
-  'skills/qa-progress/scripts/test/confirm/batch-publication.test.mjs',
-  'skills/qa-progress/scripts/test/confirm/fixtures/batch-interleaving.mjs',
-]
-test.each(owned)('repair source obeys the 200-line module and 50-line function limits: %s', path => {
-  expect(inspectSource(path, readFileSync(new URL(path, root), 'utf8')).violations).toEqual([])
+const repoRoot = fileURLToPath(root)
+const dailyRoots = ['skills/qa-progress/scripts/lib/daily', 'skills/qa-progress/scripts/test/daily']
+function sourceFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const file = path.join(directory, entry.name)
+    return entry.isDirectory() ? sourceFiles(file) : /\.(mjs|js)$/.test(entry.name) ? [file] : []
+  })
+}
+const dailyJavaScript = dailyRoots.flatMap(directory => sourceFiles(path.join(repoRoot, directory)))
+test.each(dailyJavaScript)('daily source obeys the 200-line module and 50-line function limits: %s', file => {
+  const relativePath = path.relative(repoRoot, file)
+  expect(inspectSource(relativePath, readFileSync(file, 'utf8')).violations).toEqual([])
 })

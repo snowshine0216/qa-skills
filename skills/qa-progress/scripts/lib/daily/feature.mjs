@@ -11,6 +11,7 @@ export function featureStream(collection, base) {
   const details = items.flatMap(item => [
     ...(item.inProgress ? [detail(item, 'in-progress', item.runState, 'Run still in progress')] : []),
     ...item.summary.trueFails.map(row => detail({ ...item, key: `${item.key}/${row.id}` }, 'failed', row.verdict, `${row.id}${row.jira ? ` · ${row.jira}` : ''}`)),
+    ...item.summary.falseFails.map(row => detail({ ...item, key: `${item.key}/${row.id}` }, 'false-alarm', row.reasonCategory || 'false-alarm', row.reason)),
     ...item.summary.blocked.map(row => detail(item, 'blocked', row.kind, row.finding)),
   ])
   return { ...base, ...units, state: source.state, handled: readable ? total(items, 'total') - total(items, 'notRun') : null,
