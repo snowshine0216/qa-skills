@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
-import { saveDailyCandidates } from './candidates.mjs'
+import { saveBoundCandidates } from './candidate-intent.mjs'
 import { collectDaily } from './collect.mjs'
 import { boundConfirmation } from './binding.mjs'
 import { dailyWindow } from './window.mjs'
@@ -18,6 +18,8 @@ const resultOf = (paths, report, replay) => ({ apiVersion: 'qa-progress/v1', ope
 async function execute(input, window, paths, deps) {
   const requestPath = join(paths.runDir, 'context/request.json')
   const requestHash = digestValue(input)
+  const collectionPath = join(paths.runDir, 'source/collection.json')
+  const resumed = existsSync(requestPath) && existsSync(collectionPath)
   if (existsSync(requestPath) && json(requestPath).requestHash !== requestHash) throw new Error('DAILY_RUN_CONFLICT')
   if (verifiedPackage(paths)) {
     const report = json(paths.reportPath)
@@ -26,7 +28,6 @@ async function execute(input, window, paths, deps) {
     return resultOf(paths, report, true)
   }
   if (!existsSync(requestPath)) saveJson(requestPath, { ...input, window, requestHash, codeRevision: revision() })
-  const collectionPath = join(paths.runDir, 'source/collection.json')
   const collection = existsSync(collectionPath) ? json(collectionPath) : await collectDaily(input, { readers: deps.readers(), window })
   if (!existsSync(collectionPath)) saveJson(collectionPath, collection)
   const modelPath = join(paths.runDir, 'work/model.json')
@@ -34,7 +35,8 @@ async function execute(input, window, paths, deps) {
   if (!report) {
     const collectionHash = hash(readFileSync(collectionPath))
     const candidatesPath = join(paths.runDir, 'work/candidates.json')
-    const candidates = existsSync(candidatesPath) ? json(candidatesPath) : await saveDailyCandidates(collection, input, deps.store)
+    const candidates = existsSync(candidatesPath) ? json(candidatesPath) : await saveBoundCandidates(collection, input, deps.store, {
+      path: join(paths.runDir, 'work/candidate-intent.json'), collectionHash, resumed })
     if (!existsSync(candidatesPath)) saveJson(candidatesPath, candidates)
     const provenance = [{ id: 'source/collection.json', revisionId: collectionHash, hash: collectionHash },
       ...candidates]
