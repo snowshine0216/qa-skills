@@ -1,3 +1,16 @@
+## v1.7.0 — 2026-10-25
+
+### Added
+- QA Progress adds a `daily` CLI that saves an exact trailing 24-hour report, local Layout A HTML assets and a ZIP package with reproducible inputs and hashes.
+- Daily confirmations separate recent items from historical pending backlog while retaining existing batch and answer identities.
+
+### Fixed
+- Daily membership uses source event times and reports missing or unavailable outcome sources explicitly.
+- Interrupted daily package writers recover safely without replacing newer completed reports.
+
+### Docs
+- The CLI README and Reporter instructions cover daily sources, saved reports, retries, offline viewing and ZIP delivery.
+
 ## v1.6.0 — 2026-10-25
 
 ### Added
