@@ -26,7 +26,16 @@ function historyTargets({ definition, search, previous, periodStart }) {
   return [...observed, ...departedIdentities(search, previous)].map(issue => ({ id: issue.id, key: issue.key }))
 }
 
-export async function readSource({ definition, readers, previous, periodStart }) {
+// A2: run-level parse failures are kept on the search so projection lists them as gaps.
+async function readQaPlans(readers, window) {
+  const read = readers.qaPlans ? await readers.qaPlans(window) : { status: 'unavailable', runs: [], skipped: [],
+    error: { status: null, code: 'SOURCE_UNCONFIGURED' } }
+  return { status: read.status, terminalReached: read.status === 'complete', pages: read.status === 'complete' ? [{ runCount: read.runs.length }] : [],
+    issues: read.runs, skipped: read.skipped, error: read.error ?? null }
+}
+
+export async function readSource({ definition, readers, previous, periodStart, now }) {
+  if (definition.transport === 'qa-plans') return { search: await readQaPlans(readers, { start: periodStart, end: now }), histories: [] }
   if (definition.transport === 'rtt') {
     const read = readers.rtt ? await readers.rtt() : { status: 'unavailable', members: [], qualified: false,
       error: { status: null, code: 'SOURCE_UNCONFIGURED' } }

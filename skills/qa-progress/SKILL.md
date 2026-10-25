@@ -57,6 +57,12 @@ Orchestrates evidence collection over existing owners (specification #986,
   issuetype filter), and the miss check `ai-label-candidates` = `((reporter = <personal account> AND issuetype = Defect)
   OR labels = xuyin_q4_2026) AND created >= "2026-09-30 12:00" AND (labels IS EMPTY OR labels not in (<the same five
   labels>)) ORDER BY created ASC`.
+  A2-06 (#1120) adds the local, read-only `qa-plans` source. Its root is `QA_PLANS_ROOT` (environment, then the
+  shared `.env`). It reads `<feature>/runs/*/test-results.md` through `lib/qa-plans/run-reader/readRuns.mjs` with the
+  window `[periodStart, now)` by each run's `Run:` start. Each run is one member with `inProgress` (running/paused)
+  and a `summary` (Summary TC counts; true fails = verdict real|duplicate with Jira; false fails = false-alarm with
+  reason; awaiting = blank|needs-info; blocked = Findings kind blocker|setup|excluded). A malformed run is skipped
+  and listed as a `run-malformed` gap (source partial); a missing or unreadable root makes the source failed.
   Each issue key (de-duplicated) becomes one inventory member with `signal` (`label` or `miss-scan`), `project`,
   `issuetype`, `createdAt` (UTC+8), `aiLabels` (the five AI labels it carries, lowercase, any case in Jira; other
   labels are not kept), `reporterIsOwner` and `q4Tracked`. `ai-escaped` is read but is not part of the AI-involved

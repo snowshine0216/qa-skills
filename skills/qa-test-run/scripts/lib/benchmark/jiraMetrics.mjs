@@ -1,4 +1,4 @@
-import { timestamp } from './dates.mjs';
+import { timestamp } from '../../../../../lib/qa-plans/run-reader/timestamp.mjs';
 
 const disputed = new Set(['Not a Defect', 'Works as Designed', 'Cannot Reproduce']);
 function closed(fields) {
