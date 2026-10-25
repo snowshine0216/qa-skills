@@ -6,7 +6,7 @@ import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { saveDailyCandidates } from './candidates.mjs'
 import { collectDaily } from './collect.mjs'
-import { confirmBatch } from '../confirm/batch.mjs'
+import { boundConfirmation } from './binding.mjs'
 import { dailyWindow } from './window.mjs'
 import { dailyModel } from './model.mjs'
 import { hash, json, packagePaths, publishPackage, publishLatest, saveJson, verifiedPackage, withRunLock } from './package.mjs'
@@ -33,9 +33,13 @@ async function execute(input, window, paths, deps) {
   let report = existsSync(modelPath) ? json(modelPath) : null
   if (!report) {
     const collectionHash = hash(readFileSync(collectionPath))
+    const candidatesPath = join(paths.runDir, 'work/candidates.json')
+    const candidates = existsSync(candidatesPath) ? json(candidatesPath) : await saveDailyCandidates(collection, input, deps.store)
+    if (!existsSync(candidatesPath)) saveJson(candidatesPath, candidates)
     const provenance = [{ id: 'source/collection.json', revisionId: collectionHash, hash: collectionHash },
-      ...await saveDailyCandidates(collection, input, deps.store)]
-    const batch = await confirmBatch({ now: input.now, actor: input.actor }, { store: deps.store, window, candidateEvents: collection.candidateEvents })
+      ...candidates]
+    const batch = await boundConfirmation({ now: input.now, actor: input.actor }, {
+      path: join(paths.runDir, 'work/confirmation.json'), store: deps.store, window, candidateEvents: collection.candidateEvents })
     const batchRecord = batch.batchId ? await deps.store.read(`qp-batch-${batch.batchId}`) : null
     const batchRefs = batchRecord ? [{ id: batchRecord.receipt.id, revisionId: batchRecord.revisionId, hash: batchRecord.digest }] : []
     const confirmation = { batchId: batch.batchId, items: batch.items, lines: batch.lines,

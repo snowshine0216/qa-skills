@@ -31,7 +31,7 @@ export async function confirmBatch(input, deps) {
   throw new Error('BATCH_ALLOCATION_CONTENTION')
 }
 
-async function prepareBatch(input, { store, window, candidateEvents }) {
+async function prepareBatch(input, { store, window, candidateEvents, beforePublish }) {
   const envelope = { actor: input.actor, recordedAt: input.now }
   const today = dateOf(input.now)
   const pullRequests = await readPullRequests(store)
@@ -46,15 +46,23 @@ async function prepareBatch(input, { store, window, candidateEvents }) {
   const aiCloses = { candidates: dailyQuestions(allCloses.candidates, window, candidateEvents), labelled: dailyQuestions(allCloses.labelled, window, candidateEvents) }
   const open = [...prQuestions, ...aiCloses.candidates, ...aiLabels]
   const newlyLabelled = notShownIn(aiCloses.labelled, aiCloseBatches(batches))
-  if (open.length === 0 && newlyLabelled.length === 0) return result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines], backlog, timestampGaps)
+  if (open.length === 0 && newlyLabelled.length === 0) {
+    return checkpointChoice(null, result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines], backlog, timestampGaps), beforePublish)
+  }
   const latestToday = batches.filter(batch => batch.batchId.startsWith(`${today}-`)).at(-1) ?? null
   if (latestToday && sameItems(latestToday.items, [...open, ...labelledShownOnlyIn(latestToday, aiCloses.labelled, batches)])) {
-    return result(latestToday, false, batchLines(latestToday, unreadLines), backlog, timestampGaps)
+    return checkpointChoice(latestToday, result(latestToday, false, batchLines(latestToday, unreadLines), backlog, timestampGaps), beforePublish)
   }
   const batch = numberedBatch(nextBatchId(today, latestToday), input.now, prQuestions,
     { candidates: aiCloses.candidates, labelled: newlyLabelled }, aiLabels)
+  const selected = await checkpointChoice(batch, result(batch, true, batchLines(batch, unreadLines), backlog, timestampGaps), beforePublish)
   if (!await saveBatch(store, batch, envelope)) return null
-  return result(batch, true, batchLines(batch, unreadLines), backlog, timestampGaps)
+  return selected
+}
+
+async function checkpointChoice(batch, result, beforePublish) {
+  await beforePublish?.({ batch, result })
+  return result
 }
 
 // A same-day rerun compares against the latest batch as it was written: the labelled closes it showed first.
