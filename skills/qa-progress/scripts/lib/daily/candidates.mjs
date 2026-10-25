@@ -18,3 +18,12 @@ export async function saveDailyCandidates(collection, input, store) {
   const records = await Promise.all([...new Set(ids)].map(id => store.read(id)))
   return records.map(record => ({ id: record.receipt.id, revisionId: record.revisionId, hash: record.digest }))
 }
+
+export function dailyCandidateIds(collection) {
+  const ids = collection.observations.flatMap(item => {
+    if (item.kind === 'pull-request') return [suggestionRecordId(item.number)]
+    if (item.kind === 'ai-close') return [candidateRecordId(item.key)]
+    return item.kind === 'ai-label' ? [aiLabelIssueRecordId(item.key)] : []
+  })
+  return [...new Set(ids)].sort()
+}
