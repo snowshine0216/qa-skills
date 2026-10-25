@@ -15,8 +15,10 @@ export const syntheticDailyReport = overrides => ({
     { id: 'feature-testing', name: 'Feature testing', state: 'complete', handled: 0, succeeded: 0, failed: 0, blocked: 0, inProgress: 0, quality: 'No runs', details: [], trend: null },
   ],
   rca: { added: null, funnel: null, state: 'unavailable' },
-  sources: [{ id: 'qa-plans', state: 'failed', reason: 'Synthetic unavailable source', gaps: ['Synthetic source-level gap'] }],
-  gaps: [{ code: 'source-unavailable', sourceId: 'qa-plans', message: 'Synthetic fixture has no source data' }],
+  sources: [{ id: 'qa-plans', state: 'failed', reason: 'Synthetic unavailable source', gaps: [
+    { code: 'run-malformed', sourcePath: 'sha256:source-fixture', message: 'Synthetic source-level gap' },
+  ] }],
+  gaps: [{ code: 'source-unavailable', sourceId: 'qa-plans', sourcePath: 'sha256:source-fixture', message: 'Synthetic fixture has no source data' }],
   confirmation: { batchId: null, items: [], lines: [], backlog: { count: 2, items: [], reference: 'synthetic-confirm-batches' } },
   provenance: [],
   ...overrides,

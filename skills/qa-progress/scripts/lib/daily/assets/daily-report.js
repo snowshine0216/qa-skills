@@ -27,7 +27,9 @@
     if (Number.isNaN(date.valueOf())) return String(instant)
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(date)
     const value = key => parts.find(part => part.type === key)?.value || ''
-    return `${value('year')}-${value('month')}-${value('day')} ${value('hour')}:${value('minute')}:${value('second')} UTC+8`
+    const milliseconds = date.getUTCMilliseconds()
+    const fraction = milliseconds ? `.${String(milliseconds).padStart(3, '0')}` : ''
+    return `${value('year')}-${value('month')}-${value('day')} ${value('hour')}:${value('minute')}:${value('second')}${fraction} UTC+8`
   }
 
   const tabs = () => {
@@ -43,7 +45,7 @@
   }
 
   const detailsTable = (stream) => {
-    const items = (stream.details || []).filter(item => item.outcome === 'failed' || item.outcome === 'blocked')
+    const items = (stream.details || []).filter(item => ['failed', 'false-alarm', 'blocked'].includes(item.outcome))
     const table = element('table', 'items')
     const head = element('thead')
     const header = element('tr')
@@ -55,7 +57,7 @@
       ;[shanghai(item.time), item.item, item.outcome, item.reason, item.note].forEach(value => row.append(element('td', '', value)))
       body.append(row)
     })
-    if (items.length === 0) body.append(element('tr', '', 'No failed or blocked details in this window.'))
+    if (items.length === 0) body.append(element('tr', '', 'No failed, false-alarm, or blocked details in this window.'))
     append(table, head, body)
     return table
   }
@@ -151,13 +153,14 @@
       if (source.reason) item.append(element('span', 'source-reason', source.reason))
       ;(source.gaps || []).forEach(gap => {
         const summary = typeof gap === 'string' ? gap : [gap.code, gap.message].filter(Boolean).join(' · ') || JSON.stringify(gap)
-        item.append(element('small', 'source-gap', `Gap: ${summary}`))
+        const identity = typeof gap === 'object' && gap.sourcePath ? ` · ${gap.sourcePath}` : ''
+        item.append(element('small', 'source-gap', `Gap: ${summary}${identity}`))
       })
       sourceList.append(item)
     })
     append(section, element('h2', '', 'Sources and gaps'), sourceList)
     const gaps = element('ul', 'gap-list')
-    report.gaps.forEach(gap => gaps.append(element('li', '', `${gap.code} · ${gap.sourceId}: ${gap.message}`)))
+    report.gaps.forEach(gap => gaps.append(element('li', '', `${gap.code} · ${gap.sourceId}: ${gap.message}${gap.sourcePath ? ` · ${gap.sourcePath}` : ''}`)))
     if (report.gaps.length === 0) gaps.append(element('li', '', 'No reported gaps.'))
     section.append(gaps)
     return section
@@ -185,7 +188,8 @@
     const header = element('header', 'page-header')
     append(header, element('h1', '', 'QA progress'), tabs())
     const windowLabel = `Daily window: ${shanghai(report.window.start)} → ${shanghai(report.window.end)} · Asia/Shanghai`
-    const status = element('p', `report-status status-${report.status}`, `Run ${report.runId} · ${stateLabels[report.status] || report.status}`)
+    const late = report.late ? ` · Late, as of ${shanghai(report.generatedAt || report.window.end)}` : ''
+    const status = element('p', `report-status status-${report.status}`, `Run ${report.runId} · ${stateLabels[report.status] || report.status}${late}`)
     append(main, header, element('p', 'win', windowLabel), status, streamTable(report), rcaSection(report), evidenceSections(report), confirmationSection(report))
     root.append(main)
   }

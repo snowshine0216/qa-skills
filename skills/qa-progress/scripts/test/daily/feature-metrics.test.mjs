@@ -32,6 +32,32 @@ test('public daily CLI uses actual Summary TC counts and separate in-progress RU
     expect(row.querySelector('.stream-toggle').textContent).toContain('TC')
   } finally { dom?.window.close(); tree.dispose(); s.cleanup() }
 })
+test('false-alarm candidates keep their reason in details without changing TC or awaiting totals', () => {
+  const s = space(), tree = tempTree()
+  let dom
+  try {
+    featureRun(tree.root, { candidates: [['real', 'synthetic reproduced defect', 'SYN-9'],
+      ['false-alarm', 'env: <img src=x onerror=alert(1)>'], ['', ''], ['needs-info', 'synthetic reproduction pending']] })
+    const { report, result } = collect(s, tree.root)
+    const stream = feature(report)
+    expect(stream).toMatchObject({ handled: 12, succeeded: 9, failed: 2, blocked: 1,
+      quality: expect.stringContaining('1 true / 1 false / 2 awaiting') })
+    expect(stream.details).toContainEqual(expect.objectContaining({
+      item: expect.stringContaining('DC-2'), outcome: 'false-alarm', reason: 'env',
+      note: 'env: <img src=x onerror=alert(1)>',
+    }))
+    expect(stream.details.filter(item => item.outcome === 'failed')).toHaveLength(1)
+    dom = new JSDOM(readFileSync(result.paths.htmlPath, 'utf8'), { runScripts: 'outside-only' })
+    dom.window.eval(readFileSync(new URL('../../lib/daily/assets/daily-report.js', import.meta.url), 'utf8'))
+    const row = dom.window.document.querySelectorAll('.streams tr.row')[3]
+    row.querySelector('.stream-toggle').click()
+    const details = dom.window.document.querySelector('#detail-feature-testing .items')
+    expect(details.textContent).toContain('false-alarm')
+    expect(details.textContent).toContain('DC-2')
+    expect(details.textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(details.querySelector('img')).toBeNull()
+  } finally { dom?.window.close(); tree.dispose(); s.cleanup() }
+})
 test.each(['missing', 'malformed', 'inconsistent', 'duplicate'])('invalid %s Summary stays partial beside a valid run', variant => {
   const s = space(), tree = tempTree()
   try {
