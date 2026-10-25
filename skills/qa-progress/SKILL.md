@@ -12,6 +12,10 @@ Orchestrates evidence collection over existing owners (specification #986,
 `qa-progress/v1`). Use `bin/qa-skills run qa-progress --help` for syntax and
 `--self-test` for module-loading proof.
 
+When running the daily operation or updating the QA Progress Reporter routine,
+read [`references/daily-reporter.md`](references/daily-reporter.md) for the
+rolling-window, saved-package, delivery-order and no-write instructions.
+
 ## Operations
 
 - `collect --input <JSON>` reads the customer RCA inventory (BCFR/BCED/BCDA/BCVE/BCIN,

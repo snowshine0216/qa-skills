@@ -1,10 +1,11 @@
+import { candidateTimeGaps, dailyQuestions, historicalQuestions } from '../daily/confirmation.mjs'
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
-import { appendAccepted, verifiedReadback } from '../ledger/append.mjs'
-import { addToIndex, readIndexed } from '../ledger/index.mjs'
+import { readIndexed } from '../ledger/index.mjs'
+import { batchesWithToday, saveBatch } from './batch-publication.mjs'
 import { assertConfirmBatchRequest } from '../operations/requests.mjs'
 import { REPOSITORY, SUGGESTION_INDEX } from '../pr/suggest.mjs'
 import { factsLine, yesNo } from '../status/pull-requests.mjs'
-import { BATCH_INDEX, batchRecordId, compareBatchIds, confirmableFactsOf, confirmationStateOf, firstAskedIn, itemKey, readBatches,
+import { compareBatchIds, confirmableFactsOf, confirmationStateOf, firstAskedIn, itemKey,
   readConfirmation } from './records.mjs'
 import { aiCloseLine, aiCloseQuestions, notShownIn, numberedAiCloseItems } from './ai-close.mjs'
 import { aiLabelLine, aiLabelQuestions, numberedAiLabelItems } from './ai-label.mjs'
@@ -21,27 +22,47 @@ const UTC8_MS = 8 * 60 * 60 * 1000
 const dateOf = instant => new Date(Date.parse(instant) + UTC8_MS).toISOString().slice(0, 10)
 const sameDay = (leftBatchId, rightBatchId) => leftBatchId.slice(0, 10) === rightBatchId.slice(0, 10)
 
-export async function confirmBatch(input, { store }) {
+export async function confirmBatch(input, deps) {
   assertConfirmBatchRequest(input)
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const batch = await prepareBatch(input, deps)
+    if (batch) return batch
+  }
+  throw new Error('BATCH_ALLOCATION_CONTENTION')
+}
+
+async function prepareBatch(input, { store, window, candidateEvents, beforePublish }) {
   const envelope = { actor: input.actor, recordedAt: input.now }
   const today = dateOf(input.now)
   const pullRequests = await readPullRequests(store)
   const unreadLines = pullRequests.filter(pr => !pr.facts).map(unreadLine)
   const batches = await batchesWithToday(store, today, envelope)
-  const prQuestions = pullRequests.filter(pr => pr.facts && pr.state !== 'confirmed').map(pr => questionOf(pr, batches))
-  const aiCloses = await aiCloseQuestions(store, batches)
-  const aiLabels = await aiLabelQuestions(store, batches)
+  const allPrs = pullRequests.filter(pr => pr.facts && pr.state !== 'confirmed').map(pr => ({ ...questionOf(pr, batches),
+    ...(window && { mergedAt: pr.facts.mergedAt }) }))
+  const allCloses = await aiCloseQuestions(store, batches), allLabels = await aiLabelQuestions(store, batches)
+  const timestampGaps = window ? candidateTimeGaps([...allPrs, ...allCloses.candidates, ...allCloses.labelled, ...allLabels], candidateEvents) : undefined
+  const backlog = window ? historicalQuestions([...allPrs, ...allCloses.candidates, ...allLabels], window, batches, candidateEvents) : undefined
+  const prQuestions = dailyQuestions(allPrs, window, candidateEvents), aiLabels = dailyQuestions(allLabels, window, candidateEvents)
+  const aiCloses = { candidates: dailyQuestions(allCloses.candidates, window, candidateEvents), labelled: dailyQuestions(allCloses.labelled, window, candidateEvents) }
   const open = [...prQuestions, ...aiCloses.candidates, ...aiLabels]
   const newlyLabelled = notShownIn(aiCloses.labelled, aiCloseBatches(batches))
-  if (open.length === 0 && newlyLabelled.length === 0) return result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines])
+  if (open.length === 0 && newlyLabelled.length === 0) {
+    return checkpointChoice(null, result({ batchId: null, items: [], carriedOver: [] }, false, [NOTHING, ...unreadLines], backlog, timestampGaps), beforePublish)
+  }
   const latestToday = batches.filter(batch => batch.batchId.startsWith(`${today}-`)).at(-1) ?? null
   if (latestToday && sameItems(latestToday.items, [...open, ...labelledShownOnlyIn(latestToday, aiCloses.labelled, batches)])) {
-    return result(latestToday, false, batchLines(latestToday, unreadLines))
+    return checkpointChoice(latestToday, result(latestToday, false, batchLines(latestToday, unreadLines), backlog, timestampGaps), beforePublish)
   }
   const batch = numberedBatch(nextBatchId(today, latestToday), input.now, prQuestions,
     { candidates: aiCloses.candidates, labelled: newlyLabelled }, aiLabels)
-  await saveBatch(store, batch, envelope)
-  return result(batch, true, batchLines(batch, unreadLines))
+  const selected = await checkpointChoice(batch, result(batch, true, batchLines(batch, unreadLines), backlog, timestampGaps), beforePublish)
+  if (!await saveBatch(store, batch, envelope)) return null
+  return selected
+}
+
+async function checkpointChoice(batch, result, beforePublish) {
+  await beforePublish?.({ batch, result })
+  return result
 }
 
 // A same-day rerun compares against the latest batch as it was written: the labelled closes it showed first.
@@ -50,8 +71,8 @@ const labelledShownOnlyIn = (latestToday, labelled, batches) =>
 
 const aiCloseBatches = batches => batches.map(batch => ({ ...batch, items: batch.items.filter(item => item.subject === 'ai-close') }))
 
-const result = ({ batchId, preparedAt = null, items, carriedOver }, written, lines) =>
-  ({ apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, batchId, written, preparedAt, items, carriedOver, lines })
+const result = ({ batchId, preparedAt = null, items, carriedOver }, written, lines, backlog, gaps) =>
+  ({ apiVersion: 'qa-progress/v1', operation: OPERATION, exitCode: 0, batchId, written, preparedAt, items, carriedOver, lines, ...(backlog && { backlog, gaps }) })
 
 async function readPullRequests(store) {
   let pullRequests = []
@@ -62,14 +83,6 @@ async function readPullRequests(store) {
       state: confirmationStateOf(confirmation, facts) }]
   }
   return pullRequests.sort((left, right) => right.number - left.number)
-}
-
-// Seqs are written contiguously from 1, so today's batches end at the first missing id.
-async function batchesWithToday(store, today, envelope) {
-  let ids = []
-  while (await store.read(batchRecordId(`${today}-${ids.length + 1}`))) ids = [...ids, batchRecordId(`${today}-${ids.length + 1}`)]
-  await addToIndex(store, BATCH_INDEX, ids, envelope)
-  return readBatches(store)
 }
 
 const unreadLine = ({ number, suggestion }) => `unread: #${number} (detail unavailable, HTTP ${suggestion.snapshot.detail.httpStatus ?? '–'})`
@@ -130,14 +143,6 @@ function numberedPullRequests(batchId, questions) {
   const asked = questions.filter(question => question.firstAskedIn === null).map(question => ({ ...question, firstAskedIn: batchId }))
   const items = [...carried, ...asked].map((question, index) => ({ itemNo: `P${index + 1}`, ...question }))
   return { items, carriedOver: items.slice(0, carried.length).map(item => item.itemNo) }
-}
-
-async function saveBatch(store, batch, envelope) {
-  const receipt = await appendAccepted(store, { id: batchRecordId(batch.batchId), kind: 'qa-progress-confirm-batch',
-    sourceKey: `confirm-batch:${batch.batchId}:${digestValue(batch.items)}`,
-    payload: { schema: 'qa-progress/v1', type: 'confirm-batch', ...batch } }, envelope)
-  await verifiedReadback(store, receipt)
-  await addToIndex(store, BATCH_INDEX, [receipt.id], envelope)
 }
 
 const batchLines = (batch, unreadLines) => [`Batch ${batch.batchId}`, ...batch.items.map(item => itemLine(batch.batchId, item)), ...unreadLines]

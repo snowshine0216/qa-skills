@@ -295,6 +295,70 @@ Jenkins pipelines follow `docs/jenkins-setup.md`. The `Jenkinsfile` runs
 daily RCA at 8:00 AM Asia/Shanghai on weekdays. Customer Defect Triage uses
 `jenkins/customer-defect-triage.Jenkinsfile` for hourly `run-once`.
 
+## QA progress daily report
+
+The `daily` operation builds one read-only QA progress report from a fixed
+trailing 24-hour window. It stores the model, local HTML/assets, provenance,
+confirmation data, manifest and complete HTML ZIP beneath the primary checkout:
+`output/qa-progress/daily/runs/<runId>/`. Extract the ZIP, then serve only its
+`reports` directory for a reliable local review:
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 \
+  --directory <extracted-run>/reports
+```
+
+Open `http://127.0.0.1:8765/index.html`. The page uses local assets and makes no
+external requests. The daily operation uses only these sources:
+`automation-prs`, `ai-closes`, `ai-close-candidates`, `ai-labels`,
+`ai-label-candidates`, `ai-verify-pass`, `ai-verify-failed`,
+`ai-verify-blocked`, and `qa-plans`. It leaves broad `customer-rca` and
+`feature-obligations` use in existing general and weekly collection.
+
+```bash
+bash skills/qa-progress/scripts/run.sh daily \
+  --input "output/qa-progress/daily/requests/<runId>.json" \
+  --main-root <primary-checkout> \
+  [--source-package <sanitized-source-package.json>]
+```
+
+Capture execution instant `T` once and choose one stable `runId`. Save the
+invocation JSON at `output/qa-progress/daily/requests/<runId>.json` and reuse
+that exact request on ordinary non-conflict artifact retries. The CLI owns the
+internal `context/request.json` and request hash beneath the run package; the
+invocation file lives outside it.
+
+Feature testing uses TC Summary counts: handled = total − notRun (pass + fail +
+blocked), succeeded = pass, failed = fail, blocked = blocked. The row is labelled
+TC. Running/paused runs contribute their known TC counts; in-progress runs are
+counted separately in runs. Quality shows defect-candidate true/false/awaiting
+counts separately from the TC failure total. Missing or invalid summaries remain
+partial or unavailable.
+
+The request fixes `runId`, `now` (the actual run instant), `actor`, `principal`
+and configured `sources`; `scheduledAt` is optional. The operation uses
+`[now - 24 hours, now)` and displays the bounds in Asia/Shanghai. `--main-root`
+must identify the primary checkout so a temporary worktree never becomes the
+production data root. Use a sanitized source package for offline replay. The
+daily operation does not narrow or replace broad historical `collect` behavior.
+Partial or unavailable sources remain explicit in the saved report; unknown
+metrics are not treated as zero. For ordinary non-conflict artifact failures,
+retry the same `runId` with the unchanged request to resume its saved package
+without recollecting or creating a new identity.
+
+`DAILY_CANDIDATE_CONFLICT` and `DAILY_BATCH_RECOVERY_CONFLICT` are intentional
+preservation refusals (exit 3), including unverifiable intent or a foreign
+canonical advance. Preserve the old run and newer facts and answers; never
+force the historical snapshot or rewrite facts. Report the conflict and inspect
+`output/qa-progress/daily/runs/<runId>/ledger/status.json`. The public response
+keeps `save.status: unknown` because earlier writes may already exist. When
+appropriate, start a fresh run at current T with a new runId and a new request
+file at `output/qa-progress/daily/requests/<runId>.json`. There is no automatic
+retry loop or migration for these conflicts.
+
+For the Reporter sequence, schedule transition, delivery order and write
+restrictions, read [the canonical daily Reporter instructions](skills/qa-progress/references/daily-reporter.md).
+
 ## qa-wdio-fix-jobs
 
 Human-only loop for **failed Library WDIO Jenkins jobs**. Change oracles (named-probe
