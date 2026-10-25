@@ -83,4 +83,3 @@ function validateRendered(staging, rendered) {
   for (const path of [rendered.htmlPath, ...rendered.assetPaths]) readFileSync(assertNoLinks(path))
   files(staging)
 }
-
