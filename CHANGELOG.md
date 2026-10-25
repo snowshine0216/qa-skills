@@ -1,3 +1,8 @@
+## v1.6.0 — 2026-10-25
+
+### Added
+- qa-plans adds a shared, windowed read-only run reader, and qa-progress adds a feature-testing source.
+
 ## v1.5.1 — 2026-10-23
 
 ### Added
