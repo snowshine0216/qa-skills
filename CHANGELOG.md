@@ -5,7 +5,9 @@
 - Daily confirmations separate recent items from historical pending backlog while retaining existing batch and answer identities.
 
 ### Fixed
-- Daily membership uses source event times and reports missing or unavailable outcome sources explicitly.
+- Daily membership preserves exact event-time boundaries and timezone offsets without invalidating existing confirmations.
+- Concurrent confirmation batches retain immutable item identities, and feature rows show actual TC outcomes with in-progress runs separately labelled.
+- Missing or unavailable outcome sources remain explicit.
 - Interrupted daily package writers recover safely without replacing newer completed reports.
 
 ### Docs
