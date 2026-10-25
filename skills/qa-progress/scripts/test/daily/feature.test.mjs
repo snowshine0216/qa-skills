@@ -14,9 +14,9 @@ test('daily retains real feature Run-start metrics and keeps unfinished runs in 
     const result = await s.cli(request({ sources: [{ sourceId: 'qa-plans' }] }), undefined, { env: { QA_PLANS_ROOT: tree.root } })
     expect(result.exitCode).toBe(0)
     const stream = JSON.parse(readFileSync(result.paths.reportPath)).streams.find(item => item.id === 'feature-testing')
-    expect(stream).toMatchObject({ state: 'complete', handled: 1, inProgress: 2, succeeded: null, failed: null, blocked: null })
-    expect(stream.quality).toContain('27 passed')
-    expect(stream.quality).toContain('6 failed')
+    expect(stream).toMatchObject({ state: 'complete', unit: 'TC', handled: 36, inProgress: 2, inProgressUnit: 'runs', succeeded: 27, failed: 6, blocked: 3 })
+    expect(stream.quality).toContain('3 true')
+    expect(stream.quality).toContain('0 false')
     expect(stream.details.filter(item => item.outcome === 'in-progress')).toHaveLength(2)
     expect(snapshot(tree.root)).toEqual(before)
   } finally { tree.dispose(); s.cleanup() }

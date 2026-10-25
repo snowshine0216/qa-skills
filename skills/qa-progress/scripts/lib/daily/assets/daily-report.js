@@ -60,10 +60,22 @@
     return table
   }
 
+  const handledCell = stream => {
+    const handledLabel = stream.handled === 0
+      ? stream.state === 'complete' ? 'none in the last 24 hours' : '0 observed'
+      : countText(stream.handled)
+    const handled = metricCell(stream.handled === null || stream.handled === undefined ? null : handledLabel)
+    if (typeof stream.inProgress === 'number' && stream.inProgress > 0) {
+      handled.append(element('small', 'subvalue', `${stream.inProgressUnit === 'runs' ? 'Runs in progress' : 'In progress'}: ${stream.inProgress}`))
+    }
+    return handled
+  }
+
   const streamRow = (stream) => {
     const row = element('tr', 'row')
     const nameCell = element('td')
-    const toggle = element('button', 'stream-toggle', `▸ ${stream.name}`)
+    const label = `${stream.name}${stream.unit ? ` (${stream.unit})` : ''}`
+    const toggle = element('button', 'stream-toggle', `▸ ${label}`)
     const detailId = `detail-${stream.id}`
     toggle.type = 'button'
     toggle.setAttribute('aria-expanded', 'false')
@@ -80,19 +92,13 @@
     toggle.addEventListener('click', () => {
       detail.hidden = !detail.hidden
       toggle.setAttribute('aria-expanded', String(!detail.hidden))
-      toggle.textContent = `${detail.hidden ? '▸' : '▾'} ${stream.name}`
+      toggle.textContent = `${detail.hidden ? '▸' : '▾'} ${label}`
     })
     const streamState = element('div', 'stream-state')
     streamState.append(stateBadge(stream.state))
     append(nameCell, toggle, streamState)
 
-    const handledLabel = stream.handled === 0
-      ? stream.state === 'complete' ? 'none in the last 24 hours' : '0 observed'
-      : countText(stream.handled)
-    const handled = metricCell(stream.handled === null || stream.handled === undefined ? null : handledLabel)
-    if (typeof stream.inProgress === 'number' && stream.inProgress > 0) {
-      handled.append(element('small', 'subvalue', `In progress: ${stream.inProgress}`))
-    }
+    const handled = handledCell(stream)
     const successRate = typeof stream.handled === 'number' && stream.handled > 0 && typeof stream.succeeded === 'number'
       ? ` (${Math.round(stream.succeeded / stream.handled * 100)}%)`
       : ''

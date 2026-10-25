@@ -74,7 +74,7 @@ const OPERATION_RUNNERS = {
 // Retained packages replace both read boundaries; otherwise the live read-only adapters are used.
 // The qa-plans tree is always local and read-only; its root is QA_PLANS_ROOT from the environment or shared .env.
 function sourceReaders(options, deps) {
-  const qaPlans = qaPlansRead(qaPlansRootOf(deps))
+  const qaPlans = qaPlansRead(qaPlansRootOf(deps), { requireSummary: options.operation === 'daily' })
   if (!options['--source-package']) return { jira: liveRequest(), github: liveSearchPage(), rtt: liveRttRead(), qaPlans }
   const sourcePackage = readJson(options['--source-package'])
   return { jira: packageRequest(sourcePackage), github: packageSearchPage(sourcePackage), rtt: packageRttRead(sourcePackage), qaPlans }

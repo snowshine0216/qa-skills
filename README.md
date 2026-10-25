@@ -317,10 +317,22 @@ external requests. The daily operation uses only these sources:
 
 ```bash
 bash skills/qa-progress/scripts/run.sh daily \
-  --input <request.json> \
+  --input "output/qa-progress/daily/requests/<runId>.json" \
   --main-root <primary-checkout> \
   [--source-package <sanitized-source-package.json>]
 ```
+
+Capture execution instant `T` once and choose one stable `runId`. Save the
+invocation JSON at `output/qa-progress/daily/requests/<runId>.json` and reuse
+that exact request on retries. The CLI owns the internal `context/request.json`
+and request hash beneath the run package; the invocation file lives outside it.
+
+Feature testing uses TC Summary counts: handled = total − notRun (pass + fail +
+blocked), succeeded = pass, failed = fail, blocked = blocked. The row is labelled
+TC. Running/paused runs contribute their known TC counts; in-progress runs are
+counted separately in runs. Quality shows defect-candidate true/false/awaiting
+counts separately from the TC failure total. Missing or invalid summaries remain
+partial or unavailable.
 
 The request fixes `runId`, `now` (the actual run instant), `actor`, `principal`
 and configured `sources`; `scheduledAt` is optional. The operation uses

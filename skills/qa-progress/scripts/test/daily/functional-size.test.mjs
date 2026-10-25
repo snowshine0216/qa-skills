@@ -4,6 +4,13 @@ import { inspectSource } from '../../../../../test-support/functional-size-gate.
 const root = new URL('../../../../../', import.meta.url)
 const owned = [
   'skills/qa-progress/scripts/lib/daily/assets/daily-report.js',
+  'skills/qa-progress/scripts/lib/daily/feature.mjs',
+  'skills/qa-progress/scripts/lib/sources/qa-plans-adapter.mjs',
+  'skills/qa-progress/scripts/lib/core/cli.mjs',
+  'skills/qa-progress/scripts/test/daily/feature.test.mjs',
+  'skills/qa-progress/scripts/test/daily/feature-metrics.test.mjs',
+  'skills/qa-progress/scripts/test/daily/fixtures/feature.mjs',
+  'skills/qa-progress/scripts/test/daily/reporter-docs.test.mjs',
   'skills/qa-progress/scripts/lib/daily/normalize.mjs',
   'skills/qa-progress/scripts/lib/daily/collect.mjs',
   'skills/qa-progress/scripts/lib/daily/confirmation.mjs',

@@ -28,12 +28,16 @@ view over saved evidence; it does not change the weekly report contract.
 
 1. Build one request containing `runId`, fixed `now: T`, optional `scheduledAt`,
    `actor: "QA Progress Reporter"`, and the existing `principal` and `sources`.
+   Save the invocation JSON at `output/qa-progress/daily/requests/<runId>.json`.
+   Capture `T` once and reuse the exact request and stable `runId` on retries.
+   The CLI owns internal `context/request.json` and its request hash beneath
+   the run package; keep the invocation file outside that package.
 2. Run the daily operation from the primary checkout. The current CLI contract
    is:
 
    ```bash
    bash skills/qa-progress/scripts/run.sh daily \
-     --input <request.json> \
+     --input "output/qa-progress/daily/requests/<runId>.json" \
      --main-root <primary-checkout> \
      [--source-package <sanitized-source-package.json>]
    ```
@@ -70,8 +74,12 @@ answers, IDs, and correction history. Do not turn an unavailable, denied,
 malformed, stale, or partial source into a zero count. Preserve gaps and source
 reasons in the report and delivery. Script-fix and RCA outcomes stay unavailable
 until their held source dependencies are shipped; do not infer them from PR or
-AI-label counts. Feature run counts use run starts and never substitute TC
-counts for run outcomes.
+AI-label counts. Feature Run:start controls window membership. TC Summary
+counts supply handled = total − notRun (pass + fail + blocked), succeeded = pass,
+failed = fail, and blocked = blocked; the row is labelled TC. Running/paused runs
+contribute their known TC counts, while in-progress runs are counted separately
+in runs. Quality uses defect-candidate true/false/awaiting counts separately from
+the TC failure total. Missing or invalid summaries remain partial or unavailable.
 
 Do not announce a successful report until the local package and ZIP have been
 written and read back. A partial or failed run must be described with its saved
