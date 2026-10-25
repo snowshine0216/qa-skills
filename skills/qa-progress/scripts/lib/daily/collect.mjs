@@ -13,20 +13,21 @@ async function readDailySource(definition, readers, window) {
   const projected = normalizeRead({ definition, search, histories: raw.histories, window })
   const read = pulls ? { ...projected, status: pulls.gaps.length && projected.status === 'complete' ? 'partial' : projected.status,
     gaps: [...projected.gaps, ...pulls.gaps], observed: projected.observed.map(item => ({ ...item, suggestion: pulls.suggestions[item.number] })) } : projected
-  try { assertSafeContent(read.observed) }
+  try { assertSafeContent({ observed: read.observed, candidateEvents: read.candidateEvents }) }
   catch { return { status: 'failed', observed: [], gaps: [{ code: 'unsafe-content', message: 'Unsafe source content withheld.' }], pages: search.pages } }
   return { ...read, pages: search.pages }
 }
 export async function collectDaily(input, { readers, window }) {
-  let sources = [], observations = [], receipts = [], gaps = []
+  let sources = [], observations = [], receipts = [], gaps = [], candidateEvents = []
   for (const definition of dailyDefinitions(input.sources, window)) {
     const read = await readDailySource(definition, readers, window)
     const sourceGaps = read.gaps.map(gap => ({ ...gap, sourceId: definition.sourceId,
       message: gap.message ?? gap.action ?? gap.code }))
     sources = [...sources, { id: definition.sourceId, state: read.status, reason: sourceGaps.map(gap => gap.message).join('; '), gaps: sourceGaps }]
     observations = [...observations, ...read.observed]
+    candidateEvents = [...candidateEvents, ...(read.candidateEvents ?? [])]
     receipts = [...receipts, { sourceId: definition.sourceId, query: definition.query, state: read.status, pages: read.pages }]
     gaps = [...gaps, ...sourceGaps]
   }
-  return { schema: 'qa-progress-daily-collection/v1', window, sources, observations, receipts, gaps, provenance: [] }
+  return { schema: 'qa-progress-daily-collection/v1', window, sources, observations, candidateEvents, receipts, gaps, provenance: [] }
 }
