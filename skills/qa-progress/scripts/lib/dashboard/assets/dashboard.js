@@ -8,11 +8,11 @@ function renderGaps(data) {
   element('gaps').innerHTML = `<details class="gap-groups"><summary>${(data.gaps ?? []).length} review gaps · expand actions & affected items</summary>${(data.gaps ?? []).map(gap => `<article><h3>${escape(gap.sourceId)} · ${escape(gap.code)}</h3><p>${escape(gap.message)}</p><p><strong>Next action:</strong> ${escape(gap.action)}</p><p><strong>Affected keys / runs:</strong> ${escape((gap.keys ?? []).join(', ') || 'Source coverage; exact membership unknown')}</p></article>`).join('')}</details>`
   element('sources').innerHTML = (data.sources ?? []).map(sourceHtml).join('') + ((data.rejected ?? []).length ? `<pre>Rejected inputs: ${escape(JSON.stringify(data.rejected, null, 2))}</pre>` : '')
 }
-function render(data, retained, params) {
+function render(data, retained, associations, params) {
   const events = view.timed(data.items), backlog = view.untimed(data.items)
   element('window').textContent = view.windowLabel(params.get('period'), data.window)
   element('status').textContent = `${events.length} timed records in selected window · ${backlog.length} untimed known items in separate backlog · ${data.sources.length} retained sources. Event totals remain source-qualified.`
-  element('overview').innerHTML = view.tableHtml(data, params.get('stream'))
+  element('overview').innerHTML = view.tableHtml(data, params.get('stream'), associations.items)
   element('selected-items').innerHTML = view.recordList(events, 'No timed records match this window. Outcome totals remain unavailable where coverage is incomplete.')
   element('backlog').innerHTML = `<p class="backlog-count">${backlog.length} untimed known items · not selected-window activity</p>${view.recordList(backlog, 'No untimed known items match the stream and search.')}`
   element('retained-items').innerHTML = view.retainedHtml(retained)
@@ -25,18 +25,38 @@ async function read(params) {
   if (!response.ok) throw new Error(data.error ?? 'Request failed')
   return data
 }
+async function sourceItems(source) {
+  try {
+    const response = await fetch(`/api/evidence?id=${encodeURIComponent(source.id)}`)
+    if (!response.ok) return []
+    const evidence = await response.json()
+    return (evidence.items ?? []).map(item => ({ ...item, intakeSourceId: source.id }))
+  } catch { return [] }
+}
+async function sourceAssociations(window, sources, retainedItems) {
+  const linked = new Set(retainedItems.map(item => item.intakeSourceId).filter(Boolean))
+  const start = Date.parse(window?.start)
+  if (!Number.isFinite(start)) return retainedItems
+  const missing = sources.filter(source => source.type === 'item-snapshot' &&
+    Date.parse(source.updatedAt) < start && !linked.has(source.id))
+  const recovered = await Promise.all(missing.map(sourceItems))
+  return [...retainedItems, ...recovered.flat()]
+}
 async function load() {
   if (!form.reportValidity()) return
   const sequence = ++request
   const params = new URLSearchParams(['period', 'date', 'stream', 'search'].map(key => [key, element(key).value]))
   const retainedParams = new URLSearchParams(params)
   retainedParams.set('period', 'all')
+  const associationParams = new URLSearchParams(retainedParams)
+  associationParams.delete('stream')
+  associationParams.delete('search')
   element('status').textContent = 'Loading selected window…'
   document.querySelector('main').setAttribute('aria-busy', 'true')
   try {
-    const [data, retained] = await Promise.all([read(params), read(retainedParams)])
+    const [data, retained, associations] = await Promise.all([read(params), read(retainedParams), read(associationParams)])
     if (sequence !== request) return
-    render(data, retained, params)
+    render(data, retained, { items: await sourceAssociations(data.window, associations.sources, associations.items) }, params)
   } catch (error) {
     if (sequence !== request) return
     element('status').textContent = `Dashboard unavailable: ${error.message}. Previous results cleared; retry by changing a filter.`
