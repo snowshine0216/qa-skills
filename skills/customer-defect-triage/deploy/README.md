@@ -74,8 +74,12 @@ Jenkins hourly `run-once` is still the approved production cron. This Mac is not
 | Does not | Send Feishu reminders, auto-assign, rewrite `runtime/journal/assignment.jsonl`, or ingest/send on bootstrap |
 
 Each refresh processes two independent Teams reminder queues: no-progress and
-human-review. Both default ON when no saved settings exist; a saved OFF remains
-OFF. Settings are shared at
+scheduling attention (displayed as Needs AI or human schedule). The saved
+`humanReviewEnabled` preference and `human-review` queue/view identifiers remain
+compatible. New scheduling snapshots share dashboard attention eligibility and
+include actionable AI proposals and human-review issues; old pinned snapshots
+retain their original membership. Both queues default ON when no saved settings
+exist; a saved OFF remains OFF. Settings are shared at
 `<output-dir>/runtime/notification-settings/v1.json`, with reminder occurrences
 at `<output-dir>/runtime/reminders/v1.json` and immutable reminder snapshots at
 `<output-dir>/snapshots/reminders/v1/`. Corrupt or unreadable settings surface
