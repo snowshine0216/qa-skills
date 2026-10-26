@@ -71,6 +71,15 @@ load from `QA_SKILLS_CODE_ROOT`; projections, locks, output, and the
 last-projection pointer continue to resolve from `QA_SKILLS_HOME`. If the code
 root is unset, both jobs use `QA_SKILLS_HOME` for code as before.
 
+The selected code root must be the root of a real Git working tree with a valid
+40-hex `HEAD`. Freeze that checkout at the exact reviewed release revision and
+retain its Git metadata: hourly refresh resolves its truthful code revision from
+that checkout. Symlinks and spaces in the root path are supported. A source
+archive without Git metadata, a directory nested inside an ancestor repository,
+or a checkout without a commit is rejected before the installer copies wrappers,
+creates directories, writes plists or the pointer, or touches service processes.
+Use a Git-backed checkout rather than `git archive` for the installed code package.
+
 KeepAlive label `com.qa-skills.customer-defect-triage`: `RunAtLoad` true,
 `KeepAlive` true, `ThrottleInterval` 10. Logs:
 `/tmp/qa-skills-customer-defect-triage.log` and `.err`.

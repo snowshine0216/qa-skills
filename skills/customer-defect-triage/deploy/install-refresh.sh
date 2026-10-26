@@ -14,6 +14,23 @@ KILL_BIN="${CDT_KILL_BIN:-/bin/kill}"
 HOURS="${REPO}/output/customer-defect-triage/runtime/hours"
 POINTER="${INSTALL_DIR}/last-projection.path"
 
+validate_code_root() {
+  local code_root git_root head
+  code_root="$(cd "${QA_SKILLS_CODE_ROOT:-$REPO}" 2>/dev/null && pwd -P)" || return 1
+  [[ "$(git -C "$code_root" rev-parse --is-inside-work-tree 2>/dev/null)" == true ]] || return 1
+  git_root="$(git -C "$code_root" rev-parse --show-toplevel 2>/dev/null)" || return 1
+  git_root="$(cd "$git_root" 2>/dev/null && pwd -P)" || return 1
+  [[ "$code_root" == "$git_root" ]] || return 1
+  head="$(git -C "$code_root" rev-parse HEAD 2>/dev/null)" || return 1
+  [[ "$head" =~ ^[0-9a-fA-F]{40}$ ]]
+}
+
+if ! validate_code_root; then
+  echo "install-refresh: require a Git-backed checkout root with a valid 40-hex HEAD: ${QA_SKILLS_CODE_ROOT:-$REPO}" >&2
+  echo "Set QA_SKILLS_CODE_ROOT (or QA_SKILLS_HOME) to a real Git checkout at the reviewed revision; source archives and nested repository directories are unsupported. No service changes made." >&2
+  exit 1
+fi
+
 mkdir -p "$INSTALL_DIR" "$(dirname "$SERVE_PLIST")"
 cp "${SCRIPT_DIR}/refresh-and-serve.sh" "${INSTALL_DIR}/refresh-and-serve.sh"
 cp "${SCRIPT_DIR}/serve-live.sh" "${INSTALL_DIR}/serve-live.sh"
