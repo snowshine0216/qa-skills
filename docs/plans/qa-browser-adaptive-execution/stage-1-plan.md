@@ -2,6 +2,11 @@
 
 Date: 2026-09-22. Revision: 1. Status: **draft for implementation-plan review**.
 
+Retirement update: G1's CDT-specific checker has since been retired and removed.
+QBT still has no portable approved closure gate; this does not create a gate or
+authorize implementation. See
+[`../../retirements/customer-defect-trends.md`](../../retirements/customer-defect-trends.md).
+
 The user approved the overall [revision-2 plan](plan.md) and requested this Stage 1 implementation draft before code. That approval does not resolve G1 or approve this new packet. This document, [stage-1-contracts.md](stage-1-contracts.md) and [stage-1-work-items.json](stage-1-work-items.json) specialize S1.1–S1.3; [contracts.md](contracts.md), sections 1–3, remain the shared runtime contract. S2/S3 remain downstream scope.
 
 ## Context
@@ -92,7 +97,7 @@ Schedule one request every 15 seconds after the previous request settles, with a
 
 ## Stage closure gate hook
 
-**G1 remains open-material. No executable hook or approved dispatch packet is asserted.** The current `tools/cdt-recovery/scripts/check.mjs` delegates to a schema requiring the CDT integration branch and CDT plan paths. Merely renaming files cannot make its result valid for QBT.
+**G1 remains open-material. No executable hook or approved dispatch packet is asserted.** At the time this draft was written, `tools/cdt-recovery/scripts/check.mjs` delegated to a schema requiring the CDT integration branch and CDT plan paths. That checker has since been retired and removed; it never supplied a QBT gate. Merely renaming files could not make its result valid for QBT.
 
 After the workflow decision, build the active-stage packet from the exact three index IDs, current plan/index/contracts/review digests, approval, owned paths and protected foreign paths. If a compatible hook is supplied, include its literal `cwd`, argv array, contract/receipt/evidence paths and typed expected result with real digests, as required by the plan template. If the owner approves an exception, record the precise superseded rules and approved alternative before dispatch. Do not fill either route with placeholders or fabricate passing receipts.
 

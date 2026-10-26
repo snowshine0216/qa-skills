@@ -1,5 +1,11 @@
 # Plan: qa-browser-test — reviewable test-object manifest, exclusive fixtures, same-run continuation
 
+Historical plan update: the `tools/cdt-recovery` gate referenced below belonged
+to the now-retired Customer Defect Trends recovery workstream and has been
+removed. QBT's own staged closure requirements and historical completion records
+remain separate; no portable replacement QBT gate is supplied here. See
+[`../retirements/customer-defect-trends.md`](../retirements/customer-defect-trends.md).
+
 **Status:** APPROVED by operator on 2026-09-16 (user message: "approve others"), with **F7
 descoped** — the operator accepts the plaintext password in the local-network test-environment
 artifacts and wants no secret-guard work. Stages 1–5 proceed. Per-stage `implementation-plan/v1`
@@ -221,9 +227,10 @@ detects the delta via `rows[].scope` previous-vs-current (XS-18).
 
 ## Stage closure gate hook (required for staged work)
 
-This workstream is not under the `tools/cdt-recovery` `cdt-stage-contract/v1` entry (that tooling is
-bound to the customer-defect-trends recovery workstream). Stage closure uses `/stage-done` against
-each stage's automated and eyeball tables below; the readiness checker
+At plan time, this workstream was not under the `tools/cdt-recovery` `cdt-stage-contract/v1` entry;
+that tooling belonged to the customer-defect-trends recovery workstream and has since been retired
+and removed. Stage closure used `/stage-done` against each stage's automated and eyeball tables
+below; the readiness checker
 (`node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs <packet> --root <checkout>`)
 is the structural gate on the packet.
 

@@ -4,6 +4,11 @@ Status: accepted discovery; specification published as [#915](https://github.com
 Others boundary in Q8 on 2026-10-10. Started through
 `mattpocock-skills:grill-with-docs`. Implementation has not started.
 
+Retirement update: Customer Defect Trends was retired after this discovery. The
+accepted Triage behavior below remains historical scope/evidence; any statement
+that Trends remains available or unchanged is superseded. See
+[`../../retirements/customer-defect-trends.md`](../../retirements/customer-defect-trends.md).
+
 ## User direction
 
 BI-related customer issues now arrive in Jira project `BI` and are announced in
@@ -37,9 +42,9 @@ Original direction and subsequent amendments are captured in `../../../drafts/in
 - `../../../skills/customer-defect-analysis/SKILL.md` investigates one issue;
   its initializer accepts a generic Jira key. It does not own automated discovery,
   Teams notification, or a dashboard.
-- The operational triage dashboard on :4319 and manager Trends dashboard on
-  :4320 have different populations. Trends includes open and Done Customer
-  Defects; the triage population is an operational subset.
+- At discovery time, the operational triage dashboard on :4319 and manager
+  Trends dashboard on :4320 had different populations. Trends included open
+  and Done Customer Defects; that manager product was later retired.
 - Current source-policy checks must precede attention-card construction to
   establish a no-mentions boundary; card construction itself does not enforce
   project/type eligibility.
@@ -56,9 +61,10 @@ project of BI".
 2. Admit in-scope customer enhancement Stories into the operational workflow.
    Preserve the distinction between enhancements and defects; a requested
    capability is not automatically a proven product defect or regression.
-3. The requested dashboard is operational Customer Defect Triage on :4319.
-   Update its intake, outgoing notifications, and rendering consistently.
-   Customer Defect Trends on :4320 retains its current population.
+3. At discovery time, the requested dashboard was operational Customer Defect
+   Triage on :4319. Its intake, outgoing notifications, and rendering were the
+   accepted feature scope. The statement that Customer Defect Trends on :4320
+   would retain its population was superseded by the later retirement.
 4. Customer issues confirmed out of scope or with unclear product/team ownership
    appear in a new **Others** section of the operational dashboard. This group is
    separate from in-scope triage and does not establish managed ownership.
@@ -78,8 +84,8 @@ project of BI".
    not introduce automatic Jira comments or assignment outside the managed scope.
 
 Retain the existing customer-evidence and operational lifecycle predicates as
-the baseline. Do not broaden unrelated legacy issue types or the Trends
-denominator through the BI discovery addition.
+the baseline. Do not broaden unrelated legacy issue types. The historical
+instruction not to broaden the Trends denominator is superseded by retirement.
 
 Others applies to qualifying customer issues, not ordinary internal BI work
 items. Existing customer-evidence requirements still apply. A scheduled or already

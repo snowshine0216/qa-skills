@@ -49,6 +49,8 @@ from open Others through changed/tracked hydration; there is no closed-history
 census. Pending outdated cards are cancelled when the row leaves Others. Managed transitions return to
 normal operational eligibility and its existing notification controls.
 
-Historical source seals and the separate Customer Defect Trends population are
-unchanged. These local fixture checks do not authorize production activation,
+Historical source seals remain historical evidence. Customer Defect Trends was
+subsequently retired; this Triage reference does not define its status. See
+[`../../../docs/retirements/customer-defect-trends.md`](../../../docs/retirements/customer-defect-trends.md).
+These local fixture checks do not authorize production activation,
 live notifications, Jira mutations, or release.

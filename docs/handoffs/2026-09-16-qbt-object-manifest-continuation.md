@@ -1,5 +1,11 @@
 # Handoff — qa-browser-test object manifest & same-run continuation
 
+Historical handoff update: the `codex/cdt-recovery-*` worktree protection below
+records the 2026-09-16 handoff state only. The associated Customer Defect Trends
+recovery tooling has since been retired and removed; QBT still lacks a portable
+approved closure gate. See
+[`../retirements/customer-defect-trends.md`](../retirements/customer-defect-trends.md).
+
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
 - Machine transition state: `handoff-committed`
 - Human handoff Status: `closed`
@@ -30,7 +36,7 @@ F7 secret-guard descoped). Five stages; **Stages 1–5 are closed. The plan is c
 - Kept worktree: `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`
 - Next stage: `not-applicable` (Stage 5 is the last stage)
 - Next milestone (verbatim): `not-applicable`
-- Protected foreign work: `codex/cdt-recovery-*` worktrees, `fix/qbt-9446-followups` (09-11 plan), `output/qa-browser-test/BCIN-9446/**` historical evidence — read-only. Untracked `docs/handoffs/evidence/qbt-object-manifest/s1/stage-done-a-rows.txt` pre-exists; leave it alone.
+- Protected foreign work at handoff time: `codex/cdt-recovery-*` worktrees, `fix/qbt-9446-followups` (09-11 plan), `output/qa-browser-test/BCIN-9446/**` historical evidence — read-only. This records historical protection and does not assert those worktrees remain active. Untracked `docs/handoffs/evidence/qbt-object-manifest/s1/stage-done-a-rows.txt` pre-exists; leave it alone.
 
 ## Branch + PR
 

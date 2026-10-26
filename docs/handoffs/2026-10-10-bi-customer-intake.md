@@ -1,5 +1,11 @@
 # BI customer intake implementation handoff
 
+Historical handoff update: the BI Customer Defect Triage implementation and its
+recorded test/browser evidence remain historical. Customer Defect Trends was
+subsequently retired; references below to its population being unchanged, its
+checks, or its recovery inputs do not describe current operations. See
+[`../retirements/customer-defect-trends.md`](../retirements/customer-defect-trends.md).
+
 ## Active work
 
 Approved parent [#915](https://github.com/xuyin_mstr/qa-skills/issues/915),
@@ -31,8 +37,9 @@ For Others verdict rows, scope transitions or untagged notices, read
 
 The live child projects remain BCFR, BCED, BCDA, BCVE, BCIN, BCSA and QAC. BI adds
 open customer Defects and enhancement Stories with nonempty Affected Customers.
-Historical source-policy seals and the separate Customer Defect Trends population
-are unchanged. BI retains actual key/project/type and one sanitized, versioned
+At implementation time, historical source-policy seals and the separate
+Customer Defect Trends population were preserved. Trends has since been retired.
+BI retains actual key/project/type and one sanitized, versioned
 scope assessment. Inactive managed issues keep normal lifecycle handling. Others
 contains confirmed outside and unresolved scope, with no assignment controls or
 people tags. Google Sheets wording alone does not establish ownership.
@@ -69,9 +76,9 @@ Canonical evidence root:
 - RED/GREEN logs cover joined publication/cursors, normal retry, outbox preparation
   and concurrent publication; multi-refresh Defect/Story and process-exit recovery
   checks are recorded in `reports/T4-result.json`.
-- The affected triage, analysis and Trends population run passed 123 files / 1330
-  tests before the final concurrency change. Final committed checks supersede
-  this count in the result; no new BI failure may remain.
+- The affected triage, analysis and then-existing Trends population run passed
+  123 files / 1330 tests before the final concurrency change. This is historical
+  execution evidence, not a current Trends verification or acceptance gate.
 - Served browser journeys cover both issue types on desktop/mobile, managed and
   Others transitions, scheduling, closure and degraded last-good state. Images and
   headed CLI interaction snapshots are under primary `output/playwright/bi915/T4`.
@@ -83,7 +90,8 @@ Canonical evidence root:
 
 The user explicitly accepted scoped local commits with declared unrelated baseline
 failures. `reports/baseline-diagnosis.md` identifies QPO fixture/source-obligation
-and missing Trends-recovery reference/approval inputs. Parent owns the final full
+and, at that time, missing Trends-recovery reference/approval inputs. The later
+retirement supersedes Trends recovery requirements. Parent owns the final full
 `npm test`, independent Standards/Spec reviews and integration. Worker results
 are implementation evidence, not a release or review-completion claim.
 

@@ -1,5 +1,11 @@
 ## Problem Statement
 
+Retirement update: This specification records the BI intake feature accepted
+before Customer Defect Trends was retired. Its Triage requirements and executed
+evidence remain historical; its Trends preservation requirements and checks are
+superseded. See
+[`../../retirements/customer-defect-trends.md`](../../retirements/customer-defect-trends.md).
+
 BI-related customer issues are now filed in Jira project BI instead of only the
 existing child projects. The operational Customer Defect Triage workflow discovers
 a fixed set of child projects and requires Jira type Defect, so BI customer issues
@@ -29,8 +35,9 @@ existing outgoing Teams integration, with either Out of scope or Needs scope
 review and a short evidence-based explanation, without any people tags.
 
 Keep enhancement identity distinct from a proven defect or regression. Jira
-remains the discovery source; inbound Teams message reading and changes to the
-separate Customer Defect Trends population are outside this feature.
+remains the discovery source; inbound Teams message reading is outside this
+feature. The separate Customer Defect Trends population was outside the feature
+at acceptance time and has since been retired.
 
 ## User Stories
 
@@ -66,7 +73,7 @@ separate Customer Defect Trends population are outside this feature.
 30. As a triage operator, I want Others readable on desktop and mobile, so that the additional section works in the same environments as the current dashboard.
 31. As an investigator, I want BI issue keys and enhancement identity retained by the individual customer-analysis workflow, so that an investigation does not misstate an enhancement as a product failure.
 32. As an investigator, I want existing reproduction and publish approval controls retained, so that expanded intake does not bypass investigation evidence or Jira posting approval.
-33. As a manager, I want the separate Customer Defect Trends population unchanged, so that its existing defect-based metrics retain their meaning.
+33. Historical accepted story, superseded by the later retirement: as a manager, I wanted the separate Customer Defect Trends population unchanged, so that its existing defect-based metrics retained their meaning.
 34. As a maintainer, I want historical source-policy seals and evidence preserved, so that expanding live discovery does not rewrite previously verified cohorts.
 
 ## Implementation Decisions
@@ -113,14 +120,14 @@ separate Customer Defect Trends population are outside this feature.
 8. **Material changes and retry behavior.** Cover unchanged repeat refreshes, repeated unchanged verdicts at different evaluation times, scope transitions, delivery failure/retry, persisted deduplication inputs and receipts, and empty/nonempty prior projections. Initial current-open discovery must not silently drop eligible rows; notification behavior must retain the existing initial baseline semantics.
 9. **Individual analysis regression.** Verify BI initialization and artifact identity, enhancement-aware drafting, retained reproduction and publish gates, and no automatic Jira mutation for Others notices. Reuse existing intake, draft, and publish tests when those boundaries change.
 10. **Browser evidence.** Use the existing real-browser fixture/server and operational dashboard journeys to verify Others alongside active triage on representative desktop and mobile layouts. Verify readable verdicts/reasons, Jira navigation, no assignment actions on Others, unchanged active counts, empty Others state, and updated grouping after refresh. Save desktop/mobile evidence through the canonical primary-checkout browser output policy.
-11. **Verification discipline.** Implement with RED/GREEN tests at the selected behavioral seam. Run focused domain checks, integrated project tests/typechecks where available, independent Standards and Spec review, and real browser verification before claiming implementation complete. Preserve historical sealed-source tests and the separate Trends population checks. The spec does not claim these feature tests have already passed.
+11. **Verification discipline.** The original feature required RED/GREEN tests at the selected behavioral seam, focused domain checks, integrated project tests/typechecks where available, independent Standards and Spec review, and real browser verification. Historical sealed-source evidence remains historical evidence. Trends population checks are not an active post-retirement acceptance gate. The spec does not claim these feature tests have already passed.
 
 ## Out of Scope
 
 - Reading or ingesting Teams channel messages, adding Microsoft Graph integration, or changing the outgoing webhook destination solely from the supplied announcement-channel URL.
 - Replacing or removing existing child-project discovery, broadening unrelated legacy issue types, or treating all BI backlog items as customer issues.
 - Adding managed product teams, new assignee identities, per-candidate BI assignment authorization or domain-to-project authorization aliases, automatic assignment outside the existing approved flow, or loosening approval policies.
-- Changing the separate Customer Defect Trends population, release-cohort metrics, regression denominator, or manager dashboard.
+- At feature acceptance, changing the separate Customer Defect Trends population, release-cohort metrics, regression denominator, or manager dashboard was out of scope. That preservation requirement was superseded by the later retirement.
 - Closed historical BI backfill, rewriting sealed historical evidence or approvals, and recreating production data under managed worktrees.
 - Automatic RCA or regression claims for enhancements, a new browser reproduction engine, automatic Jira comments for Others notices, or bypassing existing investigation/publish gates.
 - Redesigning the whole operational dashboard, adding a separate issue workspace, changing application authentication or hosting, and adding a new scheduler or GitHub Actions workflow.

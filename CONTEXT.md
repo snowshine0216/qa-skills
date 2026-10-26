@@ -793,6 +793,12 @@ _Avoid_: phase (QPO dual vocabulary), halt stage, local_green / ci_green as pipe
 
 ### Customer defects
 
+**Retirement status**: Customer Defect Trends is retired. Its dedicated sources,
+operations, and documentation are no longer active; see
+[`docs/retirements/customer-defect-trends.md`](docs/retirements/customer-defect-trends.md).
+Trend-specific terms below preserve historical vocabulary only. Customer Defect,
+Customer Defect Triage, and shared clock definitions remain in force.
+
 **BI Customer Issue**:
 A customer-reported issue recorded in Jira project `BI`, which may describe a defect or an enhancement request. Its project alone does not establish ownership by an in-scope product team.
 _Avoid_: Customer Defect as a blanket synonym, every BI work item as a customer issue.
@@ -818,11 +824,11 @@ A Jira Defect in `BCFR`, `BCED`, `BCDA`, `BCVE`, or `BCIN` whose Affected Custom
 _Avoid_: Customer issue, customer ticket, Product defect (that is a qa-browser-test finding, not a Jira customer ticket), treating Done as “not a customer defect.”
 
 **Escalated**:
-A Customer Defect whose Executive Escalation field is Yes. A chart split, not a membership gate for the trends population.
+A Customer Defect whose Executive Escalation field is Yes. Historically, a chart split, not a membership gate for the retired Trends population.
 _Avoid_: High priority as a proxy, treating Escalated as the whole population.
 
 **Regression**:
-A Customer Defect whose Jira Regression field is Yes. Any other value (No, TBD, Found by new feature testing, empty) is not Regression. A chart split, not a membership gate.
+A Customer Defect whose Jira Regression field is Yes. Any other value (No, TBD, Found by new feature testing, empty) is not Regression. Historically, a chart split, not a membership gate for the retired Trends population.
 _Avoid_: Customer Defect Analysis `changeStatus`, qa-browser-test Product defect, treating TBD as Yes.
 
 **Regression rate**:
@@ -830,7 +836,7 @@ The share of Customer Defects in a Defect Release bucket whose Regression field 
 _Avoid_: Done-only rate, Attention-set rate, treating rate as Fix lead time.
 
 **In Triage**:
-The operational membership Customer Defect Triage uses: an open, in-scope Customer Defect or BI Customer Issue that is Escalated, or Unscheduled with only support-account comments. Others is separate, and Trends does not use In Triage as its population.
+The operational membership Customer Defect Triage uses: an open, in-scope Customer Defect or BI Customer Issue that is Escalated, or Unscheduled with only support-account comments. Others is separate. The retired Trends population historically did not use In Triage as its population.
 _Avoid_: In Triage as a synonym for all Customer Defects.
 
 **Defect Release**:
@@ -845,64 +851,64 @@ _Avoid_: train, calendar train, release train.
 A Defect Release that is not calendar-shaped, including Never, Urgent Research, Patch, Roadmap, Unscheduled, 27-H1, empty, and any future name that fails the calendar-shaped pattern.
 _Avoid_: non-train, Other, no train, parking lot.
 
-**Delivery surface**:
-An overlay token on a Customer Defect naming one manager-grain rendering place. Same grammar as Surface coordinate (`Library-Report`, `Workstation-Dashboard-Metric-Editor`) but not that identity: no authoring/consumption mode, not the per-run platform_matrix, not the QPO registry. Multi-label; empty list is Unknown. Jira has no such field.
+**Delivery surface** (retired Trends overlay):
+Historically, an overlay token on a Customer Defect named one manager-grain rendering place. Same grammar as Surface coordinate (`Library-Report`, `Workstation-Dashboard-Metric-Editor`) but not that identity: no authoring/consumption mode, not the per-run platform_matrix, not the QPO registry. Multi-label; empty list was Unknown. Jira has no such field.
 _Avoid_: Surface (bare), Surface coordinate (the QPO token), Jira project as this axis, Cross-surface as a bucket, hyphen roll-up, Issue Category.
 
-**Capability**:
-An overlay tag on a Customer Defect naming the product feature the defect hits (export, advanced sort, prompt, …). Open accreting registry, multi-label; empty list is Unknown. Prefer a capability-matrix slug when one fits; that article is not required before a tag may exist.
+**Capability** (retired Trends overlay):
+Historically, an overlay tag on a Customer Defect named the product feature the defect hit (export, advanced sort, prompt, …). The open registry was multi-label; an empty list was Unknown. This overlay is retired.
 _Avoid_: Issue Category, Functionality/Performance as this axis, Jira project, treating a Capability-matrix article as required before a tag may exist, Feature (Jira/QPO identity).
 
 **Issue Category**:
-The Jira defect-class select (`customfield_10043`) on a Customer Defect (Functionality, Performance, Stability, …). Copied onto the Trends record as-is. Not Delivery surface, not Capability, not RCA class.
+The Jira defect-class select (`customfield_10043`) on a Customer Defect (Functionality, Performance, Stability, …). It was copied onto the retired Trends record as-is. Not Delivery surface, not Capability, not RCA class.
 _Avoid_: Category (bare), using it as the ranking surface or as RCA class.
 
-**RCA class**:
-A closed single-label overlay on a Customer Defect naming why it reached the customer — the governing test-attention reason. Values: `missed-test`, `no-test`, `spec-gap`, `environment-bound`, `unsupported`, `upgrade-path`, `process-gap`. Empty is Unknown. An assigned class requires an RCA gist. Display labels: `missed-test` → Missed existing test; `no-test` → No coverage. Stored tokens stay unchanged and are not merged. Not Issue Category, not Customer Defect Analysis `scopeDomain`, not Jira resolution.
+**RCA class** (retired Trends overlay):
+Historically, a closed single-label overlay on a Customer Defect named why it reached the customer — the governing test-attention reason. Values were `missed-test`, `no-test`, `spec-gap`, `environment-bound`, `unsupported`, `upgrade-path`, and `process-gap`. Empty was Unknown. An assigned class required an RCA gist. Display labels were `missed-test` → Missed existing test; `no-test` → No coverage. These overlay values are retired. Not Issue Category, Customer Defect Analysis `scopeDomain`, or Jira resolution.
 _Avoid_: Category, Issue Category as this axis, scopeDomain, root cause (the prose), escape class, Functionality/Performance as this axis, storing Unknown as a member, CDA tokens as values, merging `no-test` into `missed-test`.
 
-**RCA gist**:
-A sanitized 1–2 sentence pointer stored with an assigned RCA class. Absent when RCA class is Unknown.
+**RCA gist** (retired Trends overlay):
+Historically, a sanitized 1–2 sentence pointer stored with an assigned RCA class and was absent when RCA class was Unknown. This overlay is retired.
 _Avoid_: CDA `root-cause.md`, Stage 5 `lessons.rootCause`, pasting Jira comments, customer names, ServiceNow ids.
 
-**Overlay accept**:
-The human action that persists Delivery surface, Capability, and/or RCA class (with RCA gist when a class is set) onto the Trends record. A model draft is not an accept.
+**Overlay accept** (historical):
+The former human action that persisted Delivery surface, Capability, and/or RCA class (with RCA gist when a class was set) onto the retired Trends record. This operation is retired; a model draft was not an accept.
 _Avoid_: Silent persist, auto-assign, Jira field write, treating a draft as the overlay, putting overlay accept on the Manager page.
 
-**Trends record**:
-One durable row per Customer Defect holding overlay fields, copied Jira dimensions (current Defect Release name, Escalated, Regression, Issue Category, project, statusCategory), and the clocks needed to recompute Fix lead time. Not the Manager page. Not a store of customer names, ServiceNow ids, summary, hasServiceNowCase, or derived Fix lead time.
+**Trends record** (retired):
+Historically, one durable row per Customer Defect held overlay fields, copied Jira dimensions (current Defect Release name, Escalated, Regression, Issue Category, project, statusCategory), and clocks needed to recompute Fix lead time. It has no active source. It was not the Manager page or a store of customer names, ServiceNow ids, summary, hasServiceNowCase, or derived Fix lead time.
 _Avoid_: Treating the Manager page as the overlay store, persisting Affected Customers text, storing derived Fix lead time instead of clocks, Attention-set-only rows.
 
-**Manager page**:
-The live Customer Defect Trends view a manager reads. A projection of the Trends record plus a standing Customer ranking from the live customer index and live fields on Issue detail. Not the Trends record and not the overlay-accept surface.
+**Manager page** (retired):
+The former Customer Defect Trends view for managers. Historically it projected the Trends record plus a standing Customer ranking from the live customer index and live fields on Issue detail. The view and overlay-accept surface are retired.
 _Avoid_: Triage board, knowledge dashboard, treating the page as the overlay store, putting Overlay accept on this page, an always-on corpus issue table, a page-level customer filter.
 
-**Manager-ready**:
-The implementation milestone when Delivery surface, Capability, and RCA class each have unlabeled rate under 50% of the Customer Defect population. Attention set is accepted first, then the rest until this bar. Not a code ship gate: the Manager page may render at any unlabeled rate. Not 100% labeled.
+**Manager-ready** (retired milestone):
+The former implementation milestone when Delivery surface, Capability, and RCA class each had unlabeled rate under 50% of the Customer Defect population. This milestone and workflow are retired; it was not a code ship gate or a requirement to label every row.
 _Avoid_: Ship gate, requiring all 936 labeled, treating unlabeled remainder as out of the dashboard.
 
-**Bucket list**:
-The filtered key list opened from a Manager page chart bar or RCA mix row (Keys view of the drawer). Shows dimensions of the keys in that mark; does not show RCA gist, Affected Customers text, hasServiceNowCase, or summary. Customer ranking bars open this list for keys that carry that name.
+**Bucket list** (retired Manager view):
+Historically, the filtered key list opened from a Manager page chart bar or RCA mix row (Keys view of the drawer). It showed dimensions of the keys in that mark, not RCA gist, Affected Customers text, hasServiceNowCase, or summary. Customer ranking bars opened this list for matching keys.
 _Avoid_: Roster, always-on issue table, showing names or gist on this list.
 
-**Customer ranking**:
-A standing Manager page chart of parsed Affected Customers display names (Jira-as-is textarea parse, not an overlay). Multi-label; unlabeled = empty parse; top 15 + “N more”; Escalated / Regression split applies. Names are visible here. Aggregation uses gitignored `live/customer-index.json`, not the Trends record.
+**Customer ranking** (retired):
+Historically, a Manager page chart of parsed Affected Customers display names (Jira-as-is textarea parse, not an overlay). It was multi-label, showed top 15 + “N more” with Escalated / Regression splits, and used gitignored `live/customer-index.json`. This chart is retired.
 _Avoid_: Treating customer as a third overlay, putting names on the Trends record, a page-level customer filter, an Escalated-style customer split on every chart, ServiceNow ids on the bars.
 
-**Customer breakdown**:
-The drawer Customers view of the clicked mark: ranked parsed names for **those keys only**. Not a Bucket list column and not the whole population.
+**Customer breakdown** (retired Manager view):
+Historically, the drawer Customers view ranked parsed names for **the clicked mark's keys only**. It was not a Bucket list column or the whole population.
 _Avoid_: Showing names on the Keys columns, fetching Jira per key from serve, dumping the full index.
 
-**Issue detail**:
-The one-key view opened from a Bucket list. May show RCA gist and live fields (stripped Affected Customers text, hasServiceNowCase, Issue Category, status) that are not stored on the Trends record. Serve reads those customer fields from the live index; a missing index does not call Jira.
+**Issue detail** (retired):
+Historically, the one-key view opened from a Bucket list and could show RCA gist and live fields (stripped Affected Customers text, hasServiceNowCase, Issue Category, status) not stored on the Trends record. That view and live-index lookup are retired.
 _Avoid_: Putting names on the Bucket list or the Trends record, showing ServiceNow ids.
 
-**Trends operator**:
-The human who may perform an overlay accept. Same kind of person who runs Customer Defect Triage; not a Jira role and not a Jira assignee change. The manager is not this role.
+**Trends operator** (retired role):
+The former human who could perform an overlay accept. This role and operation are retired; it was not a Jira role or Jira assignee change.
 _Avoid_: Manager as clerk, CSS closer as this role, any-engineer, Jira assignee.
 
-**Attention set**:
-The first overlay-accept queue: Escalated Yes or Regression Yes. Every Customer Defect is eligible. After this set, the operator continues until a majority of the population has each overlay (see Manager-ready). Not a membership cut and not a ship gate.
+**Attention set** (retired):
+The former first overlay-accept queue for Escalated Yes or Regression Yes Customer Defects. This queue and the subsequent Manager-ready labeling workflow are retired; they were not a membership cut or ship gate.
 _Avoid_: Population filter, In Triage, treating unlabeled remainder as out of the dashboard, treating this set as the completeness bar.
 
 **Fix lead time**:
