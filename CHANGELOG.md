@@ -7,6 +7,7 @@
 ### Fixed
 - Historical capture rejects conflicting immutable merge facts, detects repeated provider pages and preserves unrelated source progress after a source conflict.
 - Retained merge evidence remains compatible across revision formats without changing accepted source bytes or double-counting observations.
+- Transient pull-request detail failures remain retryable while completed sources and prior attempt evidence are preserved.
 
 ## v1.7.0 — 2026-10-25
 
