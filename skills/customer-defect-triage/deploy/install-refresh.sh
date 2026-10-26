@@ -10,6 +10,7 @@ REFRESH_PLIST="${HOME}/Library/LaunchAgents/com.qa-skills.customer-defect-triage
 DOMAIN="gui/$(id -u)"
 REPO="${QA_SKILLS_HOME:-/Users/xuyin/Documents/Repository/qa-skills}"
 LSOF_BIN="${CDT_LSOF_BIN:-/usr/sbin/lsof}"
+KILL_BIN="${CDT_KILL_BIN:-/bin/kill}"
 HOURS="${REPO}/output/customer-defect-triage/runtime/hours"
 POINTER="${INSTALL_DIR}/last-projection.path"
 
@@ -67,7 +68,7 @@ launchctl bootout "${DOMAIN}/${REFRESH_LABEL}" 2>/dev/null || true
 OLD_PIDS="$(listen_pids)"
 if [[ -n "$OLD_PIDS" ]]; then
   # shellcheck disable=SC2086
-  kill $OLD_PIDS 2>/dev/null || true
+  "$KILL_BIN" $OLD_PIDS 2>/dev/null || true
   waited=0
   while old_still_listening "$OLD_PIDS" "$(listen_pids)" && [[ "$waited" -lt 15 ]]; do
     sleep 1
