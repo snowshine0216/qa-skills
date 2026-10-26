@@ -57,7 +57,7 @@ export async function refreshEvidence(project, source, progress = false) {
   const keys = progress ? [] : [`${project}-1`]
   expect(saved.noProgress.rows.map(row => row.issueKey)).toEqual(keys)
   const payload = JSON.stringify(h.posted.at(-1))
-  expect(payload).toContain(`Open all ${keys.length} issues`)
+  expect(payload).toContain(`Open all ${keys.length} no-progress issues`)
   expect(payload).not.toMatch(/<at>|msteams|Mentions/)
   const base = await http(h, result.projection)
   const detail = await fetch(`${base}/api/triage?view=no-progress&responsibleQe=unassigned&snapshot=${saved.id}`)
