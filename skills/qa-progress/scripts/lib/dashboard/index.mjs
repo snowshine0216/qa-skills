@@ -6,13 +6,16 @@ import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 import { withStoreLockAsync } from '../../../../../lib/q4-workflow/evidence/atomic.mjs'
 import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { assertManifest, readSource, sha256, verifiedBytes, verifyInput, reviewInstant } from './source.mjs'
+import { assertSourceEnvelope, validatedInput, assertProjection } from './intake-contract.mjs'
 import { projectSource } from './adapters.mjs'
 const stable = canonicalJson
 async function intake(root, sources) {
   const accepted = [], rejected = []
   for (const source of [...sources].sort((a, b) => a.id.localeCompare(b.id))) {
     try {
-      const projection = await projectSource(readSource(root, source), source, root)
+      assertSourceEnvelope(source)
+      const data = validatedInput(readSource(root, source))
+      const projection = assertProjection(await projectSource(data, source, root))
       for (const input of projection.inputs ?? []) verifyInput(root, input)
       for (const artifact of source.downloads ?? []) {
         if (!artifact.path?.endsWith('.zip')) throw new Error('UNSUPPORTED_DOWNLOAD')
