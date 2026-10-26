@@ -1,3 +1,4 @@
+import { automationSummary } from '../review/automation.mjs'
 import { reviewItems } from '../review/items.mjs'
 import { dailyHealth } from './health.mjs'
 import { featureStream } from './feature.mjs'
@@ -22,8 +23,9 @@ export function dailyModel({ input, window, collection, confirmation }) {
   const streams = Object.keys(names).map(id => id === 'rtt' ? rttStream(collection) :
     id === 'feature-testing' ? featureStream(collection, unavailable(id)) : unavailable(id))
   const health = dailyHealth(collection)
+  const items = reviewItems(collection)
   return { schema: 'qa-progress-daily/v1', runId: input.runId, window, generatedAt: window.end, status: 'partial',
-    items: reviewItems(collection), streams, rca: { added: null, funnel: null, state: 'unavailable' },
+    items, automationSummary: automationSummary(items), streams, rca: { added: null, funnel: null, state: 'unavailable' },
     ...health, gaps: [...health.gaps, ...streams.flatMap(stream => stream.gaps ?? [])],
     confirmation, provenance: collection.provenance ?? [],
     scheduledAt: input.scheduledAt ?? null, late: input.scheduledAt ? Date.parse(input.now) > Date.parse(input.scheduledAt) : false }

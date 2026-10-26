@@ -13,9 +13,9 @@ test('audit-shaped replay retains ten untimed Done memberships and twelve merged
   const before = JSON.stringify(collection)
   const items = reviewItems(collection)
   expect(items.filter(item => item.stream === 'rtt')).toHaveLength(10)
-  expect(items.filter(item => item.kind === 'ai-fix')).toHaveLength(11)
-  expect(items.filter(item => item.kind === 'new-automation')).toHaveLength(1)
-  expect(items.find(item => item.kind === 'new-automation')).toMatchObject({ outcome: 'merged',
+  expect(items.filter(item => item.automationKind === 'ai-fix')).toHaveLength(11)
+  expect(items.filter(item => item.automationKind === 'new-automation')).toHaveLength(1)
+  expect(items.find(item => item.automationKind === 'new-automation')).toMatchObject({ outcome: 'merged',
     metadata: { author: 'human-fixture', assistance: { state: 'unrecorded' }, kindBasis: 'title-guess' } })
   expect(items.some(item => item.metadata.tcsFixed || item.metadata.jobsFixed)).toBe(false)
   expect(dailyModel({ input: { runId: 'synthetic' }, window, collection }).items).toEqual(items)

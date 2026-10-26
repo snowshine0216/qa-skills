@@ -19,7 +19,7 @@ async function load() {
     const streams = [...new Set(data.items.map(item => item.stream))]
     document.querySelector('#items').innerHTML = streams.length ? streams.map(stream => {
       const rows = data.items.filter(item => item.stream === stream)
-      return `<section><div class="stream-heading"><h2>${escape(names[stream] ?? stream)}</h2><span>${rows.length} known items · totals depend on coverage</span></div>${streamMetrics(stream, data.sources)}${rows.map(itemHtml).join('')}</section>`
+      return `<section><div class="stream-heading"><h2>${escape(names[stream] ?? stream)}</h2><span>${rows.length} known items · totals depend on coverage</span></div>${streamMetrics(stream, data.sources, data.automationSummary)}${rows.map(itemHtml).join('')}</section>`
     }).join('') : '<p class="empty">No retained items match these filters. Source coverage remains visible above.</p>'
   } catch (error) { status.textContent = `Review unavailable: ${error.message}. Rebuild the index from a verified intake manifest.` }
 }

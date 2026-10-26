@@ -94,3 +94,11 @@ const receipt = await appendIntake({ root: primaryRoot, sources: immutableSource
 ```
 
 The same helper is the daily/source-producer boundary. A failed append or busy writer is retryable; callers retain their immutable source and retry registration. `rebuildIndex({root,dbPath,manifest})` is the lower-level complete-set boundary. Both accept an injected `fault` for failure replay tests. No source producer needs to hand-edit a per-run viewer or duplicate the projection logic.
+
+## Automation classification and label evidence
+
+PR records retain `kind:pull-request`. Shared collection, snapshot, legacy report, and query normalization expose `automationKind:ai-fix|new-automation|unknown` plus `classificationBasis`. The existing title rules supply this provisional classification. `automationSummary` reports visible known PR records by category; it is separate from confirmed outcome metrics, AI authorship, assistance, fixed TC/job counts, or rerun evidence. Missing or conflicting titles remain unknown. Original source metadata and `metadata.originalKind` remain available.
+
+A verified GitHub pull URL, explicit GitHub repository/number, or the accepted `automation-prs` source domain binds PR identity. Canonical query IDs bind provider, repository, PR number, and merge event independently of classification or key spelling. Raw IDs and keys remain in retained revisions/aliases. A bare number never bridges unrelated repositories/providers; explicit provider/repository conflicts do not receive a canonical GitHub identity.
+
+`labelObservations` exposes positive labels with exact observed timestamps and source references. For example, BCIN-10455's October 26 label application is visible while an older date-only snapshot remains unorderable. The current record keeps `revisionStatus:ambiguous` and `observedAt:null`; the UI states the recorded positive observation and its unresolved ordering directly. Empty older labels do not establish current absence. Observation-specific feature parent/run-link qualification is shown separately from the unknown human verdict. Neither a date, window boundary, file mtime, nor a label supplies a missing discovery/verification event or product verdict.

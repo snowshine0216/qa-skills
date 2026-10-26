@@ -62,3 +62,7 @@ dd{margin-bottom:10px}
 .gap-groups{border:1px solid var(--line);margin:20px 0;background:#edf0df}
 .gap-groups article{padding:12px 18px;border-top:1px solid var(--line);line-height:1.7;overflow-wrap:anywhere}
 .gap-groups h3{font-size:14px}
+
+.automation-summary,.label-observations{padding:14px 18px;border-left:3px solid #8bbd54;background:#edf2e4;line-height:1.7;overflow-wrap:anywhere}
+.label-evidence-summary{display:block;margin-top:8px;font-size:12px;font-weight:600;color:#285c37;overflow-wrap:anywhere}
+.label-observations article{border-bottom:1px solid var(--line);padding-bottom:8px}

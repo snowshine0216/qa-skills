@@ -1,3 +1,4 @@
+import { automationSummary } from '../review/automation.mjs'
 import { reviewGaps } from './gaps.mjs'
 import { currentItems } from './revisions.mjs'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
@@ -28,7 +29,7 @@ export function queryIndex({ dbPath, period = 'all', date, stream = '', search =
     const items = currentItems(all).filter(item => (!stream || item.stream === stream) &&
       (!window || !item.eventTime || (Date.parse(item.eventTime) >= Date.parse(window.start) && Date.parse(item.eventTime) < Date.parse(window.end))) &&
       (!search || JSON.stringify(item).toLowerCase().includes(search.toLowerCase())))
-    return { schema: 'qa-progress-review-query/v1', ...meta, period, window, sources, items, gaps: reviewGaps(sources, items),
+    return { schema: 'qa-progress-review-query/v1', ...meta, period, window, sources, items, automationSummary: automationSummary(items), gaps: reviewGaps(sources, items),
       qualification: 'Untimed known membership remains visible in every period; it does not establish an event total.' }
   } finally { db.close() }
 }
