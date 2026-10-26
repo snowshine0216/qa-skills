@@ -10,7 +10,9 @@ import { LIVE_ACCOUNT_IDS } from '../../lib/owner/liveRoster.mjs'
 const repoRoot = fileURLToPath(new URL('../../../../../', import.meta.url))
 const skillPath = 'skills/customer-defect-triage'
 const copiedPaths = [`${skillPath}/scripts/lib`, `${skillPath}/config`, `${skillPath}/static`,
-  `${skillPath}/scripts/test/snapshot/fixtures`, `${skillPath}/scripts/test/snapshot/fixtures.mjs`, 'lib/jira/adf.mjs', 'lib/teams/adaptive-cards.mjs']
+  `${skillPath}/scripts/test/snapshot/fixtures`, `${skillPath}/scripts/test/snapshot/fixtures.mjs`, 'lib/jira/adf.mjs', 'lib/teams/adaptive-cards.mjs',
+  'lib/jira/client.mjs', 'lib/env.mjs', 'lib/sliding-semaphore.mjs', 'lib/run-trace/paths.mjs',
+  'lib/run-trace/managedCheckout.mjs', 'lib/run-trace/grokWorktreeSource.mjs', 'lib/nodeSqlite.mjs']
 const copyRuntime = async (root) => {
   for (const path of copiedPaths) {
     await mkdir(join(root, path, '..'), { recursive: true })

@@ -32,13 +32,15 @@ const copyDuringGesture = (text, document) => {
 }
 
 // Run the HTTP-compatible copy synchronously while the user gesture is active.
-export const copyJql = async (text, { document, navigator }) => {
+export const copyJql = async (text, { document, navigator, clipboardTimeoutMs = 1500 }) => {
   if (copyDuringGesture(text, document)) return true
   if (!navigator?.clipboard?.writeText) return false
+  let timer
   try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
+    return await Promise.race([
+      Promise.resolve(navigator.clipboard.writeText(text)).then(() => true, () => false),
+      new Promise((resolve) => { timer = setTimeout(() => resolve(false), clipboardTimeoutMs) }),
+    ])
+  } catch { return false }
+  finally { clearTimeout(timer) }
 }

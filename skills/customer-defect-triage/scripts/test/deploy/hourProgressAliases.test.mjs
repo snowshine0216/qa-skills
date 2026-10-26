@@ -30,11 +30,11 @@ async function verifyRefresh(project, nonProgress, progress = []) {
   const query = `${base}/api/triage?view=no-progress&responsibleQe=unassigned&snapshot=${saved.id}`
   const body = await fetch(query).then(response => response.json())
   expect(body.totalCount).toBe(nonProgress.length)
-  const pages = body.groups.find(group => group.expanded).pages
-  const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) =>
-    fetch(`${query}&page=${i + 2}`).then(response => response.json())))
-  expect([body, ...rest].flatMap(page => page.rows.map(row => row.issueKey)))
-    .toEqual(saved.noProgress.rows.map(row => row.issueKey))
+  expect(body.qeSections.every(section => section.expanded)).toBe(true)
+  const visibleKeys = body.qeSections.flatMap(section => section.rows.map(row => row.issueKey))
+  const retainedKeys = saved.noProgress.rows.map(row => row.issueKey)
+  expect(new Set(visibleKeys).size).toBe(visibleKeys.length)
+  expect(visibleKeys.toSorted()).toEqual(retainedKeys.toSorted())
   const live = await fetch(`${base}/api/triage`).then(response => response.json())
   expect(live.summaries['No progress ≥14 days'].count).toBe(nonProgress.length)
 }

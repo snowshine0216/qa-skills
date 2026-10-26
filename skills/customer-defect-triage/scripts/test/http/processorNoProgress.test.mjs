@@ -29,16 +29,16 @@ it('serves pinned processor filters, per-group all-page JQL and unique overall e
   const first = await (await fetch(`${base}&groupBy=processor&processorQe=${LIVE_ACCOUNT_IDS.yatong}&page=2`)).json()
   expect(first).toMatchObject({ groupBy: 'processor', processorEvidenceAvailable: true,
     totalCount: 28, matchingCount: 28, jqlExport: { count: 28 } })
-  expect(first.rows).toHaveLength(3)
+  expect(first.rows).toHaveLength(28)
   expect(first.allMatchingRows).toHaveLength(28)
   expect(new Set(first.allMatchingRows.map((item) => item.issueKey)).size).toBe(28)
-  expect(first.groups.find((group) => group.expanded)).toMatchObject({ count: 28, jqlExport: { count: 28 } })
+  expect(first.qeSections.find((group) => group.displayName === 'yatong')).toMatchObject({ count: 28, jqlExport: { count: 28 } })
   source = projection([])
   const pinned = await (await fetch(`${base}&snapshot=${first.snapshot.id}&groupBy=processor&processorQe=${LIVE_ACCOUNT_IDS.yatong}&q=BCVE-28`)).json()
   expect(pinned.rows.map((item) => item.issueKey)).toEqual(['BCVE-28'])
   expect(pinned.allMatchingRows).toEqual(pinned.rows)
   expect(pinned.jqlExport).toMatchObject({ count: 1, jql: 'key in ("BCVE-28")' })
-  expect(pinned.groups.find((group) => group.expanded).jqlExport).toEqual(pinned.jqlExport)
+  expect(pinned.qeSections.find((group) => group.displayName === 'yatong').jqlExport).toEqual(pinned.jqlExport)
 })
 
 const resign = ({ id, ...body }) => ({ ...body, id: snapshotId(body) })
@@ -58,7 +58,9 @@ it.each(['standalone', 'reminder'])('reads old %s snapshots without live enrichm
   expect(response.status).toBe(200)
   const body = await response.json()
   expect(body.allMatchingRows).toEqual(old.rows)
-  expect(body).toMatchObject({ processorEvidenceAvailable: false, groups: [], rows: [],
+  expect(body.qeSections.map((group) => group.groupId)).toEqual(['unknown'])
+  expect(body.rows).toEqual(old.rows)
+  expect(body).toMatchObject({ processorEvidenceAvailable: false,
     latestSnapshotHref: '/?view=no-progress&groupBy=processor', jqlExport: { count: 1 } })
   expect(await readFile(path, 'utf8')).toBe(bytes)
 })

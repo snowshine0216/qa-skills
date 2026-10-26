@@ -1,31 +1,30 @@
-import { escape } from '../render-shell.mjs'
-import { formatWhen, toSearch } from '../state.mjs'
+import { escape, safeUrl } from './format.mjs'
 
-const processorLabels = (row) => {
-  if (!Array.isArray(row.labelProcessors)) return '<p class="meta">Processor label evidence unavailable (unknown)</p>'
-  const labels = row.labelProcessors.map((processor) =>
-    `<div class="np-processor"><span>${escape(processor.displayName)}</span><div>${processor.labels.map((label) => `<span class="np-processor-label">${escape(label)}</span>`).join('')}</div></div>`).join('')
-  return `<div class="np-labels"><p class="meta">QE processor labels</p>${labels || 'No recognized processor label'}</div>`
+const processorTokens = (row) => {
+  if (!Array.isArray(row.labelProcessors)) return '<span class="muted">Processor label evidence unavailable (unknown)</span>'
+  const labels = [...new Set(row.labelProcessors.flatMap((processor) => processor.labels))]
+  return labels.length ? `<div class="label-stack">${labels.map((label) => `<span class="label-token">${escape(label)}</span>`).join('')}</div>`
+    : '<span class="muted">No recognized QE label</span>'
 }
-
-const rowHtml = (row) => `<tr>
-  <td data-label="Issue"><a data-issue-key href="${escape(row.jiraUrl)}" target="_blank" rel="noopener noreferrer">${escape(row.issueKey)}</a><p>${escape(row.summary || '—')}</p></td>
-  <td data-label="Responsible QE">${escape(row.responsibleQe?.displayName ?? 'QE not assigned')}<p class="meta">Current assignee: ${escape(row.currentAssignee?.displayName || row.currentAssignee?.accountId || 'Unassigned')}</p>${processorLabels(row)}</td>
-  <td data-label="Inactivity"><strong>${escape(row.inactivityDays)} days</strong></td>
-  <td data-label="Last meaningful progress"><time datetime="${escape(row.lastMeaningfulProgressAt)}">${escape(formatWhen(row.lastMeaningfulProgressAt))}</time></td>
-</tr>`
-
-export const tableHtml = (rows, caption) => `<table class="np-table"><caption class="sr-only">${escape(caption)}</caption>
-  <thead><tr><th scope="col">Issue / summary</th><th scope="col">Responsible QE / processor labels</th><th scope="col">Inactivity</th><th scope="col">Last meaningful progress</th></tr></thead>
-  <tbody>${rows.map(rowHtml).join('')}</tbody></table>`
-
-export const pagesHtml = (group, filters, position) => {
-  const from = group.matchingCount ? (group.page - 1) * group.pageSize + 1 : 0
-  const to = Math.min(group.page * group.pageSize, group.matchingCount)
-  const pageLink = (page, label) => `<a data-view-link href="${escape(`/${toSearch({ ...filters, page })}`)}">${label}</a>`
-  return `<nav class="np-pages" aria-label="${escape(group.displayName)} pagination ${position}">
-    <span>Showing ${from}–${to} of ${group.matchingCount} matching issues</span>
-    <span>Page ${group.page} of ${group.pages}</span>
-    ${group.page > 1 ? pageLink(group.page - 1, 'Previous page') : ''}
-    ${group.page < group.pages ? pageLink(group.page + 1, 'Next page') : ''}</nav>`
+const assigneeCell = (row) => `<span class="assignee">${escape(row.currentAssignee?.displayName || row.currentAssignee?.accountId || 'Unassigned')}</span>
+  <span class="qe-confirmed">Confirmed QE · ${escape(row.responsibleQe?.displayName || '—')}</span>`
+const issueLink = (row) => {
+  const url = safeUrl(row.jiraUrl)
+  return url ? `<a class="issue-key" data-issue-key href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(row.issueKey)}</a>`
+    : `<span class="issue-key" data-issue-key title="Jira issue URL unavailable">${escape(row.issueKey)}</span>`
 }
+const progress = (row) => `<div class="progress"><strong>${escape(row.inactivityDays)}d</strong>
+  <time datetime="${escape(row.lastMeaningfulProgressAt)}">${escape(row.lastMeaningfulProgressAt?.slice(0, 10) || '—')}</time></div>`
+const attributes = (row) => `data-row-key="${escape(row.issueKey)}" data-search="${escape(`${row.issueKey} ${row.summary ?? ''}`.toLowerCase())}"`
+const rowHtml = (row) => `<tr ${attributes(row)}><td>${issueLink(row)}</td>
+  <td><div class="summary">${escape(row.summary || '—')}</div></td><td>${assigneeCell(row)}</td>
+  <td>${processorTokens(row)}</td><td>${progress(row)}</td></tr>`
+const mobileRowHtml = (row) => `<article class="mobile-row" ${attributes(row)}>
+  <div class="mobile-top">${issueLink(row)}${progress(row)}</div><div class="summary">${escape(row.summary || '—')}</div>
+  <div class="mobile-meta"><div><span class="cell-title">Current assignee / confirmed QE</span>${assigneeCell(row)}</div>
+  <div><span class="cell-title">Processor labels</span>${processorTokens(row)}</div></div></article>`
+
+export const tableHtml = (rows, caption) => `<div class="table-wrap"><table class="issue-table">
+  <caption class="sr-only">${escape(caption)}</caption><thead><tr>${['Issue', 'Summary', 'Current assignee / confirmed QE',
+  'Processor labels', 'Days / last meaningful progress'].map((label) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(rowHtml).join('')}</tbody></table></div><div class="mobile-rows">${rows.map(mobileRowHtml).join('')}</div>`

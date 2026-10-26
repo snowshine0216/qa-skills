@@ -1,3 +1,13 @@
+## v1.10.0 — 2026-10-26
+
+### Added
+- The no-progress view presents every QE-label group on one page, with jump links, complete desktop issue tables and responsive mobile cards, without legacy tabs, paging or a duplicate ungrouped table.
+- Group JQL reuses dashboard candidates and BI-builder filters with quarter-alias labels; the all-issues query clearly identifies its broader live-history scope.
+
+### Fixed
+- Search, pinned snapshot reloads, scoped navigation and settings preserve unknown QE-label metadata, and overlapping group counts remain distinct from unique issue totals.
+- Clipboard actions report bounded copy availability truthfully.
+
 ## v1.9.0 — 2026-10-26
 
 ### Added
