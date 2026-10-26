@@ -5,9 +5,26 @@ const periods = { daily: 'Daily', week: 'Weekly', month: 'Monthly', quarter: 'Qu
 const timed = items => items.filter(item => item.eventTime)
 const untimed = items => items.filter(item => !item.eventTime)
 const observations = items => items.flatMap(item => [item, ...observations(item.revisions ?? [])])
-const count = value => typeof value === 'number' && Number.isFinite(value) ? escape(value) : 'unavailable'
+const finiteNumber = value => typeof value === 'number' && Number.isFinite(value)
+const count = value => finiteNumber(value) ? escape(value) : 'unavailable'
+const text = (value, fallback) => typeof value === 'string' && value.trim() ? value : fallback
+const records = value => Array.isArray(value) ? value.filter(row => row && typeof row === 'object' && !Array.isArray(row)) : []
+function timestamp(value) {
+  if (typeof value !== 'string') return NaN
+  const normalized = value.replace(/([+-]\d{2})(\d{2})$/, '$1:$2')
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(normalized)) return NaN
+  const [year, month, day, hour] = [value.slice(0, 4), value.slice(5, 7), value.slice(8, 10), value.slice(11, 13)].map(Number)
+  const calendar = new Date(Date.UTC(year, month - 1, day))
+  if (year < 1000 || calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day || hour >= 24) return NaN
+  return Date.parse(normalized)
+}
+function reportModel(model, source) {
+  const metrics = Object.fromEntries(['handled', 'succeeded', 'failed', 'blocked'].map(name => [name, finiteNumber(model[name]) ? model[name] : null]))
+  return { ...metrics, state: text(model.state, 'unavailable'), quality: text(model.quality, 'Quality unavailable; feature Wilson interval unavailable'),
+    details: model.details, reportSource: source }
+}
 function shanghai(instant) {
-  const date = new Date(instant)
+  const date = new Date(timestamp(instant))
   if (!Number.isFinite(+date)) return 'unknown'
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date) + ' UTC+8'
 }
@@ -18,36 +35,36 @@ function windowLabel(period, window) {
 function exactReports(sources, window, stream) {
   if (!window) return []
   return sources.filter(source => source.type === 'daily-report' &&
-    Date.parse(source.window?.start) === Date.parse(window.start) && Date.parse(source.window?.end) === Date.parse(window.end))
-    .flatMap(source => (source.streams ?? []).filter(model => model.id === stream).map(model => ({ source, model })))
+    timestamp(source.window?.start) === timestamp(window.start) && timestamp(source.window?.end) === timestamp(window.end))
+    .flatMap(source => records(source.streams).filter(model => model.id === stream).map(model => ({ source, model })))
 }
 function sourceBadge(sources, stream, window, items, associationItems) {
   const sourceIds = observations([...items, ...associationItems]).filter(item => item.stream === stream).map(item => item.intakeSourceId)
-  const relevant = sources.filter(source => sourceIds.includes(source.id) || (source.streams ?? []).some(model => model.id === stream) ||
-    (Array.isArray(source.coverage) ? source.coverage : []).some(row => row.sourceId === stream))
+  const relevant = sources.filter(source => sourceIds.includes(source.id) || records(source.streams).some(model => model.id === stream) ||
+    records(source.coverage).some(row => row.sourceId === stream))
   if (!relevant.length) return '<span class="state">Freshness unknown</span>'
-  const times = relevant.map(source => Date.parse(source.updatedAt)).filter(Number.isFinite)
+  const times = relevant.map(source => timestamp(source.updatedAt)).filter(Number.isFinite)
   if (!times.length) return '<span class="state">Freshness unknown</span>'
-  return Math.max(...times) < Date.parse(window?.start) ? '<span class="state state-partial" title="Latest source observation predates the selected window">Stale observation</span>' : ''
+  return Math.max(...times) < timestamp(window?.start) ? '<span class="state state-partial" title="Latest source observation predates the selected window">Stale observation</span>' : ''
 }
 function supportedModel(data, stream) {
   const reports = exactReports(data.sources, data.window, stream)
-  if (reports.length === 1) return { ...reports[0].model, reportSource: reports[0].source }
+  if (reports.length === 1) return reportModel(reports[0].model, reports[0].source)
   return { state: 'unavailable', handled: null, succeeded: null, failed: null, blocked: null,
     quality: reports.length > 1 ? 'Multiple matching reports; totals unresolved' : 'Outcome coverage incomplete; totals unavailable' }
 }
 function success(model) {
-  if (typeof model.succeeded !== 'number') return 'unavailable'
-  const percent = model.handled > 0 ? ` (${Math.round(model.succeeded / model.handled * 100)}%)` : ''
+  if (!finiteNumber(model.succeeded)) return 'unavailable'
+  const percent = finiteNumber(model.handled) && model.handled > 0 ? ` (${Math.round(model.succeeded / model.handled * 100)}%)` : ''
   return `${count(model.succeeded)}${percent}`
 }
 function supportedDetail(detail) {
   if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return false
   return typeof (detail.item ?? detail.key) === 'string' && typeof (detail.time ?? detail.eventTime) === 'string' &&
-    Number.isFinite(Date.parse(detail.time ?? detail.eventTime)) && typeof detail.outcome === 'string' &&
+    Number.isFinite(timestamp(detail.time ?? detail.eventTime)) && typeof detail.outcome === 'string' &&
     (detail.reason == null || typeof detail.reason === 'string')
 }
-const detailIdentity = item => JSON.stringify([item.key, Date.parse(item.eventTime), item.outcome])
+const detailIdentity = item => JSON.stringify([item.key, timestamp(item.eventTime), item.outcome])
 function detailNotice(model) {
   if (model.details == null || (Array.isArray(model.details) && model.details.every(supportedDetail))) return ''
   return '<p class="empty">Frozen report details unavailable for unsupported entries; retained event records are shown below.</p>'
@@ -58,8 +75,8 @@ function issueItems(data, stream, model, search) {
   const source = model.reportSource
   const reportItems = (Array.isArray(model.details) ? model.details : []).filter(supportedDetail).flatMap(detail => {
     const eventTime = detail.time ?? detail.eventTime
-    const timestamp = Date.parse(eventTime)
-    if (!Number.isFinite(timestamp) || timestamp < Date.parse(data.window?.start) || timestamp >= Date.parse(data.window?.end) ||
+    const time = timestamp(eventTime)
+    if (!Number.isFinite(time) || time < timestamp(data.window?.start) || time >= timestamp(data.window?.end) ||
       !['failed', 'false-alarm', 'blocked'].includes(detail.outcome)) return []
     const item = { key: detail.item ?? detail.key, stream, kind: 'daily-report detail', eventTime, outcome: detail.outcome, reason: detail.reason,
       intakeSourceId: source?.id, sourceId: source?.id, sourceSha256: source?.sha256, sourceRef: source?.path, observedAt: source?.updatedAt }
