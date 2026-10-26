@@ -91,6 +91,17 @@ it('expands exact frozen daily-report details only inside the matching Shanghai 
     expect(doc.querySelector('#detail-rtt').textContent).toContain('SYN-FAILED')
     expect(doc.querySelector('#detail-rtt').textContent).toContain('retained failure')
     expect(doc.querySelector('#detail-rtt').textContent).not.toContain('NEXT-DAY')
+    const search = doc.querySelector('#search')
+    search.value = 'no-match'
+    search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    await idle(dom)
+    expect(doc.querySelector('#selected-items').textContent).toContain('No timed records match')
+    expect(doc.querySelector('.row .fail').textContent).toBe('1')
+    doc.querySelector('[data-stream="rtt"]').click()
+    expect(doc.querySelector('#detail-rtt').textContent).not.toContain('SYN-FAILED')
+    search.value = ''
+    search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    await idle(dom)
     date.value = '2026-10-27'
     date.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
     await idle(dom)

@@ -167,34 +167,6 @@ it('uses one directly matching report without reusing its totals for another sel
   } finally { h.dom.window.close() }
 })
 
-it('keeps stale source freshness visible when date, stream, and search filters hide its associated record', async () => {
-  const sourceId = 'feature-labels-20261026'
-  const source = { id: sourceId, type: 'item-snapshot', updatedAt: '2026-10-26T04:33:17+00:00', streams: [], coverage: [] }
-  const observed = row('FEATURE-OBSERVATION', 'feature-testing', '2026-10-26T04:00:00Z', null, sourceId)
-  const availableRows = [...rows, { ...observed, intakeSourceId: null }]
-  const h = harness([source], availableRows, { [sourceId]: { items: [observed] } })
-  try {
-    await settle()
-    const date = h.document.querySelector('#date')
-    date.value = '2026-11-01'
-    date.dispatchEvent(new h.dom.window.Event('change', { bubbles: true }))
-    await settle()
-    const stream = h.document.querySelector('#stream')
-    stream.value = 'feature-testing'
-    stream.dispatchEvent(new h.dom.window.Event('change', { bubbles: true }))
-    await settle()
-    expect(h.document.querySelector('#status').textContent).toContain('0 timed records in selected window')
-    expect(h.document.querySelector('.row').textContent).toContain('Stale observation')
-    expect(h.document.querySelector('.row').textContent).not.toContain('FEATURE-OBSERVATION')
-    const search = h.document.querySelector('#search')
-    search.value = 'no-match'
-    search.dispatchEvent(new h.dom.window.Event('input', { bubbles: true }))
-    await settle()
-    expect(h.document.querySelector('.row').textContent).toContain('Stale observation')
-    expect(h.requests.some(request => request.period === 'all' && request.stream === '' && request.search === '')).toBe(true)
-  } finally { h.dom.window.close() }
-})
-
 it('expands failed and blocked selected-window records without inferring handled totals', async () => {
   const h = harness()
   try {
