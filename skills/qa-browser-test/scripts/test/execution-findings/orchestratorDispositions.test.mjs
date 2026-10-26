@@ -71,6 +71,7 @@ it.each([1, 2])('captures scope exclusions before browser effects on a fresh pro
   const value = executionFixture('classic')
   roots.push(value.runDir)
   for (const [key, setting] of Object.entries(value.env)) vi.stubEnv(key, setting)
+  vi.stubEnv('QA_SKILLS_MAIN_ROOT', value.runDir)
   const ids = version === 1 ? ['scenario-01', 'scenario-02']
     : ['scenario-01--Library-Report--view', 'scenario-02--Library-Report--view']
   value.state.task = { ...value.state.task, scenarios: [] }
@@ -103,6 +104,7 @@ it('shows bounded capture failure for an excluded case while safe unrelated work
   const value = executionFixture('classic')
   roots.push(value.runDir)
   for (const [key, setting] of Object.entries(value.env)) vi.stubEnv(key, setting)
+  vi.stubEnv('QA_SKILLS_MAIN_ROOT', value.runDir)
   value.state.task = { ...value.state.task, scenarios: [value.state.task.scenarios[0], {
     id: 'manual-review', title: 'Review Revenue Overview with a screen reader', status: 'manual_only',
     reason: 'An authorized screen-reader operator is required.', steps: [{ action: 'Open Revenue Overview.' }], depends_on: [] }] }
