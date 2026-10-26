@@ -55,3 +55,10 @@ it('shrinks the preview further for multibyte explanations while retaining all-d
   expect(Buffer.byteLength(JSON.stringify(card.payload))).toBeLessThan(28_000)
   expect(card.actions[0].title).toBe('Open all 100 scheduling issues')
 })
+
+it('requires operational URL configuration before creating combined reminder links', () => {
+  const snapshot = snapshotFor()
+  const sections = ['no-progress', 'human-review'].map((queue) => ({ queue, snapshot }))
+  expect(() => buildCombinedReminderCard({ sections, nextAt }))
+    .toThrow('reminder_link_configuration_required')
+})

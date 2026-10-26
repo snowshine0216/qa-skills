@@ -19,3 +19,16 @@ it('escapes literal quotes and backslashes, never interpolating a search or exec
 it('disables empty exports', () => {
   expect(buildJqlExport([])).toEqual({ count: 0, jql: '', jiraUrl: null })
 })
+
+it('escapes carriage returns, line feeds and tabs in issue keys', () => {
+  const result = buildJqlExport([row('A\rB\nC\tD')])
+  expect(result.jql).toBe('key in ("A\\rB\\nC\\tD")')
+})
+
+it('keeps query and count when a malformed Jira URL cannot be parsed', () => {
+  expect(buildJqlExport([row('BCVE-1', 'https://[')])).toEqual({
+    count: 1,
+    jql: 'key in ("BCVE-1")',
+    jiraUrl: null,
+  })
+})
