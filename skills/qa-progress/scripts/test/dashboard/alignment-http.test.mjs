@@ -62,3 +62,70 @@ it('real read-only HTTP data drives Shanghai bounds, stream filtering and distin
     expect(readFileSync(join(root, 'source.json'), 'utf8')).toBe(bytes)
   } finally { dom.window.close(); await new Promise(resolve => server.close(resolve)); rmSync(root, { recursive: true, force: true }) }
 })
+
+it('expands exact frozen daily-report details only inside the matching Shanghai window', async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'alignment-daily-report-')))
+  const bytes = JSON.stringify({ schema: 'qa-progress-daily/v1', observedAt: '2026-10-26T04:00:00Z', sourceRef: 'frozen-daily',
+    window: { start: '2026-10-26T00:00:00+08:00', end: '2026-10-27T00:00:00+08:00' },
+    streams: [{ id: 'rtt', state: 'complete', handled: 1, succeeded: 0, failed: 1, blocked: 0, quality: 'Frozen daily report',
+      details: [{ time: '2026-10-26T01:00:00Z', item: 'SYN-FAILED', outcome: 'failed', reason: 'retained failure' },
+        { time: '2026-10-27T01:00:00Z', item: 'NEXT-DAY', outcome: 'failed', reason: 'outside frozen window' }] }] })
+  writeFileSync(join(root, 'daily.json'), bytes)
+  const dbPath = join(root, 'review.sqlite')
+  await rebuildIndex({ root, dbPath, manifest: { schema: 'qa-progress-dashboard-intake/v1', sources: [
+    { id: 'frozen-daily', type: 'daily-report', path: 'daily.json', sha256: sha256(bytes) }] } })
+  const { server, url } = await startServer({ root, dbPath, port: 0 })
+  const dom = new JSDOM(await (await fetch(url)).text(), { runScripts: 'outside-only', url })
+  dom.window.fetch = path => fetch(new URL(path, url))
+  try {
+    for (const name of ['render.js', 'overview.js', 'dashboard.js']) {
+      runInContext(await (await fetch(`${url}/assets/${name}`)).text(), dom.getInternalVMContext())
+    }
+    await idle(dom)
+    const doc = dom.window.document, date = doc.querySelector('#date')
+    date.value = '2026-10-26'
+    date.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+    await idle(dom)
+    expect(doc.querySelector('.row .fail').textContent).toBe('1')
+    doc.querySelector('[data-stream="rtt"]').click()
+    expect(doc.querySelector('#detail-rtt').textContent).toContain('SYN-FAILED')
+    expect(doc.querySelector('#detail-rtt').textContent).toContain('retained failure')
+    expect(doc.querySelector('#detail-rtt').textContent).not.toContain('NEXT-DAY')
+    date.value = '2026-10-27'
+    date.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+    await idle(dom)
+    expect(doc.querySelector('.row .fail').textContent).toBe('unavailable')
+    doc.querySelector('[data-stream="rtt"]').click()
+    expect(doc.querySelector('#detail-rtt').textContent).not.toContain('SYN-FAILED')
+    expect(doc.querySelector('#detail-rtt').textContent).not.toContain('NEXT-DAY')
+  } finally { dom.window.close(); await new Promise(resolve => server.close(resolve)); rmSync(root, { recursive: true, force: true }) }
+})
+
+it('deduplicates a frozen detail already represented by a timed top-level item', async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'alignment-daily-duplicate-')))
+  const event = { id: 'SYN-FAILED', key: 'SYN-FAILED', stream: 'rtt', kind: 'verification', eventTime: '2026-10-26T01:00:00Z', outcome: 'failed', reason: 'retained failure', metadata: {} }
+  const bytes = JSON.stringify({ schema: 'qa-progress-daily/v1', observedAt: '2026-10-26T04:00:00Z', sourceRef: 'frozen-daily',
+    window: { start: '2026-10-26T00:00:00+08:00', end: '2026-10-27T00:00:00+08:00' }, items: [event],
+    streams: [{ id: 'rtt', state: 'complete', handled: 1, succeeded: 0, failed: 1, blocked: 0, quality: 'Frozen daily report',
+      details: [{ time: event.eventTime, item: event.key, outcome: event.outcome, reason: event.reason }] }] })
+  writeFileSync(join(root, 'daily.json'), bytes)
+  const dbPath = join(root, 'review.sqlite')
+  await rebuildIndex({ root, dbPath, manifest: { schema: 'qa-progress-dashboard-intake/v1', sources: [
+    { id: 'frozen-daily', type: 'daily-report', path: 'daily.json', sha256: sha256(bytes) }] } })
+  const { server, url } = await startServer({ root, dbPath, port: 0 })
+  const dom = new JSDOM(await (await fetch(url)).text(), { runScripts: 'outside-only', url })
+  dom.window.fetch = path => fetch(new URL(path, url))
+  try {
+    for (const name of ['render.js', 'overview.js', 'dashboard.js']) {
+      runInContext(await (await fetch(`${url}/assets/${name}`)).text(), dom.getInternalVMContext())
+    }
+    await idle(dom)
+    const doc = dom.window.document, date = doc.querySelector('#date')
+    date.value = '2026-10-26'
+    date.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+    await idle(dom)
+    doc.querySelector('[data-stream="rtt"]').click()
+    expect(doc.querySelectorAll('#detail-rtt .key')).toHaveLength(1)
+    expect(doc.querySelector('#detail-rtt .key').textContent).toBe('SYN-FAILED')
+  } finally { dom.window.close(); await new Promise(resolve => server.close(resolve)); rmSync(root, { recursive: true, force: true }) }
+})

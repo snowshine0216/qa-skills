@@ -40,9 +40,25 @@ function success(model) {
   const percent = model.handled > 0 ? ` (${Math.round(model.succeeded / model.handled * 100)}%)` : ''
   return `${count(model.succeeded)}${percent}`
 }
+function issueItems(data, stream, model) {
+  const retained = timed(data.items).filter(item => item.stream === stream && ['failed', 'false-alarm', 'blocked'].includes(item.outcome))
+  const identities = new Set(retained.map(item => JSON.stringify([item.key, item.eventTime, item.outcome])))
+  const reportItems = (model.details ?? []).flatMap(detail => {
+    const eventTime = detail.time ?? detail.eventTime
+    const timestamp = Date.parse(eventTime)
+    if (!Number.isFinite(timestamp) || timestamp < Date.parse(data.window?.start) || timestamp >= Date.parse(data.window?.end) ||
+      !['failed', 'false-alarm', 'blocked'].includes(detail.outcome)) return []
+    const item = { key: detail.item ?? detail.key ?? 'Unknown item', stream, kind: 'daily-report detail', eventTime, outcome: detail.outcome, reason: detail.reason }
+    const identity = JSON.stringify([item.key, item.eventTime, item.outcome])
+    if (identities.has(identity)) return []
+    identities.add(identity)
+    return [item]
+  })
+  return [...retained, ...reportItems]
+}
 function streamRow(data, stream, associationItems) {
   const model = supportedModel(data, stream)
-  const issues = timed(data.items).filter(item => item.stream === stream && ['failed', 'false-alarm', 'blocked'].includes(item.outcome))
+  const issues = issueItems(data, stream, model)
   const details = issues.length ? issues.map(item => itemHtml(item)).join('') : '<p>No retained failed or blocked event records in this window. Coverage may be incomplete.</p>'
   return `<tr class="row"><td><button class="stream-toggle" type="button" data-stream="${stream}" aria-expanded="false" aria-controls="detail-${stream}">▸ ${names[stream]}</button><div class="stream-state"><span class="state state-${escape(model.state)}">${escape(model.state)}</span> ${sourceBadge(data.sources, stream, data.window, data.items, associationItems)}</div></td><td class="handled">${count(model.handled)}</td><td>${success(model)}</td><td class="fail">${count(model.failed)}</td><td class="block">${count(model.blocked)}</td><td class="trend-unavailable">unavailable</td><td class="quality">${escape(model.quality ?? 'Quality unavailable; feature Wilson interval unavailable')}</td></tr><tr id="detail-${stream}" class="detail" hidden><td colspan="7"><h3>Failed / blocked selected-window records</h3>${details}</td></tr>`
 }
