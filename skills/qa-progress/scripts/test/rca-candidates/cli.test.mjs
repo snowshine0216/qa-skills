@@ -3,9 +3,13 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { candidateRequest } from '../../lib/rca-candidates/request.mjs'
 const entry = resolve('skills/qa-progress/scripts/rca-candidates.mjs')
-const execute = args => spawnSync(process.execPath, [entry, ...args], { encoding: 'utf8', env: { ...process.env, JIRA_BASE_URL: '', JIRA_EMAIL: '', JIRA_API_TOKEN: '' } })
+const execute = args => spawnSync(process.execPath, [entry, ...args], {
+  encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, JIRA_BASE_URL: '', JIRA_EMAIL: '', JIRA_API_TOKEN: '' },
+})
+// Capture + replay, with the spawn-budget gate's 5s setup headroom.
 test('external CLI acquires a paginated bounded package and verified replay works without the package', () => {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'rca-cli-'))
   try {
@@ -27,7 +31,7 @@ test('external CLI acquires a paginated bounded package and verified replay work
     const replay = execute(['--input', request, '--fixture-root', root])
     expect(JSON.parse(replay.stdout)).toMatchObject({ replay: true, snapshot: first.snapshot })
   } finally { rmSync(root, { recursive: true, force: true }) }
-})
+}, NODE_TIMEOUT_MS * 2 + 5000)
 test('CLI refuses injected clocks and redacts raw parse/source errors', () => {
   const result = execute(['--input', '/absent/private-token=never-print.json', '--observed-at', '2026-10-23T00:00:00Z'])
   expect(result.status).toBe(1)
