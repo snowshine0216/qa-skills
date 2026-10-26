@@ -80,7 +80,7 @@ describe('processor grouping presentation', () => {
     expect(document.body.textContent).toContain('Confirmed responsible QE')
     expect(document.body.textContent).toContain('Confirmed owner')
     expect(document.querySelector('[data-group-owner]').dataset.ownerIdentity).toBe('owner-1')
-    expect(document.querySelectorAll('.np-processor-label')).toHaveLength(0)
+    expect(document.querySelectorAll('.np-processor-label')).toHaveLength(2)
     expect(document.body.textContent).not.toMatch(/groups may overlap/i)
   })
 
