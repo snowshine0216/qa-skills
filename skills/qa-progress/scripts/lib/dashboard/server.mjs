@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { queryIndex } from './query.mjs'
 import { verifiedBytes } from './source.mjs'
 const assets = { '/': ['index.html', 'text/html'], '/assets/dashboard.css': ['dashboard.css', 'text/css'],
-  '/assets/dashboard.js': ['dashboard.js', 'text/javascript'], '/assets/render.js': ['render.js', 'text/javascript'] }
+  '/assets/dashboard.js': ['dashboard.js', 'text/javascript'], '/assets/render.js': ['render.js', 'text/javascript'],
+  '/assets/overview.js': ['overview.js', 'text/javascript'] }
 const headers = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
   'Content-Security-Policy': "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'" }
 function response(res, method, status, body, type = 'application/json') {

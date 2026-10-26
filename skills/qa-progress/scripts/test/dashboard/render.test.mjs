@@ -9,7 +9,9 @@ it('loads separate classic scripts without global name collisions and escapes un
   try {
     const context = dom.getInternalVMContext()
     runInContext(asset('render.js'), context)
+    runInContext(asset('overview.js'), context)
     expect(() => runInContext(asset('dashboard.js'), context)).not.toThrow()
+    await new Promise(resolve => setTimeout(resolve, 0))
     const html = dom.window.qaReviewRenderer.itemHtml({ key: '<img src=x onerror=alert(1)>', title: 'unsafe', metadata: {}, sourceRef: 'javascript:alert(1)' })
     const content = new JSDOM(html)
     expect(content.window.document.querySelector('img')).toBeNull()
