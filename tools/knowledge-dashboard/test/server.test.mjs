@@ -438,10 +438,13 @@ describe('knowledge dashboard API', () => {
   })
 
   it('reports strict root-discovery startup failure without an unhandled rejection', () => {
+    const childEnv = Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => name !== 'QA_SKILLS_MAIN_ROOT'),
+    )
     const result = spawnSync(process.execPath, [join(repoRoot, 'tools', 'knowledge-dashboard', 'server.mjs')], {
       cwd: tmpdir(),
       encoding: 'utf8',
-      env: { ...process.env, PATH: '' },
+      env: Object.freeze({ ...childEnv, PATH: '' }),
       timeout: NODE_TIMEOUT_MS,
     })
     expect(result.status).toBe(1)
