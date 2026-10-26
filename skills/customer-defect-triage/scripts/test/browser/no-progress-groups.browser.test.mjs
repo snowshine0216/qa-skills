@@ -1,16 +1,14 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { mkdir, writeFile, mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createTriageServer } from '../../lib/http/server.mjs'
 import { largeProjection, OWNER, projection } from '../snapshot/fixtures.mjs'
 
-const evidence = '/Users/xuyin/Documents/Repository/qa-skills/output/playwright/qe-grouped-live-20261026'
 let server, base, id, live, root
 
 test.beforeAll(async () => {
-  await mkdir(evidence, { recursive: true })
   root = await mkdtemp(join(tmpdir(), 'qe-grouped-browser-'))
   const source = largeProjection()
   live = { ...source, rows: source.rows.map((row, index) => ({ ...row,
@@ -77,7 +75,7 @@ const checkSearch = async (page, query) => {
   await expect(page.locator('[data-row-key]:visible')).toHaveCount(79)
 }
 
-for (const width of [1440, 390]) test(`full processor sections and retained navigation at ${width}px`, async ({ page }) => {
+for (const width of [1440, 390]) test(`full processor sections and retained navigation at ${width}px`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
   await page.goto(`${base}/?view=no-progress&snapshot=${id}&responsibleQe=missing&page=4`)
   await expect(page.getByRole('heading', { name: 'Defects by QE', exact: true })).toBeVisible()
@@ -90,12 +88,14 @@ for (const width of [1440, 390]) test(`full processor sections and retained navi
   await expect(group.locator('[data-row-key]:visible')).toHaveCount(76)
   expect(await group.locator('[data-row-key]:visible').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('BCVE-076')]))
   await expect(page.locator('[aria-label="Group by"], [data-group-owner], .np-all, .np-pages')).toHaveCount(0)
-  await page.screenshot({ path: `${evidence}/${width === 390 ? 'mobile' : 'desktop'}.png` })
+  const screenshot = testInfo.outputPath(`${width === 390 ? 'mobile' : 'desktop'}.png`)
+  await mkdir(dirname(screenshot), { recursive: true })
+  await page.screenshot({ path: screenshot })
   const query = await checkQueriesAndCopy(page, group)
   await checkSearch(page, query)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   const results = await new AxeBuilder({ page }).analyze()
-  await writeFile(`${evidence}/${width}-accessibility.json`, JSON.stringify({ violations: results.violations }, null, 2))
+  await writeFile(testInfo.outputPath(`${width}-accessibility.json`), JSON.stringify({ violations: results.violations }, null, 2))
   expect(results.violations).toEqual([])
   await page.getByRole('searchbox', { name: 'Search issue key or summary' }).fill('BCVE-001')
   await page.locator('.np-menu summary').click()
@@ -115,7 +115,7 @@ for (const width of [1440, 390]) test(`full processor sections and retained navi
   await expect(page.locator('[data-row-key]:visible')).toHaveCount(2)
 })
 
-test('default entry, copy failure, source filters and unavailable recovery', async ({ page }) => {
+test('default entry, copy failure, source filters and unavailable recovery', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(`${base}/?view=no-progress`)
   await expect(page.getByRole('heading', { name: 'Defects by QE' })).toBeVisible()
@@ -130,7 +130,9 @@ test('default entry, copy failure, source filters and unavailable recovery', asy
   await expect(page.locator('.root-export [data-copy-status]')).toContainText('Copy unavailable')
   await expect(page.locator('.root-export textarea')).toBeVisible()
   await expect(page.locator('.qe-section').first().locator('[data-row-key]:visible')).toHaveCount(76)
-  await page.screenshot({ path: `${evidence}/query-preview.png` })
+  const screenshot = testInfo.outputPath('query-preview.png')
+  await mkdir(dirname(screenshot), { recursive: true })
+  await page.screenshot({ path: screenshot })
   await page.goto(`${base}/?view=no-progress&snapshot=${'f'.repeat(64)}&q=missing`)
   await expect(page.getByRole('heading', { name: 'Snapshot unavailable' })).toBeVisible()
   await page.getByRole('link', { name: 'Open latest complete snapshot', exact: true }).click()
