@@ -12,7 +12,7 @@ function render(data, retained, associations, params) {
   const events = view.timed(data.items), backlog = view.untimed(data.items)
   element('window').textContent = view.windowLabel(params.get('period'), data.window)
   element('status').textContent = `${events.length} timed records in selected window · ${backlog.length} untimed known items in separate backlog · ${data.sources.length} retained sources. Event totals remain source-qualified.`
-  element('overview').innerHTML = view.tableHtml(data, params.get('stream'), associations.items)
+  element('overview').innerHTML = view.tableHtml(data, params.get('stream'), associations.items, params.get('search'))
   element('selected-items').innerHTML = view.recordList(events, 'No timed records match this window. Outcome totals remain unavailable where coverage is incomplete.')
   element('backlog').innerHTML = `<p class="backlog-count">${backlog.length} untimed known items · not selected-window activity</p>${view.recordList(backlog, 'No untimed known items match the stream and search.')}`
   element('retained-items').innerHTML = view.retainedHtml(retained)
