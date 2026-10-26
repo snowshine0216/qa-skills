@@ -1,0 +1,36 @@
+import { dirname, join } from 'node:path'
+import { readHistoryWindow, historyDailyCollection } from '../history/project.mjs'
+import { sourcePath, reviewInstant as instant } from './source.mjs'
+const latestObservedAt = items => items.map(item => item.observedAt).filter(instant)
+  .sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null
+function snapshotItems(data) {
+  if (!(instant(data.observedAt) || /^\d{4}-\d{2}-\d{2}$/.test(data.observedDate ?? '')) || !data.sourceRef || !Array.isArray(data.items)) throw new Error('INVALID_SNAPSHOT')
+  return data.items.map(item => {
+    if (!item.id || !item.stream || !item.kind || !item.key || (item.eventTime != null && !instant(item.eventTime))) throw new Error('INVALID_ITEM')
+    return { ...item, eventTime: item.eventTime ?? null, observedAt: Object.hasOwn(item, 'observedAt') ? item.observedAt : data.observedAt,
+      sourceRef: item.sourceRef ?? data.sourceRef, metadata: item.metadata ?? {} }
+  })
+}
+export async function projectSource(data, source, root) {
+  if (source.type === 'item-snapshot' && data.schema === 'qa-progress-review-items/v1') return { ...data, items: snapshotItems(data) }
+  if (source.type === 'daily-report' && data.schema === 'qa-progress-daily/v1') return { ...data, items: data.items ?? [],
+    gaps: [...(data.gaps ?? []), ...(data.items ? [] : [{ code: 'legacy-report-items-unavailable', sourceId: source.id }])] }
+  if (source.type === 'collection' && data.schema === 'qa-progress-daily-collection/v1' &&
+    !(data.knownItems?.length || data.observations?.length)) return { ...data, items: [] }
+  if (!['collection', 'capture-receipt'].includes(source.type)) throw new Error('UNSUPPORTED_SOURCE_SCHEMA')
+  const { reviewItems } = await import('../review/items.mjs')
+  if (source.type === 'collection' && data.schema === 'qa-progress-daily-collection/v1') {
+    const items = reviewItems(data)
+    return { ...data, items, observedAt: source.observedAt ?? data.observedAt ?? latestObservedAt(items) }
+  }
+  if (source.type === 'capture-receipt') {
+    const captureRoot = dirname(dirname(sourcePath(root, source.path)))
+    const history = readHistoryWindow({ captures: [captureRoot], window: source.window, knowledgeCutoff: source.knowledgeCutoff })
+    const collection = historyDailyCollection(history)
+    const observations = collection.observations.map((item, index) => ({ ...item, observedAt: history.observations[index].observedAt,
+      sourceRef: join(captureRoot, history.observations[index].provenance[0].path),
+      metadata: { ...item.metadata, provenance: history.observations[index].provenance } }))
+    return { ...history, items: reviewItems({ ...collection, observations }), observedAt: latestObservedAt(history.observations) }
+  }
+  throw new Error('UNSUPPORTED_SOURCE_SCHEMA')
+}

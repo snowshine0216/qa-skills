@@ -7,14 +7,18 @@ function project(item, collection) {
   if (!stream) return null
   const eventTime = item.time ?? item.eventTime ?? null
   const kind = item.kind === 'pull-request' ? guessKind({ title: item.title }).kind : item.kind
-  const metadata = { ...item.metadata, status: supplied(item, 'status') ?? item.state ?? null, labels: [...(supplied(item, 'labels') ?? [])],
+  const issueId = supplied(item, 'issueId')
+  const axes = Object.fromEntries(['issueId', 'feature', 'startedAt', 'createdAt', 'discoveredAt', 'verificationAt'].map(key => [key, supplied(item, key)]))
+  const logicalId = item.metadata?.logicalId ?? (issueId ? JSON.stringify([item.sourceId, item.kind, issueId, eventTime]) : null)
+  const metadata = { ...item.metadata, ...axes, logicalId, status: supplied(item, 'status') ?? item.state ?? null, labels: [...(supplied(item, 'labels') ?? [])],
     resolvedAt: supplied(item, 'resolvedAt'), assistance: supplied(item, 'assistance'),
     author: item.authorLogin ?? item.metadata?.author ?? null, kindBasis: item.kind === 'pull-request' ? 'title-guess' : null,
     candidateEvidence: supplied(item, 'candidateEvidence'), summary: supplied(item, 'summary'),
     lineage: supplied(item, 'lineage'), stages: supplied(item, 'stages'),
     suggestion: supplied(item, 'suggestion') }
   const projected = { stream, kind, key: item.key ?? null, title: item.title ?? null, eventTime,
-    observedAt: item.observedAt ?? collection.observedAt ?? null,
+    observedAt: Object.hasOwn(item, 'observedAt') ? item.observedAt :
+      Object.hasOwn(item.metadata ?? {}, 'observedAt') ? item.metadata.observedAt : collection.observedAt ?? null,
     outcome: item.outcome ?? item.state ?? null, reason: item.note || item.reason || item.code || null,
     sourceId: item.sourceId ?? null, sourceRef: item.sourceRef ?? item.sourcePath ?? null, metadata }
   return { id: identity(projected), ...projected }

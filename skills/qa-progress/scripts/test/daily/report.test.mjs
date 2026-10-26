@@ -66,7 +66,7 @@ test('writes local Layout A assets and reports the staged paths', async () => {
   const assets = await Promise.all(result.assetPaths.map(asset => readFile(asset, 'utf8')))
 
   expect(result.htmlPath).toBe(path.join(reportDir, 'index.html'))
-  expect(result.assetPaths.map(assetPath => path.basename(assetPath))).toEqual(['daily-report.css', 'daily-report.js'])
+  expect(result.assetPaths.map(assetPath => path.basename(assetPath))).toEqual(['daily-report.css', 'daily-report.js', 'daily-known-items.js', 'daily-known-items.css', 'review-render.js'])
   expect(html).toContain('data-schema="qa-progress-daily/v1"')
   expect(html).toContain('assets/daily-report.css')
   expect(html).toContain('assets/daily-report.js')

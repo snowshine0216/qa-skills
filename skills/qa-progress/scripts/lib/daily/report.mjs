@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const ASSET_NAMES = ['daily-report.css', 'daily-report.js']
+const ASSET_NAMES = ['daily-report.css', 'daily-report.js', 'daily-known-items.js', 'daily-known-items.css', 'review-render.js']
 const htmlEscape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 const safeJson = value => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, char => ({ '<': '\\u003c', '>': '\\u003e', '&': '\\u0026', '\u2028': '\\u2028', '\u2029': '\\u2029' })[char])
 
@@ -26,11 +26,14 @@ function pageHtml(report) {
   <title>QA progress · Daily</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="assets/daily-report.css">
+  <link rel="stylesheet" href="assets/daily-known-items.css">
 </head>
 <body>
   <div id="app" data-schema="qa-progress-daily/v1" data-run-id="${htmlEscape(report.runId)}"></div>
   <script id="daily-report-model" type="application/json">${safeJson(report)}</script>
   <script src="assets/daily-report.js" defer></script>
+  <script src="assets/review-render.js" defer></script>
+  <script src="assets/daily-known-items.js" defer></script>
 </body>
 </html>
 `
@@ -42,7 +45,7 @@ export async function writeDailyReport({ report, reportDir }) {
   const assetDir = path.join(reportDir, 'assets')
   await mkdir(assetDir, { recursive: true })
   const assetPaths = await Promise.all(ASSET_NAMES.map(async name => {
-    const source = new URL(`./assets/${name}`, import.meta.url)
+    const source = new URL(name === 'review-render.js' ? '../dashboard/assets/render.js' : `./assets/${name}`, import.meta.url)
     const content = await readFile(source)
     const target = path.join(assetDir, name)
     await writeFile(target, content)

@@ -8,6 +8,7 @@ import { saveBoundCandidates } from './candidate-intent.mjs'
 import { collectDaily } from './collect.mjs'
 import { boundConfirmation } from './binding.mjs'
 import { dailyWindow } from './window.mjs'
+import { indexPublishedDaily } from '../dashboard/daily-intake.mjs'
 import { dailyModel } from './model.mjs'
 import { hash, json, packagePaths, publishPackage, publishLatest, saveJson, verifiedPackage, withRunLock } from './package.mjs'
 const revision = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: fileURLToPath(new URL('../../../../../', import.meta.url)), encoding: 'utf8' }).trim()
@@ -58,7 +59,10 @@ export async function daily(input, deps) {
   const root = deps.fixtureRoot ? join(deps.fixtureRoot, 'daily-output') : deps.mainRoot ?? resolveMainRepoRoot({ env: deps.env })
   const paths = packagePaths(root, input.runId)
   return withRunLock(paths, async () => {
-    try { return await execute(input, window, paths, deps) }
+    try {
+      const result = await execute(input, window, paths, deps)
+      return { ...result, reviewIndex: await indexPublishedDaily(root, result, deps.reviewIndexFault) }
+    }
     catch (error) {
       if (!['DAILY_RUN_CONFLICT', 'INTEGRITY_FAILURE'].includes(error.message)) {
         saveJson(join(paths.runDir, 'ledger/status.json'), { status: 'failed', complete: false, code: error.message })

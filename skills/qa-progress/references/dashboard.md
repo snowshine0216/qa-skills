@@ -1,0 +1,96 @@
+# Persistent review dashboard
+
+Use this boundary to review retained QA items, register another sanitized evidence snapshot, or recover a deleted query index. JSON evidence remains authoritative; SQLite is disposable review state. Period selection is an item record view, not a weekly/monthly report implementation.
+
+## Launch and recovery
+
+From a repository checkout with Node supporting `node:sqlite`:
+
+```sh
+npm run dashboard:review
+npm run dashboard:intake -- --manifest /absolute/intake-manifest.json
+npm run dashboard:rebuild
+```
+
+The first command serves `http://127.0.0.1:8117`. `--port` selects another loopback port. Default paths resolve through the primary checkout resolver, including execution from a managed checkout:
+
+- Registry: `<primary>/output/qa-progress/dashboard/intake.json`
+- Query index: `<primary>/output/qa-progress/dashboard/review.sqlite`
+
+`--root PRIMARY` and `--db FILE` explicitly override the primary root and index, including temporary fixture roots. `intake` appends to the complete retained registry and rebuilds; it retains earlier source revisions. `rebuild` consumes that registry by default; `--manifest FILE` rebuilds from an explicitly supplied complete set without modifying the registry. Keep all desired source revisions in that set. A rejected source has a keyed rejection code and is excluded; retain an older valid immutable source when a newer read is partial or unavailable.
+
+Daily publication and completed-package replay register the immutable `source/collection.json` and published `reports/report.json` automatically. `reviewIndex.status=indexed` confirms indexing. `pending` preserves the completed package and gives a retry action. Replay retries indexing without source acquisition or package refresh. Temporary daily fixtures index only beneath their injected `daily-output` root.
+
+The HTTP process never writes the registry or index. Restart it from a retained checkout after integration, rather than leaving it attached to a temporary worker checkout. Register/rebuild can run while it serves: queries open the published index read-only, and a complete rebuilt database replaces it atomically.
+
+## Intake contract
+
+```json
+{
+  "schema": "qa-progress-dashboard-intake/v1",
+  "sources": [{
+    "id": "selector-unique-observation-id",
+    "type": "item-snapshot",
+    "path": "output/qa-progress/example/runs/observation/source/items.json",
+    "sha256": "64 lowercase hexadecimal characters"
+  }]
+}
+```
+
+Paths are explicit primary-root-relative paths. Traversal and symlinks are refused. Source IDs identify immutable versions; reusing an ID with changed source facts is rejected. The registry append and rebuild share a writer lock, including dead-process lock recovery. Registry publication precedes index publication so a failed rebuild can be retried without losing admitted references.
+
+Supported source types:
+
+- `item-snapshot`: `qa-progress-review-items/v1` envelope below.
+- `collection`: immutable `qa-progress-daily-collection/v1`, projected through the same `reviewItems(collection)` used by `dailyModel`.
+- `daily-report`: `qa-progress-daily/v1`; retains existing stream counts, source gaps, and item rows. Older reports without `items` remain readable with a `legacy-report-items-unavailable` gap. Their bytes are never refreshed.
+- `capture-receipt`: hash-bound retained `ledger/capture.json` seal, with explicit `window` and `knowledgeCutoff` on the source entry. Existing history verification checks the capture manifest, receipt/evidence hashes, and fact hashes before shared projection.
+
+Raw canonical record kinds are not inferred. Export their accepted shared collection or an explicit normalized snapshot; unsupported schemas are rejected with a keyed gap. No HTML, provider logs, arbitrary directory crawl, or implicit current-provider acquisition occurs at this boundary.
+
+```json
+{
+  "schema": "qa-progress-review-items/v1",
+  "observedAt": "2026-10-26T04:00:00Z",
+  "sourceRef": "retained selector receipt or provider URL",
+  "coverage": [{ "sourceId": "selector", "state": "partial" }],
+  "gaps": [{ "code": "verification-time-missing", "key": "SYN-1" }],
+  "items": [{
+    "id": "stable-logical-item-identity",
+    "stream": "rtt",
+    "kind": "membership",
+    "key": "SYN-1",
+    "title": "Known item with unavailable event time",
+    "eventTime": null,
+    "observedAt": "2026-10-26T04:00:00Z",
+    "outcome": null,
+    "reason": "Current membership; event total unavailable",
+    "sourceId": "selector",
+    "sourceRef": "https://example.atlassian.net/browse/SYN-1",
+    "metadata": { "verificationAt": null }
+  }]
+}
+```
+
+For date-only provider observations use `observedAt:null, observedDate:"YYYY-MM-DD"`; retain per-item `observedAt:null` and `metadata.observedDate`. `generatedAt` is publication time and never substitutes for observation time. `inputs:[{path,sha256}]` may bind explicitly supplied sanitized JSON or Markdown upstream evidence; hashes and content checks are required. Links inside those files are never crawled. Source entries may carry `downloads:[{path,sha256}]` for existing original ZIP packages, verified before admission and again at download. Neither source files nor packages are rewritten.
+
+Keep creation, discovery, run start, verification, resolution, and observation axes separate in metadata. Supply RCA candidate membership with `eventTime:null` and explicit unrecorded stages; candidate selection does not establish commissioned, drafted, approved, or posted events. Kind, human author, and AI assistance are separate facts. Shared domain projection owns classification and quality arithmetic.
+
+## Query and UI contract
+
+`GET /api/items?period=all|daily|week|month|quarter&date=YYYY-MM-DD&stream=...&search=...` returns `qa-progress-review-query/v1` with `items`, retained `sources`, `rejected`, index `digest`, and period `window`. Bounds are `[start,end)` in Asia/Shanghai; weeks start Monday. Invalid dates are rejected. Untimed known membership remains visible in every period and cannot establish an event total. For example, the week containing October 26 may show an RCA candidate resolved October 8: its resolution belongs to a separately recorded selector window, while its candidate discovery event is unrecorded. Neither the resolution nor the October 26 observation is substituted for that missing event. `metadata.selectionWindow` retains the source selector bounds separately.
+
+Rows fold by stream, kind, and stable ID (`metadata.logicalId` overrides a provider-specific ID). Every revision remains in `revisions`. Latest actual observation time selects current facts when ordering is known; ambiguous ordering or conflicting latest facts is exposed without choosing a winner. Facts agreed across revisions, including event dates, remain visible. Unknown observations never use file mtimes, collection window ends, or intake time. Keep partial-read membership as an older retained item unless an accepted source contract explicitly establishes departure; this index does not infer departure from absence.
+
+The dashboard exposes source health, unknown coverage, missing-day gaps, item search, stream filters, expandable lineage/candidate evidence, and all retained revisions. Recorded daily stream models appear with their original windows and source-qualified counts; they are not recalculated for the selected period. Without a recorded model, totals remain unknown. New daily packages copy the same known-item renderer and remain usable offline.
+
+`GET/HEAD /api/evidence?id=SOURCE_ID[&input=INDEX]` and `/api/download?id=SOURCE_ID&artifact=INDEX` serve only admitted hash-bound references. Hash drift returns 409. The server exposes no generic file endpoint, restricts Host to the loopback authority, escapes source text, and refuses HTTP write methods. Provider links permit HTTPS GitHub and Atlassian hosts; local evidence uses the bounded API.
+
+## Programmatic append
+
+```js
+import { appendIntake } from '../scripts/lib/dashboard/registry.mjs'
+const receipt = await appendIntake({ root: primaryRoot, sources: immutableSourceEntries })
+```
+
+The same helper is the daily/source-producer boundary. A failed append or busy writer is retryable; callers retain their immutable source and retry registration. `rebuildIndex({root,dbPath,manifest})` is the lower-level complete-set boundary. Both accept an injected `fault` for failure replay tests. No source producer needs to hand-edit a per-run viewer or duplicate the projection logic.
