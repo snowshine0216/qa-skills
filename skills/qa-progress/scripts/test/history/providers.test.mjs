@@ -70,7 +70,7 @@ test.each(['empty', 'cap', 'short', 'incomplete', 'detail'])('GitHub %s is class
     incomplete_results: mode === 'incomplete' }), { pullDetail: mode === 'detail' ? async () => { throw new Error('missing') } : detail })
   const result = await captureHistory(input('automation-prs'), { fixtureRoot: root(), readers: { github } })
   expect(result.sources[0].historicalCoverage).toBe('partial')
-  expect(result.sources[0].read).toBe(['cap', 'short', 'incomplete'].includes(mode) ? 'partial' : 'complete')
+  expect(result.sources[0].read).toBe(['cap', 'short', 'incomplete', 'detail'].includes(mode) ? 'partial' : 'complete')
   expect(result.sources[0].observations).toHaveLength(['empty', 'detail'].includes(mode) ? 0 : 1)
 })
 

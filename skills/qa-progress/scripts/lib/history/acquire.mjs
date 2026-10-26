@@ -19,7 +19,8 @@ export async function acquireSource(definition, { readers = {}, window, clock })
   const observedAt = clock()
   const gaps = [...projected.gaps, ...(pulls?.gaps ?? []), ...(search.omissions ?? []), { code: 'current-state-only',
     action: 'Current selector or mutable files cannot reconstruct removed membership or past snapshots.' }]
-  const read = search.pages.length > 0 && ['failed', 'denied'].includes(search.status) ? 'partial' : search.status
+  const read = pulls?.gaps.length || search.pages.length > 0 && ['failed', 'denied'].includes(search.status)
+    ? 'partial' : search.status
   return { sourceId: definition.sourceId, read, historicalCoverage: ['complete', 'partial'].includes(projected.status) ? 'partial' : projected.status,
     observations: projected.observed.map(member => observationOf(member, definition, observedAt)),
     gaps: gaps.map(safeGap), requiredFields: requiredFields(definition.kind),
