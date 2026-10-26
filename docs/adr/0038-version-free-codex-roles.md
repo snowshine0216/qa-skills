@@ -15,7 +15,7 @@ upgrade needed a repo-wide bump and the pins were already stale (operators run
   Without a receipt the dispatch stays unmeasurable, as before.
 
 Claude/Copilot `.agent.md` tier pins and Grok parent-inherit are unchanged. The
-frozen `tools/cdt-recovery` implementer contract keeps its exact pin.
+generic `implementer` role keeps its exact pin.
 
 ## Considered Options
 
