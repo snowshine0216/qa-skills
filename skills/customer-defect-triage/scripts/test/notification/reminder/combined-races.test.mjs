@@ -27,7 +27,7 @@ it('cancels only the disabled uncertain section and retains both histories after
   await settings(h).update({ expectedRevision: 0, humanReviewEnabled: false })
   await h.refresh('2026-11-09T02:00:00.000Z')
   expect(scheduled(h)).toHaveLength(1)
-  expect(JSON.stringify(scheduled(h)[0])).not.toContain('Needs human review')
+  expect(JSON.stringify(scheduled(h)[0])).not.toContain('Needs AI or human schedule')
   const state = await due(h)
   expect(state.find((item) => item.queue === 'human-review')).toMatchObject({ status: 'cancelled', attempts: 1,
     receipts: [{ status: 'uncertain' }] })

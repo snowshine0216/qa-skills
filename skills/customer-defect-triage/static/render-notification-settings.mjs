@@ -7,7 +7,7 @@ const dateLabel = (value) => {
 }
 const QUEUES = [
   ['noProgressEnabled', 'No progress ≥14 days', 'No progress 14 day reminder'],
-  ['humanReviewEnabled', 'Needs human review', 'Needs human review reminder'],
+  ['humanReviewEnabled', 'Needs AI or human schedule', 'Needs AI or human schedule reminder'],
 ]
 const control = ([key, label, accessible], settings, disabled) => `<label class="notification-setting">
   <input type="checkbox" data-notification-setting="${key}" aria-label="${accessible}"
