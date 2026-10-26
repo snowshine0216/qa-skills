@@ -1,18 +1,15 @@
+import { prepareNoProgressHost, handleNoProgressInput, focusNoProgressSearch, renderNoProgressMain } from './no-progress/host.mjs'
 import { openAssign, openLatestStatus, bindAppEvents } from './app-actions.mjs'
 import { saveReminderSetting, settingsStateOf, paintSavedSettings } from './notification-settings.mjs'
 import { handleGroupClick, handleGroupSearch, pinnedNoProgressQuery } from './no-progress-navigation.mjs'
 import { renderHumanReview } from './render-human-review.mjs'
-import { renderNoProgressGroups } from './no-progress-groups.mjs'
-import { assignIssue, loadJournal, loadNotificationSettings, loadOperators, loadSummaries,
-  loadSummary, loadTriage } from './api.js'
+import { assignIssue, loadJournal, loadNotificationSettings, loadOperators, loadSummaries, loadSummary, loadTriage } from './api.js'
 import { renderOthers } from './others.mjs'
 import { renderJournal } from './render-journal.mjs'
 import { renderLive } from './render-live.mjs'
 import { renderShell } from './render-shell.mjs'
 import { renderSummary } from './render-summary.mjs'
-import {
-  closeAssignChrome, guardAssignCancel, isAssignDialogBusy, syncAssignSubmit,
-} from './assign-actions.mjs'
+import { closeAssignChrome, guardAssignCancel, isAssignDialogBusy, syncAssignSubmit } from './assign-actions.mjs'
 import { submitAssignIssue } from './assign-submit.mjs'
 import { layoutOf, parseView, readOperator, resolveOperator, toSearch, writeOperator } from './state.mjs'
 import { createViewRefresh } from './view-refresh.mjs'
@@ -42,12 +39,10 @@ const paintMain = () => {
   const main = document.getElementById('main')
   if (!main) return
   if (state.query.view === 'summary') {
-    main.innerHTML = renderSummary(state.summary, {
-      dates: state.summaryDates, date: state.query.date, quarter: state.query.quarter,
-    })
+    main.innerHTML = renderSummary(state.summary, { dates: state.summaryDates, date: state.query.date, quarter: state.query.quarter })
   }
   else if (state.query.view === 'human-review') main.innerHTML = renderHumanReview(state.triage, state.query)
-  else if (state.query.view === 'no-progress') main.innerHTML = renderNoProgressGroups(state.triage, state.query)
+  else if (state.query.view === 'no-progress') renderNoProgressMain(main, state.triage, state.query, document)
   else if (state.query.view === 'journal') main.innerHTML = renderJournal({ journal: state.journal, filters: state.query })
   else {
     main.innerHTML = renderLive({
@@ -61,6 +56,7 @@ const paintMain = () => {
   }
 }
 const paintView = () => {
+  const restore = prepareNoProgressHost(document, app, state.query.view)
   app.innerHTML = renderShell({
     view: state.query.view,
     operators: state.operators.operators,
@@ -72,6 +68,7 @@ const paintView = () => {
     settingsSaving: state.notificationSettingsSaving,
   })
   paintMain()
+  restore()
 }
 let refresh
 const loadView = async ({ generation }) => {
@@ -90,7 +87,7 @@ const loadView = async ({ generation }) => {
   }
   else if (state.query.view === 'journal') state.journal = (await loadJournal(state.query)).body ?? { entries: [] }
   else if (['live', 'no-progress', 'human-review'].includes(state.query.view)) {
-    state.triage = (await loadTriage(state.query)).body ?? state.triage
+    state.triage = (await loadTriage(state.query.view === 'no-progress' ? { ...state.query, q: '' } : state.query)).body ?? state.triage
   }
   if (!refresh.isCurrent(generation)) return
   const pinned = pinnedNoProgressQuery(state.query, state.triage)
@@ -160,6 +157,8 @@ const onSubmit = (event) => {
   if (dialog?.dataset.issue) submitAssign(dialog.dataset.issue)
 }
 const onChange = (event) => {
+  const searched = handleNoProgressInput(event, state.query, { document, history })
+  if (searched) { state.query = searched; return }
   const notificationSetting = event.target.closest('[data-notification-setting]')
   if (notificationSetting) {
     saveReminderSettingInput(notificationSetting)
@@ -196,5 +195,6 @@ window.addEventListener('resize', () => {
   refresh.requestPaint()
 })
 bindAppEvents(app, { click: onClick, change: onChange, input: onChange, submit: onSubmit })
+window.addEventListener('keydown', (event) => focusNoProgressSearch(event, document))
 app.addEventListener('cancel', guardAssignCancel, true)
 await load()
