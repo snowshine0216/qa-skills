@@ -9,6 +9,7 @@ SERVE_PLIST="${HOME}/Library/LaunchAgents/com.qa-skills.customer-defect-triage.p
 REFRESH_PLIST="${HOME}/Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist"
 DOMAIN="gui/$(id -u)"
 REPO="${QA_SKILLS_HOME:-/Users/xuyin/Documents/Repository/qa-skills}"
+LSOF_BIN="${CDT_LSOF_BIN:-/usr/sbin/lsof}"
 HOURS="${REPO}/output/customer-defect-triage/runtime/hours"
 POINTER="${INSTALL_DIR}/last-projection.path"
 
@@ -28,7 +29,7 @@ pointer_ok() {
 }
 
 listen_pids() {
-  /usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true
+  "$LSOF_BIN" -tiTCP:4319 -sTCP:LISTEN 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true
 }
 
 old_still_listening() {
@@ -53,6 +54,12 @@ fi
 
 cp "${SCRIPT_DIR}/${SERVE_LABEL}.plist" "$SERVE_PLIST"
 cp "${SCRIPT_DIR}/${REFRESH_LABEL}.plist" "$REFRESH_PLIST"
+for plist in "$SERVE_PLIST" "$REFRESH_PLIST"; do
+  plutil -replace EnvironmentVariables.QA_SKILLS_HOME -string "$REPO" "$plist"
+  if [[ -n "${QA_SKILLS_CODE_ROOT:-}" ]]; then
+    plutil -insert EnvironmentVariables.QA_SKILLS_CODE_ROOT -string "$QA_SKILLS_CODE_ROOT" "$plist"
+  fi
+done
 
 launchctl bootout "${DOMAIN}/${SERVE_LABEL}" 2>/dev/null || true
 launchctl bootout "${DOMAIN}/${REFRESH_LABEL}" 2>/dev/null || true
