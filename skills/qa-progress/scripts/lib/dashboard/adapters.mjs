@@ -14,6 +14,7 @@ function snapshotItems(data) {
 export async function projectSource(data, source, root) {
   if (source.type === 'item-snapshot' && data.schema === 'qa-progress-review-items/v1') return { ...data, items: snapshotItems(data) }
   if (source.type === 'daily-report' && data.schema === 'qa-progress-daily/v1') return { ...data, items: data.items ?? [],
+    observedAt: data.observedAt ?? latestObservedAt(data.items ?? []),
     gaps: [...(data.gaps ?? []), ...(data.items ? [] : [{ code: 'legacy-report-items-unavailable', sourceId: source.id }])] }
   if (source.type === 'collection' && data.schema === 'qa-progress-daily-collection/v1' &&
     !(data.knownItems?.length || data.observations?.length)) return { ...data, items: [] }

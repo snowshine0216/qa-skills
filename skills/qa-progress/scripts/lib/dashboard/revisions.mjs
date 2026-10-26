@@ -1,3 +1,4 @@
+import { JIRA_SITE } from '../sources/definitions.mjs'
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 const timestamp = value => value ? Date.parse(value) : NaN
 const semantic = item => canonicalJson(Object.fromEntries(Object.entries(item).filter(([key]) =>
@@ -21,8 +22,15 @@ function currentRevision(revisions) {
 }
 function providerOf(item) {
   if (item.metadata?.provider) return item.metadata.provider
-  try { return new URL(item.sourceRef).hostname } catch { return item.sourceRef ? 'retained-evidence' : item.sourceId ?? 'unknown-provider' }
+  const knownRcaSource = item.stream === 'rca' && item.kind === 'rca-candidate' && item.sourceId === 'rca-candidates'
+  const fallback = knownRcaSource ? JIRA_SITE : item.sourceRef ? 'retained-evidence' : item.sourceId ?? 'unknown-provider'
+  try {
+    const reference = new URL(item.sourceRef)
+    const entityReference = /^https?:$/.test(reference.protocol) && /^\/(?:browse\/[^/]+|rest\/api\/[^/]+\/issue\/[^/]+)\/?$/.test(reference.pathname)
+    return knownRcaSource && !entityReference ? JIRA_SITE : reference.hostname || fallback
+  } catch { return fallback }
 }
+
 const familyKey = item => canonicalJson([providerOf(item), item.stream, item.kind, item.key, item.eventTime ?? null])
 function identityOf(item, family) {
   const ids = [...new Set(family.map(row => row.metadata?.issueId).filter(Boolean).map(String))]

@@ -29,12 +29,13 @@ async function intake(root, sources) {
 }
 function assertItems(items) {
   if (!Array.isArray(items)) throw new Error('ITEMS_REQUIRED')
-  if (new Set(items.map(item => item.id)).size !== items.length) throw new Error('DUPLICATE_ITEM_ID')
   for (const item of items) {
-    if (!item.id || !item.stream || !item.kind || !item.key) throw new Error('INVALID_ITEM')
+    if (!['id', 'stream', 'kind', 'key'].every(key => typeof item?.[key] === 'string' && item[key].trim())) throw new Error('INVALID_ITEM')
+    if (!['rtt', 'script-fix', 'rca', 'feature-testing'].includes(item.stream)) throw new Error('INVALID_ITEM')
     if (item.eventTime != null && !reviewInstant(item.eventTime)) throw new Error('INVALID_EVENT_TIME')
     if (item.observedAt != null && !reviewInstant(item.observedAt)) throw new Error('INVALID_OBSERVATION_TIME')
   }
+  if (new Set(items.map(item => item.id)).size !== items.length) throw new Error('DUPLICATE_ITEM_ID')
 }
 function populate(db, result, digest) {
   db.exec('CREATE TABLE sources(id TEXT PRIMARY KEY, json TEXT); CREATE TABLE items(id TEXT PRIMARY KEY, stream TEXT, eventTime TEXT, json TEXT); CREATE INDEX item_stream ON items(stream); CREATE TABLE meta(json TEXT); BEGIN;')
