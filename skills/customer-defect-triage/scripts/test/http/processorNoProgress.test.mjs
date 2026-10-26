@@ -30,10 +30,13 @@ it('serves pinned processor filters, per-group all-page JQL and unique overall e
   expect(first).toMatchObject({ groupBy: 'processor', processorEvidenceAvailable: true,
     totalCount: 28, matchingCount: 28, jqlExport: { count: 28 } })
   expect(first.rows).toHaveLength(3)
+  expect(first.allMatchingRows).toHaveLength(28)
+  expect(new Set(first.allMatchingRows.map((item) => item.issueKey)).size).toBe(28)
   expect(first.groups.find((group) => group.expanded)).toMatchObject({ count: 28, jqlExport: { count: 28 } })
   source = projection([])
   const pinned = await (await fetch(`${base}&snapshot=${first.snapshot.id}&groupBy=processor&processorQe=${LIVE_ACCOUNT_IDS.yatong}&q=BCVE-28`)).json()
   expect(pinned.rows.map((item) => item.issueKey)).toEqual(['BCVE-28'])
+  expect(pinned.allMatchingRows).toEqual(pinned.rows)
   expect(pinned.jqlExport).toMatchObject({ count: 1, jql: 'key in ("BCVE-28")' })
   expect(pinned.groups.find((group) => group.expanded).jqlExport).toEqual(pinned.jqlExport)
 })
@@ -53,7 +56,9 @@ it.each(['standalone', 'reminder'])('reads old %s snapshots without live enrichm
   const base = await start({ snapshotStore: store, readProjection: async () => { throw new Error('live forbidden') } })
   const response = await fetch(`${base}&snapshot=${snapshot.id}&groupBy=processor&processorQe=unlabelled`)
   expect(response.status).toBe(200)
-  expect(await response.json()).toMatchObject({ processorEvidenceAvailable: false, groups: [], rows: [],
+  const body = await response.json()
+  expect(body.allMatchingRows).toEqual(old.rows)
+  expect(body).toMatchObject({ processorEvidenceAvailable: false, groups: [], rows: [],
     latestSnapshotHref: '/?view=no-progress&groupBy=processor', jqlExport: { count: 1 } })
   expect(await readFile(path, 'utf8')).toBe(bytes)
 })

@@ -52,6 +52,9 @@ it('retains all 78 snapshot rows and owners across live changes, search and page
   const base = await start({ readProjection: async () => live })
   const first = await (await fetch(`${base}/api/triage?view=no-progress`)).json()
   expect(first.totalCount).toBe(78)
+  expect(first.allMatchingRows).toHaveLength(78)
+  expect(first.allMatchingRows.find((item) => item.issueKey === 'BCVE-001')).toMatchObject({ issueKey: 'BCVE-001',
+    responsibleQe: { accountId: OWNER, displayName: 'yaoli' } })
   const id = first.snapshot.id
   live = projection([])
   const all = []

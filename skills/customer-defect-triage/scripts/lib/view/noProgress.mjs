@@ -37,7 +37,8 @@ export const buildNoProgressView = (snapshot, filters = {}) => {
     ? [] : groupDefinitions(snapshot.rows, groupBy)
   const groups = definitions.map((definition) => buildGroup(definition, snapshot, filters, groupBy))
   const selected = groups.find((group) => group.expanded)
-  const matching = snapshot.rows.filter((row) => matches(row, filters.q))
+  const matching = snapshot.rows.filter((row, index, rows) => matches(row, filters.q)
+    && rows.findIndex((item) => item.issueKey === row.issueKey) === index)
   const jqlExport = buildJqlExport(matching)
   return { view: 'No progress ≥14 days', snapshot: { id: snapshot.id, asOf: snapshot.asOf,
     kind: snapshot.kind, sourceRevision: snapshot.sourceRevision }, freshness: snapshot.asOf,
@@ -45,6 +46,6 @@ export const buildNoProgressView = (snapshot, filters = {}) => {
     latestSnapshotHref: noProgressLink({ groupBy, q: filters.q }),
     totalCount: new Set(snapshot.rows.map((row) => row.issueKey)).size, matchingCount: jqlExport.count,
     selectedOwnerUnavailable: Boolean(selectedGroupId(filters, groupBy) && !selected),
-    filters, groups, rows: selected?.rows ?? [],
+    filters, groups, allMatchingRows: matching, rows: selected?.rows ?? [],
     summaries: { 'No progress ≥14 days': { count: snapshot.rows.length } } }
 }
