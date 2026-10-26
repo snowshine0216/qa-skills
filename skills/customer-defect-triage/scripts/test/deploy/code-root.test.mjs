@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
+import { BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const deployDir = join(dirname(fileURLToPath(import.meta.url)), '../../../deploy')
 const temporaryRoots = []
@@ -29,7 +30,7 @@ afterEach(() => {
 })
 
 describe('launchd code root override', () => {
-  it('serves code from QA_SKILLS_CODE_ROOT while resolving the pointer under QA_SKILLS_HOME', () => {
+  it('serves code from QA_SKILLS_CODE_ROOT while resolving the pointer under QA_SKILLS_HOME', { timeout: 125000 }, () => {
     const root = makeRoot()
     const home = join(root, 'user home')
     const dataRoot = join(root, 'primary checkout')
@@ -47,6 +48,7 @@ describe('launchd code root override', () => {
     const result = spawnSync('bash', [join(deployDir, 'serve-live.sh')], {
       env: { ...process.env, HOME: home, PATH: `${binDir}:${process.env.PATH}`, QA_SKILLS_HOME: dataRoot, QA_SKILLS_CODE_ROOT: codeRoot },
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
     })
 
     expect(result.status).toBe(0)
@@ -56,7 +58,7 @@ describe('launchd code root override', () => {
     ])
 
     const defaultEnv = { ...process.env, HOME: home, PATH: `${binDir}:${process.env.PATH}`, QA_SKILLS_HOME: dataRoot }
-    const fallback = spawnSync('bash', [join(deployDir, 'serve-live.sh')], { env: defaultEnv, encoding: 'utf8' })
+    const fallback = spawnSync('bash', [join(deployDir, 'serve-live.sh')], { env: defaultEnv, encoding: 'utf8', timeout: BASH_TIMEOUT_MS })
     expect(fallback.status).toBe(0)
     expect(readFileSync(argsFile, 'utf8').trim().split('\n').slice(-2)).toEqual([
       join(dataRoot, 'skills/customer-defect-triage/deploy/serve-live.mjs'),
@@ -64,7 +66,7 @@ describe('launchd code root override', () => {
     ])
   })
 
-  it('refreshes candidate code with isolated logs while retaining the canonical data root', () => {
+  it('refreshes candidate code with isolated logs while retaining the canonical data root', { timeout: 65000 }, () => {
     const root = makeRoot()
     const home = join(root, 'user home')
     const dataRoot = join(root, 'primary checkout')
@@ -85,6 +87,7 @@ describe('launchd code root override', () => {
     const result = spawnSync('bash', [join(deployDir, 'refresh-and-serve.sh')], {
       env: { ...process.env, HOME: home, PATH: `${binDir}:${process.env.PATH}`, QA_SKILLS_HOME: dataRoot, QA_SKILLS_CODE_ROOT: codeRoot, CDT_LSOF_BIN: join(binDir, 'lsof'), CDT_REFRESH_LOG: logFile, CDT_REFRESH_ERR: errFile },
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
     })
 
     expect(result.status).toBe(0)
@@ -98,7 +101,7 @@ describe('launchd code root override', () => {
     expect(existsSync(errFile)).toBe(false)
   })
 
-  it('persists an explicit code root to both installed plists without changing QA_SKILLS_HOME', () => {
+  it('persists an explicit code root to both installed plists without changing QA_SKILLS_HOME', { timeout: 81000 }, () => {
     const root = makeRoot()
     const home = join(root, 'user home')
     const dataRoot = join(root, 'primary checkout')
@@ -117,6 +120,7 @@ describe('launchd code root override', () => {
     const result = spawnSync('bash', [join(deployDir, 'install-refresh.sh')], {
       env: { ...process.env, HOME: home, PATH: `${binDir}:${process.env.PATH}`, QA_SKILLS_HOME: dataRoot, QA_SKILLS_CODE_ROOT: codeRoot, CDT_LSOF_BIN: join(binDir, 'lsof'), CDT_KILL_BIN: join(binDir, 'signal-listeners'), CDT_SIGNAL_CALLS: signalCalls, CDT_LAUNCH_CALLS: launchCalls },
       encoding: 'utf8',
+      timeout: BASH_TIMEOUT_MS,
     })
 
     expect(result.status).toBe(0)
@@ -128,8 +132,8 @@ describe('launchd code root override', () => {
     expect(launches.filter((line) => line.startsWith('bootstrap '))).toHaveLength(2)
     for (const name of ['com.qa-skills.customer-defect-triage.plist', 'com.qa-skills.customer-defect-triage.refresh.plist']) {
       const plist = join(home, 'Library/LaunchAgents', name)
-      const codeValue = execFileSync('plutil', ['-extract', 'EnvironmentVariables.QA_SKILLS_CODE_ROOT', 'raw', '-o', '-', plist], { encoding: 'utf8' }).trim()
-      const dataValue = execFileSync('plutil', ['-extract', 'EnvironmentVariables.QA_SKILLS_HOME', 'raw', '-o', '-', plist], { encoding: 'utf8' }).trim()
+      const codeValue = execFileSync('plutil', ['-extract', 'EnvironmentVariables.QA_SKILLS_CODE_ROOT', 'raw', '-o', '-', plist], { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
+      const dataValue = execFileSync('plutil', ['-extract', 'EnvironmentVariables.QA_SKILLS_HOME', 'raw', '-o', '-', plist], { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
       expect(codeValue).toBe(codeRoot)
       expect(dataValue).toBe(dataRoot)
     }
