@@ -20,8 +20,8 @@ function exactReports(sources, window, stream) {
     Date.parse(source.window?.start) === Date.parse(window.start) && Date.parse(source.window?.end) === Date.parse(window.end))
     .flatMap(source => (source.streams ?? []).filter(model => model.id === stream).map(model => ({ source, model })))
 }
-function sourceBadge(sources, stream, window, items) {
-  const sourceIds = items.filter(item => item.stream === stream).map(item => item.intakeSourceId)
+function sourceBadge(sources, stream, window, items, associationItems) {
+  const sourceIds = [...items, ...associationItems].filter(item => item.stream === stream).map(item => item.intakeSourceId)
   const relevant = sources.filter(source => sourceIds.includes(source.id) || (source.streams ?? []).some(model => model.id === stream) ||
     (Array.isArray(source.coverage) ? source.coverage : []).some(row => row.sourceId === stream))
   if (!relevant.length) return '<span class="state">Freshness unknown</span>'
@@ -40,15 +40,15 @@ function success(model) {
   const percent = model.handled > 0 ? ` (${Math.round(model.succeeded / model.handled * 100)}%)` : ''
   return `${count(model.succeeded)}${percent}`
 }
-function streamRow(data, stream) {
+function streamRow(data, stream, associationItems) {
   const model = supportedModel(data, stream)
   const issues = timed(data.items).filter(item => item.stream === stream && ['failed', 'false-alarm', 'blocked'].includes(item.outcome))
   const details = issues.length ? issues.map(item => itemHtml(item)).join('') : '<p>No retained failed or blocked event records in this window. Coverage may be incomplete.</p>'
-  return `<tr class="row"><td><button class="stream-toggle" type="button" data-stream="${stream}" aria-expanded="false" aria-controls="detail-${stream}">▸ ${names[stream]}</button><div class="stream-state"><span class="state state-${escape(model.state)}">${escape(model.state)}</span> ${sourceBadge(data.sources, stream, data.window, data.items)}</div></td><td class="handled">${count(model.handled)}</td><td>${success(model)}</td><td class="fail">${count(model.failed)}</td><td class="block">${count(model.blocked)}</td><td class="trend-unavailable">unavailable</td><td class="quality">${escape(model.quality ?? 'Quality unavailable; feature Wilson interval unavailable')}</td></tr><tr id="detail-${stream}" class="detail" hidden><td colspan="7"><h3>Failed / blocked selected-window records</h3>${details}</td></tr>`
+  return `<tr class="row"><td><button class="stream-toggle" type="button" data-stream="${stream}" aria-expanded="false" aria-controls="detail-${stream}">▸ ${names[stream]}</button><div class="stream-state"><span class="state state-${escape(model.state)}">${escape(model.state)}</span> ${sourceBadge(data.sources, stream, data.window, data.items, associationItems)}</div></td><td class="handled">${count(model.handled)}</td><td>${success(model)}</td><td class="fail">${count(model.failed)}</td><td class="block">${count(model.blocked)}</td><td class="trend-unavailable">unavailable</td><td class="quality">${escape(model.quality ?? 'Quality unavailable; feature Wilson interval unavailable')}</td></tr><tr id="detail-${stream}" class="detail" hidden><td colspan="7"><h3>Failed / blocked selected-window records</h3>${details}</td></tr>`
 }
-function tableHtml(data, stream) {
+function tableHtml(data, stream, associationItems = []) {
   const streams = Object.keys(names).filter(id => !stream || id === stream)
-  return `<div class="table-scroll"><table class="streams"><thead><tr>${['Stream', 'Handled', 'Succeeded', 'Failed', 'Blocked', '6-week trend', 'Quality'].map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody>${streams.map(id => streamRow(data, id)).join('')}</tbody></table></div>`
+  return `<div class="table-scroll"><table class="streams"><thead><tr>${['Stream', 'Handled', 'Succeeded', 'Failed', 'Blocked', '6-week trend', 'Quality'].map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody>${streams.map(id => streamRow(data, id, associationItems)).join('')}</tbody></table></div>`
 }
 function recordList(items, empty) {
   return items.length ? items.map(item => itemHtml(item)).join('') : `<p class="empty">${empty}</p>`
