@@ -1,3 +1,13 @@
+## v1.8.0 — 2026-10-26
+
+### Added
+- QA Progress adds `capture-history` for isolated, read-only historical evidence with explicit Asia/Shanghai calendar bounds, immutable source receipts and verified replay.
+- Period consumers can select deduplicated source observations by event window and knowledge cutoff while retaining partial or unavailable historical coverage.
+
+### Fixed
+- Historical capture rejects conflicting immutable merge facts, detects repeated provider pages and preserves unrelated source progress after a source conflict.
+- Retained merge evidence remains compatible across revision formats without changing accepted source bytes or double-counting observations.
+
 ## v1.7.0 — 2026-10-25
 
 ### Added
