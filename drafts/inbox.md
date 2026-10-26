@@ -1880,6 +1880,12 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 
 - 2026-10-22T03:21:51.619085+00:00 User domain clarification for BCIN-9416 browser QA: Remove Shortcut to Filter removes both report-level link and all report-filter qualifications; accepted empty-filter data oracle applies under unchanged view/security context. Run record: /Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9416/runs/20261019T024433Z-9127c8be/work/resume-20261022/operator-detach-contract.json. Draft only.
 
+## 2026-10-26 — No-progress processor labels and Jira export (user draft)
+
+- User requests separate no-progress processor groups based on QE quarter labels such as `yatong_q3`, alongside current QE assignee grouping.
+- User prefers Copy JQL and Open in Jira for the full matching population and each processor group over Excel export. Accepted run scope: `output/customer-defect-triage/processor-groups/runs/20261026/context/scope.md`.
+- User-supplied draft only; this entry does not promote the request into permanent policy.
+
 ## 2026-10-26 — BCIN-10452 through BCIN-10455 saved discovery attribution (operator draft)
 
 - Owner confirmed BCIN-10452, BCIN-10453, BCIN-10454 and BCIN-10455 are feature-testing discoveries: discovered-only, human-filed. Saved D answers are in t18u batch2026-10-25-2. Pending Jira writes do not postpone eligible M12 attribution.

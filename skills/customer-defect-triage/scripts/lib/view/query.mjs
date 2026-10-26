@@ -1,4 +1,4 @@
-import { needsAttention } from './attention.mjs'
+import { needsSchedulingAttention } from './scheduling.mjs'
 import {
   PROCESSING_ALL, PROCESSING_LIVE, PROCESSING_NONE, PROCESSING_PROCESSED,
   PROCESSING_UNRESOLVED, PROCESSING_UNSEEN, TIMEZONE,
@@ -47,7 +47,7 @@ const qeMatchRank = (row, qe) => {
 }
 
 const compareDefault = (left, right) =>
-  Number(needsAttention(right)) - Number(needsAttention(left))
+  Number(needsSchedulingAttention(right)) - Number(needsSchedulingAttention(left))
   || String(updatedAt(right)).localeCompare(String(updatedAt(left)))
   || priorityRank(right) - priorityRank(left)
   || String(left.issueKey ?? '').localeCompare(String(right.issueKey ?? ''))
@@ -76,7 +76,7 @@ const processingScope = (row, processing) => {
   if (processing === PROCESSING_PROCESSED) return processingKind(row) === 'processed'
   if (processing === PROCESSING_NONE) return processingKind(row) === 'none'
   if (processing === PROCESSING_UNRESOLVED) return processingKind(row) === 'unresolved'
-  if (processing === PROCESSING_UNSEEN) return needsAttention(row)
+  if (processing === PROCESSING_UNSEEN) return needsSchedulingAttention(row)
   return true
 }
 
@@ -110,6 +110,8 @@ export const parseTriageQuery = (params) => Object.freeze({
   view: params.get('view') || undefined,
   qe: params.get('qe') || undefined,
   responsibleQe: params.get('responsibleQe') || undefined,
+  groupBy: params.get('groupBy') === 'processor' ? 'processor' : 'assignee',
+  processorQe: params.get('processorQe') || undefined,
   snapshot: params.get('snapshot') || undefined,
   page: params.get('page') || undefined,
 })

@@ -10,7 +10,8 @@ die() {
 
 POINTER="${HOME}/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/last-projection.path"
 HOURS="${QA_SKILLS_HOME}/output/customer-defect-triage/runtime/hours"
-SERVE="${QA_SKILLS_HOME}/skills/customer-defect-triage/deploy/serve-live.mjs"
+CODE_ROOT="${QA_SKILLS_CODE_ROOT:-$QA_SKILLS_HOME}"
+SERVE="${CODE_ROOT}/skills/customer-defect-triage/deploy/serve-live.mjs"
 
 [[ -f "$POINTER" ]] || die "missing last-projection.path"
 PROJ="$(tr -d '\n' < "$POINTER")"

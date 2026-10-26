@@ -24,7 +24,7 @@ async function verifyRefresh(project, nonProgress, progress = []) {
   expect(saved.noProgress.rows.map(row => row.issueKey).sort()).toEqual(
     nonProgress.map((_, i) => `${project}-${i + 1}`).sort())
   const card = JSON.stringify(h.posted.at(-1))
-  expect(card).toContain(`Open all ${nonProgress.length} issues`)
+  expect(card).toContain(`Open all ${nonProgress.length} no-progress issues`)
   expect(card).not.toMatch(/<at>|msteams|Mentions/)
   const base = await http(h, result.projection)
   const query = `${base}/api/triage?view=no-progress&responsibleQe=unassigned&snapshot=${saved.id}`
@@ -72,7 +72,7 @@ it.each(projects)('preserves %s inactivity across acknowledgement paragraphs whi
   expect(saved.noProgress.rows.map(row => row.issueKey).sort()).toEqual([
     `${project}-1`, `${project}-2`, `${project}-3`, `${project}-4`,
   ].sort())
-  expect(JSON.stringify(h.posted.at(-1))).toContain('Open all 4 issues')
+  expect(JSON.stringify(h.posted.at(-1))).toContain('Open all 4 no-progress issues')
   const base = await http(h, result.projection)
   const response = await fetch(`${base}/api/triage?view=no-progress&responsibleQe=unassigned&snapshot=${saved.id}`)
   expect((await response.json()).totalCount).toBe(4)

@@ -11,5 +11,7 @@ it('renders independently saved labeled switches and dates for both reminder que
   expect(inputs[0].checked).toBe(false)
   expect(inputs[1].checked).toBe(true)
   expect(inputs[1].dataset.notificationSetting).toBe('humanReviewEnabled')
+  expect(inputs[1].getAttribute('aria-label')).toBe('Needs AI or human schedule reminder')
+  expect(document.body.textContent).toContain('Needs AI or human schedule')
   expect(document.body.textContent).toContain('23 November 2026')
 })

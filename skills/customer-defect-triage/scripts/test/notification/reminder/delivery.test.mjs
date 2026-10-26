@@ -78,8 +78,8 @@ it('does not hide a retry after both saved toggles turn OFF following a 503', as
 })
 
 it.each([
-  ['noProgressEnabled', 'no-progress', 'No progress ≥14 days', 'Needs human review'],
-  ['humanReviewEnabled', 'human-review', 'Needs human review', 'No progress ≥14 days'],
+  ['noProgressEnabled', 'no-progress', 'No progress ≥14 days', 'Needs AI or human schedule'],
+  ['humanReviewEnabled', 'human-review', 'Needs AI or human schedule', 'No progress ≥14 days'],
 ])('retries only the enabled sibling on a later healthy refresh after %s turns OFF', async (key, queue, disabledTitle, enabledTitle) => {
   const h = await fixture({ noProgressOnly: false })
   let current = DUE

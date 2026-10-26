@@ -18,7 +18,7 @@ it.each([[true, true], [true, false], [false, true], [false, false]])(
     expect(result.status).toBe(progress || review ? 'delivered' : 'disabled')
     if (progress || review) {
       expect(text(h).includes('No progress ≥14 days')).toBe(progress)
-      expect(text(h).includes('Needs human review')).toBe(review)
+      expect(text(h).includes('Needs AI or human schedule')).toBe(review)
       expect(text(h)).toContain('2 unique issues')
       expect(text(h)).not.toMatch(/<at>|msteams|Mentions/)
     } else expect(scheduled(h)).toHaveLength(0)
@@ -44,7 +44,7 @@ it.each(['noProgressEnabled', 'humanReviewEnabled'])('removes only queued %s and
   } }
   expect((await h.refresh(DUE, { snapshotStore })).notification.reminder.status).toBe('delivered')
   expect(text(h).includes('No progress ≥14 days')).toBe(key !== 'noProgressEnabled')
-  expect(text(h).includes('Needs human review')).toBe(key !== 'humanReviewEnabled')
+  expect(text(h).includes('Needs AI or human schedule')).toBe(key !== 'humanReviewEnabled')
   expect(text(h)).toContain('2 unique issues')
   expect((await due(h)).map((item) => item.status).sort()).toEqual(['cancelled', 'delivered'])
   await store(h).update({ expectedRevision: 1, [key]: true })
@@ -52,7 +52,7 @@ it.each(['noProgressEnabled', 'humanReviewEnabled'])('removes only queued %s and
   expect(scheduled(h)).toHaveLength(1)
   await h.refresh(NEXT)
   expect(scheduled(h)).toHaveLength(2)
-  expect(text(h)).toContain('Needs human review')
+  expect(text(h)).toContain('Needs AI or human schedule')
   expect(text(h)).toContain('No progress ≥14 days')
 })
 
@@ -70,7 +70,7 @@ it('retains successful sibling receipts while retrying only a failed human-revie
   expect(first.find((item) => item.queue === 'human-review')).toMatchObject({ status: 'sending', attempts: 1 })
   expect((await h.refresh('2026-11-09T02:00:00.000Z')).notification.reminder.status).toBe('delivered')
   expect(text(h)).not.toContain('No progress ≥14 days')
-  expect(text(h)).toContain('Needs human review')
+  expect(text(h)).toContain('Needs AI or human schedule')
   const retried = await due(h)
   expect(retried.find((item) => item.queue === 'no-progress')).toMatchObject({ attempts: 1, receipts: [{ status: 'success' }] })
   expect(retried.find((item) => item.queue === 'human-review')).toMatchObject({ attempts: 2,
