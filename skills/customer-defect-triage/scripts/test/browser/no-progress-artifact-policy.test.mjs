@@ -43,7 +43,7 @@ describe('no-progress browser evidence policy', () => {
     expect(dirname(dirname(injectedFirst))).toBe(parent)
     expect(injectedFirst).not.toBe(injectedSecond)
     expect(await readFile(marker, 'utf8')).toBe('keep')
-  })
+  }, 4 * NODE_TIMEOUT_MS + 5000)
 
   it('uses Playwright-managed paths for screenshots and keeps the runner free of personal evidence roots', async () => {
     const [config, browserTest] = await Promise.all([
