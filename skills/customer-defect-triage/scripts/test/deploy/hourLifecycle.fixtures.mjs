@@ -14,8 +14,8 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map(s => new Promise(r => s.close(r))))
   await Promise.all(roots.splice(0).map(path => rm(path, { recursive: true, force: true })))
 })
-export async function fixture(sources) {
-  const h = await harness(sources)
+export async function fixture(sources, options) {
+  const h = await harness(sources, options)
   roots.push(h.outputDir)
   const refresh = (now = DUE) => refreshHour({ ...h.options, now,
     runId: `run-${now.slice(0, 13)}`, currentCommit: () => '75ae9d7c5704a2f66cdebd2a2f7c1b420e9968cc',

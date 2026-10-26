@@ -13,7 +13,8 @@ it.each(['BCVE', 'BCFR', 'BI'])('reconstructs %s exit/re-entry on first hydratio
   const row = result.projection.rows[0]
   expect(row).toMatchObject({ enteredAt: ENTRY, lifecycleGeneration: 2, lastMeaningfulProgressAt: ENTRY })
   expect(row.generations[0].exitedAt).toBe('2026-11-07T01:00:00.000Z')
-  expect((await snapshot(h, result)).noProgress.rows).toEqual([])
+  expect((await snapshot(h, result)).noProgress.rows.map(row => [row.issueKey, row.inactivityDays]))
+    .toEqual([[`${project}-1054`, 39]])
   const restarted = await h.refresh('2026-11-09T02:00:00.000Z')
   const rebuilt = await (await fixture([source])).refresh()
   for (const current of [restarted, rebuilt]) {
@@ -44,10 +45,11 @@ it.each(['BCVE', 'BI'])('recovers %s after closure/reopen using retained Jira re
   expect(rebuilt.projection.rows[0].generations).toEqual(reopened.projection.rows[0].generations)
 })
 
-it('uses exact fourteen times twenty-four hours after entry, including weekends', async () => {
+it('uses exact fourteen times twenty-four hours after customer scope entry, including weekends', async () => {
   const sources = ['2026-10-26T01:00:00.000Z', '2026-10-26T01:00:00.001Z'].map((at, i) => {
     const source = bundle(`BCVE-${i + 1}`)
-    change(source, at, [releaseChange('2026', 'Unscheduled')], { [fields.release.fieldId]: { name: 'Unscheduled' } })
+    change(source, at, [{ field: 'Affected Customers', fieldId: fields.affectedCustomers.fieldId,
+      fromString: '', toString: 'Acme' }], {})
     return source
   })
   const h = await fixture(sources)
