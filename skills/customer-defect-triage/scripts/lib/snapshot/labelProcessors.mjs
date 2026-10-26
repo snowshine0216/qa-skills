@@ -4,11 +4,12 @@ import { loadLiveEligibleRoster } from '../owner/liveRoster.mjs'
 const roster = loadLiveEligibleRoster(rosterDocument).candidates.filter((person) => person.eligible)
 // The live source-policy label vocabulary uses yaoli for the canonical yaolli identity.
 const canonicalName = (name) => name === 'yaoli' ? 'yaolli' : name
-const processorOf = (label) => {
+const labelNameOf = (label) => {
   if (typeof label !== 'string') return null
   const match = /^([a-z]+)_q[1-4]$/i.exec(label)
-  return match ? roster.find((person) => person.candidateName === canonicalName(match[1].toLowerCase())) : null
+  return match?.[0] === label ? canonicalName(match[1].toLowerCase()) : null
 }
+const processorOf = (label) => roster.find((person) => person.candidateName === labelNameOf(label))
 
 export const labelProcessorsOf = (labels) => {
   const names = [...new Set(Array.isArray(labels) ? labels : [])]
@@ -22,18 +23,23 @@ export const labelProcessorsOf = (labels) => {
   })
 }
 
-const processorValid = (person) => {
-  if (!person || typeof person !== 'object'
-    || Object.keys(person).toSorted().join(',') !== 'accountId,displayName,labels'
-    || typeof person.accountId !== 'string' || typeof person.displayName !== 'string'
-    || !Array.isArray(person.labels) || person.labels.length === 0
-    || new Set(person.labels).size !== person.labels.length) return false
-  return Array.from(person.labels).every((label) => {
-    const inferred = processorOf(label)
-    return Boolean(inferred && inferred.accountId === person.accountId && inferred.candidateName === person.displayName)
-  })
-}
+// Retained identities are captured evidence; only creation consults today's roster.
+const exactProcessorShape = (person) => person && typeof person === 'object'
+  && !Array.isArray(person) && Reflect.ownKeys(person).length === 3
+  && ['accountId', 'displayName', 'labels'].every((key) => Object.hasOwn(person, key))
+const meaningfulAccountId = (value) => typeof value === 'string' && value.length > 0
+  && !/[\s\p{Cc}\p{Cf}]/u.test(value)
+const canonicalDisplayName = (value) => typeof value === 'string'
+  && /^[a-z]+$/.test(value) && !/\s/.test(value) && canonicalName(value) === value
+const exactArray = (value) => Array.isArray(value)
+  && Reflect.ownKeys(value).length === value.length + 1
 
-export const validLabelProcessors = (value) => Array.isArray(value)
+const processorValid = (person) => Boolean(exactProcessorShape(person)
+  && meaningfulAccountId(person.accountId) && canonicalDisplayName(person.displayName)
+  && exactArray(person.labels) && person.labels.length > 0
+  && new Set(person.labels).size === person.labels.length
+  && Array.from(person.labels).every((label) => labelNameOf(label) === person.displayName))
+
+export const validLabelProcessors = (value) => exactArray(value)
   && Array.from(value).every(processorValid)
   && new Set(value.map((person) => person.accountId)).size === value.length
