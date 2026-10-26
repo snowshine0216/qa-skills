@@ -8,6 +8,8 @@ import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { createVersionBundle } from '../../lib/version-bundle.mjs'
 import { initializeGit } from './fixtures/gitCheckout.mjs'
 import { refreshEntry, runtimePackage } from './fixtures/runtimePackage.mjs'
+import { foreignRepository } from './fixtures/foreignGit.mjs'
+import { treeContents } from './fixtures/installer.mjs'
 
 const roots = []
 const packageRoot = () => {
@@ -16,10 +18,11 @@ const packageRoot = () => {
   runtimePackage(root)
   return root
 }
-const refresh = (root) => {
+const refresh = (root, overrides = {}) => {
   const runner = fileURLToPath(new URL('./fixtures/refreshPackageRunner.mjs', import.meta.url))
   const result = spawnSync(process.execPath, [runner, join(root, refreshEntry)], {
     cwd: root, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+    env: { ...process.env, ...overrides },
   })
   expect(result.status, result.stderr).toBe(0)
   return JSON.parse(result.stdout)
@@ -50,4 +53,35 @@ it('publishes an acquired hour from a Git-backed package using its default curre
   expect(result.published.health.status).toBe('ok')
   expect(result.published.rows.map((row) => row.issueKey)).toContain('BCFR-9150')
   expect(result.posted).toBe(0)
+})
+
+it('binds real refresh provenance to its package under inherited foreign Git routing', { timeout: 69000 }, () => {
+  const root = packageRoot()
+  const head = initializeGit(root)
+  const foreign = join(root, 'foreign caller repository')
+  const before = foreignRepository(foreign)
+
+  const result = refresh(root, { ...before.routing, GIT_INDEX_FILE: join(foreign, '.git/index'),
+    GIT_COMMON_DIR: join(foreign, '.git'), GIT_OBJECT_DIRECTORY: join(foreign, '.git/objects') })
+
+  expect(result.error).toBeUndefined()
+  expect(result.status).toBe('complete')
+  expect(result.versionBundleId).toBe(createVersionBundle({ codeRevision: head,
+    reducerVersion: 'proposal-reducer-v1', contractVersion: 'proposal-contract-v1',
+    requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
+  }).versionBundleId)
+  expect(treeContents(foreign)).toEqual(before.snapshot)
+})
+
+it('rejects a refresh archive even when the caller supplies a foreign committed HEAD', { timeout: 49000 }, () => {
+  const root = packageRoot()
+  const foreign = join(root, 'foreign caller repository')
+  const before = foreignRepository(foreign)
+
+  const result = refresh(root, before.routing)
+
+  expect(result.error).toMatch(/git rev-parse failed:.*not a git repository/)
+  expect(result.requests).toEqual([])
+  expect(result.hydrated).toEqual([])
+  expect(treeContents(foreign)).toEqual(before.snapshot)
 })

@@ -29,15 +29,15 @@ export function installerFixture(root, { existing = true } = {}) {
     }
     labels.forEach((label) => write(join(home, 'Library/LaunchAgents', `${label}.plist`), `prior ${label}\n`))
   }
-  executable(join(bin, 'launchctl'), 'echo "launchctl $*" >> "$CDT_CALLS"')
+  executable(join(bin, 'launchctl'), 'echo "launchctl $*" >> "$CDT_CALLS"\nif [ -n "${CDT_GIT_ENV_CAPTURE:-}" ]; then printf "%s\\n" "$GIT_DIR" > "$CDT_GIT_ENV_CAPTURE"; fi')
   executable(join(bin, 'signal-listeners'), 'echo "kill $*" >> "$CDT_CALLS"')
   executable(join(bin, 'lsof'), 'if grep -q kickstart "$CDT_CALLS" 2>/dev/null; then echo new-listener; elif ! grep -q "^kill " "$CDT_CALLS" 2>/dev/null; then echo prior-listener; fi\necho lsof >> "$CDT_CALLS"')
   const { QA_SKILLS_CODE_ROOT: _override, ...baseEnv } = process.env
   const env = { ...baseEnv, HOME: home, PATH: `${bin}:${process.env.PATH}`, QA_SKILLS_HOME: dataRoot,
     CDT_CALLS: calls, CDT_LSOF_BIN: join(bin, 'lsof'), CDT_KILL_BIN: join(bin, 'signal-listeners') }
-  const run = (codeRoot) => spawnSync('bash', [join(deployDir, 'install-refresh.sh')], {
+  const run = (codeRoot, overrides = {}) => spawnSync('bash', [join(deployDir, 'install-refresh.sh')], {
     encoding: 'utf8', timeout: BASH_TIMEOUT_MS,
-    env: codeRoot == null ? env : { ...env, QA_SKILLS_CODE_ROOT: codeRoot },
+    env: { ...env, ...(codeRoot == null ? {} : { QA_SKILLS_CODE_ROOT: codeRoot }), ...overrides },
   })
   return { home, dataRoot, calls, installDir, labels, projection, run }
 }

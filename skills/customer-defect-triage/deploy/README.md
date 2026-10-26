@@ -79,6 +79,9 @@ archive without Git metadata, a directory nested inside an ancestor repository,
 or a checkout without a commit is rejected before the installer copies wrappers,
 creates directories, writes plists or the pointer, or touches service processes.
 Use a Git-backed checkout rather than `git archive` for the installed code package.
+Installer Git checks and hourly revision reads discard inherited `GIT_*`
+variables so caller repository, index, object, and config routing cannot select
+another checkout. The installer confines this isolation to its preflight probes.
 
 KeepAlive label `com.qa-skills.customer-defect-triage`: `RunAtLoad` true,
 `KeepAlive` true, `ThrottleInterval` 10. Logs:

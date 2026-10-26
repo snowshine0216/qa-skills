@@ -6,6 +6,7 @@ import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { hourlyRunId } from '../scripts/lib/operations/schedule.mjs'
 import { runHourRefresh } from '../scripts/lib/deploy/refresh.mjs'
+import { gitEnvironment } from '../scripts/lib/deploy/gitEnvironment.mjs'
 export { attachLiveSourceProjects } from '../scripts/lib/deploy/buildHour.mjs'
 export { notifyAttentionHour, readPreviousHourProjection } from '../scripts/lib/notification/attention-hour.mjs'
 
@@ -13,7 +14,9 @@ const OUTPUT_DIR = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-
 const WORKTREE = fileURLToPath(new URL('../../..', import.meta.url))
 
 const currentCommit = () => {
-  const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: WORKTREE, encoding: 'utf8' })
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], {
+    cwd: WORKTREE, encoding: 'utf8', env: gitEnvironment(process.env),
+  })
   const commit = result.stdout.trim()
   if (result.status !== 0 || !/^[0-9a-f]{40}$/i.test(commit)) {
     throw new Error(`git rev-parse failed: ${result.stderr || result.status}`)

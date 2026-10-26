@@ -14,8 +14,12 @@ KILL_BIN="${CDT_KILL_BIN:-/bin/kill}"
 HOURS="${REPO}/output/customer-defect-triage/runtime/hours"
 POINTER="${INSTALL_DIR}/last-projection.path"
 
-validate_code_root() {
-  local code_root git_root head
+validate_code_root() (
+  local code_root git_root head git_variable
+  # Bash 3.2 prefix expansion; isolate every Git namespace only for these probes.
+  for git_variable in ${!GIT_@}; do
+    unset "$git_variable"
+  done
   code_root="$(cd "${QA_SKILLS_CODE_ROOT:-$REPO}" 2>/dev/null && pwd -P)" || return 1
   [[ "$(git -C "$code_root" rev-parse --is-inside-work-tree 2>/dev/null)" == true ]] || return 1
   git_root="$(git -C "$code_root" rev-parse --show-toplevel 2>/dev/null)" || return 1
@@ -23,7 +27,7 @@ validate_code_root() {
   [[ "$code_root" == "$git_root" ]] || return 1
   head="$(git -C "$code_root" rev-parse HEAD 2>/dev/null)" || return 1
   [[ "$head" =~ ^[0-9a-fA-F]{40}$ ]]
-}
+)
 
 if ! validate_code_root; then
   echo "install-refresh: require a Git-backed checkout root with a valid 40-hex HEAD: ${QA_SKILLS_CODE_ROOT:-$REPO}" >&2
