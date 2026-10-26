@@ -15,7 +15,7 @@ async function sourceVariant(f, created) {
     snapshot: () => structuredClone(payload) }) : f.module(name) }
 }
 async function actualLegacy(f, issue) {
-  const { deriveTiming } = await f.module('skills/customer-defect-trends/scripts/lib/clock/timing.mjs')
+  const { deriveTiming } = await f.module('lib/q4-workflow/customer-cohorts/clocks/completion/timing.mjs')
   const changes = issue.history.pages[0].events.map(event => ({ created: event.at,
     items: [{ field: 'status', fromString: event.changes.statusId === 'done' ? 'Open' : 'Done',
       toString: event.changes.statusId === 'done' ? 'Done' : 'Open' }] }))
