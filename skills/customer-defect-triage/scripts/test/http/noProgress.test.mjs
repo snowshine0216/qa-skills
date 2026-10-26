@@ -29,10 +29,9 @@ it('uses meaningful lifecycle progress at exactly fourteen days, with confirmed 
   const body = await read('view=no-progress')
   expect(body.totalCount).toBe(2)
   expect(body.snapshot.asOf).toBe(NOW)
-  expect(body.groups.map(({ responsibleQe, count }) => [responsibleQe, count]))
-    .toEqual([[OWNER, 1], ['unassigned', 1]])
+  expect(body.qeSections.map(({ groupId, count }) => [groupId, count])).toEqual([['unlabelled', 2]])
   const owner = await read(`view=no-progress&responsibleQe=${encodeURIComponent(OWNER)}&snapshot=${body.snapshot.id}`)
-  expect(owner.rows.map((r) => r.issueKey)).toEqual(['BCVE-1'])
+  expect(owner.rows.map((r) => r.issueKey)).toEqual(['BCVE-1', 'BI-1'])
   expect(owner.rows[0]).toMatchObject({ inactivityDays: 14, lastMeaningfulProgressAt: OLD,
     responsibleQe: { accountId: OWNER, displayName: 'yaoli' } })
   expect(owner.rows[0]).not.toHaveProperty('latestComment')
@@ -48,7 +47,7 @@ it('uses meaningful lifecycle progress at exactly fourteen days, with confirmed 
 
 it('retains all 78 snapshot rows and owners across live changes, search and pages', async () => {
   const { largeProjection } = await import('../snapshot/fixtures.mjs')
-  let live = largeProjection()
+  let live = { ...largeProjection(), rows: largeProjection().rows.map((item) => ({ ...item, labels: item.currentAssignee?.accountId === OWNER ? ['yatong_Q3'] : [] })) }
   const base = await start({ readProjection: async () => live })
   const first = await (await fetch(`${base}/api/triage?view=no-progress`)).json()
   expect(first.totalCount).toBe(78)
@@ -57,19 +56,20 @@ it('retains all 78 snapshot rows and owners across live changes, search and page
     responsibleQe: { accountId: OWNER, displayName: 'yaoli' } })
   const id = first.snapshot.id
   live = projection([])
-  const all = []
+  const visits = []
   for (const page of [1, 2, 3, 4]) {
     const body = await (await fetch(`${base}/api/triage?view=no-progress&snapshot=${id}&responsibleQe=${encodeURIComponent(OWNER)}&page=${page}`)).json()
     expect(body.totalCount).toBe(78)
-    const group = body.groups.find((g) => g.expanded)
-    expect(group).toMatchObject({ count: 76, matchingCount: 76, pageSize: 25, pages: 4, page })
-    all.push(...body.rows.map((r) => r.issueKey))
+    const group = body.qeSections.find((g) => g.displayName === 'yatong')
+    expect(group).toMatchObject({ count: 76, matchingCount: 76, pageSize: 76, pages: 1, page: 1 })
+    expect(body.rows).toHaveLength(78)
+    visits.push(group.rows.map((r) => r.issueKey))
   }
-  expect(all).toEqual(Array.from({ length: 76 }, (_, n) => `BCVE-${String(n + 1).padStart(3, '0')}`))
+  for (const keys of visits) expect(keys).toEqual(Array.from({ length: 76 }, (_, n) => `BCVE-${String(n + 1).padStart(3, '0')}`))
   const match = await (await fetch(`${base}/api/triage?view=no-progress&snapshot=${id}&responsibleQe=${encodeURIComponent(OWNER)}&q=fixture%20bcve-076`)).json()
   expect(match.rows.map((r) => r.issueKey)).toEqual(['BCVE-076'])
   expect(match.rows[0].jiraUrl).toBe('https://jira.example.test/browse/BCVE-076')
-  expect(match.groups.find((g) => g.expanded).href).toContain('responsibleQe=')
+  expect(match.qeSections.find((g) => g.displayName === 'yatong').href).toContain('processorQe=')
   for (const token of ['missing', '../projection', 'a'.repeat(64)]) {
     const response = await fetch(`${base}/api/triage?view=no-progress&snapshot=${encodeURIComponent(token)}`)
     expect(response.status).toBe(404)
@@ -116,10 +116,10 @@ it('uses lifecycle generations and progress events, never cosmetic activity or o
   ]
   const base = await start({ readProjection: async () => projection(rows) })
   const body = await (await fetch(`${base}/api/triage?view=no-progress`)).json()
-  expect(body.groups.map((g) => [g.responsibleQe, g.count])).toEqual([[OWNER, 1], ['unassigned', 3]])
+  expect(body.qeSections.map((g) => [g.groupId, g.count])).toEqual([['unlabelled', 4]])
   const selected = await (await fetch(`${base}/api/triage?view=no-progress&snapshot=${body.snapshot.id}&responsibleQe=unassigned`)).json()
-  expect(selected.rows.map((r) => r.issueKey)).toEqual(['BCVE-15', 'BCVE-16', 'BCVE-17'])
-  expect(selected.rows[2].currentAssignee.displayName).toBe('Support')
+  expect(selected.rows.map((r) => r.issueKey)).toEqual(['BCVE-11', 'BCVE-15', 'BCVE-16', 'BCVE-17'])
+  expect(selected.rows[3].currentAssignee.displayName).toBe('Support')
 })
 
 it('refuses incomplete publications rather than minting a misleading complete snapshot', async () => {

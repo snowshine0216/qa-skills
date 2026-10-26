@@ -1,69 +1,43 @@
-import { escape } from './render-shell.mjs'
-import { formatWhen, toSearch } from './state.mjs'
-import { jqlExportHtml } from './no-progress/jql-export.mjs'
-import { pagesHtml, tableHtml } from './no-progress/table.mjs'
+import { escape } from './no-progress/format.mjs'
+import { toSearch } from './state.mjs'
+import { exportActions, queryPanel } from './no-progress/jql-export.mjs'
+import { tableHtml } from './no-progress/table.mjs'
 
-const link = (filters, patch) => `/${toSearch({ ...filters, ...patch })}`
-
-const groupHtml = (group, filters, index) => {
-  const identity = group.groupId ?? group.responsibleQe
-  return `<section class="np-group" role="region" aria-label="${escape(group.displayName)} issues">
-  <h3><button type="button" data-owner-identity="${escape(identity)}" data-group-owner="${escape(group.expanded ? '' : identity)}" aria-expanded="${group.expanded}" aria-controls="np-group-${index}" aria-label="${escape(`${group.expanded ? 'Collapse' : 'Expand'} ${group.displayName}`)}">
-    <span aria-hidden="true">${group.expanded ? '−' : '+'}</span> ${escape(group.displayName)}
-    <span class="np-group-count">${group.count} issues · Oldest ${group.oldestInactivityDays} days</span>
-  </button><a class="np-group-link" data-view-link href="${escape(group.href)}">View ${escape(group.displayName)}'s ${group.count} issues</a></h3>
-  ${jqlExportHtml(group.jqlExport, `np-jql-group-${index}`, group.displayName)}
-  <div id="np-group-${index}"${group.expanded ? '' : ' hidden'}>
-    ${group.expanded ? `${pagesHtml(group, filters, 'top')}${tableHtml(group.rows, `${group.displayName} no-progress issues`)}${pagesHtml(group, filters, 'bottom')}` : ''}
-  </div>
-</section>`
+const groupHtml = (group, index) => {
+  const id = `np-query-${index}`, sectionId = `qe-${index}`
+  return `<section class="qe-section" id="${sectionId}" data-section="${escape(group.groupId)}" data-jql-export aria-labelledby="qe-title-${index}"${group.matchingCount === 0 ? ' hidden' : ''}>
+    <header class="section-head"><div class="section-title"><span class="section-index">${String(index + 1).padStart(2, '0')}</span>
+    <h2 id="qe-title-${index}">${escape(group.displayName)}</h2><span class="count-pill" data-count>${group.matchingCount} ${group.matchingCount === 1 ? 'issue' : 'issues'}</span></div>
+    ${exportActions(group.sourceFilter, id)}</header>${queryPanel(group.sourceFilter, id)}
+    ${tableHtml(group.rows, `${group.displayName} no-progress issues`)}</section>`
 }
-
-const groupingHtml = (filters) => `<nav class="np-grouping" aria-label="Group by"><span>Group by</span>${[
-  ['assignee', 'Current QE assignee'], ['processor', 'QE processor labels'],
-].map(([groupBy, label]) => `<a data-view-link aria-current="${filters.groupBy === groupBy ? 'page' : 'false'}" href="${escape(link(filters, { groupBy, responsibleQe: '', processorQe: '', page: '' }))}">${label}</a>`).join('')}</nav>`
-
-const detailsHtml = (triage, state) => {
-  const selected = triage.groups.some((group) => group.expanded)
-  const back = state.responsibleQe || state.processorQe || selected
-    ? `<p><a data-view-link href="${escape(link(state, { responsibleQe: '', processorQe: '', page: '' }))}">All matching defects</a></p>` : ''
-  if (selected) return back
-  return `${back}<section class="np-all" aria-label="All matching defects">
-    <h3>${triage.matchingCount} matching defects</h3>
-    ${tableHtml(triage.allMatchingRows ?? [], 'All matching no-progress defects')}
-  </section>`
-}
-
-const groupsHtml = (triage, state, unavailable) => {
-  if (unavailable) return '<p role="status">Processor label evidence is unavailable in this retained snapshot. Its processor grouping is unknown. Open the latest complete snapshot to view processor labels.</p>'
-  const processor = state.groupBy === 'processor'
-  const empty = triage.totalCount && state.q
-    ? 'No issues match this search in this snapshot.' : 'No issues meet the lifecycle threshold in this snapshot.'
-  return `<p class="meta" role="status">${triage.matchingCount} ${processor ? 'unique matching issues' : 'matching issues'} across ${triage.groups.length} ${processor ? 'processor' : 'owner'} groups</p>
-    ${processor ? '<p class="meta">Processor groups may overlap. Overall counts and exports contain each matching issue once.</p>' : ''}
-    ${triage.selectedOwnerUnavailable ? '<p role="status">The selected QE has no issues in this snapshot. Choose a group below.</p>' : ''}
-    ${triage.groups.length ? triage.groups.map((g, i) => groupHtml(g, state, i)).join('') : `<p>${empty}</p>`}`
-}
+const statsHtml = (triage) => `<div class="stats" aria-label="Snapshot totals">
+  <div><strong>${triage.totalCount ?? 0}</strong><span>unique issues</span></div>
+  <div><strong>${triage.namedQeCount ?? 0}</strong><span>named QEs</span></div>
+  <div><strong>${triage.unlabelledCount ?? 0}</strong><span>no recognized QE label</span></div></div>`
+const latestHref = (triage, filters) => triage.latestSnapshotHref
+  ?? `/${toSearch({ view: 'no-progress', groupBy: 'processor', q: filters.q })}`
 
 export const renderNoProgressGroups = (triage, filters) => {
-  const groupBy = triage.groupBy ?? filters.groupBy ?? 'assignee'
-  const latestHref = triage.latestSnapshotHref ?? link({ view: 'no-progress', groupBy, q: filters.q }, {})
-  if (triage.error) return `<section class="np-view"><h2>Snapshot unavailable</h2><p role="status">This snapshot cannot be read. Its original counts and owners are unavailable.</p><a data-view-link href="${escape(latestHref)}">Open latest complete snapshot</a></section>`
-  const state = { ...filters, groupBy, snapshot: triage.snapshot?.id }
-  const unavailable = groupBy === 'processor' && triage.processorEvidenceAvailable === false
+  if (triage.error) return `<section class="np-view"><div class="intro"><h1>Snapshot unavailable</h1></div>
+    <p role="status">This snapshot cannot be read. Its original counts and processor labels are unavailable.</p>
+    <a data-view-link href="${escape(latestHref(triage, filters))}">Open latest complete snapshot</a></section>`
+  const groups = triage.qeSections ?? []
+  const membership = triage.membershipCount ?? groups.reduce((sum, group) => sum + group.matchingCount, 0)
   return `<section class="np-view" aria-labelledby="np-heading">
-    <p class="eyebrow">${groupBy === 'processor' ? 'QE processor labels' : 'Confirmed responsible QE'} · Retained snapshot</p>
-    <h2 id="np-heading">No progress ≥14 days</h2>
-    <p class="no-progress-note">At least 14 × 24 hours since the last meaningful progress in the current open customer-issue lifecycle, including weekends. Cosmetic comments, fetches, notifications and acknowledgements do not reset the clock.</p>
-    <div class="np-overview"><strong>${triage.totalCount} issues</strong><span>As of ${escape(formatWhen(triage.snapshot?.asOf))}</span></div>
-    ${triage.humanReviewHref ? `<p><a data-view-link href="${escape(triage.humanReviewHref)}">Needs AI or human schedule in this snapshot</a></p>` : ''}
-    <p class="meta">Snapshot ${escape(triage.snapshot?.id?.slice(0, 12))} · ${escape(triage.snapshot?.kind)} · This retained view does not change when live data changes.</p>
-    ${groupingHtml(state)}
-    <form class="np-search" role="search"><label for="np-search">Search issue key or summary</label><div><input id="np-search" type="search" name="q" value="${escape(filters.q)}"><button type="submit">Search</button></div></form>
-    ${detailsHtml(triage, state)}
-    ${jqlExportHtml(triage.jqlExport, 'np-jql-all', 'All matching issues')}
-    <p class="meta">JQL exports include all matching snapshot issues across pages. Jira opens this retained issue set with current details.</p>
-    ${groupsHtml(triage, state, unavailable)}
-    <p class="meta"><a data-view-link href="${escape(latestHref)}">Open latest complete snapshot</a></p>
+    <div class="intro"><div><p class="eyebrow">No-progress queue <span>·</span> ≥ 14 days</p>
+    <h1 id="np-heading">Defects by QE</h1><p class="subhead">A working view of every issue with no meaningful movement in the last two weeks.</p></div>${statsHtml(triage)}</div>
+    <aside class="query-note"><span class="note-icon" aria-hidden="true">i</span><p>Jira query uses the source scope and QE labels. This dashboard calculates 14-day meaningful inactivity from history, so Jira may return more issues. BI classification is also computed locally.<span class="sr-only"> Search filters retained rows only; source filters stay unchanged.</span></p></aside>
+    ${triage.processorEvidenceAvailable === false ? '<p class="unknown-note" role="status">Processor label evidence is unavailable for some retained rows. Their grouping is unknown; all details are preserved.</p>' : ''}
+    <div data-jql-export class="root-export"><div class="toolbar"><form class="np-search searchbox" role="search">
+      <span aria-hidden="true">⌕</span><input id="np-search" type="search" name="q" aria-label="Search issue key or summary" placeholder="Search issue key or summary" value="${escape(filters.q)}"><kbd aria-hidden="true">⌘ K</kbd></form>
+      <div class="toolbar-end">${exportActions(triage.sourceFilter, 'np-query-all', { root: true })}
+      <p id="search-status" data-search-status role="status">Showing ${filters.q ? '' : 'all '}${membership} QE memberships across ${triage.matchingCount ?? 0} ${filters.q ? 'matching ' : ''}unique issues${filters.q ? ' · JQL scope is unchanged' : ''}</p></div></div>
+      ${queryPanel(triage.sourceFilter, 'np-query-all')}</div>
+    <nav class="jumpbar" aria-label="Jump to QE">${groups.map((group, index) => `<a class="jump-chip ${group.groupId === 'unlabelled' ? 'unlabelled' : ''}" href="#qe-${index}" data-jump="${escape(group.groupId)}">${escape(group.groupId === 'unlabelled' ? 'No QE label' : group.displayName)}<em>${group.matchingCount}</em></a>`).join('')}</nav>
+    <div class="sections">${groups.map(groupHtml).join('')}</div>
+    <p class="np-empty" data-empty role="status"${triage.matchingCount ? ' hidden' : ''}>${triage.totalCount ? 'No issues match this search in this snapshot.' : 'No issues meet the lifecycle threshold in this snapshot.'}</p>
+    <footer><span>Retained snapshot · ${escape(triage.snapshot?.id?.slice(0, 12))}</span><a data-view-link href="${escape(latestHref(triage, filters))}">Open latest complete snapshot</a>
+    ${triage.humanReviewHref ? `<a data-view-link href="${escape(triage.humanReviewHref)}">Needs AI or human schedule</a>` : ''}</footer>
   </section>`
 }
