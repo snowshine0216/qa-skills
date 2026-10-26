@@ -4,6 +4,7 @@ const names = { rtt: 'RTT verification', 'script-fix': 'Script fix', rca: 'RCA',
 const periods = { daily: 'Daily', week: 'Weekly', month: 'Monthly', quarter: 'Quarterly' }
 const timed = items => items.filter(item => item.eventTime)
 const untimed = items => items.filter(item => !item.eventTime)
+const observations = items => items.flatMap(item => [item, ...observations(item.revisions ?? [])])
 const count = value => typeof value === 'number' && Number.isFinite(value) ? escape(value) : 'unavailable'
 function shanghai(instant) {
   const date = new Date(instant)
@@ -21,7 +22,7 @@ function exactReports(sources, window, stream) {
     .flatMap(source => (source.streams ?? []).filter(model => model.id === stream).map(model => ({ source, model })))
 }
 function sourceBadge(sources, stream, window, items, associationItems) {
-  const sourceIds = [...items, ...associationItems].filter(item => item.stream === stream).map(item => item.intakeSourceId)
+  const sourceIds = observations([...items, ...associationItems]).filter(item => item.stream === stream).map(item => item.intakeSourceId)
   const relevant = sources.filter(source => sourceIds.includes(source.id) || (source.streams ?? []).some(model => model.id === stream) ||
     (Array.isArray(source.coverage) ? source.coverage : []).some(row => row.sourceId === stream))
   if (!relevant.length) return '<span class="state">Freshness unknown</span>'
@@ -31,7 +32,7 @@ function sourceBadge(sources, stream, window, items, associationItems) {
 }
 function supportedModel(data, stream) {
   const reports = exactReports(data.sources, data.window, stream)
-  if (reports.length === 1) return reports[0].model
+  if (reports.length === 1) return { ...reports[0].model, reportSource: reports[0].source }
   return { state: 'unavailable', handled: null, succeeded: null, failed: null, blocked: null,
     quality: reports.length > 1 ? 'Multiple matching reports; totals unresolved' : 'Outcome coverage incomplete; totals unavailable' }
 }
@@ -40,17 +41,30 @@ function success(model) {
   const percent = model.handled > 0 ? ` (${Math.round(model.succeeded / model.handled * 100)}%)` : ''
   return `${count(model.succeeded)}${percent}`
 }
+function supportedDetail(detail) {
+  if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return false
+  return typeof (detail.item ?? detail.key) === 'string' && typeof (detail.time ?? detail.eventTime) === 'string' &&
+    Number.isFinite(Date.parse(detail.time ?? detail.eventTime)) && typeof detail.outcome === 'string' &&
+    (detail.reason == null || typeof detail.reason === 'string')
+}
+const detailIdentity = item => JSON.stringify([item.key, Date.parse(item.eventTime), item.outcome])
+function detailNotice(model) {
+  if (model.details == null || (Array.isArray(model.details) && model.details.every(supportedDetail))) return ''
+  return '<p class="empty">Frozen report details unavailable for unsupported entries; retained event records are shown below.</p>'
+}
 function issueItems(data, stream, model, search) {
   const retained = timed(data.items).filter(item => item.stream === stream && ['failed', 'false-alarm', 'blocked'].includes(item.outcome))
-  const identities = new Set(retained.map(item => JSON.stringify([item.key, item.eventTime, item.outcome])))
-  const reportItems = (model.details ?? []).flatMap(detail => {
+  const identities = new Set(retained.map(detailIdentity))
+  const source = model.reportSource
+  const reportItems = (Array.isArray(model.details) ? model.details : []).filter(supportedDetail).flatMap(detail => {
     const eventTime = detail.time ?? detail.eventTime
     const timestamp = Date.parse(eventTime)
     if (!Number.isFinite(timestamp) || timestamp < Date.parse(data.window?.start) || timestamp >= Date.parse(data.window?.end) ||
       !['failed', 'false-alarm', 'blocked'].includes(detail.outcome)) return []
-    const item = { key: detail.item ?? detail.key ?? 'Unknown item', stream, kind: 'daily-report detail', eventTime, outcome: detail.outcome, reason: detail.reason }
+    const item = { key: detail.item ?? detail.key, stream, kind: 'daily-report detail', eventTime, outcome: detail.outcome, reason: detail.reason,
+      intakeSourceId: source?.id, sourceId: source?.id, sourceSha256: source?.sha256, sourceRef: source?.path, observedAt: source?.updatedAt }
     if (search && !JSON.stringify(item).toLowerCase().includes(search.toLowerCase())) return []
-    const identity = JSON.stringify([item.key, item.eventTime, item.outcome])
+    const identity = detailIdentity(item)
     if (identities.has(identity)) return []
     identities.add(identity)
     return [item]
@@ -60,7 +74,7 @@ function issueItems(data, stream, model, search) {
 function streamRow(data, stream, associationItems, search) {
   const model = supportedModel(data, stream)
   const issues = issueItems(data, stream, model, search)
-  const details = issues.length ? issues.map(item => itemHtml(item)).join('') : '<p>No retained failed or blocked event records in this window. Coverage may be incomplete.</p>'
+  const details = detailNotice(model) + (issues.length ? issues.map(item => itemHtml(item)).join('') : '<p>No retained failed or blocked event records in this window. Coverage may be incomplete.</p>')
   return `<tr class="row"><td><button class="stream-toggle" type="button" data-stream="${stream}" aria-expanded="false" aria-controls="detail-${stream}">▸ ${names[stream]}</button><div class="stream-state"><span class="state state-${escape(model.state)}">${escape(model.state)}</span> ${sourceBadge(data.sources, stream, data.window, data.items, associationItems)}</div></td><td class="handled">${count(model.handled)}</td><td>${success(model)}</td><td class="fail">${count(model.failed)}</td><td class="block">${count(model.blocked)}</td><td class="trend-unavailable">unavailable</td><td class="quality">${escape(model.quality ?? 'Quality unavailable; feature Wilson interval unavailable')}</td></tr><tr id="detail-${stream}" class="detail" hidden><td colspan="7"><h3>Failed / blocked selected-window records</h3>${details}</td></tr>`
 }
 function tableHtml(data, stream, associationItems = [], search = '') {
@@ -77,5 +91,5 @@ function retainedHtml(data) {
     return `<section><h3>${names[stream]} · ${rows.length} retained known items</h3>${summary}${recordList(rows, '')}</section>`
   }).join('') || '<p class="empty">No retained evidence matches the stream and search.</p>'
 }
-globalThis.qaProgressOverview = { timed, untimed, shanghai, windowLabel, tableHtml, recordList, retainedHtml, periods }
+globalThis.qaProgressOverview = { timed, untimed, observations, shanghai, windowLabel, tableHtml, recordList, retainedHtml, periods }
 })()
