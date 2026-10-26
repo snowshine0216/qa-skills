@@ -18,6 +18,11 @@ rolling-window, saved-package, delivery-order and no-write instructions.
 
 ## Operations
 
+- `capture-history --input <JSON>` captures isolated historical provider evidence
+  with immutable receipts and explicit coverage. Before capture, replay or period
+  projection, read [`references/history-capture.md`](references/history-capture.md)
+  for date bounds, primary output, recovery, source limits and the direct consumer API.
+
 - `collect --input <JSON>` reads the customer RCA inventory (BCFR/BCED/BCDA/BCVE/BCIN,
   Defect, Affected Customers set) and the feature obligations inventory (QA Owner
   `cf[10520]` = the personal account, Release `cf[10422]` = each selected release,

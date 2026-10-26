@@ -1879,3 +1879,8 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - User explicitly approved “Prepare the detailed oracle copy” after reviewing the proposal to extend an isolated duplicate of existing unfiltered RPT_NoFilter_x03 with existing Day/Month fields and the exact qualification Cost metric. This is a run-scoped exception to the authored no-fresh-oracle-fixture rule; original/shared sources remain unchanged. Exact target5A8369B6444A89C4E3CBB9BA377EE085 and boundaries are in the BCIN-9416 run work/resume-20261022/operator-oracle-exception.json. Validation is required before oracle use; complex/rank/YTD coverage is not automatically proved.
 
 - 2026-10-22T03:21:51.619085+00:00 User domain clarification for BCIN-9416 browser QA: Remove Shortcut to Filter removes both report-level link and all report-filter qualifications; accepted empty-filter data oracle applies under unchanged view/security context. Run record: /Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9416/runs/20261019T024433Z-9127c8be/work/resume-20261022/operator-detach-contract.json. Draft only.
+
+## 2026-10-26 — BCIN-10452 through BCIN-10455 saved discovery attribution (operator draft)
+
+- Owner confirmed BCIN-10452, BCIN-10453, BCIN-10454 and BCIN-10455 are feature-testing discoveries: discovered-only, human-filed. Saved D answers are in t18u batch2026-10-25-2. Pending Jira writes do not postpone eligible M12 attribution.
+- No local run/candidate linkage was found. Never infer TC totals or real candidate verdicts from this attribution. This is a user-supplied draft fact, not a new metric implementation or a remote-write instruction.
