@@ -1,8 +1,9 @@
 import { inWindow } from '../daily/window.mjs'
+import { factKey } from './facts.mjs'
 export function projectFacts(entries, window) {
   const versions = new Map()
   for (const { receipt, reference } of entries) for (const fact of receipt.observations) {
-    const key = `${fact.identity}:${fact.revision}`
+    const key = factKey(fact)
     const previous = versions.get(key)
     if (previous && previous.hash !== fact.hash) throw new Error('SOURCE_CONFLICT')
     const provenance = { ...reference, factHash: fact.hash, identity: fact.identity, revision: fact.revision,

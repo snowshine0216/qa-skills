@@ -1,4 +1,6 @@
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
+export const factRevision = fact => fact.revisionKind === 'immutable-event' ? 'merge' : fact.revision
+export const factKey = fact => digestValue([fact.identity, factRevision(fact)])
 const pick = (value, keys) => Object.fromEntries(keys.filter(key => value[key] !== undefined).map(key => [key, value[key]]))
 const rows = items => (items ?? []).map(row => pick(row, ['id', 'verdict', 'jira', 'kind']))
 function payloadOf(member) {
@@ -16,6 +18,6 @@ export function observationOf(member, definition, observedAt) {
   const immutable = member.kind === 'pull-request'
   const hash = digestValue(payload)
   return { identity, entity: `${transport}:${scope}:${entity}`, factType: member.kind,
-    revision: immutable ? `merge:${member.time}` : hash, revisionKind: immutable ? 'immutable-event' : 'current-snapshot',
+    revision: immutable ? 'merge' : hash, revisionKind: immutable ? 'immutable-event' : 'current-snapshot',
     hash, eventAt: member.time, observedAt, payload }
 }
