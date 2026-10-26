@@ -3,7 +3,9 @@ set -euo pipefail
 
 REPO="${QA_SKILLS_HOME:-/Users/xuyin/Documents/Repository/qa-skills}"
 OUTPUT="${REPO}/output/customer-defect-triage"
-DEPLOY="${REPO}/skills/customer-defect-triage/deploy"
+CODE_ROOT="${QA_SKILLS_CODE_ROOT:-$REPO}"
+DEPLOY="${CODE_ROOT}/skills/customer-defect-triage/deploy"
+LSOF_BIN="${CDT_LSOF_BIN:-/usr/sbin/lsof}"
 LOG="/tmp/qa-skills-customer-defect-triage.refresh.log"
 ERR="/tmp/qa-skills-customer-defect-triage.refresh.err"
 SUPPORT="${HOME}/Library/Application Support/com.qa-skills.customer-defect-triage.refresh"
@@ -65,7 +67,7 @@ printf '%s\n' "$PROJ" > "$tmp"
 mv "$tmp" "$POINTER"
 
 listen_pids() {
-  /usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true
+  "$LSOF_BIN" -tiTCP:4319 -sTCP:LISTEN 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true
 }
 
 old_still_listening() {
@@ -101,16 +103,16 @@ if launchctl print "gui/$(id -u)/com.qa-skills.customer-defect-triage" >/dev/nul
   exit 1
 fi
 
-PIDS="$(/usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN || true)"
+PIDS="$("$LSOF_BIN" -tiTCP:4319 -sTCP:LISTEN || true)"
 if [[ -n "${PIDS}" ]]; then
   # shellcheck disable=SC2086
   kill ${PIDS} || true
   waited=0
-  while [[ -n "$(/usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN || true)" && "$waited" -lt 15 ]]; do
+  while [[ -n "$("$LSOF_BIN" -tiTCP:4319 -sTCP:LISTEN || true)" && "$waited" -lt 15 ]]; do
     sleep 1
     waited=$((waited + 1))
   done
-  if [[ -n "$(/usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN || true)" ]]; then
+  if [[ -n "$("$LSOF_BIN" -tiTCP:4319 -sTCP:LISTEN || true)" ]]; then
     log "refresh-and-serve: :4319 still listening after kill"
     exit 1
   fi
@@ -120,7 +122,7 @@ nohup node "${DEPLOY}/serve-live.mjs" "${PROJ}" >>"$LOG" 2>>"$ERR" &
 CHILD=$!
 waited=0
 while [[ "$waited" -lt 45 ]]; do
-  if [[ -n "$(/usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN || true)" ]] && kill -0 "$CHILD" 2>/dev/null; then
+  if [[ -n "$("$LSOF_BIN" -tiTCP:4319 -sTCP:LISTEN || true)" ]] && kill -0 "$CHILD" 2>/dev/null; then
     log "refresh-and-serve: listening ${PROJ} pid ${CHILD}"
     exit 0
   fi

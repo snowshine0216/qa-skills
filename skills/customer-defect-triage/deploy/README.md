@@ -57,6 +57,20 @@ wrappers, seeds the pointer, bootstraps both, kickstarts **serve** only):
 bash skills/customer-defect-triage/deploy/install-refresh.sh
 ```
 
+To run the installed jobs from a versioned code checkout while keeping runtime
+data in the primary checkout, set `QA_SKILLS_CODE_ROOT` when installing:
+
+```bash
+QA_SKILLS_HOME=/Users/xuyin/Documents/Repository/qa-skills \
+QA_SKILLS_CODE_ROOT="$HOME/Library/Application Support/qa-skills-code/current" \
+bash skills/customer-defect-triage/deploy/install-refresh.sh
+```
+
+The installer records both roots in each LaunchAgent. Serve and refresh modules
+load from `QA_SKILLS_CODE_ROOT`; projections, locks, output, and the
+last-projection pointer continue to resolve from `QA_SKILLS_HOME`. If the code
+root is unset, both jobs use `QA_SKILLS_HOME` for code as before.
+
 KeepAlive label `com.qa-skills.customer-defect-triage`: `RunAtLoad` true,
 `KeepAlive` true, `ThrottleInterval` 10. Logs:
 `/tmp/qa-skills-customer-defect-triage.log` and `.err`.
