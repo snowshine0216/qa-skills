@@ -34,7 +34,7 @@ async function sourceItems(source) {
   } catch { return [] }
 }
 async function sourceAssociations(window, sources, retainedItems) {
-  const linked = new Set(retainedItems.map(item => item.intakeSourceId).filter(Boolean))
+  const linked = new Set(view.observations(retainedItems).map(item => item.intakeSourceId).filter(Boolean))
   const start = Date.parse(window?.start)
   if (!Number.isFinite(start)) return retainedItems
   const missing = sources.filter(source => source.type === 'item-snapshot' &&
