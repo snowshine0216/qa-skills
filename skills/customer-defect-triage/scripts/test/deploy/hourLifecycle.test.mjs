@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { fixture, bundle, fields, change, releaseChange, snapshot, http, ENTRY, comment } from './hourLifecycle.fixtures.mjs'
 
-it('uses the actual one-day-old entry of a 39-day-old issue in refresh, retained snapshot, Teams and HTTP', async () => {
+it('preserves triage entry while cosmetic scheduling changes leave customer inactivity unchanged', async () => {
   const source = bundle('BCVE-1054', { [fields.release.fieldId]: { name: '2026' } })
   const h = await fixture([source])
   const before = await h.refresh('2026-11-08T00:00:00.000Z')
@@ -9,11 +9,12 @@ it('uses the actual one-day-old entry of a 39-day-old issue in refresh, retained
   change(source, ENTRY, [releaseChange('2026', 'Unscheduled')], { [fields.release.fieldId]: { name: 'Unscheduled' } })
   const result = await h.refresh()
   expect(result.projection.rows[0].inTriage).toBe(true)
-  expect((await snapshot(h, result)).noProgress.rows).toEqual([])
-  expect(JSON.stringify(h.posted.at(-1))).toContain('Open all 0 issues')
+  expect((await snapshot(h, result)).noProgress.rows.map(row => [row.issueKey, row.inactivityDays]))
+    .toEqual([['BCVE-1054', 39]])
+  expect(JSON.stringify(h.posted.at(-1))).toContain('Open all 1 issues')
   const base = await http(h, result.projection)
   const body = await fetch(`${base}/api/triage?view=no-progress`).then(r => r.json())
-  expect(body.totalCount).toBe(0)
+  expect(body.totalCount).toBe(1)
   expect(result.projection.rows[0]).toMatchObject({ enteredAt: ENTRY, lastMeaningfulProgressAt: ENTRY })
 })
 
