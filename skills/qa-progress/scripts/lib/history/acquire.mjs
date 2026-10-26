@@ -4,6 +4,7 @@ import { readSource } from '../collection/read.mjs'
 import { dailyPullRequests } from '../daily/pull-requests.mjs'
 import { normalizeRead } from '../daily/normalize.mjs'
 import { observationOf } from './facts.mjs'
+import { acquisitionStatus } from './source-status.mjs'
 const SUPPORTED = ['ai-label', 'ai-close', 'ai-verify', 'pull-request', 'qa-plans']
 export async function acquireSource(definition, { readers = {}, window, clock }) {
   const startedAt = clock()
@@ -19,8 +20,7 @@ export async function acquireSource(definition, { readers = {}, window, clock })
   const observedAt = clock()
   const gaps = [...projected.gaps, ...(pulls?.gaps ?? []), ...(search.omissions ?? []), { code: 'current-state-only',
     action: 'Current selector or mutable files cannot reconstruct removed membership or past snapshots.' }]
-  const read = pulls?.gaps.length || search.pages.length > 0 && ['failed', 'denied'].includes(search.status)
-    ? 'partial' : search.status
+  const read = acquisitionStatus({ ...search, read: search.status, gaps })
   return { sourceId: definition.sourceId, read, historicalCoverage: ['complete', 'partial'].includes(projected.status) ? 'partial' : projected.status,
     observations: projected.observed.map(member => observationOf(member, definition, observedAt)),
     gaps: gaps.map(safeGap), requiredFields: requiredFields(definition.kind),

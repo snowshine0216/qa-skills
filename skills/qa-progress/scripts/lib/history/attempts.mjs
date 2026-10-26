@@ -7,16 +7,18 @@ import { preflightHistory } from './preflight.mjs'
 import { recordingReaders } from './pages.mjs'
 import { retainFacts } from './registry.mjs'
 import { acquireSource } from './acquire.mjs'
+import { sourceFinished } from './source-status.mjs'
 export async function captureSource(root, definition, dependencies) {
   const key = digestValue(definition).slice(0, 24)
   const ledgerPath = join(root, 'ledger', `${key}.json`)
   const ledger = existsSync(ledgerPath) ? json(ledgerPath) : { attempts: [] }
   const prior = ledger.attempts.map(reference => verifyReceipt(root, reference))
-  if (['complete', 'unavailable'].includes(prior.at(-1)?.read)) return prior.at(-1)
+  if (sourceFinished(prior.at(-1))) return prior.at(-1)
   const attempt = nextAttempt(root, key)
   const directory = `source/${key}/attempt-${attempt}`
   const recording = recordingReaders({ ...dependencies, root, directory, definition })
   const acquired = await acquireSource(definition, { ...dependencies, readers: recording.readers })
+  recording.assertHealthy()
   dependencies.fault?.('source-acquired', { definition })
   const receipt = await retainSourceFacts(root, { ...acquired, window: dependencies.window, definition,
     attempt, evidence: recording.evidence() })

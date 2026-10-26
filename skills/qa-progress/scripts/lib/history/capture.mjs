@@ -7,6 +7,7 @@ import { historyRoot, immutable, locked } from './storage.mjs'
 import { preflightHistory } from './preflight.mjs'
 import { publishCapture, retainedCapture } from './manifest.mjs'
 import { captureSource, sourceReferences } from './attempts.mjs'
+import { sourceFinished } from './source-status.mjs'
 const actualClock = clock => () => {
   const value = (clock ?? (() => new Date().toISOString()))()
   if (!instant(value)) throw new Error('INVALID_REQUEST')
@@ -22,7 +23,7 @@ export async function captureHistory(input, dependencies = {}) {
     if (existsSync(join(root, 'source')) && !existsSync(requestPath)) throw new Error('INTEGRITY_FAILURE')
     immutable(requestPath, binding)
     preflightHistory(root, binding, prior?.receipts ?? [])
-    if (prior?.sources.every(source => ['complete', 'unavailable'].includes(source.read))) return prior
+    if (prior?.sources.every(sourceFinished)) return prior
     let sources = []
     for (const definition of binding.definitions) sources = [...sources, await captureSource(root, definition,
       { ...dependencies, window: binding.window, clock: actualClock(dependencies.clock) })]

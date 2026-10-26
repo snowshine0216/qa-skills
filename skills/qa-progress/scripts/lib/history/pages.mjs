@@ -5,8 +5,12 @@ import { observationOf } from './facts.mjs'
 import { immutable } from './storage.mjs'
 const withoutCursor = response => Object.fromEntries(Object.entries(response).filter(([key]) => key !== 'nextPageToken'))
 export function recordingReaders({ root, directory, definition, readers = {}, window, clock }) {
-  let evidence = []
+  let evidence = [], retentionError = null
   const retain = (transport, response, observations = []) => {
+    try { return retainPage(transport, response, observations) }
+    catch (error) { retentionError ??= error; throw error }
+  }
+  const retainPage = (transport, response, observations) => {
     const observedAt = clock()
     const path = `${directory}/page-${evidence.length + 1}.json`
     const hash = immutable(join(root, path), { transport, observedAt, responseDigest: digestValue(withoutCursor(response)),
@@ -29,5 +33,6 @@ export function recordingReaders({ root, directory, definition, readers = {}, wi
     const response = await readers.qaPlans(bounds)
     return retain('qa-plans', response, response.runs.map(member => ({ ...member, kind: 'qa-plans', time: member.startedAt })))
   })
-  return { readers: { ...readers, jira, github, qaPlans }, evidence: () => evidence }
+  return { readers: { ...readers, jira, github, qaPlans }, evidence: () => evidence,
+    assertHealthy: () => { if (retentionError) throw retentionError } }
 }
