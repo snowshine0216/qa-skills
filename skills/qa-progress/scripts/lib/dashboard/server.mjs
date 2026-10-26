@@ -23,8 +23,8 @@ function evidence(url, options) {
 function handle(req, res, options) {
   if (!['GET', 'HEAD'].includes(req.method)) return response(res, req.method, 405, { error: 'READ_ONLY' })
   if (req.headers.host !== options.authority) return response(res, req.method, 403, { error: 'INVALID_HOST' })
-  const url = new URL(req.url, 'http://127.0.0.1')
   try {
+    const url = new URL(req.url, 'http://127.0.0.1')
     if (url.pathname === '/api/items') return response(res, req.method, 200,
       queryIndex({ ...options, ...Object.fromEntries(['period', 'date', 'stream', 'search'].filter(key => url.searchParams.has(key)).map(key => [key, url.searchParams.get(key)])) }))
     if (['/api/evidence', '/api/download'].includes(url.pathname)) {
@@ -35,8 +35,9 @@ function handle(req, res, options) {
     if (asset) return response(res, req.method, 200, readFileSync(new URL(`./assets/${asset[0]}`, import.meta.url)), asset[1])
     return response(res, req.method, 404, { error: 'NOT_FOUND' })
   } catch (error) {
-    const invalid = error.message === 'INVALID_PERIOD'
-    response(res, req.method, invalid ? 400 : 503, { error: invalid ? error.message : 'INDEX_UNAVAILABLE' })
+    const clientError = error.code === 'ERR_INVALID_URL' ? 'INVALID_REQUEST' :
+      error.message === 'INVALID_PERIOD' ? 'INVALID_PERIOD' : null
+    response(res, req.method, clientError ? 400 : 503, { error: clientError ?? 'INDEX_UNAVAILABLE' })
   }
 }
 export async function startServer({ port = 8117, ...options }) {
