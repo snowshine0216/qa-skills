@@ -2,9 +2,11 @@
 
 The hourly driver composes the existing live seven child projects (BCFR, BCED,
 BCDA, BCVE, BCIN, BCSA, QAC) with an independent BI customer lane. Historical
-five-project source contracts, approvals and the separate Customer Defect Trends
-population remain frozen. The protected SKILL.md describes the earlier source
-contract; this companion describes additive hourly discovery.
+five-project source contracts and approvals remain frozen. Customer Defect
+Trends was a separate population and has since been retired; see
+[`../../../docs/retirements/customer-defect-trends.md`](../../../docs/retirements/customer-defect-trends.md).
+The protected SKILL.md describes the earlier source contract; this companion
+describes additive hourly discovery.
 
 The customer-bi-live-v1 BI policy admits open Defects and enhancement Stories with
 nonempty Affected Customers, mapping their kinds to defect and enhancement. The initial

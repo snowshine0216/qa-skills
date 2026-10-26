@@ -2,6 +2,12 @@
 
 Date: 2026-09-22. Revision: **2, independently reviewed**. Status: **proposed; planning only**. Runtime design findings are resolved; implementation entry still requires plan approval and workflow prerequisite G1. Baseline: `a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb` in both the primary checkout and this worktree.
 
+Retirement update: the CDT-specific checker referenced by G1 has since been
+retired with Customer Defect Trends. QBT still has no portable approved closure
+gate, and G1 remains unresolved; retirement does not supply a replacement gate
+or authorize dispatch. See
+[`../../retirements/customer-defect-trends.md`](../../retirements/customer-defect-trends.md).
+
 ## Context
 
 The requested outcome is a browser test run that notices when further work is unproductive, makes its current findings visible, and investigates risks beyond a literal script. This requires a feedback loop around execution, rather than another long instruction appended to each scenario prompt.
@@ -172,7 +178,7 @@ Proposed integration branch: `codex/qbt-adaptive-execution`; stage branches use 
 
 This is a structural proposal, not an approved dispatch packet. Before implementation, create the active-stage packet containing exact work-item IDs, path ownership, this plan's digest, independent reviews and user approval. Bind a literal read-only gate argv, cwd, contract path, receipt path and evidence root, with expected `cdt-stage-gate-result/v1`, `status: ready`, exact stage/plan/packet/contract digests, and `issues: []` as required by the repository plan template.
 
-**Open entry prerequisite G1:** research verified that `tools/cdt-recovery/scripts/check.mjs` cannot accept this QBT workstream: it hardcodes CDT branch, stage, requirement, plan and approval contracts. Before S1, the repository workflow owner must supply an approved QBT-compatible read-only gate and digest-bound packet, or explicitly revise the applicable workflow requirement. Do not repurpose the CDT checker by guesswork, add an unrelated gate implementation to this feature, fabricate passing receipts, or begin code dispatch while the required binding is absent. Evidence is in `evidence.md`.
+**Open entry prerequisite G1:** historical research verified that the then-existing `tools/cdt-recovery/scripts/check.mjs` could not accept this QBT workstream because it hardcoded CDT branch, stage, requirement, plan and approval contracts. That CDT checker has since been retired and removed. QBT still needs an approved QBT-compatible read-only gate and digest-bound packet, or an explicit revision to the applicable workflow requirement. Do not infer authorization from the retired checker, invent a replacement gate in this feature, fabricate passing receipts, or begin code dispatch while the required binding is absent. Evidence and current retirement status are in `evidence.md` and the retirement notice.
 
 Stages close through `stage-done` after their evidence is captured and accepted. Shipping uses `ship`; no protected-branch auto-merge.
 
