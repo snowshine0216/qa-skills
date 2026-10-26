@@ -20,10 +20,22 @@ function appendedManifest(previous, sources) {
   return { schema: previous.schema, sources: [...previous.sources, ...sources.filter(source => !previous.sources.some(prior => prior.id === source.id))]
     .sort((a, b) => a.id.localeCompare(b.id)) }
 }
-export async function appendIntake({ root, sources, dbPath = reviewPaths(root).dbPath, registryPath = reviewPaths(root).registryPath, fault }) {
+function withRegistryWriter(registryPath, operation) {
   const lockRoot = assertNoLinks(`${registryPath}.writer`)
   mkdirSync(lockRoot, { recursive: true })
-  return withStoreLockAsync(lockRoot, async () => {
+  return withStoreLockAsync(lockRoot, operation)
+}
+// Read the complete set under the same authority intake holds through publication.
+// rebuildIndex stays registry-lock-free so intake never reacquires its own lock.
+export async function rebuildDashboard({ root, dbPath = reviewPaths(root).dbPath,
+  registryPath = reviewPaths(root).registryPath, manifestPath = registryPath }) {
+  return withRegistryWriter(registryPath, async () => {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    return rebuildIndex({ root, dbPath, manifest })
+  })
+}
+export async function appendIntake({ root, sources, dbPath = reviewPaths(root).dbPath, registryPath = reviewPaths(root).registryPath, fault }) {
+  return withRegistryWriter(registryPath, async () => {
     const previous = existsSync(assertNoLinks(registryPath)) ? JSON.parse(readFileSync(registryPath, 'utf8')) :
       { schema: 'qa-progress-dashboard-intake/v1', sources: [] }
     const manifest = appendedManifest(previous, sources)
