@@ -33,7 +33,8 @@ const refreshFixture = (h) => {
     .then((result) => ({ result, now }))
 }
 const assertReminderPins = async (base, actions, id, asOf) => {
-  const [open, review] = await Promise.all(actions.map((action) => readPinned(base, action)))
+  const [open, review] = await Promise.all(['no-progress', 'human-review'].map((view) =>
+    readPinned(base, actions.find((action) => new URL(action.url).searchParams.get('view') === view))))
   for (const { response, body } of [open, review]) {
     expect(response.status).toBe(200)
     expect(body).toMatchObject({ totalCount: 1, snapshot: { id, asOf } })

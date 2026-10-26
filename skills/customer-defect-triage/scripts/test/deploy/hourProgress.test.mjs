@@ -24,7 +24,7 @@ it.each(['BCVE', 'BCFR', 'BI'])('preserves %s acknowledgement/cosmetic clocks wh
   expect(saved.noProgress.rows.map(row => row.issueKey).sort()).toEqual(
     nonProgress.map((_, i) => `${project}-${i + 1}`).sort())
   const card = JSON.stringify(h.posted.at(-1))
-  expect(card).toContain(`Open all ${nonProgress.length} issues`)
+  expect(card).toContain(`Open all ${nonProgress.length} no-progress issues`)
   expect(card).not.toMatch(/<at>|msteams|Mentions/)
   const base = await http(h, result.projection)
   const body = await fetch(`${base}/api/triage?view=no-progress&responsibleQe=unassigned&snapshot=${saved.id}`).then(r => r.json())
