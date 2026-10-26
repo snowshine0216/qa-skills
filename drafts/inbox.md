@@ -1885,3 +1885,8 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - User requests separate no-progress processor groups based on QE quarter labels such as `yatong_q3`, alongside current QE assignee grouping.
 - User prefers Copy JQL and Open in Jira for the full matching population and each processor group over Excel export. Accepted run scope: `output/customer-defect-triage/processor-groups/runs/20261026/context/scope.md`.
 - User-supplied draft only; this entry does not promote the request into permanent policy.
+
+## 2026-10-26 — BCIN-10452 through BCIN-10455 saved discovery attribution (operator draft)
+
+- Owner confirmed BCIN-10452, BCIN-10453, BCIN-10454 and BCIN-10455 are feature-testing discoveries: discovered-only, human-filed. Saved D answers are in t18u batch2026-10-25-2. Pending Jira writes do not postpone eligible M12 attribution.
+- No local run/candidate linkage was found. Never infer TC totals or real candidate verdicts from this attribution. This is a user-supplied draft fact, not a new metric implementation or a remote-write instruction.
