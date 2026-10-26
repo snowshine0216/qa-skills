@@ -1884,3 +1884,9 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 
 - Owner confirmed BCIN-10452, BCIN-10453, BCIN-10454 and BCIN-10455 are feature-testing discoveries: discovered-only, human-filed. Saved D answers are in t18u batch2026-10-25-2. Pending Jira writes do not postpone eligible M12 attribution.
 - No local run/candidate linkage was found. Never infer TC totals or real candidate verdicts from this attribution. This is a user-supplied draft fact, not a new metric implementation or a remote-write instruction.
+
+## 2026-10-26 — Owner correction: feature discovery and date axes
+
+- Owner reports switching to the new skills on Oct 24 / the weekend. The inspected direct-Codex TC-10 reproduction timestamps on Oct 23 remain Oct 23; workflow switch, execution, discovery, Jira creation and observation dates are separate facts.
+- The six discussed Jira discoveries BCIN-10445 and BCIN-10451–BCIN-10455 are owner-attributed feature AI discoveries. Exact discovery-to-run linkage may remain pending. Parent/feature association, technical reproduction gate, human candidate verdict, current Jira status and linkage confidence remain separate evidence fields.
+- Source: owner correction during the approved reporting-corrections continuation. Draft capture only; do not promote into permanent policy or fabricate a candidate verdict/run link.
