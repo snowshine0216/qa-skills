@@ -7,7 +7,7 @@ import { expect, test } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { candidateRequest } from '../../lib/rca-candidates/request.mjs'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
-const entry = resolve('skills/qa-progress/scripts/rca-candidates.mjs')
+const entry = resolve(import.meta.dirname, '../../rca-candidates.mjs')
 function json(root, path, value) {
   const bytes = JSON.stringify(value)
   writeFileSync(join(root, path), bytes)

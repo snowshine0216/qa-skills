@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { candidateRequest } from '../../lib/rca-candidates/request.mjs'
-const entry = resolve('skills/qa-progress/scripts/rca-candidates.mjs')
+const entry = resolve(import.meta.dirname, '../../rca-candidates.mjs')
 const execute = args => spawnSync(process.execPath, [entry, ...args], {
   encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, JIRA_BASE_URL: '', JIRA_EMAIL: '', JIRA_API_TOKEN: '' },
 })
