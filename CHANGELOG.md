@@ -1,3 +1,14 @@
+## v1.9.0 — 2026-10-26
+
+### Added
+- Customer defect no-progress views group issues by QE quarter labels and provide complete-list and per-group Copy JQL and Open in Jira actions.
+
+### Fixed
+- Keep all matching defect details visible by default, retaining confirmed QE, current assignee, processor labels, inactivity and last meaningful progress.
+- Include QE-assigned and previously processed customer issues in meaningful-inactivity tracking.
+- Align dashboard and Teams counts for actionable AI or human scheduling, with scheduling details before the no-progress link.
+- Keep launchd code and data roots separate and reject code packages without a valid Git revision before changing the installed service.
+
 ## v1.8.0 — 2026-10-26
 
 ### Added

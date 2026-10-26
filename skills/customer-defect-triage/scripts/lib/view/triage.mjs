@@ -4,8 +4,7 @@ import { noProgressEvidenceFrom } from '../lifecycle/noProgressEvidence.mjs'
 import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
 import { isLiveUnscheduledOverlayExcluded } from '../source-policy.mjs'
 import { LIVE_SOURCE_PROJECTS } from '../source-scope.mjs'
-import { isLiveViewMember } from '../source/sourceMembership.mjs'
-import { needsAttention } from './attention.mjs'
+import { isLiveTriageMember, needsSchedulingAttention } from './scheduling.mjs'
 import { LIVE_VIEW, NO_PROGRESS, SUMMARY_KEYS, TITLE } from './constants.mjs'
 import { metricStripOf } from './metricStrip.mjs'
 import { processingAggregate } from './processed.mjs'
@@ -21,14 +20,9 @@ const slimSummaries = (summaries) => Object.freeze(Object.fromEntries(
 
 const isNoProgressView = (filters) => filters?.view === 'no-progress'
 
-const hasLegacyStaleFlag = (row) => row?.noProgress14Days === true || row?.stale14d === true
-
-const isStaleOnly = (row) =>
-  hasLegacyStaleFlag(row) && row?.escalated !== true && row?.unscheduled !== true
-
 const viewRowsOf = (rows, filters, projection) => {
   if (isNoProgressView(filters)) return noProgressRows(projection)
-  return rows.filter((row) => isLiveViewMember(row, (item) => !isStaleOnly(item)))
+  return rows.filter(isLiveTriageMember)
 }
 
 const overlayDisplayRow = (row) => isLiveUnscheduledOverlayExcluded(row)
@@ -54,7 +48,7 @@ export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
     }),
   }
   const totalCount = rows.length
-  const attentionCount = overlayRows.filter((row) => needsAttention(row)).length
+  const attentionCount = overlayRows.filter((row) => needsSchedulingAttention(row)).length
   const qeLens = Boolean(filters.qe)
   return Object.freeze({
     title: TITLE,

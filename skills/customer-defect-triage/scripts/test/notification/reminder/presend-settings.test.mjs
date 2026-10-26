@@ -43,5 +43,5 @@ it('rereads saved NP OFF after awaiting cancellation of the disabled HR claim', 
   await h.refresh(NEXT)
   expect(scheduled(h)).toHaveLength(1)
   expect(JSON.stringify(scheduled(h)[0])).toContain('No progress ≥14 days')
-  expect(JSON.stringify(scheduled(h)[0])).toContain('Needs human review')
+  expect(JSON.stringify(scheduled(h)[0])).toContain('Needs AI or human schedule')
 })

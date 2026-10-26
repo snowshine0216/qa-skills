@@ -57,13 +57,13 @@ it.each([
   expect((await h.refresh()).notification.reminder.status).toBe('delivered')
   const payload = JSON.stringify(h.posted.at(-1))
   expect(payload).toContain(`${unique} unique issues`)
-  expect(payload).toContain(`Needs human review · ${review} issues`)
+  expect(payload).toContain(`Needs AI or human schedule · ${review} issues`)
   const snapshot = await createSnapshotStore({ outputDir: h.outputDir }).read((await occurrences(h)).find((item) => item.cycleAt === DUE).snapshotId)
   expect(snapshot.noProgress.rows).toHaveLength(progress)
   expect(snapshot.humanReview).toHaveLength(review)
 })
 
-it('reuses current human-review membership across accepted proposals, human look-in, closure, escalation, BI and Others', async () => {
+it('reuses current scheduling attention membership across accepted proposals, human look-in, closure, escalation, BI and Others', async () => {
   const input = [bundle('BCVE-1'), bundle('BI-1'),
     bundle('BI-2', { components: [], customfield_project: { value: 'EXTERNAL' } }),
     bundle('BI-3', { components: [], summary: 'Google Sheets add-in question' }),
@@ -76,7 +76,7 @@ it('reuses current human-review membership across accepted proposals, human look
   const result = await h.refresh()
   expect(result.projection.rows.find((row) => row.issueKey === 'BCVE-2').disposition).toBe('accepted')
   const saved = await createSnapshotStore({ outputDir: h.outputDir }).read(result.notification.reminder.occurrence.snapshotId)
-  expect(saved.humanReview.map((row) => row.issueKey)).toEqual(['BCVE-1', 'BI-1'])
+  expect(saved.humanReview.map((row) => row.issueKey)).toEqual(['BCVE-1', 'BCVE-2', 'BI-1'])
   const jiraReads = { ...h.options.jiraReads, getIssue: async (...args) => {
     const issue = await h.options.jiraReads.getIssue(...args)
     return issue.key === 'BCVE-1' ? { ...issue, fields: { ...issue.fields,
@@ -84,7 +84,7 @@ it('reuses current human-review membership across accepted proposals, human look
   } }
   const next = await h.refresh('2026-11-23T01:00:00.000Z', { jiraReads })
   const current = await createSnapshotStore({ outputDir: h.outputDir }).read(next.notification.reminder.occurrence.snapshotId)
-  expect(current.humanReview.map((row) => row.issueKey)).toEqual(['BI-1'])
+  expect(current.humanReview.map((row) => row.issueKey)).toEqual(['BCVE-1', 'BCVE-2', 'BI-1'])
   expect((await createSnapshotStore({ outputDir: h.outputDir }).read(saved.id)).humanReview).toEqual(saved.humanReview)
 })
 
@@ -97,5 +97,5 @@ it('counts a partial overlap once in the combined total while retaining both sec
   expect(snapshot.noProgress.rows).toHaveLength(2)
   expect(snapshot.humanReview).toHaveLength(2)
   expect(JSON.stringify(h.posted.at(-1))).toContain('3 unique issues')
-  expect(JSON.stringify(h.posted.at(-1))).toContain('Needs human review · 2 issues')
+  expect(JSON.stringify(h.posted.at(-1))).toContain('Needs AI or human schedule · 2 issues')
 })

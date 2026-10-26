@@ -10,7 +10,7 @@ it('delivers both default-ON sections once with a unique overlap total and one p
   expect(due.every((item) => item.status === 'delivered')).toBe(true)
   expect(new Set(due.map((item) => item.snapshotId)).size).toBe(1)
   const text = JSON.stringify(h.posted.at(-1))
-  expect(text).toContain('Needs human review')
+  expect(text).toContain('Needs AI or human schedule')
   expect(text).toContain('2 unique issues')
   expect(text).toContain('view=human-review')
   expect(text).not.toMatch(/<at>|msteams|Mentions/)

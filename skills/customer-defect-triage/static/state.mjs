@@ -27,6 +27,8 @@ export const parseView = (search) => {
     quarter: params.get('quarter') || '',
     qe: params.get('qe') || '',
     responsibleQe: params.get('responsibleQe') || '',
+    groupBy: params.get('groupBy') === 'processor' ? 'processor' : 'assignee',
+    processorQe: params.get('processorQe') || '',
     snapshot: params.get('snapshot') || '',
     page: params.get('page') || '',
     ...Object.fromEntries(JOURNAL_KEYS.map((key) => [key, params.get(key) || ''])),
@@ -36,7 +38,8 @@ export const parseView = (search) => {
 export const toSearch = (state) => {
   const params = new URLSearchParams()
   if (state.view && state.view !== 'live') params.set('view', state.view)
-  ;['q', 'project', 'priority', 'status', 'updated', 'category', 'date', 'quarter', 'qe', 'responsibleQe', 'snapshot', 'page', ...JOURNAL_KEYS].forEach((key) => {
+  if (state.groupBy === 'processor') params.set('groupBy', 'processor')
+  ;['q', 'project', 'priority', 'status', 'updated', 'category', 'date', 'quarter', 'qe', 'responsibleQe', 'processorQe', 'snapshot', 'page', ...JOURNAL_KEYS].forEach((key) => {
     if (state[key]) params.set(key, state[key])
   })
   if (state.processing && state.processing !== 'all') params.set('processing', state.processing)

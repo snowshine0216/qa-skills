@@ -57,6 +57,32 @@ wrappers, seeds the pointer, bootstraps both, kickstarts **serve** only):
 bash skills/customer-defect-triage/deploy/install-refresh.sh
 ```
 
+To run the installed jobs from a versioned code checkout while keeping runtime
+data in the primary checkout, set `QA_SKILLS_CODE_ROOT` when installing:
+
+```bash
+QA_SKILLS_HOME=/Users/xuyin/Documents/Repository/qa-skills \
+QA_SKILLS_CODE_ROOT="$HOME/Library/Application Support/qa-skills-code/current" \
+bash skills/customer-defect-triage/deploy/install-refresh.sh
+```
+
+The installer records both roots in each LaunchAgent. Serve and refresh modules
+load from `QA_SKILLS_CODE_ROOT`; projections, locks, output, and the
+last-projection pointer continue to resolve from `QA_SKILLS_HOME`. If the code
+root is unset, both jobs use `QA_SKILLS_HOME` for code as before.
+
+The selected code root must be the root of a real Git working tree with a valid
+40-hex `HEAD`. Freeze that checkout at the exact reviewed release revision and
+retain its Git metadata: hourly refresh resolves its truthful code revision from
+that checkout. Symlinks and spaces in the root path are supported. A source
+archive without Git metadata, a directory nested inside an ancestor repository,
+or a checkout without a commit is rejected before the installer copies wrappers,
+creates directories, writes plists or the pointer, or touches service processes.
+Use a Git-backed checkout rather than `git archive` for the installed code package.
+Installer Git checks and hourly revision reads discard inherited `GIT_*`
+variables so caller repository, index, object, and config routing cannot select
+another checkout. The installer confines this isolation to its preflight probes.
+
 KeepAlive label `com.qa-skills.customer-defect-triage`: `RunAtLoad` true,
 `KeepAlive` true, `ThrottleInterval` 10. Logs:
 `/tmp/qa-skills-customer-defect-triage.log` and `.err`.
@@ -74,8 +100,12 @@ Jenkins hourly `run-once` is still the approved production cron. This Mac is not
 | Does not | Send Feishu reminders, auto-assign, rewrite `runtime/journal/assignment.jsonl`, or ingest/send on bootstrap |
 
 Each refresh processes two independent Teams reminder queues: no-progress and
-human-review. Both default ON when no saved settings exist; a saved OFF remains
-OFF. Settings are shared at
+scheduling attention (displayed as Needs AI or human schedule). The saved
+`humanReviewEnabled` preference and `human-review` queue/view identifiers remain
+compatible. New scheduling snapshots share dashboard attention eligibility and
+include actionable AI proposals and human-review issues; old pinned snapshots
+retain their original membership. Both queues default ON when no saved settings
+exist; a saved OFF remains OFF. Settings are shared at
 `<output-dir>/runtime/notification-settings/v1.json`, with reminder occurrences
 at `<output-dir>/runtime/reminders/v1.json` and immutable reminder snapshots at
 `<output-dir>/snapshots/reminders/v1/`. Corrupt or unreadable settings surface

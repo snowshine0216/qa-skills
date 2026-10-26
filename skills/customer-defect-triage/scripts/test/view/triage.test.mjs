@@ -77,7 +77,7 @@ describe('buildTriageViewModel', () => {
       ...liveRows(), nonTriageProcessed(), recentAssignedRow(), completeEmptyRow(),
     ], { processing: 'live' })
     expect(liveOnly.rows.map((row) => row.issueKey)).toEqual([
-      'BCED-4', 'BCDA-1', 'BCDA-30', 'BCVE-2', 'BCFR-9',
+      'BCED-4', 'BCDA-1', 'BCVE-2', 'BCFR-9', 'BCDA-30',
     ])
     const filtered = model([nonTriageProcessed(), ...liveRows()], { processing: 'processed' })
     expect(filtered.rows).toHaveLength(1)

@@ -28,7 +28,7 @@ it('suppresses the due cycle when HTTP OFF→ON happens between refreshes, inclu
   expect(reminders(h)).toHaveLength(1)
 })
 
-it('publishes every issue in a 78-issue reminder with plain confirmed-owner groups and bounded payload', async () => {
+it('publishes every issue in retained owner groups with a compact 78-issue card and bounded payload', async () => {
   const { bundle } = await import('../../biIntake/fixtures.mjs')
   const { LIVE_ACCOUNT_IDS } = await import('../../../lib/owner/liveRoster.mjs')
   const bundles = Array.from({ length: 78 }, (_, index) => bundle(`BCFR-${index + 1}`, {
@@ -42,8 +42,10 @@ it('publishes every issue in a 78-issue reminder with plain confirmed-owner grou
   expect(snapshot.rows).toHaveLength(78)
   const payload = JSON.stringify(reminders(h)[0])
   expect(payload).toContain('78 issues')
-  expect(payload).toContain('76 issues')
-  expect(payload).toContain('responsibleQe=')
+  const { buildNoProgressView } = await import('../../../lib/view/noProgress.mjs')
+  expect(buildNoProgressView(snapshot).groups.map((group) => group.count).sort((a, b) => a - b)).toEqual([2, 76])
+  expect(payload).toContain('Open all 78 no-progress issues')
+  expect(payload).not.toContain('responsibleQe=')
   expect(payload).not.toMatch(/<at>|msteams|Mentions/)
   expect(Buffer.byteLength(payload)).toBeLessThan(28_000)
 })

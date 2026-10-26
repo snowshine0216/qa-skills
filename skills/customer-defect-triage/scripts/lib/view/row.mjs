@@ -1,4 +1,4 @@
-import { needsAttention } from './attention.mjs'
+import { needsSchedulingAttention } from './scheduling.mjs'
 import {
   assignmentCommandOf, assignmentPolicyOf, categoryOf, membershipLabel, recentStateOf,
 } from './assignment.mjs'
@@ -42,7 +42,7 @@ export const buildTriageRow = (row, jiraBaseUrl) => Object.freeze({
   latestStatus: latestStatusText(row.latestStatus),
   category: categoryOf(row),
   membershipLabel: membershipLabel(row),
-  needsAttention: needsAttention(row),
+  needsAttention: needsSchedulingAttention(row),
   priority: named(row.priority),
   status: named(row.status),
   processingEvidenceStatus: row.processingEvidenceStatus ?? null,
