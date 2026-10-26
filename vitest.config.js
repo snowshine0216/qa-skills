@@ -34,6 +34,8 @@ export default defineConfig({
     // exports and nvm refuses to load under — without it, every subprocess test
     // that spawns an nvm-sourcing run.sh exits 11 under that invocation only.
     setupFiles: [
+      // QBT-only configuration fixtures are installed before module collection.
+      './test-setup/qbt-environment-isolation.mjs',
       './test-setup/parity-map-isolation.mjs',
       './test-setup/capability-fetch-isolation.mjs',
       './test-setup/dispatch-credentials.mjs',
