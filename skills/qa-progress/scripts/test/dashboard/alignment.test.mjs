@@ -12,10 +12,12 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 function harness(sources = [], availableRows = rows, sourceEvidence = {}) {
   const dom = new JSDOM(asset('index.html'), { runScripts: 'outside-only', url: 'http://127.0.0.1:8117' })
   const requests = []
+  const evidenceRequests = []
   dom.window.fetch = async url => {
     const parsed = new URL(url, 'http://localhost')
     if (parsed.pathname === '/api/evidence') {
       const sourceId = parsed.searchParams.get('id')
+      evidenceRequests.push(sourceId)
       return { ok: sourceId in sourceEvidence, json: async () => sourceEvidence[sourceId] }
     }
     const params = parsed.searchParams
@@ -28,7 +30,13 @@ function harness(sources = [], availableRows = rows, sourceEvidence = {}) {
       window: period === 'all' ? null : { start: `${date}T00:00:00+08:00`, end: `${date}T23:59:59+08:00`, timeZone: 'Asia/Shanghai' } }) }
   }
   for (const name of ['render.js', 'overview.js', 'dashboard.js']) runInContext(asset(name), dom.getInternalVMContext())
-  return { dom, document: dom.window.document, requests }
+  return { dom, document: dom.window.document, requests, evidenceRequests }
+}
+
+function deferred() {
+  let resolve
+  const promise = new Promise(done => { resolve = done })
+  return { promise, resolve }
 }
 
 it('starts on the reference layout and separates selected events from untimed backlog and all retained evidence', async () => {
@@ -87,6 +95,36 @@ it('automatically applies date, period tabs and stream changes to requests and v
       expect(h.document.querySelector('#window').textContent).toContain(period === 'month' ? 'Monthly window' : 'Quarterly window')
     }
   } finally { h.dom.window.close() }
+})
+
+it('does not let an older load render after its delayed evidence lookup when a newer date has finished', async () => {
+  const sourceId = 'delayed-snapshot'
+  const evidence = deferred()
+  const source = { id: sourceId, type: 'item-snapshot', updatedAt: '2026-10-23T00:00:00Z', streams: [] }
+  const h = harness([source], rows, { [sourceId]: evidence.promise })
+  try {
+    await settle()
+    expect(h.evidenceRequests).toEqual([sourceId])
+    expect(h.document.querySelector('main').getAttribute('aria-busy')).toBe('true')
+
+    const date = h.document.querySelector('#date')
+    date.value = '2026-10-20'
+    date.dispatchEvent(new h.dom.window.Event('change', { bubbles: true }))
+    await settle()
+    expect(h.document.querySelector('#window').textContent).toContain('2026-10-20')
+    expect(h.document.querySelector('#selected-items').textContent).toContain('OLD-PR')
+    expect(h.document.querySelector('main').getAttribute('aria-busy')).toBe('false')
+
+    evidence.resolve({ items: [] })
+    await settle()
+    expect(h.document.querySelector('#window').textContent).toContain('2026-10-20')
+    expect(h.document.querySelector('#selected-items').textContent).toContain('OLD-PR')
+    expect(h.document.querySelector('#selected-items').textContent).not.toContain('TODAY-FAIL')
+    expect(h.document.querySelector('main').getAttribute('aria-busy')).toBe('false')
+  } finally {
+    evidence.resolve({ items: [] })
+    h.dom.window.close()
+  }
 })
 
 it('date navigation advances the selected period and no-data dates retain only a separate backlog', async () => {

@@ -56,7 +56,9 @@ async function load() {
   try {
     const [data, retained, associations] = await Promise.all([read(params), read(retainedParams), read(associationParams)])
     if (sequence !== request) return
-    render(data, retained, { items: await sourceAssociations(data.window, associations.sources, associations.items) }, params)
+    const associatedItems = await sourceAssociations(data.window, associations.sources, associations.items)
+    if (sequence !== request) return
+    render(data, retained, { items: associatedItems }, params)
   } catch (error) {
     if (sequence !== request) return
     element('status').textContent = `Dashboard unavailable: ${error.message}. Previous results cleared; retry by changing a filter.`
