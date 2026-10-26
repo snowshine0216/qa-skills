@@ -19,6 +19,7 @@ export default defineConfig({
     // so `npm test --prefix skills/qa-plan-gap-miner` failed while a run from
     // this directory passed. Root and qa-plan-orchestrator already load it.
     setupFiles: [
+      '../../test-setup/qbt-environment-isolation.mjs',
       '../../test-setup/parity-map-isolation.mjs',
       '../../test-setup/capability-fetch-isolation.mjs',
       '../../test-setup/dispatch-credentials.mjs',
