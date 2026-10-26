@@ -1879,3 +1879,9 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - User explicitly approved “Prepare the detailed oracle copy” after reviewing the proposal to extend an isolated duplicate of existing unfiltered RPT_NoFilter_x03 with existing Day/Month fields and the exact qualification Cost metric. This is a run-scoped exception to the authored no-fresh-oracle-fixture rule; original/shared sources remain unchanged. Exact target5A8369B6444A89C4E3CBB9BA377EE085 and boundaries are in the BCIN-9416 run work/resume-20261022/operator-oracle-exception.json. Validation is required before oracle use; complex/rank/YTD coverage is not automatically proved.
 
 - 2026-10-22T03:21:51.619085+00:00 User domain clarification for BCIN-9416 browser QA: Remove Shortcut to Filter removes both report-level link and all report-filter qualifications; accepted empty-filter data oracle applies under unchanged view/security context. Run record: /Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9416/runs/20261019T024433Z-9127c8be/work/resume-20261022/operator-detach-contract.json. Draft only.
+
+## 2026-10-26 — No-progress processor labels and Jira export (user draft)
+
+- User requests separate no-progress processor groups based on QE quarter labels such as `yatong_q3`, alongside current QE assignee grouping.
+- User prefers Copy JQL and Open in Jira for the full matching population and each processor group over Excel export. Accepted run scope: `output/customer-defect-triage/processor-groups/runs/20261026/context/scope.md`.
+- User-supplied draft only; this entry does not promote the request into permanent policy.

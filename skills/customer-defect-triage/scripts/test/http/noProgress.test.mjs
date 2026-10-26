@@ -39,7 +39,8 @@ it('uses meaningful lifecycle progress at exactly fourteen days, with confirmed 
   expect(owner.rows[0]).not.toHaveProperty('proposal')
   expect(owner.rows[0]).not.toHaveProperty('affectedCustomers')
   expect(Object.keys(owner.rows[0]).toSorted()).toEqual([
-    'currentAssignee', 'inactivityDays', 'issueKey', 'jiraUrl', 'lastMeaningfulProgressAt', 'responsibleQe', 'summary',
+    'currentAssignee', 'inactivityDays', 'issueKey', 'jiraUrl', 'labelProcessors',
+    'lastMeaningfulProgressAt', 'responsibleQe', 'summary',
   ])
   const live = await read('')
   expect(live.summaries['No progress ≥14 days'].count).toBe(2)
