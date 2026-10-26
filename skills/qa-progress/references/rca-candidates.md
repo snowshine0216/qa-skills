@@ -36,9 +36,10 @@ The result gives the immutable snapshot `{path,sha256}` reference. Supply it as
 additional existing intake sources. Paths reject traversal, absolute paths and
 symlinks; hashes must match. A changed query or selection range has a different
 `source.queryFingerprint` and cannot generate departures from an incomparable
-prior. Complete snapshots compare a complete comparable prior. Incomplete prior
-membership is carried with its original observation time and last-good reference;
-it cannot establish departures.
+prior. A complete comparable snapshot marks every known prior current member
+absent from its result as not current, including members retained through a partial
+prior read. A partial or failed current read carries prior membership with its
+original observation time and last-good reference; it cannot establish departures.
 
 Every candidate uses immutable Jira issue ID as its logical identity. Re-keying
 retains aliases. A complete comparable change records absent prior current

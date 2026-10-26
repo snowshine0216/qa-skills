@@ -46,7 +46,7 @@ function populate(db, result, digest) {
     insertSource.run(source.id, stable(provenance))
     for (const item of items) {
       const row = { ...item, intakeSourceId: source.id, sourceId: item.sourceId ?? source.id, sourceSha256: source.sha256 }
-      insertItem.run(`${source.id}:${item.id}`, row.stream, row.eventTime ?? null, stable(row))
+      insertItem.run(canonicalJson([source.id, item.id]), row.stream, row.eventTime ?? null, stable(row))
     }
   }
   db.prepare('INSERT INTO meta VALUES (?)').run(stable({ digest, rejected: result.rejected }))
