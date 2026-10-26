@@ -2,6 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
+// Root-free prefilter for global setup; exact checkout ownership is checked below.
+export function isQbtTestCandidate(testPath) {
+  if (typeof testPath !== 'string' || !isAbsolute(testPath)) return false
+  return resolve(testPath).includes(`${sep}skills${sep}qa-browser-test${sep}`)
+}
+
 // Pure checkout-local scope: similarly named skills and foreign checkouts do not match.
 export function isQbtTestPath(testPath, repoRoot) {
   if (typeof testPath !== 'string' || !isAbsolute(testPath)) return false

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { loadDotenv } from '../../../lib/env.mjs'
-import { isolateQbtEnvironment, isQbtTestPath } from '../../qbt-environment/isolation.mjs'
+import { isolateQbtEnvironment, isQbtTestCandidate, isQbtTestPath } from '../../qbt-environment/isolation.mjs'
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const qbtPath = join(repoRoot, 'skills/qa-browser-test/scripts/test/batch/authenticationReceipt.test.mjs')
@@ -20,6 +20,17 @@ function externalRoot() {
   cleanups.push(() => rmSync(root, { recursive: true, force: true }))
   return root
 }
+
+it('recognizes QBT candidates without resolving the checkout root', () => {
+  expect(isQbtTestCandidate(qbtPath)).toBe(true)
+  expect(isQbtTestCandidate(join(repoRoot, '../foreign/skills/qa-browser-test/x.test.mjs'))).toBe(true)
+  for (const path of [undefined, 'skills/qa-browser-test/x.test.mjs',
+    join(repoRoot, 'tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs'),
+    join(repoRoot, 'skills/qa-browser-test-other/x.test.mjs'),
+    join(repoRoot, 'skills/qa-browser-test/../other/x.test.mjs')]) {
+    expect(isQbtTestCandidate(path)).toBe(false)
+  }
+})
 
 it('scopes only descendants of this checkout QBT directory', () => {
   expect(isQbtTestPath(qbtPath, repoRoot)).toBe(true)
