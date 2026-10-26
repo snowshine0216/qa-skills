@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { candidateRequest } from '../../lib/rca-candidates/request.mjs'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const entry = resolve('skills/qa-progress/scripts/rca-candidates.mjs')
@@ -19,11 +20,12 @@ function capture(root, captureId, id, previous, seed) {
     jql: candidateRequest(input).definition.query, pages: [{ token: null, response: { issues: [{ id,
       key: captureId === 'a-returned' ? 'MOVED-3' : `SYN-${id}`, fields: { summary: 'Synthetic index candidate' } }] } }] }] })
   const run = spawnSync(process.execPath, [entry, '--input', join(root, request.path), '--fixture-root', root,
-    '--source-package', join(root, source.path)], { encoding: 'utf8' })
+    '--source-package', join(root, source.path)], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
   expect(run.stderr).not.toContain('Error:')
   expect(run.status).toBe(0)
   return JSON.parse(run.stdout)
 }
+// Three captures + replay, with the spawn-budget gate's 5s setup headroom.
 test('external acquisition A→B→A and replay update stable shared index, retain registered sources and source hashes', async () => {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'rca-index-'))
   try {
@@ -40,7 +42,7 @@ test('external acquisition A→B→A and replay update stable shared index, reta
       eventTime: null, outcome: null, metadata: { currentMembership: true, stage: 'unrecorded', aliases: ['MOVED-3', 'SYN-1'] } })
     expect(query.items.find(item => item.metadata.issueId === '2').metadata.currentMembership).toBe(false)
     expect(query.items.find(item => item.metadata.issueId === '1').revisions).toHaveLength(3)
-    const replay = spawnSync(process.execPath, [entry, '--input', join(root, 'a-returned-request.json'), '--fixture-root', root], { encoding: 'utf8' })
+    const replay = spawnSync(process.execPath, [entry, '--input', join(root, 'a-returned-request.json'), '--fixture-root', root], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(replay.status).toBe(0)
     expect(JSON.parse(replay.stdout)).toMatchObject({ replay: true, snapshot: returned.snapshot, dbPath: returned.dbPath })
     expect(queryIndex({ dbPath: returned.dbPath }).sources).toHaveLength(4)
@@ -49,7 +51,7 @@ test('external acquisition A→B→A and replay update stable shared index, reta
     expect(snapshot.stageTotals.posted).toBeNull()
     expect(query.items.every(item => item.metadata.stage === 'unrecorded')).toBe(true)
   } finally { rmSync(root, { recursive: true, force: true }) }
-})
+}, NODE_TIMEOUT_MS * 4 + 5000)
 test('shared registry survives a real index publication failure and capture replay recovers without acquisition', async () => {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'rca-recovery-'))
   try {
