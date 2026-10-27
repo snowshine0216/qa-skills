@@ -11,7 +11,7 @@ import { FEATURE, seedRun, V2_STAGES } from './seed.mjs'
 export const SKILL = 'qa-wdio-author'
 export const SCREEN_DIR = join(
   resolveMainWorktreeRoot({ allowFallback: true }),
-  'output/playwright/qa-wdio-author-generic-v2',
+  'output/playwright/qa-wdio-generic-20261027',
 )
 export const RUNS = Object.freeze({
   planner: '20260826T100000Z-planner',

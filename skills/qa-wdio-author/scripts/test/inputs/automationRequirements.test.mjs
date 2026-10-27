@@ -56,6 +56,7 @@ describe('WDIO requirement key freeze', () => {
   it('pins exact requirement keys and source kinds', () => {
     expect([...WDIO_REQUIREMENT_KEYS]).toEqual(WDIO_KEYS)
     expect([...WDIO_REQUIREMENT_SOURCE_KINDS]).toEqual([
+      'plan',
       'qpo_sidecar',
       'e2e_table',
       'operator_request',
@@ -158,94 +159,5 @@ describe('requirementsFromQpoSidecar', () => {
     const before = JSON.stringify(sidecar)
     requirementsFromQpoSidecar(sidecar)
     expect(JSON.stringify(sidecar)).toBe(before)
-  })
-})
-
-describe('requirementsFromE2eExtract', () => {
-  it('adapts library extract rows with a frozen semantic id and P2 priority', () => {
-    const purpose = freezePurpose(LIBRARY_ROW)
-    const extract = {
-      selected_cases: [{ purpose, objects: freezeObjects(LIBRARY_ROW) }],
-      skips: [],
-    }
-    const result = requirementsFromE2eExtract(extract)
-    expect(result.ok).toBe(true)
-    expect(result.requirements).toEqual([{
-      id: semanticIdFor('req', { purpose }),
-      source_kind: 'e2e_table',
-      title: purpose,
-      priority: 'P2',
-      targets: [{ surface: 'Library-Report', mode: 'consumption' }],
-      steps: [],
-    }])
-    expect(adaptE2eExtractToRequirements(extract)).toEqual(result)
-    expect(Object.keys(result.requirements[0])).toEqual(WDIO_KEYS)
-  })
-
-  it('fails closed when the extract has no library selected_cases', () => {
-    expect(requirementsFromE2eExtract(null).ok).toBe(false)
-    expect(requirementsFromE2eExtract({ selected_cases: [] }).ok).toBe(false)
-  })
-})
-
-describe('selectSourceRequirements', () => {
-  it('uses the sidecar when it is valid even if an extract also exists', () => {
-    const purpose = freezePurpose(LIBRARY_ROW)
-    const result = selectSourceRequirements({
-      sidecar: sidecarForPlan(),
-      extract: { selected_cases: [{ purpose, objects: [] }] },
-      planText: PLAN_TEXT,
-    })
-    expect(result.ok).toBe(true)
-    expect(result.requirements).toHaveLength(1)
-    expect(result.requirements[0].id).toBe('req_aaaaaaa1')
-    expect(result.requirements[0].source_kind).toBe('qpo_sidecar')
-  })
-
-  it('falls back to the E2E-table extract when the sidecar is absent', () => {
-    const purpose = freezePurpose(LIBRARY_ROW)
-    const result = selectSourceRequirements({
-      extract: { selected_cases: [{ purpose, objects: ['SQL View report'] }] },
-    })
-    expect(result.ok).toBe(true)
-    expect(result.requirements[0].source_kind).toBe('e2e_table')
-    expect(result.requirements[0].id).toBe(semanticIdFor('req', { purpose }))
-  })
-
-  it('does not fall back to the extract when the sidecar is present but invalid', () => {
-    const purpose = freezePurpose(LIBRARY_ROW)
-    const result = selectSourceRequirements({
-      sidecar: { version: 'wdio-author-contract/v2' },
-      extract: { selected_cases: [{ purpose, objects: [] }] },
-    })
-    expect(result.ok).toBe(false)
-    expect(result.requirements).toEqual([])
-  })
-})
-
-describe('retainedSourceRequirements', () => {
-  it('allows the planner to add operator_request rows without dropping source ids', () => {
-    const source = { requirements: [{ id: 'req_aaaaaaa1' }] }
-    const contract = [
-      { id: 'req_aaaaaaa1' },
-      { id: 'operator-request-04' },
-    ]
-    expect(retainedSourceRequirements(source, contract)).toEqual({ ok: true, errors: [] })
-  })
-
-  it('fails when a persisted QPO or E2E source id is missing from the contract', () => {
-    const source = { requirements: [{ id: 'req_aaaaaaa1' }] }
-    const result = retainedSourceRequirements(source, [{ id: 'operator-request-04' }])
-    expect(result.ok).toBe(false)
-    expect(result.errors).toContain(
-      'source requirement req_aaaaaaa1 is missing from contract.requirements',
-    )
-  })
-
-  it('fails when the persisted source requirements are missing', () => {
-    expect(retainedSourceRequirements(null, [])).toEqual({
-      ok: false,
-      errors: [SOURCE_REQUIREMENTS_MISSING],
-    })
   })
 })

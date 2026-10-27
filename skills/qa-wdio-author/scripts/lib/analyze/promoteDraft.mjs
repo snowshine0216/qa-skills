@@ -1,3 +1,4 @@
+import { acceptPlanNormalization } from './planNormalization.mjs'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import {
   automationRequirementsPath,
@@ -17,8 +18,7 @@ async function v1Promotion(runDir, contract) {
   return matchSelectedCases(extract, contract.selected_cases)
 }
 
-async function v2Promotion(runDir, contract) {
-  const source = await readJson(automationRequirementsPath(runDir), null)
+function v2Promotion(source, contract) {
   const retained = retainedSourceRequirements(source, contract.requirements)
   if (!retained.ok) return retained
   return reconcileCoverage({
@@ -28,11 +28,10 @@ async function v2Promotion(runDir, contract) {
   })
 }
 
-async function v3Promotion(runDir, contract) {
-  const source = await readJson(automationRequirementsPath(runDir), null)
+function v3Promotion(source, contract) {
   const retained = retainedSourceRequirements(source, contract.requirements)
   if (!retained.ok) return retained
-  const expectedEq = claimKeyExpectedResult(source?.requirements, contract.selected_cases)
+  const expectedEq = claimKeyExpectedResult(source?.clarification_requirements || source?.requirements, contract.selected_cases)
   if (!expectedEq.ok) return expectedEq
   return reconcileCoverage({
     requirements: contract.requirements,
@@ -43,14 +42,19 @@ async function v3Promotion(runDir, contract) {
 
 export async function promoteDraft({ runDir, feature }) {
   const draft = await readJson(contractDraftPath(runDir), null)
+  const normalized = await acceptPlanNormalization(runDir, draft)
+  if (!normalized.ok) return normalized
   const result = validateContract(draft, { feature })
   if (!result.ok) return result
+  const source = normalized.source || (result.value.version === CONTRACT_SCHEMA_VERSION_V1
+    ? null : await readJson(automationRequirementsPath(runDir), null))
   const matched = result.value.version === CONTRACT_SCHEMA_VERSION_V1
     ? await v1Promotion(runDir, result.value)
     : result.value.version === CONTRACT_SCHEMA_VERSION_V3
-      ? await v3Promotion(runDir, result.value)
-      : await v2Promotion(runDir, result.value)
+      ? v3Promotion(source, result.value)
+      : v2Promotion(source, result.value)
   if (!matched.ok) return matched
   await writeJsonAtomic(contractPath(runDir), result.value)
+  if (normalized.source) await writeJsonAtomic(automationRequirementsPath(runDir), normalized.source)
   return result
 }

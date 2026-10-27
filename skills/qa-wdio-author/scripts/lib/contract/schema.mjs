@@ -90,6 +90,7 @@ export const WDIO_REQUIREMENT_KEYS = Object.freeze([
 ])
 
 export const WDIO_REQUIREMENT_SOURCE_KINDS = Object.freeze([
+  'plan',
   'qpo_sidecar',
   'e2e_table',
   'operator_request',

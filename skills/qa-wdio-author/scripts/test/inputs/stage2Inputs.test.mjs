@@ -68,7 +68,7 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
     expect(JSON.stringify(task)).not.toMatch(/password/i)
   })
 
-  it('leftover comprehensive without Automation suggestions is inputs-unconfirmed', async () => {
+  it('comprehensive prose without Automation suggestions dispatches whole-plan analysis', async () => {
     const qaPlan = copyPlan(mainRoot, 'qa_plan_no_automation.md')
     const result = await runSkill({
       argv: [
@@ -79,10 +79,8 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
       ],
       env: envFor(),
     })
-    expect(result.exitCode).toBe(5)
-    expect(result.haltText).toContain('HALT_REASON: inputs-unconfirmed')
-    expect(result.haltText).toContain(E2E_MISSING_HEADING)
-    expect(result.stdout).not.toContain('SPAWN_MANIFEST:')
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('SPAWN_MANIFEST:')
     expect(existsSync(e2eSuggestionsExtractPath(result.runDir))).toBe(false)
     expect(existsSync(automationPlanPath(result.runDir))).toBe(false)
   })

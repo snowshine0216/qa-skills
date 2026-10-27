@@ -53,6 +53,7 @@ async function settleDraft({
     await save(finished.task)
     return { task: finished.task }
   }
+  if (promoted.gap) return haltAnalyze({ runDir, runId, parsed, task, save, errors: promoted.errors, attempt })
   const current = analyzeAttempt(task)
   await persistValidationFeedback({
     runDir, errors: promoted.errors, attempt: current,

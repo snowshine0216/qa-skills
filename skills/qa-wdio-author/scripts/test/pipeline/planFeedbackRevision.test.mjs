@@ -18,7 +18,9 @@ import {
   planFeedbackMarkdownPath,
   planFeedbackMetaPath,
 } from '../../lib/contract/paths.mjs'
-import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
+import { withSourceRequirements, withAction } from './fixtures/feedbackContracts.mjs'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
+import { historicalInput } from './historicalInput.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
 import { writeSourceRequirements } from '../analyze/writeSourceRequirements.mjs'
 import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
@@ -36,47 +38,6 @@ const FEEDBACK_R1 = 'Add a cache-revisit case.\n'
 const FEEDBACK_R2 = 'Also cover subset/cube timestamps.\n'
 const ACTION_R1 = 'Revisit the cached report and confirm Last Updated'
 const ACTION_R2 = 'Execute a subset/cube timestamp check'
-
-function withSourceRequirements(contract, sourceRequirements) {
-  const next = cloneJson(contract)
-  const extra = (sourceRequirements || []).filter(
-    (row) => !next.requirements.some((req) => req.id === row.id),
-  )
-  if (extra.length === 0) return next
-  const caseId = next.selected_cases[0].id
-  next.requirements = [...next.requirements, ...extra]
-  next.selected_cases[0] = {
-    ...next.selected_cases[0],
-    source_requirement_ids: [
-      ...next.selected_cases[0].source_requirement_ids,
-      ...extra.map((row) => row.id),
-    ],
-  }
-  next.coverage_map = [
-    ...next.coverage_map,
-    ...extra.map((row) => ({
-      requirement_id: row.id,
-      disposition: 'selected_case',
-      case_ids: [caseId],
-      evidence_refs: [],
-      rationale: '',
-    })),
-  ]
-  return next
-}
-
-function withAction(contract, action) {
-  const next = cloneJson(contract)
-  const [first, ...rest] = next.selected_cases[0].procedure.steps
-  next.selected_cases[0] = {
-    ...next.selected_cases[0],
-    procedure: {
-      ...next.selected_cases[0].procedure,
-      steps: [{ ...first, action }, ...rest],
-    },
-  }
-  return next
-}
 
 function writeFeedback(dir, name, text) {
   const path = join(dir, name)
@@ -106,6 +67,7 @@ describe('plan feedback revision loop', () => {
     const env = envFor()
     const first = await runSkill({ argv, env })
     expect(isSpawnStdout(first)).toBe(true)
+    await historicalInput(first.runDir, draft.version)
     const source = await readJson(join(first.runDir, 'context', 'automation_requirements.json'))
     const seeded = withSourceRequirements(draft, source.requirements)
     await writeSourceRequirements(first.runDir, source.requirements)

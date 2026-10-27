@@ -7,6 +7,7 @@ import { runSkill } from '../../lib/pipeline/runDriver.mjs'
 import { headBranch } from '../../lib/contract/paths.mjs'
 import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
 import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
+import { historicalInput } from './historicalInput.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
 import { writeReuseEvidence } from '../analyze/writeReuseEvidence.mjs'
 import { isSpawnStdout } from './throughAnalyze.mjs'
@@ -64,6 +65,7 @@ describe('runSkill WorktreeError', () => {
     })
     expect(isSpawnStdout(first)).toBe(true)
     const contract = contractFor(FEATURE)
+    await historicalInput(first.runDir, contract.version)
     await writeDraft(first.runDir, contract)
     await writeReuseEvidence(first.runDir, origin.originRoot, contract)
 

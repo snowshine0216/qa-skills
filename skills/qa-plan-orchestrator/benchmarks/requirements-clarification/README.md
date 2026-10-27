@@ -74,3 +74,23 @@ fails loudly rather than scoring vacuously.
 
 `cases.json` is reviewed test data. No script in this directory may write
 to `cases.json`.
+
+### Stage 5 consumer compatibility
+
+The human-approved generic WDIO intake accepts the whole readable plan without
+requiring QPO closure metadata or a legacy table extract. Stage 5 invokes the
+real WDIO `confirmInputs` and browser contract resolver in temporary directories.
+`wdio_input_ok` scores WDIO acceptance independently, including when browser
+rejection makes the combined `consumer_ok` false. `table_fallback_used` observes
+whether WDIO actually wrote a table extract; it is false for every readable
+published fixture under the generic intake contract.
+
+The reviewed compatibility update changes only `RC-S5-01.table_fallback_used`
+from true to false and adds `wdio_input_ok: true` to `RC-S5-01` through
+`RC-S5-04`. These labels follow the approved WDIO intake change; packet proceed,
+asked-kind, property, and clarification judgments retain their original labels.
+`consumer_ok` still requires both consumers to accept. Browser legacy fallback
+remains limited to absent closure with the legacy flag; present-invalid,
+unresolved, and stale closure still reject. Mode-off still requires clarification
+closure, and valid closure still stamps the real digest. The frozen recall
+campaign, published fixtures, and parity-map are unchanged by this update.

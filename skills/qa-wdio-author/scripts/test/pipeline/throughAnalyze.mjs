@@ -1,6 +1,7 @@
 import { copyFileSync, cpSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { historicalInput } from './historicalInput.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
 import { writeReuseEvidence } from '../analyze/writeReuseEvidence.mjs'
 import { git } from '../author/fixtures/gitOrigin.mjs'
@@ -88,6 +89,7 @@ export function spawnManifestPath(stdout) {
 export async function throughAnalyze({ runSkill, argv, env, draft }) {
   const first = await runSkill({ argv, env })
   if (isSpawnStdout(first)) {
+    await historicalInput(first.runDir, draft.version)
     await writeDraft(first.runDir, draft)
     await writeReuseEvidence(first.runDir, env.WEB_DOSSIER_ROOT)
     return runSkill({

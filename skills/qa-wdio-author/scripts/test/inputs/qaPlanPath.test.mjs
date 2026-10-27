@@ -8,7 +8,7 @@ import {
   qaPlanPathErrors,
 } from '../../lib/inputs/qaPlanPath.mjs'
 
-const REQUIRED = '--qa-plan is required (basename qa_plan_final.md; no default)'
+const REQUIRED = '--qa-plan is required (no default)'
 const UNREADABLE = '--qa-plan must exist and be readable'
 
 describe('qaPlanBasenameError', () => {
@@ -18,16 +18,10 @@ describe('qaPlanBasenameError', () => {
     expect(qaPlanBasenameError(undefined)).toBe(REQUIRED)
   })
 
-  it('rejects a basename that is not qa_plan_final.md', () => {
-    expect(qaPlanBasenameError('/tmp/QA_PLAN_FINAL.md')).toBe(
-      '--qa-plan basename must be qa_plan_final.md (got QA_PLAN_FINAL.md)',
-    )
-    expect(qaPlanBasenameError('/tmp/qa_plan.md')).toBe(
-      '--qa-plan basename must be qa_plan_final.md (got qa_plan.md)',
-    )
-    expect(qaPlanBasenameError('/tmp/test_progress.md')).toBe(
-      '--qa-plan basename must be qa_plan_final.md (got test_progress.md)',
-    )
+  it('accepts arbitrary supplied filenames without touching disk', () => {
+    expect(qaPlanBasenameError('/tmp/QA_PLAN_FINAL.md')).toBe('')
+    expect(qaPlanBasenameError('/tmp/test-plan.txt')).toBe('')
+    expect(qaPlanBasenameError('/tmp/reviewed eleven cases.docx')).toBe('')
   })
 
   it('accepts the exact basename without touching disk', () => {
@@ -50,10 +44,11 @@ describe('qaPlanPathErrors', () => {
     expect(await qaPlanPathErrors('')).toEqual([REQUIRED])
   })
 
-  it('returns the basename error without requiring the file to exist', async () => {
-    expect(await qaPlanPathErrors(join(dir, 'qa_plan.md'))).toEqual([
-      '--qa-plan basename must be qa_plan_final.md (got qa_plan.md)',
-    ])
+  it('checks existence for arbitrary filenames', async () => {
+    expect(await qaPlanPathErrors(join(dir, 'qa_plan.md'))).toEqual([UNREADABLE])
+    const path = join(dir, 'specific-automation-plan.txt')
+    writeFileSync(path, 'BCIN-9416_01: open the report; expect the saved value.')
+    expect(await qaPlanPathErrors(path)).toEqual([])
   })
 
   it('returns unreadable when the basename is correct but the file is missing', async () => {
