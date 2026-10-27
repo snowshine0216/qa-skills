@@ -19,6 +19,9 @@ function readJson(req) {
 }
 
 function errorResponse(error) {
+  if (error.code === 'INVALID_RECORD_ID_ENCODING') {
+    return { status: 400, body: { error: error.code, retryable: false } }
+  }
   if (error.code === 'STALE_REVISION') return { status: 409, body: { error: error.code, current: error.current } }
   if (error.code === 'RECORD_NOT_FOUND') return { status: 404, body: { error: error.code } }
   if (['REASON_REQUIRED', 'VALUE_REQUIRED', 'UNSUPPORTED_VALUE', 'MUTATION_ID_REQUIRED', 'NO_ACTIVE_CORRECTION',
@@ -29,17 +32,24 @@ function errorResponse(error) {
   return { status: 503, body: { error: 'SAVE_UNAVAILABLE', retryable: true } }
 }
 
+function decodeRecordId(component) {
+  try { return decodeURIComponent(component) }
+  catch { throw Object.assign(new Error('INVALID_RECORD_ID_ENCODING'), { code: 'INVALID_RECORD_ID_ENCODING' }) }
+}
+
 export async function recordHttpResponse(req, url, options) {
   if (url.pathname === '/api/records') {
     if (req.method !== 'GET') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
     return { status: 200, body: { records: listRetainedRecords({ dbPath: options.appDbPath }) } }
   }
-  const match = /^\/api\/records\/([^/]+)(\/corrections)?$/.exec(url.pathname)
+  const tokenMatch = /^\/api\/record-identities\/v1-([^/]+)(\/corrections)?$/.exec(url.pathname)
+  const legacyMatch = /^\/api\/records\/([^/]+)(\/corrections)?$/.exec(url.pathname)
+  const match = tokenMatch ?? legacyMatch
   if (!match) return null
   const origin = req.headers.origin
   if (origin && origin !== `http://${options.authority}`) return { status: 403, body: { error: 'INVALID_ORIGIN' } }
-  const recordId = decodeURIComponent(match[1])
   try {
+    const recordId = decodeRecordId(match[1])
     if (!match[2] && req.method === 'GET') {
       const record = readRetainedRecord({ dbPath: options.appDbPath, recordId })
       return record ? { status: 200, body: record } : { status: 404, body: { error: 'RECORD_NOT_FOUND' } }

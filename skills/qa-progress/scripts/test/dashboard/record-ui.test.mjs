@@ -112,7 +112,9 @@ it('scopes failed drafts and stable retry mutation identities to their record', 
     document.getElementById('correction-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }))
     await settle()
 
-    expect(posts.map(post => post.url)).toEqual(['/api/records/A/corrections', '/api/records/A/corrections'])
+    expect(posts.map(post => post.url)).toEqual([
+      '/api/record-identities/v1-A/corrections', '/api/record-identities/v1-A/corrections',
+    ])
     expect(posts[1].body.mutationId).toBe(posts[0].body.mutationId)
   } finally { dom.window.close() }
 })

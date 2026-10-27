@@ -1,6 +1,4 @@
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
-import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
-import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 import { resolveAuthoritativeOutputPath } from '../../../../../lib/output.mjs'
 import { admitSources } from './index.mjs'
 import { sha256 } from './source.mjs'
@@ -8,6 +6,7 @@ import { rawVerificationValue, verificationEligibility, verificationSummary } fr
 import { openRecordStore } from './record-schema.mjs'
 import { selectRetainedSource } from './record-selection.mjs'
 import { isLosslessTextIdentity } from './record-identity.mjs'
+import { withRecordReadSnapshot } from './record-read-snapshot.mjs'
 import { losslessReason } from './record-validation.mjs'
 
 export function applicationPaths(root) {
@@ -88,20 +87,12 @@ function decodeRecord(record, sourceRows, historyRows) {
 
 export function readRetainedRecord({ dbPath, recordId }) {
   const id = opaqueIdentity(recordId, 'RECORD_REQUIRED', 'INVALID_RECORD_ID')
-  const { DatabaseSync } = loadNodeSqlite()
-  const db = new DatabaseSync(assertNoLinks(dbPath), { readOnly: true })
-  try {
-    return recordFromDb(db, id)
-  } finally { db.close() }
+  return withRecordReadSnapshot(dbPath, db => recordFromDb(db, id))
 }
 
 export function listRetainedRecords({ dbPath }) {
-  const { DatabaseSync } = loadNodeSqlite()
-  const db = new DatabaseSync(assertNoLinks(dbPath), { readOnly: true })
-  try {
-    return db.prepare('SELECT id FROM retained_records ORDER BY id').all()
-      .map(row => recordFromDb(db, row.id))
-  } finally { db.close() }
+  return withRecordReadSnapshot(dbPath, db => db.prepare('SELECT id FROM retained_records ORDER BY id').all()
+    .map(row => recordFromDb(db, row.id)))
 }
 
 function recordFromDb(db, recordId) {

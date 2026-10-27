@@ -70,3 +70,48 @@ it('preserves every admitted opaque identity through selection, correction, relo
     key: 'LF', revision: 1, history: [],
   })
 })
+
+it('saves and clears dot-segment identities through the production UI without touching peers', async () => {
+  const replacement = String.fromCodePoint(0xfffd)
+  const emoji = String.fromCodePoint(0x1f642)
+  const cases = [
+    ['DOT', '.'], ['DOTDOT', '..'], ['NORMAL', 'rtt:normal'],
+    ['ENCODED-DOT', '%2E'], ['ENCODED-DOTDOT', '%2E%2E'],
+    ['PERCENT', 'rtt:%25%2F'], ['SLASH', 'rtt:/slash/'], ['CRLF', 'rtt:\r\nline'],
+    ['QUOTES', `rtt:"'&<>`], ['SPACES', ' rtt: spaced '],
+    ['UNICODE', `rtt:${replacement}${emoji}中文`], ['PROTOTYPE', 'Object.prototype'],
+  ]
+  const fixture = await createRecordFixture(cases.map(([key, id], index) =>
+    verificationItem(id, key, `dot-provider-${index}`)), 'record-ui-dot-segments')
+  cleanup.push(fixture.dispose)
+  const running = await launchFixture(fixture)
+  cleanup.push(running.dispose)
+  const dom = await bootRecordUi(running)
+  cleanup.push(() => dom.window.close())
+
+  for (const [key, id] of cases) {
+    selectKey(dom, key)
+    edit(dom, 'ai-verify-pass', `Save exact ${key} identity.`)
+    submit(dom)
+    await waitFor(() => readRetainedRecord({ dbPath: fixture.dbPath, recordId: id }).revision === 2,
+      `${key} save`)
+    expect(readRetainedRecord({ dbPath: fixture.dbPath, recordId: id })).toMatchObject({
+      id, revision: 2, effectiveValue: 'ai-verify-pass',
+      history: [{ action: 'correct', reason: `Save exact ${key} identity.` }],
+    })
+  }
+
+  const reopened = await bootRecordUi(running)
+  cleanup.push(() => reopened.window.close())
+  for (const [key, id] of cases) {
+    selectKey(reopened, key)
+    edit(reopened, 'ai-verify-pass', `Clear exact ${key} identity.`)
+    reopened.window.document.getElementById('clear-correction').click()
+    await waitFor(() => readRetainedRecord({ dbPath: fixture.dbPath, recordId: id }).revision === 3,
+      `${key} clear`)
+    expect(readRetainedRecord({ dbPath: fixture.dbPath, recordId: id })).toMatchObject({
+      id, revision: 3, effectiveValue: 'ai-verify-failed',
+      history: [{ action: 'correct' }, { action: 'clear', reason: `Clear exact ${key} identity.` }],
+    })
+  }
+})
