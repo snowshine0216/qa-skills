@@ -86,6 +86,55 @@ describe('generic plan analysis and contract promotion', () => {
     expect(existsSync(contractPath(dir))).toBe(false)
   })
 
+  it('requires a separate procedure step for each repeated source action', async () => {
+    const repeated = structuredClone(fixture.requirements[0].steps[0])
+    fixture.requirements[0].steps = [repeated, { ...repeated }]
+    await writeJsonAtomic(normalizationPath(), normalization())
+    await writeJsonAtomic(contractDraftPath(dir), fixture)
+
+    const result = await promoteDraft({ runDir: dir, feature: parsed.feature })
+
+    expect(result.ok).toBe(false)
+    expect(result.errors.join('\n')).toMatch(/source action.*expectation/i)
+    expect(existsSync(contractPath(dir))).toBe(false)
+  })
+
+  it('accepts repeated source actions only when procedure steps preserve both copies', async () => {
+    const repeated = structuredClone(fixture.requirements[0].steps[0])
+    fixture.requirements[0].steps = [repeated, { ...repeated }]
+    fixture.selected_cases[0].procedure.steps = [
+      { action: 'Open the report', expected: 'The report is ready' },
+      repeated,
+      { ...repeated },
+    ]
+    await writeJsonAtomic(normalizationPath(), normalization())
+    await writeJsonAtomic(contractDraftPath(dir), fixture)
+
+    const result = await promoteDraft({ runDir: dir, feature: parsed.feature })
+
+    expect(result.ok).toBe(true)
+  })
+
+  it('keeps source ordering while allowing extra setup steps before the source actions', async () => {
+    const [first] = fixture.requirements[0].steps
+    const second = { action: 'Open the report results', expected: 'The updated grid is displayed' }
+    fixture.requirements[0].steps = [first, second]
+    fixture.selected_cases[0].procedure.steps = [
+      { action: 'Sign in as an authorized operator', expected: 'The library home page is displayed' },
+      first,
+      second,
+    ]
+    await writeJsonAtomic(normalizationPath(), normalization())
+    await writeJsonAtomic(contractDraftPath(dir), fixture)
+
+    const result = await promoteDraft({ runDir: dir, feature: parsed.feature })
+
+    expect(result.ok).toBe(true)
+    fixture.selected_cases[0].procedure.steps = [second, first]
+    await writeJsonAtomic(contractDraftPath(dir), fixture)
+    expect((await promoteDraft({ runDir: dir, feature: parsed.feature })).ok).toBe(false)
+  })
+
   it('cannot invent executable steps for a source requirement with no action/expectation pairs', async () => {
     fixture.requirements[0].steps = []
     await writeJsonAtomic(normalizationPath(), normalization())

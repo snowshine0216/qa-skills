@@ -16,7 +16,7 @@ function requirementProcedureErrors(requirement, contract) {
       && compact(step.expected).includes(compact(source.expected)))
     return next < 0
       ? { index, errors: [...errors, `source action and expectation for ${requirement.id} are missing or reordered in selected procedures`] }
-      : { index: next, errors }
+      : { index: next + 1, errors }
   }, { index: 0, errors: [] })
   return retained.errors
 }
