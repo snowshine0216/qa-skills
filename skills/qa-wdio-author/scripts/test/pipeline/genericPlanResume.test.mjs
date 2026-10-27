@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { runSkill } from '../../lib/pipeline/runDriver.mjs'
 
-const CLI = resolve('skills/qa-wdio-author/scripts/run.mjs')
+const CLI = fileURLToPath(new URL('../../run.mjs', import.meta.url))
 describe('generic plan CLI and input-only v3 recovery', () => {
   let root, env
   beforeEach(() => {
