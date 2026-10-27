@@ -1,5 +1,6 @@
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { reviewInstant } from './source.mjs'
+import { providerIdentityValue } from './record-identity.mjs'
 import { rawVerificationValue, verificationIdentity } from './record-summary.mjs'
 
 const provenanceFields = new Set(['observedAt', 'sourceRef', 'sourceId', 'sourceSha256', 'sourcePath',
@@ -19,8 +20,8 @@ function candidate(revision) {
     rawValue: rawVerificationValue(revision.item), eventTime: revision.item.eventTime ?? null }
 }
 function ambiguousIdentity(revisions) {
-  const ids = revisions.map(revision => revision.item.metadata?.issueId ?? null)
-  const known = [...new Set(ids.filter(value => value != null).map(String))]
+  const ids = revisions.map(revision => providerIdentityValue(revision.item.metadata?.issueId))
+  const known = [...new Set(ids.filter(value => value != null))]
   if (known.length === 1 && ids.every(value => value != null)) return { state: 'resolved',
     recordId: revisions[0].item.id, providerId: known[0], reason: 'Immutable provider ID recorded.' }
   if (!known.length) return verificationIdentity(revisions[0].item)
