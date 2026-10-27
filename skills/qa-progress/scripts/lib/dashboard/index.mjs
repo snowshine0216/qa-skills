@@ -8,8 +8,9 @@ import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mj
 import { assertManifest, readSource, sha256, verifiedBytes, verifyInput, reviewInstant } from './source.mjs'
 import { assertSourceEnvelope, validatedInput, assertProjection } from './intake-contract.mjs'
 import { projectSource } from './adapters.mjs'
+import { assertReviewDatabaseTarget } from './database-paths.mjs'
 const stable = canonicalJson
-async function intake(root, sources) {
+export async function admitSources(root, sources) {
   const accepted = [], rejected = []
   for (const source of [...sources].sort((a, b) => a.id.localeCompare(b.id))) {
     try {
@@ -57,7 +58,8 @@ function populate(db, result, digest) {
 }
 export async function rebuildIndex({ root, manifest, dbPath, fault = () => {} }) {
   assertManifest(manifest)
-  const result = await intake(root, manifest.sources)
+  assertReviewDatabaseTarget(dbPath)
+  const result = await admitSources(root, manifest.sources)
   const digest = sha256(stable(result))
   mkdirSync(assertNoLinks(dirname(dbPath)), { recursive: true })
   assertNoLinks(dbPath)

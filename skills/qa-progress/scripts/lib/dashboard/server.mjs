@@ -2,8 +2,10 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { queryIndex } from './query.mjs'
 import { verifiedBytes } from './source.mjs'
+import { recordHttpResponse } from './record-http.mjs'
 const assets = { '/': ['index.html', 'text/html'], '/assets/dashboard.css': ['dashboard.css', 'text/css'],
   '/assets/dashboard.js': ['dashboard.js', 'text/javascript'], '/assets/render.js': ['render.js', 'text/javascript'],
+  '/assets/record-view.js': ['record-view.js', 'text/javascript'], '/assets/record-ui.js': ['record-ui.js', 'text/javascript'],
   '/assets/overview.js': ['overview.js', 'text/javascript'] }
 const headers = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
   'Content-Security-Policy': "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'" }
@@ -20,11 +22,13 @@ function evidence(url, options) {
   try { return { status: 200, body: verifiedBytes(options.root, reference), type: reference.path.endsWith('.md') ? 'text/plain' : 'application/json' } }
   catch { return { status: 409, body: { error: 'SOURCE_INTEGRITY_FAILURE' } } }
 }
-function handle(req, res, options) {
-  if (!['GET', 'HEAD'].includes(req.method)) return response(res, req.method, 405, { error: 'READ_ONLY' })
+async function handle(req, res, options) {
   if (req.headers.host !== options.authority) return response(res, req.method, 403, { error: 'INVALID_HOST' })
   try {
     const url = new URL(req.url, 'http://127.0.0.1')
+    const recordResult = await recordHttpResponse(req, url, options)
+    if (recordResult) return response(res, req.method, recordResult.status, recordResult.body)
+    if (!['GET', 'HEAD'].includes(req.method)) return response(res, req.method, 405, { error: 'READ_ONLY' })
     if (url.pathname === '/api/items') return response(res, req.method, 200,
       queryIndex({ ...options, ...Object.fromEntries(['period', 'date', 'stream', 'search'].filter(key => url.searchParams.has(key)).map(key => [key, url.searchParams.get(key)])) }))
     if (['/api/evidence', '/api/download'].includes(url.pathname)) {
@@ -42,7 +46,7 @@ function handle(req, res, options) {
 }
 export async function startServer({ port = 8117, ...options }) {
   const context = { ...options, authority: null }
-  const server = createServer((req, res) => handle(req, res, context))
+  const server = createServer((req, res) => { void handle(req, res, context) })
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
   const actualPort = server.address().port
   context.authority = `127.0.0.1:${actualPort}`

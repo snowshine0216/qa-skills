@@ -43,7 +43,7 @@ it('starts on the reference layout and separates selected events from untimed ba
   const h = harness()
   try {
     await settle()
-    expect(h.document.querySelector('h1').textContent).toBe('QA progress')
+    expect(h.document.querySelector('h1').textContent).toBe('AI Validation Metrics')
     expect(h.requests[0].period).toBe('daily')
     expect(h.document.querySelectorAll('.streams tbody > .row')).toHaveLength(4)
     expect(h.document.querySelector('#status').textContent).toContain('timed record')
