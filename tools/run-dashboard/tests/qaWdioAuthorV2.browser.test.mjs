@@ -1,8 +1,7 @@
-import { chromium, expect, test } from '@playwright/test'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { startServer } from '../server.mjs'
 import {
   expectDispositions, expectNoClip, gotoRun, laterThan, openPhase, RUNS, SCREEN_DIR, screenPath, seedV2BrowserRuns,
@@ -10,13 +9,6 @@ import {
 import {
   FEEDBACK_SHA256, PRIOR_PURPOSE, PROCEDURE_ACTION, PROCEDURE_EXPECTED,
 } from './qaWdioAuthorV2/revision.mjs'
-
-const EVIDENCE_DIR = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../docs/evidence/qa-wdio-author-actionable-plans/s5/dashboard',
-)
-
-test.use({ launchOptions: { executablePath: chromium.executablePath() } })
 
 let server
 let baseUrl
@@ -135,7 +127,9 @@ test('v2 plan-unconfirmed revision shows current, history, feedback, and procedu
   await expect(plan).toContainText('--plan-feedback')
   await expect(plan).toContainText('never approves')
   const inputs = await openPhase(page, 'inputs')
-  await expect(inputs).toContainText(/QPO sidecar|qa_automation_requirements/)
+  await expect(inputs).toContainText('freezes the whole supplied plan')
+  await expect(inputs).toContainText('Arbitrary filenames and layouts are accepted')
+  await expect(inputs).toContainText('optional QPO metadata enriches scope')
   await expect(artifactLink(page, 'ledger/automation_contract.json')).toBeVisible()
   await expect(artifactLink(page, 'work/automation_plan.md')).toBeVisible()
   await expect(artifactLink(page, 'context/plan_feedback/r1.json')).toBeVisible()
@@ -164,10 +158,8 @@ test('v2 plan-unconfirmed revision shows current, history, feedback, and procedu
 
   await expectNoClip(page, 1440)
   mkdirSync(SCREEN_DIR, { recursive: true })
-  mkdirSync(EVIDENCE_DIR, { recursive: true })
   const desktopPng = screenPath('v2-revision-desktop.png')
   await page.screenshot({ path: desktopPng, fullPage: true })
-  copyFileSync(desktopPng, join(EVIDENCE_DIR, 'v2-revision-desktop.png'))
 })
 
 test('v1 unfinished resume still renders without history artifacts', async ({ page }) => {
