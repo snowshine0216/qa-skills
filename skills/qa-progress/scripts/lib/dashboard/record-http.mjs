@@ -22,7 +22,7 @@ function errorResponse(error) {
   if (error.code === 'STALE_REVISION') return { status: 409, body: { error: error.code, current: error.current } }
   if (error.code === 'RECORD_NOT_FOUND') return { status: 404, body: { error: error.code } }
   if (['REASON_REQUIRED', 'VALUE_REQUIRED', 'UNSUPPORTED_VALUE', 'MUTATION_ID_REQUIRED', 'NO_ACTIVE_CORRECTION',
-    'INVALID_RECORD_ID', 'INVALID_MUTATION_ID', 'INVALID_JSON', 'PAYLOAD_TOO_LARGE'].includes(error.code)) {
+    'INVALID_REASON', 'INVALID_RECORD_ID', 'INVALID_MUTATION_ID', 'INVALID_JSON', 'PAYLOAD_TOO_LARGE'].includes(error.code)) {
     return { status: 400, body: { error: error.code } }
   }
   if (error.code === 'MUTATION_ID_CONFLICT') return { status: 409, body: { error: error.code } }
