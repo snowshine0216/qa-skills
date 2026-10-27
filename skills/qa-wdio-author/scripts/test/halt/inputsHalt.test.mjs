@@ -7,7 +7,7 @@ import { formatInputsHalt, resumeCommand } from '../../lib/halt/inputsHalt.mjs'
 describe('missingInputFields', () => {
   it('lists --qa-plan and --automation-user and not --ineligible-user', () => {
     expect(missingInputFields({})).toEqual([
-      '--qa-plan is required (basename qa_plan_final.md; no default)',
+      '--qa-plan is required (no default)',
       '--automation-user is required (no default)',
     ])
   })

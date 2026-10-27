@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { contractDigest, contractPath, automationPlanPath } from '../../lib/contract/paths.mjs'
 import { loadContractFixture } from '../contract/loadFixture.mjs'
+import { historicalInput } from '../pipeline/historicalInput.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
 import { writeReuseEvidence } from '../analyze/writeReuseEvidence.mjs'
 import { createGitOrigin, seedHookStatusInstaller } from '../author/fixtures/gitOrigin.mjs'
@@ -78,6 +79,7 @@ describe('run.sh Stage 2 plan A2', () => {
     expect(spawnManifestPath(first.stdout)).toMatch(/spawn_manifest_analyze\.json$/)
 
     const runDir = soleRunDir(mainRoot, 'BCIN-9122')
+    await historicalInput(runDir, TC_DRAFT.version)
     await writeDraft(runDir, TC_DRAFT)
     await writeReuseEvidence(runDir, origin.originRoot)
 

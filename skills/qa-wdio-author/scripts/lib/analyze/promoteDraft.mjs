@@ -1,3 +1,4 @@
+import { acceptPlanNormalization } from './planNormalization.mjs'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import {
   automationRequirementsPath,
@@ -32,7 +33,7 @@ async function v3Promotion(runDir, contract) {
   const source = await readJson(automationRequirementsPath(runDir), null)
   const retained = retainedSourceRequirements(source, contract.requirements)
   if (!retained.ok) return retained
-  const expectedEq = claimKeyExpectedResult(source?.requirements, contract.selected_cases)
+  const expectedEq = claimKeyExpectedResult(source?.clarification_requirements || source?.requirements, contract.selected_cases)
   if (!expectedEq.ok) return expectedEq
   return reconcileCoverage({
     requirements: contract.requirements,
@@ -43,6 +44,8 @@ async function v3Promotion(runDir, contract) {
 
 export async function promoteDraft({ runDir, feature }) {
   const draft = await readJson(contractDraftPath(runDir), null)
+  const normalized = await acceptPlanNormalization(runDir, draft)
+  if (!normalized.ok) return normalized
   const result = validateContract(draft, { feature })
   if (!result.ok) return result
   const matched = result.value.version === CONTRACT_SCHEMA_VERSION_V1

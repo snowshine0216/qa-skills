@@ -6,10 +6,10 @@ import { missingInputFields } from '../../lib/inputs/missingFields.mjs'
 import { privilegeHideRequiresIneligibleUser } from '../../lib/inputs/privilegeHide.mjs'
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
-const QA_PLAN_REQUIRED = '--qa-plan is required (basename qa_plan_final.md; no default)'
+const QA_PLAN_REQUIRED = '--qa-plan is required (no default)'
 const AUTOMATION_REQUIRED = '--automation-user is required (no default)'
 const INELIGIBLE_REQUIRED = '--ineligible-user is required (no default)'
-const BASENAME_ERROR = '--qa-plan basename must be qa_plan_final.md (got qa_plan.md)'
+const SOURCE_ERROR = '--qa-plan frozen snapshot digest mismatch'
 
 describe('missingInputFields', () => {
   it('lists --qa-plan and --automation-user and not --ineligible-user by default', () => {
@@ -29,8 +29,8 @@ describe('missingInputFields', () => {
   it('includes qaPlanErrors and does not also add the generic required line', () => {
     expect(missingInputFields(
       { qaPlan: '/tmp/qa_plan.md', automationUser: 'eligible' },
-      { qaPlanErrors: [BASENAME_ERROR] },
-    )).toEqual([BASENAME_ERROR])
+      { qaPlanErrors: [SOURCE_ERROR] },
+    )).toEqual([SOURCE_ERROR])
   })
 
   it('does not duplicate the required line when qaPlanErrors already covers a blank path', () => {

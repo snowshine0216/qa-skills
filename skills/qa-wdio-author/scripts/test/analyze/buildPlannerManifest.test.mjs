@@ -20,7 +20,7 @@ import {
   planFeedbackMarkdownPath,
   sourceInventoryPath,
 } from '../../lib/contract/paths.mjs'
-import { CONTRACT_SCHEMA_VERSION } from '../../lib/contract/schema.mjs'
+import { CONTRACT_SCHEMA_VERSION_V2 } from '../../lib/contract/schema.mjs'
 import { reuseEvidencePath } from '../../../../../lib/wdio/reuse/readReuseEvidence.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -87,7 +87,7 @@ describe('buildPlannerManifest', () => {
     expect(taskText).toContain(extractPath)
     expect(taskText).toContain(automationRequirementsPath(runDir))
     expect(taskText).toMatch(/not the sole case source/i)
-    expect(taskText).toContain(CONTRACT_SCHEMA_VERSION)
+    expect(taskText).toContain(CONTRACT_SCHEMA_VERSION_V2)
     expect(taskText).toContain('add a folder-filter suite')
     expect(taskText).toMatch(/MAY add a requirement/i)
     expect(taskText).toContain('wdio-page-object-reuse/v1')

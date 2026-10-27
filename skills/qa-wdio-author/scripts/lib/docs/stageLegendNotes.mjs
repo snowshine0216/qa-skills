@@ -17,11 +17,11 @@ export const STAGE_LEGEND_NOTES = frozen({
   },
   inputs: {
     label: 'A2',
-    note: 'Resolves a Library environment (alias or validated --env-url), the primary automation user, optional role users, and required qa_plan_final.md. Prefers the QPO sidecar qa_automation_requirements.json next to the plan and falls back to ### E2e-coverage suggestions when the sidecar is absent. Halts as inputs-unconfirmed until those flags are confirmed, and when the sidecar is unparseable or the E2E-table fallback is missing, unparseable, or has zero Library skip: — rows. Env does not halt. test_progress.md is optional and never a halt.',
+    note: 'Resolves the environment, automation user and optional roles, then freezes the whole supplied plan and reader-materialized text. Arbitrary filenames and layouts are accepted; optional QPO metadata enriches scope. Halts as inputs-unconfirmed only for missing operator fields, unreadable text or source-integrity errors. Env does not halt. --qa-run retains its approved-passed case adapter.',
   },
   analyze: {
     label: 'A3',
-    note: 'Repository-aware analysis that drafts the automation contract. May halt as analysis-unconfirmed when the draft cannot be validated.',
+    note: 'Repository-aware analysis normalizes all plan requirements with stable source references, then drafts and validates the capability-selected contract. May halt as analysis-unconfirmed for invalid drafts or an explicit planning gap when no cases are automatable; promotes no empty executable contract.',
   },
   plan: {
     label: 'A4',
