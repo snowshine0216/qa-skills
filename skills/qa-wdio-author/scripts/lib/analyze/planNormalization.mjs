@@ -54,6 +54,24 @@ function retainedNormalizationErrors(prior, normalized) {
   })
 }
 
+function frozenContractErrors(normalized, contract) {
+  const rows = normalized.requirements
+  if (!rows.length) return ['executable contract requires at least one normalized source requirement']
+  const contractRows = Array.isArray(contract?.requirements) ? contract.requirements : []
+  const ids = contractRows.map(row => row?.id)
+  if (new Set(ids).size !== ids.length) return ['contract requirement ids must be unique in frozen-plan normalization']
+  const sourceIds = new Set(rows.map(row => row.id))
+  const sourceErrors = rows.flatMap(row => {
+    const matches = contractRows.filter(item => item?.id === row.id)
+    if (matches.length !== 1) return [`normalized source requirement ${row.id} must match exactly one contract requirement`]
+    return isDeepStrictEqual(row, matches[0]) ? []
+      : [`contract changed normalized source requirement ${row.id}`]
+  })
+  const invented = contractRows.filter(row => !sourceIds.has(row?.id) && row?.source_kind !== 'operator_request')
+    .map(row => `contract requirement ${row?.id} is absent from frozen normalization; only operator_request supplements are allowed`)
+  return [...sourceErrors, ...invented]
+}
+
 /** Prepare validated extraction; persistence belongs to successful contract promotion. */
 export async function acceptPlanNormalization(runDir, contract) {
   const input = await readJson(planSourcePath(runDir), null)
@@ -79,9 +97,8 @@ export async function acceptPlanNormalization(runDir, contract) {
     if (!normalized.gaps.length) return { ok: false, errors: ['planning gap requires explicit reasons'] }
     return { ok: false, gap: true, errors: normalized.gaps.map(reason => `Planning gap: ${reason}`) }
   }
-  const altered = normalized.requirements.filter(row =>
-    !isDeepStrictEqual(row, contract?.requirements?.find(item => item.id === row?.id)))
-  if (altered.length) return { ok: false, errors: altered.map(row => `contract changed normalized source requirement ${row?.id}`) }
+  const contractErrors = frozenContractErrors(normalized, contract)
+  if (contractErrors.length) return { ok: false, errors: contractErrors }
   const procedures = sourceProcedureErrors(normalized.requirements, contract)
   if (procedures.length) return { ok: false, errors: procedures }
   return { ok: true, source: { ...normalized,

@@ -14,15 +14,18 @@ function requirementProcedureErrors(requirement, contract) {
     const next = steps.findIndex((step, position) => position >= index
       && compact(step.action).includes(compact(source.action))
       && compact(step.expected).includes(compact(source.expected)))
-    return next < 0
-      ? { index, errors: [...errors, `source action and expectation for ${requirement.id} are missing or reordered in selected procedures`] }
-      : { index: next + 1, errors }
+    if (next >= 0) return { index: next + 1, errors }
+    const actionExists = steps.some((step, position) => position >= index
+      && compact(step.action).includes(compact(source.action)))
+    const error = actionExists
+      ? `selected procedure expected must equal source expected for ${requirement.id}`
+      : `source action and expectation for ${requirement.id} are missing or reordered in selected procedures`
+    return { index, errors: [...errors, error] }
   }, { index: 0, errors: [] })
   return retained.errors
 }
 
 /** Pure: executable generic cases retain source action/outcome pairs in source order. */
 export function sourceProcedureErrors(requirements, contract) {
-  return listed(requirements).filter(row => row.source_kind === 'plan')
-    .flatMap(row => requirementProcedureErrors(row, contract))
+  return listed(requirements).flatMap(row => requirementProcedureErrors(row, contract))
 }
