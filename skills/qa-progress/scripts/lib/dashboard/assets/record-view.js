@@ -3,7 +3,7 @@ const { escape } = globalThis.qaReviewRenderer
 const outcome = value => ({ 'ai-verify-pass': 'Passed', 'ai-fix-confirmation': 'Passed (legacy)',
   'ai-verify-failed': 'Failed', 'ai-verify-blocked': 'Blocked' })[value] ?? value ?? 'Unavailable'
 function listHtml(records, selectedId) {
-  return records.map(record => `<button type="button" data-record-id="${escape(record.id)}" class="record-choice${record.id === selectedId ? ' selected' : ''}" aria-pressed="${record.id === selectedId}"><span>${escape(record.key)}</span><small>${escape(outcome(record.effectiveValue))} · revision ${escape(record.revision)}</small></button>`).join('')
+  return records.map(record => `<button type="button" data-record-id="${encodeURIComponent(record.id)}" class="record-choice${record.id === selectedId ? ' selected' : ''}" aria-pressed="${record.id === selectedId}"><span>${escape(record.key)}</span><small>${escape(outcome(record.effectiveValue))} · revision ${escape(record.revision)}</small></button>`).join('')
 }
 function summaryHtml(record) {
   const summary = record.summary

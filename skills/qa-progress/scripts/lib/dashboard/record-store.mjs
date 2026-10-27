@@ -8,6 +8,7 @@ import { rawVerificationValue, verificationEligibility, verificationSummary } fr
 import { openRecordStore } from './record-schema.mjs'
 import { selectRetainedSource } from './record-selection.mjs'
 import { isLosslessTextIdentity } from './record-identity.mjs'
+import { losslessReason } from './record-validation.mjs'
 
 export function applicationPaths(root) {
   return { dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/metrics.sqlite') }
@@ -135,7 +136,7 @@ function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, 
   action, fault = () => {} }) {
   const id = opaqueIdentity(recordId, 'RECORD_REQUIRED', 'INVALID_RECORD_ID')
   const mutation = opaqueIdentity(mutationId, 'MUTATION_ID_REQUIRED', 'INVALID_MUTATION_ID')
-  const explanation = cleanedText(reason, 'REASON_REQUIRED')
+  const explanation = losslessReason(reason)
   const correctedValue = correctionValue(action, value)
   const requestHash = sha256(canonicalJson({ action, id, expectedRevision, mutation,
     value: correctedValue, reason: explanation }))

@@ -1,4 +1,4 @@
-(() => {
+{
 const view = globalThis.qaRecordView
 const element = id => document.getElementById(id)
 let state = { records: [], selectedId: null, drafts: {} }
@@ -6,7 +6,7 @@ const recordById = id => state.records.find(record => record.id === id) ?? null
 const selected = () => recordById(state.selectedId)
 const defaultDraft = record => ({ value: record?.effectiveValue ?? '', reason: '', mutation: null, status: null })
 function draftFor(recordId) {
-  return state.drafts[recordId] ?? defaultDraft(recordById(recordId))
+  return Object.hasOwn(state.drafts, recordId) ? state.drafts[recordId] : defaultDraft(recordById(recordId))
 }
 function setDraft(recordId, change) {
   state = { ...state, drafts: { ...state.drafts, [recordId]: { ...draftFor(recordId), ...change } } }
@@ -104,7 +104,7 @@ element('record-list').addEventListener('click', event => {
   const button = event.target.closest('[data-record-id]')
   if (!button) return
   syncSelectedDraft()
-  state = { ...state, selectedId: button.dataset.recordId }
+  state = { ...state, selectedId: decodeURIComponent(button.dataset.recordId) }
   render()
   element('record-detail').focus()
 })
@@ -113,4 +113,4 @@ element('correction-form').addEventListener('change', syncSelectedDraft)
 element('correction-form').addEventListener('submit', event => { event.preventDefault(); void save('correct') })
 element('clear-correction').addEventListener('click', () => { void save('clear') })
 load()
-})()
+}
