@@ -1,12 +1,14 @@
 :root{--ink:#1d232a;--mute:#6b7480;--line:#e3e6ea;--ok:#2e7d4f;--fail:#b3261e;--block:#a15c00;--bg:#fafbfc}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+body{margin:0;font:14px/1.45 "Avenir Next","Trebuchet MS",sans-serif;color:var(--ink);background:var(--bg)}
 .va{max-width:1100px;margin:0 auto;padding:20px}
-h1{font-size:20px;margin:0}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif}
+h1{font-size:25px;margin:0}
 h2{font-size:14px;margin:18px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 h3{font-size:13px;margin:12px 0 8px}
 p{margin:8px 0 12px}
 .page-header{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.eyebrow{margin:0 0 3px;color:#176d65;font:800 10px/1.2 "Avenir Next",sans-serif;letter-spacing:.12em}
 .win{color:var(--mute);margin:4px 0 12px;overflow-wrap:anywhere}
 .tabs{display:flex;gap:4px;flex-wrap:wrap}
 button,input,select{font:inherit;color:inherit}
@@ -22,6 +24,21 @@ button{cursor:pointer}
 .filter-note,.muted{font-size:12px;color:var(--mute)}
 .filter-note{align-self:center;padding-top:12px}
 .report-status{margin:12px 0;color:var(--block);font-size:13px}
+.record-workspace{margin:18px 0 26px;background:#fff;border:1px solid var(--line);box-shadow:0 14px 32px #1d232a0d}
+.record-workspace>header{display:flex;justify-content:space-between;gap:20px;align-items:end;padding:16px 18px;border-bottom:1px solid var(--line)}
+.record-workspace>header h2{margin:0;color:var(--ink);font-size:20px;text-transform:none;letter-spacing:0}
+.record-workspace>header>p{margin:0;color:var(--mute);font-size:11px}
+#record-status{margin:0;padding:9px 18px;color:var(--mute);font-size:12px;border-bottom:1px solid var(--line)}
+.record-layout{display:grid;grid-template-columns:minmax(190px,.55fr) minmax(0,1.45fr);min-height:280px}
+#record-list{border-right:1px solid var(--line);background:#f5f7f6;padding:8px}
+.record-choice{width:100%;display:grid;gap:3px;text-align:left;border:0;border-radius:4px;background:transparent;padding:10px}
+.record-choice:hover,.record-choice.selected{background:#e5f0ed}.record-choice span{font-weight:700}.record-choice small{color:var(--mute)}
+#record-detail{padding:18px;min-width:0}.record-title{display:flex;justify-content:space-between;gap:12px}.record-title h3{margin:0;font-size:21px}.record-title>span{color:var(--mute);font-size:11px}
+.record-summary{display:flex;gap:8px;flex-wrap:wrap}.record-summary>*{border:1px solid var(--line);padding:4px 8px;border-radius:20px;font-size:11px}.record-summary strong{color:var(--ok);border-color:#b9d9c5}
+.record-conflict,.qualification{border-left:4px solid var(--block);background:#fff6e8;padding:10px 12px;font-size:12px}
+.record-values{margin:16px 0}.record-values .hash{font-family:ui-monospace,monospace;font-size:11px}.correction-history{padding-left:20px}.correction-history li{margin:8px 0}.correction-history span,.correction-history small{display:block}.correction-history small{color:var(--mute)}
+.record-workspace li{overflow-wrap:anywhere}
+#correction-form{display:grid;grid-template-columns:180px 1fr auto;gap:12px;align-items:end;padding:14px 18px;background:#172522;color:#fff}#correction-form label{display:grid;gap:4px;font-size:11px;color:#bdcbc7}#correction-form select,#correction-form textarea{border:1px solid #49605b;background:#243b36;color:#fff;border-radius:4px;padding:7px}#correction-form textarea{min-height:54px;resize:vertical}.correction-actions{display:flex;gap:7px}.correction-actions button{border:1px solid #6e817c;background:transparent;color:#fff;border-radius:4px;padding:8px 10px}.correction-actions button:first-child{background:#116b63;border-color:#116b63}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #5b7db1;outline-offset:2px}
 .table-scroll{max-width:100%;overflow-x:auto}
 table{border-collapse:collapse;width:100%;background:#fff}
@@ -80,6 +97,8 @@ footer{padding:22px 0;color:var(--mute);font-size:11px}
  .streams th{font-size:11px}
  .row td{height:70px}
  .cols{grid-template-columns:1fr;gap:0}
+ .record-workspace>header{display:block}.record-workspace>header>p{margin-top:6px}.record-layout{grid-template-columns:1fr}.record-layout #record-list{border-right:0;border-bottom:1px solid var(--line);display:flex;overflow-x:auto}.record-choice{min-width:180px}#correction-form{grid-template-columns:1fr}.correction-actions{flex-wrap:wrap}
+ #record-detail ul{padding-left:20px}
  .tag{display:block;margin:4px 0}
  dl{grid-template-columns:1fr;gap:3px}
  dd{margin-bottom:8px}

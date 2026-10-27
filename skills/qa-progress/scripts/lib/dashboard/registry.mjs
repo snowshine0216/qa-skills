@@ -6,6 +6,8 @@ import { publishAtomic, withStoreLockAsync } from '../../../../../lib/q4-workflo
 import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { assertManifest } from './source.mjs'
 import { rebuildIndex } from './index.mjs'
+import { admitApplicationRecords, applicationPaths } from './record-store.mjs'
+import { assertSeparateDatabasePaths } from './database-paths.mjs'
 export function reviewPaths(root) {
   return { registryPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/intake.json'),
     dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/review.sqlite') }
@@ -34,7 +36,9 @@ export async function rebuildDashboard({ root, dbPath = reviewPaths(root).dbPath
     return rebuildIndex({ root, dbPath, manifest })
   })
 }
-export async function appendIntake({ root, sources, dbPath = reviewPaths(root).dbPath, registryPath = reviewPaths(root).registryPath, fault }) {
+export async function appendIntake({ root, sources, dbPath = reviewPaths(root).dbPath,
+  appDbPath = applicationPaths(root).dbPath, registryPath = reviewPaths(root).registryPath, fault }) {
+  assertSeparateDatabasePaths(dbPath, appDbPath)
   return withRegistryWriter(registryPath, async () => {
     const previous = existsSync(assertNoLinks(registryPath)) ? JSON.parse(readFileSync(registryPath, 'utf8')) :
       { schema: 'qa-progress-dashboard-intake/v1', sources: [] }
@@ -42,6 +46,8 @@ export async function appendIntake({ root, sources, dbPath = reviewPaths(root).d
     mkdirSync(assertNoLinks(dirname(registryPath)), { recursive: true })
     publishAtomic(registryPath, JSON.stringify(manifest, null, 2) + '\n')
     const result = await rebuildIndex({ root, dbPath, manifest, fault })
-    return { ...result, status: result.rejected.length ? 'pending' : 'indexed', dbPath, registryPath }
+    const application = await admitApplicationRecords({ root, dbPath: appDbPath, sources: manifest.sources })
+    return { ...result, status: result.rejected.length ? 'pending' : 'indexed', dbPath, appDbPath, registryPath,
+      application }
   })
 }
