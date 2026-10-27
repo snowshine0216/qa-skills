@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { runSkill } from '../../lib/pipeline/runDriver.mjs'
 
 const CLI = fileURLToPath(new URL('../../run.mjs', import.meta.url))
@@ -15,9 +16,9 @@ describe('generic plan CLI and input-only v3 recovery', () => {
   })
   afterEach(() => { rmSync(root, { recursive: true, force: true }) })
   const json = path => JSON.parse(readFileSync(path, 'utf8'))
-  const invoke = args => spawnSync(process.execPath, [CLI, ...args], { env, encoding: 'utf8', timeout: 15000 })
+  const invoke = args => spawnSync(process.execPath, [CLI, ...args], { env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
-  it('replays an arbitrary plan through real CLI planning dispatch and keeps its frozen v2 source on resume', () => {
+  it('replays an arbitrary plan through real CLI planning dispatch and keeps its frozen v2 source on resume', { timeout: NODE_TIMEOUT_MS * 2 + 5000 }, () => {
     const path = join(root, 'test-plan.md')
     writeFileSync(path, 'BCIN-9416_01\n1. Open the report.\nExpected: saved data.\n')
     const first = invoke(['FEAT-1', '--qa-plan', path, '--automation-user', 'eligible'])
