@@ -1,5 +1,11 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-10-27 — AI Validation Metrics selected-span population decisions
+
+- For RTT (#1153), the owner answered: “Count each issue once, using its latest verification (Recommended)”. For each selected span, deduplicate proven immutable Jira issue identity and select its latest authoritative verification within that range. Earlier attempts remain evidence; missing or ambiguous identity/time stays qualified. The same selected winners feed span totals and Shanghai daily buckets. Label this “latest verification per issue in the selected range”: expanding a range can move the counted day, so the chart is not all verification activity per day. This does not authorize changing legacy record identity or moving a correction between distinct events.
+- For candidate quality (#1156), the owner answered: “Add immutable firstRecordedAt (Recommended)”. The bounded producer change records when it first records a candidate and preserves that instant across later rewrites and verdict changes. Use that authoritative candidate cohort clock for selected-span quality. Legacy candidates without proof stay unknown; never backfill from Run start, file mtime, first import or observation. Unrelated QA execution and provider writes remain outside this scope.
+- Source: direct owner answers in the implement-spec #1146 task on 2026-10-27, captured durably in output/qa-progress/implement-spec-1146/context/1153-user-cardinality-decision.json and 1156-user-cohort-decision.json. Draft knowledge capture only; permanent workflow policy is not changed by this entry. Both decisions are accepted implementation scope and do not require repeated approval.
+
 ## 2026-09-21 — WDIO page-object reuse and spec locator enforcement
 
 - User correction for PR 24921: search analogous specs and trace their existing page-object methods before planning new UI helpers. Reuse existing methods first, then enhance the existing owning page object. A new page-object file is justified only for a genuinely new page/surface with no suitable existing owner.
