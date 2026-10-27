@@ -7,6 +7,7 @@ import { sha256 } from './source.mjs'
 import { rawVerificationValue, verificationEligibility, verificationSummary } from './record-summary.mjs'
 import { openRecordStore } from './record-schema.mjs'
 import { selectRetainedSource } from './record-selection.mjs'
+import { isLosslessTextIdentity } from './record-identity.mjs'
 
 export function applicationPaths(root) {
   return { dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/metrics.sqlite') }
@@ -85,10 +86,11 @@ function decodeRecord(record, sourceRows, historyRows) {
 }
 
 export function readRetainedRecord({ dbPath, recordId }) {
+  const id = opaqueIdentity(recordId, 'RECORD_REQUIRED', 'INVALID_RECORD_ID')
   const { DatabaseSync } = loadNodeSqlite()
   const db = new DatabaseSync(assertNoLinks(dbPath), { readOnly: true })
   try {
-    return recordFromDb(db, recordId)
+    return recordFromDb(db, id)
   } finally { db.close() }
 }
 
@@ -116,8 +118,9 @@ function cleanedText(value, code) {
   return value.trim()
 }
 
-function opaqueIdentity(value, code) {
-  if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(code), { code })
+function opaqueIdentity(value, requiredCode, invalidCode) {
+  if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(requiredCode), { code: requiredCode })
+  if (!isLosslessTextIdentity(value)) throw Object.assign(new Error(invalidCode), { code: invalidCode })
   return value
 }
 
@@ -130,8 +133,8 @@ function correctionValue(action, value) {
 
 function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, value, reason,
   action, fault = () => {} }) {
-  const id = opaqueIdentity(recordId, 'RECORD_REQUIRED')
-  const mutation = opaqueIdentity(mutationId, 'MUTATION_ID_REQUIRED')
+  const id = opaqueIdentity(recordId, 'RECORD_REQUIRED', 'INVALID_RECORD_ID')
+  const mutation = opaqueIdentity(mutationId, 'MUTATION_ID_REQUIRED', 'INVALID_MUTATION_ID')
   const explanation = cleanedText(reason, 'REASON_REQUIRED')
   const correctedValue = correctionValue(action, value)
   const requestHash = sha256(canonicalJson({ action, id, expectedRevision, mutation,

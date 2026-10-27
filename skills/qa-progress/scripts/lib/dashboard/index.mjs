@@ -9,12 +9,16 @@ import { assertManifest, readSource, sha256, verifiedBytes, verifyInput, reviewI
 import { assertSourceEnvelope, validatedInput, assertProjection } from './intake-contract.mjs'
 import { projectSource } from './adapters.mjs'
 import { assertReviewDatabaseTarget } from './database-paths.mjs'
+import { isLosslessTextIdentity } from './record-identity.mjs'
 const stable = canonicalJson
 export async function admitSources(root, sources) {
   const accepted = [], rejected = []
   for (const source of [...sources].sort((a, b) => a.id.localeCompare(b.id))) {
     try {
       assertSourceEnvelope(source)
+      if (typeof source.id !== 'string' || !source.id.trim() || !isLosslessTextIdentity(source.id)) {
+        throw new Error('INVALID_SOURCE_ID')
+      }
       const data = validatedInput(readSource(root, source))
       const projection = assertProjection(await projectSource(data, source, root))
       for (const input of projection.inputs ?? []) verifyInput(root, input)
@@ -35,6 +39,7 @@ function assertItems(items) {
   if (!Array.isArray(items)) throw new Error('ITEMS_REQUIRED')
   for (const item of items) {
     if (!['id', 'stream', 'kind', 'key'].every(key => typeof item?.[key] === 'string' && item[key].trim())) throw new Error('INVALID_ITEM')
+    if (!isLosslessTextIdentity(item.id)) throw new Error('INVALID_ITEM_ID')
     if (!['rtt', 'script-fix', 'rca', 'feature-testing'].includes(item.stream)) throw new Error('INVALID_ITEM')
     if (item.eventTime != null && !reviewInstant(item.eventTime)) throw new Error('INVALID_EVENT_TIME')
     if (item.observedAt != null && !reviewInstant(item.observedAt)) throw new Error('INVALID_OBSERVATION_TIME')

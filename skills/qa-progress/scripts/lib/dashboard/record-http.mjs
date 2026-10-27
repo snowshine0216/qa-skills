@@ -22,7 +22,9 @@ function errorResponse(error) {
   if (error.code === 'STALE_REVISION') return { status: 409, body: { error: error.code, current: error.current } }
   if (error.code === 'RECORD_NOT_FOUND') return { status: 404, body: { error: error.code } }
   if (['REASON_REQUIRED', 'VALUE_REQUIRED', 'UNSUPPORTED_VALUE', 'MUTATION_ID_REQUIRED', 'NO_ACTIVE_CORRECTION',
-    'INVALID_JSON', 'PAYLOAD_TOO_LARGE'].includes(error.code)) return { status: 400, body: { error: error.code } }
+    'INVALID_RECORD_ID', 'INVALID_MUTATION_ID', 'INVALID_JSON', 'PAYLOAD_TOO_LARGE'].includes(error.code)) {
+    return { status: 400, body: { error: error.code } }
+  }
   if (error.code === 'MUTATION_ID_CONFLICT') return { status: 409, body: { error: error.code } }
   return { status: 503, body: { error: 'SAVE_UNAVAILABLE', retryable: true } }
 }
@@ -37,12 +39,12 @@ export async function recordHttpResponse(req, url, options) {
   const origin = req.headers.origin
   if (origin && origin !== `http://${options.authority}`) return { status: 403, body: { error: 'INVALID_ORIGIN' } }
   const recordId = decodeURIComponent(match[1])
-  if (!match[2] && req.method === 'GET') {
-    const record = readRetainedRecord({ dbPath: options.appDbPath, recordId })
-    return record ? { status: 200, body: record } : { status: 404, body: { error: 'RECORD_NOT_FOUND' } }
-  }
-  if (!match[2] || req.method !== 'POST') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
   try {
+    if (!match[2] && req.method === 'GET') {
+      const record = readRetainedRecord({ dbPath: options.appDbPath, recordId })
+      return record ? { status: 200, body: record } : { status: 404, body: { error: 'RECORD_NOT_FOUND' } }
+    }
+    if (!match[2] || req.method !== 'POST') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
     const body = await readJson(req)
     const mutation = { ...body, dbPath: options.appDbPath, recordId, fault: options.recordFault }
     const result = body.action === 'clear' ? clearRetainedCorrection(mutation) :
