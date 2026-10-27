@@ -2,7 +2,7 @@ import { sourceProcedureErrors } from './sourceProcedures.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
 import { automationRequirementsPath } from '../contract/paths.mjs'
 import { requirementErrors } from '../contract/validateCoverage.mjs'
 import { retainedSourceRequirements } from '../inputs/automationRequirements.mjs'
@@ -54,7 +54,7 @@ function retainedNormalizationErrors(prior, normalized) {
   })
 }
 
-/** Validate agent extraction against frozen text before accepting any executable draft. */
+/** Prepare validated extraction; persistence belongs to successful contract promotion. */
 export async function acceptPlanNormalization(runDir, contract) {
   const input = await readJson(planSourcePath(runDir), null)
   if (!input) return { ok: true }
@@ -77,7 +77,6 @@ export async function acceptPlanNormalization(runDir, contract) {
   if (changed.length) return { ok: false, errors: changed }
   if (contract?.outcome === 'planning_gap') {
     if (!normalized.gaps.length) return { ok: false, errors: ['planning gap requires explicit reasons'] }
-    await writeJsonAtomic(automationRequirementsPath(runDir), normalized)
     return { ok: false, gap: true, errors: normalized.gaps.map(reason => `Planning gap: ${reason}`) }
   }
   const altered = normalized.requirements.filter(row =>
@@ -85,7 +84,6 @@ export async function acceptPlanNormalization(runDir, contract) {
   if (altered.length) return { ok: false, errors: altered.map(row => `contract changed normalized source requirement ${row?.id}`) }
   const procedures = sourceProcedureErrors(normalized.requirements, contract)
   if (procedures.length) return { ok: false, errors: procedures }
-  await writeJsonAtomic(automationRequirementsPath(runDir), { ...normalized,
-    ...(input.clarification_sha256 ? { clarification_requirements: input.enrichment?.requirements || [] } : {}) })
-  return { ok: true }
+  return { ok: true, source: { ...normalized,
+    ...(input.clarification_sha256 ? { clarification_requirements: input.enrichment?.requirements || [] } : {}) } }
 }

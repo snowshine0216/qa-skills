@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
-import { writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { isDeepStrictEqual } from 'node:util'
+import { readJson, writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { inspectOperatorFile } from './readOperatorFile.mjs'
 import { qaPlanPathErrors } from './qaPlanPath.mjs'
 import { planEnrichment } from './planEnrichment.mjs'
@@ -34,6 +35,29 @@ async function frozenSource(input) {
   return { input, text: textBytes(text, input.text_path), errors: [] }
 }
 
+function manifestIdentityMatches(input, path, runDir) {
+  if (!input || input.kind !== 'plan' || typeof input.original_path !== 'string') return false
+  return input.original_path === resolve(path)
+    && input.original_snapshot === join(runDir, 'source', `plan-original${extname(path)}`)
+    && input.text_path === join(runDir, 'source', 'plan.txt')
+    && /^[a-f0-9]{64}$/.test(input.original_sha256)
+    && /^[a-f0-9]{64}$/.test(input.text_sha256)
+    && ['utf8', 'extracted'].includes(input.reader)
+    && ['wdio-author-contract/v2', 'wdio-author-contract/v3'].includes(input.contract_schema_version)
+}
+
+async function committedSource({ task, path, runDir }) {
+  if (!runDir) return null
+  const missing = Symbol('missing manifest')
+  const input = await readJson(join(runDir, 'context', 'plan_source.json'), missing)
+  if (input === missing) return null
+  if (!manifestIdentityMatches(input, path, runDir)
+    || (task.plan_input && !isDeepStrictEqual(task.plan_input, input))) {
+    throw new Error('frozen plan source manifest identity changed; restore the manifest or start a new run')
+  }
+  return frozenSource(input)
+}
+
 async function materialize({ path, planTextPath, runDir }) {
   const errors = await qaPlanPathErrors(path)
   if (errors.length) return { errors, text: '' }
@@ -59,6 +83,8 @@ async function materialize({ path, planTextPath, runDir }) {
 /** I/O boundary: freeze the original attachment and its independently read text. */
 export async function consumePlanSource({ task, path, planTextPath, runDir }) {
   try {
+    const committed = await committedSource({ task, path, runDir })
+    if (committed) return committed
     if (task.plan_input?.original_snapshot) return await frozenSource(task.plan_input)
     return await materialize({ path, planTextPath, runDir })
   } catch (error) { return { errors: [error.message], text: '' } }
