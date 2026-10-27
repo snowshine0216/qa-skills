@@ -6,7 +6,7 @@ const unconfigured = { status: 'unavailable', runs: [], skipped: [], error: { st
 
 // One member per run in the window; a member carries its own summary so reports can aggregate any subset.
 const memberOf = run => ({ issueId: `${run.feature}/${run.name}`, key: `${run.feature}/${run.name}`, feature: run.feature,
-  run: run.name, sourcePath: run.sourcePath, startedAt: run.startedAt, runState: run.runState.status,
+  run: run.name, lineage: run.lineage, candidateEvidence: run.candidateEvidence, sourcePath: run.sourcePath, startedAt: run.startedAt, runState: run.runState.status,
   inProgress: run.inProgress, summary: summarizeRuns([run]) })
 
 // Daily TC totals require one coherent All row; the shared/general summary

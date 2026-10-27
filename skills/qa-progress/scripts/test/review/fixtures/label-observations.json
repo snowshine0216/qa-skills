@@ -1,0 +1,63 @@
+[
+  {
+    "id": "feature-jira:BCIN-10455",
+    "stream": "feature-testing",
+    "kind": "jira-defect",
+    "key": "BCIN-10455",
+    "title": "[Derived Element][Clear Derived Element] It shows `Report Cannot Be Executed.` error when clear derived element",
+    "observedAt": null,
+    "eventTime": "2026-10-25T02:19:32.148-0400",
+    "sourceRef": "https://strategyagile.atlassian.net/browse/BCIN-10455",
+    "metadata": {
+      "key": "BCIN-10455",
+      "url": "https://strategyagile.atlassian.net/browse/BCIN-10455",
+      "summary": "[Derived Element][Clear Derived Element] It shows `Report Cannot Be Executed.` error when clear derived element",
+      "feature": "BCIN-152",
+      "created": "2026-10-25T02:19:32.148-0400",
+      "createdShanghai": "2026-10-25 14:19:32.148 +08:00",
+      "status": "In Progress",
+      "labels": [],
+      "reporterIsOwner": true,
+      "inPeriod": false,
+      "observedDate": "2026-10-26",
+      "candidateTechnicalAssessment": null,
+      "humanVerdict": null,
+      "linkageConfidence": "parent-field snapshot; candidate link unrecorded"
+    },
+    "reason": "Current Jira parent/status/labels; creation is separate from test discovery."
+  },
+  {
+    "id": "feature-jira:BCIN-10455",
+    "stream": "feature-testing",
+    "kind": "jira-defect",
+    "key": "BCIN-10455",
+    "title": "[Derived Element][Clear Derived Element] It shows `Report Cannot Be Executed.` error when clear derived element",
+    "observedAt": "2026-10-26T04:33:17+00:00",
+    "eventTime": "2026-10-25T02:19:32.148-0400",
+    "sourceRef": "https://strategyagile.atlassian.net/browse/BCIN-10455",
+    "metadata": {
+      "key": "BCIN-10455",
+      "url": "https://strategyagile.atlassian.net/browse/BCIN-10455",
+      "summary": "[Derived Element][Clear Derived Element] It shows `Report Cannot Be Executed.` error when clear derived element",
+      "feature": "BCIN-152",
+      "created": "2026-10-25T02:19:32.148-0400",
+      "createdShanghai": "2026-10-25 14:19:32.148 +08:00",
+      "status": "In Progress",
+      "labels": [
+        "ai-discovered"
+      ],
+      "reporterIsOwner": true,
+      "inPeriod": false,
+      "observedDate": null,
+      "candidateTechnicalAssessment": null,
+      "humanVerdict": null,
+      "linkageConfidence": "Owner attested; run/candidate join unresolved",
+      "labelObservedAt": "2026-10-26T04:33:17+00:00",
+      "linkEvidence": "Parent feature membership is verified, but reviewed Oct 23 BCIN-152 candidate rows/findings contain no matching Clear Derived Element/Report Cannot Be Executed issue or Jira key. Feature membership alone does not establish AI discovery.",
+      "discoveryTimeQualification": "Evidence records actual BCIN-152 DF-01..04 discovery/reproduction on Oct 23; BCIN-10451 was filed Oct 24 and BCIN-10452..55 Oct 25. For BCIN-10445, L1-P22 originated Oct 23 and the separate I-02 retest occurred Oct 24.",
+      "workflowBoundary": "The evidence establishes Oct 23 findings and Oct 24/25 filing/retest dates. It does not establish that the Oct 23 BCIN-152 run itself used a workflow introduced Oct 24; the newer skill-workflow claim remains contextual provenance rather than a run-time fact.",
+      "resolution": null
+    },
+    "reason": "New verified ai-discovered label observation; label is separate from candidate technical/human verdict."
+  }
+]

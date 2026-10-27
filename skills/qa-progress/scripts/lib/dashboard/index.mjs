@@ -1,0 +1,79 @@
+import { mkdirSync, renameSync, rmSync, openSync, closeSync, fsyncSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
+import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
+import { withStoreLockAsync } from '../../../../../lib/q4-workflow/evidence/atomic.mjs'
+import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
+import { assertManifest, readSource, sha256, verifiedBytes, verifyInput, reviewInstant } from './source.mjs'
+import { assertSourceEnvelope, validatedInput, assertProjection } from './intake-contract.mjs'
+import { projectSource } from './adapters.mjs'
+const stable = canonicalJson
+async function intake(root, sources) {
+  const accepted = [], rejected = []
+  for (const source of [...sources].sort((a, b) => a.id.localeCompare(b.id))) {
+    try {
+      assertSourceEnvelope(source)
+      const data = validatedInput(readSource(root, source))
+      const projection = assertProjection(await projectSource(data, source, root))
+      for (const input of projection.inputs ?? []) verifyInput(root, input)
+      for (const artifact of source.downloads ?? []) {
+        if (!artifact.path?.endsWith('.zip')) throw new Error('UNSUPPORTED_DOWNLOAD')
+        verifiedBytes(root, artifact)
+      }
+      assertItems(projection.items)
+      accepted.push({ ...source, updatedAt: source.observedAt ?? projection.observedAt ?? null,
+        publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
+        coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
+        streams: projection.streams ?? [], window: projection.window ?? null, inputs: projection.inputs ?? [], items: projection.items })
+    } catch (error) { rejected.push({ id: source.id, code: /^[A-Z_]+$/.test(error.message) ? error.message : 'MALFORMED_SOURCE' }) }
+  }
+  return { accepted, rejected }
+}
+function assertItems(items) {
+  if (!Array.isArray(items)) throw new Error('ITEMS_REQUIRED')
+  for (const item of items) {
+    if (!['id', 'stream', 'kind', 'key'].every(key => typeof item?.[key] === 'string' && item[key].trim())) throw new Error('INVALID_ITEM')
+    if (!['rtt', 'script-fix', 'rca', 'feature-testing'].includes(item.stream)) throw new Error('INVALID_ITEM')
+    if (item.eventTime != null && !reviewInstant(item.eventTime)) throw new Error('INVALID_EVENT_TIME')
+    if (item.observedAt != null && !reviewInstant(item.observedAt)) throw new Error('INVALID_OBSERVATION_TIME')
+  }
+  if (new Set(items.map(item => item.id)).size !== items.length) throw new Error('DUPLICATE_ITEM_ID')
+}
+function populate(db, result, digest) {
+  db.exec('CREATE TABLE sources(id TEXT PRIMARY KEY, json TEXT); CREATE TABLE items(id TEXT PRIMARY KEY, stream TEXT, eventTime TEXT, json TEXT); CREATE INDEX item_stream ON items(stream); CREATE TABLE meta(json TEXT); BEGIN;')
+  const insertSource = db.prepare('INSERT INTO sources VALUES (?, ?)')
+  const insertItem = db.prepare('INSERT INTO items VALUES (?, ?, ?, ?)')
+  for (const source of result.accepted) {
+    const { items, ...provenance } = source
+    insertSource.run(source.id, stable(provenance))
+    for (const item of items) {
+      const row = { ...item, intakeSourceId: source.id, sourceId: item.sourceId ?? source.id, sourceSha256: source.sha256 }
+      insertItem.run(canonicalJson([source.id, item.id]), row.stream, row.eventTime ?? null, stable(row))
+    }
+  }
+  db.prepare('INSERT INTO meta VALUES (?)').run(stable({ digest, rejected: result.rejected }))
+  db.exec('COMMIT;')
+}
+export async function rebuildIndex({ root, manifest, dbPath, fault = () => {} }) {
+  assertManifest(manifest)
+  const result = await intake(root, manifest.sources)
+  const digest = sha256(stable(result))
+  mkdirSync(assertNoLinks(dirname(dbPath)), { recursive: true })
+  assertNoLinks(dbPath)
+  const temporary = `${dbPath}.${randomUUID()}.tmp`
+  const lockRoot = assertNoLinks(`${dbPath}.writer`)
+  mkdirSync(lockRoot, { recursive: true })
+  return withStoreLockAsync(lockRoot, async () => {
+    try {
+    const { DatabaseSync } = loadNodeSqlite()
+    const db = new DatabaseSync(temporary)
+    try { populate(db, result, digest) } finally { db.close() }
+    const file = openSync(temporary, 'r')
+    try { fsyncSync(file) } finally { closeSync(file) }
+    fault('before-publish')
+    renameSync(temporary, dbPath)
+    return { digest, accepted: result.accepted.length, items: result.accepted.reduce((sum, source) => sum + source.items.length, 0), rejected: result.rejected }
+    } finally { rmSync(temporary, { force: true }) }
+  })
+}

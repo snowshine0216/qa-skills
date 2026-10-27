@@ -46,7 +46,10 @@ plan milestones.
 - [ ] **Measure hourly hydrate cost of the broad not-Done customer union.** Concurrency is 4 and every candidate is fully hydrated; confirm the hour still finishes.
 - [ ] **Fail closed when Jira comment pages omit `total`.** Page-1-only inventories must not classify as a complete empty or complete stale list.
 
-## Followups — Customer Defect Trends evidence experience (v0.18.0.0)
+## Historical followups — Customer Defect Trends evidence experience (v0.18.0.0)
+
+Trends retired on 2026-10-26; its entries below are historical. The mixed CQT/QPO
+local-evidence followup remains with those owning workflows.
 
 - [x] **Publish an explicit failed acquisition state.** A top-level Jira Feature,
   test-defect, or story query failure aborts ingest before a failed bundle receipt
@@ -79,9 +82,6 @@ plan milestones.
 - [ ] **Clarify the remaining proxy labels.** Name time-to-first-observed-escape as
   an observation proxy and distinguish released-change volume from Feature/PR
   capture counts in the metric definition and UI copy.
-- [ ] **Split the Customer Defect Trends browser specification.** The current
-  `customer-defect-trends.spec.mjs` is over 1,200 lines; separate release,
-  statistics, clerk, and responsive flows while retaining the same coverage.
 - [ ] **Keep background refresh state generation-safe.** A visibility-triggered
   refresh must not supersede a pending release load and leave stale loading or
   error status in the manager UI.
@@ -130,7 +130,9 @@ Plan: [`docs/plans/2026-09-08-qpo-human-readable-iterates.md`](docs/plans/2026-0
 - [ ] **Publish partition proposals.** `publishProposal` still rejects `../../../mirror/...` `body_path`. Dashboard preview and apply-feedback are not the same bytes path.
 - [ ] **Staging partitions lack `manifest.json`.** After all-releases sync, summary/releases fail closed with `Incomplete release partition for cqt-feature-qa/25.04` because the manifest lives under the mirror, not the staging partition.
 
-## Followups — Customer Defect Trends chart caps (v0.17.3.24)
+## Historical followups — Customer Defect Trends chart caps (v0.17.3.24)
+
+Trends retired on 2026-10-26; these entries are historical.
 
 - [ ] **Define over-cap trend rendering.** Keep the requested 75-ticket / 150-day axes while preserving visible, focusable evidence when future values exceed those caps.
 - [ ] **Use cap-specific Y-axis ticks.** Replace rounded quarter labels (`19`, `38`, `56` / `38.0`, `113.0`) with intentional intervals while retaining exact top ticks of 75 and 150.

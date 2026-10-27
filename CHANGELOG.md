@@ -1,3 +1,18 @@
+## v1.11.0 — 2026-10-27
+
+### Added
+- QA Progress adds a persistent read-only evidence review dashboard with daily landing, period navigation, automatic filters, detail/search, unknown aggregates, and a separate untimed backlog.
+- Dashboard CLI scripts (`dashboard:review`, `dashboard:rebuild`, `dashboard:intake`) serve and rebuild the immutable-source index locally.
+- RCA candidate capture retains source revisions and acquisition clocks for membership and replay.
+
+### Fixed
+- Coordinate CLI rebuild with registry publication so overlapping writers retry under a shared lock without losing retained sources.
+- Contain invalid request URL errors as bounded 400 `INVALID_REQUEST` responses without terminating the dashboard process.
+- Resolve browser artifact-policy test paths from `import.meta.url` so the path-resolution ratchet stays green.
+
+### Removed
+- Permanently retire the dedicated customer-defect-trends skill runtime, discovery, roles, and tracked history; Triage runtime and unrelated evidence remain.
+
 ## v1.10.0 — 2026-10-26
 
 ### Added

@@ -2,6 +2,12 @@
 
 Captured read-only on 2026-09-22. Source/code baseline: `a9a7a72ee05e1e8a026d2962d01e27929b0fd1fb`. Primary checkout and planning worktree share this HEAD; inspected runtime files were byte-identical. No historical run was modified and no live feature test was started.
 
+Retirement update: this proposal's historical G1 investigation found no QBT
+closure hook. The CDT-specific checker it inspected was later retired and
+removed; QBT still has no portable approved gate. This record supplies no
+authorization or replacement gate. See
+[`../../retirements/customer-defect-trends.md`](../../retirements/customer-defect-trends.md).
+
 ## Historical observations
 
 Root: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9446/runs/`.
@@ -138,6 +144,6 @@ Its result is structural only. Named new RED tests in the index remain proposed.
 
 ## G1 workflow research
 
-The required repository closure hook is not currently portable to this workstream. `tools/cdt-recovery/scripts/lib/contract/schema.mjs:2` fixes CDT requirements R01–R15, stages 0–7, plan paths, integration `codex/cdt-recovery`, approval scope and decision ID. `modelPolicy.mjs` fixes a model policy; executable `check.mjs` uses its fixed validators; `gateResult.mjs:19` parses numeric stage IDs.
+At capture time, the required repository closure hook was not portable to this workstream. The then-existing `tools/cdt-recovery/scripts/lib/contract/schema.mjs:2` fixed CDT requirements R01–R15, stages 0–7, plan paths, integration `codex/cdt-recovery`, approval scope and decision ID. `modelPolicy.mjs` fixed a model policy; executable `check.mjs` used its fixed validators; `gateResult.mjs:19` parsed numeric stage IDs. These CDT-specific files have since been retired and removed.
 
-A pure probe validated the real CDT contract unchanged, then rejected a QBT integration name with `INVALID_INTEGRATION_TARGET`; `--stage S1` parsing returned null. Searches found no generic production closure-hook executable in the repository or installed planning/stage/ship skills. Therefore G1 remains: **supply an approved QBT-compatible read-only closure gate and digest-bound packet, or explicitly revise the applicable workflow requirement before implementation.** This does not block delivery of the requested structural plan.
+A pure probe validated the CDT contract as it existed then, then rejected a QBT integration name with `INVALID_INTEGRATION_TARGET`; `--stage S1` parsing returned null. Searches found no generic production closure-hook executable in the repository or installed planning/stage/ship skills. Therefore G1 remains: **supply an approved QBT-compatible read-only closure gate and digest-bound packet, or explicitly revise the applicable workflow requirement before implementation.** The CDT retirement does not resolve G1 or block delivery of the requested structural plan.

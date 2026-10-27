@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, symlinkSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { digestBytes } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { historicalFixture, futureFixture, invoke, tree, id, revision, digest } from './fixtures/pending-publication/workflow.mjs'
+import { ac8Root, currentContract, expectPendingPublication } from './fixtures/pending-publication/current-contract.mjs'
 import { authored } from '../../../../../lib/q4-workflow/tests/reporting/shared/fixtures/source-bundle.mjs'
 import { reviewRequest } from '../../../../../lib/q4-workflow/tests/reporting/shared/fixtures/draft.mjs'
 import { readWeeklyAlignment } from '../../../../../lib/q4-workflow/reporting/weekly/workflow.mjs'
@@ -20,6 +21,7 @@ test('unchanged ac8 weekly pending publication supports repeat read, selected re
     expect(first.exit, JSON.stringify(first)).toBe(0)
     expect(first.result).toMatchObject({ resultRevisionId: revision, digest, snapshot: { phase: 'awaiting-authoring',
       materialChanges: { reviewTargetMinutes: 10 } }, save: { verified: true } })
+    expect(digestBytes(readFileSync(first.result.artifacts.context))).toBe('cd127d676c7ee650ccf142e5308558970108a262d50836e1c1df8e6d62634534')
     for (const args of [['read', '--id', id], ['read', '--id', id, '--revision', revision], ['start', '--input', f.input]]) {
       const result = invoke(f, args)
       expect(result.exit, JSON.stringify(result)).toBe(0)
@@ -32,33 +34,42 @@ test('unchanged ac8 weekly pending publication supports repeat read, selected re
   } finally { f.cleanup() }
 }, 85000)
 
-test('new weekly START keeps the old default bytes through read/replay/adopt/review/history', async () => {
-  const f = await futureFixture()
+test('current weekly START retains retirement metadata and its own bytes through read/replay/adopt/review/history', async () => {
+  const immutable = tree(ac8Root), contract = currentContract(), f = await futureFixture()
   try {
     const started = await f.run('start', f.startRequest)
-    expect(started).toMatchObject({ exitCode: 0, revisionId: revision, digest,
+    expect(started).toMatchObject({ exitCode: 0,
       snapshot: { materialChanges: { reviewTargetMinutes: 10, proofWaiver: false } } })
+    expect(started.snapshot.projection).toEqual(contract.projection)
+    expect(started.snapshot.materialChanges).toEqual(contract.historical.materialChanges)
+    expect(contract.historical.projection.protocolCoverage.prevention).toEqual({ state: 'owning-contract-required',
+      authority: 'Customer Defect Trends',
+      limitation: 'Sole approver, one active trial, verification/adoption/exposure/recurrence/maturity remain owning obligations' })
+    const identity = { revisionId: started.revisionId, digest: started.digest }
+    expect(identity.revisionId).toMatch(/^revision-[a-f0-9]{64}$/); expect(identity.revisionId).not.toBe(revision)
+    expect(identity.digest).toMatch(/^[a-f0-9]{64}$/); expect(identity.digest).not.toBe(digest)
+    const pending = await f.store.read(id)
+    expect(pending).toMatchObject({ ...identity, snapshot: started.snapshot })
     const bytes = readFileSync(started.artifacts.manifest, 'utf8'), before = tree(f.root).filter(r => !r.path.startsWith('inputs/'))
-    expect(digestBytes(bytes)).toBe('fd912e644fff429c938d8398910d166f287c8325236ddc56cc75a9525a42a77b')
-    expect(digestBytes(readFileSync(started.artifacts.context))).toBe('cd127d676c7ee650ccf142e5308558970108a262d50836e1c1df8e6d62634534')
-    for (const read of [await f.read(), await f.read(revision), await f.run('start', f.startRequest)]) {
-      expect(read).toMatchObject({ exitCode: 0, resultRevisionId: revision, digest })
-      expect(JSON.stringify(read.manifest, null, 2) + '\n').toBe(bytes)
-      expect(readFileSync(read.artifacts.manifest, 'utf8')).toBe(bytes)
+    const context = readFileSync(started.artifacts.context, 'utf8')
+    expectPendingPublication(started, identity, bytes, context)
+    for (const read of [await f.read(), await f.read(identity.revisionId), await f.run('start', f.startRequest)]) {
+      expectPendingPublication(read, identity, bytes, context)
     }
     expect(tree(f.root).filter(r => !r.path.startsWith('inputs/'))).toEqual(before)
     const supplied = authored(started), adoption = { apiVersion: 'q4-workflow/v1', permitted: true, id,
-      expectedRevision: revision, sourceKey: 'fixture:weekly:pending-adopt', actor: 'fixture-steward',
+      expectedRevision: identity.revisionId, sourceKey: 'fixture:weekly:pending-adopt', actor: 'fixture-steward',
       adoptedAt: '2026-10-16T16:07:00+08:00', authored: supplied }
     const draft = await f.run('resume', adoption), replay = await f.run('resume', adoption)
     expect(draft.exitCode).toBe(0); expect(replay).toMatchObject({ exitCode: 0, digest: draft.digest, save: { replay: true } })
     expect(readFileSync(draft.artifacts.weekly, 'utf8')).toBe(supplied.weekly.markdown)
     const review = await f.run('review', reviewRequest(draft)), reload = await f.read()
     expect(review.review.state).toBe('accepted'); expect(reload.review.state).toBe('accepted')
-    const history = await f.read(revision)
-    expect(history).toMatchObject({ exitCode: 0, historical: true, resultRevisionId: revision, digest })
-    expect(JSON.stringify(history.manifest, null, 2) + '\n').toBe(bytes)
-  } finally { f.cleanup() }
+    const history = await f.read(identity.revisionId)
+    expect(history).toMatchObject({ exitCode: 0, historical: true, resultRevisionId: identity.revisionId, digest: identity.digest })
+    expectPendingPublication(history, identity, bytes, context)
+    expect((await f.store.read(id)).history[0]).toEqual(pending.history[0])
+  } finally { f.cleanup(); expect(tree(ac8Root)).toEqual(immutable) }
 })
 
 // One bounded 20s public child plus 5s setup headroom.
@@ -67,6 +78,7 @@ test('literal old valid weekly pending snapshot can resume into a new draft with
   try {
     const store = createEvidenceStore({ fixtureRoot: f.records }), old = await readWeeklyAlignment({ id }, { store })
     const manifest = readFileSync(join(f.publication, 'manifest.json'), 'utf8')
+    const retained = (await store.read(id)).history[0], publication = tree(f.publication)
     const supplied = authored({ ...old, manifest: authoringManifest(old.snapshot) })
     const resumed = invoke(f, ['resume'], { apiVersion: 'q4-workflow/v1', permitted: true, id, expectedRevision: revision,
       sourceKey: 'fixture:old-weekly:adopt', actor: 'fixture-steward', adoptedAt: '2026-10-16T16:07:00+08:00', authored: supplied })
@@ -75,6 +87,8 @@ test('literal old valid weekly pending snapshot can resume into a new draft with
     expect(resumed.result.documents.weekly.markdown).toBe(supplied.weekly.markdown)
     expect(readFileSync(join(f.publication, 'manifest.json'), 'utf8')).toBe(manifest)
     expect((await store.read(id)).history[0].revisionId).toBe(revision)
+    expect((await store.read(id)).history[0]).toEqual(retained)
+    expect(tree(f.publication)).toEqual(publication)
   } finally { f.cleanup() }
 }, 25000)
 

@@ -19,9 +19,6 @@ export default defineConfig({
       '**/*.browser.test.mjs',
       'skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs',
       'skills/customer-defect-triage/scripts/test/browser/T4-stateful.spec.mjs',
-      'skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs',
-      'skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs',
-      '**/scripts/test/browser/recovery/*.spec.mjs',
       // WDIO spec/PO fixtures for TEST_SPAWN_OUTPUT_MODE=materialize; not vitest tests.
       'skills/qa-wdio-author/scripts/test/author/fixtures/materialize/**',
       // SNAPSHOT checkout stubs for analyze (WDIO *.spec.js, not vitest).
@@ -37,6 +34,8 @@ export default defineConfig({
     // exports and nvm refuses to load under — without it, every subprocess test
     // that spawns an nvm-sourcing run.sh exits 11 under that invocation only.
     setupFiles: [
+      // QBT-only configuration fixtures are installed before module collection.
+      './test-setup/qbt-environment-isolation.mjs',
       './test-setup/parity-map-isolation.mjs',
       './test-setup/capability-fetch-isolation.mjs',
       './test-setup/dispatch-credentials.mjs',
