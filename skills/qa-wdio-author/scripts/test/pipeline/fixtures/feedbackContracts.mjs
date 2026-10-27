@@ -40,4 +40,3 @@ export function withAction(contract, action) {
   }
   return next
 }
-
