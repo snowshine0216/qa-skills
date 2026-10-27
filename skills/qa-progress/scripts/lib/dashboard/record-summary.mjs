@@ -1,3 +1,5 @@
+import { providerIdentityValue } from './record-identity.mjs'
+
 const outcomes = {
   'ai-verify-pass': 'passed',
   'ai-fix-confirmation': 'passed',
@@ -8,8 +10,9 @@ const outcomes = {
 export const rawVerificationValue = item => item.outcome ?? item.metadata?.label ?? null
 
 export function verificationIdentity(item) {
-  if (item.metadata?.issueId != null) return { state: 'resolved', recordId: item.id,
-    providerId: String(item.metadata.issueId), reason: 'Immutable provider ID recorded.' }
+  const providerId = providerIdentityValue(item.metadata?.issueId)
+  if (providerId != null) return { state: 'resolved', recordId: item.id,
+    providerId, reason: 'Immutable provider ID recorded.' }
   return { state: 'qualified', recordId: item.id, providerId: null,
     reason: 'Immutable provider ID is not recorded; retained logical identity preserved.' }
 }

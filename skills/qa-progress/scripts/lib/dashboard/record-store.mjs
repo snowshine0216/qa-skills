@@ -111,23 +111,28 @@ function recordFromDb(db, recordId) {
   return decodeRecord(record, sourceRows, historyRows)
 }
 
-function requiredText(value, code) {
+function cleanedText(value, code) {
   if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(code), { code })
   return value.trim()
 }
 
+function opaqueIdentity(value, code) {
+  if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(code), { code })
+  return value
+}
+
 function correctionValue(action, value) {
   if (action !== 'correct') return null
-  const result = requiredText(value, 'VALUE_REQUIRED')
+  const result = cleanedText(value, 'VALUE_REQUIRED')
   if (!correctionValues.has(result)) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
   return result
 }
 
 function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, value, reason,
   action, fault = () => {} }) {
-  const id = requiredText(recordId, 'RECORD_REQUIRED')
-  const mutation = requiredText(mutationId, 'MUTATION_ID_REQUIRED')
-  const explanation = requiredText(reason, 'REASON_REQUIRED')
+  const id = opaqueIdentity(recordId, 'RECORD_REQUIRED')
+  const mutation = opaqueIdentity(mutationId, 'MUTATION_ID_REQUIRED')
+  const explanation = cleanedText(reason, 'REASON_REQUIRED')
   const correctedValue = correctionValue(action, value)
   const requestHash = sha256(canonicalJson({ action, id, expectedRevision, mutation,
     value: correctedValue, reason: explanation }))
