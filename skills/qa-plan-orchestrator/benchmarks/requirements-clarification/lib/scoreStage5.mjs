@@ -91,6 +91,7 @@ export async function scoreStage5(kase) {
     wdio = await scoreWdio(planDir, flags)
     return {
       consumer_ok: browser.ok && wdio.ok,
+      wdio_input_ok: wdio.ok,
       fallback_used: Boolean(flags.legacy) && !browser.copied && browser.ok,
       table_fallback_used: wdio.table,
       clarification_required_under_mode_off: flags.execution_mode === 'off',
