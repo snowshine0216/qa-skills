@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { nowIso, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { stampStartProvenance } from '../../../../../lib/run-trace/stampProvenance.mjs'
-import { CONTRACT_SCHEMA_VERSION, CONTRACT_SCHEMA_VERSION_V2 } from '../contract/schema.mjs'
+import { CONTRACT_SCHEMA_VERSION_V2 } from '../contract/schema.mjs'
 import { PROFILE_GENERIC_V2, stagesForProfile } from './stagePipeline.mjs'
 
 const defaultStage = (status = 'pending') => ({
@@ -46,11 +46,11 @@ export function defaultTask(feature, parsed = {}, { runId, profile } = {}) {
   }
 }
 
-export function defaultRun(feature, { runId, profile, qaRun } = {}) {
+export function defaultRun(feature, { runId, profile } = {}) {
   return {
     run_id: runId || feature,
     feature,
-    contract_schema_version: qaRun ? CONTRACT_SCHEMA_VERSION_V2 : CONTRACT_SCHEMA_VERSION,
+    contract_schema_version: CONTRACT_SCHEMA_VERSION_V2,
     workflow: { profile: profile || PROFILE_GENERIC_V2 },
     run_key: randomUUID(),
     started_at: nowIso(),
@@ -103,5 +103,7 @@ export async function loadState(runDir) {
 
 export async function saveState(runDir, { task, run }) {
   await writeJsonAtomic(join(runDir, 'task.json'), task)
-  await writeJsonAtomic(join(runDir, 'run.json'), run)
+  const currentRun = task.plan_input ? { ...run, plan_input: task.plan_input,
+    contract_schema_version: task.plan_input.contract_schema_version } : run
+  await writeJsonAtomic(join(runDir, 'run.json'), currentRun)
 }

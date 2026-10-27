@@ -4,8 +4,8 @@ Canonical JSON at `ledger/automation_contract.json`. Markdown
 (`work/automation_plan.md`) is a human projection of that JSON. Approval attests
 the contract digest, not the markdown bytes.
 
-New runs mint `wdio-author-contract/v3`. `--resume` of an unfinished
-`wdio-author-contract/v1` or `v2` run continues under that version and is never upgraded in place. `--supersede-run` mints a v3 successor.
+Generic new runs mint `wdio-author-contract/v2`; verified QPO clarification metadata can enable `wdio-author-contract/v3`. `--resume` of an unfinished
+`wdio-author-contract/v1` or `v2` run continues under that version and is never upgraded in place. A successor makes its own capability decision; confirmed contracts retain their version.
 
 ALL contract paths including `declared_changes` stay under `tests/wdio/`.
 
@@ -56,16 +56,16 @@ See `scripts/test/contract/fixtures/v2-actionable.json` for a complete example.
 
 ### Requirements
 
-`requirements` is the persisted source ledger. Seed it from the QPO sidecar's
-`e2e_candidate` rows by default. E2E-table fallback is only on `--legacy-plan` /
-`QA_CLARIFICATION_LEGACY=1` when `qa_clarification_closure.json` is **absent**.
-The operator request may add a requirement. Source kinds are `qpo_sidecar`,
-`e2e_table`, and `operator_request`.
+`requirements` is the persisted source ledger, normalized by the planner from the
+whole supplied plan. See [plan input](plan-input.md) for frozen source identity,
+reader guidance, optional metadata and stable source references. Source kinds are
+`plan`, `qpo_sidecar`, `e2e_table`, and `operator_request`. Existing confirmed runs
+retain their source adapter; `--qa-run` keeps its approved case selection.
 
 Each requirement has `id`, `source_kind`, `title`, `priority`, `targets`
 (`surface` / `mode`), and `steps` (`action` / `expected`). Persisted source
-requirement ids must remain in the contract; the planner may refine wording but
-must not silently drop or downgrade them.
+requirement ids must remain in the contract; generic normalization content and IDs remain unchanged in the contract.
+The operator request may add requirements without dropping source requirements.
 
 ### Coverage map
 

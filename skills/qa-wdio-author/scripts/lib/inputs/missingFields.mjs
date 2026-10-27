@@ -1,6 +1,8 @@
+import { QA_PLAN_REQUIRED_ERROR } from './qaPlanPath.mjs'
+
 const isPresent = (value) => String(value ?? '').trim().length > 0
 
-export const QA_PLAN_REQUIRED_ERROR = '--qa-plan is required (basename qa_plan_final.md; no default)'
+export { QA_PLAN_REQUIRED_ERROR } from './qaPlanPath.mjs'
 export const AUTOMATION_USER_REQUIRED_ERROR = '--automation-user is required (no default)'
 export const INELIGIBLE_USER_REQUIRED_ERROR = '--ineligible-user is required (no default)'
 

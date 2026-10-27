@@ -10,6 +10,7 @@ import {
   planFeedbackMarkdownPath,
   sourceInventoryPath,
 } from '../contract/paths.mjs'
+import { normalizationDraftPath } from './planNormalization.mjs'
 import { classifyRequest } from './classifyRequest.mjs'
 import { reuseEvidencePath } from '../../../../../lib/wdio/reuse/readReuseEvidence.mjs'
 import { fillPlannerTask } from './fillPlannerTask.mjs'
@@ -73,8 +74,11 @@ function plannerTaskText({ runDir, parsed, task, checkoutRoot, outputFile }) {
     requestText,
     requestKind: classified.kind,
     requestValue: classified.value,
-    qaPlanPath: qaPlanPathOf(parsed, task),
+    qaPlanPath: task.plan_input?.text_path || qaPlanPathOf(parsed, task),
+    planInput: task.plan_input,
+    normalizationPath: normalizationDraftPath(runDir),
     qaRun: task.qa_run,
+    contractSchemaVersion: parsed.contractSchemaVersion,
     extractPath: e2eSuggestionsExtractPath(runDir),
     checkoutRoot: checkoutRootOf(checkoutRoot),
     inventoryPath: sourceInventoryPath(runDir),

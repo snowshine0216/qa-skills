@@ -55,10 +55,10 @@ describe('STAGE_LEGEND_NOTES', () => {
     expect(STAGE_LEGEND_NOTES.plan.note).toMatch(/never approves/)
   })
 
-  it('prefers the QPO sidecar and falls back to the E2E table', () => {
-    expect(STAGE_LEGEND_NOTES.inputs.note).toMatch(/QPO sidecar|qa_automation_requirements\.json/)
-    expect(STAGE_LEGEND_NOTES.inputs.note).toMatch(/fallback|falls back/)
-    expect(STAGE_LEGEND_NOTES.inputs.note).toMatch(/E2e-coverage suggestions|E2E-table|E2E table/)
+  it('freezes whole supplied plans and treats metadata as optional enrichment', () => {
+    expect(STAGE_LEGEND_NOTES.inputs.note).toMatch(/whole.*plan|supplied.*plan/i)
+    expect(STAGE_LEGEND_NOTES.inputs.note).toMatch(/optional.*metadata/i)
+    expect(STAGE_LEGEND_NOTES.analyze.note).toMatch(/planning gap/i)
   })
 })
 

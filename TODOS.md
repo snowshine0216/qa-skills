@@ -226,8 +226,8 @@ Landed on `fix/npm-test-remaining-reds` (v0.17.3.11). Live `productionPromotion`
 
 - [ ] **`--plan-feedback` after plan completed.** Guard allows the flag whenever `plan_digest` is set, including `plan.status === 'completed'`. `reopenTask` only resets analyze/plan, so a later `--approve-plan` can skip author/local/PR against the new contract.
 - [ ] **Coverage map is one-way.** A `selected_case` row can name case IDs whose `source_requirement_ids` omit other mapped requirements. Promotion still passes.
-- [ ] **QPO writes `qa_plan_final.md` then the sidecar.** Kill/ENOSPC after the plan write leaves a new plan beside a stale sidecar (now fail-closed at WDIO ingest; emit is still two files).
-- [ ] **v1 resume plus `--plan-feedback` injects `CONTRACT_SCHEMA_VERSION` (v2)** into the planner task. Unfinished v1 should stay on v1.
+- [ ] **QPO writes `qa_plan_final.md` then the sidecar.** Kill/ENOSPC after the plan write leaves a new plan beside a stale sidecar. WDIO now ignores stale optional metadata; producer emission remains two writes.
+- [x] **v1 resume plus `--plan-feedback` injects `CONTRACT_SCHEMA_VERSION` (v2)** into the planner task. Historical contract versions now propagate to revision prompts; covered by `qaRunPrompt.test.mjs`.
 
 ## Followups — BCIN-9016 QPO improvement clusters (v0.17.2.1)
 

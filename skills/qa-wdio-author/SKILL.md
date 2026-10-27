@@ -19,7 +19,7 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # qa-wdio-author
 
-Authors Library WDIO from approved `qa-plans` automation rows or a QPO `qa_plan_final.md` into a **skill-managed**
+Authors Library WDIO from any supplied test/QA plan or approved `qa-plans` automation rows into a **skill-managed**
 web-dossier worktree (`WEB_DOSSIER_ROOT` / `QA_WDIO_WORKTREE`), never a
 Documents checkout. The machine authority is the approved
 `ledger/automation_contract.json` plus `context/page_object_reuse.json`.
@@ -27,6 +27,7 @@ Halt/resume is CLI.
 
 - Halt taxonomy: [references/halt.md](references/halt.md)
 - Stage legend (`GENERIC_V2_PIPELINE`): [references/stage-legend.md](references/stage-legend.md)
+- Supplied plan, paste and attachment readers: [references/plan-input.md](references/plan-input.md)
 - Automation contract: [references/automation-contract.md](references/automation-contract.md)
 - Local-green: [references/local-green.md](references/local-green.md)
 - CI-green: [references/ci-green.md](references/ci-green.md)
@@ -36,7 +37,7 @@ Halt/resume is CLI.
 
 ```
 Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--env-url <https Library URL>] \
-  (--qa-plan <path> | --qa-run <feature/runs/run>) --automation-user <name> [--ineligible-user <name>] \
+  (--qa-plan <path> [--plan-text <extracted-text>] | --qa-run <feature/runs/run>) --automation-user <name> [--ineligible-user <name>] \
   [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \
   [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \
   [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]
@@ -48,8 +49,8 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
   `--params.credentials.password=` stays empty. Never persist secrets.
 - `--approve-plan` before the plan halt is usage exit **1**.
 - `--plan-feedback FEEDBACK_FILE` at `plan-unconfirmed` revises the plan; it never approves. Mutually exclusive with `--approve-plan`.
-- `--supersede-run <id>` mints a v3 successor and cannot combine with `--resume`.
-- QPO runs mint `wdio-author-contract/v3`; `--qa-run` uses the existing v2 contract without clarification sidecars. `--resume` of unfinished `wdio-author-contract/v1` or `wdio-author-contract/v2` stays on that version; never upgraded in place. `--legacy-plan` / `QA_CLARIFICATION_LEGACY=1` permits absence of `qa_clarification_closure.json` only.
+- `--supersede-run <id>` mints a successor and cannot combine with `--resume`.
+- Generic plans and `--qa-run` use `wdio-author-contract/v2`. Verified QPO clarification metadata may enable `wdio-author-contract/v3`; the persisted capability decides. Existing confirmed v1/v2/v3 runs are never upgraded in place. Input-only halted runs can adopt generic intake. `--legacy-plan` remains compatible but is unnecessary for generic plans.
 - Operator-ask halt: exit **5**. Local-red, CI-red, and author-gate fail: exit **3**
   (no `HALT_REASON:`). Resolve-run refusal is also exit **3**.
 - Always pass `--request-file` with the operator's verbatim request.
@@ -65,22 +66,21 @@ Do not copy that table here.
 ### Approved run input
 Use `--qa-run /path/to/qa-plans/<FEATURE>/runs/<run>` for approved passed cases.
 The reader supplies full cases and used objects; successful author confirmation fills Spec. Selection stays fixed on resume. See [input and writeback](../../lib/qa-plans/README.md#automation-author-input-and-writeback).
-`--qa-plan` retains its exact basename and sidecar rules; the input flags are mutually exclusive.
+`--qa-plan` accepts arbitrary filenames and layouts; the input flags are mutually exclusive.
 
 ### Analyze
 
 Done when `ledger/automation_contract.draft.json` validates and is promoted.
 
-Default requirement source is the QPO sidecar `qa_automation_requirements.json`
-next to `--qa-plan`, persisted as `context/automation_requirements.json`.
-Modern output also requires adjacent `qa_clarification_closure.json`.
-`plan_sha256` must match the stamped plan bytes. E2E-table fallback is
-absence-only under `--legacy-plan`. Missing/invalid closure or sidecar
-halts `inputs-unconfirmed`. Schema:
-[references/automation-contract.md](references/automation-contract.md).
+Default requirement source is the whole supplied plan. Optional adjacent
+`qa_automation_requirements.json` metadata enriches it; broken or absent metadata
+cannot reject usable text. Intake freezes the original and text; the planner
+normalizes all requirements with stable IDs and source references into
+`context/automation_requirements.json` through a validated draft. See
+[plan input](references/plan-input.md) for readers and the normalization schema.
 
 May print `SPAWN_MANIFEST:` for `qa-wdio-planner` and exit 0 with cost open.
-The planner writes three JSON outputs: source inventory at
+The planner writes three JSON outputs plus conditional whole-plan normalization: source inventory at
 `context/source_inventory.json`, reuse evidence at
 `context/page_object_reuse.json`, and the contract draft at
 `ledger/automation_contract.draft.json`. Agent label is
@@ -138,9 +138,8 @@ validation. Local execution and `addCommitPush` stop before side effects on any
 failure.
 
 Inputs halt `inputs-unconfirmed` until one input mode and `--automation-user`
-(and `--ineligible-user` when the plan requires it) are confirmed, and until
-the QPO sidecar or the E2E-table fallback yields at least one Library
-requirement.
+(and `--ineligible-user` when the plan requires it) are confirmed, and the supplied plan text is readable. Zero automatable cases produce an explicit
+analysis planning gap; no empty executable contract is promoted.
 
 ## Halt / resume
 

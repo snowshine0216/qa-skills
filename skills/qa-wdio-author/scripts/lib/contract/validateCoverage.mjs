@@ -32,13 +32,13 @@ function stepErrors(step, field) {
   ]
 }
 
-function requirementErrors(row, index) {
+export function requirementErrors(row, index) {
   const prefix = `requirements[${index}]`
   if (!isPlainObject(row)) return [`${prefix} must be an object`]
   const errors = exactKeyErrors(row, WDIO_REQUIREMENT_KEYS, prefix)
   errors.push(...nonEmptyStringErrors(row.id, `${prefix}.id`))
   if (!WDIO_REQUIREMENT_SOURCE_KINDS.includes(row.source_kind)) {
-    errors.push(`${prefix}.source_kind must be qpo_sidecar, e2e_table, or operator_request`)
+    errors.push(`${prefix}.source_kind must be plan, qpo_sidecar, e2e_table, or operator_request`)
   }
   errors.push(...nonEmptyStringErrors(row.title, `${prefix}.title`))
   errors.push(...nonEmptyStringErrors(row.priority, `${prefix}.priority`))

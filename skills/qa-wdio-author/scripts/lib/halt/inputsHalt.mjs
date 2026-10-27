@@ -6,7 +6,7 @@ const placeholder = (value, flag, token) => (present(value) ? `${flag} ${present
 const qaPlanToken = (qaPlan, qaPlanHint) => present(qaPlan) || present(qaPlanHint)
 
 const expectedInput = (requireIneligibleUser) => {
-  const fields = ['--qa-plan <path to qa_plan_final.md>', '--automation-user <name>']
+  const fields = ['--qa-plan <plan path>', '--automation-user <name>']
   if (requireIneligibleUser) fields.push('--ineligible-user <name>')
   return fields.join(' and ')
 }
@@ -24,7 +24,7 @@ export function resumeCommand({
   const parts = [
     'bash skills/qa-wdio-author/scripts/run.sh',
     feature,
-    placeholder(qaPlanToken(qaPlan, qaPlanHint), '--qa-plan', '<qa_plan_final.md>'),
+    placeholder(qaPlanToken(qaPlan, qaPlanHint), '--qa-plan', '<plan path>'),
     placeholder(automationUser, '--automation-user', '<name>'),
   ]
   if (requireIneligibleUser) parts.push(placeholder(ineligibleUser, '--ineligible-user', '<name>'))

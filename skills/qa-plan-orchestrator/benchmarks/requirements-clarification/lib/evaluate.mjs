@@ -31,7 +31,7 @@ function extraExact(expected, round) {
     'closure_written', 'closure_kind_source_evidence', 'covering_ids_req_only',
     'expected_matches_renderer', 'in_flight_halt', 'question_ids_null',
     'sidecar_digest_matches',
-    'consumer_ok', 'fallback_used', 'table_fallback_used',
+    'consumer_ok', 'wdio_input_ok', 'fallback_used', 'table_fallback_used',
     'clarification_required_under_mode_off', 'stamped_digest_matches',
   ]
   for (const key of keys) {

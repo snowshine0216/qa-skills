@@ -48,6 +48,6 @@ export async function consumeAdjacentClarification({
     sidecarClarificationSha256: sidecarDigest(sidecar),
     legacyPermitted: legacyClarificationPermitted({ flag: legacyPlan === true, env }),
   })
-  if (decision.ok) return { ok: true, fallback: Boolean(decision.fallback), missing: [] }
+  if (decision.ok) return { ok: true, fallback: Boolean(decision.fallback), missing: [], ...(decision.closure ? { closure: decision.closure } : {}) }
   return { ok: false, fallback: false, missing: [MESSAGE[decision.error.code] || CLOSURE_INVALID] }
 }

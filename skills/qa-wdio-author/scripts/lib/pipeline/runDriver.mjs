@@ -37,7 +37,8 @@ const spawnResult = ({ runDir, runId, manifestPath }) => ({
 })
 
 function withRequestText(parsed, run) {
-  return { ...parsed, requestText: run?.operator_request?.text || parsed.requestText || '' }
+  return { ...parsed, contractSchemaVersion: run?.contract_schema_version,
+    requestText: run?.operator_request?.text || parsed.requestText || '' }
 }
 
 const usageOrThrow = (error) => {

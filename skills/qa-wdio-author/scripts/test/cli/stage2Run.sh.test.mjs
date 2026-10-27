@@ -57,7 +57,7 @@ describe('run.sh Stage 2 A2–A4', () => {
     rmSync(mainRoot, { recursive: true, force: true })
   })
 
-  it('A2: mint then resume with a bad qa-plan basename does not stamp qa_plan', { timeout: TEST_TIMEOUT }, () => {
+  it('A2: an unreadable plan does not stamp qa_plan', { timeout: TEST_TIMEOUT }, () => {
     const minted = spawnRun(['BCED-5250'], mainRoot)
     expect(minted.status, describeSpawn(minted)).toBe(5)
     const runDir = soleRunDir(mainRoot, 'BCED-5250')

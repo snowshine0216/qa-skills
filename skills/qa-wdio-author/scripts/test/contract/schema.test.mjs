@@ -138,6 +138,7 @@ describe('generic-v2 contract schema data', () => {
       'steps',
     ])
     expect([...WDIO_REQUIREMENT_SOURCE_KINDS]).toEqual([
+      'plan',
       'qpo_sidecar',
       'e2e_table',
       'operator_request',

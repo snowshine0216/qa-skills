@@ -1,3 +1,13 @@
+## v1.12.0 — 2026-10-27
+
+### Added
+- Accept supplied QA and test plans in arbitrary filenames and layouts, including pasted plans and reader-extracted document attachments through `--plan-text`.
+- Normalize whole plans with source references and explicit planning gaps while retaining existing approved-run support.
+
+### Fixed
+- Remove mandatory QPO sidecars, clarification closure, and E2E-table admission rules from plan intake; use verified metadata as optional enrichment.
+- Recover frozen plan sources after interrupted task persistence, keep rejected contract drafts repairable, and preserve repeated source actions in generated procedures.
+
 ## v1.11.0 — 2026-10-27
 
 ### Added
