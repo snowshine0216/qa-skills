@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
-const configPath = resolve('skills/customer-defect-triage/scripts/test/browser/no-progress.config.mjs')
-const browserTestPath = resolve('skills/customer-defect-triage/scripts/test/browser/no-progress-groups.browser.test.mjs')
+const here = dirname(fileURLToPath(import.meta.url))
+const configPath = join(here, 'no-progress.config.mjs')
+const browserTestPath = join(here, 'no-progress-groups.browser.test.mjs')
 const testRoots = []
 
 const loadOutputDir = (evidenceRoot) => {
