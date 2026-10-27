@@ -63,6 +63,7 @@ function mutationFor(record, draft, action) {
 }
 const changedSinceRequest = (draft, request) => draft.value !== request.editorValue ||
   draft.reason.trim() !== request.reason
+const correctionPath = recordId => `/api/record-identities/v1-${encodeURIComponent(recordId)}/corrections`
 async function save(action) {
   syncSelectedDraft()
   const record = selected()
@@ -74,7 +75,7 @@ async function save(action) {
     status: action === 'clear' ? 'Clearing correction…' : 'Saving correction…' })
   render()
   try {
-    const response = await fetch(`/api/records/${encodeURIComponent(record.id)}/corrections`, {
+    const response = await fetch(correctionPath(record.id), {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action,
         expectedRevision: record.revision, mutationId: request.id, value: request.value, reason: request.reason }),
     })
