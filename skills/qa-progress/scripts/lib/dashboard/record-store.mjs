@@ -5,6 +5,7 @@ import { sha256 } from './source.mjs'
 import { rawVerificationValue, verificationEligibility, verificationSummary } from './record-summary.mjs'
 import { openRecordStore } from './record-schema.mjs'
 import { selectRetainedSource } from './record-selection.mjs'
+import { correctionConflict } from './record-conflict.mjs'
 import { isLosslessTextIdentity } from './record-identity.mjs'
 import { withRecordReadSnapshot } from './record-read-snapshot.mjs'
 import { losslessReason } from './record-validation.mjs'
@@ -71,9 +72,7 @@ function decodeRecord(record, sourceRows, historyRows) {
     revision: record.revision, rawValue, effectiveValue,
     identity, selection: { state: selection.state, reason: selection.reason,
       currentRevision: selection.currentRevision, candidates: selection.candidates },
-    conflict: { active: Boolean(correction && selection.resolved && baseline.state !== 'ambiguous' &&
-      baseline.rawValue !== rawValue), baselineRawValue: baseline.rawValue,
-      rawValue, effectiveValue },
+    conflict: correctionConflict({ correction, baseline, selection, rawValue, effectiveValue }),
     eventTime: selection.eventTime, observedAt: selection.observedAt, eligibility,
     evidence: selection.evidence,
     sourceRevisions: sourceRows.map(row => ({ revision: row.source_revision, sourceId: row.source_id,
