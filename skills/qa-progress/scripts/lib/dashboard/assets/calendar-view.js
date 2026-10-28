@@ -62,17 +62,35 @@ function observationText(envelope) {
   return 'Observation clock unknown'
 }
 
+const validInstant = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
+function verifiedCompleteClaim(claim) {
+  const window = claim.window ?? {}
+  const start = Date.parse(window.start), end = Date.parse(window.end)
+  const observed = Date.parse(claim.observedAt), cutoff = Date.parse(claim.knowledgeCutoff)
+  if (claim.populationKey !== 'rtt-authoritative-verification-events' || claim.sourceDefinition != null) return false
+  if (claim.read !== 'complete' || claim.historicalCoverage !== 'complete' || claim.gaps?.length !== 0) return false
+  if (window.bounds !== '[start,end)' || window.timeZone !== 'Asia/Shanghai') return false
+  if (![window.start, window.end, claim.observedAt, claim.knowledgeCutoff].every(validInstant)) return false
+  if (start >= end || end > observed || observed > cutoff) return false
+  return Array.isArray(claim.proofRefs) && claim.proofRefs.length > 0 &&
+    claim.proofRefs.every(ref => ref?.path && /^[a-f0-9]{64}$/.test(ref.sha256 ?? ''))
+}
+
 function claimHtml(claim) {
   const proof = (claim.proofRefs ?? []).map(ref => `${ref.path} · ${ref.sha256}`).join('; ')
+  const verification = verifiedCompleteClaim(claim)
+    ? 'Verified complete history for the full metric population.'
+    : 'Does not establish complete history for the full metric population.'
   return `<li><b>${escape(claim.stream)} · ${escape(claim.populationKey)}</b>
-    <span>Read ${escape(claim.read)} · Historical coverage ${escape(claim.historicalCoverage)}</span>
+    <span>Read ${escape(claim.read)} · Source-reported historical coverage ${escape(claim.historicalCoverage)}</span>
+    <span>${escape(verification)}</span>
     <span>Observed at ${escape(claim.observedAt ?? 'unknown')} · Knowledge cutoff ${escape(claim.knowledgeCutoff ?? 'unknown')}</span>
     <span>Window ${escape(JSON.stringify(claim.window ?? null))}</span>
     <span>Proof ${escape(proof || 'unavailable')}</span></li>`
 }
 
 function lastCompleteText(claims) {
-  const cutoff = claims.filter(claim => claim.read === 'complete' && claim.historicalCoverage === 'complete')
+  const cutoff = claims.filter(verifiedCompleteClaim)
     .map(claim => claim.knowledgeCutoff).filter(Boolean).sort().at(-1)
   if (!cutoff) return ''
   const latest = claims.map(claim => claim.observedAt).filter(Boolean).sort().at(-1)
@@ -82,12 +100,16 @@ function lastCompleteText(claims) {
 }
 
 function evidenceLinks(source, envelope) {
+  if (source.evidenceAvailable === false) {
+    return '<span class="evidence-unavailable">Evidence unavailable for this exact retained candidate.</span>'
+  }
   const id = encodeURIComponent(source.id)
+  const identity = `id=${id}&amp;sourcePath=${encodeURIComponent(source.path)}&amp;sourceSha256=${encodeURIComponent(source.sha256)}`
   const inputs = (envelope.inputs ?? []).map((input, index) =>
-    `<a href="/api/evidence?id=${id}&amp;input=${index}" target="_blank" rel="noopener">Upstream evidence · ${escape(input.path)}</a>`).join('')
+    `<a href="/api/evidence?${identity}&amp;input=${index}" target="_blank" rel="noopener">Upstream evidence · ${escape(input.path)}</a>`).join('')
   const downloads = (envelope.downloads ?? []).map((artifact, index) =>
-    `<a href="/api/download?id=${id}&amp;artifact=${index}">Retained package · ${escape(artifact.path)}</a>`).join('')
-  return `<a href="/api/evidence?id=${id}" target="_blank" rel="noopener">Inspect immutable source</a>${inputs}${downloads}`
+    `<a href="/api/download?${identity}&amp;artifact=${index}">Retained package · ${escape(artifact.path)}</a>`).join('')
+  return `<a href="/api/evidence?${identity}" target="_blank" rel="noopener">Inspect immutable source</a>${inputs}${downloads}`
 }
 
 function sourceHtml(source) {

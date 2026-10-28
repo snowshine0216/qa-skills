@@ -13,6 +13,12 @@ reasoned owner corrections. The separate review SQLite index remains disposable
 legacy query state. Historical rolling report totals are evidence and never
 calendar aggregates.
 
+The application store schema is version 3. Startup upgrades schema 1 and 2
+transactionally before the HTTP listener opens. The upgrade preserves records,
+source revisions, corrections, replay receipts and every retained source
+path/hash candidate. A future schema version is rejected before journal, schema
+or data changes and no listener is opened.
+
 ## Launch and recovery
 
 From a repository checkout with Node supporting `node:sqlite`:
@@ -50,6 +56,13 @@ The HTTP process never writes the registry, immutable evidence, or review index.
 ```
 
 Paths are explicit primary-root-relative paths. Traversal and symlinks are refused. Source IDs identify immutable versions; reusing an ID with changed source facts is rejected. The registry append and rebuild share a writer lock, including dead-process lock recovery. Registry publication precedes index publication so a failed rebuild can be retried without losing admitted references.
+
+Legacy stores can contain more than one historical path/hash pair under one
+source ID. Version 3 retains those compatibility facts with the composite
+identity `(source ID, source path, source SHA-256)`. Reverified exact pairs may
+gain their own envelope without changing record or correction revisions; a new
+pair under that ID remains a conflict. Item rows alone never synthesize an
+envelope or coverage proof.
 
 Supported source types:
 
@@ -137,7 +150,7 @@ An accepted date-only snapshot is normalized before application persistence as `
 
 Browser inputs are transient and keyed by record identity. Live input/change events update only that record's draft. A late success, failure, or stale response for record A cannot replace record B's selected identity, value, reason, mutation identity, or status; newer edits typed into A while its request is in flight also remain a distinct unsaved draft. Request completion compares the live editor with the captured editor snapshot independently of the mutation payload projection, so an ordinary clear resets to the acknowledged raw value while edits made during clear remain. The application does not use localStorage, sessionStorage, IndexedDB, Cache Storage, service workers, or simulated save timers. Failed saves keep the originating draft and mutation identity for retry. Reload, a fresh browser context, and a fresh backend recover only committed backend state.
 
-`GET/HEAD /api/evidence?id=SOURCE_ID[&input=INDEX]` and `/api/download?id=SOURCE_ID&artifact=INDEX` serve only admitted hash-bound references. Hash drift returns 409. The server exposes no generic file endpoint, restricts Host to the loopback authority, rejects unexpected mutation Origin values, sends `Cache-Control: no-store`, escapes source text, and permits writes only on the bounded correction route. Provider links permit HTTPS GitHub and Atlassian hosts; local evidence uses the bounded API.
+`GET/HEAD /api/evidence?id=SOURCE_ID[&input=INDEX]` and `/api/download?id=SOURCE_ID&artifact=INDEX` retain their ordinary compatibility form. Calendar links also include the displayed candidate's `sourcePath` and `sourceSha256`; those values must match the admitted review-index descriptor before bytes are served. A legacy candidate absent from the current index is visibly marked unavailable instead of opening another candidate's bytes. Hash drift returns 409. The server exposes no generic file endpoint, restricts Host to the loopback authority, rejects unexpected mutation Origin values, sends `Cache-Control: no-store`, escapes source text, and permits writes only on the bounded correction route. Provider links permit HTTPS GitHub and Atlassian hosts; local evidence uses the bounded API.
 
 ## Programmatic append
 
