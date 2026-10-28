@@ -89,6 +89,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 ## Topic map (read lazily — only what the scenario touches)
 
 ### By workflow (cross-surface — read the workflow FIRST, then its linked files)
+- [workflows/issue-confirmation.md](workflows/issue-confirmation.md) — defect fix confirmation: list cases from comments + PR, get approval, then test; results feed the jira-cli Done comment shape
 - [workflows/custom-application-banner.md](workflows/custom-application-banner.md) — edit custom app in Webstation → open in Library → verify banner / locale / timezone / schedule
 - [workflows/report-based-authoring.md](workflows/report-based-authoring.md) — 4 BI Web variants: simple/prompted × dashboard/document; create prompt → create report → create dashboard or document
 

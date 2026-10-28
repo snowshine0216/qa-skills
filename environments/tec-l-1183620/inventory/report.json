@@ -2408,6 +2408,1875 @@
         ],
         "last_seen_at": "2026-10-15T06:59:04.258Z"
       }
+    },
+    {
+      "position": 267,
+      "object": {
+        "name": "RPT_BCIN152_TC38_CustomSortEntryGates",
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_id": "1E1E92877F46832D6781C39CDBF97113",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1E1E92877F46832D6781C39CDBF97113",
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711"
+        ],
+        "source": "created",
+        "deep": true,
+        "last_seen_at": "2026-10-23T09:31:38.537Z"
+      }
+    },
+    {
+      "position": 268,
+      "object": {
+        "name": "RPT_BCIN152_TC21_PreserveDefinitions",
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_id": "B5905FCE674B2DC17CB72ABEF875DDAC",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B5905FCE674B2DC17CB72ABEF875DDAC",
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport_YearRegionDerived",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711"
+        ],
+        "source": "created",
+        "deep": true,
+        "last_seen_at": "2026-10-23T09:39:20.080Z"
+      }
+    },
+    {
+      "position": 269,
+      "object": {
+        "name": "RPT_BCIN152_TC39_NewContainerDefaults",
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_id": "33A9CE74A248E25E8618759764F6D81E",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/33A9CE74A248E25E8618759764F6D81E",
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711"
+        ],
+        "source": "created",
+        "deep": true,
+        "last_seen_at": "2026-10-23T09:31:38.579Z"
+      }
+    },
+    {
+      "position": 270,
+      "object": {
+        "name": "RPT_BCIN152_TC40_NewFilterDefaults",
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_id": "6E34AAF9704609C8971E01AF67810B58",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6E34AAF9704609C8971E01AF67810B58",
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711"
+        ],
+        "source": "created",
+        "deep": true,
+        "last_seen_at": "2026-10-23T09:32:37.433Z"
+      }
+    },
+    {
+      "position": 271,
+      "object": {
+        "name": "RPT_BCIN152_TC41_NewListDefaults",
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_id": "07734E773E4EE28971CDF5B4E69D39E1",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/07734E773E4EE28971CDF5B4E69D39E1",
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711"
+        ],
+        "source": "created",
+        "deep": true,
+        "last_seen_at": "2026-10-23T09:36:06.600Z"
+      }
+    },
+    {
+      "position": 272,
+      "object": {
+        "name": "RPT_BCIN152_TC42_NewCalculationDefaults",
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_id": "17107C53EC44E5286252C69E5AB5DE7B",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/17107C53EC44E5286252C69E5AB5DE7B",
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711"
+        ],
+        "source": "created",
+        "deep": true,
+        "last_seen_at": "2026-10-23T09:38:32.880Z"
+      }
+    },
+    {
+      "position": 273,
+      "object": {
+        "name": "RPT_BCIN152_TC33_ClearDerivedElements",
+        "id": "C3F9609EA84B2B6F3EABB6A49656E95C",
+        "verified": true,
+        "sourceId": "35B68E1B47E83BFF6CE046A6059ABB79",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC33_ClearDerivedElements-reopened-editor.png",
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library authoring",
+          "Category report object present"
+        ],
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:24.433Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 274,
+      "object": {
+        "id": "7F82A5B969414B867C669CB1CA2370F1",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7F82A5B969414B867C669CB1CA2370F1/K53--K46/edit",
+        "name": "RPT_BCIN152_TC34_DEEntryPoints",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC34_DEEntryPoints-reopened-editor.png",
+        "sourceId": "C2E7695E479BCE2FD0466E936DE19DDF",
+        "sourceRole": "base",
+        "created": "2026-10-23T09:29:03.691Z",
+        "verifiedAt": "2026-10-23T09:29:31.481Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:24.522Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 275,
+      "object": {
+        "id": "1834AAB312449F0CED26A889FED3B56B",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1834AAB312449F0CED26A889FED3B56B/K53--K46/edit",
+        "name": "RPT_BCIN152_TC37_CustomSort",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC37_CustomSort-reopened-editor.png",
+        "sourceId": "C2E7695E479BCE2FD0466E936DE19DDF",
+        "sourceRole": "base",
+        "created": "2026-10-23T09:29:31.483Z",
+        "verifiedAt": "2026-10-23T09:29:57.746Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:24.638Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 276,
+      "object": {
+        "id": "D96E4A07C74F2676F2436BB1F74589C3",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/D96E4A07C74F2676F2436BB1F74589C3/K53--K46/edit",
+        "name": "RPT_BCIN152_TC43_LinkBrowserDefaults",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC43_LinkBrowserDefaults-reopened-editor.png",
+        "sourceId": "35B68E1B47E83BFF6CE046A6059ABB79",
+        "sourceRole": "derived",
+        "created": "2026-10-23T09:29:57.746Z",
+        "verifiedAt": "2026-10-23T09:30:29.247Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:24.729Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 277,
+      "object": {
+        "id": "CAEDE10B5B4A43B10676B5BC59B83BE1",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/CAEDE10B5B4A43B10676B5BC59B83BE1/K53--K46/edit",
+        "name": "RPT_BCIN152_TC44_SaveBrowserDefaults",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC44_SaveBrowserDefaults-reopened-editor.png",
+        "sourceId": "35B68E1B47E83BFF6CE046A6059ABB79",
+        "sourceRole": "derived",
+        "created": "2026-10-23T09:30:29.247Z",
+        "verifiedAt": "2026-10-23T09:31:01.521Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:24.818Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 278,
+      "object": {
+        "id": "166E1586CF4B882BA4E2AA926E4E7258",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/166E1586CF4B882BA4E2AA926E4E7258/K53--K46/edit",
+        "name": "RPT_BCIN152_TC45_StandaloneOverwrite",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC45_StandaloneOverwrite-reopened-editor.png",
+        "sourceId": "C2E7695E479BCE2FD0466E936DE19DDF",
+        "sourceRole": "base",
+        "created": "2026-10-23T09:31:01.522Z",
+        "verifiedAt": "2026-10-23T09:31:29.746Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:24.905Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 279,
+      "object": {
+        "id": "3A2D011402441301524EEEBA4313C52F",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A2D011402441301524EEEBA4313C52F/K53--K46/edit",
+        "name": "RPT_BCIN152_TC48_LinkObjectErrors",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC48_LinkObjectErrors-reopened-editor.png",
+        "sourceId": "C2E7695E479BCE2FD0466E936DE19DDF",
+        "sourceRole": "base",
+        "created": "2026-10-23T09:31:29.747Z",
+        "verifiedAt": "2026-10-23T09:31:59.162Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:24.994Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 280,
+      "object": {
+        "id": "BAB744144C43931487405AB3A1EC104F",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BAB744144C43931487405AB3A1EC104F/K53--K46/edit",
+        "name": "RPT_BCIN152_TC50_LinkBIWebDE",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC50_LinkBIWebDE-reopened-editor.png",
+        "sourceId": "A5EA61F848B94755185EA2AD72345067",
+        "sourceRole": "web",
+        "created": "2026-10-23T09:31:59.162Z",
+        "verifiedAt": "2026-10-23T09:32:28.417Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.093Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 281,
+      "object": {
+        "id": "064E6A5330428668123FB08156EBF2B0",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/064E6A5330428668123FB08156EBF2B0/K53--K46/edit",
+        "name": "RPT_BCIN152_TC51_LocalVsStandaloneEdits",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC51_LocalVsStandaloneEdits-reopened-editor.png",
+        "sourceId": "35B68E1B47E83BFF6CE046A6059ABB79",
+        "sourceRole": "derived",
+        "created": "2026-10-23T09:32:28.417Z",
+        "verifiedAt": "2026-10-23T09:33:46.231Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.179Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 282,
+      "object": {
+        "id": "7F1F1EBC2F4252DBA5ED6B9C56B09FE3",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7F1F1EBC2F4252DBA5ED6B9C56B09FE3/K53--K46/edit",
+        "name": "RPT_BCIN152_TC52_PreserveFilterProperties",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC52_PreserveFilterProperties-reopened-editor.png",
+        "sourceId": "35B68E1B47E83BFF6CE046A6059ABB79",
+        "sourceRole": "derived",
+        "created": "2026-10-23T09:33:46.231Z",
+        "verifiedAt": "2026-10-23T09:34:43.835Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.266Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 283,
+      "object": {
+        "id": "1D3FDBB17944A7980FE65A834DF180B7",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1D3FDBB17944A7980FE65A834DF180B7/K53--K46/edit",
+        "name": "RPT_BCIN152_TC32_Peer",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC32_Peer-reopened-editor.png",
+        "sourceId": "861CAFA34AF08711E3262186D37E5B70",
+        "sourceRole": "peer",
+        "created": "2026-10-23T09:34:43.835Z",
+        "verifiedAt": "2026-10-23T09:35:27.147Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.366Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 284,
+      "object": {
+        "id": "25EB2B55EB4A8A6DE4746AB1FEC55CA1",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/25EB2B55EB4A8A6DE4746AB1FEC55CA1/K53--K46/edit",
+        "name": "RPT_BCIN152_TC33_Peer",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC33_Peer-reopened-editor.png",
+        "sourceId": "861CAFA34AF08711E3262186D37E5B70",
+        "sourceRole": "peer",
+        "created": "2026-10-23T09:35:27.147Z",
+        "verifiedAt": "2026-10-23T09:35:59.743Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.455Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 285,
+      "object": {
+        "id": "BE881BC73848960C7303AA9946524BD6",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BE881BC73848960C7303AA9946524BD6/K53--K46/edit",
+        "name": "RPT_BCIN152_TC45_Peer",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC45_Peer-reopened-editor.png",
+        "sourceId": "861CAFA34AF08711E3262186D37E5B70",
+        "sourceRole": "peer",
+        "created": "2026-10-23T09:35:59.744Z",
+        "verifiedAt": "2026-10-23T09:36:31.557Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.543Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 286,
+      "object": {
+        "id": "36A341F7F54CBB2FCAC30F9AD74AB337",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/36A341F7F54CBB2FCAC30F9AD74AB337/K53--K46/edit",
+        "name": "RPT_BCIN152_TC51_Peer",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC51_Peer-reopened-editor.png",
+        "sourceId": "861CAFA34AF08711E3262186D37E5B70",
+        "sourceRole": "peer",
+        "created": "2026-10-23T09:36:31.558Z",
+        "verifiedAt": "2026-10-23T09:37:00.424Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.634Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 287,
+      "object": {
+        "name": "RPT_BCIN152_TC31_LinkReplaceBinding",
+        "id": "8E683B2F524D04C75A5E89B24E9EBE7C",
+        "evidence": "evidence/lane3/setup-tc31-reopened.png",
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library authoring",
+          "Category attribute",
+          "setup AB_List Books+Electronics saved; case needs different prior binding"
+        ],
+        "verified": true,
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.721Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 288,
+      "object": {
+        "name": "RPT_BCIN152_TC32_SaveStandaloneNew",
+        "id": "879812303A46F66ACF99C79C42896525",
+        "evidence": "evidence/lane3/setup-tc32-reopened-editor.png",
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library authoring",
+          "Category attribute"
+        ],
+        "verified": true,
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "source": "created",
+        "last_seen_at": "2026-10-23T09:39:25.811Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial"
+      }
+    },
+    {
+      "position": 290,
+      "object": {
+        "name": "RPT_BCIN152_TC38_ExistingDEGates",
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_id": "B0A537ED9149315E3B5C679EE65FD13E",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/B0A537ED9149315E3B5C679EE65FD13E",
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711"
+        ],
+        "source": "created",
+        "deep": true,
+        "last_seen_at": "2026-10-23T09:41:25.155Z"
+      }
+    },
+    {
+      "position": 291,
+      "object": {
+        "name": "RPT_BCIN152_TC01_CreateListFromObjects",
+        "object_type": "report",
+        "object_id": "BF466FF2C04785A0355069A1F593E046",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:42.720Z"
+      }
+    },
+    {
+      "position": 292,
+      "object": {
+        "name": "RPT_BCIN152_TC02_CreateListFromGrid",
+        "object_type": "report",
+        "object_id": "6F865E43BE4B4876E4DC9BB7B8917884",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:42.761Z"
+      }
+    },
+    {
+      "position": 293,
+      "object": {
+        "name": "RPT_BCIN152_TC03_DesktopLayout",
+        "object_type": "report",
+        "object_id": "CCA63B97DD451B129D063D9823BCBF83",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:42.804Z"
+      }
+    },
+    {
+      "position": 294,
+      "object": {
+        "name": "RPT_BCIN152_TC04_ListMembership",
+        "object_type": "report",
+        "object_id": "D9D8F109AA431FAC9AD8FDBF55EFC81B",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:42.844Z"
+      }
+    },
+    {
+      "position": 295,
+      "object": {
+        "name": "RPT_BCIN152_TC05_CalculationOperands",
+        "object_type": "report",
+        "object_id": "97D433880348E42708051692F0BBEBD3",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:42.904Z"
+      }
+    },
+    {
+      "position": 296,
+      "object": {
+        "name": "RPT_BCIN152_TC06_FilterQualification",
+        "object_type": "report",
+        "object_id": "0B1378265C4D8770E2D257BFBFBAE1F2",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:42.953Z"
+      }
+    },
+    {
+      "position": 297,
+      "object": {
+        "name": "RPT_BCIN152_TC07_FilterMembership",
+        "object_type": "report",
+        "object_id": "57DAF078C541137CACD5F1A99FF85C59",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.001Z"
+      }
+    },
+    {
+      "position": 298,
+      "object": {
+        "name": "RPT_BCIN152_TC08_OverlappingFilters",
+        "object_type": "report",
+        "object_id": "659B2059EE4A5A39833FFD8A7ECA8409",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.042Z"
+      }
+    },
+    {
+      "position": 299,
+      "object": {
+        "name": "RPT_BCIN152_TC09_EditDefinition",
+        "object_type": "report",
+        "object_id": "094FF1F5904B51396F384A97882B362E",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.088Z"
+      }
+    },
+    {
+      "position": 300,
+      "object": {
+        "name": "RPT_BCIN152_TC10_DEFormatting",
+        "object_type": "report",
+        "object_id": "E400BAF32B40905803536C9E138BAFB5",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.127Z"
+      }
+    },
+    {
+      "position": 301,
+      "object": {
+        "name": "RPT_BCIN152_TC11_DEProperties",
+        "object_type": "report",
+        "object_id": "CED88891F749FB798B2BE68BB239FBCE",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.169Z"
+      }
+    },
+    {
+      "position": 302,
+      "object": {
+        "name": "RPT_BCIN152_TC12_DEOrder",
+        "object_type": "report",
+        "object_id": "007D8A63714FF56CF0FFDDA99B892F39",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.210Z"
+      }
+    },
+    {
+      "position": 303,
+      "object": {
+        "name": "RPT_BCIN152_TC13_DeleteOneDE",
+        "object_type": "report",
+        "object_id": "15307464D24AEF1E9AC7BEA0BACF6AC5",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.252Z"
+      }
+    },
+    {
+      "position": 304,
+      "object": {
+        "name": "RPT_BCIN152_TC14_ViewFilterEligibility",
+        "object_type": "report",
+        "object_id": "D82AD6A772454E7912AFA5B61FAD97C6",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.293Z"
+      }
+    },
+    {
+      "position": 305,
+      "object": {
+        "name": "RPT_BCIN152_TC15_RetrievalState",
+        "object_type": "report",
+        "object_id": "B71CEEE566418AC4324E0DA865547D33",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.336Z"
+      }
+    },
+    {
+      "position": 306,
+      "object": {
+        "name": "RPT_BCIN152_TC16_SingleConditionFilter",
+        "object_type": "report",
+        "object_id": "5DE0787CA648D32CB190FBBE47626FCB",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.379Z"
+      }
+    },
+    {
+      "position": 307,
+      "object": {
+        "name": "RPT_BCIN152_TC14_Subset",
+        "object_type": "report",
+        "object_id": "A3C46FE7DE490CA3702A278AF672CC9F",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.418Z"
+      }
+    },
+    {
+      "position": 308,
+      "object": {
+        "name": "RPT_BCIN152_TC09_NameBackfill",
+        "object_type": "report",
+        "object_id": "233BE2DF5644DA7B84281E8BBADEE3FC",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.458Z"
+      }
+    },
+    {
+      "position": 309,
+      "object": {
+        "name": "RPT_BCIN152_TC36_SubsetEligibility",
+        "object_type": "report",
+        "object_id": "75F4A47057431DD9E67B259305AAD2F0",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "Sales cube",
+          "Category",
+          "Subcategory",
+          "Cost2",
+          "Revenue",
+          "Art & Architecture default prompt preserved"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.499Z"
+      }
+    },
+    {
+      "position": 310,
+      "object": {
+        "name": "RPT_BCIN152_TC52_NewFilter",
+        "object_type": "report",
+        "object_id": "0D5086DFDC4B9A9A7D6451BAD285B41A",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical report duplicate",
+          "independently reopened Library authoring",
+          "Category report object visible"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.541Z"
+      }
+    },
+    {
+      "position": 311,
+      "object": {
+        "name": "RPT_BCIN152_TC21_PreserveDefinitions",
+        "object_type": "report",
+        "object_id": "B5905FCE674B2DC17CB72ABEF875DDAC",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport_YearRegionDerived",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.581Z"
+      }
+    },
+    {
+      "position": 312,
+      "object": {
+        "name": "RPT_BCIN152_TC38_CustomSortEntryGates",
+        "object_type": "report",
+        "object_id": "1E1E92877F46832D6781C39CDBF97113",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.622Z"
+      }
+    },
+    {
+      "position": 313,
+      "object": {
+        "name": "RPT_BCIN152_TC39_NewContainerDefaults",
+        "object_type": "report",
+        "object_id": "33A9CE74A248E25E8618759764F6D81E",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.669Z"
+      }
+    },
+    {
+      "position": 314,
+      "object": {
+        "name": "RPT_BCIN152_TC40_NewFilterDefaults",
+        "object_type": "report",
+        "object_id": "6E34AAF9704609C8971E01AF67810B58",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.710Z"
+      }
+    },
+    {
+      "position": 315,
+      "object": {
+        "name": "RPT_BCIN152_TC41_NewListDefaults",
+        "object_type": "report",
+        "object_id": "07734E773E4EE28971CDF5B4E69D39E1",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.749Z"
+      }
+    },
+    {
+      "position": 316,
+      "object": {
+        "name": "RPT_BCIN152_TC42_NewCalculationDefaults",
+        "object_type": "report",
+        "object_id": "17107C53EC44E5286252C69E5AB5DE7B",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.793Z"
+      }
+    },
+    {
+      "position": 317,
+      "object": {
+        "name": "RPT_BCIN152_TC38_ExistingDEGates",
+        "object_type": "report",
+        "object_id": "B0A537ED9149315E3B5C679EE65FD13E",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate of raw/RPT_ProductSalesReport",
+          "Category report object",
+          "Revenue report object"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.840Z"
+      }
+    },
+    {
+      "position": 318,
+      "object": {
+        "name": "RPT_BCIN152_TC33_ClearDerivedElements",
+        "object_type": "report",
+        "object_id": "C3F9609EA84B2B6F3EABB6A49656E95C",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:43.892Z"
+      }
+    },
+    {
+      "position": 319,
+      "object": {
+        "name": "RPT_BCIN152_TC34_DEEntryPoints",
+        "object_type": "report",
+        "object_id": "7F82A5B969414B867C669CB1CA2370F1",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.004Z"
+      }
+    },
+    {
+      "position": 320,
+      "object": {
+        "name": "RPT_BCIN152_TC37_CustomSort",
+        "object_type": "report",
+        "object_id": "1834AAB312449F0CED26A889FED3B56B",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.092Z"
+      }
+    },
+    {
+      "position": 321,
+      "object": {
+        "name": "RPT_BCIN152_TC43_LinkBrowserDefaults",
+        "object_type": "report",
+        "object_id": "D96E4A07C74F2676F2436BB1F74589C3",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.141Z"
+      }
+    },
+    {
+      "position": 322,
+      "object": {
+        "name": "RPT_BCIN152_TC44_SaveBrowserDefaults",
+        "object_type": "report",
+        "object_id": "CAEDE10B5B4A43B10676B5BC59B83BE1",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.189Z"
+      }
+    },
+    {
+      "position": 323,
+      "object": {
+        "name": "RPT_BCIN152_TC45_StandaloneOverwrite",
+        "object_type": "report",
+        "object_id": "166E1586CF4B882BA4E2AA926E4E7258",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.231Z"
+      }
+    },
+    {
+      "position": 324,
+      "object": {
+        "name": "RPT_BCIN152_TC48_LinkObjectErrors",
+        "object_type": "report",
+        "object_id": "3A2D011402441301524EEEBA4313C52F",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.273Z"
+      }
+    },
+    {
+      "position": 325,
+      "object": {
+        "name": "RPT_BCIN152_TC50_LinkBIWebDE",
+        "object_type": "report",
+        "object_id": "BAB744144C43931487405AB3A1EC104F",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.315Z"
+      }
+    },
+    {
+      "position": 326,
+      "object": {
+        "name": "RPT_BCIN152_TC51_LocalVsStandaloneEdits",
+        "object_type": "report",
+        "object_id": "064E6A5330428668123FB08156EBF2B0",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.357Z"
+      }
+    },
+    {
+      "position": 327,
+      "object": {
+        "name": "RPT_BCIN152_TC52_PreserveFilterProperties",
+        "object_type": "report",
+        "object_id": "7F1F1EBC2F4252DBA5ED6B9C56B09FE3",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.397Z"
+      }
+    },
+    {
+      "position": 328,
+      "object": {
+        "name": "RPT_BCIN152_TC32_Peer",
+        "object_type": "report",
+        "object_id": "1D3FDBB17944A7980FE65A834DF180B7",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.438Z"
+      }
+    },
+    {
+      "position": 329,
+      "object": {
+        "name": "RPT_BCIN152_TC33_Peer",
+        "object_type": "report",
+        "object_id": "25EB2B55EB4A8A6DE4746AB1FEC55CA1",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.479Z"
+      }
+    },
+    {
+      "position": 330,
+      "object": {
+        "name": "RPT_BCIN152_TC45_Peer",
+        "object_type": "report",
+        "object_id": "BE881BC73848960C7303AA9946524BD6",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.518Z"
+      }
+    },
+    {
+      "position": 331,
+      "object": {
+        "name": "RPT_BCIN152_TC51_Peer",
+        "object_type": "report",
+        "object_id": "36A341F7F54CBB2FCAC30F9AD74AB337",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library report authoring",
+          "Category report object present"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.558Z"
+      }
+    },
+    {
+      "position": 332,
+      "object": {
+        "name": "RPT_BCIN152_TC31_LinkReplaceBinding",
+        "object_type": "report",
+        "object_id": "8E683B2F524D04C75A5E89B24E9EBE7C",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library authoring",
+          "Category attribute",
+          "setup AB_List Books+Electronics saved; case needs different prior binding"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.599Z"
+      }
+    },
+    {
+      "position": 333,
+      "object": {
+        "name": "RPT_BCIN152_TC32_SaveStandaloneNew",
+        "object_type": "report",
+        "object_id": "879812303A46F66ACF99C79C42896525",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library authoring",
+          "Category attribute"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.644Z"
+      }
+    },
+    {
+      "position": 336,
+      "object": {
+        "name": "RPT_BCIN152_TC50_Quarter",
+        "object_type": "report",
+        "object_id": "0448E157A54EB8C05DE0B6A6211E38FB",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Quarter attribute visible",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T10:06:56.133Z"
+      }
+    },
+    {
+      "position": 338,
+      "object": {
+        "name": "RPT_BCIN152_TC10_Repro2_HeaderFormat",
+        "object_type": "report",
+        "object_id": "D857206E9A447929DAE9EE8509798101",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:00:13.309Z"
+      }
+    },
+    {
+      "position": 339,
+      "object": {
+        "name": "RPT_BCIN152_TC10_Repro3_HeaderFormat",
+        "object_type": "report",
+        "object_id": "A23F38F3D24E2FD89E9CEDA0F062E51A",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:01:00.663Z"
+      }
+    },
+    {
+      "position": 340,
+      "object": {
+        "name": "RPT_BCIN152_TC21_v2_Calculation",
+        "object_type": "report",
+        "object_id": "C30A53EC904CE393C343E78F21929B78",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:18:20.538Z"
+      }
+    },
+    {
+      "position": 341,
+      "object": {
+        "name": "RPT_BCIN152_TC21_v3_Filter",
+        "object_type": "report",
+        "object_id": "767EEC70EE4C6BCF9F7423B5D64B3608",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:18:56.008Z"
+      }
+    },
+    {
+      "position": 342,
+      "object": {
+        "name": "RPT_BCIN152_TC05_v2_DEConstant",
+        "object_type": "report",
+        "object_id": "6650E41A5848D4960A23DDB9C0A6A1FE",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:24:00.484Z"
+      }
+    },
+    {
+      "position": 343,
+      "object": {
+        "name": "RPT_BCIN152_TC05_v3_Plus",
+        "object_type": "report",
+        "object_id": "E812687A1040BD0DF46633A1F93242FF",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:25:49.972Z"
+      }
+    },
+    {
+      "position": 344,
+      "object": {
+        "name": "RPT_BCIN152_TC05_v4_Multiply",
+        "object_type": "report",
+        "object_id": "26A5B6C0584F35BA91BA5D90DF5EEA8F",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:26:29.749Z"
+      }
+    },
+    {
+      "position": 345,
+      "object": {
+        "name": "RPT_BCIN152_TC05_v5_Divide",
+        "object_type": "report",
+        "object_id": "705D192FA64D61E68DEC22AF48CFDDEA",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:27:05.964Z"
+      }
+    },
+    {
+      "position": 347,
+      "object": {
+        "name": "RPT_BCIN152_TC37_Repro2_CustomSort",
+        "object_type": "report",
+        "object_id": "80E9887C284D0DFB5E5FD281CEF57AB2",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:37:04.478Z"
+      }
+    },
+    {
+      "position": 348,
+      "object": {
+        "name": "RPT_BCIN152_TC37_Repro3_CustomSort",
+        "object_type": "report",
+        "object_id": "B281C73EAC4511654F3CAEB7915D7A08",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:38:05.992Z"
+      }
+    },
+    {
+      "position": 349,
+      "object": {
+        "name": "RPT_BCIN152_TC45_PeerRepro2",
+        "object_type": "report",
+        "object_id": "2C966BD5DE45623868CC9889D1DBBF8F",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:39:42.417Z"
+      }
+    },
+    {
+      "position": 350,
+      "object": {
+        "name": "RPT_BCIN152_TC45_PeerRepro3",
+        "object_type": "report",
+        "object_id": "0D1D22300C44AA229494FFB3E244A335",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:40:18.383Z"
+      }
+    },
+    {
+      "position": 351,
+      "object": {
+        "id": "57D6643C1F449372781EFEB3511BC5CB",
+        "name": "RPT_BCIN152_TC45_MainRepro2",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/57D6643C1F449372781EFEB3511BC5CB/K53--K46/edit",
+        "verified": true,
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC45_MainRepro2-reopened-editor.png",
+        "verifiedAt": "2026-10-23T11:41:00.069Z",
+        "sourceId": "C2E7695E479BCE2FD0466E936DE19DDF",
+        "object_type": "report",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "source": "created",
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library authoring",
+          "Category report object verified"
+        ],
+        "last_seen_at": "2026-10-23T11:44:04.065Z",
+        "inInventory": true
+      }
+    },
+    {
+      "position": 352,
+      "object": {
+        "id": "FFAF88AC574B40C5D28D9A80CCE089D7",
+        "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FFAF88AC574B40C5D28D9A80CCE089D7/K53--K46/edit",
+        "name": "RPT_BCIN152_TC45_MainRepro3",
+        "verified": true,
+        "capabilities": [
+          "physical duplicate",
+          "independently reopened Library authoring",
+          "Category report object verified"
+        ],
+        "evidence": "evidence/lane3/setup-RPT_BCIN152_TC45_MainRepro3-reopened-editor.png",
+        "sourceId": "C2E7695E479BCE2FD0466E936DE19DDF",
+        "sourceRole": "base",
+        "created": "2026-10-23T11:40:49.702Z",
+        "verifiedAt": "2026-10-23T11:43:35.459Z",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "report",
+        "source": "created",
+        "last_seen_at": "2026-10-23T11:44:04.146Z"
+      }
+    },
+    {
+      "position": 353,
+      "object": {
+        "name": "RPT_BCIN152_TC07_v2_SiblingFilter",
+        "object_type": "report",
+        "object_id": "B96AC9ADFE4FFEF7EA262BA7B51CDE4C",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T11:46:55.767Z"
+      }
+    },
+    {
+      "position": 354,
+      "object": {
+        "name": "RPT_BCIN152_TC36_v2_DirectCategory",
+        "object_type": "report",
+        "object_id": "6C603DAF674B483F03DB17B98258D6A8",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Sales cube subset",
+          "Category attribute A7A1ADEB4440043521C8DE940A5137C7",
+          "Subcategory prompt default Art & Architecture"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711"
+        ],
+        "last_seen_at": "2026-10-23T11:49:35.551Z"
+      }
+    },
+    {
+      "position": 355,
+      "object": {
+        "name": "RPT_BCIN152_TC36_Repro2_DirectCategory",
+        "object_type": "report",
+        "object_id": "16F2AE36024DEE4831DF5494D53CF87B",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Sales cube visible",
+          "Category attribute visible",
+          "data retrieval active"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T12:03:44.527Z"
+      }
+    },
+    {
+      "position": 356,
+      "object": {
+        "name": "RPT_BCIN152_TC36_Repro3_DirectCategory",
+        "object_type": "report",
+        "object_id": "00A79539AE4ECFA169B764A0A015CD94",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Sales cube visible",
+          "Category attribute visible",
+          "data retrieval active"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T12:04:27.730Z"
+      }
+    },
+    {
+      "position": 359,
+      "object": {
+        "name": "RPT_BCIN152_TC52_v2_LocalFalse",
+        "object_type": "report",
+        "object_id": "8D510C0F4C4B3AECDB08F5B53DFA7DBB",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "capabilities": [
+          "Library-Report authoring",
+          "Category attribute visible",
+          "Revenue metric visible"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T12:25:58.620Z"
+      }
+    },
+    {
+      "position": 361,
+      "object": {
+        "name": "RPT_BCIN152_WS_RichTrue_Link_2108",
+        "object_type": "report",
+        "object_id": "5BAE25B4D448CA56A2B44EB586ABB3DC",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_FixturePrep_20261023_2108",
+        "capabilities": [
+          "Physical duplicate of raw RPT_ProductSalesReport_YearRegionDerived before all edits/saves",
+          "Category 8D679D3711D3E4981000E787EC6DE8A4 and Revenue only on grid",
+          "Webstation standalone DE 933CA52A6B34497FB27718CE88595FF3 linked and report save/reopen verified",
+          "Filter persisted Include individual items true; nondefault Header/Values sizes 21/22 23/24 25/26",
+          "Source unchanged after report save; use a NEW physical duplicate before each modifying/saving test"
+        ],
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T13:29:02.866Z"
+      }
     }
   ]
 }

@@ -1058,6 +1058,248 @@
         ],
         "last_seen_at": "2026-10-15T06:59:04.343Z"
       }
+    },
+    {
+      "position": 289,
+      "object": {
+        "name": "DE_BCIN152_LinkSource",
+        "id": "6AED9290B21D4B68BE13C2B6707C4C65",
+        "evidence": "evidence/lane3/tc51-step5-source-replaced-identity.png",
+        "capabilities": [
+          "standalone Category List and AllOther",
+          "List Books+Music (name AB_List retained)",
+          "Header font21 and Values font22; Disable subtotal; includeIndividualfalse",
+          "AllOther individual Header20/Values20 unchanged",
+          "standalone identity/updated definition/formats/properties independently reopened after explicit overwrite"
+        ],
+        "verified": true,
+        "object_type": "derived_element",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "source": "created",
+        "last_seen_at": "2026-10-23T12:54:06.886Z",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "project": "MicroStrategy Tutorial",
+        "inInventory": true,
+        "versionHistory": [
+          {
+            "case": "TC-45",
+            "before": "B9058F02CA4459D929CAB8A0CB361552",
+            "after": "CB75613C2B449D718D245D80CE7EDBBE",
+            "definition": "AD_List Books+Music",
+            "evidence": "evidence/lane3/tc45-step4-same-source-id.png"
+          },
+          {
+            "case": "TC-45",
+            "stage": "repro2-AB",
+            "at": "2026-10-23T11:46:35.786Z",
+            "version": "6197FEE148487E1035E1D2897B2A137A",
+            "evidence": "setup/tc45-repro2-source-ab-identity.json"
+          },
+          {
+            "case": "TC-45",
+            "stage": "repro2-AD",
+            "at": "2026-10-23T11:47:50.377Z",
+            "version": "78EEC9A74845D3F7940B0992645F6812",
+            "evidence": "setup/tc45-repro2-source-ad-identity.json"
+          },
+          {
+            "case": "TC-45",
+            "stage": "repro3-AB",
+            "at": "2026-10-23T12:09:28.340Z",
+            "version": "6459AA4D384A235CED3C46A39ED929D8",
+            "evidence": "setup/tc45-repro3-source-ab-identity.json"
+          },
+          {
+            "case": "TC-45",
+            "stage": "repro3-AD",
+            "at": "2026-10-23T12:11:38.955Z",
+            "version": "34E4F4306544515EA2467F84240A3294",
+            "evidence": "setup/tc45-repro3-source-ad-identity.json"
+          },
+          {
+            "case": "TC-51",
+            "stage": "restored AB baseline",
+            "version": "9C61B4797C404701FA68A8BA4B2FB16C",
+            "evidence": "setup/tc51-source-baseline-identity.json"
+          },
+          {
+            "case": "TC-51",
+            "stage": "explicit overwrite BooksMusic21/22DisableSubtotal",
+            "version": "1BB597CF644A83CFC4A9E1A8C2976AB2",
+            "evidence": "setup/tc51-step5-source-identity.json"
+          }
+        ],
+        "version": "1BB597CF644A83CFC4A9E1A8C2976AB2"
+      }
+    },
+    {
+      "position": 334,
+      "object": {
+        "name": "DE_BCIN152_LinkSource",
+        "object_type": "derived_element",
+        "object_id": "6AED9290B21D4B68BE13C2B6707C4C65",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_Validation_20261023",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "standalone source independently reopened",
+          "Category",
+          "AB_List Books+Electronics",
+          "All Other",
+          "Full Control visible in Workstation Properties"
+        ],
+        "last_seen_at": "2026-10-23T09:47:44.688Z"
+      }
+    },
+    {
+      "position": 335,
+      "object": {
+        "name": "BCIN152_Validation_20261023",
+        "object_type": "folder",
+        "object_id": "1A1E2E14FE4798EC441D278DEC009024",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152",
+        "source": "created",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "capabilities": [
+          "execution folder outside raw",
+          "created and reopened in Library Browse Folders"
+        ],
+        "last_seen_at": "2026-10-23T09:48:46.988Z"
+      }
+    },
+    {
+      "position": 337,
+      "object": {
+        "name": "DE_BCIN152_SaveAsNew",
+        "id": "D843D5A7FAD44AECADDA28D7EAC0C1E4",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "createdAt": "2026-10-23T18:38:39+08:00",
+        "source": "created",
+        "status": "created, independently reopened in Workstation and successfully linked/rendered through Library Peer",
+        "verified": true,
+        "inInventory": false,
+        "evidence": [
+          "evidence/lane3/tc32-step2-created-identity.png"
+        ],
+        "capabilities": [
+          "standalone derived elements",
+          "matching Category8D679D3711D3E4981000E787EC6DE8A4",
+          "AB_List Books+Electronics",
+          "All Other",
+          "visible Format/Properties match intended definition",
+          "Library Link and numeric results verified"
+        ],
+        "object_type": "derived_element",
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T10:49:21.610Z"
+      }
+    },
+    {
+      "position": 346,
+      "object": {
+        "name": "DE_BCIN152_TC45_RecoveryOutput",
+        "id": "75686A0A7D3D4E4CA9BAD90B61C272B7",
+        "folder_path": "MicroStrategy Tutorial > Shared Reports > BCIN-152 > BCIN152_Validation_20261023",
+        "object_type": "derived_element",
+        "feature_tags": [
+          "BCIN-152",
+          "current run recovery"
+        ],
+        "capabilities": [
+          "standalone identity independently reopened",
+          "AD_List Books+Music",
+          "moved from accidental parent destination; unique run-owned recovery output"
+        ],
+        "source": "created",
+        "last_seen_at": "2026-10-23T11:27:40.955Z",
+        "evidence": "evidence/lane3/tc45-recovery-final-identity.png"
+      }
+    },
+    {
+      "position": 357,
+      "object": {
+        "name": "DE_Category_Format",
+        "object_id": "F972CBBAB57D423CA98522F22ACD5B23",
+        "capabilities": [
+          "standalone derived element",
+          "owner-attested BI Web provenance",
+          "Based-on label Category",
+          "List Books/Electronics and Filter Movies/Music",
+          "independent Header/Values Format and Properties readback; Filter includeIndividual true",
+          "typed Attribute dependency A7A1ADEB4440043521C8DE940A5137C7; direct Based-on ID unverified"
+        ],
+        "object_type": "derived_element",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/raw",
+        "source": "discovered",
+        "deep": true,
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711-source-read"
+        ],
+        "last_seen_at": "2026-10-23T12:13:11.595Z"
+      }
+    },
+    {
+      "position": 358,
+      "object": {
+        "name": "DE_Quarter_FilterCalc",
+        "object_id": "045169204C318E09F89CFC994943091B",
+        "capabilities": [
+          "standalone derived element",
+          "owner-attested BI Web provenance",
+          "Based-on label Quarter",
+          "Filter2020 quarters and Add2021 quarters Calculation",
+          "independent default Header/Values Format and Properties readback; Filter includeIndividual false",
+          "typed Attribute dependency8D679D4A11D3E4981000E787EC6DE8A4; direct Based-on ID unverified"
+        ],
+        "object_type": "derived_element",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/raw",
+        "source": "discovered",
+        "deep": true,
+        "feature_tags": [
+          "BCIN-152",
+          "run-20261023-1711-source-read"
+        ],
+        "last_seen_at": "2026-10-23T12:13:11.707Z"
+      }
+    },
+    {
+      "position": 360,
+      "object": {
+        "name": "DE_BCIN152_WS_Category_RichTrue_2108",
+        "object_type": "derived_element",
+        "object_id": "933CA52A6B34497FB27718CE88595FF3",
+        "project": "MicroStrategy Tutorial",
+        "folder_path": "Shared Reports/BCIN-152/BCIN152_FixturePrep_20261023_2108",
+        "source": "created",
+        "capabilities": [
+          "Webstation-authored standalone DE; not Developer/BI Web legacy provenance",
+          "Base Category 8D679D3711D3E4981000E787EC6DE8A4 selected by picker DOM row-id at creation",
+          "Independent standalone save/reopen: Filter include individual items true; Disable subtotal",
+          "List Books+Electronics; Filter Movies+Music; Calculation Books-Electronics",
+          "Independent Header/Values font sizes Filter21/22 List23/24 Calculation25/26",
+          "Library Link on same Category physical duplicate verified; Header/Values and Options exact match independent Webstation source",
+          "Independent saved Library report reopen retained formats and Options including Filter true",
+          "Standalone reloaded after Library report save: source values unchanged"
+        ],
+        "feature_tags": [
+          "BCIN-152"
+        ],
+        "last_seen_at": "2026-10-23T13:29:02.773Z",
+        "deep": true
+      }
     }
   ]
 }

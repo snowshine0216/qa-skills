@@ -11,31 +11,54 @@
       "name": "Wei (Irene) Jiang"
     }
   ],
-  "opening": "validation complete.",
+  "opening": "validation completed on 2026-10-28.",
   "verdict": {
     "tone": "success",
     "status": {
       "text": "Pass",
       "color": "green"
     },
-    "summary": "on a real served Library bundle (not an injected wrapper)."
+    "summary": "Verified fixed on tec-l-1183620 on a real served Library bundle (not an injected wrapper)."
   },
   "contextParagraphs": [
     [
-      { "type": "strong", "text": "Env / build:" },
-      { "type": "text", "text": " in-house Library " },
-      { "type": "code", "text": "tec-l-1183620" },
-      { "type": "text", "text": " from " },
+      { "type": "strong", "text": "Environment:" },
+      { "type": "text", "text": " MicroStrategy Library / MicroStrategy Tutorial; Chrome, 1680×1050. Jira release: 26.11." }
+    ],
+    [
+      { "type": "strong", "text": "Original report:" },
+      { "type": "text", "text": " " },
+      { "type": "code", "text": "RPT_example" },
+      { "type": "text", "text": " (ABCD1234)." }
+    ],
+    [
+      { "type": "strong", "text": "Fix reference:" },
+      { "type": "text", "text": " " },
       { "type": "smartLink", "href": "https://github.com/mstr-kiai/mojojs/pull/10173" }
+    ],
+    [
+      { "type": "strong", "text": "UI path:" },
+      { "type": "text", "text": " Entered Edit, then the control path under test." }
+    ],
+    [
+      { "type": "strong", "text": "QA copy:" },
+      { "type": "text", "text": " " },
+      { "type": "code", "text": "QA_Verify_example" },
+      { "type": "text", "text": ". Original report was not saved over." }
+    ],
+    [
+      { "type": "strong", "text": "Scope:" },
+      { "type": "text", "text": " Primary repro and one regression. Broader paths were not rerun." }
     ]
   ],
   "tables": [
     {
-      "heading": "Primary bug",
-      "headers": ["Step", "Result"],
+      "heading": "Verification results",
+      "headers": ["Test", "Observed result", "Verdict"],
       "rows": [
         [
           "Single-click Skoda",
+          "Info window scoped to Skoda",
           { "status": { "text": "Pass", "color": "green" } }
         ]
       ]

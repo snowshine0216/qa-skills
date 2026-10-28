@@ -28,7 +28,9 @@ describe('buildEvidenceCommentHtml', () => {
     expect(html).toContain(
       'href="https://github.com/mstr-kiai/mojojs/pull/10173" data-card-appearance="inline"></a>',
     )
-    expect(html).toContain('<p><strong>Primary bug</strong></p>')
+    expect(html).toContain('<p><strong>Verification results</strong></p>')
+    expect(html).toContain('<strong>Environment:</strong>')
+    expect(html).toContain('validation completed on')
     const body = new JSDOM(`<body>${html}</body>`).window.document.body
     const figure = body.querySelector('figure[data-type="media-single"]')
     const media = figure.firstElementChild

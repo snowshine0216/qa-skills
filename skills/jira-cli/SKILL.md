@@ -33,6 +33,8 @@ Use this skill for normal Jira CLI workflows, ADF **descriptions**, and HTML **e
 
 This is the default posting path for "post it to jira", "comment on the ticket", and "add a Jira comment". Done when the issue shows one HTML evidence comment — mentions, verdict panel, tables, embedded screenshots — not a plain-text `jira issue comment add`.
 
+For **Done / validation / fix-confirmation** comments, also follow the BCIN-10451 shape in [references/rich-comment.md](references/rich-comment.md#done--validation-comment-bcin-10451-shape): labeled Environment / Original report / Fix reference / UI path / QA copy / Scope paragraphs plus a `Verification results` table.
+
 1. **Preamble.** Run the preamble block above if it has not run this turn. Done when `/tmp/.qa-skills-tel-jira-cli` exists for this turn and any `UPGRADE_AVAILABLE` line has been handled.
 2. **Cookbook.** Read [references/rich-comment.md](references/rich-comment.md) before composing the body. Done when the HTML primitives, two-phase media rule, and `contentFormat: html` post shape are in context.
 3. **Mentions.** Resolve each person from the issue's existing comments or `bash skills/jira-cli/scripts/resolve-jira-user.sh`. Use only returned `accountId` values; never invent an id. Done when every mention span has a real id, or unresolved people are plain `[@Name]` text (not a mention span).
