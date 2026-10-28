@@ -1,0 +1,117 @@
+{
+const view = globalThis.qaRecordView
+const element = id => document.getElementById(id)
+let state = { records: [], selectedId: null, drafts: {} }
+const recordById = id => state.records.find(record => record.id === id) ?? null
+const selected = () => recordById(state.selectedId)
+const defaultDraft = record => ({ value: record?.effectiveValue ?? '', reason: '', mutation: null, status: null })
+function draftFor(recordId) {
+  return Object.hasOwn(state.drafts, recordId) ? state.drafts[recordId] : defaultDraft(recordById(recordId))
+}
+function setDraft(recordId, change) {
+  state = { ...state, drafts: { ...state.drafts, [recordId]: { ...draftFor(recordId), ...change } } }
+}
+function replaceRecord(record) {
+  state = { ...state, records: state.records.map(item => item.id === record.id ? record : item) }
+}
+function syncSelectedDraft() {
+  if (!state.selectedId || element('correction-form').hidden) return
+  setDraft(state.selectedId, { value: element('correction-value').value,
+    reason: element('correction-reason').value })
+}
+function generalStatus() {
+  const count = state.records.length
+  return count ? `${count} admitted verification record${count === 1 ? '' : 's'} · select a record to inspect or correct.` :
+    'No admitted verification records.'
+}
+function render() {
+  const record = selected()
+  const draft = record ? draftFor(record.id) : null
+  element('record-list').innerHTML = view.listHtml(state.records, state.selectedId)
+  element('record-detail').innerHTML = record ? view.detailHtml(record) : '<p class="empty">No admitted verification records.</p>'
+  element('correction-form').hidden = !record
+  element('record-status').textContent = draft?.status ?? generalStatus()
+  if (!record) return
+  const activeCorrection = record.history.at(-1)?.action === 'correct'
+  const busy = Boolean(draft.mutation?.inFlight)
+  element('correction-value').value = draft.value
+  element('correction-reason').value = draft.reason
+  element('correction-form').toggleAttribute('aria-busy', busy)
+  element('correction-form').querySelector('[type="submit"]').disabled = busy
+  element('clear-correction').disabled = busy || !activeCorrection
+}
+async function load() {
+  element('record-status').textContent = 'Loading admitted records…'
+  try {
+    const response = await fetch('/api/records')
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error ?? 'RECORDS_UNAVAILABLE')
+    const records = data.records.filter(record => record.stream === 'rtt')
+    state = { ...state, records, selectedId: state.selectedId ?? records[0]?.id ?? null }
+    render()
+  } catch (error) {
+    element('record-status').textContent = `Record workspace unavailable: ${error.message}`
+  }
+}
+function mutationFor(record, draft, action) {
+  const value = action === 'correct' ? draft.value : null
+  const reason = draft.reason.trim()
+  const signature = JSON.stringify({ recordId: record.id, revision: record.revision, action, value,
+    reason })
+  const id = draft.mutation?.signature === signature ? draft.mutation.id : globalThis.crypto.randomUUID()
+  return { id, signature, value, reason, editorValue: draft.value }
+}
+const changedSinceRequest = (draft, request) => draft.value !== request.editorValue ||
+  draft.reason.trim() !== request.reason
+const correctionPath = recordId => `/api/record-identities/v1-${encodeURIComponent(recordId)}/corrections`
+async function save(action) {
+  syncSelectedDraft()
+  const record = selected()
+  const draft = record ? draftFor(record.id) : null
+  if (!record || !draft?.reason.trim()) return requireReason(record?.id)
+  if (draft.mutation?.inFlight) return
+  const request = mutationFor(record, draft, action)
+  setDraft(record.id, { mutation: { ...request, inFlight: true },
+    status: action === 'clear' ? 'Clearing correction…' : 'Saving correction…' })
+  render()
+  try {
+    const response = await fetch(correctionPath(record.id), {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action,
+        expectedRevision: record.revision, mutationId: request.id, value: request.value, reason: request.reason }),
+    })
+    const data = await response.json()
+    if (!response.ok) {
+      if (response.status === 409 && data.current) replaceRecord(data.current)
+      throw new Error(data.error ?? 'SAVE_UNAVAILABLE')
+    }
+    replaceRecord(data)
+    const newerDraft = changedSinceRequest(draftFor(record.id), request)
+    setDraft(record.id, newerDraft ? { mutation: null,
+      status: `${action === 'clear' ? 'Cleared' : 'Saved'} at durable revision ${data.revision}. Newer draft retained.` } :
+      { value: data.effectiveValue, reason: '', mutation: null,
+        status: `${action === 'clear' ? 'Cleared' : 'Saved'} at durable revision ${data.revision}.` })
+  } catch (error) {
+    setDraft(record.id, { mutation: { ...request, inFlight: false },
+      status: `Save failed: ${error.message}. Draft kept; retry when ready.` })
+  }
+  render()
+}
+function requireReason(recordId) {
+  if (recordId) setDraft(recordId, { status: 'A reason is required before saving or clearing.' })
+  render()
+  if (state.selectedId === recordId) element('correction-reason').focus()
+}
+element('record-list').addEventListener('click', event => {
+  const button = event.target.closest('[data-record-id]')
+  if (!button) return
+  syncSelectedDraft()
+  state = { ...state, selectedId: decodeURIComponent(button.dataset.recordId) }
+  render()
+  element('record-detail').focus()
+})
+element('correction-form').addEventListener('input', syncSelectedDraft)
+element('correction-form').addEventListener('change', syncSelectedDraft)
+element('correction-form').addEventListener('submit', event => { event.preventDefault(); void save('correct') })
+element('clear-correction').addEventListener('click', () => { void save('clear') })
+load()
+}

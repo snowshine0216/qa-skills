@@ -8,8 +8,11 @@ function snapshotItems(data) {
   if (!(instant(data.observedAt) || /^\d{4}-\d{2}-\d{2}$/.test(data.observedDate ?? '')) || !data.sourceRef || !Array.isArray(data.items)) throw new Error('INVALID_SNAPSHOT')
   return data.items.map(item => {
     if (!item.id || !item.stream || !item.kind || !item.key || (item.eventTime != null && !instant(item.eventTime))) throw new Error('INVALID_ITEM')
-    return normalizeReviewItem({ ...item, eventTime: item.eventTime ?? null, observedAt: Object.hasOwn(item, 'observedAt') ? item.observedAt : data.observedAt,
-      sourceRef: item.sourceRef ?? data.sourceRef, metadata: item.metadata ?? {} })
+    const observedAt = (Object.hasOwn(item, 'observedAt') ? item.observedAt : data.observedAt) ?? null
+    const observedDate = observedAt == null ? item.metadata?.observedDate ?? data.observedDate ?? null : null
+    return normalizeReviewItem({ ...item, eventTime: item.eventTime ?? null, observedAt,
+      sourceRef: item.sourceRef ?? data.sourceRef,
+      metadata: { ...(item.metadata ?? {}), ...(observedDate ? { observedDate } : {}) } })
   })
 }
 export async function projectSource(data, source, root) {

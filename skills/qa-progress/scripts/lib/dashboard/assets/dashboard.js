@@ -17,7 +17,7 @@ function render(data, retained, associations, params) {
   element('backlog').innerHTML = `<p class="backlog-count">${backlog.length} untimed known items · not selected-window activity</p>${view.recordList(backlog, 'No untimed known items match the stream and search.')}`
   element('retained-items').innerHTML = view.retainedHtml(retained)
   renderGaps(data)
-  document.title = `QA progress · ${view.periods[params.get('period')]}`
+  document.title = `AI Validation Metrics · ${view.periods[params.get('period')]}`
 }
 async function read(params) {
   const response = await fetch(`/api/items?${params}`)

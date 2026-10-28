@@ -12,6 +12,8 @@ it('loads separate classic scripts without global name collisions and escapes un
     runInContext(asset('overview.js'), context)
     expect(() => runInContext(asset('dashboard.js'), context)).not.toThrow()
     await new Promise(resolve => setTimeout(resolve, 0))
+    expect(dom.window.document.title).toBe('AI Validation Metrics · Daily')
+    expect(dom.window.document.querySelector('footer').textContent).toContain('Reasoned corrections commit to the local backend')
     const html = dom.window.qaReviewRenderer.itemHtml({ key: '<img src=x onerror=alert(1)>', title: 'unsafe', metadata: {}, sourceRef: 'javascript:alert(1)' })
     const content = new JSDOM(html)
     expect(content.window.document.querySelector('img')).toBeNull()
