@@ -1,4 +1,5 @@
 import { selectCoverageIntervals } from './coverage-intervals.mjs'
+import { authoritativeInstant, authoritativeObservation } from './proof-time.mjs'
 
 const POPULATION = 'rtt-authoritative-verification-events'
 const CAPTURE_CONTRACTS = {
@@ -14,7 +15,7 @@ const CAPTURE_CONTRACTS = {
 }
 
 const diagnostic = (code, action) => ({ code, action })
-const instant = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
+const instant = value => authoritativeInstant(value) != null
 
 function captureClaim(receipt, knowledgeCutoff) {
   const contract = CAPTURE_CONTRACTS[receipt.sourceId]
@@ -64,9 +65,10 @@ export function normalizeSourceCoverage(source) {
 
 function interval(claim) {
   const window = claim?.window
-  if (!instant(window?.start) || !instant(window?.end) ||
-    Date.parse(window.start) >= Date.parse(window.end)) return null
-  return { start: Date.parse(window.start), end: Date.parse(window.end) }
+  const start = authoritativeInstant(window?.start)
+  const end = authoritativeInstant(window?.end)
+  if (start == null || end == null || start >= end) return null
+  return { start, end }
 }
 
 function completeClaim(claim) {
@@ -74,9 +76,9 @@ function completeClaim(claim) {
   if (!span || claim.read !== 'complete' || claim.historicalCoverage !== 'complete') return false
   if (claim.sourceDefinition != null) return false
   if (claim.window.bounds !== '[start,end)' || claim.window.timeZone !== 'Asia/Shanghai') return false
-  if (!instant(claim.observedAt) || !instant(claim.knowledgeCutoff)) return false
-  const observed = Date.parse(claim.observedAt)
-  if (span.end > observed || observed > Date.parse(claim.knowledgeCutoff)) return false
+  const observed = authoritativeObservation(claim)
+  const cutoff = authoritativeInstant(claim.knowledgeCutoff)
+  if (observed == null || cutoff == null || span.end > observed || observed > cutoff) return false
   if (!Array.isArray(claim.proofRefs) || !claim.proofRefs.length) return false
   if (claim.proofRefs.some(ref => !ref?.path || !/^[a-f0-9]{64}$/.test(ref.sha256 ?? ''))) return false
   return Array.isArray(claim.gaps) && claim.gaps.length === 0
@@ -100,8 +102,19 @@ const overlaps = (claim, day) => {
   return span && span.start < day.end && span.end > day.start
 }
 
+function unlocatableResult(claims, day) {
+  const located = claims.filter(claim => interval(claim) && overlaps(claim, day))
+  if (!located.length) return { status: 'partial', reason: 'COVERAGE_INTERVAL_UNLOCATABLE',
+    lastComplete: null, proof: [] }
+  const retained = selectCoverageIntervals(located, day, completeClaim)
+  const lastComplete = retained.status === 'complete' ? retained.cutoff : retained.lastComplete ?? null
+  return { status: 'partial', reason: 'COVERAGE_INTERVAL_UNLOCATABLE', lastComplete, proof: [] }
+}
+
 export function coverageForDay(sources, day, { stream = 'rtt', populationKey = POPULATION } = {}) {
-  const relevant = retainedClaims(sources, stream, populationKey).filter(claim => overlaps(claim, day))
+  const retained = retainedClaims(sources, stream, populationKey)
+  if (retained.some(claim => !interval(claim))) return unlocatableResult(retained, day)
+  const relevant = retained.filter(claim => overlaps(claim, day))
   if (!relevant.length) {
     const narrower = retainedStreamClaims(sources, stream).filter(claim => overlaps(claim, day))
     if (narrower.length) return { status: 'partial', reason: 'COVERAGE_POPULATION_NARROWER', proof: [] }
