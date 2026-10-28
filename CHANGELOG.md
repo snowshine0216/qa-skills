@@ -1,3 +1,20 @@
+## v1.13.0 — 2026-10-28
+
+### Added
+- QA Progress retains admitted verification evidence in a durable application store, with raw/effective values, qualification and correction history.
+- The local review workspace supports reasoned owner corrections and clearing overrides, with revision checks and safe retry receipts across reloads and restarts.
+- Dashboard intake accepts an explicit application database path independently of the rebuildable evidence index.
+
+### Fixed
+- Preserve each record's unsaved draft and retry identity when switching records or receiving delayed responses.
+- Select authoritative source observations while retaining ambiguous or untimed evidence without inventing positive outcomes.
+- Preserve exact record and mutation identities through storage, HTTP and browser selection, including distinct control-whitespace IDs; reject identities that cannot persist losslessly before state changes.
+- Reject correction/clear reasons that cannot persist losslessly, preserve valid Unicode, and initialize drafts correctly for own-key record names.
+- Exclude missing or non-authoritative provider identities from positive verification metrics and protect acknowledged records from index rebuilds or aliased database paths.
+- Preserve dot-segment record IDs through URL transport and keep record values, summaries and history on one committed snapshot during concurrent writes.
+- Keep source-review warnings when ambiguous evidence becomes authoritative, distinguishing a proven raw-value change from newly resolved source selection.
+- Close rejected application-store initialization handles deterministically while preserving the original error and previously committed state.
+
 ## v1.12.0 — 2026-10-27
 
 ### Added
