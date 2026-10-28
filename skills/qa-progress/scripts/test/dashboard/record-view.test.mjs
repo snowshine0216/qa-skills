@@ -64,3 +64,18 @@ it('uses reason-specific source review wording without inventing an outcome chan
     expect(changedText).not.toContain('Source selection is now resolved while the owner correction remains effective.')
   } finally { dom.window.close() }
 })
+
+it('explains a timed eligible record whose effective outcome is unresolved', () => {
+  const { dom, render } = view()
+  try {
+    const unresolved = { ...base,
+      selection: { state: 'single', reason: 'Single retained observation.', candidates: [] },
+      identity: { state: 'resolved', recordId: 'jira:1', reason: 'Immutable provider ID recorded.' },
+      eligibility: { state: 'included', code: 'ELIGIBLE',
+        reason: 'Authoritative identity and verification time recorded.' },
+      summary: { passed: 0, failed: 0, blocked: 0, timed: 1, untimed: 0, excluded: 0 } }
+    const text = new JSDOM(render.detailHtml(unresolved)).window.document.body.textContent
+    expect(text).toContain('No recognized effective verification outcome is recorded')
+    expect(text).toContain('Apply a reasoned correction or retain this record as unresolved')
+  } finally { dom.window.close() }
+})

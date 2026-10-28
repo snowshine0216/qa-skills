@@ -1,0 +1,40 @@
+import { expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+
+const root = new URL('../../../../../../', import.meta.url)
+const read = path => readFileSync(new URL(path, root), 'utf8')
+
+it('leads active guidance to AI Validation Metrics and retains daily artifacts as legacy compatibility', () => {
+  const skill = read('skills/qa-progress/SKILL.md')
+  const daily = read('skills/qa-progress/references/daily-reporter.md')
+  const readme = read('README.md')
+
+  expect(skill.indexOf('references/dashboard.md')).toBeLessThan(skill.indexOf('## Operations'))
+  expect(skill).toContain('legacy offline artifact creation and replay compatibility')
+  expect(daily).toContain('# Legacy daily artifact and replay reference')
+  expect(daily.replace(/\s+/g, ' ')).toContain('No schedule, post, attachment, chat handoff or bot delivery is active')
+  expect(daily).not.toContain('Run daily at 18:00')
+  expect(daily).not.toContain('Send the report/package as the first message')
+  expect(readme.indexOf('## AI Validation Metrics')).toBeLessThan(readme.indexOf('### Legacy offline daily artifact'))
+})
+
+it('documents calendar state, durable envelopes, unavailable Sync, and the dated domain amendment', () => {
+  const dashboard = read('skills/qa-progress/references/dashboard.md')
+  const context = read('CONTEXT.md')
+  expect(dashboard).toContain('start`, `end`, `syncStart`, `syncEnd`, `area` and `metric')
+  expect(dashboard).toContain('Complete-empty requires')
+  expect(dashboard).toContain('Sync is visibly unavailable')
+  expect(dashboard).toContain('metrics.sqlite')
+  expect(dashboard).toContain('review.sqlite')
+  expect(context).toContain('2026-10-28 AI Validation Metrics amendment')
+  expect(context).toContain('true / (true + false)')
+  expect(context).toContain('central RCA ownership')
+})
+
+it('keeps item search and saved report models in the historical evidence compatibility scope', () => {
+  const dashboard = read('skills/qa-progress/references/dashboard.md').replace(/\s+/g, ' ')
+  expect(dashboard).not.toContain('The dashboard exposes source health, unknown coverage, missing-day gaps, item search, stream filters')
+  expect(dashboard).not.toContain('Without a recorded model, totals remain unknown')
+  expect(dashboard).toContain('The historical evidence compatibility API exposes item search and stream filters')
+  expect(dashboard).toContain('Calendar counts come from retained application records')
+})

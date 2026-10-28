@@ -116,6 +116,12 @@ provide at most partial historical population coverage:
   quality population.
 - RTT inventory, script-fix, RCA and unsupported source kinds are unavailable.
 
+For AI Validation Metrics, Run start bounds Feature execution evidence only; it
+does not establish candidate cohort membership or candidate event time. Candidate
+quality uses the accepted selected-span cohort when that later source contract is
+available. Historical report-ticket ownership and package orchestration are not
+the current calendar dashboard delivery contract.
+
 Import `readHistoryWindow` and `historyDailyCollection` from
 `scripts/lib/history/index.mjs` for direct record consumption:
 
