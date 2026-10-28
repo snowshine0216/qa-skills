@@ -162,3 +162,27 @@ it('[AVM-1151-REVIEWFIX2-PRECISION] accepts exactly representable trailing-zero 
   expect(result.proof.map(item => item.observedAt)).toEqual([first.observedAt, second.observedAt])
   expect(result.proof.map(item => item.proofRefs)).toEqual([first.proofRefs, second.proofRefs])
 })
+
+it('derives historical age from the latest comparable evidence clock', () => {
+  const older = claim({ observedAt: '2026-10-28T00:00:00.000Z',
+    knowledgeCutoff: '2026-10-28T00:00:00.000Z' })
+  const current = claim({ observedAt: '2026-10-29T00:00:00.000Z',
+    knowledgeCutoff: '2026-10-29T00:00:00.000Z', read: 'partial',
+    historicalCoverage: 'partial', gaps: [{ code: 'incomplete' }] })
+  expect(coverageForDay([source('older', older), source('current', current)], day))
+    .toMatchObject({ status: 'partial', lastComplete: older.knowledgeCutoff,
+      lastCompleteAge: { referenceObservedAt: current.observedAt, days: 1 } })
+})
+
+it.each([
+  ['unknown reference', { observedAt: '2026-10-29' }],
+  ['negative elapsed age', { observedAt: '2026-10-29T00:00:00.000Z' }],
+])('leaves historical age unavailable for %s', (_name, changes) => {
+  const older = claim({ observedAt: '2026-10-28T00:00:00.000Z',
+    knowledgeCutoff: '2026-10-30T00:00:00.000Z' })
+  const current = claim({ ...changes, read: 'partial', historicalCoverage: 'partial',
+    gaps: [{ code: 'incomplete' }] })
+  expect(coverageForDay([source('older', older), source('current', current)], day))
+    .toMatchObject({ status: 'partial', lastComplete: older.knowledgeCutoff,
+      lastCompleteAge: null })
+})

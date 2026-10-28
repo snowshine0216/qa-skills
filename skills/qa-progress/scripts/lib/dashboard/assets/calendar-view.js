@@ -45,8 +45,13 @@ function dayGroup(day, open, areas, showRtt) {
   const exclusions = summary.exclusions.map(item => `<li>${escape(item.id)} · ${escape(item.reason)}</li>`).join('')
   const unresolved = (summary.unresolved ?? []).map(item =>
     `<li>${escape(item.id)} · ${escape(item.reason)}</li>`).join('')
+  const history = summary.coverage?.lastComplete
+    ? `<p>Historical complete coverage for ${escape(day.date)} as of ${escape(summary.coverage.lastComplete)}. Current retained records are shown. ${summary.coverage.lastCompleteAge
+      ? `Age at latest known observation ${escape(summary.coverage.lastCompleteAge.days)} day${summary.coverage.lastCompleteAge.days === 1 ? '' : 's'} (${escape(summary.coverage.lastCompleteAge.referenceObservedAt)}).`
+      : 'Age unavailable.'}</p>` : ''
   const rtt = showRtt && areas.some(area => area.id === 'rtt')
     ? `${rttFacts(summary)}<p>Contributing records: ${escape(summary.recordIds.join(', ') || 'none')}</p>
+      ${history}
       ${exclusions ? `<h3>Excluded evidence</h3><ul>${exclusions}</ul>` : ''}
       ${unresolved ? `<h3>Unresolved outcomes</h3><ul>${unresolved}</ul>` : ''}` : ''
   const gaps = areas.filter(area => area.id !== 'rtt').map(area =>
@@ -62,56 +67,29 @@ function observationText(envelope) {
   return 'Observation clock unknown'
 }
 
-const zonedTimestamp = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-](\d{2}):(\d{2}))$/
-function validInstant(value, precision = null) {
-  if (typeof value !== 'string' || (precision != null && !['instant', 'timestamp'].includes(precision))) return false
-  const match = value.match(zonedTimestamp)
-  if (!match) return false
-  const [, year, month, day, hour, minute, second, fraction, , offsetHour, offsetMinute] = match
-  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
-  return date.getUTCFullYear() === Number(year) && date.getUTCMonth() === Number(month) - 1 &&
-    date.getUTCDate() === Number(day) && Number(hour) < 24 && Number(minute) < 60 &&
-    Number(second) < 60 && !/[1-9]/.test((fraction ?? '').slice(3)) &&
-    (offsetHour == null || (Number(offsetHour) < 24 && Number(offsetMinute) < 60)) &&
-    Number.isFinite(Date.parse(value))
-}
-function verifiedCompleteClaim(claim) {
-  const window = claim.window ?? {}
-  const start = Date.parse(window.start), end = Date.parse(window.end)
-  const observed = Date.parse(claim.observedAt), cutoff = Date.parse(claim.knowledgeCutoff)
-  if (claim.populationKey !== 'rtt-authoritative-verification-events' || claim.sourceDefinition != null) return false
-  if (claim.read !== 'complete' || claim.historicalCoverage !== 'complete' || claim.gaps?.length !== 0) return false
-  if (window.bounds !== '[start,end)' || window.timeZone !== 'Asia/Shanghai') return false
-  if (![window.start, window.end, claim.knowledgeCutoff].every(value => validInstant(value)) ||
-    !validInstant(claim.observedAt, claim.observedPrecision)) return false
-  if (start >= end || end > observed || observed > cutoff) return false
-  return Array.isArray(claim.proofRefs) && claim.proofRefs.length > 0 &&
-    claim.proofRefs.every(ref => ref?.path && /^[a-f0-9]{64}$/.test(ref.sha256 ?? ''))
+const qualificationFor = (source, claimIndex) => {
+  const sidecar = source?.qualification
+  if (sidecar?.schema !== 'qa-progress-calendar-source-qualification/v1' ||
+    sidecar.metricId !== 'rtt-outcomes' || !Array.isArray(sidecar.claims)) return null
+  const matches = sidecar.claims.filter(item => item?.claimIndex === claimIndex)
+  return matches.length === 1 ? matches[0] : null
 }
 
-function claimHtml(claim) {
-  const proof = (claim.proofRefs ?? []).map(ref => `${ref.path} · ${ref.sha256}`).join('; ')
-  const verification = verifiedCompleteClaim(claim)
-    ? 'Verified complete history for the full metric population.'
-    : 'Does not establish complete history for the full metric population.'
-  return `<li><b>${escape(claim.stream)} · ${escape(claim.populationKey)}</b>
-    <span>Read ${escape(claim.read)} · Source-reported historical coverage ${escape(claim.historicalCoverage)}</span>
+function claimHtml(rawClaim, claimIndex, source) {
+  const claim = rawClaim != null && typeof rawClaim === 'object' && !Array.isArray(rawClaim)
+    ? rawClaim : {}
+  const qualification = qualificationFor(source, claimIndex)
+  const verification = qualification?.state === 'complete-interval'
+    ? 'Verified complete coverage for the declared interval of the RTT verification-event population.'
+    : 'Does not establish complete coverage for this metric population and interval.'
+  return `<li><b>${escape(claim.stream ?? 'unknown')} · ${escape(claim.populationKey ?? 'unknown')}</b>
+    <span>Read ${escape(claim.read ?? 'unknown')} · Source-reported historical coverage ${escape(claim.historicalCoverage ?? 'unknown')}</span>
     <span>${escape(verification)}</span>
     <span>Observed at ${escape(claim.observedAt ?? 'unknown')} · Knowledge cutoff ${escape(claim.knowledgeCutoff ?? 'unknown')}</span>
     <span>Window ${escape(JSON.stringify(claim.window ?? null))}</span>
-    <span>Proof ${escape(proof || 'unavailable')}</span></li>`
-}
-
-function lastCompleteText(claims) {
-  const byInstant = (a, b) => Date.parse(a) - Date.parse(b) || a.localeCompare(b)
-  const cutoff = claims.filter(verifiedCompleteClaim)
-    .map(claim => claim.knowledgeCutoff).filter(value => validInstant(value)).sort(byInstant).at(-1)
-  if (!cutoff) return ''
-  const latest = claims.filter(claim => validInstant(claim.observedAt, claim.observedPrecision))
-    .map(claim => claim.observedAt).sort(byInstant).at(-1)
-  const age = latest ? Math.floor((Date.parse(latest) - Date.parse(cutoff)) / 86_400_000) : null
-  const ageText = Number.isFinite(age) && age >= 0 ? ` · age at latest observation ${age} day${age === 1 ? '' : 's'}` : ''
-  return `<p>Last known complete cutoff ${escape(cutoff)}${ageText}</p>`
+    <span>Proof ${escape(JSON.stringify(claim.proofRefs ?? null))}</span>
+    <span>Gaps ${escape(JSON.stringify(claim.gaps ?? null))}</span>
+    <span>Qualification ${escape(qualification?.reason ?? 'unavailable')}</span></li>`
 }
 
 function evidenceLinks(source, envelope) {
@@ -128,13 +106,21 @@ function evidenceLinks(source, envelope) {
 }
 
 function sourceHtml(source) {
-  const envelope = source.envelope ?? {}
-  const claims = source.coverage?.claims ?? []
-  const diagnostics = source.coverage?.diagnostics ?? []
-  const diagnosticHtml = diagnostics.map(item => `<li><b>${escape(item.code)}</b> · ${escape(item.action ?? 'No action recorded.')}</li>`).join('')
+  const envelope = source.envelope != null && typeof source.envelope === 'object' ? source.envelope : {}
+  const claims = Array.isArray(source.coverage?.claims) ? source.coverage.claims : []
+  const diagnostics = Array.isArray(source.coverage?.diagnostics) ? source.coverage.diagnostics : []
+  const qualificationDiagnostics = Array.isArray(source.qualification?.diagnostics)
+    ? source.qualification.diagnostics : []
+  const diagnosticHtml = [...diagnostics, ...qualificationDiagnostics]
+    .map(item => `<li><b>${escape(item?.code ?? 'COVERAGE_DIAGNOSTIC_INVALID')}</b> · ${escape(item?.action ?? 'No action recorded.')}</li>`).join('')
+  const malformedClaims = source.coverage?.claims != null && !Array.isArray(source.coverage.claims)
+    ? `<p>Raw claims container ${escape(JSON.stringify(source.coverage.claims))}</p>` : ''
+  const malformedCoverage = source.coverage == null || typeof source.coverage !== 'object' ||
+    source.coverage.schema !== 'qa-progress-calendar-coverage/v1'
+    ? `<p>Raw coverage container ${escape(JSON.stringify(source.coverage ?? null))}</p>` : ''
   return `<details class="source"><summary>${escape(source.id)} · ${escape(source.path)}</summary><div class="source-body">
     <p>${escape(observationText(envelope))}</p><p>SHA-256 ${escape(source.sha256)}</p>
-    ${lastCompleteText(claims)}<ul class="coverage-claims">${claims.map(claimHtml).join('') || '<li>No recognized coverage claim.</li>'}</ul>
+    ${malformedCoverage}${malformedClaims}<ul class="coverage-claims">${claims.map((claim, index) => claimHtml(claim, index, source)).join('') || '<li>No recognized coverage claim.</li>'}</ul>
     <ul class="coverage-diagnostics">${diagnosticHtml || '<li>No additional coverage diagnostic.</li>'}</ul>
     <nav class="source-links" aria-label="Retained source evidence">${evidenceLinks(source, envelope)}</nav></div></details>`
 }

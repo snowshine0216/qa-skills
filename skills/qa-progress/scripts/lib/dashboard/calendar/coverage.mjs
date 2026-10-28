@@ -1,5 +1,6 @@
 import { selectCoverageIntervals } from './coverage-intervals.mjs'
 import { authoritativeInstant, authoritativeObservation } from './proof-time.mjs'
+import { coverageClaimInterval, qualifyCoverageClaim } from './coverage-proof.mjs'
 
 const POPULATION = 'rtt-authoritative-verification-events'
 const CAPTURE_CONTRACTS = {
@@ -63,38 +64,36 @@ export function normalizeSourceCoverage(source) {
   return { schema: 'qa-progress-calendar-coverage/v1', claims: [], diagnostics }
 }
 
-function interval(claim) {
-  const window = claim?.window
-  const start = authoritativeInstant(window?.start)
-  const end = authoritativeInstant(window?.end)
-  if (start == null || end == null || start >= end) return null
-  return { start, end }
-}
+const interval = coverageClaimInterval
 
-function completeClaim(claim) {
-  const span = interval(claim)
-  if (!span || claim.read !== 'complete' || claim.historicalCoverage !== 'complete') return false
-  if (claim.sourceDefinition != null) return false
-  if (claim.window.bounds !== '[start,end)' || claim.window.timeZone !== 'Asia/Shanghai') return false
-  const observed = authoritativeObservation(claim)
-  const cutoff = authoritativeInstant(claim.knowledgeCutoff)
-  if (observed == null || cutoff == null || span.end > observed || observed > cutoff) return false
-  if (!Array.isArray(claim.proofRefs) || !claim.proofRefs.length) return false
-  if (claim.proofRefs.some(ref => !ref?.path || !/^[a-f0-9]{64}$/.test(ref.sha256 ?? ''))) return false
-  return Array.isArray(claim.gaps) && claim.gaps.length === 0
-}
+const knownDifferent = (claim, stream, populationKey) => claim != null &&
+  typeof claim === 'object' && !Array.isArray(claim) &&
+  ((typeof claim.stream === 'string' && claim.stream.length > 0 && claim.stream !== stream) ||
+    (typeof claim.populationKey === 'string' && claim.populationKey.length > 0 &&
+      claim.populationKey !== populationKey))
 
 function retainedClaims(sources, stream, populationKey) {
-  return sources.flatMap(source => source.coverage?.schema === 'qa-progress-calendar-coverage/v1'
-    ? (source.coverage.claims ?? []).filter(claim => claim.stream === stream &&
-      claim.populationKey === populationKey).map(claim => ({ ...claim, sourceId: source.id }))
-    : [])
+  const expected = { stream, populationKey }
+  return sources.flatMap(source => {
+    const claims = source?.coverage?.schema === 'qa-progress-calendar-coverage/v1'
+      ? source.coverage.claims : null
+    if (!Array.isArray(claims)) return [{ sourceId: source?.id,
+      qualification: { state: 'qualified', reason: 'COVERAGE_CLAIMS_INVALID' } }]
+    return claims.filter(claim => !knownDifferent(claim, stream, populationKey))
+      .map(claim => ({ ...(claim != null && typeof claim === 'object' ? claim : {}),
+        sourceId: source?.id,
+        qualification: qualifyCoverageClaim(claim, { ...expected, sourceId: source?.id }) }))
+  })
 }
 
 function retainedStreamClaims(sources, stream) {
-  return sources.flatMap(source => source.coverage?.schema === 'qa-progress-calendar-coverage/v1'
-    ? (source.coverage.claims ?? []).filter(claim => claim.stream === stream)
-    : [])
+  return sources.flatMap(source => {
+    const claims = source?.coverage?.schema === 'qa-progress-calendar-coverage/v1'
+      ? source.coverage.claims : null
+    if (!Array.isArray(claims)) return []
+    return claims.filter(claim => claim != null && typeof claim === 'object' &&
+      !Array.isArray(claim) && claim.stream === stream)
+  })
 }
 
 const overlaps = (claim, day) => {
@@ -102,13 +101,32 @@ const overlaps = (claim, day) => {
   return span && span.start < day.end && span.end > day.start
 }
 
+const completeClaim = claim => claim.qualification?.state === 'complete-interval'
+
+function historicalAge(lastComplete, claims) {
+  if (!lastComplete) return null
+  const observations = claims.map(claim => ({ text: claim.observedAt,
+    instant: authoritativeObservation(claim) }))
+  if (!observations.length || observations.some(item => item.instant == null)) return null
+  const latest = Math.max(...observations.map(item => item.instant))
+  const referenceObservedAt = observations.filter(item => item.instant === latest)
+    .map(item => item.text).sort().at(0)
+  const cutoff = authoritativeInstant(lastComplete)
+  const days = cutoff == null ? NaN : Math.floor((latest - cutoff) / 86_400_000)
+  return Number.isFinite(days) && days >= 0 ? { referenceObservedAt, days } : null
+}
+
+const withHistoricalAge = (result, claims) => ({ ...result,
+  ...(result.lastComplete ? { lastCompleteAge: historicalAge(result.lastComplete, claims) } : {}) })
+
 function unlocatableResult(claims, day) {
   const located = claims.filter(claim => interval(claim) && overlaps(claim, day))
   if (!located.length) return { status: 'partial', reason: 'COVERAGE_INTERVAL_UNLOCATABLE',
     lastComplete: null, proof: [] }
   const retained = selectCoverageIntervals(located, day, completeClaim)
   const lastComplete = retained.status === 'complete' ? retained.cutoff : retained.lastComplete ?? null
-  return { status: 'partial', reason: 'COVERAGE_INTERVAL_UNLOCATABLE', lastComplete, proof: [] }
+  return withHistoricalAge({ status: 'partial', reason: 'COVERAGE_INTERVAL_UNLOCATABLE',
+    lastComplete, proof: [] }, claims)
 }
 
 export function coverageForDay(sources, day, { stream = 'rtt', populationKey = POPULATION } = {}) {
@@ -121,7 +139,7 @@ export function coverageForDay(sources, day, { stream = 'rtt', populationKey = P
     return { status: 'unknown', reason: 'COVERAGE_UNPROVEN', proof: [] }
   }
   const selected = selectCoverageIntervals(relevant, day, completeClaim)
-  if (selected.status !== 'complete') return { ...selected, proof: [] }
+  if (selected.status !== 'complete') return withHistoricalAge({ ...selected, proof: [] }, relevant)
   return { status: 'complete', reason: 'EXHAUSTIVE_POPULATION_PROVEN',
     proof: selected.claims.map(claim => ({ sourceId: claim.sourceId, observedAt: claim.observedAt,
       knowledgeCutoff: claim.knowledgeCutoff, window: claim.window, proofRefs: claim.proofRefs })) }

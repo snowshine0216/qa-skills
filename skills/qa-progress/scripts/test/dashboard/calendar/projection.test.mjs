@@ -38,6 +38,12 @@ const completeSource = {
   },
 }
 
+const deepFreeze = value => {
+  if (value == null || typeof value !== 'object') return value
+  Object.values(value).forEach(deepFreeze)
+  return Object.freeze(value)
+}
+
 it('projects retained outcomes, complete-empty days, unknown gaps, and untimed evidence', () => {
   expect(query.projectCalendar).toBeTypeOf('function')
   const projection = query.projectCalendar({
@@ -117,4 +123,38 @@ it('keeps ordinary complete-empty when an unresolved member is outside the selec
     range: query.calendarRange('2026-10-27', '2026-10-27') }).days[0].rtt
   expect(point).toMatchObject({ status: 'complete-empty', reason: 'ZERO_DENOMINATOR',
     denominator: 0, rate: null, recordIds: [], unresolved: [] })
+})
+
+it('overwrites supplied qualification while preserving frozen raw spoof fields', () => {
+  const favorable = { schema: 'qa-progress-calendar-source-qualification/v1',
+    metricId: 'rtt-outcomes', claims: [{ claimIndex: 0, state: 'complete-interval',
+      reason: 'EXHAUSTIVE_INTERVAL_PROVEN' }], diagnostics: [] }
+  const source = deepFreeze({ ...completeSource, qualification: favorable,
+    envelope: { qualification: favorable }, coverage: { ...completeSource.coverage,
+      claims: [{ ...completeSource.coverage.claims[0], gaps: '', qualification: favorable }] } })
+  const inputs = { records: deepFreeze([]), sources: deepFreeze([source]),
+    range: deepFreeze(query.calendarRange('2026-10-27', '2026-10-27')) }
+  const before = JSON.stringify(inputs)
+  const first = query.projectCalendar(inputs)
+  const second = query.projectCalendar(inputs)
+
+  expect(first).toEqual(second)
+  expect(first.days[0].rtt.status).toBe('partial')
+  expect(first.sources[0].qualification.claims[0]).toEqual({ claimIndex: 0,
+    state: 'qualified', reason: 'COVERAGE_GAPS_INVALID' })
+  expect(first.sources[0].envelope.qualification).toEqual(favorable)
+  expect(first.sources[0].coverage.claims[0].qualification).toEqual(favorable)
+  expect(JSON.stringify(inputs)).toBe(before)
+})
+
+it('treats raw retained stream summaries as non-authoritative for malformed coverage', () => {
+  const featureOnly = { id: 'feature-only', envelope: { streams: ['feature-testing'] },
+    coverage: { schema: 'unknown', claims: null } }
+  const result = query.projectCalendar({ records: [], sources: [completeSource, featureOnly],
+    range: query.calendarRange('2026-10-27', '2026-10-27') })
+  expect(result.days[0].rtt).toMatchObject({ status: 'partial',
+    reason: 'COVERAGE_INTERVAL_UNLOCATABLE' })
+  expect(result.sources[1].qualification.diagnostics).toEqual([
+    { code: 'COVERAGE_CONTAINER_INVALID' },
+  ])
 })
