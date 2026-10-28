@@ -104,6 +104,8 @@ const overlaps = (claim, day) => {
   return span && span.start < day.end && span.end > day.start
 }
 
+const relevantToAge = (claim, day) => !interval(claim) || overlaps(claim, day)
+
 const completeClaim = claim => claim.qualification?.state === 'complete-interval'
 
 function historicalAge(lastComplete, claims) {
@@ -129,7 +131,7 @@ function unlocatableResult(claims, day) {
   const retained = selectCoverageIntervals(located, day, completeClaim)
   const lastComplete = retained.status === 'complete' ? retained.cutoff : retained.lastComplete ?? null
   return withHistoricalAge({ status: 'partial', reason: 'COVERAGE_INTERVAL_UNLOCATABLE',
-    lastComplete, proof: [] }, claims)
+    lastComplete, proof: [] }, claims.filter(claim => relevantToAge(claim, day)))
 }
 
 export function coverageForDay(sources, day, { stream = 'rtt', populationKey = POPULATION } = {}) {
