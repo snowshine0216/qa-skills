@@ -1,6 +1,17 @@
-# Persistent review dashboard
+# AI Validation Metrics calendar
 
-Use this boundary to review retained QA items, register another sanitized evidence snapshot, correct retained verification records, or recover a deleted query index. Immutable JSON remains source evidence. The application SQLite store retains admitted record revisions and reasoned owner corrections; the separate review SQLite index remains disposable query state. Period selection is an item record view, not a weekly/monthly report implementation.
+Use this boundary to review retained QA evidence by inclusive Asia/Shanghai Start
+and End dates, register another sanitized snapshot, correct a verification record,
+or recover a deleted query index. A single date shows overview and details;
+multiple dates show daily trends and a detail group for every day. View and Sync
+date pairs are independent URL state. Sync is visibly unavailable with a #1152
+explanation and does not acquire evidence on load, refresh, edits or view changes.
+
+Immutable JSON remains source evidence. The authoritative application SQLite
+store retains admitted source envelopes, zero-item coverage, record revisions and
+reasoned owner corrections. The separate review SQLite index remains disposable
+legacy query state. Historical rolling report totals are evidence and never
+calendar aggregates.
 
 ## Launch and recovery
 
@@ -79,11 +90,44 @@ Keep creation, discovery, run start, verification, resolution, and observation a
 
 ## Query and UI contract
 
-`GET /api/items?period=all|daily|week|month|quarter&date=YYYY-MM-DD&stream=...&search=...` returns `qa-progress-review-query/v1` with `items`, retained `sources`, `rejected`, index `digest`, and period `window`. Bounds are `[start,end)` in Asia/Shanghai; weeks start Monday. Invalid dates are rejected. Untimed known membership remains visible in every period and cannot establish an event total. For example, the week containing October 26 may show an RCA candidate resolved October 8: its resolution belongs to a separately recorded selector window, while its candidate discovery event is unrecorded. Neither the resolution nor the October 26 observation is substituted for that missing event. `metadata.selectionWindow` retains the source selector bounds separately.
+`GET /api/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD` returns
+`qa-progress-calendar-query/v1` from one correction-aware application-store read
+snapshot. Inclusive dates become Shanghai midnight half-open intervals. The
+response includes all four area identities and units, every selected day,
+eligible components and record IDs, exclusions, normalized coverage proof,
+source envelopes and a separate untimed population. Complete-empty requires
+exhaustive population proof; absent records without proof are an unknown gap.
+Unsupported Script fix, RCA and Feature testing projections remain visible with
+their source-specific next actions.
+
+The browser URL uses `start`, `end`, `syncStart`, `syncEnd`, `area` and `metric`.
+Missing dates default individually to today in Asia/Shanghai. Retired period,
+reference-date and variant inputs are ignored and cannot restore old controls.
+Visibility changes hide presentation only; they never delete source facts.
+
+`GET /api/items?period=all|daily|week|month|quarter&date=YYYY-MM-DD&stream=...&search=...`
+remains a compatibility/evidence API returning `qa-progress-review-query/v1`.
+Its saved report models, periods and rolling windows do not feed the calendar UI.
+Untimed known membership remains visible there and cannot establish an event
+total. `metadata.selectionWindow` retains historical selector bounds separately.
 
 Rows fold by stream, kind, and stable ID (`metadata.logicalId` overrides a provider-specific ID). Every revision remains in `revisions`. The known `rca-candidates` source uses the shared Jira site contract when its reference identifies an acquisition file rather than an entity; explicit provider identities and entity links to different sites remain separate. Latest actual observation time selects current facts when ordering is known; ambiguous ordering or conflicting latest facts is exposed without choosing a winner. Facts agreed across revisions, including event dates, remain visible. Unknown observations never use file mtimes, collection window ends, or intake time. Keep partial-read membership as an older retained item unless an accepted source contract explicitly establishes departure; this index does not infer departure from absence.
 
-The dashboard exposes source health, unknown coverage, missing-day gaps, item search, stream filters, expandable lineage/candidate evidence, and all retained revisions. Its retained-verification workspace reads actual admitted RTT records from the application store and shows raw/effective values, source identity/path/hash, identity and time qualification, record-derived summary, conflict state, and correction history. A legacy label such as `metadata.label: ai-fix-confirmation` remains the raw value; without an authoritative event time it remains excluded from timed totals even after an owner correction. Recorded daily stream models appear with their original windows and source-qualified counts; they are not recalculated for the selected period. Without a recorded model, totals remain unknown. New daily packages copy the same known-item renderer and remain usable offline.
+The calendar dashboard exposes source freshness, normalized coverage proof,
+missing-day gaps, area/metric visibility, evidence navigation, exclusions, untimed
+records and retained revisions. Its retained-verification workspace reads actual
+admitted RTT records from the application store and shows raw/effective values,
+source identity/path/hash, identity and time qualification, record-derived
+summary, conflict state and correction history. A legacy label such as
+`metadata.label: ai-fix-confirmation` remains the raw value; without an
+authoritative event time it remains excluded from timed totals even after an
+owner correction. Calendar counts come from retained application records and
+their explicit coverage, not recorded daily models.
+
+The historical evidence compatibility API exposes item search and stream filters.
+Recorded daily stream models retain their original windows and source-qualified
+counts there; they are not recalculated as calendar totals. Existing daily
+packages keep their offline known-item renderer and remain historical evidence.
 
 `GET /api/records` lists retained application records. `GET /api/records/:id` reads one record. `POST /api/records/:id/corrections` accepts `action:correct|clear`, a stable `mutationId`, `expectedRevision`, and a non-empty `reason`; corrections also require one accepted RTT outcome. A transaction returns success only after durable commit. Replaying the same request identity returns its original committed result without another history event. A stale expected revision returns 409 with the current record. Conflict compares the newest raw value to the raw value in the correction's source-revision baseline: any later raw change is flagged even when it matches the override, while a metadata-only refresh with unchanged raw is not. An explicit reasoned clear restores the newest raw value and adds history.
 

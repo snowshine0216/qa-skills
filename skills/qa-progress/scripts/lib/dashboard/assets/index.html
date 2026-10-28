@@ -1,22 +1,62 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Validation Metrics</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/assets/dashboard.css"></head>
-<body><main class="va">
-<header class="page-header"><div><p class="eyebrow">LOCAL EVIDENCE REVIEW</p><h1>AI Validation Metrics</h1></div><nav class="tabs" aria-label="Legacy retained evidence period"><button type="button" data-period="daily" aria-pressed="true" class="on">Daily</button><button type="button" data-period="week" aria-pressed="false">Weekly</button><button type="button" data-period="month" aria-pressed="false">Monthly</button><button type="button" data-period="quarter" aria-pressed="false">Quarterly</button></nav></header>
-<p id="window" class="win">Loading Shanghai window…</p>
-<form id="filters" aria-label="Dashboard filters"><input type="hidden" id="period" value="daily"><div class="date-nav"><button type="button" id="previous" aria-label="Previous period">←</button><label>Shanghai reference date<input id="date" type="date" required></label><button type="button" id="next" aria-label="Next period">→</button></div><label>Stream<select id="stream"><option value="">All streams</option><option value="rtt">RTT verification</option><option value="script-fix">Script fix / Automation</option><option value="rca">RCA</option><option value="feature-testing">Feature testing</option></select></label><label class="search">Find evidence<input id="search" type="search" placeholder="Key, title, reason, parent…"></label><span class="filter-note">Filters update automatically</span></form>
-<p id="status" class="report-status" role="status" aria-live="polite">Loading selected window…</p>
-<section class="record-workspace" aria-labelledby="record-heading">
-  <header><div><p class="eyebrow">RETAINED VERIFICATION</p><h2 id="record-heading">Review and correct a record</h2></div><p>Durable backend record · browser drafts remain transient</p></header>
-  <p id="record-status" role="status" aria-live="polite">Loading admitted records…</p>
-  <div class="record-layout"><nav id="record-list" aria-label="Admitted verification records"></nav><article id="record-detail" tabindex="-1"></article></div>
-  <form id="correction-form" hidden><label>Effective outcome<select id="correction-value" required><option value="ai-verify-pass">Passed</option><option value="ai-verify-failed">Failed</option><option value="ai-verify-blocked">Blocked</option></select></label><label class="correction-reason">Reason<textarea id="correction-reason" required placeholder="Why should this retained value change?"></textarea></label><div class="correction-actions"><button type="submit">Save correction</button><button type="button" id="clear-correction">Clear correction</button></div></form>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AI Validation Metrics</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/dashboard.css">
+</head>
+<body>
+<header class="compact-header">
+  <div><p class="eyebrow">LOCAL EVIDENCE REVIEW</p><h1>AI Validation Metrics</h1></div>
+  <p>Calendar evidence · Asia/Shanghai</p>
+</header>
+<section class="sync-bar" aria-labelledby="sync-heading">
+  <div><b id="sync-heading">SOURCE SYNC</b><span id="sync-explanation">Source synchronization is not installed yet (#1152). Review retained evidence below.</span></div>
+  <label>Sync start<input id="syncStart" type="date" required></label>
+  <label>Sync end<input id="syncEnd" type="date" required></label>
+  <button id="sync-action" type="button" disabled aria-describedby="sync-explanation">Sync unavailable</button>
+  <p id="sync-error" class="range-error" role="alert" hidden></p>
 </section>
-<section id="overview" aria-label="Progress by stream"></section>
-<section id="rca" class="cols" aria-label="RCA progress"><div><h2>RCAs added</h2><p>unavailable</p></div><div><h2>RCA funnel</h2><p>unavailable · candidate membership does not establish stage totals</p></div></section>
-<section class="evidence" aria-label="Sources and gaps"><h2>Sources and gaps</h2><div id="gaps"></div><div id="sources"></div></section>
-<section class="evidence"><h2>Selected-window evidence</h2><p class="muted">Timed records only. Record counts do not establish handled or succeeded totals.</p><div id="selected-items"></div></section>
-<section class="evidence"><h2>Separate untimed backlog</h2><p class="muted">Known membership with no authoritative event time. Excluded from selected-window events and metrics.</p><div id="backlog"></div></section>
-<details class="evidence ledger"><summary>Evidence ledger · all retained evidence</summary><p class="muted ledger-note">All retained dates; independent of the selected date and period. Stream and search filters still apply. Classifications describe known PR membership.</p><div id="retained-items"></div></details>
-<footer>Immutable sources · Reasoned corrections commit to the local backend · events and observations remain separate. Missing evidence remains unknown.</footer>
-</main><script src="/assets/render.js" defer></script><script src="/assets/record-view.js" defer></script><script src="/assets/record-ui.js" defer></script><script src="/assets/overview.js" defer></script><script src="/assets/dashboard.js" defer></script></body></html>
+<form id="calendar-controls" class="view-bar" aria-label="Calendar view and visibility">
+  <div class="view-dates">
+    <label>Start<input id="start" type="date" required></label>
+    <label>End<input id="end" type="date" required></label>
+  </div>
+  <fieldset id="area-visibility"><legend>Visible areas</legend>
+    <label><input type="checkbox" name="area" value="rtt" checked> RTT</label>
+    <label><input type="checkbox" name="area" value="script-fix" checked> Script fix</label>
+    <label><input type="checkbox" name="area" value="rca" checked> RCA</label>
+    <label><input type="checkbox" name="area" value="feature-testing" checked> Feature testing</label>
+  </fieldset>
+  <fieldset id="metric-visibility"><legend>Visible metrics</legend>
+    <label><input type="checkbox" name="metric" value="rtt-outcomes" checked> Retained RTT records</label>
+  </fieldset>
+</form>
+<main class="dashboard">
+  <p id="view-error" class="range-error" role="alert" hidden></p>
+  <p id="status" class="report-status" role="status" aria-live="polite">Loading retained calendar evidence…</p>
+  <section id="mode-heading" class="mode-heading" aria-live="polite"></section>
+  <section id="overview" class="overview-grid" aria-label="Area overview"></section>
+  <section id="trends" class="trend-grid" aria-label="Daily trends"></section>
+  <section id="daily-groups" class="daily-section" aria-label="Daily evidence groups"></section>
+  <section class="record-workspace" aria-labelledby="record-heading">
+    <header><div><p class="eyebrow">RETAINED VERIFICATION</p><h2 id="record-heading">Review and correct a record</h2></div><p>Durable backend record · browser drafts remain transient</p></header>
+    <p id="record-status" role="status" aria-live="polite">Loading admitted records…</p>
+    <div class="record-layout"><nav id="record-list" aria-label="Admitted verification records"></nav><article id="record-detail" tabindex="-1"></article></div>
+    <form id="correction-form" hidden><label>Effective outcome<select id="correction-value" required><option value="ai-verify-pass">Passed</option><option value="ai-verify-failed">Failed</option><option value="ai-verify-blocked">Blocked</option></select></label><label class="correction-reason">Reason<textarea id="correction-reason" required placeholder="Why should this retained value change?"></textarea></label><div class="correction-actions"><button type="submit">Save correction</button><button type="button" id="clear-correction">Clear correction</button></div></form>
+  </section>
+  <section class="evidence" aria-labelledby="untimed-heading"><h2 id="untimed-heading">Untimed backlog</h2><p class="muted">Separate from calendar totals because no authoritative event date is recorded.</p><div id="untimed"></div></section>
+  <section class="evidence" aria-labelledby="source-heading"><h2 id="source-heading">Coverage and retained sources</h2><div id="sources"></div></section>
+</main>
+<footer>Immutable sources · Reasoned corrections commit to the local backend · missing evidence remains unknown.</footer>
+<script src="/assets/render.js" defer></script>
+<script src="/assets/record-view.js" defer></script>
+<script src="/assets/record-ui.js" defer></script>
+<script src="/assets/calendar-state.js" defer></script>
+<script src="/assets/calendar-view.js" defer></script>
+<script src="/assets/dashboard.js" defer></script>
+</body>
+</html>

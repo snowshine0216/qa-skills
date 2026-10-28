@@ -9,6 +9,8 @@ import { correctionConflict } from './record-conflict.mjs'
 import { isLosslessTextIdentity } from './record-identity.mjs'
 import { withRecordReadSnapshot } from './record-read-snapshot.mjs'
 import { losslessReason } from './record-validation.mjs'
+import { normalizeSourceCoverage } from './calendar/coverage.mjs'
+import { readSourceEnvelopes, retainSourceEnvelope } from './calendar/source-envelopes.mjs'
 
 export function applicationPaths(root) {
   return { dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/metrics.sqlite') }
@@ -38,14 +40,17 @@ function insertRevision(db, source, item) {
     .run(persistedItem.stream, persistedItem.kind, persistedItem.key, sourceRevision, persistedItem.id)
 }
 
-export async function admitApplicationRecords({ root, sources, dbPath }) {
+export async function admitApplicationRecords({ root, sources, dbPath,
+  coverageNormalizer = normalizeSourceCoverage, fault = () => {} }) {
   const admitted = await admitSources(root, sources)
   const db = openRecordStore(dbPath)
   try {
     db.exec('BEGIN IMMEDIATE')
     for (const source of admitted.accepted) {
+      retainSourceEnvelope(db, source, coverageNormalizer)
       for (const item of source.items) insertRevision(db, source, item)
     }
+    fault('before-commit')
     db.exec('COMMIT')
     return { accepted: admitted.accepted.length, rejected: admitted.rejected }
   } catch (error) {
@@ -92,6 +97,14 @@ export function readRetainedRecord({ dbPath, recordId }) {
 export function listRetainedRecords({ dbPath }) {
   return withRecordReadSnapshot(dbPath, db => db.prepare('SELECT id FROM retained_records ORDER BY id').all()
     .map(row => recordFromDb(db, row.id)))
+}
+
+export function readCalendarEvidence({ dbPath }) {
+  return withRecordReadSnapshot(dbPath, db => ({
+    records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
+      .map(row => recordFromDb(db, row.id)),
+    sources: readSourceEnvelopes(db),
+  }))
 }
 
 function recordFromDb(db, recordId) {

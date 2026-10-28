@@ -3,6 +3,8 @@ import { dirname } from 'node:path'
 import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 
+const CURRENT_SCHEMA_VERSION = 2
+
 const schema = `
   CREATE TABLE IF NOT EXISTS retained_records(
     id TEXT PRIMARY KEY, revision INTEGER NOT NULL, stream TEXT NOT NULL,
@@ -21,13 +23,25 @@ const schema = `
     committed_at TEXT NOT NULL, result_json TEXT,
     PRIMARY KEY(record_id, event_revision)
   );
+  CREATE TABLE IF NOT EXISTS retained_source_envelopes(
+    source_id TEXT PRIMARY KEY, source_path TEXT NOT NULL, source_sha256 TEXT NOT NULL,
+    envelope_json TEXT NOT NULL, coverage_json TEXT NOT NULL
+  );
 `
 
 function migrate(db) {
   db.exec(schema)
   const columns = db.prepare('PRAGMA table_info(retained_records)').all().map(column => column.name)
   if (!columns.includes('correction_json')) db.exec('ALTER TABLE retained_records ADD COLUMN correction_json TEXT')
-  db.exec('PRAGMA user_version = 1')
+  db.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`)
+}
+
+function assertSupportedSchema(db) {
+  const version = db.prepare('PRAGMA user_version').get().user_version
+  if (version <= CURRENT_SCHEMA_VERSION) return
+  throw Object.assign(new Error('UNSUPPORTED_SCHEMA_VERSION'), {
+    code: 'UNSUPPORTED_SCHEMA_VERSION', version,
+  })
 }
 
 function defaultDatabaseFactory(dbPath) {
@@ -45,6 +59,7 @@ export function openRecordStore(dbPath, { databaseFactory = defaultDatabaseFacto
   mkdirSync(assertNoLinks(dirname(dbPath)), { recursive: true })
   const db = databaseFactory(assertNoLinks(dbPath))
   try {
+    assertSupportedSchema(db)
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; BEGIN IMMEDIATE')
     migrate(db)
     db.exec('COMMIT')

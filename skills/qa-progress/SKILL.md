@@ -12,9 +12,11 @@ Orchestrates evidence collection over existing owners (specification #986,
 `qa-progress/v1`). Use `bin/qa-skills run qa-progress --help` for syntax and
 `--self-test` for module-loading proof.
 
-When running the daily operation or updating the QA Progress Reporter routine,
-read [`references/daily-reporter.md`](references/daily-reporter.md) for the
-rolling-window, saved-package, delivery-order and no-write instructions.
+For the production review surface, read
+[`references/dashboard.md`](references/dashboard.md) for the AI Validation Metrics
+calendar, durable application store, coverage and evidence boundaries. The literal
+[`references/daily-reporter.md`](references/daily-reporter.md) path documents only
+legacy offline artifact creation and replay compatibility.
 
 ## Operations
 
@@ -91,7 +93,7 @@ rolling-window, saved-package, delivery-order and no-write instructions.
   reason; awaiting = blank|needs-info; blocked = Findings kind blocker|setup|excluded). A malformed run is skipped
   and listed as a `run-malformed` gap (source partial); a missing or unreadable root makes the source failed.
 - `confirm-batch --input <JSON>` (T13-02, spec (c), amendment R6; input `now`, `actor` =
-  QA Progress Reporter) writes one `qa-progress-confirm-batch` record (index
+  the retained legacy actor string) writes one `qa-progress-confirm-batch` record (index
   `confirm-batches`, id `qp-batch-<batchId>`, batchId `<UTC+8 YYYY-MM-DD>-<seq>`, seq from 1
   per day) listing every merged in-scope PR whose current facts have no confirmation: new
   PRs, PRs whose facts digest changed (the earlier answer pre-filled for kind, human-assisted
@@ -103,16 +105,16 @@ rolling-window, saved-package, delivery-order and no-write instructions.
   the new facts; the line ends `· facts changed`) and carried-over ones. Every batch renumbers: carried-over items first
   (oldest first, `(from MM-DD)` = UTC+8 date of the first batch that asked about that exact
   number and facts digest, omitted on that same day), then new ones by PR number descending.
-  It returns `lines` to post (`Batch <batchId>`, then
+  It returns legacy evidence `lines` (`Batch <batchId>`, then
   `P3 #25170 fix/… · ai-fix (branch) · assisted: no · fixed 6 / not fixed 1 · LOC 269 (+230/−39)`,
   with `· stale read (HTTP n)` while re-reads fail, then `unread: #n (…)` info lines for PRs
   never read, which can't be confirmed). A rerun writes a new batch (next seq) only if the
   set of (number, facts digest) items changed, else returns the existing batch with
   `written: false`; with nothing to ask, nothing is stored and the line is `Nothing to confirm`.
   Today's batches are found by record id, so a run stopped between a batch and its index write
-  is repaired by the next run, not renumbered. A batch that crashed before posting and is rerun the
+  is repaired by the next run, not renumbered. A batch without downstream acknowledgement that is rerun the
   next day stays unindexed, and its items reappear as new, without `(from MM-DD)`; nothing is lost,
-  since that batch was never posted (amendment R9.1).
+  since that batch was never acknowledged (amendment R9.1).
   T13-03 (amendment R10) adds R items, numbered separately (`R1`…) after the P items: carried-over
   candidates (oldest batch first), then AI-close candidates with no answer, then labelled closes no earlier batch
   has shown; each group newest `resolvedAt` first, then by key. Lines read
@@ -182,8 +184,8 @@ rolling-window, saved-package, delivery-order and no-write instructions.
   `labelWrite` is null for none or labels already present; otherwise it contains only absent full labels
   and `sha256 = digestValue({issueKey, addLabels, confirmationId})` using canonical JSON, where
   `confirmationId = <recordId>:r<revision>`. The result's `labelWrites[]` returns
-  `{issueKey, addLabels, confirmationId, batchId, itemNo, sourceRef, sha256}` for Jira Bot, including on
-  replay with the saved provenance. Confirmation is effective immediately while the write is pending;
+  `{issueKey, addLabels, confirmationId, batchId, itemNo, sourceRef, sha256}` as a preserved external-write
+  review payload, including on replay with the saved provenance. Confirmation is effective immediately while the write is pending;
   this operation never writes Jira. Dropping a landed label removes nothing: tell the owner to remove
   it in Jira; that landed label keeps counting. `status --views ai-label-confirmations` is read-only:
   latest rows show issueKey, labels, basis, labelWrite (`pending|none`), batchId, itemNo, factsDigest.
@@ -216,8 +218,8 @@ rolling-window, saved-package, delivery-order and no-write instructions.
   malformed comments retain `reasonComment: missing`, and a declared truncated
   comment page makes the inventory partial without claiming a newest reason.
   During migration `ai-fix-confirmation` is read as `ai-verify-pass`; an issue
-  with old and new labels counts once. The label decides the outcome. Jira Bot
-  writes one reason comment per outcome, on its own line:
+  with old and new labels counts once. The label decides the outcome. Source evidence
+  reads one reason-comment format per outcome, on its own line:
   `ai-verify: <outcome> [<code>] — <note>` (outcome `pass|failed|blocked`;
   separator `—` or `--`; case-insensitive; the newest matching comment wins).
   Codes: failed `fix-not-working`, `regression-found`; blocked
@@ -343,44 +345,14 @@ rolling-window, saved-package, delivery-order and no-write instructions.
   a safety scan is recorded on any task in the snapshot, not only this week's. No targets and no
   verdicts before 2027-01-04.
 
-## Confirmation reply grammar (QA Progress Reporter's mapping contract)
+## Legacy confirmation input compatibility
 
-The Reporter parses the owner's reply; the CLI never does. It maps the reply to one `confirm`
-input and echoes back what was saved and what was refused, item by item. It never guesses:
-an item it can't parse gets nothing saved and is asked about once.
-
-- Case-insensitive; items are separated by `;` or newlines. A reply without a batch id answers
-  the latest posted batch; `<batchId> P3 …` (e.g. `2026-10-21-1 P3 assisted`) answers an older
-  batch (a later correction appends a revision). A bare number is a P item (`3: …` = `P3 …`).
-- `ok all`: every confirmable item as shown (`values: {}`). Items with kind `unknown` or blank
-  TC counts are left out and asked about once.
-- `ok all except P3, P5`: those items get no answer and carry over.
-- `P3 ok`: `{}`. On a re-asked (`facts changed`) item this keeps the earlier answer as shown,
-  not what the suggestion now says; to take that, name it (`P3 fixed 4 notfixed 0`, `P3 kind
-  new-automation`, `P3 not assisted`).
-- `P3 assisted` → `humanAssisted: true`; `P3 not assisted` → `humanAssisted: false`.
-- `P3 kind ai-fix|new-automation|other` → `kind`.
-- `P3 fixed 4 notfixed 1` (also `not fixed 1`, and `fixed 4, not fixed 1`) →
-  `tcsFixedCount: 4, tcsNotFixedCount: 1`. Blank counts are confirmed only this way, e.g.
-  `P3 fixed 0 notfixed 0`.
-- `P3 loc 250` → `loc: 250` (also how a LOC that GitHub didn't give is set).
-- R items (AI closes, T13-03): `R1 yes`, `R1 ok` → `{}` (on a candidate: `aiClose: true`); `R1 no` →
-  `aiClose: false`. `ok all` answers every R item `{}` with the request marked `okAll: true`: candidates save yes,
-  counted (labelled) items save nothing, and an earlier `no` is never reversed (amendment R12). A labelled close is overruled later with `<batchId> R2 no`; only an
-  explicit `R2 yes`/`R2 ok` (or `<batchId> R2 yes`) reverses that `no` (amendment R11).
-- D items (AI labels, T13-11): `D1 discovered` → `{labels: ['discovered']}`;
-  `D1 discovered filed` → `{labels: ['discovered', 'filed']}`; `D1 assisted` → `{labels: ['assisted']}`;
-  `D1 none` → `{labels: []}`. Short or full names (`ai-discovered`, `ai-filed`, `ai-assisted`) are
-  case-insensitive. Reject fix-confirmation/escaped (including full `ai-*` names), unknown words,
-  duplicates, or none mixed with labels, and ask once; never guess.
-  `ok all` maps each D item to `{}` with request-level `okAll: true`: new items save none and write
-  nothing; pre-filled re-asks retain their earlier answer bound to the current digest.
-  `ok all except D1, D3` omits those answers, so they carry over. `<batchId> D1 discovered` corrects
-  an older batch with a new revision (latest wins; a replay is a no-op). Echo returned `labelWrites[]`
-  to Jira Bot exactly; the owner's D answer authorizes only those additions. If an answer drops a
-  label already in Jira, tell the owner to remove it there; no removal is authorized by `confirm`.
-- Parts combine (`P3 assisted fixed 4`, `5: fixed 4, not fixed 1`); fields not mentioned keep
-  the shown value.
+The dashboard chat reply parser and handoff contract are retired by specification
+#1146. The `confirm` operation remains available through its explicit JSON input
+described above; it preserves batch identities, reviewer checks, revisions,
+refusals, replay semantics and pending `labelWrites[]` payload data. Returned
+batch lines and payloads are legacy evidence interfaces. They do not authorize a
+post, label change, bot handoff or dashboard delivery action.
 
 `--fixture-root` injects a temporary store; `--main-root` names the primary checkout
 (default: resolved primary root, `output/q4-workflow-evidence/2026-q4/records/progress`).

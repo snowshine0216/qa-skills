@@ -24,7 +24,7 @@ it('supports a real database construction seam while leaving successful handles 
     return handle
   } })
   expect(handles).toEqual([db])
-  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 })
+  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
   db.close()
   expect(() => db.prepare('SELECT 1').get()).toThrow()
 })
@@ -96,6 +96,31 @@ it('rolls back and closes a real handle when migration fails after BEGIN', () =>
   repaired.close()
   const reopened = openRecordStore(f.dbPath)
   expect(reopened.prepare('SELECT value FROM durable_marker').get()).toEqual({ value: 'before-migration' })
-  expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 })
+  expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
   reopened.close()
+})
+
+it('rejects an unknown future schema without changing its version or data', () => {
+  const { DatabaseSync } = loadNodeSqlite()
+  const f = fixture()
+  const future = new DatabaseSync(f.dbPath)
+  future.exec(`PRAGMA user_version = 77;
+    CREATE TABLE future_marker(value TEXT);
+    INSERT INTO future_marker VALUES ('retained');`)
+  future.close()
+  const captured = []
+  let opened, error
+  try {
+    opened = openRecordStore(f.dbPath, {
+      databaseFactory: path => trackedDatabase(DatabaseSync, path, captured),
+    })
+  } catch (caught) { error = caught }
+  if (opened) opened.close()
+
+  expect(error).toMatchObject({ code: 'UNSUPPORTED_SCHEMA_VERSION', version: 77 })
+  expect(captured[0].closeCalls).toBe(1)
+  const unchanged = new DatabaseSync(f.dbPath)
+  expect(unchanged.prepare('PRAGMA user_version').get()).toEqual({ user_version: 77 })
+  expect(unchanged.prepare('SELECT value FROM future_marker').get()).toEqual({ value: 'retained' })
+  unchanged.close()
 })
