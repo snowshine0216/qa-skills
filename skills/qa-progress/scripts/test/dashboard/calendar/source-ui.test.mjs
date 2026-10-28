@@ -81,3 +81,53 @@ it('qualifies a stored contradictory full-population claim without hiding raw ev
     expect(text).toContain('Proof proof.json')
   } finally { dom.window.close() }
 })
+
+it('[1151-SPEC-P2-OBSERVATION-PRECISION] qualifies date-only source proof captions', () => {
+  const value = claim('2026-10-28', 'complete')
+  const source = { id: 'date-only-proof', path: 'date-only.json', sha256: 'a'.repeat(64),
+    envelope: { observedDate: '2026-10-28' }, coverage: {
+      schema: 'qa-progress-calendar-coverage/v1', claims: [value], diagnostics: [],
+    } }
+  const dom = renderSources([source])
+  try {
+    const text = dom.window.document.getElementById('sources').textContent.replace(/\s+/g, ' ')
+    expect(text).toContain('Does not establish complete history for the full metric population.')
+    expect(text).not.toContain('Verified complete history for the full metric population.')
+    expect(text).not.toContain('Last known complete cutoff')
+  } finally { dom.window.close() }
+})
+
+it('[1151-SPEC-P2-CUTOFF-INSTANT] captions the latest actual cutoff instead of lexical text', () => {
+  const earlier = { ...claim('2026-10-29T00:00:00.000Z', 'complete'),
+    knowledgeCutoff: '2026-10-30T08:00:00+08:00' }
+  const later = { ...claim('2026-10-29T01:00:00.000Z', 'complete'),
+    knowledgeCutoff: '2026-10-29T23:00:00-02:00' }
+  const source = { id: 'cutoff-order', path: 'cutoff.json', sha256: 'a'.repeat(64),
+    envelope: { observedAt: later.observedAt }, coverage: {
+      schema: 'qa-progress-calendar-coverage/v1', claims: [earlier, later], diagnostics: [],
+    } }
+  const dom = renderSources([source])
+  try {
+    const text = dom.window.document.getElementById('sources').textContent.replace(/\s+/g, ' ')
+    expect(text).toContain(`Last known complete cutoff ${later.knowledgeCutoff}`)
+    expect(text).not.toContain(`Last known complete cutoff ${earlier.knowledgeCutoff}`)
+  } finally { dom.window.close() }
+})
+
+it('[AVM-1151-REVIEWFIX2-PRECISION] never trusts a microfraction-truncated source caption', () => {
+  const microfraction = { ...claim('2026-10-28T00:00:00.0001Z', 'complete'),
+    knowledgeCutoff: '2026-10-30T00:00:00.0002Z' }
+  const source = { id: 'microfraction', path: 'microfraction.json', sha256: 'a'.repeat(64),
+    envelope: { observedAt: microfraction.observedAt }, coverage: {
+      schema: 'qa-progress-calendar-coverage/v1', claims: [microfraction], diagnostics: [],
+    } }
+  const dom = renderSources([source])
+  try {
+    const text = dom.window.document.getElementById('sources').textContent.replace(/\s+/g, ' ')
+    expect(text).toContain('Does not establish complete history for the full metric population.')
+    expect(text).not.toContain('Verified complete history for the full metric population.')
+    expect(text).not.toContain('Last known complete cutoff')
+    expect(text).toContain(microfraction.observedAt)
+    expect(text).toContain(microfraction.knowledgeCutoff)
+  } finally { dom.window.close() }
+})

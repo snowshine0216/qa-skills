@@ -1,4 +1,4 @@
-const parsedInstant = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
+import { authoritativeInstant, authoritativeObservation } from './proof-time.mjs'
 
 const clippedInterval = (claim, day) => {
   const start = Date.parse(claim.window?.start)
@@ -25,11 +25,11 @@ const covers = (claim, segment, day) => {
 
 function latestCohort(claims) {
   if (!claims.length) return { kind: 'uncovered', claims: [] }
-  if (claims.some(claim => !parsedInstant(claim.observedAt))) {
+  if (claims.some(claim => authoritativeObservation(claim) == null)) {
     return { kind: 'ambiguous-observation', claims }
   }
-  const newest = Math.max(...claims.map(claim => Date.parse(claim.observedAt)))
-  return { kind: 'latest', claims: claims.filter(claim => Date.parse(claim.observedAt) === newest) }
+  const newest = Math.max(...claims.map(authoritativeObservation))
+  return { kind: 'latest', claims: claims.filter(claim => authoritativeObservation(claim) === newest) }
 }
 
 const selectedSegments = (claims, day) => atomicSegments(claims, day).map(segment => ({
@@ -39,19 +39,22 @@ const selectedSegments = (claims, day) => atomicSegments(claims, day).map(segmen
 
 const sharedCutoffs = (segments, isComplete) => {
   const candidates = segments.map(segment => segment.selection.claims
-    .filter(isComplete).map(claim => claim.knowledgeCutoff))
+    .filter(isComplete).map(claim => authoritativeInstant(claim.knowledgeCutoff)))
   if (candidates.some(values => values.length === 0)) return []
   return [...new Set(candidates[0])].filter(cutoff => candidates.every(values => values.includes(cutoff)))
-    .sort()
+    .sort((a, b) => a - b)
 }
 
 const proofForCutoff = (segments, cutoff, isComplete) => {
   const claims = segments.flatMap(segment => segment.selection.claims
-    .filter(claim => isComplete(claim) && claim.knowledgeCutoff === cutoff))
-  return [...new Map(claims.map(claim => [JSON.stringify([
+    .filter(claim => isComplete(claim) && authoritativeInstant(claim.knowledgeCutoff) === cutoff))
+  const keyed = claims.map(claim => [JSON.stringify([
     claim.sourceId, claim.observedAt, claim.knowledgeCutoff, claim.window, claim.proofRefs,
-  ]), claim])).values()]
+  ]), claim]).sort(([a], [b]) => a.localeCompare(b))
+  return [...new Map(keyed).values()]
 }
+
+const representativeCutoff = claims => claims.map(claim => claim.knowledgeCutoff).sort().at(0)
 
 function evaluate(claims, day, isComplete) {
   const segments = selectedSegments(claims, day)
@@ -64,17 +67,22 @@ function evaluate(claims, day, isComplete) {
   }
   const cutoffs = sharedCutoffs(segments, isComplete)
   if (!cutoffs.length) return { status: 'partial', reason: 'COVERAGE_INTERVAL_GAP' }
-  const cutoff = cutoffs.at(-1)
-  return { status: 'complete', cutoff, claims: proofForCutoff(segments, cutoff, isComplete) }
+  const cutoffInstant = cutoffs.at(-1)
+  const claimsForCutoff = proofForCutoff(segments, cutoffInstant, isComplete)
+  return { status: 'complete', cutoff: representativeCutoff(claimsForCutoff),
+    cutoffInstant, claims: claimsForCutoff }
 }
 
 function historicalCutoff(claims, day, isComplete) {
-  const observations = [...new Set(claims.filter(claim => parsedInstant(claim.observedAt))
-    .map(claim => claim.observedAt))].sort((a, b) => Date.parse(a) - Date.parse(b))
-  const witnesses = observations.map(observedAt => evaluate(claims.filter(claim =>
-    parsedInstant(claim.observedAt) && Date.parse(claim.observedAt) <= Date.parse(observedAt)), day, isComplete))
+  const observations = [...new Set(claims.map(authoritativeObservation).filter(value => value != null))]
+    .sort((a, b) => a - b)
+  const witnesses = observations.map(observedAt => evaluate(claims.filter(claim => {
+    const instant = authoritativeObservation(claim)
+    return instant != null && instant <= observedAt
+  }), day, isComplete))
     .filter(result => result.status === 'complete')
-  return witnesses.map(result => result.cutoff).sort().at(-1) ?? null
+  return witnesses.sort((a, b) => a.cutoffInstant - b.cutoffInstant ||
+    a.cutoff.localeCompare(b.cutoff)).at(-1)?.cutoff ?? null
 }
 
 export function selectCoverageIntervals(claims, day, isComplete) {

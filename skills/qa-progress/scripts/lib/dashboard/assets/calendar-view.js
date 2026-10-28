@@ -62,7 +62,19 @@ function observationText(envelope) {
   return 'Observation clock unknown'
 }
 
-const validInstant = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
+const zonedTimestamp = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-](\d{2}):(\d{2}))$/
+function validInstant(value, precision = null) {
+  if (typeof value !== 'string' || (precision != null && !['instant', 'timestamp'].includes(precision))) return false
+  const match = value.match(zonedTimestamp)
+  if (!match) return false
+  const [, year, month, day, hour, minute, second, fraction, , offsetHour, offsetMinute] = match
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+  return date.getUTCFullYear() === Number(year) && date.getUTCMonth() === Number(month) - 1 &&
+    date.getUTCDate() === Number(day) && Number(hour) < 24 && Number(minute) < 60 &&
+    Number(second) < 60 && !/[1-9]/.test((fraction ?? '').slice(3)) &&
+    (offsetHour == null || (Number(offsetHour) < 24 && Number(offsetMinute) < 60)) &&
+    Number.isFinite(Date.parse(value))
+}
 function verifiedCompleteClaim(claim) {
   const window = claim.window ?? {}
   const start = Date.parse(window.start), end = Date.parse(window.end)
@@ -70,7 +82,8 @@ function verifiedCompleteClaim(claim) {
   if (claim.populationKey !== 'rtt-authoritative-verification-events' || claim.sourceDefinition != null) return false
   if (claim.read !== 'complete' || claim.historicalCoverage !== 'complete' || claim.gaps?.length !== 0) return false
   if (window.bounds !== '[start,end)' || window.timeZone !== 'Asia/Shanghai') return false
-  if (![window.start, window.end, claim.observedAt, claim.knowledgeCutoff].every(validInstant)) return false
+  if (![window.start, window.end, claim.knowledgeCutoff].every(value => validInstant(value)) ||
+    !validInstant(claim.observedAt, claim.observedPrecision)) return false
   if (start >= end || end > observed || observed > cutoff) return false
   return Array.isArray(claim.proofRefs) && claim.proofRefs.length > 0 &&
     claim.proofRefs.every(ref => ref?.path && /^[a-f0-9]{64}$/.test(ref.sha256 ?? ''))
@@ -90,10 +103,12 @@ function claimHtml(claim) {
 }
 
 function lastCompleteText(claims) {
+  const byInstant = (a, b) => Date.parse(a) - Date.parse(b) || a.localeCompare(b)
   const cutoff = claims.filter(verifiedCompleteClaim)
-    .map(claim => claim.knowledgeCutoff).filter(Boolean).sort().at(-1)
+    .map(claim => claim.knowledgeCutoff).filter(value => validInstant(value)).sort(byInstant).at(-1)
   if (!cutoff) return ''
-  const latest = claims.map(claim => claim.observedAt).filter(Boolean).sort().at(-1)
+  const latest = claims.filter(claim => validInstant(claim.observedAt, claim.observedPrecision))
+    .map(claim => claim.observedAt).sort(byInstant).at(-1)
   const age = latest ? Math.floor((Date.parse(latest) - Date.parse(cutoff)) / 86_400_000) : null
   const ageText = Number.isFinite(age) && age >= 0 ? ` · age at latest observation ${age} day${age === 1 ? '' : 's'}` : ''
   return `<p>Last known complete cutoff ${escape(cutoff)}${ageText}</p>`

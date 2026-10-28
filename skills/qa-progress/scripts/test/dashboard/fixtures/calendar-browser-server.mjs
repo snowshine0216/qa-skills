@@ -24,6 +24,32 @@ const syntheticCoverage = () => ({
   diagnostics: [],
 })
 
+const reviewfix2Coverage = () => {
+  const complete = syntheticCoverage().claims[0]
+  return { schema: 'qa-progress-calendar-coverage/v1', claims: [
+    complete,
+    { ...complete, observedAt: '2026-10-29', knowledgeCutoff: '2026-10-30T00:00:00.000Z',
+      proofRefs: [{ path: 'synthetic/date-precision-proof.json', sha256: 'b'.repeat(64) }] },
+    { ...complete, window: null, read: 'failed', historicalCoverage: 'partial',
+      observedAt: '2026-10-29T00:00:00.000Z', knowledgeCutoff: '2026-10-30T00:00:00.000Z',
+      proofRefs: [{ path: 'synthetic/failed-proof.json', sha256: 'c'.repeat(64) }],
+      gaps: [{ code: 'failed-history' }] },
+  ], diagnostics: [] }
+}
+
+const precisionCoverage = () => {
+  const complete = syntheticCoverage().claims[0]
+  return { schema: 'qa-progress-calendar-coverage/v1', claims: [
+    complete,
+    { ...complete, observedAt: '2026-10-29T00:00:00.0001Z',
+      knowledgeCutoff: '2026-10-30T00:00:00.0002Z',
+      proofRefs: [{ path: 'synthetic/microfraction-proof.json', sha256: 'd'.repeat(64) }] },
+    { ...complete, window: { ...complete.window, start: '2026-10-26T16:00:00.0001Z' },
+      observedAt: '2026-10-29T00:00:00.000Z', knowledgeCutoff: '2026-10-30T00:00:00.000Z',
+      proofRefs: [{ path: 'synthetic/sub-millisecond-window.json', sha256: 'e'.repeat(64) }] },
+  ], diagnostics: [] }
+}
+
 function repair2Items() {
   return [
     { id: 'jira:browser-unknown', key: 'SYN-BROWSER-UNKNOWN', stream: 'rtt', kind: 'verification',
@@ -38,7 +64,7 @@ function repair2Items() {
   ]
 }
 
-function syntheticSource(root, includeRepair2 = false) {
+function syntheticSource(root, includeRepair2 = false, coverageNormalizer = syntheticCoverage) {
   const upstream = JSON.stringify({ fixture: 'hash-bound upstream evidence' })
   const retainedPackage = 'synthetic retained package bytes'
   writeFileSync(join(root, 'upstream.json'), upstream)
@@ -65,7 +91,7 @@ function syntheticSource(root, includeRepair2 = false) {
   return { descriptor: { id: 'synthetic-calendar-browser', type: 'item-snapshot',
     path: 'browser-source.json', sha256: sha256(bytes),
     downloads: [{ path: 'evidence.zip', sha256: sha256(retainedPackage) }] },
-    coverageNormalizer: syntheticCoverage }
+    coverageNormalizer }
 }
 
 function retainedSource(root) {
@@ -105,10 +131,13 @@ async function contradictoryCaptureSource(root) {
     original: { kind: 'hash-valid contradictory current-state capture', sha256: descriptor.sha256 } }
 }
 
-const scenario = ['retained', 'repair2', 'reviewfix1', 'caption'].includes(process.argv[2]) ? process.argv[2] : 'synthetic'
+const scenario = ['retained', 'repair2', 'reviewfix1', 'reviewfix2', 'precision', 'caption']
+  .includes(process.argv[2]) ? process.argv[2] : 'synthetic'
 const root = realpathSync(mkdtempSync(join(tmpdir(), `avm-calendar-${scenario}-`)))
 const source = scenario === 'retained' ? retainedSource(root) : scenario === 'caption'
-  ? await contradictoryCaptureSource(root) : syntheticSource(root, scenario === 'repair2')
+  ? await contradictoryCaptureSource(root) : syntheticSource(root, scenario === 'repair2',
+    scenario === 'reviewfix2' ? reviewfix2Coverage :
+      scenario === 'precision' ? precisionCoverage : syntheticCoverage)
 const dbPath = join(root, 'review.sqlite'), appDbPath = join(root, 'metrics.sqlite')
 const manifest = { schema: 'qa-progress-dashboard-intake/v1', sources: [source.descriptor] }
 await rebuildIndex({ root, dbPath, manifest })
