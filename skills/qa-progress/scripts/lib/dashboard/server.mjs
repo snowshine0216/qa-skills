@@ -10,6 +10,7 @@ const assets = { '/': ['index.html', 'text/html'], '/assets/dashboard.css': ['da
   '/assets/record-view.js': ['record-view.js', 'text/javascript'], '/assets/record-ui.js': ['record-ui.js', 'text/javascript'],
   '/assets/overview.js': ['overview.js', 'text/javascript'],
   '/assets/calendar-state.js': ['calendar-state.js', 'text/javascript'],
+  '/assets/calendar-json-display.js': ['calendar-json-display.js', 'text/javascript'],
   '/assets/calendar-view.js': ['calendar-view.js', 'text/javascript'] }
 const headers = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
   'Content-Security-Policy': "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'" }

@@ -1,9 +1,9 @@
 import { authoritativeInstant, authoritativeObservation } from './proof-time.mjs'
 import { isLosslessTextIdentity } from '../record-identity.mjs'
 
-const proofReference = ref => ref != null && typeof ref === 'object' &&
-  typeof ref.path === 'string' && ref.path.length > 0 &&
-  /^[a-f0-9]{64}$/.test(ref.sha256 ?? '')
+export const validProofReference = ref => ref != null && typeof ref === 'object' &&
+  !Array.isArray(ref) && typeof ref.path === 'string' && ref.path.length > 0 &&
+  typeof ref.sha256 === 'string' && /^[a-f0-9]{64}$/.test(ref.sha256)
 
 export function coverageClaimInterval(claim) {
   const start = authoritativeInstant(claim?.window?.start)
@@ -37,7 +37,7 @@ function intervalReason(claim) {
 
 function proofReason(claim) {
   if (!Array.isArray(claim.proofRefs) || !claim.proofRefs.length ||
-    claim.proofRefs.some(ref => !proofReference(ref))) return 'COVERAGE_PROOF_REFS_INVALID'
+    claim.proofRefs.some(ref => !validProofReference(ref))) return 'COVERAGE_PROOF_REFS_INVALID'
   if (!Array.isArray(claim.gaps)) return 'COVERAGE_GAPS_INVALID'
   return claim.gaps.length === 0 ? null : 'COVERAGE_GAPS_PRESENT'
 }

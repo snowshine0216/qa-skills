@@ -34,6 +34,8 @@ export function startUi(response = projection) {
   }
   const context = dom.getInternalVMContext()
   for (const name of ['render.js', 'record-view.js', 'record-ui.js',
-    'calendar-state.js', 'calendar-view.js', 'dashboard.js']) runInContext(asset(name), context)
+    'calendar-state.js', 'calendar-json-display.js', 'calendar-view.js', 'dashboard.js']) {
+    runInContext(asset(name), context)
+  }
   return { dom, document: dom.window.document, calls }
 }

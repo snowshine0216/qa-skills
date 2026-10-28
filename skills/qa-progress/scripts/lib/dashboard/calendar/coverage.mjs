@@ -1,6 +1,6 @@
 import { selectCoverageIntervals } from './coverage-intervals.mjs'
 import { authoritativeInstant, authoritativeObservation } from './proof-time.mjs'
-import { coverageClaimInterval, qualifyCoverageClaim } from './coverage-proof.mjs'
+import { coverageClaimInterval, qualifyCoverageClaim, validProofReference } from './coverage-proof.mjs'
 
 const POPULATION = 'rtt-authoritative-verification-events'
 const CAPTURE_CONTRACTS = {
@@ -19,10 +19,13 @@ const diagnostic = (code, action) => ({ code, action })
 const instant = value => authoritativeInstant(value) != null
 
 function captureClaim(receipt, knowledgeCutoff) {
+  if (receipt == null || typeof receipt !== 'object' || Array.isArray(receipt) ||
+    typeof receipt.sourceId !== 'string' ||
+    !Object.hasOwn(CAPTURE_CONTRACTS, receipt.sourceId)) return null
   const contract = CAPTURE_CONTRACTS[receipt.sourceId]
   if (!contract || receipt.parameterVersion !== contract.parameterVersion) return null
   if (!instant(receipt.observedAt) || !instant(knowledgeCutoff) ||
-    !/^[a-f0-9]{64}$/.test(receipt.hash ?? '') || !receipt.path) return null
+    !validProofReference({ path: receipt.path, sha256: receipt.hash })) return null
   return { stream: contract.stream, populationKey: contract.populationKey,
     read: receipt.read, historicalCoverage: receipt.historicalCoverage,
     window: receipt.window, observedAt: new Date(receipt.observedAt).toISOString(),

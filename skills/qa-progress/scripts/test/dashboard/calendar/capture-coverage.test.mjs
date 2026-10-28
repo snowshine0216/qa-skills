@@ -14,11 +14,13 @@ import { digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mj
 
 const roots = []
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
+const calendarDisplay = readFileSync(new URL('../../../lib/dashboard/assets/calendar-json-display.js', import.meta.url), 'utf8')
 const calendarView = readFileSync(new URL('../../../lib/dashboard/assets/calendar-view.js', import.meta.url), 'utf8')
 
 function renderSources(data) {
   const html = '<main><div id="mode-heading"></div><div id="overview"></div><div id="trends"></div><div id="daily-groups"></div><div id="untimed"></div><div id="sources"></div></main>'
   const dom = new JSDOM(html, { runScripts: 'outside-only' })
+  runInContext(calendarDisplay, dom.getInternalVMContext())
   runInContext(calendarView, dom.getInternalVMContext())
   dom.window.qaCalendarView.render(data, { areas: ['rtt'], metrics: ['rtt-outcomes'] },
     dom.window.document)
