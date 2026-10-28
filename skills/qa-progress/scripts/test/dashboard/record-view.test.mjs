@@ -46,3 +46,21 @@ it('explains immutable-identity exclusion independently of a known verification 
       .toContain('Excluded from verification totals · Immutable provider ID is not recorded.')
   } finally { dom.window.close() }
 })
+
+it('uses reason-specific source review wording without inventing an outcome change', () => {
+  const { dom, render } = view()
+  try {
+    const resolved = { ...base, rawValue: 'ai-verify-failed', effectiveValue: 'ai-verify-pass',
+      evidence: { sourceId: 'resolved', sourcePath: 'resolved.json', sourceSha256: 'a'.repeat(64) },
+      selection: { state: 'latest', reason: 'Latest authoritative item observation selected.', candidates: [] },
+      conflict: { active: true, reason: 'source-resolved' } }
+    const resolvedText = new JSDOM(render.detailHtml(resolved)).window.document.body.textContent
+    expect(resolvedText).toContain('Source selection is now resolved while the owner correction remains effective.')
+    expect(resolvedText).not.toContain('Source changed while owner correction remains effective.')
+
+    const changedText = new JSDOM(render.detailHtml({ ...resolved,
+      conflict: { active: true, reason: 'raw-value-changed' } })).window.document.body.textContent
+    expect(changedText).toContain('Source changed while owner correction remains effective.')
+    expect(changedText).not.toContain('Source selection is now resolved while the owner correction remains effective.')
+  } finally { dom.window.close() }
+})

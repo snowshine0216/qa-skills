@@ -30,12 +30,24 @@ function migrate(db) {
   db.exec('PRAGMA user_version = 1')
 }
 
-export function openRecordStore(dbPath) {
-  mkdirSync(assertNoLinks(dirname(dbPath)), { recursive: true })
+function defaultDatabaseFactory(dbPath) {
   const { DatabaseSync } = loadNodeSqlite()
-  const db = new DatabaseSync(assertNoLinks(dbPath))
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; BEGIN IMMEDIATE')
-  try { migrate(db); db.exec('COMMIT') }
-  catch (error) { db.exec('ROLLBACK'); db.close(); throw error }
-  return db
+  return new DatabaseSync(dbPath)
+}
+
+function rejectDatabase(db, error) {
+  try { db.exec('ROLLBACK') } catch {}
+  try { db.close() } catch {}
+  throw error
+}
+
+export function openRecordStore(dbPath, { databaseFactory = defaultDatabaseFactory } = {}) {
+  mkdirSync(assertNoLinks(dirname(dbPath)), { recursive: true })
+  const db = databaseFactory(assertNoLinks(dbPath))
+  try {
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; BEGIN IMMEDIATE')
+    migrate(db)
+    db.exec('COMMIT')
+    return db
+  } catch (error) { return rejectDatabase(db, error) }
 }

@@ -19,8 +19,13 @@ function selectionHtml(record) {
   const candidates = record.selection.candidates.map(candidate => `<li><strong>${escape(candidate.sourceId)}</strong> · raw ${escape(candidate.rawValue)} · observed ${escape(candidate.observedAt)} · ${escape(candidate.sourcePath)} · SHA-256 ${escape(candidate.sourceSha256)}</li>`).join('')
   return `<p class="record-conflict"><strong>Observation order is ambiguous.</strong> ${escape(record.selection.reason)}</p><details open><summary>Retained source candidates</summary><ul>${candidates}</ul></details>`
 }
+function conflictHtml(conflict) {
+  if (!conflict.active) return ''
+  if (conflict.reason === 'source-resolved') return '<p class="record-conflict"><strong>Source selection is now resolved while the owner correction remains effective.</strong> Review the current source, then revise or clear the correction.</p>'
+  return '<p class="record-conflict"><strong>Source changed while owner correction remains effective.</strong> Review the newest raw value, then revise or clear the correction.</p>'
+}
 function detailHtml(record) {
-  const conflict = record.conflict.active ? '<p class="record-conflict"><strong>Source changed while owner correction remains effective.</strong> Review the newest raw value, then revise or clear the correction.</p>' : ''
+  const conflict = conflictHtml(record.conflict)
   const evidence = record.evidence ?? {}
   return `<header class="record-title"><div><p class="eyebrow">${escape(record.stream)} · ${escape(record.kind)}</p><h3>${escape(record.key)}</h3></div><span>revision ${escape(record.revision)}</span></header>${selectionHtml(record)}${conflict}${summaryHtml(record)}<dl class="record-values"><dt>Raw source value</dt><dd>${escape(record.rawValue)}</dd><dt>Effective value</dt><dd><strong>${escape(record.effectiveValue)}</strong></dd><dt>Verification time</dt><dd>${escape(record.eventTime ?? 'Unavailable — excluded from timed totals')}</dd><dt>Record identity</dt><dd>${escape(record.identity?.recordId ?? record.id)} · ${escape(record.identity?.reason ?? 'Identity qualification unavailable')}</dd><dt>Evidence reference</dt><dd>${escape(evidence.sourceRef ?? 'No single authoritative current source')}</dd><dt>Retained source</dt><dd>${escape(evidence.sourcePath ?? 'See retained source candidates')}</dd><dt>Source identity</dt><dd>${escape(evidence.sourceId ?? 'Ambiguous')}</dd><dt>Source SHA-256</dt><dd class="hash">${escape(evidence.sourceSha256 ?? 'See retained source candidates')}</dd></dl><details open><summary>Correction history</summary>${historyHtml(record.history)}</details>`
 }
