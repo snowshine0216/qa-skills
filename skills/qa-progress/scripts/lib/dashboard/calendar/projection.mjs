@@ -1,5 +1,6 @@
 import { calendarRange } from './dates.mjs'
 import { coverageForDay } from './coverage.mjs'
+import { sourceQualification } from './source-qualification.mjs'
 
 const recognizedOutcomes = new Set(['ai-verify-pass', 'ai-fix-confirmation',
   'ai-verify-failed', 'ai-verify-blocked'])
@@ -87,6 +88,6 @@ export function projectCalendar({ records, sources, range }) {
     span: { rtt: spanSummary(days) },
     days,
     untimed,
-    sources,
+    sources: sources.map(source => ({ ...source, qualification: sourceQualification(source) })),
   }
 }

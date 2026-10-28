@@ -50,6 +50,19 @@ const precisionCoverage = () => {
   ], diagnostics: [] }
 }
 
+const qualificationCoverage = () => {
+  const complete = { ...syntheticCoverage().claims[0],
+    observedAt: '2026-10-29T00:00:00.000Z', knowledgeCutoff: '2026-10-29T00:00:00.000Z' }
+  return { schema: 'qa-progress-calendar-coverage/v1', claims: [
+    complete,
+    { ...complete, observedAt: '2026-10-30T00:00:00.000Z',
+      knowledgeCutoff: '2026-10-30T00:00:00.000Z', gaps: { length: 0 } },
+    { ...complete, stream: 'feature-testing', proofRefs: [null] },
+    { ...complete, populationKey: null, read: 'failed', historicalCoverage: 'partial',
+      observedAt: '2026-10-30T00:00:00.000Z', gaps: [{ code: 'failed-history' }] },
+  ], diagnostics: [] }
+}
+
 function repair2Items() {
   return [
     { id: 'jira:browser-unknown', key: 'SYN-BROWSER-UNKNOWN', stream: 'rtt', kind: 'verification',
@@ -64,13 +77,15 @@ function repair2Items() {
   ]
 }
 
-function syntheticSource(root, includeRepair2 = false, coverageNormalizer = syntheticCoverage) {
+function syntheticSource(root, includeRepair2 = false, coverageNormalizer = syntheticCoverage,
+  streams = undefined) {
   const upstream = JSON.stringify({ fixture: 'hash-bound upstream evidence' })
   const retainedPackage = 'synthetic retained package bytes'
   writeFileSync(join(root, 'upstream.json'), upstream)
   writeFileSync(join(root, 'evidence.zip'), retainedPackage)
   const data = { schema: 'qa-progress-review-items/v1', sourceRef: 'synthetic/browser-source.json',
     observedAt: '2026-10-28T08:00:00Z', coverage: { fixture: 'explicit-exhaustive-rtt' },
+    ...(streams === undefined ? {} : { streams }),
     inputs: [{ path: 'upstream.json', sha256: sha256(upstream) }], items: [
       { id: 'jira:browser-1', key: 'SYN-BROWSER-1', stream: 'rtt', kind: 'verification',
         title: 'Retained verification corrected by the owner', outcome: 'ai-verify-failed',
@@ -131,13 +146,15 @@ async function contradictoryCaptureSource(root) {
     original: { kind: 'hash-valid contradictory current-state capture', sha256: descriptor.sha256 } }
 }
 
-const scenario = ['retained', 'repair2', 'reviewfix1', 'reviewfix2', 'precision', 'caption']
+const scenario = ['retained', 'repair2', 'reviewfix1', 'reviewfix2', 'precision', 'qualification', 'caption']
   .includes(process.argv[2]) ? process.argv[2] : 'synthetic'
 const root = realpathSync(mkdtempSync(join(tmpdir(), `avm-calendar-${scenario}-`)))
 const source = scenario === 'retained' ? retainedSource(root) : scenario === 'caption'
   ? await contradictoryCaptureSource(root) : syntheticSource(root, scenario === 'repair2',
     scenario === 'reviewfix2' ? reviewfix2Coverage :
-      scenario === 'precision' ? precisionCoverage : syntheticCoverage)
+      scenario === 'precision' ? precisionCoverage :
+        scenario === 'qualification' ? qualificationCoverage : syntheticCoverage,
+    scenario === 'qualification' ? [{ id: 'rtt' }] : undefined)
 const dbPath = join(root, 'review.sqlite'), appDbPath = join(root, 'metrics.sqlite')
 const manifest = { schema: 'qa-progress-dashboard-intake/v1', sources: [source.descriptor] }
 await rebuildIndex({ root, dbPath, manifest })

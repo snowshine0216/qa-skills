@@ -131,7 +131,7 @@ it('labels a contradictory admitted current-state receipt as an unverified sourc
     const text = dom.window.document.getElementById('sources').textContent.replace(/\s+/g, ' ')
     expect(text).not.toContain('Last known complete cutoff')
     expect(text).toContain('Source-reported historical coverage complete')
-    expect(text).toContain('Does not establish complete history for the full metric population')
+    expect(text).toContain('Does not establish complete coverage for this metric population and interval')
     expect(text).toContain('current-state-population-narrow')
     expect(dom.window.document.querySelector('#sources a')?.textContent).toContain('Inspect immutable source')
   } finally { dom.window.close() }

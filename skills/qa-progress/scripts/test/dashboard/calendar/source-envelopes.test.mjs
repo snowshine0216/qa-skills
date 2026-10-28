@@ -7,6 +7,7 @@ import { admitApplicationRecords, correctRetainedRecord, readCalendarEvidence,
   readRetainedRecord } from '../../../lib/dashboard/record-store.mjs'
 import { openRecordStore } from '../../../lib/dashboard/record-schema.mjs'
 import { sha256 } from '../../../lib/dashboard/source.mjs'
+import { startServer } from '../../../lib/dashboard/server.mjs'
 
 const roots = []
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
@@ -77,7 +78,7 @@ it('rejects path-only and hash-only changes against a legacy identity pair', asy
   ] })).rejects.toMatchObject({ code: 'SOURCE_ID_CONFLICT' })
 })
 
-it('migrates a populated schema-2 envelope table to the composite identity unchanged', () => {
+it('migrates schema-2 raw evidence unchanged and derives qualification on schema-3 HTTP reopen', async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'avm-envelope-schema2-')))
   roots.push(root)
   const dbPath = join(root, 'metrics.sqlite')
@@ -86,9 +87,17 @@ it('migrates a populated schema-2 envelope table to the composite identity uncha
     CREATE TABLE retained_source_envelopes(source_id TEXT PRIMARY KEY, source_path TEXT NOT NULL,
       source_sha256 TEXT NOT NULL, envelope_json TEXT NOT NULL, coverage_json TEXT NOT NULL);
     PRAGMA user_version = 2`)
+  const envelopeJson = '{"id":"schema2-source","qualification":{"state":"complete-interval"}}'
+  const coverageJson = JSON.stringify({ schema: 'qa-progress-calendar-coverage/v1', claims: [{
+    stream: 'rtt', populationKey: 'rtt-authoritative-verification-events', read: 'complete',
+    historicalCoverage: 'complete', window: { start: '2026-10-26T16:00:00.000Z',
+      end: '2026-10-27T16:00:00.000Z', bounds: '[start,end)', timeZone: 'Asia/Shanghai' },
+    observedAt: '2026-10-28T00:00:00Z', knowledgeCutoff: '2026-10-30T00:00:00Z',
+    proofRefs: [{ path: 'proof.json', sha256: 'b'.repeat(64) }], gaps: '',
+    qualification: { state: 'complete-interval' },
+  }], diagnostics: [], qualification: { state: 'complete-interval' } })
   db.prepare('INSERT INTO retained_source_envelopes VALUES (?, ?, ?, ?, ?)')
-    .run('schema2-source', 'source.json', 'a'.repeat(64), '{"id":"schema2-source"}',
-      '{"schema":"qa-progress-calendar-coverage/v1","claims":[],"diagnostics":[]}')
+    .run('schema2-source', 'source.json', 'a'.repeat(64), envelopeJson, coverageJson)
   db.close()
 
   openRecordStore(dbPath).close()
@@ -101,7 +110,28 @@ it('migrates a populated schema-2 envelope table to the composite identity uncha
   expect(reopened.prepare('PRAGMA table_info(retained_source_envelopes)').all()
     .filter(column => column.pk).map(column => column.name))
     .toEqual(['source_id', 'source_path', 'source_sha256'])
+  expect(reopened.prepare(`SELECT envelope_json, coverage_json FROM retained_source_envelopes
+    WHERE source_id = ?`).get('schema2-source')).toEqual({ envelope_json: envelopeJson,
+    coverage_json: coverageJson })
   reopened.close()
+
+  const first = await startServer({ root, appDbPath: dbPath, port: 0 })
+  try {
+    const response = await fetch(`${first.url}/api/calendar?start=2026-10-27&end=2026-10-27`)
+    expect(response.status).toBe(200)
+    const calendar = await response.json()
+    expect(calendar.days[0].rtt.status).toBe('partial')
+    expect(calendar.sources[0].qualification.claims[0]).toEqual({ claimIndex: 0,
+      state: 'qualified', reason: 'COVERAGE_GAPS_INVALID' })
+  } finally {
+    await new Promise(resolve => first.server.close(resolve))
+  }
+
+  const after = new DatabaseSync(dbPath)
+  expect(after.prepare(`SELECT envelope_json, coverage_json FROM retained_source_envelopes
+    WHERE source_id = ?`).get('schema2-source')).toEqual({ envelope_json: envelopeJson,
+    coverage_json: coverageJson })
+  after.close()
 })
 
 it('rolls back an earlier valid source when a later source conflicts in the same batch', async () => {
