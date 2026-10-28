@@ -1,10 +1,14 @@
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
+import { digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
+import { captureHistory } from '../../../lib/history/capture.mjs'
+import { publishCapture } from '../../../lib/history/manifest.mjs'
 import { rebuildIndex } from '../../../lib/dashboard/index.mjs'
 import { admitApplicationRecords, correctRetainedRecord } from '../../../lib/dashboard/record-store.mjs'
 import { sha256 } from '../../../lib/dashboard/source.mjs'
 import { startServer } from '../../../lib/dashboard/server.mjs'
+import { loadNodeSqlite } from '../../../../../../lib/nodeSqlite.mjs'
 
 const primary = '/Users/xuyin/Documents/Repository/qa-skills'
 const retainedPath = 'output/qa-progress/reporting-corrections/runs/20261026/reports/dashboard/pilot-items.json'
@@ -78,18 +82,55 @@ function retainedSource(root) {
     original: { path: original, sha256: sha256(bytes) } }
 }
 
-const scenario = ['retained', 'repair2'].includes(process.argv[2]) ? process.argv[2] : 'synthetic'
+async function contradictoryCaptureSource(root) {
+  const capture = await captureHistory({ captureId: 'caption-current-state', from: '2026-10-27',
+    until: '2026-10-28', timeZone: 'Asia/Shanghai', actor: 'fixture', principal: 'fixture',
+    sources: [{ sourceId: 'ai-verify-pass' }] }, { fixtureRoot: root,
+    clock: () => '2026-10-29T00:00:00Z', readers: { jira: async () => ({ issues: [] }) } })
+  const ref = capture.receipts[0]
+  const receiptPath = join(capture.capturePath, ref.path)
+  const original = JSON.parse(readFileSync(receiptPath))
+  const receipt = { ...original, historicalCoverage: 'complete', gaps: [] }
+  const bytes = `${JSON.stringify(receipt)}\n`
+  writeFileSync(receiptPath, bytes)
+  const updated = { ...ref, hash: sha256(bytes) }
+  const key = digestValue(receipt.definition).slice(0, 24)
+  writeFileSync(join(capture.capturePath, 'ledger', `${key}.json`), JSON.stringify({ attempts: [updated] }))
+  publishCapture(capture.capturePath, { ...capture, sources: [receipt], receipts: [updated] })
+  const seal = join(capture.capturePath, 'ledger/capture.json')
+  const descriptor = { id: 'caption-current-state', type: 'capture-receipt',
+    path: relative(root, seal), sha256: sha256(readFileSync(seal)), window: capture.window,
+    knowledgeCutoff: '2026-10-30T00:00:00Z' }
+  return { descriptor, coverageNormalizer: undefined,
+    original: { kind: 'hash-valid contradictory current-state capture', sha256: descriptor.sha256 } }
+}
+
+const scenario = ['retained', 'repair2', 'reviewfix1', 'caption'].includes(process.argv[2]) ? process.argv[2] : 'synthetic'
 const root = realpathSync(mkdtempSync(join(tmpdir(), `avm-calendar-${scenario}-`)))
-const source = scenario === 'retained' ? retainedSource(root) : syntheticSource(root, scenario === 'repair2')
+const source = scenario === 'retained' ? retainedSource(root) : scenario === 'caption'
+  ? await contradictoryCaptureSource(root) : syntheticSource(root, scenario === 'repair2')
 const dbPath = join(root, 'review.sqlite'), appDbPath = join(root, 'metrics.sqlite')
 const manifest = { schema: 'qa-progress-dashboard-intake/v1', sources: [source.descriptor] }
 await rebuildIndex({ root, dbPath, manifest })
 await admitApplicationRecords({ root, dbPath: appDbPath, sources: [source.descriptor],
   ...(source.coverageNormalizer ? { coverageNormalizer: source.coverageNormalizer } : {}) })
-if (scenario !== 'retained') correctRetainedRecord({ dbPath: appDbPath,
+if (!['retained', 'caption'].includes(scenario)) correctRetainedRecord({ dbPath: appDbPath,
   recordId: 'jira:browser-1', expectedRevision: 1, mutationId: 'browser-owner-pass',
   value: 'ai-verify-pass', reason: 'Owner verified the deployed fix before calendar review.' })
+if (scenario === 'reviewfix1') {
+  const { DatabaseSync } = loadNodeSqlite()
+  const legacy = new DatabaseSync(appDbPath)
+  legacy.exec('DROP TABLE retained_source_envelopes; PRAGMA user_version = 1')
+  legacy.close()
+}
 const running = await startServer({ root, dbPath, appDbPath, port: 0 })
+if (scenario === 'reviewfix1') {
+  await admitApplicationRecords({ root, dbPath: appDbPath, sources: [source.descriptor],
+    coverageNormalizer: source.coverageNormalizer })
+  correctRetainedRecord({ dbPath: appDbPath, recordId: 'jira:browser-1', expectedRevision: 1,
+    mutationId: 'browser-owner-pass', value: 'ai-verify-pass',
+    reason: 'Owner verified the deployed fix before calendar review.' })
+}
 process.stdout.write(JSON.stringify({ url: running.url, root, scenario,
   provenance: source.original ?? { kind: 'explicit synthetic coverage fixture', sha256: source.descriptor.sha256 } }) + '\n')
 

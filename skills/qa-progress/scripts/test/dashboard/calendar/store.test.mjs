@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import * as store from '../../../lib/dashboard/record-store.mjs'
 import { sha256 } from '../../../lib/dashboard/source.mjs'
+import { calendarRange } from '../../../lib/dashboard/calendar/dates.mjs'
+import { projectCalendar } from '../../../lib/dashboard/calendar/projection.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 
 const roots = []
@@ -71,6 +73,23 @@ it('persists an explicitly injected exhaustive zero-item claim while generic com
   await store.admitApplicationRecords({ ...explicit, coverageNormalizer: exhaustiveCoverage })
   expect(store.readCalendarEvidence({ dbPath: explicit.dbPath }).sources[0].coverage)
     .toEqual(exhaustiveCoverage())
+})
+
+it('rechecks a previously stored capture claim at projection time', async () => {
+  const fixture = emptySourceFixture()
+  const storedCaptureClaim = () => ({ ...exhaustiveCoverage(), claims: [{
+    ...exhaustiveCoverage().claims[0], sourceDefinition: { sourceId: 'ai-verify-pass',
+      parameterVersion: 'ai-verify-pass-query/v1', temporalCapability: 'exhaustive-historical-events',
+      query: 'labels in (ai-verify-pass, ai-fix-confirmation) ORDER BY created ASC',
+      scopeMatched: true, recognizedTemporalCapability: 'current-state-selected' },
+  }] })
+  await store.admitApplicationRecords({ ...fixture, coverageNormalizer: storedCaptureClaim })
+
+  const evidence = store.readCalendarEvidence({ dbPath: fixture.dbPath })
+  expect(evidence.sources[0].coverage.claims[0].historicalCoverage).toBe('complete')
+  const day = projectCalendar({ ...evidence,
+    range: calendarRange('2026-10-27', '2026-10-27') }).days[0].rtt
+  expect(day).toMatchObject({ status: 'partial', reason: 'CURRENT_COVERAGE_PARTIAL', rate: null })
 })
 
 it('rejects direct same-ID changed content without changing the retained envelope', async () => {

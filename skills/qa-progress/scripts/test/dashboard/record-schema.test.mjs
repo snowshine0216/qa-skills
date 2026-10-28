@@ -24,7 +24,7 @@ it('supports a real database construction seam while leaving successful handles 
     return handle
   } })
   expect(handles).toEqual([db])
-  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
+  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 })
   db.close()
   expect(() => db.prepare('SELECT 1').get()).toThrow()
 })
@@ -96,7 +96,7 @@ it('rolls back and closes a real handle when migration fails after BEGIN', () =>
   repaired.close()
   const reopened = openRecordStore(f.dbPath)
   expect(reopened.prepare('SELECT value FROM durable_marker').get()).toEqual({ value: 'before-migration' })
-  expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
+  expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 })
   reopened.close()
 })
 
