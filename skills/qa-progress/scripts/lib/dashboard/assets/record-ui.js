@@ -2,6 +2,8 @@
 const view = globalThis.qaRecordView
 const element = id => document.getElementById(id)
 let state = { records: [], selectedId: null, drafts: {} }
+let loadSequence = 0
+let publicationEpoch = 0
 const recordById = id => state.records.find(record => record.id === id) ?? null
 const selected = () => recordById(state.selectedId)
 const defaultDraft = record => ({ value: record?.effectiveValue ?? '', reason: '', mutation: null, status: null })
@@ -12,6 +14,7 @@ function setDraft(recordId, change) {
   state = { ...state, drafts: { ...state.drafts, [recordId]: { ...draftFor(recordId), ...change } } }
 }
 function replaceRecord(record) {
+  publicationEpoch += 1
   state = { ...state, records: state.records.map(item => item.id === record.id ? record : item) }
 }
 function syncSelectedDraft() {
@@ -41,25 +44,32 @@ function render() {
   element('clear-correction').disabled = busy || !activeCorrection
 }
 async function load() {
+  const sequence = ++loadSequence
+  const epoch = publicationEpoch
   element('record-status').textContent = 'Loading admitted records…'
   try {
     const response = await fetch('/api/records')
     const data = await response.json()
+    if (sequence !== loadSequence) return
+    if (epoch !== publicationEpoch) return load()
     if (!response.ok) throw new Error(data.error ?? 'RECORDS_UNAVAILABLE')
     const records = data.records.filter(record => record.stream === 'rtt')
     state = { ...state, records, selectedId: state.selectedId ?? records[0]?.id ?? null }
     render()
   } catch (error) {
+    if (sequence !== loadSequence) return
+    if (epoch !== publicationEpoch) return load()
     element('record-status').textContent = `Record workspace unavailable: ${error.message}`
   }
 }
 function mutationFor(record, draft, action) {
   const value = action === 'correct' ? draft.value : null
   const reason = draft.reason.trim()
-  const signature = JSON.stringify({ recordId: record.id, revision: record.revision, action, value,
+  const signature = JSON.stringify({ recordId: record.id, action, value,
     reason })
-  const id = draft.mutation?.signature === signature ? draft.mutation.id : globalThis.crypto.randomUUID()
-  return { id, signature, value, reason, editorValue: draft.value }
+  if (draft.mutation?.signature === signature) return draft.mutation
+  return { id: globalThis.crypto.randomUUID(), signature, value, reason, editorValue: draft.value,
+    expectedRevision: record.revision }
 }
 const changedSinceRequest = (draft, request) => draft.value !== request.editorValue ||
   draft.reason.trim() !== request.reason
@@ -77,7 +87,7 @@ async function save(action) {
   try {
     const response = await fetch(correctionPath(record.id), {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action,
-        expectedRevision: record.revision, mutationId: request.id, value: request.value, reason: request.reason }),
+        expectedRevision: request.expectedRevision, mutationId: request.id, value: request.value, reason: request.reason }),
     })
     const data = await response.json()
     if (!response.ok) {
