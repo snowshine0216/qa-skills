@@ -29,7 +29,9 @@ export async function assertCleared(ui, revision = 4) {
   expect(detail(ui)).toContain(current.evidence.sourceSha256)
   expect(ui.document.querySelectorAll('.correction-history li')).toHaveLength(2)
   expect(ui.document.querySelector('.record-conflict')).toBeNull()
-  expect(ui.document.querySelector('.record-summary').textContent).toContain('1 blocked')
+  expect(current.summary.blocked).toBe(1) // Legacy record-level compatibility; not a proved issue total.
+  expect(current.rtt.qualification.state).toBe('qualified')
+  expect(ui.document.getElementById('record-detail').querySelector('.qualification').textContent).toContain('Canonical Jira site')
   expect(ui.sql('SELECT count(*) AS n FROM retained_correction_history')[0].n).toBe(2)
   return current
 }

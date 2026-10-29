@@ -257,8 +257,11 @@ npm run dashboard:review
 View Start and End are inclusive Asia/Shanghai calendar dates. Equal dates show
 one-day overview and evidence details; longer ranges show one point and detail
 group for every selected day. Sync Start and End are independent URL state. The
-Sync action remains visibly unavailable until #1152 installs durable source
-attempts and receipts; changing dates or visibility never starts acquisition.
+Sync captures server-owned source identities and dates, retains durable receipts,
+and supports retained evidence plus configured read-only Jira verification.
+Changing dates or visibility never starts acquisition. RTT uses **latest
+verification per issue in the selected range**; expanding a range can move the
+counted day. Earlier attempts and qualified legacy gaps remain evidence.
 
 The dashboard reads correction-aware retained records and source envelopes from
 `output/qa-progress/dashboard/metrics.sqlite`. The separate

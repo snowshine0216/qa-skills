@@ -69,23 +69,23 @@ it('serves a read-only record-based calendar projection and rejects invalid view
   const response = await fetch(`${url}/api/calendar?start=2026-10-27&end=2026-10-27`)
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({
-    mode: 'single-day', days: [{ date: '2026-10-27', rtt: { retainedCount: 1, numerator: 1 } }],
+    mode: 'single-day', days: [{ date: '2026-10-27', rtt: { retainedCount: 0, numerator: 0 } }],
   })
   expect((await fetch(`${url}/api/calendar?start=2026-10-28&end=2026-10-27`)).status).toBe(400)
   expect((await fetch(`${url}/api/calendar`, { method: 'POST' })).status).toBe(405)
 })
 
-it('recomputes the calendar projection from the durable effective correction', async () => {
+it('retains legacy corrections without promoting unproved site/event identity to a range total', async () => {
   const { url, appDbPath } = await fixture()
   expect((await (await fetch(`${url}/api/calendar?start=2026-10-27&end=2026-10-27`)).json())
-    .days[0].rtt.components).toEqual({ passed: 1, failed: 0, blocked: 0 })
+    .days[0].rtt.components).toEqual({ passed: 0, failed: 0, blocked: 0 })
 
   correctRetainedRecord({ dbPath: appDbPath, recordId: 'jira:http', expectedRevision: 1,
     mutationId: 'calendar-effective-blocked', value: 'ai-verify-blocked',
     reason: 'Owner retained the blocked result for calendar review.' })
 
   expect((await (await fetch(`${url}/api/calendar?start=2026-10-27&end=2026-10-27`)).json())
-    .days[0].rtt.components).toEqual({ passed: 0, failed: 0, blocked: 1 })
+    .days[0].rtt.components).toEqual({ passed: 0, failed: 0, blocked: 0 })
 })
 
 it('serves a reopened empty date-only envelope with an omitted optional clock', async () => {
@@ -107,24 +107,23 @@ it('serves a reopened empty date-only envelope with an omitted optional clock', 
   expect((await response.json()).sources[0].envelope).toMatchObject({ observedDate: '2026-10-28' })
 })
 
-it('qualifies an unknown outcome until reasoned correction and again after clear', async () => {
+it('keeps a legacy identity qualified before correction, exact replay and clear', async () => {
   const { url } = await unknownOutcomeFixture()
   expect((await calendar(url)).days[0].rtt).toMatchObject({ status: 'partial',
-    reason: 'UNRESOLVED_OUTCOME_MEMBER', retainedCount: 0, denominator: 0, rate: null,
-    recordIds: ['jira:unknown'], unresolved: [{ id: 'jira:unknown',
-      reason: 'No recognized effective verification outcome is recorded.' }] })
+    reason: 'LATEST_VERIFICATION_UNPROVEN', retainedCount: 0, denominator: 0, rate: null,
+    recordIds: [], unresolved: [] })
 
   const correction = { action: 'correct', expectedRevision: 1, mutationId: 'unknown-to-pass',
     value: 'ai-verify-pass', reason: 'Owner confirmed a recognized outcome.' }
   const saved = await save(url, correction)
   expect(saved.status).toBe(200)
   expect(await (await save(url, correction)).json()).toEqual(await saved.clone().json())
-  expect((await calendar(url)).days[0].rtt).toMatchObject({ status: 'complete',
-    denominator: 1, numerator: 1, rate: 1, unresolved: [] })
+  expect((await calendar(url)).days[0].rtt).toMatchObject({ status: 'partial',
+    denominator: 0, numerator: 0, rate: null, unresolved: [] })
 
   const cleared = await save(url, { action: 'clear', expectedRevision: 2,
     mutationId: 'clear-unknown', reason: 'Restore the retained unknown source outcome.' })
   expect(cleared.status).toBe(200)
   expect((await calendar(url)).days[0].rtt).toMatchObject({ status: 'partial',
-    reason: 'UNRESOLVED_OUTCOME_MEMBER', denominator: 0, rate: null })
+    reason: 'LATEST_VERIFICATION_UNPROVEN', denominator: 0, rate: null })
 })

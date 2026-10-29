@@ -1,3 +1,4 @@
+import { readQualifiedRttRecord } from './rtt/retained.mjs'
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { resolveAuthoritativeOutputPath } from '../../../../../lib/output.mjs'
 import { admitSources } from './index.mjs'
@@ -119,7 +120,7 @@ function recordFromDb(db, recordId) {
     WHERE record_id = ? ORDER BY source_revision`).all(recordId)
   const historyRows = db.prepare(`SELECT * FROM retained_correction_history
     WHERE record_id = ? ORDER BY event_revision`).all(recordId)
-  return decodeRecord(record, sourceRows, historyRows)
+  return readQualifiedRttRecord(db, decodeRecord(record, sourceRows, historyRows))
 }
 
 function cleanedText(value, code) {

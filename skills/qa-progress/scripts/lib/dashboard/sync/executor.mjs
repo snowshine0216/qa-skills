@@ -1,3 +1,6 @@
+import { registeredSources } from './catalog.mjs'
+import { readRttSource } from '../rtt/evidence.mjs'
+import { defaultRtt } from '../rtt/capability.mjs'
 import { randomUUID } from 'node:crypto'
 import { readLocalSource } from './local.mjs'
 import { startAttempt } from './start.mjs'
@@ -18,17 +21,18 @@ async function executeSource(context, attempt, captured) {
   const operation = { attemptId: attempt.attemptId, sourceKey: captured.sourceKey, expectedRevision: row.revision }
   let result
   try {
-    result = await context.readSource({ root: context.root, captured, request: attempt.request })
+    result = await (captured.adapter === 'jira-rtt/v1' ? readRttSource : context.readSource)({
+      root: context.root, captured, request: attempt.request, rtt: context.rtt, clock: context.clock })
   } catch (error) {
     completeSource(context, { ...operation, state: 'failed',
       receipt: failureReceipt(error, attempt.request, captured) })
     return
   }
-  const partial = Boolean(result.receipt.rejectedMembers?.length)
+  const partial = Boolean(result.partial || result.receipt.rejectedMembers?.length)
   try {
     completeSource(context, { ...operation, state: partial ? 'partial' : 'succeeded', source: result.source,
       receipt: { ...result.receipt, readAt: context.clock(), retryable: partial,
-        ...(partial ? { reason: result.source.items.length ? 'MEMBERS_QUARANTINED' : 'NO_USABLE_RECORDS' } : {}) } })
+        ...(partial ? { reason: result.receipt.reason ?? (result.source.items.length ? 'MEMBERS_QUARANTINED' : 'NO_USABLE_RECORDS') } : {}) } })
   } catch (error) {
     if (error.code !== 'SOURCE_ID_CONFLICT') throw error
     completeSource(context, { ...operation, state: 'failed', receipt: failureReceipt(error, attempt.request, captured) })
@@ -37,7 +41,7 @@ async function executeSource(context, attempt, captured) {
 
 export function createSyncExecutor({ root, appDbPath, sync = {} }) {
   const context = { root, dbPath: appDbPath, executorId: randomUUID(),
-    clock: () => new Date().toISOString(), readSource: readLocalSource, ...sync }
+    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: defaultRtt(), ...sync }
   registerExecutor(context)
   const pending = new Set()
   const errors = []
@@ -63,6 +67,9 @@ export function createSyncExecutor({ root, appDbPath, sync = {} }) {
     },
     list: () => listAttempts(appDbPath),
     errors: () => [...errors],
+    catalog: () => registeredSources(root, context.rtt),
+    unavailable: () => context.rtt ? [] : [{ id: 'jira-rtt-verification', reason: 'RTT_UNAVAILABLE',
+      action: 'Configure the existing Jira credentials for the accepted site, or provide a server-owned immutable replay package.' }],
     close: () => closeExecutor(context),
   }
 }

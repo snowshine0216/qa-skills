@@ -8,7 +8,8 @@ import { openRecordStore } from './record-schema.mjs'
 import { createSyncExecutor } from './sync/executor.mjs'
 import { syncHttpResponse } from './sync/http.mjs'
 import { evidenceSources, selectedEvidence } from './retained-evidence.mjs'
-const assets = { '/': ['index.html', 'text/html'], '/assets/dashboard.css': ['dashboard.css', 'text/css'],
+const assets = { '/assets/rtt/view.js': ['rtt/view.js', 'text/javascript'],
+  '/assets/rtt/rtt.css': ['rtt/rtt.css', 'text/css'], '/': ['index.html', 'text/html'], '/assets/dashboard.css': ['dashboard.css', 'text/css'],
   '/assets/dashboard.js': ['dashboard.js', 'text/javascript'], '/assets/render.js': ['render.js', 'text/javascript'],
   '/assets/record-view.js': ['record-view.js', 'text/javascript'], '/assets/record-ui.js': ['record-ui.js', 'text/javascript'],
   '/assets/overview.js': ['overview.js', 'text/javascript'],

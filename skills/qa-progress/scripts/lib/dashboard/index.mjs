@@ -38,11 +38,12 @@ export async function admitSources(root, sources) {
   return { accepted, rejected }
 }
 export function projectedSource(source, projection) {
-  return { ...source, updatedAt: source.observedAt ?? projection.observedAt ?? null,
+  const { rttEvidence, ...descriptor } = source
+  return { ...descriptor, updatedAt: source.type === 'rtt-verification-evidence' ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
         publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
         coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
         streams: projection.streams ?? [], window: projection.window ?? null,
-        inputs: projection.inputs ?? [], ...(captureEvidence(source, projection) ?
+        inputs: projection.inputs ?? [], ...(source.type === 'rtt-verification-evidence' ? { rttEvidence: projection.rttEvidence } : {}), ...(captureEvidence(source, projection) ?
           { capture: captureEvidence(source, projection) } : {}), items: projection.items }
 }
 export function assertItems(items) {
