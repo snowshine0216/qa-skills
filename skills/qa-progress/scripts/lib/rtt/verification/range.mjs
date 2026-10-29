@@ -4,6 +4,7 @@ import { verificationInstant } from './event.mjs'
 import { canRefinePartial } from './proof-refinement.mjs'
 import { provedOutside, eventFamily, localEventGaps } from './relevance.mjs'
 import { eventCopies, selectIssue, effectiveEvent, eventSignature } from './selection.mjs'
+import { qualifyVerificationOutcome } from './outcome.mjs'
 import { qualifyCommentEdits } from './comment-edits.mjs'
 
 export const RTT_RANGE_MEANING = 'latest verification per issue in the selected range'
@@ -23,8 +24,8 @@ function reasonGroups(selected) {
 function detailSelection(event, { selectedIssues, resolved, gaps, window, events }) {
   if (!event.identity) return 'identity-unproven'
   if (provedOutside(eventFamily(event, resolved), window)) return 'outside-range'
-  if (gaps.some(gap => gap.issueKey === identityKey(event.identity))) return 'qualified'
   if (events.some(candidate => canRefinePartial(effectiveEvent(event), effectiveEvent(candidate)))) return 'superseded-partial-proof'
+  if (gaps.some(gap => gap.issueKey === identityKey(event.identity))) return 'qualified'
   const equivalent = candidate => candidate.eventId === event.eventId &&
     eventSignature(candidate) === eventSignature(effectiveEvent(event))
   if (selectedIssues.some(equivalent)) return 'selected'
@@ -35,7 +36,7 @@ function detailSelection(event, { selectedIssues, resolved, gaps, window, events
 
 export function projectRttRange({ events: retainedEvents, window, coverage = [] }) {
   const events = qualifyCommentEdits(retainedEvents)
-  const resolved = eventCopies(events.map(effectiveEvent))
+  const resolved = eventCopies(events.map(effectiveEvent)).map(qualifyVerificationOutcome)
   const keys = [...new Set(resolved.filter(event => event.identity).map(event => identityKey(event.identity)))]
   const selections = keys.map(key => selectIssue(resolved, key, window))
   const selectedFacts = selections.flatMap(selection => selection.selected ? [selection.selected] : [])
