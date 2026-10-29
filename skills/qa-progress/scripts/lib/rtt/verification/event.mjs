@@ -1,16 +1,12 @@
-import { outcomeOfLabels, parseVerifyComment } from '../ai-verify.mjs'
+import { outcomeOfLabels } from '../ai-verify.mjs'
+import { providerCommentId as commentId, parsedComment } from './comment-facts.mjs'
 import { authoritativeInstant } from '../../dashboard/calendar/proof-time.mjs'
 import { digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 
 export const verificationInstant = (value, precision) => authoritativeInstant(
   typeof value === 'string' ? value.replace(/([+-]\d\d)(\d\d)$/, '$1:$2') : value, precision)
 
-const commentId = value => typeof value === 'string' && /^[A-Za-z0-9_-]+$/.test(value) ? value :
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? String(value) : null
-
-const textOf = body => typeof body === 'string' ? body : body?.text ?? (body?.type === 'hardBreak' ? '\n' :
-  (Array.isArray(body?.content) ? body.content : []).map(textOf).join(body?.type === 'paragraph' ? '' : '\n'))
-const commentFact = comment => ({ comment, parsed: parseVerifyComment(textOf(comment.body)),
+const commentFact = comment => ({ comment, parsed: parsedComment(comment),
   at: verificationInstant(comment.created, comment.createdPrecision) })
 
 function timeGaps(observation, labels, facts, chosen) {

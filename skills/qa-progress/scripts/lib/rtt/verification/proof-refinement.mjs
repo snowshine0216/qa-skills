@@ -1,17 +1,13 @@
 import { verificationInstant } from './event.mjs'
-import { parseVerifyComment } from '../ai-verify.mjs'
+import { providerCommentId as providerId, parsedComment } from './comment-facts.mjs'
 import { issueAssociationProved } from './relevance.mjs'
 import { digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 
 const unique = values => [...new Map(values.map(value => [JSON.stringify(value), value])).values()]
-const textOf = body => typeof body === 'string' ? body : body?.text ??
-  (Array.isArray(body?.content) ? body.content : []).map(textOf).join(body?.type === 'paragraph' ? '' : '\n')
 export const assertedClock = event => verificationInstant(event.clock?.original, event.clock?.precision)
 const observationTime = event => verificationInstant(event.observedAt, event.observedPrecision ?? event.original?.observedPrecision)
 export const rawFactSignature = event => JSON.stringify([event.rawOutcome ?? event.outcome,
   Object.hasOwn(event, 'rawCode') ? event.rawCode : event.code, Object.hasOwn(event, 'rawNote') ? event.rawNote : event.note])
-const providerId = value => typeof value === 'string' && /^[A-Za-z0-9_-]+$/.test(value) ? value :
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? String(value) : null
 const sameComment = (left, right) => providerId(left?.id) != null && providerId(left.id) === providerId(right?.id) &&
   verificationInstant(left.created, left.createdPrecision) === verificationInstant(right.created, right.createdPrecision) &&
   digestValue(left.body) === digestValue(right.body)
@@ -24,7 +20,7 @@ function selectedCommentProved(event) {
 
 function prefixRetained(partial, complete) {
   const before = partial.original, after = complete.original
-  const comments = before.comments.entries.filter(comment => parseVerifyComment(textOf(comment.body)).ok)
+  const comments = before.comments.entries.filter(comment => parsedComment(comment).ok)
   if (!comments.every(comment => after.comments.entries.some(candidate => sameComment(comment, candidate)))) return false
   const histories = before.history?.entries ?? []
   return histories.every(entry => Array.isArray(entry.items) && (entry.items.every(item =>
