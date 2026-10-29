@@ -7,6 +7,7 @@
   <title>AI Validation Metrics</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/dashboard.css">
+  <link rel="stylesheet" href="/assets/sync/sync.css">
 </head>
 <body>
 <header class="compact-header">
@@ -14,11 +15,20 @@
   <p>Calendar evidence · Asia/Shanghai</p>
 </header>
 <section class="sync-bar" aria-labelledby="sync-heading">
-  <div><b id="sync-heading">SOURCE SYNC</b><span id="sync-explanation">Source synchronization is not installed yet (#1152). Review retained evidence below.</span></div>
+  <div><b id="sync-heading">SOURCE SYNC</b><span id="sync-explanation">Retained local evidence · read original registered files into the durable backend.</span></div>
   <label>Sync start<input id="syncStart" type="date" required></label>
   <label>Sync end<input id="syncEnd" type="date" required></label>
-  <button id="sync-action" type="button" disabled aria-describedby="sync-explanation">Sync unavailable</button>
+  <button id="sync-action" type="button" disabled aria-describedby="sync-explanation">Sync sources</button>
   <p id="sync-error" class="range-error" role="alert" hidden></p>
+</section>
+<section class="sync-workspace" aria-labelledby="sync-receipt-heading">
+  <header><h2 id="sync-receipt-heading">Retained local evidence</h2><p>Captured scope · durable source receipts</p></header>
+  <fieldset id="sync-source-choices"><legend>Registered sources for the next primary Sync</legend></fieldset>
+  <p id="sync-status" role="status" aria-live="polite">Loading the local intake catalog…</p>
+  <div class="sync-history-row"><label>Saved attempts<select id="sync-history" aria-label="Saved Sync attempts"></select></label><button id="sync-retry" type="button" disabled>Retry original failed sources</button></div>
+  <p id="sync-captured"></p><p id="sync-attempt-id"></p>
+  <p id="sync-progress" role="status" aria-live="polite"></p>
+  <p id="sync-retained-successes"></p><div id="sync-receipts"></div>
 </section>
 <form id="calendar-controls" class="view-bar" aria-label="Calendar view and visibility">
   <div class="view-dates">
@@ -59,5 +69,8 @@
 <script src="/assets/calendar-json-display.js" defer></script>
 <script src="/assets/calendar-view.js" defer></script>
 <script src="/assets/dashboard.js" defer></script>
+<script src="/assets/sync/api.js" defer></script>
+<script src="/assets/sync/view.js" defer></script>
+<script src="/assets/sync/controller.js" defer></script>
 </body>
 </html>

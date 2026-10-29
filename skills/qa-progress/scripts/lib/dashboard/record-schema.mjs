@@ -2,8 +2,9 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
+import { syncSchema } from './sync/schema.mjs'
 
-const CURRENT_SCHEMA_VERSION = 3
+const CURRENT_SCHEMA_VERSION = 4
 
 const schema = `
   CREATE TABLE IF NOT EXISTS retained_records(
@@ -57,6 +58,7 @@ function migrate(db) {
   const columns = db.prepare('PRAGMA table_info(retained_records)').all().map(column => column.name)
   if (!columns.includes('correction_json')) db.exec('ALTER TABLE retained_records ADD COLUMN correction_json TEXT')
   migrateEnvelopes(db)
+  db.exec(syncSchema)
   db.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`)
 }
 
@@ -79,10 +81,12 @@ function rejectDatabase(db, error) {
   throw error
 }
 
-export function openRecordStore(dbPath, { databaseFactory = defaultDatabaseFactory } = {}) {
+export function openRecordStore(dbPath, { databaseFactory = defaultDatabaseFactory, busyTimeoutMs = 0 } = {}) {
+  if (!Number.isSafeInteger(busyTimeoutMs) || busyTimeoutMs < 0) throw new Error('INVALID_BUSY_TIMEOUT')
   mkdirSync(assertNoLinks(dirname(dbPath)), { recursive: true })
   const db = databaseFactory(assertNoLinks(dbPath))
   try {
+    db.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`)
     assertSupportedSchema(db)
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; BEGIN IMMEDIATE')
     migrate(db)

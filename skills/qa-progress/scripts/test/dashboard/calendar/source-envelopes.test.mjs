@@ -106,7 +106,7 @@ it('migrates schema-2 raw evidence unchanged and derives qualification on schema
     sha256: 'a'.repeat(64) }])
   const { DatabaseSync } = loadNodeSqlite()
   const reopened = new DatabaseSync(dbPath)
-  expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 })
+  expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 4 })
   expect(reopened.prepare('PRAGMA table_info(retained_source_envelopes)').all()
     .filter(column => column.pk).map(column => column.name))
     .toEqual(['source_id', 'source_path', 'source_sha256'])

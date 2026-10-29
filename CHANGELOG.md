@@ -1,3 +1,13 @@
+## v1.16.0 — 2026-10-29
+
+### Added
+- Enable captured-range Sync for registered Retained local evidence, with durable attempts, source outcomes, observation clocks and atomic record/receipt commits.
+- Add receipt-bound Retry for the original failed, partial or interrupted sources, with stable mutation replay, stale-generation fencing and progress recovery after restart.
+
+### Changed
+- Upgrade the application store to schema 4 while preserving existing records, corrections, source provenance and replay history.
+- Keep record review on the newest known revision across Sync and delayed correction responses, preserving conflict history, current editor values, independent dates and unsaved drafts.
+
 ## v1.15.0 — 2026-10-29
 
 ### Removed

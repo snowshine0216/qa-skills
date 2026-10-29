@@ -4,8 +4,9 @@ Use this boundary to review retained QA evidence by inclusive Asia/Shanghai Star
 and End dates, register another sanitized snapshot, correct a verification record,
 or recover a deleted query index. A single date shows overview and details;
 multiple dates show daily trends and a detail group for every day. View and Sync
-date pairs are independent URL state. Sync is visibly unavailable with a #1152
-explanation and does not acquire evidence on load, refresh, edits or view changes.
+date pairs are independent URL state. Sync reads **Retained local evidence** from
+the registered intake catalog. Load, refresh, edits and view changes never start
+acquisition. This adapter re-reads original local bytes, not live Jira/GitHub data.
 
 Immutable JSON remains source evidence. The authoritative application SQLite
 store retains admitted source envelopes, zero-item coverage, record revisions and
@@ -13,7 +14,7 @@ reasoned owner corrections. The separate review SQLite index remains disposable
 legacy query state. Historical rolling report totals are evidence and never
 calendar aggregates.
 
-The application store schema is version 3. Startup upgrades schema 1 and 2
+The application store schema is version 4. Startup upgrades earlier versions
 transactionally before the HTTP listener opens. The upgrade preserves records,
 source revisions, corrections, replay receipts and every retained source
 path/hash candidate. A future schema version is rejected before journal, schema
@@ -39,7 +40,31 @@ The first command serves `http://127.0.0.1:8117`. `--port` selects another loopb
 
 Daily publication and completed-package replay register the immutable `source/collection.json` and published `reports/report.json` automatically. `reviewIndex.status=indexed` confirms indexing. `pending` preserves the completed package and gives a retry action. Replay retries indexing without source acquisition or package refresh. Temporary daily fixtures index only beneath their injected `daily-output` root.
 
-The HTTP process never writes the registry, immutable evidence, or review index. It writes only reasoned record corrections and clears to the application store. Restart it from a retained checkout after integration, rather than leaving it attached to a temporary worker checkout. Register/rebuild can run while it serves: queries open the published index read-only, and a complete rebuilt database replaces it atomically.
+The HTTP process never writes the registry, immutable evidence, or review index. It writes corrections, clears and captured Sync requests/source receipts to the application store. Restart it from a retained checkout after integration, rather than leaving it attached to a temporary worker checkout. Register/rebuild can run while it serves: queries open the published index read-only, and a complete rebuilt database replaces it atomically. Exact hash-bound evidence navigation also uses admitted application envelopes, so deleting the index does not hide saved Sync provenance.
+
+## Captured Sync and recovery
+
+Select local source IDs and independent Sync dates, then choose **Sync sources**.
+The server captures their immutable descriptors once. The persisted queued
+request is shown immediately; only committed source outcomes acknowledge saved
+data. Receipts distinguish retained items, requested-range items, untimed/outside
+records, actual source observation precision and original coverage. A successful
+file read does not prove complete calendar history. Missing Script fix/RCA stage
+and other provider contracts remain unavailable in their area panels.
+
+**Retry original failed sources** creates a linked request using only the saved
+failed/partial/interrupted subset and original dates/descriptors. Picker/catalog
+edits affect future primary requests. Successful parent receipts remain intact.
+Same mutation/payload replays after restart; changed payload conflicts. A newer
+request fences stale results for that source even if the newer read fails.
+Sync transactions wait up to one second for another short local writer before
+returning a retryable save failure; a busy database never acknowledges success.
+
+On restart a proven dead executor's pending work becomes interrupted and
+retryable, preserving completed sources. Another healthy server does not prove
+death; inaccessible or reused PIDs remain unresolved conservatively. GET/polling
+never re-executes work. A receipt-write failure leaves unsaved running work with
+an actionable restart/retry explanation. No schedule or automatic retry runs.
 
 ## Intake contract
 
@@ -150,7 +175,7 @@ An accepted date-only snapshot is normalized before application persistence as `
 
 Browser inputs are transient and keyed by record identity. Live input/change events update only that record's draft. A late success, failure, or stale response for record A cannot replace record B's selected identity, value, reason, mutation identity, or status; newer edits typed into A while its request is in flight also remain a distinct unsaved draft. Request completion compares the live editor with the captured editor snapshot independently of the mutation payload projection, so an ordinary clear resets to the acknowledged raw value while edits made during clear remain. The application does not use localStorage, sessionStorage, IndexedDB, Cache Storage, service workers, or simulated save timers. Failed saves keep the originating draft and mutation identity for retry. Reload, a fresh browser context, and a fresh backend recover only committed backend state.
 
-`GET/HEAD /api/evidence?id=SOURCE_ID[&input=INDEX]` and `/api/download?id=SOURCE_ID&artifact=INDEX` retain their ordinary compatibility form. Calendar links also include the displayed candidate's `sourcePath` and `sourceSha256`; those values must match the admitted review-index descriptor before bytes are served. A legacy candidate absent from the current index is visibly marked unavailable instead of opening another candidate's bytes. Hash drift returns 409. The server exposes no generic file endpoint, restricts Host to the loopback authority, rejects unexpected mutation Origin values, sends `Cache-Control: no-store`, escapes source text, and permits writes only on the bounded correction route. Provider links permit HTTPS GitHub and Atlassian hosts; local evidence uses the bounded API.
+`GET/HEAD /api/evidence?id=SOURCE_ID[&input=INDEX]` and `/api/download?id=SOURCE_ID&artifact=INDEX` retain their ordinary compatibility form. Calendar links also include the displayed candidate's `sourcePath` and `sourceSha256`; those values must match the same admitted descriptor from the disposable review index or a durable application source envelope before bytes are served. A legacy candidate without a matching descriptor in either location is visibly marked unavailable instead of opening another candidate's bytes. Hash drift returns 409. The server exposes no generic file endpoint, restricts Host to the loopback authority, rejects unexpected mutation Origin values, sends `Cache-Control: no-store`, and escapes source text. HTTP writes are limited to the bounded correction/clear routes and captured Sync/retry requests, whose results commit to the application store; the registry, immutable evidence and review index remain read-only through HTTP. Provider links permit HTTPS GitHub and Atlassian hosts; local evidence uses the bounded API.
 
 ## Programmatic append
 

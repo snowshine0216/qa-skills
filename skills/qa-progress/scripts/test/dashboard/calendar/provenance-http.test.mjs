@@ -65,7 +65,7 @@ it('binds calendar evidence navigation to the displayed path/hash candidate', as
   const calendar = await response.json()
   expect(calendar.sources).toMatchObject([
     { id: 'legacy-shared', path: 'a.json', sha256: candidates[0].sha256, evidenceAvailable: true },
-    { id: 'legacy-shared', path: 'b.json', sha256: candidates[1].sha256, evidenceAvailable: false },
+    { id: 'legacy-shared', path: 'b.json', sha256: candidates[1].sha256, evidenceAvailable: true },
   ])
 
   const dom = renderCalendar(calendar)
@@ -73,9 +73,9 @@ it('binds calendar evidence navigation to the displayed path/hash candidate', as
     const details = [...dom.window.document.querySelectorAll('#sources details')]
     const firstLink = details[0].querySelector('a').getAttribute('href')
     expect(await (await fetch(`${started.url}${firstLink}`)).text()).toBe(a.body)
-    expect(details[1].querySelector('a')).toBeNull()
-    expect(details[1].textContent).toContain('Evidence unavailable for this exact retained candidate')
-    const mismatched = `/api/evidence?id=legacy-shared&sourcePath=b.json&sourceSha256=${candidates[1].sha256}`
+    const secondLink = details[1].querySelector('a').getAttribute('href')
+    expect(await (await fetch(`${started.url}${secondLink}`)).text()).toBe(b.body)
+    const mismatched = `/api/evidence?id=legacy-shared&sourcePath=b.json&sourceSha256=${candidates[0].sha256}`
     expect((await fetch(`${started.url}${mismatched}`)).status).toBe(404)
   } finally { dom.window.close() }
 })

@@ -32,17 +32,20 @@ export async function admitSources(root, sources) {
         verifiedBytes(root, artifact)
       }
       assertItems(projection.items)
-      accepted.push({ ...source, updatedAt: source.observedAt ?? projection.observedAt ?? null,
-        publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
-        coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
-        streams: projection.streams ?? [], window: projection.window ?? null,
-        inputs: projection.inputs ?? [], ...(captureEvidence(source, projection) ?
-          { capture: captureEvidence(source, projection) } : {}), items: projection.items })
+      accepted.push(projectedSource(source, projection))
     } catch (error) { rejected.push({ id: source.id, code: /^[A-Z_]+$/.test(error.message) ? error.message : 'MALFORMED_SOURCE' }) }
   }
   return { accepted, rejected }
 }
-function assertItems(items) {
+export function projectedSource(source, projection) {
+  return { ...source, updatedAt: source.observedAt ?? projection.observedAt ?? null,
+        publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
+        coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
+        streams: projection.streams ?? [], window: projection.window ?? null,
+        inputs: projection.inputs ?? [], ...(captureEvidence(source, projection) ?
+          { capture: captureEvidence(source, projection) } : {}), items: projection.items }
+}
+export function assertItems(items) {
   if (!Array.isArray(items)) throw new Error('ITEMS_REQUIRED')
   for (const item of items) {
     if (!['id', 'stream', 'kind', 'key'].every(key => typeof item?.[key] === 'string' && item[key].trim())) throw new Error('INVALID_ITEM')

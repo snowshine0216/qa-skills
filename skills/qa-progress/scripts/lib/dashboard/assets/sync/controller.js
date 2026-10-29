@@ -1,0 +1,118 @@
+'use strict'
+{
+const api = globalThis.qaSyncApi
+const view = globalThis.qaSyncView
+const element = id => document.getElementById(id)
+let attempts = []
+let selectedId = null
+let pending = []
+let published = new Set()
+let busy = false
+let catalogReady = false
+let poll = null
+let readSequence = 0
+const selected = () => attempts.find(attempt => attempt.attemptId === selectedId)
+const active = attempt => ['queued', 'running'].includes(attempt.state)
+
+function status(text) { element('sync-status').textContent = text }
+function controls() { element('sync-action').disabled = busy || !catalogReady }
+function display() {
+  view.history(attempts, selectedId)
+  view.render(selected())
+  if (busy) element('sync-retry').disabled = true
+}
+async function refresh() {
+  const sequence = ++readSequence
+  clearTimeout(poll)
+  try {
+    const data = await api.list()
+    if (sequence !== readSequence) return
+    const previous = selected()
+    acknowledge(data.attempts)
+    attempts = data.attempts
+    if (!selectedId || !selected()) selectedId = attempts[0]?.attemptId ?? null
+    display()
+    const completed = attempts.filter(attempt => !active(attempt) && !published.has(terminalKey(attempt)))
+    published = new Set([...published, ...completed.map(terminalKey)])
+    if (previous && active(previous) && selected() && !active(selected())) {
+      status(`Attempt ${selected().state}. Source outcomes are saved; original observation times and coverage are retained.`)
+    }
+    if (completed.length) document.dispatchEvent(new Event('qa-sync-saved'))
+    if (data.executorErrors?.length) status('A source receipt could not be saved. Restart the backend to recover interrupted work, then Retry.')
+    if (attempts.some(active)) poll = setTimeout(refresh, 700)
+  } catch (error) {
+    if (sequence !== readSequence) return
+    status(`Receipt read unavailable: ${error.message}. Reload to recover durable progress.`)
+  }
+}
+const terminalKey = attempt => JSON.stringify([attempt.attemptId, attempt.revision])
+const sourceSet = ids => JSON.stringify([...ids].sort())
+function acknowledge(receipts) {
+  pending = pending.filter(command => !receipts.some(attempt => {
+    const request = attempt.request
+    return request.mutationId === command.body.mutationId &&
+      (attempt.parentAttemptId ?? null) === (command.body.parentAttemptId ?? null) &&
+      request.syncStart === command.scope.syncStart && request.syncEnd === command.scope.syncEnd &&
+      sourceSet(request.requestedSources.map(source => source.descriptor.id)) === sourceSet(command.scope.sourceIds)
+  }))
+}
+function mutation(retry, body, attempt) {
+  const signature = JSON.stringify(retry ? { parentAttemptId: body.parentAttemptId } : body)
+  const previous = pending.find(command => command.retry === retry && command.signature === signature)
+  if (previous) return previous
+  const keys = attempt?.sources.filter(source => ['failed', 'partial', 'interrupted'].includes(source.state))
+    .map(source => source.sourceKey)
+  const scope = retry ? { syncStart: attempt.request.syncStart, syncEnd: attempt.request.syncEnd,
+    sourceIds: attempt.request.requestedSources.filter(source => keys.includes(source.sourceKey)).map(source => source.descriptor.id) } : body
+  const command = { retry, signature, scope, body: { ...body, mutationId: crypto.randomUUID() } }
+  pending = [...pending, command]
+  return command
+}
+async function submit(retry) {
+  if (busy) return
+  const dates = { syncStart: element('syncStart').value, syncEnd: element('syncEnd').value }
+  const error = globalThis.qaCalendarState.validate(dates.syncStart, dates.syncEnd, 'Sync')
+  // Retry is receipt-bound and remains usable even when the current Sync draft is invalid.
+  if (!retry && error) { status(error); return }
+  const attempt = selected()
+  const body = retry ? { parentAttemptId: attempt.attemptId, expectedRevision: attempt.revision } : {
+    ...dates, sourceIds: [...element('sync-source-choices').querySelectorAll('input:checked')].map(input => input.value).sort(),
+  }
+  if (!retry && !body.sourceIds.length) { status('Select at least one registered source.'); return }
+  const draft = mutation(retry, body, attempt)
+  busy = true
+  readSequence += 1
+  clearTimeout(poll)
+  controls()
+  display()
+  status('Saving the captured request…')
+  try {
+    const saved = await (retry ? api.retry(draft.body) : api.start(draft.body))
+    selectedId = saved.attemptId
+    attempts = [saved, ...attempts.filter(value => value.attemptId !== selectedId)]
+    acknowledge([saved])
+    display()
+    status('Request persisted. Reading retained local evidence; queued is not saved success.')
+    await refresh()
+  } catch (failure) {
+    status(`Request not acknowledged: ${failure.message}. Draft and mutation identity kept; try again.`)
+    if (failure.current) { attempts = [failure.current, ...attempts.filter(value => value.attemptId !== failure.current.attemptId)]; display() }
+  } finally { busy = false; controls(); display() }
+}
+async function initialize() {
+  try {
+    const catalog = await api.catalog()
+    view.sourceChoices(catalog.sources)
+    catalogReady = catalog.sources.length > 0
+    status(catalogReady ? 'Ready · Retained local evidence. Sync re-reads original files; it is not a fresh provider fetch.' :
+      'Unavailable: no registered local evidence. Register a safe, hash-verified local intake first.')
+  } catch (error) { status(`Retained local evidence unavailable: ${error.message}. Check the local intake catalog.`) }
+  controls()
+  await refresh()
+}
+element('sync-action').addEventListener('click', () => { void submit(false) })
+element('sync-retry').addEventListener('click', () => { void submit(true) })
+element('sync-history').addEventListener('change', event => { selectedId = event.target.value; display() })
+window.addEventListener('pagehide', () => clearTimeout(poll))
+void initialize()
+}
