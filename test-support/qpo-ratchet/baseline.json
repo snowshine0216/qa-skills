@@ -1,8 +1,0 @@
-{
-  "oversizedModules": [],
-  "oversizedFunctions": [],
-  "cycles": [],
-  "reverseDeps": [],
-  "unresolvableDynamic": [],
-  "facadeRoutedImports": []
-}

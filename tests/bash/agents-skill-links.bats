@@ -12,9 +12,6 @@ EXPECTED_SKILLS=(
   jenkins
   jira-cli
   playwright-cli
-  qa-browser-test
-  qa-plan-gap-miner
-  qa-plan-orchestrator
   qa-summary
   qa-test-plan
   qa-test-run

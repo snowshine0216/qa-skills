@@ -1,8 +1,0 @@
-{
-  "artifact_id": "cqt-feature-qa:page:6437175684@v20",
-  "source_id": "cqt-feature-qa",
-  "page_id": "6437175684",
-  "page_version": 20,
-  "title": "BCFR-3565 Enhance dashboard incremental rendering to further improve performance",
-  "content_sha256": "6dc77da2c4b72cd5b9376f768463e7d264e2582ded56db3df0055445b70d6c23"
-}

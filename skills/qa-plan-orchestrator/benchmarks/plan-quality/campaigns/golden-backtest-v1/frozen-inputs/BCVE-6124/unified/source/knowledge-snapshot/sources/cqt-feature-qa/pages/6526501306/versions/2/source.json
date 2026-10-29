@@ -1,8 +1,0 @@
-{
-  "artifact_id": "cqt-feature-qa:page:6526501306@v2",
-  "source_id": "cqt-feature-qa",
-  "page_id": "6526501306",
-  "page_version": 2,
-  "title": "BCIN-8194: Allow to create snapshot subscriptions with the option to enable or disable email notifications",
-  "content_sha256": "63c6c86a3f0e9e0527f21d50f8c795dbecf69a79d95eaa809456585520694016"
-}

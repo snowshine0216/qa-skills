@@ -1,8 +1,0 @@
-{
-  "artifact_id": "cqt-feature-qa:page:6527090811@v4",
-  "source_id": "cqt-feature-qa",
-  "page_id": "6527090811",
-  "page_version": 4,
-  "title": "BCVE-6862: GA - Support Incremental Rendering for Bar Chart/Line Chart/Combo/Matrix Chart",
-  "content_sha256": "03c7dac17061728204422e9c98abd82ba6af9f289871e3d69fe54e4843b37d34"
-}

@@ -1,5 +1,0 @@
-import './runtimeTerminationIdentity.suite.mjs'
-import './runtimeTerminationBinding.suite.mjs'
-import './runtimeTerminationRequest.suite.mjs'
-import './runtimeTerminationReceipt.suite.mjs'
-import './runtimeTerminationConfinement.suite.mjs'
