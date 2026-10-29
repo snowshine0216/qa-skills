@@ -4,16 +4,20 @@ import { readHistoryWindow, historyDailyCollection } from '../history/project.mj
 import { sourcePath, reviewInstant as instant } from './source.mjs'
 const latestObservedAt = items => items.map(item => item.observedAt).filter(instant)
   .sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null
-function snapshotItems(data) {
+export function assertSnapshot(data) {
   if (!(instant(data.observedAt) || /^\d{4}-\d{2}-\d{2}$/.test(data.observedDate ?? '')) || !data.sourceRef || !Array.isArray(data.items)) throw new Error('INVALID_SNAPSHOT')
-  return data.items.map(item => {
+}
+export function snapshotItem(item, data) {
     if (!item.id || !item.stream || !item.kind || !item.key || (item.eventTime != null && !instant(item.eventTime))) throw new Error('INVALID_ITEM')
     const observedAt = (Object.hasOwn(item, 'observedAt') ? item.observedAt : data.observedAt) ?? null
     const observedDate = observedAt == null ? item.metadata?.observedDate ?? data.observedDate ?? null : null
     return normalizeReviewItem({ ...item, eventTime: item.eventTime ?? null, observedAt,
       sourceRef: item.sourceRef ?? data.sourceRef,
       metadata: { ...(item.metadata ?? {}), ...(observedDate ? { observedDate } : {}) } })
-  })
+}
+function snapshotItems(data) {
+  assertSnapshot(data)
+  return data.items.map(item => snapshotItem(item, data))
 }
 export async function projectSource(data, source, root) {
   if (source.type === 'item-snapshot' && data.schema === 'qa-progress-review-items/v1') return { ...data, items: snapshotItems(data) }

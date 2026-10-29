@@ -1,7 +1,7 @@
 import { clearRetainedCorrection, correctRetainedRecord, listRetainedRecords,
   readRetainedRecord } from './record-store.mjs'
 
-function readJson(req) {
+export function readJson(req) {
   return new Promise((resolve, reject) => {
     const chunks = []
     let size = 0

@@ -122,5 +122,6 @@ element('correction-form').addEventListener('input', syncSelectedDraft)
 element('correction-form').addEventListener('change', syncSelectedDraft)
 element('correction-form').addEventListener('submit', event => { event.preventDefault(); void save('correct') })
 element('clear-correction').addEventListener('click', () => { void save('clear') })
+document.addEventListener('qa-sync-saved', () => { syncSelectedDraft(); void load() })
 load()
 }

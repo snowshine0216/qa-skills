@@ -65,7 +65,7 @@ function metadata(value) {
 }
 const queryOnly = ['revisions', 'aliases', 'revisionStatus', 'identityStatus', 'intakeSourceId', 'sourceSha256']
 const recomputed = ['labelObservations', 'automationIdentity', 'automationKind', 'classificationBasis']
-function inputItem(value) {
+export function inputItem(value) {
   if (!record(value)) throw new Error('INVALID_ITEM')
   for (const name of ['id', 'key', 'kind', 'stream']) {
     if (value[name] != null && typeof value[name] !== 'string') throw new Error('INVALID_ITEM')
@@ -76,7 +76,7 @@ function inputItem(value) {
   metadata(value)
   return Object.fromEntries(Object.entries(value).filter(([name]) => !recomputed.includes(name)))
 }
-function envelope(value) {
+export function assertInputEnvelope(value) {
   requireRecord(value)
   fields(value, ['schema', 'sourceRef', 'observedAt', 'observedDate', 'generatedAt'])
   list(value.gaps, gap); list(value.streams, streamModel); list(value.inputs, reference)
@@ -90,7 +90,7 @@ export function assertSourceEnvelope(source) {
   list(source.downloads, reference)
 }
 export function validatedInput(data) {
-  envelope(data)
+  assertInputEnvelope(data)
   return ['items', 'knownItems', 'observations'].reduce((result, name) => {
     if (data[name] == null) return result
     if (!Array.isArray(data[name])) fail()
@@ -103,7 +103,7 @@ function labelObservation(value) {
   fields(value, ['feature', 'humanVerdict', 'linkageConfidence'], scalar)
 }
 export function assertProjection(projection) {
-  envelope(projection)
+  assertInputEnvelope(projection)
   if (!Array.isArray(projection.items)) throw new Error('ITEMS_REQUIRED')
   for (const item of projection.items) {
     requireRecord(item)

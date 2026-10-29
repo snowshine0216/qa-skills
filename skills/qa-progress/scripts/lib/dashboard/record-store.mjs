@@ -40,6 +40,12 @@ function insertRevision(db, source, item) {
     .run(persistedItem.stream, persistedItem.kind, persistedItem.key, sourceRevision, persistedItem.id)
 }
 
+// Caller owns the surrounding transaction, including any durable receipt.
+export function retainApplicationSource(db, source, coverageNormalizer = normalizeSourceCoverage) {
+  retainSourceEnvelope(db, source, coverageNormalizer)
+  for (const item of source.items) insertRevision(db, source, item)
+}
+
 export async function admitApplicationRecords({ root, sources, dbPath,
   coverageNormalizer = normalizeSourceCoverage, fault = () => {} }) {
   const admitted = await admitSources(root, sources)
@@ -47,8 +53,7 @@ export async function admitApplicationRecords({ root, sources, dbPath,
   try {
     db.exec('BEGIN IMMEDIATE')
     for (const source of admitted.accepted) {
-      retainSourceEnvelope(db, source, coverageNormalizer)
-      for (const item of source.items) insertRevision(db, source, item)
+      retainApplicationSource(db, source, coverageNormalizer)
     }
     fault('before-commit')
     db.exec('COMMIT')
