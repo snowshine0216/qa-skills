@@ -9,22 +9,41 @@ const cleanup = []
 afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await dispose() })
 const asset = name => readFileSync(new URL(`../../../lib/dashboard/assets/${name}`, import.meta.url), 'utf8')
 
-async function boot(running) {
+async function boot(running, { fetchHook, onDom, onUntimedReady } = {}) {
   const page = `${running.url}/?start=2026-10-27&end=2026-10-27&syncStart=2026-10-01&syncEnd=2026-10-26`
   const dom = new JSDOM(await (await fetch(page)).text(), { runScripts: 'outside-only', url: page,
     pretendToBeVisual: true })
   const calls = []
   dom.window.fetch = (input, options) => {
-    calls.push({ input: String(input), method: options?.method ?? 'GET' })
-    return fetch(new URL(String(input), running.url), options)
+    const url = String(input)
+    calls.push({ input: url, method: options?.method ?? 'GET' })
+    const fetchActual = () => fetch(new URL(url, running.url), options)
+    return fetchHook ? fetchHook(url, options, fetchActual) : fetchActual()
   }
+  cleanup.push(() => dom.window.close())
+  onDom?.(dom)
   const context = dom.getInternalVMContext()
   for (const script of dom.window.document.querySelectorAll('script[src]')) {
     runInContext(asset(script.getAttribute('src').replace('/assets/', '')), context)
   }
   await waitFor(() => dom.window.document.querySelectorAll('#untimed button').length >= 5,
     'untimed navigation buttons')
+  onUntimedReady?.()
+  await waitFor(() => dom.window.document.getElementById('sync-history')?.dataset.signature === '',
+    'initial empty Sync history render')
   return { dom, calls }
+}
+
+function responseLatch() {
+  let release
+  let arrive
+  const released = new Promise(resolve => { release = resolve })
+  const arrived = new Promise(resolve => { arrive = resolve })
+  return {
+    arrived,
+    release,
+    hold: async () => { arrive(); await released },
+  }
 }
 
 const untimedItem = (id, key, issueId) => ({ ...verificationItem(id, key, issueId), eventTime: null })
@@ -40,7 +59,6 @@ it('selects exact lossless untimed identities and restores the originating draft
   const running = await launchFixture(fixture)
   cleanup.push(running.dispose)
   const { dom, calls } = await boot(running)
-  cleanup.push(() => dom.window.close())
 
   selectKey(dom, 'A-CR')
   edit(dom, 'ai-verify-pass', 'Unsaved CR draft remains attached to A.')
@@ -61,3 +79,56 @@ it('selects exact lossless untimed identities and restores the originating draft
     .toBe('Unsaved CR draft remains attached to A.')
   expect(calls.some(call => call.method === 'POST')).toBe(false)
 })
+
+for (const endpoint of ['/api/sync-catalog', '/api/sync-attempts']) {
+  it(`does not finish startup while ${endpoint} is pending`, async () => {
+    const cases = [['A-CR', 'jira:a\rb'], ['B-LF', 'jira:a\nb'], ['DOT', '..'],
+      ['SPACES', ' jira: spaced '], ['PROTOTYPE', 'Object.prototype']]
+    const items = cases.map(([key, id], index) => untimedItem(id, key, `readiness-${index}`))
+    const fixture = await createRecordFixture(items, `calendar-readiness-${endpoint.split('/').at(-1)}`)
+    cleanup.push(fixture.dispose)
+    const running = await launchFixture(fixture)
+    cleanup.push(running.dispose)
+    const latch = responseLatch()
+    let dom
+    let signalUntimedReady
+    let startupFinished = false
+    const untimedReady = new Promise(resolve => { signalUntimedReady = resolve })
+    const startup = boot(running, {
+      onDom: value => { dom = value },
+      onUntimedReady: signalUntimedReady,
+      fetchHook: async (input, options, fetchActual) => {
+        if (new URL(input, running.url).pathname === endpoint && (options?.method ?? 'GET') === 'GET') {
+          await latch.hold()
+        }
+        return fetchActual()
+      },
+    })
+    let startupError
+    const startupOutcome = startup.then(value => {
+      startupFinished = true
+      return value
+    }, error => {
+      startupFinished = true
+      startupError = error
+    })
+
+    try {
+      await Promise.race([
+        Promise.all([untimedReady, latch.arrived]),
+        startupOutcome.then(() => {
+          throw startupError ?? new Error(`Startup finished while ${endpoint} was pending`)
+        }),
+      ])
+      expect(startupFinished).toBe(false)
+    } finally {
+      latch.release()
+      await waitFor(() => dom.window.document.getElementById('sync-history')?.dataset.signature === '',
+        'initial empty Sync history render before DOM close')
+    }
+
+    await startupOutcome
+    if (startupError) throw startupError
+    expect(startupFinished).toBe(true)
+  })
+}
