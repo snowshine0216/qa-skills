@@ -7,8 +7,8 @@ import { eventCopies, effectiveEvent } from '../../rtt/verification/selection.mj
 import { qualifyCommentEdits } from '../../rtt/verification/comment-edits.mjs'
 import { verificationInstant } from '../../rtt/verification/event.mjs'
 
-const outcome = value => ({ 'ai-verify-pass': 'pass', 'ai-fix-confirmation': 'pass',
-  'ai-verify-failed': 'failed', 'ai-verify-blocked': 'blocked' })[value] ?? null
+import { verificationLabelOutcome as outcome, qualifyVerificationOutcome } from '../../rtt/verification/outcome.mjs'
+
 const gap = code => ({ code, action: 'Inspect original retained identity/time proof; do not infer it from a key or current configuration.' })
 const knownSources = sources => sources.filter(source => source.envelope?.type === 'rtt-verification-evidence' &&
   source.envelope.rttEvidence)
@@ -68,26 +68,37 @@ function proofEligibility(gaps) {
     reason: `Retained verification proof is qualified (${failed.code}). ${failed.action ?? ''}`.trim() }
 }
 
+function qualifyLegacyRecord(record) {
+  const item = record.sourceRevisions?.find(revision => revision.revision === record.selection.currentRevision)?.item
+  const value = record.history?.at(-1)?.action === 'correct' ? record.effectiveValue : item?.outcome ?? item?.metadata?.label
+  const outcomeFailure = proofEligibility(qualifyVerificationOutcome({ outcome: outcome(value), gaps: [] }).gaps)
+  const excluded = outcomeFailure && record.eligibility.state === 'included'
+  return { ...record, ...(excluded ? { eligibility: outcomeFailure,
+    summary: { ...record.summary, passed: 0, failed: 0, blocked: 0, timed: 0, excluded: 1 } } : {}),
+    rtt: { events: [], qualification: { state: 'qualified', code: 'LEGACY_VERIFICATION_PROOF_UNPROVEN',
+      reason: 'Canonical Jira site, immutable event identity and original verification proof are not established for this legacy record.' } } }
+}
+
 export function qualifyRetainedRecord(record, sources) {
   if (!record || record.stream !== 'rtt') return record
   const hasOriginal = knownSources(sources).some(source => record.sourceRevisions?.some(revision =>
     revision.sourceId === source.id && revision.sourceSha256 === source.sha256))
-  if (!hasOriginal) return { ...record, rtt: { events: [], qualification: { state: 'qualified',
-    code: 'LEGACY_VERIFICATION_PROOF_UNPROVEN',
-    reason: 'Canonical Jira site, immutable event identity and original verification proof are not established for this legacy record.' } } }
+  if (!hasOriginal) return qualifyLegacyRecord(record)
   const events = retainedRttEvents([record], sources)
   // Reuse family authority before any range/winner selection; raw partial proof remains inspectable.
-  const resolved = eventCopies(qualifyCommentEdits(events).map(effectiveEvent))
+  const resolved = eventCopies(qualifyCommentEdits(events).map(effectiveEvent)).map(qualifyVerificationOutcome)
   const gaps = resolved.flatMap(event => event.gaps)
-  const proofFailure = proofEligibility(gaps)
+  const proofFailure = proofEligibility(gaps.filter(gap => gap.code !== 'verification-outcome-unsupported'))
+  const outcomeFailure = proofEligibility(gaps.filter(gap => gap.code === 'verification-outcome-unsupported'))
   const eventTime = proofFailure ? null : record.eventTime
-  const eligibility = proofFailure ?? record.eligibility
+  const eligibility = proofFailure ?? outcomeFailure ?? record.eligibility
+  const effectiveOutcome = resolved[0]?.outcome
   const included = eligibility.state === 'included'
   return { ...record, eventTime, eligibility,
     rtt: { gaps, events },
-    summary: { passed: included && outcome(record.effectiveValue) === 'pass' ? 1 : 0,
-      failed: included && outcome(record.effectiveValue) === 'failed' ? 1 : 0,
-      blocked: included && outcome(record.effectiveValue) === 'blocked' ? 1 : 0,
+    summary: { passed: included && effectiveOutcome === 'pass' ? 1 : 0,
+      failed: included && effectiveOutcome === 'failed' ? 1 : 0,
+      blocked: included && effectiveOutcome === 'blocked' ? 1 : 0,
       timed: included ? 1 : 0, untimed: eventTime ? 0 : 1, excluded: included ? 0 : 1 } }
 }
 

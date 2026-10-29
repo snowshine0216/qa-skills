@@ -1,7 +1,7 @@
 import { verificationInstant } from '../../rtt/verification/event.mjs'
 
-const rawOutcome = value => ({ 'ai-verify-pass':'pass', 'ai-fix-confirmation':'pass',
-  'ai-verify-failed':'failed', 'ai-verify-blocked':'blocked' })[value] ?? null
+import { verificationLabelOutcome as rawOutcome } from '../../rtt/verification/outcome.mjs'
+
 const sameSource = (source, revision) => source.id === revision.sourceId &&
   source.path === revision.sourcePath && source.sha256 === revision.sourceSha256
 const unboundGap = { code:'normalized-event-proof-unbound',

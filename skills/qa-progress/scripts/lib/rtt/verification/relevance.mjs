@@ -2,7 +2,7 @@ import { verificationInstant } from './event.mjs'
 import { identityKey } from './identity.mjs'
 
 const outcomeOnly = new Set(['event-revision-ambiguous', 'event-revision-conflict',
-  'event-owner-conflict', 'owner-correction-state-ambiguous', 'current-key-ambiguous'])
+  'verification-outcome-unsupported', 'event-owner-conflict', 'owner-correction-state-ambiguous', 'current-key-ambiguous'])
 
 const providerIssueId = value => typeof value === 'string' && /^[1-9]\d*$/.test(value) ? value :
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? String(value) : null
