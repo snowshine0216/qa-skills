@@ -125,3 +125,24 @@ it('C13/C18 old raw revisions stay visible as superseded, with selected effectiv
   const corrected = { ...e2(), effective: { ownerRecordId: e2().recordId, outcome: 'blocked' } }
   expect(projectRttRange({ events: [corrected], window: calendarRange('2026-10-27', '2026-10-27') }).details[0].effectiveOutcome).toBe('blocked')
 })
+
+
+it.each(['same-owner','cross-owner'])('raw invalid reason ambiguity survives canonicalization: %s',owner=>{
+  const first={...e2(),outcome:'blocked',code:'alien-a'}, second={...e2(),outcome:'blocked',code:'alien-b',
+    ...(owner==='cross-owner'?{recordId:'different-owner'}:{})}
+  const result=projectRttRange({events:[first,second,event('E99','27','pass','99')],window:calendarRange('2026-10-27','2026-10-27')})
+  expect(result.selectedIssues.map(row=>row.identity.issueId)).toEqual(['99'])
+  expect(result.details.filter(row=>row.identity.issueId==='42').map(row=>row.code)).toEqual(['alien-a','alien-b'])
+  expect(result.details.filter(row=>row.identity.issueId==='42').every(row=>row.selection==='qualified')).toBe(true)
+})
+
+it('canonical public reason leaves selected detail and repeated raw projection unchanged',()=>{
+  const raw={...e2(),outcome:'blocked',code:'not-reproducible',note:'Preserved raw note'}
+  const window=calendarRange('2026-10-27','2026-10-27')
+  const projected=projectRttRange({events:[raw],window})
+  expect(projected.selectedIssues[0]).toMatchObject({code:'unknown',rawCode:'not-reproducible'})
+  expect(projected.details[0]).toMatchObject({code:'not-reproducible',selection:'selected'})
+  expect(projectRttRange({events:projected.details,window}).selectedIssues[0])
+    .toMatchObject({code:'unknown',rawCode:'not-reproducible',rawNote:'Preserved raw note'})
+  expect(raw.code).toBe('not-reproducible')
+})

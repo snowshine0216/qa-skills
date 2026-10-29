@@ -1,4 +1,4 @@
-import { countOutcomes } from '../ai-verify.mjs'
+import { countOutcomes, normalizeVerifyCode } from '../ai-verify.mjs'
 import { identityKey } from './identity.mjs'
 import { verificationInstant } from './event.mjs'
 import { canRefinePartial } from './proof-refinement.mjs'
@@ -38,14 +38,15 @@ export function projectRttRange({ events: retainedEvents, window, coverage = [] 
   const resolved = eventCopies(events.map(effectiveEvent))
   const keys = [...new Set(resolved.filter(event => event.identity).map(event => identityKey(event.identity)))]
   const selections = keys.map(key => selectIssue(resolved, key, window))
-  const selectedIssues = selections.flatMap(selection => selection.selected ? [selection.selected] : [])
+  const selectedFacts = selections.flatMap(selection => selection.selected ? [selection.selected] : [])
+  const selectedIssues = selectedFacts.map(event => ({ ...event, code: normalizeVerifyCode(event.outcome, event.code) }))
   const gaps = selections.flatMap(selection => selection.gap ? [selection.gap] : [])
   const days = window.days.map(date => {
     const selected = selectedIssues.filter(event => dayOf(event) === date)
     return { date, components: countOutcomes(selected), reasons: reasonGroups(selected), recordIds: selected.flatMap(event => event.recordIds ?? [event.recordId]) }
   })
   const details = events.map(event => ({ ...event, gaps: localEventGaps(event, resolved), effectiveOutcome: effectiveEvent(event).outcome,
-    selection: detailSelection(event, { selectedIssues, resolved, gaps, window, events }) }))
+    selection: detailSelection(event, { selectedIssues: selectedFacts, resolved, gaps, window, events }) }))
   return { schema: 'qa-progress-rtt-range/v1', meaning: RTT_RANGE_MEANING, selectedIssues,
     components: countOutcomes(selectedIssues), reasons: reasonGroups(selectedIssues), days, details, coverage, gaps, completeTotal: null }
 }
