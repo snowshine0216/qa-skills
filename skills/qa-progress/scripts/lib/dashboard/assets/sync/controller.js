@@ -92,7 +92,7 @@ async function submit(retry) {
     attempts = [saved, ...attempts.filter(value => value.attemptId !== selectedId)]
     acknowledge([saved])
     display()
-    status('Request persisted. Reading retained local evidence; queued is not saved success.')
+    status('Request persisted. Reading captured server-owned sources; queued is not saved success.')
     await refresh()
   } catch (failure) {
     status(`Request not acknowledged: ${failure.message}. Draft and mutation identity kept; try again.`)
@@ -104,8 +104,11 @@ async function initialize() {
     const catalog = await api.catalog()
     view.sourceChoices(catalog.sources)
     catalogReady = catalog.sources.length > 0
-    status(catalogReady ? 'Ready · Retained local evidence. Sync re-reads original files; it is not a fresh provider fetch.' :
-      'Unavailable: no registered local evidence. Register a safe, hash-verified local intake first.')
+    status(catalogReady ? 'Ready · Select registered retained evidence or read-only Jira verification. Only Sync starts acquisition.' :
+      'Unavailable: no registered sources. Configure Jira or register safe hash-verified local evidence.')
+    element('sync-explanation').textContent = 'Captured server-owned sources · read-only Jira verification and retained evidence.'
+    element('sync-receipt-heading').textContent = 'Source synchronization'
+    if (catalog.unavailable?.length) status(`${element('sync-status').textContent} ${catalog.unavailable.map(source => `${source.id}: ${source.reason}. ${source.action}`).join(' ')}`)
   } catch (error) { status(`Retained local evidence unavailable: ${error.message}. Check the local intake catalog.`) }
   controls()
   await refresh()

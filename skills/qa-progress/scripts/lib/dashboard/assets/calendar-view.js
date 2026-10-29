@@ -21,7 +21,7 @@ const stateLabel = point => known(labels, point?.status) ? labels[point.status] 
 function rttFacts(summary) {
   const value = summary.status === 'complete' ? summary.retainedCount :
     `${jsonText(summary.retainedCount)} retained / ${jsonText(summary.status)}`
-  return `<p class="big-number">${html(value)}<small>retained verification records</small></p>
+  return `<p class="big-number">${html(value)}<small>qualifying issues in selected range</small></p>
     <p class="metric-facts">${html(summary.components.passed)} passed · ${html(summary.components.failed)} failed · ${html(summary.components.blocked)} blocked</p>
     <p class="coverage-state state-${html(summary.status)}">${html(stateLabel(summary))}</p>`
 }
@@ -36,8 +36,7 @@ function areaCard(area, summary) {
 }
 
 function chart(data) {
-  const values = data.days.map(day => ['complete', 'complete-empty'].includes(day.rtt.status)
-    ? day.rtt.retainedCount : null)
+  const values = data.days.map(day => day.rtt.retainedCount)
   const max = Math.max(1, ...values.filter(value => value != null))
   const points = values.map((value, index) => ({ value,
     x: 24 + index * (312 / Math.max(values.length - 1, 1)),
@@ -48,8 +47,8 @@ function chart(data) {
     `<circle cx="${point.x}" cy="${point.y}" r="4"><title>${html(data.days[index].date)}: ${html(point.value)} retained records</title></circle>`).join('')
   const labelsHtml = points.map((point, index) => `<text x="${point.x}" y="111" text-anchor="middle">${html(data.days[index].date.slice(5))}</text>`).join('')
   const description = data.days.map(day => `${jsonText(day.date)}: ${stateLabel(day.rtt)}, ${jsonText(day.rtt.retainedCount)} retained`).join('; ')
-  return `<article class="trend-chart" data-area-card="rtt"><header><h3>RTT verification</h3><span>retained verification records</span></header>
-    <svg viewBox="0 0 360 118" role="img" aria-label="RTT daily retained verification records"><desc>${html(description)}</desc>
+  return `<article class="trend-chart" data-area-card="rtt"><header><h3>RTT verification</h3><span>qualifying issues in selected range</span></header>
+    <svg viewBox="0 0 360 118" role="img" aria-label="RTT daily qualifying issues in selected range"><desc>${html(description)}</desc>
     <line class="axis" x1="24" y1="90" x2="336" y2="90"/>${lines}${marks}${labelsHtml}</svg></article>`
 }
 
@@ -170,6 +169,9 @@ function untimedHtml(records) {
 function render(data, visibility, document) {
   const areas = data.areas.filter(area => visibility.areas.includes(area.id))
   const showRtt = visibility.metrics.includes('rtt-outcomes')
+  const rangePanel = document.getElementById('rtt-range')
+  if (rangePanel) rangePanel.hidden = !showRtt || !areas.some(area => area.id === 'rtt')
+  globalThis.qaRttView?.render(data.rtt, document)
   document.getElementById('mode-heading').innerHTML = `<div><span>${data.mode === 'single-day' ? 'Single-day overview' : 'Multi-day trend'}</span>
     <h2>${html(data.days[0].date)}${data.days.length > 1 ? ` → ${html(data.days.at(-1).date)}` : ''}</h2></div><p>${data.days.length} calendar day${data.days.length === 1 ? '' : 's'}</p>`
   document.getElementById('overview').innerHTML = data.mode === 'single-day'
@@ -180,7 +182,7 @@ function render(data, visibility, document) {
   document.getElementById('daily-groups').innerHTML = data.days
     .map((day, index) => dayGroup(day, index === 0, areas, showRtt)).join('')
   document.getElementById('untimed').innerHTML = data.untimed.length
-    ? untimedHtml(data.untimed) : '<p class="empty">No untimed retained verification records.</p>'
+    ? untimedHtml(data.untimed) : '<p class="empty">No untimed qualifying issues in selected range.</p>'
   document.getElementById('sources').innerHTML = data.sources.map(sourceHtml).join('') || '<p class="empty">No retained source envelopes.</p>'
 }
 

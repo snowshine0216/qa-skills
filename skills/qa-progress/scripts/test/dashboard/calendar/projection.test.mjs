@@ -44,7 +44,7 @@ const deepFreeze = value => {
   return Object.freeze(value)
 }
 
-it('projects retained outcomes, complete-empty days, unknown gaps, and untimed evidence', () => {
+it('keeps legacy records without proved site/event identity qualified across every selected day', () => {
   expect(query.projectCalendar).toBeTypeOf('function')
   const projection = query.projectCalendar({
     records: [
@@ -60,20 +60,20 @@ it('projects retained outcomes, complete-empty days, unknown gaps, and untimed e
   expect(projection.days).toHaveLength(3)
   expect(projection.days[0]).toMatchObject({
     date: '2026-10-27',
-    rtt: { status: 'complete', retainedCount: 2, numerator: 1, denominator: 2, rate: 0.5,
-      recordIds: ['failed', 'pass'] },
+    rtt: { status: 'partial', retainedCount: 0, numerator: 0, denominator: 0, rate: null,
+      recordIds: [] },
   })
   expect(projection.days[1]).toMatchObject({
     date: '2026-10-28',
-    rtt: { status: 'complete-empty', retainedCount: 0, numerator: 0, denominator: 0,
-      rate: null, reason: 'ZERO_DENOMINATOR' },
+    rtt: { status: 'partial', retainedCount: 0, numerator: 0, denominator: 0,
+      rate: null, reason: 'LATEST_VERIFICATION_UNPROVEN' },
   })
   expect(projection.days[2]).toMatchObject({
     date: '2026-10-29', rtt: { status: 'unknown', retainedCount: 0, rate: null },
   })
   expect(projection.untimed).toEqual([])
   expect(projection.areas).toEqual(expect.arrayContaining([
-    expect.objectContaining({ id: 'rtt', unit: 'retained verification records' }),
+    expect.objectContaining({ id: 'rtt', unit: 'qualifying issues in selected range' }),
     expect.objectContaining({ id: 'script-fix', status: 'unavailable' }),
     expect.objectContaining({ id: 'rca', status: 'unavailable' }),
     expect.objectContaining({ id: 'feature-testing', status: 'unavailable' }),
@@ -93,7 +93,7 @@ it('keeps untimed verification evidence drillable and qualifies an otherwise com
   })
 })
 
-it('keeps timed excluded records drillable and qualifies only the affected complete day', () => {
+it('keeps timed legacy records drillable without accepting a declared eligibility flag as identity proof', () => {
   const missingIdentity = { ...record('missing-id', '2026-10-27T04:00:00.000Z', 'ai-verify-pass'),
     eligibility: { state: 'excluded', code: 'IMMUTABLE_IDENTITY_MISSING',
       reason: 'Immutable provider ID is not recorded.' } }
@@ -103,25 +103,26 @@ it('keeps timed excluded records drillable and qualifies only the affected compl
   })
 
   expect(result.days[0].rtt).toMatchObject({ status: 'partial',
-    reason: 'TIMED_EXCLUDED_POPULATION_MEMBER', retainedCount: 1, numerator: 1,
-    denominator: 1, rate: null, recordIds: ['eligible'],
-    exclusions: [{ id: 'missing-id', reason: 'Immutable provider ID is not recorded.' }] })
-  expect(result.span.rtt).toMatchObject({ status: 'qualified', retainedCount: 1, rate: null })
+    reason: 'LATEST_VERIFICATION_UNPROVEN', retainedCount: 0, numerator: 0,
+    denominator: 0, rate: null, recordIds: [] })
+  expect(result.rtt.details.map(event => event.recordId)).toEqual(['eligible', 'missing-id'])
+  expect(result.rtt.details.every(event => event.selection === 'identity-unproven')).toBe(true)
+  expect(result.span.rtt).toMatchObject({ status: 'qualified', retainedCount: 0, rate: null })
   expect(result.areas.find(area => area.id === 'rtt')).toMatchObject({
-    metric: 'Retained verification records', unit: 'retained verification records',
+    metric: 'Latest verification per issue in the selected range', unit: 'qualifying issues in selected range',
   })
 
   const outside = { ...missingIdentity, eventTime: '2026-10-28T04:00:00.000Z' }
   expect(query.projectCalendar({ records: [record('eligible', '2026-10-27T04:00:00.000Z',
     'ai-verify-pass'), outside], sources: [completeSource],
-  range: query.calendarRange('2026-10-27', '2026-10-27') }).days[0].rtt.status).toBe('complete')
+  range: query.calendarRange('2026-10-27', '2026-10-27') }).days[0].rtt.status).toBe('partial')
 })
 
-it('keeps ordinary complete-empty when an unresolved member is outside the selected day', () => {
+it('cannot prove an unknown-identity legacy member outside solely from its declared time', () => {
   const outside = record('unknown-outside', '2026-10-28T04:00:00.000Z', null)
   const point = query.projectCalendar({ records: [outside], sources: [completeSource],
     range: query.calendarRange('2026-10-27', '2026-10-27') }).days[0].rtt
-  expect(point).toMatchObject({ status: 'complete-empty', reason: 'ZERO_DENOMINATOR',
+  expect(point).toMatchObject({ status: 'partial', reason: 'LATEST_VERIFICATION_UNPROVEN',
     denominator: 0, rate: null, recordIds: [], unresolved: [] })
 })
 

@@ -1,4 +1,4 @@
-(() => {
+{
 const stateModel = globalThis.qaCalendarState
 const view = globalThis.qaCalendarView
 const element = id => document.getElementById(id)
@@ -34,8 +34,8 @@ function renderCurrent() {
 }
 
 function clearRendered() {
-  for (const id of ['mode-heading', 'overview', 'trends', 'daily-groups', 'untimed', 'sources']) {
-    element(id).replaceChildren()
+  for (const id of ['mode-heading', 'overview', 'trends', 'daily-groups', 'untimed', 'sources', 'rtt-range']) {
+    element(id)?.replaceChildren()
   }
 }
 
@@ -93,4 +93,4 @@ element('syncEnd').addEventListener('change', changed)
 document.addEventListener('qa-record-saved', () => { void loadCalendar() })
 document.addEventListener('qa-sync-saved', () => { void loadCalendar() })
 void loadCalendar()
-})()
+}

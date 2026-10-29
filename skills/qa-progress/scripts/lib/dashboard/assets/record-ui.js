@@ -169,6 +169,7 @@ function selectRecord(button) {
 const selectFromEvent = event => selectRecord(event.target.closest('[data-record-id]'))
 element('record-list').addEventListener('click', selectFromEvent)
 element('untimed').addEventListener('click', selectFromEvent)
+element('rtt-range')?.addEventListener('click', selectFromEvent)
 element('correction-form').addEventListener('input', syncSelectedDraft)
 element('correction-form').addEventListener('change', syncSelectedDraft)
 element('correction-form').addEventListener('submit', event => { event.preventDefault(); void save('correct') })
