@@ -31,6 +31,17 @@ async function expectRevision(running, id, expected) {
   expect(await response.json()).toMatchObject(expected)
 }
 
+async function waitForUiRevision(dom, action, revision, label) {
+  await waitFor(() => {
+    const document = dom.window.document
+    const status = document.getElementById('record-status')?.textContent ?? ''
+    const detail = document.querySelector('#record-detail .record-title > span')?.textContent ?? ''
+    const busy = document.getElementById('correction-form')?.hasAttribute('aria-busy') ?? true
+    return status.includes(`${action} at durable revision ${revision}`) &&
+      detail === `revision ${revision}` && !busy
+  }, `${label} UI completion`)
+}
+
 it('preserves every admitted opaque identity through selection, correction, reload, and clear', async () => {
   const items = identities.map(([key, id], index) => verificationItem(id, key, `provider-${index}`))
   const fixture = await createRecordFixture(items, 'record-ui-identity')
@@ -93,8 +104,7 @@ it('saves and clears dot-segment identities through the production UI without to
     selectKey(dom, key)
     edit(dom, 'ai-verify-pass', `Save exact ${key} identity.`)
     submit(dom)
-    await waitFor(() => readRetainedRecord({ dbPath: fixture.dbPath, recordId: id }).revision === 2,
-      `${key} save`)
+    await waitForUiRevision(dom, 'Saved', 2, `${key} save`)
     expect(readRetainedRecord({ dbPath: fixture.dbPath, recordId: id })).toMatchObject({
       id, revision: 2, effectiveValue: 'ai-verify-pass',
       history: [{ action: 'correct', reason: `Save exact ${key} identity.` }],
@@ -107,8 +117,7 @@ it('saves and clears dot-segment identities through the production UI without to
     selectKey(reopened, key)
     edit(reopened, 'ai-verify-pass', `Clear exact ${key} identity.`)
     reopened.window.document.getElementById('clear-correction').click()
-    await waitFor(() => readRetainedRecord({ dbPath: fixture.dbPath, recordId: id }).revision === 3,
-      `${key} clear`)
+    await waitForUiRevision(reopened, 'Cleared', 3, `${key} clear`)
     expect(readRetainedRecord({ dbPath: fixture.dbPath, recordId: id })).toMatchObject({
       id, revision: 3, effectiveValue: 'ai-verify-failed',
       history: [{ action: 'correct' }, { action: 'clear', reason: `Clear exact ${key} identity.` }],

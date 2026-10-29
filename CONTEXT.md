@@ -917,6 +917,24 @@ _Avoid_: Age (now minus created), CSS SLA, Time to first response, business days
 
 ### QA progress PR, RTT and RCA evidence (T13, ADR-0044–0049)
 
+#### 2026-10-28 AI Validation Metrics amendment (specification #1146)
+
+The older terms below remain glossary history where this amendment supersedes
+them. AI Validation Metrics reviews four areas: RTT verification, Script fix,
+RCA and Feature testing. RTT uses authoritative timed
+`ai-verify-pass`/`ai-verify-failed`/`ai-verify-blocked` outcomes; untimed or
+identity-qualified evidence remains a separate gap. Candidate quality applies to
+the selected span as `true / (true + false)`, with awaiting separate and a zero
+denominator unavailable. Owner-edited targets are effective-dated; an unset
+target has no judgment. Dashboard reporting bot posts, schedules, reply grammar
+and handoffs are retired.
+
+This amendment preserves central RCA ownership, immutable source originals,
+identity and revision history, unrelated QA execution, and independent
+manual-session cleanup. ADR-0041 and ADR-0044–0049 retain their historical
+lineage. Target saving and complete area-specific projections remain owned by
+their later implementation tickets.
+
 These terms replace the T11 Track A terms (fix task, fix attempt, rerun batch, flaky (Track A), human verdict, accepted fix, false fix, safety flag), which are retired by ADR-0044. The Track B terms below still stand.
 
 #### PR work

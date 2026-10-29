@@ -293,9 +293,31 @@ Jenkins pipelines follow `docs/jenkins-setup.md`. The `Jenkinsfile` runs
 daily RCA at 8:00 AM Asia/Shanghai on weekdays. Customer Defect Triage uses
 `jenkins/customer-defect-triage.Jenkinsfile` for hourly `run-once`.
 
-## QA progress daily report
+## AI Validation Metrics
 
-The `daily` operation builds one read-only QA progress report from a fixed
+The production QA Progress review surface is the loopback AI Validation Metrics
+calendar:
+
+```bash
+npm run dashboard:review
+```
+
+View Start and End are inclusive Asia/Shanghai calendar dates. Equal dates show
+one-day overview and evidence details; longer ranges show one point and detail
+group for every selected day. Sync Start and End are independent URL state. The
+Sync action remains visibly unavailable until #1152 installs durable source
+attempts and receipts; changing dates or visibility never starts acquisition.
+
+The dashboard reads correction-aware retained records and source envelopes from
+`output/qa-progress/dashboard/metrics.sqlite`. The separate
+`output/qa-progress/dashboard/review.sqlite` remains a disposable legacy
+evidence index. Rebuilding that index does not remove retained source coverage,
+record revisions or corrections. All four areas stay visible; unsupported
+source-specific metrics show their units and an actionable unavailable state.
+
+### Legacy offline daily artifact
+
+The `daily` operation builds one read-only historical QA progress artifact from a fixed
 trailing 24-hour window. It stores the model, local HTML/assets, provenance,
 confirmation data, manifest and complete HTML ZIP beneath the primary checkout:
 `output/qa-progress/daily/runs/<runId>/`. Extract the ZIP, then serve only its
@@ -354,8 +376,9 @@ appropriate, start a fresh run at current T with a new runId and a new request
 file at `output/qa-progress/daily/requests/<runId>.json`. There is no automatic
 retry loop or migration for these conflicts.
 
-For the Reporter sequence, schedule transition, delivery order and write
-restrictions, read [the canonical daily Reporter instructions](skills/qa-progress/references/daily-reporter.md).
+For stable request identity, preservation refusals, recovery and source units,
+read the [legacy daily artifact reference](skills/qa-progress/references/daily-reporter.md).
+It contains no active dashboard schedule, post or bot handoff contract.
 
 ## qa-wdio-fix-jobs
 

@@ -85,6 +85,9 @@ async function save(action) {
       throw new Error(data.error ?? 'SAVE_UNAVAILABLE')
     }
     replaceRecord(data)
+    document.dispatchEvent(new CustomEvent('qa-record-saved', {
+      detail: { recordId: data.id, revision: data.revision },
+    }))
     const newerDraft = changedSinceRequest(draftFor(record.id), request)
     setDraft(record.id, newerDraft ? { mutation: null,
       status: `${action === 'clear' ? 'Cleared' : 'Saved'} at durable revision ${data.revision}. Newer draft retained.` } :
@@ -101,14 +104,20 @@ function requireReason(recordId) {
   render()
   if (state.selectedId === recordId) element('correction-reason').focus()
 }
-element('record-list').addEventListener('click', event => {
-  const button = event.target.closest('[data-record-id]')
+function selectRecord(button) {
   if (!button) return
+  const recordId = decodeURIComponent(button.dataset.recordId)
+  if (!recordById(recordId)) return
   syncSelectedDraft()
-  state = { ...state, selectedId: decodeURIComponent(button.dataset.recordId) }
+  state = { ...state, selectedId: recordId }
   render()
-  element('record-detail').focus()
-})
+  const detail = element('record-detail')
+  detail.focus()
+  detail.scrollIntoView?.({ block: 'nearest' })
+}
+const selectFromEvent = event => selectRecord(event.target.closest('[data-record-id]'))
+element('record-list').addEventListener('click', selectFromEvent)
+element('untimed').addEventListener('click', selectFromEvent)
 element('correction-form').addEventListener('input', syncSelectedDraft)
 element('correction-form').addEventListener('change', syncSelectedDraft)
 element('correction-form').addEventListener('submit', event => { event.preventDefault(); void save('correct') })

@@ -11,6 +11,11 @@ import { projectSource } from './adapters.mjs'
 import { assertReviewDatabaseTarget } from './database-paths.mjs'
 import { isLosslessTextIdentity } from './record-identity.mjs'
 const stable = canonicalJson
+const captureEvidence = (source, projection) => source.type === 'capture-receipt' ? {
+  schema: projection.schema,
+  knowledgeCutoff: projection.knowledgeCutoff,
+  receipts: projection.receipts ?? [],
+} : null
 export async function admitSources(root, sources) {
   const accepted = [], rejected = []
   for (const source of [...sources].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -30,7 +35,9 @@ export async function admitSources(root, sources) {
       accepted.push({ ...source, updatedAt: source.observedAt ?? projection.observedAt ?? null,
         publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
         coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
-        streams: projection.streams ?? [], window: projection.window ?? null, inputs: projection.inputs ?? [], items: projection.items })
+        streams: projection.streams ?? [], window: projection.window ?? null,
+        inputs: projection.inputs ?? [], ...(captureEvidence(source, projection) ?
+          { capture: captureEvidence(source, projection) } : {}), items: projection.items })
     } catch (error) { rejected.push({ id: source.id, code: /^[A-Z_]+$/.test(error.message) ? error.message : 'MALFORMED_SOURCE' }) }
   }
   return { accepted, rejected }

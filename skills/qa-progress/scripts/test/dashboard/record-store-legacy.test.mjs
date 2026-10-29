@@ -2,7 +2,8 @@ import { afterEach, expect, it } from 'vitest'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { admitApplicationRecords, correctRetainedRecord, readRetainedRecord } from '../../lib/dashboard/record-store.mjs'
+import { admitApplicationRecords, correctRetainedRecord, readCalendarEvidence,
+  readRetainedRecord } from '../../lib/dashboard/record-store.mjs'
 import { sha256 } from '../../lib/dashboard/source.mjs'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
@@ -126,4 +127,43 @@ it('ignores an unsafe stored observed_at fallback for an explicit-null competing
   db.close()
   expect(readRetainedRecord({ dbPath: f.dbPath, recordId: known.id })).toMatchObject({
     rawValue: null, selection: { state: 'ambiguous' }, eligibility: { code: 'SOURCE_ORDER_AMBIGUOUS' } })
+})
+
+it('rejects the first changed source pair after schema-1 upgrade and permits exact enrichment', async () => {
+  const f = fixture()
+  const originalItem = { id: 'jira:legacy-pair', key: 'SYN-PAIR', stream: 'rtt', kind: 'verification',
+    outcome: 'ai-verify-failed', observedAt: '2026-10-27T02:00:00Z',
+    eventTime: '2026-10-27T01:00:00Z', metadata: { issueId: 'legacy-pair' } }
+  const originalBody = JSON.stringify({ schema: 'qa-progress-review-items/v1',
+    sourceRef: 'retained/original.json', observedAt: originalItem.observedAt, items: [originalItem] })
+  writeFileSync(join(f.root, 'original.json'), originalBody)
+  const original = { id: 'legacy-source', type: 'item-snapshot', path: 'original.json',
+    sha256: sha256(originalBody) }
+  await admitApplicationRecords({ ...f, sources: [original] })
+  const corrected = correctRetainedRecord({ dbPath: f.dbPath, recordId: originalItem.id,
+    expectedRevision: 1, mutationId: 'legacy-pair-owner-pass', value: 'ai-verify-pass',
+    reason: 'Owner retained this correction.' })
+  const { DatabaseSync } = loadNodeSqlite()
+  const db = new DatabaseSync(f.dbPath)
+  db.exec('DROP TABLE retained_source_envelopes; PRAGMA user_version = 1')
+  db.close()
+
+  const changedBody = JSON.stringify({ schema: 'qa-progress-review-items/v1',
+    sourceRef: 'retained/changed.json', observedAt: '2026-10-27T03:00:00Z',
+    items: [{ ...originalItem, outcome: 'ai-verify-blocked', observedAt: '2026-10-27T03:00:00Z' }] })
+  writeFileSync(join(f.root, 'changed.json'), changedBody)
+  const changed = { id: original.id, type: 'item-snapshot', path: 'changed.json',
+    sha256: sha256(changedBody) }
+
+  await expect(admitApplicationRecords({ ...f, sources: [changed] }))
+    .rejects.toMatchObject({ code: 'SOURCE_ID_CONFLICT' })
+  expect(readRetainedRecord({ dbPath: f.dbPath, recordId: originalItem.id })).toEqual(corrected)
+  expect(readCalendarEvidence({ dbPath: f.dbPath }).sources).toEqual([])
+
+  await expect(admitApplicationRecords({ ...f, sources: [original] })).resolves
+    .toEqual({ accepted: 1, rejected: [] })
+  expect(readRetainedRecord({ dbPath: f.dbPath, recordId: originalItem.id })).toEqual(corrected)
+  expect(readCalendarEvidence({ dbPath: f.dbPath }).sources).toMatchObject([
+    { id: original.id, path: original.path, sha256: original.sha256 },
+  ])
 })

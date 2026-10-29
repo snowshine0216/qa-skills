@@ -3,10 +3,15 @@ import { readFileSync } from 'node:fs'
 import { queryIndex } from './query.mjs'
 import { verifiedBytes } from './source.mjs'
 import { recordHttpResponse } from './record-http.mjs'
+import { calendarHttpResponse } from './calendar/http.mjs'
+import { openRecordStore } from './record-schema.mjs'
 const assets = { '/': ['index.html', 'text/html'], '/assets/dashboard.css': ['dashboard.css', 'text/css'],
   '/assets/dashboard.js': ['dashboard.js', 'text/javascript'], '/assets/render.js': ['render.js', 'text/javascript'],
   '/assets/record-view.js': ['record-view.js', 'text/javascript'], '/assets/record-ui.js': ['record-ui.js', 'text/javascript'],
-  '/assets/overview.js': ['overview.js', 'text/javascript'] }
+  '/assets/overview.js': ['overview.js', 'text/javascript'],
+  '/assets/calendar-state.js': ['calendar-state.js', 'text/javascript'],
+  '/assets/calendar-json-display.js': ['calendar-json-display.js', 'text/javascript'],
+  '/assets/calendar-view.js': ['calendar-view.js', 'text/javascript'] }
 const headers = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
   'Content-Security-Policy': "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'" }
 function response(res, method, status, body, type = 'application/json') {
@@ -16,16 +21,38 @@ function response(res, method, status, body, type = 'application/json') {
 function evidence(url, options) {
   const source = queryIndex(options).sources.find(item => item.id === url.searchParams.get('id'))
   if (!source) return { status: 404, body: { error: 'SOURCE_NOT_FOUND' } }
+  const requestedPath = url.searchParams.get('sourcePath')
+  const requestedSha256 = url.searchParams.get('sourceSha256')
+  if ((requestedPath != null || requestedSha256 != null) &&
+    (requestedPath !== source.path || requestedSha256 !== source.sha256)) {
+    return { status: 404, body: { error: 'SOURCE_NOT_FOUND' } }
+  }
   const reference = url.pathname === '/api/download' ? source.downloads?.[Number(url.searchParams.get('artifact'))] :
     url.searchParams.has('input') ? source.inputs?.[Number(url.searchParams.get('input'))] : source
   if (!reference) return { status: 404, body: { error: 'SOURCE_NOT_FOUND' } }
   try { return { status: 200, body: verifiedBytes(options.root, reference), type: reference.path.endsWith('.md') ? 'text/plain' : 'application/json' } }
   catch { return { status: 409, body: { error: 'SOURCE_INTEGRITY_FAILURE' } } }
 }
+function calendarAvailability(result, options) {
+  if (result.status !== 200 || !Array.isArray(result.body?.sources)) return result
+  let indexed = []
+  try { indexed = queryIndex(options).sources }
+  catch {}
+  const sources = result.body.sources.map(source => ({ ...source,
+    evidenceAvailable: indexed.some(candidate => candidate.id === source.id &&
+      candidate.path === source.path && candidate.sha256 === source.sha256),
+  }))
+  return { ...result, body: { ...result.body, sources } }
+}
 async function handle(req, res, options) {
   if (req.headers.host !== options.authority) return response(res, req.method, 403, { error: 'INVALID_HOST' })
   try {
     const url = new URL(req.url, 'http://127.0.0.1')
+    const calendarResult = calendarHttpResponse(req, url, options)
+    if (calendarResult) {
+      const result = calendarAvailability(calendarResult, options)
+      return response(res, req.method, result.status, result.body)
+    }
     const recordResult = await recordHttpResponse(req, url, options)
     if (recordResult) return response(res, req.method, recordResult.status, recordResult.body)
     if (!['GET', 'HEAD'].includes(req.method)) return response(res, req.method, 405, { error: 'READ_ONLY' })
@@ -45,6 +72,7 @@ async function handle(req, res, options) {
   }
 }
 export async function startServer({ port = 8117, ...options }) {
+  if (options.appDbPath) openRecordStore(options.appDbPath).close()
   const context = { ...options, authority: null }
   const server = createServer((req, res) => { void handle(req, res, context) })
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })

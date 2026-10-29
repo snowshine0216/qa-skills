@@ -1,3 +1,17 @@
+## v1.14.0 — 2026-10-29
+
+### Added
+- Add calendar review with independent view and Sync date ranges, day navigation, URL-preserved selections, and retained-evidence details.
+- Add a read-only calendar API with qualified daily totals, source coverage, gaps, historical age, and hash-bound evidence links.
+
+### Changed
+- Replace period and saved-report browser controls with calendar review while preserving legacy evidence routes and offline artifacts.
+- Upgrade the durable application store to schema 3 while preserving records, corrections, source identity, and replay history; reject unsupported future schemas before startup mutation.
+
+### Fixed
+- Keep untimed, malformed, excluded, ambiguous, and incomplete evidence visibly qualified instead of treating it as complete or empty; calculate historical age from applicable retained claims.
+- Keep invalid or late date-range responses from replacing the current calendar view.
+
 ## v1.13.0 — 2026-10-28
 
 ### Added

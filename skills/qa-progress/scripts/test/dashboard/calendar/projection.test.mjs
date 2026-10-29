@@ -1,0 +1,160 @@
+import { expect, it } from 'vitest'
+import * as query from '../../../lib/dashboard/query.mjs'
+
+const included = { state: 'included', reason: 'Authoritative identity and time are recorded.' }
+const record = (id, eventTime, effectiveValue) => ({
+  id,
+  key: id.toUpperCase(),
+  stream: 'rtt',
+  kind: 'verification',
+  eventTime,
+  effectiveValue,
+  eligibility: eventTime ? included : { state: 'excluded', reason: 'No authoritative verification time is recorded.' },
+})
+
+const completeSource = {
+  id: 'synthetic-complete-rtt',
+  path: 'synthetic/coverage.json',
+  sha256: 'a'.repeat(64),
+  coverage: {
+    schema: 'qa-progress-calendar-coverage/v1',
+    claims: [{
+      stream: 'rtt',
+      populationKey: 'rtt-authoritative-verification-events',
+      read: 'complete',
+      historicalCoverage: 'complete',
+      window: {
+        start: '2026-10-26T16:00:00.000Z',
+        end: '2026-10-28T16:00:00.000Z',
+        bounds: '[start,end)',
+        timeZone: 'Asia/Shanghai',
+      },
+      observedAt: '2026-10-29T00:00:00.000Z',
+      knowledgeCutoff: '2026-10-29T00:00:00.000Z',
+      proofRefs: [{ path: 'synthetic/proof.json', sha256: 'b'.repeat(64) }],
+      gaps: [],
+    }],
+    diagnostics: [],
+  },
+}
+
+const deepFreeze = value => {
+  if (value == null || typeof value !== 'object') return value
+  Object.values(value).forEach(deepFreeze)
+  return Object.freeze(value)
+}
+
+it('projects retained outcomes, complete-empty days, unknown gaps, and untimed evidence', () => {
+  expect(query.projectCalendar).toBeTypeOf('function')
+  const projection = query.projectCalendar({
+    records: [
+      record('pass', '2026-10-26T16:00:00.000Z', 'ai-verify-pass'),
+      record('failed', '2026-10-27T10:00:00.000Z', 'ai-verify-failed'),
+      record('outside', '2026-10-29T16:00:00.000Z', 'ai-verify-blocked'),
+    ],
+    sources: [completeSource],
+    range: query.calendarRange('2026-10-27', '2026-10-29'),
+  })
+
+  expect(projection.mode).toBe('multi-day')
+  expect(projection.days).toHaveLength(3)
+  expect(projection.days[0]).toMatchObject({
+    date: '2026-10-27',
+    rtt: { status: 'complete', retainedCount: 2, numerator: 1, denominator: 2, rate: 0.5,
+      recordIds: ['failed', 'pass'] },
+  })
+  expect(projection.days[1]).toMatchObject({
+    date: '2026-10-28',
+    rtt: { status: 'complete-empty', retainedCount: 0, numerator: 0, denominator: 0,
+      rate: null, reason: 'ZERO_DENOMINATOR' },
+  })
+  expect(projection.days[2]).toMatchObject({
+    date: '2026-10-29', rtt: { status: 'unknown', retainedCount: 0, rate: null },
+  })
+  expect(projection.untimed).toEqual([])
+  expect(projection.areas).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'rtt', unit: 'retained verification records' }),
+    expect.objectContaining({ id: 'script-fix', status: 'unavailable' }),
+    expect.objectContaining({ id: 'rca', status: 'unavailable' }),
+    expect.objectContaining({ id: 'feature-testing', status: 'unavailable' }),
+  ]))
+})
+
+it('keeps untimed verification evidence drillable and qualifies an otherwise complete total', () => {
+  const projection = query.projectCalendar({
+    records: [record('untimed', null, 'ai-verify-pass')],
+    sources: [completeSource],
+    range: query.calendarRange('2026-10-27', '2026-10-27'),
+  })
+
+  expect(projection.untimed.map(item => item.id)).toEqual(['untimed'])
+  expect(projection.days[0].rtt).toMatchObject({
+    status: 'partial', reason: 'UNTIMED_POPULATION_MEMBER', retainedCount: 0, rate: null,
+  })
+})
+
+it('keeps timed excluded records drillable and qualifies only the affected complete day', () => {
+  const missingIdentity = { ...record('missing-id', '2026-10-27T04:00:00.000Z', 'ai-verify-pass'),
+    eligibility: { state: 'excluded', code: 'IMMUTABLE_IDENTITY_MISSING',
+      reason: 'Immutable provider ID is not recorded.' } }
+  const result = query.projectCalendar({
+    records: [record('eligible', '2026-10-27T04:00:00.000Z', 'ai-verify-pass'), missingIdentity],
+    sources: [completeSource], range: query.calendarRange('2026-10-27', '2026-10-27'),
+  })
+
+  expect(result.days[0].rtt).toMatchObject({ status: 'partial',
+    reason: 'TIMED_EXCLUDED_POPULATION_MEMBER', retainedCount: 1, numerator: 1,
+    denominator: 1, rate: null, recordIds: ['eligible'],
+    exclusions: [{ id: 'missing-id', reason: 'Immutable provider ID is not recorded.' }] })
+  expect(result.span.rtt).toMatchObject({ status: 'qualified', retainedCount: 1, rate: null })
+  expect(result.areas.find(area => area.id === 'rtt')).toMatchObject({
+    metric: 'Retained verification records', unit: 'retained verification records',
+  })
+
+  const outside = { ...missingIdentity, eventTime: '2026-10-28T04:00:00.000Z' }
+  expect(query.projectCalendar({ records: [record('eligible', '2026-10-27T04:00:00.000Z',
+    'ai-verify-pass'), outside], sources: [completeSource],
+  range: query.calendarRange('2026-10-27', '2026-10-27') }).days[0].rtt.status).toBe('complete')
+})
+
+it('keeps ordinary complete-empty when an unresolved member is outside the selected day', () => {
+  const outside = record('unknown-outside', '2026-10-28T04:00:00.000Z', null)
+  const point = query.projectCalendar({ records: [outside], sources: [completeSource],
+    range: query.calendarRange('2026-10-27', '2026-10-27') }).days[0].rtt
+  expect(point).toMatchObject({ status: 'complete-empty', reason: 'ZERO_DENOMINATOR',
+    denominator: 0, rate: null, recordIds: [], unresolved: [] })
+})
+
+it('overwrites supplied qualification while preserving frozen raw spoof fields', () => {
+  const favorable = { schema: 'qa-progress-calendar-source-qualification/v1',
+    metricId: 'rtt-outcomes', claims: [{ claimIndex: 0, state: 'complete-interval',
+      reason: 'EXHAUSTIVE_INTERVAL_PROVEN' }], diagnostics: [] }
+  const source = deepFreeze({ ...completeSource, qualification: favorable,
+    envelope: { qualification: favorable }, coverage: { ...completeSource.coverage,
+      claims: [{ ...completeSource.coverage.claims[0], gaps: '', qualification: favorable }] } })
+  const inputs = { records: deepFreeze([]), sources: deepFreeze([source]),
+    range: deepFreeze(query.calendarRange('2026-10-27', '2026-10-27')) }
+  const before = JSON.stringify(inputs)
+  const first = query.projectCalendar(inputs)
+  const second = query.projectCalendar(inputs)
+
+  expect(first).toEqual(second)
+  expect(first.days[0].rtt.status).toBe('partial')
+  expect(first.sources[0].qualification.claims[0]).toEqual({ claimIndex: 0,
+    state: 'qualified', reason: 'COVERAGE_GAPS_INVALID' })
+  expect(first.sources[0].envelope.qualification).toEqual(favorable)
+  expect(first.sources[0].coverage.claims[0].qualification).toEqual(favorable)
+  expect(JSON.stringify(inputs)).toBe(before)
+})
+
+it('treats raw retained stream summaries as non-authoritative for malformed coverage', () => {
+  const featureOnly = { id: 'feature-only', envelope: { streams: ['feature-testing'] },
+    coverage: { schema: 'unknown', claims: null } }
+  const result = query.projectCalendar({ records: [], sources: [completeSource, featureOnly],
+    range: query.calendarRange('2026-10-27', '2026-10-27') })
+  expect(result.days[0].rtt).toMatchObject({ status: 'partial',
+    reason: 'COVERAGE_INTERVAL_UNLOCATABLE' })
+  expect(result.sources[1].qualification.diagnostics).toEqual([
+    { code: 'COVERAGE_CONTAINER_INVALID' },
+  ])
+})

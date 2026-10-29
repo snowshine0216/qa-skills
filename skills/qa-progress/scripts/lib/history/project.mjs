@@ -29,7 +29,12 @@ export function readHistoryWindow({ captures, window, knowledgeCutoff }) {
   return { schema: 'qa-progress-history-window/v1', window: normalized, knowledgeCutoff: new Date(knowledgeCutoff).toISOString(),
     observations, coverage, sources: coverage.map(source => ({ id: source.sourceId, state: source.state,
       gaps: source.gaps, reason: source.gaps.map(gap => gap.code).join('; ') })),
-    receipts: entries.map(entry => ({ ...entry.reference, read: entry.receipt.read, historicalCoverage: entry.receipt.historicalCoverage })),
+    receipts: entries.map(entry => ({ ...entry.reference, read: entry.receipt.read,
+      historicalCoverage: entry.receipt.historicalCoverage,
+      observedAt: entry.receipt.observedAt, window: entry.receipt.window,
+      gaps: entry.receipt.gaps, temporalCapability: entry.receipt.temporalCapability,
+      parameterVersion: entry.receipt.parameterVersion, query: entry.receipt.query,
+      fieldsRequested: entry.receipt.fieldsRequested })),
     gaps: coverage.flatMap(source => source.gaps), provenance: observations.flatMap(fact => fact.provenance) }
 }
 export function historyDailyCollection(projected) {

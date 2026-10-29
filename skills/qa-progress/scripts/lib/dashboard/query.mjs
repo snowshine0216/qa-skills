@@ -3,6 +3,9 @@ import { reviewGaps } from './gaps.mjs'
 import { currentItems } from './revisions.mjs'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
+export { calendarDays, calendarRange, shanghaiToday } from './calendar/dates.mjs'
+export { calendarStateQuery, parseCalendarState } from './calendar/url.mjs'
+export { projectCalendar } from './calendar/projection.mjs'
 export function periodWindow(period, date) {
   if (!period || period === 'all') return null
   if (!['daily', 'week', 'month', 'quarter'].includes(period) || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) throw new Error('INVALID_PERIOD')

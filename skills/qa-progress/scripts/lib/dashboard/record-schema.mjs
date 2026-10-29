@@ -3,6 +3,8 @@ import { dirname } from 'node:path'
 import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 
+const CURRENT_SCHEMA_VERSION = 3
+
 const schema = `
   CREATE TABLE IF NOT EXISTS retained_records(
     id TEXT PRIMARY KEY, revision INTEGER NOT NULL, stream TEXT NOT NULL,
@@ -23,11 +25,47 @@ const schema = `
   );
 `
 
+const envelopeSchema = `CREATE TABLE retained_source_envelopes(
+  source_id TEXT NOT NULL, source_path TEXT NOT NULL, source_sha256 TEXT NOT NULL,
+  envelope_json TEXT NOT NULL, coverage_json TEXT NOT NULL,
+  PRIMARY KEY(source_id, source_path, source_sha256)
+)`
+
+const tableExists = (db, name) => Boolean(db.prepare(
+  "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+).get(name))
+
+function migrateEnvelopes(db) {
+  if (!tableExists(db, 'retained_source_envelopes')) {
+    db.exec(envelopeSchema)
+    return
+  }
+  const primary = db.prepare('PRAGMA table_info(retained_source_envelopes)').all()
+    .filter(column => column.pk).sort((a, b) => a.pk - b.pk).map(column => column.name)
+  if (primary.join(',') === 'source_id,source_path,source_sha256') return
+  db.exec(`ALTER TABLE retained_source_envelopes RENAME TO retained_source_envelopes_schema2;
+    ${envelopeSchema};
+    INSERT INTO retained_source_envelopes
+      (source_id, source_path, source_sha256, envelope_json, coverage_json)
+    SELECT source_id, source_path, source_sha256, envelope_json, coverage_json
+      FROM retained_source_envelopes_schema2;
+    DROP TABLE retained_source_envelopes_schema2;`)
+}
+
 function migrate(db) {
   db.exec(schema)
   const columns = db.prepare('PRAGMA table_info(retained_records)').all().map(column => column.name)
   if (!columns.includes('correction_json')) db.exec('ALTER TABLE retained_records ADD COLUMN correction_json TEXT')
-  db.exec('PRAGMA user_version = 1')
+  migrateEnvelopes(db)
+  db.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`)
+}
+
+function assertSupportedSchema(db) {
+  const version = db.prepare('PRAGMA user_version').get().user_version
+  if (version <= CURRENT_SCHEMA_VERSION) return
+  throw Object.assign(new Error('UNSUPPORTED_SCHEMA_VERSION'), {
+    code: 'UNSUPPORTED_SCHEMA_VERSION', version,
+  })
 }
 
 function defaultDatabaseFactory(dbPath) {
@@ -45,6 +83,7 @@ export function openRecordStore(dbPath, { databaseFactory = defaultDatabaseFacto
   mkdirSync(assertNoLinks(dirname(dbPath)), { recursive: true })
   const db = databaseFactory(assertNoLinks(dbPath))
   try {
+    assertSupportedSchema(db)
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; BEGIN IMMEDIATE')
     migrate(db)
     db.exec('COMMIT')
