@@ -4,9 +4,6 @@ Consolidated QA skills monorepo. Invoke skills **from this checkout** so they
 see this repo’s project-level CLI config and `.env`. Notifications go through
 Microsoft Teams and Feishu. Jenkins runs the weekday RCA cron.
 
-Start-here for planning through browser evidence:
-[`docs/qa-plan-testing-lifecycle.md`](docs/qa-plan-testing-lifecycle.md).
-
 ## What's in here
 
 ```
