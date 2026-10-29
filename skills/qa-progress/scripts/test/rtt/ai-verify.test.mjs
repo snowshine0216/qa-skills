@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { AI_VERIFY_SOURCE_IDS, definitionsFor } from '../../lib/sources/definitions.mjs'
-import { outcomeOfLabels, parseVerifyComment, readVerifyOutcomes } from '../../lib/rtt/ai-verify.mjs'
+import { outcomeOfLabels, parseVerifyComment, readVerifyOutcomes, countOutcomes, normalizeVerifyCode } from '../../lib/rtt/ai-verify.mjs'
 
 // A2-03 (#1117): RTT verification sources — ai-verify-* labels plus the Jira Bot reason comment.
 describe('parseVerifyComment', () => {
@@ -104,4 +104,21 @@ test('SKILL.md documents the reason comment format', () => {
   expect(skill).toContain('ai-verify: <outcome> [<code>] — <note>')
   for (const code of ['fix-not-working', 'regression-found', 'build-not-deployed', 'env-down', 'access-denied',
     'data-missing', 'steps-unclear', 'not-reproducible']) expect(skill).toContain(`\`${code}\``)
+})
+
+
+test.each([
+  ['blocked', 'not-reproducible', 'unknown'], ['failed', 'env-down', 'unknown'],
+  ['pass', 'env-down', 'unknown'], ['failed', 'alien-code', 'unknown'],
+  ['pass', 'unknown', 'unknown'], ['pass', null, null], ['pass', '', null],
+  ['blocked', null, 'unknown'], ['failed', undefined, 'unknown'],
+  ['blocked', 'ENV-DOWN', 'env-down'], ['pass', 'not-reproducible', 'not-reproducible'],
+])('canonical reason for %s/%s is %s', (outcome, code, expected) => {
+  expect(normalizeVerifyCode(outcome, code)).toBe(expected)
+})
+
+test('not-reproducible is strictly a pass subset', () => {
+  expect(countOutcomes([{ outcome: 'blocked', code: 'not-reproducible' },
+    { outcome: 'failed', code: 'not-reproducible' }, { outcome: 'pass', code: 'not-reproducible' }]))
+    .toEqual({ pass: 1, failed: 1, blocked: 1, notReproducible: 1 })
 })

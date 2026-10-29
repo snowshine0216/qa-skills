@@ -3,6 +3,8 @@ import { readSourceEnvelopes } from '../calendar/source-envelopes.mjs'
 import { projectRttEvidence } from './project.mjs'
 import { projectVerificationEvidence } from '../../rtt/verification/project.mjs'
 import { digest } from '../sync/contract.mjs'
+import { eventCopies, effectiveEvent } from '../../rtt/verification/selection.mjs'
+import { qualifyCommentEdits } from '../../rtt/verification/comment-edits.mjs'
 import { verificationInstant } from '../../rtt/verification/event.mjs'
 
 const outcome = value => ({ 'ai-verify-pass': 'pass', 'ai-fix-confirmation': 'pass',
@@ -44,7 +46,7 @@ function correctionEvents(record, events) {
   if (!corrected) return events
   const currentItem = record.sourceRevisions.find(revision => revision.revision === record.selection.currentRevision)?.item
   return events.map(event => ({ ...event, effective: { ownerRecordId: record.id,
-    outcome: outcome(record.effectiveValue), code: record.effectiveValue === currentItem?.outcome ? currentItem?.code : null,
+    outcome: outcome(record.effectiveValue), code: record.effectiveValue === currentItem?.outcome ? (currentItem?.code ?? null) : null,
     note: currentItem?.note ?? '' } }))
 }
 export function retainedRttEvents(records, sources) {
@@ -56,6 +58,16 @@ export function retainedRttEvents(records, sources) {
     return correctionEvents(record, bound.length ? [...bound, ...normalizedOwnerRevisions(record, bound, sources)] : legacyEvents(record))
   })
 }
+function proofEligibility(gaps) {
+  const failed = gaps.find(item => item.code !== 'current-key-ambiguous')
+  if (!failed) return null
+  const code = failed.code === 'verification-comment-edited' ? 'VERIFICATION_COMMENT_EDITED' :
+    failed.code === 'normalized-event-proof-unbound' ? 'VERIFICATION_PROOF_UNBOUND' :
+      failed.code.toUpperCase().replaceAll('-', '_')
+  return { state: 'excluded', code,
+    reason: `Retained verification proof is qualified (${failed.code}). ${failed.action ?? ''}`.trim() }
+}
+
 export function qualifyRetainedRecord(record, sources) {
   if (!record || record.stream !== 'rtt') return record
   const hasOriginal = knownSources(sources).some(source => record.sourceRevisions?.some(revision =>
@@ -64,17 +76,15 @@ export function qualifyRetainedRecord(record, sources) {
     code: 'LEGACY_VERIFICATION_PROOF_UNPROVEN',
     reason: 'Canonical Jira site, immutable event identity and original verification proof are not established for this legacy record.' } } }
   const events = retainedRttEvents([record], sources)
-  const edited = events.some(event => event.gaps.some(item => item.code.includes('comment-edited')))
-  const missingIdentity = events.some(event => !event.identity)
-  const unbound = events.some(event => event.gaps.some(item => item.code === 'normalized-event-proof-unbound'))
-  const eventTime = edited || unbound ? null : record.eventTime
-  const eligibility = edited || missingIdentity || unbound ? { state: 'excluded',
-    code: edited ? 'VERIFICATION_COMMENT_EDITED' : unbound ? 'VERIFICATION_PROOF_UNBOUND' : 'IMMUTABLE_SITE_IDENTITY_MISSING',
-    reason: edited ? 'Retained original comment bodies changed; verification time is unproved.' : unbound ?
-      'A normalized same-owner revision lacks original verification proof binding.' : 'Canonical Jira site and immutable issue identity are not proved by this retained source.' } : record.eligibility
+  // Reuse family authority before any range/winner selection; raw partial proof remains inspectable.
+  const resolved = eventCopies(qualifyCommentEdits(events).map(effectiveEvent))
+  const gaps = resolved.flatMap(event => event.gaps)
+  const proofFailure = proofEligibility(gaps)
+  const eventTime = proofFailure ? null : record.eventTime
+  const eligibility = proofFailure ?? record.eligibility
   const included = eligibility.state === 'included'
   return { ...record, eventTime, eligibility,
-    rtt: { gaps: events.flatMap(event => event.gaps), events },
+    rtt: { gaps, events },
     summary: { passed: included && outcome(record.effectiveValue) === 'pass' ? 1 : 0,
       failed: included && outcome(record.effectiveValue) === 'failed' ? 1 : 0,
       blocked: included && outcome(record.effectiveValue) === 'blocked' ? 1 : 0,

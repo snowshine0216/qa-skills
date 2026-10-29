@@ -84,6 +84,6 @@ export function effectiveEvent(event) {
     return { ...event, gaps: [...event.gaps, selectionGap('correction-owner-unproven', identityKey(event.identity))] }
   }
   return { ...event, ...raw, outcome: effective.outcome,
-    code: effective.code ?? (effective.outcome === event.outcome ? event.code : null),
+    code: effective.code === undefined ? (effective.outcome === event.outcome ? event.code : null) : effective.code,
     note: effective.note ?? event.note }
 }

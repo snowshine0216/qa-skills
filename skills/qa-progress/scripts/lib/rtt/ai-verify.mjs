@@ -8,6 +8,14 @@ export const VERIFY_CODES = Object.freeze({
   failed: ['fix-not-working', 'regression-found'],
   blocked: ['build-not-deployed', 'env-down', 'access-denied', 'data-missing', 'steps-unclear'],
 })
+// Derived reason only: callers retain the supplied code as raw evidence.
+export function normalizeVerifyCode(outcome, code) {
+  if (code == null || (typeof code === 'string' && !code.trim())) return outcome === 'pass' ? null : 'unknown'
+  if (typeof code !== 'string') return 'unknown'
+  const canonical = code.trim().toLowerCase()
+  return VERIFY_CODES[outcome]?.includes(canonical) ? canonical : 'unknown'
+}
+
 const LINE = /^\s*ai-verify:\s*(\S+)(.*)$/i
 const SEPARATOR = /^\s*(?:—|--)\s*/
 const MALFORMED = Object.freeze({ ok: false, reason: 'malformed' })
@@ -57,7 +65,7 @@ export const countOutcomes = items => ({
   pass: items.filter(item => item.outcome === 'pass').length,
   failed: items.filter(item => item.outcome === 'failed').length,
   blocked: items.filter(item => item.outcome === 'blocked').length,
-  notReproducible: items.filter(item => item.code === 'not-reproducible').length,
+  notReproducible: items.filter(item => item.outcome === 'pass' && item.code === 'not-reproducible').length,
 })
 
 const uniqueByKey = issues => [...new Map(issues.map(issue => [issue.key, issue])).values()]
