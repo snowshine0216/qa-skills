@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { planSha256 } from '../../../../qa-plan-orchestrator/scripts/lib/automationRequirements/schema.mjs'
+import { planSha256 } from '../../../../../lib/qa-plan-contract/automationRequirementsSchema.mjs'
 import { confirmInputs } from '../../lib/inputs/confirmInputs.mjs'
 import { defaultTask } from '../../lib/pipeline/runState.mjs'
 import { loadAuthorConfig } from '../../lib/cli/loadConfig.mjs'

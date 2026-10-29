@@ -1,4 +1,4 @@
-import { formatStructuredHalt } from '../../../../qa-plan-orchestrator/scripts/lib/postValidate/structuredHalt.mjs'
+import { formatStructuredHalt } from '../../../../../lib/qa-plan-contract/structuredHalt.mjs'
 import { bindMapSkeleton } from '../bind/bindSkeleton.mjs'
 
 const present = (value) => String(value ?? '').trim()

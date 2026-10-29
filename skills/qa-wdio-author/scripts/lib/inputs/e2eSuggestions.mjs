@@ -1,13 +1,13 @@
 // PURE: consume ### E2e-coverage suggestions. Stricter than QPO parse.
-import { semanticIdFor } from '../../../../qa-plan-orchestrator/scripts/lib/risk/semanticId.mjs'
-import { splitTableCells } from '../../../../qa-plan-orchestrator/scripts/lib/qaPlanGrammar/qaPlanTableGrammar.mjs'
-import { escapeRegex } from '../../../../qa-plan-orchestrator/scripts/lib/qaPlanGrammar/regexEscape.mjs'
+import { semanticIdFor } from '../../../../../lib/qa-plan-contract/semanticId.mjs'
+import { splitTableCells } from '../../../../../lib/qa-plan-contract/qaPlanTableGrammar.mjs'
+import { escapeRegex } from '../../../../../lib/qa-plan-contract/regexEscape.mjs'
 import {
   AUTOMATION_HEADING,
   E2E_COLUMNS,
   E2E_HEADING,
   EMPTY_E2E_SENTENCE,
-} from '../../../../qa-plan-orchestrator/scripts/lib/automationSuggestions/renderAutomationSuggestions.mjs'
+} from '../../../../../lib/qa-plan-contract/renderAutomationSuggestions.mjs'
 
 export const E2E_MISSING_HEADING =
   '## Automation suggestions / ### E2e-coverage suggestions is missing from qa_plan_final.md'
