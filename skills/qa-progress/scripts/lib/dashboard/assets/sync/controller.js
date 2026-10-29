@@ -5,8 +5,8 @@ const view = globalThis.qaSyncView
 const element = id => document.getElementById(id)
 let attempts = []
 let selectedId = null
-let primaryDraft = null
-let retryDraft = null
+let pending = []
+let published = new Set()
 let busy = false
 let catalogReady = false
 let poll = null
@@ -28,13 +28,16 @@ async function refresh() {
     const data = await api.list()
     if (sequence !== readSequence) return
     const previous = selected()
+    acknowledge(data.attempts)
     attempts = data.attempts
     if (!selectedId || !selected()) selectedId = attempts[0]?.attemptId ?? null
     display()
+    const completed = attempts.filter(attempt => !active(attempt) && !published.has(terminalKey(attempt)))
+    published = new Set([...published, ...completed.map(terminalKey)])
     if (previous && active(previous) && selected() && !active(selected())) {
       status(`Attempt ${selected().state}. Source outcomes are saved; original observation times and coverage are retained.`)
-      document.dispatchEvent(new Event('qa-sync-saved'))
     }
+    if (completed.length) document.dispatchEvent(new Event('qa-sync-saved'))
     if (data.executorErrors?.length) status('A source receipt could not be saved. Restart the backend to recover interrupted work, then Retry.')
     if (attempts.some(active)) poll = setTimeout(refresh, 700)
   } catch (error) {
@@ -42,10 +45,28 @@ async function refresh() {
     status(`Receipt read unavailable: ${error.message}. Reload to recover durable progress.`)
   }
 }
-function mutation(draft, body) {
-  const signature = JSON.stringify(body)
-  return draft?.signature === signature ? draft : { signature,
-    body: { ...body, mutationId: crypto.randomUUID() } }
+const terminalKey = attempt => JSON.stringify([attempt.attemptId, attempt.revision])
+const sourceSet = ids => JSON.stringify([...ids].sort())
+function acknowledge(receipts) {
+  pending = pending.filter(command => !receipts.some(attempt => {
+    const request = attempt.request
+    return request.mutationId === command.body.mutationId &&
+      (attempt.parentAttemptId ?? null) === (command.body.parentAttemptId ?? null) &&
+      request.syncStart === command.scope.syncStart && request.syncEnd === command.scope.syncEnd &&
+      sourceSet(request.requestedSources.map(source => source.descriptor.id)) === sourceSet(command.scope.sourceIds)
+  }))
+}
+function mutation(retry, body, attempt) {
+  const signature = JSON.stringify(retry ? { parentAttemptId: body.parentAttemptId } : body)
+  const previous = pending.find(command => command.retry === retry && command.signature === signature)
+  if (previous) return previous
+  const keys = attempt?.sources.filter(source => ['failed', 'partial', 'interrupted'].includes(source.state))
+    .map(source => source.sourceKey)
+  const scope = retry ? { syncStart: attempt.request.syncStart, syncEnd: attempt.request.syncEnd,
+    sourceIds: attempt.request.requestedSources.filter(source => keys.includes(source.sourceKey)).map(source => source.descriptor.id) } : body
+  const command = { retry, signature, scope, body: { ...body, mutationId: crypto.randomUUID() } }
+  pending = [...pending, command]
+  return command
 }
 async function submit(retry) {
   if (busy) return
@@ -55,12 +76,10 @@ async function submit(retry) {
   if (!retry && error) { status(error); return }
   const attempt = selected()
   const body = retry ? { parentAttemptId: attempt.attemptId, expectedRevision: attempt.revision } : {
-    ...dates, sourceIds: [...element('sync-source-choices').querySelectorAll('input:checked')].map(input => input.value),
+    ...dates, sourceIds: [...element('sync-source-choices').querySelectorAll('input:checked')].map(input => input.value).sort(),
   }
   if (!retry && !body.sourceIds.length) { status('Select at least one registered source.'); return }
-  const draft = mutation(retry ? retryDraft : primaryDraft, body)
-  if (retry) retryDraft = draft
-  else primaryDraft = draft
+  const draft = mutation(retry, body, attempt)
   busy = true
   readSequence += 1
   clearTimeout(poll)
@@ -71,8 +90,7 @@ async function submit(retry) {
     const saved = await (retry ? api.retry(draft.body) : api.start(draft.body))
     selectedId = saved.attemptId
     attempts = [saved, ...attempts.filter(value => value.attemptId !== selectedId)]
-    if (retry) retryDraft = null
-    else primaryDraft = null
+    acknowledge([saved])
     display()
     status('Request persisted. Reading retained local evidence; queued is not saved success.')
     await refresh()
