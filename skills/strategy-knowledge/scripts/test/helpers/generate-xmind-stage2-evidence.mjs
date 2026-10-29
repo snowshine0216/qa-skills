@@ -6,7 +6,7 @@ import JSZip from 'jszip'
 import { inspectXMindArchive } from '../../../../../lib/xmind/archive.mjs'
 import {
   buildManyEntriesBuffer, buildXmindBuffer, declareUncompressedSize, markEntriesEncrypted,
-} from '../../../../../skills/qa-plan-orchestrator/scripts/test/sibling/fixtures/xmindTestHelpers.mjs'
+} from './xmindTestHelpers.mjs'
 
 const option = name => {
   const index = process.argv.indexOf(name)

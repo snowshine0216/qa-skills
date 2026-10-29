@@ -1,3 +1,14 @@
+## v1.15.0 — 2026-10-29
+
+### Removed
+- Retire `qa-plan-orchestrator`, `qa-browser-test`, `qa-plan-gap-miner`, `qa-artifact-map` and `android-jobs-analyze` with their tests and the 33 agents only they dispatched. The last commit with them is tagged `pre-qpo-qbt-retirement` (ADR 0051).
+- Remove the qpo/qbt size ratchets, the trace ratchet, the dynamic isolation gate (`npm run test:isolation`), the qpo `eval:*`/`check:fixtures`/`canary:*` scripts, `strategy-object-inventory sync-run`, and `strategy-test-run rebind`.
+- run-dashboard no longer registers qpo/qbt pipelines or plan-quality trials; eval-harness keeps only `retrieval-self-citation`.
+
+### Changed
+- Move the knowledge-corpus benchmark to `skills/strategy-knowledge/benchmarks/knowledge-corpus/` and the plan-contract modules qa-wdio-author uses to `lib/qa-plan-contract/`.
+- qa-summary asks for `PLANNER_PLAN_PATH` when no plan is found instead of pointing at qa-plan-orchestrator.
+
 ## v1.14.0 — 2026-10-29
 
 ### Added

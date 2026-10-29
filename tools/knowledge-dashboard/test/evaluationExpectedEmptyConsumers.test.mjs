@@ -1,12 +1,12 @@
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { normalizeEvaluationCaseDefinition } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { normalizeEvaluationCaseDefinition } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createEvaluationCatalog } from '../lib/evaluationCatalog.mjs'
 import { createEvaluationLifecycleController } from '../static/evaluationLifecycleController.js'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 const createCatalog = () => createEvaluationCatalog({
-  caseRoot: resolve(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases'),
+  caseRoot: resolve(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'cases'),
   knowledgeRoot: resolve(repoRoot, 'knowledge'),
   evaluationRoot: resolve(repoRoot, 'output', 'absent-expected-empty-consumer'),
   stateRoot: resolve(repoRoot, 'output', 'absent-expected-empty-consumer-state'),

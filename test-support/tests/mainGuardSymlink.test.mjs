@@ -39,8 +39,6 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 //             signal that main() was entered.
 const ENTRY_POINTS = [
   // --- fixed in the first sweep -------------------------------------------
-  { path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/scripts/coverageRepair.mjs' },
-  { path: 'skills/qa-plan-orchestrator/scripts/lib/fixtureGeneration/generateFixture.mjs' },
   { path: 'skills/defects-analysis/scripts/check_runtime_env.mjs' },
   { path: 'skills/single-defects-analysis/scripts/lib/build_plan_spawn_manifest.mjs' },
   { path: 'skills/single-defects-analysis/scripts/lib/build_review_spawn_manifest.mjs' },
@@ -49,21 +47,14 @@ const ENTRY_POINTS = [
   { path: 'skills/qa-summary/scripts/lib/defects/build_defect_summary_spawn_manifest.mjs' },
   { path: 'skills/qa-summary/scripts/lib/review/build_summary_review_spawn_manifest.mjs' },
   { path: 'skills/qa-summary/scripts/lib/review/validate_summary_review.mjs' },
-  // Bare, these run their real (read-only but expensive) analysis of the tree.
-  { path: 'skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs', args: ['--help'] },
-  { path: 'test-support/qpo-ratchet/cli.mjs', args: ['--help'], exitsZero: true },
 
   // --- the `file://${argv[1]}` template form -------------------------------
   { path: 'lib/confluence/markdown.mjs' },
-  { path: 'skills/android-jobs-analyze/scripts/orchestrate.mjs' },
   { path: 'skills/fix-tracker/scripts/cli.mjs' },
   { path: 'skills/jenkins/scripts/analyze-job.mjs' },
   { path: 'skills/jenkins/scripts/analyze.mjs' },
   { path: 'skills/jenkins/scripts/generate-manifest.mjs' },
   { path: 'skills/jenkins/scripts/generate-report.mjs' },
-  { path: 'skills/qa-plan-gap-miner/scripts/runPhase.mjs' },
-  { path: 'skills/qa-plan-orchestrator/scripts/lib/notify/notify.mjs' },
-  { path: 'skills/qa-plan-orchestrator/scripts/lib/workflowState/phaseLifecycle.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/generate-rcas.mjs' },
   { path: 'skills/rca-orchestrator/scripts/lib/notify.mjs' },
   { path: 'skills/strategy-knowledge/scripts/lib/promote/cmd-promote.mjs' },
@@ -81,14 +72,7 @@ const ENTRY_POINTS = [
   { path: 'skills/ready-defects/scripts/lib/fetch_defects.mjs' },
 
   // --- resolve()-wrapped ---------------------------------------------------
-  { path: 'skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs' },
-  // Bare, this runs a real eval (LLM calls). `--validators-only` without
-  // `--run-dir` is refused immediately, which is all this test needs.
-  {
-    path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/run-eval.mjs',
-    args: ['--validators-only'],
-  },
-  // Same hazard; this one has a real --help, which exits 0.
+  // Bare, this runs a real eval; it has a real --help, which exits 0.
   { path: 'lib/eval-harness/run-eval.mjs', args: ['--help'], exitsZero: true },
 
   // --- `file://${realpathSync(argv[1])}`, the hand-rolled symlink fix -------
@@ -98,7 +82,6 @@ const ENTRY_POINTS = [
   // guard nothing exercised, and `run.sh` calls this path at 8 sites where a
   // silent exit 0 would look like eight successful no-op stages. Now on
   // lib/isMainModule.mjs like the rest, and listed here so it stays that way.
-  { path: 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs' },
   { path: 'skills/jira-cli/scripts/build-comment-payload.mjs' },
 ];
 

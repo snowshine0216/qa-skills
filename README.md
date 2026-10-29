@@ -4,9 +4,6 @@ Consolidated QA skills monorepo. Invoke skills **from this checkout** so they
 see this repo’s project-level CLI config and `.env`. Notifications go through
 Microsoft Teams and Feishu. Jenkins runs the weekday RCA cron.
 
-Start-here for planning through browser evidence:
-[`docs/qa-plan-testing-lifecycle.md`](docs/qa-plan-testing-lifecycle.md).
-
 ## What's in here
 
 ```
@@ -17,11 +14,8 @@ lib/jira/                    REST Jira client (no `jira` binary required)
 tools/run-dashboard/         Run-trace / error-analysis viewer (port 4317)
 tools/knowledge-dashboard/   Knowledge inventory, review center, sync (port 4318 when CDT owns 4319)
 tools/qa-plan-portal/        Promoted-plan HTML viewer
-skills/qa-plan-orchestrator/ QA test plan generator (8 numbered phases, 14 executed steps)
-skills/qa-plan-gap-miner/    Plan comparison and cross-functional gap mining
-skills/qa-browser-test/      Browser execution of a promoted QA plan
-skills/strategy-test/        MicroStrategy Library/Web/BI driver used by qa-browser-test
-skills/strategy-knowledge/   Local wiki the planner reads and writes
+skills/strategy-test/        MicroStrategy Library/Web/BI driver
+skills/strategy-knowledge/   Local QA wiki and knowledge-corpus evaluation
 skills/jira-cli/             Jira CLI wrapper (`jira-run.sh`)
 skills/confluence/           Confluence read/publish
 skills/github/               GitHub via `gh`
@@ -56,7 +50,7 @@ Work in this repository. Skill `command:` paths are
    confluence spaces      # verify
    ```
 
-6. **@playwright/cli** (qa-browser-test / strategy-test):
+6. **@playwright/cli** (strategy-test):
 
    ```bash
    npm install -g @playwright/cli@latest
@@ -95,11 +89,7 @@ credentials load.
 5. `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env`
 
 **REST path** — `lib/jira/client.mjs` with `JIRA_EMAIL` + token. No binary.
-Used by qa-plan-orchestrator Phase 0 summary, explain-defect, rca,
-customer-defect-triage.
-
-qa-plan-orchestrator **Phase 1** still requires the `jira-cli` skill / `jira`
-binary.
+Used by explain-defect, rca, customer-defect-triage.
 
 **Project-level gotcha:** a globally linked skill invoked from another repo
 uses that other CWD’s `.jira/` profile. Invoke the skill **in this repo** so
@@ -112,10 +102,7 @@ this checkout’s `.env` and `jira init` profile are what the skill sees.
 | `jira-cli` | wrapper | — | — |
 | `confluence` | — | required | — |
 | `github` | — | — | required |
-| `qa-plan-orchestrator` | required (REST Phase 0 + Phase 1 `jira-run`) | optional design/sibling/capability | optional change-impact |
-| `qa-browser-test` | — | — | optional Stage 9 `gh issue create` |
 | `qa-summary` | required `jira-run.sh` | **required** publish | optional |
-| `qa-plan-gap-miner` | via QPO / defects artifacts | — | — |
 | `strategy-knowledge` | — | sync via `~/.confluence-cli/config.json` | — |
 | `defects-analysis` | required `jira-run.sh` | — | required |
 | `single-defects-analysis` | required | — | optional |
@@ -130,7 +117,7 @@ this checkout’s `.env` and `jira init` profile are what the skill sees.
 **GitHub:** `gh auth login`. Set `GITHUB_TOKEN` in `.env` when a skill needs
 the API token as well as the CLI.
 
-**Feishu:** qa-plan-orchestrator Phase 7 and qa-summary need `FEISHU_APP_ID`,
+**Feishu:** qa-summary needs `FEISHU_APP_ID`,
 `FEISHU_APP_SECRET`, `FEISHU_CHAT_ID`. Teams is optional (`NOTIFY_TEAMS=true`
 + `TEAMS_WEBHOOK_URL`). `customer-defect-triage` uses optional
 `TEAMS_WEBHOOK_URL` for hourly material deltas and the same Feishu trio plus
@@ -138,23 +125,12 @@ Teams for the daily 18:00 Asia/Shanghai summary.
 
 ## Skill collaboration
 
-Normal direction: **evidence → source plan → frozen execution identity →
-browser run → durable results → reviewed learning**.
-
-| Skill | Owns | Handoff |
-|---|---|---|
-| [`qa-plan-orchestrator`](skills/qa-plan-orchestrator/README.md) | Evidence-led plan (8 numbered phases 0–7; 14 executed steps including 0.5, 2.5, 4a/4c/4b/4.5, 5a/5b) | `output/qa-plan-orchestrator/<KEY>/qa_plan_final.md`, optional `qa_execution_contract.json` and `objects_to_create.json` |
-| [`strategy-knowledge`](skills/strategy-knowledge/SKILL.md) | Wiki the planner reads in Phase 0 and writes after finalization | `knowledge/` articles |
-| [`qa-plan-gap-miner`](skills/qa-plan-gap-miner/SKILL.md) | Plan-vs-plan comparison and XF gap drafts | `plan_vs_plan_report.md` / `gap_findings.json` (human review before publish) |
-| [`qa-browser-test`](skills/qa-browser-test/README.md) | Approval-gated browser execution of a supplied plan | frozen coverage manifest, per-unit results |
-| [`strategy-test`](skills/strategy-test/README.md) | MicroStrategy Library / Web / BI driver | topic files loaded lazily by qa-browser-test |
-
-Commands:
-
-```bash
-bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234
-bash skills/qa-browser-test/scripts/run.sh --qa-plan output/qa-plan-orchestrator/BCIN-1234/qa_plan_final.md --request-file /tmp/operator-request.txt
-```
+qa-plan-orchestrator, qa-browser-test, qa-plan-gap-miner, qa-artifact-map and
+android-jobs-analyze were retired on 2026-10-29 (see
+[ADR 0051](docs/adr/0051-retire-qpo-qbt-skills.md)). The last commit with them
+is tagged `pre-qpo-qbt-retirement`. qa-summary and qa-wdio-author now take a
+QA plan path you supply; existing `output/qa-plan-orchestrator/` runs stay
+readable.
 
 Every production run is a `SPAWN_MANIFEST:` loop. Forward each entry’s task
 unchanged, write the declared output, resume the same skill.
@@ -213,45 +189,20 @@ data root.
 
 ## Benchmarks
 
-**qa-plan-orchestrator** — operator manual
-[`skills/qa-plan-orchestrator/docs/BENCHMARKS.md`](skills/qa-plan-orchestrator/docs/BENCHMARKS.md)
-and map [`skills/qa-plan-orchestrator/docs/benchmark-map.html`](skills/qa-plan-orchestrator/docs/benchmark-map.html).
-
-Offline (from repo root):
+Knowledge-corpus evaluation lives in
+`skills/strategy-knowledge/benchmarks/knowledge-corpus/`:
 
 ```bash
-npm run eval:capability-acquisition
-npm run eval:capability-article
-npm run eval:defect-recall
-npm run eval:execution-contract-shadow
-npm run eval:feature-decision
-npm run eval:phase2_5-integration
-npm run eval:sibling-retrieval
 npm run eval:wiki-retrieval
-npm run check:fixtures
+bash skills/strategy-knowledge/scripts/run.sh evaluate-corpus --offline
 ```
-
-Live LLM eval (`SUBAGENT_RUNTIME=claude npm run eval`) is still incomplete
-(stale fixtures; needs an authenticated Claude session).
-
-**qa-browser-test** — deterministic T1:
-
-```bash
-node skills/qa-browser-test/benchmarks/t1.mjs
-```
-
-Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
-(see `docs/2026-06-11-qa-browser-phase2-oracle/SKIPPED.md`).
 
 ## Primary skills
 
-**QA planning & execution:**
+**QA reporting:**
 
 | Slash command | What it does |
 |---|---|
-| `/qa-plan-orchestrator PROJ-1234 <confluence-link-to-design>` | Generate an 8-phase QA test plan for a Jira feature ticket |
-| `/qa-browser-test --qa-plan <path> --request-file <path>` | Execute a promoted plan in the browser |
-| `/qa-plan-gap-miner PROJ-1234` | Mine plan/defect gaps into draft XF articles |
 | `/qa-summary PROJ-1234, <path-to-qa-plan>, <confluence-link>` | QA summary report; publish to Confluence |
 
 **Defect investigation:**
@@ -272,9 +223,10 @@ Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
 |---|---|
 | `/qa-wdio-fix-jobs` | Extract failed Library WDIO Jenkins jobs, plan probe oracles, then local + CI multi-run. Human-only — see [qa-wdio-fix-jobs](#qa-wdio-fix-jobs) |
 
-`/qa-summary` defaults to `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`
-and will run `/defects-analysis` if none exists (`GITHUB_TOKEN` required, or
-set `PLANNER_PLAN_PATH` to skip).
+`/qa-summary` reads the QA plan from `PLANNER_PLAN_PATH` (or the legacy
+`output/qa-plan-orchestrator/PROJ-1234/` runs that are already on disk) and
+will run `/defects-analysis` if no defects report exists (`GITHUB_TOKEN`
+required).
 
 ### Other CLI commands
 
@@ -617,7 +569,7 @@ phase ledger (error analysis lives here) → **L3** artifact bytes.
 To jump straight to a run:
 
 ```
-http://127.0.0.1:4317/#qa-plan-orchestrator/BCIN-8194/20260728T034041Z-020d2b9d
+http://127.0.0.1:4317/#qa-wdio-author/BCIN-9122/20260820T100428Z-a1260405
 ```
 
 A phase headline is never a bare failure count. Recorded errors, outstanding
@@ -628,7 +580,7 @@ The same data as a table:
 
 ```bash
 node lib/run-trace/cli/runTrace.mjs index
-node lib/run-trace/cli/runTrace.mjs index --skill qa-plan-orchestrator --feature BCIN-8194 --json
+node lib/run-trace/cli/runTrace.mjs index --skill qa-wdio-author --feature BCIN-9122 --json
 ```
 
 ## Development

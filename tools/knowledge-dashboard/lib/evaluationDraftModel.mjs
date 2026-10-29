@@ -2,7 +2,7 @@ import {
   definitionDigest,
   normalizeEvaluationCaseDefinition,
   RETRIEVAL_SUITES,
-} from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+} from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 
 const EDIT_KEYS = Object.freeze([

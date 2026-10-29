@@ -13,7 +13,7 @@ const proposalFor = async (knowledgeRoot, proposalId) => {
 }
 
 const goldenStatuses = async repoRoot => {
-  const base = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus')
+  const base = join(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus')
   const manifest = await readJson(join(base, 'cases', 'golden-plans.json'))
   if (manifest.schema_version !== 2) return new Map()
   return new Map([

@@ -44,7 +44,7 @@ got="$(qa_skills_main_repo_root "${ROOT}")"
 [[ "${got}" == "${EXPECTED}" ]] || fail "shared resolver returned '${got}', expected '${EXPECTED}'"
 
 # 2. It is not fooled by being called from a nested subdirectory.
-got_nested="$(qa_skills_main_repo_root "${ROOT}/skills/qa-browser-test/scripts")"
+got_nested="$(qa_skills_main_repo_root "${ROOT}/skills/qa-wdio-author/scripts")"
 [[ "${got_nested}" == "${EXPECTED}" ]] || fail "nested cwd returned '${got_nested}', expected '${EXPECTED}'"
 
 # 3. An explicit override wins, so a caller can always resolve out of a mess.
@@ -52,21 +52,7 @@ got_override="$(QA_SKILLS_MAIN_ROOT=/tmp bash -c \
   'source "$1"; printf "%s" "${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "$2")}"' _ "${MAIN_ROOT_SH}" "${ROOT}")"
 [[ "${got_override}" == "/tmp" ]] || fail "QA_SKILLS_MAIN_ROOT override ignored (got '${got_override}')"
 
-# 4. qa-browser-test's common.sh resolves its output root under the MAIN root.
-#    This is the regression: before the fix it answered the worktree root.
-qbt_root="$(bash -c 'source "$1" >/dev/null 2>&1; printf "%s" "${RUNS_ROOT}"' _ \
-  "${ROOT}/skills/qa-browser-test/scripts/lib/common.sh")"
-[[ "${qbt_root}" == "${EXPECTED}/output/qa-browser-test" ]] \
-  || fail "qa-browser-test RUNS_ROOT is '${qbt_root}', expected '${EXPECTED}/output/qa-browser-test'"
-
-# 5. The two skills agree on the root. They write sibling trees under one
-#    output/ dir, so a disagreement means one of them is stranding runs.
-qpo_root="$(bash -c 'source "$1" >/dev/null 2>&1; printf "%s" "${RUNS_ROOT}"' _ \
-  "${ROOT}/skills/qa-plan-orchestrator/scripts/lib/common.sh")"
-[[ "${qpo_root}" == "${EXPECTED}/output/qa-plan-orchestrator" ]] \
-  || fail "qa-plan-orchestrator RUNS_ROOT is '${qpo_root}', expected '${EXPECTED}/output/qa-plan-orchestrator'"
-
-# 6. bash and node agree. Two resolvers for one rule is how the trees split, and
+# 4. bash and node agree. Two resolvers for one rule is how the trees split, and
 #    macOS makes it concrete: git answers /private/var/... while a filesystem
 #    walk from /var/... answers /var/..., and two spellings are two output trees.
 node_root="$(cd "${ROOT}" && node -e '
@@ -75,13 +61,7 @@ node_root="$(cd "${ROOT}" && node -e '
 ' --input-type=module)"
 [[ "${node_root}" == "${EXPECTED}" ]] || fail "node resolved '${node_root}', bash expected '${EXPECTED}'"
 
-# 7. qa-browser-test keeps CODE_ROOT worktree-local. Conflating the two makes a
-#    worktree execute the main checkout's older code.
-qbt_code="$(bash -c 'source "$1" >/dev/null 2>&1; printf "%s" "${CODE_ROOT}"' _ \
-  "${ROOT}/skills/qa-browser-test/scripts/lib/common.sh")"
-[[ "${qbt_code}" == "${ROOT}" ]] || fail "qa-browser-test CODE_ROOT is '${qbt_code}', expected '${ROOT}'"
-
-# 8. A standalone clone under .grok/worktrees is not the data root. Build a
+# 5. A standalone clone under .grok/worktrees is not the data root. Build a
 #    real temp git repo + fixture DB so this assertion does not depend on the
 #    live home DB or on ROOT itself being managed.
 managed_sandbox="$(mktemp -d "${TMPDIR:-/tmp}/run-trace-managed-XXXXXX")"

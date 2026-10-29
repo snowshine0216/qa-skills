@@ -4,7 +4,7 @@ import {
   definitionDigest,
   normalizeEvaluationCaseDefinition,
   RETRIEVAL_SUITES,
-} from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+} from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 import { isCurrentRetrievalResult } from './evalReader.mjs'
 import { referenceId } from './referenceReader.mjs'

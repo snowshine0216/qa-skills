@@ -5,7 +5,7 @@ import {
   TOP_LEVEL_KEYS,
   exactKeyFailures,
   planSha256,
-} from '../../../../qa-plan-orchestrator/scripts/lib/automationRequirements/schema.mjs'
+} from '../../../../../lib/qa-plan-contract/automationRequirementsSchema.mjs'
 import { adaptE2eExtractToRequirements } from './e2eSuggestions.mjs'
 
 export const SOURCE_REQUIREMENTS_MISSING = 'source automation requirements are missing'

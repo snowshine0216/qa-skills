@@ -35,96 +35,19 @@
 //
 // Nothing here is an LLM client, and nothing here may become one. Every label,
 // tag and verdict this tool shows is computed by code.
-import { TRACE_PIPELINE, tracePipelineFor } from '../../skills/qa-plan-orchestrator/scripts/lib/workflowState/phasePipeline.mjs'
-import { readGeneratorStamp } from '../../skills/qa-plan-orchestrator/scripts/lib/generator/generatorEnv.mjs'
-import { PHASE_LEGEND_NOTES } from '../../skills/qa-plan-orchestrator/scripts/lib/docs/phaseLegendNotes.mjs'
-import { TRACE_PIPELINE as BROWSER_TEST_PIPELINE } from '../../skills/qa-browser-test/scripts/lib/run-context/stagePipeline.mjs'
-import { STAGE_LEGEND_NOTES } from '../../skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs'
 import { TRACE_PIPELINE as WDIO_AUTHOR_PIPELINE, pipelineForRun as wdioAuthorPipelineForRun } from '../../skills/qa-wdio-author/scripts/lib/pipeline/stagePipeline.mjs'
 import { STAGE_LEGEND_NOTES as WDIO_AUTHOR_NOTES } from '../../skills/qa-wdio-author/scripts/lib/docs/stageLegendNotes.mjs'
 import { COST_EVENTS_FILENAME } from '../../lib/run-trace/reportIo.mjs'
-import { resolveQpoArtifactOwnership, shouldProjectQpoArtifactOwnership } from './artifactOwnership.mjs'
-import {
-  ABLATION_PHASE_NOTES,
-  ABLATION_PIPELINE,
-} from '../../skills/qa-plan-orchestrator/benchmarks/ablation-v4/lib/pipeline.mjs'
-import {
-  V5_PHASE_NOTES,
-  V5_PIPELINE,
-} from '../../skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/lib/pipeline.mjs'
-import {
-  V6_PHASE_NOTES,
-  V6_PIPELINE,
-  pipelineForProfile as v6PipelineForProfile,
-} from '../../skills/qa-plan-orchestrator/benchmarks/static-streamlined-v6/lib/pipeline.mjs'
-
-// The legend's notes are HTML fragments — the doc they are spliced into is
-// HTML. The dashboard renders every string through textContent, so they are
-// flattened once here rather than the page having one innerHTML exception that
-// the next field quietly joins.
-const stripMarkup = (value) => String(value ?? '')
-  .replace(/<[^>]*>/g, '')
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
-  .replace(/\s+/g, ' ')
-  .trim()
-
-const flattenNotes = (notes) => Object.fromEntries(
-  Object.entries(notes).map(([gate, entry]) => [gate, { label: entry.label, note: stripMarkup(entry.note) }]),
-)
 
 const REGISTRY = Object.freeze({
-  'qa-plan-orchestrator': Object.freeze({
-    pipeline: TRACE_PIPELINE,
-    pipelineForRun: (runJson) => tracePipelineFor(readGeneratorStamp(runJson)),
-    phaseNotes: Object.freeze(flattenNotes(PHASE_LEGEND_NOTES)),
-    costEvents: COST_EVENTS_FILENAME,
-    resolveArtifactOwnership: resolveQpoArtifactOwnership,
-    shouldProjectArtifactOwnership: shouldProjectQpoArtifactOwnership,
-  }),
-  // These notes are NOT flattened. qa-plan-orchestrator's are HTML fragments
-  // spliced into an HTML card, so they arrive here needing stripMarkup;
-  // STAGE_LEGEND_NOTES is authored as the plain text a reader sees, and running
-  // it through the stripper would collapse whitespace in prose that has no
-  // markup to strip.
-  //
-  // The entry used to carry `phaseNotes: {}` on the argument that a row labelled
-  // by its stage id already says what it is. True, but mute: `repro_report`
-  // rendered `not_run` with no stated reason where phase4c rendered one, and the
-  // stage id was also being printed TWICE per row, since viewModel falls back to
-  // `label: stage.stage` when no note supplies a label. Both are fixed by the
-  // notes existing. The drift guard this file's header requires is
-  // skills/qa-browser-test/reference/stage-legend.md, asserted to contain the
-  // generator's output verbatim by scripts/test/docs/stageLegendDoc.test.mjs.
-  'qa-browser-test': Object.freeze({
-    pipeline: BROWSER_TEST_PIPELINE,
-    phaseNotes: STAGE_LEGEND_NOTES,
-    costEvents: 'events.jsonl',
-  }),
-  // These notes are NOT flattened. Same reason as qa-browser-test: they are
-  // authored as the plain text a reader sees. Pipeline + phaseNotes +
-  // costEvents are one fact; do not register the reserved rows without the
-  // cost channel. Drift guard: skills/qa-wdio-author/references/stage-legend.md.
+  // These notes are NOT flattened: they are authored as the plain text a reader
+  // sees. Pipeline + phaseNotes + costEvents are one fact; do not register the
+  // reserved rows without the cost channel. Drift guard:
+  // skills/qa-wdio-author/references/stage-legend.md.
   'qa-wdio-author': Object.freeze({
     pipeline: WDIO_AUTHOR_PIPELINE,
     pipelineForRun: (runJson) => wdioAuthorPipelineForRun(runJson),
     phaseNotes: WDIO_AUTHOR_NOTES,
-    costEvents: COST_EVENTS_FILENAME,
-  }),
-  'qa-plan-orchestrator-ablation-v4': Object.freeze({
-    pipeline: ABLATION_PIPELINE,
-    phaseNotes: ABLATION_PHASE_NOTES,
-    costEvents: COST_EVENTS_FILENAME,
-  }),
-  'qa-plan-orchestrator-dynamic-template-v5': Object.freeze({
-    pipeline: V5_PIPELINE,
-    phaseNotes: V5_PHASE_NOTES,
-    costEvents: COST_EVENTS_FILENAME,
-  }),
-  'qa-plan-orchestrator-static-streamlined-v6': Object.freeze({
-    pipeline: V6_PIPELINE,
-    pipelineForProfile: v6PipelineForProfile,
-    pipelineForRun: (runJson) => v6PipelineForProfile(runJson?.experiment?.profile_id),
-    phaseNotes: V6_PHASE_NOTES,
     costEvents: COST_EVENTS_FILENAME,
   }),
 })

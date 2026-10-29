@@ -9,9 +9,9 @@ import { NODE_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
 import { startServer } from '../server.mjs'
 import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
 import { appendFeedback } from '../lib/feedbackStore.mjs'
-import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { definitionDigest } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
-import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
+import { createEvaluationPromotionApplyAttempt } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [], discoveryRows: null, discoveryError: null }))
@@ -91,7 +91,7 @@ const appendCompleteApplyAttempt = async promotion => {
   const prepared = {
     promotion_id: promotion.promotion_id, promotion_digest: promotion.promotion_digest,
     canonical_target_root: targetRoot, branch: 'feature/dashboard-route-reconcile',
-    target_file: join(targetRoot, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'),
+    target_file: join(targetRoot, 'skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'),
     base_digest: `sha256:${'4'.repeat(64)}`, original_digest: `sha256:${'4'.repeat(64)}`,
     resulting_digest: `sha256:${'5'.repeat(64)}`,
     resulting_definition_digest: promotion.definition_digest,
@@ -108,7 +108,7 @@ const appendPreparedApplyAttempt = async (root, promotion) => {
   const prepared = {
     promotion_id: promotion.promotion_id, promotion_digest: promotion.promotion_digest,
     canonical_target_root: targetRoot, branch: 'feature/dashboard-route-reconcile',
-    target_file: join(targetRoot, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'),
+    target_file: join(targetRoot, 'skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'),
     base_digest: `sha256:${'4'.repeat(64)}`, original_digest: `sha256:${'4'.repeat(64)}`,
     resulting_digest: `sha256:${'5'.repeat(64)}`,
     resulting_definition_digest: promotion.definition_digest,
@@ -195,7 +195,7 @@ const startEvaluationCaseFixture = async () => {
   const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-evaluation-cases-'))
   const caseRoot = join(root, 'cases')
   mkdirSync(caseRoot, { recursive: true })
-  const governedRoot = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
+  const governedRoot = join(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'cases')
   const phase0 = JSON.parse(readFileSync(join(governedRoot, 'phase0-retrieval.json'), 'utf8'))
   const phase45 = JSON.parse(readFileSync(join(governedRoot, 'phase45-retrieval.json'), 'utf8'))
   writeFileSync(join(caseRoot, 'phase0.json'), JSON.stringify(phase0))
@@ -1247,7 +1247,7 @@ describe('knowledge dashboard API', () => {
       promotion: {
         status: 'approved', application_state: 'pending-apply', application_label: 'Awaiting apply',
         apply_attempt: null,
-        apply_command: `node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '${stateRoot}' --promotion '${created.body.promotion.promotion_id}' --repo-root '/absolute/non-protected-feature-worktree'`,
+        apply_command: `node skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '${stateRoot}' --promotion '${created.body.promotion.promotion_id}' --repo-root '/absolute/non-protected-feature-worktree'`,
       },
     })
     const promotionList = await json('/api/evaluation-promotions')

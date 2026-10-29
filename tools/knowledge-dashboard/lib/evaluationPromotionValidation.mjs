@@ -1,4 +1,4 @@
-import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { definitionDigest } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { decisionDigest, promotionDigest } from './evaluationPromotionModel.mjs'
 import { createPromotionDigest, validatePersistedPromotion } from './evaluationPromotionSchemas.mjs'
 

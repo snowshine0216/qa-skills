@@ -8,19 +8,17 @@ lazily. Do not copy it here.
 
 ## In the five-skill graph
 
-[`qa-browser-test`](../qa-browser-test/README.md) is the consumer. Executors
-and object-creators invoke this skill’s topics (login, named session, Library
-authoring, …) instead of inventing selectors. Findings captured during a
-browser run can be promoted into this skill’s topic files via
-`bin/strategy-test-run`.
+Browser-driving agents invoke this skill’s topics (login, named session,
+Library authoring, …) instead of inventing selectors. Findings captured during
+a browser run can be promoted into this skill’s topic files via
+`bin/strategy-test-run`. (Its original consumer, qa-browser-test, was retired;
+see ADR 0051.)
 
-It does not author the QA plan ([`qa-plan-orchestrator`](../qa-plan-orchestrator/README.md))
-and does not own the wiki ([`strategy-knowledge`](../strategy-knowledge/SKILL.md)).
+It does not own the wiki ([`strategy-knowledge`](../strategy-knowledge/SKILL.md)).
 
 ## Run
 
-Most operators never invoke this skill directly. A qa-browser-test unit
-loads only the topic files it needs. For a standalone session:
+A consumer loads only the topic files it needs. For a standalone session:
 
 ```bash
 bin/strategy-test-run begin

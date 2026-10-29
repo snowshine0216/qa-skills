@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, unlink
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { definitionDigest } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import {
   createPromotionDecision, decisionDigest,
   promotionDigest,
@@ -12,7 +12,7 @@ import {
 import { validatePromotionPacket } from '../lib/evaluationPromotionValidation.mjs'
 import { validatePersistedPromotion } from '../lib/evaluationPromotionSchemas.mjs'
 import { createEvaluationPromotionStore } from '../lib/evaluationPromotionStore.mjs'
-import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
+import { createEvaluationPromotionApplyAttempt } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 
 const roots = []
 const digest = character => `sha256:${character.repeat(64)}`
@@ -123,7 +123,7 @@ const redirectPromotionPacket = async (root, promotionId, embeddedPromotionId) =
   await writeFile(path, `${JSON.stringify({ ...packet, promotion_id: embeddedPromotionId })}\n`)
 }
 
-const targetRelativeFile = 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'
+const targetRelativeFile = 'skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'
 const appendAttempt = async (root, promotion, phases = ['prepared', 'worktree-written', 'complete'], overrides = {}) => {
   const canonicalRoot = await realpath(root)
   const canonicalTargetRoot = join(canonicalRoot, 'feature-worktree')
@@ -990,7 +990,7 @@ describe('evaluation promotion apply reconciliation', () => {
 
     expect(projected).toMatchObject({
       application_state: 'pending-apply', application_label: 'Awaiting apply', apply_attempt: null,
-      apply_command: `node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '${join(root, 'state')}' --promotion 'promotion-001' --repo-root '/absolute/non-protected-feature-worktree'`,
+      apply_command: `node skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '${join(root, 'state')}' --promotion 'promotion-001' --repo-root '/absolute/non-protected-feature-worktree'`,
     })
     await expect(access(appliesRoot)).rejects.toMatchObject({ code: 'ENOENT' })
   })

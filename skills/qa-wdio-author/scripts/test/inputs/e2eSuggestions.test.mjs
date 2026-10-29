@@ -7,8 +7,8 @@ import {
   E2E_COLUMNS,
   E2E_HEADING,
   EMPTY_E2E_SENTENCE,
-} from '../../../../qa-plan-orchestrator/scripts/lib/automationSuggestions/renderAutomationSuggestions.mjs'
-import { semanticIdFor } from '../../../../qa-plan-orchestrator/scripts/lib/risk/semanticId.mjs'
+} from '../../../../../lib/qa-plan-contract/renderAutomationSuggestions.mjs'
+import { semanticIdFor } from '../../../../../lib/qa-plan-contract/semanticId.mjs'
 import {
   E2E_MISSING_HEADING,
   E2E_UNPARSEABLE,

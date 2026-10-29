@@ -1,7 +1,7 @@
 // Advisory O_EXCL file lock for the shared inventory snapshot.
 // Keyed on the environment directory, so the lock file sits beside the active
 // inventory/ directory rather than inside it and is never mistaken for shard content.
-// Designed for the inventory skill only — do NOT import from qa-browser-test.
+// Designed for the inventory skill only — do NOT import from other skills.
 import { open, readFile, stat, unlink, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'

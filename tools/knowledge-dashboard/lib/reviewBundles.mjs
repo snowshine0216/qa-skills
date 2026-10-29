@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { validateReferencePlan } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/referencePlanValidator.mjs'
+import { validateReferencePlan } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/referencePlanValidator.mjs'
 
 const SHA256 = /^sha256:[a-f0-9]{64}$/
 const policies = Object.freeze({

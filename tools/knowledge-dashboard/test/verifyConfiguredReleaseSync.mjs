@@ -16,7 +16,7 @@ const digestIfPresent = async path => {
 }
 const governedDigests = () => Promise.all([
   'knowledge/_catalog.json',
-  'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/golden-plans.json',
+  'skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/golden-plans.json',
 ].map(async path => [path, await digestIfPresent(join(mainRoot, path))])).then(Object.fromEntries)
 
 const sleep = milliseconds => new Promise(resolveDelay => setTimeout(resolveDelay, milliseconds))

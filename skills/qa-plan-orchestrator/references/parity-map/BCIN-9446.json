@@ -1,9 +1,0 @@
-{
-  "schema_version": 1,
-  "feature_key": "BCIN-9446",
-  "entry": {
-    "feature_type": "enhancement",
-    "legacy_reference": null,
-    "capability_applicability": "not-applicable"
-  }
-}

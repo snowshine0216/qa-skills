@@ -288,7 +288,7 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
     console.error(
       `BLOCKED: QA plan not found for ${featureKey}.\n` +
       `Expected path: ${expectedPath}\n` +
-      `To fix: run qa-plan-orchestrator for ${featureKey}, or set planner_plan_path to an existing qa_plan_final.md.`
+      `To fix: set planner_plan_path to an existing QA plan for ${featureKey}.`
     );
     return 2;
   }

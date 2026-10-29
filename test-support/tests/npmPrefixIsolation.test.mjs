@@ -42,7 +42,7 @@ import { join } from 'node:path'
 import { repoRoot } from '../testRoots.mjs'
 
 const REPO_ROOT = repoRoot()
-const RUN_SH = join(REPO_ROOT, 'skills', 'qa-plan-orchestrator', 'scripts', 'run.sh')
+const RUN_SH = join(REPO_ROOT, 'skills', 'locale-test', 'scripts', 'run.sh')
 
 // No released node satisfies a floor of 999, so `load_node_runtime` must take its
 // nvm fallback. NODE_RUNTIME_NVMRC is the helper's documented test seam.
@@ -123,7 +123,7 @@ describe('npm_config_prefix isolation', () => {
     expect(r.status).not.toBe(11)
   })
 
-  it('#374: --help is immune to npm_config_prefix because it never sources nvm', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
+  it('#374: --help succeeds under npm_config_prefix while a satisfying node is on PATH', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const r = spawnResilient('bash', [RUN_SH, '--help'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',

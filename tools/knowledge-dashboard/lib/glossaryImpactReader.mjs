@@ -4,7 +4,7 @@ import { join } from 'node:path'
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 
 export async function loadGlossaryCandidateMatches(repoRoot) {
-  const corpusRoot = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus')
+  const corpusRoot = join(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus')
   const manifest = await readJson(join(corpusRoot, 'cases', 'golden-plans.json'))
   if (manifest.schema_version !== 2) return {}
   const rows = await Promise.all(manifest.cases.map(async record => ({

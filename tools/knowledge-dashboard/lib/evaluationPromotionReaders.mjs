@@ -1,5 +1,5 @@
 import { realpath } from 'node:fs/promises'
-import { readEvaluationPromotionApplyAttemptEntries } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
+import { readEvaluationPromotionApplyAttemptEntries } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 import { projectPromotion } from './evaluationPromotionModel.mjs'
 import { promotionPersistenceError, unknownPromotion } from './evaluationPromotionPolicy.mjs'
 import {
