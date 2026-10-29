@@ -13,7 +13,7 @@
         "source-manifest.json": "sha256:3c4ba8bb4e36e6038294ef310a158295c1406fb371893cd423036084f3b99086"
       },
       "previous_status": "approved",
-      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCIN-7289"
+      "retained_path": "skills/strategy-knowledge/benchmarks/knowledge-corpus/corpus/BCIN-7289"
     },
     {
       "case_id": "BCIN-976",
@@ -25,7 +25,7 @@
         "source-manifest.json": "sha256:ebe536a0893ea641e9865d8ca613ee66b7a99193eec30bf4e3ab5c435e5a7634"
       },
       "previous_status": "approved",
-      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCIN-976"
+      "retained_path": "skills/strategy-knowledge/benchmarks/knowledge-corpus/corpus/BCIN-976"
     },
     {
       "case_id": "BCFR-3801",
@@ -37,7 +37,7 @@
         "source-manifest.json": "sha256:85b96019496533ff6d66b88370f371f8be11107bbc60274aa1a5afe9c88430a9"
       },
       "previous_status": "approved",
-      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCFR-3801"
+      "retained_path": "skills/strategy-knowledge/benchmarks/knowledge-corpus/corpus/BCFR-3801"
     },
     {
       "case_id": "BCED-4945",
@@ -49,7 +49,7 @@
         "source-manifest.json": "sha256:5d36000c1991605e0aa0fe8076f28d9925bdfde1f59c0cab85852e99229f86b9"
       },
       "previous_status": "approved",
-      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCED-4945"
+      "retained_path": "skills/strategy-knowledge/benchmarks/knowledge-corpus/corpus/BCED-4945"
     },
     {
       "case_id": "BCIN-2681",
@@ -61,7 +61,7 @@
         "source-manifest.json": "sha256:53df97347895f152d5a3db7b15d86d30cb1bea94ea46f9f5ebe7a974395ace4b"
       },
       "previous_status": "approved",
-      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCIN-2681"
+      "retained_path": "skills/strategy-knowledge/benchmarks/knowledge-corpus/corpus/BCIN-2681"
     },
     {
       "case_id": "BCIN-8337",
@@ -73,7 +73,7 @@
         "source-manifest.json": "sha256:4e06610ab2bfb7504549d4e28dafa311ac5a5628463a9730de08671e16c4dfdd"
       },
       "previous_status": "candidate",
-      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCIN-8337"
+      "retained_path": "skills/strategy-knowledge/benchmarks/knowledge-corpus/candidates/BCIN-8337"
     },
     {
       "case_id": "BCIN-8194",
@@ -85,7 +85,7 @@
         "source-manifest.json": "sha256:dd7c1ca1687a5c67b79327746deca1bba55e3fd8e6e416da0d12f0ddb6e821a6"
       },
       "previous_status": "candidate",
-      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCIN-8194"
+      "retained_path": "skills/strategy-knowledge/benchmarks/knowledge-corpus/candidates/BCIN-8194"
     },
     {
       "case_id": "BCIN-8211",
@@ -97,7 +97,7 @@
         "source-manifest.json": "sha256:798bbac43e954fa6e1325d8ecb7e371b01195bc009bf4a3116039b08ee4c54b5"
       },
       "previous_status": "candidate",
-      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCIN-8211"
+      "retained_path": "skills/strategy-knowledge/benchmarks/knowledge-corpus/candidates/BCIN-8211"
     }
   ],
   "schema_version": 1

@@ -21,7 +21,7 @@ const CONTRACTS = [
   ['tools/knowledge-dashboard/README.md', 'Run evaluation'],
   ['tools/knowledge-dashboard/README.md', 'legacy-v1/non-xmind-policy'],
   ['skills/qa-plan-gap-miner/SKILL.md', 'digest-bound'],
-  ['skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/README.md', 'baseline-governance.md'],
+  ['skills/strategy-knowledge/benchmarks/knowledge-corpus/README.md', 'baseline-governance.md'],
   ['docs/2026-08-03-confluence-knowledge-corpus/documentation-sync-matrix.md', 'verify-snapshot.mjs'],
   ['docs/2026-08-03-confluence-knowledge-corpus/release-26.08-inventory.md', 'P0-document-object'],
 ]

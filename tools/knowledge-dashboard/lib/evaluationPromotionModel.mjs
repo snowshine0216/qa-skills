@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { stableStringify } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suite.mjs'
+import { stableStringify } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/suite.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 import { createPromotionDigest } from './evaluationPromotionSchemas.mjs'
 

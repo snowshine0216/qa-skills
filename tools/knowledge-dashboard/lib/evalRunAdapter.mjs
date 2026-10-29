@@ -43,7 +43,7 @@ const readSummary = async runDir => {
   } catch (error) { if (error.code === 'ENOENT') return {}; throw error }
 }
 
-export const createCliEvaluationAdapter = ({ codeRoot, evaluationRoot, runnerPath = join(codeRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'scripts', 'run-suite.mjs') }) => async ({ suite, runDir, update }) => {
+export const createCliEvaluationAdapter = ({ codeRoot, evaluationRoot, runnerPath = join(codeRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'scripts', 'run-suite.mjs') }) => async ({ suite, runDir, update }) => {
   if (!EVALUATION_SUITES.includes(suite)) throw new Error('Unsupported evaluation suite')
   if (!inside(evaluationRoot, runDir)) throw new Error('Evaluation output must be confined to the evaluation root')
   await update({ phase: 'prepare', percent: 5, completed: 0, total: 1 })

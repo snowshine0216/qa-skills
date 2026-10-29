@@ -9,13 +9,13 @@ Source adapters support XMindMark outlines, current or legacy QA-plan Markdown, 
 Build the tracked pilot artifacts after a source changes:
 
 ```bash
-node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/build-pilot-corpus.mjs
+node skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/build-pilot-corpus.mjs
 ```
 
 Run the Stage 5 offline admission suite:
 
 ```bash
-node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/run-suite.mjs \
+node skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/run-suite.mjs \
   --suite admission --offline \
   --output output/verification/confluence-corpus/s5/admission
 ```
@@ -27,7 +27,7 @@ The initial approved pilot deliberately represents the evidence actually availab
 The committed Stage 6 fixtures pin source and knowledge snapshot IDs, an `as_of` cutoff, positive and negative labels, and case-specific gates. They cover all 14 Phase 0 cases, all 11 Phase 4.5 cases, and the five approved/three candidate golden cases from the implementation plan.
 
 ```bash
-node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/run-suite.mjs \
+node skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/run-suite.mjs \
   --suite all --offline \
   --output output/knowledge-corpus/all
 ```
@@ -35,7 +35,7 @@ node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/run-suite.m
 Every retrieval case writes an eligibility/ranking trace. The full suite rejects any network attempt and runs labeled guard mutations. Baseline changes are separate from evaluation and require an exact digest-bound adjudication:
 
 ```bash
-node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/update-baseline.mjs \
+node skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/update-baseline.mjs \
   --adjudication <approved-adjudication.json> \
   --input <candidate-baseline.json> \
   --output <baseline.json>

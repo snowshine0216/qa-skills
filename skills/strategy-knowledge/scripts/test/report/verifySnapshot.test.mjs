@@ -7,10 +7,10 @@ import { verifyPreviousSnapshot } from '../../verify-snapshot.mjs'
 import {
   runOfflineSuite,
   writeEvaluationArtifacts,
-} from '../../../../qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suiteRunner.mjs'
+} from '../../../../strategy-knowledge/benchmarks/knowledge-corpus/lib/suiteRunner.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
-const corpusRoot = resolve(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus')
+const corpusRoot = resolve(repoRoot, 'skills/strategy-knowledge/benchmarks/knowledge-corpus')
 let temporaryRoot
 let evaluationRoot
 

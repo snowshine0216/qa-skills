@@ -282,7 +282,7 @@ describe('evaluation lifecycle rendering oracle', () => {
   })
 
   test('shows approved promotion as awaiting apply with the exact operator command and truthful lifecycle copy', () => {
-    const applyCommand = "node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '/absolute/dashboard-state' --promotion 'promotion-xf-001' --repo-root '/absolute/non-protected-feature-worktree'"
+    const applyCommand = "node skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '/absolute/dashboard-state' --promotion 'promotion-xf-001' --repo-root '/absolute/non-protected-feature-worktree'"
     const promotion = {
       promotion_id: 'promotion-xf-001', draft_id: draft.draft_id,
       definition_digest: draft.definition_digest, promotion_digest: digest('c'),

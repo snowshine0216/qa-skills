@@ -1,11 +1,11 @@
 import {
   definitionDigest,
   normalizeEvaluationCaseDefinition,
-} from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+} from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import {
   runOfflineCase,
   writeEvaluationArtifacts,
-} from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suiteRunner.mjs'
+} from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/suiteRunner.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 import { persistReplayInput, readReplayInput, suiteDefinitionBinding } from './evaluationReplayInput.mjs'
 

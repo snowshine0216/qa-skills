@@ -36,19 +36,15 @@ import { JSDOM } from 'jsdom'
 import { startServer, parseArgs } from '../server.mjs'
 import { DASHBOARD_ASSET_MANIFEST, DASHBOARD_REVISION_HEADER } from '../dashboardAssets.mjs'
 import { skillProfile } from '../skillRegistry.mjs'
-import { TRACE_PIPELINE } from '../../../skills/qa-plan-orchestrator/scripts/lib/workflowState/phasePipeline.mjs'
+import { TRACE_PIPELINE } from '../../../skills/qa-wdio-author/scripts/lib/pipeline/stagePipeline.mjs'
 import { REPORT_SCHEMA_VERSION } from '../../../lib/run-trace/report.mjs'
-import {
-  deterministicIntegrityReviewMode,
-  deterministicProjectionMode,
-} from '../../../skills/qa-browser-test/scripts/lib/trace/stageExecutionMode.mjs'
 import { NODE_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const TOOL_ROOT = join(HERE, '..')
 const REPO_ROOT = join(TOOL_ROOT, '..', '..')
 
-const SKILL = 'qa-plan-orchestrator'
+const SKILL = 'qa-wdio-author'
 const FEATURE = 'BCIN-9999'
 const RUN_ID = '20260728T034041Z-abcdef12'
 
@@ -257,158 +253,6 @@ describe('GET /api/run/:skill/:feature/:runId', () => {
     })
   })
 
-  it('labels each phase from the skill\'s own committed phase legend', async () => {
-    const { detail } = (await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`)).json()
-    const phase4c = detail.phases.find((row) => row.stage === 'phase4c')
-    expect(phase4c.label).toBe('P4c')
-    expect(phase4c.note).toMatch(/conditional/)
-    // The notes are HTML fragments at their source; the server strips them so
-    // every field the page renders can go through textContent.
-    expect(phase4c.note).not.toMatch(/<[a-z]/i)
-  })
-
-  it('404s an unknown run', async () => {
-    expect((await get(`/api/run/${SKILL}/${FEATURE}/20260101T000000Z-00000000`)).status).toBe(404)
-  })
-
-  it('projects QPO producer ownership through the real API boundary', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'run-dashboard-ownership-'))
-    const feature = 'BCIN-8194'
-    const runId = '20260804T150842Z-d00df121'
-    const ownedRunDir = join(root, 'output', SKILL, feature, 'runs', runId)
-    const stage = (phase, index) => ({
-      gate: `gate_${phase}`,
-      stage: phase,
-      index,
-      post_completion: false,
-      ran: true,
-      outcome: 'closed',
-      attempts: [{
-        attempt: 1,
-        key: `${phase}::1`,
-        outcome: 'closed',
-        traced: true,
-        opened_at: null,
-        ended_at: null,
-        duration_ms: null,
-        steps: { ok: 1, failed: 0, skipped: 0 },
-        gates: { pass: 1, fail: 0, not_yet_evaluated: 0 },
-        artifacts: { declared_in: 0, declared_out: 0, missing_out: 0 },
-        llm_calls: { total: 0, without_output: 0 },
-      }],
-    })
-    mkdirSync(join(ownedRunDir, 'context', 'figma_frames'), { recursive: true })
-    writeFileSync(join(ownedRunDir, 'context', 'figma_frames', 'frame.png'), 'png', 'utf8')
-    writeFileSync(join(ownedRunDir, 'context', 'phase5a_round_feedback.md'), 'feedback', 'utf8')
-    writeFileSync(join(ownedRunDir, 'context', `risk_traceability_${feature}.json`), JSON.stringify({ phase: 'phase6' }), 'utf8')
-    writeFileSync(join(ownedRunDir, 'qa_execution_contract.json'), '{}', 'utf8')
-    writeFileSync(join(ownedRunDir, 'unknown.bin'), 'unknown', 'utf8')
-    writeFileSync(join(ownedRunDir, 'run_report.json'), JSON.stringify({
-      report_schema_version: 1,
-      generated_at: '2026-08-04T17:08:09.000Z',
-      run: {
-        skill: SKILL,
-        feature,
-        run_id: runId,
-        status: 'finalized',
-        provenance: { version_at_start: '0.16.12.0' },
-      },
-      stages: ['phase0', 'phase5a', 'phase6', 'phase7'].map(stage),
-      units: [],
-      artifacts: [],
-      llm_calls: [],
-      errors: { failed_stages: [], gate_failures: [], steps_by_path: [] },
-      metrics: {},
-      completeness: { verdict: 'pass', evaluated: true, reason: null, violations: [] },
-      trace_health: { lines_total: 0, unparsable_lines: 0, write_failures: [] },
-    }), 'utf8')
-
-    const isolated = startServer({ mainRoot: root, port: 0, floor: null })
-    try {
-      await new Promise((resolve) => isolated.once('listening', resolve))
-      const response = await fetch(`http://127.0.0.1:${isolated.address().port}/api/run/${SKILL}/${feature}/${runId}`)
-      const { detail } = await response.json()
-      const ownerOf = (relPath) => detail.artifacts.find((row) => row.rel_path === relPath)
-      const phaseOutputs = (phase) => detail.phases.find((row) => row.stage === phase).artifacts.out
-
-      expect(response.status).toBe(200)
-      expect(ownerOf('context/figma_frames/frame.png')).toMatchObject({ origin: 'producer-attributed' })
-      expect(phaseOutputs('phase0')).toEqual([])
-      expect(detail.phases.find((row) => row.stage === 'phase0').artifacts.in.map((row) => row.name)).toContain('frame.png')
-      expect(ownerOf('context/phase5a_round_feedback.md').touched_by[0].key).toBe('phase5a::1')
-      expect(ownerOf(`context/risk_traceability_${feature}.json`).touched_by[0].key).toBe('phase6::1')
-      expect(phaseOutputs('phase7').map((row) => row.name)).toContain('qa_execution_contract.json')
-      expect(ownerOf('unknown.bin').origin).toBe('undeclared')
-    } finally {
-      await new Promise((resolve) => isolated.close(resolve))
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
-
-  it('projects recovery-family ownership only when a finalized run is marked recovered_from_legacy_pending', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'run-dashboard-recovery-owner-'))
-    const feature = 'BCIN-9122'
-    const runId = '20260812T071804Z-4df3b0f7'
-    const ownedRunDir = join(root, 'output', SKILL, feature, 'runs', runId)
-    const recoveryRel = 'context/recovery/pre-capability-adoption-spine/coverage_spine.json'
-    mkdirSync(join(ownedRunDir, 'context', 'recovery', 'pre-capability-adoption-spine'), { recursive: true })
-    writeFileSync(join(ownedRunDir, recoveryRel), '{}', 'utf8')
-    writeFileSync(join(ownedRunDir, 'run_report.json'), JSON.stringify({
-      report_schema_version: 1,
-      generated_at: '2026-08-12T07:18:04.000Z',
-      run: {
-        skill: SKILL,
-        feature,
-        run_id: runId,
-        status: 'finalized',
-        provenance: { version_at_start: '0.16.44.2' },
-        wiki_generation: { recovered_from_legacy_pending: true },
-      },
-      stages: [{
-        gate: 'gate_phase2_5',
-        stage: 'phase2_5',
-        index: 0,
-        post_completion: false,
-        ran: true,
-        outcome: 'closed',
-        attempts: [{
-          attempt: 1,
-          key: 'phase2_5::1',
-          outcome: 'closed',
-          traced: true,
-          opened_at: null,
-          ended_at: null,
-          duration_ms: null,
-          steps: { ok: 1, failed: 0, skipped: 0 },
-          gates: { pass: 1, fail: 0, not_yet_evaluated: 0 },
-          artifacts: { declared_in: 0, declared_out: 0, missing_out: 0 },
-          llm_calls: { total: 0, without_output: 0 },
-        }],
-      }],
-      units: [],
-      artifacts: [],
-      llm_calls: [],
-      errors: { failed_stages: [], gate_failures: [], steps_by_path: [] },
-      metrics: {},
-      completeness: { verdict: 'pass', evaluated: true, reason: null, violations: [] },
-      trace_health: { lines_total: 0, unparsable_lines: 0, write_failures: [] },
-    }), 'utf8')
-
-    const isolated = startServer({ mainRoot: root, port: 0, floor: null })
-    try {
-      await new Promise((resolve) => isolated.once('listening', resolve))
-      const response = await fetch(`http://127.0.0.1:${isolated.address().port}/api/run/${SKILL}/${feature}/${runId}`)
-      const { detail } = await response.json()
-      const owned = detail.artifacts.find((row) => row.rel_path === recoveryRel)
-
-      expect(response.status).toBe(200)
-      expect(owned).toMatchObject({ origin: 'producer-attributed', ownership_role: 'diagnostic' })
-      expect(owned.touched_by[0].key).toBe('phase2_5::1')
-    } finally {
-      await new Promise((resolve) => isolated.close(resolve))
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
 })
 
 describe('GET /api/run wiki generation projection', () => {
@@ -1375,7 +1219,7 @@ describe('which report you are looking at', () => {
     // even though this run traced nothing at all. Follow production TRACE_PIPELINE
     // (comprehensive PHASE_ORDER), never a stale reserved-set length.
     expect(body.detail.phases).toHaveLength(TRACE_PIPELINE.length)
-    expect(TRACE_PIPELINE).toHaveLength(15)
+    expect(TRACE_PIPELINE).toHaveLength(10)
     expect(body.detail.phases.every((row) => row.disposition === 'not_run')).toBe(true)
   })
 
@@ -1450,7 +1294,7 @@ describe('which report you are looking at', () => {
       // still the newer file and the mtime check still calls it fresh. That is
       // the point: freshness is not provenance.
       writeFileSync(join(runDir2(), 'cost_events.jsonl'),
-        `${JSON.stringify({ kind: 'start', stage: 'phase4c', attempt: 1, ts: '2026-07-28T05:00:00.000Z' })}\n`, 'utf8')
+        `${JSON.stringify({ kind: 'start', stage: 'ci_run', attempt: 1, ts: '2026-07-28T05:00:00.000Z' })}\n`, 'utf8')
 
       const recomputed = await recomputedFor(RUN2)
       expect(recomputed.completeness.verdict).not.toBe('pass')
@@ -1483,7 +1327,7 @@ describe('which report you are looking at', () => {
     })
 
     it('projects live relocation lineage over a fresh legacy committed artifact ledger', async () => {
-      const sourcePath = join(runDir2(), 'context', 'review_delta_BCIN-9999_phase5a_r1.md')
+      const sourcePath = join(runDir2(), 'context', 'review_delta_BCIN-9999_author_r1.md')
       const relocatedTo = `${sourcePath}.rejected-20260804_160841Z`
       mkdirSync(join(runDir2(), 'context'), { recursive: true })
       writeFileSync(relocatedTo, '# rejected delta', 'utf8')
@@ -1492,7 +1336,7 @@ describe('which report you are looking at', () => {
         kind: 'io',
         ts: '2026-08-04T16:08:41.000Z',
         run_id: null,
-        stage: 'phase5a',
+        stage: 'author',
         attempt: 1,
         direction: 'out',
         path,
@@ -1507,7 +1351,7 @@ describe('which report you are looking at', () => {
         kind: 'stage',
         ts: '2026-08-04T16:08:41.000Z',
         run_id: null,
-        stage: 'phase5a',
+        stage: 'author',
         attempt: 1,
         lifecycle,
         reason: null,
@@ -1522,8 +1366,8 @@ describe('which report you are looking at', () => {
         stage('close'),
       ].map(JSON.stringify).join('\n') + '\n', 'utf8')
       writeFileSync(join(runDir2(), 'cost_events.jsonl'), [
-        { kind: 'start', stage: 'phase5a', attempt: 1, timestamp: '2026-08-04T16:08:41.000Z', lifecycle: 'open' },
-        { kind: 'end', stage: 'phase5a', attempt: 1, timestamp: '2026-08-04T16:08:42.000Z', lifecycle: 'close' },
+        { kind: 'start', stage: 'author', attempt: 1, timestamp: '2026-08-04T16:08:41.000Z', lifecycle: 'open' },
+        { kind: 'end', stage: 'author', attempt: 1, timestamp: '2026-08-04T16:08:42.000Z', lifecycle: 'close' },
       ].map(JSON.stringify).join('\n') + '\n', 'utf8')
       const recomputed = await recomputedFor(RUN2)
       const legacySource = {
@@ -1541,7 +1385,7 @@ describe('which report you are looking at', () => {
           ...(row.path === sourcePath ? legacySource : row),
           declared: row.origin === 'declared',
         })),
-        stages: recomputed.phases.map((stage) => stage.stage === 'phase5a' ? {
+        stages: recomputed.phases.map((stage) => stage.stage === 'author' ? {
           ...stage,
           attempts: stage.attempts.map((attempt) => ({
             ...attempt,
@@ -1577,7 +1421,7 @@ describe('which report you are looking at', () => {
       const relocatedRow = body.detail.artifacts.find((row) => row.path === sourcePath)
       expect(relocatedRow.identity_path).toBe(sourcePath)
       expect(relocatedRow.open_path).toBe(realpathSync(relocatedTo))
-      expect(body.detail.phases.find((row) => row.stage === 'phase5a').attempts[0].artifact_counts)
+      expect(body.detail.phases.find((row) => row.stage === 'author').attempts[0].artifact_counts)
         .toMatchObject({ declared_out: 1, missing_out: 0 })
       expect(body.detail.metrics.find((row) => row.id === 'artifacts_missing'))
         .toMatchObject({ measurable: true, value: 0 })
@@ -1593,21 +1437,21 @@ describe('which report you are looking at', () => {
       expect(deleted.detail.metrics.find((row) => row.id === 'artifacts_missing'))
         .toMatchObject({ measurable: true, value: 1 })
       expect(deleted.detail.completeness).toMatchObject({ verdict: 'fail', evaluated: true })
-      const deletedPhase = deleted.detail.phases.find((row) => row.stage === 'phase5a')
+      const deletedPhase = deleted.detail.phases.find((row) => row.stage === 'author')
       expect(deletedPhase.attempts[0].artifact_counts)
         .toMatchObject({ missing_out: 1 })
       expect(deletedPhase.outstanding_count).toBe(1)
     })
 
     it('does not let a committed dangling relocation pointer suppress a real missing output', async () => {
-      const sourcePath = join(runDir2(), 'context', 'review_delta_BCIN-9999_phase5a_r1.md')
+      const sourcePath = join(runDir2(), 'context', 'review_delta_BCIN-9999_author_r1.md')
       mkdirSync(join(runDir2(), 'context'), { recursive: true })
       writeFileSync(join(runDir2(), 'trace.jsonl'), JSON.stringify({
         schema_version: 1,
         kind: 'io',
         ts: '2026-08-04T16:08:41.000Z',
         run_id: null,
-        stage: 'phase5a',
+        stage: 'author',
         attempt: 1,
         direction: 'out',
         path: sourcePath,
@@ -1686,140 +1530,6 @@ describe('which report you are looking at', () => {
     expect(body.detail.phases).toEqual([])
     rmSync(join(mainRoot, 'output', 'some-unregistered-skill'), { recursive: true, force: true })
   })
-
-  it('recomputes a v6 run with absent profile stages visibly not_reserved', async () => {
-    const v6Skill = 'qa-plan-orchestrator-static-streamlined-v6'
-    const v6Dir = join(mainRoot, 'output', v6Skill, FEATURE, 'runs', RUN2)
-    mkdirSync(v6Dir, { recursive: true })
-    writeFileSync(join(v6Dir, 'run.json'), JSON.stringify({
-      experiment: { profile_id: 'static-s4', arm_id: 'static-s4' },
-    }), 'utf8')
-
-    const body = (await get(`/api/run/${v6Skill}/${FEATURE}/${RUN2}`)).json()
-    expect(body.detail.phases).toHaveLength(12)
-    expect(body.detail.phases.filter((row) => row.disposition === 'not_reserved').map((row) => row.stage)).toEqual([
-      'coverage_ledger', 'canonical_draft', 'coverage_xf_audit', 'checkpoint_quality_audit',
-    ])
-    expect(body.detail.phases.some((row) => row.outcome === 'skipped')).toBe(false)
-    rmSync(join(mainRoot, 'output', v6Skill), { recursive: true, force: true })
-  })
-
-  // The BCIN-8194 failure, at the level it was invisible at. A qa-browser-test
-  // run whose whole 531-line trace was healthy rendered a ZERO-row ledger and a
-  // completeness gate reading `pass, 0 violations` — a gate passing over an
-  // empty expectation set, which is indistinguishable on the page from a clean
-  // run. Reserving the rows is half the fix; reading the right cost channel is
-  // the other half, and this asserts both off ONE fixture so neither can regress
-  // alone.
-  describe('a qa-browser-test run', () => {
-    const qbtDir = () => join(mainRoot, 'output', 'qa-browser-test', FEATURE, 'runs', RUN2)
-
-    beforeEach(() => {
-      mkdirSync(qbtDir(), { recursive: true })
-      writeFileSync(join(qbtDir(), 'run.json'), JSON.stringify({
-        run_id: RUN2, started_at: '2026-07-28T10:04:33.952Z', finalized_at: '2026-07-29T02:36:14.778Z',
-      }), 'utf8')
-      // qa-browser-test's cost channel is events.jsonl. cost_events.jsonl is
-      // deliberately ABSENT — reading the orchestrator's name here is exactly
-      // what reported `init` as a stage that never started.
-      writeFileSync(join(qbtDir(), 'events.jsonl'), [
-        '{"kind":"start","stage":"init","attempt":1,"timestamp":"2026-07-28T10:04:33.953Z"}',
-        '{"kind":"end","stage":"init","attempt":1,"timestamp":"2026-07-28T10:04:34.010Z"}',
-      ].join('\n') + '\n', 'utf8')
-      writeFileSync(join(qbtDir(), 'trace.jsonl'), [
-        '{"schema_version":1,"kind":"stage","ts":"2026-07-28T10:04:33.952Z","run_id":"' + RUN2 + '","stage":"init","attempt":1,"lifecycle":"open"}',
-        '{"schema_version":1,"kind":"stage","ts":"2026-07-28T10:04:34.012Z","run_id":"' + RUN2 + '","stage":"init","attempt":1,"lifecycle":"close"}',
-      ].join('\n') + '\n', 'utf8')
-    })
-    afterEach(() => rmSync(join(mainRoot, 'output', 'qa-browser-test'), { recursive: true, force: true }))
-
-    const recompute = async () => (await get(`/api/run/qa-browser-test/${FEATURE}/${RUN2}`)).json()
-
-    it('reserves all 14 phases instead of rendering an empty ledger', async () => {
-      const body = await recompute()
-      expect(body.source).toBe('recomputed_absent')
-      expect(body.notice).toBeNull()
-      expect(body.detail.phases).toHaveLength(14)
-      expect(body.detail.headline.phases_total).toBe(14)
-    })
-
-    it('reads its attempts from events.jsonl, so a stage that ran is not reported not_run', async () => {
-      const { detail } = await recompute()
-      const init = detail.phases.find((row) => row.stage === 'init')
-      expect(init.disposition).toBe('closed_clean')
-      // And the ones that genuinely did not run still say so.
-      expect(detail.phases.filter((row) => row.disposition === 'not_run')).toHaveLength(13)
-    })
-
-    it('serves the manifest version as the authoritative execution contract', async () => {
-      writeFileSync(join(qbtDir(), 'coverage_execution_manifest.json'), JSON.stringify({
-        coverage_contract_version: 3,
-      }), 'utf8')
-
-      const { detail } = await recompute()
-      expect(detail.execution_contract).toMatchObject({
-        version: 3,
-        label: 'v3',
-        status: 'valid',
-        source: join(qbtDir(), 'coverage_execution_manifest.json'),
-      })
-    })
-
-    it('projects producer-persisted S4/S5 modes and trace applicability into the run detail', async () => {
-      const feedback = join(qbtDir(), 'v3_user_feedback.md')
-      const manifest = {
-        coverage_contract_version: 3,
-        expected_counts: { campaigns: 2, checks: 5, units: 3 },
-      }
-      writeFileSync(join(qbtDir(), 'coverage_execution_manifest.json'), JSON.stringify({
-        coverage_contract_version: 3,
-      }), 'utf8')
-      writeFileSync(join(qbtDir(), 'task.json'), JSON.stringify({
-        stages: {
-          profile_collection: null,
-          test_plan: { status: 'completed', ...deterministicProjectionMode(manifest) },
-          review: { status: 'completed', ...deterministicIntegrityReviewMode() },
-        },
-      }), 'utf8')
-      writeFileSync(join(qbtDir(), 'events.jsonl'), [
-        '{"kind":"start","stage":"test_plan","attempt":1,"timestamp":"2026-07-28T10:04:33.953Z"}',
-        '{"kind":"end","stage":"test_plan","attempt":1,"timestamp":"2026-07-28T10:04:34.010Z"}',
-        '{"kind":"start","stage":"review","attempt":1,"timestamp":"2026-07-28T10:04:34.011Z"}',
-        '{"kind":"end","stage":"review","attempt":1,"timestamp":"2026-07-28T10:04:34.020Z"}',
-      ].join('\n') + '\n', 'utf8')
-      writeFileSync(join(qbtDir(), 'trace.jsonl'), [
-        JSON.stringify({ kind: 'stage', stage: 'test_plan', attempt: 1, lifecycle: 'open', ts: '2026-07-28T10:04:33.953Z' }),
-        JSON.stringify({ kind: 'stage', stage: 'test_plan', attempt: 1, lifecycle: 'close', ts: '2026-07-28T10:04:34.010Z' }),
-        JSON.stringify({ kind: 'stage', stage: 'review', attempt: 1, lifecycle: 'open', ts: '2026-07-28T10:04:34.011Z' }),
-        JSON.stringify({ kind: 'stage', stage: 'review', attempt: 1, lifecycle: 'close', ts: '2026-07-28T10:04:34.020Z' }),
-        JSON.stringify({
-          kind: 'io', stage: 'test_plan', attempt: 1, direction: 'out', path: feedback,
-          declared: false, present: false, artifact_state: 'skipped',
-          applicability_reason: '--skip-confirm accepted the snapshot',
-          activation_condition: 'operator rejects snapshot', impact: 'none',
-        }),
-      ].join('\n') + '\n', 'utf8')
-
-      const { detail } = await recompute()
-      expect(detail.phases.find((row) => row.stage === 'test_plan')).toMatchObject({
-        execution_mode: 'deterministic_projection', expected_llm_calls: 0,
-        execution_steps: [
-          { name: 'execution_contract_ingest' },
-          { name: 'schema_digest_validation' },
-          { name: 'manifest_freeze' },
-          { name: 'scenario_projection', counts: { campaigns: 2, checks: 5, scenarios: 3 } },
-        ],
-      })
-      expect(detail.phases.find((row) => row.stage === 'review')).toMatchObject({
-        execution_mode: 'deterministic_integrity_review', expected_llm_calls: 0,
-        execution_steps: [{ name: 'rollout_mode_gate' }, { name: 'frozen_manifest_integrity_gate' }],
-      })
-      expect(detail.artifacts.find((row) => row.path === feedback)).toMatchObject({
-        artifact_state: 'skipped', missing: false,
-        applicability_reason: '--skip-confirm accepted the snapshot',
-      })
-    })
-  })
 })
 
 describe('parseArgs', () => {
@@ -1846,27 +1556,10 @@ describe('parseArgs', () => {
 })
 
 describe('skillProfile', () => {
-  it('carries the orchestrator pipeline and its 15-phase legend', () => {
-    const profile = skillProfile('qa-plan-orchestrator')
+  it('carries the qa-wdio-author pipeline and its cost channel', () => {
+    const profile = skillProfile('qa-wdio-author')
     expect(profile.pipeline).toEqual(TRACE_PIPELINE)
-    expect(profile.pipeline).toHaveLength(15)
-    expect(profile.phaseNotes.phase_4c_compress.label).toBe('P4c')
-  })
-
-  // qa-browser-test owns a SECOND pipeline and names its cost channel
-  // differently. Both facts have to be registered together: a pipeline with the
-  // wrong channel reserves all 14 rows and then reports every one of them
-  // `not_run`, which is a worse answer than the empty ledger it replaces.
-  it('carries the qa-browser-test pipeline, post-completion stages included', () => {
-    const profile = skillProfile('qa-browser-test')
-    expect(profile.pipeline).toHaveLength(14)
-    expect(profile.pipeline.filter((row) => row.post_completion).map((row) => row.stage))
-      .toEqual(['repro_report', 'suggestion_generation', 'github_issues'])
-  })
-
-  it('names each skill its own cost channel, because the gate must not guess', () => {
-    expect(skillProfile('qa-browser-test').costEvents).toBe('events.jsonl')
-    expect(skillProfile('qa-plan-orchestrator').costEvents).toBe('cost_events.jsonl')
+    expect(profile.costEvents).toBe('cost_events.jsonl')
   })
 
   it('answers empty defaults for an unregistered skill, so it still renders', () => {

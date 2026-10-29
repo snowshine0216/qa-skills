@@ -30,8 +30,8 @@ import {
 
 const DIGEST = /^sha256:[a-f0-9]{64}$/
 const TARGETS = Object.freeze({
-  phase0: 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json',
-  phase45: 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase45-retrieval.json',
+  phase0: 'skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/phase0-retrieval.json',
+  phase45: 'skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/phase45-retrieval.json',
 })
 const SNAPSHOT_KEYS = Object.freeze([
   'run_id', 'request_id', 'definition_origin', 'case_id', 'draft_id', 'suite', 'definition_digest',

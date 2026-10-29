@@ -35,7 +35,7 @@ const goldenComponents = [
 ]
 
 export const loadPilotArtifacts = async repoRoot => {
-  const base = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus')
+  const base = join(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus')
   const manifest = JSON.parse(await readFile(join(base, 'cases', 'golden-plans.json'), 'utf8'))
   if (manifest.schema_version !== 2) return []
   return (await Promise.all(manifest.cases.map(async record => {

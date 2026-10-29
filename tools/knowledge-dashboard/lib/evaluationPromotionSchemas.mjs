@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
-import { stableStringify } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suite.mjs'
+import { definitionDigest } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { stableStringify } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/suite.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i

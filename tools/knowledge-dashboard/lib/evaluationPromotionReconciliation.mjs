@@ -1,10 +1,10 @@
 import { isAbsolute, join } from 'node:path'
 
 const TARGETS = Object.freeze({
-  phase0: 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json',
-  phase45: 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase45-retrieval.json',
+  phase0: 'skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/phase0-retrieval.json',
+  phase45: 'skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/phase45-retrieval.json',
 })
-const APPLY_SCRIPT = 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs'
+const APPLY_SCRIPT = 'skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs'
 const FEATURE_WORKTREE_PLACEHOLDER = '/absolute/non-protected-feature-worktree'
 const LABELS = Object.freeze({
   active: 'Active',

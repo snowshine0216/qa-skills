@@ -2,7 +2,7 @@ import {
   definitionDigest,
   normalizeEvaluationCaseDefinition,
   RETRIEVAL_SUITES,
-} from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+} from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { draftSeriesId } from './evaluationDraftModel.mjs'
 
 const SHA256 = /^sha256:[a-f0-9]{64}$/

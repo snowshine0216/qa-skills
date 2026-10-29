@@ -1,4 +1,4 @@
-import { parseXmindLeaves } from '../../qa-plan-v2/lib/goldenLeaves.mjs'
+import { parseXmindLeaves } from './goldenLeaves.mjs'
 import { deriveLeafProjection } from '../../../../strategy-knowledge/scripts/lib/corpus/xmindHierarchy.mjs'
 
 const slug = (value) => String(value || '')

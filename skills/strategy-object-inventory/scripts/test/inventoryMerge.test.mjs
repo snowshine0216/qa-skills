@@ -77,7 +77,7 @@ describe('mergeObjects', () => {
   })
 })
 
-// The write-boundary invariant: every entry path (record / sync-run / scan) funnels through
+// The write-boundary invariant: every entry path (record / scan) funnels through
 // this one function before anything is staged, so it is the single choke point where the write
 // side can be made to agree with what rebuild already requires of a shard object
 // (inventoryRebuildInputs.mjs: a plain object with a string `name`). Without this, a nameless

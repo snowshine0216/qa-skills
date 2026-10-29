@@ -167,7 +167,7 @@ feature-worktree placeholder deliberately rather than applying from the main
 or a protected checkout:
 
 ```bash
-node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs \
+node skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs \
   --state-root /absolute/authoritative-dashboard-state \
   --promotion <promotion-id> \
   --repo-root /absolute/non-protected-feature-worktree
@@ -215,7 +215,7 @@ Run focused dashboard and evaluator checks:
 
 ```bash
 npx vitest run tools/knowledge-dashboard/test
-npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test
+npx vitest run skills/strategy-knowledge/benchmarks/knowledge-corpus/test
 npx playwright test tools/knowledge-dashboard/test/browser
 ```
 
@@ -244,4 +244,4 @@ The design-parity suite enforces exactly 72 named contracts on nine matrix proje
 - **A review says stale:** the selected digest or glossary snapshot changed. Preview the current bundle and record a new decision; old evidence remains in Journey.
 - **A case digest differs:** inspect the run's `result.json`, `result-digest.txt`, hierarchy/glossary snapshots, and trace before considering a governed baseline change. There is no accept-all path.
 
-For ownership and admission details, see [review and promotion](../../skills/strategy-knowledge/references/review-and-promotion.md) and the [knowledge-corpus benchmark guide](../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/README.md).
+For ownership and admission details, see [review and promotion](../../skills/strategy-knowledge/references/review-and-promotion.md) and the [knowledge-corpus benchmark guide](../../skills/strategy-knowledge/benchmarks/knowledge-corpus/README.md).

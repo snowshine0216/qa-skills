@@ -19,7 +19,7 @@ import { stableStringify } from '../../lib/suite.mjs'
 import { commonDefinition } from '../evaluationCaseDefinition.fixture.mjs'
 
 const execute = promisify(execFile)
-const targetFor = suite => `skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/${suite}-retrieval.json`
+const targetFor = suite => `skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/${suite}-retrieval.json`
 const definition = (caseId, query) => ({ ...commonDefinition(), case_id: caseId, query })
 
 const draftRecord = ({ suite, kind, base, proposed }) => Object.freeze({

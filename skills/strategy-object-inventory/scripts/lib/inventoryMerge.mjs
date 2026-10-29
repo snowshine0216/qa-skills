@@ -5,7 +5,7 @@ export function mergeKey(obj) {
   return `${String(obj.folder_path ?? '').toLowerCase()}\u0000${String(obj.name ?? '').toLowerCase()}`
 }
 
-// The write-boundary invariant every entry path (record / sync-run / scan) must agree with the
+// The write-boundary invariant every entry path (record / scan) must agree with the
 // repair path on: a usable object has a non-empty string `name`. `rebuild`
 // (inventoryRebuildInputs.mjs) already refuses to promote a shard entry whose object lacks one,
 // and queryCore ranks purely by `.name`, so a nameless row reaching the store is already

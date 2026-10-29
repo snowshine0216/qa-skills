@@ -5,16 +5,17 @@
 // environment; it contains no credentials, authenticated URLs, cookies,
 // tokens, raw HTTP bodies, screenshots, or unrestricted error text).
 //
-// The per-record allowlist is IMPORTED from the producer (qa-browser-test's
-// feedbackRecorder.mjs) — the repo's cross-skill import precedent
-// (executionContractV3.mjs importing the producer schema) — so producer and
-// consumer can never drift on what "sanitized" means. Pure — no I/O.
-import {
-  FEEDBACK_ALLOWED_FIELDS,
-  FEEDBACK_STATUSES,
-} from '../../../../qa-browser-test/scripts/lib/coverage-contract/feedbackRecorder.mjs'
+// The per-record allowlist used to be imported from qa-browser-test's
+// feedbackRecorder.mjs. That producer is retired, so the allowlist is owned
+// here; it still gates sidecars already on disk. Pure — no I/O.
 import { redactEvidence } from '../../../../../lib/redaction.mjs'
 import { containsSecret } from '../../../../../lib/strategy-test/findingPromotion.mjs'
+
+export const FEEDBACK_ALLOWED_FIELDS = Object.freeze([
+  'probe_id', 'status', 'observed_at', 'surface', 'route', 'environment_alias',
+  'build', 'result_ref', 'inventory_recorded',
+])
+export const FEEDBACK_STATUSES = Object.freeze(['verified', 'unverified', 'unsupported'])
 
 // A produced sidecar carries { generated_at, records[], rejected[] }; the
 // probe-capture form carries { probes[] }. Anything else at the top level is an

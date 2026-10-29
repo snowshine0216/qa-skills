@@ -45,7 +45,7 @@ const execute = promisify(execFile)
 const roots = []
 const digestBytes = value => `sha256:${createHash('sha256').update(value).digest('hex')}`
 const promotionDigestFor = packet => packet.schema_version === 2 ? createPromotionDigest(packet) : promotionDigest(packet)
-const targetFor = suite => `skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/${suite}-retrieval.json`
+const targetFor = suite => `skills/strategy-knowledge/benchmarks/knowledge-corpus/cases/${suite}-retrieval.json`
 const applyRoot = stateRoot => join(stateRoot, 'evaluation-promotion-applies')
 const childApply = join(import.meta.dirname, 'helpers', 'applyEvaluationPromotionProcess.mjs')
 
