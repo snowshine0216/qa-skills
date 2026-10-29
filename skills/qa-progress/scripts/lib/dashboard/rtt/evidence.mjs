@@ -47,12 +47,17 @@ export async function readRttSource({ root, captured, request, rtt, clock = () =
   if (admitted.rejected.length) throw syncError(admitted.rejected[0].code)
   const source = admitted.accepted[0]
   const failed = evidence.sources.some(entry => entry.search.status !== 'complete')
-  const partial = failed || evidence.observations.some(entry =>
+  const enrichmentIncomplete = evidence.observations.some(entry =>
     entry.comments.status !== 'complete' || entry.history.status !== 'complete')
+  const rejectedMembers = evidence.sources.flatMap(entry => entry.rejectedMembers)
+  const partial = failed || enrichmentIncomplete || rejectedMembers.length > 0
   return { source, partial, receipt: { ...sourceReceipt(source, request.window),
+    rejectedMembers, rejectedItems: rejectedMembers.length,
+    gaps: [...source.gaps, ...(rejectedMembers.length ? [{ code: 'members-quarantined',
+      count: rejectedMembers.length, action: 'Inspect quarantined member ordinals in this receipt.' }] : [])],
     adapter: descriptor.mode === 'replay' ? 'Retained Jira replay (read-only)' : 'Jira verification (read-only)',
     provenanceOrigin: descriptor.provenanceOrigin, acquisitionMode: descriptor.mode, readAt: evidence.readAt, knowledgeCutoff: evidence.knowledgeCutoff,
-    ...(failed ? { reason: 'RTT_SEARCH_INCOMPLETE' } : partial ? { reason: 'RTT_ENRICHMENT_INCOMPLETE' } : {}),
+    ...(failed ? { reason: 'RTT_SEARCH_INCOMPLETE' } : enrichmentIncomplete ? { reason: 'RTT_ENRICHMENT_INCOMPLETE' } : {}),
     actualScope: { site: descriptor.site, definitions: descriptor.definitions, population: 'current selector membership; historical permissions unproved' },
     acquisition: evidence.sources.map(entry => ({ sourceId: entry.sourceId, search: entry.search.status,
       terminalReached: entry.search.terminalReached, rejectedMembers: entry.rejectedMembers })),
