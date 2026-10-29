@@ -165,7 +165,7 @@ export async function runPhase0(featureKey, runDir, input = {}) {
     const blockers = [];
     if (!planFound) blockers.push(
       `QA plan not found: ${planPath}\n` +
-      `  → Run qa-plan-orchestrator for ${featureKey}, or set PLANNER_PLAN_PATH=<path>`
+      `  → Set PLANNER_PLAN_PATH=<path> to the QA plan for ${featureKey}`
     );
     if (!confluenceProvided) blockers.push(
       `Confluence page not provided\n` +

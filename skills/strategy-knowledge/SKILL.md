@@ -159,7 +159,7 @@ then `apply` or `resume` with the durable run ID.
 
 ### `evaluate-corpus --offline [--suite all|phase0|phase45|golden] [--output <dir>]`
 
-Runs the pinned `qa-plan-orchestrator` knowledge-corpus benchmark through the
+Runs the pinned knowledge-corpus benchmark (`benchmarks/knowledge-corpus/`) through the
 same skill entry point operators use for sync and review. Offline mode is
 mandatory and output is confined to the dynamically resolved main worktree's
 `output/knowledge-corpus`. Phase 0 has 14 cases, Phase 4.5 has 11 cases, and
@@ -247,10 +247,9 @@ Two outcomes per draft:
   folded into that article via an LLM fuse, written back as `reviewed`, and the draft
   archived. Emits `SPAWN_MANIFEST_PROMOTE`; re-run with `--promote-output <file>` to apply.
 
-`promote` is invoked **automatically in qa-plan-orchestrator Phase 0** (before wiki
-retrieval) so the current run reads a freshly curated
-base; it is also available standalone here. Disable the Phase 0 trigger with
-`STRATEGY_KNOWLEDGE_AUTO_PROMOTE=false`. The bare `reindex` command does NOT promote.
+`promote` runs standalone here. (qa-plan-orchestrator used to invoke it
+automatically in its Phase 0; that skill was retired, see ADR 0051.) The bare
+`reindex` command does NOT promote.
 
 > **Capability-matrix fusion guard (Item 3.6, ADR 0025):** a `capability-matrix`-tagged
 > draft is never promotable — it is excluded from draft classification (never flipped in
@@ -368,7 +367,7 @@ source skill run
 
 Compiled articles default to `status: draft` and are immediately retrieval-eligible (only
 `deprecated` is excluded). To curate them into the reviewed base — either manually editing
-`status: reviewed`, or via `promote` (automatic in qa-plan-orchestrator Phase 0) which folds
+`status: reviewed`, or via `promote`, which folds
 mergeable drafts into related reviewed articles and flips novel drafts in place.
 
 ## Directory Structure

@@ -20,7 +20,7 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # QA Summary Skill
 
-Generates a per-feature QA summary report by orchestrating across multiple phases: resolving the QA plan from `qa-plan-orchestrator` output, running defect analysis (auto-invoked if missing), generating a draft via LLM, running internal review and approval, publishing to Confluence, and sending a Feishu notification.
+Generates a per-feature QA summary report by orchestrating across multiple phases: resolving the QA plan (from `PLANNER_PLAN_PATH` or a legacy `qa-plan-orchestrator` run on disk), running defect analysis (auto-invoked if missing), generating a draft via LLM, running internal review and approval, publishing to Confluence, and sending a Feishu notification.
 
 ## Usage
 
@@ -107,8 +107,9 @@ Phase 4 uses the same split review pattern as qa-plan-orchestrator's phase 5a/5b
 
 ## Prerequisites
 
-- QA plan must exist at `output/qa-plan-orchestrator/<ISSUE_KEY>/qa_plan_final.md`
-  (run `qa-plan-orchestrator` first, or set `PLANNER_PLAN_PATH=<path>` to override)
+- A QA plan: set `PLANNER_PLAN_PATH=<path>`, or have a legacy run at
+  `output/qa-plan-orchestrator/<ISSUE_KEY>/qa_plan_final.md` (qa-plan-orchestrator
+  itself was retired; see ADR 0051)
 - A Confluence target must be provided via one of the Confluence env vars above (fresh runs only)
 - Phase 0 performs early validation on fresh runs and exits with `BLOCKED` if either the QA plan or Confluence target is missing, preventing a crash deep in later phases
 - If defect analysis is missing, it will be auto-invoked via `defects-analysis` skill
