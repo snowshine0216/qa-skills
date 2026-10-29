@@ -6,6 +6,21 @@ let loadSequence = 0
 let publicationEpoch = 0
 const recordById = id => state.records.find(record => record.id === id) ?? null
 const selected = () => recordById(state.selectedId)
+const pendingClear = draft => draft.mutation?.action === 'clear'
+const replayClear = draft => pendingClear(draft) &&
+  (!draft.mutation.rejected || draft.reason.trim() === draft.mutation.reason)
+const canClear = (record, draft) => record.history.at(-1)?.action === 'correct' || replayClear(draft)
+const rejectionCodes = {
+  400: ['REASON_REQUIRED', 'INVALID_REASON', 'VALUE_REQUIRED', 'UNSUPPORTED_VALUE', 'MUTATION_ID_REQUIRED',
+    'INVALID_MUTATION_ID', 'INVALID_RECORD_ID', 'INVALID_RECORD_ID_ENCODING', 'INVALID_JSON',
+    'PAYLOAD_TOO_LARGE', 'NO_ACTIVE_CORRECTION', 'INVALID_ACTION'],
+  403: ['INVALID_ORIGIN'], 404: ['RECORD_NOT_FOUND'], 405: ['METHOD_NOT_ALLOWED'],
+  409: ['STALE_REVISION', 'MUTATION_ID_CONFLICT'],
+}
+const knownRejection = (status, code) => rejectionCodes[status]?.includes(code) === true
+function renderClearAvailability(record, draft) {
+  element('clear-correction').disabled = Boolean(draft.mutation?.inFlight) || !canClear(record, draft)
+}
 const defaultDraft = record => ({ value: record?.effectiveValue ?? '', reason: '', mutation: null, status: null, clean: true })
 function draftFor(recordId) {
   return Object.hasOwn(state.drafts, recordId) ? state.drafts[recordId] : defaultDraft(recordById(recordId))
@@ -36,6 +51,7 @@ function syncSelectedDraft() {
   const value = element('correction-value').value
   const reason = element('correction-reason').value
   setDraft(state.selectedId, { value, reason, clean: draft.clean && value === draft.value && reason === draft.reason })
+  renderClearAvailability(selected(), draftFor(state.selectedId))
 }
 function generalStatus() {
   const count = state.records.length
@@ -50,13 +66,12 @@ function render() {
   element('correction-form').hidden = !record
   element('record-status').textContent = draft?.status ?? generalStatus()
   if (!record) return
-  const activeCorrection = record.history.at(-1)?.action === 'correct'
   const busy = Boolean(draft.mutation?.inFlight)
   element('correction-value').value = draft.value
   element('correction-reason').value = draft.reason
   element('correction-form').toggleAttribute('aria-busy', busy)
   element('correction-form').querySelector('[type="submit"]').disabled = busy
-  element('clear-correction').disabled = busy || !activeCorrection
+  renderClearAvailability(record, draft)
 }
 async function load() {
   const sequence = ++loadSequence
@@ -79,12 +94,13 @@ async function load() {
   }
 }
 function mutationFor(record, draft, action) {
+  if (action === 'clear' && replayClear(draft)) return draft.mutation
   const value = action === 'correct' ? draft.value : null
   const reason = draft.reason.trim()
   const signature = JSON.stringify({ recordId: record.id, action, value,
     reason })
   if (draft.mutation?.signature === signature) return draft.mutation
-  return { id: globalThis.crypto.randomUUID(), signature, value, reason, editorValue: draft.value,
+  return { id: globalThis.crypto.randomUUID(), action, signature, value, reason, editorValue: draft.value,
     expectedRevision: record.revision }
 }
 const changedSinceRequest = (draft, request) => draft.value !== request.editorValue ||
@@ -103,19 +119,23 @@ async function save(action) {
   syncSelectedDraft()
   const record = selected()
   const draft = record ? draftFor(record.id) : null
-  if (!record || !draft?.reason.trim()) return requireReason(record?.id)
+  if (!record) return requireReason()
   if (draft.mutation?.inFlight) return
+  if (action === 'clear' && !canClear(record, draft)) return render()
   const request = mutationFor(record, draft, action)
-  setDraft(record.id, { mutation: { ...request, inFlight: true }, clean: false,
+  if (!request.reason) return requireReason(record.id)
+  setDraft(record.id, { mutation: { ...request, rejected: false, inFlight: true }, clean: false,
     status: action === 'clear' ? 'Clearing correction…' : 'Saving correction…' })
   render()
+  let rejected = false
   try {
     const response = await fetch(correctionPath(record.id), {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action,
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: request.action,
         expectedRevision: request.expectedRevision, mutationId: request.id, value: request.value, reason: request.reason }),
     })
     const data = await response.json()
     if (!response.ok) {
+      rejected = knownRejection(response.status, data?.error)
       if (response.status === 409 && data.current) replaceRecord(data.current)
       throw new Error(data.error ?? 'SAVE_UNAVAILABLE')
     }
@@ -125,7 +145,7 @@ async function save(action) {
     }))
     acknowledge(record.id, request, action, data, current)
   } catch (error) {
-    if (draftFor(record.id).mutation?.id === request.id) setDraft(record.id, { mutation: { ...request, inFlight: false },
+    if (draftFor(record.id).mutation?.id === request.id) setDraft(record.id, { mutation: { ...request, rejected, inFlight: false },
       status: `Save failed: ${error.message}. Draft kept; retry when ready.` })
   }
   render()
