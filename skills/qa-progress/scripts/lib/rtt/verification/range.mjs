@@ -4,6 +4,7 @@ import { verificationInstant } from './event.mjs'
 import { canRefinePartial } from './proof-refinement.mjs'
 import { provedOutside, eventFamily, localEventGaps } from './relevance.mjs'
 import { eventCopies, selectIssue, effectiveEvent, eventSignature } from './selection.mjs'
+import { qualifyCommentEdits } from './comment-edits.mjs'
 
 export const RTT_RANGE_MEANING = 'latest verification per issue in the selected range'
 const dayOf = event => new Date(verificationInstant(event.eventTime) + 8 * 3600000).toISOString().slice(0, 10)
@@ -32,7 +33,8 @@ function detailSelection(event, { selectedIssues, resolved, gaps, window, events
   return inRange(event, window) ? 'earlier-in-range' : 'outside-range'
 }
 
-export function projectRttRange({ events, window, coverage = [] }) {
+export function projectRttRange({ events: retainedEvents, window, coverage = [] }) {
+  const events = qualifyCommentEdits(retainedEvents)
   const resolved = eventCopies(events.map(effectiveEvent))
   const keys = [...new Set(resolved.filter(event => event.identity).map(event => identityKey(event.identity)))]
   const selections = keys.map(key => selectIssue(resolved, key, window))

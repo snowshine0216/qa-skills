@@ -7,7 +7,9 @@ it.each([
 ])('F1 %s outside raw conflict retains E2 and its own local conflict under all six orders', (_name, created) => {
   for (const observed of ['2026-10-30T00:00:00Z', null]) {
     const events = project([source(), source({ comment: 'e3', created, outcome: 'failed', observed }),
-      source({ comment: 'e3', created, outcome: 'blocked', observed })])
+      source({ comment: 'e3', created, outcome: 'failed', observed })])
+    // F1 isolates normalized outcome conflict, not F4's original provider comment edit.
+    events[2] = { ...events[2], outcome: 'blocked', code: 'unknown' }
     for (const order of orders(events)) {
       const result = range(order)
       expect(result.components.pass).toBe(1)
@@ -26,7 +28,8 @@ it.each(['inside', 'exact-start', 'undated', 'invalid-clock', 'changed-outside-c
   const created = variant === 'inside' ? '2026-10-27T10:00:00+0800' : variant === 'exact-start'
     ? '2026-10-25T16:00:00Z' : '2026-10-28T10:00:00+0800'
   const events = project([source(), source({ comment: 'e3', created, outcome: 'failed' }),
-    source({ comment: 'e3', created, outcome: 'blocked' }), source({ id: '99', comment: 'independent' })])
+    source({ comment: 'e3', created, outcome: 'failed' }), source({ id: '99', comment: 'independent' })])
+  events[2] = { ...events[2], outcome: 'blocked', code: 'unknown' }
   if (variant === 'undated') events[1] = { ...events[1], eventTime: null }
   if (variant === 'invalid-clock') events[1] = { ...events[1], eventTime: '2026-02-30T00:00:00Z' }
   if (variant === 'changed-outside-clocks') events[1] = { ...events[1], eventTime: '2026-10-29T02:00:00Z' }

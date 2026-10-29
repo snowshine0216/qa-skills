@@ -37,7 +37,9 @@ it.each(['raw', 'corrected'])('F3 equivalent %s owner facts combine once, retain
 
 it('F3 same-owner source revisions still use observation order, without inferring a correction clear', () => {
   const events = project([source({ recordId: 'owner', outcome: 'failed', observed: '2026-10-28T00:00:00Z' }),
-    source({ recordId: 'owner', outcome: 'blocked', observed: '2026-10-30T00:00:00Z' })])
+    source({ recordId: 'owner', outcome: 'failed', observed: '2026-10-30T00:00:00Z' })])
+  // Trusted normalized revision: the original provider comment body did not change (F4).
+  events[1] = { ...events[1], outcome: 'blocked', code: 'unknown' }
   for (const order of orders(events)) expect(range(order).components.blocked).toBe(1)
   const sameRaw = project([source({ recordId: 'owner', observed: '2026-10-28T00:00:00Z' }), source({ recordId: 'owner' })])
   sameRaw[0] = { ...sameRaw[0], effective: { ownerRecordId: 'owner', outcome: 'blocked', code: 'env-down' } }
