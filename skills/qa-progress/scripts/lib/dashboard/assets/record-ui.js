@@ -6,21 +6,36 @@ let loadSequence = 0
 let publicationEpoch = 0
 const recordById = id => state.records.find(record => record.id === id) ?? null
 const selected = () => recordById(state.selectedId)
-const defaultDraft = record => ({ value: record?.effectiveValue ?? '', reason: '', mutation: null, status: null })
+const defaultDraft = record => ({ value: record?.effectiveValue ?? '', reason: '', mutation: null, status: null, clean: true })
 function draftFor(recordId) {
   return Object.hasOwn(state.drafts, recordId) ? state.drafts[recordId] : defaultDraft(recordById(recordId))
 }
 function setDraft(recordId, change) {
   state = { ...state, drafts: { ...state.drafts, [recordId]: { ...draftFor(recordId), ...change } } }
 }
-function replaceRecord(record) {
+function newestRecord(record) {
+  const current = recordById(record.id)
+  return current && current.revision >= record.revision ? current : record
+}
+function replaceRecord(incoming) {
+  const record = newestRecord(incoming)
+  if (record !== incoming) return record
   publicationEpoch += 1
   state = { ...state, records: state.records.map(item => item.id === record.id ? record : item) }
+  return record
+}
+function followCleanRecords(records) {
+  for (const record of records) {
+    const draft = draftFor(record.id)
+    if (draft.clean && !draft.mutation) setDraft(record.id, { value: record.effectiveValue })
+  }
 }
 function syncSelectedDraft() {
   if (!state.selectedId || element('correction-form').hidden) return
-  setDraft(state.selectedId, { value: element('correction-value').value,
-    reason: element('correction-reason').value })
+  const draft = draftFor(state.selectedId)
+  const value = element('correction-value').value
+  const reason = element('correction-reason').value
+  setDraft(state.selectedId, { value, reason, clean: draft.clean && value === draft.value && reason === draft.reason })
 }
 function generalStatus() {
   const count = state.records.length
@@ -53,7 +68,8 @@ async function load() {
     if (sequence !== loadSequence) return
     if (epoch !== publicationEpoch) return load()
     if (!response.ok) throw new Error(data.error ?? 'RECORDS_UNAVAILABLE')
-    const records = data.records.filter(record => record.stream === 'rtt')
+    const records = data.records.filter(record => record.stream === 'rtt').map(newestRecord)
+    followCleanRecords(records)
     state = { ...state, records, selectedId: state.selectedId ?? records[0]?.id ?? null }
     render()
   } catch (error) {
@@ -74,6 +90,15 @@ function mutationFor(record, draft, action) {
 const changedSinceRequest = (draft, request) => draft.value !== request.editorValue ||
   draft.reason.trim() !== request.reason
 const correctionPath = recordId => `/api/record-identities/v1-${encodeURIComponent(recordId)}/corrections`
+function acknowledge(recordId, request, action, acknowledgement, current) {
+  const draft = draftFor(recordId)
+  if (draft.mutation?.id !== request.id) return
+  const newerDraft = changedSinceRequest(draft, request)
+  const newerRevision = current.revision > acknowledgement.revision ? ` Showing newer revision ${current.revision}.` : ''
+  const status = `${action === 'clear' ? 'Cleared' : 'Saved'} at durable revision ${acknowledgement.revision}.${newerRevision}`
+  setDraft(recordId, newerDraft ? { mutation: null, clean: false, status: `${status} Newer draft retained.` } :
+    { value: current.effectiveValue, reason: '', mutation: null, clean: true, status })
+}
 async function save(action) {
   syncSelectedDraft()
   const record = selected()
@@ -81,7 +106,7 @@ async function save(action) {
   if (!record || !draft?.reason.trim()) return requireReason(record?.id)
   if (draft.mutation?.inFlight) return
   const request = mutationFor(record, draft, action)
-  setDraft(record.id, { mutation: { ...request, inFlight: true },
+  setDraft(record.id, { mutation: { ...request, inFlight: true }, clean: false,
     status: action === 'clear' ? 'Clearing correction…' : 'Saving correction…' })
   render()
   try {
@@ -94,17 +119,13 @@ async function save(action) {
       if (response.status === 409 && data.current) replaceRecord(data.current)
       throw new Error(data.error ?? 'SAVE_UNAVAILABLE')
     }
-    replaceRecord(data)
+    const current = replaceRecord(data)
     document.dispatchEvent(new CustomEvent('qa-record-saved', {
       detail: { recordId: data.id, revision: data.revision },
     }))
-    const newerDraft = changedSinceRequest(draftFor(record.id), request)
-    setDraft(record.id, newerDraft ? { mutation: null,
-      status: `${action === 'clear' ? 'Cleared' : 'Saved'} at durable revision ${data.revision}. Newer draft retained.` } :
-      { value: data.effectiveValue, reason: '', mutation: null,
-        status: `${action === 'clear' ? 'Cleared' : 'Saved'} at durable revision ${data.revision}.` })
+    acknowledge(record.id, request, action, data, current)
   } catch (error) {
-    setDraft(record.id, { mutation: { ...request, inFlight: false },
+    if (draftFor(record.id).mutation?.id === request.id) setDraft(record.id, { mutation: { ...request, inFlight: false },
       status: `Save failed: ${error.message}. Draft kept; retry when ready.` })
   }
   render()
