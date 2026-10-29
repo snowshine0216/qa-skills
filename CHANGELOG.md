@@ -1,4 +1,4 @@
-## Unreleased — #1152
+## v1.16.0 — 2026-10-29
 
 ### Added
 - Enable captured-range Sync for registered Retained local evidence, with durable attempts, source outcomes, observation clocks and atomic record/receipt commits.
