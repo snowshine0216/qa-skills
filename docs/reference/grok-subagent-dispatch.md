@@ -43,16 +43,6 @@ For every request in `manifest.requests`:
 6. Re-run the script with its documented `--resume`, `--post`, or
    `--llm-output` option only after all required outputs exist.
 
-**Serial-lane exception.** The protocol in
-`skills/qa-browser-test/SKILL.md` is the source of truth. Same three rules:
-
-1. Call `mark-dispatched` before spawning so `object_start`/`scenario_start`
-   book the real work start.
-2. On serial lanes, re-enter `--resume` immediately after each child returns
-   so the parent can book the next unit.
-3. `parent_idle_after_spawn` in events means the parent violated that
-   contract.
-
 Keep step 4's concurrent-independent-requests path for parallel manifests.
 Step 6 still applies after a parallel batch: `--resume` once all required
 outputs exist.

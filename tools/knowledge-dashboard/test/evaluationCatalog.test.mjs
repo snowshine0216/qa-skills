@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createEvaluationCatalog } from '../lib/evaluationCatalog.mjs'
-import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { definitionDigest } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 const fixtureRoot = resolve(import.meta.dirname, 'fixtures', 'knowledge-ops')
@@ -157,7 +157,7 @@ describe('evaluation catalog', () => {
   })
 
   it('accepts the complete governed Phase 0 and Phase 4.5 corpus without losing fields', async () => {
-    const caseRoot = resolve(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
+    const caseRoot = resolve(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'cases')
     const catalog = createEvaluationCatalog({ caseRoot, knowledgeRoot: resolve(repoRoot, 'knowledge'), evaluationRoot: '/absent', stateRoot: '/absent-state', repoRoot })
     const listed = await catalog.list()
     const sourceCases = (await Promise.all(['phase0', 'phase45'].map(async suite => {

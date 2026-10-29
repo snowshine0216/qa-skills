@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { definitionDigest } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createEvaluationCatalog } from '../lib/evaluationCatalog.mjs'
 import { createEvaluationDraftStore } from '../lib/evaluationDraftStore.mjs'
 import { createJourneyJournal } from '../lib/journeyJournal.mjs'

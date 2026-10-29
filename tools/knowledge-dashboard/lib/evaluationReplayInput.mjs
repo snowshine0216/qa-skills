@@ -5,7 +5,7 @@ import {
   definitionDigest,
   normalizeEvaluationCaseDefinition,
   RETRIEVAL_SUITES,
-} from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+} from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 
 const RUN_ID = /^eval-(?:phase0|phase45)-[A-Za-z0-9._-]+$/

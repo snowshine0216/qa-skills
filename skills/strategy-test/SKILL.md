@@ -1,6 +1,6 @@
 ---
 name: strategy-test
-description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown plus an optional shared cost-recording helper. Consumers (e.g. qa-browser-test) invoke via Skill() and read topics lazily via the Topic Map below.
+description: Knowledge skill for driving playwright-cli against MicroStrategy Library, Webstation, and BI Web surfaces. Snippet-first markdown plus an optional shared cost-recording helper. Consumers invoke via Skill() and read topics lazily via the Topic Map below.
 command: echo 'strategy-test is a knowledge skill — invoke via Skill({ skill:"strategy-test" }) to load context'
 ---
 
@@ -13,7 +13,7 @@ Pure knowledge skill. Teaches agents how to drive `playwright-cli` against Micro
 ## Quick start
 
 ```bash
-# 1. Bootstrap the shared playwright-cli session (the qa-browser-test orchestrator sets
+# 1. Bootstrap the shared playwright-cli session (a calling orchestrator sets
 #    QA_BROWSER_PW_SESSION; standalone manual runs may set it to a fresh string).
 : "${QA_BROWSER_PW_SESSION:?set QA_BROWSER_PW_SESSION}"; SESSION="$QA_BROWSER_PW_SESSION"
 SESSION_LIST="$(playwright-cli list 2>/dev/null)" || {
@@ -74,7 +74,7 @@ you are not running under the companion runner.
 
 ## Credential contract
 
-Inherits the slot-based convention from `qa-browser-test`:
+Uses the slot-based credential convention:
 
 ```
 QA_<ROLE>_<SLOT>_URL     # e.g. QA_LIBRARY_DEFAULT_URL
@@ -150,7 +150,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/_shared/visualization-catalog.md](domain-skills/_shared/visualization-catalog.md) — viz-type taxonomy, per-type data slots, and the double-click + re-find binding rule (BI Web + Library)
 
 ### Benchmarks (read when wiring to the eval harness)
-- [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring qa-browser-test to the eval harness)
+- [benchmarks/README.md](benchmarks/README.md) — future benchmark adapter (no code in v1; read when wiring a consumer to the eval harness)
 
 ### By UI mechanic (read when a step hits it)
 - strategy-object-inventory `query` — resolve "an existing <type>" to a concrete object: run `bash skills/strategy-object-inventory/scripts/run.sh query --env-id <env> --type <type> [--keywords <k>] [--feature <issue-key>]` and pick a match by name/folder_path before creating a fresh object. The store is the v2 shard directory `environments/<env-id>/inventory/`; the `query` verb is the only supported way to read it — never open the shard files yourself.

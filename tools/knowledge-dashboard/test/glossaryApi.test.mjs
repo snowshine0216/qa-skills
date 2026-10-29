@@ -11,8 +11,8 @@ const canonicalGlossary = join(repoRoot, 'knowledge', 'glossary', 'company-abbre
 const originalGlossary = readFileSync(canonicalGlossary, 'utf8')
 const governedPaths = [
   join(repoRoot, 'knowledge', '_catalog.json'), join(repoRoot, 'knowledge', 'cross_functional'),
-  join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'),
-  join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'baselines', 'golden-baseline.json'),
+  join(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'),
+  join(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'baselines', 'golden-baseline.json'),
 ]
 const pathStatus = (path, optionalPath) => {
   try { return statSync(path) }

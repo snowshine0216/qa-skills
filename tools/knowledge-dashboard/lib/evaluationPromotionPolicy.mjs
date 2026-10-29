@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { definitionDigest } from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 
 const hash = value => createHash('sha256').update(value).digest('hex')

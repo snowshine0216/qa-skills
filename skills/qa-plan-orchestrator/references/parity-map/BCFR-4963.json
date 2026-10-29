@@ -1,8 +1,0 @@
-{
-  "schema_version": 1,
-  "feature_key": "BCFR-4963",
-  "entry": {
-    "feature_type": "net-new",
-    "capability_applicability": "not-applicable"
-  }
-}

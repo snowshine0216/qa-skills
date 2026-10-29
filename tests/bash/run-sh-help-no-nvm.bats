@@ -23,9 +23,6 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 # Deliberately excluded: fix-tracker and strategy-object-inventory answer --help by
 # invoking `node cli.mjs`, so they genuinely require nvm and cannot be hoisted.
 HELP_ONLY_BASH_SCRIPTS=(
-    "skills/qa-plan-orchestrator/scripts/run.sh"
-    "skills/qa-plan-gap-miner/scripts/run.sh"
-    "skills/qa-browser-test/scripts/run.sh"
     "skills/strategy-knowledge/scripts/run.sh"
 )
 
@@ -63,24 +60,4 @@ teardown() {
             return 1
         }
     done
-}
-
-@test "qa-plan-orchestrator help documents positive sibling-plan opt-in" {
-    run env NVM_DIR="$EMPTY_NVM" bash "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" --help
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"--with-sibling-plans"* ]]
-    [[ "$output" == *"Default is disabled"* ]]
-}
-
-@test "qa-plan-orchestrator help documents execution-gate assignments input" {
-    run env NVM_DIR="$EMPTY_NVM" bash "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" --help
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"--execution-gate-assignments-file <path>"* ]]
-}
-
-@test "qa-plan-orchestrator rejects conflicting positive and legacy sibling switches before starting a run" {
-    run env FQPO_ENABLE_SIBLING_PLANS=1 FQPO_NO_SIBLING_PLANS=1 \
-        bash "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" TEST-SIBLING-CONFLICT
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"conflicts with deprecated FQPO_NO_SIBLING_PLANS"* ]]
 }

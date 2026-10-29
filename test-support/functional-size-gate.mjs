@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { statSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { measureModule } from './qpo-ratchet/measure.mjs'
+import { measureModule } from './module-measure/measure.mjs'
 
 export function inspectSource(path, source) {
   const measured = measureModule(source, path)

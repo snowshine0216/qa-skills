@@ -3,7 +3,7 @@ import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname } from 'node:path'
 import { envIdFromUrl } from '../../../lib/env-id.mjs'
-import { recordVerb, queryVerb, syncRunVerb, rebuildVerb } from './lib/verbs.mjs'
+import { recordVerb, queryVerb, rebuildVerb } from './lib/verbs.mjs'
 import { scanRoots, BrowserCaptureUnavailableError } from './lib/scanAdapter.mjs'
 import { parseScanRows } from './lib/scanParser.mjs'
 import { emptyInventory } from './lib/inventoryStore.mjs'
@@ -60,7 +60,6 @@ function usage() {
     '  query  --env-id X [--keywords k] [--type t] [--feature f] [--limit n]',
     '  scan   [--env-id X] [--root path]... [--deep]',
     '  record --env-id X --json \'<inventory-object-json>\'',
-    '  sync-run <runDir> [--env-id X]',
     '  rebuild --env-id X   (regenerate metadata.json from the shards after a hand edit or merge conflict)',
   ].join('\n')
 }
@@ -82,14 +81,6 @@ async function main(argv) {
   if (verb === 'record') {
     const envId = resolveEnvId(flags)
     await recordVerb({ repoRoot, envId, object: JSON.parse(flags.json), scannedAt: nowIso })
-    return 0
-  }
-  if (verb === 'sync-run') {
-    const runDir = positionals[0]
-    if (!runDir) { process.stderr.write('sync-run requires <runDir>\n'); return 2 }
-    const envId = resolveEnvId(flags)
-    const res = await syncRunVerb({ repoRoot, envId, runDir, scannedAt: nowIso })
-    process.stdout.write(`synced ${res.added} created object(s)\n`)
     return 0
   }
   if (verb === 'rebuild') {

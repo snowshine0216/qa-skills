@@ -3,8 +3,8 @@
 // The repository supports two supported invocations:
 //
 //   REPO_ROOT="$(git rev-parse --show-toplevel)"
-//   npm test --prefix "$REPO_ROOT/skills/qa-plan-orchestrator"   # from the root
-//   (cd skills/qa-plan-orchestrator && npm test)                 # from the package
+//   npm test --prefix "$REPO_ROOT/skills/qa-wdio-author"   # from the root
+//   (cd skills/qa-wdio-author && npm test)                 # from the package
 //
 // They run with DIFFERENT `process.cwd()` values. Any test that resolves a
 // filesystem path from cwd — `resolve('docs/adr/...')`,
@@ -61,11 +61,11 @@ describe('shared test-root resolver is cwd-independent', () => {
   // Two node children at NODE_CHILD_TIMEOUT_MS each, plus the setup headroom the
   // gate requires. It fitted the 35000 default only while those children declared
   // no bound at all — which is to say it never really fitted.
-  it('resolves identical roots from the repository root and from skills/qa-plan-orchestrator', {
+  it('resolves identical roots from the repository root and from skills/qa-wdio-author', {
     timeout: 2 * NODE_CHILD_TIMEOUT_MS + 5000,
   }, () => {
     const fromRoot = resolveRootsFrom(REPO_ROOT)
-    const fromPackage = resolveRootsFrom(join(REPO_ROOT, 'skills', 'qa-plan-orchestrator'))
+    const fromPackage = resolveRootsFrom(join(REPO_ROOT, 'skills', 'qa-wdio-author'))
 
     expect(fromPackage).toEqual(fromRoot)
     expect(fromRoot.repoRoot).toBe(REPO_ROOT)
@@ -111,7 +111,7 @@ describe('no committed test resolves a repository path from process.cwd()', () =
   it('the detection rule fires on a cwd-relative path and stays quiet on a file-relative one', () => {
     expect(CWD_RELATIVE_RE.test("const adr = readFileSync(resolve('docs/adr/0021-x.md'), 'utf8')")).toBe(true)
     expect(CWD_RELATIVE_RE.test("const GH = resolve('.github/agents/qa-compress.agent.md')")).toBe(true)
-    expect(CWD_RELATIVE_RE.test("const BIN = resolve('skills/qa-plan-orchestrator/scripts/lib/refine.mjs')")).toBe(true)
+    expect(CWD_RELATIVE_RE.test("const BIN = resolve('skills/qa-wdio-author/scripts/lib/cli.mjs')")).toBe(true)
     expect(CWD_RELATIVE_RE.test("const GH = join(REPO_ROOT, '.github', 'agents', 'qa-compress.agent.md')")).toBe(false)
     expect(CWD_RELATIVE_RE.test("const BIN = resolve(SCRIPT_DIR, '../lib/refine.mjs')")).toBe(false)
   })

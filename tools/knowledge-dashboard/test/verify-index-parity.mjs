@@ -28,7 +28,7 @@ const baseUrl = `http://127.0.0.1:${server.address().port}`
 try {
   const manifest = JSON.parse(await readFile(join(roots.knowledgeRoot, 'sources', 'cqt-feature-qa', 'manifest.json'), 'utf8'))
   const artifactIndex = JSON.parse(await readFile(join(roots.knowledgeRoot, 'inventory', 'artifacts.json'), 'utf8'))
-  const pilot = JSON.parse(await readFile(join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'), 'utf8'))
+  const pilot = JSON.parse(await readFile(join(roots.mainRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'), 'utf8'))
   const expectedArtifacts = artifactIndex.artifacts.length + (pilot.schema_version === 2 ? pilot.cases.length * 7 : 0)
   const release = await fetch(`${baseUrl}/api/releases/${releaseId}`).then(response => response.json())
   const artifacts = await fetch(`${baseUrl}/api/artifacts`).then(response => response.json())

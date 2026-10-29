@@ -2,6 +2,11 @@
 
 This repo bundles QA-focused agent skills that read Jira / Confluence / Jenkins / wiki state and produce structured artifacts (test plans, defect reports, RCAs, etc.). The language below covers the cross-functional augmentation work for `qa-plan-orchestrator` and Library WDIO authoring for `qa-wdio-author`; expand as new domains are grilled.
 
+> **Retired skills (2026-10-29, ADR 0051).** qa-plan-orchestrator (QPO),
+> qa-browser-test, qa-plan-gap-miner, qa-artifact-map and android-jobs-analyze
+> were removed. Terms below that describe their phases, stages and artifacts are
+> kept as history so older runs, ADRs and knowledge articles stay readable.
+
 ## Language
 
 ### Wiki

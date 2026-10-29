@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
-import { CLOSURE_FILENAME } from '../../../../qa-plan-orchestrator/scripts/lib/clarification/closure.mjs'
+import { CLOSURE_FILENAME } from '../../../../../lib/qa-plan-contract/clarificationClosure.mjs'
 import {
   consumeClarificationClosure,
   legacyClarificationPermitted,
-} from '../../../../qa-plan-orchestrator/scripts/lib/clarification/consumerGate.mjs'
+} from '../../../../../lib/qa-plan-contract/clarificationConsumerGate.mjs'
 
 export const CLOSURE_MISSING = 'qa_clarification_closure.json is missing'
 export const CLOSURE_INVALID = 'qa_clarification_closure.json is invalid'

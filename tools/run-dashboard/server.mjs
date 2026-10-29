@@ -50,7 +50,6 @@ import { basename, join, resolve, sep } from 'node:path'
 import { buildCrossRunIndex } from '../../lib/run-trace/crossRunIndex.mjs'
 import { collectIndexRows } from '../../lib/run-trace/indexIo.mjs'
 import { buildL0, buildFeatureTimeline, buildFeatureAggregate, buildRunDetail } from '../../lib/run-trace/dashboard/viewModel.mjs'
-import { readLiveProgress } from '../../skills/qa-browser-test/scripts/lib/execution-control/liveProgressRepository.mjs'
 import { buildRunReport } from '../../lib/run-trace/report.mjs'
 import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/reportIo.mjs'
 import { rebaseRunScopedTree } from '../../lib/run-trace/rebaseRunScopedPaths.mjs'
@@ -64,7 +63,6 @@ import { resolveMainRepoRoot } from '../../lib/run-trace/paths.mjs'
 import { isMainModule } from '../../lib/isMainModule.mjs'
 import { scanRunDir } from './runDirScan.mjs'
 import { skillProfile } from './skillRegistry.mjs'
-import { resolveExecutionContract, resolveExecutionEvidence } from '../../lib/run-trace/executionContract.mjs'
 import { renderMarkdown } from './markdownRenderer.mjs'
 import { decorateArtifactOpenPaths } from './artifactOpenPath.mjs'
 import { readConfinedArtifact } from './confinedArtifactRead.mjs'
@@ -428,41 +426,11 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
   // is the property that lets it run against a half-written run directory. The
   // ledger alone shows only what a phase declared: 26 files on BCIN-8194's
   // pilot against 190 actually there.
-  const resolveOwnership = profile.shouldProjectArtifactOwnership?.(found.report)
-    ? (file) => profile.resolveArtifactOwnership(file, { runDir: found.run_dir })
-    : undefined
-  const scanned = scanRunDir(found.run_dir, { resolveOwnership })
-  const manifestPath = join(found.run_dir, 'coverage_execution_manifest.json')
-  let coverageManifest = null
-  if (skill === 'qa-browser-test' && existsSync(manifestPath)) {
-    try { coverageManifest = JSON.parse(readFileSync(manifestPath, 'utf8')) } catch { coverageManifest = null }
-  }
-  const executionContract = skill === 'qa-browser-test'
-    ? resolveExecutionContract({ coverageManifest, sourcePath: manifestPath, scannedFiles: scanned.files })
-    : null
-  const executionEvidence = skill === 'qa-browser-test'
-    ? resolveExecutionEvidence(collectRunInputs(found.run_dir, {
-        costEventsFilename: profile.costEvents,
-      }))
-    : null
-  const readOptionalJson = (relativePath) => {
-    const path = join(found.run_dir, relativePath)
-    if (!existsSync(path)) return null
-    try { return JSON.parse(readFileSync(path, 'utf8')) } catch { return null }
-  }
-  const runtimeEvidence = skill === 'qa-browser-test' ? {
-    browserConnectivity: readOptionalJson('context/browser_preflight.json'),
-    inventoryReuse: readOptionalJson('context/inventory_reuse_manifest.json'),
-    laneAccounts: readOptionalJson('context/lane_account_selection.json'),
-  } : null
+  const scanned = scanRunDir(found.run_dir)
   const detail = buildRunDetail({
     report: found.report,
     phaseNotes: profile.phaseNotes,
     scanned,
-    executionContract,
-    executionEvidence,
-    runtimeEvidence,
-    liveProgress: skill === 'qa-browser-test' ? readLiveProgress(found.run_dir) : null,
   })
   if (!detail) return sendError(res, 404, 'NO_REPORT', `${runId} has no report and none could be computed`)
   // Server-edge decoration, AFTER the pure view model has already reduced the

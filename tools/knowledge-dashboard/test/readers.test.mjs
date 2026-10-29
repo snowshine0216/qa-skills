@@ -8,11 +8,11 @@ import { listEvalRuns, readEvalArtifact, readEvalCase } from '../lib/evalReader.
 import {
   runOfflineSuite,
   writeEvaluationArtifacts,
-} from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suiteRunner.mjs'
+} from '../../../skills/strategy-knowledge/benchmarks/knowledge-corpus/lib/suiteRunner.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 const knowledgeRoot = resolve(repoRoot, 'knowledge')
-const corpusRoot = resolve(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus')
+const corpusRoot = resolve(repoRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus')
 let temporaryRoot
 let evaluationRoot
 

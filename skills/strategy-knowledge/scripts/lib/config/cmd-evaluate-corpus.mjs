@@ -24,7 +24,7 @@ const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
 const suite = args.includes('--suite') ? args[args.indexOf('--suite') + 1] : 'all'
 const outputArg = args.includes('--output') ? args[args.indexOf('--output') + 1] : `knowledge-corpus/${suite}`
 const output = resolveAuthoritativeOutputPath(mainRoot, outputArg.replace(/^output[\\/]/, ''))
-const script = join(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/run-suite.mjs')
+const script = join(repoRoot, 'skills/strategy-knowledge/benchmarks/knowledge-corpus/scripts/run-suite.mjs')
 const result = spawnSync(process.execPath, [script, '--suite', suite, '--offline', '--output', output], {
   cwd: repoRoot,
   encoding: 'utf8',

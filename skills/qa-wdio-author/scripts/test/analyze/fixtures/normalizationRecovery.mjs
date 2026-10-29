@@ -5,8 +5,8 @@ import { consumePlanSource } from '../../../lib/inputs/planSource.mjs'
 import { normalizationDraftPath } from '../../../lib/analyze/planNormalization.mjs'
 import { contractDraftPath } from '../../../lib/contract/paths.mjs'
 import { loadContractFixture } from '../../contract/loadFixture.mjs'
-import { buildClarificationClosure } from '../../../../../qa-plan-orchestrator/scripts/lib/clarification/closure.mjs'
-import { planSha256 } from '../../../../../qa-plan-orchestrator/scripts/lib/automationRequirements/schema.mjs'
+import { buildClarificationClosure } from '../../../../../../lib/qa-plan-contract/clarificationClosure.mjs'
+import { planSha256 } from '../../../../../../lib/qa-plan-contract/automationRequirementsSchema.mjs'
 
 async function verifiedMetadata(dir, text) {
   const sidecar = JSON.parse(await readFile(new URL('../../inputs/fixtures/qpo-sidecar-mixed.json', import.meta.url)))

@@ -1,5 +1,7 @@
 # QA Planning to Browser Testing: Start Here
 
+> **Retired 2026-10-29 ([ADR 0051](adr/0051-retire-qpo-qbt-skills.md)).** The three skills this guide describes were removed. It is kept as history; links into `skills/qa-plan-orchestrator`, `skills/qa-plan-gap-miner` and `skills/qa-browser-test` resolve at tag `pre-qpo-qbt-retirement`.
+
 **Audience:** QA engineers running a feature from source evidence through browser evidence.
 **Purpose:** choose the owning skill, preserve the correct artifact identity, and recover safely.
 **Evidence as of:** 2026-07-24 (Asia/Shanghai). Sources: the three skill interfaces, their CLI references, [ADR 0027](adr/0027-qa-browser-test-canonical-sharded-run-artifacts.md), and the approved [documentation-refresh design](superpowers/specs/2026-07-24-qa-skills-documentation-refresh-design.md).

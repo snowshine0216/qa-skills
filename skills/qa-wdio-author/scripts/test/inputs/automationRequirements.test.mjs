@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { planSha256 } from '../../../../qa-plan-orchestrator/scripts/lib/automationRequirements/schema.mjs'
-import { semanticIdFor } from '../../../../qa-plan-orchestrator/scripts/lib/risk/semanticId.mjs'
+import { planSha256 } from '../../../../../lib/qa-plan-contract/automationRequirementsSchema.mjs'
+import { semanticIdFor } from '../../../../../lib/qa-plan-contract/semanticId.mjs'
 import {
   WDIO_REQUIREMENT_KEYS,
   WDIO_REQUIREMENT_SOURCE_KINDS,

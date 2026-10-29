@@ -1,4 +1,4 @@
-import { formatStructuredHalt } from '../../../../qa-plan-orchestrator/scripts/lib/postValidate/structuredHalt.mjs'
+import { formatStructuredHalt } from '../../../../../lib/qa-plan-contract/structuredHalt.mjs'
 
 const analyzeResumeCommand = ({ feature, runId }) => [
   'bash skills/qa-wdio-author/scripts/run.sh',

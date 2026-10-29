@@ -10,7 +10,7 @@
 # red was read as "the known flake", a genuine isolation-gate regression could
 # have ridden along undetected.
 #
-# So: never short-circuit. Run all four, report each one's result explicitly, and
+# So: never short-circuit. Run every gate, report each one's result explicitly, and
 # fail if any failed. A skipped gate is now impossible to mistake for a passing
 # one — the summary lists every gate by name with its own verdict.
 #
@@ -25,7 +25,6 @@ echo ""
 # name|command — order matters: vitest first (longest), cleanup last.
 GATES=(
     "JavaScript (vitest)|npm run test:vitest"
-    "Isolation gate|npm run test:isolation"
     "Bash (bats)|npm run test:bash"
     "Bash (cleanup-strays)|npm run test:bash:cleanup"
 )
@@ -51,7 +50,7 @@ for gate in "${GATES[@]}"; do
 done
 
 # Every gate reports, whether or not an earlier one failed. This block is the
-# evidence that all four actually ran.
+# evidence that every gate actually ran.
 echo "──────── gate summary (${#GATES[@]} gates) ────────"
 for result in "${RESULTS[@]}"; do
     echo "  ${result}"

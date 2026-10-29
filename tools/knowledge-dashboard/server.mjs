@@ -103,13 +103,13 @@ async function createContext({
     })),
   })
   const goldens = createGoldenPlanCatalog({
-    manifestPath: join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'),
+    manifestPath: join(roots.mainRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'),
     repoRoot: roots.mainRoot,
     ...goldenPlanOptions,
   })
   const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
   const fixtureCases = await exists(join(roots.evaluationRoot, 'phase0.json'))
-  const caseRoot = fixtureCases ? roots.evaluationRoot : join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
+  const caseRoot = fixtureCases ? roots.evaluationRoot : join(roots.mainRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus', 'cases')
   const evaluations = createEvaluationCatalog({ caseRoot, knowledgeRoot: roots.knowledgeRoot, evaluationRoot: roots.evaluationRoot })
   const evaluationDrafts = createEvaluationDraftStore({
     ...evaluationDraftOptions, stateRoot: roots.stateRoot, catalog: evaluations,
@@ -126,7 +126,7 @@ async function createContext({
     adapter: createEvaluationReplayAdapter({
       roots: {
         ...roots,
-        corpusRoot: join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus'),
+        corpusRoot: join(roots.mainRoot, 'skills', 'strategy-knowledge', 'benchmarks', 'knowledge-corpus'),
       },
       catalog: evaluations,
       drafts: evaluationDrafts,

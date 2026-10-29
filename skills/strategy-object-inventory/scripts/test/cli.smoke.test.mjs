@@ -102,7 +102,7 @@ describe('scanVerb lock scope', () => {
   })
 
   // scanParser.mjs passes a raw row's `name` through unguarded, so a malformed capture row
-  // reaches the same merge boundary as record/sync-run. It must fail the same way there.
+  // reaches the same merge boundary as record/scan. It must fail the same way there.
   it('rejects a scanned row with no name, leaving the store unchanged', async () => {
     const capture = async () => [{ type: 'report', owner: 'mstr1', folder_path: 'Shared Reports/BCED-4819' }]
     await expect(scanVerb({

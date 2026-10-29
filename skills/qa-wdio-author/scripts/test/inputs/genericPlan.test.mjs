@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { confirmInputs } from '../../lib/inputs/confirmInputs.mjs'
 import { parseArgs } from '../../lib/cli/parseArgs.mjs'
 import { loadAuthorConfig } from '../../lib/cli/loadConfig.mjs'
-import { buildClarificationClosure } from '../../../../qa-plan-orchestrator/scripts/lib/clarification/closure.mjs'
-import { planSha256 } from '../../../../qa-plan-orchestrator/scripts/lib/automationRequirements/schema.mjs'
+import { buildClarificationClosure } from '../../../../../lib/qa-plan-contract/clarificationClosure.mjs'
+import { planSha256 } from '../../../../../lib/qa-plan-contract/automationRequirementsSchema.mjs'
 import { defaultTask } from '../../lib/pipeline/runState.mjs'
 
 const CONFIG = loadAuthorConfig()
