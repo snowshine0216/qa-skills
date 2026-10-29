@@ -1,0 +1,68 @@
+import { randomUUID } from 'node:crypto'
+import { readLocalSource } from './local.mjs'
+import { startAttempt } from './start.mjs'
+import { listAttempts } from './read.mjs'
+import { markRunning, completeSource } from './transition.mjs'
+import { registerExecutor, closeExecutor } from './owner.mjs'
+
+function failureReceipt(error, request, captured) {
+  const code = error.code ?? error.message
+  return { reason: /^[A-Z_]+$/.test(code) ? code : 'LOCAL_READ_FAILED', retryable: true,
+    source: captured.descriptor, requestedWindow: request.window,
+    action: 'Check the registered original and its dependencies, then retry the captured request.' }
+}
+
+async function executeSource(context, attempt, captured) {
+  const row = markRunning(context, attempt.attemptId, captured.sourceKey)
+  if (!row) return
+  const operation = { attemptId: attempt.attemptId, sourceKey: captured.sourceKey, expectedRevision: row.revision }
+  let result
+  try {
+    result = await context.readSource({ root: context.root, captured, request: attempt.request })
+  } catch (error) {
+    completeSource(context, { ...operation, state: 'failed',
+      receipt: failureReceipt(error, attempt.request, captured) })
+    return
+  }
+  const partial = Boolean(result.receipt.rejectedMembers?.length)
+  try {
+    completeSource(context, { ...operation, state: partial ? 'partial' : 'succeeded', source: result.source,
+      receipt: { ...result.receipt, readAt: context.clock(), retryable: partial,
+        ...(partial ? { reason: result.source.items.length ? 'MEMBERS_QUARANTINED' : 'NO_USABLE_RECORDS' } : {}) } })
+  } catch (error) {
+    if (error.code !== 'SOURCE_ID_CONFLICT') throw error
+    completeSource(context, { ...operation, state: 'failed', receipt: failureReceipt(error, attempt.request, captured) })
+  }
+}
+
+export function createSyncExecutor({ root, appDbPath, sync = {} }) {
+  const context = { root, dbPath: appDbPath, executorId: randomUUID(),
+    clock: () => new Date().toISOString(), readSource: readLocalSource, ...sync }
+  registerExecutor(context)
+  const pending = new Set()
+  const errors = []
+  const dispatch = attempt => {
+    for (const captured of attempt.request.requestedSources) {
+      const operation = executeSource(context, attempt, captured)
+        .catch(error => {
+          if (!['TERMINAL_RESULT_CONFLICT', 'STALE_SOURCE_RUN'].includes(error.code)) {
+            errors.push({ attemptId: attempt.attemptId, sourceKey: captured.sourceKey,
+              reason: 'RECEIPT_NOT_SAVED', action: 'Restart this executor to recover interrupted work, then retry.' })
+          }
+          context.onError?.(error)
+        })
+      pending.add(operation)
+      void operation.finally(() => pending.delete(operation))
+    }
+  }
+  return {
+    start(body, retry = false) {
+      const result = startAttempt(context, body, retry)
+      if (!result.replayed) setImmediate(() => dispatch(result.attempt))
+      return result.attempt
+    },
+    list: () => listAttempts(appDbPath),
+    errors: () => [...errors],
+    close: () => closeExecutor(context),
+  }
+}

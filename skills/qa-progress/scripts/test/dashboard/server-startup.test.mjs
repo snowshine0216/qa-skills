@@ -52,7 +52,7 @@ it('upgrades a supplied schema-1 application database before listening', async (
     status: 'unknown', coverage: { status: 'unknown' },
   } }] })
   const db = new DatabaseSync(fixture.dbPath)
-  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 })
+  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 4 })
   db.close()
 
   await new Promise(resolve => started.server.close(resolve))

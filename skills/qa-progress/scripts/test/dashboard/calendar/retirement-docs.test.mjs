@@ -18,12 +18,13 @@ it('leads active guidance to AI Validation Metrics and retains daily artifacts a
   expect(readme.indexOf('## AI Validation Metrics')).toBeLessThan(readme.indexOf('### Legacy offline daily artifact'))
 })
 
-it('documents calendar state, durable envelopes, unavailable Sync, and the dated domain amendment', () => {
+it('documents calendar state, durable envelopes, captured local Sync, and the dated domain amendment', () => {
   const dashboard = read('skills/qa-progress/references/dashboard.md')
   const context = read('CONTEXT.md')
   expect(dashboard).toContain('start`, `end`, `syncStart`, `syncEnd`, `area` and `metric')
   expect(dashboard).toContain('Complete-empty requires')
-  expect(dashboard).toContain('Sync is visibly unavailable')
+  expect(dashboard).toContain('Sync reads **Retained local evidence**')
+  expect(dashboard).toContain('Retry original failed sources')
   expect(dashboard).toContain('metrics.sqlite')
   expect(dashboard).toContain('review.sqlite')
   expect(context).toContain('2026-10-28 AI Validation Metrics amendment')

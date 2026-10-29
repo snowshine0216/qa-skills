@@ -20,7 +20,7 @@ async function boot(running) {
   }
   const context = dom.getInternalVMContext()
   for (const script of dom.window.document.querySelectorAll('script[src]')) {
-    runInContext(asset(script.getAttribute('src').split('/').at(-1)), context)
+    runInContext(asset(script.getAttribute('src').replace('/assets/', '')), context)
   }
   await waitFor(() => dom.window.document.querySelectorAll('#untimed button').length >= 5,
     'untimed navigation buttons')
