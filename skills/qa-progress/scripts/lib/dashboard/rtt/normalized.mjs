@@ -1,4 +1,5 @@
 import { verificationInstant } from '../../rtt/verification/event.mjs'
+import { providerId } from '../../rtt/verification/identity.mjs'
 
 import { verificationLabelOutcome as rawOutcome } from '../../rtt/verification/outcome.mjs'
 
@@ -25,7 +26,7 @@ function unboundRevision(record, originals, revision) {
 function normalizedCopy(record, proof, revision) {
   const item=revision.item, at=verificationInstant(item.eventTime)
   const bound=item.id===record.id && proof.recordId===record.id &&
-    item.metadata?.provider===proof.identity?.site && String(item.metadata?.issueId)===proof.identity?.issueId &&
+    item.metadata?.provider===proof.identity?.site && providerId(item.metadata?.issueId)===proof.identity?.issueId &&
     at!=null && at===verificationInstant(proof.clock?.original,proof.clock?.precision) &&
     at===verificationInstant(proof.eventTime) && proof.original?.comments?.status==='complete' &&
     proof.original.comments.terminalReached===true && proof.gaps.every(gap=>gap.code==='current-key-ambiguous')
