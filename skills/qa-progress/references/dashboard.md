@@ -244,3 +244,122 @@ Intake validates the source entry and its projection inside each source's quaran
 Gaps accept legacy strings or records; record keys/sourceRefs are nullable arrays of strings. Streams/executions/views/candidates use arrays of non-null records. Retest dossiers accept strings or reference records. Inputs/downloads use hash-bound file-reference records. Consumed metadata containers are objects or explicit null; labels are nullable string arrays. Nullable unknowns and opaque metadata not interpreted by consumers remain intact. Coverage accepts the existing object and array forms.
 
 Imported `revisions`, `aliases`, revision/identity status, intakeSourceId, and sourceSha256 are query-only and rejected. Normalization outputs (`labelObservations`, `automationIdentity`, `automationKind`, `classificationBasis`) are removed from imported items and recomputed from source facts. This prevents untrusted recursive render structures or forged derived facts; immutable source bytes and hashes are never rewritten.
+
+## Supplied Script outcomes and separate confirmed PR measures
+
+Automatic terminal outcome capture (#1119) is **unavailable**. The dashboard can
+consume operator-supplied immutable evidence. This consumer contract does not
+approve a producer or establish that a real job ran. Synthetic supplied inputs
+must set `synthetic: true`; their browser details show that designation.
+
+Use a descriptor with `type: script-job-outcomes` and this declared consumer schema:
+
+```json
+{
+  "schema": "qa-progress-supplied-script-outcomes/v1",
+  "job": "exact-job-name",
+  "build": 10,
+  "observedAt": "2026-10-30T12:00:00+08:00",
+  "synthetic": true,
+  "outcomes": [{
+    "tc": "TC-1", "specFile": "specs/example.js",
+    "class": "product", "outcome": "not-fixed",
+    "reason": "needs-product-fix", "note": "Owner finding",
+    "at": "2026-10-30T11:00:00+08:00"
+  }]
+}
+```
+
+Optional fields include `defectKey`, `prRef`, job/site provenance, and
+`rerunEvidence`. Product findings without a defect remain explicitly **not-filed**.
+No PR is required. Flaky class/reason maps to environment and keeps its original
+classification and any conflict qualification. Safe unknown reasons remain visible.
+
+The logical identity is the canonical tuple `[job, build, tc]`; a safe integer
+numeric build is explicitly converted to its decimal string. String builds stay
+exact. Paths, spec files, PRs and date ranges do not alter identity. Every duplicate
+within an artifact is quarantined, including occurrences with different spec files.
+The original source hash and zero-based outcome ordinal remain inspectable.
+
+`at` must be a real timezone-qualified instant; it alone determines outcome dates.
+Missing time remains untimed. Invalid asserted time is quarantined. No file mtime,
+import clock, observation time or PR merge time repairs an outcome time. Unknown
+`observedAt` stays null and competing revisions use the shared ambiguity rules.
+
+For verified fixed outcomes, `rerunEvidence` names `candidateRevision` and exactly
+three distinct `runs`. Each run supplies `id`, matching `candidateRevision`, `tc`,
+`specFile`, timezone-qualified `at` at/before the terminal outcome, `result: pass`,
+`retries: 0`, `visibleFailures: 0`, and an `evidence: {path, sha256}` reference.
+Each referenced JSON contains the matching execution facts. Enclosing job/build
+context applies unless execution evidence explicitly specifies a matching scope.
+References are confined to the operator root, safe-content checked and hash
+verified before any member salvage. All references are available through the
+existing bounded evidence endpoint. Two passes, retry-assisted passes, duplicate
+runs, a larger failing batch, mixed candidates/TCs/specs and naked counts remain
+unsupported fixed claims, outside verified-fixed totals.
+
+Create a trusted `qa-progress-dashboard-intake/v1` manifest with `sources` entries
+`{id, type, path, sha256}`. Paths are relative to the trusted primary/injected root.
+Register without application admission:
+
+```sh
+node skills/qa-progress/scripts/dashboard.mjs register --root PRIMARY --manifest MANIFEST
+node skills/qa-progress/scripts/dashboard.mjs serve --root PRIMARY --port 8117
+```
+
+`register` validates original sources and publishes only the immutable catalog;
+member diagnostics are returned. The browser's **Sync sources** performs first
+application admission. Existing `intake` still immediately populates its review
+index and application store. Reusing a source ID with changed bytes/descriptor
+conflicts; use a new source ID for a genuine source revision. A partial source
+retains independent members and quarantines the rest. Zero usable rows with rejects
+is partial, never complete-empty. The shared per-source transaction commits the
+source envelope, records and terminal receipt together.
+
+Script correction values are typed objects containing exactly `outcome`, `class`,
+`reason`, `note`. A separate nonempty correction explanation is mandatory. Identity,
+event time, proof and PR confirmation cannot be corrected. Corrections retain raw
+originals, revisions, mutation replay and CAS conflicts; explicit Clear restores
+the selected raw value. Correcting to fixed cannot supply rerun proof. No all-job
+fix rate or interval is calculated. Supplied evidence covers retained job/builds,
+not an exhaustive daily population; even empty days remain unknown coverage.
+
+**GitHub automation PRs** is a server-owned read-only Sync capability. It reuses
+`automation-prs` and its existing GET search/detail reader with the exact accepted
+repository, author and label selector. The browser submits allowed source IDs only.
+The default capability requires the existing progress source-ledger directory;
+missing ledgers are visibly unavailable and are never created by this reader.
+The configured approved reviewer is required to trust existing owner answers.
+There is no suggestion/confirmation writer, label call, job or bot in this path.
+Sanitized immutable dashboard PR evidence contains facts, normalized digest,
+existing answer revisions/history, original source age and page receipts; it
+contains no raw PR body. Identical acquisition bytes replay without `readAt`
+changing their source identity. Failed rereads retain last-good facts/answers and
+show stale read qualification. Changed successful digests require reconfirmation.
+
+MergedAt defines selected-span/day membership, with the fixed tracking start
+2026-10-01T00:00:00+08:00. Suggested, confirmed, Other, stale, unread, open, draft
+and unmerged evidence stay separate. Generic corrections are disabled for PRs.
+Assistance shares use confirmed eligible AI-fix and new-automation PR cohorts
+separately. TC fix rate is **AI-fix PRs only**, summed fixed / (fixed + not-fixed),
+unit **PR-reported TC observations**. Jobs and other PR kinds never feed it.
+Confirmation coverage includes confirmed Other / retained in-scope merged PRs;
+this is retained-population coverage, not exhaustive acquisition coverage.
+
+Applicable rate intervals use Wilson95 z=1.959964, integer components and visible n.
+Zero denominators are unavailable. Coverage has no interval. Percent displays use
+one-decimal half-even rounding; JSON rates/bounds use six decimals after full
+precision calculation. TC intervals warn they **may be too narrow**, because TCs
+within a PR correlate. Span/day measures are recomputed from their own integer
+components, never averages of percentages.
+
+Percent ties are rounded from integer ratios before binary multiplication can move
+a decimal tie. Aggregated TC counts beyond the supported safe integer interval
+range remain visible as exact decimal components; the interval is unavailable
+with an explicit qualification, rather than making the entire calendar fail.
+
+Within equal provider observation clocks, PR source equivalence uses the existing
+normalized confirmable-facts digest. Raw title/TC ordering and all source candidates
+remain retained. A validated confirmation-history extension selects the latest
+genuine owner answer for those same facts; divergent histories remain ambiguous.
+This does not change RTT/Script source ordering, mergedAt, or source observation clocks.

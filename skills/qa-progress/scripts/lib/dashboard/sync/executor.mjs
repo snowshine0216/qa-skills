@@ -1,3 +1,5 @@
+import { defaultGithub } from '../pr-measures/capability.mjs'
+import { readPrSource } from '../pr-measures/evidence.mjs'
 import { registeredSources } from './catalog.mjs'
 import { readRttSource } from '../rtt/evidence.mjs'
 import { defaultRtt } from '../rtt/capability.mjs'
@@ -21,8 +23,8 @@ async function executeSource(context, attempt, captured) {
   const operation = { attemptId: attempt.attemptId, sourceKey: captured.sourceKey, expectedRevision: row.revision }
   let result
   try {
-    result = await (captured.adapter === 'jira-rtt/v1' ? readRttSource : context.readSource)({
-      root: context.root, captured, request: attempt.request, rtt: context.rtt, clock: context.clock })
+    result = await (captured.adapter === 'github-automation-prs/v1' ? readPrSource : captured.adapter === 'jira-rtt/v1' ? readRttSource : context.readSource)({
+      root: context.root, captured, request: attempt.request, rtt: context.rtt, github: context.github, clock: context.clock })
   } catch (error) {
     completeSource(context, { ...operation, state: 'failed',
       receipt: failureReceipt(error, attempt.request, captured) })
@@ -41,7 +43,7 @@ async function executeSource(context, attempt, captured) {
 
 export function createSyncExecutor({ root, appDbPath, sync = {} }) {
   const context = { root, dbPath: appDbPath, executorId: randomUUID(),
-    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: defaultRtt(), ...sync }
+    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: defaultRtt(), github: defaultGithub(root), ...sync }
   registerExecutor(context)
   const pending = new Set()
   const errors = []
@@ -67,9 +69,11 @@ export function createSyncExecutor({ root, appDbPath, sync = {} }) {
     },
     list: () => listAttempts(appDbPath),
     errors: () => [...errors],
-    catalog: () => registeredSources(root, context.rtt),
-    unavailable: () => context.rtt ? [] : [{ id: 'jira-rtt-verification', reason: 'RTT_UNAVAILABLE',
-      action: 'Configure the existing Jira credentials for the accepted site, or provide a server-owned immutable replay package.' }],
+    catalog: () => registeredSources(root, context.rtt, context.github),
+    unavailable: () => [...(context.rtt ? [] : [{ id: 'jira-rtt-verification', reason: 'RTT_UNAVAILABLE',
+      action: 'Configure the existing Jira credentials for the accepted site, or provide a server-owned immutable replay package.' }]),
+      ...(context.github ? [] : [{ id: 'github-automation-prs', reason: 'PR_SOURCE_LEDGER_UNAVAILABLE',
+        action: 'Configure the existing progress source ledger and approved reviewer; read-only GitHub acquisition does not create that ledger.' }])],
     close: () => closeExecutor(context),
   }
 }
