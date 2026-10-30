@@ -30,20 +30,42 @@ function timeGaps(observation, labels, facts, chosen) {
   return codes.map(code => ({ code, action: 'Retain competing evidence; obtain unambiguous original verification proof.' }))
 }
 
-export function verificationEvent(observation, identity) {
-  const rawLabels = observation.issue.fields?.labels
+function eventContext(observation, association) {
+  const rawLabels = association?.labels ?? observation.issue.fields?.labels
   const labels = Array.isArray(rawLabels) ? rawLabels : []
   const outcome = outcomeOfLabels(labels)
-  const facts = observation.comments.entries.map(commentFact).filter(fact => fact.parsed.ok)
+  const facts = (association?.entries ?? observation.comments.entries).map(commentFact).filter(fact => fact.parsed.ok)
   const matching = facts.filter(fact => fact.parsed.outcome === outcome)
-  const chosen = matching.toSorted((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity)).at(-1)
+  return { rawLabels, labels, outcome, facts, matching, independentOwner: association?.historical === true }
+}
+
+function eventForFact(observation, identity, context, chosen, independentOwner = context.independentOwner) {
+  const { rawLabels, labels, outcome, facts } = context
   const gaps = [...timeGaps(observation, labels, facts, chosen),
     ...(Array.isArray(rawLabels) ? [] : [{ code: 'verification-labels-malformed', action: 'Read valid provider labels; retain raw membership.' }])]
   const eventTime = gaps.length || chosen?.at == null ? null : new Date(chosen.at).toISOString()
   const proof = { sourceId: observation.sourceId, sha256: digestValue(observation), commentId: chosen?.comment.id ?? null }
   const eventId = chosen && identity ? `rtt:${identity.site}:${identity.issueId}:comment:${commentId(chosen.comment.id) ?? digestValue(chosen.comment)}` : null
-  return { recordId: observation.recordId ?? eventId, physicalRecordIds: [...(observation.physicalRecordIds ?? [])], eventId, identity, key: observation.issue.key, labels: [...labels], outcome,
+  return { recordId: independentOwner ? eventId : observation.recordId ?? eventId, physicalRecordIds: independentOwner ? [] : [...(observation.physicalRecordIds ?? [])], eventId, identity, key: observation.issue.key, labels: [...labels], outcome,
     code: chosen?.parsed.code ?? (outcome === 'pass' ? null : 'unknown'), note: chosen?.parsed.note ?? '',
     eventTime, clock: { original: chosen?.comment.created ?? null, precision: chosen?.comment.createdPrecision ?? 'instant' },
     observedAt: observation.observedAt ?? null, proofRefs: [proof], gaps, original: observation }
+}
+
+const newestFirst = facts => facts.toSorted((a, b) => (b.at ?? Infinity) - (a.at ?? Infinity))
+
+export function verificationEvents(observation, identity, association) {
+  const context = eventContext(observation, association)
+  const matching = newestFirst(context.matching), latest = eventForFact(observation, identity, context, matching[0])
+  // An older convenient fact cannot cure an ambiguous latest verification.
+  if (latest.gaps.length) return [latest]
+  const boundary = Math.max(-Infinity, ...context.facts.filter(fact => fact.parsed.outcome !== context.outcome)
+    .map(fact => fact.at))
+  return matching.filter(fact => fact.at > boundary).map((fact, index) =>
+    index === 0 ? latest : eventForFact(observation, identity, context, fact, true))
+}
+
+export function verificationEvent(observation, identity) {
+  const context = eventContext(observation)
+  return eventForFact(observation, identity, context, newestFirst(context.matching)[0])
 }

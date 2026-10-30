@@ -1,6 +1,6 @@
 import { digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { outcomeOfLabels } from '../ai-verify.mjs'
-import { verificationEvent, verificationInstant } from './event.mjs'
+import { verificationEvents, verificationInstant } from './event.mjs'
 
 const signals = ['ai-verify-pass', 'ai-fix-confirmation', 'ai-verify-failed', 'ai-verify-blocked']
 const relevant = labels => [...new Set((Array.isArray(labels) ? labels : []).filter(label => signals.includes(label)))].sort()
@@ -48,12 +48,10 @@ export function historicalVerificationEvents(observation, identity) {
       return at == null || (at > episode.start && at < episode.end)
     })
     if (!entries.length) return []
-    const snapshot = { ...observation, recordId: undefined, physicalRecordIds: [], issue: { ...observation.issue,
-      fields: { ...observation.issue.fields, labels: episode.labels } }, comments: { ...observation.comments, entries } }
-    const event = verificationEvent(snapshot, identity)
-    return [{ ...event, proofRefs: [{ sourceId: observation.sourceId, sha256: digestValue(observation),
-      commentId: event.proofRefs[0].commentId, historyId: episode.historyId }], original: observation, currentLabels: observation.issue.fields.labels,
-      association: { kind: 'provider-label-history', historyId: episode.historyId, boundaryIsNotEventTime: true } }]
+    return verificationEvents(observation, identity, { labels: episode.labels, entries, historical: true })
+      .map(event => ({ ...event, proofRefs: [{ sourceId: observation.sourceId, sha256: digestValue(observation),
+        commentId: event.proofRefs[0].commentId, historyId: episode.historyId }], currentLabels: observation.issue.fields.labels,
+        association: { kind: 'provider-label-history', historyId: episode.historyId, boundaryIsNotEventTime: true } }))
   })
   return { events, gaps: [] }
 }
