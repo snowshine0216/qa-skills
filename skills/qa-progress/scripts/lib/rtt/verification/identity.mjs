@@ -2,7 +2,7 @@ import { digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mj
 import { verificationInstant } from './event.mjs'
 
 const gap = code => ({ code, action: 'Supply source-bound immutable Jira identity/key chronology; preserve original records.' })
-const providerId = id => typeof id === 'string' && /^[1-9]\d*$/.test(id) ? id :
+export const providerId = id => typeof id === 'string' && /^[1-9]\d*$/.test(id) ? id :
   typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? String(id) : null
 const validSite = site => typeof site === 'string' && /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(site)
 export const validIssueKey = key => typeof key === 'string' && /^[A-Z][A-Z0-9]*-\d+$/.test(key)
