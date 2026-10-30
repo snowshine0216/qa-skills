@@ -1,5 +1,19 @@
 import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { factsDigestOf } from '../../pr/suggest.mjs'
+const operationalGaps = new Set(['PR_SOURCE_LEDGER_UNAVAILABLE','PR_LEDGER_INVALID','PR_LEDGER_FAMILY_INVALID'])
+// With no acknowledged answer, these exact failures describe only ledger availability.
+// Keep authority/answer failures and unknown fields meaningful; retain the raw status.
+export function unansweredAvailability(pr) {
+  const confirmation=pr?.confirmation
+  if (!confirmation || pr.confirmationHistory?.length !== 0 || confirmation.answer !== null ||
+    confirmation.revision !== null || confirmation.recordedAt !== null) return false
+  return (confirmation.state==='none' && confirmation.gap===null) ||
+    (confirmation.state==='unavailable' && operationalGaps.has(confirmation.gap))
+}
+function confirmationMeaning(pr) {
+  const {readGap,...confirmation}=pr.confirmation ?? {}
+  return unansweredAvailability(pr) ? {...confirmation,state:'none',gap:null} : confirmation
+}
 function factsMeaning(facts) {
   if(facts?.detail?.state!=='ok')return facts ?? null
   try { return factsDigestOf({title:facts.title,headRef:facts.headRef,
@@ -9,9 +23,10 @@ function factsMeaning(facts) {
 export function prMeaning(item, withAnswer = true) {
   if (item.kind !== 'pull-request' || !item.pr) return null
   const pr=item.pr
+  const confirmation = confirmationMeaning(pr)
   return canonicalJson({id:item.id,key:item.key,stream:item.stream,kind:item.kind,eventTime:item.eventTime,
     repository:pr.repository,number:pr.number,state:pr.state,draft:pr.draft,mergedAt:pr.mergedAt,
-    facts:factsMeaning(pr.facts),...(withAnswer?{confirmation:pr.confirmation}:{})})
+    facts:factsMeaning(pr.facts),...(withAnswer?{confirmation,confirmationHistory:pr.confirmationHistory ?? []}:{})})
 }
 const history = revision => revision.item.pr?.confirmationHistory ?? []
 const prefix = (shorter,longer) => shorter.every((entry,index)=>canonicalJson(entry)===canonicalJson(longer[index]))

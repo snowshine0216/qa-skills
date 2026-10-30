@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { retainHistory, retainTransportHistory } from './history.mjs'
 import { createEvidenceStore } from '../../../../../../lib/q4-workflow/evidence/store.mjs'
 import { assertNoLinks } from '../../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { assertOwnerAnswer } from '../../confirm/reviewer.mjs'
@@ -27,28 +28,30 @@ function validIncomingHistory(record, number, approvedReviewer) {
     try { assertOwnerAnswer(entry.snapshot, approvedReviewer); return true } catch { return false }
   })
 }
-export async function readExisting(reader, number, approvedReviewer) {
-  if (!reader) return { facts: null, answer: null, suggestionHistory: [], confirmationHistory: [], gap: 'PR_SOURCE_LEDGER_UNAVAILABLE' }
-  let suggestion, confirmation
+async function readFamily(reader, id, family, number) {
   try {
-    suggestion = await reader.read(suggestionRecordId(number))
-    confirmation = await reader.read(confirmationRecordId(number))
-  } catch { return { facts:null, answer:null, suggestionHistory:[], confirmationHistory:[], gap:'PR_LEDGER_INVALID' } }
-  if (!validFamily(suggestion, 'pr-suggestion', number) || (confirmation && !validFamily({kind:confirmation.kind,history:[confirmation]}, 'pr-confirmation', number))) {
-    return { facts: null, answer: null, suggestionHistory: [], confirmationHistory: [], gap: 'PR_LEDGER_FAMILY_INVALID' }
-  }
-  let answer = confirmation
-  let gap = null
+    const record=await reader.read(id)
+    const checked=family==='pr-confirmation' && record ? {kind:record.kind,history:[record]} : record
+    return validFamily(checked,family,number) ? {record,gap:null} : {record:null,gap:'PR_LEDGER_FAMILY_INVALID'}
+  } catch { return {record:null,gap:'PR_LEDGER_INVALID'} }
+}
+export async function readExisting(reader, number, approvedReviewer) {
+  if (!reader) return { facts:null,answer:null,suggestionHistory:[],confirmationHistory:[],gap:'PR_SOURCE_LEDGER_UNAVAILABLE' }
+  const suggestionRead=await readFamily(reader,suggestionRecordId(number),'pr-suggestion',number)
+  const confirmationRead=await readFamily(reader,confirmationRecordId(number),'pr-confirmation',number)
+  const suggestion=suggestionRead.record,confirmation=confirmationRead.record
+  let answer=confirmation,gap=confirmationRead.gap
   if (answer) {
     try {
-      assertOwnerAnswer(answer.snapshot, approvedReviewer)
-      if (answer.snapshot.number !== number || answer.snapshot.repository !== 'mstr-kiai/web-dossier' || !validAnswer(answer.snapshot.confirmed)) throw new Error('INVALID_PR_ANSWER')
-    } catch (error) { answer = null; gap = error.message }
+      assertOwnerAnswer(answer.snapshot,approvedReviewer)
+      if (!validAnswer(answer.snapshot.confirmed)) throw new Error('INVALID_PR_ANSWER')
+    } catch (error) {answer=null;gap=error.message}
   }
-  const history = answer ? validIncomingHistory(answer, number, approvedReviewer) : []
-  return { facts: suggestion ? confirmableFactsOf(suggestion) : null, answer,
-    suggestionHistory: suggestion?.history ?? [], confirmationHistory: history, gap, confirmationMissing: !confirmation,
-    ...(answer && history.length !== answer.history.length ? { readGap:'PR_CONFIRMATION_HISTORY_QUARANTINED' } : {}) }
+  const history=answer ? validIncomingHistory(answer,number,approvedReviewer) : []
+  return {facts:suggestion ? confirmableFactsOf(suggestion) : null,answer,
+    suggestionHistory:suggestion?.history ?? [],confirmationHistory:history,
+    gap:gap ?? suggestionRead.gap,confirmationMissing:!confirmation,suggestionMissing:!suggestion,
+    ...(answer && history.length!==answer.history.length ? {readGap:'PR_CONFIRMATION_HISTORY_QUARANTINED'} : {})}
 }
 export function joinedConfirmation(existing, facts) {
   return { state: existing.gap ? 'unavailable' : confirmationStateOf(existing.answer, facts),
@@ -58,18 +61,18 @@ export function joinedConfirmation(existing, facts) {
 }
 
 export function retainAcknowledgedConfirmation(existing, retained, approvedReviewer) {
-  const failed = ['PR_SOURCE_LEDGER_UNAVAILABLE','PR_LEDGER_INVALID','PR_LEDGER_FAMILY_INVALID',
-    'HUMAN_REVIEWER_REQUIRED','INVALID_REQUEST','INVALID_PR_ANSWER'].includes(existing.gap)
-  if (!retained?.confirmation?.answer) return existing
-  const history = retained.confirmationHistory, latest = history?.at(-1)
-  if (!latest || !validFamily({ kind:'qa-progress-pr-confirmation', history }, 'pr-confirmation', retained.number) || !validAnswer(latest.snapshot.confirmed)) return existing
-  if (existing.answer) return { ...existing, confirmationHistory:[...history,
-    ...existing.confirmationHistory.filter(entry => !history.some(prior => prior.revisionId === entry.revisionId))] }
-  if (!(failed || existing.confirmationMissing)) return existing
-  let gap = null
-  try { assertOwnerAnswer(latest.snapshot, approvedReviewer) } catch (error) { gap = error.message }
-  return { ...existing, gap, readGap:existing.gap ?? 'PR_CONFIRMATION_RECORD_MISSING',
-    answer:{ snapshot:latest.snapshot, revisionId:latest.revisionId, recordedAt:latest.recordedAt },
-    suggestionHistory:existing.suggestionHistory.length ? existing.suggestionHistory : retained.suggestionHistory,
-    confirmationHistory:history }
+  if (!retained) return existing
+  const suggestionHistory=retainHistory(retained.suggestionHistory,existing.suggestionHistory)
+  const prior=retained.confirmationHistory ?? []
+  const safe=validFamily({kind:'qa-progress-pr-confirmation',history:prior},'pr-confirmation',retained.number) &&
+    prior.every(entry=>validAnswer(entry.snapshot.confirmed))
+  const confirmationHistory=retainTransportHistory(safe?prior:[],existing.confirmationHistory,existing.answer?.history)
+  const latest=confirmationHistory.at(-1)
+  const readGap=existing.readGap ?? existing.gap ?? (existing.confirmationMissing && prior.length ?
+    'PR_CONFIRMATION_RECORD_MISSING' : existing.suggestionMissing && retained.suggestionHistory?.length ? 'PR_SUGGESTION_RECORD_MISSING' : null)
+  if (!latest) return {...existing,suggestionHistory,confirmationHistory,...(readGap && !existing.gap?{readGap}:{})}
+  let gap=null
+  try {assertOwnerAnswer(latest.snapshot,approvedReviewer)} catch (error) {gap=error.message}
+  return {...existing,gap,...(readGap?{readGap}:{}),suggestionHistory,confirmationHistory,
+    answer:{snapshot:latest.snapshot,revisionId:latest.revisionId,recordedAt:latest.recordedAt}}
 }
