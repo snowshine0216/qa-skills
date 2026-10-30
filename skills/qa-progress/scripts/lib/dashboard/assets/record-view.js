@@ -21,9 +21,13 @@ function summaryHtml(record) {
     ? '<p class="qualification">No recognized effective verification outcome is recorded. Apply a reasoned correction or retain this record as unresolved.</p>' : ''
   return `${unresolved}<p class="record-summary"><strong>${escape(summary.passed)} passed</strong><span>${escape(summary.failed)} failed</span><span>${escape(summary.blocked)} blocked</span><span>${escape(summary.timed)} timed record</span></p>`
 }
+function historicalValue(value) {
+  if (!value || typeof value !== 'object') return ''
+  return `<dl class="record-values">${['outcome','class','reason','note'].map(field => `<dt>Saved ${escape(field)}</dt><dd>${escape(value[field] ?? 'Unavailable')}</dd>`).join('')}</dl>`
+}
 function historyHtml(history) {
   if (!history.length) return '<p class="muted">No owner corrections recorded.</p>'
-  return `<ol class="correction-history">${history.map(event => `<li><strong>${escape(event.action === 'clear' ? 'Correction cleared' : `Effective value → ${outcome(event.value)}`)}</strong><span>${escape(event.reason)}</span><small>revision ${escape(event.revision)} · ${escape(event.committedAt)}</small></li>`).join('')}</ol>`
+  return `<ol class="correction-history">${history.map(event => `<li><strong>${escape(event.action === 'clear' ? 'Correction cleared' : `Effective value → ${outcome(event.value)}`)}</strong>${historicalValue(event.value)}<span>${escape(event.reason)}</span><small>revision ${escape(event.revision)} · ${escape(event.committedAt)}</small></li>`).join('')}</ol>`
 }
 function selectionHtml(record) {
   if (record.selection?.state !== 'ambiguous') return ''

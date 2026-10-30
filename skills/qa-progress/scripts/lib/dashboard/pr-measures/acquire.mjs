@@ -2,12 +2,12 @@ import { suggestionFacts, REPOSITORY } from '../../pr/suggest.mjs'
 import { readPullRequestSearch } from '../../sources/github-search.mjs'
 import { reviewInstant } from '../source.mjs'
 import { retainedPrs } from './last-good.mjs'
-import { readonlyReader, readExisting, joinedConfirmation } from './source-reader.mjs'
+import { readonlyReader, readExisting, joinedConfirmation, retainAcknowledgedConfirmation } from './source-reader.mjs'
 function sanitizedHistory(history) {
   return history.map(({ snapshot, revisionId, recordedAt, actor, digest }) => ({ snapshot, revisionId, recordedAt, actor, digest }))
 }
 async function acquirePr(item, github, reader, retained) {
-  const existing = await readExisting(reader, item.number, github.approvedReviewer)
+  const existing = retainAcknowledgedConfirmation(await readExisting(reader, item.number, github.approvedReviewer), retained, github.approvedReviewer)
   let detail
   try { detail = { state: 'ok', pull: await github.searchPage.pullDetail(item.number) } }
   catch (error) { detail = { state: 'unavailable', httpStatus: Number.isInteger(error.status) ? error.status : null } }
@@ -27,7 +27,7 @@ async function acquirePr(item, github, reader, retained) {
 }
 export async function acquirePrs(github, descriptor, retainedEvidence) {
   const search = await readPullRequestSearch(descriptor.definitions[0], github.searchPage)
-  const reader = readonlyReader(github), retained = retainedPrs(retainedEvidence)
+  const reader = readonlyReader(github), retained = retainedPrs(retainedEvidence, descriptor)
   const entries = [], rejectedMembers = []
   for (const [index, item] of search.issues.entries()) {
     if (!Number.isSafeInteger(item.number) || item.number < 1 || search.issues.filter(other => other.number === item.number).length !== 1) {
@@ -40,5 +40,5 @@ export async function acquirePrs(github, descriptor, retainedEvidence) {
       omissions: search.omissions, searchCap: search.searchCap, error: search.error ?? null }, rejectedMembers,
     gaps: [...search.omissions, ...(!reader ? [{ code: 'PR_SOURCE_LEDGER_UNAVAILABLE' }] : []),
       ...entries.flatMap(entry => [...(entry.readState !== 'ok' ? [{ code: 'PR_DETAIL_UNAVAILABLE', number: entry.number }] : []),
-        ...(entry.confirmation.gap ? [{ code: entry.confirmation.gap, number: entry.number }] : [])])] }
+        ...((entry.confirmation.gap || entry.confirmation.readGap) ? [{ code: entry.confirmation.gap || entry.confirmation.readGap, number: entry.number }] : [])])] }
 }
