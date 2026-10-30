@@ -24,7 +24,7 @@ async function executeSource(context, attempt, captured) {
   let result
   try {
     result = await (captured.adapter === 'github-automation-prs/v1' ? readPrSource : captured.adapter === 'jira-rtt/v1' ? readRttSource : context.readSource)({
-      root: context.root, captured, request: attempt.request, rtt: context.rtt, github: context.github, clock: context.clock })
+      root: context.root, dbPath: context.dbPath, captured, request: attempt.request, rtt: context.rtt, github: context.github, clock: context.clock })
   } catch (error) {
     completeSource(context, { ...operation, state: 'failed',
       receipt: failureReceipt(error, attempt.request, captured) })

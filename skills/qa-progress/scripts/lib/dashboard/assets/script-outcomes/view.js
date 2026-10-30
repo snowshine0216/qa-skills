@@ -14,13 +14,24 @@ function recordHtml(record) {
   if (!value) return ''
   return `<section class="script-proof"><p class="eyebrow">${value.synthetic ? 'SYNTHETIC SUPPLIED DATASET' : 'SUPPLIED JOB EVIDENCE'}</p><dl><dt>Job / build / TC</dt><dd>${html(value.job)} / ${html(value.build)} / ${html(value.tc)}</dd><dt>Spec file</dt><dd>${html(value.specFile)}</dd><dt>Fixed proof</dt><dd>${html(value.proof?.state)} · ${html(value.proof?.reason)}</dd><dt>Defect</dt><dd>${html(value.defect)}</dd><dt>PR (optional)</dt><dd>${value.prRef ? safeLink(value.prRef) : 'No PR supplied'}</dd><dt>Raw class</dt><dd>${html(value.raw?.class)}</dd><dt>Source ordinal</dt><dd>${html(value.ordinal)}</dd></dl><p>Owner corrections cannot supply rerun proof.</p></section>`
 }
+function choice(item) {
+  const value = item.script ?? item
+  return `<li><button type="button" data-record-id="${encodeURIComponent(item.id)}">${html(value.job ?? item.key)} / ${html(value.build)} / ${html(value.tc)} · ${html(item.effectiveValue?.outcome)}</button><span>${html(value.proof?.state)} · ${html(value.proof?.reason)}${value.synthetic ? ' · SYNTHETIC' : ''}</span></li>`
+}
+function contributors(day) {
+  return `<section class="contributor-day" data-contributor-day="${html(day.date)}"><h4>${html(day.date)} · ${html(day.status)}</h4><ul class="outcome-details">${day.details.map(choice).join('') || '<li>No timed supplied outcomes. Population coverage remains unknown.</li>'}</ul></section>`
+}
+function outsideTotals(data) {
+  const untimed = new Set(data.untimed.map(item => item.id))
+  const excluded = data.excluded.filter(item => !untimed.has(item.id))
+  return `<details data-outside-totals><summary>Outside timed totals · ${html(data.untimed.length)} untimed · ${html(excluded.length)} other excluded · ${html(data.rejectedMembers.length)} quarantined members</summary><h4>Untimed outcomes</h4><ul class="outcome-details">${data.untimed.map(choice).join('') || '<li>None retained.</li>'}</ul><h4>Other excluded outcomes</h4><ul class="outcome-details">${excluded.map(choice).join('') || '<li>None retained.</li>'}</ul><h4>Quarantined members</h4><ul>${data.rejectedMembers.map(item => `<li>${html(JSON.stringify(item))}</li>`).join('') || '<li>None.</li>'}</ul></details>`
+}
 function render(data, document, visible) {
   const panel = document.getElementById('script-range')
   if (!panel) return
   panel.hidden = !visible || !data
   if (!data) return
-  const choices = data.details.map(item => `<li><button type="button" data-record-id="${encodeURIComponent(item.id)}">${html(item.job)} / ${html(item.build)} / ${html(item.tc)} · ${html(item.effectiveValue.outcome)}</button><span>${html(item.proof.state)} · ${html(item.proof.reason)}${item.synthetic ? ' · SYNTHETIC' : ''}</span></li>`).join('')
-  panel.innerHTML = `<header><p class="eyebrow">SUPPLIED SCRIPT EVIDENCE</p><h2>Job outcomes, with proof in view</h2></header>${card(data)}${data.details.some(item => item.synthetic) ? '<p class="synthetic-banner">SYNTHETIC supplied dataset · consumer demonstration; no production job occurrence is claimed.</p>' : ''}<div class="script-trend">${data.days.map(day => `<div><strong>${html(day.date)}</strong>${counts(day)}<span>Coverage ${html(day.status)}</span></div>`).join('')}</div><h3>Contributing outcomes</h3><ul class="outcome-details">${choices || '<li>No timed supplied outcomes in this range. Population coverage remains unknown.</li>'}</ul><p>${html(data.untimed.length)} untimed · ${html(data.excluded.length)} excluded · ${html(data.rejectedMembers.length)} quarantined members</p>`
+  panel.innerHTML = `<header><p class="eyebrow">SUPPLIED SCRIPT EVIDENCE</p><h2>Job outcomes, with proof in view</h2></header>${card(data)}${data.details.some(item => item.synthetic) ? '<p class="synthetic-banner">SYNTHETIC supplied dataset · consumer demonstration; no production job occurrence is claimed.</p>' : ''}<div class="script-trend">${data.days.map(day => `<div><strong>${html(day.date)}</strong>${counts(day)}<span>Coverage ${html(day.status)}</span></div>`).join('')}</div><h3>Contributing outcomes by day</h3>${data.days.map(contributors).join('')}${outsideTotals(data)}`
 }
 globalThis.qaScriptView = { card, dayHtml, recordHtml, render }
 })()
