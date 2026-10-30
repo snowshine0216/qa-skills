@@ -6,6 +6,7 @@ import { sourcePath, sha256, verifiedBytes } from '../source.mjs'
 import { admitSources } from '../index.mjs'
 import { sourceReceipt } from '../sync/local.mjs'
 import { assertCapturedGithub } from './capability.mjs'
+import { readCalendarEvidence } from '../record-store.mjs'
 import { acquirePrs } from './acquire.mjs'
 function seal(root, evidence) {
   assertSafeContent(evidence)
@@ -16,9 +17,9 @@ function seal(root, evidence) {
   verifiedBytes(root, { path, sha256: hash })
   return { id: `github-pr:${hash}`, type: 'github-pr-evidence', path, sha256: hash }
 }
-export async function readPrSource({ root, captured, request, github }) {
+export async function readPrSource({ root, captured, request, github, dbPath }) {
   assertCapturedGithub(captured, github)
-  const evidence = await acquirePrs(github, captured.descriptor)
+  const evidence = await acquirePrs(github, captured.descriptor, dbPath ? readCalendarEvidence({ dbPath }) : undefined)
   const descriptor = seal(root, evidence), admitted = await admitSources(root, [descriptor])
   if (admitted.rejected.length) throw new Error(admitted.rejected[0].code)
   const source = admitted.accepted[0]

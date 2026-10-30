@@ -12,14 +12,19 @@ function summary(records) {
   return { components, retainedCount: records.length, recordIds: records.map(record => record.id),
     status: records.length ? 'partial' : 'unknown', coverage: 'Retained supplied job/builds only; exhaustive jobs/day coverage is unknown.' }
 }
+const detailOf = record => ({ ...record.script, id: record.id, eventTime: record.eventTime,
+  observedAt: record.observedAt, rawValue: record.rawValue, effectiveValue: record.effectiveValue,
+  evidence: record.evidence, conflict: record.conflict })
+function daily(date, records) {
+  const contributors = records.filter(record => included(record, calendarRange(date, date)))
+  return { date, ...summary(contributors), details: contributors.map(detailOf) }
+}
 export function projectScriptRange({ records, sources, range }) {
   const all = records.filter(record => record.kind === 'job-outcome').map(record => qualifyScriptRecord(record, sources))
   const selected = all.filter(record => included(record, range))
-  const details = selected.map(record => ({ ...record.script, id: record.id, eventTime: record.eventTime,
-    observedAt: record.observedAt, rawValue: record.rawValue, effectiveValue: record.effectiveValue,
-    evidence: record.evidence, conflict: record.conflict }))
+  const details = selected.map(detailOf)
   return { unit: 'job/build/TC outcomes', span: summary(selected), details,
-    days: range.days.map(date => ({ date, ...summary(all.filter(record => included(record, calendarRange(date, date)))) })),
+    days: range.days.map(date => daily(date, all)),
     untimed: all.filter(record => !record.eventTime), excluded: all.filter(record => record.eligibility.state !== 'included'),
     rejectedMembers: sources.flatMap(source => source.envelope?.scriptEvidence?.rejectedMembers ?? []),
     producer: { status: 'unavailable', issue: '#1119', action: 'Automatic terminal outcome capture is unavailable. Register supplied immutable evidence to review retained outcomes.' } }
