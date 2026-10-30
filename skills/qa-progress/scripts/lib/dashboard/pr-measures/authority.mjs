@@ -17,7 +17,7 @@ export function confirmationAuthority(entry, acquisition) {
   } catch (error) { gap = error.message }
   const facts = entry.facts?.detail?.state === 'ok' ? { ...entry.facts,
     factsDigest:factsDigestOf({title:entry.facts.title,headRef:entry.facts.headRef,loc:entry.facts.suggested?.loc ?? null,resultsBlock:entry.facts.resultsBlock}) } : null
-  return joinedConfirmation({ gap, answer:gap ? null : { snapshot:answer,revisionId:latest.revisionId,recordedAt:latest.recordedAt } },facts)
+  return joinedConfirmation({ gap, readGap:entry.confirmation?.readGap, answer:{ snapshot:answer,revisionId:latest.revisionId,recordedAt:latest.recordedAt } },facts)
 }
 export function substantiveEntry(entry, acquisition) {
   const { readState, httpStatus, lastGoodObservedAt, ...original } = entry
