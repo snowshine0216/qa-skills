@@ -1,5 +1,6 @@
 {
 const view = globalThis.qaRecordView
+const equal = (left, right) => globalThis.qaScriptControls?.equal(left, right) ?? left === right
 const element = id => document.getElementById(id)
 let state = { records: [], selectedId: null, drafts: {} }
 let loadSequence = 0
@@ -48,9 +49,9 @@ function followCleanRecords(records) {
 function syncSelectedDraft() {
   if (!state.selectedId || element('correction-form').hidden) return
   const draft = draftFor(state.selectedId)
-  const value = element('correction-value').value
+  const value = globalThis.qaScriptControls?.read(document, selected()) ?? element('correction-value').value
   const reason = element('correction-reason').value
-  setDraft(state.selectedId, { value, reason, clean: draft.clean && value === draft.value && reason === draft.reason })
+  setDraft(state.selectedId, { value, reason, clean: draft.clean && equal(value, draft.value) && reason === draft.reason })
   renderClearAvailability(selected(), draftFor(state.selectedId))
 }
 function generalStatus() {
@@ -63,11 +64,12 @@ function render() {
   const draft = record ? draftFor(record.id) : null
   element('record-list').innerHTML = view.listHtml(state.records, state.selectedId)
   element('record-detail').innerHTML = record ? view.detailHtml(record) : '<p class="empty">No admitted verification records.</p>'
-  element('correction-form').hidden = !record
+  element('correction-form').hidden = !record || record.kind === 'pull-request'
   element('record-status').textContent = draft?.status ?? generalStatus()
   if (!record) return
   const busy = Boolean(draft.mutation?.inFlight)
-  element('correction-value').value = draft.value
+  if (globalThis.qaScriptControls) globalThis.qaScriptControls.render(document, record, draft.value)
+  else element('correction-value').value = draft.value
   element('correction-reason').value = draft.reason
   element('correction-form').toggleAttribute('aria-busy', busy)
   element('correction-form').querySelector('[type="submit"]').disabled = busy
@@ -83,7 +85,7 @@ async function load() {
     if (sequence !== loadSequence) return
     if (epoch !== publicationEpoch) return load()
     if (!response.ok) throw new Error(data.error ?? 'RECORDS_UNAVAILABLE')
-    const records = data.records.filter(record => record.stream === 'rtt').map(newestRecord)
+    const records = data.records.filter(record => record.stream === 'rtt' || ['job-outcome', 'pull-request'].includes(record.kind)).map(newestRecord)
     followCleanRecords(records)
     state = { ...state, records, selectedId: state.selectedId ?? records[0]?.id ?? null }
     render()
@@ -103,7 +105,7 @@ function mutationFor(record, draft, action) {
   return { id: globalThis.crypto.randomUUID(), action, signature, value, reason, editorValue: draft.value,
     expectedRevision: record.revision }
 }
-const changedSinceRequest = (draft, request) => draft.value !== request.editorValue ||
+const changedSinceRequest = (draft, request) => !equal(draft.value, request.editorValue) ||
   draft.reason.trim() !== request.reason
 const correctionPath = recordId => `/api/record-identities/v1-${encodeURIComponent(recordId)}/corrections`
 function acknowledge(recordId, request, action, acknowledgement, current) {
@@ -170,6 +172,7 @@ const selectFromEvent = event => selectRecord(event.target.closest('[data-record
 element('record-list').addEventListener('click', selectFromEvent)
 element('untimed').addEventListener('click', selectFromEvent)
 element('rtt-range')?.addEventListener('click', selectFromEvent)
+element('script-range')?.addEventListener('click', selectFromEvent)
 element('correction-form').addEventListener('input', syncSelectedDraft)
 element('correction-form').addEventListener('change', syncSelectedDraft)
 element('correction-form').addEventListener('submit', event => { event.preventDefault(); void save('correct') })

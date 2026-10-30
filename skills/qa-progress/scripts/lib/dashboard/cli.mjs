@@ -1,14 +1,15 @@
+import { assertManifest } from './source.mjs'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { resolveAuthoritativeOutputPath } from '../../../../../lib/output.mjs'
-import { appendIntake, rebuildDashboard } from './registry.mjs'
+import { appendIntake, rebuildDashboard, registerSources } from './registry.mjs'
 import { startServer } from './server.mjs'
 import { applicationPaths } from './record-store.mjs'
 import { assertSeparateDatabasePaths } from './database-paths.mjs'
 export async function dashboardCli(argv) {
   const [operation, ...flags] = argv
-  if (!['rebuild', 'intake', 'serve'].includes(operation) || flags.length % 2) throw new Error('Usage: dashboard intake --manifest FILE | rebuild [--manifest FILE] | serve [--port 8117] [--db FILE] [--app-db FILE] [--root PRIMARY]')
+  if (!['register', 'rebuild', 'intake', 'serve'].includes(operation) || flags.length % 2) throw new Error('Usage: dashboard register|intake --manifest FILE | rebuild [--manifest FILE] | serve [--port 8117] [--db FILE] [--app-db FILE] [--root PRIMARY]')
   const values = Object.fromEntries(Array.from({ length: flags.length / 2 }, (_, index) => [flags[index * 2], flags[index * 2 + 1]]))
   if (Object.keys(values).some(key => !['--root', '--db', '--app-db', '--port', '--manifest'].includes(key))) throw new Error('INVALID_OPTION')
   const root = resolve(values['--root'] ?? resolveMainRepoRoot())
@@ -16,8 +17,9 @@ export async function dashboardCli(argv) {
   const appDbPath = resolve(values['--app-db'] ?? applicationPaths(root).dbPath)
   assertSeparateDatabasePaths(dbPath, appDbPath)
   if (operation !== 'serve') {
-    if (operation === 'intake' && !values['--manifest']) throw new Error('MANIFEST_REQUIRED')
-    const result = operation === 'intake' ?
+    if (['intake', 'register'].includes(operation) && !values['--manifest']) throw new Error('MANIFEST_REQUIRED')
+    const result = operation === 'register' ?
+      await registerSources({ root, sources: assertManifest(JSON.parse(readFileSync(values['--manifest'], 'utf8'))).sources }) : operation === 'intake' ?
       await appendIntake({ root, dbPath, appDbPath, sources: JSON.parse(readFileSync(values['--manifest'], 'utf8')).sources }) :
       await rebuildDashboard({ root, dbPath, manifestPath: values['--manifest'] })
     console.log(JSON.stringify(result))

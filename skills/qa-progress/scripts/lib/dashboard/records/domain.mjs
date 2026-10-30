@@ -1,0 +1,26 @@
+import * as rtt from '../record-summary.mjs'
+import { scriptValue } from '../script-outcomes/contract.mjs'
+const script = item => item?.stream === 'script-fix' && item.kind === 'job-outcome'
+const pr = item => item?.stream === 'script-fix' && item.kind === 'pull-request'
+export const rawVerificationValue = item => script(item) ? item.script?.value ?? null : pr(item) ? item.pr ?? null : rtt.rawVerificationValue(item)
+export function verificationIdentity(item) {
+  if (script(item) || pr(item)) return { state: 'resolved', recordId: item.id, providerId: null,
+    reason: script(item) ? 'Exact job/build/TC tuple; source binding checked independently.' : 'Repository and PR number; source binding checked independently.' }
+  return rtt.verificationIdentity(item)
+}
+export function verificationEligibility(context) {
+  const kind = context.selection.kind
+  if (!['job-outcome', 'pull-request'].includes(kind)) return rtt.verificationEligibility(context)
+  const code = context.selection.state === 'ambiguous' ? 'SOURCE_ORDER_AMBIGUOUS' : !context.eventTime ? 'EVENT_TIME_MISSING' : 'ELIGIBLE'
+  return { state: code === 'ELIGIBLE' ? 'included' : 'excluded', code,
+    reason: code === 'ELIGIBLE' ? 'Retained domain identity and event time.' : context.selection.reason }
+}
+export const verificationSummary = record => ['job-outcome', 'pull-request'].includes(record.kind) ?
+  { timed: record.eligibility.state === 'included' ? 1 : 0, untimed: record.eventTime ? 0 : 1, excluded: record.eligibility.state === 'included' ? 0 : 1 } : rtt.verificationSummary(record)
+export function correctionValue(action, value) {
+  if (action !== 'correct') return null
+  if (value && typeof value === 'object') return scriptValue(value)
+  if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error('VALUE_REQUIRED'), { code: 'VALUE_REQUIRED' })
+  if (!['ai-verify-pass', 'ai-verify-failed', 'ai-verify-blocked'].includes(value.trim())) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
+  return value.trim()
+}

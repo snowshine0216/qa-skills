@@ -9,6 +9,7 @@ import { assertManifest, readSource, sha256, verifiedBytes, verifyInput, reviewI
 import { assertSourceEnvelope, validatedInput, assertProjection } from './intake-contract.mjs'
 import { projectSource } from './adapters.mjs'
 import { assertReviewDatabaseTarget } from './database-paths.mjs'
+import { prepareScriptSource } from './script-outcomes/prepare.mjs'
 import { isLosslessTextIdentity } from './record-identity.mjs'
 const stable = canonicalJson
 const captureEvidence = (source, projection) => source.type === 'capture-receipt' ? {
@@ -20,6 +21,7 @@ export async function admitSources(root, sources) {
   const accepted = [], rejected = []
   for (const source of [...sources].sort((a, b) => a.id.localeCompare(b.id))) {
     try {
+      if (source.type === 'script-job-outcomes') { accepted.push(prepareScriptSource(root, source).source); continue }
       assertSourceEnvelope(source)
       if (typeof source.id !== 'string' || !source.id.trim() || !isLosslessTextIdentity(source.id)) {
         throw new Error('INVALID_SOURCE_ID')
@@ -38,12 +40,13 @@ export async function admitSources(root, sources) {
   return { accepted, rejected }
 }
 export function projectedSource(source, projection) {
-  const { rttEvidence, ...descriptor } = source
+  const { rttEvidence, scriptEvidence, prEvidence, ...descriptor } = source
   return { ...descriptor, updatedAt: source.type === 'rtt-verification-evidence' ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
         publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
         coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
         streams: projection.streams ?? [], window: projection.window ?? null,
-        inputs: projection.inputs ?? [], ...(source.type === 'rtt-verification-evidence' ? { rttEvidence: projection.rttEvidence } : {}), ...(captureEvidence(source, projection) ?
+        inputs: projection.inputs ?? [], ...(source.type === 'script-job-outcomes' ? { scriptEvidence: projection.scriptEvidence } : {}),
+        ...(source.type === 'github-pr-evidence' ? { prEvidence: projection.prEvidence } : {}), ...(source.type === 'rtt-verification-evidence' ? { rttEvidence: projection.rttEvidence } : {}), ...(captureEvidence(source, projection) ?
           { capture: captureEvidence(source, projection) } : {}), items: projection.items }
 }
 export function assertItems(items) {
