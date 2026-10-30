@@ -26,9 +26,11 @@ const inRange = (entry, range) => reviewInstant(entry.mergedAt) && Date.parse(en
   entry.state === 'closed' && !entry.draft
 export function projectPrRange({ records, sources, range }) {
   const all = records.filter(record => record.kind === 'pull-request').map(record => qualifiedPr(record, sources))
-  const entries = all.filter(record => record.bound && record.selection.state !== 'ambiguous').map(record => ({ ...record.pr, recordId: record.id, evidence: record.evidence }))
+  const entries = all.filter(record => record.bound).map(record => ({ ...record.pr, recordId: record.id, evidence: record.evidence }))
+  const membershipUncertain = all.filter(record => !record.bound && record.selection.state === 'ambiguous').map(record => record.id)
   return { span: measures(entries.filter(entry => inRange(entry, range))),
     days: range.days.map(date => ({ date, ...measures(entries.filter(entry => inRange(entry, calendarRange(date, date)))) })),
-    details: entries, excluded: all.filter(record => !record.bound || record.selection.state === 'ambiguous').map(record => record.id),
-    coverage: 'Coverage of retained PRs only. Search selectors, cap and omissions cannot establish exhaustive historical coverage.' }
+    details: entries, excluded: all.filter(record => !record.bound).map(record => record.id), membershipUncertain,
+    coverage: 'Coverage of retained PRs only. Search selectors, cap and omissions cannot establish exhaustive historical coverage.' +
+      (membershipUncertain.length ? ' Conflicting retained membership is uncertain; the denominator includes only known in-scope PRs.' : '') }
 }
