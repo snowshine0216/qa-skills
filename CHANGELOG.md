@@ -1,3 +1,16 @@
+## v1.17.0 — 2026-10-30
+
+### Added
+- Add RTT calendar review for known agent verification outcomes, with qualified daily and range totals, reason breakdowns and contributing evidence records.
+- Retain distinct supported verification comments and select the latest verification per immutable issue within the viewed range.
+
+### Changed
+- Keep incomplete historical acquisition and uncertain verification clocks visibly qualified without claiming complete coverage or rates.
+
+### Fixed
+- Bind normalized evidence to exact original identities and clocks, preventing unsafe numeric IDs or unsupported outcomes from supplying positive verification proof.
+- Preserve event-local corrections and clear/replay history across retained source updates.
+
 ## v1.16.0 — 2026-10-29
 
 ### Added

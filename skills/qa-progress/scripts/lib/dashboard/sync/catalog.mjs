@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { captureRtt } from '../rtt/capability.mjs'
+import { readFileSync, existsSync } from 'node:fs'
 import { assertNoLinks, assertSafeContent } from '../../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { reviewPaths } from '../registry.mjs'
 import { assertManifest, sourcePath } from '../source.mjs'
@@ -19,8 +20,15 @@ export function readCatalog(root) {
   return manifest.sources
 }
 
-export function captureSources(root, sourceIds) {
-  const catalog = readCatalog(root)
+export function registeredSources(root, rtt) {
+  let local
+  try { local = readCatalog(root) }
+  catch (error) { if (!rtt || existsSync(reviewPaths(root).registryPath)) throw error; local = [] }
+  return [...local, ...(captureRtt(rtt) ? [captureRtt(rtt).descriptor] : [])]
+}
+
+export function captureSources(root, sourceIds, rtt) {
+  const catalog = registeredSources(root, rtt)
   if (!catalog.length) throw syncError('NO_LOCAL_EVIDENCE')
   const selected = sourceIds ? sourceIds.map(id => {
     const source = catalog.find(entry => entry.id === id)
@@ -28,6 +36,7 @@ export function captureSources(root, sourceIds) {
     return source
   }) : catalog
   return selected.sort((a, b) => a.id.localeCompare(b.id)).map(descriptor => {
+    if (descriptor.type === 'jira-rtt-capability') return captureRtt(rtt)
     assertSafeContent(descriptor)
     const snapshot = JSON.parse(JSON.stringify(descriptor))
     return { sourceKey: sourceKey(snapshot.id), adapter: 'retained-local/v1',

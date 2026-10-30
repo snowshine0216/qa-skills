@@ -64,7 +64,9 @@ export async function assertCurrent(ui, revision, cleared = false) {
   expect(detail(ui)).toContain(current.evidence.sourceId)
   expect(detail(ui)).toContain('ai-verify-blocked')
   expect(ui.document.querySelector('.record-conflict') !== null).toBe(!cleared)
-  expect(ui.document.querySelector('.record-summary').textContent).toContain(cleared ? '0 passed' : '1 passed')
+  expect(current.summary.passed).toBe(cleared ? 0 : 1) // Preserve legacy record-level compatibility.
+  expect(current.rtt.qualification.state).toBe('qualified')
+  expect(ui.document.getElementById('record-detail').querySelector('.qualification').textContent).toContain('Canonical Jira site')
   expect(ui.document.querySelectorAll('.correction-history li')).toHaveLength(cleared ? 2 : 1)
   expect(ui.document.getElementById('correction-form').hasAttribute('aria-busy')).toBe(false)
 }

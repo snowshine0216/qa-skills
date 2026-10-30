@@ -26,6 +26,7 @@ function sourceRow(run, captured) {
     article.append(node('p', 'Request persisted. Source data has not been saved.'))
     return article
   }
+  if (receipt.adapter) article.append(node('p', `${receipt.adapter} · ${receipt.provenanceOrigin ?? 'retained-local-evidence'}`))
   if (receipt.retainedItems != null) article.append(node('p',
     `${receipt.retainedItems} retained items · ${receipt.inRequestedRangeItems} in the requested range · ${receipt.untimedIds.length} untimed · ${receipt.excludedIds.length} outside range · ${receipt.rejectedItems ?? receipt.rejectedMembers?.length ?? 0} quarantined`))
   article.append(node('p', `Source observation: ${receipt.observedAt ?? receipt.observedDate ?? 'unknown'} (${receipt.observationPrecision ?? 'unknown'} precision).`))

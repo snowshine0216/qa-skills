@@ -21,7 +21,7 @@ export async function syncHttpResponse(req, url, options) {
   }
   try {
     if (url.pathname === '/api/sync-catalog' && req.method === 'GET') {
-      return { status: 200, body: { adapter: 'Retained local evidence', sources: readCatalog(options.root)
+      return { status: 200, body: { adapter: 'Registered retained evidence and read-only Jira verification', unavailable: options.syncExecutor?.unavailable() ?? [], sources: (options.syncExecutor?.catalog() ?? readCatalog(options.root))
         .map(source => ({ id: source.id })) } }
     }
     if (url.pathname === '/api/sync-attempts' && req.method === 'GET') {

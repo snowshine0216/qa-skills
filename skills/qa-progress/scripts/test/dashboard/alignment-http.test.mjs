@@ -34,11 +34,11 @@ async function fixture() {
   return { ...running, root, bytes, dbPath, appDbPath, descriptor }
 }
 
-it('serves Shanghai calendar boundaries while preserving the legacy evidence query and immutable source route', async () => {
+it('qualifies legacy missing-site records while preserving the legacy evidence query and immutable source route', async () => {
   const h = await fixture()
   const calendar = await (await fetch(h.url + '/api/calendar?start=2026-10-26&end=2026-10-26')).json()
-  expect(calendar.days[0].rtt).toMatchObject({ retainedCount: 1, recordIds: ['jira:start'],
-    status: 'unknown', reason: 'COVERAGE_UNPROVEN' })
+  expect(calendar.days[0].rtt).toMatchObject({ retainedCount: 0, recordIds: [],
+    status: 'unknown', reason: 'UNTIMED_POPULATION_MEMBER' })
   expect(calendar.untimed.map(item => item.id)).toEqual(['jira:untimed'])
 
   const legacy = await (await fetch(h.url + '/api/items?period=daily&date=2026-10-26')).json()
@@ -48,10 +48,13 @@ it('serves Shanghai calendar boundaries while preserving the legacy evidence que
   expect(readFileSync(join(h.root, 'source.json'), 'utf8')).toBe(h.bytes)
 })
 
-it('keeps authoritative calendar records available when the disposable review index is removed', async () => {
+it('keeps qualified legacy evidence available when the disposable review index is removed', async () => {
   const h = await fixture()
   rmSync(h.dbPath)
   const response = await fetch(h.url + '/api/calendar?start=2026-10-26&end=2026-10-26')
   expect(response.status).toBe(200)
-  expect((await response.json()).days[0].rtt.recordIds).toEqual(['jira:start'])
+  const result = await response.json()
+  expect(result.days[0].rtt.recordIds).toEqual([])
+  expect(result.rtt.details.map(event => event.recordId)).toContain('jira:start')
+  expect(result.rtt.details.every(event => event.selection === 'identity-unproven')).toBe(true)
 })
