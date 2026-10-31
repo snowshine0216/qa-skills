@@ -89,3 +89,82 @@ it('does not replace a retained unknown observation clock with an older ledger o
     expect(failed.lastGoodObservedAt).toBeNull()
   })
 })
+
+import { renameSync, readFileSync, writeFileSync } from 'node:fs'
+import { retainedPrs } from '../../../lib/dashboard/pr-measures/last-good.mjs'
+import { acquirePrs } from '../../../lib/dashboard/pr-measures/acquire.mjs'
+import { scenario as policyScenario, guardCases, changedEvidence } from './fixtures/policy-continuity.mjs'
+import { histories, safeEntry, familyPath } from './fixtures/history-cases.mjs'
+for(const policy of ['new-owner',null])for(const stale of policy===null?[false]:[false,true])
+it(`requalifies only a genuine ${stale?'stale':'matching'} answer after separately synchronized policy ${policy}`,async()=>{
+ await policyScenario(async({initial,current,sourceRoot,transport,sync,append,bytes,dbPath})=>{
+  expect(current.pr.span.confirmationCoverage).toMatchObject({k:0,n:5})
+  expect(histories(current)).toEqual(histories(initial))
+  expect(firstPr(current).confirmation.state).toBe('ambiguous')
+  transport.approvedReviewer='new-owner'
+  const original=firstPr(initial),next=await append({reviewer:'new-owner',
+   ...(stale?{factsDigest:'genuine-stale-answer-digest'}:{}),confirmed:{...original.confirmation.answer.confirmed,humanAssisted:false}})
+  const before=bytes(),answer=await sync('approved-answer'),entry=firstPr(answer)
+  expect(answer.pr.span.confirmationCoverage).toMatchObject({k:stale?0:1,n:5})
+  expect(answer.pr.span.tcFixRate).toMatchObject({k:stale?0:3,n:stale?0:4})
+  expect(answer.pr.days[0].confirmationCoverage).toEqual(answer.pr.span.confirmationCoverage)
+  expect(entry.confirmation).toMatchObject({state:stale?'stale':'confirmed',revision:next.revisionId,recordedAt:next.recordedAt})
+  expect(entry.confirmationHistory).toEqual([...original.confirmationHistory,safeEntry(next)])
+  expect(entry.suggestionHistory).toEqual(original.suggestionHistory)
+  expect(entry.facts).toEqual(original.facts);expect(entry.observedAt).toBe('2026-10-30T04:00:00Z')
+  renameSync(sourceRoot,`${sourceRoot}.preserved`);const outage=await sync('outage')
+  expect(histories(outage)).toEqual(histories(answer))
+  expect(outage.pr.span).toEqual({...answer.pr.span,exclusions:answer.pr.span.exclusions.map(value=>
+   value.recordId===answer.pr.details.find(pr=>pr.number===5).recordId?{...value,state:'unavailable'}:value)})
+  expect(firstPr(outage).currentRead.confirmation.readGap).toBe('PR_SOURCE_LEDGER_UNAVAILABLE')
+  renameSync(`${sourceRoot}.preserved`,sourceRoot);const restored=await sync('restored')
+  expect(histories(restored)).toEqual(histories(answer));expect(firstPr(restored).currentRead.confirmation).toEqual(entry.currentRead.confirmation)
+  expect(bytes()).toEqual(before)
+  const module=new URL('../../../lib/dashboard/record-store.mjs',import.meta.url).href
+  const child=spawnSync(process.execPath,['--input-type=module','-e',`import {readCalendarEvidence} from ${JSON.stringify(module)};console.log(JSON.stringify(readCalendarEvidence({dbPath:process.argv[1]})))`,dbPath],{encoding:'utf8',timeout:NODE_TIMEOUT_MS})
+  expect(child.status,child.stderr).toBe(0)
+  expect(projectCalendar({...JSON.parse(child.stdout),range:calendarRange('2026-10-30','2026-10-30')}).pr).toEqual(restored.pr)
+ },policy)
+},NODE_TIMEOUT_MS+5000)
+it('exposes only bound identified histories from agreed authority-only ambiguity without mutating inputs',async()=>{
+ await policyScenario(async({evidence,descriptor,initial})=>{
+  const input=evidence(),before=structuredClone(input),value=retainedPrs(input,descriptor).find(pr=>pr.number===1)
+  expect(value).toEqual({repository:'mstr-kiai/web-dossier',number:1,
+   suggestionHistory:firstPr(initial).suggestionHistory,confirmationHistory:firstPr(initial).confirmationHistory})
+  expect(input).toEqual(before)
+ })
+})
+for(const guard of guardCases)for(const candidate of [0,1])it(`rejects history continuity when candidate ${candidate} has ${guard}`,async()=>{
+ await policyScenario(async({evidence,descriptor,append,transport,initial})=>{
+  const input=changedEvidence(evidence(),guard,candidate)
+  expect(retainedPrs(input,descriptor).some(pr=>pr.number===1)).toBe(false)
+  const next=await append({reviewer:'new-owner',confirmed:firstPr(initial).confirmation.answer.confirmed})
+  const acquired=await acquirePrs(transport,descriptor,input),entry=acquired.entries.find(pr=>pr.number===1)
+  expect(entry.confirmationHistory).toEqual([safeEntry(next)])
+  expect(entry.confirmation).toMatchObject({state:'confirmed',revision:next.revisionId})
+  expect(entry.observedAt).toBe('2026-10-30T04:00:00Z')
+ })
+})
+
+it('keeps acknowledged confirmation forks unresolved after policy ambiguity and a real suffix on one branch',async()=>{
+ const {scenario}=await import('./fixtures/equal-clock.mjs')
+ await scenario(async({sync,append,sourceRoot,transport,evidence})=>{
+  const initial=await sync('initial'),original=firstPr(initial),path=familyPath(sourceRoot,'confirmation',1),bytes=readFileSync(path)
+  const a=await append({confirmed:{...original.confirmation.answer.confirmed,humanAssisted:false}})
+  await sync('branch-a');writeFileSync(path,bytes)
+  const b=await append({confirmed:{...original.confirmation.answer.confirmed,tcsFixedCount:2}})
+  const fork=await sync('branch-b')
+  expect(fork.pr.span.confirmationCoverage).toMatchObject({k:3,n:5})
+  transport.approvedReviewer='new-owner';await sync('policy-only')
+  const c=await append({reviewer:'new-owner'})
+  const current=await sync('one-branch-suffix'),entry=firstPr(current)
+  expect(current.pr.span.confirmationCoverage).toMatchObject({k:0,n:5})
+  expect(current.pr.span.tcFixRate).toMatchObject({k:0,n:0})
+  expect(entry.confirmation.state).toBe('ambiguous')
+  expect(entry.historySelection.confirmation.state).toBe('ambiguous')
+  const retained=evidence().sources.flatMap(source=>source.envelope.prEvidence.entries).filter(pr=>pr.number===1)
+  for(const revision of [a,b,c])expect(retained.some(pr=>pr.confirmationHistory.some(e=>e.revisionId===revision.revisionId))).toBe(true)
+  expect(retained.every(pr=>!pr.confirmationHistory.some(e=>e.revisionId===a.revisionId) ||
+   !pr.confirmationHistory.some(e=>e.revisionId===b.revisionId))).toBe(true)
+ })
+})
