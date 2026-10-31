@@ -1,6 +1,7 @@
 import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { digest, sourceKey } from '../sync/contract.mjs'
 import { selectRetainedSource } from '../record-selection.mjs'
+import { projectPrEvidence } from './normalize.mjs'
 import { PR_CAPABILITY_ID } from './capability.mjs'
 const equal = (left, right) => canonicalJson(left) === canonicalJson(right)
 function capturedCapability(captured) {
@@ -31,12 +32,24 @@ export function trustedPrSource(source, read) {
   try { return (read?.provenance ?? []).some(run => boundRun(source, run)) }
   catch { return false }
 }
-export function trustedPrRecord(record, sources) {
-  // Exclude local identities before selection. A damaged acquired candidate still has to
-  // pass every envelope/revision binding; it cannot disappear in favor of another branch.
-  const revisions = record.sourceRevisions.filter(revision => (record.prRead?.provenance ?? []).some(run => {
+function acquiredPrRevisions(revisions, read) {
+  // Keep damaged participating acquisitions for downstream exact binding checks.
+  return revisions.filter(revision => (read?.provenance ?? []).some(run => {
     try { return acquiredRun(run) && run.receipt.source.id === revision.sourceId } catch { return false }
   }))
+}
+export function acquiredPrSelection(recordId, sourceRows, sources, read) {
+  const domain = sources.some(source => {
+    try { return trustedPrSource(source, read) &&
+      projectPrEvidence(source.envelope.prEvidence).items.some(item => item.id === recordId) }
+    catch { return false }
+  })
+  if (!domain) return null
+  const revisions = acquiredPrRevisions(sourceRows.map(row => ({ sourceId: row.source_id, row })), read)
+  return revisions.length ? selectRetainedSource(revisions.map(revision => revision.row)) : null
+}
+export function trustedPrRecord(record, sources) {
+  const revisions = acquiredPrRevisions(record.sourceRevisions, record.prRead)
   if (revisions.length === record.sourceRevisions.length) return record
   if (!revisions.length) return { ...record, selection: { state:'unavailable', currentRevision:null, candidates:[] }, evidence:null }
   const selection = selectRetainedSource(revisions.map(revision => ({ source_revision:revision.revision,

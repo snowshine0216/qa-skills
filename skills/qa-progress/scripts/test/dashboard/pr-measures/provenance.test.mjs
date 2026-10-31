@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { trustedPrSource } from '../../../lib/dashboard/pr-measures/provenance.mjs'
+import { trustedPrSource, acquiredPrSelection } from '../../../lib/dashboard/pr-measures/provenance.mjs'
 import { qualifiedPr } from '../../../lib/dashboard/pr-measures/retained.mjs'
 import { retainedPrs } from '../../../lib/dashboard/pr-measures/last-good.mjs'
 import { scenario } from './fixtures/equal-clock.mjs'
@@ -45,4 +45,40 @@ it('rejects output/envelope/acquisition mismatches without borrowing an unrelate
    expect(retainedPrs(input).some(pr=>pr.number===1)).toBe(false)
   }
  })
+})
+const rows = record => record.sourceRevisions.map(revision => ({ source_revision: revision.revision,
+  source_id: revision.sourceId, source_path: revision.sourcePath, source_sha256: revision.sourceSha256,
+  item_json: JSON.stringify(revision.item) }))
+it('derives the acquired domain from original envelopes and committed captures without trusting a caller kind or prefix', async () => {
+  await scenario(async ({ sync, evidence }) => {
+    await sync('initial')
+    const input = evidence(), before = structuredClone(input), record = input.records[0]
+    expect(acquiredPrSelection(record.id, rows(record), input.sources, record.prRead)).toMatchObject({ kind: 'pull-request' })
+    expect(acquiredPrSelection('pr:["mstr-kiai/web-dossier",999]', rows(record), input.sources, record.prRead)).toBeNull()
+    for (const change of Object.values(changes)) {
+      const read = structuredClone(record.prRead)
+      change(read)
+      expect(acquiredPrSelection(record.id, rows(record), input.sources, read)).toBeNull()
+    }
+    for (const field of ['id', 'path', 'sha256']) {
+      const sources = structuredClone(input.sources)
+      sources[0][field] = 'wrong'
+      expect(acquiredPrSelection(record.id, rows(record), sources, record.prRead)).toBeNull()
+    }
+    expect(input).toEqual(before)
+  })
+})
+it('keeps every damaged participating acquired candidate in selection instead of promoting another binding', async () => {
+  await scenario(async ({ sync, evidence, transport }) => {
+    await sync('initial')
+    transport.approvedReviewer = 'new-owner'
+    await sync('policy')
+    const input = evidence(), record = input.records[0], candidates = rows(record)
+    candidates[0] = { ...candidates[0], source_path: 'damaged', item_json: JSON.stringify({
+      ...record.sourceRevisions[0].item, observedAt: null }) }
+    const selected = acquiredPrSelection(record.id, candidates, input.sources, record.prRead)
+    expect(selected.state).toBe('ambiguous')
+    expect(selected.candidates).toHaveLength(2)
+    expect(selected.candidates.some(candidate => candidate.sourcePath === 'damaged')).toBe(true)
+  })
 })
