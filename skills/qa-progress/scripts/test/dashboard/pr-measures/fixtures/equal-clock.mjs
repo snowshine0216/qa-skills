@@ -1,6 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { createSyncExecutor } from '../../../../lib/dashboard/sync/executor.mjs'
 import { applicationPaths, readCalendarEvidence } from '../../../../lib/dashboard/record-store.mjs'
 import { projectCalendar } from '../../../../lib/dashboard/calendar/projection.mjs'
@@ -35,11 +36,18 @@ export async function scenario(run) {
 
 // Independent genuine captures preserve forks instead of combining their trusted histories.
 export async function captureInto({root,transport,dbPath}) {
-  const {captureGithub}=await import('../../../../lib/dashboard/pr-measures/capability.mjs')
   const {readPrSource}=await import('../../../../lib/dashboard/pr-measures/evidence.mjs')
-  const {admitApplicationRecords}=await import('../../../../lib/dashboard/record-store.mjs')
-  const {source}=await readPrSource({root,github:transport,captured:captureGithub(transport),request:{window:range()}})
-  const admitted=await admitApplicationRecords({root,dbPath,sources:[{id:source.id,type:'github-pr-evidence',path:source.path,sha256:source.sha256}]})
-  if(admitted.rejected.length)throw new Error(JSON.stringify(admitted.rejected))
-  return calendar(readCalendarEvidence({dbPath}))
+  const {startAttempt}=await import('../../../../lib/dashboard/sync/start.mjs')
+  const {markRunning,completeSource}=await import('../../../../lib/dashboard/sync/transition.mjs')
+  const {registerExecutor,closeExecutor}=await import('../../../../lib/dashboard/sync/owner.mjs')
+  const context={root,dbPath,github:transport,rtt:null,executorId:randomUUID(),clock:()=>new Date().toISOString()}
+  registerExecutor(context)
+  try {
+    const {attempt}=startAttempt(context,{mutationId:randomUUID(),syncStart:'2026-10-30',syncEnd:'2026-10-30',sourceIds:['github-automation-prs']})
+    const captured=attempt.request.requestedSources[0],row=markRunning(context,attempt.attemptId,captured.sourceKey)
+    const result=await readPrSource({root,github:transport,captured,request:attempt.request})
+    completeSource(context,{attemptId:attempt.attemptId,sourceKey:captured.sourceKey,expectedRevision:row.revision,
+      state:result.partial?'partial':'succeeded',source:result.source,receipt:result.receipt})
+    return calendar(readCalendarEvidence({dbPath}))
+  } finally {closeExecutor(context)}
 }
