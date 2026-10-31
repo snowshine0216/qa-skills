@@ -2,6 +2,7 @@ import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.
 import { qualifiedPr } from './retained.mjs'
 import { projectPrEvidence } from './normalize.mjs'
 import { selectHistory } from './history.mjs'
+import { trustedPrSource, trustedPrRecord } from './provenance.mjs'
 
 function readerScope(descriptor) {
   if (!descriptor) return null
@@ -11,7 +12,7 @@ function continuityCandidate(record, candidate, sources, descriptor) {
   const revision=record.sourceRevisions.find(row=>row.revision===candidate.revision)
   if (!revision || ['sourceId','sourcePath','sourceSha256'].some(key=>candidate[key]!==revision[key])) return null
   const source=sources.find(source=>source.id===revision.sourceId && source.path===revision.sourcePath &&
-    source.sha256===revision.sourceSha256 && source.envelope?.type==='github-pr-evidence')
+    source.sha256===revision.sourceSha256 && source.envelope?.type==='github-pr-evidence' && trustedPrSource(source,record.prRead))
   if (!source || canonicalJson(readerScope(source.envelope.prEvidence?.acquisition))!==canonicalJson(readerScope(descriptor))) return null
   const item=projectPrEvidence(source.envelope.prEvidence).items.find(item=>item.id===record.id)
   return item && canonicalJson(item)===canonicalJson(revision.item) ? item : null
@@ -42,6 +43,9 @@ function historyContinuity(record, sources, descriptor) {
 // Reuse retained selection and envelope binding; never order facts by a failed read.
 export function retainedPrs({ records = [], sources = [] } = {}, descriptor) {
   return records.filter(record => record.kind === 'pull-request').flatMap(record=>{
+    const trusted=trustedPrRecord(record,sources)
+    if (trusted.selection.state==='unavailable') return []
+    record=trusted
     if (record.selection.state==='ambiguous') {
       const continuity=historyContinuity(record,sources,descriptor)
       return continuity ? [continuity] : []

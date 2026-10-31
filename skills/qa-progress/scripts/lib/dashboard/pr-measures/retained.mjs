@@ -2,9 +2,10 @@ import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.
 import { projectPrEvidence } from './normalize.mjs'
 import { selectHistory } from './history.mjs'
 import { unansweredAvailability, prMeaning } from '../records/pr-selection.mjs'
+import { trustedPrSource, trustedPrRecord } from './provenance.mjs'
 function boundContext(record, revision, sources) {
   const source=sources.find(source=>source.id===revision?.sourceId && source.sha256===revision?.sourceSha256 &&
-    source.path===revision?.sourcePath && source.envelope?.type==='github-pr-evidence')
+    source.path===revision?.sourcePath && source.envelope?.type==='github-pr-evidence' && trustedPrSource(source,record.prRead))
   const item=source && projectPrEvidence(source.envelope.prEvidence).items.find(item=>item.id===record.id)
   return item && canonicalJson(item)===canonicalJson(revision.item) ? {pr:item.pr,source,revision} : null
 }
@@ -43,9 +44,10 @@ function withHistories(record, sources, selected) {
     historySelection:Object.fromEntries(families.map(([family,value])=>[family,value.selection]))}
 }
 export function qualifiedPr(record, sources) {
+  record=trustedPrRecord(record,sources)
   const revision=record.sourceRevisions.find(row=>row.revision===record.selection.currentRevision)
   const selected=withHistories(record,sources,record.selection.state==='ambiguous' ? ambiguousPr(record,sources) : boundCandidate(record,revision,sources))
-  const currentSource=sources.find(source=>source.id===record.prRead?.sourceId)?.envelope?.prEvidence
+  const currentSource=sources.find(source=>source.id===record.prRead?.sourceId && trustedPrSource(source,record.prRead))?.envelope?.prEvidence
   const latest=currentSource && projectPrEvidence(currentSource).items.find(item=>item.id===record.id)?.pr
   const status=currentSource?.entries.find(entry=>entry.number===selected?.number)
   const currentConfirmation=latest ? {...latest.confirmation,...(status?.confirmation.readGap ? {readGap:status.confirmation.readGap} : {})} : null
