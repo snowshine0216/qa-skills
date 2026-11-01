@@ -1,3 +1,4 @@
+import { candidateExtension } from './rca/evidence.mjs'
 import { mkdirSync, renameSync, rmSync, openSync, closeSync, fsyncSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -58,12 +59,12 @@ async function admitWithProject(root, sources, project) {
   return { accepted, rejected }
 }
 export function projectedSource(source, projection) {
-  const { rttEvidence, scriptEvidence, prEvidence, ...descriptor } = source
-  return { ...descriptor, updatedAt: source.type === 'rtt-verification-evidence' ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
+  const { rttEvidence, scriptEvidence, prEvidence, rcaEvidence, rcaStageEvidence, ...descriptor } = source
+  return { ...descriptor, updatedAt: source.type === 'rtt-verification-evidence' || candidateExtension(projection) ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
         publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
         coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
         streams: projection.streams ?? [], window: projection.window ?? null,
-        inputs: projection.inputs ?? [], ...(source.type === 'script-job-outcomes' ? { scriptEvidence: projection.scriptEvidence } : {}),
+        inputs: projection.inputs ?? [], ...(candidateExtension(projection) ? { rcaEvidence: candidateExtension(projection) } : {}), ...(source.type === 'script-job-outcomes' ? { scriptEvidence: projection.scriptEvidence } : {}),
         ...(source.type === 'github-pr-evidence' ? { prEvidence: projection.prEvidence } : {}), ...(source.type === 'rtt-verification-evidence' ? { rttEvidence: projection.rttEvidence } : {}), ...(captureEvidence(source, projection) ?
           { capture: captureEvidence(source, projection) } : {}), items: projection.items }
 }

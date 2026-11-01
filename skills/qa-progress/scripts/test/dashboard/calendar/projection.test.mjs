@@ -75,7 +75,7 @@ it('keeps legacy records without proved site/event identity qualified across eve
   expect(projection.areas).toEqual(expect.arrayContaining([
     expect.objectContaining({ id: 'rtt', unit: 'qualifying issues in selected range' }),
     expect.objectContaining({ id: 'script-fix', status: 'supported', unit: 'job/build/TC outcomes' }),
-    expect.objectContaining({ id: 'rca', status: 'unavailable' }),
+    expect.objectContaining({ id: 'rca', status: 'supported' }),
     expect.objectContaining({ id: 'feature-testing', status: 'unavailable' }),
   ]))
 })

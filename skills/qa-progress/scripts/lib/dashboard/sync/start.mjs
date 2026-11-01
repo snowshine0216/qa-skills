@@ -1,3 +1,4 @@
+import { captureRcaPrior } from '../rca/candidate-sync.mjs'
 import { randomUUID } from 'node:crypto'
 import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { captureSources } from './catalog.mjs'
@@ -36,20 +37,23 @@ function retryScope(db, command) {
   const keys = parent.sources.filter(retryable).map(source => source.sourceKey)
   if (!keys.length) throw syncError('NOTHING_TO_RETRY')
   return { ...parent.request,
-    requestedSources: parent.request.requestedSources.filter(source => keys.includes(source.sourceKey)),
+    requestedSources: parent.request.requestedSources.filter(source => keys.includes(source.sourceKey)).map(source => {
+      const receipt = parent.sources.find(run => run.sourceKey === source.sourceKey)?.receipt
+      return source.adapter === 'jira-rca-candidates/v1' ? { ...source, retryOf: { captureId: receipt?.captureId ?? null, snapshot: receipt?.snapshot ?? null } } : source
+    }),
     retainedSuccesses: [...(parent.request.retainedSuccesses ?? []),
       ...parent.sources.filter(source => source.state === 'succeeded')
         .map(source => ({ attemptId: parent.attemptId, sourceKey: source.sourceKey, receipt: source.receipt }))] }
 }
 
-export function startAttempt({ root, dbPath, executorId, clock, rtt, github }, body, retry = false) {
+export function startAttempt({ root, dbPath, executorId, clock, rtt, github, rca }, body, retry = false) {
   const command = retry ? retryRequest(body) : primaryRequest(body)
   const hash = digest({ operation: retry ? 'retry' : 'start', command })
   return transaction(dbPath, db => {
     const previous = replay(db, command.mutationId, hash)
     if (previous) return { attempt: previous, replayed: true }
     const scope = retry ? retryScope(db, command) : { ...command,
-      requestedSources: captureSources(root, command.sourceIds, rtt, github) }
+      requestedSources: captureSources(root, command.sourceIds, rtt, github, rca).map(source => captureRcaPrior(dbPath, source, command)) }
     const request = { ...scope, mutationId: command.mutationId, requestHash: hash,
       requestedAt: clock(), timeZone: 'Asia/Shanghai' }
     const result = insertAttempt(db, request, command.parentAttemptId ?? null, executorId, request.requestedAt)

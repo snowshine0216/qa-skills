@@ -1,3 +1,4 @@
+import { projectCandidateEvidence } from './rca/evidence.mjs'
 import { projectRttEvidence } from './rtt/project.mjs'
 import { normalizeReviewItem } from '../review/automation.mjs'
 import { dirname, join } from 'node:path'
@@ -21,6 +22,7 @@ function snapshotItems(data) {
   return data.items.map(item => snapshotItem(item, data))
 }
 export async function projectSource(data, source, root) {
+  if (source.type === 'item-snapshot' && data.sourceId === 'rca-candidates') return projectCandidateEvidence(data, source, root)
   if (source.type === 'github-pr-evidence') throw new Error('PR_ACQUISITION_REQUIRED')
   if (source.type === 'rtt-verification-evidence') return projectRttEvidence(data)
   if (source.type === 'item-snapshot' && data.schema === 'qa-progress-review-items/v1') return { ...data, items: snapshotItems(data) }

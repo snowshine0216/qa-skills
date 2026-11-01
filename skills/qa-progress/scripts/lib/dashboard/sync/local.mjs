@@ -1,3 +1,4 @@
+import { isCandidateSource } from '../rca/evidence.mjs'
 import { prepareScriptSource } from '../script-outcomes/prepare.mjs'
 import { admitSources } from '../index.mjs'
 import { normalizeSourceCoverage } from '../calendar/coverage.mjs'
@@ -6,7 +7,7 @@ import { syncError } from './contract.mjs'
 import { readIndependentSnapshot } from './independent-snapshot.mjs'
 
 export async function readLocalSource({ root, captured, request }) {
-  if (['item-snapshot', 'script-job-outcomes'].includes(captured.descriptor.type)) {
+  if (['item-snapshot', 'script-job-outcomes'].includes(captured.descriptor.type) && !isCandidateSource(root, captured.descriptor)) {
     const result = (captured.descriptor.type === 'script-job-outcomes' ? prepareScriptSource : readIndependentSnapshot)(root, captured.descriptor)
     return { source: result.source, partial: Boolean(result.partial), receipt: { ...sourceReceipt(result.source, request.window),
       rejectedItems: result.rejectedMembers.length, rejectedMembers: result.rejectedMembers,

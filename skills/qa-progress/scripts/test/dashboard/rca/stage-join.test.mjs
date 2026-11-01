@@ -1,0 +1,33 @@
+import { expect, it } from 'vitest'
+import { joinRcaStages } from '../../../lib/dashboard/rca/stage-join.mjs'
+import { calendarRange } from '../../../lib/dashboard/calendar/dates.mjs'
+const ref = { path: 'native/events.json', sha256: 'a'.repeat(64) }
+const range = calendarRange('2026-10-25', '2026-10-27')
+const event = (nativeEventId, extra = {}) => ({ nativeEventId, revision: 1, provider: 'jira.example.test', issueId: '1', episodeId: 'episode-1',
+  stage: 'posted', eventTime: '2026-10-24T16:00:00Z', observedAt: '2026-11-01T01:00:00Z', summary: 'Original posted summary',
+  artifactId: 'comment-1', link: 'https://jira.example.test/browse/SYN-1', proofRef: ref, ...extra })
+const proof = events => events.map(item => ({ nativeEventId: item.nativeEventId, revision: item.revision, reference: ref }))
+it('counts native events on Shanghai boundaries, dedupes copies/revisions and retains genuine repeats/episodes after departure', () => {
+  const a = event('post-1'), b = event('post-2', { episodeId: 'episode-2' }), end = event('end', { eventTime: range.end })
+  const revised = event('post-1', { revision: 2, summary: 'Correct native revision' })
+  const events = [a, a, revised, b, end]
+  const result = joinRcaStages({ events, proofs: proof(events), range })
+  expect(result.eligible.map(item => item.nativeEventId)).toEqual(['post-1', 'post-2'])
+  expect(result.eligible[0].summary).toBe('Correct native revision')
+  expect(result.eligible[0].link).toBe(a.link)
+  expect(result.excluded).toContainEqual(expect.objectContaining({ nativeEventId: 'end', qualification: 'OUTSIDE_EVENT_RANGE' }))
+})
+it('does not infer linkage, clocks, preceding stages or proof from strings, keys, observation or URLs', () => {
+  const events = [event('untimed', { eventTime: null }), event('date-only', { eventTime: '2026-10-25' }),
+    event('orphan', { issueId: null, key: 'SYN-1' }), event('unproved'), event('approved', { stage: 'accepted' })]
+  const result = joinRcaStages({ events, proofs: proof(events).filter(item => item.nativeEventId !== 'unproved'), range })
+  expect(result.eligible).toEqual([])
+  expect(Object.fromEntries(result.excluded.map(item => [item.nativeEventId, item.qualification]))).toEqual({ approved: 'STAGE_UNRECOGNIZED', 'date-only': 'EVENT_TIME_MISSING', orphan: 'ISSUE_LINKAGE_UNPROVEN', untimed: 'EVENT_TIME_MISSING', unproved: 'STAGE_PROOF_UNBOUND' })
+  expect(result.excluded.find(item => item.nativeEventId === 'untimed')).toMatchObject({ summary: 'Original posted summary', artifactId: 'comment-1' })
+})
+it('equal native revisions with conflicting facts remain drillable and do not count', () => {
+  const events = [event('conflict'), event('conflict', { stage: 'draft-approved' })]
+  const result = joinRcaStages({ events, proofs: proof(events), range })
+  expect(result.eligible).toEqual([])
+  expect(result.excluded[0].qualification).toBe('NATIVE_REVISION_AMBIGUOUS')
+})

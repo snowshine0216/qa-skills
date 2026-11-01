@@ -1,0 +1,32 @@
+import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
+import { authoritativeInstant } from '../calendar/proof-time.mjs'
+export const RCA_STAGES = ['candidate-approved', 'draft-approved', 'posted', 'knowledge-collected']
+const text = value => typeof value === 'string' && value.trim().length > 0
+const nativeKey = event => canonicalJson([event.provider, event.nativeEventId])
+const sameRef = (a, b) => text(a?.path) && /^[a-f0-9]{64}$/.test(a?.sha256 ?? '') && a.path === b?.path && a.sha256 === b?.sha256
+function qualification(event, proofs, range) {
+  if (!text(event.nativeEventId) || !Number.isSafeInteger(event.revision) || event.revision < 1) return 'NATIVE_EVENT_IDENTITY_MISSING'
+  if (!RCA_STAGES.includes(event.stage)) return 'STAGE_UNRECOGNIZED'
+  if (!/^\d+$/.test(event.issueId ?? '') || !text(event.provider) || !text(event.episodeId)) return 'ISSUE_LINKAGE_UNPROVEN'
+  if (!proofs.some(proof => proof.nativeEventId === event.nativeEventId && proof.revision === event.revision && sameRef(proof.reference, event.proofRef))) return 'STAGE_PROOF_UNBOUND'
+  const time = authoritativeInstant(event.eventTime)
+  if (time == null) return 'EVENT_TIME_MISSING'
+  if (time < Date.parse(range.start) || time >= Date.parse(range.end)) return 'OUTSIDE_EVENT_RANGE'
+  return 'ELIGIBLE'
+}
+function nativeSelection(copies) {
+  const known = copies.filter(event => Number.isSafeInteger(event.revision) && event.revision > 0)
+  if (!known.length) return { ...copies[0], qualification: 'NATIVE_EVENT_IDENTITY_MISSING', copies }
+  const revision = Math.max(...known.map(event => event.revision))
+  const latest = known.filter(event => event.revision === revision)
+  const meanings = latest.map(({ observedAt, ...event }) => canonicalJson(event))
+  return { ...latest[0], ...(new Set(meanings).size > 1 ? { qualification: 'NATIVE_REVISION_AMBIGUOUS' } : {}), copies }
+}
+// Inputs are independently evidenced native facts, never public item-snapshot stage flags.
+export function joinRcaStages({ events, proofs, range }) {
+  const keys = [...new Set(events.map(nativeKey))].sort()
+  const selected = keys.map(key => nativeSelection(events.filter(event => nativeKey(event) === key)))
+  const qualified = selected.map(event => ({ ...event, qualification: event.qualification ?? qualification(event, proofs, range) }))
+  return { unit: 'recorded stage events', eligible: qualified.filter(event => event.qualification === 'ELIGIBLE'),
+    excluded: qualified.filter(event => event.qualification !== 'ELIGIBLE'), retained: qualified }
+}

@@ -1,3 +1,5 @@
+import { defaultRca } from '../rca/capability.mjs'
+import { readRcaSource } from '../rca/candidate-sync.mjs'
 import { defaultGithub } from '../pr-measures/capability.mjs'
 import { readPrSource } from '../pr-measures/evidence.mjs'
 import { registeredSources } from './catalog.mjs'
@@ -23,8 +25,8 @@ async function executeSource(context, attempt, captured) {
   const operation = { attemptId: attempt.attemptId, sourceKey: captured.sourceKey, expectedRevision: row.revision }
   let result
   try {
-    result = await (captured.adapter === 'github-automation-prs/v1' ? readPrSource : captured.adapter === 'jira-rtt/v1' ? readRttSource : context.readSource)({
-      root: context.root, dbPath: context.dbPath, captured, request: attempt.request, rtt: context.rtt, github: context.github, clock: context.clock })
+    result = await (captured.adapter === 'jira-rca-candidates/v1' ? readRcaSource : captured.adapter === 'github-automation-prs/v1' ? readPrSource : captured.adapter === 'jira-rtt/v1' ? readRttSource : context.readSource)({
+      root: context.root, dbPath: context.dbPath, captured, request: attempt.request, rtt: context.rtt, github: context.github, rca: context.rca, clock: context.clock })
   } catch (error) {
     completeSource(context, { ...operation, state: 'failed',
       receipt: failureReceipt(error, attempt.request, captured) })
@@ -36,14 +38,14 @@ async function executeSource(context, attempt, captured) {
       receipt: { ...result.receipt, readAt: context.clock(), retryable: partial,
         ...(partial ? { reason: result.receipt.reason ?? (result.source.items.length ? 'MEMBERS_QUARANTINED' : 'NO_USABLE_RECORDS') } : {}) } })
   } catch (error) {
-    if (error.code !== 'SOURCE_ID_CONFLICT') throw error
+    if (!['SOURCE_ID_CONFLICT', 'RCA_DOMAIN_CONFLICT'].includes(error.code)) throw error
     completeSource(context, { ...operation, state: 'failed', receipt: failureReceipt(error, attempt.request, captured) })
   }
 }
 
 export function createSyncExecutor({ root, appDbPath, sync = {} }) {
   const context = { root, dbPath: appDbPath, executorId: randomUUID(),
-    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: defaultRtt(), github: defaultGithub(root), ...sync }
+    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: defaultRtt(), github: defaultGithub(root), rca: defaultRca(), ...sync }
   registerExecutor(context)
   const pending = new Set()
   const errors = []
@@ -69,8 +71,8 @@ export function createSyncExecutor({ root, appDbPath, sync = {} }) {
     },
     list: () => listAttempts(appDbPath),
     errors: () => [...errors],
-    catalog: () => registeredSources(root, context.rtt, context.github),
-    unavailable: () => [...(context.rtt ? [] : [{ id: 'jira-rtt-verification', reason: 'RTT_UNAVAILABLE',
+    catalog: () => registeredSources(root, context.rtt, context.github, context.rca),
+    unavailable: () => [...(context.rca ? [] : [{ id: 'jira-rca-candidates', reason: 'RCA_UNAVAILABLE', action: 'Configure existing Jira reads or a server-owned candidate package replay.' }]),...(context.rtt ? [] : [{ id: 'jira-rtt-verification', reason: 'RTT_UNAVAILABLE',
       action: 'Configure the existing Jira credentials for the accepted site, or provide a server-owned immutable replay package.' }]),
       ...(context.github ? [] : [{ id: 'github-automation-prs', reason: 'PR_SOURCE_LEDGER_UNAVAILABLE',
         action: 'Configure the existing progress source ledger and approved reviewer; read-only GitHub acquisition does not create that ledger.' }])],
