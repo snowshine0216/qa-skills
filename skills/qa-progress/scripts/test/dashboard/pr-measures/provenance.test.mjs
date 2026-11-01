@@ -3,6 +3,10 @@ import { trustedPrSource, acquiredPrSelection } from '../../../lib/dashboard/pr-
 import { qualifiedPr } from '../../../lib/dashboard/pr-measures/retained.mjs'
 import { retainedPrs } from '../../../lib/dashboard/pr-measures/last-good.mjs'
 import { scenario } from './fixtures/equal-clock.mjs'
+import { scenario as crossScope, rows as sourceRows } from './fixtures/cross-reader-history.mjs'
+import { trustedPrRecord } from '../../../lib/dashboard/pr-measures/provenance.mjs'
+import { selectRetainedSource } from '../../../lib/dashboard/record-selection.mjs'
+import { rebindHistory } from './fixtures/cross-reader-history.mjs'
 const changes = {
  absent: read => {read.provenance=[]},
  failed: read => {read.provenance[0].state='failed'},
@@ -80,5 +84,79 @@ it('keeps every damaged participating acquired candidate in selection instead of
     expect(selected.state).toBe('ambiguous')
     expect(selected.candidates).toHaveLength(2)
     expect(selected.candidates.some(candidate => candidate.sourcePath === 'damaged')).toBe(true)
+  })
+})
+it('requalifies all original acquired revisions at both entries instead of reusing a raw prefix winner', async () => {
+  await crossScope('root', async ({ sync, evidence }) => {
+    await sync('foreign-append')
+    const input = evidence(), record = input.records[0], before = structuredClone(input)
+    expect(acquiredPrSelection(record.id, sourceRows(record), input.sources, record.prRead)).toMatchObject({ state: 'ambiguous', currentRevision: null })
+    const rawWinner = selectRetainedSource(sourceRows(record))
+    expect(rawWinner.state).toBe('latest')
+    expect(trustedPrRecord({ ...record, selection: rawWinner, evidence: rawWinner.evidence }, input.sources).selection)
+      .toMatchObject({ state: 'ambiguous', currentRevision: null })
+    const unbound = { ...record, selection: rawWinner, prRead: { provenance: [], policyCandidates: [],
+      trusted: true, scope: input.sources[0].envelope.prEvidence.acquisition } }
+    expect(qualifiedPr(unbound, input.sources).bound).toBe(false)
+    expect(acquiredPrSelection(record.id, sourceRows(unbound), input.sources, unbound.prRead)).toBeNull()
+    expect(input).toEqual(before)
+  })
+})
+it('uses the entire bound descriptor for history scope (pure capture projections, not public query admission)', async () => {
+  await crossScope('same', async ({ sync, evidence }) => {
+    await sync('same-scope-append'); const original = evidence(), before = structuredClone(original)
+    for (const field of ['repository', 'root', 'reader', 'mode', 'contract', 'definitions', 'query', 'selection', 'trackingStart']) {
+      const input = rebindHistory(original, descriptor => {
+        if (field === 'root') descriptor.sourceReader.root += '-different'
+        else if (field === 'reader') descriptor.sourceReader.id += '-different'
+        else if (field === 'query') descriptor.definitions[0].query += ' different-query'
+        else if (field === 'selection') descriptor.definitions[0].selection = { different: true }
+        else descriptor[field] = field === 'definitions' ? [] : 'different-' + field
+      })
+      const record = input.records[0]
+      expect(acquiredPrSelection(record.id, sourceRows(record), input.sources, record.prRead), field).toMatchObject({ state: 'ambiguous', currentRevision: null })
+      expect(trustedPrRecord(record, input.sources).selection, field).toMatchObject({ state: 'ambiguous', currentRevision: null })
+    }
+    expect(original).toEqual(before)
+  })
+})
+it('keeps damaged participating ancestors fail-closed at both entries, even beside a valid append', async () => {
+  await crossScope('same', async ({ sync, evidence }) => {
+    await sync('same-scope-append')
+    const original = evidence()
+    const damage = {
+      capture: value => { value.records[0].prRead.provenance[0].captured = null },
+      fingerprint: value => { value.records[0].prRead.provenance[0].captured.fingerprint = '0'.repeat(64) },
+      output: value => { value.records[0].prRead.provenance[0].receipt.source.id = 'damaged-output' },
+      missing: value => { value.records[0].prRead.provenance.shift() },
+      source: value => { value.sources.shift() },
+      row: value => { value.records[0].sourceRevisions[0].sourcePath = 'damaged-row' },
+      item: value => { value.records[0].sourceRevisions[0].item.pr.confirmation.answer.confirmed.tcsFixedCount = 99 },
+    }
+    for (const [name, change] of Object.entries(damage)) {
+      const input = structuredClone(original); change(input)
+      const record = input.records[0], before = structuredClone(input)
+      expect(acquiredPrSelection(record.id, sourceRows(record), input.sources, record.prRead), name).toMatchObject({ state: 'ambiguous', currentRevision: null })
+      expect(trustedPrRecord(record, input.sources).selection, name).toMatchObject({ state: 'ambiguous', currentRevision: null })
+      expect(qualifiedPr(record, input.sources).bound, name).toBe(false)
+      expect(input).toEqual(before)
+    }
+  })
+})
+it('withholds equivalent authority when only the nonrepresentative actual source binding is damaged', async () => {
+  await crossScope('root', async ({ sync, evidence }) => {
+    await sync('equivalent-pr2')
+    const input = structuredClone(evidence()), record = input.records.find(row => row.item?.pr?.number === 2 || row.id.endsWith(',2]'))
+    expect(record.selection.state).toBe('equivalent-latest')
+    const other = record.selection.candidates.find(candidate => candidate.revision !== record.selection.currentRevision)
+    input.sources.find(source => source.id === other.sourceId).sha256 = 'damaged-nonrepresentative-source'
+    const before = structuredClone(input), value = qualifiedPr(record, input.sources)
+    expect(value.bound).toBe(false)
+    for (const selected of [acquiredPrSelection(record.id, sourceRows(record), input.sources, record.prRead), trustedPrRecord(record, input.sources).selection]) {
+      expect(selected).toMatchObject({ state: 'unavailable', currentRevision: null, evidence: null })
+      expect(selected.candidates).toHaveLength(2)
+    }
+    expect(retainedPrs(input).some(pr => pr.number === 2)).toBe(false)
+    expect(input).toEqual(before)
   })
 })

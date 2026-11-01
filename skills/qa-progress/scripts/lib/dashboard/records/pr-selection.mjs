@@ -30,11 +30,19 @@ export function prMeaning(item, withAnswer = true) {
 }
 const history = revision => revision.item.pr?.confirmationHistory ?? []
 const prefix = (shorter,longer) => shorter.every((entry,index)=>canonicalJson(entry)===canonicalJson(longer[index]))
-export function preferPrAnswer(revisions) {
+function preferWithinScope(revisions) {
   if (!revisions.every(revision=>prMeaning(revision.item,false)!=null) ||
     new Set(revisions.map(revision=>prMeaning(revision.item,false))).size!==1) return revisions
   const longest=[...revisions].sort((left,right)=>history(right).length-history(left).length)[0]
   // Only a validated append-history extension orders answers; a fork remains ambiguous.
   if(!revisions.every(revision=>prefix(history(revision),history(longest))))return revisions
   return revisions.filter(revision=>history(revision).length===history(longest).length)
+}
+export function preferPrAnswer(revisions, scopeOf) {
+  if (!scopeOf) return preferWithinScope(revisions)
+  const scopes = revisions.map(scopeOf)
+  if (scopes.some(scope => scope == null)) return revisions
+  const survivors = [...new Set(scopes)].flatMap(scope =>
+    preferWithinScope(revisions.filter((revision, index) => scopes[index] === scope)))
+  return revisions.filter(revision => survivors.includes(revision))
 }
