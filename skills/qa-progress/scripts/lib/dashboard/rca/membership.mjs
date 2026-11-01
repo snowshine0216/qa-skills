@@ -13,23 +13,43 @@ function snapshots(records, sources) {
 }
 const clock = snapshot => authoritativeInstant(snapshot.observedAt)
 const members = snapshot => (snapshot?.items ?? []).filter(item => item.metadata?.currentMembership === true)
+const positiveMembers = snapshot => members(snapshot).filter(item =>
+  item.sourceRef === snapshot.reference.path && authoritativeInstant(item.observedAt) === clock(snapshot))
 const history = snapshot => ({ reference: snapshot.reference, observedAt: snapshot.observedAt, coverage: snapshot.coverage })
 function membershipMeaning(entry) {
   return canonicalJson([entry.coverage, entry.items.map(({ observedAt, sourceRef, metadata, ...item }) => {
     const { priorSourceRef, ...facts } = metadata
-    return { ...item, metadata: facts }
-  })])
+    return canonicalJson({ ...item, metadata: facts })
+  }).sort()])
+}
+function positiveConflict(entries, complete) {
+  const observations = entries.filter(entry => !complete || clock(entry) >= clock(complete)).flatMap(entry =>
+    members(entry).filter(item => item.sourceRef === entry.reference.path).map(item => ({ item, entry })))
+  if (observations.some(({ item, entry }) => authoritativeInstant(item.observedAt) == null ||
+    authoritativeInstant(item.observedAt) !== clock(entry))) return true
+  return observations.some(({ item }) => {
+    const copies = observations.filter(other => other.item.id === item.id)
+    const latest = Math.max(...copies.map(other => authoritativeInstant(other.item.observedAt)))
+    const meanings = copies.filter(other => authoritativeInstant(other.item.observedAt) === latest)
+      .map(other => membershipMeaning({ coverage: null, items: [other.item] }))
+    return new Set(meanings).size > 1
+  })
 }
 function scopeProjection(entries, now) {
-  const ordered = [...entries].sort((a, b) => (clock(b) ?? -Infinity) - (clock(a) ?? -Infinity))
+  const ordered = [...entries].sort((a, b) => (clock(b) ?? -Infinity) - (clock(a) ?? -Infinity) ||
+    refKey(a.reference).localeCompare(refKey(b.reference)))
   const latest = ordered[0]
   const competitors = ordered.filter(entry => clock(entry) === clock(latest))
-  const ambiguous = ordered.some(entry => clock(entry) == null) || new Set(competitors.map(entry => membershipMeaning(entry))).size > 1
-  const complete = ambiguous ? null : ordered.find(entry => entry.coverage.status === 'complete')
+  const candidateComplete = ordered.find(entry => entry.coverage.status === 'complete')
+  const completePeers = candidateComplete ? ordered.filter(entry => entry.coverage.status === 'complete' && clock(entry) === clock(candidateComplete)) : []
+  const ambiguous = ordered.some(entry => clock(entry) == null) || new Set(competitors.map(membershipMeaning)).size > 1 ||
+    new Set(completePeers.map(membershipMeaning)).size > 1 || positiveConflict(ordered, candidateComplete)
+  const complete = ambiguous ? null : candidateComplete
   const base = members(complete)
   const partials = ambiguous ? [] : ordered.filter(entry => entry.coverage.status !== 'complete' && (!complete || clock(entry) > clock(complete)))
-  const provisional = partials.flatMap(members).filter((item, index, all) => !base.some(member => member.id === item.id) && all.findIndex(other => other.id === item.id) === index)
-  const identities = [...base, ...provisional].map(item => ({ ...item,
+  const positives = partials.flatMap(positiveMembers)
+  const provisional = positives.filter((item, index, all) => !base.some(member => member.id === item.id) && all.findIndex(other => other.id === item.id) === index)
+  const identities = [...base, ...provisional].map(member => positives.find(item => item.id === member.id) ?? member).map(item => ({ ...item,
     provisional: !base.some(member => member.id === item.id), aliases: [...new Set(entries.flatMap(entry => entry.items.filter(other => other.id === item.id).flatMap(other => [other.key, ...(other.metadata?.aliases ?? [])])))].sort() }))
   const age = complete && authoritativeInstant(now) != null ? Math.max(0, authoritativeInstant(now) - clock(complete)) : null
   return { acquisition: latest.acquisition, queryFingerprint: latest.fingerprint, selector: latest.selector, window: latest.window,
