@@ -1,3 +1,5 @@
+import { rcaScopeSources } from './rca/acquisition-scope.mjs'
+import { assertRcaRecordDomains, writableRcaRecord } from './rca/record-domain.mjs'
 import { latestPrRead } from './records/pr-read.mjs'
 import { acquiredPrSelection } from './pr-measures/provenance.mjs'
 import { qualifyScriptRecord } from './script-outcomes/retained.mjs'
@@ -45,6 +47,7 @@ function insertRevision(db, source, item) {
 
 // Caller owns the surrounding transaction, including any durable receipt.
 export function retainApplicationSource(db, source, coverageNormalizer = normalizeSourceCoverage) {
+  assertRcaRecordDomains(db, source)
   retainSourceEnvelope(db, source, coverageNormalizer)
   for (const item of source.items) insertRevision(db, source, item)
 }
@@ -111,7 +114,7 @@ export function readCalendarEvidence({ dbPath }) {
   return withRecordReadSnapshot(dbPath, db => ({
     records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
       .map(row => recordFromDb(db, row.id)),
-    sources: readSourceEnvelopes(db),
+    sources: rcaScopeSources(db, readSourceEnvelopes(db)),
   }))
 }
 
@@ -162,8 +165,8 @@ function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, 
     if (record.revision !== expectedRevision) throw Object.assign(new Error('STALE_REVISION'), {
       code: 'STALE_REVISION', current: recordFromDb(db, id),
     })
+    const live = writableRcaRecord(recordFromDb(db, id))
     if (action === 'clear' && !record.correction_json) throw Object.assign(new Error('NO_ACTIVE_CORRECTION'), { code: 'NO_ACTIVE_CORRECTION' })
-    const live = recordFromDb(db, id)
     if (live.kind === 'pull-request' || (action === 'correct' && ((live.kind === 'job-outcome') !== (typeof correctedValue === 'object')))) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
     const revision = record.revision + 1
     db.prepare(`INSERT INTO retained_correction_history

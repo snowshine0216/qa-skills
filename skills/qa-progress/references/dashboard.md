@@ -363,3 +363,11 @@ normalized confirmable-facts digest. Raw title/TC ordering and all source candid
 remain retained. A validated confirmation-history extension selects the latest
 genuine owner answer for those same facts; divergent histories remain ambiguous.
 This does not change RTT/Script source ordering, mergedAt, or source observation clocks.
+
+### RCA membership and recorded activity
+
+The RCA panel displays verified shipped candidate captures independently of the event view span. Each selector fingerprint/resolution range has its own membership history, source observation and last complete age. A partial read retains comparable complete membership with provisional additions; changing the range does not retire another scope. Candidate IDs remain `rca-candidate:<immutable issue ID>`, while immutable source descriptors retain their capture IDs and aliases.
+
+A server-owned `jira-rca-candidates` Sync capability composes the existing read-only acquisition path. Sync end is inclusive in the UI and converted once to the acquisition's exclusive `until`. Captured configuration and dates survive Retry; a real refetch creates a new linked capture. Acknowledgement covers the shared durable source/items/terminal transaction. Compatibility registry/index publication is separately pending, with its immutable intake manifest/receipt inspectable; ordinary verified capture replay can recover that publication. A package capability is labelled replay. Missing configured live reads remain unavailable.
+
+No production four-stage source is installed. Candidate traversal, creation/resolution dates and read clocks establish no stage activity or stage-day zero. Candidate-approved, draft-approved, posted and knowledge-collected populations therefore remain unavailable. The internal native-stage consumer is tested with visibly labelled synthetic evidence in isolated stores; public JSON cannot appoint that internal envelope. RCA detail is read-only: correction and Clear are unsupported, while original revisions and any historical correction history remain inspectable.
