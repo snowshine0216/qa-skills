@@ -54,3 +54,27 @@ it('keeps provider-distinct native IDs separate while copies count once within e
   expect(result.eligible.map(item => item.provider).sort()).toEqual(['jira.example.test', 'other.example.test'])
   expect(result.excluded).toEqual([])
 })
+
+it('retains every unorderable meaning and only maximum valid meanings without a counted winner', () => {
+  const unknown = event('mixed', { revision: null, stage: 'draft-approved', eventTime: range.end })
+  const latest = event('mixed', { revision: 2 }), old = event('mixed', { stage: 'knowledge-collected' })
+  const events = [old, latest, unknown, { ...unknown, summary: 'Another retained raw meaning' }, event('independent')]
+  const result = joinRcaStages({ events, proofs: proof(events), range })
+  expect(result).toEqual(joinRcaStages({ events: [...events].reverse(), proofs: proof(events), range }))
+  expect(result.eligible.map(item => item.nativeEventId)).toEqual(['independent'])
+  expect(result.excluded[0].qualification).toBe('NATIVE_EVENT_IDENTITY_MISSING')
+  expect(result.excluded[0].copies).toEqual(expect.arrayContaining(events.slice(0, 4)))
+  expect(result.excluded[0].alternatives).toHaveLength(3)
+  expect(result.excluded[0].alternatives).toEqual(expect.arrayContaining([
+    expect.objectContaining({ stage: 'draft-approved', revision: null, eventTime: range.end, qualification: 'NATIVE_EVENT_IDENTITY_MISSING' }),
+    expect.objectContaining({ stage: 'posted', revision: 2, qualification: 'ELIGIBLE' }),
+  ]))
+  expect(result.excluded[0].alternatives.some(item => item.stage === 'knowledge-collected')).toBe(false)
+})
+it.each([null, 0, 1.5, Number.MAX_SAFE_INTEGER + 1])('never promotes unusable revision %s through a valid equivalent copy', revision => {
+  const events = [event('same'), event('same', { revision })]
+  const result = joinRcaStages({ events, proofs: proof(events), range })
+  expect(result.eligible).toEqual([])
+  expect(result.excluded[0].alternatives).toHaveLength(2)
+  expect(result.excluded[0].copies).toHaveLength(2)
+})
