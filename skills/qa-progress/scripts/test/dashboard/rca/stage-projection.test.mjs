@@ -99,3 +99,30 @@ it('retains valid contributors while newer coverage qualifies their own stage an
   expect(result.events[0].nativeEventId).toBe('synthetic-event-2')
   expect(result.metrics.posted.coverage.days[0].lastComplete).toBe('2026-11-01T01:00:00Z')
 })
+
+it.each([null, 'missing'])('qualifies both all-unorderable populations across every day and span, including identity %s', identity => {
+  const fields = identity === 'missing' ? { nativeEventId: null } : {}
+  const source = sourceFor([{ revision: null, ...fields }, { revision: null, stage: 'draft-approved', ...fields }])
+  const expected = { 'candidate-approved': 0, 'draft-approved': null, posted: null, 'knowledge-collected': 0 }
+  for (const selected of [range, ...range.days.map(day)]) {
+    const result = project(source, selected)
+    expect(result).toEqual(project(source, selected, true))
+    expect(result.populations).toEqual(expected)
+    expect(result.events).toEqual([])
+    expect(result.excluded[0].alternatives).toHaveLength(2)
+    expect(result.excluded[0].copies).toHaveLength(2)
+  }
+})
+it('keeps unknown revision clocks conservative while localizing valid alternatives and retaining independent contributors', () => {
+  const source = sourceFor([{ revision: 2 }, { revision: null, stage: 'draft-approved', eventTime: range.end },
+    { revision: 1, stage: 'knowledge-collected', eventTime: null }], [{ nativeEventId: 'independent' }])
+  for (const selected of [range, ...range.days.map(day)]) {
+    const result = project(source, selected)
+    expect(result).toEqual(project(source, selected, true))
+    expect(result.populations).toEqual({ 'candidate-approved': 0, 'draft-approved': null,
+      posted: selected === range || selected.days[0] === '2026-10-25' ? null : 0, 'knowledge-collected': 0 })
+    expect(result.metrics.posted.retainedCount).toBe(selected === range || selected.days[0] === '2026-10-25' ? 1 : 0)
+    expect(result.events.every(event => event.nativeEventId === 'independent')).toBe(true)
+    expect(result.excluded.find(event => event.nativeEventId === 'synthetic-event-2').copies).toHaveLength(3)
+  }
+})

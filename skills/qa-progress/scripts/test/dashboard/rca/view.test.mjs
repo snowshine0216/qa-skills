@@ -48,9 +48,9 @@ afterEach(() => {
   windows.splice(0).forEach(window => window.close())
   roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true }))
 })
-function syntheticSource() {
+function syntheticSource(mode) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'rca-view-'))); roots.push(root)
-  const original = syntheticStageSource(root)
+  const original = syntheticStageSource(root, mode)
   return { id: original.id, path: original.path, sha256: original.sha256, envelope: original }
 }
 function rendered(sources = [], end = '2026-10-27', metrics = ['rca-stages']) {
@@ -147,4 +147,23 @@ it.each([null, 'invalid', { path: 'invalid' }, [null]])('keeps malformed retaine
   const { document } = rendered([source])
   expect(document.querySelector('#rca-range').textContent).toContain('COVERAGE_PROOF_REFS_INVALID')
   expect(document.querySelector('.rca-contributors').textContent).toContain('synthetic-event-0')
+})
+
+it('renders both unorderable meanings with their own facts and qualified gaps while unrelated stages remain zero', () => {
+  const source = syntheticSource('unorderable'), { document } = rendered([source])
+  const excluded = document.querySelector('.rca-excluded')
+  expect(excluded.textContent).toContain('NATIVE_EVENT_IDENTITY_MISSING')
+  for (const event of source.envelope.rcaStageEvidence.events) {
+    for (const fact of [event.nativeEventId, event.summary, event.stage.replaceAll('-', ' '), event.eventTime,
+      event.artifactId, event.proofRef.path, event.proofRef.sha256]) expect(excluded.textContent).toContain(fact)
+  }
+  for (const stage of ['posted', 'draft-approved']) {
+    const chart = document.querySelector(`.rca-series[data-stage="${stage}"]`)
+    expect([...chart.querySelectorAll('.rca-slot')].map(slot => slot.dataset.value)).toEqual(['gap', 'gap', 'gap'])
+    expect(chart.querySelectorAll('.rca-segment, circle')).toHaveLength(0)
+  }
+  for (const stage of ['candidate-approved', 'knowledge-collected'])
+    expect([...document.querySelectorAll(`.rca-series[data-stage="${stage}"] .rca-slot`)].map(slot => slot.dataset.value)).toEqual(['0', '0', '0'])
+  expect(document.querySelectorAll('.rca-contributors b')).toHaveLength(0)
+  expect(document.querySelector('.rca-contributors').textContent).toContain('No eligible timed events')
 })

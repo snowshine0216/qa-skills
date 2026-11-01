@@ -13,11 +13,19 @@ function coverageMode(claims, mode) {
     observedAt: '2026-11-03T01:00:00Z', window: calendarRange('2026-10-26', '2026-10-26') }]
   return claims
 }
-export function syntheticStageSource(root, mode = 'complete') {
+function nativeEvents(mode) {
   const events = RCA_STAGES.map((stage, index) => ({ nativeEventId: `synthetic-event-${index}`, revision: 1,
     provider: 'synthetic.example.test', issueId: '1', episodeId: 'synthetic-episode-1', stage,
     eventTime: '2026-10-25T01:00:00Z', observedAt: '2026-11-01T01:00:00Z', artifactId: `synthetic-artifact-${index}`,
     summary: `Synthetic ${stage} evidence`, link: 'https://synthetic.example.test/browse/SYN-1' }))
+  if (!['unorderable', 'mixed'].includes(mode)) return events
+  const posted = events[2]
+  return [{ ...posted, revision: mode === 'mixed' ? 1 : null, summary: `Synthetic ${mode} posted evidence` },
+    { ...posted, stage: 'draft-approved', revision: null, artifactId: 'synthetic-unorderable-draft',
+      summary: `Synthetic ${mode} draft evidence` }]
+}
+export function syntheticStageSource(root, mode = 'complete') {
+  const events = nativeEvents(mode)
   const bytes = JSON.stringify({ designation: 'Synthetic native-stage consumer fixture; no production authority', events })
   mkdirSync(join(root, 'synthetic'), { recursive: true }); writeFileSync(join(root, 'synthetic/native.json'), bytes)
   const reference = { path: 'synthetic/native.json', sha256: sha256(bytes) }
