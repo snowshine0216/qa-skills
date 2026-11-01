@@ -57,3 +57,39 @@ export function trustedPrRecord(record, sources) {
     item_json:canonicalJson(revision.item) })))
   return { ...record, selection, evidence:selection.evidence, eventTime:selection.eventTime, observedAt:selection.observedAt }
 }
+
+function authorityKey(captured) {
+  if (!capturedCapability(captured)) return null
+  const d = captured.descriptor, reader = d.sourceReader
+  const identity = [captured.sourceKey, captured.adapter, d.id, d.type, d.contract, d.mode, d.repository, reader?.id, reader?.root]
+  return identity.every(value => typeof value === 'string' && value.trim()) ? canonicalJson(identity) : null
+}
+function policyBinding(run, sources) {
+  if (!authorityKey(run?.captured) || run.sourceKey !== run.captured.sourceKey ||
+    !Number.isSafeInteger(run.generation) || run.generation < 1) return false
+  if (['succeeded', 'partial'].includes(run.state)) return sources.some(source => boundRun(source, run))
+  if (!['failed', 'interrupted'].includes(run.state) || run.receipt?.reason === 'GITHUB_SCOPE_CHANGED') return false
+  if (run.receipt?.actualScope && !equal(run.receipt.actualScope, run.captured.descriptor)) return false
+  return !run.receipt?.source || equal(run.receipt.source, run.captured.descriptor)
+}
+function primaryPolicy(run, candidates, sources, seen = []) {
+  if (seen.includes(run.attemptId) || typeof run.attemptId !== 'string' || !policyBinding(run, sources) ||
+    candidates.filter(candidate => candidate.generation === run.generation).length !== 1) return null
+  if (run.parentAttemptId === null) return run
+  const parents = candidates.filter(candidate => candidate.attemptId === run.parentAttemptId)
+  const parent = parents[0]
+  if (parents.length !== 1 || parent.generation >= run.generation ||
+    !equal(parent.captured, run.captured)) return null
+  return primaryPolicy(parent, candidates, sources, [...seen, run.attemptId])
+}
+export function currentPrPolicy(source, read, sources) {
+  try {
+    if (!trustedPrSource(source, read)) return null
+    const descriptor = source.envelope.prEvidence.acquisition
+    const key = authorityKey({ ...read.provenance.find(run => boundRun(source, run)).captured, descriptor })
+    const candidates = read.policyCandidates ?? []
+    const primaries = candidates.map(run => primaryPolicy(run, candidates, sources))
+      .filter(run => run && authorityKey(run.captured) === key)
+    return primaries.reduce((latest, run) => !latest || run.generation > latest.generation ? run : latest, null)
+  } catch { return null }
+}

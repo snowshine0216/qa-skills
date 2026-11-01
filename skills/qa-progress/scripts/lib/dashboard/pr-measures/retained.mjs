@@ -2,7 +2,8 @@ import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.
 import { projectPrEvidence } from './normalize.mjs'
 import { selectHistory } from './history.mjs'
 import { unansweredAvailability, prMeaning } from '../records/pr-selection.mjs'
-import { trustedPrSource, trustedPrRecord } from './provenance.mjs'
+import { confirmationAuthority } from './authority.mjs'
+import { trustedPrSource, trustedPrRecord, currentPrPolicy } from './provenance.mjs'
 function boundContext(record, revision, sources) {
   const source=sources.find(source=>source.id===revision?.sourceId && source.sha256===revision?.sourceSha256 &&
     source.path===revision?.sourcePath && source.envelope?.type==='github-pr-evidence' && trustedPrSource(source,record.prRead))
@@ -43,20 +44,48 @@ function withHistories(record, sources, selected) {
   return {...selected,...Object.fromEntries(families.map(([family,value])=>[`${family}History`,value.history])),
     historySelection:Object.fromEntries(families.map(([family,value])=>[family,value.selection]))}
 }
+function policyConfirmation(selected, policy) {
+  const confirmation = selected?.confirmation
+  if (!policy || !confirmation?.answer || !['confirmed', 'stale', 'unavailable'].includes(confirmation.state)) return confirmation
+  // Re-evaluate only the already selected answer; never search its history for a match.
+  return confirmationAuthority({ ...selected, confirmationHistory: [{ snapshot: confirmation.answer,
+    revisionId: confirmation.revision, recordedAt: confirmation.recordedAt }] }, policy.captured.descriptor)
+}
+function lastActualRead(record, sources, context) {
+  if (!context) return null
+  const readings = (record.prRead?.policyCandidates ?? []).flatMap(run => {
+    const source = sources.find(source => source.id === run.receipt?.source?.id &&
+      trustedPrSource(source, { provenance: [run] }) && canonicalJson(readerScope(source)) === canonicalJson(readerScope(context.source)))
+    const entry = source?.envelope.prEvidence.entries.find(entry => entry.number === context.pr.number)
+    return entry ? [{ generation: run.generation, entry }] : []
+  })
+  return readings.reduce((latest, read) => !latest || read.generation > latest.generation ? read : latest, null)?.entry ?? null
+}
+function currentRead(record, sources, selected, revision) {
+  const source = boundContext(record, revision, sources)?.source
+  const policy = source && currentPrPolicy(source, record.prRead, sources)
+  const current = sources.find(source => source.id === record.prRead?.sourceId && trustedPrSource(source, record.prRead))?.envelope?.prEvidence
+  const latest = current && projectPrEvidence(current).items.find(item => item.id === record.id)?.pr
+  const status = current?.entries.find(entry => entry.number === selected?.number) ??
+    lastActualRead(record, sources, boundContext(record, revision, sources))
+  return { policy, latest, status }
+}
+function qualifiedConfirmation(selected, latest, status, policy) {
+  const { readGap, ...confirmation } = policyConfirmation(selected, policy) ?? {}
+  const availability = unansweredAvailability(selected) && unansweredAvailability(latest) ?
+    { state: latest.confirmation.state, gap: latest.confirmation.gap } : {}
+  const gap = status ? status.confirmation.readGap : readGap
+  return { ...confirmation, ...availability, ...(gap ? { readGap: gap } : {}) }
+}
 export function qualifiedPr(record, sources) {
-  record=trustedPrRecord(record,sources)
-  const revision=record.sourceRevisions.find(row=>row.revision===record.selection.currentRevision)
-  const selected=withHistories(record,sources,record.selection.state==='ambiguous' ? ambiguousPr(record,sources) : boundCandidate(record,revision,sources))
-  const currentSource=sources.find(source=>source.id===record.prRead?.sourceId && trustedPrSource(source,record.prRead))?.envelope?.prEvidence
-  const latest=currentSource && projectPrEvidence(currentSource).items.find(item=>item.id===record.id)?.pr
-  const status=currentSource?.entries.find(entry=>entry.number===selected?.number)
-  const currentConfirmation=latest ? {...latest.confirmation,...(status?.confirmation.readGap ? {readGap:status.confirmation.readGap} : {})} : null
-  const {readGap,...confirmation}=selected?.confirmation ?? {}
-  const availability=unansweredAvailability(selected) && unansweredAvailability(latest) ?
-    {state:latest.confirmation.state,gap:latest.confirmation.gap} : {}
-  return {...record,pr:selected ? {...selected,
-    confirmation:{...confirmation,...availability,...(currentConfirmation?.readGap ? {readGap:currentConfirmation.readGap} : {})},
-    currentRead:currentConfirmation ? {confirmation:currentConfirmation} : null,
-    readState:status?.readState ?? (record.prRead ? 'unavailable' : null),
-    lastGoodObservedAt:status?.lastGoodObservedAt ?? null,lastRead:record.prRead} : null,bound:Boolean(selected)}
+  record = trustedPrRecord(record, sources)
+  const revision = record.sourceRevisions.find(row => row.revision === record.selection.currentRevision)
+  const selected = withHistories(record, sources, record.selection.state === 'ambiguous' ? ambiguousPr(record, sources) : boundCandidate(record, revision, sources))
+  const { policy, latest, status } = currentRead(record, sources, selected, revision)
+  const confirmation = qualifiedConfirmation(selected, latest, status, policy)
+  const currentConfirmation = latest ? { ...latest.confirmation, ...(status?.confirmation.readGap ? { readGap: status.confirmation.readGap } : {}) } : confirmation
+  return { ...record, pr: selected ? { ...selected, confirmation,
+    currentRead: policy || latest ? { confirmation: currentConfirmation } : null,
+    readState: status?.readState ?? (record.prRead ? 'unavailable' : null),
+    lastGoodObservedAt: status?.lastGoodObservedAt ?? null, lastRead: record.prRead } : null, bound: Boolean(selected) }
 }
