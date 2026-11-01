@@ -159,3 +159,20 @@ it('treats raw retained stream summaries as non-authoritative for malformed cove
     { code: 'COVERAGE_CONTAINER_INVALID' },
   ])
 })
+
+
+it('keeps query age unknown without a strict explicit clock and deterministic with the same retained input', () => {
+  const source = { id: 'candidate-clock', path: 'snapshot.json', sha256: 'a'.repeat(64),
+    envelope: { updatedAt: '2026-10-28T04:00:00Z', rcaEvidence: { kind: 'candidate-snapshot',
+      queryFingerprint: 'clock-scope', selector: 'synthetic', window: null,
+      coverage: { status: 'complete' }, priorSnapshots: [] } } }
+  const input = deepFreeze({ records: [], sources: [source], range: query.calendarRange('2026-10-27', '2026-10-27') })
+  const age = now => query.projectCalendar({ ...input, ...(now === undefined ? {} : { now }) }).rca.membership.scopes[0].lastCompleteAgeMs
+  expect(age()).toBeNull()
+  expect(age('2026-11-01')).toBeNull()
+  expect(age('invalid')).toBeNull()
+  expect(age('2026-11-01T04:00:00Z')).toBe(345600000)
+  expect(query.projectCalendar(input)).toEqual(query.projectCalendar(input))
+  expect(query.projectCalendar({ ...input, now: '2026-11-01T04:00:00Z' }))
+    .toEqual(query.projectCalendar({ ...input, now: '2026-11-01T04:00:00Z' }))
+})

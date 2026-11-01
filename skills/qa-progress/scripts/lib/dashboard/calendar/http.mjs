@@ -10,7 +10,7 @@ export function calendarHttpResponse(req, url, options) {
   try {
     const range = calendarRange(url.searchParams.get('start'), url.searchParams.get('end'))
     const evidence = readCalendarEvidence({ dbPath: options.appDbPath })
-    return { status: 200, body: projectCalendar({ ...evidence, range }) }
+    return { status: 200, body: projectCalendar({ ...evidence, range, now: (options.calendarClock ?? (() => new Date().toISOString()))() }) }
   } catch (error) {
     if (clientErrors.has(error.message)) return { status: 400, body: { error: error.message } }
     throw error
