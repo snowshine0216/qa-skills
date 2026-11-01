@@ -18,8 +18,11 @@ function nativeEvents(mode) {
     provider: 'synthetic.example.test', issueId: '1', episodeId: 'synthetic-episode-1', stage,
     eventTime: '2026-10-25T01:00:00Z', observedAt: '2026-11-01T01:00:00Z', artifactId: `synthetic-artifact-${index}`,
     summary: `Synthetic ${stage} evidence`, link: 'https://synthetic.example.test/browse/SYN-1' }))
-  if (!['unorderable', 'mixed'].includes(mode)) return events
+  if (!['unorderable', 'mixed', 'identity'].includes(mode)) return events
   const posted = events[2]
+  if (mode === 'identity') return [{ ...posted, nativeEventId: null, summary: 'Synthetic unidentified posted revision 1' },
+    { ...posted, nativeEventId: null, revision: 2, stage: 'draft-approved', artifactId: 'synthetic-identity-draft',
+      eventTime: '2026-10-26T01:00:00Z', summary: 'Synthetic unidentified draft revision 2' }]
   return [{ ...posted, revision: mode === 'mixed' ? 1 : null, summary: `Synthetic ${mode} posted evidence` },
     { ...posted, stage: 'draft-approved', revision: null, artifactId: 'synthetic-unorderable-draft',
       summary: `Synthetic ${mode} draft evidence` }]

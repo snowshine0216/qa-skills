@@ -149,12 +149,12 @@ it.each([null, 'invalid', { path: 'invalid' }, [null]])('keeps malformed retaine
   expect(document.querySelector('.rca-contributors').textContent).toContain('synthetic-event-0')
 })
 
-it('renders both unorderable meanings with their own facts and qualified gaps while unrelated stages remain zero', () => {
-  const source = syntheticSource('unorderable'), { document } = rendered([source])
+it.each(['unorderable', 'identity'])('renders both %s meanings with their own facts and qualified gaps while unrelated stages remain zero', mode => {
+  const source = syntheticSource(mode), { document } = rendered([source])
   const excluded = document.querySelector('.rca-excluded')
   expect(excluded.textContent).toContain('NATIVE_EVENT_IDENTITY_MISSING')
   for (const event of source.envelope.rcaStageEvidence.events) {
-    for (const fact of [event.nativeEventId, event.summary, event.stage.replaceAll('-', ' '), event.eventTime,
+    for (const fact of [event.nativeEventId ?? 'Unavailable', event.summary, event.stage.replaceAll('-', ' '), event.eventTime,
       event.artifactId, event.proofRef.path, event.proofRef.sha256]) expect(excluded.textContent).toContain(fact)
   }
   for (const stage of ['posted', 'draft-approved']) {
