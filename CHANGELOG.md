@@ -1,3 +1,13 @@
+## v1.18.0 — 2026-11-01
+
+### Added
+- Register supplied Script outcome artifacts for captured Sync, durable daily and range review, contributing evidence, and restart recovery.
+- Review separate confirmed-PR assistance shares and PR-reported test-case measures, with source coverage, intervals, and retained evidence details.
+- Save and clear supported Script corrections with conflict detection and inspectable original and effective history.
+
+### Changed
+- Keep unavailable producers, incomplete coverage, source failures, reviewer-policy changes, and uncertain proof visibly qualified without losing retained facts or history.
+
 ## v1.17.0 — 2026-10-30
 
 ### Added
