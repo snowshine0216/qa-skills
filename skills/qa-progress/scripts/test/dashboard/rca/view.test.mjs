@@ -124,3 +124,27 @@ it('keeps untimed and competing evidence separate, inspectable once, and escapes
   expect(document.querySelector('#daily-groups').textContent).not.toContain('untimed / revision')
   expect(document.querySelector('#daily-groups').textContent).not.toContain('NATIVE_REVISION_AMBIGUOUS')
 })
+it('explains stage-specific coverage, retained contributors and last complete age without leaking unescaped source text', () => {
+  const source = syntheticSource(), evidence = source.envelope.rcaStageEvidence
+  evidence.coverage = [...evidence.coverage, { ...evidence.coverage[2], read: 'partial',
+    observedAt: '2026-11-03T01:00:00Z', gaps: [{ code: '<img src=x onerror=alert(1)>' }] }]
+  const { document } = rendered([source])
+  const panel = document.querySelector('#rca-range')
+  expect(panel.textContent).toContain('CURRENT_COVERAGE_PARTIAL')
+  expect(panel.textContent).toContain('Last complete')
+  expect(panel.textContent).toContain('2026-11-01T01:00:00Z')
+  expect(panel.textContent).toContain('2 days')
+  expect(panel.textContent).toContain('Retained eligible events: 1')
+  expect(panel.textContent).toContain('Inspect the original stage population proof')
+  expect(panel.querySelectorAll('img')).toHaveLength(0)
+  const chart = document.querySelector('.rca-series[data-stage="posted"]')
+  expect(chart.textContent).toContain('CURRENT_COVERAGE_PARTIAL')
+  expect(chart.querySelectorAll('.rca-segment')).toHaveLength(0)
+})
+it.each([null, 'invalid', { path: 'invalid' }, [null]])('keeps malformed retained proof %j inspectable without a renderer crash', proofRefs => {
+  const source = syntheticSource()
+  source.envelope.rcaStageEvidence.coverage = source.envelope.rcaStageEvidence.coverage.map(c => ({ ...c, proofRefs }))
+  const { document } = rendered([source])
+  expect(document.querySelector('#rca-range').textContent).toContain('COVERAGE_PROOF_REFS_INVALID')
+  expect(document.querySelector('.rca-contributors').textContent).toContain('synthetic-event-0')
+})

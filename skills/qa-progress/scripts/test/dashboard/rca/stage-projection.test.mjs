@@ -89,3 +89,13 @@ it('unions qualified stage meanings independently of source order and keeps each
   expect(first.excluded[0].alternatives.map(meaning => meaning.proofRef.sha256).sort())
     .toEqual([posted.sha256, draft.sha256].sort())
 })
+it('retains valid contributors while newer coverage qualifies their own stage and preserves other true zeros', () => {
+  const source = sourceFor([{}]), claims = source.envelope.rcaStageEvidence.coverage
+  source.envelope.rcaStageEvidence.coverage = [...claims, { ...claims.find(c => c.stage === 'posted'),
+    read: 'partial', observedAt: '2026-11-03T01:00:00Z' }]
+  const result = project(source)
+  expect(result.populations).toEqual({ 'candidate-approved': 0, 'draft-approved': 0, posted: null, 'knowledge-collected': 0 })
+  expect(result.metrics.posted.retainedCount).toBe(1)
+  expect(result.events[0].nativeEventId).toBe('synthetic-event-2')
+  expect(result.metrics.posted.coverage.days[0].lastComplete).toBe('2026-11-01T01:00:00Z')
+})

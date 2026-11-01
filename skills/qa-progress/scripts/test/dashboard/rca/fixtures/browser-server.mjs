@@ -11,9 +11,10 @@ const complete = sourcePackage(scope), partial = sourcePackage({ ...scope, until
 const bytes = JSON.stringify({ ...complete, search: [...complete.search, ...partial.search] })
 writeFileSync(join(root, 'package.json'), bytes)
 const fixture = { root, appDbPath: join(root, 'metrics.sqlite'), dbPath: join(root, 'review.sqlite') }
-if (mode === 'synthetic') retainSyntheticStages(fixture)
+const synthetic = mode?.startsWith('synthetic')
+if (synthetic) retainSyntheticStages(fixture, mode.split('-')[1])
 const running = await startServer({ ...fixture, port: Number(port), sync: { rtt: null, github: null,
-  rca: mode === 'synthetic' ? null : { site: 'https://synthetic.atlassian.net', mode: 'replay',
+  rca: synthetic ? null : { site: 'https://synthetic.atlassian.net', mode: 'replay',
     package: { path: 'package.json', sha256: sha256(bytes) }, observedAt: '2026-10-28T04:00:00Z' } } })
 const info = { pid: process.pid, url: running.url, fixture, designation: 'Isolated synthetic package transport; actual installed application and Sync', mode: mode ?? 'candidate' }
 writeFileSync(join(root, 'server-info.json'), JSON.stringify(info, null, 2) + '\n')
