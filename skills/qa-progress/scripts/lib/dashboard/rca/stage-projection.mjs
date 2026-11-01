@@ -26,7 +26,8 @@ export function projectRcaStages({ sources, range }) {
   const joined = joinRcaStages({ events, proofs, range })
   const metrics = RCA_STAGES.map(stage => {
     const included = joined.eligible.filter(event => event.stage === stage)
-    const unresolved = joined.excluded.filter(event => event.stage === stage && event.qualification !== 'OUTSIDE_EVENT_RANGE')
+    const unresolved = joined.excluded.filter(event => (event.alternatives ?? [event])
+      .some(meaning => meaning.stage === stage && meaning.qualification !== 'OUTSIDE_EVENT_RANGE'))
     const complete = !unresolved.length && originals.some(source => source.envelope.rcaStageEvidence.coverage.some(claim => completeClaim(source, claim, stage, range)))
     return [stage, { value: complete ? included.length : null, retainedCount: included.length,
       status: complete ? included.length ? 'complete' : 'complete-empty' : 'partial', excluded: unresolved }]

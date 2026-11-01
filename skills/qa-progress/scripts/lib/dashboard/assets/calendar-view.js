@@ -183,7 +183,7 @@ function render(data, visibility, document) {
   document.getElementById('overview').innerHTML = data.mode === 'single-day'
     ? areas.filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).filter(area => (area.id !== 'rtt' || showRtt) && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => areaCard(area, area.id === 'rtt' ? data.days[0].rtt : area.id === 'rca' ? data.rca : data.script)).join('') : ''
   document.getElementById('trends').innerHTML = data.mode === 'multi-day'
-    ? areas.filter(area => area.id !== 'rtt' && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).map(area => areaCard(area, area.id === 'rca' ? data.rca : data.script)).join('') +
+    ? areas.filter(area => area.id !== 'rtt' && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).map(area => area.id === 'rca' ? globalThis.qaRcaView?.trends(data.rca) ?? '' : areaCard(area, data.script)).join('') +
       (areas.some(area => area.id === 'rtt') && showRtt ? chart(data) : '') : ''
   document.getElementById('daily-groups').innerHTML = data.days
     .map((day, index) => dayGroup(day, index === 0, areas, showRtt, visibility.metrics)).join('')

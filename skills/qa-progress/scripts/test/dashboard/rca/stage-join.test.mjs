@@ -31,3 +31,26 @@ it('equal native revisions with conflicting facts remain drillable and do not co
   expect(result.eligible).toEqual([])
   expect(result.excluded[0].qualification).toBe('NATIVE_REVISION_AMBIGUOUS')
 })
+
+it('retains every maximum-revision alternative with its own proof and clock qualification in either copy order', () => {
+  const a = event('conflict'), b = event('conflict', { stage: 'draft-approved', eventTime: range.end }),
+    old = event('conflict', { revision: 1, stage: 'knowledge-collected' })
+  const events = [{ ...a, revision: 2 }, { ...b, revision: 2 }, old]
+  const first = joinRcaStages({ events, proofs: proof(events), range })
+  expect(first).toEqual(joinRcaStages({ events: [...events].reverse(), proofs: proof(events), range }))
+  expect(first.eligible).toEqual([])
+  expect(first.excluded[0].alternatives).toEqual(expect.arrayContaining([
+    expect.objectContaining({ stage: 'posted', qualification: 'ELIGIBLE' }),
+    expect.objectContaining({ stage: 'draft-approved', qualification: 'OUTSIDE_EVENT_RANGE' }),
+  ]))
+  expect(first.excluded[0].alternatives).toHaveLength(2)
+  expect(first.excluded[0].copies).toHaveLength(3)
+})
+
+it('keeps provider-distinct native IDs separate while copies count once within each provider', () => {
+  const a = event('same-native-id'), b = event('same-native-id', { provider: 'other.example.test', episodeId: 'episode-2' })
+  const events = [a, a, b]
+  const result = joinRcaStages({ events, proofs: proof(events), range })
+  expect(result.eligible.map(item => item.provider).sort()).toEqual(['jira.example.test', 'other.example.test'])
+  expect(result.excluded).toEqual([])
+})

@@ -14,7 +14,7 @@ const unavailable = [
     reason: 'Run/Summary and candidate attribution projections are not installed.', next: '#1155 / #1156' },
 ].map(area => ({ ...area, status: 'unavailable' }))
 
-export function projectCalendar({ records, sources, range, now = new Date().toISOString() }) {
+export function projectCalendar({ records, sources, range, now = null }) {
   const { projection, days, untimed, span } = calendarRtt({ records, sources, range })
   const script = projectScriptRange({ records, sources, range }), pr = projectPrRange({ records, sources, range })
   const rca = projectRcaRange({ records, sources, range, now })

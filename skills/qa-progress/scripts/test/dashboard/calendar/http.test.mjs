@@ -127,3 +127,26 @@ it('keeps a legacy identity qualified before correction, exact replay and clear'
   expect((await calendar(url)).days[0].rtt).toMatchObject({ status: 'partial',
     reason: 'LATEST_VERIFICATION_UNPROVEN', denominator: 0, rate: null })
 })
+
+
+it('captures one request clock per valid calendar query, independent of retained observation and event clocks', async () => {
+  const { capture, fixture: candidateFixture } = await import('../rca/fixtures/candidates.mjs')
+  const f = candidateFixture()
+  const { descriptor } = await capture(f.root, 'http-clock')
+  await admitApplicationRecords({ root: f.root, dbPath: f.appDbPath, sources: [descriptor] })
+  const instants = ['2026-11-01T04:00:00Z', '2026-11-01T04:00:01Z']
+  let calls = 0
+  const running = await startServer({ ...f, port: 0, calendarClock: () => instants[calls++] })
+  cleanup.push(() => new Promise(resolve => running.server.close(() => {
+    rmSync(f.root, { recursive: true, force: true }); resolve()
+  })))
+  const first = await calendar(running.url), second = await calendar(running.url)
+  expect(first.rca.membership.scopes[0].lastCompleteAgeMs).toBe(345600000)
+  expect(second.rca.membership.scopes[0].lastCompleteAgeMs).toBe(345601000)
+  expect(calls).toBe(2)
+  expect(second.sources).toEqual(first.sources)
+  expect(second.rca.membership.scopes[0].observedAt).toBe('2026-10-28T04:00:00Z')
+  expect(second.days).toEqual(first.days)
+  expect((await fetch(`${running.url}/api/calendar?start=2026-10-28&end=2026-10-27`)).status).toBe(400)
+  expect(calls).toBe(2)
+})
