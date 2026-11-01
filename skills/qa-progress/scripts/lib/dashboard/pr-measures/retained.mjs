@@ -57,18 +57,25 @@ function lastActualRead(record, sources, context) {
     const source = sources.find(source => source.id === run.receipt?.source?.id &&
       trustedPrSource(source, { provenance: [run] }) && canonicalJson(readerScope(source)) === canonicalJson(readerScope(context.source)))
     const entry = source?.envelope.prEvidence.entries.find(entry => entry.number === context.pr.number)
-    return entry ? [{ generation: run.generation, entry }] : []
+    return entry ? [{ generation: run.generation, source, entry }] : []
   })
-  return readings.reduce((latest, read) => !latest || read.generation > latest.generation ? read : latest, null)?.entry ?? null
+  return readings.reduce((latest, read) => !latest || read.generation > latest.generation ? read : latest, null)
 }
-function currentRead(record, sources, selected, revision) {
-  const source = boundContext(record, revision, sources)?.source
-  const policy = source && currentPrPolicy(source, record.prRead, sources)
-  const current = sources.find(source => source.id === record.prRead?.sourceId && trustedPrSource(source, record.prRead))?.envelope?.prEvidence
-  const latest = current && projectPrEvidence(current).items.find(item => item.id === record.id)?.pr
-  const status = current?.entries.find(entry => entry.number === selected?.number) ??
-    lastActualRead(record, sources, boundContext(record, revision, sources))
-  return { policy, latest, status }
+function readContext(record, sources, revision) {
+  if (revision) return boundContext(record, revision, sources)
+  if (record.selection.state !== 'ambiguous') return null
+  const contexts = record.selection.candidates.map(candidate => boundContext(record,
+    record.sourceRevisions.find(row => row.revision === candidate.revision), sources))
+  if (!contexts.length || contexts.some(context => !context)) return null
+  // A shared read scope does not resolve the competing substantive revisions.
+  return common(contexts, context => readerScope(context.source)) ? contexts[0] : null
+}
+function currentRead(record, sources, revision) {
+  const context = readContext(record, sources, revision)
+  const policy = context && currentPrPolicy(context.source, record.prRead, sources)
+  const read = lastActualRead(record, sources, context)
+  const latest = read && projectPrEvidence(read.source.envelope.prEvidence).items.find(item => item.id === record.id)?.pr
+  return { policy, latest, status: read?.entry }
 }
 function qualifiedConfirmation(selected, latest, status, policy) {
   const { readGap, ...confirmation } = policyConfirmation(selected, policy) ?? {}
@@ -81,7 +88,7 @@ export function qualifiedPr(record, sources) {
   record = trustedPrRecord(record, sources)
   const revision = record.sourceRevisions.find(row => row.revision === record.selection.currentRevision)
   const selected = withHistories(record, sources, record.selection.state === 'ambiguous' ? ambiguousPr(record, sources) : boundCandidate(record, revision, sources))
-  const { policy, latest, status } = currentRead(record, sources, selected, revision)
+  const { policy, latest, status } = currentRead(record, sources, revision)
   const confirmation = qualifiedConfirmation(selected, latest, status, policy)
   const currentConfirmation = latest ? { ...latest.confirmation, ...(status?.confirmation.readGap ? { readGap: status.confirmation.readGap } : {}) } : confirmation
   return { ...record, pr: selected ? { ...selected, confirmation,
