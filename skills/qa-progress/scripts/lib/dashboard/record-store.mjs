@@ -1,12 +1,12 @@
 import { latestPrRead } from './records/pr-read.mjs'
-import { correctionValue } from './records/domain.mjs'
+import { acquiredPrSelection } from './pr-measures/provenance.mjs'
 import { qualifyScriptRecord } from './script-outcomes/retained.mjs'
 import { readQualifiedRttRecord } from './rtt/retained.mjs'
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { resolveAuthoritativeOutputPath } from '../../../../../lib/output.mjs'
 import { admitSources } from './index.mjs'
 import { sha256 } from './source.mjs'
-import { rawVerificationValue, verificationEligibility, verificationSummary } from './records/domain.mjs'
+import { correctionValue, rawVerificationValue, verificationEligibility, verificationSummary } from './records/domain.mjs'
 import { openRecordStore } from './record-schema.mjs'
 import { selectRetainedSource } from './record-selection.mjs'
 import { correctionConflict } from './record-conflict.mjs'
@@ -67,9 +67,9 @@ export async function admitApplicationRecords({ root, sources, dbPath,
   } finally { db.close() }
 }
 
-function decodeRecord(record, sourceRows, historyRows) {
-  const selection = selectRetainedSource(sourceRows)
-  const correction = record.correction_json ? JSON.parse(record.correction_json) : null
+function decodeRecord(record, sourceRows, historyRows, domain) {
+  const selection = domain ?? selectRetainedSource(sourceRows)
+  const correction = !domain && record.correction_json ? JSON.parse(record.correction_json) : null
   const rawValue = selection.rawValue
   const effectiveValue = correction?.value ?? rawValue
   const baselineSource = correction?.sourceRevision ?
@@ -122,8 +122,11 @@ function recordFromDb(db, recordId) {
     WHERE record_id = ? ORDER BY source_revision`).all(recordId)
   const historyRows = db.prepare(`SELECT * FROM retained_correction_history
     WHERE record_id = ? ORDER BY event_revision`).all(recordId)
-  const decoded = readQualifiedRttRecord(db, decodeRecord(record, sourceRows, historyRows))
-  if (decoded.kind === 'pull-request') return { ...decoded, prRead: latestPrRead(db) }
+  const prRead = latestPrRead(db)
+  const domain = prRead?.provenance?.length ?
+    acquiredPrSelection(recordId, sourceRows, readSourceEnvelopes(db), prRead) : null
+  const decoded = readQualifiedRttRecord(db, decodeRecord(record, sourceRows, historyRows, domain))
+  if (decoded.kind === 'pull-request') return { ...decoded, prRead }
   return decoded.kind === 'job-outcome' ? qualifyScriptRecord(decoded, readSourceEnvelopes(db)) : decoded
 }
 
