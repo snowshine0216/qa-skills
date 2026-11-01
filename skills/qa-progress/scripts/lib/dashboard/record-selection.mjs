@@ -47,7 +47,7 @@ function resolved(revision, candidates, state, reason) {
       sourcePath: revision.row.source_path, sourceSha256: revision.row.source_sha256,
       sourceRef: revision.item.sourceRef ?? null } }
 }
-export function selectRetainedSource(sourceRows) {
+export function selectRetainedSource(sourceRows, preference = preferPrAnswer) {
   const revisions = sourceRows.map(row => ({ row, item: itemOf(row) }))
   if (revisions.length === 1) {
     const clock = clockOf(revisions[0].item)
@@ -58,7 +58,7 @@ export function selectRetainedSource(sourceRows) {
     return ambiguous(revisions, 'Observation order is ambiguous because a competing item clock is unavailable.')
   }
   const latestClock = Math.max(...revisions.map(revision => clockOf(revision.item)))
-  const latest = preferPrAnswer(revisions.filter(revision => clockOf(revision.item) === latestClock))
+  const latest = preference(revisions.filter(revision => clockOf(revision.item) === latestClock))
   if (latest.length === 1) return resolved(latest[0], latest, 'latest', 'Latest authoritative item observation selected.')
   if (new Set(latest.map(revision => semantic(revision.item))).size !== 1) {
     return ambiguous(latest, 'Equal latest observation times contain conflicting source facts.')

@@ -3,12 +3,9 @@ import { projectPrEvidence } from './normalize.mjs'
 import { selectHistory } from './history.mjs'
 import { unansweredAvailability, prMeaning } from '../records/pr-selection.mjs'
 import { confirmationAuthority } from './authority.mjs'
-import { trustedPrSource, trustedPrRecord, currentPrPolicy } from './provenance.mjs'
+import { trustedPrSource, trustedPrRecord, currentPrPolicy, boundPrContext } from './provenance.mjs'
 function boundContext(record, revision, sources) {
-  const source=sources.find(source=>source.id===revision?.sourceId && source.sha256===revision?.sourceSha256 &&
-    source.path===revision?.sourcePath && source.envelope?.type==='github-pr-evidence' && trustedPrSource(source,record.prRead))
-  const item=source && projectPrEvidence(source.envelope.prEvidence).items.find(item=>item.id===record.id)
-  return item && canonicalJson(item)===canonicalJson(revision.item) ? {pr:item.pr,source,revision} : null
+  return boundPrContext(record.id, revision, sources, record.prRead)
 }
 const boundCandidate=(record,revision,sources)=>boundContext(record,revision,sources)?.pr ?? null
 const common = (values, read) => values.every(value=>canonicalJson(read(value))===canonicalJson(read(values[0]))) ? read(values[0]) : null
@@ -29,18 +26,31 @@ function readerScope(source) {
   const acquisition=source.envelope.prEvidence.acquisition
   return {...acquisition,sourceReader:{...acquisition?.sourceReader,approvedReviewer:null}}
 }
+function sharedPrefix(left, right) {
+  const mismatch = left.findIndex((entry, index) => canonicalJson(entry) !== canonicalJson(right[index]))
+  return left.slice(0, mismatch < 0 ? left.length : mismatch)
+}
+function scopedHistory(pool, family) {
+  const candidates = pool.map(({ pr, source, revision }) => ({ history: pr[`${family}History`],
+    sourceId: source.id, sourcePath: source.path, sourceSha256: source.sha256, revision: revision.revision }))
+  const scopes = [...new Set(pool.map(context => context.scope))]
+  if (scopes.length === 1) return selectHistory(candidates)
+  const branches = scopes.map(scope => selectHistory(candidates.filter((candidate, index) => pool[index].scope === scope)))
+  const history = branches.map(branch => branch.history).reduce(sharedPrefix)
+  const complete = branches.every(branch => branch.selection.state === 'complete' && canonicalJson(branch.history) === canonicalJson(history))
+  return { history, selection: { state: complete ? 'complete' : 'ambiguous', candidates,
+    sources: complete ? candidates.filter(candidate => canonicalJson(candidate.history) === canonicalJson(history))
+      .map(({ history, ...source }) => source) : [] } }
+}
 function withHistories(record, sources, selected) {
   if (!selected) return null
   const base=record.sourceRevisions.find(row=>row.revision===record.selection.currentRevision) ??
     record.sourceRevisions.find(row=>row.revision===record.selection.candidates[0]?.revision)
-  const context=boundContext(record,base,sources)
-  if (!context) return selected
+  if (!base) return selected
   const pool=record.sourceRevisions.map(row=>boundContext(record,row,sources)).filter(Boolean)
-    .filter(candidate=>canonicalJson(readerScope(candidate.source))===canonicalJson(readerScope(context.source)))
     .filter(candidate=>record.selection.state==='ambiguous' ? record.selection.candidates.some(row=>row.revision===candidate.revision.revision) :
       candidate.revision.item.observedAt===base.item.observedAt && prMeaning(candidate.revision.item,false)===prMeaning(base.item,false))
-  const families=['suggestion','confirmation'].map(family=>[family,selectHistory(pool.map(({pr,source,revision})=>({
-    history:pr[`${family}History`],sourceId:source.id,sourcePath:source.path,sourceSha256:source.sha256,revision:revision.revision})))])
+  const families=['suggestion','confirmation'].map(family=>[family,scopedHistory(pool, family)])
   return {...selected,...Object.fromEntries(families.map(([family,value])=>[`${family}History`,value.history])),
     historySelection:Object.fromEntries(families.map(([family,value])=>[family,value.selection]))}
 }

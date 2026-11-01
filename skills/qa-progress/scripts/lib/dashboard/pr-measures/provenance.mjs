@@ -3,6 +3,7 @@ import { digest, sourceKey } from '../sync/contract.mjs'
 import { selectRetainedSource } from '../record-selection.mjs'
 import { projectPrEvidence } from './normalize.mjs'
 import { PR_CAPABILITY_ID } from './capability.mjs'
+import { preferPrAnswer } from '../records/pr-selection.mjs'
 const equal = (left, right) => canonicalJson(left) === canonicalJson(right)
 function capturedCapability(captured) {
   const descriptor = captured?.descriptor
@@ -33,10 +34,48 @@ export function trustedPrSource(source, read) {
   catch { return false }
 }
 function acquiredPrRevisions(revisions, read) {
-  // Keep damaged participating acquisitions for downstream exact binding checks.
-  return revisions.filter(revision => (read?.provenance ?? []).some(run => {
-    try { return acquiredRun(run) && run.receipt.source.id === revision.sourceId } catch { return false }
+  // Participation is not authority: retain damaged committed output references
+  // so exact binding cannot silently discard a competitor before comparison.
+  const runs = [...(read?.provenance ?? []), ...(read?.policyCandidates ?? [])]
+  return revisions.filter(revision => runs.some(run => {
+    const output = run?.receipt?.source
+    return output && ((output.id != null && output.id === revision.sourceId) ||
+      (output.path != null && output.path === revision.sourcePath) ||
+      (output.sha256 != null && output.sha256 === revision.sourceSha256))
   }))
+}
+export function boundPrContext(recordId, revision, sources, read) {
+  try {
+    const source = sources.find(source => source.id === revision?.sourceId && source.path === revision.sourcePath &&
+      source.sha256 === revision.sourceSha256 && trustedPrSource(source, read))
+    const item = source && projectPrEvidence(source.envelope.prEvidence).items.find(item => item.id === recordId)
+    if (!item || !equal(item, revision.item)) return null
+    const acquisition = source.envelope.prEvidence.acquisition
+    const scope = canonicalJson({ ...acquisition, sourceReader: { ...acquisition.sourceReader, approvedReviewer: null } })
+    return { pr: item.pr, source, revision, scope }
+  } catch { return null }
+}
+function scopedSelection(recordId, rows, sources, read) {
+  const selection = selectRetainedSource(rows, revisions => preferPrAnswer(revisions, ({ row, item }) =>
+    boundPrContext(recordId, { sourceId: row.source_id, sourcePath: row.source_path,
+      sourceSha256: row.source_sha256, item }, sources, read)?.scope))
+  if (!selection.resolved) return selection
+  const bound = selection.candidates.length > 0 && selection.candidates.every(candidate => {
+    const row = rows.find(row => row.source_revision === candidate.revision && row.source_id === candidate.sourceId &&
+      row.source_path === candidate.sourcePath && row.source_sha256 === candidate.sourceSha256)
+    return row && boundPrContext(recordId, { sourceId: row.source_id, sourcePath: row.source_path,
+      sourceSha256: row.source_sha256, item: JSON.parse(row.item_json) }, sources, read)
+  })
+  return bound ? selection : { ...selection, state: 'unavailable', resolved: false, currentRevision: null,
+    evidence: null, reason: 'A participating acquired candidate does not bind to its original captured source.' }
+}
+const unavailableRecord = record => ({ ...record,
+  selection: { state: 'unavailable', currentRevision: null, candidates: [] }, evidence: null })
+function retainedReferencesMatch(record) {
+  return (record.selection?.candidates ?? []).every(candidate => {
+    const revision = record.sourceRevisions.find(row => row.revision === candidate.revision)
+    return revision && ['sourceId', 'sourcePath', 'sourceSha256'].every(key => candidate[key] === revision[key])
+  })
 }
 export function acquiredPrSelection(recordId, sourceRows, sources, read) {
   const domain = sources.some(source => {
@@ -45,16 +84,17 @@ export function acquiredPrSelection(recordId, sourceRows, sources, read) {
     catch { return false }
   })
   if (!domain) return null
-  const revisions = acquiredPrRevisions(sourceRows.map(row => ({ sourceId: row.source_id, row })), read)
-  return revisions.length ? selectRetainedSource(revisions.map(revision => revision.row)) : null
+  const revisions = acquiredPrRevisions(sourceRows.map(row => ({ sourceId: row.source_id,
+    sourcePath: row.source_path, sourceSha256: row.source_sha256, row })), read)
+  return revisions.length ? scopedSelection(recordId, revisions.map(revision => revision.row), sources, read) : null
 }
 export function trustedPrRecord(record, sources) {
   const revisions = acquiredPrRevisions(record.sourceRevisions, record.prRead)
-  if (revisions.length === record.sourceRevisions.length) return record
-  if (!revisions.length) return { ...record, selection: { state:'unavailable', currentRevision:null, candidates:[] }, evidence:null }
-  const selection = selectRetainedSource(revisions.map(revision => ({ source_revision:revision.revision,
+  if (!revisions.length) return unavailableRecord(record)
+  const selection = scopedSelection(record.id, revisions.map(revision => ({ source_revision:revision.revision,
     source_id:revision.sourceId, source_path:revision.sourcePath, source_sha256:revision.sourceSha256,
-    item_json:canonicalJson(revision.item) })))
+    item_json:canonicalJson(revision.item) })), sources, record.prRead)
+  if (!retainedReferencesMatch(record)) return unavailableRecord(record)
   return { ...record, selection, evidence:selection.evidence, eventTime:selection.eventTime, observedAt:selection.observedAt }
 }
 

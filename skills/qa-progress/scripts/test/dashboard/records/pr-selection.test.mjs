@@ -48,3 +48,16 @@ it('compares every sanitized history field and never resolves a same-revision fo
   expect(JSON.stringify(candidates)).toBe(before)
  }
 })
+it('partitions proven scopes without priority, retaining foreign branches and unbound candidates (pure internal comparator)', () => {
+ const item=base(),a={revisionId:'a'},b={revisionId:'b'},c={revisionId:'c'}
+ const revision=(scope,confirmationHistory)=>({scope,item:{...item,pr:{...item.pr,confirmationHistory}}})
+ const a1=revision('A',[a]),a2=revision('A',[a,b]),b1=revision('B',[a]),b2=revision('B',[a,c])
+ const scopeOf=revision=>revision.scope
+ for(const inputs of [[a1,a2,b1],[b1,a2,a1]]) expect(preferPrAnswer(inputs,scopeOf)).toEqual(inputs.filter(row=>row!==a1))
+ expect(preferPrAnswer([a1,a2,b1,b2],scopeOf)).toEqual([a2,b2])
+ const fork=revision('A',[a,c])
+ expect(preferPrAnswer([a1,a2,fork],scopeOf)).toEqual([a1,a2,fork])
+ const unbound=revision(null,[a])
+ expect(preferPrAnswer([a1,a2,unbound],scopeOf)).toEqual([a1,a2,unbound])
+ expect(preferPrAnswer([a1,a2,b1])).toEqual([a2])
+})
