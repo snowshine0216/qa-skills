@@ -78,3 +78,17 @@ it.each([null, 0, 1.5, Number.MAX_SAFE_INTEGER + 1])('never promotes unusable re
   expect(result.excluded[0].alternatives).toHaveLength(2)
   expect(result.excluded[0].copies).toHaveLength(2)
 })
+
+it.each([{ nativeEventId: null }, { provider: null }, { nativeEventId: '', provider: '' }, { provider: ' ' }])(
+  'requires proved native identity before superseding lower positive revisions: %j', identity => {
+    const events = [event('same', identity), event('same', { ...identity, revision: 2, stage: 'draft-approved',
+      summary: 'Own draft summary', artifactId: 'draft-2', eventTime: range.end })]
+    const result = joinRcaStages({ events, proofs: proof(events), range })
+    expect(result).toEqual(joinRcaStages({ events: [...events].reverse(), proofs: proof(events), range }))
+    expect(result.eligible).toEqual([])
+    expect(result.excluded).toHaveLength(1)
+    expect(result.excluded[0].copies).toEqual(expect.arrayContaining(events))
+    expect(result.excluded[0].alternatives).toHaveLength(2)
+    for (const original of events) expect(result.excluded[0].alternatives).toContainEqual({ ...original,
+      qualification: !original.nativeEventId ? 'NATIVE_EVENT_IDENTITY_MISSING' : 'ISSUE_LINKAGE_UNPROVEN' })
+  })

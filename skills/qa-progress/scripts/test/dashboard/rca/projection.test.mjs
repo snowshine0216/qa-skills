@@ -62,7 +62,7 @@ it.each(['early', 'partial', 'daily'])('installs explicitly labelled synthetic %
     .toEqual(['2026-10-24T16:00:00.000Z', '2026-10-25T16:00:00.000Z', '2026-10-26T16:00:00.000Z'])
 })
 
-it.each(['unorderable', 'mixed'])('retains explicitly synthetic %s native alternatives across durable fresh-process calendar reads', mode => {
+it.each(['unorderable', 'mixed', 'identity'])('retains explicitly synthetic %s native alternatives across durable fresh-process calendar reads', mode => {
   const f = fixture(); roots.push(f.root)
   const original = retainSyntheticStages(f, mode)
   const url = new URL('http://localhost/api/calendar?start=2026-10-25&end=2026-10-27')
@@ -73,6 +73,8 @@ it.each(['unorderable', 'mixed'])('retains explicitly synthetic %s native altern
   expect(response.body.rca.stages.events).toEqual([])
   expect(response.body.rca.stages.excluded[0].alternatives).toHaveLength(2)
   expect(response.body.rca.stages.excluded[0].copies).toEqual(expect.arrayContaining(original.rcaStageEvidence.events))
+  for (const event of original.rcaStageEvidence.events) expect(response.body.rca.stages.excluded[0].alternatives)
+    .toContainEqual({ ...event, qualification: mode === 'mixed' && event.stage === 'posted' ? 'ELIGIBLE' : 'NATIVE_EVENT_IDENTITY_MISSING' })
   expect(response.body.days.map(day => day.rca.populations.posted)).toEqual(mode === 'mixed' ? [null, 0, 0] : [null, null, null])
   expect(response.body.days.map(day => day.rca.populations['draft-approved'])).toEqual([null, null, null])
   const module = new URL('../../../lib/dashboard/calendar/http.mjs', import.meta.url).href
@@ -81,4 +83,5 @@ it.each(['unorderable', 'mixed'])('retains explicitly synthetic %s native altern
   expect(child.error).toBeUndefined()
   expect(child.status, child.stderr).toBe(0)
   expect(JSON.parse(child.stdout)).toEqual(response)
+  expect(readCalendarEvidence({ dbPath: f.appDbPath }).sources[0].envelope.rcaStageEvidence).toEqual(original.rcaStageEvidence)
 })

@@ -17,6 +17,9 @@ function qualification(event, proofs, range) {
 }
 function nativeSelection(input, proofs, range) {
   const copies = [...input].sort((a, b) => canonicalJson(a).localeCompare(canonicalJson(b)))
+  if (copies.some(event => !text(event.provider) || !text(event.nativeEventId)))
+    return { ...copies[0], qualification: qualification(copies[0], proofs, range),
+      alternatives: copies.map(event => ({ ...event, qualification: qualification(event, proofs, range) })), copies }
   const known = copies.filter(usableRevision), unknown = copies.filter(event => !usableRevision(event))
   const revision = Math.max(...known.map(event => event.revision))
   const latest = known.filter(event => event.revision === revision)
