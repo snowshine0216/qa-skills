@@ -1,9 +1,12 @@
+import { latestPrRead } from './records/pr-read.mjs'
+import { acquiredPrSelection } from './pr-measures/provenance.mjs'
+import { qualifyScriptRecord } from './script-outcomes/retained.mjs'
 import { readQualifiedRttRecord } from './rtt/retained.mjs'
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { resolveAuthoritativeOutputPath } from '../../../../../lib/output.mjs'
 import { admitSources } from './index.mjs'
 import { sha256 } from './source.mjs'
-import { rawVerificationValue, verificationEligibility, verificationSummary } from './record-summary.mjs'
+import { correctionValue, rawVerificationValue, verificationEligibility, verificationSummary } from './records/domain.mjs'
 import { openRecordStore } from './record-schema.mjs'
 import { selectRetainedSource } from './record-selection.mjs'
 import { correctionConflict } from './record-conflict.mjs'
@@ -17,7 +20,6 @@ export function applicationPaths(root) {
   return { dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/metrics.sqlite') }
 }
 
-const correctionValues = new Set(['ai-verify-pass', 'ai-verify-failed', 'ai-verify-blocked'])
 
 function insertRevision(db, source, item) {
   const persistedItem = JSON.parse(JSON.stringify(item))
@@ -65,9 +67,9 @@ export async function admitApplicationRecords({ root, sources, dbPath,
   } finally { db.close() }
 }
 
-function decodeRecord(record, sourceRows, historyRows) {
-  const selection = selectRetainedSource(sourceRows)
-  const correction = record.correction_json ? JSON.parse(record.correction_json) : null
+function decodeRecord(record, sourceRows, historyRows, domain) {
+  const selection = domain ?? selectRetainedSource(sourceRows)
+  const correction = !domain && record.correction_json ? JSON.parse(record.correction_json) : null
   const rawValue = selection.rawValue
   const effectiveValue = correction?.value ?? rawValue
   const baselineSource = correction?.sourceRevision ?
@@ -120,25 +122,18 @@ function recordFromDb(db, recordId) {
     WHERE record_id = ? ORDER BY source_revision`).all(recordId)
   const historyRows = db.prepare(`SELECT * FROM retained_correction_history
     WHERE record_id = ? ORDER BY event_revision`).all(recordId)
-  return readQualifiedRttRecord(db, decodeRecord(record, sourceRows, historyRows))
-}
-
-function cleanedText(value, code) {
-  if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(code), { code })
-  return value.trim()
+  const prRead = latestPrRead(db)
+  const domain = prRead?.provenance?.length ?
+    acquiredPrSelection(recordId, sourceRows, readSourceEnvelopes(db), prRead) : null
+  const decoded = readQualifiedRttRecord(db, decodeRecord(record, sourceRows, historyRows, domain))
+  if (decoded.kind === 'pull-request') return { ...decoded, prRead }
+  return decoded.kind === 'job-outcome' ? qualifyScriptRecord(decoded, readSourceEnvelopes(db)) : decoded
 }
 
 function opaqueIdentity(value, requiredCode, invalidCode) {
   if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(requiredCode), { code: requiredCode })
   if (!isLosslessTextIdentity(value)) throw Object.assign(new Error(invalidCode), { code: invalidCode })
   return value
-}
-
-function correctionValue(action, value) {
-  if (action !== 'correct') return null
-  const result = cleanedText(value, 'VALUE_REQUIRED')
-  if (!correctionValues.has(result)) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
-  return result
 }
 
 function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, value, reason,
@@ -169,6 +164,7 @@ function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, 
     })
     if (action === 'clear' && !record.correction_json) throw Object.assign(new Error('NO_ACTIVE_CORRECTION'), { code: 'NO_ACTIVE_CORRECTION' })
     const live = recordFromDb(db, id)
+    if (live.kind === 'pull-request' || (action === 'correct' && ((live.kind === 'job-outcome') !== (typeof correctedValue === 'object')))) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
     const revision = record.revision + 1
     db.prepare(`INSERT INTO retained_correction_history
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`)

@@ -1,6 +1,6 @@
 (() => {
 const areaDefaults = ['rtt', 'script-fix', 'rca', 'feature-testing']
-const metricDefaults = ['rtt-outcomes']
+const metricDefaults = ['rtt-outcomes', 'script-outcomes', 'pr-measures']
 
 function today(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {

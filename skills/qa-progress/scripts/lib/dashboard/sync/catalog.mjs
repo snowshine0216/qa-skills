@@ -1,3 +1,4 @@
+import { captureGithub } from '../pr-measures/capability.mjs'
 import { captureRtt } from '../rtt/capability.mjs'
 import { readFileSync, existsSync } from 'node:fs'
 import { assertNoLinks, assertSafeContent } from '../../../../../../lib/q4-workflow/evidence/safety.mjs'
@@ -20,15 +21,15 @@ export function readCatalog(root) {
   return manifest.sources
 }
 
-export function registeredSources(root, rtt) {
+export function registeredSources(root, rtt, github) {
   let local
   try { local = readCatalog(root) }
-  catch (error) { if (!rtt || existsSync(reviewPaths(root).registryPath)) throw error; local = [] }
-  return [...local, ...(captureRtt(rtt) ? [captureRtt(rtt).descriptor] : [])]
+  catch (error) { if ((!rtt && !github) || existsSync(reviewPaths(root).registryPath)) throw error; local = [] }
+  return [...local, ...(captureRtt(rtt) ? [captureRtt(rtt).descriptor] : []), ...(captureGithub(github) ? [captureGithub(github).descriptor] : [])]
 }
 
-export function captureSources(root, sourceIds, rtt) {
-  const catalog = registeredSources(root, rtt)
+export function captureSources(root, sourceIds, rtt, github) {
+  const catalog = registeredSources(root, rtt, github)
   if (!catalog.length) throw syncError('NO_LOCAL_EVIDENCE')
   const selected = sourceIds ? sourceIds.map(id => {
     const source = catalog.find(entry => entry.id === id)
@@ -36,6 +37,7 @@ export function captureSources(root, sourceIds, rtt) {
     return source
   }) : catalog
   return selected.sort((a, b) => a.id.localeCompare(b.id)).map(descriptor => {
+    if (descriptor.type === 'github-pr-capability') return captureGithub(github)
     if (descriptor.type === 'jira-rtt-capability') return captureRtt(rtt)
     assertSafeContent(descriptor)
     const snapshot = JSON.parse(JSON.stringify(descriptor))

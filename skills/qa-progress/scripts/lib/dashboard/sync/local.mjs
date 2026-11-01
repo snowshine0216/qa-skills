@@ -1,3 +1,4 @@
+import { prepareScriptSource } from '../script-outcomes/prepare.mjs'
 import { admitSources } from '../index.mjs'
 import { normalizeSourceCoverage } from '../calendar/coverage.mjs'
 import { authoritativeInstant } from '../calendar/proof-time.mjs'
@@ -5,9 +6,9 @@ import { syncError } from './contract.mjs'
 import { readIndependentSnapshot } from './independent-snapshot.mjs'
 
 export async function readLocalSource({ root, captured, request }) {
-  if (captured.descriptor.type === 'item-snapshot') {
-    const result = readIndependentSnapshot(root, captured.descriptor)
-    return { source: result.source, receipt: { ...sourceReceipt(result.source, request.window),
+  if (['item-snapshot', 'script-job-outcomes'].includes(captured.descriptor.type)) {
+    const result = (captured.descriptor.type === 'script-job-outcomes' ? prepareScriptSource : readIndependentSnapshot)(root, captured.descriptor)
+    return { source: result.source, partial: Boolean(result.partial), receipt: { ...sourceReceipt(result.source, request.window),
       rejectedItems: result.rejectedMembers.length, rejectedMembers: result.rejectedMembers,
       gaps: [...result.source.gaps, ...(result.rejectedMembers.length ? [{ code: 'members-quarantined',
         count: result.rejectedMembers.length, action: 'Inspect quarantined member ordinals in this receipt.' }] : [])] } }

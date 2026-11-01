@@ -2,7 +2,8 @@
 const { escape } = globalThis.qaReviewRenderer
 const outcomeLabels = { 'ai-verify-pass': 'Passed', 'ai-fix-confirmation': 'Passed (legacy)',
   'ai-verify-failed': 'Failed', 'ai-verify-blocked': 'Blocked' }
-const outcome = value => outcomeLabels[value] ?? value ?? 'Unavailable'
+const outcome = value => value && typeof value === 'object' ? `${value.outcome ?? 'PR evidence'} · ${value.class ?? 'read only'}` : outcomeLabels[value] ?? value ?? 'Unavailable'
+const valueText = value => value && typeof value === 'object' ? JSON.stringify(value) : value
 function selectionButton(record, selectedId, extraClass = '') {
   const selected = record.id === selectedId
   return `<button type="button" data-record-id="${encodeURIComponent(record.id)}" class="record-choice${extraClass ? ` ${extraClass}` : ''}${selected ? ' selected' : ''}" aria-pressed="${selected}"><span>${escape(record.key)}</span><small>${escape(outcome(record.effectiveValue))} · revision ${escape(record.revision)}</small></button>`
@@ -11,6 +12,8 @@ function listHtml(records, selectedId) {
   return records.map(record => selectionButton(record, selectedId)).join('')
 }
 function summaryHtml(record) {
+  if (record.kind === 'job-outcome') return globalThis.qaScriptView?.recordHtml(record) ?? ''
+  if (record.kind === 'pull-request') return '<p>Read-only PR evidence; generic corrections cannot create owner confirmations.</p>'
   const summary = record.summary
   if (record.rtt?.qualification?.state === 'qualified') return `<p class="qualification">Excluded from selected-range verification totals · ${escape(record.rtt.qualification.reason)}</p>`
   if (record.eligibility.state !== 'included') return `<p class="qualification">Excluded from verification totals · ${escape(record.eligibility.reason)}</p>`
@@ -18,9 +21,13 @@ function summaryHtml(record) {
     ? '<p class="qualification">No recognized effective verification outcome is recorded. Apply a reasoned correction or retain this record as unresolved.</p>' : ''
   return `${unresolved}<p class="record-summary"><strong>${escape(summary.passed)} passed</strong><span>${escape(summary.failed)} failed</span><span>${escape(summary.blocked)} blocked</span><span>${escape(summary.timed)} timed record</span></p>`
 }
+function historicalValue(value) {
+  if (!value || typeof value !== 'object') return ''
+  return `<dl class="record-values">${['outcome','class','reason','note'].map(field => `<dt>Saved ${escape(field)}</dt><dd>${escape(value[field] ?? 'Unavailable')}</dd>`).join('')}</dl>`
+}
 function historyHtml(history) {
   if (!history.length) return '<p class="muted">No owner corrections recorded.</p>'
-  return `<ol class="correction-history">${history.map(event => `<li><strong>${escape(event.action === 'clear' ? 'Correction cleared' : `Effective value → ${outcome(event.value)}`)}</strong><span>${escape(event.reason)}</span><small>revision ${escape(event.revision)} · ${escape(event.committedAt)}</small></li>`).join('')}</ol>`
+  return `<ol class="correction-history">${history.map(event => `<li><strong>${escape(event.action === 'clear' ? 'Correction cleared' : `Effective value → ${outcome(event.value)}`)}</strong>${historicalValue(event.value)}<span>${escape(event.reason)}</span><small>revision ${escape(event.revision)} · ${escape(event.committedAt)}</small></li>`).join('')}</ol>`
 }
 function selectionHtml(record) {
   if (record.selection?.state !== 'ambiguous') return ''
@@ -35,7 +42,7 @@ function conflictHtml(conflict) {
 function detailHtml(record) {
   const conflict = conflictHtml(record.conflict)
   const evidence = record.evidence ?? {}
-  return `<header class="record-title"><div><p class="eyebrow">${escape(record.stream)} · ${escape(record.kind)}</p><h3>${escape(record.key)}</h3></div><span>revision ${escape(record.revision)}</span></header>${selectionHtml(record)}${conflict}${summaryHtml(record)}${globalThis.qaRttView?.recordHtml(record) ?? ''}<dl class="record-values"><dt>Raw source value</dt><dd>${escape(record.rawValue)}</dd><dt>Effective value</dt><dd><strong>${escape(record.effectiveValue)}</strong></dd><dt>Verification time</dt><dd>${escape(record.eventTime ?? 'Unavailable — excluded from timed totals')}</dd><dt>Record identity</dt><dd>${escape(record.identity?.recordId ?? record.id)} · ${escape(record.identity?.reason ?? 'Identity qualification unavailable')}</dd><dt>Evidence reference</dt><dd>${escape(evidence.sourceRef ?? 'No single authoritative current source')}</dd><dt>Retained source</dt><dd>${escape(evidence.sourcePath ?? 'See retained source candidates')}</dd><dt>Source identity</dt><dd>${escape(evidence.sourceId ?? 'Ambiguous')}</dd><dt>Source SHA-256</dt><dd class="hash">${escape(evidence.sourceSha256 ?? 'See retained source candidates')}</dd></dl><details open><summary>Correction history</summary>${historyHtml(record.history)}</details>`
+  return `<header class="record-title"><div><p class="eyebrow">${escape(record.stream)} · ${escape(record.kind)}</p><h3>${escape(record.key)}</h3></div><span>revision ${escape(record.revision)}</span></header>${selectionHtml(record)}${conflict}${summaryHtml(record)}${globalThis.qaRttView?.recordHtml(record) ?? ''}<dl class="record-values"><dt>Raw source value</dt><dd>${escape(valueText(record.rawValue))}</dd><dt>Effective value</dt><dd><strong>${escape(valueText(record.effectiveValue))}</strong></dd><dt>Verification time</dt><dd>${escape(record.eventTime ?? 'Unavailable — excluded from timed totals')}</dd><dt>Record identity</dt><dd>${escape(record.identity?.recordId ?? record.id)} · ${escape(record.identity?.reason ?? 'Identity qualification unavailable')}</dd><dt>Evidence reference</dt><dd>${escape(evidence.sourceRef ?? 'No single authoritative current source')}</dd><dt>Retained source</dt><dd>${escape(evidence.sourcePath ?? 'See retained source candidates')}</dd><dt>Source identity</dt><dd>${escape(evidence.sourceId ?? 'Ambiguous')}</dd><dt>Source SHA-256</dt><dd class="hash">${escape(evidence.sourceSha256 ?? 'See retained source candidates')}</dd></dl><details open><summary>Correction history</summary>${historyHtml(record.history)}</details>`
 }
 globalThis.qaRecordView = { listHtml, detailHtml, selectionButton }
 })()

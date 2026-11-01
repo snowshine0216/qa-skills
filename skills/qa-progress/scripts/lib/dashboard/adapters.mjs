@@ -21,6 +21,7 @@ function snapshotItems(data) {
   return data.items.map(item => snapshotItem(item, data))
 }
 export async function projectSource(data, source, root) {
+  if (source.type === 'github-pr-evidence') throw new Error('PR_ACQUISITION_REQUIRED')
   if (source.type === 'rtt-verification-evidence') return projectRttEvidence(data)
   if (source.type === 'item-snapshot' && data.schema === 'qa-progress-review-items/v1') return { ...data, items: snapshotItems(data) }
   if (source.type === 'daily-report' && data.schema === 'qa-progress-daily/v1') return { ...data, items: (data.items ?? []).map(normalizeReviewItem),

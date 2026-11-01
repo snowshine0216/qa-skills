@@ -1,11 +1,12 @@
+import { prMeaning, preferPrAnswer } from './records/pr-selection.mjs'
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { reviewInstant } from './source.mjs'
 import { providerIdentityValue } from './record-identity.mjs'
-import { rawVerificationValue, verificationIdentity } from './record-summary.mjs'
+import { rawVerificationValue, verificationIdentity } from './records/domain.mjs'
 
 const provenanceFields = new Set(['observedAt', 'sourceRef', 'sourceId', 'sourceSha256', 'sourcePath',
   'intakeSourceId', 'labelObservations', 'revisions', 'aliases', 'revisionStatus', 'identityStatus'])
-const semantic = item => canonicalJson(Object.fromEntries(Object.entries(item)
+const semantic = item => prMeaning(item) ?? canonicalJson(Object.fromEntries(Object.entries(item)
   .filter(([name]) => !provenanceFields.has(name))))
 const itemOf = row => JSON.parse(row.item_json)
 const clockOf = item => reviewInstant(item.observedAt) ? Date.parse(item.observedAt) : null
@@ -20,6 +21,7 @@ function candidate(revision) {
     rawValue: rawVerificationValue(revision.item), eventTime: revision.item.eventTime ?? null }
 }
 function ambiguousIdentity(revisions) {
+  if (['job-outcome', 'pull-request'].includes(revisions[0].item.kind)) return verificationIdentity(revisions[0].item)
   const ids = revisions.map(revision => providerIdentityValue(revision.item.metadata?.issueId))
   const known = [...new Set(ids.filter(value => value != null))]
   if (known.length === 1 && ids.every(value => value != null)) return { state: 'resolved',
@@ -45,7 +47,7 @@ function resolved(revision, candidates, state, reason) {
       sourcePath: revision.row.source_path, sourceSha256: revision.row.source_sha256,
       sourceRef: revision.item.sourceRef ?? null } }
 }
-export function selectRetainedSource(sourceRows) {
+export function selectRetainedSource(sourceRows, preference = preferPrAnswer) {
   const revisions = sourceRows.map(row => ({ row, item: itemOf(row) }))
   if (revisions.length === 1) {
     const clock = clockOf(revisions[0].item)
@@ -56,7 +58,7 @@ export function selectRetainedSource(sourceRows) {
     return ambiguous(revisions, 'Observation order is ambiguous because a competing item clock is unavailable.')
   }
   const latestClock = Math.max(...revisions.map(revision => clockOf(revision.item)))
-  const latest = revisions.filter(revision => clockOf(revision.item) === latestClock)
+  const latest = preference(revisions.filter(revision => clockOf(revision.item) === latestClock))
   if (latest.length === 1) return resolved(latest[0], latest, 'latest', 'Latest authoritative item observation selected.')
   if (new Set(latest.map(revision => semantic(revision.item))).size !== 1) {
     return ambiguous(latest, 'Equal latest observation times contain conflicting source facts.')

@@ -9,7 +9,11 @@ import { assertManifest, readSource, sha256, verifiedBytes, verifyInput, reviewI
 import { assertSourceEnvelope, validatedInput, assertProjection } from './intake-contract.mjs'
 import { projectSource } from './adapters.mjs'
 import { assertReviewDatabaseTarget } from './database-paths.mjs'
+import { prepareScriptSource } from './script-outcomes/prepare.mjs'
 import { isLosslessTextIdentity } from './record-identity.mjs'
+import { assertCapturedGithub } from './pr-measures/capability.mjs'
+import { acquirePrs } from './pr-measures/acquire.mjs'
+import { projectPrEvidence } from './pr-measures/normalize.mjs'
 const stable = canonicalJson
 const captureEvidence = (source, projection) => source.type === 'capture-receipt' ? {
   schema: projection.schema,
@@ -17,15 +21,31 @@ const captureEvidence = (source, projection) => source.type === 'capture-receipt
   receipts: projection.receipts ?? [],
 } : null
 export async function admitSources(root, sources) {
+  return admitWithProject(root, sources, projectSource)
+}
+// This entry acquires its own validated input. Caller-authored JSON cannot grant admission.
+export async function admitCapturedPrSource({ root, captured, github, retained, seal }) {
+  assertCapturedGithub(captured, github)
+  const evidence = await acquirePrs(github, captured.descriptor, retained)
+  const descriptor = seal(root, evidence)
+  const admitted = await admitWithProject(root, [descriptor], data => {
+    if (canonicalJson(data) !== canonicalJson(evidence)) throw new Error('PR_ACQUISITION_REQUIRED')
+    return projectPrEvidence(data)
+  })
+  if (admitted.rejected.length) throw new Error(admitted.rejected[0].code)
+  return { evidence, source: admitted.accepted[0] }
+}
+async function admitWithProject(root, sources, project) {
   const accepted = [], rejected = []
   for (const source of [...sources].sort((a, b) => a.id.localeCompare(b.id))) {
     try {
+      if (source.type === 'script-job-outcomes') { accepted.push(prepareScriptSource(root, source).source); continue }
       assertSourceEnvelope(source)
       if (typeof source.id !== 'string' || !source.id.trim() || !isLosslessTextIdentity(source.id)) {
         throw new Error('INVALID_SOURCE_ID')
       }
       const data = validatedInput(readSource(root, source))
-      const projection = assertProjection(await projectSource(data, source, root))
+      const projection = assertProjection(await project(data, source, root))
       for (const input of projection.inputs ?? []) verifyInput(root, input)
       for (const artifact of source.downloads ?? []) {
         if (!artifact.path?.endsWith('.zip')) throw new Error('UNSUPPORTED_DOWNLOAD')
@@ -38,12 +58,13 @@ export async function admitSources(root, sources) {
   return { accepted, rejected }
 }
 export function projectedSource(source, projection) {
-  const { rttEvidence, ...descriptor } = source
+  const { rttEvidence, scriptEvidence, prEvidence, ...descriptor } = source
   return { ...descriptor, updatedAt: source.type === 'rtt-verification-evidence' ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
         publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
         coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
         streams: projection.streams ?? [], window: projection.window ?? null,
-        inputs: projection.inputs ?? [], ...(source.type === 'rtt-verification-evidence' ? { rttEvidence: projection.rttEvidence } : {}), ...(captureEvidence(source, projection) ?
+        inputs: projection.inputs ?? [], ...(source.type === 'script-job-outcomes' ? { scriptEvidence: projection.scriptEvidence } : {}),
+        ...(source.type === 'github-pr-evidence' ? { prEvidence: projection.prEvidence } : {}), ...(source.type === 'rtt-verification-evidence' ? { rttEvidence: projection.rttEvidence } : {}), ...(captureEvidence(source, projection) ?
           { capture: captureEvidence(source, projection) } : {}), items: projection.items }
 }
 export function assertItems(items) {

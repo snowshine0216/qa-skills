@@ -27,6 +27,7 @@ function rttFacts(summary) {
 }
 
 function areaCard(area, summary) {
+  if (area.id === 'script-fix' && area.status === 'supported') return globalThis.qaScriptView?.card(summary) ?? ''
   if (area.status === 'supported') return `<article class="metric-card" data-area-card="${html(area.id)}">
     <div class="card-head"><span>RTT</span><span>${html(summary.status)}</span></div><h3>${html(area.name)}</h3>
     ${rttFacts(summary)}</article>`
@@ -68,7 +69,7 @@ function listItems(items) {
   return Array.isArray(items) ? items.map(item => `<li>${html(item?.id)} · ${html(item?.reason)}</li>`).join('') : ''
 }
 
-function dayGroup(day, open, areas, showRtt) {
+function dayGroup(day, open, areas, showRtt, metrics) {
   const summary = day.rtt
   const exclusions = listItems(summary.exclusions)
   const unresolved = listItems(summary.unresolved)
@@ -82,10 +83,11 @@ function dayGroup(day, open, areas, showRtt) {
     ? `${rttFacts(summary)}<p>Contributing records: ${html(ids || 'none')}</p>${currentReasons(summary)}${history}
       ${exclusions ? `<h3>Excluded evidence</h3><ul>${exclusions}</ul>` : ''}
       ${unresolved ? `<h3>Unresolved outcomes</h3><ul>${unresolved}</ul>` : ''}` : ''
-  const gaps = areas.filter(area => area.id !== 'rtt').map(area =>
+  const domain = (globalThis.qaScriptView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaPrView?.dayHtml(day, areas, metrics) ?? '')
+  const gaps = areas.filter(area => area.id !== 'rtt' && area.status !== 'supported').map(area =>
     `<p class="daily-unavailable"><b>${html(area.name)}</b> · unavailable · ${html(area.unit)}</p>`).join('')
   return `<details class="day-group"${open ? ' open' : ''}><summary><b>${html(day.date)}</b><span>${html(stateLabel(summary))}</span></summary>
-    <div class="day-facts">${rtt}${gaps || (!rtt ? '<p>No metrics are visible for this day.</p>' : '')}</div></details>`
+    <div class="day-facts">${rtt}${domain}${gaps || (!rtt && !domain ? '<p>No metrics are visible for this day.</p>' : '')}</div></details>`
 }
 
 function observationHtml(envelope) {
@@ -168,6 +170,8 @@ function untimedHtml(records) {
 
 function render(data, visibility, document) {
   const areas = data.areas.filter(area => visibility.areas.includes(area.id))
+  globalThis.qaScriptView?.render(data.script, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('script-outcomes'))
+  globalThis.qaPrView?.render(data.pr, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('pr-measures'))
   const showRtt = visibility.metrics.includes('rtt-outcomes')
   const rangePanel = document.getElementById('rtt-range')
   if (rangePanel) rangePanel.hidden = !showRtt || !areas.some(area => area.id === 'rtt')
@@ -175,12 +179,12 @@ function render(data, visibility, document) {
   document.getElementById('mode-heading').innerHTML = `<div><span>${data.mode === 'single-day' ? 'Single-day overview' : 'Multi-day trend'}</span>
     <h2>${html(data.days[0].date)}${data.days.length > 1 ? ` → ${html(data.days.at(-1).date)}` : ''}</h2></div><p>${data.days.length} calendar day${data.days.length === 1 ? '' : 's'}</p>`
   document.getElementById('overview').innerHTML = data.mode === 'single-day'
-    ? areas.filter(area => area.id !== 'rtt' || showRtt).map(area => areaCard(area, area.id === 'rtt' ? data.days[0].rtt : null)).join('') : ''
+    ? areas.filter(area => (area.id !== 'rtt' || showRtt) && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => areaCard(area, area.id === 'rtt' ? data.days[0].rtt : data.script)).join('') : ''
   document.getElementById('trends').innerHTML = data.mode === 'multi-day'
-    ? areas.filter(area => area.id !== 'rtt').map(area => areaCard(area)).join('') +
+    ? areas.filter(area => area.id !== 'rtt' && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => areaCard(area, data.script)).join('') +
       (areas.some(area => area.id === 'rtt') && showRtt ? chart(data) : '') : ''
   document.getElementById('daily-groups').innerHTML = data.days
-    .map((day, index) => dayGroup(day, index === 0, areas, showRtt)).join('')
+    .map((day, index) => dayGroup(day, index === 0, areas, showRtt, visibility.metrics)).join('')
   document.getElementById('untimed').innerHTML = data.untimed.length
     ? untimedHtml(data.untimed) : '<p class="empty">No untimed qualifying issues in selected range.</p>'
   document.getElementById('sources').innerHTML = data.sources.map(sourceHtml).join('') || '<p class="empty">No retained source envelopes.</p>'

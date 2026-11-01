@@ -1,3 +1,5 @@
+import { projectPrRange } from '../pr-measures/project.mjs'
+import { projectScriptRange } from '../script-outcomes/project.mjs'
 import { calendarRtt } from './rtt.mjs'
 import { sourceQualification } from './source-qualification.mjs'
 
@@ -7,8 +9,6 @@ const supported = {
 }
 
 const unavailable = [
-  { id: 'script-fix', name: 'Script fix', unit: 'job TC outcomes',
-    reason: 'Automatic job-outcome evidence is not installed.', next: '#1154' },
   { id: 'rca', name: 'RCA', unit: 'recorded stage events',
     reason: 'Candidate membership does not prove RCA stage events.', next: '#1141' },
   { id: 'feature-testing', name: 'Feature testing', unit: 'handled test cases',
@@ -17,15 +17,17 @@ const unavailable = [
 
 export function projectCalendar({ records, sources, range }) {
   const { projection, days, untimed, span } = calendarRtt({ records, sources, range })
+  const script = projectScriptRange({ records, sources, range }), pr = projectPrRange({ records, sources, range })
   return {
     schema: 'qa-progress-calendar-query/v1',
     range,
     mode: days.length === 1 ? 'single-day' : 'multi-day',
-    areas: [supported, ...unavailable],
+    areas: [supported, { id: 'script-fix', name: 'Script outcomes', unit: 'job/build/TC outcomes', metricId: 'script-outcomes', status: 'supported' }, ...unavailable],
     span: { rtt: span },
     rtt: projection,
-    days,
-    untimed,
+    pr, script,
+    days: days.map((day, index) => ({ ...day, script: script.days[index], pr: pr.days[index] })),
+    untimed: [...untimed, ...script.untimed],
     sources: sources.map(source => ({ ...source, qualification: sourceQualification(source) })),
   }
 }
