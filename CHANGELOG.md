@@ -1,3 +1,13 @@
+## v1.19.0 — 2026-11-01
+
+### Added
+- Review in-scope RCA candidates from each issue’s own proved observations, preserving immutable identities, current keys, and aliases.
+- Review available native-stage observations by day and range, with contributing evidence and proof details, and distinguish unknown coverage from a known zero.
+- Keep the RCA evidence view read-only and its recorded summaries available after a dashboard restart.
+
+### Changed
+- Qualify unavailable stage producers and incomplete or uncertain source evidence; synthetic consumer evidence does not indicate live stage availability.
+
 ## v1.18.0 — 2026-11-01
 
 ### Added
