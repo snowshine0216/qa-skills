@@ -8,7 +8,10 @@ const pr = evidence => evidence.records.find(record => record.id === id)
 function preserved(initial, value) {
   const before = calendar(initial), after = calendar(value)
   expect(after.pr.span).toEqual(before.pr.span)
-  expect(after.pr.daily).toEqual(before.pr.daily)
+  expect(before.pr.days.map(day => day.date)).toEqual(['2026-10-30'])
+  expect(before.pr.days[0]).toMatchObject({ confirmationCoverage: { k: 4, n: 5 }, tcFixRate: { k: 4, n: 6 } })
+  expect(before.pr.days[0].recordIds).toHaveLength(5)
+  expect(after.pr.days).toEqual(before.pr.days)
   const meaning = details => details.map(({ lastRead, ...detail }) => detail)
   expect(meaning(after.pr.details)).toEqual(meaning(before.pr.details))
   expect(after.pr.details.map(detail => detail.lastRead.sourceId)).toEqual(

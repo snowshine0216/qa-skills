@@ -31,3 +31,23 @@ it('reads actual committed acquisition joins, quarantines malformed/missing/fail
   expect(evidence()).toEqual(before)
  })
 })
+
+it('exposes committed capture, primary lineage and generation separately from acquired outputs', async () => {
+ await scenario(async ({ sync, evidence, dbPath }) => {
+  await sync('initial')
+  const db = openRecordStore(dbPath)
+  try {
+   const row = db.prepare('SELECT * FROM sync_source_runs').get()
+   const attempt = db.prepare('SELECT * FROM sync_attempts').get()
+   const read = evidence().records[0].prRead
+   expect(read.policyCandidates).toEqual([expect.objectContaining({
+    attemptId: attempt.attempt_id, parentAttemptId: null, sourceKey: row.source_key,
+    generation: row.generation, state: row.state, captured: JSON.parse(attempt.request_json).requestedSources[0],
+   })])
+   db.prepare("UPDATE sync_source_runs SET state='interrupted',receipt_json=NULL").run()
+   const interrupted = evidence().records[0].prRead
+   expect(interrupted.provenance).toEqual([])
+   expect(interrupted.policyCandidates[0]).toMatchObject({ state: 'interrupted', receipt: null })
+  } finally { db.close() }
+ })
+})
