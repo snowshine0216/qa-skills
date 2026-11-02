@@ -1,3 +1,12 @@
+export function encodeCandidateCell(value) {
+ if (!/(?:^|[^\\])(?:\\\\)*\\\|/.test(value)) return value.replace(/\|/g, '\\|')
+ // Normalize the existing code spans once; balanced new spans retain literal backticks.
+ const codeText = value.replace(/`([^`]+)`/g, '$1')
+ return codeText.split(/(`+|\|)/).map(part => {
+  if (part === '|') return '\\|'
+  return !part || /^`+$/.test(part) ? part : '`' + part + '`'
+ }).join('')
+}
 const labels={verdict:'Verdict',reason:'Reason',jira:'Jira',severity:'Severity'}
 function span(line,column) {
  const start=line.search(/\S/),end=line.trimEnd().length,pipes=[]
@@ -15,7 +24,7 @@ export function editHumanCells(row,changes) {
  const edits=Object.entries(changes).map(([key,value])=>{
   const [start,end]=span(row.rawLine,row.source.columns[labels[key]])
   const original=row.rawLine.slice(start,end)
-  const text=original.match(/^\s*/)[0]+value.replace(/\|/g,'\\|')+(original.trim()?original.match(/\s*$/)[0]:' ')
+  const text=original.match(/^\s*/)[0]+encodeCandidateCell(value)+(original.trim()?original.match(/\s*$/)[0]:' ')
   return {start,end,text}
  }).sort((a,b)=>b.start-a.start)
  const line=edits.reduce((text,edit)=>text.slice(0,edit.start)+edit.text+text.slice(edit.end),row.rawLine)
