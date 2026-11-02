@@ -10,6 +10,24 @@ import { definitionsFor } from '../../../../lib/sources/definitions.mjs'
 import { packageRequest } from '../../../../lib/sources/adapters.mjs'
 import { projectAiLabel } from '../../../../lib/inventory/ai-label.mjs'
 import { factsDigestOf } from '../../../../lib/ai-labels/sources.mjs'
+function controlledRead(pkg) {
+  let readFailure = false, empty = false
+  const replay = packageRequest(pkg)
+  const request = async (...args) => {
+    if (readFailure) throw Object.assign(new Error('synthetic read failure'), { status: 503 })
+    if (!empty) return replay(...args)
+    const search = pkg.search.map(row => ({ ...row, pages: [{ token: null, response: { issues: [] } }] }))
+    return packageRequest({ ...pkg, search })(...args)
+  }
+  return { request, setReadFailure: () => { readFailure = true }, setEmpty: value => { empty = value } }
+}
+function labelOnlyStory(raw, pkg) {
+  raw.fields.labels = ['ai-discovered']
+  raw.fields.issuetype.name = 'Story'
+  raw.fields.reporter.accountId = 'other'
+  pkg.search[0].pages[0].response.issues = [raw]
+  pkg.search[1].pages[0].response.issues = []
+}
 export async function attributionFixture(cleanup) {
   const f = nativeFixture(); cleanup.push(f.dispose)
   const sourceRoot = join(f.root, 'owned-ledger'); mkdirSync(sourceRoot)
@@ -34,12 +52,14 @@ export async function attributionFixture(cleanup) {
     if (!prior.snapshot.entries.includes(id)) await append(index,'qa-progress-index',{ entries:[id] },at)
   }
   const pkg = {schema:'qa-progress-source-package/v1',search:definitions.map((definition,i)=>({jql:definition.query,pages:[{token:null,response:{issues:i ? [raw] : []}}]}))}
-  let readFailure=false
-  const replay=packageRequest(pkg)
+  const control = controlledRead(pkg)
   let observedAt = '2026-10-27T02:00:00Z'
-  const executor = createSyncExecutor({ ...f,sync:{rtt:null,github:null,rca:null,feature:null,attribution:{sourceRoot,approvedReviewer:'owner',readerId:'native-history-fixture',request:async(...args)=>{if(readFailure)throw Object.assign(new Error('synthetic read failure'),{status:503});return replay(...args)}},clock:()=>observedAt} });cleanup.push(executor.close)
+  const executor = createSyncExecutor({ ...f,sync:{rtt:null,github:null,rca:null,feature:null,attribution:{sourceRoot,approvedReviewer:'owner',readerId:'native-history-fixture',request:control.request},clock:()=>observedAt} });cleanup.push(executor.close)
   const sync = async (id, at) => { observedAt=at;executor.start({ mutationId:id,syncStart:'2026-10-27',syncEnd:'2026-10-27',sourceIds:['jira-issue-attribution'] });return settle(executor) }
   const project = cutoff => projectCalendar({ ...readCalendarEvidence({dbPath:f.appDbPath}), range:calendarRange('2026-10-27','2026-10-27'),now:cutoff }).attribution.span
   const bytes = () => readdirSync(sourceRoot).filter(name=>name.endsWith('.json')).map(name=>[name,readFileSync(join(sourceRoot,name),'utf8')])
-  return {...f,sourceRoot,answer,sync,project,bytes,executor,setReadFailure:()=>{readFailure=true},sourceRead:()=>readCalendarEvidence({dbPath:f.appDbPath}).attributionRead}
+  return { ...f, sourceRoot, answer, sync, project, bytes, executor,
+    setReadFailure: control.setReadFailure, setEmpty: control.setEmpty,
+    setLabelOnlyStory: () => labelOnlyStory(raw, pkg),
+    sourceRead: () => readCalendarEvidence({ dbPath: f.appDbPath }).attributionRead }
 }

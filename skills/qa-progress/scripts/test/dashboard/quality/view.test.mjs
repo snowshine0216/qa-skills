@@ -19,3 +19,28 @@ test('quality UI renders server candidate arithmetic, distinct issue units and i
   expect([...dom.window.document.querySelectorAll('#correction-value option')].map(o=>o.value)).toEqual(['','real','duplicate','false-alarm','needs-info'])
  } finally {dom.window.close()}
 })
+
+test('qualified owner cohort exposes every raw branch and historical attribution departure with impact/provenance',()=>{
+ const dom=new JSDOM('<section id="quality-range"></section><section id="attribution-range"></section>',{runScripts:'outside-only'})
+ try {
+  for(const path of ['render.js','quality/view.js'])dom.window.eval(readFileSync(new URL(path,assets),'utf8'))
+  const candidate={id:'DC-1',run:'BCIN-1/run-a',recordId:'candidate',value:{verdict:'real'},qualification:'CANDIDATE_OBSERVATION_AMBIGUOUS',sourceReferences:[{rawValue:{verdict:'false-alarm'},reportHash:'first-report'},{rawValue:{verdict:'needs-info'},reportHash:'second-report'}]}
+  const membership={state:'gone',previous:[{path:'earlier-native',observedAt:'2026-10-27T02:00:00Z'}],current:[{path:'later-native',observedAt:'2026-10-28T02:00:00Z'}]}
+  dom.window.qaQualityView.render({span:{k:1,n:1,rows:[candidate]},qualified:[]},{span:{total:1,status:'partial',rows:[{key:'BCIN-1',currentMembership:membership}],gaps:[{key:'BCIN-1',code:'ATTRIBUTION_CURRENT_MEMBERSHIP_GONE',impact:{total:1,discovered:1},membership}]}},dom.window.document,true,true)
+  const text=dom.window.document.body.textContent
+  for(const expected of ['CANDIDATE_OBSERVATION_AMBIGUOUS','false-alarm','needs-info','first-report','second-report','Historical contribution retained','Current membership gone','earlier-native','later-native','Affected counts','Membership source observations'])expect(text).toContain(expected)
+ }finally{dom.window.close()}
+})
+
+test('partial historical reads never acquire complete-query departure wording',()=>{
+ const dom=new JSDOM('<section id="quality-range"></section><section id="attribution-range"></section>',{runScripts:'outside-only'})
+ try{
+  for(const path of ['render.js','quality/view.js'])dom.window.eval(readFileSync(new URL(path,assets),'utf8'))
+  const currentMembership={state:'unknown',history:[{id:'partial',path:'partial-native',observedAt:'2026-10-28T00:00:00Z',listed:false}]}
+  dom.window.qaQualityView.render(null,{span:{total:1,status:'partial',rows:[{key:'BCIN-1',currentMembership}]}},dom.window.document,false,true)
+  const text=dom.window.document.body.textContent
+  expect(text).toContain('Current membership unknown')
+  expect(text).toContain('not listed in this captured read')
+  expect(text).not.toContain('complete query')
+ }finally{dom.window.close()}
+})
