@@ -20,7 +20,17 @@ function editedRow(row, changes) {
   if (next.verdict === 'false-alarm' && !/^(env|test-object|plan|tool|by-design)(?=$|[:\-–—\s])/.test(next.reason)) throw new Error('CANDIDATE_REASON_REQUIRED')
   return next
 }
-const render = row => `| ${['id', 'finding', 'severity', 'verdict', 'reason', 'jira', 'firstRecordedAt'].map(key => cell(row[key] ?? '')).join(' | ')} |`
+const keys = { ID: 'id', Finding: 'finding', Severity: 'severity', Verdict: 'verdict', Reason: 'reason', Jira: 'jira', 'First recorded at': 'firstRecordedAt' }
+function render(row, layout) {
+  const values = layout.header.map(label => cell(row[keys[label]] ?? '')).join(' | ')
+  return `${layout.borders.leadingBorder ? '|' : ''} ${values} ${layout.borders.trailingBorder ? '|' : ''}`
+}
+function clockLayout(layout) {
+  if (layout.header.includes('First recorded at')) return layout
+  return { header: Object.keys(keys), borders: { leadingBorder: true, trailingBorder: true },
+    headerLine: '| ID | Finding | Severity | Verdict | Reason | Jira | First recorded at |',
+    separatorLine: '| --- | --- | --- | --- | --- | --- | --- |' }
+}
 export function editCandidate({ text, run, id, finding, severity = '', changes = {}, now }) {
   const table = candidateTable({ text }); validateExisting(table, run)
   if (!/^DC-\d+$/.test(id)) throw new Error('CANDIDATE_ID_INVALID')
@@ -30,9 +40,10 @@ export function editCandidate({ text, run, id, finding, severity = '', changes =
   if (!existing && authoritativeInstant(now) == null) throw new Error('CANDIDATE_CLOCK_INVALID')
   const base = existing ?? { id, finding, severity, verdict: '', reason: '', jira: '', firstRecordedAt: now }
   const row = editedRow(base, changes)
+  const layout = clockLayout(table.layout)
   const binding = { run, rows: { ...(table.binding?.rows ?? {}), ...(!existing ? { [id]: { finding, firstRecordedAt: now } } : {}) } }
   const rows = table.rows.map(old => old.id === id ? editHumanCells(old, changes) : Object.hasOwn(old.source.columns, 'First recorded at') ? old.rawLine : appendClockCell(old.rawLine))
-  const body = ['## Defect candidates', '', '| ID | Finding | Severity | Verdict | Reason | Jira | First recorded at |',
-    '| --- | --- | --- | --- | --- | --- | --- |', ...rows, ...(!existing ? [render(row)] : []), '', `${candidateBindingPrefix}${JSON.stringify(binding)} -->`, '']
+  const body = ['## Defect candidates', '', layout.headerLine,
+    layout.separatorLine, ...rows, ...(!existing ? [render(row, layout)] : []), '', `${candidateBindingPrefix}${JSON.stringify(binding)} -->`, '']
   return [...table.lines.slice(0, table.start), ...body, ...table.lines.slice(table.end)].join('\n')
 }

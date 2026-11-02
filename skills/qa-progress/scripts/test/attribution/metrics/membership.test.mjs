@@ -53,3 +53,44 @@ test('an empty metric window cannot certify source completeness from missing or 
   expect(result).toMatchObject({ total: 0, status: 'unknown' })
   expect(result.gaps).toContainEqual(expect.objectContaining({ code: 'ATTRIBUTION_MEMBERSHIP_SCOPE_OR_ORDER_UNPROVEN' }))
 })
+
+const empty = { ...projection, rows: [], total: 0, escaped: 0 }
+const emptyProject = (frames, cutoff = later) => qualifyAttributionMembership(empty, frames, cutoff)
+function freeze(value) {
+  if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value) }
+  return value
+}
+test.each([null, undefined, '', 'invalid', '2026-10-27', '2026-02-30T00:00:00Z', '2026-10-27T00:00:00'])('retained unknown observation %j qualifies empty in either arrival order without mutation', unknown => {
+  const invalid = frame(unknown, false), known = frame(later, false)
+  for (const frames of [[invalid, known], [known, invalid], [invalid]]) {
+    const before = structuredClone(frames); freeze(frames)
+    const result = emptyProject(frames)
+    expect(result).toMatchObject({ status: 'unknown', total: 0 })
+    expect(result.gaps).toContainEqual({ code: 'ATTRIBUTION_MEMBERSHIP_SCOPE_OR_ORDER_UNPROVEN' })
+    expect(frames).toEqual(before)
+    expect(emptyProject(frames)).toEqual(result)
+  }
+})
+test('known-only empty uses an inclusive cutoff and ignores valid future clocks even with malformed reads', () => {
+  const future = frame(later, false); future.reads = null
+  for (const frames of [[frame(at, false), future], [future, frame(at, false)]]) {
+    for (const cutoff of [at, '2026-10-28T01:59:59.999Z']) expect(emptyProject(frames, cutoff)).toMatchObject({ status: 'complete', total: 0, gaps: [] })
+    expect(emptyProject(frames, later).status).toBe('unknown')
+  }
+  expect(emptyProject([frame(later, false)], at).gaps).toEqual([])
+  expect(emptyProject([frame(at, false), frame(later, false)], later)).toMatchObject({ status: 'complete', total: 0, gaps: [] })
+})
+test('empty cannot be certified by malformed reads, missing or conflicting scope, or equal-clock conflicting membership', () => {
+  const mutations = [
+    x => { x.reads = [] }, x => { x.reads[0].status = 'partial' }, x => { x.reads[0].status = 'failed' },
+    x => { x.reads.pop() }, x => { x.reads.push(structuredClone(x.reads[0])) },
+    x => { x.reads[0].pages = [] }, x => { x.reads[0].pages[0].terminal = false },
+    x => { delete x.acquisition }, x => { x.nativeBinding = false },
+    x => { x.acquisition.sourceReader.id = 'foreign' }, x => { x.acquisition.provider = 'foreign' }
+  ]
+  for (const mutate of mutations) {
+    const changed = frame(later, false); mutate(changed)
+    expect(emptyProject([frame(later, false), changed]).status).toBe('unknown')
+  }
+  expect(emptyProject([frame(later, false), frame(later, true)]).status).toBe('unknown')
+})
