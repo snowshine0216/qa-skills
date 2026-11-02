@@ -1,3 +1,6 @@
+import { createSyncExecutor } from '../../lib/dashboard/sync/executor.mjs'
+import { listRetainedRecords } from '../../lib/dashboard/record-store.mjs'
+import { nativeFixture, writeRun, request, settle as settleSync } from './feature-execution/fixtures/native.mjs'
 import { expect, it } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { readFileSync } from 'node:fs'
@@ -147,4 +150,37 @@ it('keeps an in-flight response attached to its originating record after selecti
     expect(document.getElementById('record-status').textContent).toContain('Save failed')
     expect(document.getElementById('correction-reason').value).toBe('In-flight reason for A')
   } finally { dom.window.close() }
+})
+
+it('lists captured native Feature executions read-only while excluding generic Feature copies', async () => {
+  const fixture = nativeFixture()
+  writeRun(fixture.plansRoot, { start: '2026-10-27 23:55', state: '**running** (TC-13)' })
+  const executor = createSyncExecutor({ ...fixture, sync: { rtt: null, github: null, rca: null, feature: fixture.feature } })
+  const dom = new JSDOM(asset('index.html'), { runScripts: 'outside-only', url: 'http://127.0.0.1:8117' })
+  try {
+    executor.start(request()); expect((await settleSync(executor)).state).toBe('succeeded')
+    const native = listRetainedRecords({ dbPath: fixture.appDbPath })[0]
+    dom.window.fetch = async (url, options) => {
+      expect(String(url)).toBe('/api/records'); expect(options).toBeUndefined()
+      return { ok: true, json: async () => ({ records: [native,
+        { ...native, id: 'generic-copy', key: 'GENERIC-COPY', sourceRevisions: [] },
+        { ...record, id: 'generic-feature', key: 'GENERIC-FEATURE', stream: 'feature-testing' }] }) }
+    }
+    const context = dom.getInternalVMContext()
+    runInContext(asset('render.js'), context)
+    runInContext(asset('feature-execution/view.js'), context)
+    runInContext(asset('record-view.js'), context)
+    runInContext(asset('record-ui.js'), context)
+    await settle()
+    const document = dom.window.document, listing = document.getElementById('record-list').textContent
+    expect(listing).toContain('BCIN-1/run-a')
+    expect(listing).not.toContain('GENERIC-COPY')
+    expect(listing).not.toContain('GENERIC-FEATURE')
+    const detail = document.getElementById('record-detail').textContent
+    expect(detail).toContain('Read-only Feature Run / Summary')
+    expect(detail).toContain('2026-10-27T15:55:00.000Z')
+    expect(detail).toContain(native.rawValue.sourceHash)
+    expect(detail).toContain('"notRun":1')
+    expect(document.getElementById('correction-form').hidden).toBe(true)
+  } finally { dom.window.close(); executor.close(); fixture.dispose() }
 })
