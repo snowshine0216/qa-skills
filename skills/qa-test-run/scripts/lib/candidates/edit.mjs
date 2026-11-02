@@ -1,9 +1,9 @@
-import { appendClockCell, editHumanCells } from './cells.mjs'
+import { appendClockCell, editHumanCells, encodeCandidateCell } from './cells.mjs'
 import { candidateTable, candidateClock, candidateBindingPrefix } from '../../../../../lib/qa-plans/results/candidates.mjs'
 import { authoritativeInstant } from '../../../../../lib/time/instant.mjs'
 const cell = value => {
   if (typeof value !== 'string' || /[\r\n]|-->/.test(value)) throw new Error('CANDIDATE_CELL_INVALID')
-  return value.replace(/\|/g, '\\|')
+  return encodeCandidateCell(value)
 }
 function validateExisting(table, run) {
   if (table.binding && table.binding.run !== run) throw new Error('CANDIDATE_RUN_CONFLICT')
@@ -45,5 +45,8 @@ export function editCandidate({ text, run, id, finding, severity = '', changes =
   const rows = table.rows.map(old => old.id === id ? editHumanCells(old, changes) : Object.hasOwn(old.source.columns, 'First recorded at') ? old.rawLine : appendClockCell(old.rawLine))
   const body = ['## Defect candidates', '', layout.headerLine,
     layout.separatorLine, ...rows, ...(!existing ? [render(row, layout)] : []), '', `${candidateBindingPrefix}${JSON.stringify(binding)} -->`, '']
-  return [...table.lines.slice(0, table.start), ...body, ...table.lines.slice(table.end)].join('\n')
+  const next = [...table.lines.slice(0, table.start), ...body, ...table.lines.slice(table.end)].join('\n')
+  const parsed = candidateTable({ text: next }); validateExisting(parsed, run)
+  if (parsed.rows.length !== table.rows.length + Number(!existing)) throw new Error('CANDIDATE_TABLE_INVALID')
+  return next
 }
