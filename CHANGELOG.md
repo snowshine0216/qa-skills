@@ -8,7 +8,7 @@
 - Keep native execution evidence read-only while retaining revision, lineage, and restart context.
 
 ### Fixed
-- Retain partial status and Retry behavior when a shared Sync operation fails.
+- Preserve partial status and Retry for retained native Feature evidence with skipped or inconsistent members.
 
 ## v1.19.0 — 2026-11-01
 
