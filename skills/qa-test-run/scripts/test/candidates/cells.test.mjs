@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { editCandidate } from '../../lib/candidates/edit.mjs'
+import { editCandidate, assertCandidateSemantics } from '../../lib/candidates/edit.mjs'
 import { plainCell } from '../../../../../lib/qa-plans/tableCells.mjs'
 import { candidateTable } from '../../../../../lib/qa-plans/results/candidates.mjs'
 const initial = '## Defect candidates\n| ID | Finding | Severity | Verdict | Reason | Jira |\n| --- | --- | --- | --- | --- | --- |\n\n'
@@ -58,4 +58,61 @@ test('preserves the established formatting normalization across mixed delimiter 
     const reason = before+'owner '+slash+'| then '+slash.repeat(3)+'| note'+after
     expect(parse(editCandidate({ ...input, changes: { reason } })).reason).toBe(plainCell(reason))
   }
+})
+
+const semanticCases = [
+  ['owner `|'+slash+'| note', 'owner `|'+slash+'| note'],
+  ['*a'+slash+'|* ', '*a'+slash+'|*'],
+  [' ``a`` ', '`a`'],
+  ['``a'+slash+'|``a', '`a'+slash+'|`a'],
+  [' **a** ', 'a'],
+]
+test.each(semanticCases)('normalizes the original request once without losing literal remaining markup: %j', (raw, expected) => {
+  expect(plainCell(raw)).toBe(expected)
+  for (const text of [initial, editCandidate(input)]) {
+    const output = editCandidate({ ...input, text, severity: 'ignored', changes: { reason: raw, jira: raw, severity: raw } })
+    expect(parse(output)).toMatchObject({ reason: expected, jira: expected, severity: expected })
+  }
+})
+test('keeps already parsed non-idempotent human meaning on omitted changes', () => {
+  const text = editCandidate({ ...input, changes: { reason: 'safe' } }).replace(' safe ', ' *literal*  ')
+  const before = candidateTable({ text })
+  expect(before.rows[0].reason).toBe('literal')
+  expect(editCandidate({ ...input, text, severity: 'ignored' })).toBe(text)
+})
+
+test('semantic guard rejects readable same-count corruption of every field, other row, order and complete proof', () => {
+  const text = editCandidate({ ...input, changes: { reason: 'target', jira: 'J-1', severity: 'high' } })
+  const both = editCandidate({ ...input, text, id: 'DC-2', finding: '[I-2](findings/issues/I-2.md)', changes: { reason: 'other' } })
+  const expected = candidateTable({ text: both })
+  for (const index of [0, 1]) for (const key of ['id', 'finding', 'severity', 'verdict', 'reason', 'jira', 'firstRecordedAt']) {
+    const actual = candidateTable({ text: both })
+    const damaged = { ...actual, rows: actual.rows.map((row, i) => i === index ? { ...row, [key]: 'corrupted' } : row) }
+    expect(() => assertCandidateSemantics(expected, damaged)).toThrow('CANDIDATE_TABLE_INVALID')
+  }
+  for (const [original, corrupted] of [[' target ', ' altered '], [' other ', ' unrelated '],
+    ['\"run\":\"BCIN-1/run-a\"', '\"run\":\"other/run\"']]) {
+    const readable = candidateTable({ text: both.replace(original, corrupted) })
+    expect(readable.rows.map(row => row.id)).toEqual(expected.rows.map(row => row.id))
+    expect(() => assertCandidateSemantics(expected, readable)).toThrow('CANDIDATE_TABLE_INVALID')
+  }
+  expect(() => assertCandidateSemantics(expected, { ...expected, rows: [...expected.rows].reverse() })).toThrow('CANDIDATE_TABLE_INVALID')
+  for (const binding of [{ ...expected.binding, run: 'other/run' }, { ...expected.binding, extra: true },
+    { ...expected.binding, rows: { ...expected.binding.rows, 'DC-1': { ...expected.binding.rows['DC-1'], firstRecordedAt: '2026-10-28T00:00:00Z' } } }]) {
+    expect(() => assertCandidateSemantics(expected, { ...expected, binding })).toThrow('CANDIDATE_TABLE_INVALID')
+  }
+  expect(() => assertCandidateSemantics(expected, candidateTable({ text: both }))).not.toThrow()
+})
+test('no-op and unrelated explicit edits preserve already normalized human markup and exact other rows', () => {
+  const native = editCandidate({ ...input, changes: { reason: 'safe', severity: 'keep' } })
+  const human = native.replace(' safe ', ' ``a`` ')
+  expect(parse(human).reason).toBe('`a`')
+  expect(editCandidate({ ...input, text: human, severity: 'ignored' })).toBe(human)
+  const updated = editCandidate({ ...input, text: human, changes: { jira: '*a'+slash+'|* ' } })
+  expect(parse(updated)).toMatchObject({ reason: '`a`', severity: 'keep', jira: '*a'+slash+'|*' })
+  expect(updated.replace(parse(updated).rawLine, '')).toBe(human.replace(parse(human).rawLine, ''))
+})
+
+test('explicit severity overrides ignored top-level insertion text before normalization', () => {
+  expect(parse(editCandidate({ ...input, severity: 'ignored\nvalue', changes: { severity: '*a* ' } })).severity).toBe('*a*')
 })
