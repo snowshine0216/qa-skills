@@ -1,6 +1,6 @@
 import { appendClockCell, editHumanCells } from './cells.mjs'
 import { candidateTable, candidateClock, candidateBindingPrefix } from '../../../../../lib/qa-plans/results/candidates.mjs'
-import { authoritativeInstant } from '../../../../qa-progress/scripts/lib/dashboard/calendar/proof-time.mjs'
+import { authoritativeInstant } from '../../../../../lib/time/instant.mjs'
 const cell = value => {
   if (typeof value !== 'string' || /[\r\n]|-->/.test(value)) throw new Error('CANDIDATE_CELL_INVALID')
   return value.replace(/\|/g, '\\|')

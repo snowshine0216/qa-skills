@@ -34,7 +34,7 @@ export function projectAttribution(evidence) {
   const answers = acceptedAnswers(evidence.documents, evidence.acquisition.sourceReader.approvedReviewer)
   const gaps = [...evidence.gaps, ...answers.gaps, ...evidence.reads.filter(read => read.search.status !== 'complete').map(read => ({ code: 'ATTRIBUTION_SOURCE_PARTIAL', sourceId: read.definition.sourceId }))]
   return { items: [], observedAt: evidence.observedAt, gaps, inputs: evidence.inputs ?? [],
-    [verified]: { issues, confirmations: answers.confirmations.map(entry => ({ ...entry, provider: evidence.acquisition.provider })), gaps, reads: evidence.reads.map(({ definition, search }) => ({ sourceId: definition.sourceId, status: search.status, pages: search.pages })),
+    [verified]: { acquisition: evidence.acquisition, issues, confirmations: answers.confirmations.map(entry => ({ ...entry, provider: evidence.acquisition.provider })), gaps, reads: evidence.reads.map(({ definition, search }) => ({ sourceId: definition.sourceId, status: search.status, pages: search.pages, issueIds: search.issues.map(issue => typeof issue.id === 'string' ? issue.id : null) })),
       observedAt: evidence.observedAt, provenanceOrigin: 'existing-jira-read-and-native-owner-history', status: gaps.length ? 'partial' : 'complete' } }
 }
 export function sealAttribution(root, data) {

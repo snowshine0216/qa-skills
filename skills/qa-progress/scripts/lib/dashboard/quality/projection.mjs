@@ -1,3 +1,4 @@
+import { retainedCorrectedCandidate } from './retained-candidate.mjs'
 import { reconcileCandidates } from './reconcile.mjs'
 import { candidateId } from './native.mjs'
 import { candidateMeasure } from './measure.mjs'
@@ -6,12 +7,13 @@ import { coverageForDay } from '../calendar/coverage.mjs'
 export function retainedCandidates(records, sources) {
   return records.filter(record => record.kind === 'feature-candidate').map(record => {
     const revisions = record.sourceRevisions.filter(revision => record.selection.candidates.some(item => item.revision === revision.revision))
-    const candidate = revisions[0]?.item.candidate
+    const corrected = retainedCorrectedCandidate(record, sources)
+    const candidate = corrected ?? revisions[0]?.item.candidate
     const bound = candidate && record.id === candidateId(candidate.namespace, candidate.run, candidate.id) && revisions.every(revision => sources.some(source =>
       source.id === revision.sourceId && source.path === revision.sourcePath && source.sha256 === revision.sourceSha256 &&
       source.envelope?.featureEvidence?.recordIds?.includes(record.id)))
     return { ...candidate, recordId: record.id, value: record.effectiveValue, rawValue: record.rawValue,
-      code: !bound ? 'CANDIDATE_NATIVE_CAPTURE_REQUIRED' : record.selection.state === 'ambiguous' ? 'CANDIDATE_OBSERVATION_AMBIGUOUS' : candidate.code,
+      code: !bound ? 'CANDIDATE_NATIVE_CAPTURE_REQUIRED' : record.selection.state === 'ambiguous' && !corrected ? 'CANDIDATE_OBSERVATION_AMBIGUOUS' : candidate.code,
       observedAt: record.observedAt, evidence: record.evidence, conflict: record.conflict,
       revisions: record.sourceRevisions, history: record.history }
   })
@@ -19,9 +21,10 @@ export function retainedCandidates(records, sources) {
 const within = (row, range) => row.firstRecordedAt && Date.parse(row.firstRecordedAt) >= Date.parse(range.start) && Date.parse(row.firstRecordedAt) < Date.parse(range.end)
 function summary(rows, exclusions, complete, coverage = null) {
   const measure = candidateMeasure(rows)
-  return { ...measure, status: complete && !exclusions.length && !measure.invalid ? rows.length ? 'complete' : 'complete-empty' : rows.length ? 'partial' : 'unknown',
+  const qualifications = rows.filter(row => row.qualification).map(row => ({ id: row.recordId, code: row.qualification }))
+  return { ...measure, status: complete && !exclusions.length && !qualifications.length && !measure.invalid ? rows.length ? 'complete' : 'complete-empty' : rows.length ? 'partial' : 'unknown',
     qualification: 'Retained eligible candidates; population completeness is independently qualified.',
-    exclusions, coverage, recordIds: rows.map(row => row.recordId) }
+    exclusions, qualifications, coverage, recordIds: rows.map(row => row.recordId) }
 }
 export function projectCandidateRange({ records, sources, range, featureRead = null }) {
   const candidates = reconcileCandidates(retainedCandidates(records, sources))

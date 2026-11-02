@@ -41,3 +41,18 @@ test('failed current provider read retains acknowledged attribution values and o
  expect(f.sourceRead()).toMatchObject({state:'partial',readAt:'2026-10-27T06:00:00Z'})
  expect(f.bytes()).toEqual(bytes)
 })
+
+test('complete comparable native empty refresh retains historical label contribution with keyed departure impact; relisting restores membership',async()=>{
+ const f=await attributionFixture(cleanup);f.setLabelOnlyStory()
+ await f.sync('listed','2026-10-27T02:00:00Z');const bytes=f.bytes()
+ expect(f.project('2026-10-27T03:00:00Z')).toMatchObject({total:1,status:'complete'})
+ f.setEmpty(true);await f.sync('gone','2026-10-28T02:00:00Z')
+ const result=f.project('2026-10-28T02:00:00Z')
+ expect(result).toMatchObject({total:1,status:'partial',rows:[{currentMembership:{state:'gone'}}]})
+ expect(result.gaps).toContainEqual(expect.objectContaining({key:'BCIN-1',code:'ATTRIBUTION_CURRENT_MEMBERSHIP_GONE',impact:{total:1,discovered:1,filed:0,assisted:0,fixConfirmation:0,escaped:0}}))
+ expect(result.rows[0].currentMembership.history).toHaveLength(2)
+ expect(f.project('2026-10-28T01:59:59Z')).toMatchObject({total:1,status:'complete'})
+ f.setEmpty(false);await f.sync('listed-again','2026-10-29T02:00:00Z')
+ expect(f.project('2026-10-29T02:00:00Z')).toMatchObject({total:1,status:'complete',rows:[{currentMembership:{state:'listed',history:expect.any(Array)}}]})
+ expect(f.bytes()).toEqual(bytes)
+})
