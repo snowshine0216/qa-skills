@@ -37,6 +37,7 @@ Kubeconfigs live in `/Users/xuyin/Documents/Repository/eks/`. Each kubeconfig is
 | `h7kzr` | `env-e45tfatj5belyziv` | `env-e45tfatj5belyziv.kubeconfig` | `mci-h7kzr-dev.hypernow.microstrategy.com` |
 | `mtnd7` | `env-92ux75gfn2esv6zl` | `env-92ux75gfn2esv6zl.kubeconfig` | `mci-mtnd7-dev.hypernow.microstrategy.com` |
 | `pqc3c` | `env-rbu1u1xg3lt4eqjv` | `env-rbu1u1xg3lt4eqjv.kubeconfig` | `mci-pqc3c-dev.hypernow.microstrategy.com` |
+| `dgkcx` | `env-bt0pzi9c` | `env-bt0pzi9c.kubeconfig` | `mci-dgkcx-dev.hypernow.microstrategy.com` |
 
 All scripts accept either the short alias (`u6btx`, `pq2sm`, `v85h4`, `wix8a`, `o2fz9`, `am299`, `mtnd7`, `pqc3c`, etc.) or the full namespace name.
 
@@ -92,6 +93,7 @@ alias ac4b2='eks-use ac4b2'
 alias h7kzr='eks-use h7kzr'
 alias mtnd7='eks-use mtnd7'
 alias pqc3c='eks-use pqc3c'
+alias dgkcx='eks-use dgkcx'
 EOF
 
 source ~/.zshrc
