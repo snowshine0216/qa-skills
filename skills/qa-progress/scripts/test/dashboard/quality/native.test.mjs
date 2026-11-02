@@ -50,3 +50,22 @@ test('typed verdict/reason correction, replay, raw conflict, clear and immutable
   clearRetainedCorrection({ ...options, expectedRevision: corrected.revision, mutationId: 'clear-quality' })
   expect(project(f).quality.span.k).toBe(0)
 })
+test('reordered native producer row preserves identity, cohort, human value and quality through capture and Sync', async () => {
+  const f = await fixture(), path = join(f.runDir, 'test-results.md')
+  const reorder = text => text.split('\n').map(line => {
+    if (!line.startsWith('|') || line.split('|').length !== 9) return line
+    const cells = line.split('|').slice(1, -1)
+    return '|' + [cells.at(-1), ...cells.slice(0, -1)].join('|') + '|'
+  }).join('\n')
+  writeFileSync(path, reorder(readFileSync(path, 'utf8')))
+  await writeCandidate({ root: f.plansRoot, runDir: f.runDir, id: 'DC-1', finding: '[I-1](findings/issues/I-1.md)', changes: { verdict: 'real', reason: 'owner' } }, { clock: () => '2026-11-01T00:00:00Z' })
+  const before = readFileSync(path, 'utf8')
+  f.executor.start(request('reordered')); const done = await settle(f.executor)
+  expect(done.state).toBe('succeeded')
+  expect(done.sources[0].receipt.units).toEqual({ executionRuns: 1, candidates: 1 })
+  const calendar = project(f)
+  expect(calendar.feature.span.runs.eligible).toBe(0)
+  expect(calendar.quality.span).toMatchObject({ k: 1, n: 1, awaiting: 0 })
+  expect(calendar.quality.span.rows[0]).toMatchObject({ firstRecordedAt: at, technicalAssessment: 'product (confirmed)', value: { verdict: 'real', reason: 'owner' } })
+  expect(readFileSync(path, 'utf8')).toBe(before)
+})

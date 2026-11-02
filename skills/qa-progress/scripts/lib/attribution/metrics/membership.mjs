@@ -27,6 +27,7 @@ function complete(entry) {
 }
 const reference = entry => ({ ...entry.source, observedAt: entry.observedAt })
 const contains = (entry, row) => entry.acquisition?.provider === row.provider && entry.issues.some(issue => issueIdentity(issue) === row.identity)
+const readMeaning = entry => canonicalJson(byId(entry.reads).map(read => ({ sourceId: read.sourceId, ids: [...read.issueIds].sort() })))
 function membership(row, evidence, cutoff) {
   const known = evidence.filter(entry => authoritativeInstant(entry.observedAt) != null && authoritativeInstant(entry.observedAt) <= cutoff)
   const history = known.map(entry => ({ ...reference(entry), listed: contains(entry, row) }))
@@ -40,7 +41,7 @@ function membership(row, evidence, cutoff) {
     evidence.some(entry => authoritativeInstant(entry.observedAt) == null)) return { ...result, code: 'ATTRIBUTION_MEMBERSHIP_SCOPE_OR_ORDER_UNPROVEN' }
   if (current.some(entry => !same(scope(entry), baseScope))) return { ...result, code: 'ATTRIBUTION_MEMBERSHIP_SCOPE_UNPROVEN' }
   if (current.some(entry => !complete(entry))) return { ...result, code: 'ATTRIBUTION_MEMBERSHIP_READ_PARTIAL' }
-  const meanings = current.map(entry => canonicalJson(byId(entry.reads).map(read => ({ sourceId: read.sourceId, ids: [...read.issueIds].sort() }))))
+  const meanings = current.map(readMeaning)
   if (new Set(meanings).size !== 1) return { ...result, code: 'ATTRIBUTION_MEMBERSHIP_ORDER_UNPROVEN' }
   const listed = current.every(entry => entry.reads.some(read => read.issueIds.includes(row.issueId)))
   if (listed) return { ...result, state: 'listed', code: null }
@@ -48,12 +49,14 @@ function membership(row, evidence, cutoff) {
   return { ...result, state: 'gone', code: 'ATTRIBUTION_CURRENT_MEMBERSHIP_GONE' }
 }
 function emptySourceGap(evidence, cutoff) {
+  if (evidence.some(entry => authoritativeInstant(entry.observedAt) == null)) return true
   const known = evidence.filter(entry => authoritativeInstant(entry.observedAt) != null && authoritativeInstant(entry.observedAt) <= cutoff)
-  if (!known.length) return evidence.some(entry => authoritativeInstant(entry.observedAt) == null)
+  if (!known.length) return false
   const latest = Math.max(...known.map(entry => authoritativeInstant(entry.observedAt)))
   const current = known.filter(entry => authoritativeInstant(entry.observedAt) === latest)
   const common = scope(current[0])
-  return !common || current.some(entry => !same(scope(entry), common) || !complete(entry))
+  return !common || current.some(entry => !same(scope(entry), common) || !complete(entry)) ||
+    new Set(current.map(readMeaning)).size !== 1
 }
 const impact = row => Object.fromEntries(['total','discovered','filed','assisted','fixConfirmation','escaped']
   .map(category => [category, Number(Boolean(row[category === 'total' ? 'involved' : category]))]))
