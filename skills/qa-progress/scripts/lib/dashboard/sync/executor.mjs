@@ -1,3 +1,5 @@
+import { defaultAttribution } from '../quality/attribution-capability.mjs'
+import { readAttributionSource } from '../quality/attribution-acquire.mjs'
 import { defaultFeature } from '../feature-execution/capability.mjs'
 import { readFeatureSource } from '../feature-execution/acquire.mjs'
 import { defaultRca } from '../rca/capability.mjs'
@@ -27,8 +29,8 @@ async function executeSource(context, attempt, captured) {
   const operation = { attemptId: attempt.attemptId, sourceKey: captured.sourceKey, expectedRevision: row.revision }
   let result
   try {
-    result = await (captured.adapter === 'local-feature-execution/v1' ? readFeatureSource : captured.adapter === 'jira-rca-candidates/v1' ? readRcaSource : captured.adapter === 'github-automation-prs/v1' ? readPrSource : captured.adapter === 'jira-rtt/v1' ? readRttSource : context.readSource)({
-      root: context.root, dbPath: context.dbPath, captured, request: attempt.request, rtt: context.rtt, github: context.github, rca: context.rca, feature: context.feature, clock: context.clock })
+    result = await (captured.adapter === 'jira-issue-attribution/v1' ? readAttributionSource : captured.adapter === 'local-feature-execution/v1' ? readFeatureSource : captured.adapter === 'jira-rca-candidates/v1' ? readRcaSource : captured.adapter === 'github-automation-prs/v1' ? readPrSource : captured.adapter === 'jira-rtt/v1' ? readRttSource : context.readSource)({
+      root: context.root, dbPath: context.dbPath, captured, request: attempt.request, rtt: context.rtt, github: context.github, rca: context.rca, feature: context.feature, attribution: context.attribution, clock: context.clock })
   } catch (error) {
     completeSource(context, { ...operation, state: 'failed',
       receipt: failureReceipt(error, attempt.request, captured) })
@@ -47,7 +49,7 @@ async function executeSource(context, attempt, captured) {
 
 export function createSyncExecutor({ root, appDbPath, sync = {} }) {
   const context = { root, dbPath: appDbPath, executorId: randomUUID(),
-    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: defaultRtt(), github: defaultGithub(root), rca: defaultRca(), feature: defaultFeature(), ...sync }
+    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: defaultRtt(), github: defaultGithub(root), rca: defaultRca(), feature: defaultFeature(), attribution: defaultAttribution(root), ...sync }
   registerExecutor(context)
   const pending = new Set()
   const errors = []
@@ -73,7 +75,7 @@ export function createSyncExecutor({ root, appDbPath, sync = {} }) {
     },
     list: () => listAttempts(appDbPath),
     errors: () => [...errors],
-    catalog: () => registeredSources(root, context.rtt, context.github, context.rca, context.feature),
+    catalog: () => registeredSources(root, context.rtt, context.github, context.rca, context.feature, context.attribution),
     unavailable: () => [...(context.feature ? [] : [{ id: 'local-feature-execution', reason: 'FEATURE_UNCONFIGURED', action: 'Set QA_PLANS_ROOT to existing native Feature/runs/Run evidence.' }]),...(context.rca ? [] : [{ id: 'jira-rca-candidates', reason: 'RCA_UNAVAILABLE', action: 'Configure existing Jira reads or a server-owned candidate package replay.' }]),...(context.rtt ? [] : [{ id: 'jira-rtt-verification', reason: 'RTT_UNAVAILABLE',
       action: 'Configure the existing Jira credentials for the accepted site, or provide a server-owned immutable replay package.' }]),
       ...(context.github ? [] : [{ id: 'github-automation-prs', reason: 'PR_SOURCE_LEDGER_UNAVAILABLE',

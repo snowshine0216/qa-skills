@@ -23,7 +23,7 @@ test('Retry preserves captured native root and dates across executor configurati
   expect(done.state).toBe('succeeded')
   expect(done.request.window).toEqual(failed.request.window)
   expect(done.request.requestedSources[0].descriptor.root).toBe(f.plansRoot)
-  expect(readCalendarEvidence({ dbPath: f.appDbPath }).records).toHaveLength(1)
+  expect(readCalendarEvidence({ dbPath: f.appDbPath }).records.map(record => record.kind).sort()).toEqual(['feature-candidate','feature-execution'])
 })
 test('a superseded late source failure cannot replace the newer native result or current read receipt', async () => {
   const f = nativeFixture(); cleanup.push(f.dispose)
@@ -41,7 +41,7 @@ test('a superseded late source failure cannot replace the newer native result or
   expect(e.list().map(attempt => attempt.state)).toEqual(['succeeded', 'superseded'])
   const evidence = readCalendarEvidence({ dbPath: f.appDbPath })
   expect(evidence.featureRead.state).toBe('succeeded')
-  expect(evidence.records[0].rawValue.runState).toBe('finished')
+  expect(evidence.records.find(record => record.kind === 'feature-execution').rawValue.runState).toBe('finished')
 })
 test('a missing-root failure does not disturb unchanged-content replay identity when the same tree is restored', async () => {
   const f = nativeFixture(); cleanup.push(f.dispose)
@@ -53,5 +53,5 @@ test('a missing-root failure does not disturb unchanged-content replay identity 
   renameSync(`${f.plansRoot}-missing`, f.plansRoot)
   e.start({ mutationId: 'restored-replay', parentAttemptId: failed.attemptId, expectedRevision: failed.revision }, true)
   expect((await settle(e)).state).toBe('succeeded')
-  expect(readCalendarEvidence({ dbPath: f.appDbPath }).records[0].sourceRevisions).toHaveLength(1)
+  expect(readCalendarEvidence({ dbPath: f.appDbPath }).records.find(record => record.kind === 'feature-execution').sourceRevisions).toHaveLength(1)
 })

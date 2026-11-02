@@ -27,7 +27,7 @@ export function sourceReceipt(source, window) {
   const inRange = timed.filter(item => item.instant != null &&
     item.instant >= Date.parse(window.start) && item.instant < Date.parse(window.end))
   return { source: { id: source.id, path: source.path, sha256: source.sha256 },
-    retainedItems: source.items.length, recordIds: source.items.map(item => item.id),
+    retainedItems: source.items.length, units: { executionRuns: source.items.filter(item => item.kind === 'feature-execution').length, candidates: source.items.filter(item => item.kind === 'feature-candidate').length }, recordIds: source.items.map(item => item.id),
     inRequestedRangeItems: inRange.length,
     untimedIds: timed.filter(item => item.instant == null).map(item => item.id),
     excludedIds: timed.filter(item => item.instant != null && !inRange.includes(item)).map(item => item.id),

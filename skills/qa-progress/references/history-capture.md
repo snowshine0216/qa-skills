@@ -118,7 +118,7 @@ provide at most partial historical population coverage:
 
 For AI Validation Metrics, Run start bounds Feature execution evidence only; it
 does not establish candidate cohort membership or candidate event time. Candidate
-quality uses the accepted selected-span cohort when that later source contract is
+quality uses the native producer firstRecordedAt contract, independently of Run-start history; legacy without proof stays unknown. This does not turn old history snapshots into first-write proof. The selected-span native capture contract is
 available. Historical report-ticket ownership and package orchestration are not
 the current calendar dashboard delivery contract.
 

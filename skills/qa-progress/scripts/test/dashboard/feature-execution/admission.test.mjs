@@ -15,7 +15,7 @@ test('a generic normalized Feature object and copied descriptor metadata cannot 
   writeRun(f.plansRoot, { start: '2026-10-27 23:55' })
   const e = createSyncExecutor({ ...f, sync: { rtt: null, github: null, rca: null, feature: f.feature } }); cleanup.push(e.close)
   e.start(request()); await settle(e)
-  const native = readCalendarEvidence({ dbPath: f.appDbPath }).records[0]
+  const native = readCalendarEvidence({ dbPath: f.appDbPath }).records.find(record => record.kind === 'feature-execution')
   const item = { ...native.sourceRevisions[0].item, id: 'generic-feature-copy' }
   const bytes = JSON.stringify({ schema: 'qa-progress-review-items/v1', sourceRef: 'generic.json', observedAt: '2026-11-01T00:00:00Z', items: [item] })
   writeFileSync(join(f.root, 'generic.json'), bytes)
@@ -45,5 +45,5 @@ test('catalog registration validates retained native capture without pre-admissi
   const done = await settle(replay)
   expect(done.state).toBe('succeeded')
   expect(done.sources[0].receipt.adapter).toBe('Retained local evidence')
-  expect(readCalendarEvidence({ dbPath: replayDb }).records).toHaveLength(1)
+  expect(readCalendarEvidence({ dbPath: replayDb }).records.map(record => record.kind).sort()).toEqual(['feature-candidate','feature-execution'])
 })

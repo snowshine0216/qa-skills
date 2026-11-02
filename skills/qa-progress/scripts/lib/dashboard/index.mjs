@@ -1,3 +1,4 @@
+import { acquireAttribution, projectAttribution, sealAttribution, attributionExtension } from './quality/attribution-acquire.mjs'
 import { featureExtension } from './feature-execution/evidence.mjs'
 import { candidateExtension } from './rca/evidence.mjs'
 import { mkdirSync, renameSync, rmSync, openSync, closeSync, fsyncSync } from 'node:fs'
@@ -37,6 +38,16 @@ export async function admitCapturedPrSource({ root, captured, github, retained, 
   if (admitted.rejected.length) throw new Error(admitted.rejected[0].code)
   return { evidence, source: admitted.accepted[0] }
 }
+export async function admitCapturedAttributionSource({ root, captured, attribution, clock }) {
+  const acquired = await acquireAttribution(captured, attribution, clock)
+  const { evidence, descriptor } = sealAttribution(root, acquired)
+  const admitted = await admitWithProject(root, [descriptor], data => {
+    if (canonicalJson(data) !== canonicalJson(evidence)) throw new Error('ATTRIBUTION_ACQUISITION_REQUIRED')
+    return projectAttribution(data)
+  })
+  if (admitted.rejected.length) throw new Error(admitted.rejected[0].code)
+  return { source: admitted.accepted[0] }
+}
 async function admitWithProject(root, sources, project) {
   const accepted = [], rejected = []
   for (const source of [...sources].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -60,8 +71,8 @@ async function admitWithProject(root, sources, project) {
   return { accepted, rejected }
 }
 export function projectedSource(source, projection) {
-  const { rttEvidence, scriptEvidence, prEvidence, rcaEvidence, rcaStageEvidence, featureEvidence, ...descriptor } = source
-  return { ...descriptor, ...(featureExtension(projection) ? { featureEvidence: featureExtension(projection) } : {}), updatedAt: source.type === 'rtt-verification-evidence' || candidateExtension(projection) ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
+  const { attributionEvidence, rttEvidence, scriptEvidence, prEvidence, rcaEvidence, rcaStageEvidence, featureEvidence, ...descriptor } = source
+  return { ...descriptor, ...(attributionExtension(projection) ? { attributionEvidence: attributionExtension(projection) } : {}), ...(featureExtension(projection) ? { id: featureExtension(projection).sourceId, featureEvidence: featureExtension(projection) } : {}), updatedAt: source.type === 'rtt-verification-evidence' || candidateExtension(projection) ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
         publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
         coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
         streams: projection.streams ?? [], window: projection.window ?? null,

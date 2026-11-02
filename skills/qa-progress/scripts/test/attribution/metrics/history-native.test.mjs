@@ -1,0 +1,43 @@
+import { afterEach,expect,test } from 'vitest'
+import { attributionFixture } from './fixtures/native.mjs'
+const cleanup=[]
+afterEach(()=>cleanup.splice(0).reverse().forEach(close=>close()))
+test('pending D native history is load-bearing at the answer cutoff with precise source time and no ledger writes',async()=>{
+  const f=await attributionFixture(cleanup)
+  await f.sync('before','2026-10-27T02:00:00Z')
+  await f.answer('ai-label-confirmation',{},'2026-10-27T03:00:00Z')
+  const bytes=f.bytes();await f.sync('after','2026-10-27T04:00:00Z')
+  expect(f.project('2026-10-27T02:59:59Z')).toMatchObject({total:0,discovered:0,missCheck:{answered:0}})
+  expect(f.project('2026-10-27T03:00:00Z')).toMatchObject({total:1,discovered:1,filed:0,missCheck:{answered:1}})
+  expect(f.project('2026-10-27T05:00:00Z').rows[0].createdAt).toBe('2026-10-27T00:00:00.123+0800')
+  expect(f.bytes()).toEqual(bytes)
+})
+test.each([{reviewer:'stranger'},{sourceRef:'bad\nreference'}])('native wrong-authority answer stays quarantined: %j',async invalid=>{
+  const f=await attributionFixture(cleanup)
+  await f.answer('ai-label-confirmation',invalid,'2026-10-27T03:00:00Z')
+  const bytes=f.bytes();expect((await f.sync('invalid','2026-10-27T04:00:00Z')).state).toBe('partial')
+  expect(f.project('2026-10-27T05:00:00Z')).toMatchObject({total:0,missCheck:{answered:0}})
+  expect(f.bytes()).toEqual(bytes)
+})
+test('native R yes/no/reversal selects all genuine revisions instead of the latest snapshot only',async()=>{
+  const f=await attributionFixture(cleanup)
+  await f.sync('initial','2026-10-27T02:00:00Z')
+  for(const [aiClose,at] of [[true,'2026-10-27T03:00:00Z'],[false,'2026-10-27T04:00:00Z'],[true,'2026-10-27T05:00:00Z']]) await f.answer('ai-close-confirmation',{aiClose},at)
+  const bytes=f.bytes();await f.sync('history','2026-10-27T06:00:00Z')
+  expect(f.project('2026-10-27T02:59:59Z').total).toBe(0)
+  expect(f.project('2026-10-27T03:00:00Z').total).toBe(1)
+  expect(f.project('2026-10-27T04:00:00Z').total).toBe(0)
+  expect(f.project('2026-10-27T05:00:00Z').total).toBe(1)
+  expect(f.bytes()).toEqual(bytes)
+})
+test('failed current provider read retains acknowledged attribution values and original age with an independent current-read state',async()=>{
+ const f=await attributionFixture(cleanup)
+ await f.answer('ai-label-confirmation',{},'2026-10-27T03:00:00Z')
+ await f.sync('success','2026-10-27T04:00:00Z')
+ const old=f.project('2026-10-27T05:00:00Z'),bytes=f.bytes();f.setReadFailure()
+ expect((await f.sync('failed-current','2026-10-27T06:00:00Z')).state).toBe('partial')
+ expect(f.project('2026-10-27T07:00:00Z')).toMatchObject({total:1,status:'partial'})
+ expect(f.project('2026-10-27T07:00:00Z').rows[0].observedAt).toBe(old.rows[0].observedAt)
+ expect(f.sourceRead()).toMatchObject({state:'partial',readAt:'2026-10-27T06:00:00Z'})
+ expect(f.bytes()).toEqual(bytes)
+})
