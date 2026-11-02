@@ -1,3 +1,15 @@
+## v1.20.0 — 2026-11-02
+
+### Added
+- Carry captured shared Sync evidence from local Feature runs and summaries into durable calendar trends and detail views.
+
+### Changed
+- Preserve each run's original start day and test-case/run states, with coverage qualified by its supporting evidence and explicit exclusions.
+- Keep native execution evidence read-only while retaining revision, lineage, and restart context.
+
+### Fixed
+- Preserve partial status and Retry for retained native Feature evidence with skipped or inconsistent members.
+
 ## v1.19.0 — 2026-11-01
 
 ### Added
