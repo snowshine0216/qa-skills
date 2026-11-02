@@ -56,7 +56,7 @@ function syncSelectedDraft() {
 }
 function generalStatus() {
   const count = state.records.length
-  const unit = state.records.some(record => record.stream === 'rca') ? 'evidence' : 'verification'
+  const unit = state.records.some(record => ['rca', 'feature-testing'].includes(record.stream)) ? 'evidence' : 'verification'
   return count ? `${count} admitted ${unit} record${count === 1 ? '' : 's'} · select a record to inspect or correct.` :
     'No admitted verification records.'
 }
@@ -65,9 +65,9 @@ function render() {
   const draft = record ? draftFor(record.id) : null
   element('record-list').innerHTML = view.listHtml(state.records, state.selectedId)
   element('record-detail').innerHTML = record ? view.detailHtml(record) : '<p class="empty">No admitted verification records.</p>'
-  element('correction-form').hidden = !record || record.kind === 'pull-request' || record.stream === 'rca'
+  element('correction-form').hidden = !record || record.kind === 'pull-request' || ['rca', 'feature-testing'].includes(record.stream)
   element('record-status').textContent = draft?.status ?? generalStatus()
-  if (!record) return
+  if (!record || record.stream === 'feature-testing') return
   const busy = Boolean(draft.mutation?.inFlight)
   if (globalThis.qaScriptControls) globalThis.qaScriptControls.render(document, record, draft.value)
   else element('correction-value').value = draft.value
@@ -86,7 +86,7 @@ async function load() {
     if (sequence !== loadSequence) return
     if (epoch !== publicationEpoch) return load()
     if (!response.ok) throw new Error(data.error ?? 'RECORDS_UNAVAILABLE')
-    const records = data.records.filter(record => record.stream === 'rtt' || record.stream === 'rca' || ['job-outcome', 'pull-request'].includes(record.kind)).map(newestRecord)
+    const records = data.records.filter(record => record.stream === 'rtt' || record.stream === 'rca' || view.isFeatureExecution?.(record) === true || ['job-outcome', 'pull-request'].includes(record.kind)).map(newestRecord)
     followCleanRecords(records)
     state = { ...state, records, selectedId: state.selectedId ?? records[0]?.id ?? null }
     render()
@@ -172,6 +172,8 @@ function selectRecord(button) {
 const selectFromEvent = event => selectRecord(event.target.closest('[data-record-id]'))
 element('record-list').addEventListener('click', selectFromEvent)
 element('untimed').addEventListener('click', selectFromEvent)
+element('feature-range')?.addEventListener('click', selectFromEvent)
+element('daily-groups')?.addEventListener('click', selectFromEvent)
 element('rca-range')?.addEventListener('click', selectFromEvent)
 element('rtt-range')?.addEventListener('click', selectFromEvent)
 element('script-range')?.addEventListener('click', selectFromEvent)

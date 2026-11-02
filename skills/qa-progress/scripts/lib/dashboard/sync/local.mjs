@@ -17,7 +17,9 @@ export async function readLocalSource({ root, captured, request }) {
   const result = await admitSources(root, [captured.descriptor])
   if (result.rejected.length) throw syncError(result.rejected[0].code)
   const source = result.accepted[0]
-  return { source, receipt: sourceReceipt(source, request.window) }
+  const skipped = source.featureEvidence?.skipped
+  return { source, partial: Boolean(skipped?.length), receipt: { ...sourceReceipt(source, request.window),
+    ...(skipped ? { skipped, reason: skipped.length ? 'FEATURE_RUNS_QUALIFIED' : null } : {}) } }
 }
 
 export function sourceReceipt(source, window) {

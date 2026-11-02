@@ -1,3 +1,5 @@
+import { featureReadExtension } from './feature-execution/read-state.mjs'
+import { assertFeatureRecordDomains, writableFeatureRecord } from './feature-execution/record-domain.mjs'
 import { rcaScopeSources } from './rca/acquisition-scope.mjs'
 import { assertRcaRecordDomains, writableRcaRecord } from './rca/record-domain.mjs'
 import { latestPrRead } from './records/pr-read.mjs'
@@ -21,8 +23,6 @@ import { readSourceEnvelopes, retainSourceEnvelope } from './calendar/source-env
 export function applicationPaths(root) {
   return { dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/metrics.sqlite') }
 }
-
-
 function insertRevision(db, source, item) {
   const persistedItem = JSON.parse(JSON.stringify(item))
   const encoded = canonicalJson(persistedItem)
@@ -47,6 +47,7 @@ function insertRevision(db, source, item) {
 
 // Caller owns the surrounding transaction, including any durable receipt.
 export function retainApplicationSource(db, source, coverageNormalizer = normalizeSourceCoverage) {
+  assertFeatureRecordDomains(db, source)
   assertRcaRecordDomains(db, source)
   retainSourceEnvelope(db, source, coverageNormalizer)
   for (const item of source.items) insertRevision(db, source, item)
@@ -114,7 +115,7 @@ export function readCalendarEvidence({ dbPath }) {
   return withRecordReadSnapshot(dbPath, db => ({
     records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
       .map(row => recordFromDb(db, row.id)),
-    sources: rcaScopeSources(db, readSourceEnvelopes(db)),
+    sources: rcaScopeSources(db, readSourceEnvelopes(db)), ...featureReadExtension(db),
   }))
 }
 
@@ -165,7 +166,7 @@ function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, 
     if (record.revision !== expectedRevision) throw Object.assign(new Error('STALE_REVISION'), {
       code: 'STALE_REVISION', current: recordFromDb(db, id),
     })
-    const live = writableRcaRecord(recordFromDb(db, id))
+    const live = writableFeatureRecord(writableRcaRecord(recordFromDb(db, id)))
     if (action === 'clear' && !record.correction_json) throw Object.assign(new Error('NO_ACTIVE_CORRECTION'), { code: 'NO_ACTIVE_CORRECTION' })
     if (live.kind === 'pull-request' || (action === 'correct' && ((live.kind === 'job-outcome') !== (typeof correctedValue === 'object')))) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
     const revision = record.revision + 1

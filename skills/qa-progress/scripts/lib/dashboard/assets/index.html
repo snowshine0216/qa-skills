@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/assets/sync/sync.css">
   <link rel="stylesheet" href="/assets/rtt/rtt.css">
   <link rel="stylesheet" href="/assets/rca/rca.css">
+  <link rel="stylesheet" href="/assets/feature-execution/feature.css">
 </head>
 <body>
 <header class="compact-header">
@@ -44,6 +45,7 @@
     <label><input type="checkbox" name="area" value="feature-testing" checked> Feature testing</label>
   </fieldset>
   <fieldset id="metric-visibility"><legend>Visible metrics</legend>
+    <label><input type="checkbox" name="metric" value="feature-execution" checked> Feature Run / Summary</label>
     <label><input type="checkbox" name="metric" value="rtt-outcomes" checked> Latest RTT verification per issue</label>
     <label><input type="checkbox" name="metric" value="script-outcomes" checked> Supplied Script outcomes</label>
     <label><input type="checkbox" name="metric" value="pr-measures" checked> Confirmed PR measures</label>
@@ -61,6 +63,7 @@
   <section id="script-range" class="script-range" aria-label="Supplied Script outcomes"></section>
   <section id="pr-range" class="pr-range" aria-label="Confirmed PR measures"></section>
   <section id="rca-range" class="rca-range" aria-label="RCA membership and recorded activity"></section>
+  <section id="feature-range" class="feature-range" aria-label="Feature execution evidence"></section>
   <section id="daily-groups" class="daily-section" aria-label="Daily evidence groups"></section>
   <section class="record-workspace" aria-labelledby="record-heading">
     <header><div><p class="eyebrow">RETAINED VERIFICATION</p><h2 id="record-heading">Review and correct a record</h2></div><p>Durable backend record · browser drafts remain transient</p></header>
@@ -76,6 +79,7 @@
 <script src="/assets/script-outcomes/controls.js" defer></script>
 <script src="/assets/script-outcomes/view.js" defer></script>
 <script src="/assets/pr-measures/view.js" defer></script>
+<script src="/assets/feature-execution/view.js" defer></script>
 <script src="/assets/record-view.js" defer></script>
 <script src="/assets/record-ui.js" defer></script>
 <script src="/assets/calendar-state.js" defer></script>

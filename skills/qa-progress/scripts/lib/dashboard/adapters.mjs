@@ -1,3 +1,4 @@
+import { projectFeatureCapture } from './feature-execution/evidence.mjs'
 import { projectCandidateEvidence } from './rca/evidence.mjs'
 import { projectRttEvidence } from './rtt/project.mjs'
 import { normalizeReviewItem } from '../review/automation.mjs'
@@ -22,6 +23,7 @@ function snapshotItems(data) {
   return data.items.map(item => snapshotItem(item, data))
 }
 export async function projectSource(data, source, root) {
+  if (source.type === 'feature-execution-capture') return projectFeatureCapture(data, source, root)
   if (source.type === 'item-snapshot' && data.sourceId === 'rca-candidates') return projectCandidateEvidence(data, source, root)
   if (source.type === 'github-pr-evidence') throw new Error('PR_ACQUISITION_REQUIRED')
   if (source.type === 'rtt-verification-evidence') return projectRttEvidence(data)
