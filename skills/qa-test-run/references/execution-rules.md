@@ -53,3 +53,15 @@ Kind follows the gate: all four checks pass → `product (confirmed)`, which ent
 Before finishing, run `node lib/qa-plans/cli.mjs validate-run <runDir>` and fix every problem it reports. Run it after each case as well; it checks the index, every linked finding, and the reader-report rules.
 
 When resuming, read `test-results.md`, `findings/`, and `audit/` before selecting a case. Preserve finished evidence and every human-edited Verdict, Reason, Approve, Jira, or Spec cell. Never change the approved plan. Put suggested plan corrections in Notes for next time and durable product lessons in `skills/strategy-test/drafts/inbox.md`; synthetic fixtures write no production lesson.
+
+## Candidate operation
+
+After the full reproduction gate, the coordinator runs `node skills/qa-test-run/scripts/candidates.mjs --input <operation.json>` from the qa-skills root. This is the candidate-table writer for insertion, explicit review updates and resume. Keep its input outside tracked source, in the run's own work area:
+
+```json
+{"root":"/absolute/qa-plans","runDir":"/absolute/qa-plans/BCIN-1/runs/run-a","id":"DC-1","finding":"[I-1](findings/issues/I-1.md)","severity":"High"}
+```
+
+For an existing candidate, omit `changes` to preserve human cells exactly; an intentional review update may supply only `changes.verdict`, `changes.reason`, `changes.jira` or `changes.severity`. Use `expectedText` containing the exact previously read report when requesting a stale-write check. A failed operation leaves the report intact; reread and reconcile before retrying.
+
+The operation validates the exact run/finding association and confirmed 3-of-3 finding, then inserts its own clock and a per-row versioned native binding. Keep the full reproduction audit gate above: this operation does not perform reproduction. Preserve its optional First recorded at column and `qa-candidates/v1` comment when updating surrounding results. Existing clocks/bindings are immutable; legacy rows lacking proof stay unproven even when another candidate is inserted in the same table. Run start, findings Recorded text and import time never supply a missing candidate clock. Identity changes, deletion/recreation and caller timestamps are outside the supported update operation.

@@ -2,7 +2,7 @@ import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.
 import { featureRecordId } from './evidence.mjs'
 export function retainedViews(records, sources) {
   const native = sources.filter(source => source.envelope?.featureEvidence?.schema === 'qa-progress-feature-capture/v1')
-  const results = records.filter(record => record.stream === 'feature-testing').map(record => {
+  const results = records.filter(record => record.stream === 'feature-testing' && record.kind === 'feature-execution').map(record => {
     const selected = record.sourceRevisions.filter(revision => record.selection.candidates.some(candidate => candidate.revision === revision.revision))
     const bound = selected.length && selected.every(revision => native.some(source => source.id === revision.sourceId &&
       source.sha256 === revision.sourceSha256 && source.path === revision.sourcePath &&

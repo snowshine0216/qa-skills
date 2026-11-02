@@ -17,7 +17,6 @@ const reasons = {
 }
 const known = (map, key) => typeof key === 'string' && Object.hasOwn(map, key)
 const stateLabel = point => known(labels, point?.status) ? labels[point.status] : jsonText(point?.status, 'Unknown')
-
 function rttFacts(summary) {
   const value = summary.status === 'complete' ? summary.retainedCount :
     `${jsonText(summary.retainedCount)} retained / ${jsonText(summary.status)}`
@@ -25,7 +24,6 @@ function rttFacts(summary) {
     <p class="metric-facts">${html(summary.components.passed)} passed · ${html(summary.components.failed)} failed · ${html(summary.components.blocked)} blocked</p>
     <p class="coverage-state state-${html(summary.status)}">${html(stateLabel(summary))}</p>`
 }
-
 function areaCard(area, summary) {
   if (area.id === 'rca') return globalThis.qaRcaView?.card(summary) ?? ''
   if (area.id === 'script-fix' && area.status === 'supported') return globalThis.qaScriptView?.card(summary) ?? ''
@@ -36,7 +34,6 @@ function areaCard(area, summary) {
     <h3>${html(area.name)}</h3><p class="big-number">—<small>${html(area.unit)}</small></p>
     <p>${html(area.reason)}</p><p class="next-action">Next: ${html(area.next)}</p></article>`
 }
-
 function chart(data) {
   const values = data.days.map(day => day.rtt.retainedCount)
   const max = Math.max(1, ...values.filter(value => value != null))
@@ -84,7 +81,7 @@ function dayGroup(day, open, areas, showRtt, metrics) {
     ? `${rttFacts(summary)}<p>Contributing records: ${html(ids || 'none')}</p>${currentReasons(summary)}${history}
       ${exclusions ? `<h3>Excluded evidence</h3><ul>${exclusions}</ul>` : ''}
       ${unresolved ? `<h3>Unresolved outcomes</h3><ul>${unresolved}</ul>` : ''}` : ''
-  const domain = (globalThis.qaFeatureView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaRcaView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaScriptView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaPrView?.dayHtml(day, areas, metrics) ?? '')
+  const domain = (globalThis.qaQualityView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaFeatureView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaRcaView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaScriptView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaPrView?.dayHtml(day, areas, metrics) ?? '')
   const gaps = areas.filter(area => area.id !== 'feature-testing' || metrics.includes('feature-execution')).filter(area => area.id !== 'rtt' && area.status !== 'supported').map(area =>
     `<p class="daily-unavailable"><b>${html(area.name)}</b> · unavailable · ${html(area.unit)}</p>`).join('')
   return `<details class="day-group"${open ? ' open' : ''}><summary><b>${html(day.date)}</b><span>${html(showRtt ? stateLabel(summary) : 'Daily evidence')}</span></summary>
@@ -175,6 +172,7 @@ function render(data, visibility, document) {
   globalThis.qaPrView?.render(data.pr, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('pr-measures'))
   globalThis.qaRcaView?.render(data.rca, document, areas.some(area => area.id === 'rca') && visibility.metrics.includes('rca-membership'), areas.some(area => area.id === 'rca') && visibility.metrics.includes('rca-stages'))
   globalThis.qaFeatureView?.render(data.feature, document, areas.some(area => area.id === 'feature-testing') && visibility.metrics.includes('feature-execution'))
+  globalThis.qaQualityView?.render(data.quality, data.attribution, document, areas.some(area => area.id === 'feature-testing') && visibility.metrics.includes('candidate-quality'), areas.some(area => area.id === 'feature-testing') && visibility.metrics.includes('issue-attribution'))
   const showRtt = visibility.metrics.includes('rtt-outcomes')
   const rangePanel = document.getElementById('rtt-range')
   if (rangePanel) rangePanel.hidden = !showRtt || !areas.some(area => area.id === 'rtt')
@@ -186,6 +184,11 @@ function render(data, visibility, document) {
   document.getElementById('trends').innerHTML = data.mode === 'multi-day'
     ? areas.filter(area => area.id !== 'feature-testing' || visibility.metrics.includes('feature-execution')).filter(area => area.id !== 'rtt' && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).map(area => area.id === 'feature-testing' ? globalThis.qaFeatureView?.trends(data.feature) ?? '' : area.id === 'rca' ? globalThis.qaRcaView?.trends(data.rca) ?? '' : areaCard(area, data.script)).join('') +
       (areas.some(area => area.id === 'rtt') && showRtt ? chart(data) : '') : ''
+  if (areas.some(area => area.id === 'feature-testing') && globalThis.qaQualityView) {
+    const target = document.getElementById(data.mode === 'single-day' ? 'overview' : 'trends')
+    if (visibility.metrics.includes('candidate-quality')) target.insertAdjacentHTML('beforeend', data.mode === 'single-day' ? globalThis.qaQualityView.card(data.quality) : globalThis.qaQualityView.trends(data.quality, false))
+    if (visibility.metrics.includes('issue-attribution')) target.insertAdjacentHTML('beforeend', data.mode === 'single-day' ? globalThis.qaQualityView.issueCard(data.attribution) : globalThis.qaQualityView.trends(data.attribution, true))
+  }
   document.getElementById('daily-groups').innerHTML = data.days
     .map((day, index) => dayGroup(day, index === 0, areas, showRtt, visibility.metrics)).join('')
   document.getElementById('untimed').innerHTML = data.untimed.length

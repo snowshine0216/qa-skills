@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, lstatSync } from 'node:fs'
 import { dirname, relative, resolve, isAbsolute } from 'node:path'
 import { assertNoLinks, assertSafeContent } from '../../../../../../lib/q4-workflow/evidence/safety.mjs'
-import { parseRun } from '../../../../../../lib/qa-plans/parseRun.mjs'
+import { candidateTable } from '../../../../../../lib/qa-plans/results/candidates.mjs'
 import { sha256 } from '../source.mjs'
 const featureName = /^[A-Z][A-Z0-9_]*-\d+$/
 export function localReference(root, directory, target) {
@@ -38,8 +38,8 @@ export function nativeInputs(root) {
       file(`${dir}/RECLASSIFICATION.md`); file(`${dir}/run-context.json`)
       for (const entry of listing(`${dir}/audit`).filter(entry => /^I-\d+\.md$/.test(entry.name))) file(`${dir}/audit/${entry.name}`)
       let parsed
-      try { parsed = parseRun({ text: text ?? '', filePath: `${dir}/test-results.md` }) } catch { continue }
-      for (const row of parsed.defectCandidates) {
+      try { parsed = candidateTable({ text: text ?? '', filePath: `${dir}/test-results.md` }) } catch { continue }
+      for (const row of parsed.rows) {
         const link = [...row.finding.matchAll(/\]\(([^)\s]+)\)/g)].map(match => match[1]).find(value => value.startsWith('findings/issues/'))
         if (!link) continue
         const path = localReference(boundary, resolve(boundary, dir), link), finding = file(path)

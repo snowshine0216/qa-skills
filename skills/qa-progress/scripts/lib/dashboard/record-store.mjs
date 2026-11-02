@@ -1,3 +1,4 @@
+import { attributionReadExtension } from './quality/read-state.mjs'
 import { featureReadExtension } from './feature-execution/read-state.mjs'
 import { assertFeatureRecordDomains, writableFeatureRecord } from './feature-execution/record-domain.mjs'
 import { rcaScopeSources } from './rca/acquisition-scope.mjs'
@@ -115,7 +116,7 @@ export function readCalendarEvidence({ dbPath }) {
   return withRecordReadSnapshot(dbPath, db => ({
     records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
       .map(row => recordFromDb(db, row.id)),
-    sources: rcaScopeSources(db, readSourceEnvelopes(db)), ...featureReadExtension(db),
+    sources: rcaScopeSources(db, readSourceEnvelopes(db)), ...featureReadExtension(db), ...attributionReadExtension(db),
   }))
 }
 
@@ -133,7 +134,6 @@ function recordFromDb(db, recordId) {
   if (decoded.kind === 'pull-request') return { ...decoded, prRead }
   return decoded.kind === 'job-outcome' ? qualifyScriptRecord(decoded, readSourceEnvelopes(db)) : decoded
 }
-
 function opaqueIdentity(value, requiredCode, invalidCode) {
   if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(requiredCode), { code: requiredCode })
   if (!isLosslessTextIdentity(value)) throw Object.assign(new Error(invalidCode), { code: invalidCode })
@@ -166,9 +166,9 @@ function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, 
     if (record.revision !== expectedRevision) throw Object.assign(new Error('STALE_REVISION'), {
       code: 'STALE_REVISION', current: recordFromDb(db, id),
     })
-    const live = writableFeatureRecord(writableRcaRecord(recordFromDb(db, id)))
+    const live = writableFeatureRecord(writableRcaRecord(recordFromDb(db, id)), correctedValue, action)
     if (action === 'clear' && !record.correction_json) throw Object.assign(new Error('NO_ACTIVE_CORRECTION'), { code: 'NO_ACTIVE_CORRECTION' })
-    if (live.kind === 'pull-request' || (action === 'correct' && ((live.kind === 'job-outcome') !== (typeof correctedValue === 'object')))) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
+    if (live.kind === 'pull-request' || (action === 'correct' && (['job-outcome','feature-candidate'].includes(live.kind) !== (typeof correctedValue === 'object')))) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
     const revision = record.revision + 1
     db.prepare(`INSERT INTO retained_correction_history
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`)
@@ -190,11 +190,9 @@ function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, 
   } finally { db.close() }
   return result
 }
-
 export function correctRetainedRecord(options) {
   return mutateRetainedRecord({ ...options, action: 'correct' })
 }
-
 export function clearRetainedCorrection(options) {
   return mutateRetainedRecord({ ...options, action: 'clear' })
 }
