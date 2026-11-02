@@ -27,6 +27,7 @@ function rttFacts(summary) {
 }
 
 function areaCard(area, summary) {
+  if (area.id === 'rca') return globalThis.qaRcaView?.card(summary) ?? ''
   if (area.id === 'script-fix' && area.status === 'supported') return globalThis.qaScriptView?.card(summary) ?? ''
   if (area.status === 'supported') return `<article class="metric-card" data-area-card="${html(area.id)}">
     <div class="card-head"><span>RTT</span><span>${html(summary.status)}</span></div><h3>${html(area.name)}</h3>
@@ -83,10 +84,10 @@ function dayGroup(day, open, areas, showRtt, metrics) {
     ? `${rttFacts(summary)}<p>Contributing records: ${html(ids || 'none')}</p>${currentReasons(summary)}${history}
       ${exclusions ? `<h3>Excluded evidence</h3><ul>${exclusions}</ul>` : ''}
       ${unresolved ? `<h3>Unresolved outcomes</h3><ul>${unresolved}</ul>` : ''}` : ''
-  const domain = (globalThis.qaScriptView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaPrView?.dayHtml(day, areas, metrics) ?? '')
+  const domain = (globalThis.qaRcaView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaScriptView?.dayHtml(day, areas, metrics) ?? '') + (globalThis.qaPrView?.dayHtml(day, areas, metrics) ?? '')
   const gaps = areas.filter(area => area.id !== 'rtt' && area.status !== 'supported').map(area =>
     `<p class="daily-unavailable"><b>${html(area.name)}</b> · unavailable · ${html(area.unit)}</p>`).join('')
-  return `<details class="day-group"${open ? ' open' : ''}><summary><b>${html(day.date)}</b><span>${html(stateLabel(summary))}</span></summary>
+  return `<details class="day-group"${open ? ' open' : ''}><summary><b>${html(day.date)}</b><span>${html(showRtt ? stateLabel(summary) : 'Daily evidence')}</span></summary>
     <div class="day-facts">${rtt}${domain}${gaps || (!rtt && !domain ? '<p>No metrics are visible for this day.</p>' : '')}</div></details>`
 }
 
@@ -172,6 +173,7 @@ function render(data, visibility, document) {
   const areas = data.areas.filter(area => visibility.areas.includes(area.id))
   globalThis.qaScriptView?.render(data.script, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('script-outcomes'))
   globalThis.qaPrView?.render(data.pr, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('pr-measures'))
+  globalThis.qaRcaView?.render(data.rca, document, areas.some(area => area.id === 'rca') && visibility.metrics.includes('rca-membership'), areas.some(area => area.id === 'rca') && visibility.metrics.includes('rca-stages'))
   const showRtt = visibility.metrics.includes('rtt-outcomes')
   const rangePanel = document.getElementById('rtt-range')
   if (rangePanel) rangePanel.hidden = !showRtt || !areas.some(area => area.id === 'rtt')
@@ -179,9 +181,9 @@ function render(data, visibility, document) {
   document.getElementById('mode-heading').innerHTML = `<div><span>${data.mode === 'single-day' ? 'Single-day overview' : 'Multi-day trend'}</span>
     <h2>${html(data.days[0].date)}${data.days.length > 1 ? ` → ${html(data.days.at(-1).date)}` : ''}</h2></div><p>${data.days.length} calendar day${data.days.length === 1 ? '' : 's'}</p>`
   document.getElementById('overview').innerHTML = data.mode === 'single-day'
-    ? areas.filter(area => (area.id !== 'rtt' || showRtt) && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => areaCard(area, area.id === 'rtt' ? data.days[0].rtt : data.script)).join('') : ''
+    ? areas.filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).filter(area => (area.id !== 'rtt' || showRtt) && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => areaCard(area, area.id === 'rtt' ? data.days[0].rtt : area.id === 'rca' ? data.rca : data.script)).join('') : ''
   document.getElementById('trends').innerHTML = data.mode === 'multi-day'
-    ? areas.filter(area => area.id !== 'rtt' && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => areaCard(area, data.script)).join('') +
+    ? areas.filter(area => area.id !== 'rtt' && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).map(area => area.id === 'rca' ? globalThis.qaRcaView?.trends(data.rca) ?? '' : areaCard(area, data.script)).join('') +
       (areas.some(area => area.id === 'rtt') && showRtt ? chart(data) : '') : ''
   document.getElementById('daily-groups').innerHTML = data.days
     .map((day, index) => dayGroup(day, index === 0, areas, showRtt, visibility.metrics)).join('')

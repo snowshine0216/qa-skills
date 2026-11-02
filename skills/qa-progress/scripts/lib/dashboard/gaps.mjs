@@ -3,7 +3,7 @@ function actionOf(gap) {
   if (gap.action) return gap.action
   if (gap.code === 'verification-event-time-missing') return 'Locate authoritative ai-verify reason-comment/history timestamp; otherwise retain unknown.'
   if (gap.code === 'source-contract-unavailable' && gap.sourceId === 'fix-outcomes') return 'Resolve the automation outcome source contract in #1119; retain unknown counts.'
-  if (gap.code === 'source-contract-unavailable' && gap.sourceId === 'rca-stages') return 'Resolve the recorded RCA stage source contract in #1034; retain unrecorded stages.'
+  if (gap.code === 'source-contract-unavailable' && gap.sourceId === 'rca-stages') return 'Resolve the recorded RCA stage source contract in #1141; retain unrecorded stages.'
   return 'Inspect the retained source receipt and acquire authoritative evidence for this gap; retain unknown until verified.'
 }
 function gapEntries(sources, items) {

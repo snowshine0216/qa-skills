@@ -1,6 +1,7 @@
-(() => {
+'use strict'
+{
 const areaDefaults = ['rtt', 'script-fix', 'rca', 'feature-testing']
-const metricDefaults = ['rtt-outcomes', 'script-outcomes', 'pr-measures']
+const metricDefaults = ['rtt-outcomes', 'script-outcomes', 'pr-measures', 'rca-membership', 'rca-stages']
 
 function today(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -55,4 +56,4 @@ function apply(document, state) {
 }
 
 globalThis.qaCalendarState = { read, query, validate, fromDocument, apply }
-})()
+}

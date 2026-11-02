@@ -92,3 +92,9 @@ snapshots are observed now even when the selected resolution-date range is older
 This acquisition is Part A of the reporting continuation. It does not commission
 RCA work, write to Jira, establish a posted total, deploy a bot, or complete the
 broader RCA/dashboard backlog.
+
+### Durable dashboard consumption
+
+AI Validation Metrics accepts a shipped candidate snapshot only after verifying its schema and hash-bound capture request/receipt, original selector/window and comparable last-good chain. Its retained envelope preserves these references and original coverage/pages. Generic item snapshots may remain inspectable evidence but cannot assert recognized candidate or native-stage authority through caller-supplied extensions.
+
+The dashboard's candidate capability stages intake as honestly pending and admits source, items and terminal receipt through shared Sync fencing in one application transaction. Partial-capture refetch uses a new capture ID linked to the previous execution, retaining the original dates/configuration. Existing CLI acquisition/index/export and immutable candidate schemas remain unchanged. Compatibility index recovery is independent of the acknowledged durable application save.

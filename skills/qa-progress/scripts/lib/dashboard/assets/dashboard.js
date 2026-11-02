@@ -34,7 +34,7 @@ function renderCurrent() {
 }
 
 function clearRendered() {
-  for (const id of ['mode-heading', 'overview', 'trends', 'daily-groups', 'untimed', 'sources', 'rtt-range', 'script-range', 'pr-range']) {
+  for (const id of ['mode-heading', 'overview', 'trends', 'daily-groups', 'untimed', 'sources', 'rtt-range', 'script-range', 'pr-range', 'rca-range']) {
     element(id)?.replaceChildren()
   }
 }
