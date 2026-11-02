@@ -1,3 +1,4 @@
+import { featureExtension } from './feature-execution/evidence.mjs'
 import { candidateExtension } from './rca/evidence.mjs'
 import { mkdirSync, renameSync, rmSync, openSync, closeSync, fsyncSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -59,8 +60,8 @@ async function admitWithProject(root, sources, project) {
   return { accepted, rejected }
 }
 export function projectedSource(source, projection) {
-  const { rttEvidence, scriptEvidence, prEvidence, rcaEvidence, rcaStageEvidence, ...descriptor } = source
-  return { ...descriptor, updatedAt: source.type === 'rtt-verification-evidence' || candidateExtension(projection) ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
+  const { rttEvidence, scriptEvidence, prEvidence, rcaEvidence, rcaStageEvidence, featureEvidence, ...descriptor } = source
+  return { ...descriptor, ...(featureExtension(projection) ? { featureEvidence: featureExtension(projection) } : {}), updatedAt: source.type === 'rtt-verification-evidence' || candidateExtension(projection) ? projection.observedAt : source.observedAt ?? projection.observedAt ?? null,
         publishedAt: projection.generatedAt ?? null, observedDate: projection.observedDate ?? null,
         coverage: projection.coverage ?? projection.sources ?? [], gaps: projection.gaps ?? [],
         streams: projection.streams ?? [], window: projection.window ?? null,

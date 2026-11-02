@@ -1,3 +1,4 @@
+import { captureFeature } from '../feature-execution/capability.mjs'
 import { captureRca } from '../rca/capability.mjs'
 import { captureGithub } from '../pr-measures/capability.mjs'
 import { captureRtt } from '../rtt/capability.mjs'
@@ -22,15 +23,15 @@ export function readCatalog(root) {
   return manifest.sources
 }
 
-export function registeredSources(root, rtt, github, rca) {
+export function registeredSources(root, rtt, github, rca, feature) {
   let local
   try { local = readCatalog(root) }
-  catch (error) { if ((!rtt && !github && !rca) || existsSync(reviewPaths(root).registryPath)) throw error; local = [] }
-  return [...local, ...(captureRca(rca) ? [captureRca(rca).descriptor] : []), ...(captureRtt(rtt) ? [captureRtt(rtt).descriptor] : []), ...(captureGithub(github) ? [captureGithub(github).descriptor] : [])]
+  catch (error) { if ((!rtt && !github && !rca && !feature) || existsSync(reviewPaths(root).registryPath)) throw error; local = [] }
+  return [...local, ...(captureFeature(feature) ? [captureFeature(feature).descriptor] : []), ...(captureRca(rca) ? [captureRca(rca).descriptor] : []), ...(captureRtt(rtt) ? [captureRtt(rtt).descriptor] : []), ...(captureGithub(github) ? [captureGithub(github).descriptor] : [])]
 }
 
-export function captureSources(root, sourceIds, rtt, github, rca) {
-  const catalog = registeredSources(root, rtt, github, rca)
+export function captureSources(root, sourceIds, rtt, github, rca, feature) {
+  const catalog = registeredSources(root, rtt, github, rca, feature)
   if (!catalog.length) throw syncError('NO_LOCAL_EVIDENCE')
   const selected = sourceIds ? sourceIds.map(id => {
     const source = catalog.find(entry => entry.id === id)
@@ -38,6 +39,7 @@ export function captureSources(root, sourceIds, rtt, github, rca) {
     return source
   }) : catalog
   return selected.sort((a, b) => a.id.localeCompare(b.id)).map(descriptor => {
+    if (descriptor.type === 'local-feature-capability') return captureFeature(feature)
     if (descriptor.type === 'jira-rca-capability') return captureRca(rca)
     if (descriptor.type === 'github-pr-capability') return captureGithub(github)
     if (descriptor.type === 'jira-rtt-capability') return captureRtt(rtt)
