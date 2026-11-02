@@ -1902,3 +1902,15 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - Owner reports switching to the new skills on Oct 24 / the weekend. The inspected direct-Codex TC-10 reproduction timestamps on Oct 23 remain Oct 23; workflow switch, execution, discovery, Jira creation and observation dates are separate facts.
 - The six discussed Jira discoveries BCIN-10445 and BCIN-10451–BCIN-10455 are owner-attributed feature AI discoveries. Exact discovery-to-run linkage may remain pending. Parent/feature association, technical reproduction gate, human candidate verdict, current Jira status and linkage confidence remain separate evidence fields.
 - Source: owner correction during the approved reporting-corrections continuation. Draft capture only; do not promote into permanent policy or fabricate a candidate verdict/run link.
+
+## 2026-10-28 — BCIN-9416 all-selected-case exploration and numbering (operator draft)
+
+- User requires enhanced steps for every selected automation case and independent object-folder exploration even when no objects are supplied. Active automation IDs must be BCIN-9416_01 through BCIN-9416_13; source manual IDs remain traceability. Main workflows only; not every source case needs automation.
+- Preserve duplicate-original-report first, owned definitions before stored edits, finally exact-ID deletion of all disposable reports/controls/pairs/filters/prompts. Edit-mode clarification is Resume → edit → Pause; update prompt means edit its definition then Save. Include current Save Keep/Remove × prompt/no-prompt and explicit page-object update locations.
+- Requested draft-only run: output/qa-wdio-author/BCIN-9416/runs/20261028T041420Z-400844eb; no prior test-result prerequisite, no implementation or product execution. Facts are run-scoped draft knowledge, not permanent skill rules.
+
+## 2026-10-29 — BCIN-9416 implementation continuation (operator draft)
+
+- Direct user requests “so can you go with implemention?” and “continue” supersede the October28 draft-only boundary for the same accepted thirteen-case suite. BCIN-9416 remains the feature scope; implementation and local validation are authorized, with no inferred publication or release authority.
+- User separately approved correcting conflicting older derived-element public registrations/titles/configuration to BCIN-152_01–13 so the selected BCIN-9416_01–13 cannot be silently skipped by duplicate-ID selection. Existing internal aliases stay compatible.
+- All mutable metadata objects still require original-report duplication first, owned copies before stored-definition edits, and exact-ID guarded cleanup of every disposable object. The accepted plan and execution evidence remain in output/qa-wdio-author/BCIN-9416/runs/20261028T041420Z-400844eb. These are run-scoped drafts, not permanent skill changes.

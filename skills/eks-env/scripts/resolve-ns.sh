@@ -31,6 +31,7 @@ resolve_ns() {
     h7kzr|env-e45tfatj5belyziv) resolved="env-e45tfatj5belyziv" ;;
     mtnd7|env-92ux75gfn2esv6zl) resolved="env-92ux75gfn2esv6zl" ;;
     pqc3c|env-rbu1u1xg3lt4eqjv) resolved="env-rbu1u1xg3lt4eqjv" ;;
+    dgkcx|env-bt0pzi9c) resolved="env-bt0pzi9c" ;;
     # Deliberately strict: an unrecognised input fails HERE, before any caller
     # touches a kubeconfig or the cluster. migrate-nfs.sh deletes an entire
     # environment, so a typo must not get past this point. Adding a namespace
