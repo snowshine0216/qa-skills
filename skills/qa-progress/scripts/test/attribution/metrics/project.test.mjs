@@ -47,3 +47,10 @@ test('changed already AI-labelled facts keep accepted D contributions; only stil
  expect(project([issue('1',['ai-assisted'],{factsDigest:'new-labelled'})],[confirmation])).toMatchObject({discovered:1,assisted:1,total:1,missCheck:{answered:1}})
  expect(project([issue('1',[],{factsDigest:'new-unlabelled'})],[confirmation])).toMatchObject({discovered:0,total:0,missCheck:{answered:0}})
 })
+test('future captured key-only identity gaps start at the observation cutoff', () => {
+  const future = issue(null, ['ai-discovered'], { observedAt: '2026-10-28T02:00:00Z' })
+  const options = { coverage: { status: 'complete' }, knowledgeCutoff: '2026-10-27T03:00:00Z' }
+  expect(project([future], [], options)).toMatchObject({ total: 0, status: 'complete', gaps: [] })
+  expect(project([future], [], { ...options, knowledgeCutoff: future.observedAt }).gaps)
+    .toEqual([{ key: 'BCIN-null', code: 'ISSUE_IDENTITY_UNPROVEN' }])
+})

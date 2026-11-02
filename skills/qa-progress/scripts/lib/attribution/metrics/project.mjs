@@ -32,7 +32,8 @@ function classify(issue, aliases, confirmations, cutoff, singleProvider) {
 export function projectIssueAttribution({ issues, confirmations = [], window, knowledgeCutoff, coverage = null }) {
   const cutoff = time(knowledgeCutoff)
   if (cutoff == null) throw new Error('ATTRIBUTION_CUTOFF_REQUIRED')
-  const gaps = issues.filter(issue => !issueIdentity(issue)).map(issue => ({ key: issue.key, code: 'ISSUE_IDENTITY_UNPROVEN' }))
+  const diagnosticIssues = issues.filter(issue => time(issue.observedAt) == null || known(issue, cutoff, 'observedAt'))
+  const gaps = diagnosticIssues.filter(issue => !issueIdentity(issue)).map(issue => ({ key: issue.key, code: 'ISSUE_IDENTITY_UNPROVEN' }))
   const singleProvider = new Set(issues.filter(issue => issueIdentity(issue) && known(issue, cutoff, 'observedAt')).map(issue => issue.provider)).size === 1
   const ids = [...new Set(issues.map(issueIdentity).filter(Boolean))].sort(), rows = []
   for (const id of ids) {
