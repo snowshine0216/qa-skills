@@ -53,7 +53,7 @@ test('rejected inputs, stale writes, hardlinks and failed atomic writer preserve
   await expect(writeCandidate(f)).rejects.toThrow('CANDIDATE_UNSAFE_TARGET'); expect(read(f)).toBe(before)
 })
 test('real CLI accepts JSON backslash-pipe input and rejects caller clocks without publication', { timeout: 2*NODE_TIMEOUT_MS+5000 }, () => {
-  const f = fixture(), reason = String.fromCharCode(92)+'|', inputPath = join(f.root, 'operation.json')
+  const f = fixture(), reason = 'owner `|'+String.fromCharCode(92)+'| note', inputPath = join(f.root, 'operation.json')
   const operation = { root: f.root, runDir: f.runDir, id: f.id, finding: f.finding, changes: { reason } }
   writeFileSync(inputPath, JSON.stringify(operation))
   const run = () => spawnSync(process.execPath, ['skills/qa-test-run/scripts/candidates.mjs', '--input', inputPath], { cwd: process.cwd(), encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
@@ -61,4 +61,31 @@ test('real CLI accepts JSON backslash-pipe input and rejects caller clocks witho
   expect(table(f).rows[0].reason).toBe(reason); const before = read(f)
   writeFileSync(inputPath, JSON.stringify({ ...operation, now: B }))
   expect(run().status).toBe(1); expect(read(f)).toBe(before)
+})
+
+test('native combined fields preserve independent once-normalized meanings through insert/update/no-op', async () => {
+  const f = fixture(), slash = String.fromCharCode(92)
+  const cases = [
+    ['owner `|'+slash+'| note', 'owner `|'+slash+'| note'],
+    ['*a'+slash+'|* ', '*a'+slash+'|*'],
+    ['``a'+slash+'|``a', '`a'+slash+'|`a'],
+    ['__ **bold** '+slash+'| __', 'bold '+slash+'|'],
+  ]
+  for (const [raw, expected] of cases) {
+    const result = await writeCandidate({ ...f, severity: 'ignored', changes: { reason: raw, jira: raw, severity: raw } }, { clock: () => A })
+    expect(result.written).toBe(true)
+    expect(table(f).rows[0]).toMatchObject({ reason: expected, jira: expected, severity: expected, firstRecordedAt: A })
+    expect(candidateClock(table(f).rows[0], table(f), 'BCIN-1/run-a').proven).toBe(true)
+    const before = read(f)
+    expect(await writeCandidate({ ...f, severity: 'ignored' }, { clock: () => B })).toEqual({ written: false })
+    expect(read(f)).toBe(before)
+  }
+})
+test.each(['reason', 'jira', 'severity'])('computed masked %s never reaches native atomic publication', async key => {
+  const f = fixture(); await writeCandidate(f, { clock: () => A }); const before = read(f); let calls = 0
+  await expect(writeCandidate({ ...f, changes: { [key]: '<!-- mask' } }, {
+    clock: () => B, writeFileAtomic: async () => { calls += 1 },
+  })).rejects.toThrow()
+  expect(calls).toBe(0); expect(read(f)).toBe(before)
+  expect(table(f).rows[0].firstRecordedAt).toBe(A)
 })
