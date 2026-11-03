@@ -7,6 +7,11 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — AI Validation Metrics targets (v1.21.0)
+
+- [ ] **Quiet unset-target prefill.** `GET /api/targets/:metricId/:effectiveDate` returns 404 for an unset or before-first date, so every prefill of an empty date logs a browser console error. Consider a 200 `null` body or a list-based lookup.
+- [ ] **Amend #1146 cohort wording.** The parent spec addendum still names Run start as the candidate clock; `references/dashboard.md` and the recorded owner decision use producer `firstRecordedAt`.
+
 ## Lean QA human rollout
 
 - [ ] Verify the six bot sources and code-engine behavior in Grok (#1089), using `docs/handoffs/lean-qa-grok-checklist.md`.
