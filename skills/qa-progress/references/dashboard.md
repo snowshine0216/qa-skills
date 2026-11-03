@@ -415,15 +415,46 @@ or deleting it does not remove targets. Target rows are keyed by `(metricId,
 effectiveDate)` and retain unit, numeric value, reason, mutation ID, committed
 time and revision history.
 
-The bounded API is `GET /api/targets`, `GET /api/targets/:metricId/:effectiveDate`
-and `POST /api/targets`. A write requires a non-empty metric ID, unit, ISO date,
-finite non-negative value, reason, stable mutation ID and non-negative expected
-revision. The transaction acknowledges only after durable commit. Replaying the
-same mutation and request returns the original result without another history
-event; reusing the mutation ID with a different request is a conflict. A stale
-expected revision returns 409 with the current target so a second tab cannot
-silently replace a newer revision. Failed transactions leave the prior target
-and the transient editor draft intact.
+Only declared metrics can carry targets. The single catalog, `metricId -> unit`,
+is derived from the declared areas in `calendar/declared-metrics.mjs` (the same
+definitions the calendar projection publishes as `areas`): `rtt-outcomes` is
+`qualifying issues in selected range`, `script-outcomes` is `job/build/TC
+outcomes`, `rca-stages` is `recorded stage events` and `feature-execution` is
+`handled TCs / execution runs`. Because the unit is fixed per metric, target
+segments are grouped by metric ID and a later effective date cannot create an
+overlapping segment set. A row saved earlier with an undeclared unit stays
+readable and is shown with its own unit; nothing is deleted or rewritten.
+
+The bounded API lives in `targets/http.mjs`, which `record-http.mjs` only
+dispatches to: `GET /api/targets`, `GET /api/targets/:metricId/:effectiveDate`
+and `POST /api/targets`. A write requires a declared metric ID, that metric's
+declared unit, an ISO date, a finite non-negative value, a reason, a stable
+mutation ID and a non-negative expected revision. Only those seven fields are
+read from the request body; the failure-injection seam is server-side
+(`targetFault`), never a client key. An unknown metric returns 400
+`TARGET_METRIC_UNKNOWN` and a unit other than the declared one returns 400
+`TARGET_UNIT_MISMATCH`. A malformed percent-encoding in a path returns a
+non-retryable 400 `INVALID_TARGET_ENCODING`. The `Origin` check on writes and
+the loopback `Host` check are unchanged. The transaction acknowledges only after
+durable commit. Replaying the same mutation and request returns the original
+result without another history event; reusing the mutation ID with a different
+request is a conflict. A stale expected revision returns 409 with the current
+target so a second tab cannot silently replace a newer revision. Failed
+transactions (503, retryable) leave the prior target intact.
+
+The editor chooses the metric from the declared catalog and shows the unit
+read-only. When the metric or effective date changes it reads
+`GET /api/targets/:metricId/:effectiveDate` and fills the value with the latest
+applicable target; an unset metric or a date before the first target stays empty,
+and zero is shown as `0`. The expected revision comes from the row for exactly
+that metric and effective date, never from a row with another date or unit. The
+unsaved draft and the pending retry body (including its mutation ID) are kept in
+in-memory page state keyed by metric and effective date, so a calendar re-render
+does not lose them; a retry after a lost response replays the same mutation. The
+pending body is dropped on an acknowledged save, or when the server definitively
+rejects the request (4xx). A 409 shows the current revision and value and offers
+to reload it or reapply the owner's value on the new revision. No browser storage
+is used.
 
 For an inclusive selected date span, target projection uses Shanghai calendar
 midnights and half-open segments. Boundaries are the span start, span end plus

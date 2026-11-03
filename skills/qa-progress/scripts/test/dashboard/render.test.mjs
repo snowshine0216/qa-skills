@@ -18,6 +18,7 @@ it('loads separate classic scripts without global name collisions and escapes un
     runInContext(asset('render.js'), context)
     runInContext(asset('calendar-state.js'), context)
     runInContext(asset('calendar-json-display.js'), context)
+    runInContext(asset('calendar-sources.js'), context)
     runInContext(asset('calendar-view.js'), context)
     expect(() => runInContext(asset('dashboard.js'), context)).not.toThrow()
     await new Promise(resolve => setTimeout(resolve, 0))
