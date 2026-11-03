@@ -22,7 +22,7 @@ const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript
   '/assets/targets.js': ['targets.js', 'text/javascript'],
   '/assets/targets/state.js': ['targets/state.js', 'text/javascript'],
   '/assets/targets/api.js': ['targets/api.js', 'text/javascript'],
-  '/assets/targets/panel.js': ['targets/panel.js', 'text/javascript'],
+  '/assets/targets/panel.js': ['targets/panel.js', 'text/javascript'], '/assets/targets/targets.css': ['targets/targets.css', 'text/css'],
   '/assets/sync/api.js': ['sync/api.js', 'text/javascript'],
   '/assets/sync/view.js': ['sync/view.js', 'text/javascript'],
   '/assets/sync/controller.js': ['sync/controller.js', 'text/javascript'],
