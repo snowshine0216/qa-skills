@@ -4,7 +4,7 @@
 
 - Goal and accepted scope: Finish the implementation-ready specification for the AI Validation Metrics dashboard under parent spec [#1146](https://github.com/xuyin_mstr/qa-skills/issues/1146). The accepted contract now covers the date-only calendar, durable local persistence, Sync/retry, all four areas, effective-dated targets, selected-span candidate quality, and shared M12/M13 attribution.
 - Spec and ticket links: [#1157 Save effective-dated metric targets](https://github.com/xuyin_mstr/qa-skills/issues/1157); [#1156 Review selected-span candidate quality and shared defect attribution](https://github.com/xuyin_mstr/qa-skills/issues/1156).
-- Integration branch and current commit: `codex/avm1146-next` at `8080999e9` (based on `origin/main` `a1ae3382b`). No PR was opened and no push or merge was performed.
+- Integration branch and revisions: `codex/avm1146-next` implementation base `2bf1808a1`; spec completion revision `cebc4a100` (based on `origin/main` `a1ae3382b`). No PR was opened and no push or merge was performed.
 - Ready, active, and blocked tickets with owners: The specification work for #1146 is complete. #1156 remains open and is the next implementation ticket. #1157 has a partial implementation on this branch but is not release-complete until its full browser/restart/failure/conflict acceptance is reviewed. #1146 remains open as the parent implementation contract. Ship is blocked by the full repository test gate and native model-routing configuration mismatch.
 - Active owned worktrees, if any (run/owner/ticket/branch/path): none. Earlier temporary clones under `/tmp/qa-skills-avm1146-*` are disposable and unregistered.
 
