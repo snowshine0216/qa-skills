@@ -89,3 +89,37 @@ test.each(['reason', 'jira', 'severity'])('computed masked %s never reaches nati
   expect(calls).toBe(0); expect(read(f)).toBe(before)
   expect(table(f).rows[0].firstRecordedAt).toBe(A)
 })
+
+test('public insert and update publish mixed fields with exact row order, full binding and clock proof',
+  { timeout: 2*NODE_TIMEOUT_MS+5000 }, async () => {
+    const raw = 'a*|a** a`__|'+String.fromCharCode(92)+'|_|a*'
+    const keys = ['id', 'finding', 'severity', 'verdict', 'reason', 'jira', 'firstRecordedAt']
+    const project = rows => rows.map(row => Object.fromEntries(keys.map(key => [key, row[key]])))
+    for (const mode of ['insert', 'update']) {
+      const f = fixture()
+      await writeCandidate(f, { clock: () => A })
+      const second = { ...f, id: 'DC-2', finding: '[I-2](findings/issues/I-2.md)' }
+      if (mode === 'update') await writeCandidate(second, { clock: () => B })
+      const prior = table(f), target = mode === 'insert' ? second : f
+      const inputPath = join(f.root, 'mixed-operation.json')
+      writeFileSync(inputPath, JSON.stringify({ root: f.root, runDir: f.runDir, id: target.id,
+        finding: target.finding, severity: 'ignored', changes: { reason: raw, jira: '` *a* `', severity: '*a* ' } }))
+      const started = Date.now()
+      const result = spawnSync(process.execPath, ['skills/qa-test-run/scripts/candidates.mjs', '--input', inputPath],
+        { cwd: process.cwd(), encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
+      const ended = Date.now()
+      expect(result.status).toBe(0)
+      expect(JSON.parse(result.stdout).written).toBe(true)
+      const actual = table(f), clock = mode === 'update' ? A : actual.rows.at(-1).firstRecordedAt
+      if (mode === 'insert') {
+        expect(Date.parse(clock)).toBeGreaterThanOrEqual(started)
+        expect(Date.parse(clock)).toBeLessThanOrEqual(ended)
+      }
+      const expected = { id: target.id, finding: target.finding, reason: raw, jira: '*a*', severity: '*a*', verdict: '', firstRecordedAt: clock }
+      const rows = mode === 'insert' ? [...prior.rows, expected] : prior.rows.map(row => row.id === target.id ? expected : row)
+      expect(project(actual.rows)).toEqual(project(rows))
+      expect(actual.binding).toEqual(mode === 'update' ? prior.binding : { ...prior.binding,
+        rows: { ...prior.binding.rows, [target.id]: { finding: target.finding, firstRecordedAt: clock } } })
+      for (const row of actual.rows) expect(candidateClock(row, actual, 'BCIN-1/run-a').proven).toBe(true)
+    }
+  })
