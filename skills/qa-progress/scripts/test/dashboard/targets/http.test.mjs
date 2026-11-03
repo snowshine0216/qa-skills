@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startServer } from '../../../lib/dashboard/server.mjs'
@@ -96,4 +96,16 @@ it('recovers acknowledged targets and history in a fresh process', async () => {
   expect(recovered.body).toMatchObject({ revision: 2, value: 0, effectiveDate: '2026-10-15' })
   expect(recovered.body.history.map(event => event.value)).toEqual([0.5, 0])
   expect(await read(second, `${metricId}/2026-10-01`)).toEqual({ status: 404, body: { error: 'TARGET_NOT_FOUND' } })
+})
+
+it('reports a failed read as target-unavailable instead of a failed save', async () => {
+  const paths = fixture()
+  const running = await launch(paths)
+  await post(running, target())
+  for (const suffix of ['', '-wal', '-shm']) rmSync(paths.appDbPath + suffix, { force: true })
+  mkdirSync(paths.appDbPath)
+  for (const path of [`${metricId}/2026-10-15`, '']) {
+    const response = await json(await fetch(`${running.url}/api/targets${path ? `/${path}` : ''}`))
+    expect(response).toEqual({ status: 503, body: { error: 'TARGET_UNAVAILABLE', retryable: true } })
+  }
 })

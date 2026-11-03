@@ -6,12 +6,12 @@ const clientErrors = ['METRIC_ID_REQUIRED', 'TARGET_UNIT_REQUIRED', 'TARGET_METR
   'INVALID_EFFECTIVE_DATE', 'INVALID_TARGET_VALUE', 'INVALID_EXPECTED_REVISION', 'MUTATION_ID_REQUIRED',
   'REASON_REQUIRED', 'INVALID_JSON', 'PAYLOAD_TOO_LARGE']
 
-function errorResponse(error) {
+function errorResponse(error, reading) {
   if (error.code === 'INVALID_TARGET_ENCODING') return { status: 400, body: { error: error.code, retryable: false } }
   if (error.code === 'STALE_REVISION') return { status: 409, body: { error: error.code, current: error.current } }
   if (error.code === 'MUTATION_ID_CONFLICT') return { status: 409, body: { error: error.code } }
   if (clientErrors.includes(error.code)) return { status: 400, body: { error: error.code } }
-  return { status: 503, body: { error: 'SAVE_UNAVAILABLE', retryable: true } }
+  return { status: 503, body: { error: reading ? 'TARGET_UNAVAILABLE' : 'SAVE_UNAVAILABLE', retryable: true } }
 }
 
 const pick = body => Object.fromEntries(writableFields.filter(field => Object.hasOwn(body ?? {}, field))
@@ -49,5 +49,5 @@ export async function targetHttpResponse(req, url, options) {
     if (req.method === 'GET') return listResponse(url, options)
     if (req.method !== 'POST') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
     return await saveResponse(req, options)
-  } catch (error) { return errorResponse(error) }
+  } catch (error) { return errorResponse(error, req.method === 'GET') }
 }

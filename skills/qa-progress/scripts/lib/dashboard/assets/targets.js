@@ -6,8 +6,10 @@ let latestPrefill = 0
 const metricCatalog = data => (data.areas ?? []).filter(area => area.metricId)
   .map(({ metricId, name, unit }) => ({ metricId, name, unit }))
 const selectionOf = (form) => ({ metricId: form.elements.metricId.value, effectiveDate: form.elements.effectiveDate.value })
+const selectedKey = form => { const selection = selectionOf(form); return state.keyOf(selection.metricId, selection.effectiveDate) }
 const exactRevision = (records, { metricId, effectiveDate }) =>
   records.find(target => target.metricId === metricId && target.effectiveDate === effectiveDate)?.revision ?? 0
+const hasDraftValue = draft => draft?.value !== undefined && draft.value !== ''
 
 function showNotice(document, notice) {
   document.getElementById('target-status').textContent = notice?.text ?? ''
@@ -17,8 +19,7 @@ function showNotice(document, notice) {
 }
 
 function applyPrefill(form, key, target) {
-  const draft = state.draft(key)
-  if (draft?.value !== undefined) return
+  if (hasDraftValue(state.draft(key))) return
   form.elements.value.value = target ? String(target.value) : ''
 }
 
@@ -28,8 +29,7 @@ async function prefill(ctx, form) {
   try {
     const target = await api.applicable(selection.metricId, selection.effectiveDate)
     if (token !== latestPrefill) return
-    if (target?.effectiveDate === selection.effectiveDate) state.setRevision(key, target.revision)
-    else state.setRevision(key, 0)
+    state.setRevision(key, target?.effectiveDate === selection.effectiveDate ? target.revision : 0)
     applyPrefill(form, key, target)
     label.textContent = target ? `Applies from ${target.effectiveDate} · revision ${target.revision}` : 'No target applies on this date.'
   } catch {
@@ -43,8 +43,18 @@ function showSelection(ctx, form) {
   form.elements.unit.value = ctx.catalog.find(entry => entry.metricId === selection.metricId)?.unit ?? ''
   form.elements.value.value = draft?.value ?? ''
   form.elements.reason.value = draft?.reason ?? ''
-  showNotice(ctx.document, state.notice())
+  showNotice(ctx.document, state.notice(key))
   return prefill(ctx, form)
+}
+
+// The draft keeps the revision it was edited from, so a later refresh cannot rebase it silently.
+function recordDraft(ctx, form) {
+  const selection = selectionOf(form), key = state.keyOf(selection.metricId, selection.effectiveDate)
+  const patch = { value: form.elements.value.value, reason: form.elements.reason.value }
+  const draft = state.draft(key)
+  const basis = draft?.basisRevision === undefined && patch.value !== ''
+    ? { basisRevision: state.revision(key) ?? exactRevision(ctx.records, selection) } : {}
+  state.saveDraft(key, { ...patch, ...basis })
 }
 
 function requestBody(ctx, form) {
@@ -52,64 +62,56 @@ function requestBody(ctx, form) {
   const fields = { ...selection, unit: form.elements.unit.value, value: Number(form.elements.value.value), reason: form.elements.reason.value }
   const signature = JSON.stringify(fields), pending = state.pending(key)
   if (pending?.signature === signature) return { key, signature, body: pending.body }
-  const expectedRevision = state.revision(key) ?? exactRevision(ctx.records, selection)
+  const expectedRevision = state.draft(key)?.basisRevision ?? state.revision(key) ?? exactRevision(ctx.records, selection)
   return { key, signature, body: { ...fields, expectedRevision, mutationId: `target-${globalThis.crypto.randomUUID()}` } }
 }
 
-function conflictNotice(key, result) {
-  state.setRevision(key, result.current?.revision ?? 0)
-  const current = result.current ?? null
-  const text = current ? `Conflict: current revision ${current.revision} has value ${current.value}.` : 'Conflict: no saved revision exists yet.'
-  return { text, current }
-}
-
 function failureNotice(key, response) {
-  if (response.status === 409 && response.result.error === 'STALE_REVISION') {
-    state.clearPending(key)
-    return conflictNotice(key, response.result)
-  }
   if (response.status >= 400 && response.status < 500) state.clearPending(key)
-  return { text: `Save failed: ${response.result.error ?? 'SAVE_UNAVAILABLE'}.` }
+  if (response.status !== 409 || response.result.error !== 'STALE_REVISION') return { text: `Save failed: ${response.result.error ?? 'SAVE_UNAVAILABLE'}.` }
+  const current = response.result.current ?? null
+  state.setRevision(key, current?.revision ?? 0)
+  return { current, text: current ? `Conflict: current revision ${current.revision} has value ${current.value}.` : 'Conflict: no saved revision exists yet.' }
 }
 
 async function submit(ctx, form) {
   if (form.elements.value.value === '') return showNotice(ctx.document, { text: 'Enter a target value; zero is a value.' })
+  recordDraft(ctx, form)
   const { key, signature, body } = requestBody(ctx, form)
-  state.saveDraft(key, { value: form.elements.value.value, reason: form.elements.reason.value })
   state.setPending(key, { signature, body })
   showNotice(ctx.document, { text: 'Saving…' })
-  let notice
+  const notice = await outcome(ctx, key, body)
+  state.setNotice(key, notice)
+  // A late result belongs to the pair that was submitted, never to the pair now on screen.
+  if (selectedKey(form) !== key) return
+  showNotice(ctx.document, notice)
+  if (notice.current !== undefined) void prefill(ctx, form)
+}
+
+async function outcome(ctx, key, body) {
   try {
     const response = await api.save(body)
-    if (response.ok) {
-      state.acknowledge(key, response.result.revision)
-      state.setNotice({ text: `Saved revision ${response.result.revision}.` })
-      ctx.document.dispatchEvent(new ctx.document.defaultView.CustomEvent('qa-target-saved'))
-      return
-    }
-    notice = failureNotice(key, response)
-  } catch { notice = { text: 'Save failed: SAVE_UNAVAILABLE. Retry keeps the same mutation.' } }
-  state.setNotice(notice)
-  showNotice(ctx.document, notice)
+    if (!response.ok) return failureNotice(key, response)
+    state.acknowledge(key, response.result.revision)
+    ctx.document.dispatchEvent(new ctx.document.defaultView.CustomEvent('qa-target-saved'))
+    return { text: `Saved revision ${response.result.revision}.` }
+  } catch { return { text: 'Save failed: SAVE_UNAVAILABLE. Retry keeps the same mutation.' } }
 }
 
 function resolveConflict(ctx, form, action) {
-  const notice = state.notice(), selection = selectionOf(form), key = state.keyOf(selection.metricId, selection.effectiveDate)
-  if (action === 'reload' && notice?.current) {
-    state.saveDraft(key, { value: String(notice.current.value) })
-    form.elements.value.value = String(notice.current.value)
-  }
-  const text = action === 'reload' ? 'Reloaded the current value.' : `Reapplied on revision ${state.revision(key) ?? 0}; save again.`
-  state.setNotice({ text })
+  const key = selectedKey(form), current = state.notice(key)?.current
+  const basisRevision = current?.revision ?? state.revision(key) ?? 0
+  if (action === 'reload' && current) form.elements.value.value = String(current.value)
+  state.saveDraft(key, { value: form.elements.value.value, basisRevision })
+  const text = action === 'reload' ? 'Reloaded the current value.' : `Reapplied on revision ${basisRevision}; save again.`
+  state.setNotice(key, { text })
   showNotice(ctx.document, { text })
 }
 
 function bind(ctx, form) {
   form.addEventListener('input', event => {
     // Selection fields fire input before change; only value/reason edits are drafts.
-    if (!['value', 'reason'].includes(event.target.name)) return
-    const selection = selectionOf(form)
-    state.saveDraft(state.keyOf(selection.metricId, selection.effectiveDate), { value: form.elements.value.value, reason: form.elements.reason.value })
+    if (['value', 'reason'].includes(event.target.name)) recordDraft(ctx, form)
   })
   form.addEventListener('change', event => {
     if (!['metricId', 'effectiveDate'].includes(event.target.name)) return

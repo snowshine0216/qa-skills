@@ -141,3 +141,53 @@ it('shows a stale-revision conflict with the current row and lets the owner relo
   expect(ui.posts[1].expectedRevision).toBe(3)
   expect(ui.posts[1].mutationId).not.toBe(ui.posts[0].mutationId)
 })
+
+it('keeps the revision the draft was based on so a re-render cannot silently overwrite a newer target', async () => {
+  let current = { ...rttApplicable, effectiveDate: '2026-10-20', revision: 1, value: 5 }
+  const ui = editor(async (url, init) => init?.method === 'POST'
+    ? reply(409, { error: 'STALE_REVISION', current }) : url.endsWith('/rtt-outcomes/2026-10-20') ? reply(200, current) : reply(404, {}))
+  ui.render(data('2026-10-20', [current]))
+  await settle()
+  ui.type('value', '8'); ui.type('reason', 'Based on revision 1')
+  current = { ...current, revision: 2, value: 7 }
+  ui.render(data('2026-10-20', [current]))
+  await settle()
+  expect(ui.field('value').value).toBe('8')
+  await ui.submit()
+  expect(ui.posts[0].expectedRevision).toBe(1)
+  expect(ui.status()).toContain('current revision 2 has value 7')
+  ui.document.querySelector('[data-target-action="reapply"]').click()
+  await ui.submit()
+  expect(ui.posts[1]).toMatchObject({ value: 8, expectedRevision: 2 })
+})
+
+it('still prefills when the reason is typed before the applicable value arrives', async () => {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const ui = editor(async url => { await gate; return readRoutes(url) })
+  ui.render()
+  ui.type('reason', 'Typed early')
+  release()
+  await settle()
+  expect(ui.field('value').value).toBe('0')
+  expect(ui.field('reason').value).toBe('Typed early')
+})
+
+it('keeps a late result for one metric and date off another selected pair', async () => {
+  let answer
+  const ui = editor(async (url, init) => init?.method === 'POST'
+    ? new Promise(resolve => { answer = () => resolve(reply(409, { error: 'STALE_REVISION', current: { revision: 4, value: 0.9 } })) })
+    : readRoutes(url))
+  ui.render(data('2026-10-14'))
+  await settle()
+  ui.type('value', '0.2'); ui.type('reason', 'Pair A')
+  const pending = ui.submit()
+  ui.pick('effectiveDate', '2026-10-10')
+  await settle()
+  await pending; answer(); await settle()
+  expect(ui.status()).not.toContain('Conflict')
+  expect(ui.document.querySelector('[data-target-action="reload"]')).toBeNull()
+  ui.pick('effectiveDate', '2026-10-14')
+  await settle()
+  expect(ui.status()).toContain('current revision 4 has value 0.9')
+})
