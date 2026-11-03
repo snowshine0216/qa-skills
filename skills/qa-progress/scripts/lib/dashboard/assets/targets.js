@@ -55,6 +55,8 @@ function recordDraft(ctx, form) {
   const basis = draft?.basisRevision === undefined && patch.value !== ''
     ? { basisRevision: state.revision(key) ?? exactRevision(ctx.records, selection) } : {}
   state.saveDraft(key, { ...patch, ...basis })
+  // An edit makes an earlier "Saved" notice untrue; a conflict notice stays until it is resolved.
+  if (state.notice(key) && state.notice(key).current === undefined) state.setNotice(key, null)
 }
 
 function requestBody(ctx, form) {

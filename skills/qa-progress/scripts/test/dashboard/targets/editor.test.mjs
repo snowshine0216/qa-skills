@@ -161,6 +161,22 @@ it('keeps the revision the draft was based on so a re-render cannot silently ove
   expect(ui.posts[1]).toMatchObject({ value: 8, expectedRevision: 2 })
 })
 
+it('drops a saved notice once the owner edits that metric and date again', async () => {
+  const ui = editor(async (url, init) => init?.method === 'POST' ? reply(200, { revision: 3 }) : readRoutes(url))
+  ui.render(data('2026-10-14'))
+  await settle()
+  ui.type('value', '0.4'); ui.type('reason', 'Saved first')
+  await ui.submit()
+  expect(ui.status()).toBe('Saved revision 3.')
+  ui.type('value', '9')
+  ui.pick('effectiveDate', '2026-10-10')
+  await settle()
+  ui.pick('effectiveDate', '2026-10-14')
+  await settle()
+  expect(ui.field('value').value).toBe('9')
+  expect(ui.status()).not.toContain('Saved')
+})
+
 it('still prefills when the reason is typed before the applicable value arrives', async () => {
   let release
   const gate = new Promise(resolve => { release = resolve })

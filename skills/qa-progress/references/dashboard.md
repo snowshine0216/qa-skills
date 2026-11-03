@@ -441,7 +441,9 @@ durable commit. Replaying the same mutation and request returns the original
 result without another history event; reusing the mutation ID with a different
 request is a conflict. A stale expected revision returns 409 with the current
 target so a second tab cannot silently replace a newer revision. Failed
-transactions (503, retryable) leave the prior target intact.
+transactions (503 `SAVE_UNAVAILABLE`, retryable) leave the prior target intact;
+a failed read returns 503 `TARGET_UNAVAILABLE`. An unsaved draft keeps the
+revision it was edited from, so a later refresh cannot rebase it silently.
 
 The editor chooses the metric from the declared catalog and shows the unit
 read-only. When the metric or effective date changes it reads
