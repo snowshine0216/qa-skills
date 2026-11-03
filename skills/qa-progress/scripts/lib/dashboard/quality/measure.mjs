@@ -9,5 +9,5 @@ export function candidateMeasure(rows) {
   const count = category => rows.filter(row => candidateCategory(row.value) === category).length
   const k = count('true'), falseCount = count('false')
   return { ...rateMeasure(k, k + falseCount), true: k, false: falseCount,
-    awaiting: count('awaiting'), invalid: count('invalid'), unit: 'candidate', rows }
+    awaiting: count('awaiting'), invalid: count('invalid'), unit: 'candidate decisions', rows }
 }

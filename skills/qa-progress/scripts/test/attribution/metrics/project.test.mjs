@@ -54,3 +54,10 @@ test('future captured key-only identity gaps start at the observation cutoff', (
   expect(project([future], [], { ...options, knowledgeCutoff: future.observedAt }).gaps)
     .toEqual([{ key: 'BCIN-null', code: 'ISSUE_IDENTITY_UNPROVEN' }])
 })
+test('rows expose write state: a discovered-only answer with a pending Jira write differs from one whose label landed', () => {
+  const withWrite = (key, labelWrite) => answer(key, ['discovered'], undefined, { labelWrite })
+  const issues = [issue('1'), issue('2', ['ai-discovered']), issue('3'), issue('4', ['ai-discovered'])]
+  const result = project(issues, [withWrite('BCIN-1', { labels: ['ai-discovered'] }), withWrite('BCIN-2', { labels: ['ai-discovered'] }), withWrite('BCIN-3', null), withWrite('BCIN-4', null)])
+  expect(result.rows.map(row => [row.key, row.writeState])).toEqual([['BCIN-1', 'pending'], ['BCIN-2', 'applied'], ['BCIN-3', 'none'], ['BCIN-4', 'none']])
+  expect(project([issue('5', ['ai-filed'])]).rows[0].writeState).toBe('none')
+})

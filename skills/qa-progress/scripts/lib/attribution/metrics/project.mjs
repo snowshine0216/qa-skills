@@ -2,6 +2,7 @@ import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.
 import { authoritativeInstant } from '../../dashboard/calendar/proof-time.mjs'
 import { AI_LABEL_TRACKING_START, AI_LABELS } from '../../sources/definitions.mjs'
 import { qualifyUnjoinedAnswers } from './unjoined-answers.mjs'
+import { writeStateOf } from './write-state.mjs'
 const time = value => authoritativeInstant(typeof value === 'string' ? value.replace(/([+-]\d\d)(\d\d)$/, '$1:$2') : value)
 export const issueIdentity = issue => typeof issue.provider === 'string' && issue.provider && typeof issue.issueId === 'string' && /^\d+$/.test(issue.issueId) ? canonicalJson([issue.provider, issue.issueId]) : null
 const known = (entry, cutoff, clock) => time(entry[clock]) != null && time(entry[clock]) <= cutoff
@@ -49,7 +50,7 @@ export function projectIssueAttribution({ issues, confirmations = [], window, kn
     if (created < time(AI_LABEL_TRACKING_START) || created < time(window.start) || created >= time(window.end)) continue
     const classification = classify(issue, aliases, answers.confirmations, cutoff, singleProvider)
     if (classification.answerGap) gaps.push({ id, code: classification.answerGap })
-    rows.push({ ...issue, identity: id, aliases, ...classification })
+    rows.push({ ...issue, identity: id, aliases, ...classification, writeState: writeStateOf(issue, classification.dAnswer) })
   }
   const count = category => rows.filter(row => row[category]).length
   const questions = rows.filter(row => row.missCheck || row.dAnswer)

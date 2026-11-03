@@ -25,7 +25,7 @@ test('producer → native capture → fenced Sync keeps candidate and execution 
   expect(done.sources[0].receipt.units).toEqual({ executionRuns: 1, candidates: 1 })
   const calendar = project(f)
   expect(calendar.feature.span.runs.eligible).toBe(0)
-  expect(calendar.quality.span).toMatchObject({ k: 0, n: 1, awaiting: 0, unit: 'candidate' })
+  expect(calendar.quality.span).toMatchObject({ k: 0, n: 1, awaiting: 0, unit: 'candidate decisions' })
   expect(calendar.quality.span.rows[0]).toMatchObject({ firstRecordedAt: at, technicalAssessment: 'product (confirmed)' })
 })
 test.each(['Run', 'Summary'])('independent native candidate survives invalid %s without changing execution counts', async section => {
