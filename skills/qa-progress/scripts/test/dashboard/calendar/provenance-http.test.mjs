@@ -30,8 +30,10 @@ function renderCalendar(data) {
   const html = '<main><div id="mode-heading"></div><div id="overview"></div><div id="trends"></div><div id="daily-groups"></div><div id="untimed"></div><div id="sources"></div></main>'
   const dom = new JSDOM(html, { runScripts: 'outside-only' })
   const display = readFileSync(new URL('../../../lib/dashboard/assets/calendar-json-display.js', import.meta.url), 'utf8')
+  const sources = readFileSync(new URL('../../../lib/dashboard/assets/calendar-sources.js', import.meta.url), 'utf8')
   const script = readFileSync(new URL('../../../lib/dashboard/assets/calendar-view.js', import.meta.url), 'utf8')
   runInContext(display, dom.getInternalVMContext())
+  runInContext(sources, dom.getInternalVMContext())
   runInContext(script, dom.getInternalVMContext())
   dom.window.qaCalendarView.render(data, { areas: ['rtt'], metrics: ['rtt-outcomes'] },
     dom.window.document)

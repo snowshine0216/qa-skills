@@ -7,11 +7,7 @@ import { projectScriptRange } from '../script-outcomes/project.mjs'
 import { calendarRtt } from './rtt.mjs'
 import { sourceQualification } from './source-qualification.mjs'
 import { targetSegments } from '../targets/projection.mjs'
-
-const supported = {
-  id: 'rtt', name: 'RTT verification', metricId: 'rtt-outcomes',
-  metric: 'Latest verification per issue in the selected range', unit: 'qualifying issues in selected range', status: 'supported',
-}
+import { declaredAreas, declaredTargetUnit } from './declared-metrics.mjs'
 
 export function projectCalendar({ records, sources, targets = [], range, now = null, featureRead = null, attributionRead = null }) {
   const { projection, days, untimed, span } = calendarRtt({ records, sources, range })
@@ -20,14 +16,14 @@ export function projectCalendar({ records, sources, targets = [], range, now = n
   const attribution = projectAttributionRange({ sources, range, now, sourceRead: attributionRead })
   const quality = projectCandidateRange({ records, sources, range, featureRead })
   const feature = projectFeatureRange({ records, sources, range, featureRead })
-  const targetGroups = [...new Map(targets.map(target => [`${target.metricId}:${target.unit}`, target])).values()]
-    .flatMap(target => targetSegments(range, targets, { metricId: target.metricId, unit: target.unit })
-      .map(segment => ({ ...segment, metricId: target.metricId, unit: target.unit })))
+  const targetGroups = [...new Set(targets.map(target => target.metricId))].flatMap(metricId =>
+    targetSegments(range, targets, { metricId }).map(segment => ({
+      ...segment, metricId, unit: segment.unit ?? declaredTargetUnit(metricId) })))
   return {
     schema: 'qa-progress-calendar-query/v1',
     range,
     mode: days.length === 1 ? 'single-day' : 'multi-day',
-    areas: [supported, { id: 'script-fix', name: 'Script outcomes', unit: 'job/build/TC outcomes', metricId: 'script-outcomes', status: 'supported' }, { id: 'rca', name: 'RCA', unit: 'recorded stage events', status: 'supported', metricId: 'rca-stages' }, { id: 'feature-testing', name: 'Feature testing', unit: 'handled TCs / execution runs', metricId: 'feature-execution', status: 'supported' }],
+    areas: [...declaredAreas],
     span: { rtt: span },
     rtt: projection,
     pr, script, rca, feature, quality, attribution,

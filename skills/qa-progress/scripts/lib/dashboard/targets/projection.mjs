@@ -8,20 +8,20 @@ function assertRange(range) {
   }
 }
 
-export function targetSegments(range, targets, { metricId = null, unit = null } = {}) {
+export function targetSegments(range, targets, { metricId = null } = {}) {
   const calendar = range?.startDate
     ? { start: range.startDate, end: shiftCalendarDate(range.endDate, 1) }
     : { start: range?.start, end: range?.end }
   if (calendar.start?.includes('T')) calendar.end = calendar.end?.slice(0, 10), calendar.start = calendar.start.slice(0, 10)
   assertRange(calendar)
   const applicable = targets.filter(target => (!metricId || target.metricId === metricId) &&
-    (!unit || target.unit === unit) && datePattern.test(target.effectiveDate))
+    datePattern.test(target.effectiveDate))
     .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate))
   const boundaries = [...new Set([calendar.start, calendar.end, ...applicable
     .map(target => target.effectiveDate).filter(date => date > calendar.start && date < calendar.end)])].sort()
   return boundaries.slice(0, -1).map((start, index) => {
     const end = boundaries[index + 1]
     const active = applicable.filter(target => target.effectiveDate <= start).at(-1)
-    return { start, end, target: active?.value ?? null }
+    return { start, end, target: active?.value ?? null, ...(active ? { unit: active.unit } : {}) }
   })
 }
