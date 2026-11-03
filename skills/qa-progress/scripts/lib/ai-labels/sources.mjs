@@ -1,3 +1,4 @@
+import { readBothCompletely } from './membership.mjs'
 import { digestValue } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { appendAccepted, verifiedReadback } from '../ledger/append.mjs'
 import { addToIndex, readIndexed } from '../ledger/index.mjs'
@@ -7,7 +8,6 @@ import { uniqueByKey } from '../inventory/unique.mjs'
 // the `ai-labels` (signal `label`) and `ai-label-candidates` (signal `miss-scan`) reads, appending a revision only when
 // its facts digest changes. Nothing here writes Jira.
 export const AI_LABEL_ISSUE_INDEX = 'ai-label-issues'
-const AI_LABEL_SOURCE_IDS = ['ai-labels', 'ai-label-candidates']
 export const aiLabelIssueRecordId = issueKey => `qp-ailabel-${digestValue(issueKey).slice(0, 40)}`
 
 // R13.3: the facts a revision, and later a D-item answer, binds to.
@@ -21,10 +21,6 @@ const issueFacts = ({ issueKey, project, issuetype, createdAt, aiLabels, signal,
 const labelFirst = members => [...members.filter(member => member.signal === 'label'), ...members.filter(member => member.signal !== 'label')]
 const listedFacts = reads => uniqueByKey(labelFirst(reads.flatMap(read => read.observed)))
   .map(member => issueFacts({ ...member, issueKey: member.key }, 'listed'))
-
-// R13.2: only a run that read both sources completely can tell an issue left both queries.
-const readBothCompletely = sources => AI_LABEL_SOURCE_IDS
-  .every(sourceId => sources.some(({ definition, read }) => definition.sourceId === sourceId && read.status === 'complete'))
 
 // A gone revision keeps the last labels and signal.
 async function goneFacts(store, listed) {

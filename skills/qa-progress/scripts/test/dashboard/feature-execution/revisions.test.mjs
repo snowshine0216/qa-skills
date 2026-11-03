@@ -18,7 +18,7 @@ test('observed running → paused → running is three retained revisions on its
   }
   const evidence = readCalendarEvidence({ dbPath: fixture.appDbPath })
   const view = projectFeatureRange({ ...evidence, range: calendarRange('2026-10-27', '2026-10-29') })
-  expect(evidence.records[0].sourceRevisions).toHaveLength(3)
+  expect(evidence.records.find(record => record.kind === 'feature-execution').sourceRevisions).toHaveLength(3)
   expect(view.span.runs).toEqual({ eligible: 1, finished: 0, running: 1, paused: 0 })
   expect(view.days.map(day => day.runs.eligible)).toEqual([1, 0, 0])
 })

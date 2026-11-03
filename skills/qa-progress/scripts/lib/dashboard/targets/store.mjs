@@ -10,6 +10,10 @@ function text(value, code) {
 }
 function date(value) {
   if (typeof value !== 'string' || !datePattern.test(value)) throw Object.assign(new Error('INVALID_EFFECTIVE_DATE'), { code: 'INVALID_EFFECTIVE_DATE' })
+  const parsed = new Date(`${value}T00:00:00Z`)
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw Object.assign(new Error('INVALID_EFFECTIVE_DATE'), { code: 'INVALID_EFFECTIVE_DATE' })
+  }
   return value
 }
 function numeric(value) {

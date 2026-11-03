@@ -39,3 +39,13 @@ it('rolls back an injected failure without losing the prior committed target', (
   expect(() => saveTarget({ ...f, metricId: 'rtt', unit: 'issues', effectiveDate: '2026-10-15', value: 0.8, expectedRevision: 1, mutationId: 'failed', reason: 'Retry', fault: point => { if (point === 'before-commit') throw new Error('INJECTED') } })).toThrow('INJECTED')
   expect(readTarget({ ...f, metricId: 'rtt', effectiveDate: '2026-10-15' })).toMatchObject({ revision: 1, value: 0.5 })
 })
+
+it('rejects impossible dates and conflicting mutation replays', () => {
+  const f = fixture()
+  expect(() => saveTarget({ ...f, metricId: 'rtt', unit: 'issues', effectiveDate: '2026-02-30', value: 0.5,
+    expectedRevision: 0, mutationId: 'bad-date', reason: 'Invalid date' })).toThrowError(expect.objectContaining({ code: 'INVALID_EFFECTIVE_DATE' }))
+  saveTarget({ ...f, metricId: 'rtt', unit: 'issues', effectiveDate: '2026-10-15', value: 0.5,
+    expectedRevision: 0, mutationId: 'replay', reason: 'Initial' })
+  expect(() => saveTarget({ ...f, metricId: 'rtt', unit: 'issues', effectiveDate: '2026-10-15', value: 0.7,
+    expectedRevision: 0, mutationId: 'replay', reason: 'Changed replay' })).toThrowError(expect.objectContaining({ code: 'MUTATION_ID_CONFLICT' }))
+})

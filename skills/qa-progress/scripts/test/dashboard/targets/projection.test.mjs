@@ -12,3 +12,9 @@ it('returns effective target segments without averaging or retroactive applicati
     { start: '2026-10-20', end: '2026-10-22', target: 0.8 },
   ])
 })
+
+it('includes the inclusive end day and preserves zero as an active target', () => {
+  expect(targetSegments({ startDate: '2026-10-14', endDate: '2026-10-15' }, [
+    { metricId: 'rtt', unit: 'issues', effectiveDate: '2026-10-14', value: 0 },
+  ])).toEqual([{ start: '2026-10-14', end: '2026-10-16', target: 0 }])
+})

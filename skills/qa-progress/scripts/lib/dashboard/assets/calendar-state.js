@@ -1,7 +1,7 @@
 'use strict'
 {
 const areaDefaults = ['rtt', 'script-fix', 'rca', 'feature-testing']
-const metricDefaults = ['feature-execution', 'rtt-outcomes', 'script-outcomes', 'pr-measures', 'rca-membership', 'rca-stages']
+const metricDefaults = ['candidate-quality', 'issue-attribution', 'feature-execution', 'rtt-outcomes', 'script-outcomes', 'pr-measures', 'rca-membership', 'rca-stages']
 
 function today(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
