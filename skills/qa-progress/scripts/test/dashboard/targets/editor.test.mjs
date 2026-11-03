@@ -27,8 +27,10 @@ function editor(handler) {
   const field = name => form().elements[name]
   const type = (name, value) => { field(name).value = value; field(name).dispatchEvent(new dom.window.Event('input', { bubbles: true })) }
   const choose = (name, value) => { field(name).value = value; field(name).dispatchEvent(new dom.window.Event('change', { bubbles: true })) }
+  // Browsers fire input before change when a date picker or select changes.
+  const pick = (name, value) => { field(name).value = value; for (const kind of ['input', 'change']) field(name).dispatchEvent(new dom.window.Event(kind, { bubbles: true })) }
   const submit = async () => { form().dispatchEvent(new dom.window.Event('submit', { cancelable: true, bubbles: true })); await settle() }
-  return { dom, document, posts, render, field, type, choose, submit, status: () => document.getElementById('target-status').textContent }
+  return { dom, document, posts, render, field, type, choose, pick, submit, status: () => document.getElementById('target-status').textContent }
 }
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body })
 const readRoutes = url => url.endsWith('/rtt-outcomes/2026-10-20') ? reply(200, rttApplicable)
@@ -51,6 +53,22 @@ it('offers the declared catalog with a read-only unit and prefills the latest ap
   ui.choose('effectiveDate', '2026-10-10')
   await settle()
   expect(ui.field('value').value).toBe('')
+})
+
+it('prefills the newly selected date instead of carrying the previous value when the picker fires input then change', async () => {
+  const ui = editor(async url => url.endsWith('/rtt-outcomes/2026-10-17') ? reply(200, { ...rttApplicable, value: 5 }) : readRoutes(url))
+  ui.render()
+  await settle()
+  ui.type('value', '9')
+  ui.pick('effectiveDate', '2026-10-17')
+  await settle()
+  expect(ui.field('value').value).toBe('5')
+  ui.pick('effectiveDate', '2026-10-10')
+  await settle()
+  expect(ui.field('value').value).toBe('')
+  ui.pick('effectiveDate', '2026-10-20')
+  await settle()
+  expect(ui.field('value').value).toBe('9')
 })
 
 it('takes expectedRevision from the exact metric and effective date row only', async () => {

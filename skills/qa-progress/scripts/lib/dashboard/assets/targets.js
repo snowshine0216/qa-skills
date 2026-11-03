@@ -105,7 +105,9 @@ function resolveConflict(ctx, form, action) {
 }
 
 function bind(ctx, form) {
-  form.addEventListener('input', () => {
+  form.addEventListener('input', event => {
+    // Selection fields fire input before change; only value/reason edits are drafts.
+    if (!['value', 'reason'].includes(event.target.name)) return
     const selection = selectionOf(form)
     state.saveDraft(state.keyOf(selection.metricId, selection.effectiveDate), { value: form.elements.value.value, reason: form.elements.reason.value })
   })
