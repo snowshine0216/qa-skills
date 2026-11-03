@@ -2,6 +2,7 @@ import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.
 import { openRecordStore } from '../record-schema.mjs'
 import { sha256 } from '../source.mjs'
 import { isLosslessTextIdentity } from '../record-identity.mjs'
+import { declaredTargetUnit } from '../calendar/declared-metrics.mjs'
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 function text(value, code) {
@@ -19,6 +20,12 @@ function date(value) {
 function numeric(value) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw Object.assign(new Error('INVALID_TARGET_VALUE'), { code: 'INVALID_TARGET_VALUE' })
   return value
+}
+function declaredUnit(metricId, unit) {
+  const declared = declaredTargetUnit(metricId)
+  if (declared === null) throw Object.assign(new Error('TARGET_METRIC_UNKNOWN'), { code: 'TARGET_METRIC_UNKNOWN' })
+  if (unit !== declared) throw Object.assign(new Error('TARGET_UNIT_MISMATCH'), { code: 'TARGET_UNIT_MISMATCH' })
+  return declared
 }
 function rowValue(row, history) {
   if (!row) return null
@@ -52,7 +59,7 @@ export function listTargets({ dbPath, metricId = null }) {
   try { return listTargetsFromDb(db, metricId) } finally { db.close() }
 }
 export function saveTarget({ dbPath, metricId, unit, effectiveDate, value, expectedRevision = 0, mutationId, reason, fault = () => {} }) {
-  const id = text(metricId, 'METRIC_ID_REQUIRED'), targetUnit = text(unit, 'TARGET_UNIT_REQUIRED'), targetDate = date(effectiveDate)
+  const id = text(metricId, 'METRIC_ID_REQUIRED'), targetUnit = declaredUnit(id, text(unit, 'TARGET_UNIT_REQUIRED')), targetDate = date(effectiveDate)
   const targetValue = numeric(value), mutation = text(mutationId, 'MUTATION_ID_REQUIRED'), explanation = text(reason, 'REASON_REQUIRED')
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw Object.assign(new Error('INVALID_EXPECTED_REVISION'), { code: 'INVALID_EXPECTED_REVISION' })
   const requestHash = sha256(canonicalJson({ id, targetUnit, targetDate, targetValue, expectedRevision, mutation, explanation }))
