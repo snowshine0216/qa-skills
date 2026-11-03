@@ -18,6 +18,7 @@ const assets = { '/assets/feature-execution/view.js': ['feature-execution/view.j
   '/assets/calendar-state.js': ['calendar-state.js', 'text/javascript'],
   '/assets/calendar-json-display.js': ['calendar-json-display.js', 'text/javascript'],
   '/assets/calendar-view.js': ['calendar-view.js', 'text/javascript'],
+  '/assets/targets.js': ['targets.js', 'text/javascript'],
   '/assets/sync/api.js': ['sync/api.js', 'text/javascript'],
   '/assets/sync/view.js': ['sync/view.js', 'text/javascript'],
   '/assets/sync/controller.js': ['sync/controller.js', 'text/javascript'],

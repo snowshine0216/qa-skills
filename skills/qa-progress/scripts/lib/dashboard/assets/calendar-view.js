@@ -170,6 +170,7 @@ function untimedHtml(records) {
 }
 
 function render(data, visibility, document) {
+  globalThis.qaTargetsView?.render(data, document)
   const areas = data.areas.filter(area => visibility.areas.includes(area.id))
   globalThis.qaScriptView?.render(data.script, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('script-outcomes'))
   globalThis.qaPrView?.render(data.pr, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('pr-measures'))

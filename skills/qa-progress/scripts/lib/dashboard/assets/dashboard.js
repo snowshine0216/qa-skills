@@ -92,5 +92,6 @@ element('syncStart').addEventListener('change', changed)
 element('syncEnd').addEventListener('change', changed)
 document.addEventListener('qa-record-saved', () => { void loadCalendar() })
 document.addEventListener('qa-sync-saved', () => { void loadCalendar() })
+document.addEventListener('qa-target-saved', () => { void loadCalendar() })
 void loadCalendar()
 }

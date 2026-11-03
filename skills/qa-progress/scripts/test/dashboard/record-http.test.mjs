@@ -140,6 +140,20 @@ it('lists real admitted records and protects replay and stale-write semantics ov
   })
 })
 
+it('persists effective-dated targets through the loopback API and exposes segmented history', async () => {
+  const options = await fixture()
+  const running = await launch(options)
+  const save = body => fetch(`${running.url}/api/targets`, { method: 'POST',
+    headers: { 'content-type': 'application/json', origin: running.url }, body: JSON.stringify(body) })
+  const first = await json(await save({ metricId: 'rtt-outcomes', unit: 'qualifying issues', effectiveDate: '2026-10-15', value: 0, expectedRevision: 0, mutationId: 'target-1', reason: 'Baseline' }))
+  expect(first).toMatchObject({ status: 200, body: { revision: 1, value: 0 } })
+  const second = await json(await save({ metricId: 'rtt-outcomes', unit: 'qualifying issues', effectiveDate: '2026-10-20', value: 0.8, expectedRevision: 0, mutationId: 'target-2', reason: 'New target' }))
+  expect(second.body.value).toBe(0.8)
+  expect((await json(await fetch(`${running.url}/api/targets?metricId=rtt-outcomes`))).body.targets).toHaveLength(2)
+  expect((await json(await fetch(`${running.url}/api/targets/rtt-outcomes/2026-10-25`))).body).toMatchObject({ effectiveDate: '2026-10-20', value: 0.8 })
+  expect((await json(await fetch(`${running.url}/api/targets`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://hostile.invalid' }, body: JSON.stringify({ metricId: 'rtt-outcomes', unit: 'qualifying issues', effectiveDate: '2026-10-25', value: 0.9, expectedRevision: 0, mutationId: 'hostile-target', reason: 'Nope' }) }))).status).toBe(403)
+})
+
 it('returns the same qualified ambiguous projection from list, GET, mutation, and stale responses', async () => {
   const running = await launch(await ambiguousFixture())
   const listed = (await json(await fetch(`${running.url}/api/records`))).body.records[0]

@@ -4,7 +4,7 @@ import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mj
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 import { syncSchema } from './sync/schema.mjs'
 
-const CURRENT_SCHEMA_VERSION = 4
+const CURRENT_SCHEMA_VERSION = 5
 
 const schema = `
   CREATE TABLE IF NOT EXISTS retained_records(
@@ -23,6 +23,19 @@ const schema = `
     request_hash TEXT NOT NULL, action TEXT NOT NULL, value_json TEXT, reason TEXT NOT NULL,
     committed_at TEXT NOT NULL, result_json TEXT,
     PRIMARY KEY(record_id, event_revision)
+  );
+  CREATE TABLE IF NOT EXISTS metric_targets(
+    metric_id TEXT NOT NULL, effective_date TEXT NOT NULL, revision INTEGER NOT NULL,
+    unit TEXT NOT NULL, value_json TEXT NOT NULL, reason TEXT NOT NULL,
+    mutation_id TEXT NOT NULL, committed_at TEXT NOT NULL,
+    PRIMARY KEY(metric_id, effective_date)
+  );
+  CREATE TABLE IF NOT EXISTS metric_target_history(
+    metric_id TEXT NOT NULL, effective_date TEXT NOT NULL, event_revision INTEGER NOT NULL,
+    mutation_id TEXT NOT NULL UNIQUE, request_hash TEXT NOT NULL, unit TEXT NOT NULL,
+    value_json TEXT NOT NULL, reason TEXT NOT NULL, committed_at TEXT NOT NULL,
+    result_json TEXT,
+    PRIMARY KEY(metric_id, effective_date, event_revision)
   );
 `
 

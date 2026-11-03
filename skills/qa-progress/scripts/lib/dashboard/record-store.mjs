@@ -19,6 +19,7 @@ import { withRecordReadSnapshot } from './record-read-snapshot.mjs'
 import { losslessReason } from './record-validation.mjs'
 import { normalizeSourceCoverage } from './calendar/coverage.mjs'
 import { readSourceEnvelopes, retainSourceEnvelope } from './calendar/source-envelopes.mjs'
+import { listTargetsFromDb } from './targets/store.mjs'
 
 export function applicationPaths(root) {
   return { dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/metrics.sqlite') }
@@ -112,11 +113,15 @@ export function listRetainedRecords({ dbPath }) {
 }
 
 export function readCalendarEvidence({ dbPath }) {
-  return withRecordReadSnapshot(dbPath, db => ({
-    records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
+  return withRecordReadSnapshot(dbPath, db => {
+    const base = {
+      records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
       .map(row => recordFromDb(db, row.id)),
-    sources: rcaScopeSources(db, readSourceEnvelopes(db)), ...featureReadExtension(db),
-  }))
+      sources: rcaScopeSources(db, readSourceEnvelopes(db)), ...featureReadExtension(db),
+    }
+    const targets = listTargetsFromDb(db)
+    return targets.length ? { ...base, targets } : base
+  })
 }
 
 function recordFromDb(db, recordId) {

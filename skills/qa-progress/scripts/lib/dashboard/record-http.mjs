@@ -1,5 +1,6 @@
 import { clearRetainedCorrection, correctRetainedRecord, listRetainedRecords,
   readRetainedRecord } from './record-store.mjs'
+import { listTargets, readTarget, saveTarget } from './targets/store.mjs'
 
 export function readJson(req) {
   return new Promise((resolve, reject) => {
@@ -25,7 +26,9 @@ function errorResponse(error) {
   if (error.code === 'STALE_REVISION') return { status: 409, body: { error: error.code, current: error.current } }
   if (error.code === 'RECORD_NOT_FOUND') return { status: 404, body: { error: error.code } }
   if (['REASON_REQUIRED', 'VALUE_REQUIRED', 'UNSUPPORTED_VALUE', 'MUTATION_ID_REQUIRED', 'NO_ACTIVE_CORRECTION',
-    'INVALID_REASON', 'INVALID_RECORD_ID', 'INVALID_MUTATION_ID', 'INVALID_JSON', 'PAYLOAD_TOO_LARGE'].includes(error.code)) {
+    'INVALID_REASON', 'INVALID_RECORD_ID', 'INVALID_MUTATION_ID', 'INVALID_JSON', 'PAYLOAD_TOO_LARGE',
+    'METRIC_ID_REQUIRED', 'TARGET_UNIT_REQUIRED', 'INVALID_EFFECTIVE_DATE', 'INVALID_TARGET_VALUE',
+    'INVALID_EXPECTED_REVISION'].includes(error.code)) {
     return { status: 400, body: { error: error.code } }
   }
   if (error.code === 'MUTATION_ID_CONFLICT') return { status: 409, body: { error: error.code } }
@@ -38,6 +41,24 @@ function decodeRecordId(component) {
 }
 
 export async function recordHttpResponse(req, url, options) {
+  if (url.pathname === '/api/targets') {
+    if (req.method === 'GET') {
+      try { return { status: 200, body: { targets: listTargets({ dbPath: options.appDbPath, metricId: url.searchParams.get('metricId') || null }) } } }
+      catch (error) { return errorResponse(error) }
+    }
+    if (req.method !== 'POST') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
+    const origin = req.headers.origin
+    if (origin && origin !== `http://${options.authority}`) return { status: 403, body: { error: 'INVALID_ORIGIN' } }
+    try { return { status: 200, body: saveTarget({ ...(await readJson(req)), dbPath: options.appDbPath }) } }
+    catch (error) { return errorResponse(error) }
+  }
+  const targetMatch = /^\/api\/targets\/([^/]+)\/([^/]+)$/.exec(url.pathname)
+  if (targetMatch && req.method === 'GET') {
+    try {
+      const target = readTarget({ dbPath: options.appDbPath, metricId: decodeURIComponent(targetMatch[1]), effectiveDate: decodeURIComponent(targetMatch[2]) })
+      return target ? { status: 200, body: target } : { status: 404, body: { error: 'TARGET_NOT_FOUND' } }
+    } catch (error) { return errorResponse(error) }
+  }
   if (url.pathname === '/api/records') {
     if (req.method !== 'GET') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
     return { status: 200, body: { records: listRetainedRecords({ dbPath: options.appDbPath }) } }
