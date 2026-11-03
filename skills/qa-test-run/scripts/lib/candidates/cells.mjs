@@ -1,23 +1,27 @@
 import { plainCell, tableCells } from '../../../../../lib/qa-plans/tableCells.mjs'
-const delimiters = ['`', '__', '**']
-const represent = (value, delimiter) => value.replace(/(\\*)\|/g, (_, slashes) =>
-  (slashes.length % 2 ? delimiter + slashes + delimiter : slashes) + '\\|')
 function retainsMeaning(encoded, intended) {
   const cells = tableCells('| ' + encoded + ' |')
   return cells.length === 1 && plainCell(cells[0]) === intended
 }
-const protectMarkup = value => value.replace(/__([^_]+)__/g, '____$1____')
-  .replace(/\*\*([^*]+)\*\*/g, '****$1****').replace(/`([^`]+)`/g, '``$1``')
-// Requests normalize once at entry; this encoder receives their intended semantic value.
+function underlineInverse(value) {
+  const tokens = value.match(/_+|[*|]|[^_*|]+/g) ?? []
+  const state = tokens.reduce((state, token) => {
+    if (/^_+$/.test(token)) return { ...state, underscores: token.length }
+    const boundary = '_'.repeat(state.underscores + (state.started ? 4 : 2))
+    return { text: state.text + boundary + token, underscores: 0, started: true }
+  }, { text: '', underscores: 0, started: false })
+  return state.text + '_'.repeat(state.underscores + 2)
+}
+// Invert the reader stages in reverse order; the padding protects literal emphasis.
+function representMeaning(intended) {
+  const underline = underlineInverse(' ' + intended + ' ')
+  const code = '`' + underline.replace(/`+/g, run => run + '``') + '`'
+  return code.replace(/\|/g, '\\|')
+}
+// Requests normalize once at entry; never normalize their intended meaning again.
 export function encodeCandidateMeaning(intended) {
-  const forms = [intended, protectMarkup(intended)].flatMap(value =>
-    [value, ...delimiters.map(marker => marker + value + marker),
-      ...delimiters.map(marker => marker + ' ' + value + ' ' + marker)])
-  for (const value of forms) for (const delimiter of delimiters) {
-    const encoded = represent(value, delimiter)
-    if (retainsMeaning(encoded, intended)) return encoded
-  }
-  throw new Error('CANDIDATE_CELL_INVALID')
+  const compact = intended.replace(/\|/g, '\\|')
+  return retainsMeaning(compact, intended) ? compact : representMeaning(intended)
 }
 // Retain the raw-input helper's established normalization contract for direct callers.
 export const encodeCandidateCell = raw => encodeCandidateMeaning(plainCell(raw))

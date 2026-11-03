@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { editCandidate, assertCandidateSemantics } from '../../lib/candidates/edit.mjs'
-import { plainCell } from '../../../../../lib/qa-plans/tableCells.mjs'
+import { encodeCandidateCell, encodeCandidateMeaning } from '../../lib/candidates/cells.mjs'
+import { plainCell, tableCells } from '../../../../../lib/qa-plans/tableCells.mjs'
 import { candidateTable } from '../../../../../lib/qa-plans/results/candidates.mjs'
 const initial = '## Defect candidates\n| ID | Finding | Severity | Verdict | Reason | Jira |\n| --- | --- | --- | --- | --- | --- |\n\n'
 const input = { text: initial, run: 'BCIN-1/run-a', id: 'DC-1', finding: '[I-1](findings/issues/I-1.md)', now: '2026-10-27T00:00:00Z' }
@@ -115,4 +116,36 @@ test('no-op and unrelated explicit edits preserve already normalized human marku
 
 test('explicit severity overrides ignored top-level insertion text before normalization', () => {
   expect(parse(editCandidate({ ...input, severity: 'ignored\nvalue', changes: { severity: '*a* ' } })).severity).toBe('*a*')
+})
+
+test('publishes the mixed delimiter meaning that defeated finite representation search', () => {
+  const raw = 'a*|a** a`__|'+slash+'|_|a*'
+  for (const text of [initial, editCandidate(input)]) {
+    const output = editCandidate({ ...input, text, changes: { reason: raw, jira: raw, severity: raw } })
+    expect(parse(output)).toMatchObject({ reason: raw, jira: raw, severity: raw, firstRecordedAt: input.now })
+  }
+})
+
+const exposedMeanings = [
+  ['*a* ', '*a*'], ['` *a* `', '*a*'], ['__ *a* __', '*a*'],
+  ['`  *x|y*  `', '*x|y*'], ['__  *x|y*  __', '*x|y*'],
+  [' 中文 😀 é | '+slash+'| ', '中文 😀 é | '+slash+'|'],
+]
+test.each(exposedMeanings)('retains boundary whitespace normalization and exposed markup for %j', (raw, meaning) => {
+  expect(plainCell(raw)).toBe(meaning)
+  expect(plainCell(tableCells('| '+encodeCandidateMeaning(meaning)+' |')[0])).toBe(meaning)
+  const row = parse(editCandidate({ ...input, severity: raw, changes: { reason: raw, jira: raw } }))
+  expect(row).toMatchObject({ reason: meaning, jira: meaning, severity: meaning })
+})
+test('round-trips the exhaustive delimiter domain through the actual encoder and parser', () => {
+  const alphabet = ['a', '`', '*', '_', slash, '|', ' ']
+  function check(raw, remaining) {
+    const encoded = encodeCandidateCell(raw)
+    const cells = tableCells('| '+encoded+' |')
+    expect(cells).toHaveLength(1)
+    expect(plainCell(cells[0])).toBe(plainCell(raw))
+    expect(encoded.length).toBeLessThanOrEqual(8*plainCell(raw).length+30)
+    if (remaining) for (const character of alphabet) check(raw+character, remaining-1)
+  }
+  check('', 5)
 })
