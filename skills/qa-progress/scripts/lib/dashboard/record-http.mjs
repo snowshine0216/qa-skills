@@ -1,22 +1,9 @@
 import { clearRetainedCorrection, correctRetainedRecord, listRetainedRecords,
   readRetainedRecord } from './record-store.mjs'
+import { readJson } from './request-json.mjs'
+import { targetHttpResponse } from './targets/http.mjs'
 
-export function readJson(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = []
-    let size = 0
-    req.on('data', chunk => {
-      size += chunk.length
-      if (size > 64 * 1024) reject(Object.assign(new Error('PAYLOAD_TOO_LARGE'), { code: 'PAYLOAD_TOO_LARGE' }))
-      else chunks.push(chunk)
-    })
-    req.on('end', () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))) }
-      catch { reject(Object.assign(new Error('INVALID_JSON'), { code: 'INVALID_JSON' })) }
-    })
-    req.on('error', reject)
-  })
-}
+export { readJson }
 
 function errorResponse(error) {
   if (error.code === 'INVALID_RECORD_ID_ENCODING') {
@@ -38,6 +25,8 @@ function decodeRecordId(component) {
 }
 
 export async function recordHttpResponse(req, url, options) {
+  const targetResult = await targetHttpResponse(req, url, options)
+  if (targetResult) return targetResult
   if (url.pathname === '/api/records') {
     if (req.method !== 'GET') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
     return { status: 200, body: { records: listRetainedRecords({ dbPath: options.appDbPath }) } }

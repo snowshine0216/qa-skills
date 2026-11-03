@@ -34,7 +34,7 @@ function renderCurrent() {
 }
 
 function clearRendered() {
-  for (const id of ['mode-heading', 'overview', 'trends', 'daily-groups', 'untimed', 'sources', 'rtt-range', 'script-range', 'pr-range', 'rca-range']) {
+  for (const id of ['mode-heading', 'overview', 'trends', 'daily-groups', 'untimed', 'sources', 'rtt-range', 'script-range', 'pr-range', 'rca-range', 'feature-range', 'quality-range', 'attribution-range']) {
     element(id)?.replaceChildren()
   }
 }
@@ -92,5 +92,6 @@ element('syncStart').addEventListener('change', changed)
 element('syncEnd').addEventListener('change', changed)
 document.addEventListener('qa-record-saved', () => { void loadCalendar() })
 document.addEventListener('qa-sync-saved', () => { void loadCalendar() })
+document.addEventListener('qa-target-saved', () => { void loadCalendar() })
 void loadCalendar()
 }

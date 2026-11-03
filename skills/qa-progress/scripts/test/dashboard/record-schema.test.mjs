@@ -24,7 +24,7 @@ it('supports a real database construction seam while leaving successful handles 
     return handle
   } })
   expect(handles).toEqual([db])
-  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 4 })
+  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
   db.close()
   expect(() => db.prepare('SELECT 1').get()).toThrow()
 })
@@ -96,7 +96,7 @@ it('rolls back and closes a real handle when migration fails after BEGIN', () =>
   repaired.close()
   const reopened = openRecordStore(f.dbPath)
   expect(reopened.prepare('SELECT value FROM durable_marker').get()).toEqual({ value: 'before-migration' })
-  expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 4 })
+  expect(reopened.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
   reopened.close()
 })
 
@@ -123,4 +123,48 @@ it('rejects an unknown future schema without changing its version or data', () =
   expect(unchanged.prepare('PRAGMA user_version').get()).toEqual({ user_version: 77 })
   expect(unchanged.prepare('SELECT value FROM future_marker').get()).toEqual({ value: 'retained' })
   unchanged.close()
+})
+
+function v4Store(f) {
+  const v5 = openRecordStore(f.dbPath)
+  v5.exec(`DROP TABLE metric_targets; DROP TABLE metric_target_history;
+    INSERT INTO retained_records VALUES ('jira:1', 2, 'rtt', 'verification', 'SYN-1', 1, '{"value":"ai-verify-pass"}');
+    INSERT INTO retained_correction_history VALUES ('jira:1', 2, 'mut-v4', 'hash', 'correct', '"ai-verify-pass"', 'Owner', '2026-10-01T00:00:00Z', '{}');
+    INSERT INTO sync_mutations VALUES ('sync-v4', 'hash', '{"receipt":true}');
+    PRAGMA user_version = 4`)
+  v5.close()
+}
+const tables = db => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name)
+
+it('upgrades a schema v4 store to v5 preserving records, corrections and receipts and adding empty target tables', () => {
+  const f = fixture()
+  v4Store(f)
+  const { DatabaseSync } = loadNodeSqlite()
+  const raw = new DatabaseSync(f.dbPath)
+  expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 4 })
+  expect(tables(raw)).not.toContain('metric_targets')
+  raw.close()
+  const db = openRecordStore(f.dbPath)
+  expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
+  expect(db.prepare('SELECT id, revision, correction_json FROM retained_records').all()).toEqual([
+    { id: 'jira:1', revision: 2, correction_json: '{"value":"ai-verify-pass"}' }])
+  expect(db.prepare('SELECT mutation_id FROM retained_correction_history').all()).toEqual([{ mutation_id: 'mut-v4' }])
+  expect(db.prepare('SELECT mutation_id FROM sync_mutations').all()).toEqual([{ mutation_id: 'sync-v4' }])
+  expect(db.prepare('SELECT COUNT(*) AS n FROM metric_targets').get()).toEqual({ n: 0 })
+  expect(db.prepare('SELECT COUNT(*) AS n FROM metric_target_history').get()).toEqual({ n: 0 })
+  db.close()
+})
+
+it('reopening a v5 store is a no-op that keeps acknowledged targets', () => {
+  const f = fixture()
+  v4Store(f)
+  const first = openRecordStore(f.dbPath)
+  first.exec(`INSERT INTO metric_targets VALUES ('rtt-outcomes', '2026-10-15', 1, 'u', '0', 'r', 'm', 't')`)
+  first.close()
+  const second = openRecordStore(f.dbPath)
+  expect(second.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
+  expect(second.prepare('SELECT metric_id, value_json FROM metric_targets').all()).toEqual([
+    { metric_id: 'rtt-outcomes', value_json: '0' }])
+  expect(second.prepare('SELECT COUNT(*) AS n FROM retained_records').get()).toEqual({ n: 1 })
+  second.close()
 })

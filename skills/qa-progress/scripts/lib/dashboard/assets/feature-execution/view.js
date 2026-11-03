@@ -8,7 +8,8 @@ function facts(summary) {
   return `<p class="feature-primary"><strong>${html(tc?.handled ?? 'Unknown')} handled TCs</strong><span>Recorded progress · ${html(summary.status)}</span></p>
     <p>${tc ? `${html(tc.pass)} pass · ${html(tc.fail)} fail · ${html(tc.blocked)} blocked · ${html(tc.notRun)} not run · ${html(tc.total)} total TCs` : 'No usable recorded TC subtotal; this is not a proved zero.'}</p>
     <p>${html(runs?.eligible)} eligible runs · ${html(runs?.finished)} finished · ${html(runs?.running)} running · ${html(runs?.paused)} paused</p>
-    <p class="muted">${summary.completeTotal ? 'Exhaustive population proven for the selected interval.' : 'Exhaustive total unknown. Recorded progress is a usable subtotal, including in-progress runs.'}</p>`
+    <p class="muted">${summary.completeTotal ? 'Exhaustive population proven for the selected interval.' : 'Exhaustive total unknown. Recorded progress is a usable subtotal, including in-progress runs.'}</p>
+    <p class="muted">Candidate quality is reported in the Candidate quality panel.</p>`
 }
 function card(data) {
   return `<article class="metric-card feature-card" data-area-card="feature-testing"><div class="card-head"><span>FEATURE EXECUTION</span><span>Run-start cohort</span></div><h3>Run / Summary</h3>${facts(data?.span)}</article>`

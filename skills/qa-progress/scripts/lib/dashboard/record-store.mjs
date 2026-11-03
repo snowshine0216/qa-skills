@@ -1,3 +1,4 @@
+import { attributionReadExtension } from './quality/read-state.mjs'
 import { featureReadExtension } from './feature-execution/read-state.mjs'
 import { assertFeatureRecordDomains, writableFeatureRecord } from './feature-execution/record-domain.mjs'
 import { rcaScopeSources } from './rca/acquisition-scope.mjs'
@@ -10,15 +11,15 @@ import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs
 import { resolveAuthoritativeOutputPath } from '../../../../../lib/output.mjs'
 import { admitSources } from './index.mjs'
 import { sha256 } from './source.mjs'
-import { correctionValue, rawVerificationValue, verificationEligibility, verificationSummary } from './records/domain.mjs'
+import { correctionValue } from './records/domain.mjs'
 import { openRecordStore } from './record-schema.mjs'
-import { selectRetainedSource } from './record-selection.mjs'
-import { correctionConflict } from './record-conflict.mjs'
+import { decodeRecord } from './record-decode.mjs'
 import { isLosslessTextIdentity } from './record-identity.mjs'
 import { withRecordReadSnapshot } from './record-read-snapshot.mjs'
 import { losslessReason } from './record-validation.mjs'
 import { normalizeSourceCoverage } from './calendar/coverage.mjs'
 import { readSourceEnvelopes, retainSourceEnvelope } from './calendar/source-envelopes.mjs'
+import { listTargetsFromDb } from './targets/store.mjs'
 
 export function applicationPaths(root) {
   return { dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/metrics.sqlite') }
@@ -71,36 +72,6 @@ export async function admitApplicationRecords({ root, sources, dbPath,
   } finally { db.close() }
 }
 
-function decodeRecord(record, sourceRows, historyRows, domain) {
-  const selection = domain ?? selectRetainedSource(sourceRows)
-  const correction = !domain && record.correction_json ? JSON.parse(record.correction_json) : null
-  const rawValue = selection.rawValue
-  const effectiveValue = correction?.value ?? rawValue
-  const baselineSource = correction?.sourceRevision ?
-    sourceRows.find(row => row.source_revision === correction.sourceRevision) : null
-  const baselineRawValue = baselineSource ? rawVerificationValue(JSON.parse(baselineSource.item_json)) : rawValue
-  const baseline = correction?.baseline ?? { state: baselineSource ? 'resolved' : selection.state,
-    rawValue: baselineRawValue, sourceRevisions: baselineSource ? [baselineSource.source_revision] : [] }
-  const identity = selection.identity
-  const eligibility = verificationEligibility({ selection, identity, eventTime: selection.eventTime })
-  const result = {
-    id: record.id, key: selection.key ?? record.record_key, stream: selection.stream ?? record.stream,
-    kind: selection.kind ?? record.kind,
-    revision: record.revision, rawValue, effectiveValue,
-    identity, selection: { state: selection.state, reason: selection.reason,
-      currentRevision: selection.currentRevision, candidates: selection.candidates },
-    conflict: correctionConflict({ correction, baseline, selection, rawValue, effectiveValue }),
-    eventTime: selection.eventTime, observedAt: selection.observedAt, eligibility,
-    evidence: selection.evidence,
-    sourceRevisions: sourceRows.map(row => ({ revision: row.source_revision, sourceId: row.source_id,
-      sourcePath: row.source_path, sourceSha256: row.source_sha256, item: JSON.parse(row.item_json) })),
-    history: historyRows.map(row => ({ revision: row.event_revision, mutationId: row.mutation_id,
-      action: row.action, value: row.value_json ? JSON.parse(row.value_json) : null,
-      reason: row.reason, committedAt: row.committed_at })),
-  }
-  return { ...result, summary: verificationSummary(result) }
-}
-
 export function readRetainedRecord({ dbPath, recordId }) {
   const id = opaqueIdentity(recordId, 'RECORD_REQUIRED', 'INVALID_RECORD_ID')
   return withRecordReadSnapshot(dbPath, db => recordFromDb(db, id))
@@ -112,11 +83,15 @@ export function listRetainedRecords({ dbPath }) {
 }
 
 export function readCalendarEvidence({ dbPath }) {
-  return withRecordReadSnapshot(dbPath, db => ({
-    records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
-      .map(row => recordFromDb(db, row.id)),
-    sources: rcaScopeSources(db, readSourceEnvelopes(db)), ...featureReadExtension(db),
-  }))
+  return withRecordReadSnapshot(dbPath, db => {
+    const base = {
+      records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
+        .map(row => recordFromDb(db, row.id)),
+      sources: rcaScopeSources(db, readSourceEnvelopes(db)), ...featureReadExtension(db), ...attributionReadExtension(db),
+    }
+    const targets = listTargetsFromDb(db)
+    return targets.length ? { ...base, targets } : base
+  })
 }
 
 function recordFromDb(db, recordId) {
@@ -133,7 +108,6 @@ function recordFromDb(db, recordId) {
   if (decoded.kind === 'pull-request') return { ...decoded, prRead }
   return decoded.kind === 'job-outcome' ? qualifyScriptRecord(decoded, readSourceEnvelopes(db)) : decoded
 }
-
 function opaqueIdentity(value, requiredCode, invalidCode) {
   if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(requiredCode), { code: requiredCode })
   if (!isLosslessTextIdentity(value)) throw Object.assign(new Error(invalidCode), { code: invalidCode })
@@ -166,9 +140,9 @@ function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, 
     if (record.revision !== expectedRevision) throw Object.assign(new Error('STALE_REVISION'), {
       code: 'STALE_REVISION', current: recordFromDb(db, id),
     })
-    const live = writableFeatureRecord(writableRcaRecord(recordFromDb(db, id)))
+    const live = writableFeatureRecord(writableRcaRecord(recordFromDb(db, id)), correctedValue, action)
     if (action === 'clear' && !record.correction_json) throw Object.assign(new Error('NO_ACTIVE_CORRECTION'), { code: 'NO_ACTIVE_CORRECTION' })
-    if (live.kind === 'pull-request' || (action === 'correct' && ((live.kind === 'job-outcome') !== (typeof correctedValue === 'object')))) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
+    if (live.kind === 'pull-request' || (action === 'correct' && (['job-outcome','feature-candidate'].includes(live.kind) !== (typeof correctedValue === 'object')))) throw Object.assign(new Error('UNSUPPORTED_VALUE'), { code: 'UNSUPPORTED_VALUE' })
     const revision = record.revision + 1
     db.prepare(`INSERT INTO retained_correction_history
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`)
@@ -190,11 +164,9 @@ function mutateRetainedRecord({ dbPath, recordId, expectedRevision, mutationId, 
   } finally { db.close() }
   return result
 }
-
 export function correctRetainedRecord(options) {
   return mutateRetainedRecord({ ...options, action: 'correct' })
 }
-
 export function clearRetainedCorrection(options) {
   return mutateRetainedRecord({ ...options, action: 'clear' })
 }

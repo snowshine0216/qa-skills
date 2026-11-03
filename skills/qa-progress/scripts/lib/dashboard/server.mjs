@@ -8,7 +8,7 @@ import { openRecordStore } from './record-schema.mjs'
 import { createSyncExecutor } from './sync/executor.mjs'
 import { syncHttpResponse } from './sync/http.mjs'
 import { evidenceSources, selectedEvidence } from './retained-evidence.mjs'
-const assets = { '/assets/feature-execution/view.js': ['feature-execution/view.js', 'text/javascript'], '/assets/feature-execution/feature.css': ['feature-execution/feature.css', 'text/css'], '/assets/rca/view.js': ['rca/view.js', 'text/javascript'], '/assets/rca/rca.css': ['rca/rca.css', 'text/css'], '/assets/script-outcomes/controls.js': ['script-outcomes/controls.js', 'text/javascript'],
+const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript'], '/assets/quality/controls.js': ['quality/controls.js', 'text/javascript'], '/assets/quality/quality.css': ['quality/quality.css', 'text/css'], '/assets/feature-execution/view.js': ['feature-execution/view.js', 'text/javascript'], '/assets/feature-execution/feature.css': ['feature-execution/feature.css', 'text/css'], '/assets/rca/view.js': ['rca/view.js', 'text/javascript'], '/assets/rca/rca.css': ['rca/rca.css', 'text/css'], '/assets/script-outcomes/controls.js': ['script-outcomes/controls.js', 'text/javascript'],
   '/assets/script-outcomes/view.js': ['script-outcomes/view.js', 'text/javascript'],
   '/assets/pr-measures/view.js': ['pr-measures/view.js', 'text/javascript'], '/assets/rtt/view.js': ['rtt/view.js', 'text/javascript'],
   '/assets/rtt/rtt.css': ['rtt/rtt.css', 'text/css'], '/': ['index.html', 'text/html'], '/assets/dashboard.css': ['dashboard.css', 'text/css'],
@@ -17,7 +17,12 @@ const assets = { '/assets/feature-execution/view.js': ['feature-execution/view.j
   '/assets/overview.js': ['overview.js', 'text/javascript'],
   '/assets/calendar-state.js': ['calendar-state.js', 'text/javascript'],
   '/assets/calendar-json-display.js': ['calendar-json-display.js', 'text/javascript'],
+  '/assets/calendar-sources.js': ['calendar-sources.js', 'text/javascript'],
   '/assets/calendar-view.js': ['calendar-view.js', 'text/javascript'],
+  '/assets/targets.js': ['targets.js', 'text/javascript'],
+  '/assets/targets/state.js': ['targets/state.js', 'text/javascript'],
+  '/assets/targets/api.js': ['targets/api.js', 'text/javascript'],
+  '/assets/targets/panel.js': ['targets/panel.js', 'text/javascript'], '/assets/targets/targets.css': ['targets/targets.css', 'text/css'],
   '/assets/sync/api.js': ['sync/api.js', 'text/javascript'],
   '/assets/sync/view.js': ['sync/view.js', 'text/javascript'],
   '/assets/sync/controller.js': ['sync/controller.js', 'text/javascript'],

@@ -1,3 +1,19 @@
+## v1.21.0 — 2026-11-04
+
+### Added
+- Save effective-dated metric targets for each declared dashboard metric, with revision history, recovery after reload or backend restart, and per-day segments across a selected span.
+- Review selected-span Feature candidate quality (true / true + false, awaiting kept separate, Wilson interval) from each candidate's immutable first-recorded time.
+- Review shared M12/M13 distinct-issue attribution with created-date membership, knowledge cutoff, owner answers and a visible Jira label write state.
+- Record defect candidates through the qa-test-run candidate operation, which keeps each row's first-recorded time and native binding.
+
+### Changed
+- The Feature execution card now points to the single Candidate quality panel instead of computing a second figure.
+- The target editor prefills the latest applicable value for the selected metric and date, keeps an unsaved draft through refreshes, and shows a conflict with reload or reapply when another tab saved first.
+
+### Fixed
+- Reject undeclared target metrics or units, ignore client-supplied fault fields, and report malformed target paths and failed reads accurately.
+- A retried target save after a lost response reuses its original mutation and never creates a duplicate revision.
+
 ## v1.20.0 — 2026-11-02
 
 ### Added

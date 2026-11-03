@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="/assets/rtt/rtt.css">
   <link rel="stylesheet" href="/assets/rca/rca.css">
   <link rel="stylesheet" href="/assets/feature-execution/feature.css">
+  <link rel="stylesheet" href="/assets/quality/quality.css">
+  <link rel="stylesheet" href="/assets/targets/targets.css">
 </head>
 <body>
 <header class="compact-header">
@@ -45,6 +47,8 @@
     <label><input type="checkbox" name="area" value="feature-testing" checked> Feature testing</label>
   </fieldset>
   <fieldset id="metric-visibility"><legend>Visible metrics</legend>
+    <label><input type="checkbox" name="metric" value="candidate-quality" checked> Candidate quality</label>
+    <label><input type="checkbox" name="metric" value="issue-attribution" checked> Distinct issue attribution</label>
     <label><input type="checkbox" name="metric" value="feature-execution" checked> Feature Run / Summary</label>
     <label><input type="checkbox" name="metric" value="rtt-outcomes" checked> Latest RTT verification per issue</label>
     <label><input type="checkbox" name="metric" value="script-outcomes" checked> Supplied Script outcomes</label>
@@ -64,12 +68,15 @@
   <section id="pr-range" class="pr-range" aria-label="Confirmed PR measures"></section>
   <section id="rca-range" class="rca-range" aria-label="RCA membership and recorded activity"></section>
   <section id="feature-range" class="feature-range" aria-label="Feature execution evidence"></section>
+  <section id="quality-range" class="quality-range" aria-label="Candidate quality"></section>
+  <section id="attribution-range" class="attribution-range" aria-label="Distinct issue attribution"></section>
+  <section id="targets-range" class="targets-range" aria-label="Effective-dated metric targets"></section>
   <section id="daily-groups" class="daily-section" aria-label="Daily evidence groups"></section>
   <section class="record-workspace" aria-labelledby="record-heading">
     <header><div><p class="eyebrow">RETAINED VERIFICATION</p><h2 id="record-heading">Review and correct a record</h2></div><p>Durable backend record · browser drafts remain transient</p></header>
     <p id="record-status" role="status" aria-live="polite">Loading admitted records…</p>
     <div class="record-layout"><nav id="record-list" aria-label="Admitted verification records"></nav><article id="record-detail" tabindex="-1"></article></div>
-    <form id="correction-form" hidden><label>Effective outcome<select id="correction-value" required><option value="ai-verify-pass">Passed</option><option value="ai-verify-failed">Failed</option><option value="ai-verify-blocked">Blocked</option></select></label><div id="script-fields" hidden><label>Effective class<select id="script-class"><option value="script">Script</option><option value="product">Product</option><option value="environment">Environment</option></select></label><label>Outcome reason<input id="script-reason"></label><label>Outcome note<textarea id="script-note"></textarea></label></div><label class="correction-reason">Reason<textarea id="correction-reason" required placeholder="Why should this retained value change?"></textarea></label><div class="correction-actions"><button type="submit">Save correction</button><button type="button" id="clear-correction">Clear correction</button></div></form>
+    <form id="correction-form" hidden><label>Effective outcome<select id="correction-value" required><option value="ai-verify-pass">Passed</option><option value="ai-verify-failed">Failed</option><option value="ai-verify-blocked">Blocked</option></select></label><div id="script-fields" hidden><label>Effective class<select id="script-class"><option value="script">Script</option><option value="product">Product</option><option value="environment">Environment</option></select></label><label>Outcome reason<input id="script-reason"></label><label>Outcome note<textarea id="script-note"></textarea></label></div><div id="candidate-fields" hidden><label>Candidate verdict reason<textarea id="candidate-verdict-reason"></textarea></label></div><label class="correction-reason">Reason<textarea id="correction-reason" required placeholder="Why should this retained value change?"></textarea></label><div class="correction-actions"><button type="submit">Save correction</button><button type="button" id="clear-correction">Clear correction</button></div></form>
   </section>
   <section class="evidence" aria-labelledby="untimed-heading"><h2 id="untimed-heading">Untimed backlog</h2><p class="muted">Separate from calendar totals because no authoritative event date is recorded.</p><div id="untimed"></div></section>
   <section class="evidence" aria-labelledby="source-heading"><h2 id="source-heading">Coverage and retained sources</h2><div id="sources"></div></section>
@@ -80,13 +87,20 @@
 <script src="/assets/script-outcomes/view.js" defer></script>
 <script src="/assets/pr-measures/view.js" defer></script>
 <script src="/assets/feature-execution/view.js" defer></script>
+<script src="/assets/quality/view.js" defer></script>
+<script src="/assets/quality/controls.js" defer></script>
 <script src="/assets/record-view.js" defer></script>
 <script src="/assets/record-ui.js" defer></script>
 <script src="/assets/calendar-state.js" defer></script>
 <script src="/assets/calendar-json-display.js" defer></script>
+<script src="/assets/calendar-sources.js" defer></script>
 <script src="/assets/rtt/view.js" defer></script>
 <script src="/assets/rca/view.js" defer></script>
 <script src="/assets/calendar-view.js" defer></script>
+<script src="/assets/targets/state.js" defer></script>
+<script src="/assets/targets/api.js" defer></script>
+<script src="/assets/targets/panel.js" defer></script>
+<script src="/assets/targets.js" defer></script>
 <script src="/assets/dashboard.js" defer></script>
 <script src="/assets/sync/api.js" defer></script>
 <script src="/assets/sync/view.js" defer></script>

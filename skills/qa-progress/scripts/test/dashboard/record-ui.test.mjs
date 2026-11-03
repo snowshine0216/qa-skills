@@ -159,7 +159,7 @@ it('lists captured native Feature executions read-only while excluding generic F
   const dom = new JSDOM(asset('index.html'), { runScripts: 'outside-only', url: 'http://127.0.0.1:8117' })
   try {
     executor.start(request()); expect((await settleSync(executor)).state).toBe('succeeded')
-    const native = listRetainedRecords({ dbPath: fixture.appDbPath })[0]
+    const native = listRetainedRecords({ dbPath: fixture.appDbPath }).find(record => record.kind === 'feature-execution')
     dom.window.fetch = async (url, options) => {
       expect(String(url)).toBe('/api/records'); expect(options).toBeUndefined()
       return { ok: true, json: async () => ({ records: [native,

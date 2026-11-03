@@ -49,7 +49,7 @@ test('empty native traversal is unknown, and Feature correction and Clear are bo
   const f = setup(); f.executor.start(request()); await settle(f.executor)
   expect(f.view().span.recorded).toBeNull()
   writeRun(f.plansRoot, { start: '2026-10-27 12:00' }); f.executor.start(request('populated')); await settle(f.executor)
-  const record = readCalendarEvidence({ dbPath: f.appDbPath }).records[0]
+  const record = readCalendarEvidence({ dbPath: f.appDbPath }).records.find(record => record.kind === 'feature-execution')
   const mutation = { dbPath: f.appDbPath, recordId: record.id, expectedRevision: record.revision, reason: 'read-only check', mutationId: 'rejected', value: 'ai-verify-pass' }
   expect(() => correctRetainedRecord(mutation)).toThrow('UNSUPPORTED_VALUE')
   expect(() => clearRetainedCorrection({ ...mutation, mutationId: 'rejected-clear' })).toThrow('UNSUPPORTED_VALUE')

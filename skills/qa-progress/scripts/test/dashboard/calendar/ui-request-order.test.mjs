@@ -17,7 +17,7 @@ function delayedUi() {
   const pending = []
   dom.window.fetch = input => new Promise((resolve, reject) => pending.push({ input: String(input), resolve, reject }))
   const context = dom.getInternalVMContext()
-  for (const name of ['calendar-state.js', 'calendar-json-display.js', 'calendar-view.js', 'dashboard.js']) {
+  for (const name of ['calendar-state.js', 'calendar-json-display.js','calendar-sources.js', 'calendar-view.js', 'dashboard.js']) {
     runInContext(asset(name), context)
   }
   return { dom, document: dom.window.document, pending }

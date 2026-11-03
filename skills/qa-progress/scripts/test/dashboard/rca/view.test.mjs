@@ -20,7 +20,7 @@ it('renders candidate-free stages as unavailable with four gaps and no RTT outco
   const { calendarRange } = await import('../../../lib/dashboard/calendar/dates.mjs')
   const dom = new JSDOM(asset('index.html'), { runScripts: 'outside-only' })
   try {
-    for (const name of ['render.js','calendar-json-display.js','rca/view.js','calendar-view.js']) dom.window.eval(asset(name))
+    for (const name of ['render.js','calendar-json-display.js','calendar-sources.js','rca/view.js','calendar-view.js']) dom.window.eval(asset(name))
     const data = projectCalendar({ records: [], sources: [], range: calendarRange('2026-10-25','2026-10-27') })
     dom.window.qaCalendarView.render(data, { areas: ['rca'], metrics: ['rca-membership','rca-stages'] }, dom.window.document)
     const panel = dom.window.document.getElementById('rca-range')
@@ -56,7 +56,7 @@ function syntheticSource(mode) {
 function rendered(sources = [], end = '2026-10-27', metrics = ['rca-stages']) {
   const view = projectCalendar({ records: [], sources, range: calendarRange('2026-10-25', end) })
   const dom = new JSDOM(asset('index.html'), { runScripts: 'outside-only' }); windows.push(dom.window)
-  for (const name of ['render.js','calendar-json-display.js','rca/view.js','calendar-view.js']) dom.window.eval(asset(name))
+  for (const name of ['render.js','calendar-json-display.js','calendar-sources.js','rca/view.js','calendar-view.js']) dom.window.eval(asset(name))
   dom.window.qaCalendarView.render(view, { areas: ['rca'], metrics }, dom.window.document)
   return { view, document: dom.window.document }
 }

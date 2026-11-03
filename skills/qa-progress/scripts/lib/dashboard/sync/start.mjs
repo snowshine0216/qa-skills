@@ -46,14 +46,14 @@ function retryScope(db, command) {
         .map(source => ({ attemptId: parent.attemptId, sourceKey: source.sourceKey, receipt: source.receipt }))] }
 }
 
-export function startAttempt({ root, dbPath, executorId, clock, rtt, github, rca, feature }, body, retry = false) {
+export function startAttempt({ root, dbPath, executorId, clock, rtt, github, rca, feature, attribution }, body, retry = false) {
   const command = retry ? retryRequest(body) : primaryRequest(body)
   const hash = digest({ operation: retry ? 'retry' : 'start', command })
   return transaction(dbPath, db => {
     const previous = replay(db, command.mutationId, hash)
     if (previous) return { attempt: previous, replayed: true }
     const scope = retry ? retryScope(db, command) : { ...command,
-      requestedSources: captureSources(root, command.sourceIds, rtt, github, rca, feature).map(source => captureRcaPrior(dbPath, source, command)) }
+      requestedSources: captureSources(root, command.sourceIds, rtt, github, rca, feature, attribution).map(source => captureRcaPrior(dbPath, source, command)) }
     const request = { ...scope, mutationId: command.mutationId, requestHash: hash,
       requestedAt: clock(), timeZone: 'Asia/Shanghai' }
     const result = insertAttempt(db, request, command.parentAttemptId ?? null, executorId, request.requestedAt)

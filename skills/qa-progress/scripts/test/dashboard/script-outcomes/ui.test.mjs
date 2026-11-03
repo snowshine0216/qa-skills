@@ -24,7 +24,7 @@ it('hides Script cards independently while keeping separate PR measures visible'
  const {calendarRange}=await import('../../../lib/dashboard/calendar/dates.mjs')
  const dom=new JSDOM(asset('index.html'),{runScripts:'outside-only',url:'http://127.0.0.1:8117'})
  try{
-  for(const name of ['render.js','script-outcomes/view.js','pr-measures/view.js','calendar-json-display.js','calendar-view.js'])runInContext(asset(name),dom.getInternalVMContext())
+  for(const name of ['render.js','script-outcomes/view.js','pr-measures/view.js','calendar-json-display.js','calendar-sources.js','calendar-view.js'])runInContext(asset(name),dom.getInternalVMContext())
   dom.window.qaCalendarView.render(projectCalendar({records:[],sources:[],range:calendarRange('2026-10-30','2026-10-30')}),{areas:['script-fix'],metrics:['pr-measures']},dom.window.document)
   expect(dom.window.document.querySelector('#overview [data-area-card="script-fix"]')).toBeNull()
   expect(dom.window.document.getElementById('script-range').hidden).toBe(true)

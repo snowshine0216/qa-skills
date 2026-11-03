@@ -94,7 +94,7 @@ it('preserves validated native skipped-member qualification when reading the sam
   expect(result.partial).toBe(true)
   expect(result.receipt).toMatchObject({ adapter: 'Retained local evidence', reason: 'FEATURE_RUNS_QUALIFIED',
     skipped: options.native.sources[0].receipt.skipped, gaps: options.native.sources[0].receipt.gaps,
-    observedAt: '2026-10-30T00:00:00Z', retainedItems: 1, rejectedItems: 0, coverage: { claims: [] } })
+    observedAt: '2026-10-30T00:00:00Z', retainedItems: 3, units: { executionRuns: 1, candidates: 2 }, rejectedItems: 0, coverage: { claims: [] } })
   expect(result.source.items[0]).toMatchObject({ eventTime: '2026-10-27T15:55:00.000Z',
     featureExecution: { originalId: 'BCIN-1/good', summary: { tc: { pass: 9, fail: 2, blocked: 1, notRun: 1, total: 13 } } } })
 })
@@ -105,7 +105,7 @@ it('keeps a readable nonexhaustive retained Feature capture successful when no n
   expect(options.native.state).toBe('succeeded')
   expect(result.partial).toBe(false)
   expect(result.receipt).toMatchObject({ adapter: 'Retained local evidence', reason: null,
-    skipped: [], gaps: [], retainedItems: 1, coverage: { claims: [] } })
+    skipped: [], gaps: [], retainedItems: 2, units: { executionRuns: 1, candidates: 1 }, coverage: { claims: [] } })
 })
 
 it.each(['item-snapshot', 'collection'])('ignores generic partial flags and copied Feature qualification on %s', async type => {

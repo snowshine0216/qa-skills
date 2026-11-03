@@ -33,6 +33,7 @@ function render(data) {
   const html = '<main><div id="mode-heading"></div><div id="overview"></div><div id="trends"></div><div id="daily-groups"></div><div id="untimed"></div><div id="sources"></div></main>'
   const dom = new JSDOM(html, { runScripts: 'outside-only' })
   runInContext(asset('calendar-json-display.js'), dom.getInternalVMContext())
+  runInContext(asset('calendar-sources.js'), dom.getInternalVMContext())
   runInContext(asset('calendar-view.js'), dom.getInternalVMContext())
   dom.window.qaCalendarView.render(data, { areas: ['rtt'], metrics: ['rtt-outcomes'] },
     dom.window.document)
