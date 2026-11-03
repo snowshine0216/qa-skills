@@ -387,12 +387,13 @@ in-progress and untimed states and names the next evidence action.
 Each retained execution view may carry candidate evidence with a stable candidate
 ID, technical assessment, reason category, human verdict, Jira reference and
 linkage confidence. Candidate quality is eligible only when the candidate is
-bound to a coherent native capture, execution lineage and authoritative Run
-start. Missing chronology or parent/run linkage remains visible in the breakdown
-and untimed/exclusion population; no folder, file-mtime, intake or candidate
-creation time repairs it. Repeated rows with the same `(executionId,candidateId)`
-are counted once. A Jira issue key alone never collapses candidates from
-different executions.
+bound to a coherent native capture and execution lineage, with the producer's
+immutable `firstRecordedAt` as the cohort clock. Run start, file mtime, intake
+and import time never substitute for it, and it is never backfilled. Missing
+chronology or parent/run linkage remains visible in the breakdown and
+untimed/exclusion population. Repeated rows with the same
+`(executionId,candidateId)` are counted once. A Jira issue key alone never
+collapses candidates from different executions.
 
 The human verdict mapping is fixed: `real` and `duplicate` are true, and
 `false-alarm` is false and must retain its reason. Blank and `needs-info` are

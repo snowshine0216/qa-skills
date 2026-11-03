@@ -1,7 +1,6 @@
 import { retainedViews } from './views.mjs'
 import { calendarRange } from '../calendar/dates.mjs'
 import { coverageForDay } from '../calendar/coverage.mjs'
-import { candidateQuality } from './candidate-quality.mjs'
 const keys = ['pass', 'fail', 'blocked', 'notRun', 'total']
 const population = { stream: 'feature-testing', populationKey: 'feature-testing-execution-runs' }
 const within = (execution, range) => execution.startedAt && Date.parse(execution.startedAt) >= Date.parse(range.start) && Date.parse(execution.startedAt) < Date.parse(range.end)
@@ -21,7 +20,7 @@ function summary(executions, complete, exclusions, coverage = null) {
     inProgress: components(usable.filter(execution => ['running', 'paused'].includes(execution.runState)), complete || usable.length > 0),
     runs: { eligible: usable.length, finished: usable.filter(execution => execution.runState === 'finished').length,
       running: usable.filter(execution => execution.runState === 'running').length, paused: usable.filter(execution => execution.runState === 'paused').length },
-    completeTotal: exhaustive ? recorded : null, candidateQuality: candidateQuality(usable), executions, exclusions, coverage,
+    completeTotal: exhaustive ? recorded : null, executions, exclusions, coverage,
     recordIds: [...new Set(usable.flatMap(execution => execution.recordIds))].sort(),
     meaning: 'Run-start cohorts with current retained recorded progress; TC components and run states use separate units.' }
 }
