@@ -317,3 +317,47 @@ Gates:
 - Full `npx vitest run` at `648beea7b`: 1725 files passed, 1 skipped; 15,904 tests passed, 9 skipped (1525 s), exit 0. The only later commit (`e4ef6879f`) changes CSS alone; the focused gate above ran after it.
 
 Evidence: primary `output/playwright/avm1146/m3-20261104/` holds, for desktop 1440 and mobile 390: the evidence table with the filter, the BCIN-10526 record trace, a PR record trace, the filter on "Awaiting owner confirmation", the RTT and attribution source traces of attempt `3361c0b0`, the full page, page text, and `m3-summary.json` (filter counts, copied JQL, trace text, overflow, non-GET requests, console errors). Copy JQL put `labels in (ai-verify-pass, ai-fix-confirmation) ORDER BY created ASC` on the clipboard in both. The only console error is the known unset-target `404 /api/targets/rtt-outcomes/<date>`. Neither width has horizontal overflow, with every trace open.
+
+## 11. M4 result (2026-11-04, branch `claude/avm1146-m4-queue-b3dd5a`, cut from `main` @ `ee8d93d6e`)
+
+Measured on fresh WAL-consistent `VACUUM INTO` copies (read-only handle) of the live `metrics.sqlite` / `review.sqlite`, served on port 8119. The primary files were never written (mtimes still Nov 4 10:32 and Oct 27 17:55). Sync was not pressed; the only non-GET requests in the evidence run were the owner actions under test (`POST /api/pr-confirmations` ×2, `POST /api/targets` ×1), all against the copy. No Jira, GitHub or progress-ledger write exists on this path.
+
+| View on the live copy | Queue | Rows and actions |
+| --- | --- | --- |
+| 2026-10-29 → 11-04 | **8** | 5 merged PRs (#25337, #25357, #25362, #25373, #25390), each **Confirm** · 2 AI-label answers (BCFR-6718 miss check, BCIN-10455 unjoined answer), **Open trace** · RTT target unset, **Set target** |
+| 2026-10-22 → 11-04 | **35** | 18 merged PRs (**Confirm**) · 16 AI-label answers (**Open trace**) · RTT target (**Set target**) |
+| 2026-10-20 → 11-04 | 42 | 21 PRs · 20 AI-label answers · RTT target |
+
+Untimed RTT records: **0** on the copy (M1b timed all 24), so the untimed group is absent; the group, its Open trace action and the label/comment-conflict group are covered by tests. Candidate verdicts and stale corrections are 0 on the copy (Feature evidence not set up; no corrections saved).
+
+Resolving rows on the copy (desktop 1440 first, then mobile 390):
+
+| Action | Before | After |
+| --- | --- | --- |
+| Confirm #25337 (desktop) | queue 8 · "Confirmation coverage: 0 of 5" · `/api/calendar` `confirmationCoverage` 0/5 · evidence row "Awaiting owner confirmation" | queue 7 · "1 of 5" · 1/5 (rate 0.2) · row **Counted** |
+| Set RTT target 20 from 10-29 (desktop) | queue 7 · RTT card "Target unset" | queue 6 · RTT card **"Target 20"** |
+| Confirm #25357 (mobile) | queue 6 · "1 of 5" | queue 5 · **"2 of 5"** (rate 0.4) · row Counted |
+
+What changed (one commit per step, each written test-first, RED shown before the change):
+1. **Queue builder** (`b0a63d3dd`; `queue/{build,records,answers,targets,corrections}.mjs`). Pure `confirmationQueue(body)` → `{schema, total, groups[{kind, label, count, items, note?}]}` in a fixed order: untimed, label-conflict, pr-confirmation, candidate-verdict, attribution-answer, unset-target, stale-correction. The calendar body gains `corrections` (records whose `conflict.active`, i.e. the raw source value changed after the correction).
+2. **PR owner answer** (`c922c58ac`, `76bc06b15`; `confirmations/{schema,validate,store,http}.mjs`, `pr-measures/local-confirmation.mjs`). `POST /api/pr-confirmations` saves one answer per merged PR in two additive `metrics.sqlite` tables, following the target store: mutation-ID replay, `MUTATION_ID_CONFLICT`, CAS `STALE_REVISION`, fault rollback. The server refuses facts that are not the PR's current confirmable facts (`409 STALE_FACTS`, checked through the same `qualifiedPr` path the calendar uses). `projectPrRange` joins the answer while its digest matches; `/api/calendar` carries `queue`.
+3. **Page** (`88f8b67be`, `e3c7cd819`; `assets/queue/{forms,view,api,controller}.js`, `queue.css`). "Needs your confirmation (N)" sits between the trends and the evidence table; each group is one line with its count, opening to its rows. Confirm is an inline form prefilled from the suggestion (kind, human assisted, TC counts); Set target is an inline value/effective-date/reason form; Correct opens the record review panel; Open trace reuses the M3 record trace (its summary label is now a parameter). After a save the calendar reloads, so the counts, the PR coverage note and the KPI card follow. A refused save is explained in words and the row stays.
+4. **Docs** (`baa58be04`): `references/dashboard.md` describes the queue and the route.
+
+Decisions taken in M4, for the owner's review:
+- **D7 — Confirming a PR in the dashboard is a local owner answer, not a ledger write.** It lives in `metrics.sqlite` (`pr_owner_confirmations`), bound to the PR's current facts digest; when the facts change it reads `stale` and the PR returns to the queue with "confirm again". A synced progress-ledger answer that is confirmed for the same facts wins over it. It does not require `QA_PROGRESS_APPROVED_REVIEWER`: like record corrections and targets, it is an owner action through the loopback, origin-checked dashboard. The confirmation detail carries `source: dashboard` and `basis: dashboard-owner`, so it is never mistaken for a ledger answer. If the owner prefers that only ledger answers count, the overlay is one call in `projectPrRange` to remove.
+- **D8 — AI-label (attribution) answers stay read-only in the queue.** The answer path (`qa-progress confirm-batch` / `confirm`) can write Jira labels, which this milestone must not do, and a local-only answer would let M12 disagree with Jira. Those rows offer Open trace, and the group note gives the ledger action.
+- **Untimed records and label/comment conflicts offer Open trace only.** Event time and identity cannot be corrected (spec), so the trace explaining the gap is the one useful action.
+- **Unset target** = an installed area whose metric has no target anywhere in the view; the form defaults the effective date to the view start. Areas that are "Not set up" are not asked for targets.
+- Schema `user_version` stays 5: the two tables are additive (`CREATE TABLE IF NOT EXISTS`), and older code ignores them.
+
+Known and carried forward:
+- The page's known unset-target `404 /api/targets/rtt-outcomes/<date>` console error remains for views that start before a target's effective date.
+- The queue does not yet list Feature execution exclusions or PRs whose membership is uncertain (`pr.membershipUncertain`); neither has an owner action today.
+- `assets-http.test.mjs` (assets served and page order) was written after the wiring it checks, so it never showed RED; the page-level `page.test.mjs` did.
+
+Gates:
+- `npx vitest run skills/qa-progress/scripts/test/dashboard skills/qa-progress/scripts/test/rtt` at `baa58be04`: 249 files, 1790 passed, 1 skipped (the opt-in live-copy test).
+- Full `npx vitest run` at `baa58be04`: 1732 files passed, 1 skipped; 15,941 tests passed, 9 skipped (1503 s), exit 0. The only later commit adds this section (docs only).
+
+Evidence: primary `output/playwright/avm1146/m4-20261104/` holds, for desktop 1440 and mobile 390: the week queue collapsed and expanded, the 14-day queue, an AI-label Open trace, the Confirm form, the queue after the PR was confirmed, the full page and page text, and `<viewport>-summary.json` (queue groups and row actions, coverage before and after, the evidence row's counted flag, non-GET requests, console errors, overflow). Desktop also has the Set target form and the RTT card after the target was saved. The script that produced them is `m4-evidence-script.mjs`. Neither width has horizontal overflow.

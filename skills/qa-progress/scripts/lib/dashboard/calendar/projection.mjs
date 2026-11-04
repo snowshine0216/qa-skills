@@ -8,10 +8,11 @@ import { calendarRtt } from './rtt.mjs'
 import { sourceQualification } from './source-qualification.mjs'
 import { targetSegments } from '../targets/projection.mjs'
 import { declaredAreas, declaredTargetUnit } from './declared-metrics.mjs'
+import { staleCorrections } from '../queue/corrections.mjs'
 
-export function projectCalendar({ records, sources, targets = [], range, now = null, featureRead = null, attributionRead = null }) {
+export function projectCalendar({ records, sources, targets = [], prConfirmations = [], range, now = null, featureRead = null, attributionRead = null }) {
   const { projection, days, untimed, span } = calendarRtt({ records, sources, range })
-  const script = projectScriptRange({ records, sources, range }), pr = projectPrRange({ records, sources, range })
+  const script = projectScriptRange({ records, sources, range }), pr = projectPrRange({ records, sources, range, prConfirmations })
   const rca = projectRcaRange({ records, sources, range, now })
   const attribution = projectAttributionRange({ sources, range, now, sourceRead: attributionRead })
   const quality = projectCandidateRange({ records, sources, range, featureRead })
@@ -30,6 +31,7 @@ export function projectCalendar({ records, sources, targets = [], range, now = n
     targetRecords: targets, targets: targetGroups,
     days: days.map((day, index) => ({ ...day, script: script.days[index], pr: pr.days[index], rca: rca.days[index], feature: feature.days[index], quality: quality.days[index], attribution: attribution.days[index] })),
     untimed: [...untimed, ...script.untimed],
+    corrections: staleCorrections(records),
     sources: sources.map(source => ({ ...source, qualification: sourceQualification(source) })),
   }
 }

@@ -1,0 +1,20 @@
+/* M4: "Needs your confirmation" — one compact list between the trends and the evidence table. */
+.confirmation-queue{margin-top:18px;background:#fff;border:1px solid var(--line);padding:12px 14px}
+.confirmation-queue h2{margin:0 0 6px;font-size:18px;color:var(--ink);text-transform:none;letter-spacing:0}
+.queue-status{margin:0 0 6px;font-size:11px;color:var(--ok)}.queue-status:empty{display:none}
+.queue-group{border:0;border-top:1px solid var(--line)}
+.queue-group>summary{display:flex;gap:10px;align-items:baseline;padding:8px 0;cursor:pointer;font-size:13px}
+.queue-count{display:inline-block;min-width:26px;text-align:center;font-weight:700;color:#145448;background:#e9f3f0;border-radius:10px;padding:0 6px}
+.queue-note{margin:0 0 6px;font-size:11px;color:var(--mute)}
+.queue-items{list-style:none;margin:0 0 8px;padding:0}
+.queue-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:10px;align-items:start;padding:7px 0;border-top:1px dashed var(--line)}
+.queue-what{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px}
+.queue-what b{font-family:ui-monospace,monospace;overflow-wrap:anywhere}.queue-title{overflow-wrap:anywhere}
+.queue-do{min-width:0;justify-self:end;text-align:right}
+.queue-do>details{border:0}.queue-do summary,.queue-do>button{display:inline-block;border:1px solid #8bada5;background:#e9f3f0;color:#145448;border-radius:4px;padding:3px 9px;font-size:11px;cursor:pointer}
+.queue-do details[open]>summary{margin-bottom:6px}
+.queue-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;text-align:left;font-size:11px;max-width:420px}
+.queue-form label{display:flex;flex-direction:column;gap:2px}.queue-form .queue-check{flex-direction:row;align-items:center;gap:6px}
+.queue-form button{grid-column:1/-1;justify-self:start}.queue-form-status{grid-column:1/-1;color:var(--block)}
+.queue-do .record-trace{text-align:left;max-width:520px}
+@media(max-width:650px){.queue-item{grid-template-columns:1fr}.queue-do{justify-self:start;text-align:left}.queue-form{grid-template-columns:1fr}}

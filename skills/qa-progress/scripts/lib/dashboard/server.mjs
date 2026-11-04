@@ -11,6 +11,8 @@ import { evidenceSources, selectedEvidence } from './retained-evidence.mjs'
 import { areaSetup } from './calendar/area-setup.mjs'
 import { publicSource } from './calendar/public-sources.mjs'
 import { traceHttpResponse } from './trace/http.mjs'
+import { confirmationHttpResponse } from './confirmations/http.mjs'
+import { confirmationQueue } from './queue/build.mjs'
 const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript'], '/assets/quality/controls.js': ['quality/controls.js', 'text/javascript'], '/assets/quality/quality.css': ['quality/quality.css', 'text/css'], '/assets/feature-execution/view.js': ['feature-execution/view.js', 'text/javascript'], '/assets/feature-execution/feature.css': ['feature-execution/feature.css', 'text/css'], '/assets/rca/view.js': ['rca/view.js', 'text/javascript'], '/assets/rca/rca.css': ['rca/rca.css', 'text/css'], '/assets/script-outcomes/controls.js': ['script-outcomes/controls.js', 'text/javascript'],
   '/assets/script-outcomes/view.js': ['script-outcomes/view.js', 'text/javascript'],
   '/assets/pr-measures/view.js': ['pr-measures/view.js', 'text/javascript'], '/assets/rtt/view.js': ['rtt/view.js', 'text/javascript'],
@@ -32,6 +34,11 @@ const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript
   '/assets/trace/exclusion-filter.js': ['trace/exclusion-filter.js', 'text/javascript'],
   '/assets/trace/controller.js': ['trace/controller.js', 'text/javascript'],
   '/assets/trace/trace.css': ['trace/trace.css', 'text/css'],
+  '/assets/queue/forms.js': ['queue/forms.js', 'text/javascript'],
+  '/assets/queue/view.js': ['queue/view.js', 'text/javascript'],
+  '/assets/queue/api.js': ['queue/api.js', 'text/javascript'],
+  '/assets/queue/controller.js': ['queue/controller.js', 'text/javascript'],
+  '/assets/queue/queue.css': ['queue/queue.css', 'text/css'],
   '/assets/calendar-view.js': ['calendar-view.js', 'text/javascript'],
   '/assets/setup-line.js': ['setup-line.js', 'text/javascript'],
   '/assets/targets.js': ['targets.js', 'text/javascript'],
@@ -76,8 +83,10 @@ function calendarAvailability(result, options) {
   // Setup steps for providers this server cannot read, then (D3) one step per area with no installed source.
   const providers = options.syncExecutor?.unavailable() ?? []
   const setup = [...providers, ...areaSetup({ ...result.body, sources }, providers)]
+  // M4: the confirmation queue is built from this same body, so its counts match what the page shows.
+  const queue = confirmationQueue({ ...result.body, setup })
   // Setup reads the full envelopes; the response then drops the raw evidence bodies (M2).
-  return { ...result, body: { ...result.body, sources: sources.map(publicSource), setup } }
+  return { ...result, body: { ...result.body, sources: sources.map(publicSource), setup, queue } }
 }
 async function handle(req, res, options) {
   if (req.headers.host !== options.authority) return response(res, req.method, 403, { error: 'INVALID_HOST' })
@@ -90,6 +99,8 @@ async function handle(req, res, options) {
       const result = calendarAvailability(calendarResult, options)
       return response(res, req.method, result.status, result.body)
     }
+    const confirmationResult = await confirmationHttpResponse(req, url, options)
+    if (confirmationResult) return response(res, req.method, confirmationResult.status, confirmationResult.body)
     const traceResult = traceHttpResponse(req, url, options)
     if (traceResult) return response(res, req.method, traceResult.status, traceResult.body)
     const recordResult = await recordHttpResponse(req, url, options)

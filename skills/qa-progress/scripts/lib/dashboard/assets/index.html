@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/assets/sync/sync.css">
   <link rel="stylesheet" href="/assets/layout/layout.css">
   <link rel="stylesheet" href="/assets/trace/trace.css">
+  <link rel="stylesheet" href="/assets/queue/queue.css">
   <link rel="stylesheet" href="/assets/rtt/rtt.css">
   <link rel="stylesheet" href="/assets/rca/rca.css">
   <link rel="stylesheet" href="/assets/feature-execution/feature.css">
@@ -69,6 +70,8 @@
   <section id="mode-heading" class="mode-heading" aria-live="polite"></section>
   <section id="overview" class="overview-grid" aria-label="Area overview"></section>
   <section id="trends" class="trend-grid" aria-label="Daily trends"></section>
+  <section id="confirmation-queue" class="confirmation-queue" aria-labelledby="queue-heading"><h2 id="queue-heading">Needs your confirmation</h2>
+    <p id="queue-status" class="queue-status" role="status" aria-live="polite"></p><div id="queue-list"></div></section>
   <section id="daily-groups" class="daily-section evidence-section" aria-label="Evidence by day"></section>
   <section class="record-workspace" aria-labelledby="record-heading">
     <header><div><p class="eyebrow">RETAINED VERIFICATION</p><h2 id="record-heading">Review and correct a record</h2></div><p>Saved corrections · drafts stay in this tab</p></header>
@@ -114,6 +117,8 @@
 <script src="/assets/layout/trend-chart.js" defer></script>
 <script src="/assets/layout/kpi.js" defer></script>
 <script src="/assets/layout/evidence-table.js" defer></script>
+<script src="/assets/queue/forms.js" defer></script>
+<script src="/assets/queue/view.js" defer></script>
 <script src="/assets/calendar-view.js" defer></script>
 <script src="/assets/targets/state.js" defer></script>
 <script src="/assets/targets/api.js" defer></script>
@@ -125,5 +130,7 @@
 <script src="/assets/sync/view.js" defer></script>
 <script src="/assets/sync/controller.js" defer></script>
 <script src="/assets/trace/controller.js" defer></script>
+<script src="/assets/queue/api.js" defer></script>
+<script src="/assets/queue/controller.js" defer></script>
 </body>
 </html>
