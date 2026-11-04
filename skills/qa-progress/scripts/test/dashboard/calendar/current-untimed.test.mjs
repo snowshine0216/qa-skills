@@ -17,8 +17,9 @@ const assertCurrentTimed=(view,outcome)=>{
   expect(view.rtt.selectedIssues[0].eventTime).toBe('2026-10-27T02:00:00.000Z')
   expect(view.span.rtt.recordIds).toEqual(view.days[0].rtt.recordIds)
   expect(view.span.rtt.completeTotal).toBeNull()
-  expect(view.days[0].rtt.coverage.reason).toBe('COVERAGE_UNPROVEN')
-  expect(view.days[0].rtt.status).not.toMatch(/^complete/)
+  // D6: the complete current-label read proves the day (the removed-labels limit is a card footnote).
+  expect(view.days[0].rtt.coverage.reason).toBe('CURRENT_LABEL_READ_COMPLETE')
+  expect(view.days[0].rtt.status).toBe('complete')
 }
 
 it.each([['a-partial-original',false],['a-partial-original',true],['z-partial-original',false],['z-partial-original',true]])(

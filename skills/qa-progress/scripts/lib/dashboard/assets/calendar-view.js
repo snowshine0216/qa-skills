@@ -2,7 +2,8 @@
 const { html, jsonText } = globalThis.qaCalendarJsonDisplay
 const { sourceHtml } = globalThis.qaCalendarSources
 const labels = { complete: 'Complete coverage', 'complete-empty': 'Complete empty',
-  partial: 'Partial evidence', unknown: 'Unknown gap' }
+  partial: 'Partial evidence', unknown: 'Unknown gap', 'not-synced': 'Not synced · Sync this range' }
+const RTT_FOOTNOTE = 'Current labels only: an issue whose RTT label was later removed is not counted.'
 const reasons = {
   COVERAGE_OBSERVATION_AMBIGUOUS: 'Competing retained evidence observations cannot be ordered.',
   CURRENT_COVERAGE_PARTIAL: 'Current retained evidence does not establish complete coverage.',
@@ -15,9 +16,17 @@ const reasons = {
   UNRESOLVED_OUTCOME_MEMBER: 'A retained member has no recognized effective outcome.',
   ZERO_DENOMINATOR: 'Coverage is complete, but no retained verification record is in the denominator.',
   EXHAUSTIVE_POPULATION_PROVEN: 'Authoritative retained proof covers this metric population and day.',
+  CURRENT_LABEL_READ_COMPLETE: 'A complete current-label Jira read covers this day.',
+  SYNCED_THROUGH: 'The latest complete Jira read covers this day up to its read time; Sync again for the rest.',
+  NOT_SYNCED: 'No complete Jira read covers this day yet; Sync this range.',
 }
 const known = (map, key) => typeof key === 'string' && Object.hasOwn(map, key)
-const stateLabel = point => known(labels, point?.status) ? labels[point.status] : jsonText(point?.status, 'Unknown')
+// D6: a day the latest read reached part-way says how far it reached, in Shanghai wall time.
+const shanghaiClock = iso => new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(11, 16)
+const syncedThrough = point => point?.reason === 'SYNCED_THROUGH' && typeof point.coverage?.syncedThrough === 'string' &&
+  Number.isFinite(Date.parse(point.coverage.syncedThrough)) ? `Synced through ${shanghaiClock(point.coverage.syncedThrough)}` : null
+const stateLabel = point => syncedThrough(point) ??
+  (known(labels, point?.status) ? labels[point.status] : jsonText(point?.status, 'Unknown'))
 function rttFacts(summary) {
   const value = summary.status === 'complete' ? summary.retainedCount :
     `${jsonText(summary.retainedCount)} retained / ${jsonText(summary.status)}`
@@ -30,7 +39,7 @@ function areaCard(area, summary) {
   if (area.id === 'script-fix' && area.status === 'supported') return globalThis.qaScriptView?.card(summary) ?? ''
   if (area.status === 'supported') return `<article class="metric-card" data-area-card="${html(area.id)}">
     <div class="card-head"><span>RTT</span><span>${html(summary.status)}</span></div><h3>${html(area.name)}</h3>
-    ${rttFacts(summary)}</article>`
+    ${rttFacts(summary)}${area.id === 'rtt' ? `<p class="footnote">${html(RTT_FOOTNOTE)}</p>` : ''}</article>`
   return `<article class="metric-card unavailable" data-area-card="${html(area.id)}"><div class="card-head"><span>UNAVAILABLE</span></div>
     <h3>${html(area.name)}</h3><p class="big-number">—<small>${html(area.unit)}</small></p>
     <p>${html(area.reason)}</p><p class="next-action">Next: ${html(area.next)}</p></article>`
@@ -49,7 +58,7 @@ function chart(data) {
   const description = data.days.map(day => `${jsonText(day.date)}: ${stateLabel(day.rtt)}, ${jsonText(day.rtt.retainedCount)} retained`).join('; ')
   return `<article class="trend-chart" data-area-card="rtt"><header><h3>RTT verification</h3><span>qualifying issues in selected range</span></header>
     <svg viewBox="0 0 360 118" role="img" aria-label="RTT daily qualifying issues in selected range"><desc>${html(description)}</desc>
-    <line class="axis" x1="24" y1="90" x2="336" y2="90"/>${lines}${marks}${labelsHtml}</svg></article>`
+    <line class="axis" x1="24" y1="90" x2="336" y2="90"/>${lines}${marks}${labelsHtml}</svg><p class="footnote">${html(RTT_FOOTNOTE)}</p></article>`
 }
 
 function reasonHtml(code) {

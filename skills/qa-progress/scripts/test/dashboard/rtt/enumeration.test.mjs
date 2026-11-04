@@ -28,7 +28,8 @@ it.each([{ closed: false }, { closed: true }, { closed: true, reverse: true }])(
         expect(view.span.rtt.reasons[0]).toMatchObject({ outcome, code, count: 1, eventIds: [eventId(winner)] })
         expect(view.days.reduce((sum, day) => sum + day.rtt.retainedCount, 0)).toBe(1)
         expect(view.rtt.completeTotal).toBeNull()
-        expect(view.span.rtt.rate).toBeNull()
+        // D6: the complete current-label read proves these days, so the span rate is defined.
+        expect(view.span.rtt.rate).toBe(outcome === 'pass' ? 1 : 0)
         expect(view.sources.every(source => source.qualification.status !== 'complete')).toBe(true)
       }
       const earlier = f.query(), e1 = earlier.rtt.selectedIssues[0]

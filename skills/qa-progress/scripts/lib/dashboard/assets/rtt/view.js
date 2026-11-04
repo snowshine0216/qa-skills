@@ -18,7 +18,7 @@ function render(projection, document) {
   target.innerHTML = `<header><p class="eyebrow">SELECTED RANGE · RTT</p><h2>${html(projection.meaning)}</h2></header>
     <p>Expanding the range can move an issue’s counted day. Earlier attempts remain evidence.</p>
     <p class="rtt-components"><b>${html(facts.pass)} passed</b><b>${html(facts.failed)} failed</b><b>${html(facts.blocked)} blocked</b>
-      <span>Known qualifying issues · complete historical total unavailable</span></p>
+      <span>Current labels only: an issue whose RTT label was later removed is not counted.</span></p>
     <ul class="rtt-reasons">${projection.reasons.map(group => `<li>${html(group.outcome)} · ${html(group.code ?? 'no code')} · ${html(group.count)} issue(s)</li>`).join('')}</ul>
     ${projection.gaps.length ? `<p class="qualification">${html(projection.gaps.map(gap => gap.code).join(', '))}</p>` : ''}
     <details><summary>All retained attempts and contribution status (${html(projection.details.length)})</summary>

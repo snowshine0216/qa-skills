@@ -1,6 +1,7 @@
 import { selectCoverageIntervals } from './coverage-intervals.mjs'
 import { authoritativeInstant, authoritativeObservation } from './proof-time.mjs'
 import { coverageClaimInterval, qualifyCoverageClaim, validProofReference } from './coverage-proof.mjs'
+import { rttLabelCoverage } from './rtt-coverage.mjs'
 
 const POPULATION = 'rtt-authoritative-verification-events'
 const CAPTURE_CONTRACTS = {
@@ -134,7 +135,14 @@ function unlocatableResult(claims, day) {
     lastComplete, proof: [] }, claims.filter(claim => relevantToAge(claim, day)))
 }
 
-export function coverageForDay(sources, day, { stream = 'rtt', populationKey = POPULATION } = {}) {
+export function coverageForDay(sources, day, options = {}) {
+  const general = retainedCoverageForDay(sources, day, options)
+  const rtt = (options.stream ?? 'rtt') === 'rtt' && (options.populationKey ?? POPULATION) === POPULATION
+  // D6: an authoritative event-history claim still wins; otherwise a complete current-label read proves the day.
+  return rtt && general.status !== 'complete' ? rttLabelCoverage(sources, day) ?? general : general
+}
+
+function retainedCoverageForDay(sources, day, { stream = 'rtt', populationKey = POPULATION } = {}) {
   const retained = retainedClaims(sources, stream, populationKey)
   if (retained.some(claim => !interval(claim))) return unlocatableResult(retained, day)
   const relevant = retained.filter(claim => overlaps(claim, day))
