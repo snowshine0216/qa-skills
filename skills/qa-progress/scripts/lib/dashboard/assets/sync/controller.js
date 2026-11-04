@@ -16,7 +16,14 @@ const active = attempt => ['queued', 'running'].includes(attempt.state)
 
 function status(text) { element('sync-status').textContent = text }
 function controls() { element('sync-action').disabled = busy || !catalogReady }
+// M2: the bar carries one line about the latest attempt; everything else lives in the drawer.
+function summary() { element('sync-summary').textContent = globalThis.qaSyncSummary?.statusLine(attempts) ?? '' }
+function openDrawer(open) {
+  element('sync-drawer').hidden = !open
+  element('sync-drawer-toggle').setAttribute('aria-expanded', String(open))
+}
 function display() {
+  summary()
   view.history(attempts, selectedId)
   view.render(selected())
   if (busy) element('sync-retry').disabled = true
@@ -98,6 +105,7 @@ async function submit(retry) {
   } catch (failure) {
     if (failure.message === 'ATTEMPT_IN_PROGRESS' && failure.current) return followRunning(failure.current)
     status(`Request not acknowledged: ${failure.message}. Draft and mutation identity kept; try again.`)
+    openDrawer(true)
     if (failure.current) { attempts = [failure.current, ...attempts.filter(value => value.attemptId !== failure.current.attemptId)]; display() }
   } finally { busy = false; controls(); display() }
 }
@@ -116,8 +124,7 @@ async function initialize() {
     catalogReady = catalog.sources.length > 0
     status(catalogReady ? 'Ready · Select registered retained evidence or read-only Jira verification. Only Sync starts acquisition.' :
       'Unavailable: no registered sources. Configure Jira or register safe hash-verified local evidence.')
-    element('sync-explanation').textContent = 'Captured server-owned sources · read-only Jira verification and retained evidence.'
-    element('sync-receipt-heading').textContent = 'Source synchronization'
+    element('sync-explanation').textContent = 'Read-only Jira and GitHub reads · retained local evidence.'
     if (catalog.unavailable?.length) status(`${element('sync-status').textContent} ${catalog.unavailable.map(source => `${source.id}: ${source.reason}. ${source.action}`).join(' ')}`)
   } catch (error) { status(`Retained local evidence unavailable: ${error.message}. Check the local intake catalog.`) }
   controls()
@@ -126,6 +133,7 @@ async function initialize() {
 element('sync-action').addEventListener('click', () => { void submit(false) })
 element('sync-retry').addEventListener('click', () => { void submit(true) })
 element('sync-history').addEventListener('change', event => { selectedId = event.target.value; display() })
+element('sync-drawer-toggle').addEventListener('click', () => { openDrawer(element('sync-drawer').hidden) })
 window.addEventListener('pagehide', () => clearTimeout(poll))
 void initialize()
 }

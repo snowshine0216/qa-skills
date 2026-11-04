@@ -53,7 +53,7 @@ export async function clientFixture({ failing = false } = {}) {
   const execute = names => { for (const name of names) runInContext(asset(name), dom.getInternalVMContext()) }
   const start = async (all = false) => {
     execute(all ? [...asset('index.html').matchAll(/src="\/assets\/([^"]+)"/g)].map(match => match[1]) :
-      ['calendar-state.js', 'sync/api.js', 'sync/view.js', 'sync/controller.js'])
+      ['calendar-state.js', 'sync/summary.js', 'sync/api.js', 'sync/view.js', 'sync/controller.js'])
     await waitFor(() => dom.window.document.getElementById('sync-history').hasAttribute('data-signature'), 'history startup')
   }
   const document = dom.window.document

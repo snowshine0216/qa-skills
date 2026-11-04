@@ -13,3 +13,12 @@
 .sync-bar{flex-wrap:wrap}.sync-bar .range-error{position:static;flex-basis:100%;margin:0}
 @media(max-width:650px){.sync-workspace{margin:10px 12px;padding:12px}.sync-workspace>header{display:block}#sync-receipts{grid-template-columns:1fr}.sync-history-row{align-items:stretch}.sync-workspace button{min-height:40px}}
 .sync-source-note{color:var(--mute)}.sync-backfill{display:flex;align-items:center;gap:6px;margin:0 0 8px;color:var(--mute)}
+/* M2: compact Sync bar — one status line; sources, attempts and receipts open in a drawer below it. */
+.sync-bar .sync-summary{display:flex;align-items:center;gap:10px;min-width:0;max-width:420px;background:transparent;border:1px solid transparent;color:#dce5e2;text-align:left;font-size:12px}
+.sync-bar .sync-summary:hover,.sync-bar .sync-summary[aria-expanded="true"]{border-color:#6e817c;background:#243b36}
+.sync-summary #sync-summary{overflow-wrap:anywhere}.sync-summary-more{color:#9fc5bb;white-space:nowrap;font-size:11px}
+.sync-summary[aria-expanded="true"] .sync-summary-more{color:#fff}
+.sync-workspace[hidden]{display:none}
+.sync-source-id{font-family:ui-monospace,monospace;font-size:10px;color:var(--mute);overflow-wrap:anywhere;margin:2px 0}
+.sync-workspace fieldset label{cursor:pointer}
+@media(max-width:650px){.sync-bar .sync-summary{max-width:none;flex-basis:100%;justify-content:space-between}}

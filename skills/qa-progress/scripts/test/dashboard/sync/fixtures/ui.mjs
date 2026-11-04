@@ -18,7 +18,7 @@ export function ui(fetchOverride) {
     } : { attempts: [] } }
   }
   if (fetchOverride) dom.window.fetch = fetchOverride
-  for (const name of ['calendar-state.js', 'sync/api.js', 'sync/view.js', 'sync/controller.js']) {
+  for (const name of ['calendar-state.js', 'sync/summary.js', 'sync/api.js', 'sync/view.js', 'sync/controller.js']) {
     if (existsSync(assetUrl(name))) runInContext(asset(name), dom.getInternalVMContext())
   }
   return { dom, document: dom.window.document, calls }

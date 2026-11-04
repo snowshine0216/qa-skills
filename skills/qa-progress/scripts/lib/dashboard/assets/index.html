@@ -20,15 +20,16 @@
   <p>Calendar evidence · Asia/Shanghai</p>
 </header>
 <section class="sync-bar" aria-labelledby="sync-heading">
-  <div><b id="sync-heading">SOURCE SYNC</b><span id="sync-explanation">Retained local evidence · read original registered files into the durable backend.</span></div>
+  <div><b id="sync-heading">SYNC</b><span id="sync-explanation">Retained local evidence · read-only provider reads.</span></div>
   <label>Sync start<input id="syncStart" type="date" required></label>
   <label>Sync end<input id="syncEnd" type="date" required></label>
-  <button id="sync-action" type="button" disabled aria-describedby="sync-explanation">Sync sources</button>
+  <button id="sync-action" type="button" disabled aria-describedby="sync-explanation">Sync</button>
+  <button id="sync-drawer-toggle" class="sync-summary" type="button" aria-expanded="false" aria-controls="sync-drawer"><span id="sync-summary" aria-live="polite">Loading Sync status…</span><span class="sync-summary-more" aria-hidden="true">Sources ▸</span></button>
   <p id="sync-error" class="range-error" role="alert" hidden></p>
 </section>
-<section class="sync-workspace" aria-labelledby="sync-receipt-heading">
-  <header><h2 id="sync-receipt-heading">Retained local evidence</h2><p>Captured scope · durable source receipts</p></header>
-  <fieldset id="sync-source-choices"><legend>Registered sources for the next primary Sync</legend></fieldset>
+<section id="sync-drawer" class="sync-workspace" aria-labelledby="sync-receipt-heading" hidden>
+  <header><h2 id="sync-receipt-heading">Sources and attempts</h2><p>Captured scope · saved source receipts</p></header>
+  <fieldset id="sync-source-choices"><legend>Sources the next Sync reads</legend></fieldset>
   <label class="sync-backfill"><input id="sync-backfill" type="checkbox"> Backfill: read every labelled RTT issue, not only issues updated since Sync start</label>
   <p id="sync-status" role="status" aria-live="polite">Loading the local intake catalog…</p>
   <div class="sync-history-row"><label>Saved attempts<select id="sync-history" aria-label="Saved Sync attempts"></select></label><button id="sync-retry" type="button" disabled>Retry original failed sources</button></div>
@@ -104,6 +105,7 @@
 <script src="/assets/targets/panel.js" defer></script>
 <script src="/assets/targets.js" defer></script>
 <script src="/assets/dashboard.js" defer></script>
+<script src="/assets/sync/summary.js" defer></script>
 <script src="/assets/sync/api.js" defer></script>
 <script src="/assets/sync/view.js" defer></script>
 <script src="/assets/sync/controller.js" defer></script>
