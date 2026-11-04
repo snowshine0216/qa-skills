@@ -3,6 +3,8 @@ const html = value => globalThis.qaReviewRenderer.escape(value ?? 'Unavailable')
 const stages = ['candidate-approved', 'draft-approved', 'posted', 'knowledge-collected']
 const label = stage => stage.replaceAll('-', ' ')
 const value = count => count == null ? '—' : count
+const notSetUp = setup => globalThis.qaSetupLine?.step(setup, 'rca-stages') ?? null
+const setUpLine = step => globalThis.qaSetupLine.line(step, 'RCA stages')
 function populations(summary) {
   return `<dl class="rca-populations">${stages.map(stage => `<div><dt>${html(label(stage))}</dt><dd>${html(value(summary?.populations?.[stage]))}</dd></div>`).join('')}</dl>`
 }
@@ -22,8 +24,10 @@ function coverageHtml(summary) {
       <p>Retained eligible events: ${html(metric.retainedCount)}</p>${metric.coverage.days.map(coverageDay).join('')}</details>`
   }).join('')
 }
-function card(data) {
+function card(data, setup) {
   const summary = data?.stages
+  const step = notSetUp(setup)
+  if (step) return `<article class="metric-card" data-area-card="rca">${setUpLine(step)}</article>`
   return `<article class="metric-card" data-area-card="rca"><div class="card-head"><span>RCA STAGES</span><span>${html(summary?.status)}</span></div><h3>Recorded stage events</h3>${populations(summary)}${coverageHtml(summary)}<p>${html(summary?.reason ?? 'Stage evidence is unavailable.')}</p></article>`
 }
 function series(stage, days) {
@@ -41,7 +45,9 @@ function series(stage, days) {
   return `<article class="trend-chart rca-series" data-area-card="rca" data-stage="${stage}"><header><h3>${html(label(stage))}</h3><span>recorded stage events</span></header>
     <svg viewBox="0 0 360 118" role="img" aria-label="${html(label(stage))} daily recorded stage events"><line class="axis" x1="24" y1="90" x2="336" y2="90"/>${segments}${slots}</svg></article>`
 }
-function trends(data) {
+function trends(data, setup) {
+  const step = notSetUp(setup)
+  if (step) return `<section class="rca-trends" data-area-card="rca">${setUpLine(step)}</section>`
   return `<section class="rca-trends"><p class="rca-synthetic">${html(data.stages.designation ?? data.stages.reason)}</p>
     <p>Daily recorded stage events · gaps mean unavailable; zero means a proved empty population.</p><div class="rca-series-grid">${stages.map(stage => series(stage, data.days)).join('')}</div></section>`
 }
@@ -53,7 +59,7 @@ function scopeHtml(scope) {
   const age = scope.lastCompleteAgeMs == null ? 'age unavailable' : `${Math.floor(scope.lastCompleteAgeMs / 86400000)} days old at query`
   return `<details class="rca-scope" open><summary><b>${html(scope.members.length)} current / provisional members</b><span>${html(scope.status)}</span></summary>
     <p>${html(scope.reason)}</p><dl><dt>Acquisition scope</dt><dd>${html(scope.acquisition ? `${scope.acquisition.site} · ${scope.acquisition.mode} · captured configuration ${scope.acquisition.fingerprint}` : 'Retained local capture; Jira site/mode not recorded. Kept separate from captured acquisition scopes.')}</dd><dt>Resolution selection scope</dt><dd>${html(scope.window ? `${scope.window.start} → ${scope.window.end} [start,end), Asia/Shanghai` : 'All eligible resolution dates')}</dd>
-    <dt>Latest source observation</dt><dd>${html(scope.observedAt)}</dd><dt>Last complete membership</dt><dd>${html(last?.observedAt)} · ${html(age)}</dd><dt>Selector fingerprint</dt><dd class="hash">${html(scope.queryFingerprint)}</dd></dl>
+    <dt>Latest source observation</dt><dd>${html(scope.observedAt)}</dd><dt>Last complete membership</dt><dd>${last ? `${html(last.observedAt)} · ${html(age)}` : 'No complete membership read yet'}</dd><dt>Selector fingerprint</dt><dd class="hash">${html(scope.queryFingerprint)}</dd></dl>
     <ul class="rca-members">${scope.members.map(member).join('') || '<li>No current members established in this scope.</li>'}</ul>
     <details><summary>Membership history · ${html(scope.history.length)} snapshots</summary><ol>${scope.history.map(entry => `<li>${html(entry.observedAt)} · ${html(entry.coverage.status)}<p class="hash">${html(entry.reference.path)} · ${html(entry.reference.sha256)}</p></li>`).join('')}</ol></details></details>`
 }
@@ -66,16 +72,21 @@ function excludedHtml(event) {
   return `<li><details open><summary>${html(event.nativeEventId)} / revision ${html(event.revision)} · ${html(event.qualification)}</summary>
     <p>Competing native meanings · no counted winner.</p><ul>${event.alternatives.map(eventHtml).join('')}</ul></details></li>`
 }
-function render(data, document, membershipVisible, stagesVisible) {
+function stagesHtml(data, setup) {
+  const step = notSetUp(setup)
+  if (step) return `<section class="rca-stages">${setUpLine(step)}</section>`
+  return `<section class="rca-stages"><h3>Recorded stage events</h3>${data.stages.designation ? `<p class="rca-synthetic">${html(data.stages.designation)}</p>` : ''}${populations(data.stages)}${coverageHtml(data.stages)}<p>${html(data.stages.reason)}</p><h4>Contributing timed events in the selected span</h4><ul class="rca-contributors">${data.stages.events.map(eventHtml).join('') || '<li>No eligible timed events in this span.</li>'}</ul><h4>Untimed, ambiguous and excluded evidence · outside contributing totals</h4><ul class="rca-excluded">${data.stages.excluded.map(excludedHtml).join('') || '<li>No excluded native events retained.</li>'}</ul></section>`
+}
+function render(data, document, membershipVisible, stagesVisible, setup) {
   const panel = document.getElementById('rca-range')
   if (!panel) return
   panel.hidden = !membershipVisible && !stagesVisible
   if (!data || panel.hidden) { panel.replaceChildren(); return }
   panel.innerHTML = `<header><p class="eyebrow">RCA EVIDENCE</p><h2>Membership and recorded activity</h2></header>${membershipVisible ? `<p>Current selector membership · independent of the selected event view span.</p>${data.membership.scopes.map(scopeHtml).join('') || '<p>No verified candidate snapshot is retained. Sync an available candidate source or register a shipped capture.</p>'}` : ''}
-    ${stagesVisible ? `<section class="rca-stages"><h3>Recorded stage events</h3>${data.stages.designation ? `<p class="rca-synthetic">${html(data.stages.designation)}</p>` : ''}${populations(data.stages)}${coverageHtml(data.stages)}<p>${html(data.stages.reason)}</p><h4>Contributing timed events in the selected span</h4><ul class="rca-contributors">${data.stages.events.map(eventHtml).join('') || '<li>No eligible timed events in this span.</li>'}</ul><h4>Untimed, ambiguous and excluded evidence · outside contributing totals</h4><ul class="rca-excluded">${data.stages.excluded.map(excludedHtml).join('') || '<li>No excluded native events retained.</li>'}</ul></section>` : ''}`
+    ${stagesVisible ? stagesHtml(data, setup) : ''}`
 }
-function dayHtml(day, areas, metrics) {
-  if (!areas.some(area => area.id === 'rca') || !metrics.includes('rca-stages')) return ''
+function dayHtml(day, areas, metrics, setup) {
+  if (notSetUp(setup) || !areas.some(area => area.id === 'rca') || !metrics.includes('rca-stages')) return ''
   return `<section class="rca-day"><h3>RCA · recorded stage events</h3>${populations(day.rca)}${coverageHtml(day.rca)}<p>${html(day.rca?.designation ?? day.rca?.reason ?? 'Stage evidence unavailable.')}</p><h4>Contributing timed events · ${html(day.date)}</h4>${day.rca?.events?.length ? `<ul class="rca-contributors">${day.rca.events.map(eventHtml).join('')}</ul>` : '<p>No eligible timed events for this day; inspect population qualifications above.</p>'}</section>`
 }
 function recordHtml(record) {
