@@ -78,10 +78,10 @@ const BODIES = {
 const attributes = trace => ['eventId', 'sourceId', 'recordId'].filter(name => trace[name])
   .map(name => ` data-${name.replace(/[A-Z]/g, char => `-${char.toLowerCase()}`)}="${html(trace[name])}"`).join('')
 
-function cellHtml(row) {
+function cellHtml(row, { label = 'Trace', attrs = '' } = {}) {
   const trace = row.trace
   if (!trace || !BODIES[trace.kind]) return ''
-  return `<details class="record-trace"${attributes(trace)}><summary>Trace</summary><div class="record-trace-body">${BODIES[trace.kind](trace)}</div></details>`
+  return `<details class="record-trace"${attributes(trace)}${attrs}><summary>${html(label)}</summary><div class="record-trace-body">${BODIES[trace.kind](trace)}</div></details>`
 }
 
 globalThis.qaRecordTrace = { cellHtml, jiraHtml, recordHtml }

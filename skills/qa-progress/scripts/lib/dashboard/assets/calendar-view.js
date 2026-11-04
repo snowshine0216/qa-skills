@@ -119,6 +119,8 @@ function render(data, visibility, document) {
   // M2: the same four KPI cards lead both the single-day and the multi-day view.
   document.getElementById('overview').innerHTML = globalThis.qaKpiCards?.overview(data, areas, visibility.metrics) ?? ''
   document.getElementById('trends').innerHTML = data.mode === 'multi-day' ? trendsHtml(data, areas, visibility.metrics, showRtt) : ''
+  // M4: the confirmation queue sits between the trends and the evidence table (§2 target design).
+  globalThis.qaQueueView?.render(data, document)
   document.getElementById('daily-groups').innerHTML = evidenceHtml(data, areas, visibility.metrics, showRtt)
   globalThis.qaEvidenceFilter?.restore(document)
   document.getElementById('untimed').innerHTML = data.untimed.length

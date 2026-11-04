@@ -176,6 +176,8 @@ element('untimed').addEventListener('click', selectFromEvent)
 element('quality-range')?.addEventListener('click', selectFromEvent)
 element('feature-range')?.addEventListener('click', selectFromEvent)
 element('daily-groups')?.addEventListener('click', selectFromEvent)
+// M4: in the queue only a Correct button opens the record; forms and traces there carry record IDs too.
+element('confirmation-queue')?.addEventListener('click', event => selectRecord(event.target.closest('button[data-queue-action="correct"]')))
 element('rca-range')?.addEventListener('click', selectFromEvent)
 element('rtt-range')?.addEventListener('click', selectFromEvent)
 element('script-range')?.addEventListener('click', selectFromEvent)
