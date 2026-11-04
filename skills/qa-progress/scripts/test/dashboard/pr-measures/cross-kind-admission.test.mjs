@@ -3,6 +3,7 @@ import { registerSources, appendIntake, rebuildDashboard, reviewPaths } from '..
 import { admitApplicationRecords, readRetainedRecord, listRetainedRecords,
   correctRetainedRecord, clearRetainedCorrection } from '../../../lib/dashboard/record-store.mjs'
 import { startServer } from '../../../lib/dashboard/server.mjs'
+import { withPrReadStatus } from '../../../lib/dashboard/records/pr-read-status.mjs'
 import { scenario, supplied, id, calendar } from './fixtures/cross-kind-admission.mjs'
 const pr = evidence => evidence.records.find(record => record.id === id)
 function preserved(initial, value) {
@@ -60,7 +61,8 @@ it('establishes acquired domain after prior local correction, preserving histori
     expect(listRetainedRecords({ dbPath }).find(record => record.id === id)).toEqual(current)
     const running = await startServer({ root, appDbPath: dbPath, port: 0, sync: { rtt: null } })
     try {
-      expect(await (await fetch(running.url + '/api/records/' + encodeURIComponent(id))).json()).toEqual(current)
+      // The HTTP record carries the read status only; the store keeps the full read.
+      expect(await (await fetch(running.url + '/api/records/' + encodeURIComponent(id))).json()).toEqual(withPrReadStatus(current))
       for (const action of ['correct', 'clear']) {
         const response = await fetch(running.url + '/api/records/' + encodeURIComponent(id) + '/corrections', {
           method: 'POST', headers: { 'content-type': 'application/json', origin: running.url },

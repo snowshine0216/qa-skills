@@ -48,7 +48,10 @@ it.each(['root', 'reader'])('keeps selected A status and PR5 availability after 
     expect(other.pr.details.map(pr => pr.evidence)).toEqual(selectedA)
     expect(evidence().records[0].prRead.state).toBe('succeeded')
     expect(evidence().records[0].prRead.sourceId).not.toBe(detail(other).evidence.sourceId)
-    expect(detail(other).lastRead).toEqual(evidence().records[0].prRead)
+    const { state, generation, readAt, sourceId, reason } = evidence().records[0].prRead
+    // Each PR detail carries only the read status; the run history stays in the record store, not 231 copies.
+    expect(detail(other).lastRead).toEqual({ state, generation, readAt, sourceId, reason })
+    for (const pr of other.pr.details) expect(Object.keys(pr.lastRead).sort()).toEqual(['generation', 'readAt', 'reason', 'sourceId', 'state'])
     expect(reopen(dbPath)).toEqual(evidence()); expect(calendar(reopen(dbPath))).toEqual(other)
     expect(ledgerBytes(scope === 'root' ? sourceRoot + '.saved' : sourceRoot)).toEqual(beforeA)
     expect(ledgerBytes(rootB)).toEqual(beforeB)

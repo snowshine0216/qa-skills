@@ -1,0 +1,170 @@
+# AI Validation Metrics — post-ship redesign plan
+
+Date: 2026-11-04 · Reviewed build: `main` @ `1abe081ed` (v1.21.0) · Live server: `http://127.0.0.1:8117`
+Inputs: owner screenshots (Sync panel, RCA "gap" charts, 14 zero-cards for Script fix), handoff
+`docs/handoffs/2026-11-04-avm1146-post-ship-dashboard-review.md`, accepted prototype P05R1
+(`output/qa-progress/dashboard-redesign/runs/20261027-wayfinder/reports/ai-validation-metrics-prototype-P05R1.zip`).
+
+## 1. What the owner sees, and why
+
+### 1a. "What do these timestamps mean?" (Sync panel)
+
+| On screen | Actual meaning | Problem |
+| --- | --- | --- |
+| `collection:daily-20261026-175219:0b19…129b` | Source registered from the Grok daily-report *collection* run at 2026-10-26 17:52:19; the hex is the SHA-256 of the file | Internal provenance ID shown as the label |
+| `daily-report:…:package:def8…a599` | The publication package built from that daily report | Same |
+| `rca-candidates:rca-pilot-20261026-part-a` | A one-off RCA candidate list file from the Oct 26 pilot | Same |
+| 15 ticked checkboxes | "Sources the next Sync will read" | 11 of 15 are legacy one-off files with **0 items in any range after Oct 28**. They always "succeed" and add nothing |
+| `2026-10-29 – 2026-11-04 · 3361c0b0-…` | Sync range and attempt UUID | UUID means nothing to a reader |
+| `partial · revision 31` | At least one source failed; the attempt row has changed 31 times | "Revision" is storage detail |
+| `15/15 source outcomes persisted. Durable receipts recovered from this Mac.` | All 15 sources wrote a result row to `metrics.sqlite` | Sounds like 15/15 succeeded, which is false |
+| `10-2210-2310-24…11-04` (chart x-axis) | 14 date tick labels with no spacing | Rendering bug |
+| `gap gap gap …` | No source is installed for this metric on that day | 14 words where one sentence would do |
+
+### 1b. "After Sync nothing shows up" — measured causes
+
+| Area | What Sync retained | What the page shows | Root cause |
+| --- | --- | --- | --- |
+| RTT | **24 real verified issues** (Oct 20–30) | 0 | All 24 carry the legacy `ai-fix-confirmation` label and a free-text "Verified fixed on build …" comment. The parser (`lib/rtt/ai-verify.mjs` `LINE`) accepts only an `ai-verify: pass …` line, so no event time is chosen and every issue goes to the untimed backlog. **The Jira changelog has the label-add time for 24/24 issues**, which is authoritative history the spec allows |
+| Script fix | nothing; no producer (#1119) | 14 day-cards of "0 verified fixed … Coverage unknown" | An unavailable area is drawn as 14 cards of zeros |
+| RCA stages | nothing; no stage source installed | 4 charts × 14 "gap" | Same pattern |
+| Feature / candidate quality | nothing | Unavailable | `QA_PLANS_ROOT` unset; launch never asks for it |
+| Attribution | 0 | partial | Owner-answer ledger index `qp-index-ai-close-confirmations` doesn't exist |
+| Confirmed PRs | 231 PRs, 5 in range | Unavailable | Needs owner confirmations, but nothing tells you that or offers the action |
+| Whole page | — | "Loading…" for ~20 s | `GET /api/calendar` (14 days) returns **34 MB in 19 s**. 30 MB of that is `pr.details[*].lastRead`: every one of 231 PR rows carries its own copy of the 128 KB source receipt |
+
+The page has the right facts underneath, but it renders every unknown at full size, shows no real numbers, and puts the to-dos where you won't see them.
+
+### 1c. Trace data already exists but isn't shown
+
+Each RTT evidence file (`output/qa-progress/dashboard/rtt/evidence/<sha>.json`) already stores:
+- `sources[].query`, for example `labels in (ai-verify-pass, ai-fix-confirmation) ORDER BY created ASC`
+- `fields` and `pageSize`
+- `requests[]`: 27 entries, each a method, a path (`/rest/api/3/search/jql`, `/issue/<KEY>/changelog?…`) and request/response hashes
+- `observations[]`: every issue's comments and changelog
+
+It does **not** record HTTP status, duration or the error per request. That missing data is why the 6-minute failed reads in attempt `3361c0b0` can't be diagnosed. Note also that the RTT JQL is **not bounded by the Sync range**: every Sync re-reads every labelled issue ever.
+
+## 2. Target design (follows P05R1, adds trace and a to-do queue)
+
+```
+┌ AI Validation Metrics ─────────────────────────────── Asia/Shanghai ┐
+│ Sync  [2026-10-29 → 2026-11-04 ▾]  [Sync]   ● Synced 11-04 09:57    │
+│        13 of 15 sources OK · 2 need attention ▸   (opens drawer)    │
+├─────────────────────────────────────────────────────────────────────┤
+│ View  [2026-10-22 → 2026-11-04 ▾]  ◀ ▶   Last 7 · Last 14 · Month    │
+├───────────────┬───────────────┬───────────────┬─────────────────────┤
+│ RTT verified  │ Script fix    │ RCA           │ Feature testing     │
+│ 24 pass /24   │ not wired     │ 4 candidates  │ needs QA_PLANS_ROOT │
+│ ▁▃▅▂▇▃  tgt 80%│ #1119 ▸      │ stages: n/a ▸ │ [Set up] ▸          │
+├───────────────┴───────────────┴───────────────┴─────────────────────┤
+│ Trend (one chart per live metric, daily points, real x-axis)        │
+├─────────────────────────────────────────────────────────────────────┤
+│ Needs your confirmation (6)                                         │
+│  · 5 merged PRs awaiting AI-fix confirmation        [Review]        │
+│  · 1 RTT issue: label and comment disagree          [Inspect]       │
+│  · Attribution ledger not set up                    [Create empty]  │
+├─────────────────────────────────────────────────────────────────────┤
+│ Evidence  [area ▾] [outcome ▾] [included/excluded ▾]  search…       │
+│  KEY        date   outcome  clock-source         included?  ▸ trace │
+└─────────────────────────────────────────────────────────────────────┘
+ Trace drawer (per record): JQL · fields · page n/N · request list with
+ status/ms · changelog entry used as event time · comment used for
+ outcome · parser decision + exclusion reason codes in plain words
+```
+
+Rules:
+- An area with no installed source gets one short line with its ticket or setup action, never 14 empty cards.
+- Zero is shown only for a proved empty population.
+- Every exclusion is shown in words ("excluded: no verification time"), not as a raw code.
+
+## 3. Milestones
+
+Each milestone is one PR, built test-first, with desktop and mobile Playwright evidence under `output/playwright/avm1146/redesign-<milestone>/`.
+
+### M0 — Make it load and stay responsive (no visual change)
+- Strip `lastRead` from each PR detail; reference the source receipt once by ID. Goal: `/api/calendar` for 14 days under 1 MB and under 1 s.
+- Return details in pages or on demand (`/api/records/:id`), not the whole 14-day evidence set.
+- Run Sync acquisition off the HTTP event loop (worker or child task) so `/api/sync-attempts` answers while Sync runs (handoff issue 3).
+- Allow one active Sync attempt; a second request returns 409 with the running attempt's ID (issue 2).
+- Record HTTP status, duration, page index and error per request in the evidence `requests[]` log (needed for issue 1 and for M3).
+- Likely also fixes the 30 `SYNC_DID_NOT_SETTLE` red tests. Check that first.
+
+**Done when** the calendar payload is under 1 MB, a concurrent Sync is refused, and the page polls progress during a live Sync.
+
+### M1 — Real data appears
+- **RTT event time:** for a legacy `ai-fix-confirmation` pass with no `ai-verify:` line, use the Jira changelog time when the label was added (authoritative history, never folder or mtime), and keep the matching "Verified fixed…" comment as supporting trace. Expected on today's data: 24 timed passes, Oct 20–30. *(Owner decision D1.)*
+- Bound the RTT JQL by the Sync range (`updated >= <syncStart NY wall time>`) so the source stops re-reading everything. Keep the full read available as "Backfill".
+- Missing attribution ledger means an empty answer set with "0 owner answers recorded" plus a create action, instead of a permanent partial. *(D4.)*
+- `dashboard:review` warns at launch when `QA_PLANS_ROOT` is unset, and the Feature card shows the setup step.
+- Retire the 11 legacy one-off file sources from the default Sync set (keep them registered as history, unticked).
+
+**Done when** the 2026-10-22 → 11-04 view shows RTT with 24 issues on the correct days, and the replayed evidence shows the same numbers.
+
+### M2 — Rebuild the layout to the prototype
+- Compact Sync bar: range, button, one status line ("Synced 09:57 · 13/15 OK · 2 need attention"). Source list, attempt history and retry move into a drawer, with readable source names ("Jira · RTT verification", "GitHub · automation PRs", "Legacy file · daily report Oct 26").
+- Four KPI cards: value, numerator/denominator, sparkline, target. Unavailable areas collapse to one line with the action.
+- Trend charts get a proper axis (rotated or thinned ticks), with gaps drawn as gaps in the line, not as words.
+- Single-day view becomes an evidence table. Multi-day view groups the same table by day. Remove the per-day zero-card grid.
+- Remove "durable receipts", "revision N", UUIDs and "persisted" wording from the main surface (keep them in the drawer).
+
+**Done when** a side-by-side screenshot matches P05R1's structure and nothing unavailable takes more than one line.
+
+### M3 — Trace and error-analysis panel
+- Per **source**: the JQL or GitHub query, fields, page count and terminal-reached flag, request list (status, ms, error), the Sync range captured, and why the source is partial.
+- Per **record**: the issue link, the changelog entry chosen as event time, the comment chosen for the outcome, the parser decision, every gap code with its plain-English meaning, and the raw versus effective value with correction history.
+- "Why is this excluded?" filter on the evidence table, plus a copy-JQL button to re-run the query in Jira.
+
+**Done when** you can explain any number on the page, or any missing number, from the UI alone without opening JSON.
+
+### M4 — "Needs your confirmation" queue
+- One list built from what already exists: untimed records, label/comment conflicts, unconfirmed merged PRs, awaiting candidate verdicts, attribution answers, unset targets, and stale corrections.
+- Each row has one action (confirm, correct, set target, open trace). Counts update when an item is resolved.
+
+**Done when** each of the 5 in-range PRs and every untimed RTT issue appears with an action, and resolving one updates the KPI.
+
+### M5 — Calendar interaction
+- One range control (click start, then end, in a two-month popover) replaces the two separate native date inputs. Same for Sync.
+- ◀ ▶ shifts the view by its own length. Quick ranges: Today, Last 7, Last 14, This month. *(D2: this reverses the Oct 27 "no presets/arrows" decision.)*
+- Clicking a trend point or a day header drills into that day; the URL keeps the state.
+
+**Done when** going from "today" to "last 14 days" to "one day in that range" takes three clicks or fewer on desktop and mobile.
+
+Order: M0 → M1 → M2. M3 and M4 can run in parallel after M2 (they touch different files). M5 comes last.
+
+## 4. Owner decisions (accepted 2026-11-04: the owner chose "Yes, start M0" on the recommended answers)
+
+| ID | Question | Accepted answer |
+| --- | --- | --- |
+| D1 | RTT legacy event time: Jira changelog label-add time, or the "Verified fixed" comment time? | **Label-add time** (structured, present 24/24); show the comment as trace |
+| D2 | Bring back quick ranges and ◀ ▶ arrows (reverses Oct 27)? | **Yes**, the date-only interaction is the stated pain point |
+| D3 | Collapse areas with no installed source into one line? | **Yes** |
+| D4 | Missing attribution ledger = empty answer set? | **Yes**, with a visible "0 answers recorded" |
+
+## 5. Out of scope here
+New producers for Script fix (#1119) and RCA stage events. They stay visible as "not wired", not faked. No external Jira or GitHub writes.
+
+## 6. M0 result (2026-11-04, branch `claude/avm1146-dashboard-review-9fc5b0`)
+
+Measured against WAL-consistent copies of the live `metrics.sqlite` / `review.sqlite` (the primary store was never written).
+
+| Measure | HEAD `1abe081ed` | M0 |
+| --- | --- | --- |
+| `/api/calendar` 2026-10-22 → 11-04 compute | 8.7 s | 0.87 s |
+| `/api/calendar` payload | 34.7 MB | 5.2 MB |
+| `/api/records` payload | 34.5 MB | 3.5 MB |
+| `/api/sync-attempts` latency while one calendar request runs (separate client process) | 7.96 s | 0.36 s |
+| Pre-existing dashboard test failures (`SYNC_DID_NOT_SETTLE`) | 30 in 16 files | 0 |
+
+Root causes fixed:
+1. **Tests read live Jira.** `createSyncExecutor` resolved live RTT/RCA/GitHub/attribution/feature capabilities from `.env` by default, so tests that stubbed only the local reader also ran live provider reads and never settled in 1 s. Live capabilities now resolve only at the `serve` boundary (`sync/capabilities.mjs`, used by `cli.mjs`); the executor defaults to none.
+2. **Per-record N×M rework.** Every retained record re-read all sync runs and re-parsed every source envelope (including the 574 KB RTT one); every PR re-hashed and re-projected the 309 KB PR envelope per run. Shared reads are now taken once per snapshot (`record-store.mjs snapshotReads`), and envelope digest/projection use an identity-keyed memo (`pr-measures/identity-memo.mjs`).
+3. **Duplicated read history.** Every PR calendar detail and `/api/records` PR row carried the full `prRead` (all runs' provenance and policy candidates). Responses now carry only the read status (`records/pr-read-status.mjs`); the store keeps the full read.
+4. **Overlapping user Syncs.** `POST /api/sync-attempts` and `/api/sync-retries` return `409 ATTEMPT_IN_PROGRESS` (with the running attempt) while one is queued or running; the check runs inside the `BEGIN IMMEDIATE` transaction. Executor-level source fencing is unchanged and still guards crashed or other-process executors. The page now says "A Sync is already running for <dates>" and follows it.
+5. **No request timing.** RTT acquisition records `{index, method, path, startedMs, durationMs, ok, status, code}` per provider request into the Sync receipt (`requestLog`, `requestSummary`). Timings stay out of the sealed evidence, so replay identity is unchanged.
+
+Carried to later milestones:
+- The remaining 5.2 MB calendar payload is mostly raw `sources[].envelope.*Evidence` bodies and per-day detail; HTTP contract tests read them, so trimming belongs with M2's data-loading redesign.
+- On load the page fetches calendar and records twice, by design: the first-observed terminal attempt republishes to defeat a pre-completion startup snapshot (`client-publication.test.mjs`). Revisit in M2.
+- Request timing covers RTT only; RCA, GitHub and attribution reads get the same log in M3.
+- Browser evidence: `output/playwright/avm1146/m0-20261104/` (desktop and mobile 14-day view, API timings). The only console errors are the known unset-target 404s listed in `TODOS.md`.

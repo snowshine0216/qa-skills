@@ -2,6 +2,7 @@ import { clearRetainedCorrection, correctRetainedRecord, listRetainedRecords,
   readRetainedRecord } from './record-store.mjs'
 import { readJson } from './request-json.mjs'
 import { targetHttpResponse } from './targets/http.mjs'
+import { withPrReadStatus } from './records/pr-read-status.mjs'
 
 export { readJson }
 
@@ -29,7 +30,7 @@ export async function recordHttpResponse(req, url, options) {
   if (targetResult) return targetResult
   if (url.pathname === '/api/records') {
     if (req.method !== 'GET') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
-    return { status: 200, body: { records: listRetainedRecords({ dbPath: options.appDbPath }) } }
+    return { status: 200, body: { records: listRetainedRecords({ dbPath: options.appDbPath }).map(withPrReadStatus) } }
   }
   const tokenMatch = /^\/api\/record-identities\/v1-([^/]+)(\/corrections)?$/.exec(url.pathname)
   const legacyMatch = /^\/api\/records\/([^/]+)(\/corrections)?$/.exec(url.pathname)
@@ -41,7 +42,7 @@ export async function recordHttpResponse(req, url, options) {
     const recordId = decodeRecordId(match[1])
     if (!match[2] && req.method === 'GET') {
       const record = readRetainedRecord({ dbPath: options.appDbPath, recordId })
-      return record ? { status: 200, body: record } : { status: 404, body: { error: 'RECORD_NOT_FOUND' } }
+      return record ? { status: 200, body: withPrReadStatus(record) } : { status: 404, body: { error: 'RECORD_NOT_FOUND' } }
     }
     if (!match[2] || req.method !== 'POST') return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
     const body = await readJson(req)

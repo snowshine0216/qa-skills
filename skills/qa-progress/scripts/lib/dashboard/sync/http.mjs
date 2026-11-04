@@ -3,7 +3,7 @@ import { readCatalog } from './catalog.mjs'
 
 function failure(error) {
   const code = error.code ?? error.message
-  if (['MUTATION_ID_CONFLICT', 'STALE_REVISION', 'ATTEMPT_NOT_TERMINAL', 'NOTHING_TO_RETRY'].includes(code)) {
+  if (['MUTATION_ID_CONFLICT', 'STALE_REVISION', 'ATTEMPT_NOT_TERMINAL', 'NOTHING_TO_RETRY', 'ATTEMPT_IN_PROGRESS'].includes(code)) {
     return { status: 409, body: { error: code, current: error.current } }
   }
   if (code === 'ATTEMPT_NOT_FOUND') return { status: 404, body: { error: code } }
@@ -30,6 +30,6 @@ export async function syncHttpResponse(req, url, options) {
     if (req.method !== 'POST' || url.pathname === '/api/sync-catalog') {
       return { status: 405, body: { error: 'METHOD_NOT_ALLOWED' } }
     }
-    return { status: 202, body: options.syncExecutor.start(await readJson(req), url.pathname === '/api/sync-retries') }
+    return { status: 202, body: options.syncExecutor.start(await readJson(req), url.pathname === '/api/sync-retries', { exclusive: true }) }
   } catch (error) { return failure(error) }
 }

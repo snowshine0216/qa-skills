@@ -4,6 +4,7 @@ import { selectHistory } from './history.mjs'
 import { unansweredAvailability, prMeaning } from '../records/pr-selection.mjs'
 import { confirmationAuthority } from './authority.mjs'
 import { trustedPrSource, trustedPrRecord, currentPrPolicy, boundPrContext } from './provenance.mjs'
+import { prReadStatus } from '../records/pr-read-status.mjs'
 function boundContext(record, revision, sources) {
   return boundPrContext(record.id, revision, sources, record.prRead)
 }
@@ -104,5 +105,5 @@ export function qualifiedPr(record, sources) {
   return { ...record, pr: selected ? { ...selected, confirmation,
     currentRead: policy || latest ? { confirmation: currentConfirmation } : null,
     readState: status?.readState ?? (record.prRead ? 'unavailable' : null),
-    lastGoodObservedAt: status?.lastGoodObservedAt ?? null, lastRead: record.prRead } : null, bound: Boolean(selected) }
+    lastGoodObservedAt: status?.lastGoodObservedAt ?? null, lastRead: prReadStatus(record.prRead) } : null, bound: Boolean(selected) }
 }

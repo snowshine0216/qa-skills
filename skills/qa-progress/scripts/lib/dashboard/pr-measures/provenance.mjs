@@ -1,5 +1,6 @@
 import { canonicalJson } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
-import { digest, sourceKey } from '../sync/contract.mjs'
+import { sourceKey } from '../sync/contract.mjs'
+import { memoDigest } from './identity-memo.mjs'
 import { selectRetainedSource } from '../record-selection.mjs'
 import { projectPrEvidence } from './normalize.mjs'
 import { PR_CAPABILITY_ID } from './capability.mjs'
@@ -10,7 +11,7 @@ function capturedCapability(captured) {
   return captured?.sourceKey === sourceKey(PR_CAPABILITY_ID) && captured.adapter === 'github-automation-prs/v1' &&
     descriptor?.id === PR_CAPABILITY_ID && descriptor.type === 'github-pr-capability' &&
     descriptor.contract === 'github-automation-prs/v1' && /^[a-f0-9]{64}$/.test(captured.fingerprint) &&
-    digest(descriptor) === captured.fingerprint
+    memoDigest(descriptor) === captured.fingerprint
 }
 function acquiredRun(run) {
   if (!['succeeded', 'partial'].includes(run?.state) || !capturedCapability(run.captured)) return false
@@ -25,7 +26,7 @@ function boundRun(source, run) {
   return output?.id === source.id && output.path === source.path && output.sha256 === source.sha256 &&
     envelope?.id === source.id && envelope.path === source.path && envelope.sha256 === source.sha256 &&
     envelope.type === 'github-pr-evidence' && source.id === `github-pr:${source.sha256}` &&
-    digest(envelope.prEvidence) === source.sha256 &&
+    memoDigest(envelope.prEvidence) === source.sha256 &&
     equal(run.receipt.actualScope, run.captured.descriptor) &&
     equal(envelope.prEvidence.acquisition, run.captured.descriptor)
 }

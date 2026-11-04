@@ -20,8 +20,8 @@ function replayPackage(root, reference) {
   return value
 }
 function seal(root, evidence, descriptor) {
-  // A local replay clock belongs to the receipt, never immutable source identity.
-  const { readAt, ...original } = sanitizeAcquisition(evidence)
+  // A local replay clock and request timings belong to the receipt, never immutable source identity.
+  const { readAt, timings, ...original } = sanitizeAcquisition(evidence)
   const sealed = { ...original, acquisition: descriptor }
   assertSafeContent(sealed)
   const bytes = canonicalJson(sealed)
@@ -34,13 +34,16 @@ function seal(root, evidence, descriptor) {
   verifiedBytes(root, { path, sha256: hash })
   return { id: `jira-rtt:${hash}`, type: 'rtt-verification-evidence', path, sha256: hash }
 }
-export async function readRttSource({ root, captured, request, rtt, clock = () => new Date().toISOString() }) {
+const requestSummary = log => ({ count: log.length, failed: log.filter(entry => !entry.ok).length,
+  slowestMs: log.reduce((slowest, entry) => Math.max(slowest, entry.durationMs), 0),
+  totalMs: log.reduce((total, entry) => total + entry.durationMs, 0) })
+export async function readRttSource({ root, captured, request, rtt, clock = () => new Date().toISOString(), now }) {
   assertCapturedRtt(captured, rtt)
   const descriptor = captured.descriptor
   const transport = descriptor.mode === 'replay'
     ? replayVerificationRequest(replayPackage(root, descriptor.package)) : rtt.request
   if (!transport) throw syncError('RTT_UNAVAILABLE')
-  const evidence = await readVerificationEvidence({ request: transport, clock, site: descriptor.site,
+  const evidence = await readVerificationEvidence({ request: transport, clock, now, site: descriptor.site,
     mode: descriptor.mode, observedAt: descriptor.observedAt, knowledgeCutoff: descriptor.knowledgeCutoff })
   const sourceDescriptor = seal(root, evidence, descriptor)
   const admitted = await admitSources(root, [sourceDescriptor])
@@ -55,6 +58,7 @@ export async function readRttSource({ root, captured, request, rtt, clock = () =
     rejectedMembers, rejectedItems: rejectedMembers.length,
     gaps: [...source.gaps, ...(rejectedMembers.length ? [{ code: 'members-quarantined',
       count: rejectedMembers.length, action: 'Inspect quarantined member ordinals in this receipt.' }] : [])],
+    requestLog: evidence.timings, requestSummary: requestSummary(evidence.timings),
     adapter: descriptor.mode === 'replay' ? 'Retained Jira replay (read-only)' : 'Jira verification (read-only)',
     provenanceOrigin: descriptor.provenanceOrigin, acquisitionMode: descriptor.mode, readAt: evidence.readAt, knowledgeCutoff: evidence.knowledgeCutoff,
     ...(failed ? { reason: 'RTT_SEARCH_INCOMPLETE' } : enrichmentIncomplete ? { reason: 'RTT_ENRICHMENT_INCOMPLETE' } : {}),

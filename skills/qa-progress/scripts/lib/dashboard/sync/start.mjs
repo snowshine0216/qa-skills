@@ -46,12 +46,20 @@ function retryScope(db, command) {
         .map(source => ({ attemptId: parent.attemptId, sourceKey: source.sourceKey, receipt: source.receipt }))] }
 }
 
-export function startAttempt({ root, dbPath, executorId, clock, rtt, github, rca, feature, attribution }, body, retry = false) {
+// A user-started attempt runs alone: overlapping attempts re-read the same providers concurrently. Checked inside
+// the IMMEDIATE transaction, so two processes cannot both pass it; source fencing still guards crashed executors.
+function assertNoActiveAttempt(db) {
+  const active = db.prepare("SELECT attempt_id FROM sync_attempts WHERE state IN ('queued', 'running') ORDER BY created_at LIMIT 1").get()
+  if (active) throw syncError('ATTEMPT_IN_PROGRESS', { current: attemptFromDb(db, active.attempt_id) })
+}
+
+export function startAttempt({ root, dbPath, executorId, clock, rtt, github, rca, feature, attribution }, body, retry = false, { exclusive = false } = {}) {
   const command = retry ? retryRequest(body) : primaryRequest(body)
   const hash = digest({ operation: retry ? 'retry' : 'start', command })
   return transaction(dbPath, db => {
     const previous = replay(db, command.mutationId, hash)
     if (previous) return { attempt: previous, replayed: true }
+    if (exclusive) assertNoActiveAttempt(db)
     const scope = retry ? retryScope(db, command) : { ...command,
       requestedSources: captureSources(root, command.sourceIds, rtt, github, rca, feature, attribution).map(source => captureRcaPrior(dbPath, source, command)) }
     const request = { ...scope, mutationId: command.mutationId, requestHash: hash,

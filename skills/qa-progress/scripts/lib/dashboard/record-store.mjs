@@ -6,7 +6,7 @@ import { assertRcaRecordDomains, writableRcaRecord } from './rca/record-domain.m
 import { latestPrRead } from './records/pr-read.mjs'
 import { acquiredPrSelection } from './pr-measures/provenance.mjs'
 import { qualifyScriptRecord } from './script-outcomes/retained.mjs'
-import { readQualifiedRttRecord } from './rtt/retained.mjs'
+import { qualifyRetainedRecord } from './rtt/retained.mjs'
 import { canonicalJson } from '../../../../../lib/q4-workflow/evidence/codec.mjs'
 import { resolveAuthoritativeOutputPath } from '../../../../../lib/output.mjs'
 import { admitSources } from './index.mjs'
@@ -78,35 +78,43 @@ export function readRetainedRecord({ dbPath, recordId }) {
 }
 
 export function listRetainedRecords({ dbPath }) {
-  return withRecordReadSnapshot(dbPath, db => db.prepare('SELECT id FROM retained_records ORDER BY id').all()
-    .map(row => recordFromDb(db, row.id)))
+  return withRecordReadSnapshot(dbPath, db => {
+    const shared = snapshotReads(db)
+    return db.prepare('SELECT id FROM retained_records ORDER BY id').all().map(row => recordFromDb(db, row.id, shared))
+  })
 }
 
 export function readCalendarEvidence({ dbPath }) {
   return withRecordReadSnapshot(dbPath, db => {
+    const shared = snapshotReads(db)
     const base = {
       records: db.prepare('SELECT id FROM retained_records ORDER BY id').all()
-        .map(row => recordFromDb(db, row.id)),
-      sources: rcaScopeSources(db, readSourceEnvelopes(db)), ...featureReadExtension(db), ...attributionReadExtension(db),
+        .map(row => recordFromDb(db, row.id, shared)),
+      sources: rcaScopeSources(db, shared.envelopes), ...featureReadExtension(db), ...attributionReadExtension(db),
     }
     const targets = listTargetsFromDb(db)
     return targets.length ? { ...base, targets } : base
   })
 }
 
-function recordFromDb(db, recordId) {
+// Reads that every record in one snapshot shares. Computing them per record re-parsed every source envelope and
+// every sync run once per retained record, which made a calendar read cost O(records x envelope bytes).
+function snapshotReads(db) {
+  const hasEnvelopes = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'retained_source_envelopes'").get()
+  return { prRead: latestPrRead(db), envelopes: hasEnvelopes ? readSourceEnvelopes(db) : [] }
+}
+function recordFromDb(db, recordId, shared = snapshotReads(db)) {
   const record = db.prepare('SELECT * FROM retained_records WHERE id = ?').get(recordId)
   if (!record) return null
   const sourceRows = db.prepare(`SELECT * FROM retained_source_revisions
     WHERE record_id = ? ORDER BY source_revision`).all(recordId)
   const historyRows = db.prepare(`SELECT * FROM retained_correction_history
     WHERE record_id = ? ORDER BY event_revision`).all(recordId)
-  const prRead = latestPrRead(db)
-  const domain = prRead?.provenance?.length ?
-    acquiredPrSelection(recordId, sourceRows, readSourceEnvelopes(db), prRead) : null
-  const decoded = readQualifiedRttRecord(db, decodeRecord(record, sourceRows, historyRows, domain))
+  const { prRead, envelopes } = shared
+  const domain = prRead?.provenance?.length ? acquiredPrSelection(recordId, sourceRows, envelopes, prRead) : null
+  const decoded = qualifyRetainedRecord(decodeRecord(record, sourceRows, historyRows, domain), envelopes)
   if (decoded.kind === 'pull-request') return { ...decoded, prRead }
-  return decoded.kind === 'job-outcome' ? qualifyScriptRecord(decoded, readSourceEnvelopes(db)) : decoded
+  return decoded.kind === 'job-outcome' ? qualifyScriptRecord(decoded, envelopes) : decoded
 }
 function opaqueIdentity(value, requiredCode, invalidCode) {
   if (typeof value !== 'string' || !value.trim()) throw Object.assign(new Error(requiredCode), { code: requiredCode })

@@ -5,6 +5,7 @@ import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { resolveAuthoritativeOutputPath } from '../../../../../lib/output.mjs'
 import { appendIntake, rebuildDashboard, registerSources } from './registry.mjs'
 import { startServer } from './server.mjs'
+import { liveSyncCapabilities } from './sync/capabilities.mjs'
 import { applicationPaths } from './record-store.mjs'
 import { assertSeparateDatabasePaths } from './database-paths.mjs'
 export async function dashboardCli(argv) {
@@ -28,6 +29,6 @@ export async function dashboardCli(argv) {
   }
   const port = Number(values['--port'] ?? 8117)
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('INVALID_PORT')
-  const { url } = await startServer({ root, dbPath, appDbPath, port })
+  const { url } = await startServer({ root, dbPath, appDbPath, port, sync: liveSyncCapabilities(root) })
   console.log(JSON.stringify({ url, dbPath, appDbPath, mode: 'record-corrections' }))
 }
