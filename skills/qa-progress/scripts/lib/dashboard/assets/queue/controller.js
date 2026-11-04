@@ -15,9 +15,9 @@ const status = (form, text) => { const output = form.querySelector('.queue-form-
 
 const SAVES = {
   'queue-confirm': { save: form => globalThis.qaQueueApi.confirmPr({ ...forms.confirmPayload(form), mutationId: globalThis.crypto.randomUUID() }),
-    event: 'qa-pr-confirmation-saved', done: 'Saved the PR confirmation · updating counts…' },
+    event: 'qa-pr-confirmation-saved', done: 'Saved the PR confirmation. The view reloads with the new counts.' },
   'queue-target': { save: form => globalThis.qaTargetsApi.save({ ...forms.targetPayload(form), mutationId: globalThis.crypto.randomUUID() }),
-    event: 'qa-target-saved', done: 'Saved the target · updating counts…' },
+    event: 'qa-target-saved', done: 'Saved the target. The view reloads with the new counts.' },
 }
 
 async function submitted(event) {

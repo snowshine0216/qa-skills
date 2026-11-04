@@ -299,6 +299,37 @@ explained from the page:
 - Both trace routes are GET-only. Sealed bytes are found by receipt or retained
   evidence ID, never by a client path, and are re-verified against their SHA-256.
 
+**Needs your confirmation (M4).** `/api/calendar` carries `queue`
+(`qa-progress-confirmation-queue/v1`, `queue/build.mjs`): `total` and one group per
+kind with `count`, `items` and an optional `note`, built only from the same body.
+The page shows it between the trends and the evidence table. Each row has exactly
+one action:
+
+| Group | Built from | Action |
+| --- | --- | --- |
+| Untimed records | `untimed` | Open trace |
+| Label and comment disagree | RTT events with `verification-label-conflict`, `verification-temporal-disagreement` or `legacy-copy-outcome-conflict` | Open trace |
+| Merged PRs awaiting your confirmation | in-range `pr.span.exclusions` (state `none`, `stale`, `unavailable`); note gives confirmation coverage | Confirm (Open trace when the PR detail was never read) |
+| Candidates awaiting a verdict | `quality.span.rows` with an awaiting verdict | Correct (record review panel) |
+| Issues awaiting an AI-label answer | `attribution.span.missCheck.pending` and unjoined answers; note gives the ledger action | Open trace |
+| Targets not set | installed areas with no target anywhere in the view | Set target (`POST /api/targets`, effective from the view start) |
+| Corrections whose source value changed | `corrections` (records whose `conflict.active`) | Correct |
+
+Confirm saves a dashboard owner answer with `POST /api/pr-confirmations`
+`{recordId, repository, number, factsDigest, value:{kind, humanAssisted,
+tcsFixedCount, tcsNotFixedCount}, expectedRevision, mutationId}`
+(`confirmations/store.mjs`, tables `pr_owner_confirmations` and
+`pr_owner_confirmation_history` in `metrics.sqlite`). It follows the target store:
+a replayed mutation ID returns the original result, a changed request under the
+same ID is `409 MUTATION_ID_CONFLICT`, a stale revision is `409 STALE_REVISION`,
+and facts that are not the PR's current confirmable facts are `409 STALE_FACTS`.
+`GET /api/pr-confirmations` lists them. The answer joins a PR only while bound to
+its current facts digest (`pr-measures/local-confirmation.mjs`; otherwise it reads
+`stale`), and a synced ledger answer confirmed for the same facts wins. It writes
+nothing to the progress ledger, GitHub or Jira; AI-label answers stay with
+`qa-progress confirm-batch` / `confirm`. After any save the page reloads the
+calendar, so the queue counts and KPIs follow.
+
 **Payload and startup.** `/api/calendar` omits each source envelope's raw
 `*Evidence` body and lists the omitted keys in `envelope.omittedBodies`; the
 original bytes stay behind `/api/evidence?id=<source>`. On startup the calendar
