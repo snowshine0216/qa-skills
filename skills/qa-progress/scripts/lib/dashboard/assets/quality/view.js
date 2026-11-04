@@ -8,7 +8,9 @@ function facts(summary) {
  <p>Wilson 95% · ${h(summary.interval?.display??'Unavailable (no adjudicated denominator)')}</p>
  <p class="qualification">Retained eligible candidates. Exhaustive population ${['complete','complete-empty'].includes(summary.status)?'proved':'unknown'}; ${h(summary.qualification??'coverage is independently qualified')}.</p>`
 }
-function card(data){return `<article class="metric-card quality-card" data-area-card="feature-testing"><div class="card-head"><span>CANDIDATE QUALITY</span><span>First recorded cohort</span></div><h3>Human adjudication</h3>${facts(data?.span)}</article>`}
+const notSetUp=setup=>globalThis.qaSetupLine?.step(setup,'candidate-quality')??null
+const setUpLine=step=>globalThis.qaSetupLine.line(step,'Candidate quality')
+function card(data,setup){const step=notSetUp(setup);if(step)return `<article class="metric-card quality-card" data-area-card="feature-testing">${setUpLine(step)}</article>`;return `<article class="metric-card quality-card" data-area-card="feature-testing"><div class="card-head"><span>CANDIDATE QUALITY</span><span>First recorded cohort</span></div><h3>Human adjudication</h3>${facts(data?.span)}</article>`}
 function candidate(row){return `<details class="quality-candidate"><summary>${h(row.run)} / ${h(row.id)} · ${h(row.value?.verdict||'awaiting')}</summary>
  <p>First recorded ${h(row.firstRecordedAt??'Unproven legacy clock')} · observed ${h(row.observedAt)}</p>
  <p>Technical assessment ${h(row.technicalAssessment)} · human verdict ${h(row.value?.verdict||'awaiting')} · verdict reason ${h(row.value?.reason||'none')}</p>
@@ -28,6 +30,11 @@ function membershipSources(membership){
 function qualificationSources(sources){
  return `<ul>${(sources??[]).map(source=>`<li><a href="/api/evidence?id=${encodeURIComponent(source.id??'')}">${h(source.path)}</a> · SHA-256 ${h(source.sha256)} · observed ${h(source.observedAt)}</li>`).join('')}</ul>`
 }
+const LEDGER_NAMES={'ai-close-confirmations':'AI-close owner answers','ai-label-confirmations':'AI-label owner answers'}
+// D4: a never-created answer ledger is an empty answer set with its setup step, not a partial.
+function ledgers(summary){
+ return (summary?.ledgers??[]).filter(ledger=>ledger.state==='not-created').map(ledger=>`<p class="attribution-ledger" data-ledger="${h(ledger.family)}"><b>${h(LEDGER_NAMES[ledger.family]??ledger.family)}: ${h(ledger.answers)} owner answers recorded</b> · ${h(ledger.action)}</p>`).join('')
+}
 function answerQualifications(summary){
  const unjoined=summary.unjoinedAnswers??[],gaps=summary.coverage?.gaps??[],scopes=summary.coverage?.scopes??[]
  if(!unjoined.length&&!gaps.length&&!scopes.length)return ''
@@ -42,19 +49,19 @@ function issues(summary){
  return `<div class="attribution-counts"><p><b>M12 ${h(summary.total)}</b> distinct issue${summary.total===1?'':'s'} · ${h(summary.status)}</p><p><b>M13 ${h(summary.escaped)}</b> escaped distinct issues</p></div>
  <p>Discovered ${h(summary.discovered)} · filed ${h(summary.filed)} · assisted ${h(summary.assisted)} · fix confirmation ${h(summary.fixConfirmation)}. Categories overlap; M12 is their union.</p>
  <p>Membership: Jira createdAt. Knowledge cutoff ${h(summary.knowledgeCutoff === undefined ? 'see declared range cutoff above' : summary.knowledgeCutoff??'Unavailable (no attribution source)')}. D miss check ${h(summary.missCheck?.answered)} / ${h(summary.missCheck?.eligible)} eligible questions answered; source coverage ${h(summary.coverage?.status??'unknown')}.</p>
- <p class="qualification">Read-only attribution. Candidate and TC populations use separate clocks and units. Unknown source coverage does not establish a zero census.</p>
+ ${ledgers(summary)}<p class="qualification">Read-only attribution. Candidate and TC populations use separate clocks and units. Unknown source coverage does not establish a zero census.</p>
  <ul>${[...(summary.conflicts??[]),...(summary.gaps??[]),...(summary.coverage?.gaps??[])].map(gap=>`<li>${h(gap.key??gap.id??'Source')} · ${h(gap.code)}${gap.impact?` · Affected counts: ${affectedCounts(gap.impact)}`:''}</li>`).join('')}</ul>
  ${answerQualifications(summary)}<details><summary>Distinct issue contributors and original evidence</summary>${(summary.rows??[]).map(row=>`<article class="attribution-issue"><b>${h(row.key)}</b> · ${h(row.identity)}<p>Aliases ${json(row.aliases)} · created ${h(row.createdAt)} · observed ${h(row.observedAt)}</p><p>Current source status ${h(row.status)} · labels ${json(row.labels)} · owner D/R revisions ${h(row.dAnswer?.revisionId)} / ${h(row.rAnswer?.revisionId)} · Jira label write ${h(row.writeState??'unknown')}</p><p>Historical contribution retained · Current membership ${h(row.currentMembership?.state??'unknown')}</p>${membershipSources(row.currentMembership)}<p>Native answer source ${h(row.dAnswer?.snapshot?.sourceRef??row.rAnswer?.snapshot?.sourceRef)} · answer knowledge ${h(row.dAnswer?.recordedAt??row.rAnswer?.recordedAt)}</p></article>`).join('')}</details>`
 }
 function issueCard(data){const s=data?.span;return `<article class="metric-card quality-card" data-area-card="feature-testing"><div class="card-head"><span>ISSUE ATTRIBUTION</span><span>Created cohort</span></div><h3>Distinct issues</h3><p>M12 <b>${h(s?.total)}</b> · M13 <b>${h(s?.escaped)}</b></p><p>${h(s?.status)} · read-only · overlapping signals retain explicit conflicts</p></article>`}
-function trends(data,attribution){return `<article class="trend-chart quality-card" data-area-card="feature-testing"><h3>${attribution?'Distinct issue attribution':'Candidate precision'} · daily cohorts</h3><dl>${(data?.days??[]).map(day=>`<dt>${h(day.date)}</dt><dd>${attribution?`M12 ${h(day.total)} · M13 ${h(day.escaped)} distinct issues`:`${h(day.display)} · ${h(day.k)} / ${h(day.n)} candidates · ${h(day.awaiting)} awaiting`} · ${h(day.status)}</dd>`).join('')}</dl></article>`}
-function dayHtml(day,areas,metrics){
+function trends(data,attribution,setup){const step=attribution?null:notSetUp(setup);if(step)return `<article class="trend-chart quality-card" data-area-card="feature-testing">${setUpLine(step)}</article>`;return `<article class="trend-chart quality-card" data-area-card="feature-testing"><h3>${attribution?'Distinct issue attribution':'Candidate precision'} · daily cohorts</h3><dl>${(data?.days??[]).map(day=>`<dt>${h(day.date)}</dt><dd>${attribution?`M12 ${h(day.total)} · M13 ${h(day.escaped)} distinct issues`:`${h(day.display)} · ${h(day.k)} / ${h(day.n)} candidates · ${h(day.awaiting)} awaiting`} · ${h(day.status)}</dd>`).join('')}</dl></article>`}
+function dayHtml(day,areas,metrics,setup){
  if(!areas.some(area=>area.id==='feature-testing'))return ''
- return `${metrics.includes('candidate-quality')?`<section class="quality-day"><h3>Candidate first-recorded cohort</h3>${facts(day.quality)}${(day.quality?.rows??[]).map(candidate).join('')}</section>`:''}${metrics.includes('issue-attribution')?`<section class="quality-day"><h3>Distinct issue attribution · created cohort</h3>${issues(day.attribution)}</section>`:''}`
+ return `${metrics.includes('candidate-quality')&&!notSetUp(setup)?`<section class="quality-day"><h3>Candidate first-recorded cohort</h3>${facts(day.quality)}${(day.quality?.rows??[]).map(candidate).join('')}</section>`:''}${metrics.includes('issue-attribution')?`<section class="quality-day"><h3>Distinct issue attribution · created cohort</h3>${issues(day.attribution)}</section>`:''}`
 }
-function render(quality,attribution,document,showQuality,showAttribution){
- const q=document.getElementById('quality-range'),a=document.getElementById('attribution-range')
- if(q){q.hidden=!showQuality;if(showQuality)q.innerHTML=`<header><p class="eyebrow">FEATURE TESTING · CANDIDATES</p><h2>Candidate quality</h2></header>${facts(quality?.span)}<p>Current native source read ${h(quality?.sourceRead?.state??'not synchronized')} · read at ${h(quality?.sourceRead?.readAt)}. Retained values keep their original observation clocks.</p>${(quality?.span.rows??[]).map(candidate).join('')}<details><summary>Untimed / qualified candidates</summary>${(quality?.qualified??[]).map(candidate).join('')}</details>`}
+function render(quality,attribution,document,showQuality,showAttribution,setup){
+ const q=document.getElementById('quality-range'),a=document.getElementById('attribution-range'),step=notSetUp(setup)
+ if(q){q.hidden=!showQuality;if(showQuality&&step){q.hidden=true;q.replaceChildren()}else if(showQuality)q.innerHTML=`<header><p class="eyebrow">FEATURE TESTING · CANDIDATES</p><h2>Candidate quality</h2></header>${facts(quality?.span)}<p>Current native source read ${h(quality?.sourceRead?.state??'not synchronized')} · read at ${h(quality?.sourceRead?.readAt)}. Retained values keep their original observation clocks.</p>${(quality?.span.rows??[]).map(candidate).join('')}<details><summary>Untimed / qualified candidates</summary>${(quality?.qualified??[]).map(candidate).join('')}</details>`}
  if(a){a.hidden=!showAttribution;if(showAttribution)a.innerHTML=`<header><p class="eyebrow">CREATED COHORT · DISTINCT ISSUES</p><h2>Issue attribution</h2></header><p>Current attribution source read ${h(attribution?.sourceRead?.state??'not synchronized')} · read at ${h(attribution?.sourceRead?.readAt)}.</p>${issues(attribution?.span)}`}
 }
 function recordHtml(record){

@@ -77,6 +77,7 @@ async function submit(retry) {
   const attempt = selected()
   const body = retry ? { parentAttemptId: attempt.attemptId, expectedRevision: attempt.revision } : {
     ...dates, sourceIds: [...element('sync-source-choices').querySelectorAll('input:checked')].map(input => input.value).sort(),
+    ...(element('sync-backfill')?.checked ? { backfill: true } : {}),
   }
   if (!retry && !body.sourceIds.length) { status('Select at least one registered source.'); return }
   const draft = mutation(retry, body, attempt)

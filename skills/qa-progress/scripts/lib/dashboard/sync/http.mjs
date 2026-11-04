@@ -1,5 +1,7 @@
 import { readJson } from '../record-http.mjs'
 import { readCatalog } from './catalog.mjs'
+import { defaultSelection } from './default-selection.mjs'
+import { retainedSourceRefs } from './read.mjs'
 
 function failure(error) {
   const code = error.code ?? error.message
@@ -21,8 +23,10 @@ export async function syncHttpResponse(req, url, options) {
   }
   try {
     if (url.pathname === '/api/sync-catalog' && req.method === 'GET') {
-      return { status: 200, body: { adapter: 'Registered retained evidence and read-only Jira verification', unavailable: options.syncExecutor?.unavailable() ?? [], sources: (options.syncExecutor?.catalog() ?? readCatalog(options.root))
-        .map(source => ({ id: source.id })) } }
+      const descriptors = options.syncExecutor?.catalog() ?? readCatalog(options.root)
+      const retained = options.appDbPath ? retainedSourceRefs(options.appDbPath) : []
+      return { status: 200, body: { adapter: 'Registered retained evidence and read-only Jira verification', unavailable: options.syncExecutor?.unavailable() ?? [],
+        sources: defaultSelection(descriptors, retained) } }
     }
     if (url.pathname === '/api/sync-attempts' && req.method === 'GET') {
       return { status: 200, body: { attempts: options.syncExecutor.list(), executorErrors: options.syncExecutor.errors() } }

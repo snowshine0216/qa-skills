@@ -8,6 +8,7 @@ import { openRecordStore } from './record-schema.mjs'
 import { createSyncExecutor } from './sync/executor.mjs'
 import { syncHttpResponse } from './sync/http.mjs'
 import { evidenceSources, selectedEvidence } from './retained-evidence.mjs'
+import { areaSetup } from './calendar/area-setup.mjs'
 const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript'], '/assets/quality/controls.js': ['quality/controls.js', 'text/javascript'], '/assets/quality/quality.css': ['quality/quality.css', 'text/css'], '/assets/feature-execution/view.js': ['feature-execution/view.js', 'text/javascript'], '/assets/feature-execution/feature.css': ['feature-execution/feature.css', 'text/css'], '/assets/rca/view.js': ['rca/view.js', 'text/javascript'], '/assets/rca/rca.css': ['rca/rca.css', 'text/css'], '/assets/script-outcomes/controls.js': ['script-outcomes/controls.js', 'text/javascript'],
   '/assets/script-outcomes/view.js': ['script-outcomes/view.js', 'text/javascript'],
   '/assets/pr-measures/view.js': ['pr-measures/view.js', 'text/javascript'], '/assets/rtt/view.js': ['rtt/view.js', 'text/javascript'],
@@ -19,6 +20,7 @@ const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript
   '/assets/calendar-json-display.js': ['calendar-json-display.js', 'text/javascript'],
   '/assets/calendar-sources.js': ['calendar-sources.js', 'text/javascript'],
   '/assets/calendar-view.js': ['calendar-view.js', 'text/javascript'],
+  '/assets/setup-line.js': ['setup-line.js', 'text/javascript'],
   '/assets/targets.js': ['targets.js', 'text/javascript'],
   '/assets/targets/state.js': ['targets/state.js', 'text/javascript'],
   '/assets/targets/api.js': ['targets/api.js', 'text/javascript'],
@@ -57,7 +59,10 @@ function calendarAvailability(result, options) {
     evidenceAvailable: indexed.some(candidate => candidate.id === source.id &&
       candidate.path === source.path && candidate.sha256 === source.sha256),
   }))
-  return { ...result, body: { ...result.body, sources } }
+  // Setup steps for providers this server cannot read, then (D3) one step per area with no installed source.
+  const providers = options.syncExecutor?.unavailable() ?? []
+  const setup = [...providers, ...areaSetup({ ...result.body, sources }, providers)]
+  return { ...result, body: { ...result.body, sources, setup } }
 }
 async function handle(req, res, options) {
   if (req.headers.host !== options.authority) return response(res, req.method, 403, { error: 'INVALID_HOST' })

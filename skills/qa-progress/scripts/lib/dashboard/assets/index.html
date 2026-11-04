@@ -29,6 +29,7 @@
 <section class="sync-workspace" aria-labelledby="sync-receipt-heading">
   <header><h2 id="sync-receipt-heading">Retained local evidence</h2><p>Captured scope · durable source receipts</p></header>
   <fieldset id="sync-source-choices"><legend>Registered sources for the next primary Sync</legend></fieldset>
+  <label class="sync-backfill"><input id="sync-backfill" type="checkbox"> Backfill: read every labelled RTT issue, not only issues updated since Sync start</label>
   <p id="sync-status" role="status" aria-live="polite">Loading the local intake catalog…</p>
   <div class="sync-history-row"><label>Saved attempts<select id="sync-history" aria-label="Saved Sync attempts"></select></label><button id="sync-retry" type="button" disabled>Retry original failed sources</button></div>
   <p id="sync-captured"></p><p id="sync-attempt-id"></p>
@@ -83,6 +84,7 @@
 </main>
 <footer>Immutable sources · Reasoned corrections commit to the local backend · missing evidence remains unknown.</footer>
 <script src="/assets/render.js" defer></script>
+<script src="/assets/setup-line.js" defer></script>
 <script src="/assets/script-outcomes/controls.js" defer></script>
 <script src="/assets/script-outcomes/view.js" defer></script>
 <script src="/assets/pr-measures/view.js" defer></script>

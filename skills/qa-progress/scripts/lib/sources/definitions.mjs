@@ -86,9 +86,13 @@ const AI_VERIFY_LABELS = { 'ai-verify-pass': ['ai-verify-pass', 'ai-fix-confirma
   'ai-verify-failed': ['ai-verify-failed'], 'ai-verify-blocked': ['ai-verify-blocked'] }
 const labelClause = labels => (labels.length === 1 ? `labels = ${labels[0]}` : `labels in (${labels.join(', ')})`)
 
+// M1: a Sync reads only issues updated since its start (`updatedSince` = New York wall time); null is the full read.
+export const aiVerifyQuery = (sourceId, updatedSince = null) => `${labelClause(AI_VERIFY_LABELS[sourceId])}` +
+  `${updatedSince == null ? '' : ` AND updated >= "${updatedSince}"`} ORDER BY created ASC`
+
 function aiVerifyDefinition(sourceId) {
   return { sourceId, selection: {}, owner: 'rtt-owner', kind: 'ai-verify', signal: 'label',
-    query: `${labelClause(AI_VERIFY_LABELS[sourceId])} ORDER BY created ASC`,
+    query: aiVerifyQuery(sourceId),
     fields: ['labels', 'issuetype', 'status', 'resolution', 'comment'], pageSize: AI_LABEL_PAGE_SIZE,
     parameterVersion: `${sourceId}-query/v1` }
 }

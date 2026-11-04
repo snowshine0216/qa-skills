@@ -1,6 +1,7 @@
 import { selectCoverageIntervals } from './coverage-intervals.mjs'
 import { authoritativeInstant, authoritativeObservation } from './proof-time.mjs'
 import { coverageClaimInterval, qualifyCoverageClaim, validProofReference } from './coverage-proof.mjs'
+import { rttLabelCoverage } from './rtt-coverage.mjs'
 
 const POPULATION = 'rtt-authoritative-verification-events'
 const CAPTURE_CONTRACTS = {
@@ -134,7 +135,19 @@ function unlocatableResult(claims, day) {
     lastComplete, proof: [] }, claims.filter(claim => relevantToAge(claim, day)))
 }
 
-export function coverageForDay(sources, day, { stream = 'rtt', populationKey = POPULATION } = {}) {
+export function coverageForDay(sources, day, options = {}) {
+  const general = retainedCoverageForDay(sources, day, options)
+  const rtt = (options.stream ?? 'rtt') === 'rtt' && (options.populationKey ?? POPULATION) === POPULATION
+  return rtt ? preferLabelCoverage(general, rttLabelCoverage(sources, day)) : general
+}
+
+// D6: a complete current-label read fills only the absence of authoritative proof (none, or a narrower legacy
+// population). A complete or conflicting authoritative result stays, so its reason is never hidden.
+const REPLACEABLE = new Set(['COVERAGE_UNPROVEN', 'COVERAGE_POPULATION_NARROWER'])
+export const preferLabelCoverage = (general, label) => label && general.status !== 'complete' && REPLACEABLE.has(general.reason)
+  ? label : general
+
+function retainedCoverageForDay(sources, day, { stream = 'rtt', populationKey = POPULATION } = {}) {
   const retained = retainedClaims(sources, stream, populationKey)
   if (retained.some(claim => !interval(claim))) return unlocatableResult(retained, day)
   const relevant = retained.filter(claim => overlaps(claim, day))

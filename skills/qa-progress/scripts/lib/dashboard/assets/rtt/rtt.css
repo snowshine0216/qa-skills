@@ -10,3 +10,6 @@
 @media (max-width: 600px) { .rtt-range { padding: 1rem; } .rtt-components { gap: .5rem; } }
 
 .day-facts { overflow-wrap: anywhere; }
+/* D6: the current-labels-only limit is a footnote on the RTT card, not a day status. */
+.footnote { margin: .5rem 0 0; color: #5b6871; font-size: 11px; }
+.state-not-synced { color: #5b6871; }

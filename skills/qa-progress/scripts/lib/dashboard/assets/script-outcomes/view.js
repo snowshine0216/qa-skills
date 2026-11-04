@@ -1,12 +1,16 @@
 (() => {
 const { escape: html, safeLink } = globalThis.qaReviewRenderer
+const notSetUp = setup => globalThis.qaSetupLine?.step(setup, 'script-outcomes') ?? null
+const setUpLine = step => globalThis.qaSetupLine.line(step, 'Script outcomes')
 const counts = point => `<p class="outcome-counts"><b>${html(point.components.verifiedFixed)} verified fixed</b><span>${html(point.components.notFixed)} not fixed</span><span>${html(point.components.blocked)} blocked</span><span>${html(point.components.unsupportedFixed)} unsupported fixed claims</span></p>`
-function card(data) {
+function card(data, setup) {
   if (!data) return ''
+  const step = notSetUp(setup)
+  if (step) return `<article class="metric-card script-card" data-area-card="script-fix">${setUpLine(step)}</article>`
   return `<article class="metric-card script-card" data-area-card="script-fix"><div class="card-head"><span>SCRIPT OUTCOMES</span><span>RETAINED ONLY</span></div><h3>Supplied job outcomes</h3>${counts(data.span)}<p>${html(data.unit)}</p><p>${html(data.span.coverage)}</p><p class="qualification">Automatic producer unavailable · #1119</p></article>`
 }
-function dayHtml(day, areas, metrics) {
-  if (!day.script || !areas.some(area => area.id === 'script-fix') || !metrics.includes('script-outcomes')) return ''
+function dayHtml(day, areas, metrics, setup) {
+  if (notSetUp(setup) || !day.script || !areas.some(area => area.id === 'script-fix') || !metrics.includes('script-outcomes')) return ''
   return `<section class="script-day"><h3>Script · job/build/TC outcomes</h3>${counts(day.script)}<p>${html(day.script.coverage)}</p></section>`
 }
 function recordHtml(record) {
@@ -26,11 +30,13 @@ function outsideTotals(data) {
   const excluded = data.excluded.filter(item => !untimed.has(item.id))
   return `<details data-outside-totals><summary>Outside timed totals · ${html(data.untimed.length)} untimed · ${html(excluded.length)} other excluded · ${html(data.rejectedMembers.length)} quarantined members</summary><h4>Untimed outcomes</h4><ul class="outcome-details">${data.untimed.map(choice).join('') || '<li>None retained.</li>'}</ul><h4>Other excluded outcomes</h4><ul class="outcome-details">${excluded.map(choice).join('') || '<li>None retained.</li>'}</ul><h4>Quarantined members</h4><ul>${data.rejectedMembers.map(item => `<li>${html(JSON.stringify(item))}</li>`).join('') || '<li>None.</li>'}</ul></details>`
 }
-function render(data, document, visible) {
+function render(data, document, visible, setup) {
   const panel = document.getElementById('script-range')
   if (!panel) return
   panel.hidden = !visible || !data
   if (!data) return
+  // The area's card already carries its one "Not set up" line; the evidence panel stays closed.
+  if (notSetUp(setup)) { panel.hidden = true; panel.replaceChildren(); return }
   panel.innerHTML = `<header><p class="eyebrow">SUPPLIED SCRIPT EVIDENCE</p><h2>Job outcomes, with proof in view</h2></header>${card(data)}${data.details.some(item => item.synthetic) ? '<p class="synthetic-banner">SYNTHETIC supplied dataset · consumer demonstration; no production job occurrence is claimed.</p>' : ''}<div class="script-trend">${data.days.map(day => `<div><strong>${html(day.date)}</strong>${counts(day)}<span>Coverage ${html(day.status)}</span></div>`).join('')}</div><h3>Contributing outcomes by day</h3>${data.days.map(contributors).join('')}${outsideTotals(data)}`
 }
 globalThis.qaScriptView = { card, dayHtml, recordHtml, render }

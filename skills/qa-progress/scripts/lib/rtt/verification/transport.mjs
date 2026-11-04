@@ -2,6 +2,7 @@ import { jiraRequest } from '../../../../../../lib/jira/client.mjs'
 import { getJiraConfig } from '../../../../../../lib/env.mjs'
 import { AI_VERIFY_SOURCE_IDS, definitionsFor, JIRA_SITE } from '../../sources/definitions.mjs'
 import { packageRequest } from '../../sources/adapters.mjs'
+import { allowedVerificationQuery } from './query.mjs'
 
 const SEARCH = '/rest/api/3/search/jql'
 const PAGE = /^\/rest\/api\/3\/issue\/([A-Z][A-Z0-9]*-\d+)\/(comment|changelog)\?startAt=(\d+)&maxResults=100$/
@@ -12,7 +13,7 @@ function allowedSearch(body) {
   if (body.maxResults !== 100 || (body.nextPageToken != null &&
     (typeof body.nextPageToken !== 'string' || !body.nextPageToken.trim()))) return false
   return definitionsFor(AI_VERIFY_SOURCE_IDS.map(sourceId => ({ sourceId }))).some(definition =>
-    body.jql === definition.query && JSON.stringify(body.fields) === JSON.stringify(definition.fields))
+    allowedVerificationQuery(definition.sourceId, body.jql) && JSON.stringify(body.fields) === JSON.stringify(definition.fields))
 }
 
 export function verificationRequest(request) {

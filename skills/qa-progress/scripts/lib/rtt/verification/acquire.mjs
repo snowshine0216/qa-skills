@@ -40,8 +40,10 @@ const timing = (index, method, path, startedMs, durationMs, error) => ({ index, 
   startedMs: Math.round(startedMs), durationMs: Math.round(durationMs), ok: !error,
   status: error ? readError(error).status : null, code: error ? readError(error).code : null })
 
+const fullDefinitions = () => definitionsFor(AI_VERIFY_SOURCE_IDS.map(sourceId => ({ sourceId })))
+
 export async function readVerificationEvidence({ request, clock, now = () => performance.now(), site = JIRA_SITE, mode = 'live',
-  observedAt = null, knowledgeCutoff = null }) {
+  observedAt = null, knowledgeCutoff = null, definitions = fullDefinitions() }) {
   if (!['live', 'replay'].includes(mode)) throw new Error('INVALID_READ_MODE')
   const readAt = clock(), upstreamObservation = mode === 'live' ? readAt : observedAt
   const readStart = now()
@@ -61,7 +63,7 @@ export async function readVerificationEvidence({ request, clock, now = () => per
       throw error
     }
   })
-  for (const definition of definitionsFor(AI_VERIFY_SOURCE_IDS.map(sourceId => ({ sourceId })))) {
+  for (const definition of definitions) {
     const search = request ? await guardedSearch(definition, scopedRequest) : unavailable()
     const rejectedMembers = search.issues.flatMap((issue, index) => validIssueKey(issue?.key) ? [] :
       [{ sourceId: definition.sourceId, index, code: 'INVALID_ISSUE_SHAPE' }])

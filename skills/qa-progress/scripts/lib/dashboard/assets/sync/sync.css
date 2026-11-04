@@ -12,3 +12,4 @@
 .sync-source pre{font-size:10px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f5f7f6;padding:8px}
 .sync-bar{flex-wrap:wrap}.sync-bar .range-error{position:static;flex-basis:100%;margin:0}
 @media(max-width:650px){.sync-workspace{margin:10px 12px;padding:12px}.sync-workspace>header{display:block}#sync-receipts{grid-template-columns:1fr}.sync-history-row{align-items:stretch}.sync-workspace button{min-height:40px}}
+.sync-source-note{color:var(--mute)}.sync-backfill{display:flex;align-items:center;gap:6px;margin:0 0 8px;color:var(--mute)}

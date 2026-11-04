@@ -9,7 +9,7 @@ import { readVerificationEvidence } from '../../rtt/verification/acquire.mjs'
 import { replayVerificationRequest } from '../../rtt/verification/transport.mjs'
 import { sourceReceipt } from '../sync/local.mjs'
 import { syncError } from '../sync/contract.mjs'
-import { assertCapturedRtt } from './capability.mjs'
+import { assertCapturedRtt, readDefinitions } from './capability.mjs'
 
 function replayPackage(root, reference) {
   const value = sanitizeProviderPackage(JSON.parse(verifiedBytes(root, reference).toString('utf8')))
@@ -43,8 +43,9 @@ export async function readRttSource({ root, captured, request, rtt, clock = () =
   const transport = descriptor.mode === 'replay'
     ? replayVerificationRequest(replayPackage(root, descriptor.package)) : rtt.request
   if (!transport) throw syncError('RTT_UNAVAILABLE')
+  const definitions = readDefinitions(descriptor, request)
   const evidence = await readVerificationEvidence({ request: transport, clock, now, site: descriptor.site,
-    mode: descriptor.mode, observedAt: descriptor.observedAt, knowledgeCutoff: descriptor.knowledgeCutoff })
+    mode: descriptor.mode, observedAt: descriptor.observedAt, knowledgeCutoff: descriptor.knowledgeCutoff, definitions })
   const sourceDescriptor = seal(root, evidence, descriptor)
   const admitted = await admitSources(root, [sourceDescriptor])
   if (admitted.rejected.length) throw syncError(admitted.rejected[0].code)
@@ -62,7 +63,8 @@ export async function readRttSource({ root, captured, request, rtt, clock = () =
     adapter: descriptor.mode === 'replay' ? 'Retained Jira replay (read-only)' : 'Jira verification (read-only)',
     provenanceOrigin: descriptor.provenanceOrigin, acquisitionMode: descriptor.mode, readAt: evidence.readAt, knowledgeCutoff: evidence.knowledgeCutoff,
     ...(failed ? { reason: 'RTT_SEARCH_INCOMPLETE' } : enrichmentIncomplete ? { reason: 'RTT_ENRICHMENT_INCOMPLETE' } : {}),
-    actualScope: { site: descriptor.site, definitions: descriptor.definitions, population: 'current selector membership; historical permissions unproved' },
+    queryPolicy: definitions[0]?.queryPolicy ?? 'retained-package',
+    actualScope: { site: descriptor.site, definitions, population: 'current selector membership; historical permissions unproved' },
     acquisition: evidence.sources.map(entry => ({ sourceId: entry.sourceId, search: entry.search.status,
       terminalReached: entry.search.terminalReached, rejectedMembers: entry.rejectedMembers })),
     action: 'Current selectors and terminal traversals do not prove exhaustive historical or permission coverage.' } }

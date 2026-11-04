@@ -36,3 +36,16 @@ export function newYorkLowerBound(instant) {
   const { date, hour } = wallPartsOf(epochMs)
   return wallTextOf({ date, hour: String(Number(hour) - 1).padStart(2, '0'), minute: '59' })
 }
+
+const WALL_TEXT = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/
+
+// Pure inverse of `newYorkWallTime`: the epoch ms a New York wall minute names, or null when it names none (the
+// skipped DST hour) or is malformed. In the repeated hour the later instant is returned, so a lower bound read
+// back from JQL never claims more time than the query covered.
+export function newYorkWallInstant(wall) {
+  const parts = typeof wall === 'string' ? WALL_TEXT.exec(wall) : null
+  if (!parts) return null
+  const asUtc = Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]), Number(parts[4]), Number(parts[5]))
+  const matches = [4, 5].map(hours => asUtc + hours * HOUR_MS).filter(epochMs => wallTextOf(wallPartsOf(epochMs)) === wall)
+  return matches.length ? Math.max(...matches) : null
+}

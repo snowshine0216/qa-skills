@@ -27,3 +27,8 @@ export function fixture(sourcePackage = providerPackage()) {
     package: { path: 'provider.json', sha256: sha256(bytes) } } }
 }
 export const eventId = commentId => `rtt:${site}:42:comment:${commentId}`
+
+// A live-mode fixture whose synthetic Jira answers any Sync-bounded RTT query with the package's full-read pages.
+export const unboundedJql = jql => typeof jql === 'string' ? jql.replace(/ AND updated >= "[^"]*"/, '') : jql
+export const anyBoundReplay = request => (config, method, path, body) =>
+  request(config, method, path, body?.jql ? { ...body, jql: unboundedJql(body.jql) } : body)

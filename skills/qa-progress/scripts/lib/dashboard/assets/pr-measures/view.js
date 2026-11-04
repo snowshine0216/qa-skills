@@ -1,7 +1,8 @@
 (() => {
 const { escape: html, safeLink } = globalThis.qaReviewRenderer
+// A zero-denominator rate shows a dash; its k / n and interval line say why.
 function rate(label, value) {
-  return `<article class="pr-rate"><h3>${html(label)}</h3><p class="big-number">${html(value.display)}<small>${html(value.k)} / ${html(value.n)} · ${html(value.unit)}</small></p><p>${value.interval ? `Wilson 95% ${html(value.interval.display)} · n=${html(value.n)}` : html(value.qualification ?? 'No interval: zero denominator.')}</p>${value.note ? `<p>${html(value.note)}</p>` : ''}</article>`
+  return `<article class="pr-rate"><h3>${html(label)}</h3><p class="big-number">${html(value.rate == null ? '—' : value.display)}<small>${html(value.k)} / ${html(value.n)} · ${html(value.unit)}</small></p><p>${value.interval ? `Wilson 95% ${html(value.interval.display)} · n=${html(value.n)}` : html(value.qualification ?? 'No interval: zero denominator.')}</p>${value.note ? `<p>${html(value.note)}</p>` : ''}</article>`
 }
 function facts(point) {
   const coverage = point.confirmationCoverage

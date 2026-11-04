@@ -168,3 +168,80 @@ Carried to later milestones:
 - On load the page fetches calendar and records twice, by design: the first-observed terminal attempt republishes to defeat a pre-completion startup snapshot (`client-publication.test.mjs`). Revisit in M2.
 - Request timing covers RTT only; RCA, GitHub and attribution reads get the same log in M3.
 - Browser evidence: `output/playwright/avm1146/m0-20261104/` (desktop and mobile 14-day view, API timings). The only console errors are the known unset-target 404s listed in `TODOS.md`.
+
+## 7. M1 result (2026-11-04, branch `claude/avm1146-m1-real-data`, cut from M0 @ `6dee0678f`)
+
+Measured against WAL-consistent copies (`VACUUM INTO` from a read-only handle) of the live `metrics.sqlite` / `review.sqlite`; the primary store was never written, and no Sync ran against live Jira.
+
+| Measure | Before M1 (M0) | M1 |
+| --- | --- | --- |
+| RTT passes, 2026-10-22 → 11-04 | 0 (all 24 untimed) | **23** · 10-22:3 · 10-23:2 · 10-24:4 · 10-27:6 · 10-28:7 · 10-31:1 |
+| RTT passes, 2026-10-20 → 11-04 | 0 | **24** (adds BCFR-6485 on 10-21) |
+| Same evidence replayed into a fresh store | 0 | identical days and totals, all 24 under `label-history` event IDs |
+| Default-ticked Sync sources | 15 (11 legacy files) | 4 live providers; 11 retained files unticked, still registered |
+| Attribution owner-answer ledger | permanent `partial` (`ATTRIBUTION_HISTORY_MISSING`) | "AI-close owner answers: 0 owner answers recorded" + setup action; evidence coverage `complete` |
+| `QA_PLANS_ROOT` unset | silent "Unavailable" | `serve` prints a WARNING; Feature card shows the setup step |
+
+**Correction to the done-criterion:** the 10-22 → 11-04 window holds 23 passes, not 24. BCFR-6485's label was added 2026-10-20 20:44 New York = 2026-10-21 08:44 Shanghai, so it counts on 10-21. Every day was checked by hand against the changelog label-add instant (+12 h EDT → Shanghai).
+
+What changed:
+1. **D1 label clock** (`rtt/verification/legacy-label-fact.mjs`, `label-transitions.mjs`, `instant.mjs`). Applies only to current labels with `ai-fix-confirmation`, no verdict label, no `ai-verify:` line, complete history and comments, and a provable history ID. Event ID `rtt:<site>:<issue>:label-history:<historyId>`; the nearest earlier "Verified fixed…" comment is kept as `trace.supportingComment`. Label conflict, a disagreeing `ai-verify:` line, truncation, after-observation, a removed-then-not-re-added label and malformed history all still leave the issue untimed.
+2. **Heal without re-Sync** (`dashboard/rtt/retained.mjs`). The 24 stored records were minted as `rtt:unproven:<digest(observation)>`. They rebind only to that same hash-bound observation; a different digest never binds.
+3. **No double count.** The 26 legacy daily-report / audit-supplement copies of the same keys are `identity-unproven` and never selected. If a legacy copy ever proved identity, the existing rule makes the issue `latest-verification-unproven` (held back, not counted twice). Both cases are tested.
+4. **Bounded RTT JQL** (`rtt/verification/query.mjs`). Live reads use `… AND updated >= "<Sync start, New York wall time>" ORDER BY created ASC`; the transport allowlist accepts only the full query or that exact bounded form. The live capability descriptor carries `queryPolicy: rtt-updated-since-sync-start/v1` (fingerprint changes, so retrying a pre-M1 RTT attempt reports `RTT_SCOPE_CHANGED`). The **Backfill** checkbox sends `backfill: true` for the full read. Retained replays keep their recorded queries and sealed hashes.
+5. **D4** (`attribution/metrics/ledgers.mjs`). The sealed capture keeps the raw missing-index fact; projection reads a never-created answer index as an empty set. A missing entry named by an existing index is still a gap.
+6. **Setup surfacing.** `/api/calendar` carries `setup` (the executor's unavailable providers and actions). `/api/sync-catalog` entries carry `defaultSelected` / `reason: RETAINED_FILE`.
+
+Gates: `npx vitest run skills/qa-progress/scripts/test/dashboard skills/qa-progress/scripts/test/rtt`: 216 files / 1497 tests passed. Full `npx vitest run`: 1699 files passed, 1 skipped; 15,648 tests passed, 8 skipped (1485 s). Every step was written test-first (RED, then GREEN).
+
+Evidence: `output/playwright/avm1146/m1-20261104/` (desktop 1440 and mobile 390: top, RTT, Feature setup, attribution ledger, Sync defaults, 10-20 span; DOM JSON; API summary). Console errors are only the known unset-target 404s. Mobile has no horizontal overflow.
+
+Carried forward / known:
+- RTT days still read "Unknown gap … N retained" with `COVERAGE_UNPROVEN` and `UNTIMED_POPULATION_MEMBER`. The 26 untimed legacy copies keep the RTT status qualified. Presenting that compactly belongs to M2; surfacing them as to-dos belongs to M4.
+- The attribution span stays `partial` until the next Sync, because the last recorded attribution run was `partial` (`NO_USABLE_RECORDS`, caused by the missing-ledger gap at the time). With D4 the next run records success.
+- Re-admitting the *identical* pre-M1 RTT evidence file into a store that already holds it is refused (`SOURCE_ID_CONFLICT`: the same source ID now projects new item IDs). A real Sync seals a new file with a new hash, so this only matters for manual re-admission.
+- The RTT chart x-axis is still crammed and the card is tall (M2).
+
+## 8. M1b result (2026-11-04, branch `claude/avm1146-m1b-no-unknown-9b17b2`, cut from M1 @ `c3fdba28b`)
+
+Plan: [`m1b-no-unknown-plan.md`](m1b-no-unknown-plan.md). Measured on fresh WAL-consistent `VACUUM INTO` copies of the live `metrics.sqlite` / `review.sqlite` (the primary files were never written: mtimes still 10:32 and Oct 27), served on port 8119. Sync was not pressed; no external read or write ran.
+
+| Measure (10-22 → 11-04 unless noted) | M1 | M1b |
+| --- | --- | --- |
+| RTT passes | 23 · 10-22:3 10-23:2 10-24:4 10-27:6 10-28:7 10-31:1 | **23**, same days |
+| RTT passes, 10-20 → 11-04 | 24 (adds BCFR-6485 on 10-21) | **24**, same days |
+| Untimed RTT records | 26 | **0** |
+| `identity-unproven` RTT details | 42 (26 records) | **0** |
+| RTT day status | every day `unknown` (`UNTIMED_POPULATION_MEMBER` / `COVERAGE_UNPROVEN`) | 10-22 → 11-03 `complete` / `complete-empty`; 11-04 `partial` · "Synced through 09:57" |
+| Clock of the selected passes (10-20 → 11-04) | 24 label-add | **24 fix comment, 0 label-add fallbacks** (after the matcher was widened; see below) |
+| "Unknown gap" in rendered page text (desktop / mobile) | 15 (one wide-viewport read, M1 code) | **0 / 0** |
+| "Unavailable" in rendered page text (desktop / mobile) | 45 (same read) | **0 / 0** (also 0 case-insensitive) |
+| Unconfigured areas | grids of unknown days and "Unavailable" panels | one line each: Script outcomes, RCA stages, Feature execution, Candidate quality |
+
+What changed (one commit per plan step, each written test-first):
+1. **D5 fix-comment clock** (`ca4abcab1`, widened in the follow-up commit below; `rtt/verification/fix-comment-fact.mjs`). A comment with any text line matching `/^\s*(?:result:\s*)?verified\s+fixed\b/i` is the clock: the newest one at or before a proven label add, otherwise the newest. Trace `{ kind: 'fix-comment', commentId, labelAdd }`. Ties, edits, an unproven comment ID, after-observation, truncation, label conflict and a disagreeing `ai-verify:` line withhold the time. With no fix comment the M1 label-add fact is the fallback.
+2. **Heal pre-D5 records** (`b4a88d600`, `dashboard/rtt/retained.mjs`). A record minted under the M1 `label-history` ID of the same observation's label add rebinds to that observation; an ID the observation does not prove stays unbound. (`rtt:unproven:<digest>` healing is unchanged.)
+3. **Legacy copies bind to the Jira event** (`e81bc3c8f`, `dashboard/rtt/legacy-binding.mjs`). The copy takes the Jira event's ID, identity and clock plus its own `legacy-copy` proof ref; the issue still counts once. A disagreeing outcome adds `legacy-copy-outcome-conflict`; a competing own clock, no single matching proven Jira event, or a revision read from a retained Jira source stays as before.
+4. **D6 day coverage** (`d4c649bfc`, `dashboard/rtt/coverage-claim.mjs`, `calendar/rtt-coverage.mjs`). `coverageForDay` uses it for RTT when no authoritative event-history claim proves the day. States `complete`, `partial`/`SYNCED_THROUGH`, `not-synced`; the removed-labels limit is a footnote on the RTT card. `newYorkWallInstant` (core) reads a bounded query's start back from its JQL.
+5. **D3 collapse** (`752e1b760`, `466d61888`, `calendar/area-setup.mjs`, `assets/setup-line.js`). `/api/calendar.setup` gains `script-outcomes`, `rca-stages` and `candidate-quality` steps; each unconfigured area shows exactly one "Not set up · <action>" line, and its per-day sections, trends and panel body are gone (the RCA panel keeps membership).
+
+Differences from the plan, for the owner's review:
+- **BCIN-10526 and the widened matcher (owner, 2026-11-04: "Yes, widen matcher").** As first written, D5 accepted only a comment whose *first* line starts with "Verified fixed". BCIN-10526's verification comment (1070944) opens "Hi …, cc … — validation completed on 2026-10-31." Its only fix line, inside a success panel, is a bold "Result:", a green "Pass" status lozenge (no text node, so `commentText` drops it), then "Verified fixed on u6btx …". It therefore fell back to the label-add clock. The rule is now: a comment qualifies when **any** text line matches `/^\s*(?:result:\s*)?verified\s+fixed\b/i`, meaning it starts with "Verified fixed", optionally after a "Result:" label. "Result:" followed by other text, any other label prefix ("Foo: Verified fixed"), a mid-sentence mention and "Verified fixedness" do not qualify. Ties and edits still withhold the time. On a fresh copy all 24 selected passes use the fix-comment clock (0 label-add fallbacks). BCIN-10526 is `rtt:…:481966:comment:1070944` at 2026-10-31 08:36:51 Shanghai, the same day, and totals and days are unchanged. The M1 label-fallback tests now use a "Status: Verified fixed …" line, which does not qualify.
+- **Legacy split.** The 26 untimed copies are 16 daily-report+collection records (both revisions carry `metadata.issueId`) and 10 audit-supplement records. Plan §2 said 15 and 11. All 26 match a proven Jira event.
+- **Site check on issue-ID matches.** Daily items carry `metadata.issueId` but no `metadata.provider`, so the site comes from the `sourceRef` host (`https://<site>/rest/api/3/issue/<id>`). An issue ID on another site is refused. This is stricter than "by `metadata.issueId`" alone.
+- **Bounded window start.** The start is the sealed JQL's New York wall minute (at or before the Sync start; the later instant in the repeated DST hour), not the Sync start itself, because that bound is what the query actually covered. The live reads are pre-M1 full reads, so their window is `(-∞, observedAt)`.
+- **Where the D6 claim is made.** It is derived from the hash-bound `rttEvidence` at query time, not written into `projectRttEvidence`'s stored coverage list. Stored reads heal without a Sync, and identical-file re-admission stays stable.
+- **Extra wording outside §4's file list, needed for §5 ("no Unavailable on the page").** Zero-denominator PR rates show "—" (the k / n line and "No interval: zero denominator." remain). The record list says "No outcome recorded". The open record says "Not recorded — excluded from timed totals". §4.5 had said that record-detail word stays, but a record is open by default, so it reached the page. RCA membership says "No complete membership read yet".
+- **Contract changes in existing tests (intended by D5/D6).** M1 D1 tests now use a fixture whose comment does not start with "Verified fixed" (the fallback path). `current-untimed` expects `CURRENT_LABEL_READ_COMPLETE`. `enumeration` expects a defined span rate, now that complete reads prove their days.
+
+Unchanged and known:
+- Attribution stays `partial` until the next real Sync (its last recorded run was `partial`, before D4).
+- The RTT span status stays `qualified` while today is "Synced through"; a Sync after midnight Shanghai makes the past range fully complete.
+- PR measures still show partial confirmation coverage (0 / 18); owner confirmations are M4.
+- Console errors are only the known unset-target `404 /api/targets/rtt-outcomes/2026-10-22` (×2 per load). Mobile has no horizontal overflow.
+
+Gates:
+- `npx vitest run skills/qa-progress/scripts/test/dashboard skills/qa-progress/scripts/test/rtt`: 221 files, 1546 passed, 1 skipped; after widening the matcher, with `AVM1146_LIVE_COPY` set, 221 files, 1556 passed, 0 skipped. The skip is the opt-in live-copy test in `legacy-binding.test.mjs`; with `AVM1146_LIVE_COPY=<copy>` it passes: 0 untimed, 0 identity-unproven, same days.
+- Full `npx vitest run` at `466d61888`: 1704 files passed, 1 skipped; 15,697 tests passed, 9 skipped (1476 s), exit 0.
+
+Evidence: primary `output/playwright/avm1146/m1b-20261104/` (captured before the matcher was widened, so `m1b-summary.json` still lists BCIN-10526 under `label-history`; the rendered text and every count are unaffected). It holds desktop 1440 and mobile 390 top and full page, the RTT card with its footnote, 10-22, 11-04 "Synced through 09:57", the trends with the four Not set up lines, page text, and `m1b-summary.json` (API numbers, day statuses, clock kinds, setup IDs, word counts, console errors).

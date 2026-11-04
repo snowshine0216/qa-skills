@@ -20,10 +20,11 @@ export const terminal = state => !['queued', 'running'].includes(state)
 export const retryable = run => ['failed', 'partial', 'interrupted'].includes(run.state)
 
 export function primaryRequest(body) {
-  const allowed = ['mutationId', 'syncStart', 'syncEnd', 'sourceIds']
+  const allowed = ['mutationId', 'syncStart', 'syncEnd', 'sourceIds', 'backfill']
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
     Object.keys(body).some(key => !allowed.includes(key))) throw syncError('INVALID_SYNC_REQUEST')
   identity(body.mutationId, 'MUTATION_ID')
+  if (body.backfill != null && typeof body.backfill !== 'boolean') throw syncError('INVALID_SYNC_REQUEST')
   if (body.sourceIds != null && (!Array.isArray(body.sourceIds) || !body.sourceIds.length ||
     new Set(body.sourceIds).size !== body.sourceIds.length)) throw syncError('INVALID_SOURCE_IDS')
   const sourceIds = body.sourceIds?.map(id => identity(id, 'SOURCE_ID')).sort()
@@ -31,7 +32,7 @@ export function primaryRequest(body) {
   try { window = calendarRange(body.syncStart, body.syncEnd) }
   catch { throw syncError('INVALID_SYNC_RANGE') }
   return { mutationId: body.mutationId, syncStart: body.syncStart, syncEnd: body.syncEnd,
-    ...(sourceIds ? { sourceIds } : {}), window }
+    ...(sourceIds ? { sourceIds } : {}), ...(body.backfill ? { backfill: true } : {}), window }
 }
 
 export function retryRequest(body) {
