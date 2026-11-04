@@ -2,8 +2,9 @@
 
 Use this boundary to review retained QA evidence by inclusive Asia/Shanghai Start
 and End dates, register another sanitized snapshot, correct a verification record,
-or recover a deleted query index. A single date shows overview and details;
-multiple dates show daily trends and a detail group for every day. View and Sync
+or recover a deleted query index. Both a single date and a range open with four
+KPI cards; a range adds daily trends, and both show one evidence table (grouped
+by day for a range). View and Sync
 date pairs are independent URL state. Sync reads registered retained evidence and,
 when the existing Jira configuration is available for the accepted site,
 **read-only Jira verification**. Load, refresh, edits and view changes never start
@@ -46,7 +47,12 @@ The HTTP process seals new sanitized Jira acquisition originals beneath `output/
 
 ## Captured Sync and recovery
 
-Select registered source identities and independent Sync dates, then choose **Sync sources**. `jira-rtt-verification` is a server-owned capability using the existing Jira config loader and read-only search/comment/history helpers; the browser cannot supply queries, sites, credentials, provider definitions or paths.
+Choose independent Sync dates, then **Sync**. The bar shows one line about the
+latest attempt ("Synced 09:57 · 14/15 OK · 1 needs attention"; "Syncing · k/n
+sources done" while it runs). That line opens the **Sources** drawer: the source
+choices (named in words, such as "Jira · RTT verification" or "Legacy file · daily
+report Oct 26", with the raw ID as the tooltip), Backfill, saved attempts, Retry and
+receipts. Attempt IDs, revisions and receipt wording appear only in the drawer. `jira-rtt-verification` is a server-owned capability using the existing Jira config loader and read-only search/comment/history helpers; the browser cannot supply queries, sites, credentials, provider definitions or paths.
 A live RTT read asks only for labelled issues `updated >= "<Sync start as New York
 wall time>"` (policy `rtt-updated-since-sync-start/v1`, part of the capability
 fingerprint); any verification inside the window updates its issue, and earlier
@@ -234,11 +240,42 @@ Keep creation, discovery, run start, verification, resolution, and observation a
 snapshot. Inclusive dates become Shanghai midnight half-open intervals. The
 response includes all four area identities and units, every selected day,
 eligible components and record IDs, exclusions, normalized coverage proof,
-source envelopes and a separate untimed population. Complete-empty requires
+source envelopes (without raw evidence bodies; see below) and a separate untimed population. Complete-empty requires
 exhaustive population proof; absent records without proof are an unknown gap
 (for RTT, a complete current-label read is that proof; see D6 above).
 Unsupported Script fix, RCA and Feature testing projections remain visible with
 their source-specific next actions.
+
+**Layout (M2, prototype P05R1).** The page reads top to bottom: Sync bar, view
+bar (dates plus a **Show** menu for area/metric visibility), four KPI cards, trends
+(range only), the evidence table, the record review panel, the untimed backlog,
+and one closed **Area detail** section that holds the per-area panels (RTT
+attempts, Script and PR measures, RCA membership and stages, Feature, candidate
+quality, attribution, targets) and the retained sources.
+
+- *KPI card:* value, numerator/denominator ("23 passed / 23 verified"), a daily
+  sparkline (range only), the effective-dated target or "Target unset", and day
+  coverage ("13/14 days complete"; the day's label for a single day). An area with
+  no installed source is a card holding its one "Not set up · <action>" line.
+- *Trends:* one daily line per live metric. The x-axis labels at most seven
+  `MM-DD` ticks, always the first and last day. A day without proof (coverage not
+  `complete`, `complete-empty` or `partial`) is a break in the line with a faint
+  band and a tooltip, never a word.
+- *Evidence table:* columns Key, Area, Outcome, Clock (clock source and Shanghai
+  time, such as "Fix comment · 09:57"), Included, plus **Review** and **Trace**.
+  Each day is a group whose header carries its coverage label and record count;
+  its RTT qualification (reasons, history, exclusions) is behind one disclosure.
+  RTT rows are the Jira events the day counts (legacy copies of one event are one
+  row); PR rows read "Awaiting owner confirmation" until confirmed; attribution
+  rows say whether they count in M12. There is no per-day grid of metric cards.
+
+**Payload and startup.** `/api/calendar` omits each source envelope's raw
+`*Evidence` body and lists the omitted keys in `envelope.omittedBodies`; the
+original bytes stay behind `/api/evidence?id=<source>`. On startup the calendar
+and record list wait for the Sync controller's first attempts list (at most
+600 ms, `startup.js`), so each is read once. Attempts already finished in that list
+are inside the snapshot and are not republished; a consumer that loaded earlier,
+or a slower list, still gets the republish.
 
 The browser URL uses `start`, `end`, `syncStart`, `syncEnd`, `area` and `metric`.
 Missing dates default individually to today in Asia/Shanghai. Retired period,
@@ -367,7 +404,7 @@ node skills/qa-progress/scripts/dashboard.mjs serve --root PRIMARY --port 8117
 ```
 
 `register` validates original sources and publishes only the immutable catalog;
-member diagnostics are returned. The browser's **Sync sources** performs first
+member diagnostics are returned. The browser's **Sync** performs first
 application admission. Existing `intake` still immediately populates its review
 index and application store. Reusing a source ID with changed bytes/descriptor
 conflicts; use a new source ID for a genuine source revision. A partial source
