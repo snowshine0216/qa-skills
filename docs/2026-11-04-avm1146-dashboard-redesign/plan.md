@@ -361,3 +361,68 @@ Gates:
 - Full `npx vitest run` at `baa58be04`: 1732 files passed, 1 skipped; 15,941 tests passed, 9 skipped (1503 s), exit 0. The only later commit adds this section (docs only).
 
 Evidence: primary `output/playwright/avm1146/m4-20261104/` holds, for desktop 1440 and mobile 390: the week queue collapsed and expanded, the 14-day queue, an AI-label Open trace, the Confirm form, the queue after the PR was confirmed, the full page and page text, and `<viewport>-summary.json` (queue groups and row actions, coverage before and after, the evidence row's counted flag, non-GET requests, console errors, overflow). Desktop also has the Set target form and the RTT card after the target was saved. The script that produced them is `m4-evidence-script.mjs`. Neither width has horizontal overflow.
+
+## 12. M5 result (2026-11-04, branch `claude/avm1146-m5-calendar-e1f416`, cut from `main` @ `7e8878de1`)
+
+Measured on fresh WAL-consistent `VACUUM INTO` copies (read-only handle) of the live `metrics.sqlite` / `review.sqlite`, served on port 8121. The primary files were never written (mtimes still Nov 4 10:32 and Oct 27 17:55). Sync was not pressed, and the evidence run recorded no non-GET request. The run used real Playwright clicks and key presses.
+
+| Task on the live copy (today = 2026-11-04 Shanghai) | Before M5 | M5, desktop 1440 and mobile 390 |
+| --- | --- | --- |
+| Today → last 14 days → one day in that range | Edit four native fields (Start, End, each a date picker), no presets, no drill | **2 clicks**: **Last 14** (2026-10-22 → 11-04, 23 RTT passes) → day header **2026-10-27** (6 passes). Also 2 clicks through the RTT trend point **2026-10-28** (7 passes) |
+| Return to the range | Re-type both dates | **↩ Back to 2026-10-22 → 11-04 · 14 days** (1 click), or the browser's Back |
+| Previous / next period | none | **◀** gives 2026-10-08 → 10-21 ("Previous 14 days"); **▶** returns, and is disabled at today |
+| Pick a range with the keyboard only | native fields | Enter on the view control opens the popover on 11-04. Up, Home, Enter, End, Left, Left, Enter commits **2026-10-26 → 10-30**. Focus returns to the control |
+| Change the Sync range | two more native fields | its own popover: 10-22 then 11-03. **0 calendar reads**, view dates unchanged, no Sync request |
+| Old URL `?start=2026-10-22&end=2026-11-04&syncStart=2026-10-29&syncEnd=2026-11-04` | works | works unchanged. "Last 14" shows as active |
+
+What changed (one commit per step, each written test-first; RED was shown before each change):
+1. **Range model** (`ab8cee8a0`; `assets/range/model.js`). Pure Shanghai-day arithmetic: inclusive length, quick ranges (Today, Last 7, Last 14, This month = the 1st to today), the active quick range, ◀ ▶ shift, the two-click pick, a Monday-first month grid and range labels ("2026-10-22 → 11-04 · 14 days"). `today` is always passed in.
+2. **Popover** (`4b1b9fd90`; `assets/range/{grid,popover}.js`). A non-modal `role="dialog"` with two `role="grid"` months: the month before the range end, and the end month. It uses a roving `tabindex`. Arrows move a day or a week, Home/End move to the ends of the week, Page Up/Down move a month (with Shift, a year), Enter or Space picks, and Escape, Close or an outside click cancels. After the start is picked, the range under the pointer is previewed. Days after today are disabled. Selection classes are repainted in place, so hovering never rebuilds the grid.
+3. **Page wiring** (`cf5eac937`; `assets/range/controller.js`, `range.css`, `dashboard.js`, `index.html`, `server.mjs`). The four `type="date"` inputs become hidden carriers (`#start`, `#end`, `#syncStart`, `#syncEnd`), so the Sync controller and every existing consumer read the same fields. The controls send `qa-range-request`. `dashboard.js` owns the state and the URL, and announces `qa-range-applied`. A view change pushes a history entry; Sync dates and visibility replace the current one. `popstate` restores the state and reloads.
+4. **Drill** (`225499fac`; `assets/range/drill.js`, `layout/trend-chart.js`, `layout/evidence-table.js`). In a multi-day view, each trend day is a `role="button"` with `tabindex="0"`, "Show only <date>: <tooltip>", and a full-height transparent hit column, so a 3.5 px point is not the target. The chart's role becomes `group`. Each evidence day header becomes a button. A drill keeps `drilledFrom` in the history entry, and the page shows "Back to <range>". A single-day view has no drill targets.
+5. **Fixes found by the evidence run** (`c564f2eed`, `0e0583cc1`). After a drill from a day header far down the page, the mobile viewport was left at the bottom of the shorter page, and the re-rendered header dropped focus. The view bar now scrolls into view and focus moves to the view control, also after Back. Inside the dark Sync bar, the popover's day buttons inherited `.sync-bar button` styling (dark filled squares). The popover rules now win, checked by computed style in both viewports.
+6. **Docs** (`cc50a1959`). `references/dashboard.md` describes the range controls, the drill and the history behaviour.
+
+Decisions taken in M5, for the owner's review:
+- **D9 — Month views step by month; ▶ never passes today.** "This month" is the 1st through today, since future days hold no evidence. When the view is a calendar month (or this month so far), ◀ ▶ step a whole calendar month: 11-01 → 11-04 ◀ gives 10-01 → 10-31, not four days back. Any other view moves by its own length. A step forward that would pass today lands on a view of the same length ending today. A single day is always stepped by a day, including Today on the 1st.
+- **D10 — Days after today are disabled in both popovers.** The old native inputs accepted any date. The server still validates and accepts what it accepted before; only the picker refuses the future.
+- **D11 — A view change is a history entry.** Back undoes a quick range, an arrow or a drill. Sync dates and visibility replace the entry. The "Back to <range>" button comes from the history entry, not from the URL, so a shared drilled URL opens as a plain single day. No new URL parameters were added, and the six existing ones are unchanged.
+- **Weeks start on Monday** in the popover (Asia/Shanghai convention).
+- **Contract change in an existing test (intended, D2):** `calendar/ui-shell.test.mjs` asserted the Oct 27 rule "exactly four `input[type="date"]`". It now asserts no date inputs, the four hidden carriers and the range buttons. The guard against the retired `period`/`date`/`#previous`/`#next` controls is kept, and the new controls use other names (`#view-prev`, `#view-next`, `data-quick`). `calendar/ui-fixture.mjs` now loads the range scripts, so every calendar UI test runs with the new controls in place.
+- `range/assets-http.test.mjs` (every asset the page references is served, with the range scripts in order) was written after the wiring. It was shown RED against the previous commit in a detached worktree.
+
+Known and carried forward:
+- The known unset-target `404 /api/targets/rtt-outcomes/<date>` console error remains, once per view whose start has no target (12 per evidence run, 6 distinct dates).
+- Each trend day is its own tab stop (14 per chart in a 14-day view). Every day header is also a button, so a roving-focus chart is optional polish.
+
+Gates:
+- `npx vitest run skills/qa-progress/scripts/test/dashboard skills/qa-progress/scripts/test/rtt` at `cc50a1959` and again at `d39540a28`: 254 files, 1834 passed, 1 skipped (the opt-in live-copy test).
+- Full `npx vitest run` started at `cc50a1959`: 1737 files passed, 1 skipped; 15,985 tests passed, 9 skipped (1506 s), exit 0. During the run, `d39540a28` was committed: a behaviour-preserving refactor of `layout/trend-chart.js` that builds each day's drill target once. Tests that loaded the file late in the run may have used the new version. The focused gate above and the chart, range, RCA, quality and feature tests (49 files) pass on it. The only other later commit adds this section (docs only).
+
+Evidence: primary `output/playwright/avm1146/m5-20261104/` holds, for desktop 1440 and mobile 390: today, Last 14, the day opened from a day header, Back to the range, the trend before the drill and the day opened from it, the previous 14 days, the view popover open, the keyboard pick, the Sync popover open and the Sync range set, the old URL, the full page and page text. It also holds `<viewport>-summary.json` (every step's URL, label, pressed quick range, arrow labels, Back text, click count, overflow, calendar reads, failed responses, non-GET requests and the Sync popover's computed colours) and the script `m5-evidence-script.mjs`. Neither width has horizontal overflow at any step.
+
+## 13. Closing summary — M0 to M5
+
+The owner's complaint was that the dashboard was slow, empty after Sync, unreadable, unexplainable, and clumsy to filter by date. Each milestone answered one part. All were measured on copies of the live store, and none wrote to Jira, GitHub or the primary databases.
+
+| Milestone | PR | What the owner gets |
+| --- | --- | --- |
+| M0 speed | #1179 | Calendar compute 8.7 s → 0.87 s, payload 34.7 MB → 5.2 MB. Sync runs off the HTTP loop and a second Sync is refused (409). The 30 red tests (which were reading live Jira) are fixed |
+| M1 / M1b real data | #1180 | RTT shows 24 timed passes. The event time is the label-add changelog time (D1). The JQL is bounded by the Sync range, with Backfill kept. A missing attribution ledger reads as "0 answers recorded" (D4). The legacy sources are unticked |
+| M2 layout | #1181 | P05R1 layout: a one-line Sync status with a Sources drawer, four KPI cards, readable trend axes, one evidence table. Page height 32,950 → 5,825 px. No UUIDs, "revision N" or "gap" words on the main surface |
+| M3 trace | #1182 | Every number and exclusion is explained in the UI: source queries and pages, the timed request list, per-record clock and outcome comments, reason codes in words, and the "Why is this excluded?" filter |
+| M4 queue | #1183 | "Needs your confirmation": merged PRs to confirm (local owner answer, D7), AI-label answers (read-only, D8), unset targets. KPIs follow each answer |
+| M5 calendar | this PR | One range control per range, quick ranges, ◀ ▶ (D2, D9), drill to a day with Back (D11). Today → last 14 → one day takes 2 clicks on desktop and mobile |
+
+Open decisions for the owner (each is reversible in a small change):
+- **D7** PR confirmations made in the dashboard are local owner answers in `metrics.sqlite`, not progress-ledger writes.
+- **D8** AI-label answers stay read-only in the queue, because the answer path writes Jira labels.
+- **D9** month-wise ◀ ▶ on month views; ▶ never passes today. **D10** future days are disabled in the pickers. **D11** view changes are browser-history entries.
+- **M2 KPI cards in the multi-day view** (P05R1 shows them only for a single day; §2's sketch shows them for both).
+
+Still open (not faked, out of this redesign's scope or carried):
+- Script fix (#1119) and RCA stage events have no producer and stay "Not set up". Feature execution needs `QA_PLANS_ROOT`.
+- `/api/calendar` is ~3.7 MB for 14 days, above M0's 1 MB goal. The rest needs per-record detail on demand.
+- The unset-target 404 console error remains (`TODOS.md`).
+- Reads made before M0 carry no per-request timings. The next Sync of each provider records them.
+- The queue does not list Feature execution exclusions or PRs with uncertain membership; neither has an owner action yet.
