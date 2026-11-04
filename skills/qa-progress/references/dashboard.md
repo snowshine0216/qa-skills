@@ -338,9 +338,25 @@ and record list wait for the Sync controller's first attempts list (at most
 are inside the snapshot and are not republished; a consumer that loaded earlier,
 or a slower list, still gets the republish.
 
+**Range controls (M5, decision D2).** The view and the Sync range each have one
+range control: a two-month popover where a click on the start day and a click on
+the end day commit the range (`assets/range/{model,grid,popover,controller}.js`).
+The dates live in hidden `#start`/`#end`/`#syncStart`/`#syncEnd` inputs. The view
+bar adds ◀ ▶, which move the view by its own length (a calendar month by a month,
+and never past today), and the quick ranges Today, Last 7, Last 14 and This month
+(1st to today), all in Asia/Shanghai days; the Sync popover offers the same quick
+ranges. In a multi-day view a trend day or a day header in the evidence table
+opens that single day (`assets/range/drill.js`), and "Back to <range>" returns.
+The popover is a non-modal dialog driven from the keyboard: arrows move a day or a
+week, Home/End the week, Page Up/Down a month, Enter or Space picks, Escape closes;
+days after today are disabled. Changing the view never starts a Sync or changes
+the Sync dates, and changing the Sync dates never reloads the calendar.
+
 The browser URL uses `start`, `end`, `syncStart`, `syncEnd`, `area` and `metric`.
 Missing dates default individually to today in Asia/Shanghai. Retired period,
 reference-date and variant inputs are ignored and cannot restore old controls.
+A view change pushes a history entry, so the browser's Back undoes a quick range,
+an arrow or a drill; Sync dates and visibility replace the current entry.
 Visibility changes hide presentation only; they never delete source facts.
 
 `GET /api/items?period=all|daily|week|month|quarter&date=YYYY-MM-DD&stream=...&search=...`

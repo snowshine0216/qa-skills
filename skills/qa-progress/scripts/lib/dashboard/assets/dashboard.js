@@ -12,10 +12,16 @@ function showError(id, message) {
   output.textContent = message ?? ''
 }
 
-function updateUrl() {
-  const query = stateModel.query(state)
-  history.replaceState({}, '', `${location.pathname}?${query}`)
+// M5: a view change is a navigation (pushState), so Back undoes a quick range, an arrow or a drill.
+// Sync dates and visibility replace the current entry. A drill remembers the range it came from.
+function updateUrl(mode = 'replace', entry = {}) {
+  const url = `${location.pathname}?${stateModel.query(state)}`
+  if (mode === 'push') history.pushState(entry, '', url)
+  else history.replaceState(history.state ?? {}, '', url)
 }
+
+const announce = () => document.dispatchEvent(new CustomEvent('qa-range-applied'))
+const viewMoved = (before, after) => before.start !== after.start || before.end !== after.end
 
 function validateSync() {
   const error = stateModel.validate(state.syncStart, state.syncEnd, 'Sync')
@@ -71,9 +77,12 @@ async function loadCalendar() {
 }
 
 function changed(event) {
+  const before = state
   state = stateModel.fromDocument(document)
-  updateUrl()
-  if (event.target.id === 'syncStart' || event.target.id === 'syncEnd') {
+  const sync = event.target.id === 'syncStart' || event.target.id === 'syncEnd'
+  updateUrl(!sync && viewMoved(before, state) ? 'push' : 'replace')
+  announce()
+  if (sync) {
     validateSync()
     return
   }
@@ -84,9 +93,32 @@ function changed(event) {
   void loadCalendar()
 }
 
+// M5: the range controls ask for a new view or Sync range; this page owns the state and the URL.
+function requested(event) {
+  const { kind, range, drilledFrom } = event.detail
+  const before = state
+  state = kind === 'sync' ? { ...state, syncStart: range.start, syncEnd: range.end } : { ...state, start: range.start, end: range.end }
+  stateModel.apply(document, state)
+  if (kind === 'sync') { updateUrl(); announce(); validateSync(); return }
+  if (!viewMoved(before, state)) { announce(); return }
+  updateUrl('push', drilledFrom ? { drilledFrom } : {})
+  announce()
+  void loadCalendar()
+}
+
+function restored() {
+  state = stateModel.read(location.search)
+  stateModel.apply(document, state)
+  announce()
+  validateSync()
+  void loadCalendar()
+}
+
 stateModel.apply(document, state)
 updateUrl()
 validateSync()
+document.addEventListener('qa-range-request', requested)
+window.addEventListener('popstate', restored)
 element('calendar-controls').addEventListener('change', changed)
 element('syncStart').addEventListener('change', changed)
 element('syncEnd').addEventListener('change', changed)
