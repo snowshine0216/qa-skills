@@ -269,6 +269,36 @@ quality, attribution, targets) and the retained sources.
   row); PR rows read "Awaiting owner confirmation" until confirmed; attribution
   rows say whether they count in M12. There is no per-day grid of metric cards.
 
+**Trace and error analysis (M3).** Every number, and every missing number, can be
+explained from the page:
+
+- *Evidence-row Trace:* says why the row is or is not counted and names each gap
+  code with its plain-English meaning (`assets/trace/glossary.js`; an unknown code
+  is shown as written with a "no description yet" note). Opening an RTT row reads
+  `GET /api/record-trace?eventId=<event>&sourceId=<jira-rtt:…>`: the issue link,
+  the comment or changelog entry chosen as the event time, the matched "Verified
+  fixed" or `ai-verify:` line, where the outcome came from (label or comment), the
+  rule (D5 fix comment, D1 label add, `ai-verify:`), every label change with the
+  clock entry marked, comment/changelog read completeness, and the JQL that listed
+  the issue. It also reads the saved record for raw versus effective value and
+  correction history. PR rows link to the PR and give suggestion and confirmation
+  state; attribution rows link to the issue and list its labels.
+- *"Why is this excluded?" filter* above the table: all, counted, not counted, or
+  one not-counted reason, with the reason explained. The choice survives a reload
+  of the calendar data.
+- *Source Trace* in the Sync drawer, per source of the selected attempt:
+  `GET /api/source-trace?attemptId=<id>&sourceKey=<key>` returns each JQL or
+  GitHub query with fields, page size, pages read, issues, terminal flag and
+  error (copy and open-in-Jira/GitHub buttons), the captured Sync range and
+  Backfill flag, the request list (method, path, status or error, ms), and why the
+  source is partial (run reason, each incomplete query, gap codes with counts).
+  Request timing comes from the receipt's `requestLog`, which RTT, RCA, GitHub and
+  attribution reads all record (`sync/request-log.mjs`); a read made before timing
+  existed shows the sealed request paths marked "not timed". A retained file reads
+  as a disk read with no provider query.
+- Both trace routes are GET-only. Sealed bytes are found by receipt or retained
+  evidence ID, never by a client path, and are re-verified against their SHA-256.
+
 **Payload and startup.** `/api/calendar` omits each source envelope's raw
 `*Evidence` body and lists the omitted keys in `envelope.omittedBodies`; the
 original bytes stay behind `/api/evidence?id=<source>`. On startup the calendar

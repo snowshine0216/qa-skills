@@ -283,3 +283,37 @@ Gates:
 - Full `npx vitest run` at `8fa57a2ce`: 1712 files passed, 1 skipped; 15,772 tests passed, 9 skipped (1484 s), exit 0.
 
 Evidence: primary `output/playwright/avm1146/m2-20261104/` holds desktop 1440 and mobile 390 captures (top, full page, KPI cards for 10-22 and 10-20, trends, the 10-27 evidence group, the Sync drawer open, single-day 10-27), page text, P05R1 range and single-day full pages, `m2-side-by-side-desktop-1440.png` / `-mobile-390.png`, and `m2-summary.json` (DOM facts, word counts, startup requests, payload sizes, RTT days). The only console errors are the known unset-target `404 /api/targets/rtt-outcomes/<date>`, one per page load (three loads per viewport). Neither width has horizontal overflow.
+
+## 10. M3 result (2026-11-04, branch `claude/avm1146-m3-trace-d57834`, cut from `main` @ `f976bc26c`)
+
+Measured on fresh WAL-consistent `VACUUM INTO` copies (read-only handle) of the live `metrics.sqlite` / `review.sqlite`, served on port 8119. The primary files were never written (mtimes still Nov 4 10:32 and Oct 27 17:55). Sync was not pressed; the evidence run recorded no non-GET request, and no external read ran.
+
+| Question the owner could not answer before | Where the page answers it now (live copy, 2026-10-22 → 11-04) |
+| --- | --- |
+| What JQL does RTT run, and how many pages came back? | Sync drawer → source → **Trace**: three JQLs with fields, page size 100, pages, issues, "reached / did not reach the last page", **Copy JQL** and **Open in Jira** |
+| Why did attempt `3361c0b0` take 6 minutes and end partial? | Its RTT trace: read 09:50:54 → 09:56:50 (5 min 56 s); `ai-verify-pass` **Failed · READ_FAILURE, 0 pages**, request 1 of 3 failed with no HTTP status ("usually a network error or a timeout"); the other two queries complete. Attribution in the same attempt: `ai-labels` failed the same way, `ai-label-candidates` complete (1 page, 25 issues) |
+| Which comment set BCIN-10526's time, and why that one? | Evidence row → **Trace**: comment 1070944, 10-31 08:36:51 Shanghai, rule D5, matched line "Result: Verified fixed on u6btx …", outcome Passed from label `ai-fix-confirmation`, 1 fix comment of 7 comments (complete), label added by changelog 3702535 about five seconds later, found by `ai-verify-pass` (copyable JQL), raw = effective = Passed, no corrections |
+| Why is a row not counted? | **"Why is this excluded?"** filter: All 77 · Counted 44 · Not counted 33 = "no AI signal" 15 + "Awaiting owner confirmation" 18, each with its reason in words. Counted shows 23 RTT rows, matching the KPI "23 passed / 23 verified" |
+| What does a gap code mean? | Every code in a trace is followed by its meaning; the glossary covers every code on the live copy, every RTT event qualification and every source-run reason (80 tested) |
+
+All 66 selected RTT events on the copy (10-20 → 11-04, all retained attempts) resolve through `/api/record-trace` with a matched fix line, about 11 ms each. `/api/source-trace` answers in 2–3 ms.
+
+What changed (one commit per step, each written test-first, RED shown before the change):
+1. **Request timing everywhere** (`3377801a8`; `dashboard/sync/request-log.mjs`). One wrapper records `{index, method, path, startedMs, durationMs, ok, status, code}` per provider request. RCA (`rca/candidate-sync.mjs`), attribution (`quality/attribution-acquire.mjs`) and GitHub (`pr-measures/evidence.mjs`, search pages and `pulls/<n>` details) now put `requestLog` and `requestSummary` in their receipts, as RTT already did. Timings stay out of the sealed evidence.
+2. **`GET /api/source-trace`** (`4e9acd497`; `trace/source-trace.mjs`, `trace/source-queries.mjs`, `trace/http.mjs`). A pure `sourceTrace` flattens each adapter's sealed search outcome (RTT `sources[].search`, attribution `reads[].search`, RCA snapshot `source.query` + `coverage`, GitHub receipt `acquisition`) into one query list, adds the captured range (with Backfill), the request list (timed from `requestLog`, or the sealed request paths marked untimed for reads made before M0), and the why-list. Sealed bytes are re-verified by SHA-256.
+3. **`GET /api/record-trace`** (`caa8e92a9`, `8f7f763f4`; `trace/record-trace.mjs`, `trace/comment-trace.mjs`). Reads one RTT event back from its sealed observation, found by retained-evidence ID (never a client path).
+4. **Page** (`7df0a77c3`, `648beea7b`; `assets/trace/{glossary,format,record-trace,source-trace,exclusion-filter,controller}.js`, `trace.css`). Row and source traces render what the client knows at once and fetch the rest when opened, once. Sync reasons read in words first. The RTT-range panel in Area detail is unchanged.
+5. **Mobile fixes found by the evidence run** (`e4ef6879f`). The 650 px row grid overrode `[hidden]`, so the filter hid nothing on mobile; and a `vw`-based min-width on an open trace widened the mobile layout viewport from 390 to 671 px.
+
+Differences from the plan, for the owner's review:
+- **Pre-M0 reads have no timings.** Every attempt in the live store ran before M0, so their request lists show method, path and failure from the sealed log and say "not timed". The next Sync of any provider records milliseconds. GitHub and attribution captures keep no sealed request list, so their pre-M3 reads show "No per-request log was kept".
+- **"Comment chosen for the outcome."** For a legacy `ai-fix-confirmation` pass (all 24 live issues) the outcome comes from the label, and the trace says so; for an `ai-verify:` comment the same comment carries clock and outcome, and the trace shows that line.
+- **Comment author** is not shown: the sealed observation keeps no author (it is sanitized at capture).
+- **Record trace is RTT-deep, PR/attribution-shallow.** PR rows show the PR link, suggestion, confirmation state and read state; attribution rows show the issue link and labels. Their sealed evidence was already explained by the source trace, and their confirmation work is M4.
+- **Calendar payload unchanged** (still ~3.7 MB). Traces are read on demand rather than added to `/api/calendar`; per-record detail on demand for the existing payload remains a later trim.
+
+Gates:
+- `npx vitest run skills/qa-progress/scripts/test/dashboard skills/qa-progress/scripts/test/rtt` at `e4ef6879f`: 242 files, 1753 passed, 1 skipped (the opt-in live-copy test).
+- Full `npx vitest run` at `648beea7b`: 1725 files passed, 1 skipped; 15,904 tests passed, 9 skipped (1525 s), exit 0. The only later commit (`e4ef6879f`) changes CSS alone; the focused gate above ran after it.
+
+Evidence: primary `output/playwright/avm1146/m3-20261104/` holds, for desktop 1440 and mobile 390: the evidence table with the filter, the BCIN-10526 record trace, a PR record trace, the filter on "Awaiting owner confirmation", the RTT and attribution source traces of attempt `3361c0b0`, the full page, page text, and `m3-summary.json` (filter counts, copied JQL, trace text, overflow, non-GET requests, console errors). Copy JQL put `labels in (ai-verify-pass, ai-fix-confirmation) ORDER BY created ASC` on the clipboard in both. The only console error is the known unset-target `404 /api/targets/rtt-outcomes/<date>`. Neither width has horizontal overflow, with every trace open.
