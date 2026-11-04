@@ -19,7 +19,7 @@ it('first candidate Sync acquires two real package pages and commits evidence wi
     package: { path: 'package.json', sha256: sha256(bytes) }, observedAt: '2026-10-28T04:00:00Z' } }
   const running = await startServer({ ...f, port: 0, sync }); cleanup.push(() => new Promise(resolve => running.server.close(resolve)))
   const catalog = await (await fetch(`${running.url}/api/sync-catalog`)).json()
-  expect(catalog.sources).toContainEqual({ id: 'jira-rca-candidates' })
+  expect(catalog.sources).toContainEqual({ id: 'jira-rca-candidates', defaultSelected: true })
   expect(readCalendarEvidence({ dbPath: f.appDbPath }).records).toEqual([])
   const body = { mutationId: 'first', syncStart: '2026-10-25', syncEnd: '2026-10-27', sourceIds: ['jira-rca-candidates'] }
   expect((await post(running.url, '/api/sync-attempts', body)).status).toBe(202)

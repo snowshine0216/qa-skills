@@ -12,9 +12,11 @@ function sourceChoices(sources) {
     const label = node('label')
     const input = node('input')
     input.type = 'checkbox'
-    input.checked = true
+    // M1: a file already retained at the same bytes cannot add anything, so it starts unticked.
+    input.checked = source.defaultSelected !== false
     input.value = source.id
     label.append(input, document.createTextNode(source.id))
+    if (source.reason === 'RETAINED_FILE') label.append(node('small', ' · already retained; re-reading adds nothing', 'sync-source-note'))
     return label
   }))
 }

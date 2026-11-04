@@ -17,3 +17,10 @@ export function listAttempts(dbPath) {
     'SELECT attempt_id FROM sync_attempts ORDER BY rowid DESC',
   ).all().map(row => attemptFromDb(db, row.attempt_id)))
 }
+
+// The {id, sha256} of every source whose envelope is retained; the default Sync set unticks those files.
+export function retainedSourceRefs(dbPath) {
+  return withRecordReadSnapshot(dbPath, db => db.prepare(
+    'SELECT DISTINCT source_id AS id, source_sha256 AS sha256 FROM retained_source_envelopes',
+  ).all().map(row => ({ id: row.id, sha256: row.sha256 })))
+}

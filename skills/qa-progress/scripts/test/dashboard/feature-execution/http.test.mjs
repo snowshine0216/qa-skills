@@ -14,7 +14,7 @@ test('installed HTTP catalog and first Sync retain native bytes; GET acquires no
   writeRun(f.plansRoot, { start: '2026-10-27 23:55', state: '**running** (TC-13)' })
   const running = await startServer({ ...f, port: 0, sync: { rtt: null, github: null, rca: null, feature: f.feature } })
   cleanup.push(() => new Promise(resolve => running.server.close(resolve)))
-  expect((await (await fetch(`${running.url}/api/sync-catalog`)).json()).sources).toContainEqual({ id: 'local-feature-execution' })
+  expect((await (await fetch(`${running.url}/api/sync-catalog`)).json()).sources).toContainEqual({ id: 'local-feature-execution', defaultSelected: true })
   await fetch(`${running.url}/api/calendar?start=2026-10-27&end=2026-10-29`)
   expect(await settled(running.url)).toEqual([])
   expect((await post(running.url, '/api/sync-attempts', { ...request('bad'), path: '/caller/path' })).status).toBe(400)
