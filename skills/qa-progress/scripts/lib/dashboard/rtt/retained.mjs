@@ -12,6 +12,10 @@ const gap = code => ({ code, action: 'Inspect original retained identity/time pr
 const knownSources = sources => sources.filter(source => source.envelope?.type === 'rtt-verification-evidence' &&
   source.envelope.rttEvidence)
 
+// The ID a pre-D5 (M1/D1) Sync minted for this same event: its label-add history entry, proved by this observation.
+const priorRuleIds = event => event.trace?.kind === 'fix-comment' && event.trace.labelAdd && event.identity
+  ? [`rtt:${event.identity.site}:${event.identity.issueId}:label-history:${event.trace.labelAdd.historyId}`] : []
+
 function originalEvents(sources) {
   const entries=knownSources(sources).flatMap(source=>
     projectRttEvidence(source.envelope.rttEvidence).rttEvidence.observations.map(observation=>({source,observation})))
@@ -19,7 +23,7 @@ function originalEvents(sources) {
   return projectVerificationEvidence({observations:entries.map(entry=>entry.observation)}).events.map(event=>{
     const source=entries.find(entry=>entry.observation===event.original).source
     const mintedId=`rtt:unproven:${digest(event.original)}`
-    return {...event,recordId:event.eventId ?? mintedId,mintedId,
+    return {...event,recordId:event.eventId ?? mintedId,mintedId,priorIds:priorRuleIds(event),
       proofRefs:[...event.proofRefs,{kind:'retained-original',sourceId:source.id,path:source.path,sha256:source.sha256}]}
   })
 }
@@ -49,9 +53,10 @@ function correctionEvents(record, events) {
     outcome: outcome(record.effectiveValue), code: record.effectiveValue === currentItem?.outcome ? (currentItem?.code ?? null) : null,
     note: currentItem?.note ?? '' } }))
 }
-// A record minted as `rtt:unproven:<digest>` before its event was provable (e.g. a legacy pass read before D1)
-// stays owned by that exact hash-bound observation; it never binds to any other observation.
-const ownedBy = (event, record) => event.recordId === record.id || event.mintedId === record.id
+// A record minted as `rtt:unproven:<digest>` before its event was provable (e.g. a legacy pass read before D1), or as
+// the M1 `label-history` ID before D5, stays owned by that exact hash-bound observation; it never binds to another.
+const ownedBy = (event, record) => event.recordId === record.id || event.mintedId === record.id ||
+  (event.priorIds ?? []).includes(record.id)
 export function retainedRttEvents(records, sources) {
   const originals = originalEvents(sources)
   return records.filter(record => record.stream === 'rtt').flatMap(record => {

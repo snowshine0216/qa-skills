@@ -63,6 +63,28 @@ it('D1 rebinding never crosses observations: a different digest stays unbound an
   expect(rtt.days.map(day => day.rtt.components.passed)).toEqual([0, 0])
 }))
 
+// M1b step 2: a store synced under M1 minted this pass as `rtt:<site>:<issue>:label-history:<historyId>`. D5 moves
+// the event to its fix comment; the stored record still owns that same hash-bound observation.
+const reminted = (evidence, id) => evidence.records.map(record => ({ ...record, id,
+  sourceRevisions: record.sourceRevisions.map(revision => ({ ...revision, item: { ...revision.item, id } })) }))
+it('M1b heals a record minted under the M1 label-history ID', () => synced(({ f }) => {
+  const evidence = readCalendarEvidence({ dbPath: f.appDbPath })
+  const m1Id = `rtt:${site}:42:label-history:3651211`
+  const rtt = calendarRtt({ records: reminted(evidence, m1Id), sources: evidence.sources,
+    range: calendarRange('2026-10-21', '2026-10-22') })
+  expect(rtt.days.map(day => [day.date, day.rtt.components.passed])).toEqual([['2026-10-21', 0], ['2026-10-22', 1]])
+  expect(rtt.days[1].rtt.recordIds).toEqual([m1Id])
+  expect(rtt.projection.selectedIssues[0].eventId).toBe(labelEventId)
+  expect(rtt.untimed).toEqual([])
+}))
+
+it('M1b never heals a label-history ID the observation does not prove', () => synced(({ f }) => {
+  const evidence = readCalendarEvidence({ dbPath: f.appDbPath })
+  const rtt = calendarRtt({ records: reminted(evidence, `rtt:${site}:42:label-history:9999999`), sources: evidence.sources,
+    range: calendarRange('2026-10-21', '2026-10-22') })
+  expect(rtt.days.map(day => day.rtt.components.passed)).toEqual([0, 0])
+}))
+
 // Step 2: older daily-report copies of the same key must not double-count against the live jira-rtt record.
 const dailyCopy = (metadata, eventTime) => ({ id: '["ai-verify-pass","ai-verify","CGWS-9808",null]', stream: 'rtt',
   kind: 'ai-verify', key: 'CGWS-9808', eventTime, rawValue: 'pass', effectiveValue: 'pass', history: [],
