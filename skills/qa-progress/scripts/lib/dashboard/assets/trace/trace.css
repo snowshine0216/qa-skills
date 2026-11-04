@@ -3,7 +3,8 @@
 .evidence-filter select{min-height:28px;max-width:min(320px,70vw);border:1px solid var(--line);border-radius:4px;background:#fff;font-size:12px;color:var(--ink)}
 .evidence-filter-note{flex-basis:100%;margin:6px 0 0;font-size:12px;color:var(--ink)}
 .evidence-heading{flex-wrap:wrap}
-.record-trace[open] .record-trace-body{min-width:min(560px,78vw);max-width:720px}
+@media(min-width:651px){.record-trace[open] .record-trace-body{min-width:min(560px,60vw);max-width:720px}}
+.record-trace-body{min-width:0;overflow-wrap:anywhere}
 .record-trace-body,.source-trace-body{font-size:12px;line-height:1.45;color:var(--ink);padding:6px 0}
 .record-trace-body p,.source-trace-body p{margin:4px 0}
 .record-trace-body h5,.source-trace-body h4{margin:10px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
@@ -27,3 +28,5 @@ button[data-copy]{border:1px solid #8bada5;background:#e9f3f0;color:#145448;bord
 .trace-requests tr.trace-failed td{color:var(--fail)}
 .sync-source details.source-trace{margin-top:6px}.sync-source details.source-trace>summary{cursor:pointer;color:#275d91;font-size:12px}
 .trace-matched{margin:6px 0}.trace-matched mark{background:#fff1b8;padding:1px 3px}.trace-comment-full>summary{cursor:pointer;color:#275d91;font-size:11px}
+/* The mobile table lays rows out as grids; the filter's hidden rows and groups must still disappear. */
+.evidence-table tr.evidence-row[hidden],.evidence-table tbody.day-group[hidden]{display:none}
