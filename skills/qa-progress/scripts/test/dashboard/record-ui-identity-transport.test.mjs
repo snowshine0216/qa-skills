@@ -35,10 +35,11 @@ async function waitForUiRevision(dom, action, revision, label) {
   await waitFor(() => {
     const document = dom.window.document
     const status = document.getElementById('record-status')?.textContent ?? ''
-    const detail = document.querySelector('#record-detail .record-title > span')?.textContent ?? ''
+    // M2: the open record's revision sits under its closed Record facts disclosure.
+    const detail = document.querySelector('#record-detail .record-title .record-facts p')?.textContent ?? ''
     const busy = document.getElementById('correction-form')?.hasAttribute('aria-busy') ?? true
     return status.includes(`${action} at durable revision ${revision}`) &&
-      detail === `revision ${revision}` && !busy
+      detail === `Saved revision ${revision}` && !busy
   }, `${label} UI completion`)
 }
 

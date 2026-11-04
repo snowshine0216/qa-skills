@@ -56,3 +56,4 @@ td.included{color:var(--ok)}td.excluded{color:var(--block)}
 }
 /* The record list is a picker beside the detail, not a page-long column (the evidence table selects too). */
 @media(min-width:701px){#record-list{max-height:560px;overflow-y:auto}#record-detail{max-height:none}}
+.record-title .record-facts{border:0;font-size:11px;color:var(--mute)}.record-title .record-facts summary{padding:0}
