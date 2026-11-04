@@ -184,5 +184,7 @@ element('correction-form').addEventListener('change', syncSelectedDraft)
 element('correction-form').addEventListener('submit', event => { event.preventDefault(); void save('correct') })
 element('clear-correction').addEventListener('click', () => { void save('clear') })
 document.addEventListener('qa-sync-saved', () => { syncSelectedDraft(); void load() })
-load()
+// M2: wait for the first Sync attempts list when the page has one, so startup reads the records once.
+if (globalThis.qaStartup) globalThis.qaStartup.defer(load)
+else load()
 }

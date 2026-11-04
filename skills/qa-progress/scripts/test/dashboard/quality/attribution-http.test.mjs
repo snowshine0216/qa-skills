@@ -1,3 +1,4 @@
+import { readCalendarEvidence } from '../../../lib/dashboard/record-store.mjs'
 import { afterEach, expect, test } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -101,7 +102,13 @@ test('native owner history with malformed D labels remains admitted and inspecta
   const calendar = await response.json()
   expect(calendar.attribution.span).toMatchObject({ total: 0, rows: [], status: 'unknown', missCheck: { eligible: 0, answered: 0 } })
   expect(calendar.attribution.span.unjoinedAnswers[0]).toMatchObject({ key: 'BCIN-777', contribution: 'unproven-positive' })
-  const native = calendar.sources[0].envelope.attributionEvidence.confirmations
+  // M2: the calendar names the omitted body. The admitted projection stays in the store, and the raw native
+  // capture (with the owner's malformed D answer) stays byte-exact behind /api/evidence.
+  expect(calendar.sources[0].envelope).not.toHaveProperty('attributionEvidence')
+  expect(calendar.sources[0].envelope.omittedBodies).toEqual(['attributionEvidence'])
+  const raw = await (await fetch(`${running.url}/api/evidence?id=${encodeURIComponent(calendar.sources[0].id)}`)).text()
+  expect(raw).toMatch(/\\"issueKey\\":\\"BCIN-777\\",\\"labels\\":\\"discovered\\"/)
+  const native = readCalendarEvidence({ dbPath: join(f.root, 'shape-app.sqlite') }).sources[0].envelope.attributionEvidence.confirmations
   expect(native).toHaveLength(1)
   expect(native[0].snapshot.labels).toBe('discovered')
   expect(await hashes(running.url, calendar)).not.toEqual([])

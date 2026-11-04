@@ -11,6 +11,7 @@ let busy = false
 let catalogReady = false
 let poll = null
 let readSequence = 0
+let firstList = true
 const selected = () => attempts.find(attempt => attempt.attemptId === selectedId)
 const active = attempt => ['queued', 'running'].includes(attempt.state)
 
@@ -41,15 +42,19 @@ async function refresh() {
     display()
     const completed = attempts.filter(attempt => !active(attempt) && !published.has(terminalKey(attempt)))
     published = new Set([...published, ...completed.map(terminalKey)])
+    // Consumers released by this first list read after it, so what was already finished is in their snapshot.
+    const silent = firstList && globalThis.qaStartup?.syncObserved() === true
+    firstList = false
     if (previous && active(previous) && selected() && !active(selected())) {
       status(`Attempt ${selected().state}. Source outcomes are saved; original observation times and coverage are retained.`)
     }
-    if (completed.length) document.dispatchEvent(new Event('qa-sync-saved'))
+    if (completed.length && !silent) document.dispatchEvent(new Event('qa-sync-saved'))
     if (data.executorErrors?.length) status('A source receipt could not be saved. Restart the backend to recover interrupted work, then Retry.')
     if (attempts.some(active)) poll = setTimeout(refresh, 700)
   } catch (error) {
     if (sequence !== readSequence) return
     status(`Receipt read unavailable: ${error.message}. Reload to recover durable progress.`)
+    if (firstList) { firstList = false; globalThis.qaStartup?.syncObserved() }
   }
 }
 const terminalKey = attempt => JSON.stringify([attempt.attemptId, attempt.revision])
@@ -128,6 +133,7 @@ async function initialize() {
     if (catalog.unavailable?.length) status(`${element('sync-status').textContent} ${catalog.unavailable.map(source => `${source.id}: ${source.reason}. ${source.action}`).join(' ')}`)
   } catch (error) { status(`Retained local evidence unavailable: ${error.message}. Check the local intake catalog.`) }
   controls()
+  // The calendar and record list wait (briefly) for this first attempts list: see startup.js.
   await refresh()
 }
 element('sync-action').addEventListener('click', () => { void submit(false) })
