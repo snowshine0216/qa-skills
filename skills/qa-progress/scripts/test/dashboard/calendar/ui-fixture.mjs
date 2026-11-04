@@ -36,7 +36,7 @@ export function startUi(response = projection, page = DEFAULT_PAGE) {
   const context = dom.getInternalVMContext()
   for (const name of ['render.js', 'record-view.js', 'record-ui.js',
     'calendar-state.js', 'calendar-json-display.js','calendar-sources.js', 'layout/trend-chart.js', 'layout/kpi.js', 'layout/evidence-table.js', 'calendar-view.js', 'dashboard.js',
-    'range/model.js', 'range/grid.js', 'range/popover.js', 'range/controller.js']) {
+    'range/model.js', 'range/grid.js', 'range/popover.js', 'range/controller.js', 'range/drill.js']) {
     runInContext(asset(name), context)
   }
   return { dom, document: dom.window.document, calls }

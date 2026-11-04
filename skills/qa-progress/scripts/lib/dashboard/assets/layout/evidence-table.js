@@ -97,11 +97,16 @@ const rowHtml = row => `<tr class="evidence-row" data-area="${html(row.area)}" d
   <td>${html(row.outcome)}</td><td>${html(row.clock)}</td><td class="${row.counted ? 'included' : 'excluded'}">${html(row.included)}</td>
   <td class="evidence-actions">${row.recordId ? `<button type="button" data-record-id="${encodeURIComponent(row.recordId)}">Review</button>` : ''}${traceCell(row)}</td></tr>`
 
-function groupHtml(group, { label, notes }) {
+// M5: in a range, the day header opens that single day.
+const dayTitle = (date, drill) => drill
+  ? `<button type="button" class="day-drill" data-drill-date="${html(date)}" aria-label="Show only ${html(date)}">${html(date)}</button>`
+  : `<b>${html(date)}</b>`
+
+function groupHtml(group, { label, notes }, drill) {
   const count = group.rows.length
   const body = count ? group.rows.map(rowHtml).join('') : `<tr><td class="evidence-empty" colspan="${COLUMNS.length}">No timed evidence records on this day.</td></tr>`
   const note = notes(group.day)
-  return `<tbody class="day-group" data-date="${html(group.date)}"><tr class="day-head"><th colspan="${COLUMNS.length}"><b>${html(group.date)}</b>
+  return `<tbody class="day-group" data-date="${html(group.date)}"><tr class="day-head"><th colspan="${COLUMNS.length}">${dayTitle(group.date, drill)}
     <span>${html(label(group.day))}</span><span>${count} record${count === 1 ? '' : 's'}</span></th></tr>
     ${note ? `<tr class="day-notes"><td colspan="${COLUMNS.length}"><details><summary>Day coverage and exclusions</summary>${note}</details></td></tr>` : ''}${body}</tbody>`
 }
@@ -111,7 +116,7 @@ function tableHtml(data, visibility, render) {
   return `<header class="evidence-heading"><h2>Evidence</h2><p>${data.days.length > 1 ? 'Grouped by day · ' : ''}timed records that each day counts</p>
     ${globalThis.qaEvidenceFilter?.controlHtml(groups) ?? ''}</header>
     <div class="evidence-scroll"><table class="evidence-table"><thead><tr>${COLUMNS.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead>
-    ${groups.map(group => groupHtml(group, render)).join('')}</table></div>`
+    ${groups.map(group => groupHtml(group, render, data.days.length > 1)).join('')}</table></div>`
 }
 
 globalThis.qaEvidenceTable = { rows, html: tableHtml }

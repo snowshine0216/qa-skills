@@ -31,6 +31,7 @@ const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript
   '/assets/range/grid.js': ['range/grid.js', 'text/javascript'],
   '/assets/range/popover.js': ['range/popover.js', 'text/javascript'],
   '/assets/range/controller.js': ['range/controller.js', 'text/javascript'],
+  '/assets/range/drill.js': ['range/drill.js', 'text/javascript'],
   '/assets/range/range.css': ['range/range.css', 'text/css'],
   '/assets/trace/glossary.js': ['trace/glossary.js', 'text/javascript'],
   '/assets/trace/format.js': ['trace/format.js', 'text/javascript'],

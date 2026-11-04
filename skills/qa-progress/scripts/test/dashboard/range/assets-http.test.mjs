@@ -5,7 +5,7 @@ import { localFixture } from '../sync/fixtures/local.mjs'
 const cleanup = []
 afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close() })
 
-const RANGE_SCRIPTS = ['model.js', 'grid.js', 'popover.js', 'controller.js']
+const RANGE_SCRIPTS = ['model.js', 'grid.js', 'popover.js', 'controller.js', 'drill.js']
 
 it('M5: serves every asset the page references, the range scripts after the page state they drive', async () => {
   const f = localFixture(); cleanup.push(() => rmSync(f.root, { recursive: true, force: true }))
