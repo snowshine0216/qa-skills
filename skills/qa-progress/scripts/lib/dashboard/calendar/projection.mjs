@@ -10,9 +10,9 @@ import { targetSegments } from '../targets/projection.mjs'
 import { declaredAreas, declaredTargetUnit } from './declared-metrics.mjs'
 import { staleCorrections } from '../queue/corrections.mjs'
 
-export function projectCalendar({ records, sources, targets = [], range, now = null, featureRead = null, attributionRead = null }) {
+export function projectCalendar({ records, sources, targets = [], prConfirmations = [], range, now = null, featureRead = null, attributionRead = null }) {
   const { projection, days, untimed, span } = calendarRtt({ records, sources, range })
-  const script = projectScriptRange({ records, sources, range }), pr = projectPrRange({ records, sources, range })
+  const script = projectScriptRange({ records, sources, range }), pr = projectPrRange({ records, sources, range, prConfirmations })
   const rca = projectRcaRange({ records, sources, range, now })
   const attribution = projectAttributionRange({ sources, range, now, sourceRead: attributionRead })
   const quality = projectCandidateRange({ records, sources, range, featureRead })

@@ -20,6 +20,7 @@ import { losslessReason } from './record-validation.mjs'
 import { normalizeSourceCoverage } from './calendar/coverage.mjs'
 import { readSourceEnvelopes, retainSourceEnvelope } from './calendar/source-envelopes.mjs'
 import { listTargetsFromDb } from './targets/store.mjs'
+import { listPrConfirmationsFromDb } from './confirmations/store.mjs'
 
 export function applicationPaths(root) {
   return { dbPath: resolveAuthoritativeOutputPath(root, 'qa-progress/dashboard/metrics.sqlite') }
@@ -92,8 +93,8 @@ export function readCalendarEvidence({ dbPath }) {
         .map(row => recordFromDb(db, row.id, shared)),
       sources: rcaScopeSources(db, shared.envelopes), ...featureReadExtension(db), ...attributionReadExtension(db),
     }
-    const targets = listTargetsFromDb(db)
-    return targets.length ? { ...base, targets } : base
+    const targets = listTargetsFromDb(db), prConfirmations = listPrConfirmationsFromDb(db)
+    return { ...base, ...(targets.length ? { targets } : {}), ...(prConfirmations.length ? { prConfirmations } : {}) }
   })
 }
 

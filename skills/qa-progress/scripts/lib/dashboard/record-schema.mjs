@@ -3,6 +3,7 @@ import { dirname } from 'node:path'
 import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 import { syncSchema } from './sync/schema.mjs'
+import { confirmationSchema } from './confirmations/schema.mjs'
 
 const CURRENT_SCHEMA_VERSION = 5
 
@@ -72,6 +73,7 @@ function migrate(db) {
   if (!columns.includes('correction_json')) db.exec('ALTER TABLE retained_records ADD COLUMN correction_json TEXT')
   migrateEnvelopes(db)
   db.exec(syncSchema)
+  db.exec(confirmationSchema)
   db.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`)
 }
 

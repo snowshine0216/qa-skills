@@ -5,6 +5,7 @@ import { rateMeasure, halfEven } from '../../metrics/rounding.mjs'
 import { validAnswer } from './source-reader.mjs'
 import { qualifiedPr } from './retained.mjs'
 import { reportedTcRate } from './components.mjs'
+import { localConfirmationIndex, withLocalConfirmation } from './local-confirmation.mjs'
 const confirmed = entry => entry.confirmation.state === 'confirmed' && validAnswer(entry.confirmation.answer?.confirmed)
 function cohort(entries, kind) {
   const answers = entries.filter(entry => confirmed(entry) && entry.confirmation.answer.confirmed.kind === kind).map(entry => entry.confirmation.answer.confirmed)
@@ -24,9 +25,11 @@ function measures(entries) {
 const inRange = (entry, range) => reviewInstant(entry.mergedAt) && Date.parse(entry.mergedAt) >= Date.parse(IN_SCOPE_FROM) &&
   Date.parse(entry.mergedAt) >= Date.parse(range.start) && Date.parse(entry.mergedAt) < Date.parse(range.end) &&
   entry.state === 'closed' && !entry.draft
-export function projectPrRange({ records, sources, range }) {
+export function projectPrRange({ records, sources, range, prConfirmations = [] }) {
   const all = records.filter(record => record.kind === 'pull-request').map(record => qualifiedPr(record, sources))
-  const entries = all.filter(record => record.bound).map(record => ({ ...record.pr, recordId: record.id, evidence: record.evidence }))
+  const answers = localConfirmationIndex(prConfirmations)
+  const entries = all.filter(record => record.bound)
+    .map(record => withLocalConfirmation({ ...record.pr, recordId: record.id, evidence: record.evidence }, answers))
   const membershipUncertain = all.filter(record => !record.bound && record.selection.state === 'ambiguous').map(record => record.id)
   return { span: measures(entries.filter(entry => inRange(entry, range))),
     days: range.days.map(date => ({ date, ...measures(entries.filter(entry => inRange(entry, calendarRange(date, date)))) })),
