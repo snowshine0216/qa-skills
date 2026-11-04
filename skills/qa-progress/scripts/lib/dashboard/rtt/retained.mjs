@@ -1,4 +1,5 @@
 import { normalizedOwnerRevisions } from './normalized.mjs'
+import { bindLegacyCopy } from './legacy-binding.mjs'
 import { projectRttEvidence } from './project.mjs'
 import { projectVerificationEvidence } from '../../rtt/verification/project.mjs'
 import { digest } from '../sync/contract.mjs'
@@ -27,23 +28,28 @@ function originalEvents(sources) {
       proofRefs:[...event.proofRefs,{kind:'retained-original',sourceId:source.id,path:source.path,sha256:source.sha256}]}
   })
 }
-function legacyEvents(record) {
+// A legacy revision that copies a Jira-proven event becomes that event (`legacy-binding.mjs`); any other stays as is.
+// A revision read from a retained Jira RTT source is never a legacy copy: unowned, it stays unbound.
+function legacyEvents(record, originals, sources) {
+  const jiraIds = new Set(knownSources(sources).map(source => source.id))
+  const bind = value => jiraIds.has(value.sourceId) ? null : bindLegacyCopy(value, originals, record.id)
   const revisions = record.sourceRevisions ?? []
   const values = revisions.length ? revisions : [{ item: { id: record.id, key: record.key,
     eventTime: record.eventTime, observedAt: record.observedAt, outcome: record.rawValue ?? record.effectiveValue } }]
-  return values.map(({ item, sourceId, sourceSha256 }) => {
-    const provider = item.metadata?.provider, issueId = item.metadata?.issueId
-    const proved = typeof provider === 'string' && /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(provider) &&
-      /^[1-9]\d*$/.test(String(issueId ?? ''))
-    const identity = proved ? { site: provider, issueId: String(issueId), currentKey: item.key,
-      aliases: [{ key: item.key, proofRefs: [{ sourceId, sha256: sourceSha256 }] }] } : null
-    return { recordId: record.id, eventId: `retained:${record.id}`, identity, key: item.key,
-      outcome: outcome(item.outcome), code: item.code ?? null, note: item.note ?? '',
-      eventTime: item.eventTime ?? null, clock: { original: item.eventTime ?? null, precision: 'instant' },
-      observedAt: item.observedAt ?? null, gaps: [...(proved ? [] : [gap('immutable-identity-unproven')]),
-        ...(verificationInstant(item.eventTime) == null ? [gap('verification-event-time-missing')] : [])],
-      acquisitionGaps: [], proofRefs: [{ sourceId, sha256: sourceSha256 }], original: item }
-  })
+  return values.map(value => bind(value) ?? unboundLegacyEvent(record, value))
+}
+function unboundLegacyEvent(record, { item, sourceId, sourceSha256 }) {
+  const provider = item.metadata?.provider, issueId = item.metadata?.issueId
+  const proved = typeof provider === 'string' && /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(provider) &&
+    /^[1-9]\d*$/.test(String(issueId ?? ''))
+  const identity = proved ? { site: provider, issueId: String(issueId), currentKey: item.key,
+    aliases: [{ key: item.key, proofRefs: [{ sourceId, sha256: sourceSha256 }] }] } : null
+  return { recordId: record.id, eventId: `retained:${record.id}`, identity, key: item.key,
+    outcome: outcome(item.outcome), code: item.code ?? null, note: item.note ?? '',
+    eventTime: item.eventTime ?? null, clock: { original: item.eventTime ?? null, precision: 'instant' },
+    observedAt: item.observedAt ?? null, gaps: [...(proved ? [] : [gap('immutable-identity-unproven')]),
+      ...(verificationInstant(item.eventTime) == null ? [gap('verification-event-time-missing')] : [])],
+    acquisitionGaps: [], proofRefs: [{ sourceId, sha256: sourceSha256 }], original: item }
 }
 function correctionEvents(record, events) {
   const corrected = record.history?.at(-1)?.action === 'correct'
@@ -64,7 +70,7 @@ export function retainedRttEvents(records, sources) {
       ref.kind === 'retained-original' && record.sourceRevisions?.some(revision =>
         ref.sourceId === revision.sourceId && ref.path === revision.sourcePath && ref.sha256 === revision.sourceSha256)))
       .map(event => ({ ...event, recordId: record.id }))
-    return correctionEvents(record, bound.length ? [...bound, ...normalizedOwnerRevisions(record, bound, sources)] : legacyEvents(record))
+    return correctionEvents(record, bound.length ? [...bound, ...normalizedOwnerRevisions(record, bound, sources)] : legacyEvents(record, originals, sources))
   })
 }
 function proofEligibility(gaps) {
