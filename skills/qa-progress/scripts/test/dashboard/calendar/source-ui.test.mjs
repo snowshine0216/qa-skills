@@ -18,6 +18,7 @@ function renderSources(sources, derive = true) {
     { runScripts: 'outside-only' })
   runInContext(asset('calendar-json-display.js'), dom.getInternalVMContext())
   runInContext(asset('calendar-sources.js'), dom.getInternalVMContext())
+  runInContext(asset('layout/evidence-table.js'), dom.getInternalVMContext())
   runInContext(asset('calendar-view.js'), dom.getInternalVMContext())
   const fallback = { status: 'partial', reason: 'CURRENT_COVERAGE_PARTIAL', retainedCount: 0,
     numerator: 0, denominator: 0, rate: null, components: { passed: 0, failed: 0, blocked: 0 },

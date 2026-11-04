@@ -30,5 +30,5 @@ function recordHtml(record) {
     `<p>${html(event.identity?.site ?? 'Site unproved')} · issue ${html(event.identity?.issueId ?? 'identity unproved')} · ${html(event.eventId)}</p>
     <p>${html(event.gaps.map(gap => gap.code).join(', ') || 'Retained original proof')}</p>`).join('')}</details>`
 }
-globalThis.qaRttView = { render, recordHtml }
+globalThis.qaRttView = { render, recordHtml, evidenceRow }
 }

@@ -63,10 +63,6 @@ const cohortPoint=(day,attribution)=>{
 function trends(data,attribution,setup){const step=attribution?null:notSetUp(setup);if(step)return `<article class="trend-chart quality-card" data-area-card="feature-testing">${setUpLine(step)}</article>`
  const points=(data?.days??[]).map(day=>cohortPoint(day,attribution))
  return `<article class="trend-chart quality-card" data-area-card="feature-testing"><header><h3>${attribution?'Distinct issue attribution':'Candidate precision'}</h3><span>${attribution?'M12 distinct issues per created day':'% true per first-recorded day'}</span></header>${globalThis.qaTrendChart?.lineChart({label:attribution?'Daily distinct issue attribution':'Daily candidate precision',points})??''}</article>`}
-function dayHtml(day,areas,metrics,setup){
- if(!areas.some(area=>area.id==='feature-testing'))return ''
- return `${metrics.includes('candidate-quality')&&!notSetUp(setup)?`<section class="quality-day"><h3>Candidate first-recorded cohort</h3>${facts(day.quality)}${(day.quality?.rows??[]).map(candidate).join('')}</section>`:''}${metrics.includes('issue-attribution')?`<section class="quality-day"><h3>Distinct issue attribution · created cohort</h3>${issues(day.attribution)}</section>`:''}`
-}
 function render(quality,attribution,document,showQuality,showAttribution,setup){
  const q=document.getElementById('quality-range'),a=document.getElementById('attribution-range'),step=notSetUp(setup)
  if(q){q.hidden=!showQuality;if(showQuality&&step){q.innerHTML=setUpLine(step)}else if(showQuality)q.innerHTML=`<header><p class="eyebrow">FEATURE TESTING · CANDIDATES</p><h2>Candidate quality</h2></header>${facts(quality?.span)}<p>Current native source read ${h(quality?.sourceRead?.state??'not synchronized')} · read at ${h(quality?.sourceRead?.readAt)}. Retained values keep their original observation clocks.</p>${(quality?.span.rows??[]).map(candidate).join('')}<details><summary>Untimed / qualified candidates</summary>${(quality?.qualified??[]).map(candidate).join('')}</details>`}
@@ -76,5 +72,5 @@ function recordHtml(record){
  const row=record.sourceRevisions?.find(revision=>record.selection?.candidates?.some(candidate=>candidate.revision===revision.revision))?.item?.candidate
  return `<p class="qualification">Only human verdict and its associated reason are correctable. Identity, clock, technical assessment, source status and attribution remain read-only.</p><dl class="record-values"><dt>First recorded (immutable)</dt><dd>${h(row?.firstRecordedAt??'Unproven legacy clock')}</dd><dt>Clock proof</dt><dd>${json(row?.proof)}</dd><dt>Feature/run/candidate</dt><dd>${h(row?.run)} / ${h(row?.id)}</dd><dt>Technical assessment</dt><dd>${h(row?.technicalAssessment)}</dd><dt>Raw human verdict / reason</dt><dd>${json(record.rawValue)}</dd><dt>Effective human verdict / reason</dt><dd>${json(record.effectiveValue)}</dd><dt>Finding / linkage confidence</dt><dd>${h(row?.finding)} · ${h(row?.linkageConfidence)}</dd><dt>Native lineage</dt><dd>${json(row?.lineage)}</dd><dt>Observed</dt><dd>${h(record.observedAt)}</dd><dt>Source SHA-256</dt><dd class="hash">${h(record.evidence?.sourceSha256)}</dd><dt>Finding SHA-256</dt><dd class="hash">${h(row?.findingHash)}</dd></dl>`
 }
-globalThis.qaQualityView={render,card,issueCard,trends,dayHtml,recordHtml}
+globalThis.qaQualityView={render,card,issueCard,trends,recordHtml}
 }

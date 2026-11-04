@@ -33,10 +33,6 @@ function executionHtml(execution) {
 function exclusionsHtml(summary) {
   return (summary?.exclusions ?? []).length ? `<details><summary>Qualified / excluded native evidence</summary><ul>${summary.exclusions.map(gap => `<li>${html(gap.id ?? gap.key)} · ${html(gap.code)} · ${html(gap.action ?? 'Inspect the retained native views; no TC components are inferred.')}</li>`).join('')}</ul></details>` : ''
 }
-function dayHtml(day, areas, metrics, setup) {
-  if (notSetUp(setup) || !day.feature || !areas.some(area => area.id === 'feature-testing') || !metrics.includes('feature-execution')) return ''
-  return `<section class="feature-day"><h3>Feature Run-start cohort</h3>${facts(day.feature)}${day.feature.executions.map(executionHtml).join('')}${exclusionsHtml(day.feature)}</section>`
-}
 function trends(data, setup) {
   if (!data) return ''
   const step = notSetUp(setup)
@@ -70,5 +66,5 @@ function render(data, document, visible, setup) {
     <details><summary>Recorded TC partitions</summary><p>Finished runs ${json(data.span.finished)}</p><p>In-progress runs ${json(data.span.inProgress)}</p></details>
     ${data.span.executions.map(executionHtml).join('')}${exclusionsHtml(data.span)}${data.untimed?.length ? `<details><summary>Untimed / orphan executions</summary>${data.untimed.map(executionHtml).join('')}</details>` : ''}`
 }
-globalThis.qaFeatureView = { render, card, trends, dayHtml, recordHtml }
+globalThis.qaFeatureView = { render, card, trends, recordHtml }
 }

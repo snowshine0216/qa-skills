@@ -26,7 +26,7 @@ function page(start, end, setupFor = body => [FEATURE, ...areaSetup(body, [FEATU
   opened.push(dom)
   for (const name of ['render.js', 'setup-line.js', 'script-outcomes/view.js', 'pr-measures/view.js', 'feature-execution/view.js',
     'quality/view.js', 'record-view.js', 'calendar-json-display.js', 'calendar-sources.js', 'rtt/view.js', 'rca/view.js',
-    'layout/trend-chart.js', 'layout/kpi.js', 'calendar-view.js']) dom.window.eval(asset(name))
+    'layout/trend-chart.js', 'layout/kpi.js', 'layout/evidence-table.js', 'calendar-view.js']) dom.window.eval(asset(name))
   dom.window.qaCalendarView.render(data, { areas: ALL_AREAS, metrics: ALL_METRICS }, dom.window.document)
   return { data, document: dom.window.document }
 }

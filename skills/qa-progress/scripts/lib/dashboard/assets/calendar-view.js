@@ -71,7 +71,9 @@ function listItems(items) {
   return Array.isArray(items) ? items.map(item => `<li>${html(item?.id)} · ${html(item?.reason)}</li>`).join('') : ''
 }
 
-function dayGroup(day, open, areas, showRtt, metrics, setup) {
+// M2: a day's RTT qualification lives in its evidence-table group, behind one "Day coverage" disclosure.
+function dayNotes(day, showRtt) {
+  if (!showRtt || !day.rtt) return ''
   const summary = day.rtt
   const exclusions = listItems(summary.exclusions)
   const unresolved = listItems(summary.unresolved)
@@ -81,15 +83,17 @@ function dayGroup(day, open, areas, showRtt, metrics, setup) {
       ? `Age at latest known observation ${html(age.days)} day${age.days === 1 ? '' : 's'} (${html(age.referenceObservedAt)}).`
       : 'Age unavailable.'}</p>` : ''
   const ids = Array.isArray(summary.recordIds) ? summary.recordIds.map(id => jsonText(id)).join(', ') : jsonText(summary.recordIds, 'none')
-  const rtt = showRtt && areas.some(area => area.id === 'rtt')
-    ? `${rttFacts(summary)}<p>Contributing records: ${html(ids || 'none')}</p>${currentReasons(summary)}${history}
+  return `${rttFacts(summary)}<p>Contributing records: ${html(ids || 'none')}</p>${currentReasons(summary)}${history}
       ${exclusions ? `<h3>Excluded evidence</h3><ul>${exclusions}</ul>` : ''}
-      ${unresolved ? `<h3>Unresolved outcomes</h3><ul>${unresolved}</ul>` : ''}` : ''
-  const domain = (globalThis.qaQualityView?.dayHtml(day, areas, metrics, setup) ?? '') + (globalThis.qaFeatureView?.dayHtml(day, areas, metrics, setup) ?? '') + (globalThis.qaRcaView?.dayHtml(day, areas, metrics, setup) ?? '') + (globalThis.qaScriptView?.dayHtml(day, areas, metrics, setup) ?? '') + (globalThis.qaPrView?.dayHtml(day, areas, metrics) ?? '')
-  const gaps = areas.filter(area => area.id !== 'feature-testing' || metrics.includes('feature-execution')).filter(area => area.id !== 'rtt' && area.status !== 'supported').map(area =>
-    `<p class="daily-unavailable"><b>${html(area.name)}</b> · unavailable · ${html(area.unit)}</p>`).join('')
-  return `<details class="day-group"${open ? ' open' : ''}><summary><b>${html(day.date)}</b><span>${html(showRtt ? stateLabel(summary) : 'Daily evidence')}</span></summary>
-    <div class="day-facts">${rtt}${domain}${gaps || (!rtt && !domain ? '<p>No metrics are visible for this day.</p>' : '')}</div></details>`
+      ${unresolved ? `<h3>Unresolved outcomes</h3><ul>${unresolved}</ul>` : ''}`
+}
+
+function evidenceHtml(data, areas, metrics, showRtt) {
+  const table = globalThis.qaEvidenceTable
+  if (!table) return ''
+  const shown = { areas: areas.map(area => area.id), metrics }
+  return table.html(data, shown, { label: day => showRtt && day.rtt ? stateLabel(day.rtt) : 'Daily evidence',
+    notes: day => shown.areas.includes('rtt') ? dayNotes(day, showRtt) : '' })
 }
 
 function untimedHtml(records) {
@@ -115,8 +119,7 @@ function render(data, visibility, document) {
   // M2: the same four KPI cards lead both the single-day and the multi-day view.
   document.getElementById('overview').innerHTML = globalThis.qaKpiCards?.overview(data, areas, visibility.metrics) ?? ''
   document.getElementById('trends').innerHTML = data.mode === 'multi-day' ? trendsHtml(data, areas, visibility.metrics, showRtt) : ''
-  document.getElementById('daily-groups').innerHTML = data.days
-    .map((day, index) => dayGroup(day, index === 0, areas, showRtt, visibility.metrics, data.setup)).join('')
+  document.getElementById('daily-groups').innerHTML = evidenceHtml(data, areas, visibility.metrics, showRtt)
   document.getElementById('untimed').innerHTML = data.untimed.length
     ? untimedHtml(data.untimed) : '<p class="empty">No untimed qualifying issues in selected range.</p>'
   document.getElementById('sources').innerHTML = data.sources.map(sourceHtml).join('') || '<p class="empty">No retained source envelopes.</p>'

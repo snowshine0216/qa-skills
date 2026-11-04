@@ -81,13 +81,9 @@ function render(data, document, membershipVisible, stagesVisible, setup) {
   panel.innerHTML = `<header><p class="eyebrow">RCA EVIDENCE</p><h2>Membership and recorded activity</h2></header>${membershipVisible ? `<p>Current selector membership · independent of the selected event view span.</p>${data.membership.scopes.map(scopeHtml).join('') || '<p>No verified candidate snapshot is retained. Sync an available candidate source or register a shipped capture.</p>'}` : ''}
     ${stagesVisible ? stagesHtml(data, setup) : ''}`
 }
-function dayHtml(day, areas, metrics, setup) {
-  if (notSetUp(setup) || !areas.some(area => area.id === 'rca') || !metrics.includes('rca-stages')) return ''
-  return `<section class="rca-day"><h3>RCA · recorded stage events</h3>${populations(day.rca)}${coverageHtml(day.rca)}<p>${html(day.rca?.designation ?? day.rca?.reason ?? 'Stage evidence unavailable.')}</p><h4>Contributing timed events · ${html(day.date)}</h4>${day.rca?.events?.length ? `<ul class="rca-contributors">${day.rca.events.map(eventHtml).join('')}</ul>` : '<p>No eligible timed events for this day; inspect population qualifications above.</p>'}</section>`
-}
 function recordHtml(record) {
   const revisions = record.sourceRevisions ?? []
   return `<p class="qualification">Read-only RCA evidence. No RCA field supports correction or Clear. Candidate membership does not prove approval, posting or knowledge collection.</p><details open><summary>Identity, aliases and original observations</summary><ul>${revisions.map(revision => `<li>${html(revision.item.key)} · issue ${html(revision.item.metadata?.issueId)} · observed ${html(revision.item.observedAt)}<p>${html(revision.item.title)}</p><p>Aliases ${html(revision.item.metadata?.aliases?.join(', '))} · membership ${html(revision.item.metadata?.currentMembership)}</p><p class="hash">${html(revision.sourcePath)} · ${html(revision.sourceSha256)}</p></li>`).join('')}</ul></details>`
 }
-globalThis.qaRcaView = { card, trends, render, dayHtml, recordHtml }
+globalThis.qaRcaView = { card, trends, render, recordHtml, eventHtml }
 })()

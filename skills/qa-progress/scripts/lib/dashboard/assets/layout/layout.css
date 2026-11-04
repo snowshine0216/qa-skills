@@ -20,3 +20,39 @@ svg.sparkline circle{fill:#116b63}
 .trend-chart header{align-items:baseline}.trend-chart header span{font-size:10px}
 .trend-chart .footnote{font-size:10px;color:var(--mute);margin:4px 0 0}
 #trends.trend-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:11px}@media(max-width:650px){#trends.trend-grid{grid-template-columns:1fr}}
+/* Evidence table: one table; a day is a tbody with a header row. */
+.evidence-section{margin-top:18px;background:#fff;border:1px solid var(--line)}
+.evidence-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.evidence-heading h2{margin:0;font-size:18px;color:var(--ink);text-transform:none;letter-spacing:0}.evidence-heading p{margin:0;font-size:11px;color:var(--mute)}
+.evidence-scroll{max-width:100%;overflow-x:auto}
+.evidence-table{width:100%;border-collapse:collapse;font-size:12px}
+.evidence-table thead th{background:#f5f7f6;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+.evidence-table th,.evidence-table td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.evidence-table tr.evidence-row th{font-family:ui-monospace,monospace;font-weight:600;color:var(--ink);white-space:nowrap}
+.day-group .day-head th{background:#eef3f1;color:var(--ink);font-size:12px;font-weight:500;display:table-cell}
+.day-head th{white-space:normal}.day-head b{margin-right:12px}.day-head span{color:var(--mute);margin-right:12px;font-size:11px}
+.day-notes td{padding:0 10px;background:#fbfcfb}.day-notes details{border:0}.day-notes summary{font-size:11px;color:var(--mute);padding:6px 0}
+.day-notes .big-number{font-size:18px;margin:6px 0}
+.evidence-empty{color:var(--mute);font-style:italic}
+td.included{color:var(--ok)}td.excluded{color:var(--block)}
+.evidence-actions{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.evidence-actions button{border:1px solid #8bada5;background:#e9f3f0;color:#145448;border-radius:4px;padding:3px 9px;font-size:11px}
+.evidence-actions details{border:0;min-width:0}.evidence-actions summary{padding:2px 0;font-size:11px;color:#275d91}
+.evidence-actions details[open]{flex-basis:100%}
+/* Visibility menu and the folded per-area detail. */
+.visibility-menu{border:0;align-self:center}.visibility-menu>summary{font-size:12px;color:#116b63;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.visibility-menu[open]{flex-basis:100%;display:flex;flex-wrap:wrap;gap:12px}.visibility-menu[open]>summary{flex-basis:100%}
+.area-details{margin-top:22px;border:1px solid var(--line);background:#fff;padding:0 14px}
+.area-details>summary{display:flex;gap:12px;align-items:baseline;padding:12px 0}.area-details>summary b{font:600 16px Georgia,serif}.area-details>summary span{font-size:11px;color:var(--mute)}
+@media(max-width:650px){
+ .evidence-table thead{display:none}
+ .evidence-table tr.evidence-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 10px;border-bottom:1px solid var(--line)}
+ .evidence-table tr.evidence-row>*{border:0;padding:0}
+ .evidence-table tr.evidence-row td:nth-of-type(1){grid-column:2;grid-row:1;color:var(--mute)}
+ .evidence-table tr.evidence-row td:nth-of-type(n+2){grid-column:1/-1}
+ .evidence-table .day-head th,.evidence-table .day-notes td,.evidence-table .evidence-empty{display:block}
+ .evidence-scroll{overflow-x:visible}
+ .area-details>summary{display:block}
+}
+/* The record list is a picker beside the detail, not a page-long column (the evidence table selects too). */
+@media(min-width:701px){#record-list{max-height:560px;overflow-y:auto}#record-detail{max-height:none}}
