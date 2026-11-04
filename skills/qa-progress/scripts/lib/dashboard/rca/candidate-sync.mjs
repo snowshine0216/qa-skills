@@ -8,6 +8,7 @@ import { sourceReceipt } from '../sync/local.mjs'
 import { digest } from '../sync/contract.mjs'
 import { admitSources } from '../index.mjs'
 import { assertCapturedRca } from './capability.mjs'
+import { requestSummary, timedJiraRequest } from '../sync/request-log.mjs'
 
 function comparablePrior(dbPath, input, captured) {
   const fingerprint = candidateRequest(input).definition.queryFingerprint
@@ -27,10 +28,11 @@ export async function readRcaSource({ root, dbPath, captured, request, rca, cloc
   const input = { captureId: `sync-${digest([request.requestHash, captured.fingerprint]).slice(0, 40)}`,
     from: request.syncStart, until: shiftCalendarDate(request.syncEnd, 1) }
   const prior = captured.retryOf?.snapshot ?? captured.priorSnapshot ?? null
+  const timed = timedJiraRequest(rca.mode === 'live' ? rca.request : null)
   const result = await acquireCandidates({ ...input, ...(prior ? { priorSnapshot: prior } : {}) },
     { fixtureRoot: root, ...(rca.mode === 'replay' ? { sourcePackage: candidatePackage(root, rca.package) } : {}) },
     { clock: rca.mode === 'replay' && rca.observedAt ? () => rca.observedAt : clock,
-      ...(rca.mode === 'live' ? { request: rca.request } : {}), intake: async () => ({ status: 'pending' }) })
+      ...(rca.mode === 'live' ? { request: timed.request } : {}), intake: async () => ({ status: 'pending' }) })
   const manifest = verifiedJson(root, result.manifest)
   const admitted = await admitSources(root, [manifest.sources.at(-1)])
   if (admitted.rejected.length) throw new Error(admitted.rejected[0].code)
@@ -38,6 +40,7 @@ export async function readRcaSource({ root, dbPath, captured, request, rca, cloc
   return { source, partial: result.captureStatus !== 'complete', receipt: { ...sourceReceipt(source, request.window),
     adapter: rca.mode === 'replay' ? 'RCA candidate package replay (read-only)' : 'RCA candidates (read-only Jira)',
     acquisitionMode: rca.mode, captureId: input.captureId, priorSnapshot: prior,
+    requestLog: timed.log(), requestSummary: requestSummary(timed.log()),
     captureStatus: result.captureStatus, snapshot: result.snapshot, retryOfCaptureId: captured.retryOf?.captureId ?? null, compatibility: 'pending', manifest: result.manifest, intakeReceipt: result.intakeReceipt,
     ...(result.captureStatus !== 'complete' ? { reason: 'RCA_SELECTOR_INCOMPLETE' } : {}),
     action: 'Candidate membership is not stage activity. Compatibility index publication remains pending independently of this durable save.' } }
