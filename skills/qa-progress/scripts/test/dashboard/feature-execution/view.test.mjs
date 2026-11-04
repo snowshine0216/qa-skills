@@ -6,6 +6,7 @@ test('Feature review distinguishes TCs from runs, unknown days from zero and exp
   const dom = new JSDOM('<section id="feature-range"></section>', { runScripts: 'outside-only' })
   dom.window.eval(readFileSync(new URL('render.js', assets), 'utf8'))
   dom.window.eval(readFileSync(new URL('feature-execution/view.js', assets), 'utf8'))
+  for (const name of ['calendar-json-display.js', 'layout/trend-chart.js']) dom.window.eval(readFileSync(new URL(name, assets), 'utf8'))
   const summary = { recorded: { handled: 12, total: 13, pass: 9, fail: 2, blocked: 1, notRun: 1 },
     runs: { eligible: 1, finished: 0, running: 1, paused: 0 }, status: 'partial', completeTotal: null, exclusions: [], executions: [] }
   const view = dom.window.qaFeatureView

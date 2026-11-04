@@ -19,6 +19,7 @@ const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript
   '/assets/calendar-state.js': ['calendar-state.js', 'text/javascript'],
   '/assets/calendar-json-display.js': ['calendar-json-display.js', 'text/javascript'],
   '/assets/calendar-sources.js': ['calendar-sources.js', 'text/javascript'],
+  '/assets/layout/trend-chart.js': ['layout/trend-chart.js', 'text/javascript'],
   '/assets/layout/kpi.js': ['layout/kpi.js', 'text/javascript'],
   '/assets/layout/layout.css': ['layout/layout.css', 'text/css'],
   '/assets/calendar-view.js': ['calendar-view.js', 'text/javascript'],

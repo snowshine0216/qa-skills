@@ -35,20 +35,12 @@ function rttFacts(summary) {
     <p class="coverage-state state-${html(summary.status)}">${html(stateLabel(summary))}</p>`
 }
 function chart(data) {
-  const values = data.days.map(day => day.rtt.retainedCount)
-  const max = Math.max(1, ...values.filter(value => value != null))
-  const points = values.map((value, index) => ({ value,
-    x: 24 + index * (312 / Math.max(values.length - 1, 1)),
-    y: value == null ? null : 90 - value / max * 62 }))
-  const lines = points.slice(1).map((point, index) => point.y == null || points[index].y == null ? '' :
-    `<line x1="${points[index].x}" y1="${points[index].y}" x2="${point.x}" y2="${point.y}"/>`).join('')
-  const marks = points.map((point, index) => point.y == null ? '' :
-    `<circle cx="${point.x}" cy="${point.y}" r="4"><title>${html(data.days[index].date)}: ${html(point.value)} retained records</title></circle>`).join('')
-  const labelsHtml = points.map((point, index) => `<text x="${point.x}" y="111" text-anchor="middle">${html(data.days[index].date.slice(5))}</text>`).join('')
-  const description = data.days.map(day => `${jsonText(day.date)}: ${stateLabel(day.rtt)}, ${jsonText(day.rtt.retainedCount)} retained`).join('; ')
-  return `<article class="trend-chart" data-area-card="rtt"><header><h3>RTT verification</h3><span>qualifying issues in selected range</span></header>
-    <svg viewBox="0 0 360 118" role="img" aria-label="RTT daily qualifying issues in selected range"><desc>${html(description)}</desc>
-    <line class="axis" x1="24" y1="90" x2="336" y2="90"/>${lines}${marks}${labelsHtml}</svg><p class="footnote">${html(RTT_FOOTNOTE)}</p></article>`
+  const trend = globalThis.qaTrendChart
+  if (!trend) return ''
+  const points = data.days.map(day => ({ date: day.date, value: trend.proved(day.rtt?.status) ? day.rtt.retainedCount : null,
+    title: `${jsonText(day.date)}: ${stateLabel(day.rtt)}, ${jsonText(day.rtt.retainedCount)} qualifying issues` }))
+  return `<article class="trend-chart" data-area-card="rtt"><header><h3>RTT verification</h3><span>qualifying issues per day</span></header>
+    ${trend.lineChart({ label: 'RTT daily qualifying issues in selected range', points })}<p class="footnote">${html(RTT_FOOTNOTE)}</p></article>`
 }
 
 // M2: only metrics with an installed source get a trend; an unset-up area is its one KPI-card line.

@@ -42,7 +42,8 @@ const card = ({ area, label, value, unit, ratio, series, target, coverage, footn
 
 function rttCard(data) {
   const summary = data.mode === 'single-day' ? data.days[0].rtt : data.span.rtt
-  const series = data.days.map(day => COVERED.includes(day.rtt?.status) || day.rtt?.status === 'partial' ? day.rtt.retainedCount : null)
+  const proved = globalThis.qaTrendChart?.proved ?? (status => COVERED.includes(status) || status === 'partial')
+  const series = data.days.map(day => proved(day.rtt?.status) ? day.rtt.retainedCount : null)
   return card({ area: 'rtt', label: 'RTT verification', value: summary.retainedCount, unit: 'qualifying issues',
     ratio: `${summary.components?.passed ?? 0} passed / ${summary.denominator ?? 0} verified`,
     series: data.mode === 'single-day' ? [] : series, target: targetText(data.targets, 'rtt-outcomes'),

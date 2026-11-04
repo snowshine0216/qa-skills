@@ -41,11 +41,10 @@ function trends(data, setup) {
   if (!data) return ''
   const step = notSetUp(setup)
   if (step) return `<article class="trend-chart feature-card" data-area-card="feature-testing">${setUpLine(step)}</article>`
-  const days = data.days, max = Math.max(1, ...days.map(day => day.recorded?.handled ?? 0))
-  const points = days.map((day, index) => ({ date: day.date, count: day.recorded?.handled ?? null, x: 26 + 308 * index / Math.max(1, days.length - 1) }))
+  const points = data.days.map(day => ({ date: day.date, value: day.recorded?.handled ?? null,
+    title: `${day.date}: ${day.recorded?.handled ?? 'unknown'} handled TCs` }))
   return `<article class="trend-chart feature-card" data-area-card="feature-testing"><h3>Feature recorded progress · handled TCs</h3>
-    <svg viewBox="0 0 360 120" role="img" aria-label="Feature daily handled TCs, unknown days are gaps"><desc>${html(points.map(point => `${point.date}: ${point.count ?? 'unknown'}`).join('; '))}</desc>
-    <line class="axis" x1="26" y1="90" x2="334" y2="90"/>${points.map(point => `<text x="${point.x}" y="112" text-anchor="middle">${html(point.date.slice(5))}</text>${point.count == null ? `<text x="${point.x}" y="77" text-anchor="middle">unknown</text>` : `<circle cx="${point.x}" cy="${90 - point.count / max * 60}" r="5"/><text x="${point.x}" y="${80 - point.count / max * 60}" text-anchor="middle">${point.count}</text>`}`).join('')}</svg>
+    ${globalThis.qaTrendChart?.lineChart({ label: 'Feature daily handled TCs, unknown days are gaps', points }) ?? ''}
     <p>Original Run-start cohorts; later observations update progress on the original day.</p></article>`
 }
 function recordHtml(record) {

@@ -11,7 +11,7 @@ import { projection } from '../calendar/ui-fixture.mjs'
 const asset = name => readFileSync(new URL(`../../../lib/dashboard/assets/${name}`, import.meta.url), 'utf8')
 const SCRIPTS = ['render.js', 'setup-line.js', 'script-outcomes/view.js', 'pr-measures/view.js', 'feature-execution/view.js',
   'quality/view.js', 'record-view.js', 'calendar-json-display.js', 'calendar-sources.js', 'rtt/view.js', 'rca/view.js',
-  'layout/kpi.js', 'calendar-view.js']
+  'layout/trend-chart.js', 'layout/kpi.js', 'calendar-view.js']
 const ALL = { areas: ['rtt', 'script-fix', 'rca', 'feature-testing'], metrics: ['rtt-outcomes', 'script-outcomes', 'pr-measures',
   'rca-membership', 'rca-stages', 'feature-execution', 'candidate-quality', 'issue-attribution'] }
 const FEATURE = { id: 'local-feature-execution', reason: 'FEATURE_UNCONFIGURED', action: 'Set QA_PLANS_ROOT, then restart and Sync.' }
