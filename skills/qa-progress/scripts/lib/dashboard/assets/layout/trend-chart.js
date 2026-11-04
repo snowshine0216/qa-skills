@@ -35,10 +35,13 @@ function lineChart({ label, points, slotClass = 'trend-slot', gapClass = 'trend-
   const segments = at.slice(1).map((point, index) => point.y == null || at[index].y == null ? '' :
     `<line class="${segmentClass}" x1="${at[index].x}" y1="${at[index].y}" x2="${point.x}" y2="${point.y}"/>`).join('')
   const band = gapWidth(points.length)
-  const target = point => drill ? drillAttrs(point, points.length) : { attrs: '', hit: '' }
-  const slots = at.map(point => `<g class="${slotClass}" data-date="${html(point.date)}" data-value="${point.y == null ? 'gap' : html(point.value)}"${target(point).attrs}>${target(point).hit}${point.y == null
+  const mark = point => point.y == null
     ? `<rect class="${gapClass}" x="${(point.x - band / 2).toFixed(1)}" y="${TOP}" width="${band.toFixed(1)}" height="${BASE - TOP}"><title>${html(point.title)}</title></rect>`
-    : `<circle cx="${point.x}" cy="${point.y}" r="3.5"><title>${html(point.title)}</title></circle>`}</g>`).join('')
+    : `<circle cx="${point.x}" cy="${point.y}" r="3.5"><title>${html(point.title)}</title></circle>`
+  const slots = at.map(point => {
+    const target = drill ? drillAttrs(point, points.length) : { attrs: '', hit: '' }
+    return `<g class="${slotClass}" data-date="${html(point.date)}" data-value="${point.y == null ? 'gap' : html(point.value)}"${target.attrs}>${target.hit}${mark(point)}</g>`
+  }).join('')
   const labels = ticks(points.length).map(index => `<text class="tick" x="${at[index].x}" y="${BASE + 16}" text-anchor="middle">${html(points[index].date.slice(5))}</text>`).join('')
   const scale = `<text class="scale" x="${LEFT - 6}" y="${TOP + 4}" text-anchor="end">${max}</text><text class="scale" x="${LEFT - 6}" y="${BASE + 3}" text-anchor="end">0</text>`
   return `<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="${drill ? 'group' : 'img'}" aria-label="${html(label)}"><desc>${html(points.map(point => point.title).join('; '))}</desc>
