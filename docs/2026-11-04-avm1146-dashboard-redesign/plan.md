@@ -192,6 +192,8 @@ What changed:
 5. **D4** (`attribution/metrics/ledgers.mjs`). The sealed capture keeps the raw missing-index fact; projection reads a never-created answer index as an empty set. A missing entry named by an existing index is still a gap.
 6. **Setup surfacing.** `/api/calendar` carries `setup` (the executor's unavailable providers and actions). `/api/sync-catalog` entries carry `defaultSelected` / `reason: RETAINED_FILE`.
 
+Gates: `npx vitest run skills/qa-progress/scripts/test/dashboard skills/qa-progress/scripts/test/rtt`: 216 files / 1497 tests passed. Full `npx vitest run`: 1699 files passed, 1 skipped; 15,648 tests passed, 8 skipped (1485 s). Every step was written test-first (RED, then GREEN).
+
 Evidence: `output/playwright/avm1146/m1-20261104/` (desktop 1440 and mobile 390: top, RTT, Feature setup, attribution ledger, Sync defaults, 10-20 span; DOM JSON; API summary). Console errors are only the known unset-target 404s. Mobile has no horizontal overflow.
 
 Carried forward / known:
