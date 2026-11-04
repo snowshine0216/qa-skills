@@ -1,5 +1,6 @@
 import { readAttributionSource } from '../quality/attribution-acquire.mjs'
 import { readFeatureSource } from '../feature-execution/acquire.mjs'
+import { FEATURE_SETUP_ACTION } from '../feature-execution/capability.mjs'
 import { readRcaSource } from '../rca/candidate-sync.mjs'
 import { readPrSource } from '../pr-measures/evidence.mjs'
 import { registeredSources } from './catalog.mjs'
@@ -71,7 +72,7 @@ export function createSyncExecutor({ root, appDbPath, sync = {} }) {
     list: () => listAttempts(appDbPath),
     errors: () => [...errors],
     catalog: () => registeredSources(root, context.rtt, context.github, context.rca, context.feature, context.attribution),
-    unavailable: () => [...(context.feature ? [] : [{ id: 'local-feature-execution', reason: 'FEATURE_UNCONFIGURED', action: 'Set QA_PLANS_ROOT to existing native Feature/runs/Run evidence.' }]),...(context.rca ? [] : [{ id: 'jira-rca-candidates', reason: 'RCA_UNAVAILABLE', action: 'Configure existing Jira reads or a server-owned candidate package replay.' }]),...(context.rtt ? [] : [{ id: 'jira-rtt-verification', reason: 'RTT_UNAVAILABLE',
+    unavailable: () => [...(context.feature ? [] : [{ id: 'local-feature-execution', reason: 'FEATURE_UNCONFIGURED', action: FEATURE_SETUP_ACTION }]),...(context.rca ? [] : [{ id: 'jira-rca-candidates', reason: 'RCA_UNAVAILABLE', action: 'Configure existing Jira reads or a server-owned candidate package replay.' }]),...(context.rtt ? [] : [{ id: 'jira-rtt-verification', reason: 'RTT_UNAVAILABLE',
       action: 'Configure the existing Jira credentials for the accepted site, or provide a server-owned immutable replay package.' }]),
       ...(context.github ? [] : [{ id: 'github-automation-prs', reason: 'PR_SOURCE_LEDGER_UNAVAILABLE',
         action: 'Configure the existing progress source ledger and approved reviewer; read-only GitHub acquisition does not create that ledger.' }])],

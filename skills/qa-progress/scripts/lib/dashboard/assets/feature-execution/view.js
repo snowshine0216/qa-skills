@@ -11,8 +11,13 @@ function facts(summary) {
     <p class="muted">${summary.completeTotal ? 'Exhaustive population proven for the selected interval.' : 'Exhaustive total unknown. Recorded progress is a usable subtotal, including in-progress runs.'}</p>
     <p class="muted">Candidate quality is reported in the Candidate quality panel.</p>`
 }
-function card(data) {
-  return `<article class="metric-card feature-card" data-area-card="feature-testing"><div class="card-head"><span>FEATURE EXECUTION</span><span>Run-start cohort</span></div><h3>Run / Summary</h3>${facts(data?.span)}</article>`
+// M1: when the server cannot read Feature evidence, the card names the setup step instead of a bare "unavailable".
+function setupHtml(setup) {
+  const step = (setup ?? []).find(entry => entry.id === 'local-feature-execution')
+  return step ? `<p class="setup-step" data-setup="local-feature-execution"><b>Setup needed:</b> ${html(step.action)}</p>` : ''
+}
+function card(data, setup) {
+  return `<article class="metric-card feature-card" data-area-card="feature-testing"><div class="card-head"><span>FEATURE EXECUTION</span><span>Run-start cohort</span></div><h3>Run / Summary</h3>${setupHtml(setup)}${facts(data?.span)}</article>`
 }
 function executionHtml(execution) {
   return `<details class="feature-run"><summary>${html(execution.key)} · ${html(execution.runState ?? 'qualified')}</summary><p>Original Run start ${html(execution.startedAt)} · Asia/Shanghai cohort</p>
@@ -47,13 +52,13 @@ function recordHtml(record) {
     <dt>Retained candidate references (no inferred defects)</dt><dd>${json(raw?.candidateEvidence)}</dd></dl>
     <details open><summary>Original Run header</summary><pre>${html(raw?.rawHeader)}</pre></details><details><summary>Immutable source revision history</summary><ul>${revisions}</ul></details>`
 }
-function render(data, document, visible) {
+function render(data, document, visible, setup) {
   const panel = document.getElementById('feature-range')
   if (!panel) return
   panel.hidden = !visible
   if (!visible || !data) return
   const read = data.sourceRead
-  panel.innerHTML = `<header><p class="eyebrow">FEATURE TESTING</p><h2>Execution evidence</h2><p>Native Run start → recorded Summary progress</p></header>${facts(data.span)}
+  panel.innerHTML = `<header><p class="eyebrow">FEATURE TESTING</p><h2>Execution evidence</h2><p>Native Run start → recorded Summary progress</p></header>${setupHtml(setup)}${facts(data.span)}
     <p>Current source read: <b>${html(read?.state ?? 'not synchronized')}</b> · ${html(read?.reason ?? 'Coverage remains independently qualified')} · read at ${html(read?.readAt)}</p>
     <details><summary>Recorded TC partitions</summary><p>Finished runs ${json(data.span.finished)}</p><p>In-progress runs ${json(data.span.inProgress)}</p></details>
     ${data.span.executions.map(executionHtml).join('')}${exclusionsHtml(data.span)}${data.untimed?.length ? `<details><summary>Untimed / orphan executions</summary>${data.untimed.map(executionHtml).join('')}</details>` : ''}`

@@ -57,7 +57,9 @@ function calendarAvailability(result, options) {
     evidenceAvailable: indexed.some(candidate => candidate.id === source.id &&
       candidate.path === source.path && candidate.sha256 === source.sha256),
   }))
-  return { ...result, body: { ...result.body, sources } }
+  // Setup steps for providers this server cannot read, so each area can show its own next step.
+  const setup = options.syncExecutor?.unavailable() ?? []
+  return { ...result, body: { ...result.body, sources, setup } }
 }
 async function handle(req, res, options) {
   if (req.headers.host !== options.authority) return response(res, req.method, 403, { error: 'INVALID_HOST' })

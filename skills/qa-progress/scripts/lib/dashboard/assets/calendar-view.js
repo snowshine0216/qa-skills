@@ -101,7 +101,7 @@ function render(data, visibility, document) {
   globalThis.qaScriptView?.render(data.script, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('script-outcomes'))
   globalThis.qaPrView?.render(data.pr, document, areas.some(area => area.id === 'script-fix') && visibility.metrics.includes('pr-measures'))
   globalThis.qaRcaView?.render(data.rca, document, areas.some(area => area.id === 'rca') && visibility.metrics.includes('rca-membership'), areas.some(area => area.id === 'rca') && visibility.metrics.includes('rca-stages'))
-  globalThis.qaFeatureView?.render(data.feature, document, areas.some(area => area.id === 'feature-testing') && visibility.metrics.includes('feature-execution'))
+  globalThis.qaFeatureView?.render(data.feature, document, areas.some(area => area.id === 'feature-testing') && visibility.metrics.includes('feature-execution'), data.setup)
   globalThis.qaQualityView?.render(data.quality, data.attribution, document, areas.some(area => area.id === 'feature-testing') && visibility.metrics.includes('candidate-quality'), areas.some(area => area.id === 'feature-testing') && visibility.metrics.includes('issue-attribution'))
   const showRtt = visibility.metrics.includes('rtt-outcomes')
   const rangePanel = document.getElementById('rtt-range')
@@ -110,7 +110,7 @@ function render(data, visibility, document) {
   document.getElementById('mode-heading').innerHTML = `<div><span>${data.mode === 'single-day' ? 'Single-day overview' : 'Multi-day trend'}</span>
     <h2>${html(data.days[0].date)}${data.days.length > 1 ? ` → ${html(data.days.at(-1).date)}` : ''}</h2></div><p>${data.days.length} calendar day${data.days.length === 1 ? '' : 's'}</p>`
   document.getElementById('overview').innerHTML = data.mode === 'single-day'
-    ? areas.filter(area => area.id !== 'feature-testing' || visibility.metrics.includes('feature-execution')).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).filter(area => (area.id !== 'rtt' || showRtt) && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => area.id === 'feature-testing' ? globalThis.qaFeatureView?.card(data.feature) ?? '' : areaCard(area, area.id === 'rtt' ? data.days[0].rtt : area.id === 'rca' ? data.rca : data.script)).join('') : ''
+    ? areas.filter(area => area.id !== 'feature-testing' || visibility.metrics.includes('feature-execution')).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).filter(area => (area.id !== 'rtt' || showRtt) && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => area.id === 'feature-testing' ? globalThis.qaFeatureView?.card(data.feature, data.setup) ?? '' : areaCard(area, area.id === 'rtt' ? data.days[0].rtt : area.id === 'rca' ? data.rca : data.script)).join('') : ''
   document.getElementById('trends').innerHTML = data.mode === 'multi-day'
     ? areas.filter(area => area.id !== 'feature-testing' || visibility.metrics.includes('feature-execution')).filter(area => area.id !== 'rtt' && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).map(area => area.id === 'feature-testing' ? globalThis.qaFeatureView?.trends(data.feature) ?? '' : area.id === 'rca' ? globalThis.qaRcaView?.trends(data.rca) ?? '' : areaCard(area, data.script)).join('') +
       (areas.some(area => area.id === 'rtt') && showRtt ? chart(data) : '') : ''
