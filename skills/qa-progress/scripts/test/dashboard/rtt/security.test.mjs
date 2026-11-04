@@ -72,7 +72,7 @@ it('refuses unsafe live verification content before writing any sealed bytes', a
     const item = issue()
     item.fields.comment.comments[0].body = 'ai-verify: pass — password=synthetic-unsafe-body'
     const rtt = { mode: 'live', site: f.rtt.site, request: replayVerificationRequest(providerPackage([item])) }
-    await expect(readRttSource({ root: f.root, rtt, captured: captureRtt(rtt), request: { window } })).rejects.toThrow('UNSAFE_CONTENT')
+    await expect(readRttSource({ root: f.root, rtt, captured: captureRtt(rtt), request: { window, backfill: true } })).rejects.toThrow('UNSAFE_CONTENT')
     expect(existsSync(join(f.root, 'output/qa-progress/dashboard/rtt/evidence'))).toBe(false)
   } finally { rmSync(f.root, { recursive: true, force: true }) }
 })

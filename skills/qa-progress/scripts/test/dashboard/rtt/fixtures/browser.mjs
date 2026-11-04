@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { fixture, providerPackage, issue, comment, site } from './provider.mjs'
+import { fixture, providerPackage, issue, comment, site, anyBoundReplay } from './provider.mjs'
 import { replayVerificationRequest } from '../../../../lib/rtt/verification/transport.mjs'
 import { startServer } from '../../../../lib/dashboard/server.mjs'
 import { createSyncExecutor } from '../../../../lib/dashboard/sync/executor.mjs'
@@ -15,7 +15,7 @@ const rtt = { mode: 'live', site, provenanceOrigin: 'synthetic-provider-fixture'
     if (n > 600) throw Error('SYNTHETIC_GATE_EXPIRED')
     await new Promise(resolve => setTimeout(resolve, 100))
   }
-  return replayVerificationRequest(JSON.parse(readFileSync(path, 'utf8')))(...args)
+  return anyBoundReplay(replayVerificationRequest(JSON.parse(readFileSync(path, 'utf8'))))(...args)
 } }
 const legacy = localSource(f, 'Synthetic legacy identity gap', [member('legacy', { eventTime: null })])
 catalog(f, [legacy])
