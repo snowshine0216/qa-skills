@@ -47,6 +47,15 @@ The HTTP process seals new sanitized Jira acquisition originals beneath `output/
 ## Captured Sync and recovery
 
 Select registered source identities and independent Sync dates, then choose **Sync sources**. `jira-rtt-verification` is a server-owned capability using the existing Jira config loader and read-only search/comment/history helpers; the browser cannot supply queries, sites, credentials, provider definitions or paths.
+A live RTT read asks only for labelled issues `updated >= "<Sync start as New York
+wall time>"` (policy `rtt-updated-since-sync-start/v1`, part of the capability
+fingerprint); any verification inside the window updates its issue, and earlier
+windows stay retained. **Backfill** sends `backfill: true` for the full labelled
+read. A retained replay keeps its recorded queries. A registered file source whose
+exact bytes are already retained starts unticked (`defaultSelected: false`,
+`RETAINED_FILE`): a SHA-256-pinned re-read adds nothing. It stays registered.
+`serve` prints a warning when `QA_PLANS_ROOT` is unset, and `/api/calendar`
+carries `setup` (unavailable providers and their actions) for each area's card.
 The server captures their immutable descriptors once. The persisted queued
 request is shown immediately; only committed source outcomes acknowledge saved
 data. Receipts distinguish retained items, requested-range items, untimed/outside
@@ -85,6 +94,15 @@ zero returned members cannot prove exhaustive historical permission coverage.
 Legacy records without source-bound site/event identity remain drillable and
 qualified; their existing record IDs and correction owners are preserved.
 Record-level legacy summaries are compatibility facts, not calendar issue totals.
+
+A legacy `ai-fix-confirmation` pass whose comments carry no `ai-verify:` line is
+timed by the Jira changelog instant at which that label was added (owner decision
+D1, 2026-11-04; event `rtt:<site>:<issue>:label-history:<historyId>`). It applies
+only to current labels with no verdict label, complete history and comments and a
+provable history ID; the nearest earlier "Verified fixed…" comment is trace only.
+Label conflict, disagreeing `ai-verify:` lines, truncation and after-observation
+still withhold the time. A record minted as `rtt:unproven:<digest>` before this
+rule rebinds only to that same hash-bound observation.
 
 Source admission recomputes verification proof from hash-bound acquisition
 originals. Provider/client effective flags and metadata sidecars are not proof.
@@ -489,6 +507,12 @@ remain eligible even when the corresponding Jira write is pending. Pending,
 missing, stale and failed external writes are explicit states, never silent
 negative answers. Label/link conflicts, divergent revisions and incomplete
 denominators stay visible with their source references and qualification reason.
+
+An owner-answer ledger whose index (`qp-index-ai-close-confirmations` or
+`qp-index-ai-label-confirmations`) was never created is an empty answer set, shown
+as "0 owner answers recorded" with its setup action (owner decision D4). The sealed
+capture keeps the raw missing-index fact. A missing entry named by an existing
+index remains a qualified gap.
 
 Attribution rows expose distinct issue identity, created-date membership,
 knowledge cutoff, labels, owner answer state, pending-write state and conflict
