@@ -10,6 +10,7 @@ import { replayVerificationRequest } from '../../rtt/verification/transport.mjs'
 import { sourceReceipt } from '../sync/local.mjs'
 import { syncError } from '../sync/contract.mjs'
 import { assertCapturedRtt, readDefinitions } from './capability.mjs'
+import { requestSummary } from '../sync/request-log.mjs'
 
 function replayPackage(root, reference) {
   const value = sanitizeProviderPackage(JSON.parse(verifiedBytes(root, reference).toString('utf8')))
@@ -34,9 +35,6 @@ function seal(root, evidence, descriptor) {
   verifiedBytes(root, { path, sha256: hash })
   return { id: `jira-rtt:${hash}`, type: 'rtt-verification-evidence', path, sha256: hash }
 }
-const requestSummary = log => ({ count: log.length, failed: log.filter(entry => !entry.ok).length,
-  slowestMs: log.reduce((slowest, entry) => Math.max(slowest, entry.durationMs), 0),
-  totalMs: log.reduce((total, entry) => total + entry.durationMs, 0) })
 export async function readRttSource({ root, captured, request, rtt, clock = () => new Date().toISOString(), now }) {
   assertCapturedRtt(captured, rtt)
   const descriptor = captured.descriptor

@@ -120,6 +120,7 @@ function render(data, visibility, document) {
   document.getElementById('overview').innerHTML = globalThis.qaKpiCards?.overview(data, areas, visibility.metrics) ?? ''
   document.getElementById('trends').innerHTML = data.mode === 'multi-day' ? trendsHtml(data, areas, visibility.metrics, showRtt) : ''
   document.getElementById('daily-groups').innerHTML = evidenceHtml(data, areas, visibility.metrics, showRtt)
+  globalThis.qaEvidenceFilter?.restore(document)
   document.getElementById('untimed').innerHTML = data.untimed.length
     ? untimedHtml(data.untimed) : '<p class="empty">No untimed qualifying issues in selected range.</p>'
   document.getElementById('sources').innerHTML = data.sources.map(sourceHtml).join('') || '<p class="empty">No retained source envelopes.</p>'

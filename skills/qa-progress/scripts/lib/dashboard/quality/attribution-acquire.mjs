@@ -11,6 +11,7 @@ import { splitLedgerGaps } from '../../attribution/metrics/ledgers.mjs'
 import { sourcePath, sha256, verifiedBytes } from '../source.mjs'
 import { sourceReceipt } from '../sync/local.mjs'
 import { admitCapturedAttributionSource } from '../index.mjs'
+import { requestSummary, timedJiraRequest } from '../sync/request-log.mjs'
 const verified = Symbol('acquired native attribution evidence')
 export const attributionExtension = projection => projection[verified] ?? null
 export async function acquireAttribution(captured, attribution, clock) {
@@ -56,9 +57,12 @@ export function sealAttribution(root, data) {
   return { evidence, descriptor: { id: `issue-attribution:${hash}`, type: 'collection', path, sha256: hash } }
 }
 export async function readAttributionSource(context) {
-  const { source } = await admitCapturedAttributionSource(context)
+  const timed = timedJiraRequest(context.attribution?.request ?? null)
+  const attribution = context.attribution && { ...context.attribution, request: timed.request }
+  const { source } = await admitCapturedAttributionSource({ ...context, attribution })
   return { source, partial: source.gaps.length > 0, receipt: { ...sourceReceipt(source, context.request.window),
     adapter: 'Existing Jira AI-label reads and read-only native D/R histories', provenanceOrigin: 'native-read',
     units: { distinctIssueObservations: source.attributionEvidence.issues.length, acceptedAnswerRevisions: source.attributionEvidence.confirmations.length },
-    actualScope: context.captured.descriptor, gaps: source.gaps } }
+    actualScope: context.captured.descriptor, gaps: source.gaps,
+    requestLog: timed.log(), requestSummary: requestSummary(timed.log()) } }
 }
