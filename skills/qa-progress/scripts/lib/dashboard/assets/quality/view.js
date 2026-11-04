@@ -28,6 +28,11 @@ function membershipSources(membership){
 function qualificationSources(sources){
  return `<ul>${(sources??[]).map(source=>`<li><a href="/api/evidence?id=${encodeURIComponent(source.id??'')}">${h(source.path)}</a> · SHA-256 ${h(source.sha256)} · observed ${h(source.observedAt)}</li>`).join('')}</ul>`
 }
+const LEDGER_NAMES={'ai-close-confirmations':'AI-close owner answers','ai-label-confirmations':'AI-label owner answers'}
+// D4: a never-created answer ledger is an empty answer set with its setup step, not a partial.
+function ledgers(summary){
+ return (summary?.ledgers??[]).filter(ledger=>ledger.state==='not-created').map(ledger=>`<p class="attribution-ledger" data-ledger="${h(ledger.family)}"><b>${h(LEDGER_NAMES[ledger.family]??ledger.family)}: ${h(ledger.answers)} owner answers recorded</b> · ${h(ledger.action)}</p>`).join('')
+}
 function answerQualifications(summary){
  const unjoined=summary.unjoinedAnswers??[],gaps=summary.coverage?.gaps??[],scopes=summary.coverage?.scopes??[]
  if(!unjoined.length&&!gaps.length&&!scopes.length)return ''
@@ -42,7 +47,7 @@ function issues(summary){
  return `<div class="attribution-counts"><p><b>M12 ${h(summary.total)}</b> distinct issue${summary.total===1?'':'s'} · ${h(summary.status)}</p><p><b>M13 ${h(summary.escaped)}</b> escaped distinct issues</p></div>
  <p>Discovered ${h(summary.discovered)} · filed ${h(summary.filed)} · assisted ${h(summary.assisted)} · fix confirmation ${h(summary.fixConfirmation)}. Categories overlap; M12 is their union.</p>
  <p>Membership: Jira createdAt. Knowledge cutoff ${h(summary.knowledgeCutoff === undefined ? 'see declared range cutoff above' : summary.knowledgeCutoff??'Unavailable (no attribution source)')}. D miss check ${h(summary.missCheck?.answered)} / ${h(summary.missCheck?.eligible)} eligible questions answered; source coverage ${h(summary.coverage?.status??'unknown')}.</p>
- <p class="qualification">Read-only attribution. Candidate and TC populations use separate clocks and units. Unknown source coverage does not establish a zero census.</p>
+ ${ledgers(summary)}<p class="qualification">Read-only attribution. Candidate and TC populations use separate clocks and units. Unknown source coverage does not establish a zero census.</p>
  <ul>${[...(summary.conflicts??[]),...(summary.gaps??[]),...(summary.coverage?.gaps??[])].map(gap=>`<li>${h(gap.key??gap.id??'Source')} · ${h(gap.code)}${gap.impact?` · Affected counts: ${affectedCounts(gap.impact)}`:''}</li>`).join('')}</ul>
  ${answerQualifications(summary)}<details><summary>Distinct issue contributors and original evidence</summary>${(summary.rows??[]).map(row=>`<article class="attribution-issue"><b>${h(row.key)}</b> · ${h(row.identity)}<p>Aliases ${json(row.aliases)} · created ${h(row.createdAt)} · observed ${h(row.observedAt)}</p><p>Current source status ${h(row.status)} · labels ${json(row.labels)} · owner D/R revisions ${h(row.dAnswer?.revisionId)} / ${h(row.rAnswer?.revisionId)} · Jira label write ${h(row.writeState??'unknown')}</p><p>Historical contribution retained · Current membership ${h(row.currentMembership?.state??'unknown')}</p>${membershipSources(row.currentMembership)}<p>Native answer source ${h(row.dAnswer?.snapshot?.sourceRef??row.rAnswer?.snapshot?.sourceRef)} · answer knowledge ${h(row.dAnswer?.recordedAt??row.rAnswer?.recordedAt)}</p></article>`).join('')}</details>`
 }

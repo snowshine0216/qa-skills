@@ -7,6 +7,7 @@ import { projectRead } from '../../collection/project.mjs'
 import { factsDigestOf } from '../../ai-labels/sources.mjs'
 import { readAnswerDocuments, acceptedAnswers } from '../../attribution/metrics/reader.mjs'
 import { assertAttributionRequest } from './attribution-capability.mjs'
+import { splitLedgerGaps } from '../../attribution/metrics/ledgers.mjs'
 import { sourcePath, sha256, verifiedBytes } from '../source.mjs'
 import { sourceReceipt } from '../sync/local.mjs'
 import { admitCapturedAttributionSource } from '../index.mjs'
@@ -32,10 +33,12 @@ export function projectAttribution(evidence) {
     })
   })
   const answers = acceptedAnswers(evidence.documents, evidence.acquisition.sourceReader.approvedReviewer)
-  const gaps = [...evidence.gaps, ...answers.gaps, ...evidence.reads.filter(read => read.search.status !== 'complete').map(read => ({ code: 'ATTRIBUTION_SOURCE_PARTIAL', sourceId: read.definition.sourceId }))]
+  const ledger = splitLedgerGaps(evidence.gaps)
+  const gaps = [...ledger.gaps, ...answers.gaps, ...evidence.reads.filter(read => read.search.status !== 'complete').map(read => ({ code: 'ATTRIBUTION_SOURCE_PARTIAL', sourceId: read.definition.sourceId }))]
   return { items: [], observedAt: evidence.observedAt, gaps, inputs: evidence.inputs ?? [],
     [verified]: { acquisition: evidence.acquisition, issues, confirmations: answers.confirmations.map(entry => ({ ...entry, provider: evidence.acquisition.provider })), gaps, reads: evidence.reads.map(({ definition, search }) => ({ sourceId: definition.sourceId, status: search.status, pages: search.pages, issueIds: search.issues.map(issue => typeof issue.id === 'string' ? issue.id : null) })),
-      observedAt: evidence.observedAt, provenanceOrigin: 'existing-jira-read-and-native-owner-history', status: gaps.length ? 'partial' : 'complete' } }
+      observedAt: evidence.observedAt, provenanceOrigin: 'existing-jira-read-and-native-owner-history', ledgers: ledger.ledgers,
+      status: gaps.length ? 'partial' : 'complete' } }
 }
 export function sealAttribution(root, data) {
   assertSafeContent(data)
