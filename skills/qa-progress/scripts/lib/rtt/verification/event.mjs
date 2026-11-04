@@ -2,6 +2,7 @@ import { outcomeOfLabels } from '../ai-verify.mjs'
 import { providerCommentId as commentId, parsedComment } from './comment-facts.mjs'
 import { verificationInstant } from './instant.mjs'
 import { legacyLabelFact } from './legacy-label-fact.mjs'
+import { fixCommentFact } from './fix-comment-fact.mjs'
 import { digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 
 export { verificationInstant }
@@ -35,8 +36,8 @@ function eventContext(observation, association) {
   const labels = Array.isArray(rawLabels) ? rawLabels : []
   const outcome = outcomeOfLabels(labels)
   const facts = (association?.entries ?? observation.comments.entries).map(commentFact).filter(fact => fact.parsed.ok)
-  // D1 applies only to the issue's current labels, never to a closed historical episode.
-  const legacy = association ? null : legacyLabelFact(observation, labels, facts)
+  // D5/D1 apply only to the issue's current labels, never to a closed historical episode.
+  const legacy = association ? null : fixCommentFact(observation, labels, facts) ?? legacyLabelFact(observation, labels, facts)
   const matching = legacy ? [legacy] : facts.filter(fact => fact.parsed.outcome === outcome)
   return { rawLabels, labels, outcome, facts, matching, independentOwner: association?.historical === true }
 }
@@ -48,7 +49,7 @@ const clockOf = fact => fact?.history ? { original: fact.history.created, precis
 
 function eventForFact(observation, identity, context, chosen, independentOwner = context.independentOwner) {
   const { rawLabels, labels, outcome, facts } = context
-  const gaps = [...timeGaps(observation, labels, facts, chosen),
+  const gaps = [...timeGaps(observation, labels, facts, chosen), ...(chosen?.gaps ?? []),
     ...(Array.isArray(rawLabels) ? [] : [{ code: 'verification-labels-malformed', action: 'Read valid provider labels; retain raw membership.' }])]
   const eventTime = gaps.length || chosen?.at == null ? null : new Date(chosen.at).toISOString()
   const proof = { sourceId: observation.sourceId, sha256: digestValue(observation), commentId: chosen?.comment?.id ?? null,

@@ -8,8 +8,8 @@ import { digest } from '../../../lib/dashboard/sync/contract.mjs'
 import { post, settled, startRequest } from '../sync/fixtures/local.mjs'
 import { fixture, providerPackage, site } from './fixtures/provider.mjs'
 
-// D1: a legacy `ai-fix-confirmation` pass is timed by the changelog label-add instant (New York evening
-// 2026-10-21 20:49 = Shanghai morning 2026-10-22 08:49).
+// D5: a legacy `ai-fix-confirmation` pass is timed by its "Verified fixed…" comment (New York evening
+// 2026-10-21 20:49 = Shanghai morning 2026-10-22 08:49); the changelog label add is corroborating trace.
 const verified = { id: '1056712', created: '2026-10-21T20:49:21.089-0400',
   body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Verified fixed on build 11.6.1100.00326.' }] }] } }
 const legacyIssue = { id: '42', key: 'CGWS-9808', self: `https://${site}/rest/api/3/issue/42`,
@@ -18,7 +18,7 @@ const legacyPackage = () => ({ ...providerPackage([legacyIssue]), changelog: { '
   { id: '3651211', created: '2026-10-21T20:49:28.775-0400',
     items: [{ field: 'labels', fromString: 'ai-discovered', toString: 'ai-discovered ai-fix-confirmation' }] },
 ] } } })
-const labelEventId = `rtt:${site}:42:label-history:3651211`
+const labelEventId = `rtt:${site}:42:comment:1056712`
 
 async function synced(run) {
   const f = fixture(legacyPackage())
@@ -31,7 +31,7 @@ async function synced(run) {
   } finally { await new Promise(resolve => server.close(resolve)); rmSync(f.root, { recursive: true, force: true }) }
 }
 
-it('D1 legacy pass appears on its Shanghai day after a replayed Sync', () => synced(async ({ url }) => {
+it('D5 legacy pass appears on its Shanghai day after a replayed Sync', () => synced(async ({ url }) => {
   const records = await (await fetch(`${url}/api/records`)).json()
   expect(records.records.map(record => record.id)).toEqual([labelEventId])
   const calendar = await (await fetch(`${url}/api/calendar?start=2026-10-21&end=2026-10-22`)).json()
