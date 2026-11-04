@@ -56,6 +56,11 @@ exact bytes are already retained starts unticked (`defaultSelected: false`,
 `RETAINED_FILE`): a SHA-256-pinned re-read adds nothing. It stays registered.
 `serve` prints a warning when `QA_PLANS_ROOT` is unset, and `/api/calendar`
 carries `setup` (unavailable providers and their actions) for each area's card.
+An area with no installed source (owner decision D3, pulled into M1b) adds its own
+`setup` step: `script-outcomes` without a `script-job-outcomes` source,
+`rca-stages` without a four-stage source, and `candidate-quality` while Feature is
+unconfigured. Each such area renders one line, "Not set up · <action>", and no
+per-day grid, trend or evidence panel body.
 The server captures their immutable descriptors once. The persisted queued
 request is shown immediately; only committed source outcomes acknowledge saved
 data. Receipts distinguish retained items, requested-range items, untimed/outside
@@ -88,21 +93,54 @@ an issue's counted day; earlier attempts remain evidence. A distinct event
 outside the range never erases a winner within it.
 
 The `rtt` calendar response exposes winners, original events and contribution
-statuses. The UI renders that Node projection. Known qualifying counts are not
-complete historical totals: current label selectors, terminal pagination and
-zero returned members cannot prove exhaustive historical permission coverage.
+statuses. The UI renders that Node projection.
+
+**Day coverage (owner decision D6, 2026-11-04).** A complete current-label read
+proves RTT day coverage for population `rtt-current-label-verifications`: every
+search page `complete` and terminal, every observation's comments and history
+complete, and no quarantined member. Its window is `[Sync start, observedAt)` for
+a bounded read (the start read back from the sealed JQL's New York wall time) and
+`(-∞, observedAt)` for Backfill or a pre-M1 full read; the claim is derived from the
+hash-bound sealed read at query time, so reads stored before D6 heal without a new
+Sync. Covered days are `complete`/`complete-empty`; the day a read stops inside is
+`partial` with reason `SYNCED_THROUGH` ("Synced through HH:mm", Shanghai); a day no
+read reaches is `not-synced` ("Not synced · Sync this range"). An authoritative
+event-history claim still takes precedence. This replaces the earlier rule that
+current label selectors, terminal pagination and zero returned members cannot prove
+day coverage. Their remaining limit, that an issue whose RTT label was later removed
+is invisible to a current-label read, is one footnote on the RTT card, not a day
+status. Exhaustive historical permission coverage stays unproved.
 Legacy records without source-bound site/event identity remain drillable and
 qualified; their existing record IDs and correction owners are preserved.
 Record-level legacy summaries are compatibility facts, not calendar issue totals.
 
 A legacy `ai-fix-confirmation` pass whose comments carry no `ai-verify:` line is
-timed by the Jira changelog instant at which that label was added (owner decision
-D1, 2026-11-04; event `rtt:<site>:<issue>:label-history:<historyId>`). It applies
-only to current labels with no verdict label, complete history and comments and a
-provable history ID; the nearest earlier "Verified fixed…" comment is trace only.
-Label conflict, disagreeing `ai-verify:` lines, truncation and after-observation
-still withhold the time. A record minted as `rtt:unproven:<digest>` before this
-rule rebinds only to that same hash-bound observation.
+timed by the `created` instant of its fix comment, a comment whose first text line
+matches `verified fixed` (owner decision D5, 2026-11-04, superseding D1 as the
+primary clock; event `rtt:<site>:<issue>:comment:<commentId>`). When label history
+proves the label add, the newest fix comment at or before that add is chosen;
+otherwise the newest fix comment. The add is kept as trace
+`{ kind: 'fix-comment', commentId, labelAdd: { historyId, at } | null }`. With no
+fix comment, the Jira changelog instant of the label add is the fallback clock (D1;
+event `rtt:<site>:<issue>:label-history:<historyId>`, the nearest earlier comment
+mentioning "Verified fixed" kept as trace). Both apply only to current labels with
+no verdict label and complete history and comments. Two fix comments at one instant
+(`verification-latest-tie`), an edited fix comment, an unproven comment ID, label
+conflict, disagreeing `ai-verify:` lines, truncation and after-observation still
+withhold the time. A record minted as `rtt:unproven:<digest>`, or under the M1
+`label-history` ID of the same observation's label add, rebinds only to that same
+hash-bound observation.
+
+An older daily-report, collection or audit-supplement RTT item with no retained Jira
+original is a copy of the proven Jira event for the same issue, never a clock of
+its own. A daily-report/collection item matches by `metadata.issueId` on the same
+site (from `metadata.provider` or its `sourceRef` host); an item without an issue ID
+matches by current key or a proven alias, a `https://<site>/browse/<key>`
+`sourceRef`, and an observation at or before the Jira read. The copy takes the Jira
+event's ID, identity and clock and adds its own `legacy-copy` proof ref, so the issue
+still counts once. A disagreeing outcome keeps both and adds
+`legacy-copy-outcome-conflict`; an item with its own different clock, or no single
+matching proven Jira event, stays as before.
 
 Source admission recomputes verification proof from hash-bound acquisition
 originals. Provider/client effective flags and metadata sidecars are not proof.
@@ -195,7 +233,8 @@ snapshot. Inclusive dates become Shanghai midnight half-open intervals. The
 response includes all four area identities and units, every selected day,
 eligible components and record IDs, exclusions, normalized coverage proof,
 source envelopes and a separate untimed population. Complete-empty requires
-exhaustive population proof; absent records without proof are an unknown gap.
+exhaustive population proof; absent records without proof are an unknown gap
+(for RTT, a complete current-label read is that proof; see D6 above).
 Unsupported Script fix, RCA and Feature testing projections remain visible with
 their source-specific next actions.
 
