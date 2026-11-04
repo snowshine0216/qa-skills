@@ -1,10 +1,10 @@
 import { outcomeOfLabels } from '../ai-verify.mjs'
 import { providerCommentId as commentId, parsedComment } from './comment-facts.mjs'
-import { authoritativeInstant } from '../../dashboard/calendar/proof-time.mjs'
+import { verificationInstant } from './instant.mjs'
+import { legacyLabelFact } from './legacy-label-fact.mjs'
 import { digestValue } from '../../../../../../lib/q4-workflow/evidence/codec.mjs'
 
-export const verificationInstant = (value, precision) => authoritativeInstant(
-  typeof value === 'string' ? value.replace(/([+-]\d\d)(\d\d)$/, '$1:$2') : value, precision)
+export { verificationInstant }
 
 const commentFact = comment => ({ comment, parsed: parsedComment(comment),
   at: verificationInstant(comment.created, comment.createdPrecision) })
@@ -24,7 +24,7 @@ function timeGaps(observation, labels, facts, chosen) {
   if (facts.some(({ comment }) => comment.updated != null && (verificationInstant(comment.updated) == null || verificationInstant(comment.updated) !== verificationInstant(comment.created)))) {
     codes.push('verification-comment-edited')
   }
-  if (chosen?.comment.id != null && commentId(chosen.comment.id) == null) codes.push('verification-comment-identity-unproven')
+  if (chosen?.comment?.id != null && commentId(chosen.comment.id) == null) codes.push('verification-comment-identity-unproven')
   const observed = verificationInstant(observation.observedAt, observation.observedPrecision)
   if (chosen?.at != null && observed != null && chosen.at > observed) codes.push('verification-after-observation')
   return codes.map(code => ({ code, action: 'Retain competing evidence; obtain unambiguous original verification proof.' }))
@@ -35,20 +35,28 @@ function eventContext(observation, association) {
   const labels = Array.isArray(rawLabels) ? rawLabels : []
   const outcome = outcomeOfLabels(labels)
   const facts = (association?.entries ?? observation.comments.entries).map(commentFact).filter(fact => fact.parsed.ok)
-  const matching = facts.filter(fact => fact.parsed.outcome === outcome)
+  // D1 applies only to the issue's current labels, never to a closed historical episode.
+  const legacy = association ? null : legacyLabelFact(observation, labels, facts)
+  const matching = legacy ? [legacy] : facts.filter(fact => fact.parsed.outcome === outcome)
   return { rawLabels, labels, outcome, facts, matching, independentOwner: association?.historical === true }
 }
+
+const factSuffix = fact => fact.history ? `label-history:${fact.history.id}` :
+  `comment:${commentId(fact.comment.id) ?? digestValue(fact.comment)}`
+const clockOf = fact => fact?.history ? { original: fact.history.created, precision: 'instant' } :
+  { original: fact?.comment.created ?? null, precision: fact?.comment.createdPrecision ?? 'instant' }
 
 function eventForFact(observation, identity, context, chosen, independentOwner = context.independentOwner) {
   const { rawLabels, labels, outcome, facts } = context
   const gaps = [...timeGaps(observation, labels, facts, chosen),
     ...(Array.isArray(rawLabels) ? [] : [{ code: 'verification-labels-malformed', action: 'Read valid provider labels; retain raw membership.' }])]
   const eventTime = gaps.length || chosen?.at == null ? null : new Date(chosen.at).toISOString()
-  const proof = { sourceId: observation.sourceId, sha256: digestValue(observation), commentId: chosen?.comment.id ?? null }
-  const eventId = chosen && identity ? `rtt:${identity.site}:${identity.issueId}:comment:${commentId(chosen.comment.id) ?? digestValue(chosen.comment)}` : null
+  const proof = { sourceId: observation.sourceId, sha256: digestValue(observation), commentId: chosen?.comment?.id ?? null,
+    ...(chosen?.history ? { historyId: chosen.history.id } : {}) }
+  const eventId = chosen && identity ? `rtt:${identity.site}:${identity.issueId}:${factSuffix(chosen)}` : null
   return { recordId: independentOwner ? eventId : observation.recordId ?? eventId, physicalRecordIds: independentOwner ? [] : [...(observation.physicalRecordIds ?? [])], eventId, identity, key: observation.issue.key, labels: [...labels], outcome,
     code: chosen?.parsed.code ?? (outcome === 'pass' ? null : 'unknown'), note: chosen?.parsed.note ?? '',
-    eventTime, clock: { original: chosen?.comment.created ?? null, precision: chosen?.comment.createdPrecision ?? 'instant' },
+    eventTime, clock: clockOf(chosen), ...(chosen?.trace ? { trace: chosen.trace } : {}),
     observedAt: observation.observedAt ?? null, proofRefs: [proof], gaps, original: observation }
 }
 

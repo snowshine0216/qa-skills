@@ -4,13 +4,15 @@ import { identityKey } from './identity.mjs'
 const outcomeOnly = new Set(['event-revision-ambiguous', 'event-revision-conflict',
   'verification-outcome-unsupported', 'event-owner-conflict', 'owner-correction-state-ambiguous', 'current-key-ambiguous'])
 
+// A verification event is bound to one provider comment or, for legacy D1 passes, one label-history entry.
+const proofKinds = ['comment', 'label-history']
 const providerIssueId = value => typeof value === 'string' && /^[1-9]\d*$/.test(value) ? value :
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? String(value) : null
 
 export function issueAssociationProved(event) {
   if (typeof event.identity?.site !== 'string' || providerIssueId(event.identity.issueId) !== event.identity.issueId) return false
   const key = identityKey(event.identity)
-  if (!key || typeof event.eventId !== 'string' || !event.eventId.startsWith(`rtt:${key}:comment:`)) return false
+  if (!key || typeof event.eventId !== 'string' || !proofKinds.some(kind => event.eventId.startsWith(`rtt:${key}:${kind}:`))) return false
   const original = event.original
   return (!original?.site || original.site === event.identity.site) &&
     (original?.issue == null || providerIssueId(original.issue.id) === event.identity.issueId)

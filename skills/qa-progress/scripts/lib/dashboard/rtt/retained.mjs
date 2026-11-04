@@ -18,7 +18,8 @@ function originalEvents(sources) {
   if (!entries.length) return []
   return projectVerificationEvidence({observations:entries.map(entry=>entry.observation)}).events.map(event=>{
     const source=entries.find(entry=>entry.observation===event.original).source
-    return {...event,recordId:event.eventId ?? `rtt:unproven:${digest(event.original)}`,
+    const mintedId=`rtt:unproven:${digest(event.original)}`
+    return {...event,recordId:event.eventId ?? mintedId,mintedId,
       proofRefs:[...event.proofRefs,{kind:'retained-original',sourceId:source.id,path:source.path,sha256:source.sha256}]}
   })
 }
@@ -48,12 +49,16 @@ function correctionEvents(record, events) {
     outcome: outcome(record.effectiveValue), code: record.effectiveValue === currentItem?.outcome ? (currentItem?.code ?? null) : null,
     note: currentItem?.note ?? '' } }))
 }
+// A record minted as `rtt:unproven:<digest>` before its event was provable (e.g. a legacy pass read before D1)
+// stays owned by that exact hash-bound observation; it never binds to any other observation.
+const ownedBy = (event, record) => event.recordId === record.id || event.mintedId === record.id
 export function retainedRttEvents(records, sources) {
   const originals = originalEvents(sources)
   return records.filter(record => record.stream === 'rtt').flatMap(record => {
-    const bound = originals.filter(event => event.recordId === record.id && event.proofRefs.some(ref =>
+    const bound = originals.filter(event => ownedBy(event, record) && event.proofRefs.some(ref =>
       ref.kind === 'retained-original' && record.sourceRevisions?.some(revision =>
         ref.sourceId === revision.sourceId && ref.path === revision.sourcePath && ref.sha256 === revision.sourceSha256)))
+      .map(event => ({ ...event, recordId: record.id }))
     return correctionEvents(record, bound.length ? [...bound, ...normalizedOwnerRevisions(record, bound, sources)] : legacyEvents(record))
   })
 }
