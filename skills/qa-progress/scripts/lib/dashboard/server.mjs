@@ -10,6 +10,7 @@ import { syncHttpResponse } from './sync/http.mjs'
 import { evidenceSources, selectedEvidence } from './retained-evidence.mjs'
 import { areaSetup } from './calendar/area-setup.mjs'
 import { publicSource } from './calendar/public-sources.mjs'
+import { traceHttpResponse } from './trace/http.mjs'
 const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript'], '/assets/quality/controls.js': ['quality/controls.js', 'text/javascript'], '/assets/quality/quality.css': ['quality/quality.css', 'text/css'], '/assets/feature-execution/view.js': ['feature-execution/view.js', 'text/javascript'], '/assets/feature-execution/feature.css': ['feature-execution/feature.css', 'text/css'], '/assets/rca/view.js': ['rca/view.js', 'text/javascript'], '/assets/rca/rca.css': ['rca/rca.css', 'text/css'], '/assets/script-outcomes/controls.js': ['script-outcomes/controls.js', 'text/javascript'],
   '/assets/script-outcomes/view.js': ['script-outcomes/view.js', 'text/javascript'],
   '/assets/pr-measures/view.js': ['pr-measures/view.js', 'text/javascript'], '/assets/rtt/view.js': ['rtt/view.js', 'text/javascript'],
@@ -82,6 +83,8 @@ async function handle(req, res, options) {
       const result = calendarAvailability(calendarResult, options)
       return response(res, req.method, result.status, result.body)
     }
+    const traceResult = traceHttpResponse(req, url, options)
+    if (traceResult) return response(res, req.method, traceResult.status, traceResult.body)
     const recordResult = await recordHttpResponse(req, url, options)
     if (recordResult) return response(res, req.method, recordResult.status, recordResult.body)
     if (!['GET', 'HEAD'].includes(req.method)) return response(res, req.method, 405, { error: 'READ_ONLY' })
