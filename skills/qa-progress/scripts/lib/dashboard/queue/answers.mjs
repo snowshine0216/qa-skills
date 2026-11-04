@@ -10,7 +10,8 @@ function prItem(entry, state) {
   const factsDigest = currentFactsDigest(entry)
   const url = `https://github.com/${entry.repository}/pull/${entry.number}`
   const action = factsDigest ? { type: 'confirm', recordId: entry.recordId, repository: entry.repository, number: entry.number,
-    factsDigest, suggested: entry.suggested ?? entry.facts?.suggested ?? null } :
+    factsDigest, suggested: entry.suggested ?? entry.facts?.suggested ?? null,
+    expectedRevision: entry.confirmation?.source === 'dashboard' ? entry.confirmation.revision : 0 } :
     { type: 'trace', trace: { kind: 'pr', recordId: entry.recordId, url, suggested: entry.suggested?.kind, confirmation: state, gaps: [] } }
   return { id: entry.recordId, key, area: 'PR', title: entry.facts?.title ?? null, at: entry.mergedAt, url,
     detail: factsDigest ? prDetail(state) : 'The PR detail was never read, so there is nothing to confirm yet.', action }

@@ -31,8 +31,14 @@ describe('confirmationQueue', () => {
     expect(prs.count).toBe(2)
     expect(prs.items.map(item => item.key)).toEqual(['mstr-kiai/web-dossier#25151', 'mstr-kiai/web-dossier#25273'])
     expect(prs.items[0].action).toEqual({ type: 'confirm', recordId: 'pr:25151', repository: 'mstr-kiai/web-dossier', number: 25151,
-      factsDigest: currentFactsDigest(details[0]), suggested: details[0].suggested })
+      factsDigest: currentFactsDigest(details[0]), suggested: details[0].suggested, expectedRevision: 0 })
     expect(prs.items[1].detail).toContain('facts changed')
+  })
+
+  it('re-confirms a stale dashboard answer against its saved revision', () => {
+    const stale = pr(25151, 'stale', { confirmation: { state: 'stale', source: 'dashboard', revision: 2, answer: {}, gap: null } })
+    const queue = confirmationQueue(body({ pr: { span: { exclusions: [{ recordId: 'pr:25151', state: 'stale' }] }, details: [stale] } }))
+    expect(group(queue, 'pr-confirmation').items[0].action.expectedRevision).toBe(2)
   })
 
   it('gives a PR that was never read an Open trace action instead of Confirm', () => {
