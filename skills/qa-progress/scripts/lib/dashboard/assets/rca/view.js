@@ -73,8 +73,8 @@ function excludedHtml(event) {
     <p>Competing native meanings · no counted winner.</p><ul>${event.alternatives.map(eventHtml).join('')}</ul></details></li>`
 }
 function stagesHtml(data, setup) {
-  const step = notSetUp(setup)
-  if (step) return `<section class="rca-stages">${setUpLine(step)}</section>`
+  // The RCA stages card already carries its one "Not set up" line; the panel keeps only membership.
+  if (notSetUp(setup)) return ''
   return `<section class="rca-stages"><h3>Recorded stage events</h3>${data.stages.designation ? `<p class="rca-synthetic">${html(data.stages.designation)}</p>` : ''}${populations(data.stages)}${coverageHtml(data.stages)}<p>${html(data.stages.reason)}</p><h4>Contributing timed events in the selected span</h4><ul class="rca-contributors">${data.stages.events.map(eventHtml).join('') || '<li>No eligible timed events in this span.</li>'}</ul><h4>Untimed, ambiguous and excluded evidence · outside contributing totals</h4><ul class="rca-excluded">${data.stages.excluded.map(excludedHtml).join('') || '<li>No excluded native events retained.</li>'}</ul></section>`
 }
 function render(data, document, membershipVisible, stagesVisible, setup) {

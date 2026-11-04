@@ -35,8 +35,8 @@ function render(data, document, visible, setup) {
   if (!panel) return
   panel.hidden = !visible || !data
   if (!data) return
-  const step = notSetUp(setup)
-  if (step) { panel.innerHTML = `<header><p class="eyebrow">SUPPLIED SCRIPT EVIDENCE</p></header>${setUpLine(step)}`; return }
+  // The area's card already carries its one "Not set up" line; the evidence panel stays closed.
+  if (notSetUp(setup)) { panel.hidden = true; panel.replaceChildren(); return }
   panel.innerHTML = `<header><p class="eyebrow">SUPPLIED SCRIPT EVIDENCE</p><h2>Job outcomes, with proof in view</h2></header>${card(data)}${data.details.some(item => item.synthetic) ? '<p class="synthetic-banner">SYNTHETIC supplied dataset · consumer demonstration; no production job occurrence is claimed.</p>' : ''}<div class="script-trend">${data.days.map(day => `<div><strong>${html(day.date)}</strong>${counts(day)}<span>Coverage ${html(day.status)}</span></div>`).join('')}</div><h3>Contributing outcomes by day</h3>${data.days.map(contributors).join('')}${outsideTotals(data)}`
 }
 globalThis.qaScriptView = { card, dayHtml, recordHtml, render }

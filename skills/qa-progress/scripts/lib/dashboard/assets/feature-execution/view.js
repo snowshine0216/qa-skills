@@ -63,8 +63,8 @@ function render(data, document, visible, setup) {
   if (!panel) return
   panel.hidden = !visible
   if (!visible || !data) return
-  const step = notSetUp(setup)
-  if (step) { panel.innerHTML = `<header><p class="eyebrow">FEATURE TESTING</p></header>${setUpLine(step)}`; return }
+  // The area's card already carries its one "Not set up" line; the evidence panel stays closed.
+  if (notSetUp(setup)) { panel.hidden = true; panel.replaceChildren(); return }
   const read = data.sourceRead
   panel.innerHTML = `<header><p class="eyebrow">FEATURE TESTING</p><h2>Execution evidence</h2><p>Native Run start → recorded Summary progress</p></header>${setupHtml(setup)}${facts(data.span)}
     <p>Current source read: <b>${html(read?.state ?? 'not synchronized')}</b> · ${html(read?.reason ?? 'Coverage remains independently qualified')} · read at ${html(read?.readAt)}</p>

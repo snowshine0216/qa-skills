@@ -30,7 +30,8 @@ function page(start, end, setupFor = body => [FEATURE, ...areaSetup(body, [FEATU
   dom.window.qaCalendarView.render(data, { areas: ALL_AREAS, metrics: ALL_METRICS }, dom.window.document)
   return { data, document: dom.window.document }
 }
-const lines = (document, id) => [...document.querySelectorAll(`.not-set-up[data-setup="${id}"]`)].map(node => node.textContent)
+const lines = (document, id) => [...document.querySelectorAll(`.not-set-up[data-setup="${id}"]`)]
+  .filter(node => !node.closest('[hidden]')).map(node => node.textContent)
 const visibleText = document => [...document.querySelectorAll('#overview, #trends, #script-range, #feature-range, #quality-range, #rca-range, #daily-groups')]
   .filter(node => !node.hidden).map(node => node.textContent).join('\n')
 
@@ -50,8 +51,7 @@ it.each([['multi-day', '2026-10-27', '2026-10-29'], ['single-day', '2026-10-27',
     const { document } = page(start, end)
     for (const id of ['script-outcomes', 'rca-stages', 'local-feature-execution', 'candidate-quality']) {
       const found = lines(document, id)
-      expect(found.length, id).toBeGreaterThanOrEqual(1)
-      expect(new Set(found).size, id).toBe(1)
+      expect(found.length, id).toBe(1)
       expect(found[0], id).toMatch(/Not set up · \S/)
     }
     expect(document.querySelectorAll('.rca-series')).toHaveLength(0)
