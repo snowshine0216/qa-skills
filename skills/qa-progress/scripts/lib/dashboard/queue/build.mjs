@@ -1,4 +1,4 @@
-import { attributionItems, attributionNote, candidateItems, prItems } from './answers.mjs'
+import { attributionItems, attributionNote, candidateItems, prItems, prNote } from './answers.mjs'
 import { conflictItems, staleCorrectionItems, untimedItems } from './records.mjs'
 import { targetItems } from './targets.mjs'
 
@@ -7,7 +7,7 @@ import { targetItems } from './targets.mjs'
 const GROUPS = [
   { kind: 'untimed', label: 'Untimed records', items: untimedItems },
   { kind: 'label-conflict', label: 'Label and comment disagree', items: conflictItems },
-  { kind: 'pr-confirmation', label: 'Merged PRs awaiting your confirmation', items: prItems },
+  { kind: 'pr-confirmation', label: 'Merged PRs awaiting your confirmation', items: prItems, note: prNote },
   { kind: 'candidate-verdict', label: 'Candidates awaiting a verdict', items: candidateItems },
   { kind: 'attribution-answer', label: 'Issues awaiting an AI-label answer', items: attributionItems, note: attributionNote },
   { kind: 'unset-target', label: 'Targets not set', items: targetItems },
@@ -17,7 +17,7 @@ const GROUPS = [
 function groupOf(definition, body) {
   const items = definition.items(body)
   return { kind: definition.kind, label: definition.label, count: items.length, items,
-    ...(definition.note && items.length ? { note: definition.note(body) } : {}) }
+    ...(definition.note && items.length && definition.note(body) ? { note: definition.note(body) } : {}) }
 }
 
 export function confirmationQueue(body) {

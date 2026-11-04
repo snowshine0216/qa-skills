@@ -41,5 +41,10 @@ export function attributionItems(body) {
     action: { type: 'trace', trace: { kind: 'attribution', url: issueUrl(row), labels: row?.rawLabels ?? row?.labels ?? [], gaps } } }))
 }
 
+export function prNote(body) {
+  const coverage = body.pr?.span?.confirmationCoverage
+  return coverage ? `Confirmation coverage: ${coverage.k} of ${coverage.n} in-range merged PRs confirmed.` : null
+}
+
 export const attributionNote = body => (body.attribution?.span?.ledgers ?? []).find(ledger => ledger.action)?.action ??
   'Answer these with `qa-progress confirm-batch`, then `qa-progress confirm`; the next Sync reads the answers.'

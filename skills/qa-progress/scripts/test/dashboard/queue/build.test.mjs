@@ -35,6 +35,12 @@ describe('confirmationQueue', () => {
     expect(prs.items[1].detail).toContain('facts changed')
   })
 
+  it('notes the PR confirmation coverage KPI on the PR group', () => {
+    const span = { exclusions: [{ recordId: 'pr:1', state: 'none' }], confirmationCoverage: { k: 3, n: 5 } }
+    const queue = confirmationQueue(body({ pr: { span, details: [pr(1)] } }))
+    expect(group(queue, 'pr-confirmation').note).toBe('Confirmation coverage: 3 of 5 in-range merged PRs confirmed.')
+  })
+
   it('re-confirms a stale dashboard answer against its saved revision', () => {
     const stale = pr(25151, 'stale', { confirmation: { state: 'stale', source: 'dashboard', revision: 2, answer: {}, gap: null } })
     const queue = confirmationQueue(body({ pr: { span: { exclusions: [{ recordId: 'pr:25151', state: 'stale' }] }, details: [stale] } }))
