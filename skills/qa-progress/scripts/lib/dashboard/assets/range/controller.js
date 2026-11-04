@@ -71,7 +71,7 @@ document.querySelector('.quick-ranges').addEventListener('click', event => {
 })
 element('view-prev').addEventListener('click', () => { if (usable(view())) request('view', model.shift(view(), -1, today())) })
 element('view-next').addEventListener('click', () => { if (usable(view())) request('view', model.shift(view(), 1, today())) })
-element('view-back').addEventListener('click', () => history.back())
+element('view-back').addEventListener('click', () => { element('view-range').focus(); history.back() })
 document.addEventListener('qa-range-applied', refresh)
 refresh()
 

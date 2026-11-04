@@ -32,16 +32,30 @@ it('a day header in the multi-day breakdown is a button that opens that day', as
   expect(calls.some(call => /sync|attempt|provider/i.test(call))).toBe(false)
 })
 
+it('after a drill the view bar is brought into view and focus lands on the view range control', async () => {
+  const { dom, document } = start()
+  await settle()
+  const scrolled = []
+  dom.window.HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this.id) }
+  click(dom, document.querySelector('#daily-groups [data-drill-date="2026-10-28"]'))
+  await settle()
+  expect(scrolled).toEqual(['calendar-controls'])
+  expect(document.activeElement.id).toBe('view-range')
+  expect(document.getElementById('view-range').getAttribute('aria-label')).toContain('2026-10-28 · 1 day')
+})
+
 it('Back returns from the drilled day to the range, from the page button or the browser', async () => {
   const { dom, document, calls } = start()
   await settle()
   click(dom, document.querySelector('#daily-groups [data-drill-date="2026-10-28"]'))
   await settle()
+  document.getElementById('view-back').focus()
   click(dom, document.getElementById('view-back'))
   await popped()
   expect(params(dom)).toMatchObject({ start: '2026-10-27', end: '2026-10-29' })
   expect(lastQuery(calls)).toEqual({ start: '2026-10-27', end: '2026-10-29' })
   expect(document.getElementById('view-back').hidden).toBe(true)
+  expect(document.activeElement.id).toBe('view-range')
   expect(document.getElementById('view-range').textContent).toContain('2026-10-27 → 10-29')
   dom.window.history.forward()
   await popped()

@@ -8,6 +8,9 @@ function drill(date) {
   const from = controls.view()
   if (from.start === from.end) return
   controls.request('view', { start: date, end: date }, { drilledFrom: from })
+  // The clicked target is re-rendered away and the single day is shorter: show the view bar, keep focus.
+  document.getElementById('calendar-controls').scrollIntoView?.({ block: 'start' })
+  document.getElementById('view-range').focus({ preventScroll: true })
 }
 
 document.addEventListener('click', event => {
