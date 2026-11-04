@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/assets/dashboard.css">
   <link rel="stylesheet" href="/assets/sync/sync.css">
   <link rel="stylesheet" href="/assets/layout/layout.css">
+  <link rel="stylesheet" href="/assets/range/range.css">
   <link rel="stylesheet" href="/assets/trace/trace.css">
   <link rel="stylesheet" href="/assets/queue/queue.css">
   <link rel="stylesheet" href="/assets/rtt/rtt.css">
@@ -24,8 +25,10 @@
 </header>
 <section class="sync-bar" aria-labelledby="sync-heading">
   <div><b id="sync-heading">SYNC</b><span id="sync-explanation">Retained local evidence · read-only provider reads.</span></div>
-  <label>Sync start<input id="syncStart" type="date" required></label>
-  <label>Sync end<input id="syncEnd" type="date" required></label>
+  <input id="syncStart" type="hidden"><input id="syncEnd" type="hidden">
+  <div class="range-control sync-range-control"><span id="sync-range-caption" class="range-caption">Sync range</span>
+    <button id="sync-range" class="range-trigger" type="button" aria-describedby="sync-range-caption"><span id="sync-range-label"></span><span aria-hidden="true"> ▾</span></button>
+    <div id="sync-range-panel" class="range-popover" hidden></div></div>
   <button id="sync-action" type="button" disabled aria-describedby="sync-explanation">Sync</button>
   <button id="sync-drawer-toggle" class="sync-summary" type="button" aria-expanded="false" aria-controls="sync-drawer"><span id="sync-summary" aria-live="polite">Loading Sync status…</span><span class="sync-summary-more" aria-hidden="true">Sources ▸</span></button>
   <p id="sync-error" class="range-error" role="alert" hidden></p>
@@ -42,8 +45,13 @@
 </section>
 <form id="calendar-controls" class="view-bar" aria-label="Calendar view and visibility">
   <div class="view-dates">
-    <label>Start<input id="start" type="date" required></label>
-    <label>End<input id="end" type="date" required></label>
+    <input id="start" type="hidden"><input id="end" type="hidden">
+    <div class="range-control"><span id="view-range-caption" class="range-caption">View</span>
+      <button id="view-range" class="range-trigger" type="button" aria-describedby="view-range-caption"><span id="view-range-label"></span><span aria-hidden="true"> ▾</span></button>
+      <div id="view-range-panel" class="range-popover" hidden></div></div>
+    <div class="range-steps"><button id="view-prev" class="range-step" type="button">◀</button><button id="view-next" class="range-step" type="button">▶</button></div>
+    <div class="quick-ranges" role="group" aria-label="Quick view ranges"><button type="button" data-quick="today" aria-pressed="false">Today</button><button type="button" data-quick="last-7" aria-pressed="false">Last 7</button><button type="button" data-quick="last-14" aria-pressed="false">Last 14</button><button type="button" data-quick="this-month" aria-pressed="false">This month</button></div>
+    <button id="view-back" class="range-back" type="button" hidden></button>
   </div>
   <details class="visibility-menu"><summary>Show · areas and metrics</summary>
   <fieldset id="area-visibility"><legend>Visible areas</legend>
@@ -125,6 +133,10 @@
 <script src="/assets/targets/panel.js" defer></script>
 <script src="/assets/targets.js" defer></script>
 <script src="/assets/dashboard.js" defer></script>
+<script src="/assets/range/model.js" defer></script>
+<script src="/assets/range/grid.js" defer></script>
+<script src="/assets/range/popover.js" defer></script>
+<script src="/assets/range/controller.js" defer></script>
 <script src="/assets/sync/summary.js" defer></script>
 <script src="/assets/sync/api.js" defer></script>
 <script src="/assets/sync/view.js" defer></script>

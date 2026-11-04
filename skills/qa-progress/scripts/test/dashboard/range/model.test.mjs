@@ -69,6 +69,12 @@ describe('◀ ▶ shift the view by its own length', () => {
     expect(model.shift(range('2026-10-01', '2026-10-31'), 1, today)).toEqual(range('2026-11-01', '2026-11-04'))
     expect(model.shift(range('2028-03-01', '2028-03-31'), -1, '2028-04-02')).toEqual(range('2028-02-01', '2028-02-29'))
   })
+  it('names the month views it steps by month', () => {
+    expect(model.isMonth(range('2026-11-01', '2026-11-04'), today)).toBe(true)
+    expect(model.isMonth(range('2026-10-01', '2026-10-31'), today)).toBe(true)
+    expect(model.isMonth(range('2026-10-01', '2026-10-30'), today)).toBe(false)
+    expect(model.isMonth(range('2026-11-01', '2026-11-01'), '2026-11-01')).toBe(false)
+  })
   it('keeps a single day a day, even Today on the 1st', () => {
     expect(model.shift(range('2026-11-01', '2026-11-01'), -1, '2026-11-01')).toEqual(range('2026-10-31', '2026-10-31'))
   })
@@ -109,5 +115,6 @@ describe('labels', () => {
   })
   it('falls back to the raw values when a date is invalid', () => {
     expect(model.label(range('2026-02-30', '2026-03-01'))).toBe('2026-02-30 → 2026-03-01')
+    expect(model.label(range('2026-10-30', '2026-10-27'))).toBe('2026-10-30 → 2026-10-27')
   })
 })

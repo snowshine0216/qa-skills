@@ -55,5 +55,5 @@ function apply(document, state) {
   for (const input of document.querySelectorAll('[name="metric"]')) input.checked = state.metrics.includes(input.value)
 }
 
-globalThis.qaCalendarState = { read, query, validate, fromDocument, apply }
+globalThis.qaCalendarState = { today, read, query, validate, fromDocument, apply }
 }

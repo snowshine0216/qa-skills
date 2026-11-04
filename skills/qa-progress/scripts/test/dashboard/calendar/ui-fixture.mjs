@@ -21,10 +21,11 @@ export const projection = { schema: 'qa-progress-calendar-query/v1', mode: 'mult
 
 export const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
-export function startUi(response = projection) {
-  const page = 'http://127.0.0.1:8117/?start=2026-10-27&end=2026-10-29' +
-    '&syncStart=2026-10-01&syncEnd=2026-10-26&area=rtt,rca&metric=rtt-outcomes&period=month'
-  const dom = new JSDOM(asset('index.html'), { runScripts: 'outside-only', url: page })
+export const DEFAULT_PAGE = 'http://127.0.0.1:8117/?start=2026-10-27&end=2026-10-29' +
+  '&syncStart=2026-10-01&syncEnd=2026-10-26&area=rtt,rca&metric=rtt-outcomes&period=month'
+
+export function startUi(response = projection, page = DEFAULT_PAGE) {
+  const dom = new JSDOM(asset('index.html'), { runScripts: 'outside-only', url: page, pretendToBeVisual: true })
   const calls = []
   dom.window.fetch = async input => {
     calls.push(String(input))
@@ -34,7 +35,8 @@ export function startUi(response = projection) {
   }
   const context = dom.getInternalVMContext()
   for (const name of ['render.js', 'record-view.js', 'record-ui.js',
-    'calendar-state.js', 'calendar-json-display.js','calendar-sources.js', 'layout/trend-chart.js', 'layout/kpi.js', 'layout/evidence-table.js', 'calendar-view.js', 'dashboard.js']) {
+    'calendar-state.js', 'calendar-json-display.js','calendar-sources.js', 'layout/trend-chart.js', 'layout/kpi.js', 'layout/evidence-table.js', 'calendar-view.js', 'dashboard.js',
+    'range/model.js', 'range/grid.js', 'range/popover.js', 'range/controller.js']) {
     runInContext(asset(name), context)
   }
   return { dom, document: dom.window.document, calls }

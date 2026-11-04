@@ -77,7 +77,7 @@ const monthsFor = range => [addMonths(monthOf(range.end), -1), monthOf(range.end
 const monthName = month => `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`
 
 function label(range) {
-  if (!valid(range.start) || !valid(range.end)) return `${range.start} → ${range.end}`
+  if (!valid(range.start) || !valid(range.end) || range.start > range.end) return `${range.start} → ${range.end}`
   const days = length(range)
   const count = `${days} day${days === 1 ? '' : 's'}`
   if (range.start === range.end) return `${range.start} · ${count}`
@@ -85,6 +85,6 @@ function label(range) {
   return `${range.start} → ${end} · ${count}`
 }
 
-globalThis.qaRangeModel = { QUICK, valid, addDays, length, quick, activeQuick, shift, canShiftForward, pick,
+globalThis.qaRangeModel = { QUICK, valid, addDays, length, quick, activeQuick, isMonth, shift, canShiftForward, pick,
   monthGrid, monthsFor, addMonths, monthName, label }
 }
