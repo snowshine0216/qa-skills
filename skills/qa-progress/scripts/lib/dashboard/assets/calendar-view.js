@@ -34,16 +34,6 @@ function rttFacts(summary) {
     <p class="metric-facts">${html(summary.components.passed)} passed · ${html(summary.components.failed)} failed · ${html(summary.components.blocked)} blocked</p>
     <p class="coverage-state state-${html(summary.status)}">${html(stateLabel(summary))}</p>`
 }
-function areaCard(area, summary, setup) {
-  if (area.id === 'rca') return globalThis.qaRcaView?.card(summary, setup) ?? ''
-  if (area.id === 'script-fix' && area.status === 'supported') return globalThis.qaScriptView?.card(summary, setup) ?? ''
-  if (area.status === 'supported') return `<article class="metric-card" data-area-card="${html(area.id)}">
-    <div class="card-head"><span>RTT</span><span>${html(summary.status)}</span></div><h3>${html(area.name)}</h3>
-    ${rttFacts(summary)}${area.id === 'rtt' ? `<p class="footnote">${html(RTT_FOOTNOTE)}</p>` : ''}</article>`
-  return `<article class="metric-card unavailable" data-area-card="${html(area.id)}"><div class="card-head"><span>UNAVAILABLE</span></div>
-    <h3>${html(area.name)}</h3><p class="big-number">—<small>${html(area.unit)}</small></p>
-    <p>${html(area.reason)}</p><p class="next-action">Next: ${html(area.next)}</p></article>`
-}
 function chart(data) {
   const values = data.days.map(day => day.rtt.retainedCount)
   const max = Math.max(1, ...values.filter(value => value != null))
@@ -59,6 +49,18 @@ function chart(data) {
   return `<article class="trend-chart" data-area-card="rtt"><header><h3>RTT verification</h3><span>qualifying issues in selected range</span></header>
     <svg viewBox="0 0 360 118" role="img" aria-label="RTT daily qualifying issues in selected range"><desc>${html(description)}</desc>
     <line class="axis" x1="24" y1="90" x2="336" y2="90"/>${lines}${marks}${labelsHtml}</svg><p class="footnote">${html(RTT_FOOTNOTE)}</p></article>`
+}
+
+// M2: only metrics with an installed source get a trend; an unset-up area is its one KPI-card line.
+function trendsHtml(data, areas, metrics, showRtt) {
+  const has = id => areas.some(area => area.id === id)
+  const setUp = id => !globalThis.qaSetupLine?.step(data.setup, id)
+  const feature = has('feature-testing')
+  return [has('rtt') && showRtt ? chart(data) : '',
+    has('rca') && data.rca && metrics.includes('rca-stages') && setUp('rca-stages') ? globalThis.qaRcaView?.trends(data.rca, data.setup) ?? '' : '',
+    feature && metrics.includes('feature-execution') && setUp('local-feature-execution') ? globalThis.qaFeatureView?.trends(data.feature, data.setup) ?? '' : '',
+    feature && metrics.includes('candidate-quality') && setUp('candidate-quality') ? globalThis.qaQualityView?.trends(data.quality, false, data.setup) ?? '' : '',
+    feature && metrics.includes('issue-attribution') ? globalThis.qaQualityView?.trends(data.attribution, true) ?? '' : ''].join('')
 }
 
 function reasonHtml(code) {
@@ -118,16 +120,9 @@ function render(data, visibility, document) {
   globalThis.qaRttView?.render(data.rtt, document)
   document.getElementById('mode-heading').innerHTML = `<div><span>${data.mode === 'single-day' ? 'Single-day overview' : 'Multi-day trend'}</span>
     <h2>${html(data.days[0].date)}${data.days.length > 1 ? ` → ${html(data.days.at(-1).date)}` : ''}</h2></div><p>${data.days.length} calendar day${data.days.length === 1 ? '' : 's'}</p>`
-  document.getElementById('overview').innerHTML = data.mode === 'single-day'
-    ? areas.filter(area => area.id !== 'feature-testing' || visibility.metrics.includes('feature-execution')).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).filter(area => (area.id !== 'rtt' || showRtt) && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).map(area => area.id === 'feature-testing' ? globalThis.qaFeatureView?.card(data.feature, data.setup) ?? '' : areaCard(area, area.id === 'rtt' ? data.days[0].rtt : area.id === 'rca' ? data.rca : data.script, data.setup)).join('') : ''
-  document.getElementById('trends').innerHTML = data.mode === 'multi-day'
-    ? areas.filter(area => area.id !== 'feature-testing' || visibility.metrics.includes('feature-execution')).filter(area => area.id !== 'rtt' && (area.id !== 'script-fix' || visibility.metrics.includes('script-outcomes'))).filter(area => area.id !== 'rca' || visibility.metrics.includes('rca-stages')).map(area => area.id === 'feature-testing' ? globalThis.qaFeatureView?.trends(data.feature, data.setup) ?? '' : area.id === 'rca' ? globalThis.qaRcaView?.trends(data.rca, data.setup) ?? '' : areaCard(area, data.script, data.setup)).join('') +
-      (areas.some(area => area.id === 'rtt') && showRtt ? chart(data) : '') : ''
-  if (areas.some(area => area.id === 'feature-testing') && globalThis.qaQualityView) {
-    const target = document.getElementById(data.mode === 'single-day' ? 'overview' : 'trends')
-    if (visibility.metrics.includes('candidate-quality')) target.insertAdjacentHTML('beforeend', data.mode === 'single-day' ? globalThis.qaQualityView.card(data.quality, data.setup) : globalThis.qaQualityView.trends(data.quality, false, data.setup))
-    if (visibility.metrics.includes('issue-attribution')) target.insertAdjacentHTML('beforeend', data.mode === 'single-day' ? globalThis.qaQualityView.issueCard(data.attribution) : globalThis.qaQualityView.trends(data.attribution, true))
-  }
+  // M2: the same four KPI cards lead both the single-day and the multi-day view.
+  document.getElementById('overview').innerHTML = globalThis.qaKpiCards?.overview(data, areas, visibility.metrics) ?? ''
+  document.getElementById('trends').innerHTML = data.mode === 'multi-day' ? trendsHtml(data, areas, visibility.metrics, showRtt) : ''
   document.getElementById('daily-groups').innerHTML = data.days
     .map((day, index) => dayGroup(day, index === 0, areas, showRtt, visibility.metrics, data.setup)).join('')
   document.getElementById('untimed').innerHTML = data.untimed.length
@@ -135,5 +130,5 @@ function render(data, visibility, document) {
   document.getElementById('sources').innerHTML = data.sources.map(sourceHtml).join('') || '<p class="empty">No retained source envelopes.</p>'
 }
 
-globalThis.qaCalendarView = { render }
+globalThis.qaCalendarView = { render, stateLabel }
 }
