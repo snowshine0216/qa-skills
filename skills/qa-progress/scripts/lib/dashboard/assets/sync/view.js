@@ -23,7 +23,18 @@ function sourceChoices(sources) {
     return choice
   }))
 }
-function sourceRow(run, captured) {
+// M3: the source's queries, requests and why-partial, read from /api/source-trace when opened (trace/controller.js).
+function traceDisclosure(attemptId, sourceKey) {
+  const details = node('details', null, 'source-trace')
+  details.dataset.attemptId = attemptId
+  details.dataset.sourceKey = sourceKey
+  const slot = node('div')
+  slot.dataset.traceSlot = 'source'
+  slot.append(node('p', 'Reading the source trace…', 'muted'))
+  details.append(node('summary', 'Trace · queries, requests and why'), slot)
+  return details
+}
+function sourceRow(run, captured, attemptId) {
   const article = node('article', null, `sync-source sync-${run.state}`)
   const id = captured?.descriptor.id ?? run.sourceKey
   article.append(node('h3', label(id)), node('b', run.state), node('p', id, 'sync-source-id'))
@@ -36,9 +47,11 @@ function sourceRow(run, captured) {
   if (receipt.retainedItems != null) article.append(node('p',
     `${receipt.retainedItems} retained items · ${receipt.inRequestedRangeItems} in the requested range · ${receipt.untimedIds.length} untimed · ${receipt.excludedIds.length} outside range · ${receipt.rejectedItems ?? receipt.rejectedMembers?.length ?? 0} quarantined`))
   article.append(node('p', `Source observation: ${receipt.observedAt ?? receipt.observedDate ?? 'unknown'} (${receipt.observationPrecision ?? 'unknown'} precision).`))
-  if (receipt.reason) article.append(node('p', `${receipt.reason} · ${receipt.action ?? ''}`, 'sync-reason'))
+  // M3: the reason in words first; the code and the receipt's own action stay beside it.
+  if (receipt.reason) article.append(node('p', `${globalThis.qaTraceGlossary?.meaning(receipt.reason) ?? receipt.reason} · ${receipt.reason} · ${receipt.action ?? ''}`, 'sync-reason'))
   if (receipt.lastSuccessful) article.append(node('p',
     `Previous saved source: ${receipt.lastSuccessful.receipt.observedAt ?? receipt.lastSuccessful.receipt.observedDate ?? 'observation unknown'}. Its original coverage and age remain unchanged.`))
+  article.append(traceDisclosure(attemptId, run.sourceKey))
   const details = node('details')
   details.append(node('summary', 'Source receipt, actual coverage and provenance'),
     node('pre', JSON.stringify(receipt, null, 2)))
@@ -52,22 +65,22 @@ function render(attempt) {
   element('sync-attempt-id').textContent = attempt.attemptId
   element('sync-progress').textContent = `${attempt.sources.filter(run => !['queued', 'running'].includes(run.state)).length}/${attempt.sources.length} source outcomes persisted. ` +
     (['queued', 'running'].includes(attempt.state) ? 'Acquisition in progress; this is not saved source data.' : 'Durable receipts recovered from this Mac.')
-  renderReceipts(attempt.sources, captured.requestedSources)
+  renderReceipts(attempt.sources, captured.requestedSources, attempt.attemptId)
   element('sync-retained-successes').textContent = captured.retainedSuccesses?.length ?
     `${captured.retainedSuccesses.length} successful source receipt(s) retained from the original attempt; Retry does not read them again.` : ''
   element('sync-retry').disabled = !attempt.sources.some(run => ['failed', 'partial', 'interrupted'].includes(run.state)) ||
     ['queued', 'running'].includes(attempt.state)
 }
-function renderReceipts(runs, captured) {
+function renderReceipts(runs, captured, attemptId) {
   const container = element('sync-receipts')
   for (const previous of [...container.children]) {
     if (!runs.some(run => run.sourceKey === previous.dataset.sourceKey)) previous.remove()
   }
   for (const run of runs) {
     const previous = [...container.children].find(child => child.dataset.sourceKey === run.sourceKey)
-    const signature = JSON.stringify(run)
+    const signature = JSON.stringify([attemptId, run])
     if (previous?.dataset.signature === signature) continue
-    const row = sourceRow(run, captured.find(source => source.sourceKey === run.sourceKey))
+    const row = sourceRow(run, captured.find(source => source.sourceKey === run.sourceKey), attemptId)
     row.dataset.sourceKey = run.sourceKey
     row.dataset.signature = signature
     if (previous) previous.replaceWith(row)
