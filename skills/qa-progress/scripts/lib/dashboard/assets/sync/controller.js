@@ -95,9 +95,18 @@ async function submit(retry) {
     status('Request persisted. Reading captured server-owned sources; queued is not saved success.')
     await refresh()
   } catch (failure) {
+    if (failure.message === 'ATTEMPT_IN_PROGRESS' && failure.current) return followRunning(failure.current)
     status(`Request not acknowledged: ${failure.message}. Draft and mutation identity kept; try again.`)
     if (failure.current) { attempts = [failure.current, ...attempts.filter(value => value.attemptId !== failure.current.attemptId)]; display() }
   } finally { busy = false; controls(); display() }
+}
+// Only one Sync runs at a time: show the one already running and follow its progress instead of a failed draft.
+async function followRunning(current) {
+  selectedId = current.attemptId
+  attempts = [current, ...attempts.filter(value => value.attemptId !== current.attemptId)]
+  display()
+  status(`A Sync is already running for ${current.request.syncStart} – ${current.request.syncEnd}. Showing its progress; start a new one when it finishes.`)
+  await refresh()
 }
 async function initialize() {
   try {

@@ -1,5 +1,4 @@
 import { normalizedOwnerRevisions } from './normalized.mjs'
-import { readSourceEnvelopes } from '../calendar/source-envelopes.mjs'
 import { projectRttEvidence } from './project.mjs'
 import { projectVerificationEvidence } from '../../rtt/verification/project.mjs'
 import { digest } from '../sync/contract.mjs'
@@ -100,9 +99,4 @@ export function qualifyRetainedRecord(record, sources) {
       failed: included && effectiveOutcome === 'failed' ? 1 : 0,
       blocked: included && effectiveOutcome === 'blocked' ? 1 : 0,
       timed: included ? 1 : 0, untimed: eventTime ? 0 : 1, excluded: included ? 0 : 1 } }
-}
-
-export function readQualifiedRttRecord(db, record) {
-  const hasEnvelopes = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'retained_source_envelopes'").get()
-  return qualifyRetainedRecord(record, hasEnvelopes ? readSourceEnvelopes(db) : [])
 }

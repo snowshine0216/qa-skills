@@ -34,18 +34,29 @@ async function guardedSearch(definition, request) {
   })
 }
 
-export async function readVerificationEvidence({ request, clock, site = JIRA_SITE, mode = 'live',
+// One provider request's timing. Kept beside the sealed request log: durations differ on every read, and the sealed
+// evidence hash is the source identity that identical replays must reproduce.
+const timing = (index, method, path, startedMs, durationMs, error) => ({ index, method, path,
+  startedMs: Math.round(startedMs), durationMs: Math.round(durationMs), ok: !error,
+  status: error ? readError(error).status : null, code: error ? readError(error).code : null })
+
+export async function readVerificationEvidence({ request, clock, now = () => performance.now(), site = JIRA_SITE, mode = 'live',
   observedAt = null, knowledgeCutoff = null }) {
   if (!['live', 'replay'].includes(mode)) throw new Error('INVALID_READ_MODE')
   const readAt = clock(), upstreamObservation = mode === 'live' ? readAt : observedAt
-  let sources = [], observations = [], requests = []
+  const readStart = now()
+  let sources = [], observations = [], requests = [], timings = []
   const scopedRequest = verificationRequest(async (config, method, path, body) => {
     const receipt = { method, path, requestSha256: digestValue(body ?? null) }
+    const startedAt = now()
+    const record = error => { timings = [...timings, timing(timings.length, method, path, startedAt - readStart, now() - startedAt, error)] }
     try {
       const response = await request(config, method, path, body)
+      record(null)
       requests = [...requests, { ...receipt, responseSha256: digestValue(response) }]
       return response
     } catch (error) {
+      record(error)
       requests = [...requests, { ...receipt, error: readError(error) }]
       throw error
     }
@@ -58,7 +69,7 @@ export async function readVerificationEvidence({ request, clock, site = JIRA_SIT
     for (const issue of search.issues.filter(issue => validIssueKey(issue?.key))) observations = [...observations, { ...await enrich(issue, scopedRequest), site,
       sourceId: definition.sourceId, observedAt: upstreamObservation }]
   }
-  return { schema: 'qa-progress-rtt-evidence/v1', sources, observations, requests, mode, readAt,
+  return { schema: 'qa-progress-rtt-evidence/v1', sources, observations, requests, timings, mode, readAt,
     observedAt: upstreamObservation, knowledgeCutoff,
     coverage: { historicalCoverage: 'partial', completeEmpty: false, gaps: [
       { code: 'current-state-only', action: 'Current labels cannot recover formerly labelled historical issues.' },

@@ -1,14 +1,9 @@
-import { defaultAttribution } from '../quality/attribution-capability.mjs'
 import { readAttributionSource } from '../quality/attribution-acquire.mjs'
-import { defaultFeature } from '../feature-execution/capability.mjs'
 import { readFeatureSource } from '../feature-execution/acquire.mjs'
-import { defaultRca } from '../rca/capability.mjs'
 import { readRcaSource } from '../rca/candidate-sync.mjs'
-import { defaultGithub } from '../pr-measures/capability.mjs'
 import { readPrSource } from '../pr-measures/evidence.mjs'
 import { registeredSources } from './catalog.mjs'
 import { readRttSource } from '../rtt/evidence.mjs'
-import { defaultRtt } from '../rtt/capability.mjs'
 import { randomUUID } from 'node:crypto'
 import { readLocalSource } from './local.mjs'
 import { startAttempt } from './start.mjs'
@@ -49,7 +44,7 @@ async function executeSource(context, attempt, captured) {
 
 export function createSyncExecutor({ root, appDbPath, sync = {} }) {
   const context = { root, dbPath: appDbPath, executorId: randomUUID(),
-    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: defaultRtt(), github: defaultGithub(root), rca: defaultRca(), feature: defaultFeature(), attribution: defaultAttribution(root), ...sync }
+    clock: () => new Date().toISOString(), readSource: readLocalSource, rtt: null, github: null, rca: null, feature: null, attribution: null, ...sync }
   registerExecutor(context)
   const pending = new Set()
   const errors = []
@@ -68,8 +63,8 @@ export function createSyncExecutor({ root, appDbPath, sync = {} }) {
     }
   }
   return {
-    start(body, retry = false) {
-      const result = startAttempt(context, body, retry)
+    start(body, retry = false, options = {}) {
+      const result = startAttempt(context, body, retry, options)
       if (!result.replayed) setImmediate(() => dispatch(result.attempt))
       return result.attempt
     },
