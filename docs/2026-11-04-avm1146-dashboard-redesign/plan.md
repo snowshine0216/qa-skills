@@ -168,3 +168,34 @@ Carried to later milestones:
 - On load the page fetches calendar and records twice, by design: the first-observed terminal attempt republishes to defeat a pre-completion startup snapshot (`client-publication.test.mjs`). Revisit in M2.
 - Request timing covers RTT only; RCA, GitHub and attribution reads get the same log in M3.
 - Browser evidence: `output/playwright/avm1146/m0-20261104/` (desktop and mobile 14-day view, API timings). The only console errors are the known unset-target 404s listed in `TODOS.md`.
+
+## 7. M1 result (2026-11-04, branch `claude/avm1146-m1-real-data`, cut from M0 @ `6dee0678f`)
+
+Measured against WAL-consistent copies (`VACUUM INTO` from a read-only handle) of the live `metrics.sqlite` / `review.sqlite`; the primary store was never written, and no Sync ran against live Jira.
+
+| Measure | Before M1 (M0) | M1 |
+| --- | --- | --- |
+| RTT passes, 2026-10-22 → 11-04 | 0 (all 24 untimed) | **23** · 10-22:3 · 10-23:2 · 10-24:4 · 10-27:6 · 10-28:7 · 10-31:1 |
+| RTT passes, 2026-10-20 → 11-04 | 0 | **24** (adds BCFR-6485 on 10-21) |
+| Same evidence replayed into a fresh store | 0 | identical days and totals, all 24 under `label-history` event IDs |
+| Default-ticked Sync sources | 15 (11 legacy files) | 4 live providers; 11 retained files unticked, still registered |
+| Attribution owner-answer ledger | permanent `partial` (`ATTRIBUTION_HISTORY_MISSING`) | "AI-close owner answers: 0 owner answers recorded" + setup action; evidence coverage `complete` |
+| `QA_PLANS_ROOT` unset | silent "Unavailable" | `serve` prints a WARNING; Feature card shows the setup step |
+
+**Correction to the done-criterion:** the 10-22 → 11-04 window holds 23 passes, not 24. BCFR-6485's label was added 2026-10-20 20:44 New York = 2026-10-21 08:44 Shanghai, so it counts on 10-21. Every day was checked by hand against the changelog label-add instant (+12 h EDT → Shanghai).
+
+What changed:
+1. **D1 label clock** (`rtt/verification/legacy-label-fact.mjs`, `label-transitions.mjs`, `instant.mjs`). Applies only to current labels with `ai-fix-confirmation`, no verdict label, no `ai-verify:` line, complete history and comments, and a provable history ID. Event ID `rtt:<site>:<issue>:label-history:<historyId>`; the nearest earlier "Verified fixed…" comment is kept as `trace.supportingComment`. Label conflict, a disagreeing `ai-verify:` line, truncation, after-observation, a removed-then-not-re-added label and malformed history all still leave the issue untimed.
+2. **Heal without re-Sync** (`dashboard/rtt/retained.mjs`). The 24 stored records were minted as `rtt:unproven:<digest(observation)>`. They rebind only to that same hash-bound observation; a different digest never binds.
+3. **No double count.** The 26 legacy daily-report / audit-supplement copies of the same keys are `identity-unproven` and never selected. If a legacy copy ever proved identity, the existing rule makes the issue `latest-verification-unproven` (held back, not counted twice). Both cases are tested.
+4. **Bounded RTT JQL** (`rtt/verification/query.mjs`). Live reads use `… AND updated >= "<Sync start, New York wall time>" ORDER BY created ASC`; the transport allowlist accepts only the full query or that exact bounded form. The live capability descriptor carries `queryPolicy: rtt-updated-since-sync-start/v1` (fingerprint changes, so retrying a pre-M1 RTT attempt reports `RTT_SCOPE_CHANGED`). The **Backfill** checkbox sends `backfill: true` for the full read. Retained replays keep their recorded queries and sealed hashes.
+5. **D4** (`attribution/metrics/ledgers.mjs`). The sealed capture keeps the raw missing-index fact; projection reads a never-created answer index as an empty set. A missing entry named by an existing index is still a gap.
+6. **Setup surfacing.** `/api/calendar` carries `setup` (the executor's unavailable providers and actions). `/api/sync-catalog` entries carry `defaultSelected` / `reason: RETAINED_FILE`.
+
+Evidence: `output/playwright/avm1146/m1-20261104/` (desktop 1440 and mobile 390: top, RTT, Feature setup, attribution ledger, Sync defaults, 10-20 span; DOM JSON; API summary). Console errors are only the known unset-target 404s. Mobile has no horizontal overflow.
+
+Carried forward / known:
+- RTT days still read "Unknown gap … N retained" with `COVERAGE_UNPROVEN` and `UNTIMED_POPULATION_MEMBER`. The 26 untimed legacy copies keep the RTT status qualified. Presenting that compactly belongs to M2; surfacing them as to-dos belongs to M4.
+- The attribution span stays `partial` until the next Sync, because the last recorded attribution run was `partial` (`NO_USABLE_RECORDS`, caused by the missing-ledger gap at the time). With D4 the next run records success.
+- Re-admitting the *identical* pre-M1 RTT evidence file into a store that already holds it is refused (`SOURCE_ID_CONFLICT`: the same source ID now projects new item IDs). A real Sync seals a new file with a new hash, so this only matters for manual re-admission.
+- The RTT chart x-axis is still crammed and the card is tall (M2).
