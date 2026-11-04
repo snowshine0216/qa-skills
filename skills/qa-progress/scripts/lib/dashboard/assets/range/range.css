@@ -16,20 +16,20 @@
 .sync-bar .range-popover{left:auto;right:0}
 .range-popover-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .range-hint{margin:0;font-weight:600}
-.range-close,.range-nav button,.range-quick button{border:1px solid var(--line);border-radius:4px;background:#fff;color:#145448;padding:4px 9px;font-size:12px;min-height:30px}
+.range-popover .range-close,.range-popover .range-nav button,.range-popover .range-quick button{border:1px solid var(--line);border-radius:4px;background:#fff;color:#145448;padding:4px 9px;font-size:12px;min-height:30px}
 .range-nav{display:flex;justify-content:space-between;margin:8px 0 2px}.range-nav button:disabled{color:#a5b1ad}
 .range-months{display:flex;gap:18px}
 .range-month h3{margin:4px 0;font:600 13px Georgia,serif;text-align:center}
 .range-month table{border-collapse:collapse}
 .range-month th{font-size:10px;color:var(--mute);font-weight:500;padding:2px 0;width:36px}
 .range-month td{padding:1px 0;text-align:center}
-.range-day{width:36px;height:32px;border:0;border-radius:4px;background:transparent;color:var(--ink);font-size:12px;cursor:pointer}
-.range-day:hover:not(:disabled){background:#e9f3f0}
+.range-popover .range-day{min-height:0;padding:0;width:36px;height:32px;border:0;border-radius:4px;background:transparent;color:var(--ink);font-size:12px;cursor:pointer}
+.range-popover .range-day:hover:not(:disabled){background:#e9f3f0}
 .range-day:focus-visible{outline:2px solid #116b63;outline-offset:1px}
-.range-day:disabled{color:#c3cbc8;cursor:default}
-.range-day.range-today{font-weight:700;text-decoration:underline}
-.range-day.in-range,.range-day.in-preview{background:#dcece8;border-radius:0}
-.range-day.range-start,.range-day.range-end,.range-day.range-anchor{background:#116b63;color:#fff;border-radius:4px}
+.range-popover .range-day:disabled{color:#c3cbc8;cursor:default}
+.range-popover .range-day.range-today{font-weight:700;text-decoration:underline}
+.range-popover .range-day.in-range,.range-popover .range-day.in-preview{background:#dcece8;border-radius:0}
+.range-popover .range-day.range-start,.range-popover .range-day.range-end,.range-popover .range-day.range-anchor{background:#116b63;color:#fff;border-radius:4px}
 .range-quick{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
 .range-keys{margin:8px 0 0;font-size:10px;color:var(--mute)}
 /* Drill: a trend day and a day header open that single day. */
@@ -43,6 +43,6 @@
  .quick-ranges,.range-back{grid-column:1/-1}.quick-ranges button{flex:1}
  .range-trigger{width:100%}
  .range-popover,.sync-bar .range-popover{position:fixed;left:16px;right:16px;top:auto;width:auto;max-width:none;max-height:80vh;overflow-y:auto}
- .range-months{flex-direction:column;gap:6px}.range-month table{width:100%}.range-month th,.range-day{width:auto}.range-day{width:100%}
+ .range-months{flex-direction:column;gap:6px}.range-month table{width:100%}.range-month th{width:auto}.range-popover .range-day{width:100%}
  .sync-bar .range-control{flex:1 1 100%}
 }
