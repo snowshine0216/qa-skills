@@ -25,7 +25,9 @@ function ruleOf(kind, chosen) {
   return chosen && fixLine(chosen) ? 'fix-comment' : 'comment'
 }
 
-function found(observation, [, site, , kind, factId], eventId, evidenceRef) {
+const queryOf = (evidence, sourceId) => ({ sourceId, jql: evidence?.sources?.find(entry => entry.sourceId === sourceId)?.query ?? null })
+
+function found(observation, [, site, , kind, factId], eventId, evidenceRef, evidence) {
   const entries = observation.comments?.entries ?? []
   const chosen = kind === 'comment' ? entries.find(entry => String(entry.id) === factId) ?? null : null
   const history = (observation.history?.entries ?? []).find(entry => String(entry.id) === factId)
@@ -39,6 +41,7 @@ function found(observation, [, site, , kind, factId], eventId, evidenceRef) {
     outcome: outcomeOf(labels, chosen),
     decision: { rule: ruleOf(kind, chosen), fixComments: entries.filter(fixLine).length, verifyComments: entries.filter(verifyLine).length },
     labelChanges: labelChanges(observation.history, kind === 'label-history' ? factId : null),
+    query: queryOf(evidence, observation.sourceId),
     read: { comments: readOf(observation.comments), history: readOf(observation.history) } }
 }
 
@@ -47,5 +50,5 @@ export function rttRecordTrace({ evidence, eventId, evidenceRef }) {
   if (!parts) return { schema: SCHEMA, found: false, eventId, evidence: evidenceRef, reason: 'INVALID_EVENT_ID' }
   const observation = (evidence?.observations ?? []).find(entry => String(entry.issue?.id) === parts[2])
   if (!observation) return { schema: SCHEMA, found: false, eventId, evidence: evidenceRef, reason: 'ISSUE_NOT_IN_EVIDENCE' }
-  return found(observation, parts, eventId, evidenceRef)
+  return found(observation, parts, eventId, evidenceRef, evidence)
 }

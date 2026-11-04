@@ -16,7 +16,7 @@ const observation = (overrides = {}) => ({ site: SITE, sourceId: 'ai-verify-pass
     { id: '900', created: '2026-10-22T05:56:20.962-0400', items: [{ field: 'Fix Version', fromString: null, toString: '26.12' }] },
     labels('901', '2026-10-26T20:55:22.073-0400', '', 'ai-fix-confirmation')] },
   ...overrides })
-const evidence = (...observations) => ({ observations })
+const evidence = (...observations) => ({ observations, sources: [{ sourceId: 'ai-verify-pass', query: 'labels in (ai-verify-pass, ai-fix-confirmation) ORDER BY created ASC' }] })
 const ref = { sourceId: 'jira-rtt:abc', path: 'output/x.json', sha256: 'abc' }
 
 describe('rttRecordTrace', () => {
@@ -32,6 +32,11 @@ describe('rttRecordTrace', () => {
     expect(trace.comment).toEqual({ id: '101', created: '2026-10-26T20:55:02.051-0400', updated: '2026-10-26T20:55:02.051-0400', edited: false,
       text: 'Hi team — validation completed.\nResult: Verified fixed on build 0700.', matchedLine: 'Result: Verified fixed on build 0700.', truncated: false })
     expect(trace.labelChanges).toEqual([{ id: '901', created: '2026-10-26T20:55:22.073-0400', added: ['ai-fix-confirmation'], removed: [], clock: false }])
+  })
+
+  it('names the JQL whose result listed the issue, so it can be re-run in Jira', () => {
+    const trace = rttRecordTrace({ evidence: evidence(observation()), eventId: `rtt:${SITE}:477687:comment:101`, evidenceRef: ref })
+    expect(trace.query).toEqual({ sourceId: 'ai-verify-pass', jql: 'labels in (ai-verify-pass, ai-fix-confirmation) ORDER BY created ASC' })
   })
 
   it('names the changelog entry as the clock when the event is timed by the label add', () => {
