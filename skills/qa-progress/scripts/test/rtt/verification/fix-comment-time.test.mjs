@@ -87,12 +87,12 @@ it('D5 still withholds the time for a tied or edited later-line fix comment', ()
   expect(codes(project(edited)[0])).toContain('verification-comment-edited')
 })
 
-it('D5 picks the newest fix comment at or before the proven label add', () => {
+it('D5 picks the newest fix comment in the current label episode, before or after the add (PR #1180 review)', () => {
   const input = legacy()
   input.comments.entries = [...input.comments.entries, fix('1056700', '2026-10-21T08:00:00.000-0400'),
     fix('1056800', '2026-10-21T21:30:00.000-0400')]
-  expect(project(input)[0]).toMatchObject({ eventId: 'rtt:strategyagile.atlassian.net:42:comment:1056712',
-    eventTime: '2026-10-22T00:49:21.089Z' })
+  expect(project(input)[0]).toMatchObject({ eventId: 'rtt:strategyagile.atlassian.net:42:comment:1056800',
+    eventTime: '2026-10-22T01:30:00.000Z', trace: { kind: 'fix-comment', commentId: '1056800', labelAdd } })
 })
 
 it('D5 picks the newest fix comment when label history proves no add', () => {

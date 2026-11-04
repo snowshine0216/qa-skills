@@ -13,14 +13,25 @@ export const LEGACY_PASS = Object.freeze({ ok: true, outcome: 'pass', code: null
 export const legacyEligible = (observation, labels, facts) => !facts.length && labels.includes(LEGACY) &&
   !labels.some(label => VERDICTS.includes(label)) && complete(observation.history) && complete(observation.comments)
 
+const touchesLegacy = item => item.from.includes(LEGACY) !== item.to.includes(LEGACY)
+
 // Pure: the newest label change touching the legacy label, when it is a provable add; otherwise null.
 export function latestAdd(observation) {
-  const touching = transitionsOf(observation)?.find(item => item.from.includes(LEGACY) !== item.to.includes(LEGACY))
-  return touching?.to.includes(LEGACY) && providerCommentId(touching.id) != null ? touching : null
+  return currentEpisode(observation)?.added ?? null
+}
+
+// Pure: the current label episode: its provable add and the instant the label was last removed before it
+// (-Infinity when it never was). A verification from an earlier, revoked episode never dates this one.
+export function currentEpisode(observation) {
+  const touching = (transitionsOf(observation) ?? []).filter(touchesLegacy)
+  const [added, previous] = touching
+  if (!added?.to.includes(LEGACY) || providerCommentId(added.id) == null) return null
+  return { added, since: previous && !previous.to.includes(LEGACY) ? previous.at : -Infinity }
 }
 
 function supportingComment(entries, at) {
   const candidates = entries.map(comment => ({ comment, at: verificationInstant(comment.created, comment.createdPrecision) }))
+    // Trace only, never the clock: any comment that mentions "Verified fixed" supports the label add.
     .filter(item => item.at != null && item.at <= at && /verified\s+fixed/i.test(commentText(item.comment.body)))
   const latest = candidates.toSorted((left, right) => right.at - left.at)[0]
   return latest ? { id: latest.comment.id ?? null, created: latest.comment.created } : null

@@ -20,6 +20,9 @@ export function verificationDefinitions({ window, backfill = false }) {
 export function allowedVerificationQuery(sourceId, jql) {
   if (typeof jql !== 'string') return false
   if (jql === aiVerifyQuery(sourceId)) return true
-  const since = /AND updated >= "([^"]*)" ORDER BY created ASC$/.exec(jql)?.[1]
+  const since = updatedSinceOf(jql)
   return since != null && WALL.test(since) && jql === aiVerifyQuery(sourceId, since)
 }
+
+// Pure: the New York wall time a bounded RTT query reads from, or null for a full (or foreign) query.
+export const updatedSinceOf = jql => typeof jql === 'string' ? / AND updated >= "([^"]*)" ORDER BY created ASC$/.exec(jql)?.[1] ?? null : null

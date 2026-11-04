@@ -138,9 +138,14 @@ function unlocatableResult(claims, day) {
 export function coverageForDay(sources, day, options = {}) {
   const general = retainedCoverageForDay(sources, day, options)
   const rtt = (options.stream ?? 'rtt') === 'rtt' && (options.populationKey ?? POPULATION) === POPULATION
-  // D6: an authoritative event-history claim still wins; otherwise a complete current-label read proves the day.
-  return rtt && general.status !== 'complete' ? rttLabelCoverage(sources, day) ?? general : general
+  return rtt ? preferLabelCoverage(general, rttLabelCoverage(sources, day)) : general
 }
+
+// D6: a complete current-label read fills only the absence of authoritative proof (none, or a narrower legacy
+// population). A complete or conflicting authoritative result stays, so its reason is never hidden.
+const REPLACEABLE = new Set(['COVERAGE_UNPROVEN', 'COVERAGE_POPULATION_NARROWER'])
+export const preferLabelCoverage = (general, label) => label && general.status !== 'complete' && REPLACEABLE.has(general.reason)
+  ? label : general
 
 function retainedCoverageForDay(sources, day, { stream = 'rtt', populationKey = POPULATION } = {}) {
   const retained = retainedClaims(sources, stream, populationKey)

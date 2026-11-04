@@ -1,5 +1,5 @@
 import { afterEach, it, expect } from 'vitest'
-import { coverageForDay } from '../../../lib/dashboard/calendar/coverage.mjs'
+import { coverageForDay, preferLabelCoverage } from '../../../lib/dashboard/calendar/coverage.mjs'
 import { calendarRange } from '../../../lib/dashboard/calendar/dates.mjs'
 import { calendarRtt } from '../../../lib/dashboard/calendar/rtt.mjs'
 import { rttLabelCoverageClaim, RTT_LABEL_POPULATION } from '../../../lib/dashboard/rtt/coverage-claim.mjs'
@@ -39,8 +39,6 @@ it.each([
   ['a search page is incomplete', evidence({ search: { status: 'partial', terminalReached: true } })],
   ['a search did not reach its terminal page', evidence({ search: { status: 'complete', terminalReached: false } })],
   ['a member was quarantined', evidence({ rejectedMembers: [{ index: 0, code: 'INVALID_ISSUE_SHAPE' }] })],
-  ['an observation has truncated comments', evidence({ observations: [{ ...observation(), comments: { status: 'complete', terminalReached: false, entries: [] } }] })],
-  ['an observation has partial history', evidence({ observations: [{ ...observation(), history: { status: 'partial', terminalReached: true, entries: [] } }] })],
   ['the read has no observation clock', evidence({ observedAt: null })],
 ])('an incomplete read proves nothing when %s', (_, value) => {
   expect(rttLabelCoverageClaim(value, { path: 'p', sha256: 'b'.repeat(64) })).toBeNull()
@@ -96,4 +94,27 @@ it('the page labels Synced-through and not-synced days and never says Unknown ga
   expect(text).not.toContain('Unknown gap')
   expect(fixture.document.querySelector('[data-area-card="rtt"]').textContent)
     .toContain('Current labels only: an issue whose RTT label was later removed is not counted.')
+})
+
+// PR #1180 review: membership, not each member's enrichment, is what a day-coverage claim proves. A member with
+// truncated comments or partial history is untimed by its own gap, which already keeps its day partial.
+it.each([
+  ['an observation has truncated comments', evidence({ observations: [{ ...observation(), comments: { status: 'complete', terminalReached: false, entries: [] } }] })],
+  ['an observation has partial history', evidence({ observations: [{ ...observation(), history: { status: 'partial', terminalReached: true, entries: [] } }] })],
+])('a complete membership read still proves its days when %s', (_, value) => {
+  expect(rttLabelCoverageClaim(value, { path: 'p', sha256: 'b'.repeat(64) })).not.toBeNull()
+  expect(coverageForDay([source(value)], day('2026-10-22')).status).toBe('complete')
+})
+
+// PR #1180 review: D6 fills only the absence of authoritative proof; an authoritative conflict stays visible.
+it.each([
+  [{ status: 'unknown', reason: 'COVERAGE_UNPROVEN' }, true],
+  [{ status: 'partial', reason: 'COVERAGE_POPULATION_NARROWER' }, true],
+  [{ status: 'unknown', reason: 'COVERAGE_OBSERVATION_AMBIGUOUS' }, false],
+  [{ status: 'partial', reason: 'CURRENT_COVERAGE_PARTIAL' }, false],
+  [{ status: 'complete', reason: 'EXHAUSTIVE_POPULATION_PROVEN' }, false],
+])('D6 replaces authoritative %j: %s', (general, replaced) => {
+  const label = { status: 'complete', reason: 'CURRENT_LABEL_READ_COMPLETE', proof: [] }
+  expect(preferLabelCoverage(general, label)).toBe(replaced ? label : general)
+  expect(preferLabelCoverage(general, null)).toBe(general)
 })

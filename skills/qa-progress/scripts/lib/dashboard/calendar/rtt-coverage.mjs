@@ -1,13 +1,15 @@
 import { rttLabelCoverageClaim } from '../rtt/coverage-claim.mjs'
+import { memoByIdentity } from '../pr-measures/identity-memo.mjs'
 
 // D6: an RTT day is covered by the union of complete current-label reads. Coverage that stops inside the day says
 // how far it reached ("Synced through"); a day no read reaches is "not synced", never an unknown gap.
 const rttSources = sources => sources.filter(source => source?.envelope?.type === 'rtt-verification-evidence' &&
   source.envelope.rttEvidence)
-const claimsOf = sources => rttSources(sources).flatMap(source => {
+// The claims depend only on the retained sources, so one calendar read computes them once, not once per day.
+const claimsOf = memoByIdentity(sources => rttSources(sources).flatMap(source => {
   const claim = rttLabelCoverageClaim(source.envelope.rttEvidence, source)
   return claim ? [{ ...claim, sourceId: source.id }] : []
-})
+}))
 const spanOf = claim => ({ start: claim.window.start == null ? -Infinity : Date.parse(claim.window.start),
   end: Date.parse(claim.window.end), claim })
 

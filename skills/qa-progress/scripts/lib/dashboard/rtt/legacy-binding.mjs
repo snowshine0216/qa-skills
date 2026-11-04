@@ -22,7 +22,7 @@ function hostOf(ref) {
 }
 
 // A current-label Jira event with a proven identity and clock; historical episodes and untimed events never bind.
-const provenJira = event => !event.association && event.original?.issue != null && issueAssociationProved(event) &&
+export const provenJira = event => !event.association && event.original?.issue != null && issueAssociationProved(event) &&
   verificationInstant(event.eventTime) != null && !event.gaps.some(gap => gap.code !== 'current-key-ambiguous')
 
 function issueIdMatch(item, event) {
