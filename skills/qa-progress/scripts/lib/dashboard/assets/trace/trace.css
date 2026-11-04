@@ -26,3 +26,4 @@ button[data-copy]{border:1px solid #8bada5;background:#e9f3f0;color:#145448;bord
 .trace-requests td:last-child{text-align:right;white-space:nowrap}
 .trace-requests tr.trace-failed td{color:var(--fail)}
 .sync-source details.source-trace{margin-top:6px}.sync-source details.source-trace>summary{cursor:pointer;color:#275d91;font-size:12px}
+.trace-matched{margin:6px 0}.trace-matched mark{background:#fff1b8;padding:1px 3px}.trace-comment-full>summary{cursor:pointer;color:#275d91;font-size:11px}

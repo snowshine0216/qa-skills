@@ -37,7 +37,8 @@ function outcomeText(value) {
 function commentHtml(comment) {
   if (!comment) return ''
   const body = html(comment.text).split('\n').map(line => comment.matchedLine && line.trim() === html(comment.matchedLine) ? `<mark>${line}</mark>` : line).join('\n')
-  return `<blockquote class="trace-comment"><pre>${body}</pre></blockquote>
+  const matched = comment.matchedLine ? `<p class="trace-matched">Matched line: <mark>${html(comment.matchedLine)}</mark></p>` : ''
+  return `${matched}<details class="trace-comment-full"><summary>Full comment</summary><blockquote class="trace-comment"><pre>${body}</pre></blockquote></details>
     ${comment.edited ? '<p class="trace-warning">This comment was edited after it was posted.</p>' : ''}
     ${comment.truncated ? '<p class="muted">Comment shortened to its first 2,000 characters.</p>' : ''}`
 }
