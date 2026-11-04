@@ -8,6 +8,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/assets/dashboard.css">
   <link rel="stylesheet" href="/assets/sync/sync.css">
+  <link rel="stylesheet" href="/assets/layout/layout.css">
   <link rel="stylesheet" href="/assets/rtt/rtt.css">
   <link rel="stylesheet" href="/assets/rca/rca.css">
   <link rel="stylesheet" href="/assets/feature-execution/feature.css">
@@ -20,15 +21,16 @@
   <p>Calendar evidence · Asia/Shanghai</p>
 </header>
 <section class="sync-bar" aria-labelledby="sync-heading">
-  <div><b id="sync-heading">SOURCE SYNC</b><span id="sync-explanation">Retained local evidence · read original registered files into the durable backend.</span></div>
+  <div><b id="sync-heading">SYNC</b><span id="sync-explanation">Retained local evidence · read-only provider reads.</span></div>
   <label>Sync start<input id="syncStart" type="date" required></label>
   <label>Sync end<input id="syncEnd" type="date" required></label>
-  <button id="sync-action" type="button" disabled aria-describedby="sync-explanation">Sync sources</button>
+  <button id="sync-action" type="button" disabled aria-describedby="sync-explanation">Sync</button>
+  <button id="sync-drawer-toggle" class="sync-summary" type="button" aria-expanded="false" aria-controls="sync-drawer"><span id="sync-summary" aria-live="polite">Loading Sync status…</span><span class="sync-summary-more" aria-hidden="true">Sources ▸</span></button>
   <p id="sync-error" class="range-error" role="alert" hidden></p>
 </section>
-<section class="sync-workspace" aria-labelledby="sync-receipt-heading">
-  <header><h2 id="sync-receipt-heading">Retained local evidence</h2><p>Captured scope · durable source receipts</p></header>
-  <fieldset id="sync-source-choices"><legend>Registered sources for the next primary Sync</legend></fieldset>
+<section id="sync-drawer" class="sync-workspace" aria-labelledby="sync-receipt-heading" hidden>
+  <header><h2 id="sync-receipt-heading">Sources and attempts</h2><p>Captured scope · saved source receipts</p></header>
+  <fieldset id="sync-source-choices"><legend>Sources the next Sync reads</legend></fieldset>
   <label class="sync-backfill"><input id="sync-backfill" type="checkbox"> Backfill: read every labelled RTT issue, not only issues updated since Sync start</label>
   <p id="sync-status" role="status" aria-live="polite">Loading the local intake catalog…</p>
   <div class="sync-history-row"><label>Saved attempts<select id="sync-history" aria-label="Saved Sync attempts"></select></label><button id="sync-retry" type="button" disabled>Retry original failed sources</button></div>
@@ -41,6 +43,7 @@
     <label>Start<input id="start" type="date" required></label>
     <label>End<input id="end" type="date" required></label>
   </div>
+  <details class="visibility-menu"><summary>Show · areas and metrics</summary>
   <fieldset id="area-visibility"><legend>Visible areas</legend>
     <label><input type="checkbox" name="area" value="rtt" checked> RTT</label>
     <label><input type="checkbox" name="area" value="script-fix" checked> Script fix</label>
@@ -57,6 +60,7 @@
     <label><input type="checkbox" name="metric" value="rca-membership" checked> RCA selector membership</label>
     <label><input type="checkbox" name="metric" value="rca-stages" checked> RCA recorded stage events</label>
   </fieldset>
+  </details>
 </form>
 <main class="dashboard">
   <p id="view-error" class="range-error" role="alert" hidden></p>
@@ -64,6 +68,15 @@
   <section id="mode-heading" class="mode-heading" aria-live="polite"></section>
   <section id="overview" class="overview-grid" aria-label="Area overview"></section>
   <section id="trends" class="trend-grid" aria-label="Daily trends"></section>
+  <section id="daily-groups" class="daily-section evidence-section" aria-label="Evidence by day"></section>
+  <section class="record-workspace" aria-labelledby="record-heading">
+    <header><div><p class="eyebrow">RETAINED VERIFICATION</p><h2 id="record-heading">Review and correct a record</h2></div><p>Saved corrections · drafts stay in this tab</p></header>
+    <p id="record-status" role="status" aria-live="polite">Loading admitted records…</p>
+    <div class="record-layout"><nav id="record-list" aria-label="Admitted verification records"></nav><article id="record-detail" tabindex="-1"></article></div>
+    <form id="correction-form" hidden><label>Effective outcome<select id="correction-value" required><option value="ai-verify-pass">Passed</option><option value="ai-verify-failed">Failed</option><option value="ai-verify-blocked">Blocked</option></select></label><div id="script-fields" hidden><label>Effective class<select id="script-class"><option value="script">Script</option><option value="product">Product</option><option value="environment">Environment</option></select></label><label>Outcome reason<input id="script-reason"></label><label>Outcome note<textarea id="script-note"></textarea></label></div><div id="candidate-fields" hidden><label>Candidate verdict reason<textarea id="candidate-verdict-reason"></textarea></label></div><label class="correction-reason">Reason<textarea id="correction-reason" required placeholder="Why should this retained value change?"></textarea></label><div class="correction-actions"><button type="submit">Save correction</button><button type="button" id="clear-correction">Clear correction</button></div></form>
+  </section>
+  <section class="evidence" aria-labelledby="untimed-heading"><h2 id="untimed-heading">Untimed backlog</h2><p class="muted">Separate from calendar totals because no authoritative event date is recorded.</p><div id="untimed"></div></section>
+  <details id="area-details" class="area-details"><summary><b>Area detail</b><span>RTT attempts · PR measures · RCA membership · attribution · targets · sources</span></summary>
   <section id="rtt-range" class="rtt-range" aria-label="Selected-range verification evidence"></section>
   <section id="script-range" class="script-range" aria-label="Supplied Script outcomes"></section>
   <section id="pr-range" class="pr-range" aria-label="Confirmed PR measures"></section>
@@ -72,17 +85,11 @@
   <section id="quality-range" class="quality-range" aria-label="Candidate quality"></section>
   <section id="attribution-range" class="attribution-range" aria-label="Distinct issue attribution"></section>
   <section id="targets-range" class="targets-range" aria-label="Effective-dated metric targets"></section>
-  <section id="daily-groups" class="daily-section" aria-label="Daily evidence groups"></section>
-  <section class="record-workspace" aria-labelledby="record-heading">
-    <header><div><p class="eyebrow">RETAINED VERIFICATION</p><h2 id="record-heading">Review and correct a record</h2></div><p>Durable backend record · browser drafts remain transient</p></header>
-    <p id="record-status" role="status" aria-live="polite">Loading admitted records…</p>
-    <div class="record-layout"><nav id="record-list" aria-label="Admitted verification records"></nav><article id="record-detail" tabindex="-1"></article></div>
-    <form id="correction-form" hidden><label>Effective outcome<select id="correction-value" required><option value="ai-verify-pass">Passed</option><option value="ai-verify-failed">Failed</option><option value="ai-verify-blocked">Blocked</option></select></label><div id="script-fields" hidden><label>Effective class<select id="script-class"><option value="script">Script</option><option value="product">Product</option><option value="environment">Environment</option></select></label><label>Outcome reason<input id="script-reason"></label><label>Outcome note<textarea id="script-note"></textarea></label></div><div id="candidate-fields" hidden><label>Candidate verdict reason<textarea id="candidate-verdict-reason"></textarea></label></div><label class="correction-reason">Reason<textarea id="correction-reason" required placeholder="Why should this retained value change?"></textarea></label><div class="correction-actions"><button type="submit">Save correction</button><button type="button" id="clear-correction">Clear correction</button></div></form>
-  </section>
-  <section class="evidence" aria-labelledby="untimed-heading"><h2 id="untimed-heading">Untimed backlog</h2><p class="muted">Separate from calendar totals because no authoritative event date is recorded.</p><div id="untimed"></div></section>
   <section class="evidence" aria-labelledby="source-heading"><h2 id="source-heading">Coverage and retained sources</h2><div id="sources"></div></section>
+  </details>
 </main>
 <footer>Immutable sources · Reasoned corrections commit to the local backend · missing evidence remains unknown.</footer>
+<script src="/assets/startup.js" defer></script>
 <script src="/assets/render.js" defer></script>
 <script src="/assets/setup-line.js" defer></script>
 <script src="/assets/script-outcomes/controls.js" defer></script>
@@ -98,12 +105,16 @@
 <script src="/assets/calendar-sources.js" defer></script>
 <script src="/assets/rtt/view.js" defer></script>
 <script src="/assets/rca/view.js" defer></script>
+<script src="/assets/layout/trend-chart.js" defer></script>
+<script src="/assets/layout/kpi.js" defer></script>
+<script src="/assets/layout/evidence-table.js" defer></script>
 <script src="/assets/calendar-view.js" defer></script>
 <script src="/assets/targets/state.js" defer></script>
 <script src="/assets/targets/api.js" defer></script>
 <script src="/assets/targets/panel.js" defer></script>
 <script src="/assets/targets.js" defer></script>
 <script src="/assets/dashboard.js" defer></script>
+<script src="/assets/sync/summary.js" defer></script>
 <script src="/assets/sync/api.js" defer></script>
 <script src="/assets/sync/view.js" defer></script>
 <script src="/assets/sync/controller.js" defer></script>

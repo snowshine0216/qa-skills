@@ -61,7 +61,9 @@ it('first-observed terminal refresh defeats a pre-completion startup snapshot wi
   } finally { gate.release() }
 })
 
-it('batches first-observed terminal receipts into one publication', async () => {
+// M2: the full page defers its first calendar/records read until the first attempts list (startup.js), so
+// receipts already finished in that list are inside the startup snapshot and are not published again.
+it('first-observed terminal receipts are inside the startup snapshot, so nothing is published again', async () => {
   const ui = await clientFixture(); cleanup.push(ui.close)
   const { post, startRequest } = await import('./fixtures/local.mjs')
   await post(ui.url, '/api/sync-attempts', startRequest({ mutationId: 'A', sourceIds: [' A 源 '] })); await settled(ui.url)
@@ -69,6 +71,7 @@ it('batches first-observed terminal receipts into one publication', async () => 
   let events = 0; ui.document.addEventListener('qa-sync-saved', () => { events += 1 })
   await ui.start(true)
   await waitFor(() => ui.document.querySelectorAll('#record-list [data-record-id]').length === 2)
-  expect(events).toBe(1)
+  expect(events).toBe(0)
+  expect(ui.calls.filter(call => call.path === '/api/records')).toHaveLength(1)
   expect(ui.reads).toEqual([' A 源 ', 'B'])
 })

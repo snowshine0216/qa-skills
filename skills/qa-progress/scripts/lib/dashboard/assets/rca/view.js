@@ -31,25 +31,21 @@ function card(data, setup) {
   return `<article class="metric-card" data-area-card="rca"><div class="card-head"><span>RCA STAGES</span><span>${html(summary?.status)}</span></div><h3>Recorded stage events</h3>${populations(summary)}${coverageHtml(summary)}<p>${html(summary?.reason ?? 'Stage evidence is unavailable.')}</p></article>`
 }
 function series(stage, days) {
-  const counts = days.map(day => day.populations?.[stage])
-  const max = Math.max(1, ...counts.filter(count => typeof count === 'number' && Number.isFinite(count)))
-  const points = counts.map((count, index) => ({ count,
-    x: 24 + index * 312 / Math.max(1, counts.length - 1),
-    y: typeof count === 'number' && Number.isFinite(count) ? 90 - count / max * 62 : null }))
-  const segments = points.slice(1).map((point, index) => point.y == null || points[index].y == null ? '' :
-    `<line class="rca-segment" x1="${points[index].x}" y1="${points[index].y}" x2="${point.x}" y2="${point.y}"/>`).join('')
-  const slots = points.map((point, index) => `<g class="rca-slot" data-date="${html(days[index].date)}" data-value="${point.y == null ? 'gap' : html(point.count)}">
-    ${point.y == null ? `<text class="rca-gap" x="${point.x}" y="65" text-anchor="middle"><title>${html(days[index].date)}: unavailable · ${html(days[index].metrics?.[stage]?.reason ?? days[index].reason)}</title>gap</text>` :
-    `<circle cx="${point.x}" cy="${point.y}" r="4"><title>${html(days[index].date)}: ${html(point.count)} recorded stage events</title></circle>`}
-    <text x="${point.x}" y="111" text-anchor="middle">${html(days[index].date.slice(5))}</text></g>`).join('')
-  return `<article class="trend-chart rca-series" data-area-card="rca" data-stage="${stage}"><header><h3>${html(label(stage))}</h3><span>recorded stage events</span></header>
-    <svg viewBox="0 0 360 118" role="img" aria-label="${html(label(stage))} daily recorded stage events"><line class="axis" x1="24" y1="90" x2="336" y2="90"/>${segments}${slots}</svg></article>`
+  const points = days.map(day => {
+    const count = day.populations?.[stage]
+    const known = typeof count === 'number' && Number.isFinite(count)
+    return { date: day.date, value: known ? count : null, title: known ? `${day.date}: ${count} recorded stage events`
+      : `${day.date}: unavailable · ${day.metrics?.[stage]?.reason ?? day.reason ?? 'no proof'}` }
+  })
+  const svg = globalThis.qaTrendChart?.lineChart({ label: `${label(stage)} daily recorded stage events`, points,
+    slotClass: 'rca-slot', gapClass: 'rca-gap', segmentClass: 'rca-segment' }) ?? ''
+  return `<article class="trend-chart rca-series" data-area-card="rca" data-stage="${stage}"><header><h3>${html(label(stage))}</h3><span>recorded stage events</span></header>${svg}</article>`
 }
 function trends(data, setup) {
   const step = notSetUp(setup)
   if (step) return `<section class="rca-trends" data-area-card="rca">${setUpLine(step)}</section>`
   return `<section class="rca-trends"><p class="rca-synthetic">${html(data.stages.designation ?? data.stages.reason)}</p>
-    <p>Daily recorded stage events · gaps mean unavailable; zero means a proved empty population.</p><div class="rca-series-grid">${stages.map(stage => series(stage, data.days)).join('')}</div></section>`
+    <p>Daily recorded stage events · a break in the line is a day without proof; zero means a proved empty population.</p><div class="rca-series-grid">${stages.map(stage => series(stage, data.days)).join('')}</div></section>`
 }
 function member(item) {
   return `<li><button type="button" data-record-id="${encodeURIComponent(item.id)}"><b>${html(item.key)}</b><span>${html(item.id)}${item.provisional ? ' · provisional observation' : ''}</span></button><p>Aliases: ${html(item.aliases?.join(', ') || item.key)}</p></li>`
@@ -85,13 +81,9 @@ function render(data, document, membershipVisible, stagesVisible, setup) {
   panel.innerHTML = `<header><p class="eyebrow">RCA EVIDENCE</p><h2>Membership and recorded activity</h2></header>${membershipVisible ? `<p>Current selector membership · independent of the selected event view span.</p>${data.membership.scopes.map(scopeHtml).join('') || '<p>No verified candidate snapshot is retained. Sync an available candidate source or register a shipped capture.</p>'}` : ''}
     ${stagesVisible ? stagesHtml(data, setup) : ''}`
 }
-function dayHtml(day, areas, metrics, setup) {
-  if (notSetUp(setup) || !areas.some(area => area.id === 'rca') || !metrics.includes('rca-stages')) return ''
-  return `<section class="rca-day"><h3>RCA · recorded stage events</h3>${populations(day.rca)}${coverageHtml(day.rca)}<p>${html(day.rca?.designation ?? day.rca?.reason ?? 'Stage evidence unavailable.')}</p><h4>Contributing timed events · ${html(day.date)}</h4>${day.rca?.events?.length ? `<ul class="rca-contributors">${day.rca.events.map(eventHtml).join('')}</ul>` : '<p>No eligible timed events for this day; inspect population qualifications above.</p>'}</section>`
-}
 function recordHtml(record) {
   const revisions = record.sourceRevisions ?? []
   return `<p class="qualification">Read-only RCA evidence. No RCA field supports correction or Clear. Candidate membership does not prove approval, posting or knowledge collection.</p><details open><summary>Identity, aliases and original observations</summary><ul>${revisions.map(revision => `<li>${html(revision.item.key)} · issue ${html(revision.item.metadata?.issueId)} · observed ${html(revision.item.observedAt)}<p>${html(revision.item.title)}</p><p>Aliases ${html(revision.item.metadata?.aliases?.join(', '))} · membership ${html(revision.item.metadata?.currentMembership)}</p><p class="hash">${html(revision.sourcePath)} · ${html(revision.sourceSha256)}</p></li>`).join('')}</ul></details>`
 }
-globalThis.qaRcaView = { card, trends, render, dayHtml, recordHtml }
+globalThis.qaRcaView = { card, trends, render, recordHtml, eventHtml }
 })()

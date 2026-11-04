@@ -26,7 +26,7 @@ function page(start, end, setupFor = body => [FEATURE, ...areaSetup(body, [FEATU
   opened.push(dom)
   for (const name of ['render.js', 'setup-line.js', 'script-outcomes/view.js', 'pr-measures/view.js', 'feature-execution/view.js',
     'quality/view.js', 'record-view.js', 'calendar-json-display.js', 'calendar-sources.js', 'rtt/view.js', 'rca/view.js',
-    'calendar-view.js']) dom.window.eval(asset(name))
+    'layout/trend-chart.js', 'layout/kpi.js', 'layout/evidence-table.js', 'calendar-view.js']) dom.window.eval(asset(name))
   dom.window.qaCalendarView.render(data, { areas: ALL_AREAS, metrics: ALL_METRICS }, dom.window.document)
   return { data, document: dom.window.document }
 }
@@ -64,7 +64,9 @@ it.each([['multi-day', '2026-10-27', '2026-10-29'], ['single-day', '2026-10-27',
 it('unknown-status days of an unconfigured area never print Unknown gap', () => {
   const { data, document } = page('2026-10-27', '2026-10-29')
   expect(data.feature.days.map(day => day.status)).toEqual(['unknown', 'unknown', 'unknown'])
-  const cards = [...document.querySelectorAll('#trends .not-set-up')].map(node => node.parentElement)
+  // M2: the line sits in the area's KPI card (candidate quality in its own panel); the trend grid holds live charts only.
+  expect(document.querySelectorAll('#trends .not-set-up')).toHaveLength(0)
+  const cards = [...document.querySelectorAll('#overview .not-set-up, #quality-range .not-set-up')].map(node => node.parentElement)
   expect(cards.map(card => card.querySelector('.not-set-up').dataset.setup).sort())
     .toEqual(['candidate-quality', 'local-feature-execution', 'rca-stages', 'script-outcomes'])
   expect(cards.every(card => card.children.length === 1 && !/Unknown gap|unknown/.test(card.textContent))).toBe(true)

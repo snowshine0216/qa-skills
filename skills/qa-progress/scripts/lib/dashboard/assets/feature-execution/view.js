@@ -33,19 +33,14 @@ function executionHtml(execution) {
 function exclusionsHtml(summary) {
   return (summary?.exclusions ?? []).length ? `<details><summary>Qualified / excluded native evidence</summary><ul>${summary.exclusions.map(gap => `<li>${html(gap.id ?? gap.key)} · ${html(gap.code)} · ${html(gap.action ?? 'Inspect the retained native views; no TC components are inferred.')}</li>`).join('')}</ul></details>` : ''
 }
-function dayHtml(day, areas, metrics, setup) {
-  if (notSetUp(setup) || !day.feature || !areas.some(area => area.id === 'feature-testing') || !metrics.includes('feature-execution')) return ''
-  return `<section class="feature-day"><h3>Feature Run-start cohort</h3>${facts(day.feature)}${day.feature.executions.map(executionHtml).join('')}${exclusionsHtml(day.feature)}</section>`
-}
 function trends(data, setup) {
   if (!data) return ''
   const step = notSetUp(setup)
   if (step) return `<article class="trend-chart feature-card" data-area-card="feature-testing">${setUpLine(step)}</article>`
-  const days = data.days, max = Math.max(1, ...days.map(day => day.recorded?.handled ?? 0))
-  const points = days.map((day, index) => ({ date: day.date, count: day.recorded?.handled ?? null, x: 26 + 308 * index / Math.max(1, days.length - 1) }))
+  const points = data.days.map(day => ({ date: day.date, value: day.recorded?.handled ?? null,
+    title: `${day.date}: ${day.recorded?.handled ?? 'unknown'} handled TCs` }))
   return `<article class="trend-chart feature-card" data-area-card="feature-testing"><h3>Feature recorded progress · handled TCs</h3>
-    <svg viewBox="0 0 360 120" role="img" aria-label="Feature daily handled TCs, unknown days are gaps"><desc>${html(points.map(point => `${point.date}: ${point.count ?? 'unknown'}`).join('; '))}</desc>
-    <line class="axis" x1="26" y1="90" x2="334" y2="90"/>${points.map(point => `<text x="${point.x}" y="112" text-anchor="middle">${html(point.date.slice(5))}</text>${point.count == null ? `<text x="${point.x}" y="77" text-anchor="middle">unknown</text>` : `<circle cx="${point.x}" cy="${90 - point.count / max * 60}" r="5"/><text x="${point.x}" y="${80 - point.count / max * 60}" text-anchor="middle">${point.count}</text>`}`).join('')}</svg>
+    ${globalThis.qaTrendChart?.lineChart({ label: 'Feature daily handled TCs, unknown days are gaps', points }) ?? ''}
     <p>Original Run-start cohorts; later observations update progress on the original day.</p></article>`
 }
 function recordHtml(record) {
@@ -71,5 +66,5 @@ function render(data, document, visible, setup) {
     <details><summary>Recorded TC partitions</summary><p>Finished runs ${json(data.span.finished)}</p><p>In-progress runs ${json(data.span.inProgress)}</p></details>
     ${data.span.executions.map(executionHtml).join('')}${exclusionsHtml(data.span)}${data.untimed?.length ? `<details><summary>Untimed / orphan executions</summary>${data.untimed.map(executionHtml).join('')}</details>` : ''}`
 }
-globalThis.qaFeatureView = { render, card, trends, dayHtml, recordHtml }
+globalThis.qaFeatureView = { render, card, trends, recordHtml }
 }

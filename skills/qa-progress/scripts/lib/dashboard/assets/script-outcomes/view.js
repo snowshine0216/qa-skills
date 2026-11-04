@@ -9,10 +9,6 @@ function card(data, setup) {
   if (step) return `<article class="metric-card script-card" data-area-card="script-fix">${setUpLine(step)}</article>`
   return `<article class="metric-card script-card" data-area-card="script-fix"><div class="card-head"><span>SCRIPT OUTCOMES</span><span>RETAINED ONLY</span></div><h3>Supplied job outcomes</h3>${counts(data.span)}<p>${html(data.unit)}</p><p>${html(data.span.coverage)}</p><p class="qualification">Automatic producer unavailable · #1119</p></article>`
 }
-function dayHtml(day, areas, metrics, setup) {
-  if (notSetUp(setup) || !day.script || !areas.some(area => area.id === 'script-fix') || !metrics.includes('script-outcomes')) return ''
-  return `<section class="script-day"><h3>Script · job/build/TC outcomes</h3>${counts(day.script)}<p>${html(day.script.coverage)}</p></section>`
-}
 function recordHtml(record) {
   const value = record.script
   if (!value) return ''
@@ -39,5 +35,5 @@ function render(data, document, visible, setup) {
   if (notSetUp(setup)) { panel.hidden = true; panel.replaceChildren(); return }
   panel.innerHTML = `<header><p class="eyebrow">SUPPLIED SCRIPT EVIDENCE</p><h2>Job outcomes, with proof in view</h2></header>${card(data)}${data.details.some(item => item.synthetic) ? '<p class="synthetic-banner">SYNTHETIC supplied dataset · consumer demonstration; no production job occurrence is claimed.</p>' : ''}<div class="script-trend">${data.days.map(day => `<div><strong>${html(day.date)}</strong>${counts(day)}<span>Coverage ${html(day.status)}</span></div>`).join('')}</div><h3>Contributing outcomes by day</h3>${data.days.map(contributors).join('')}${outsideTotals(data)}`
 }
-globalThis.qaScriptView = { card, dayHtml, recordHtml, render }
+globalThis.qaScriptView = { card, recordHtml, render }
 })()

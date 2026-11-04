@@ -9,22 +9,28 @@ import { createSyncExecutor } from './sync/executor.mjs'
 import { syncHttpResponse } from './sync/http.mjs'
 import { evidenceSources, selectedEvidence } from './retained-evidence.mjs'
 import { areaSetup } from './calendar/area-setup.mjs'
+import { publicSource } from './calendar/public-sources.mjs'
 const assets = { '/assets/quality/view.js': ['quality/view.js', 'text/javascript'], '/assets/quality/controls.js': ['quality/controls.js', 'text/javascript'], '/assets/quality/quality.css': ['quality/quality.css', 'text/css'], '/assets/feature-execution/view.js': ['feature-execution/view.js', 'text/javascript'], '/assets/feature-execution/feature.css': ['feature-execution/feature.css', 'text/css'], '/assets/rca/view.js': ['rca/view.js', 'text/javascript'], '/assets/rca/rca.css': ['rca/rca.css', 'text/css'], '/assets/script-outcomes/controls.js': ['script-outcomes/controls.js', 'text/javascript'],
   '/assets/script-outcomes/view.js': ['script-outcomes/view.js', 'text/javascript'],
   '/assets/pr-measures/view.js': ['pr-measures/view.js', 'text/javascript'], '/assets/rtt/view.js': ['rtt/view.js', 'text/javascript'],
   '/assets/rtt/rtt.css': ['rtt/rtt.css', 'text/css'], '/': ['index.html', 'text/html'], '/assets/dashboard.css': ['dashboard.css', 'text/css'],
-  '/assets/dashboard.js': ['dashboard.js', 'text/javascript'], '/assets/render.js': ['render.js', 'text/javascript'],
+  '/assets/dashboard.js': ['dashboard.js', 'text/javascript'], '/assets/startup.js': ['startup.js', 'text/javascript'], '/assets/render.js': ['render.js', 'text/javascript'],
   '/assets/record-view.js': ['record-view.js', 'text/javascript'], '/assets/record-ui.js': ['record-ui.js', 'text/javascript'],
   '/assets/overview.js': ['overview.js', 'text/javascript'],
   '/assets/calendar-state.js': ['calendar-state.js', 'text/javascript'],
   '/assets/calendar-json-display.js': ['calendar-json-display.js', 'text/javascript'],
   '/assets/calendar-sources.js': ['calendar-sources.js', 'text/javascript'],
+  '/assets/layout/trend-chart.js': ['layout/trend-chart.js', 'text/javascript'],
+  '/assets/layout/kpi.js': ['layout/kpi.js', 'text/javascript'],
+  '/assets/layout/evidence-table.js': ['layout/evidence-table.js', 'text/javascript'],
+  '/assets/layout/layout.css': ['layout/layout.css', 'text/css'],
   '/assets/calendar-view.js': ['calendar-view.js', 'text/javascript'],
   '/assets/setup-line.js': ['setup-line.js', 'text/javascript'],
   '/assets/targets.js': ['targets.js', 'text/javascript'],
   '/assets/targets/state.js': ['targets/state.js', 'text/javascript'],
   '/assets/targets/api.js': ['targets/api.js', 'text/javascript'],
   '/assets/targets/panel.js': ['targets/panel.js', 'text/javascript'], '/assets/targets/targets.css': ['targets/targets.css', 'text/css'],
+  '/assets/sync/summary.js': ['sync/summary.js', 'text/javascript'],
   '/assets/sync/api.js': ['sync/api.js', 'text/javascript'],
   '/assets/sync/view.js': ['sync/view.js', 'text/javascript'],
   '/assets/sync/controller.js': ['sync/controller.js', 'text/javascript'],
@@ -62,7 +68,8 @@ function calendarAvailability(result, options) {
   // Setup steps for providers this server cannot read, then (D3) one step per area with no installed source.
   const providers = options.syncExecutor?.unavailable() ?? []
   const setup = [...providers, ...areaSetup({ ...result.body, sources }, providers)]
-  return { ...result, body: { ...result.body, sources, setup } }
+  // Setup reads the full envelopes; the response then drops the raw evidence bodies (M2).
+  return { ...result, body: { ...result.body, sources: sources.map(publicSource), setup } }
 }
 async function handle(req, res, options) {
   if (req.headers.host !== options.authority) return response(res, req.method, 403, { error: 'INVALID_HOST' })

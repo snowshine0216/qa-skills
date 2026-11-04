@@ -1,6 +1,8 @@
 'use strict'
 {
 const element = id => document.getElementById(id)
+// M2: sources read as words; the raw ID stays inspectable in the drawer.
+const label = id => globalThis.qaSyncSummary?.sourceLabel(id) ?? id
 function node(tag, text, className) {
   const result = document.createElement(tag)
   if (text != null) result.textContent = text
@@ -8,21 +10,23 @@ function node(tag, text, className) {
   return result
 }
 function sourceChoices(sources) {
-  element('sync-source-choices').replaceChildren(node('legend', 'Registered sources for the next primary Sync'), ...sources.map(source => {
-    const label = node('label')
+  element('sync-source-choices').replaceChildren(node('legend', 'Sources the next Sync reads'), ...sources.map(source => {
+    const choice = node('label')
+    choice.title = source.id
     const input = node('input')
     input.type = 'checkbox'
     // M1: a file already retained at the same bytes cannot add anything, so it starts unticked.
     input.checked = source.defaultSelected !== false
     input.value = source.id
-    label.append(input, document.createTextNode(source.id))
-    if (source.reason === 'RETAINED_FILE') label.append(node('small', ' · already retained; re-reading adds nothing', 'sync-source-note'))
-    return label
+    choice.append(input, node('span', label(source.id), 'sync-source-name'))
+    if (source.reason === 'RETAINED_FILE') choice.append(node('small', ' · already retained; re-reading adds nothing', 'sync-source-note'))
+    return choice
   }))
 }
 function sourceRow(run, captured) {
   const article = node('article', null, `sync-source sync-${run.state}`)
-  article.append(node('h3', captured?.descriptor.id ?? run.sourceKey), node('b', run.state))
+  const id = captured?.descriptor.id ?? run.sourceKey
+  article.append(node('h3', label(id)), node('b', run.state), node('p', id, 'sync-source-id'))
   const receipt = run.receipt
   if (!receipt) {
     article.append(node('p', 'Request persisted. Source data has not been saved.'))

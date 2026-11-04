@@ -34,6 +34,7 @@ function render(data) {
   const dom = new JSDOM(html, { runScripts: 'outside-only' })
   runInContext(asset('calendar-json-display.js'), dom.getInternalVMContext())
   runInContext(asset('calendar-sources.js'), dom.getInternalVMContext())
+  runInContext(asset('layout/evidence-table.js'), dom.getInternalVMContext())
   runInContext(asset('calendar-view.js'), dom.getInternalVMContext())
   dom.window.qaCalendarView.render(data, { areas: ['rtt'], metrics: ['rtt-outcomes'] },
     dom.window.document)
