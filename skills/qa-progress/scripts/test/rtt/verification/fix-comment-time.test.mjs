@@ -44,14 +44,47 @@ it('D5 times a legacy pass by its fix comment and keeps the label add as corrobo
   expect(selectIssue([event], identityKey(event.identity), window).selected?.eventId).toBe(event.eventId)
 })
 
-it('D5 recognises a fix comment by its first text line only', () => {
+// Owner, 2026-11-04 ("Yes, widen matcher"): any text line may carry the fix, optionally after a "Result:" label.
+// Live shape (BCIN-10526): a greeting paragraph, then a success panel whose paragraph is a bold "Result:", a "Pass"
+// status lozenge (no text node) and "Verified fixed on …".
+const lozengeComment = (id, created) => ({ id, created, updated: created, body: { type: 'doc', content: [
+  { type: 'paragraph', content: [{ type: 'text', text: 'Hi ' }, { type: 'mention', attrs: { id: 'x', text: '@Kai Wang' } },
+    { type: 'text', text: ' — validation completed on 2026-10-31.' }] },
+  { type: 'panel', attrs: { panelType: 'success' }, content: [{ type: 'paragraph', content: [
+    { type: 'text', text: 'Result:', marks: [{ type: 'strong' }] }, { type: 'text', text: ' ' },
+    { type: 'status', attrs: { color: 'green', text: 'Pass' } },
+    { type: 'text', text: ' Verified fixed on u6btx (web 11.6.1100.00482J / iServer 11.6.1100.00616).' }] }] }] } })
+const kindFor = text => { const input = legacy(); input.comments.entries[1] = fix('1056712', FIXED, text); return project(input)[0].trace.kind }
+
+it('D5 dates a comment whose later "Result:" line, after a dropped status lozenge, says Verified fixed', () => {
   const input = legacy()
-  input.comments.entries[1] = fix('1056712', FIXED, 'Hi team — validation done.\nResult: Verified fixed on build 1.')
-  expect(project(input)[0].trace.kind).toBe('label-history')
-  input.comments.entries[1] = fix('1056712', FIXED, '\n  verified FIXED on build 1.')
-  expect(project(input)[0].trace.kind).toBe('fix-comment')
-  input.comments.entries[1] = fix('1056712', FIXED, 'Verified fixedness is unclear')
-  expect(project(input)[0].trace.kind).toBe('label-history')
+  input.comments.entries[1] = lozengeComment('1056712', FIXED)
+  expect(project(input)[0]).toMatchObject({ eventId: 'rtt:strategyagile.atlassian.net:42:comment:1056712',
+    eventTime: '2026-10-22T00:49:21.089Z', trace: { kind: 'fix-comment', commentId: '1056712', labelAdd } })
+})
+
+it.each([
+  ['a first line', 'Verified fixed on build 1.', 'fix-comment'],
+  ['a later line', 'Hi team — validation done.\nVerified fixed on build 1.', 'fix-comment'],
+  ['a later "Result:" line', 'Hi team — validation done.\nResult: Verified fixed on build 1.', 'fix-comment'],
+  ['leading space and any case', '\n  verified FIXED on build 1.', 'fix-comment'],
+  ['"Result:" followed by other text', 'Result: Pass. Verified fixed on build 1.', 'label-history'],
+  ['another label prefix', 'Foo: Verified fixed on build 1.', 'label-history'],
+  ['a mid-sentence mention', 'The build was verified fixed yesterday.', 'label-history'],
+  ['a longer word', 'Verified fixedness is unclear', 'label-history'],
+])('D5 matcher decides %s', (_, text, kind) => {
+  expect(kindFor(text)).toBe(kind)
+})
+
+it('D5 still withholds the time for a tied or edited later-line fix comment', () => {
+  const tied = legacy()
+  tied.comments.entries = [tied.comments.entries[0], lozengeComment('1056712', FIXED), lozengeComment('1056713', FIXED)]
+  expect(project(tied)[0].eventTime).toBeNull()
+  expect(codes(project(tied)[0])).toContain('verification-latest-tie')
+  const edited = legacy()
+  edited.comments.entries[1] = { ...lozengeComment('1056712', FIXED), updated: '2026-10-23T09:00:00.000-0400' }
+  expect(project(edited)[0].eventTime).toBeNull()
+  expect(codes(project(edited)[0])).toContain('verification-comment-edited')
 })
 
 it('D5 picks the newest fix comment at or before the proven label add', () => {

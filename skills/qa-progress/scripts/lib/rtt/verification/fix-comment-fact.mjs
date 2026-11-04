@@ -3,13 +3,15 @@ import { verificationInstant } from './instant.mjs'
 import { LEGACY_PASS, latestAdd, legacyEligible } from './legacy-label-fact.mjs'
 
 // D5 (owner, 2026-11-04): a legacy `ai-fix-confirmation` pass with no `ai-verify:` line is timed by the `created`
-// instant of its "Verified fixed…" comment. The label-add changelog entry is corroborating trace only; it is the
+// instant of its "Verified fixed…" comment: one with any text line that starts "Verified fixed", optionally after a
+// "Result:" label (owner, 2026-11-04, "Yes, widen matcher"; e.g. BCIN-10526's panel line "Result: [Pass] Verified
+// fixed on …", whose status lozenge carries no text). Any other prefix or a mid-sentence mention does not count. The label-add changelog entry is corroborating trace only; it is the
 // clock (`legacyLabelFact`) only when no fix comment exists.
-const FIX_LINE = /^\s*verified\s+fixed\b/i
+const FIX_LINE = /^\s*(?:result:\s*)?verified\s+fixed\b/i
 const gap = code => ({ code, action: 'Retain competing evidence; obtain unambiguous original verification proof.' })
 
-const firstTextLine = comment => commentText(comment.body).split('\n').find(line => line.trim()) ?? ''
-const fixComments = entries => entries.filter(comment => FIX_LINE.test(firstTextLine(comment)))
+const fixLine = comment => commentText(comment.body).split('\n').some(line => FIX_LINE.test(line))
+const fixComments = entries => entries.filter(fixLine)
   .map(comment => ({ comment, at: verificationInstant(comment.created, comment.createdPrecision) }))
 const newest = candidates => candidates.toSorted((left, right) => (right.at ?? Infinity) - (left.at ?? Infinity))[0] ?? null
 const edited = ({ comment }) => comment.updated != null &&

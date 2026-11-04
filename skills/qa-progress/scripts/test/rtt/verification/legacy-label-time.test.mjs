@@ -5,8 +5,8 @@ import { identityKey } from '../../../lib/rtt/verification/identity.mjs'
 import { issueAssociationProved } from '../../../lib/rtt/verification/relevance.mjs'
 
 // D1 (2026-11-04), now the D5 fallback: a legacy `ai-fix-confirmation` pass with no `ai-verify:` line and no
-// comment whose first line is "Verified fixed…" is timed by the Jira changelog instant at which the label was added;
-// a comment that mentions "Verified fixed" later in its text is supporting trace only (live shape: BCIN-10526).
+// comment line that starts with "Verified fixed…" (optionally after "Result:") is timed by the Jira changelog instant
+// at which the label was added; a comment that mentions "Verified fixed" any other way is supporting trace only.
 const ADDED = '2026-10-21T20:49:28.775-0400'
 const labelEntry = (id, created, fromString, toString) => ({ id, created, items: [{ field: 'labels', fromString, toString }] })
 const legacy = (overrides = {}) => ({
@@ -16,7 +16,7 @@ const legacy = (overrides = {}) => ({
     { id: '1052573', body: 'New pull request created', created: '2026-10-19T09:22:57.893-0400' },
     { id: '1056712', created: '2026-10-21T20:49:21.089-0400', updated: '2026-10-21T20:49:21.089-0400',
       body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi team, validation completed.' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Result: Verified fixed on build 11.6.1100.00326.' }] }] } },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Status: Verified fixed on build 11.6.1100.00326.' }] }] } },
   ] },
   history: { status: 'complete', terminalReached: true, entries: [
     labelEntry('3625866', '2026-10-15T23:27:10.453-0400', '', 'ai-discovered'),

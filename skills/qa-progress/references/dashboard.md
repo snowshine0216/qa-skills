@@ -115,9 +115,11 @@ qualified; their existing record IDs and correction owners are preserved.
 Record-level legacy summaries are compatibility facts, not calendar issue totals.
 
 A legacy `ai-fix-confirmation` pass whose comments carry no `ai-verify:` line is
-timed by the `created` instant of its fix comment, a comment whose first text line
-matches `verified fixed` (owner decision D5, 2026-11-04, superseding D1 as the
-primary clock; event `rtt:<site>:<issue>:comment:<commentId>`). When label history
+timed by the `created` instant of its fix comment, a comment with any text line
+matching `/^\s*(?:result:\s*)?verified\s+fixed\b/i` (it starts with "Verified fixed",
+optionally after a "Result:" label; another prefix or a mid-sentence mention does
+not count) (owner decision D5, 2026-11-04, superseding D1 as the primary clock;
+event `rtt:<site>:<issue>:comment:<commentId>`). When label history
 proves the label add, the newest fix comment at or before that add is chosen;
 otherwise the newest fix comment. The add is kept as trace
 `{ kind: 'fix-comment', commentId, labelAdd: { historyId, at } | null }`. With no
