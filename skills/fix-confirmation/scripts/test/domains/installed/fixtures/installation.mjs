@@ -5,8 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
 
 export const sourceRoot = fileURLToPath(new URL('../../../../../../../', import.meta.url))
-export const skills = ['fix-confirmation', 'risk-progress', 'risk-communication', 'goal-evidence',
-  'customer-cohorts', 'weekly-alignment', 'monthly-scorecard', 'workflow-readiness']
+export const skills = ['fix-confirmation']
 export const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 export function treeBindings(root, directory = root) {
   return readdirSync(directory).sort().flatMap(name => {

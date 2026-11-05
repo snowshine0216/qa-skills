@@ -6,7 +6,7 @@ import { NODE_TIMEOUT_MS } from '../../../../../../../test-support/childTimeouts
 export function invoke(f, argv, input, { exit = 0, direct = false } = {}) {
   const path = join(f.outside, 'input.json')
   if (input !== undefined) writeFileSync(path, JSON.stringify(input))
-  const fixtureRoot = ['goal-evidence', 'weekly-alignment', 'monthly-scorecard', 'risk-communication', 'workflow-readiness'].includes(argv[0]) ? join(f.state, 'records') : f.state
+  const fixtureRoot = f.state
   const args = [...argv, ...(input !== undefined ? ['--input', path] : []), '--fixture-root', fixtureRoot]
   const command = direct ? process.execPath : 'bash'
   const executable = join(f.installed, direct ? argv[0] : 'bin/qa-skills')

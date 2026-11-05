@@ -278,7 +278,7 @@ Node 18 EOL April 2025. Node 22 EOL October 2025. Supported by this repo: Node 2
 
 ## Telemetry
 
-After completing ANY skill invocation in this repo (including gstack skills like /ship,
+After completing ANY skill invocation in this repo (including installed skills such as
 /investigate, /qa, /office-hours, etc.), run this telemetry epilogue:
 
 ```bash
@@ -286,7 +286,7 @@ After completing ANY skill invocation in this repo (including gstack skills like
 ```
 
 Replace:
-- `<skill-name>` with the skill that just ran (e.g., "ship", "investigate", "qa")
+- `<skill-name>` with the skill that just ran (e.g., "investigate", "qa")
 - `<outcome>` with "success", "error", or "unknown"
 - `<source>` with "skill-tool" (for Claude Code skill invocations) or "copilot" (if running in GitHub Copilot)
 
@@ -299,7 +299,7 @@ Supabase, regardless of which skill framework (qa-skills or gstack) ran the skil
 Key routing rules:
 
 - Jira operations → invoke jira-cli; Confluence publishing → invoke confluence; GitHub operations → invoke github
-- Ship, deploy, push, create PR → invoke ship
+- Deploy, push, create PR → follow the user's explicit request and repository ownership/protection checks
 
 ## Agent skills
 

@@ -7,7 +7,7 @@ import { automationRequirementsPath, e2eSuggestionsExtractPath } from '../contra
 
 const purpose = (item) => `${item.id}: ${item.title}`
 
-export async function consumeQaRun({ task, parsed, feature, runDir, environments }) {
+export async function consumeQaRun({ task, parsed, feature, planDir, runDir, environments }) {
   if (parsed.qaPlan || (task.qa_plan && !task.qa_run)) {
     throw new UsageError('--qa-run and --qa-plan are mutually exclusive')
   }
@@ -15,7 +15,7 @@ export async function consumeQaRun({ task, parsed, feature, runDir, environments
   try {
     const prior = task.qa_run && runDir ? await readJson(e2eSuggestionsExtractPath(runDir), null) : null
     const previous = persistedSelection(prior, task)
-    const input = await readAutomationInput({ runDir: stamped.qa_run, feature,
+    const input = await readAutomationInput({ runDir: stamped.qa_run, feature, planDir,
       allowCompleted: Boolean(previous), caseIds: previous?.map(item => item.source_case.id) })
     if (previous) {
       assertUnchangedSource(previous, input)

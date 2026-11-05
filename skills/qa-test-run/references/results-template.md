@@ -18,7 +18,7 @@ Link every Results, Findings, and candidate row to its exact relative file path.
 ```markdown
 # Test Results: <KEY> <feature>
 
-Plan: [test-plan.md](../../test-plan.md) (Status at run: approved)
+Plan: [test-plan.md](../../../../qa-test-plan/<FEATURE>/test-plan.md) (Status at run: approved)
 Run: <ISO-8601 timestamp with explicit offset> · Env: <URL> · Build: <build> · Project: <project> · Browser: <browser> · User: `<ENV_VAR>` (env var; <role>) · Runner: <runtime> · Model: <actual model or unavailable> · Tester: <name>
 Run state: **running (TC-01)**
 

@@ -54,7 +54,7 @@ test('exact review admits bare defer refuses nontext reasons and evidence deleti
   } finally { f.cleanup() }
 }, 145000)
 //Four20s publicchildren maximum plus5s headroom.
-test('failed plus blocked remains failed after review and weekly unsupported self-test remains usage error', () => {
+test('failed plus blocked remains failed after review', () => {
   const f = installation()
   try {
     const failed = dispatch(f, 'fix-confirmation', [], bundle('installed:negative', ['fail', 'blocked', 'pass']))
@@ -62,8 +62,6 @@ test('failed plus blocked remains failed after review and weekly unsupported sel
     const read = direct(f, reviewScript, ['read', '--id', failed.workId])
     const accepted = direct(f, reviewScript, ['review'], review(read, 'installed:negative:review'))
     expect(accepted).toMatchObject({ verdict: 'failed', review: { state: 'accepted' }, verifiedConfirmation: false })
-    const unsupported = dispatch(f, 'weekly-alignment', ['--self-test'], undefined, { exit: 1 })
-    expect(unsupported.error).toBe('INVALID_USAGE')
-    retain('adverse-unsupported', f, { failed, accepted, unsupported })
+    retain('adverse-failed-review', f, { failed, accepted })
   } finally { f.cleanup() }
 }, 85000)

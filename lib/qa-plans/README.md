@@ -191,14 +191,16 @@ and temporary folders; no user's live run directory is read or modified.
 
 ## Downstream run context
 
-`readContext({ runDir, featureKey })` reads one explicit
-`<FEATURE>/runs/<run-id>` directory. It uses `readRun` and `readPlan`, resolves
-that run's Plan link to the same feature's `test-plan.md`, and checks the plan's
-Jira identity against `featureKey`. It reads the linked split case files and
-Markdown findings referenced by Results, Findings, or Defect candidates. It
-returns `{ featureKey, featureDir, runDir, runId, plan, run, documents }`, where
-each document has `{ filePath, relativePath, text }` and `relativePath` is relative
-to the feature directory. It neither scans the repository nor reads attachments.
+`readContext({ runDir, featureKey, planDir })` reads one explicit
+`<FEATURE>/runs/<run-id>` directory. It uses `readRun` and `readPlan`; plan files
+are read from `planDir` (defaulting to the run feature directory), while the
+run's Plan link must resolve to that plan directory's `test-plan.md`. It checks
+the plan's Jira identity against `featureKey`. It reads linked split case files
+and Markdown findings referenced by Results, Findings, or Defect candidates.
+It returns the feature, plan, and run directories with the parsed plan, run, and
+documents. Each document has `{ filePath, relativePath, text }`; plan document
+paths are relative to `planDir`, and run result/finding paths are relative to
+`runDir`. It neither scans the repository nor reads attachments.
 Missing sources, escaping paths and symlinks, malformed reader input, and
 mismatched identities fail. Running, paused and partial runs remain valid input;
 this read-only API neither changes human cells nor opens any gate. The existing

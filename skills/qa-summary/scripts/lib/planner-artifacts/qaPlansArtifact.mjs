@@ -18,8 +18,8 @@ export function qaPlansSeed(context) {
   ].join('\n\n');
 }
 
-export async function resolveQaPlansArtifact({ featureKey, qaPlansRunDir }) {
-  const context = await readContext({ runDir: qaPlansRunDir, featureKey });
+export async function resolveQaPlansArtifact({ featureKey, qaPlansRunDir, qaPlansPlanDir }) {
+  const context = await readContext({ runDir: qaPlansRunDir, featureKey, planDir: qaPlansPlanDir });
   return {
     featureKey, source: 'qa-plans', plannerRunRoot: context.featureDir,
     plannerRunDir: null, planPath: context.plan.filePath,

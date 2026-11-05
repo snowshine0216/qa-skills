@@ -2,7 +2,7 @@
 
 ## Where to write
 
-For normal production runs, use the explicitly supplied or configured separate `qa-plans` data repository (standard root `~/Documents/Repository/qa-plans`). An explicitly injected fixture root may live under the primary `qa-skills` checkout's `output/` tree, per repository artifact policy. Each run gets `<qa-plans-root>/<KEY>/runs/<YYYYMMDD-HHMM>/`, laid out as in the [results format](results-template.md). A selected rerun is a new partial run folder; resuming a paused run continues in the same folder.
+Run from the primary `qa-skills` checkout. Resolve the approved plan at `output/qa-test-plan/<KEY>/test-plan.md` and write each run to `output/qa-test-run/<KEY>/runs/<YYYYMMDD-HHMM>/`, laid out as in the [results format](results-template.md). Keep plan and run roots separate; plan links point to the plan under `output/qa-test-plan/`. A selected rerun is a new partial run folder; resuming a paused run continues in the same folder. Resolve the main worktree before writing so managed clones never own durable artifacts.
 
 ## Before you start
 
@@ -59,7 +59,7 @@ When resuming, read `test-results.md`, `findings/`, and `audit/` before selectin
 After the full reproduction gate, the coordinator runs `node skills/qa-test-run/scripts/candidates.mjs --input <operation.json>` from the qa-skills root. This is the candidate-table writer for insertion, explicit review updates and resume. Keep its input outside tracked source, in the run's own work area:
 
 ```json
-{"root":"/absolute/qa-plans","runDir":"/absolute/qa-plans/BCIN-1/runs/run-a","id":"DC-1","finding":"[I-1](findings/issues/I-1.md)","severity":"High"}
+{"root":"/absolute/qa-skills/output/qa-test-run","runDir":"/absolute/qa-skills/output/qa-test-run/BCIN-1/runs/run-a","id":"DC-1","finding":"[I-1](findings/issues/I-1.md)","severity":"High"}
 ```
 
 For an existing candidate, omit `changes` to preserve human cells exactly; an intentional review update may supply only `changes.verdict`, `changes.reason`, `changes.jira` or `changes.severity`. Use `expectedText` containing the exact previously read report when requesting a stale-write check. A failed operation leaves the report intact; reread and reconcile before retrying.

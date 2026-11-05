@@ -54,7 +54,7 @@ it.each([
   ['automate decision', 'plan', 'authoring; automate: yes)', 'authoring; automate: no: manual)', 'must be automate: yes'],
   ['detailed steps', 'plan', '##### TC-01', '- TC-01', 'requires a detailed case block'],
   ['feature identity', 'plan', 'Jira: BCIN-8171', 'Jira: OTHER-1', 'does not match feature'],
-  ['plan target', 'results', '../../test-plan.md', '../../../test-plan.md', 'expected feature/test-plan.md'],
+  ['plan target', 'results', '../../test-plan.md', '../../../test-plan.md', 'plan link must resolve to the configured feature/test-plan.md'],
 ])('refuses invalid %s', async (_label, document, before, after, problem) => {
   const fixture = seedQaRun(root)
   writeFileSync(document === 'plan' ? fixture.planPath : fixture.resultsPath,

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 const root = new URL('../../../../../../', import.meta.url)
 const read = path => readFileSync(new URL(path, root), 'utf8')
 
-it('leads active guidance to AI Validation Metrics and retains daily artifacts as legacy compatibility', () => {
+it('keeps QA Progress guidance in its skill docs while README stays focused on core skills', () => {
   const skill = read('skills/qa-progress/SKILL.md')
   const daily = read('skills/qa-progress/references/daily-reporter.md')
   const readme = read('README.md')
@@ -15,7 +15,9 @@ it('leads active guidance to AI Validation Metrics and retains daily artifacts a
   expect(daily.replace(/\s+/g, ' ')).toContain('No schedule, post, attachment, chat handoff or bot delivery is active')
   expect(daily).not.toContain('Run daily at 18:00')
   expect(daily).not.toContain('Send the report/package as the first message')
-  expect(readme.indexOf('## AI Validation Metrics')).toBeLessThan(readme.indexOf('### Legacy offline daily artifact'))
+  expect(readme).toContain('`qa-test-plan`')
+  expect(readme).toContain('`qa-test-run`')
+  expect(readme).not.toContain('## AI Validation Metrics')
 })
 
 it('documents calendar state, durable envelopes, captured local Sync, and the dated domain amendment', () => {

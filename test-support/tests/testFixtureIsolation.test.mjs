@@ -32,7 +32,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repoRoot } from '../testRoots.mjs'
 
@@ -65,7 +65,7 @@ const GIT_TIMEOUT_MS = 4000
 
   const out = execFileSync('git', ['ls-files', '*.test.mjs'],
     { cwd: REPO_ROOT, encoding: 'utf8', timeout: GIT_TIMEOUT_MS })
-  return out.split('\n').filter((f) => f.trim() !== '' && f !== SELF)
+  return out.split('\n').filter((f) => f.trim() !== '' && f !== SELF && existsSync(join(REPO_ROOT, f)))
 }
 
 function isCommentLine(line) {

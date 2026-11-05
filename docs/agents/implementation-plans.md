@@ -12,5 +12,6 @@ mutations; the coordinator retains integration authority.
 
 Worker completion returns exact commits and executed RED/GREEN or other acceptance
 proof to the coordinator. Integration checks and independent Standards and Spec
-review establish completion at the candidate revision. Release follows the
-explicit human-invoked Ship route.
+review establish completion at the candidate revision. Release follows an
+explicit user release request and the repository's protected-branch and
+ownership checks.

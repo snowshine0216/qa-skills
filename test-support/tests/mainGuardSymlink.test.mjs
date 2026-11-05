@@ -55,8 +55,6 @@ const ENTRY_POINTS = [
   { path: 'skills/jenkins/scripts/analyze.mjs' },
   { path: 'skills/jenkins/scripts/generate-manifest.mjs' },
   { path: 'skills/jenkins/scripts/generate-report.mjs' },
-  { path: 'skills/rca-orchestrator/scripts/lib/generate-rcas.mjs' },
-  { path: 'skills/rca-orchestrator/scripts/lib/notify.mjs' },
   { path: 'skills/strategy-knowledge/scripts/lib/promote/cmd-promote.mjs' },
   { path: 'skills/strategy-object-inventory/scripts/cli.mjs' },
   { path: 'skills/strategy-object-inventory/scripts/migrate-v1-to-v2.mjs' },

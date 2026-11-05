@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 # QA test plan
 
-Given a Jira feature key, create or continue `qa-plans/<KEY>/test-plan.md`. Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
+Given a Jira feature key, create or continue `output/qa-test-plan/<KEY>/test-plan.md` in the primary `qa-skills` checkout. Run from that checkout so plans do not land in a managed clone. Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
 
 ## Helper loading
 

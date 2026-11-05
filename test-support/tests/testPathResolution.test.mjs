@@ -22,7 +22,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { repoRoot } from '../testRoots.mjs'
@@ -88,7 +88,7 @@ function trackedTestFiles() {
   return execFileSync('git', ['ls-files', '*.test.mjs'],
     { cwd: REPO_ROOT, encoding: 'utf8', timeout: GIT_TIMEOUT_MS })
     .split('\n')
-    .filter((f) => f.trim() !== '' && f !== SELF)
+    .filter((f) => f.trim() !== '' && f !== SELF && existsSync(join(REPO_ROOT, f)))
 }
 
 function isCommentLine(line) {

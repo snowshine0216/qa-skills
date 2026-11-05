@@ -25,6 +25,11 @@ EXPECTED_SKILLS=(
   k3s-env
 )
 
+CLAUDE_REQUIRED_SKILLS=(
+  qa-test-plan
+  qa-test-run
+)
+
 @test ".agents/skills contains exactly the approved skill links" {
   local actual
   local expected
@@ -53,4 +58,18 @@ EXPECTED_SKILLS=(
   non_links="$(find "$QA_SKILLS_ROOT/.agents/skills" -mindepth 1 -maxdepth 1 ! -type l -print)"
 
   [ -z "$non_links" ]
+}
+
+@test ".claude/skills exposes the lean QA workflow" {
+  local skill_name
+  local skill_link
+
+  for skill_name in "${CLAUDE_REQUIRED_SKILLS[@]}"; do
+    skill_link="$QA_SKILLS_ROOT/.claude/skills/$skill_name"
+    [ -L "$skill_link" ]
+    [ "$(readlink "$skill_link")" = "../../skills/$skill_name" ]
+    [ -f "$skill_link/SKILL.md" ]
+  done
+
+  [ ! -e "$QA_SKILLS_ROOT/.claude/skills/rca-orchestrator" ]
 }

@@ -7,28 +7,66 @@ export const QA_PLANS_SOURCE = 'qa-plans';
 export const QA_PLANS_PROMPT = 'qa-plans-source.md';
 export const QA_PLANS_RUN = /^[A-Z][A-Z0-9]+-\d+\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 
+function within(root, path) {
+  const local = relative(root, path);
+  return local !== '..' && !local.startsWith('../') && !isAbsolute(local);
+}
+
+function stagedPath(context, document) {
+  const runDocument = document.relativePath === 'test-results.md' || document.relativePath.startsWith('findings/');
+  return runDocument ? posix.join('runs', context.runId, document.relativePath) : document.relativePath;
+}
+
+function linkedDocument(context, document, target) {
+  const path = target.split('#')[0];
+  const source = path ? resolve(dirname(document.filePath), path) : resolve(document.filePath);
+  return context.documents.find(item => resolve(item.filePath) === source);
+}
+
+function stagedText(context, document, text = document.text) {
+  return text.replace(/(!?)\[([^\]]*)\]\(([^)]+)\)/g, (link, image, label, target) => {
+    if (/^https?:\/\//.test(target) || target.startsWith('#')) return link;
+    const linked = linkedDocument(context, document, target);
+    if (!linked) return link;
+    const destination = posix.relative(posix.dirname(stagedPath(context, document)), stagedPath(context, linked));
+    const anchor = target.includes('#') ? `#${target.split('#').slice(1).join('#')}` : '';
+    return `${image}[${label}](${destination}${anchor})`;
+  });
+}
+
 function snapshotDocuments(context) {
   return context.documents.map(document => {
     if (hasSourceSecrets(document.text)) throw new Error(`${document.relativePath}: secret-scan-failed`);
     const text = document.text.replace(/(!?)\[([^\]]*)\]\(([^)]+)\)/g, (link, image, label, target) => {
       if (/^https?:\/\//.test(target) || target.startsWith('#')) return link;
       const local = target.split('#')[0];
-      const path = relative(context.featureDir, resolve(dirname(document.filePath), local));
-      if (path === '..' || path.startsWith('../') || isAbsolute(path) || /[\\%?]/.test(local)) {
+      const targetPath = resolve(dirname(document.filePath), local);
+      if (/[\\%?]/.test(local) || isAbsolute(local)) {
         throw new Error(`${document.relativePath}: reference must stay confined to feature`);
       }
-      return !image && context.documents.some(item => item.relativePath === path) ? link : `${label} (attachment omitted)`;
+      const linked = context.documents.some(item => resolve(item.filePath) === targetPath);
+      if (linked) return !image ? link : `${label} (attachment omitted)`;
+      if (!within(context.featureDir, targetPath) && !within(context.runDir, targetPath)) {
+        throw new Error(`${document.relativePath}: reference must stay confined to plan or run`);
+      }
+      return `${label} (attachment omitted)`;
     });
     return { ...document, text };
   });
 }
 
-function projectionText(document) {
+function projectionText(context, document) {
   return document.text.replace(/(!?)\[([^\]]*)\]\(([^)]+)\)/g, (link, image, label, target) => {
     if (/^https?:\/\//.test(target)) return link;
-    const [path, anchor] = target.split('#');
-    const rooted = path ? posix.normalize(posix.join(posix.dirname(document.relativePath), path)) : document.relativePath;
-    return `[${label}](${rooted}${anchor ? `#${anchor}` : ''})`;
+    const linked = linkedDocument(context, document, target);
+    if (linked) {
+      const anchor = target.includes('#') ? `#${target.split('#').slice(1).join('#')}` : '';
+      return `[${label}](${stagedPath(context, linked)}${anchor})`;
+    }
+    const path = target.split('#')[0];
+    const rooted = path ? posix.normalize(posix.join(posix.dirname(stagedPath(context, document)), path)) : stagedPath(context, document);
+    const anchor = target.includes('#') ? `#${target.split('#').slice(1).join('#')}` : '';
+    return `[${label}](${rooted}${anchor})`;
   });
 }
 
@@ -38,8 +76,8 @@ function snapshotFiles(context) {
   const projection = [`# qa-plans: ${context.featureKey}/${context.runId}`,
     `Run state: ${state.status}${state.reason ? `: ${state.reason}` : ''}`,
     state.status === 'finished' ? 'Use the recorded exit criteria and remaining gaps.' : 'Run incomplete; retain pending work and provisional findings.',
-    ...documents.map(document => `## Source: ${document.relativePath}\n\n${projectionText(document)}`)].join('\n\n');
-  return [...documents.map(document => ({ path: document.relativePath, text: document.text })),
+    ...documents.map(document => `## Source: ${document.relativePath}\n\n${projectionText(context, document)}`)].join('\n\n');
+  return [...documents.map(document => ({ path: stagedPath(context, document), text: stagedText(context, document) })),
     { path: QA_PLANS_PROMPT, text: projection }];
 }
 
@@ -82,8 +120,8 @@ async function writeSnapshot(files, destDir, rawDir) {
   }
 }
 
-export async function collectQaPlans({ runDir, runKey, rawDir }) {
-  const context = await readContext({ runDir, featureKey: runKey });
+export async function collectQaPlans({ runDir, runKey, planDir, rawDir }) {
+  const context = await readContext({ runDir, featureKey: runKey, planDir });
   const compileRun = `${runKey}/${context.runId}`;
   if (!QA_PLANS_RUN.test(compileRun)) throw new Error('qa-plans run id must use letters, digits, dots, underscores or hyphens');
   const files = snapshotFiles(context);

@@ -56,14 +56,13 @@ it('counts performed product tries separately from the three-try confirmation re
   expect(execution).not.toContain('`Seen N of 3`');
 });
 
-it('places runs in the explicitly supplied separate qa-plans data repository', async () => {
+it('places plans and runs under separate canonical roots in the primary checkout', async () => {
   const text = await document('references/execution-rules.md');
-  expect(text).toContain('~/Documents/Repository/qa-plans');
-  expect(text).toContain('separate `qa-plans` data repository');
-  expect(text).toContain('injected fixture root');
-  expect(text).toContain('For normal production runs');
-  expect(text).toContain('injected fixture root may live under the primary');
-  expect(text).not.toContain('outside the `qa-skills` checkout and its `output/` tree');
+  expect(text).toContain('output/qa-test-plan/<KEY>/test-plan.md');
+  expect(text).toContain('output/qa-test-run/<KEY>/runs/<YYYYMMDD-HHMM>/');
+  expect(text).toContain('Keep plan and run roots separate');
+  expect(text).toContain('Resolve the main worktree before writing');
+  expect(text).not.toContain('~/Documents/Repository/qa-plans');
 });
 
 it('illustrates retaining an observed failure while only untouched remaining work is stopped', async () => {

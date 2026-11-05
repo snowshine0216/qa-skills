@@ -6,7 +6,6 @@
 # strings rather than live scripts so they are fast, isolated, and deterministic.
 #
 # Scripts under test (detection patterns extracted for unit testing):
-#   skills/rca-orchestrator/scripts/run.sh            — grep -q '^SPAWN_MANIFEST:'
 #   skills/qa-summary/scripts/orchestrate.sh          — extract_spawn_manifest() / SPAWN_BRIDGE branch
 #   skills/defects-analysis/scripts/orchestrate.sh    — glob *SPAWN_MANIFEST:* + sed extraction
 #   skills/single-defects-analysis/scripts/orchestrate.sh — grep -q "SPAWN_MANIFEST:" + sed
@@ -37,34 +36,7 @@ extract_manifest_path() {
 }
 
 # ---------------------------------------------------------------------------
-# 1. rca-orchestrator/run.sh pattern: grep -q '^SPAWN_MANIFEST:'
-# ---------------------------------------------------------------------------
-
-@test "rca-orchestrator pattern: detects SPAWN_MANIFEST line at start of line" {
-  local output
-  output="$(make_manifest_output '/tmp/manifest.json')"
-  printf '%s\n' "$output" | grep -q '^SPAWN_MANIFEST:'
-}
-
-@test "rca-orchestrator pattern: does not false-positive on plain output" {
-  local output
-  output="$(make_plain_output)"
-  ! printf '%s\n' "$output" | grep -q '^SPAWN_MANIFEST:'
-}
-
-@test "rca-orchestrator pattern: does not match SPAWN_MANIFEST in the middle of a line" {
-  # A line like "prefix SPAWN_MANIFEST: /path" should NOT match '^SPAWN_MANIFEST:'
-  local output="some prefix SPAWN_MANIFEST: /tmp/x.json"
-  ! printf '%s\n' "$output" | grep -q '^SPAWN_MANIFEST:'
-}
-
-@test "rca-orchestrator pattern: matches with no trailing space after colon" {
-  # Minimal form: SPAWN_MANIFEST:/path
-  printf 'SPAWN_MANIFEST:/tmp/manifest.json\n' | grep -q '^SPAWN_MANIFEST:'
-}
-
-# ---------------------------------------------------------------------------
-# 2. qa-summary / ready-defects glob pattern: [[ "$output" == *"SPAWN_MANIFEST:"* ]]
+# 1. qa-summary / ready-defects glob pattern: [[ "$output" == *"SPAWN_MANIFEST:"* ]]
 # ---------------------------------------------------------------------------
 
 @test "glob pattern: detects SPAWN_MANIFEST in multi-line output" {
@@ -85,7 +57,7 @@ extract_manifest_path() {
 }
 
 # ---------------------------------------------------------------------------
-# 3. sed extraction pattern (qa-summary, ready-defects, defects-analysis)
+# 2. sed extraction pattern (qa-summary, ready-defects, defects-analysis)
 #    sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1
 # ---------------------------------------------------------------------------
 
@@ -138,7 +110,7 @@ extract_manifest_path() {
 }
 
 # ---------------------------------------------------------------------------
-# 4. SPAWN_BRIDGE=orchestrator branching logic
+# 3. SPAWN_BRIDGE=orchestrator branching logic
 #    When SPAWN_BRIDGE=orchestrator the script echoes and exits 0 instead of
 #    calling node spawn_from_manifest.mjs.  We test the conditional directly.
 # ---------------------------------------------------------------------------
@@ -164,7 +136,7 @@ extract_manifest_path() {
 }
 
 # ---------------------------------------------------------------------------
-# 5. defects-analysis specific: echo "$output" | grep -q "SPAWN_MANIFEST:"
+# 4. defects-analysis specific: echo "$output" | grep -q "SPAWN_MANIFEST:"
 #    (no line anchor — matches anywhere on the line)
 # ---------------------------------------------------------------------------
 
