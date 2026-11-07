@@ -127,3 +127,24 @@ it('rejects a traversing relative reference inside a finding without staging', a
   expect(result.stderr).toContain('confined');
   await expect(readdir(kb)).rejects.toThrow(/ENOENT/);
 });
+
+it('collects and compiles a per-platform feature folder under its own folder name', { timeout: NODE_TIMEOUT_MS + 5000 }, async () => {
+  const { kb, runDir } = await fixture({ feature: 'BCIN-8171-web' });
+  const raw = join(kb, 'raw');
+  const result = await collect('/unused', 'qa-plans', 'BCIN-8171-web', raw, { sourceRunDir: runDir });
+  expect(result.compileRun).toBe('BCIN-8171-web/2026-10-23-1405');
+  expect(await readdir(join(raw, 'qa-plans'))).toEqual(['BCIN-8171-web']);
+  const compiled = cli(kb, ['--source', 'qa-plans', '--run', result.compileRun], 'compile/cmd-compile.mjs');
+  expect(compiled.status, compiled.stderr).toBe(0);
+});
+
+it('still rejects malformed qa-plans feature folders and suffixes on other sources', { timeout: 3 * NODE_TIMEOUT_MS + 5000 }, async () => {
+  const { kb, runDir } = await fixture({ feature: 'BCIN-8171-web' });
+  for (const key of ['BCIN-8171-Web', 'BCIN-8171-2', '../x']) {
+    await expect(collect('/unused', 'qa-plans', key, join(kb, 'raw'), { sourceRunDir: runDir })).rejects.toThrow(/Invalid run key/);
+  }
+  await expect(collect('/unused', 'qa-browser-test', 'BCIN-8171-web', join(kb, 'raw'))).rejects.toThrow(/Invalid run key/);
+  for (const run of ['BCIN-8171-2/run', 'BCIN-8171-Web/run', '../x/run']) {
+    expect(cli(kb, ['--source', 'qa-plans', '--run', run], 'compile/cmd-compile.mjs').status).toBe(2);
+  }
+});

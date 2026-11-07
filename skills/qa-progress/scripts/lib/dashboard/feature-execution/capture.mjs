@@ -38,9 +38,9 @@ function publishCapture(root, entries, binding, clock, cache) {
   return descriptor
 }
 export async function captureNative({ root, captured, clock, feature }) {
-  const entries = nativeInputs(captured.descriptor.root)
+  const entries = nativeInputs(captured.descriptor.root, captured.descriptor.definition)
   await feature?.afterCapture?.()
-  if (canonicalJson(entries) !== canonicalJson(nativeInputs(captured.descriptor.root))) throw new Error('FEATURE_SOURCE_CHANGED')
+  if (canonicalJson(entries) !== canonicalJson(nativeInputs(captured.descriptor.root, captured.descriptor.definition))) throw new Error('FEATURE_SOURCE_CHANGED')
   const binding = { schema: captureSchema, namespace: captured.descriptor.namespace,
     definition: captured.descriptor.definition, inventory: inventory(entries) }
   const home = sourcePath(root, 'output/qa-progress/dashboard/feature-execution')

@@ -1,9 +1,9 @@
 import { resolve } from 'node:path'
 import { mergeConfig, loadDotenv } from '../../../../../../lib/env.mjs'
 import { digest, sourceKey } from '../sync/contract.mjs'
+import { featureDefinition } from './definition.mjs'
+export { featureDefinition }
 export const featureCapabilityId = 'local-feature-execution'
-export const featureDefinition = { reader: 'qa-plans-runs/v1', selector: 'FEATURE/runs/RUN/test-results.md',
-  featurePattern: '^[A-Z][A-Z0-9_]*-\\d+$', timeRule: 'original Run start after revision and explicit lineage reconciliation', actualScope: 'configured native tree; no date prefilter' }
 export const FEATURE_SETUP_ACTION = 'Set QA_PLANS_ROOT (environment or the shared .env) to your qa-plans checkout, ' +
   'then restart `npm run dashboard:review` and Sync.'
 export function defaultFeature() {

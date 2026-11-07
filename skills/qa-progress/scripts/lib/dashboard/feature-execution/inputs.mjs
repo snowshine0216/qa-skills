@@ -3,13 +3,14 @@ import { dirname, relative, resolve, isAbsolute } from 'node:path'
 import { assertNoLinks, assertSafeContent } from '../../../../../../lib/q4-workflow/evidence/safety.mjs'
 import { candidateTable } from '../../../../../../lib/qa-plans/results/candidates.mjs'
 import { sha256 } from '../source.mjs'
-const featureName = /^[A-Z][A-Z0-9_]*-\d+$/
+import { featureFolderMatcher } from './definition.mjs'
 export function localReference(root, directory, target) {
   const path = resolve(directory, target), local = relative(root, path)
   if (isAbsolute(target) || local === '..' || local.startsWith('../') || target.includes('\\')) throw new Error('FEATURE_UNSAFE_REFERENCE')
   return local
 }
-export function nativeInputs(root) {
+export function nativeInputs(root, definition) {
+  const featureFolder = featureFolderMatcher(definition)
   const boundary = resolve(assertNoLinks(root)), entries = []
   if (!lstatSync(boundary).isDirectory()) throw new Error('FEATURE_ROOT_DIRECTORY_REQUIRED')
   const target = path => assertNoLinks(resolve(boundary, path))
@@ -29,7 +30,7 @@ export function nativeInputs(root) {
       type: entry.isDirectory() ? 'directory' : entry.isSymbolicLink() ? 'symlink' : 'file' })).sort((a, b) => a.name.localeCompare(b.name))
     assertSafeContent(names); entries.push({ path, kind: 'listing', names }); return names
   }) ?? []
-  for (const feature of listing('').filter(entry => featureName.test(entry.name))) {
+  for (const feature of listing('').filter(entry => featureFolder(entry.name))) {
     target(feature.name)
     if (feature.type !== 'directory') continue
     for (const run of listing(`${feature.name}/runs`).filter(entry => ['directory', 'symlink'].includes(entry.type))) {

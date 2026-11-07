@@ -1,11 +1,23 @@
 import { mkdir, mkdtemp, readFile, rename, rm, lstat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, isAbsolute, posix } from 'node:path';
 import { readContext } from '../../../../../lib/qa-plans/readContext.mjs';
+import { featureFolderKey } from '../../../../../lib/qa-plans/featureFolder.mjs';
 import { hasSourceSecrets } from './sourceSecrets.mjs';
 
 export const QA_PLANS_SOURCE = 'qa-plans';
 export const QA_PLANS_PROMPT = 'qa-plans-source.md';
-export const QA_PLANS_RUN = /^[A-Z][A-Z0-9]+-\d+\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+const FEATURE_KEY = '[A-Z][A-Z0-9]+-\\d+';
+const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
+// A qa-plans feature folder: `BCIN-1140`, or a per-platform folder such as `BCIN-1140-web`.
+// The folder name, not the base key, is the collect/compile identity, so platforms stay apart.
+export const isQaPlansFeature = folder => featureFolderKey(folder, FEATURE_KEY) !== null;
+
+// A qa-plans compile run: `<feature folder>/<run id>`.
+export function isQaPlansRun(value) {
+  const [feature, run, ...rest] = String(value).split('/');
+  return rest.length === 0 && isQaPlansFeature(feature) && RUN_ID.test(run ?? '');
+}
 
 function within(root, path) {
   const local = relative(root, path);
@@ -123,7 +135,7 @@ async function writeSnapshot(files, destDir, rawDir) {
 export async function collectQaPlans({ runDir, runKey, planDir, rawDir }) {
   const context = await readContext({ runDir, featureKey: runKey, planDir });
   const compileRun = `${runKey}/${context.runId}`;
-  if (!QA_PLANS_RUN.test(compileRun)) throw new Error('qa-plans run id must use letters, digits, dots, underscores or hyphens');
+  if (!isQaPlansRun(compileRun)) throw new Error('qa-plans run id must use letters, digits, dots, underscores or hyphens');
   const files = snapshotFiles(context);
   const collected = await writeSnapshot(files, join(rawDir, QA_PLANS_SOURCE, compileRun), rawDir);
   return { collected, warnings: [], compileRun };

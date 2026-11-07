@@ -6,7 +6,10 @@ bash skills/strategy-knowledge/scripts/run.sh collect \
   --qa-run /path/to/qa-plans/BCIN-8171/runs/2026-10-23-1405
 ```
 
-`--run` remains the feature's Jira key. `--qa-run` is required for this source and
+`--run` is the run's feature folder name: the Jira key (`BCIN-8171`) or a per-platform
+folder (`BCIN-8171-web`, lowercase slug). A per-platform folder keeps its own name in
+staging and in the compile run (`BCIN-8171-web/<run-id>`), so platforms never share a
+staging directory; its plan header must still name the base key. `--qa-run` is required for this source and
 is refused for legacy sources. The path must be `<FEATURE>/runs/<run-id>`; run IDs
 use letters, digits, dots, underscores and hyphens, starting with a letter or digit.
 The shared context reader resolves the run's Plan link under the same feature,

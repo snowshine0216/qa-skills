@@ -14,7 +14,7 @@ import {
   validateCustomerDefectRecord,
 } from './customerDefectRecordValidator.mjs'
 import { validateFeedbackEvidence } from './feedbackEvidenceValidator.mjs'
-import { QA_PLANS_SOURCE, collectQaPlans } from './qaPlansSource.mjs'
+import { QA_PLANS_SOURCE, collectQaPlans, isQaPlansFeature } from './qaPlansSource.mjs'
 import { RCA_SOURCE, collectRca } from './rcaSource.mjs'
 
 // Allowed source skills (allowlist)
@@ -28,12 +28,15 @@ const FEEDBACK_BASENAME = 'knowledge_feedback_results.json'
 // Jira key regex: PROJECT-number (uppercase letters + digits, hyphen, number)
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
 
+// qa-plans runs are keyed by feature folder, which may carry a platform slug; other sources by Jira key.
+const validRunKey = (source, runKey) => source === QA_PLANS_SOURCE ? isQaPlansFeature(runKey) : JIRA_KEY_REGEX.test(runKey)
+
 /**
  * Collect raw output files from a source skill run into knowledge/raw/.
  *
  * @param {string} outputDir - Path to repo output/ directory
  * @param {string} source - Source skill name (allowlisted)
- * @param {string} runKey - Jira issue key (e.g., 'BCIN-2681')
+ * @param {string} runKey - Jira issue key (e.g., 'BCIN-2681'); for qa-plans, the feature folder (e.g., 'BCIN-2681-web')
  * @param {string} rawDir - Path to knowledge/raw/ staging directory
  * @param {{ sourceRunDir?: string }} [opts] - explicit source directory (required for qa-plans)
  * @returns {Promise<{ collected: string[], warnings: string[], refused?: boolean, compileRun?: string }>}
@@ -46,9 +49,9 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
       `Invalid source '${source}'. Allowed: ${[...ALLOWED_SOURCES].join(', ')}`
     )
   }
-  if (!JIRA_KEY_REGEX.test(runKey)) {
+  if (!validRunKey(source, runKey)) {
     throw new Error(
-      `Invalid run key '${runKey}'. Expected Jira key format (e.g., BCIN-2681)`
+      `Invalid run key '${runKey}'. Expected Jira key format (e.g., BCIN-2681${source === QA_PLANS_SOURCE ? ' or BCIN-2681-web' : ''})`
     )
   }
 
