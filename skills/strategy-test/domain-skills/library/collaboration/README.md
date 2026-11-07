@@ -12,6 +12,7 @@ tec-l-1183620 (Library 11.6.1200.00327, Collaboration Server image 11.6.1200.000
 | [socket-seeding.md](socket-seeding.md) | you need comments, discussions or topics as test data — there is no REST create API |
 | [oracles.md](oracles.md) | you must prove a delete really cascaded, a notification was or was not sent, or what an email looked like |
 | [outage-injection.md](outage-injection.md) | you need the Library server, Collaboration Server or collaboration database down on purpose (k3s envs) |
+| [postman/README.md](postman/README.md) | a person wants to test the API by hand: Postman collection + environment, which folders change data, how to seed |
 
 ## Orientation
 
