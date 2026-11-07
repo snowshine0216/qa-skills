@@ -7,9 +7,9 @@ import { candidateTable, candidateClock } from '../../../../../lib/qa-plans/resu
 const roots = []
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 const A = '2026-10-26T16:00:00Z', B = '2026-10-27T16:00:00Z'
-function fixture(rows = '') {
+function fixture(rows = '', feature = 'BCIN-1') {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'candidate-writer-'))); roots.push(root)
-  const runDir = join(root, 'BCIN-1/runs/run-a'); mkdirSync(join(runDir, 'findings/issues'), { recursive: true })
+  const runDir = join(root, `${feature}/runs/run-a`); mkdirSync(join(runDir, 'findings/issues'), { recursive: true })
   writeFileSync(join(runDir, 'test-results.md'), `Run: invalid\n## Summary\nbroken\n## Defect candidates\n\n| ID | Finding | Severity | Verdict | Reason | Jira |\n| --- | --- | --- | --- | --- | --- |\n${rows}\n\n## Automation candidates\n`)
   for (const n of [1, 2]) writeFileSync(join(runDir, `findings/issues/I-${n}.md`), `# I-${n}: Synthetic defect\n- Kind: product (confirmed)\n- Seen: 3 of 3\n`)
   return { root, runDir }
@@ -75,4 +75,20 @@ test('existing-row updates reject multiline cells without changing native bytes'
  const f=fixture();await writeCandidate(input(f),{clock:()=>A});const before=read(f)
  await expect(writeCandidate({...input(f),changes:{reason:'owner\n## injected section'}})).rejects.toThrow()
  expect(read(f)).toBe(before)
+})
+test('a per-platform feature folder binds candidates to its own run', async () => {
+  const f = fixture('', 'BCIN-1140-authoring')
+  await writeCandidate(input(f), { clock: () => A })
+  const table = candidateTable({ text: read(f) })
+  expect(table.binding.run).toBe('BCIN-1140-authoring/run-a')
+  expect(candidateClock(table.rows[0], table, 'BCIN-1140-authoring/run-a')).toMatchObject({ firstRecordedAt: A, proven: true })
+})
+test.each(['BCIN-1140-Web', 'BCIN-1140-2', 'BCIN-1140_web', 'BCIN-1140-'])('malformed feature folder %s is not a candidate run', async feature => {
+  const f = fixture('', feature)
+  await expect(writeCandidate(input(f), { clock: () => A })).rejects.toThrow('CANDIDATE_RUN_REQUIRED')
+})
+test('a run outside the root or nested deeper is not a candidate run', async () => {
+  const f = fixture('', 'BCIN-1140-web')
+  await expect(writeCandidate({ ...input(f), root: join(f.root, 'BCIN-1140-web') }, { clock: () => A })).rejects.toThrow('CANDIDATE_RUN_REQUIRED')
+  await expect(writeCandidate({ ...input(f), root: join(f.root, 'BCIN-1140-web/runs/run-a/findings') }, { clock: () => A })).rejects.toThrow('CANDIDATE_RUN_REQUIRED')
 })

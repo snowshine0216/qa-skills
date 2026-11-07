@@ -6,12 +6,18 @@ import { assertNoLinks } from '../../../../../lib/q4-workflow/evidence/safety.mj
 import { assertSafeMutexStorage } from '../../../../../lib/qa-plans/results/mutexStorage.mjs'
 import { lintIssueReport } from '../../../../../lib/qa-plans/results/issueReport.mjs'
 import { editCandidate } from './edit.mjs'
+import { featureFolderKey } from '../../../../../lib/qa-plans/featureFolder.mjs'
+// A candidate run lives at <feature folder>/runs/<run id> directly under the root.
+const isCandidateRun = location => {
+  const [feature, runs, id, ...rest] = location.split('/')
+  return !rest.length && runs === 'runs' && featureFolderKey(feature) != null && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id ?? '')
+}
 const findingTarget = finding => /^\[I-\d+\]\((findings\/issues\/I-\d+\.md)\)$/.exec(finding)?.[1]
 async function validatedTarget({ root, runDir, finding }) {
   const boundary = await realpath(root), directory = resolve(runDir), path = resolve(directory, 'test-results.md')
   assertNoLinks(directory); assertNoLinks(path)
   const location = relative(boundary, directory)
-  if (!/^[A-Z][A-Z0-9_]*-\d+\/runs\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(location)) throw new Error('CANDIDATE_RUN_REQUIRED')
+  if (!isCandidateRun(location)) throw new Error('CANDIDATE_RUN_REQUIRED')
   const stat = await lstat(path)
   if (!stat.isFile() || stat.nlink !== 1) throw new Error('CANDIDATE_UNSAFE_TARGET')
   const target = findingTarget(finding)
