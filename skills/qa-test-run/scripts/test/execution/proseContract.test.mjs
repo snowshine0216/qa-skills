@@ -112,3 +112,16 @@ it("gives the optional benchmark's real CLI command and usage reference", async 
   expect(skill).toContain('[benchmark usage](scripts/lib/benchmark/README.md)');
   expect(skill).not.toContain('An optional benchmark may receive a one-line pointer');
 });
+
+it('routes API-only plans to a harness run instead of browser lanes, and keeps API knowledge in strategy-test topics', async () => {
+  const [skill, api] = await Promise.all([document('SKILL.md'), document('references/api-execution.md')]);
+  expect(skill).toContain('[API execution](references/api-execution.md)');
+  expect(api).toContain('runs/<YYYYMMDD-HHMM>/harness/');
+  expect(api).toContain('one lane');
+  expect(api).toMatch(/fresh session[^\n]*log out[^\n]*log in/i);
+  expect(api).toContain('evidence/<TC-NN>/stepNN.json');
+  expect(api).toMatch(/independent oracle/i);
+  expect(api).toContain('skills/strategy-test/domain-skills/');
+  expect(api).toContain('drafts/inbox.md');
+  expect(api).toMatch(/never call a bulk delete/i);
+});
