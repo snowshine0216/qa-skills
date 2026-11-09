@@ -22,6 +22,9 @@ Install only the tools needed for the skills you use:
 - Jira CLI: `brew install go-jira && jira init`
 - Confluence CLI: `npm install -g confluence-cli && confluence init`
 - Browser QA: `npm install -g @playwright/cli@latest && playwright-cli install-browser`
+- Mobile QA: Xcode with an iOS Simulator runtime, and for Android
+  `brew install openjdk@21 && brew install --cask android-commandlinetools`
+  (see [Mobile app testing](#mobile-app-testing-ios-simulator-and-android-emulator))
 
 For Jira-backed workflows, set `JIRA_BASE_URL`, `JIRA_EMAIL` (or
 `JIRA_USER_EMAIL`), and `JIRA_API_TOKEN` in `.env`. Environment variables override
@@ -43,6 +46,7 @@ QA skills are available immediately after checkout:
 | `qa-test-run` | Execute an approved plan and record results and findings |
 | `strategy-test` | Drive browser QA sessions |
 | `strategy-object-inventory` | Reuse and verify test objects |
+| `mobile-app` | Fetch, install, and upgrade the Library app on the iOS Simulator and Android emulator |
 | `qa-wdio-author` | Turn approved automation candidates into WDIO work |
 | `qa-wdio-fix-jobs` | Diagnose and repair failing Library WDIO Jenkins jobs |
 | `qa-summary` | Produce a QA summary from an approved plan and run |
@@ -88,6 +92,79 @@ The shared QA document reader and validators are under `lib/qa-plans/`:
 node lib/qa-plans/cli.mjs plan-approved <plan-directory>
 node lib/qa-plans/cli.mjs validate-run <run-directory>
 ```
+
+## Mobile app testing (iOS Simulator and Android emulator)
+
+The `mobile-app` skill puts a known Strategy Library build on a simulator or
+emulator before a mobile `qa-test-run`. Every command below can also be run as
+`bin/qa-skills run mobile-app <command>`. Builds land in the primary checkout
+under `output/mobile-builds/<ios|android>/<branch>/<version>/`, with a `latest`
+link. `m2021` is the mainline branch (26.12). Full details are in
+[`skills/mobile-app/SKILL.md`](skills/mobile-app/SKILL.md).
+
+### One-time setup
+
+Add the build-share credentials to `.env`. `.env.example` has the variable names.
+
+| Variables | Share |
+|---|---|
+| `QA_IOS_BUILD_SMB_USER`, `QA_IOS_BUILD_SMB_PASS` | iOS UI-testing builds, `smb://10.197.82.157/Automation` |
+| `QA_ANDROID_BUILD_SMB_HOST`, `QA_ANDROID_BUILD_SMB_USER`, `QA_ANDROID_BUILD_SMB_PASS` | Android hub, `smb://<host>/Hub` |
+
+The iOS side needs only Xcode and an iOS Simulator runtime
+(`xcrun simctl list runtimes`). Android needs a one-time SDK setup, and you
+accept the SDK licenses yourself:
+
+```bash
+brew install openjdk@21 && brew install --cask android-commandlinetools
+JAVA_HOME=/opt/homebrew/opt/openjdk@21 \
+  /opt/homebrew/share/android-commandlinetools/cmdline-tools/latest/bin/sdkmanager \
+  --sdk_root="$HOME/Library/Android/sdk" --licenses
+bash skills/mobile-app/scripts/run.sh android-setup        # platform-tools, emulator, API 36 arm64 image
+bash skills/mobile-app/scripts/run.sh android-avd --start  # create and boot BCIN_Phone (Pixel 9, Android 16)
+```
+
+### Get the latest build and install it
+
+```bash
+# iOS: copy MicroStrategy.zip from the share (skipped when unchanged), install on iPhone and iPad
+bash skills/mobile-app/scripts/run.sh ios-fetch --branch m2021
+bash skills/mobile-app/scripts/run.sh ios-install --device "iPhone 18 Pro" --launch
+bash skills/mobile-app/scripts/run.sh ios-install --device "iPad Pro 11-inch (M5)"
+
+# Android: copy and verify MicroStrategy-release.apk, install on the running emulator
+bash skills/mobile-app/scripts/run.sh android-fetch --branch m2021
+bash skills/mobile-app/scripts/run.sh android-install --launch
+
+# Installed version on every booted simulator and connected device
+bash skills/mobile-app/scripts/run.sh status
+```
+
+Installs upgrade in place and keep the app's data and configuration, the same
+as a store update. Add `--clean` to uninstall first and get a first-run state.
+To test an upgrade, `--clean` install the older build (`--app <path>` or
+`--apk <path>`), then install the new one without `--clean`.
+
+### Drive the app and capture evidence
+
+The skill only installs. Test cases drive the app with the platform tools,
+or with the iOS Simulator tools when running from Claude Code:
+
+```bash
+xcrun simctl openurl booted "<configuration or dashboard URL>"      # iOS: open a link in the app
+xcrun simctl io booted screenshot evidence/01-step.png               # iOS: screenshot
+adb shell am start -a android.intent.action.VIEW -d "<URL>"          # Android: open a link
+adb exec-out screencap -p > evidence/01-step.png                     # Android: screenshot
+```
+
+`booted` targets only one simulator. When several are booted, pass the UDID
+that `status` prints instead. `adb` lives in
+`$HOME/Library/Android/sdk/platform-tools`, so add that folder to `PATH`.
+
+Run a per-platform plan the usual way, for example `/qa-test-run` on
+`output/qa-test-plan/BCIN-1140-ios` or `output/qa-test-plan/BCIN-1140-android`.
+Install the build first, and record the app version from `status` in the run
+header.
 
 ## Development
 
