@@ -21,6 +21,8 @@ PKG_FILE="$BUILDS_ROOT/android/package.txt"
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 not found (run android-setup; see SKILL.md)"; }
 aapt2_bin() { ls -d "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1; }
 installed_version() { adb -s "$1" shell dumpsys package "$2" 2>/dev/null | mobile_parse_dumpsys_version; }
+# shellcheck source=/dev/null
+. "$SCRIPT_DIR/lib/android-fetch.sh"
 
 # --- android-setup ---------------------------------------------------------
 android_setup() {
@@ -93,25 +95,28 @@ default_serial() {
   adb devices | awk 'NR>1 && $2=="device"{print $1; exit}'
 }
 
-archive_apk() { # $1 apk, $2 versionName -> archived path
-  local dir="$BUILDS_ROOT/android/$2"
+archive_apk() { # $1 apk, $2 versionName -> archived path (fetched builds are already archived)
+  case "$(cd "$(dirname "$1")" && pwd -P)/" in "$(cd "$BUILDS_ROOT" && pwd -P)"/*) printf '%s\n' "$1"; return ;; esac
+  local dir="$BUILDS_ROOT/android/manual/$2"
   mkdir -p "$dir"
   [ -f "$dir/$(basename "$1")" ] || cp "$1" "$dir/"
   printf '%s\n' "$dir/$(basename "$1")"
 }
 
 android_install() {
-  local apk="" serial="" clean=0 launch=0 meta pkg vn before after aapt
+  local apk="" branch=m2021 serial="" clean=0 launch=0 meta pkg vn before after aapt
   while [ $# -gt 0 ]; do
     case "$1" in
       --apk) apk="$2"; shift 2 ;;
+      --branch) branch="$2"; shift 2 ;;
       --serial) serial="$2"; shift 2 ;;
       --clean) clean=1; shift ;;
       --launch) launch=1; shift ;;
       *) die "android-install: unknown option $1" ;;
     esac
   done
-  [ -f "$apk" ] || die "android-install: --apk PATH required (file not found: ${apk:-none})"
+  [ -n "$apk" ] || apk="$(latest_apk "$branch")"
+  [ -f "$apk" ] || die "android-install: no APK at ${apk} (run android-fetch --branch $branch, or pass --apk)"
   need adb; aapt="$(aapt2_bin)"; [ -n "$aapt" ] || die "aapt2 not found (run android-setup)"
   meta="$("$aapt" dump badging "$apk" 2>/dev/null | mobile_parse_badging)"
   [ -n "$meta" ] || die "could not read package info from $apk"
@@ -146,6 +151,7 @@ android_status() {
 case "${1:-}" in
   android-setup) android_setup ;;
   android-avd) shift; android_avd "$@" ;;
+  android-fetch) shift; android_fetch "$@" ;;
   android-install) shift; android_install "$@" ;;
   android-status) android_status ;;
   *) die "android.sh: unknown command ${1:-}" ;;

@@ -63,32 +63,46 @@ bash skills/mobile-app/scripts/run.sh android-setup        # cmdline-tools, plat
 
 ```bash
 bash skills/mobile-app/scripts/run.sh android-avd --start               # create BCIN_Phone (Pixel 9, Android 16) and boot it
-bash skills/mobile-app/scripts/run.sh android-install --apk ~/Downloads/MicroStrategy-release.apk
+bash skills/mobile-app/scripts/run.sh android-fetch --branch m2021      # copy + verify the official APK
+bash skills/mobile-app/scripts/run.sh android-install --launch          # latest fetched m2021 APK, upgrade in place
 bash skills/mobile-app/scripts/run.sh android-install --apk old.apk --clean   # start an upgrade test
 ```
 
-- `android-install` reads the package, version and ABIs with `aapt2`, keeps a
-  copy under `output/mobile-builds/android/<versionName>/`, and runs
-  `adb install -r -g`, which upgrades in place and keeps app data. `--clean`
-  uninstalls first. With more than one device connected, pass
-  `--serial <id>` (see `adb devices`).
+- `android-fetch` needs `QA_ANDROID_BUILD_SMB_HOST`, `QA_ANDROID_BUILD_SMB_USER`
+  and `QA_ANDROID_BUILD_SMB_PASS` in `.env`. It works like this:
+  - It mounts the Android hub share `smb://<host>/Hub` read-only. On the
+    "ANDROID-HUB" Samba host 10.197.34.228, the account is `func`.
+  - It reads `auto/library/apk/official/latest/<branch>/`, which is the same
+    folder the `android_ci` agents load as
+    `/home/func/hub/auto/library/apk/official/latest/<branch>/`.
+  - It copies `MicroStrategy-release.apk` and `CurrentVersion.txt`
+    (`CURRENT_VERSION=11.6.1200.00007`) to
+    `output/mobile-builds/android/<branch>/<CURRENT_VERSION>/`. It skips the
+    copy when a file of the same size is already there.
+  - It verifies the file with `aapt2`. A truncated or non-APK file fails here,
+    not at install time, where CI reports it as `INSTALL_PARSE_FAILED_NOT_APK`.
+  - It points `.../<branch>/latest` at the new folder.
+- The m2021 Library APK is `com.microstrategy.android.dossier`, labelled
+  "Strategy Library". It needs minSdk 31 and targets SDK 37, and it ships
+  arm64-v8a, armeabi-v7a, x86 and x86_64 code.
+- `android-install` installs `--apk PATH`, or by default
+  `.../<branch>/latest` (`--branch m2021`). It reads the package, version and
+  ABIs with `aapt2`, then runs `adb install -r -g`, which upgrades in place and
+  keeps app data. APKs from outside `output/mobile-builds` are first copied to
+  `output/mobile-builds/android/manual/<versionName>/`. `--clean` uninstalls
+  first. With more than one device connected, pass `--serial <id>` (see
+  `adb devices`).
+- `adb install -r` kills the running app. Relaunch it, or pass `--launch`.
 - The emulator is arm64 only, so the APK must contain `arm64-v8a` (the ABIS
   line in the output).
-- Where Library APKs come from. There is no `android-fetch` yet, so pass the
-  file with `--apk`. There are three places to look:
-  - **Master host** (the team's documented source): the Mac mini share
-    `smb://10.197.32.71/wang`, folder `LatestAPK/<branch>/`, which holds
-    `MicroStrategy-release.apk` and `CurrentVersion.txt`. DevOps pushes the
-    latest verified build there. Mount it in Finder (`open 'smb://wang@10.197.32.71/wang'`)
-    and copy the APK. On 2026-11-07 the documented `wang` login was rejected
-    from a corp-joined Mac, both plain and as `WORKGROUP;wang`.
-  - **CI agents** (`android_ci` = ci-master.labs.microstrategy.com:8011):
-    jobs EnvInject `/home/func/hub/auto/library/apk/official/latest/<branch>/CurrentVersion.txt`,
-    then md5-check and copy the APK from that agent-local folder. The folder is
-    filled outside Jenkins, and job workspaces (`/job/<job>/ws/`) do not contain
-    the APK, so it cannot be downloaded through Jenkins.
-  - **Branch to release**: `curl -s "https://devops-api.internal.microstrategy.com/api/version/official/latest?branch=m2021"`
-    returns `release_folder` (m2021 = 26.12) and the latest official build number.
+- Other APK sources:
+  - The Mac mini `smb://10.197.32.71/wang` (`LatestAPK/<branch>/`) is in team
+    docs, but the documented `wang` login was rejected from a corp-joined Mac
+    on 2026-11-07.
+  - Jenkins cannot serve the APK, because job workspaces do not contain it.
+  - `curl -s "https://devops-api.internal.microstrategy.com/api/version/official/latest?branch=m2021"`
+    maps a branch to its release (m2021 = 26.12) and gives the latest official
+    build number.
 - `--proxy HOST:PORT` on `android-avd --start` routes the emulator through an
   HTTP proxy. Use it when the test host is reachable only through
   10.27.7.110:8080.

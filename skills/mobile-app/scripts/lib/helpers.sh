@@ -18,6 +18,17 @@ mobile_ios_share_subpath() {
   printf 'Github/UItesting_Build/Library/%s/MicroStrategy.zip\n' "$1"
 }
 
+# Folder of the official Library APK inside smb://<android hub>/Hub
+# (the same folder android_ci agents read as /home/func/hub/auto/library/apk/...).
+mobile_android_share_subdir() {
+  printf 'auto/library/apk/official/latest/%s\n' "$1"
+}
+
+# stdin: CurrentVersion.txt (KEY=VALUE lines, maybe CRLF) -> CURRENT_VERSION value or empty
+mobile_parse_current_version() {
+  tr -d '\r' | awk -F= '$1 == "CURRENT_VERSION" { print $2; exit }'
+}
+
 # Branch names become path segments: letters, digits, '_', '-', '.' only, no '..'.
 mobile_valid_branch() {
   case "$1" in

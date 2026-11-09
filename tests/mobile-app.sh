@@ -20,6 +20,15 @@ eq "$(TZ=UTC mobile_stamp_from_epoch 1793991600)" "20261106-1900" "stamp from ep
 eq "$(mobile_ios_share_subpath m2021)" \
   "Github/UItesting_Build/Library/m2021/MicroStrategy.zip" "share subpath"
 
+# --- Android APK share layout (smb://<hub>/Hub, same folder CI agents read) ----
+eq "$(mobile_android_share_subdir m2021)" \
+  "auto/library/apk/official/latest/m2021" "android share subdir"
+eq "$(printf 'CURRENT_VERSION=11.6.1200.00007\n' | mobile_parse_current_version)" \
+  "11.6.1200.00007" "CurrentVersion.txt parse"
+eq "$(printf 'FOO=1\r\nCURRENT_VERSION=11.6.1100.00009\r\n' | mobile_parse_current_version)" \
+  "11.6.1100.00009" "CurrentVersion.txt parse with CRLF and other keys"
+eq "$(printf 'garbage\n' | mobile_parse_current_version)" "" "CurrentVersion.txt without version"
+
 # --- branch names are validated (they become path segments) --------------
 mobile_valid_branch m2021 || fail "m2021 should be valid"
 mobile_valid_branch doxie_m2021_Xcode27_iOS27 || fail "underscored branch should be valid"
@@ -62,7 +71,7 @@ out="$(bash "$SKILL/scripts/run.sh" 2>&1)"; st=$?
 bash "$SKILL/scripts/run.sh" no-such-command >/dev/null 2>&1; bst=$?
 set -e
 eq "$st" "2" "no-arg exit code"
-case "$out" in *ios-install*android-install*) PASSED=$((PASSED + 1)) ;; *) fail "usage lists commands" ;; esac
+case "$out" in *ios-install*android-fetch*android-install*) PASSED=$((PASSED + 1)) ;; *) fail "usage lists commands" ;; esac
 eq "$bst" "2" "unknown command exit code"
 
 printf '%s shell assertions passed: mobile-app helpers and CLI usage\n' "$PASSED"
