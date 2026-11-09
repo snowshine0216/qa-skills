@@ -106,7 +106,10 @@ export const COVERAGE_MAP_KEYS = Object.freeze([
   'rationale',
 ])
 
-export const CASE_MODES = Object.freeze(['authoring', 'consumption'])
+export const CASE_MODES = Object.freeze(['authoring', 'consumption', 'api'])
+
+/** UI modes drive the browser through page objects; `api` cases drive REST/socket clients only. */
+export const UI_CASE_MODES = Object.freeze(['authoring', 'consumption'])
 
 export const CONTRACT_MODES = Object.freeze(['refactor', 'create'])
 

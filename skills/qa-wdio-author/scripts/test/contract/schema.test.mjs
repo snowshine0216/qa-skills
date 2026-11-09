@@ -16,6 +16,7 @@ import {
   V2_STEP_KEYS,
   COVERAGE_DISPOSITIONS,
   CASE_MODES,
+  UI_CASE_MODES,
   WDIO_REQUIREMENT_KEYS,
   WDIO_REQUIREMENT_SOURCE_KINDS,
   WDIO_TARGET_KEYS,
@@ -120,12 +121,14 @@ describe('generic-v2 contract schema data', () => {
       'deferred',
       'out_of_scope',
     ])
-    expect([...CASE_MODES]).toEqual(['authoring', 'consumption'])
+    expect([...CASE_MODES]).toEqual(['authoring', 'consumption', 'api'])
+    expect([...UI_CASE_MODES]).toEqual(['authoring', 'consumption'])
     expect(Object.isFrozen(V2_CASE_KEYS)).toBe(true)
     expect(Object.isFrozen(V2_PROCEDURE_KEYS)).toBe(true)
     expect(Object.isFrozen(V2_STEP_KEYS)).toBe(true)
     expect(Object.isFrozen(COVERAGE_DISPOSITIONS)).toBe(true)
     expect(Object.isFrozen(CASE_MODES)).toBe(true)
+    expect(Object.isFrozen(UI_CASE_MODES)).toBe(true)
   })
 
   it('freezes WDIO requirement and coverage_map exact keys', () => {

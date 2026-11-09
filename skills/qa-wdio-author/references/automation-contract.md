@@ -48,7 +48,7 @@ v2 adds top-level `requirements` and `coverage_map`, and extends each selected c
 Every v2 selected case must contain a non-empty `procedure.steps` array of paired `{ action, expected }` objects. A purpose-only case, an empty steps array, or an action without an expected result fails promotion.
 
 A v2 case carries `id`, `spec_path`, `purpose`, `objects`, `modes`
-(`authoring` and/or `consumption`, unique and non-empty), `source_requirement_ids`,
+(`authoring` and/or `consumption`, or `api` alone for an API-only case; unique and non-empty), `source_requirement_ids`,
 and `procedure` with exactly `preconditions`, `steps`, `cleanup`, and `oracle_refs`.
 Each step has a non-empty `action` and a non-empty `expected`.
 

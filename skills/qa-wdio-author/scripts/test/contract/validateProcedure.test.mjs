@@ -21,10 +21,17 @@ describe('caseModeErrors', () => {
 
   it('rejects unknown and duplicate modes', () => {
     expect(caseModeErrors(['editing'], PREFIX)).toEqual([
-      'selected_cases[0].modes[0] must be authoring or consumption',
+      'selected_cases[0].modes[0] must be authoring, consumption or api',
     ])
     expect(caseModeErrors(['authoring', 'authoring'], PREFIX)).toEqual([
       'selected_cases[0].modes must be unique',
+    ])
+  })
+
+  it('accepts an API-only case and refuses api mixed with a UI mode', () => {
+    expect(caseModeErrors(['api'], PREFIX)).toEqual([])
+    expect(caseModeErrors(['api', 'consumption'], PREFIX)).toEqual([
+      'selected_cases[0].modes must not combine api with authoring or consumption',
     ])
   })
 })

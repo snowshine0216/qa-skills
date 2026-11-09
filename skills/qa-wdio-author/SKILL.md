@@ -31,6 +31,7 @@ Halt/resume is CLI.
 - Automation contract: [references/automation-contract.md](references/automation-contract.md)
 - Local-green: [references/local-green.md](references/local-green.md)
 - CI-green: [references/ci-green.md](references/ci-green.md)
+- API-only specs (`modes: ["api"]`, REST/socket clients, no page objects): [references/api-specs.md](references/api-specs.md)
 - Orchestrator dispatch: [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md)
 
 ## Usage

@@ -1,4 +1,4 @@
-import { CASE_MODES, V2_PROCEDURE_KEYS, V2_STEP_KEYS, V3_STEP_KEYS } from './schema.mjs'
+import { CASE_MODES, UI_CASE_MODES, V2_PROCEDURE_KEYS, V2_STEP_KEYS, V3_STEP_KEYS } from './schema.mjs'
 import { isPlainObject } from './canonicalize.mjs'
 import { exactKeyErrors } from './validateKeys.mjs'
 
@@ -8,10 +8,13 @@ export function caseModeErrors(modes, prefix) {
     return [`${field} must be a non-empty array`]
   }
   const valueErrors = modes.flatMap((mode, index) => (
-    CASE_MODES.includes(mode) ? [] : [`${field}[${index}] must be authoring or consumption`]
+    CASE_MODES.includes(mode) ? [] : [`${field}[${index}] must be authoring, consumption or api`]
   ))
-  if (new Set(modes).size === modes.length) return valueErrors
-  return [...valueErrors, `${field} must be unique`]
+  const mixed = modes.includes('api') && modes.some((mode) => UI_CASE_MODES.includes(mode))
+    ? [`${field} must not combine api with authoring or consumption`]
+    : []
+  if (new Set(modes).size === modes.length) return [...valueErrors, ...mixed]
+  return [...valueErrors, ...mixed, `${field} must be unique`]
 }
 
 export function sourceRequirementIdErrors(ids, prefix) {
