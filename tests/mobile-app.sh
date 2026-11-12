@@ -65,6 +65,19 @@ eq "$(printf '%s\n' "$LISTAPPS" | mobile_parse_listapps_version com.microstrateg
   "11.6.1200i 11.6.1200.75294" "listapps parse"
 eq "$(printf '%s\n' "$LISTAPPS" | mobile_parse_listapps_version com.absent.app)" "" "listapps parse absent"
 
+# --- Library server link (dossier:// deep link both apps register) ----------
+eq "$(mobile_urlencode 'https://h.example.com/MicroStrategyLibrary/app/config/AB12')" \
+  "https%3A%2F%2Fh.example.com%2FMicroStrategyLibrary%2Fapp%2Fconfig%2FAB12" "urlencode reserved chars"
+eq "$(mobile_urlencode 'a b&c=d~e_f.g-h')" "a%20b%26c%3Dd~e_f.g-h" "urlencode keeps unreserved, encodes space & ="
+eq "$(mobile_library_deeplink 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary')" \
+  "dossier://?url=https%3A%2F%2Ftec-l-1183620.labs.microstrategy.com%2FMicroStrategyLibrary" "library deep link"
+set +e
+mobile_library_deeplink 'ftp://x/y' >/dev/null 2>&1; dl_bad=$?
+mobile_library_deeplink '' >/dev/null 2>&1; dl_empty=$?
+set -e
+eq "$dl_bad" "1" "deep link rejects non-http URL"
+eq "$dl_empty" "1" "deep link rejects empty URL"
+
 # --- CLI usage contract ---------------------------------------------------
 set +e
 out="$(bash "$SKILL/scripts/run.sh" 2>&1)"; st=$?
@@ -72,6 +85,7 @@ bash "$SKILL/scripts/run.sh" no-such-command >/dev/null 2>&1; bst=$?
 set -e
 eq "$st" "2" "no-arg exit code"
 case "$out" in *ios-install*android-fetch*android-install*) PASSED=$((PASSED + 1)) ;; *) fail "usage lists commands" ;; esac
+case "$out" in *ios-cert*ios-connect*android-cert*android-connect*) PASSED=$((PASSED + 1)) ;; *) fail "usage lists cert and connect commands" ;; esac
 eq "$bst" "2" "unknown command exit code"
 
 printf '%s shell assertions passed: mobile-app helpers and CLI usage\n' "$PASSED"

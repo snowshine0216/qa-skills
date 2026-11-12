@@ -23,6 +23,8 @@ aapt2_bin() { ls -d "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 2>/dev/null | sort -
 installed_version() { adb -s "$1" shell dumpsys package "$2" 2>/dev/null | mobile_parse_dumpsys_version; }
 # shellcheck source=/dev/null
 . "$SCRIPT_DIR/lib/android-fetch.sh"
+# shellcheck source=/dev/null
+. "$SCRIPT_DIR/lib/ca-cert.sh"
 
 # --- android-setup ---------------------------------------------------------
 android_setup() {
@@ -139,6 +141,43 @@ android_install() {
 }
 
 # --- android-status --------------------------------------------------------
+# --- android-cert / android-connect -----------------------------------------
+android_cert() {
+  local serial="" cert="" path name
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --serial) serial="$2"; shift 2 ;;
+      --cert) cert="$2"; shift 2 ;;
+      *) die "android-cert: unknown option $1" ;;
+    esac
+  done
+  need adb
+  path="$(fetch_ca_cert "$cert")"
+  [ -n "$serial" ] || serial="$(default_serial)"
+  name="$(basename "$path")"
+  adb -s "$serial" push "$path" "/sdcard/Download/$name" >/dev/null
+  adb -s "$serial" shell am start -a android.settings.SECURITY_SETTINGS >/dev/null
+  printf 'SERIAL=%s\nCA_CERT=/sdcard/Download/%s\nNEXT=install it as a CA certificate in Settings (Android only allows this through the Settings UI)\n' "$serial" "$name"
+  info "Settings path: More security & privacy > Encryption & credentials > Install a certificate > CA certificate > INSTALL ANYWAY > Downloads > $name"
+  info "Verify: Encryption & credentials > Trusted credentials > User lists 'MicroStrategy Root Certificate Authority'."
+}
+
+android_connect() {
+  local serial="" url="" link
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --serial) serial="$2"; shift 2 ;;
+      --url) url="$2"; shift 2 ;;
+      *) die "android-connect: unknown option $1" ;;
+    esac
+  done
+  need adb
+  link="$(library_link "$url")"
+  [ -n "$serial" ] || serial="$(default_serial)"
+  adb -s "$serial" shell "am start -a android.intent.action.VIEW -d '$link'" >/dev/null
+  printf 'SERIAL=%s\nLINK=%s\n' "$serial" "$link"
+}
+
 android_status() {
   command -v adb >/dev/null 2>&1 || { info "android: adb not installed"; return 0; }
   local pkg="${QA_ANDROID_PACKAGE:-$(cat "$PKG_FILE" 2>/dev/null || true)}"
@@ -154,5 +193,7 @@ case "${1:-}" in
   android-fetch) shift; android_fetch "$@" ;;
   android-install) shift; android_install "$@" ;;
   android-status) android_status ;;
+  android-cert) shift; android_cert "$@" ;;
+  android-connect) shift; android_connect "$@" ;;
   *) die "android.sh: unknown command ${1:-}" ;;
 esac

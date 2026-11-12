@@ -71,3 +71,24 @@ mobile_parse_listapps_version() {
     END { if (s != "" || b != "") printf "%s %s\n", s, b }
   '
 }
+
+# Percent-encode a string (RFC 3986 unreserved characters stay as they are).
+mobile_urlencode() {
+  local s="$1" out='' c i
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    case "$c" in
+      [A-Za-z0-9._~-]) out+="$c" ;;
+      *) out+="$(printf '%%%02X' "'$c")" ;;
+    esac
+  done
+  printf '%s\n' "$out"
+}
+
+# Library server link that both Library apps register: dossier://?url=<encoded Library or app-config URL>.
+mobile_library_deeplink() {
+  case "$1" in
+    http://* | https://*) printf 'dossier://?url=%s\n' "$(mobile_urlencode "$1")" ;;
+    *) return 1 ;;
+  esac
+}

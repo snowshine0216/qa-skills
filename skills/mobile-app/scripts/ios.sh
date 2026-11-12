@@ -4,6 +4,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 . "$SCRIPT_DIR/lib/env.sh"
+# shellcheck source=/dev/null
+. "$SCRIPT_DIR/lib/ca-cert.sh"
 
 SMB_HOST="10.197.82.157"
 SMB_SHARE="Automation/TestSuites"
@@ -117,6 +119,40 @@ ios_install() {
   return 0
 }
 
+# --- ios-cert / ios-connect -------------------------------------------------
+ios_cert() {
+  local device="$DEFAULT_DEVICE" cert="" udid path
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --device) device="$2"; shift 2 ;;
+      --cert) cert="$2"; shift 2 ;;
+      *) die "ios-cert: unknown option $1" ;;
+    esac
+  done
+  path="$(fetch_ca_cert "$cert")"
+  udid="$(resolve_udid "$device")"
+  boot_device "$udid"
+  xcrun simctl keychain "$udid" add-root-cert "$path"
+  printf 'DEVICE=%s %s\nCA_CERT=%s\nTRUST=added as root certificate\n' "$device" "$udid" "$path"
+}
+
+ios_connect() {
+  local device="$DEFAULT_DEVICE" url="" udid link
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --device) device="$2"; shift 2 ;;
+      --url) url="$2"; shift 2 ;;
+      *) die "ios-connect: unknown option $1" ;;
+    esac
+  done
+  link="$(library_link "$url")"
+  udid="$(resolve_udid "$device")"
+  boot_device "$udid"
+  xcrun simctl openurl "$udid" "$link"
+  printf 'DEVICE=%s %s\nLINK=%s\n' "$device" "$udid" "$link"
+  info "iOS may ask 'Open in \"Strategy Library\"?' — tap Open (see SKILL.md: driving the apps)."
+}
+
 # --- ios-status ------------------------------------------------------------
 ios_status() {
   local id="${QA_IOS_BUNDLE_ID:-com.microstrategy.ipad}"
@@ -132,5 +168,7 @@ case "${1:-}" in
   ios-fetch) shift; ios_fetch "$@" ;;
   ios-install) shift; ios_install "$@" ;;
   ios-status) ios_status ;;
+  ios-cert) shift; ios_cert "$@" ;;
+  ios-connect) shift; ios_connect "$@" ;;
   *) die "ios.sh: unknown command ${1:-}" ;;
 esac

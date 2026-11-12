@@ -1,7 +1,7 @@
 ---
 name: mobile-app
 disable-model-invocation: true
-description: Fetch, install, and upgrade the Strategy Library mobile app on the iOS Simulator and an Android emulator or USB device, and report installed versions.
+description: Fetch, install, and upgrade the Strategy Library mobile app on the iOS Simulator and an Android emulator or USB device, trust the MicroStrategy root CA, point the app at a Library server or application, and report installed versions.
 version: 0.1.0
 command: bash skills/mobile-app/scripts/run.sh
 ---
@@ -9,9 +9,11 @@ command: bash skills/mobile-app/scripts/run.sh
 # Library mobile app: install and upgrade
 
 Use this skill to put a known Library mobile build on a test device before a
-mobile `qa-test-run`. It replaces hand-copying builds and running `simctl` and
-`adb` commands one at a time. It never configures the app or signs in. Those
-steps belong to the test plan.
+mobile `qa-test-run`, make the device trust the test server's certificate, and
+point the app at that server or at one of its applications. It replaces
+hand-copying builds and running `simctl` and `adb` commands one at a time. It
+never signs in. Signing in and every test step belong to the test plan;
+[Driving the apps](#driving-the-apps) shows how an agent does them.
 
 ```bash
 bash skills/mobile-app/scripts/run.sh status
@@ -107,6 +109,96 @@ bash skills/mobile-app/scripts/run.sh android-install --apk old.apk --clean   # 
   HTTP proxy. Use it when the test host is reachable only through
   10.27.7.110:8080.
 
+## Trust the server certificate and point the app at a Library
+
+Test servers such as `tec-l-*.labs.microstrategy.com` chain to "MicroStrategy
+Root Certificate Authority". A device must trust that root before the app can
+reach the server. `ios-cert` and `android-cert` download it from
+`https://iosota.microstrategy.com/ota/ota.crt` (override with
+`QA_MOBILE_CA_CERT_URL` or `--cert PATH`), check that it is a CA certificate,
+and print its subject and SHA-256 fingerprint
+(`56:B9:5B:66:…:0B:6F:2E:0E`, valid until 2038).
+
+```bash
+bash skills/mobile-app/scripts/run.sh ios-cert                    # simctl keychain add-root-cert, no UI needed
+bash skills/mobile-app/scripts/run.sh android-cert                # push to /sdcard/Download and open Settings
+LIB=https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary
+bash skills/mobile-app/scripts/run.sh ios-connect --url "$LIB"                         # default Library
+bash skills/mobile-app/scripts/run.sh android-connect --url "$LIB/app/config/<appId>"  # one application
+```
+
+- iOS: `xcrun simctl keychain <udid> add-root-cert` trusts the root for the
+  whole simulator at once.
+- Android lets a CA certificate be installed only through Settings, so
+  `android-cert` stops at the Settings screen. On Android 16 (BCIN_Phone):
+  More security & privacy → Encryption & credentials → Install a certificate →
+  CA certificate → INSTALL ANYWAY → Downloads → `ota.crt`. To check it worked,
+  open Trusted credentials → User and look for "MicroStrategy Root Certificate
+  Authority". No screen lock is needed. The Library APK trusts user CAs: its
+  `network_security_config` base config lists both `system` and `user`.
+- The server link is `dossier://?url=<percent-encoded URL>`, a scheme both
+  apps register. A plain Library URL opens that server's login. A
+  `…/app/config/<32-hex applicationId>` URL switches the app to that
+  application, and it stays in the application until the next link.
+  - iOS shows the application name in the header.
+  - Android always shows "Library".
+  - A fixture with Library as home opens on that application's Library home.
+- iOS asks `Open in "Strategy Library"?` when the link arrives while the app
+  is in the background. The prompt is system UI, so `idb ui describe-all` does
+  not list it; tap Open by coordinates. When the app is already in front, the
+  link applies without asking.
+- First connection to a server: the login page shows the server host and an
+  auth-mode dropdown (Standard, LDAP). On iOS the dropdown opens by itself the
+  first time; choose Standard. After an iOS login, a system "Save Password?"
+  sheet appears; tap Not Now.
+- Verified 2026-11-12 against tec-l-1183620 (26.12):
+  - iOS m2021 11.6.1200.75370 on iPhone 18 Pro (iOS 27.2).
+  - Android m2021 11.6.1200.00031 on BCIN_Phone (Android 16).
+  - On both, the certificate, the link and a Standard login worked, and the
+    `…/app/config/<appId>` link switched applications.
+
+## Driving the apps
+
+An agent can run a whole mobile case from the shell. Read screens as text first
+and take screenshots for evidence.
+
+**Android** (`adb`, no extra install):
+
+- `adb shell uiautomator dump /sdcard/ui.xml`, then `adb exec-out cat
+  /sdcard/ui.xml`. This lists native views with their text, content-desc,
+  resource-id and bounds. Tap the centre of a view with `adb shell input tap X Y`
+  (device pixels).
+- Long-press is `adb shell input swipe X Y X Y 1200`. Screenshots are
+  `adb exec-out screencap -p > shot.png`.
+- `adb shell input text '<value>'` types into the focused field. Replace spaces
+  with `%s` and quote the value for the device shell. Read secrets from `.env`
+  into the command and never echo them.
+- Dashboards render in a WebView, so the Library home, login and settings
+  appear in `uiautomator`, but grid cells, bars and menus inside a dashboard
+  usually do not. Find them in a screenshot and tap by coordinates
+  (screenshot pixels × the scale factor = device pixels).
+- Open a dashboard by tapping its cover image. Tapping the title text only
+  selects the card.
+
+**iOS Simulator** (`idb`):
+
+```bash
+brew tap facebook/fb
+brew trust --formula facebook/fb/idb-companion   # Homebrew refuses untrusted taps
+brew install idb-companion
+uv tool install fb-idb                           # the `idb` client
+idb ui describe-all --udid <UDID>                # app accessibility tree as JSON: AXLabel, type, frame (points)
+idb ui tap --udid <UDID> X Y                     # points, not pixels; --duration 1.2 for a long-press
+idb ui text --udid <UDID> "<value>"              # types into the focused field
+xcrun simctl io <UDID> screenshot shot.png
+```
+
+- `describe-all` covers the app only, not system alerts or sheets, but it does
+  include dashboard text in the iOS app. Search the Library with the Search
+  button and `idb ui text`, then tap the result.
+- To convert screenshot pixels to points, divide by the device scale (3 on
+  iPhone 18 Pro).
+
 ## Gotchas
 
 - avdmanager finds the SDK from its own install location, so the copy from the
@@ -114,3 +206,7 @@ bash skills/mobile-app/scripts/run.sh android-install --apk old.apk --clean   # 
   installs `cmdline-tools;latest` inside the SDK, and the scripts prefer that
   copy.
 - The scripts never accept licenses, sign in, or change server data.
+- The iOS Simulator uses the Mac's network settings and has no proxy of its
+  own. When the test host is reachable only through a proxy, the Mac's system
+  proxy must be set, and only the operator can do that. The Android emulator
+  takes `--proxy` instead.
