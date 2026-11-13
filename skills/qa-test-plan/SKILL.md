@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 # QA test plan
 
-Given a Jira feature key, create or continue `output/qa-test-plan/<KEY>/test-plan.md` in the primary `qa-skills` checkout. Run from that checkout so plans do not land in a managed clone. Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
+Given a Jira feature key, create or continue `output/qa-test-plan/<KEY>/test-plan.md`, and always its companion `briefing.md` beside it, in the primary `qa-skills` checkout. Run from that checkout so plans do not land in a managed clone. Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [briefing template](templates/briefing.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
 
 ## Helper loading
 
@@ -21,6 +21,15 @@ Load helper instructions at the branch below; keep their findings in this plan. 
 - Before selecting product checks for a surface or object, load `skills/strategy-test/SKILL.md`, then only its relevant Topic Map entries. Treat operational knowledge as hints subordinate to Jira/design evidence.
 - When identifying reusable test objects, load `skills/strategy-object-inventory/SKILL.md`; query only when the environment and needed capability are known. If not known in the skeleton, keep them as questions; resolve the detailed object table in the detailed stage.
 
+## Owner briefing
+
+Always write `briefing.md` with the plan, even when the owner knows the feature well. It is the owner's first read: what the feature is in two minutes, the must-know facts, what to align with developers, the risks that can ship a defect unnoticed, and the objects the owner must provide. Plan and briefing share one source of truth. Each case the briefing names exists in the plan. Each `Qn` it names is a numbered open question or an answered `Qn` in Assumptions. Each risk bullet names its covering cases.
+
+- Mark each must-know case title in the plan with ★. Mark each top risk with ⚠ in the plan's Risks table and repeat it under the briefing's risks.
+- Turn every gap you find into an Align with developers row: a design TBD, a code-vs-design mismatch, an undecided default, or an unowned dependency. When the owner or a developer answers, mark the row **Decided:** and move the answer into Assumptions.
+- When linked PRs are readable, add the optional Code findings section, labeled as current implementation, and turn each mismatch into an alignment row.
+- Keep source statements apart from *Inference:*. Never copy credentials; name accounts by environment-variable name.
+
 ## Skeleton stage
 
 1. Read the feature, comments, acceptance criteria, and linked issues in Jira. Record each source read under Context. Follow linked/child defects of the feature and relevant siblings back to their expected behavior; add regression cases or a one-line reason they do not apply. Skim `knowledge/domain/` and `knowledge/operational/` for hints subordinate to Jira/design. Keep source statements distinct from inference.
@@ -29,8 +38,8 @@ Load helper instructions at the branch below; keep their findings in this plan. 
 4. Search `knowledge/cross_functional/` for relevant patterns. Check each candidate's `applies_when` against the feature and apply `skip_if` first; when it matches, write a case under its `target_category`. Keep no more than five scenarios per pattern.
 5. Draft the short skeleton from the template. Use global `TC-01` IDs and one line per case. Include the Component header (source value or `Unknown`), fixed categories, free-form subcategories, editable team-standard defaults, a reason for every empty category, and coverage rows that point to cases that exist. **Variants:** Each case names one main path and optional variants. Pairwise or representative reduction is allowed only where the plan states why. Variants that were not run become a Gaps note on a passing case, never a block.
 6. Check the [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) against the evidence. Add only applicable checks; preserve unknowns as questions instead of filling gaps with guesses.
-7. Ask unresolved questions one at a time in chat, in priority order. Keep every unanswered question in the file. When the owner answers, move it to Assumptions with the answer and who supplied it. The owner may also edit the file directly.
-8. Present the skeleton and check it against the self-review in the template. Keep it within 60 lines plus 1.5 lines per case. Set `Status: skeleton` and stop for owner review.
+7. Ask unresolved questions one at a time in chat, in priority order. Number open questions and keep each number when it moves. Keep every unanswered question in the file. When the owner answers, move it to Assumptions as `Qn` with the answer and who supplied it, and mark the matching briefing row **Decided:**. The owner may also edit the file directly. Questions only a developer can answer go to the briefing's alignment table, not to the owner.
+8. Write `briefing.md` from the [briefing template](templates/briefing.md); its Objects to provide section may say "Pending environment". Present the skeleton and briefing, and check them against the self-review in the template. Keep the plan within 60 lines plus 1.5 lines per case. Set `Status: skeleton` and stop for owner review.
 
 The owner alone opens the detailed stage by changing the status to `skeleton-approved` or explicitly saying so in chat. A chat approval must be recorded in Context with who approved and when. If neither source proves approval, keep `Status: skeleton` and stop. Do not infer approval from silence, a request to finish, or the plan's content.
 
@@ -40,7 +49,7 @@ Continue the same plan only when its status is `skeleton-approved` or Context re
 
 **Run order (optional):** If the plan uses parallel execution and the case count is large enough to justify it (typically 20+), add a `Run order` section. Group case IDs into lanes (G1..Gn), each marked `sequential` or `parallel`. List dependencies with `after: Gx`. Note which fixtures are created once and stay read-only vs. which are copied per lane. `qa-test-run` consumes this to default 4 lanes (max 5, or 1 lane if the section is absent). Skip this section if cases must run in a strict single sequence or if parallelism would not improve throughput.
 
-Load `strategy-object-inventory` and query it only after the environment and needed capability are known. Add only objects used by cases. Use one row per physical object; put aliases in that row. Record exactly one status: `existing`, `to-create`, `to-create (unverified)`, or `prerequisite`. For an inventory match, record its location and verified capabilities. A name-only match proves existence only; it does not prove the capability a case needs. Give each new object a concrete creation recipe. Mark a recipe `to-create (unverified)` when it or a required capability lacks evidence, and state what must be verified. Treat accounts, environment, build, browser, data, and manual tools as prerequisites. Refer to accounts by environment-variable name only; never copy credential values.
+Load `strategy-object-inventory` and query it only after the environment and needed capability are known. Add only objects used by cases. Use one row per physical object; put aliases in that row. Record exactly one status: `existing`, `to-create`, `to-create (unverified)`, or `prerequisite`. For an inventory match, record its location and verified capabilities. A name-only match proves existence only; it does not prove the capability a case needs. Give each new object a concrete creation recipe. Mark a recipe `to-create (unverified)` when it or a required capability lacks evidence, and state what must be verified. Treat accounts, environment, build, browser, data, and manual tools as prerequisites. Refer to accounts by environment-variable name only; never copy credential values. Mirror every object the owner must create or supply into the briefing's Objects to provide table, with the cases that use it.
 
 Add Environment and data with the environment URL/name, build, browsers, and required data. Expand every approved case-list ID into exactly one block with `Pre:`, numbered actions, and an indented `→` expected result for each observable action. Keep variations as ordinary numbered steps beginning `Repeat with ...`, with their expected outcomes. Include adjacent regression cases or suites and useful default exit criteria: all P0 pass with no open blocker or critical defect; every P1 has a result and any failure has a defect or recorded waiver; every to-create object is created, reopened, and recorded in the inventory.
 
@@ -52,4 +61,6 @@ Keep case blocks in `test-plan.md` through 40 cases and about 600 lines. Above e
 
 Optional: run `node skills/qa-test-plan/scripts/xmind.mjs <feature-dir> <output.xmind>` to export a one-way XMind copy; edits in XMind do not sync back.
 
-The skeleton is ready when the shared plan reader accepts it, all coverage references resolve, all empty categories explain why, the skeleton line budget holds, and the owner can review its one-line approval gate. The detailed stage is ready when the same reader accepts all main-file or linked cases and the separate final `approved` gate remains closed.
+Run `node skills/qa-test-plan/scripts/check-briefing.mjs <feature-dir>` after each plan or briefing edit; it exits 0 only when `briefing.md` exists, the plan links it, its required sections are present, and its case, question, and risk references resolve.
+
+The skeleton is ready when the shared plan reader accepts it, the briefing check passes, all coverage references resolve, all empty categories explain why, the skeleton line budget holds, and the owner can review its one-line approval gate. The detailed stage is ready when the same reader accepts all main-file or linked cases, the briefing check passes with Objects to provide filled, and the separate final `approved` gate remains closed.

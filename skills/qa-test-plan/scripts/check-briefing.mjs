@@ -1,0 +1,43 @@
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readPlan } from '../../../lib/qa-plans/readPlan.mjs';
+import { briefingProblems } from './lib/briefing/briefingProblems.mjs';
+
+const USAGE = 'Usage: node skills/qa-test-plan/scripts/check-briefing.mjs <feature-dir>';
+
+async function readOptional(path) {
+  try {
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+async function checkFeature(featureDir) {
+  const plan = await readPlan(featureDir);
+  const briefingText = await readOptional(join(featureDir, 'briefing.md'));
+  if (briefingText === null) return ['briefing.md is missing'];
+  const planText = await readFile(join(featureDir, 'test-plan.md'), 'utf8');
+  return briefingProblems({ planText, briefingText, caseIds: plan.cases.map(({ id }) => id) });
+}
+
+async function main(args) {
+  if (args.length !== 1) {
+    process.stderr.write(`${USAGE}\n`);
+    return 2;
+  }
+  const problems = await checkFeature(resolve(args[0]));
+  process.stdout.write(`${JSON.stringify({ ok: problems.length === 0, problems })}\n`);
+  return problems.length === 0 ? 0 : 1;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2))
+    .then(code => { process.exitCode = code; })
+    .catch(error => {
+      process.stderr.write(`${error.message}\n`);
+      process.exitCode = 3;
+    });
+}

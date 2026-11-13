@@ -2,6 +2,8 @@
 Owner: Unassigned · Release: Unknown · Jira: BCIN-3878 · Design: Open question · Component: Unknown
 Status: skeleton
 
+> New to this feature? Read [briefing.md](briefing.md) first. ★ in a case title marks a must-know or must-run case.
+
 ## Context
 - Jira: supplied planning notes — feature description and stated acceptance criterion
 - Comments / linked issues: planning notes report no linked issues
@@ -9,10 +11,10 @@ Status: skeleton
 - Other sources: #1080/#1082 contract and #1082 planning notes
 
 ## Open questions
-- Is there a design document or no design, and which Figma file or frames apply?
-- Does this port a legacy grid surface? If yes, which capability matrix applies?
-- Is Library-Dashboard-ModernGridViz consumption the intended surface/mode? It is proposed, not confirmed by the supplied Jira notes.
-- What observable RTL behavior is required beyond direction following the data locale?
+1. Is there a design document or no design, and which Figma file or frames apply?
+2. Does this port a legacy grid surface? If yes, which capability matrix applies?
+3. Is Library-Dashboard-ModernGridViz consumption the intended surface/mode? It is proposed, not confirmed by the supplied Jira notes.
+4. What observable RTL behavior is required beyond direction following the data locale?
 
 ## Assumptions
 - None. The supplied notes say the data locale controls RTL; exact rendering details remain unknown.
@@ -25,7 +27,7 @@ Status: skeleton
 ## Risks
 | Risk | Impact | Likelihood | Covered by |
 |---|---|---|---|
-| Thin acceptance detail may leave RTL behavior ambiguous | Unknown | Unknown | TC-01, TC-02, TC-03 |
+| ⚠ Thin acceptance detail may leave RTL behavior ambiguous | Unknown | Unknown | TC-01, TC-02, TC-03 |
 
 ## Coverage
 | Source | Requirement / risk | Cases |
@@ -57,7 +59,7 @@ Status: skeleton
 ### Security
 - Not applicable: no access-control change is described.
 ### i18n
-- TC-03 [P1] Confirm Hebrew/Arabic data locale produces the required RTL direction (Library-Dashboard-ModernGridViz / consumption; automate: no: exact visual oracle is open)
+- TC-03 [P1] ★ Confirm Hebrew/Arabic data locale produces the required RTL direction (Library-Dashboard-ModernGridViz / consumption; automate: no: exact visual oracle is open)
 ### Accessibility
 - Not applicable: no accessibility behavior is described; assess once design is available.
 ### Performance

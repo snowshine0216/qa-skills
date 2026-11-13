@@ -2,6 +2,8 @@
 Owner: <name> · Release: <release> · Jira: <KEY> · Design: <link or no design> · Component: <Jira component or Unknown>
 Status: skeleton
 
+> New to this feature? Read [briefing.md](briefing.md) first: 2-minute primer, must-know list, what to align with developers, and risks. ★ in a case title marks a must-know or must-run case.
+
 ## Context
 - Jira: <issue and sections read>
 - Comments / linked issues: <sources read, or none found>
@@ -9,10 +11,10 @@ Status: skeleton
 - Other sources: <knowledge or capability sources read>
 
 ## Open questions
-- <one decision needed; ask owner one at a time>
+1. <one decision needed; ask owner one at a time. Keep the number when it moves to Assumptions as `Qn`>
 
 ## Assumptions
-- <answer — supplied by owner; or none>
+- <Qn (topic): answer — supplied by owner, date; or none>
 
 ## Scope
 - In: <feature behavior supported by sources>
@@ -21,6 +23,7 @@ Status: skeleton
 ## Risks
 | Risk | Impact | Likelihood | Covered by |
 |---|---|---|---|
+| ⚠ <top risk, also listed in the briefing> | <impact> | <likelihood> | TC-01 |
 | <risk> | <impact> | <likelihood> | TC-01 |
 
 ## Coverage
