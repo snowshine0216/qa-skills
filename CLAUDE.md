@@ -298,6 +298,7 @@ Supabase, regardless of which skill framework (qa-skills or gstack) ran the skil
 
 Key routing rules:
 
+- Engineering work → the agent-skills lifecycle in AGENTS.md rule 6 (spec → plan → build → review → ship). The TDD rules above are this repo's form of `test-driven-development`.
 - Jira operations → invoke jira-cli; Confluence publishing → invoke confluence; GitHub operations → invoke github
 - Deploy, push, create PR → follow the user's explicit request and repository ownership/protection checks
 
