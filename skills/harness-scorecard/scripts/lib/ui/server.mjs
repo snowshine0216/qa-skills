@@ -59,12 +59,12 @@ const readJson = (req) => new Promise((resolveBody) => {
 })
 
 // "Needs your input" answers: same guard as refresh; corrections derived server-side.
-const handleAnswer = async (req, res, { paths, port }) => {
+const handleAnswer = async (req, res, { paths, port, asOf }) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
   if (!refreshAllowed(req, port())) return send(res, 403, { error: 'FORBIDDEN_ANSWER' })
   const body = await readJson(req)
   if (!body) return send(res, 400, { error: 'INVALID_JSON' })
-  const result = answerToCorrections({ rows: loadLedger(paths).rows, body, now: () => new Date().toISOString(), newId: () => `c-${randomUUID()}` })
+  const result = answerToCorrections({ rows: loadLedger(paths).rows, body, asOf: asOf(), now: () => new Date().toISOString(), newId: () => `c-${randomUUID()}` })
   if (!result.ok) return send(res, result.status, { error: result.error })
   result.corrections.forEach((c) => appendCorrection(paths.corrections, c))
   return send(res, 200, { written: result.corrections.length })
@@ -77,7 +77,7 @@ const handleApi = async (req, res, url, { paths, asOf, collect, port }) => {
     const result = await collect()
     return send(res, result.error === 'COLLECT_RUNNING' ? 409 : result.exitCode === 0 ? 200 : 500, result)
   }
-  if (url.pathname === '/api/corrections') return handleAnswer(req, res, { paths, port })
+  if (url.pathname === '/api/corrections') return handleAnswer(req, res, { paths, port, asOf })
   if (req.method !== 'GET') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
   const { status, body } = apiResponse(url.pathname, url.searchParams, loadLedger(paths), asOf())
   return send(res, status, body)

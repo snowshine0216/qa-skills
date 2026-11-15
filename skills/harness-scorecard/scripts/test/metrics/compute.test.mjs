@@ -53,7 +53,7 @@ describe('computeOne / computeAll', () => {
     const { results } = computeAll(rows, { receipts, asOf: '2026-11-14' })
     expect(results.find((r) => r.metricId === 'review.coverage')).toMatchObject({ state: 'ok', k: 2, n: 3 })
     expect(results.find((r) => r.metricId === 'defect.precision')).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:jira', value: null })
-    expect(results).toHaveLength(32)
+    expect(results).toHaveLength(33)
   })
 })
 

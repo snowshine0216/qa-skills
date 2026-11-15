@@ -60,7 +60,7 @@ describe('harness-scorecard CLI', () => {
 
   it('status on an empty store: every stage-1 metric is an error (source not collected), never a number', () => {
     const body = JSON.parse(run(['status'], { QA_SKILLS_MAIN_ROOT: root }).stdout)
-    expect(body.results).toHaveLength(32)
+    expect(body.results).toHaveLength(33)
     body.results.filter((r) => r.state !== 'later-stage').forEach((r) => {
       expect(r.state).toBe('error')
       expect(r.reason).toMatch(/^SOURCE_NOT_COLLECTED:/)

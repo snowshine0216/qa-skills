@@ -4,6 +4,34 @@ import { reviewQueue, correctionsForAnswer } from '../../lib/queue/reviewQueue.m
 const source = { kind: 'test', ref: 't', hash: null, readAt: '2026-11-14T00:00:00Z' }
 const row = (lane, id, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date: '2026-10-10', project: 'BCIN', view: null, job: null, model: null, source, facts, corrections: [], verdictOverride: null, ...extra })
 
+describe('reviewQueue: possible-prod calls nobody settled for 7 days (owner 2026-11-15)', () => {
+  const call = (tc, date, facts = {}, extra = {}) =>
+    row('pipeline-tc', `${date}:JOB:${tc}`, { tc, triage: 'possible-prod', hand: null, jiraKeys: [], ...facts }, { date, job: 'JOB', view: 'ReportEditor', ...extra })
+  const rows = [
+    call('TC1', '2026-10-15'), call('TC1', '2026-10-20'),             // one question for both days
+    call('TC2', '2026-11-01'),                                        // newer → listed first
+    call('TC3', '2026-11-10'),                                        // < 7 days old → not yet
+    call('TC4', '2026-10-15', { hand: 'product' }),                   // hand-checked → settled
+    call('TC5', '2026-10-15', {}, { verdictOverride: 'not-real' }),   // answered → settled
+    call('TC6', '2026-10-15', { triage: 'script' }),                  // not a prod call
+  ]
+  const items = reviewQueue(rows, { asOf: '2026-11-15' })
+
+  it('one question per TC, covering every unsettled call at least 7 days old, newest first', () => {
+    expect(items.map((i) => [i.kind, i.title, i.rowIds])).toEqual([
+      ['prod-call', 'TC2', ['pipeline-tc:2026-11-01:JOB:TC2']],
+      ['prod-call', 'TC1', ['pipeline-tc:2026-10-15:JOB:TC1', 'pipeline-tc:2026-10-20:JOB:TC1']],
+    ])
+    expect(items[1]).toMatchObject({ group: '2026-10-20', question: expect.stringMatching(/product issue/i), detail: expect.stringContaining('2026-10-15, 2026-10-20') })
+  })
+
+  it('product / not product become verdict corrections; without asOf nothing is asked', () => {
+    expect(correctionsForAnswer(items[0], 'product')).toEqual([{ field: 'verdict', to: 'real' }])
+    expect(correctionsForAnswer(items[0], 'not-product')).toEqual([{ field: 'verdict', to: 'not-real' }])
+    expect(reviewQueue(rows).filter((i) => i.kind === 'prod-call')).toEqual([])
+  })
+})
+
 describe('reviewQueue: what needs the owner (METRICS-CATALOG §7)', () => {
   const rows = [
     row('defect', 'BCIN-1', { labels: ['ai-discovered'], resolution: 'Done', mergedPrs: 0 }),                       // unconfirmed

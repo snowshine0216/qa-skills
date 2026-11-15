@@ -1,18 +1,32 @@
 // A queue answer from the dashboard → validated corrections. Pure. The browser sends only
-// { itemId, answer, reason }; the corrections are derived here from the live queue, so a page
-// can never write an arbitrary correction.
+// { itemId | itemIds, answer, reason }; the corrections are derived here from the live queue, so a
+// page can never write an arbitrary correction. A bulk answer (itemIds) is all or nothing.
+// An item may cover several rows (a prod-call question covers every call of its TC).
 import { validateCorrection } from '../ledger/corrections.mjs'
 import { correctionsForAnswer, reviewQueue } from './reviewQueue.mjs'
 
+const MAX_ITEMS = 500
 const fail = (status, error) => ({ ok: false, status, error })
 
-export const answerToCorrections = ({ rows, body, now, newId }) => {
-  const item = reviewQueue(rows).find((i) => i.id === body?.itemId)
-  if (!item) return fail(404, 'QUEUE_ITEM_NOT_FOUND')
+const requestedIds = (body) => {
+  if (Array.isArray(body?.itemIds)) return body.itemIds.length > 0 && body.itemIds.length <= MAX_ITEMS ? body.itemIds : null
+  return typeof body?.itemId === 'string' ? [body.itemId] : null
+}
+
+const correctionsFor = (item, changes, { body, now, newId }) =>
+  (item.rowIds ?? [item.rowId]).flatMap((rowId) =>
+    changes.map((c) => ({ id: newId(), rowId, field: c.field, from: null, to: c.to, reason: body.reason.trim(), actor: 'owner', at: now() })))
+
+export const answerToCorrections = ({ rows, body, now, newId, asOf = null }) => {
+  const ids = requestedIds(body)
+  if (!ids) return fail(400, 'ITEMS_REQUIRED')
+  const queue = new Map(reviewQueue(rows, { asOf }).map((i) => [i.id, i]))
+  const items = ids.map((id) => queue.get(id))
+  if (items.some((i) => !i)) return fail(404, 'QUEUE_ITEM_NOT_FOUND')
   if (typeof body.reason !== 'string' || !body.reason.trim()) return fail(400, 'REASON_REQUIRED')
-  const changes = correctionsForAnswer(item, body.answer)
-  if (!changes) return fail(400, 'ANSWER_NOT_OFFERED')
-  const corrections = changes.map((c) => ({ id: newId(), rowId: item.rowId, field: c.field, from: null, to: c.to, reason: body.reason.trim(), actor: 'owner', at: now() }))
+  const changes = items.map((item) => correctionsForAnswer(item, body.answer))
+  if (changes.some((c) => !c)) return fail(400, 'ANSWER_NOT_OFFERED')
+  const corrections = items.flatMap((item, i) => correctionsFor(item, changes[i], { body, now, newId }))
   const invalid = corrections.flatMap((c) => validateCorrection(c).errors)
   return invalid.length ? fail(400, 'INVALID_CORRECTION') : { ok: true, corrections }
 }

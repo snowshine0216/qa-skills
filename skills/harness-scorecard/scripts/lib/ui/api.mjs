@@ -61,7 +61,7 @@ const coverageRoute = ({ ledger }) => {
   return reply(200, { sources, freshness: { asOf: finished }, correctionsInvalidLines: ledger.correctionsInvalid ?? [] })
 }
 
-const queueRoute = ({ ledger }) => reply(200, { items: reviewQueue(ledger.rows) })
+const queueRoute = ({ ledger, options }) => reply(200, { items: reviewQueue(ledger.rows, { asOf: options.asOf }) })
 
 const ROUTES = { '/api/results': results, '/api/breakdown': breakdownRoute, '/api/rows': rowsRoute, '/api/tcs': tcsRoute, '/api/coverage': coverageRoute, '/api/queue': queueRoute }
 

@@ -53,3 +53,36 @@ describe('Needs your input: GET /api/queue and POST /api/corrections', () => {
     expect(results.results.find((r) => r.metricId === 'defect.precision')).toMatchObject({ corrected: 1 })
   })
 })
+
+describe('Needs your input: possible-prod calls (server asOf decides the 7-day wait)', () => {
+  let main, paths, server, base
+  const call = (tc, date) => ({
+    id: `pipeline-tc:${date}:JOB:${tc}`, lane: 'pipeline-tc', date, project: null, view: 'ReportEditor', job: 'JOB', model: null,
+    facts: { tc, triage: 'possible-prod', hand: null, fallbackReason: null, jiraKeys: [] },
+    source: { kind: 'grok-review-html', ref: `review-html/${date}.html`, hash: 'sha256:x', readAt: '2026-11-14T00:00:00Z' },
+  })
+  const post = (body) => fetch(`${base}/api/corrections`, { method: 'POST', headers: { 'x-scorecard': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+  beforeAll(async () => {
+    main = mkdtempSync(join(tmpdir(), 'hs-prodcall-'))
+    paths = dataPaths(main)
+    const store = openStore(paths.store)
+    const receipt = (sourceId) => ({ sourceId, status: 'ok', startedAt: '2026-11-14T00:00:00Z', finishedAt: '2026-11-14T00:00:01Z', itemsRead: 3, itemsExpected: null, quarantined: [], warnings: [], error: null })
+    store.appendRows([call('TC1', '2026-10-15'), call('TC2', '2026-10-15'), call('TC3', '2026-11-12')], '2026-11-14T00:00:00Z', { receipts: [receipt('grok-summary-json'), receipt('grok-hand-report')] })
+    store.close()
+    server = await startServer({ paths, port: 0, asOf: () => '2026-11-14', collect: async () => ({ exitCode: 0 }) })
+    base = `http://127.0.0.1:${server.port}`
+  })
+  afterAll(async () => { await server.close(); rmSync(main, { recursive: true, force: true }) })
+
+  it('lists only calls at least 7 days old; a bulk answer settles them and the guardrail drops', async () => {
+    const before = await (await fetch(`${base}/api/queue`)).json()
+    expect(before.items.map((i) => i.title)).toEqual(['TC1', 'TC2'])
+    const guard = async () => (await (await fetch(`${base}/api/results`)).json()).results.find((r) => r.metricId === 'review.unchecked-prod')
+    expect(await guard()).toMatchObject({ k: 3, n: 3 }) // TC3 is exactly 2 days old: counted, not yet queued
+    const res = await post({ itemIds: before.items.map((i) => i.id), answer: 'not-product', reason: 'script drift, fixed later' })
+    expect(await res.json()).toMatchObject({ written: 2 })
+    expect((await (await fetch(`${base}/api/queue`)).json()).items).toEqual([])
+    expect(await guard()).toMatchObject({ k: 1, n: 3, corrected: 2 })
+  })
+})

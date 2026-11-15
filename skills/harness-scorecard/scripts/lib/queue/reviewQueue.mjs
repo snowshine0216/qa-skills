@@ -2,6 +2,8 @@
 // and an answer → the corrections that record it. Answered items drop out because the corrected
 // rows no longer match (a verdict override settles a defect, approvals fill risky flags, …).
 import { genuineness } from '../metrics/genuineness.mjs'
+import { daysAfter } from '../metrics/joins.mjs'
+import { prodCallUnits } from '../metrics/pipeline.mjs'
 
 // Only AI claims are asked about: they are defect.precision's population.
 const CLAIM_LABELS = ['ai-discovered', 'ai-filed']
@@ -14,6 +16,29 @@ const defectItems = (rows) =>
     detail: `Resolution ${r.facts.resolution ?? '—'} · labels ${(r.facts.labels ?? []).join(', ') || '—'} · merged PRs naming it ${r.facts.mergedPrs ?? 0}`,
     answers: [{ id: 'real', label: 'Real' }, { id: 'not-real', label: 'Not real' }],
   }))
+
+// Possible-prod calls nobody settled for 7 days (owner 2026-11-15): one question per TC that
+// covers every such call of it; the answer is a verdict on each call. Grouped by the latest call day.
+export const QUEUE_AFTER_DAYS = 7
+const byTc = (rows) => rows.reduce((m, r) => new Map(m).set(r.facts.tc, [...(m.get(r.facts.tc) ?? []), r]), new Map())
+
+const prodCallItem = (tc, calls) => {
+  const sorted = [...calls].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const last = sorted.at(-1)
+  return {
+    kind: 'prod-call', rowId: last.id, rowIds: sorted.map((r) => r.id), group: last.date, title: tc,
+    question: 'Was this possible-prod failure a product issue?',
+    detail: `Called possible prod on ${sorted.map((r) => r.date).join(', ')} · ${last.job ?? '—'} · ${last.view ?? 'no view'} · no hand check`,
+    answers: [{ id: 'product', label: 'Product issue' }, { id: 'not-product', label: 'Not product' }],
+  }
+}
+
+const prodCallItems = (rows, asOf) => {
+  if (!asOf) return []
+  const unsettled = prodCallUnits(rows).filter((u) => u.hit === null && daysAfter(u.row.date, asOf) >= QUEUE_AFTER_DAYS).map((u) => u.row)
+  return [...byTc(unsettled)].map(([tc, calls]) => prodCallItem(tc, calls))
+    .sort((a, b) => b.group.localeCompare(a.group) || a.title.localeCompare(b.title))
+}
 
 const pendingFlags = (r) => (r.facts.risky ?? []).filter((x) => x.approved === null || x.approved === undefined)
 
@@ -33,12 +58,13 @@ const planItems = (rows) =>
     answers: [{ id: 'same', label: 'Same scenario' }, { id: 'different', label: 'Different' }],
   }))
 
-export const reviewQueue = (rows) => [...defectItems(rows), ...riskyItems(rows), ...planItems(rows)]
+export const reviewQueue = (rows, { asOf = null } = {}) => [...defectItems(rows), ...riskyItems(rows), ...planItems(rows), ...prodCallItems(rows, asOf)]
   .map((item) => ({ ...item, id: `${item.kind}:${item.rowId}`, row: rows.find((r) => r.id === item.rowId) }))
   .map(({ row, ...item }) => ({ ...item, risky: item.kind === 'risky-approval' ? row.facts.risky : undefined }))
 
 const ANSWERS = {
   'defect-verdict': { real: () => [{ field: 'verdict', to: 'real' }], 'not-real': () => [{ field: 'verdict', to: 'not-real' }] },
+  'prod-call': { product: () => [{ field: 'verdict', to: 'real' }], 'not-product': () => [{ field: 'verdict', to: 'not-real' }] },
   'risky-approval': {
     approved: (item) => [{ field: 'facts.risky', to: item.risky.map((x) => (x.approved == null ? { ...x, approved: true } : x)) }],
     'not-approved': (item) => [{ field: 'facts.risky', to: item.risky.map((x) => (x.approved == null ? { ...x, approved: false } : x)) }],

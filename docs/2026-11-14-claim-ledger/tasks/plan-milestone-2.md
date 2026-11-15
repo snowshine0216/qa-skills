@@ -51,6 +51,17 @@ summaries that never name the TC base (`_3.._7`), 1 handoff line with abbreviate
 The 113 unsettled possible-prod calls need the Grok Test Bot to hand-check every possible-prod call.
 Evidence: `output/playwright/harness-scorecard/m3-{scorecard,queue}-{desktop,mobile}.png`.
 
+## Follow-up 2026-11-15 (2): settle and prevent unchecked possible-prod calls
+
+- `review.unchecked-prod` guardrail: possible-prod calls 2+ days old still unsettled. Real data:
+  113 / 157 (72%).
+- Needs your input: "Was this possible-prod failure a product issue?", one question per TC for
+  calls unsettled 7+ days, grouped by latest call day with a bulk answer per day. Real data:
+  76 questions covering 104 calls (40 TCs on the 10-15 day); 9 newer calls wait for the 7 days.
+- Mobile: `.table-scroll` is positioned, so the Breakdown table's hidden label no longer widens
+  the page (was 534 px at a 390 px viewport).
+Evidence: `output/playwright/harness-scorecard/m4-{guardrails,queue,queue-1015}-{desktop,mobile}.png`.
+
 ## Overview
 
 Milestone 2 ends with **every Stage 1 metric on real data** (none left at `SOURCE_NOT_COLLECTED`),

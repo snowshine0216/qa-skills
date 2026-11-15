@@ -17,7 +17,7 @@ describe('metric catalog registry', () => {
 
   it('covers every per-skill scorecard cell named in METRICS-CATALOG §2', () => {
     const expected = [
-      'review.coverage', 'review.prod-precision', 'review.prod-recall-observed', 'misclassified',
+      'review.coverage', 'review.prod-precision', 'review.unchecked-prod', 'review.prod-recall-observed', 'misclassified',
       'hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed', 'fallback',
       'defect.precision', 'defect.count', 'defect.recall', 'defect.discovery-coverage',
       'fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized',

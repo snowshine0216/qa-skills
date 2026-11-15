@@ -8,7 +8,7 @@ export const unit = (row, hit) => ({ row, hit, corrected: (row.corrections?.leng
 
 export const byLane = (rows, lane) => rows.filter((r) => r.lane === lane)
 
-const daysAfter = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS
+export const daysAfter = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS
 
 // One index built per metric call: tc → fix rows, tc → defect rows, key → defect row.
 export const indexRows = (rows) => {

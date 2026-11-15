@@ -64,6 +64,20 @@ describe('review.prod-precision', () => {
   })
 })
 
+describe('review.unchecked-prod guardrail (owner 2026-11-15)', () => {
+  const at = (date) => ({ date, id: `pipeline-tc:${date}:JOB:X` })
+  it('of possible-prod calls 2+ days old, the share still unsettled; younger calls are pending', () => {
+    const rows = [
+      tc('A', { triage: 'possible-prod' }, at('2026-11-01')),                  // old, unsettled → hit
+      tc('B', { triage: 'possible-prod', hand: 'product' }, at('2026-11-01')), // old, hand-checked → miss
+      tc('C', { triage: 'possible-prod' }, { ...at('2026-11-02'), verdictOverride: 'not-real', corrections: [{ id: 'c' }] }), // your answer settles it
+      tc('D', { triage: 'possible-prod' }, at('2026-11-13')),                  // 1 day old → pending
+      tc('E', { triage: 'script' }, at('2026-11-01')),                         // not a prod call
+    ]
+    expect(run('review.unchecked-prod', rows)).toMatchObject({ state: 'ok', k: 1, n: 3, pending: 1, corrected: 1 })
+  })
+})
+
 describe('misclassified and review.prod-recall-observed (product issues found)', () => {
   const rows = [
     tc('P1', { triage: 'possible-prod', hand: 'product' }),        // called product correctly

@@ -1,6 +1,6 @@
 // Entry point: the only module touching the DOM, URL and network. One immutable state object;
 // every interaction derives a new state, writes the URL and re-renders from the server's data.
-import { answer, loadAll, loadBreakdown, refresh } from './api.js';
+import { answer, loadAll, loadBreakdown, refresh, answerAll } from './api.js';
 import { activeDimFilters, DIM_FILTERS, filterFromState, PRESETS, searchFromState, stateFromSearch } from './state.js';
 import { renderScorecard, GUARDRAILS } from './render/scorecard.js';
 import { renderTiles } from './render/tiles.js';
@@ -108,6 +108,18 @@ const onAnswer = async (button) => {
   if (status === 200) await reload(); else button.disabled = false;
 };
 
+const onAnswerAll = async (button) => {
+  const group = button.dataset.bulkGroup;
+  const box = document.querySelector(`[data-reason-for="group:${CSS.escape(group)}"]`);
+  const reason = box?.value.trim() ?? '';
+  if (!reason) { $('queue-status').textContent = 'Add a reason for the whole day first.'; box?.focus(); return; }
+  const itemIds = [...document.querySelectorAll(`[data-group="${CSS.escape(group)}"] [data-item-id]`)].map((li) => li.dataset.itemId);
+  button.disabled = true;
+  const { status, body } = await answerAll(itemIds, button.dataset.bulkAnswer, reason);
+  $('queue-status').textContent = status === 200 ? `Saved ${itemIds.length} answers as corrections.` : `Could not save: ${body.error ?? status}`;
+  if (status === 200) await reload(); else button.disabled = false;
+};
+
 const bindEvents = () => {
   document.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => update({ range: b.dataset.range })));
   $('range-from').addEventListener('change', (e) => update({ range: 'custom', from: e.target.value, to: $('range-to').value }));
@@ -119,6 +131,8 @@ const bindEvents = () => {
   document.body.addEventListener('click', (e) => {
     const answerButton = e.target.closest('[data-answer]');
     if (answerButton) { onAnswer(answerButton); return; }
+    const bulkButton = e.target.closest('[data-bulk-answer]');
+    if (bulkButton) { onAnswerAll(bulkButton); return; }
     const add = e.target.closest('[data-filter-dim]');
     const clear = e.target.closest('[data-clear-dim]');
     if (add) update({ [add.dataset.filterDim]: add.dataset.filterValue });

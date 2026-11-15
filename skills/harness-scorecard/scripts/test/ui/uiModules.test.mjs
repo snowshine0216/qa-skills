@@ -85,6 +85,37 @@ describe('renderQueue (Needs your input)', () => {
   it('says so when nothing needs input', () => {
     expect(renderQueue([])).toContain('Nothing needs your input right now.')
   })
+
+  const prod = (tc, group) => ({ id: `prod-call:pipeline-tc:${group}:JOB:${tc}`, kind: 'prod-call', rowId: `pipeline-tc:${group}:JOB:${tc}`, group, title: tc,
+    question: 'Was this possible-prod failure a product issue?', detail: `Called possible prod on ${group}`, answers: [{ id: 'product', label: 'Product issue' }, { id: 'not-product', label: 'Not product' }] })
+
+  it('groups possible-prod questions by their latest call day, newest open, with one bulk answer per day', () => {
+    const html = renderQueue([item, prod('TC2', '2026-11-01'), prod('TC1', '2026-10-15'), prod('TC9', '2026-10-15')])
+    expect(html.indexOf('BCIN-1')).toBeLessThan(html.indexOf('data-group="2026-11-01"'))
+    expect(html).toMatch(/<details[^>]*data-group="2026-11-01"[^>]*open/)
+    expect(html).not.toMatch(/<details[^>]*data-group="2026-10-15"[^>]*open/)
+    expect(html).toContain('Possible-prod calls last seen 2026-10-15 (2 TCs)')
+    expect(html).toMatch(/data-reason-for="group:2026-10-15"/)
+    expect(html).toMatch(/<button[^>]*data-bulk-group="2026-10-15"[^>]*data-bulk-answer="not-product"[^>]*>Not product: all 2<\/button>/)
+    expect(html).toMatch(/<li class="queue-item" data-item-id="prod-call:pipeline-tc:2026-10-15:JOB:TC1"/)
+  })
+})
+
+describe('mobile layout', () => {
+  it('table scrollers are positioned, so visually-hidden labels inside cannot widen the page', () => {
+    const css = readFileSync(fileURLToPath(new URL('../../../ui/styles/components.css', import.meta.url)), 'utf8')
+    expect(css).toMatch(/\.table-scroll \{[^}]*position: relative/)
+  })
+})
+
+describe('guardrail tiles', () => {
+  it('include the unchecked possible-prod calls tile', async () => {
+    const { GUARDRAILS } = await import('../../../ui/js/render/scorecard.js')
+    const { renderTiles } = await import('../../../ui/js/render/tiles.js')
+    expect(GUARDRAILS).toContain('review.unchecked-prod')
+    const r = { metricId: 'review.unchecked-prod', state: 'ok', kind: 'rate', value: 0.5, k: 1, n: 2, pending: 0, corrected: 0, ci: null, reasons: [] }
+    expect(renderTiles(['review.unchecked-prod'], [r])).toContain('Prod calls left unchecked')
+  })
 })
 
 describe('renderPipeline shows review-page revisions of the first call', () => {

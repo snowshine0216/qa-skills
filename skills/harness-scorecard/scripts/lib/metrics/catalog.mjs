@@ -22,6 +22,7 @@ const fixFamily = (prefix, label, base) => [
 export const CATALOG = Object.freeze([
   entry('review.coverage', 'Review Bot triage coverage', 'rate', 'higher', ['grok-summary-json']),
   entry('review.prod-precision', 'Review Bot: possible-prod confirmed', 'rate', 'higher', GROK),
+  entry('review.unchecked-prod', 'Possible-prod calls left unchecked after 2 days', 'rate', 'lower', GROK),
   entry('review.prod-recall-observed', 'Review Bot: product issues called product (observed)', 'rate', 'higher', GROK, ['grok-fix-artifacts', 'jira']),
   entry('misclassified', 'Misclassified product issues', 'rate', 'lower', GROK, ['grok-fix-artifacts', 'jira']),
   entry('hand.conclusive', 'Test Bot: conclusive verdicts', 'rate', 'higher', ['grok-hand-report']),

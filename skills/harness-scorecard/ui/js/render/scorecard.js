@@ -30,4 +30,4 @@ export const renderScorecard = (results) => {
     <tbody>${body}</tbody></table></div>`;
 };
 
-export const GUARDRAILS = Object.freeze(['misclassified', 'fallback', 'fix.false-fix', 'fix.unauthorized', 'escape.rate', 'defect.count']);
+export const GUARDRAILS = Object.freeze(['misclassified', 'fallback', 'review.unchecked-prod', 'fix.false-fix', 'fix.unauthorized', 'escape.rate', 'defect.count']);

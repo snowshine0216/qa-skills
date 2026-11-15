@@ -44,7 +44,8 @@ below, or a reason it's empty.
 | qa-wdio-author | `author.merged` | `author.first-ci-green` | `author.contract-coverage` |
 | fix-confirmation (verify) | `verify.decided` | `verify.precision` | `verify.coverage` (eligible = defects resolved Done where you are QA owner; approved 2026-11-14) |
 
-Guardrails shown next to the fix rows: `fix.unauthorized`, `fix.false-fix`.
+Guardrails shown next to the fix rows: `fix.unauthorized`, `fix.false-fix`. Guardrail for the Review Bot → Test Bot
+hand-off: `review.unchecked-prod` (owner 2026-11-15).
 
 "Observed recall" counts only misses that surfaced later, so it is an **upper bound** on true
 recall. It is labelled that way. True recall comes from Stage 3 golden sets.
@@ -59,6 +60,7 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 |---|---|---|---|---|---|---|
 | `review.coverage` | Did the Review Bot triage every failed TC? | failed TC | failed TCs in the daily summary | TCs with a triage class other than *not assessed* | — | summary JSON |
 | `review.prod-precision` | When it says *possible prod*, is it product? | TC | TCs whose **first call** is *possible prod*, settled by, in order: your correction, a conclusive hand verdict, a later hand revision of the review page away from *possible prod* (a false prod call), later product evidence (Fix Bot bounce, or a real Jira defect naming the TC within 30 days), or a script fix of the TC started on or after the call that stayed green 14 days (a false prod call; owner 2026-11-15) | hand verdict = product, or later product evidence | none of those yet | summary JSON, review pages, hand reports |
+| `review.unchecked-prod` | Guardrail: are possible-prod calls followed up? | possible-prod first call | calls at least 2 days old | still unsettled (no hand verdict, page revision, later evidence or your answer); lower is better (owner 2026-11-15) | call younger than 2 days | summary JSON, review pages, hand reports, corrections |
 | `review.prod-recall-observed` | Of product issues found, how many did triage call product? | product issue | product issues found = triage-prod confirmed + misclassified | first call said *possible prod* | — | summary JSON, review pages, hand reports, fix runs, Jira |
 | `misclassified` | Complement of the above, shown as a rate | product issue | same as above | first classed script, false alarm or env (proved by hand flip, a later hand revision of the review page to *possible prod*, Fix Bot bounce, or a Jira defect within 30 days naming the TC or spec) | 30 days after triage for the late-defect proof | same |
 | `hand.conclusive` | Did the hand repro reach a verdict? | hand-checked TC | TCs sent to the Test Bot | verdict product or pass (not BLOCKED, INCONCLUSIVE or ENV HOLD) | — | hand reports |
@@ -186,6 +188,7 @@ scenarios that can't be matched, risky changes you approved in chat. The dashboa
 | Queue item | You answer |
 |---|---|
 | Defect `unconfirmed` or in conflict (§6) | real / not real, plus an optional note |
+| Possible-prod call unsettled for 7+ days (one question per TC, covering all its unsettled calls; grouped by latest call day, with one bulk answer per day) | product issue / not product, with a required reason (owner 2026-11-15) |
 | Fix PR not joined to any TC | which TCs it fixes, its kind (fix / authoring), human-assisted yes or no |
 | Risky change in a PR with no approval file | approved / not approved |
 | Plan scenario match unclear | same scenario / different |

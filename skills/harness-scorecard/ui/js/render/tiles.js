@@ -5,6 +5,7 @@ import { resultCell } from './result.js';
 const TITLES = {
   misclassified: ['Misclassified product issues', 'lower'],
   fallback: ['Pipeline fallback', 'lower'],
+  'review.unchecked-prod': ['Prod calls left unchecked (2+ days)', 'lower'],
   'fix.false-fix': ['False fixes', 'lower'],
   'fix.unauthorized': ['Unauthorized updates', 'lower'],
   'escape.rate': ['Customer escapes', 'lower'],

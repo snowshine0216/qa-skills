@@ -6,7 +6,7 @@
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { genuineness } from './genuineness.mjs'
-import { byLane, defectForTc, indexRows, productEvidence, revisedFromProd, scriptFixHeld, unit } from './joins.mjs'
+import { byLane, daysAfter, defectForTc, indexRows, productEvidence, revisedFromProd, scriptFixHeld, unit } from './joins.mjs'
 
 const CONCLUSIVE = ['product', 'hand-pass']
 const JUDGED_TRIAGE = ['possible-prod', 'script', 'image', 'env'] // catalog: "first classed script, false alarm or env"
@@ -28,6 +28,19 @@ const precisionUnit = (row, index) => {
 const prodCalls = (tcs) =>
   inSummary(tcs).filter((r) => r.facts.triage === 'possible-prod' && (r.facts.hand !== 'fallback' || revisedFromProd(r)))
 
+// Every possible-prod first call with its settlement (hit null = nobody settled it yet). Shared by
+// review.prod-precision, the review.unchecked-prod guardrail and the review queue.
+export const prodCallUnits = (rows) => {
+  const index = indexRows(rows)
+  return prodCalls(byLane(rows, 'pipeline-tc')).map((r) => precisionUnit(r, index))
+}
+
+// Guardrail (owner 2026-11-15): calls at least 2 days old that are still unsettled; younger calls
+// are pending (the Test Bot gets two days).
+export const UNCHECKED_AFTER_DAYS = 2
+const uncheckedUnit = (u, asOf) =>
+  (daysAfter(u.row.date, asOf) < UNCHECKED_AFTER_DAYS ? { ...u, hit: null } : { ...u, hit: u.hit === null })
+
 // Proven product issues whose triage class can be judged; known issues are excluded.
 const productIssues = (tcs, index) =>
   inSummary(tcs).filter((r) => JUDGED_TRIAGE.includes(r.facts.triage) && !r.facts.known && productEvidence(r, index) !== null)
@@ -42,6 +55,8 @@ export const PIPELINE_METRICS = Object.freeze({
   'review.coverage': metric('review.coverage', (tcs) => inSummary(tcs).map((r) => unit(r, r.facts.triage !== 'not-assessed'))),
   'review.prod-precision': metric('review.prod-precision', (tcs, index) =>
     prodCalls(tcs).map((r) => precisionUnit(r, index))),
+  'review.unchecked-prod': (rows, ctx) =>
+    buildResult(catalogEntry('review.unchecked-prod'), prodCallUnits(rows).map((u) => uncheckedUnit(u, ctx.asOf)), ctx),
   'review.prod-recall-observed': metric('review.prod-recall-observed', (tcs, index) =>
     productIssues(tcs, index).map((r) => unit(r, r.facts.triage === 'possible-prod'))),
   misclassified: metric('misclassified', (tcs, index) =>

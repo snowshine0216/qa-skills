@@ -35,7 +35,10 @@ export const refresh = async () => {
 };
 
 // A "Needs your input" answer; the server derives the corrections from the live queue.
-export const answer = async (itemId, answerId, reason) => {
-  const res = await fetch('/api/corrections', { method: 'POST', headers: { 'x-scorecard': '1', 'content-type': 'application/json' }, body: JSON.stringify({ itemId, answer: answerId, reason }) });
+const postAnswer = async (payload) => {
+  const res = await fetch('/api/corrections', { method: 'POST', headers: { 'x-scorecard': '1', 'content-type': 'application/json' }, body: JSON.stringify(payload) });
   return { status: res.status, body: await res.json() };
 };
+export const answer = (itemId, answerId, reason) => postAnswer({ itemId, answer: answerId, reason });
+// One answer for every question in a day group (all or nothing on the server).
+export const answerAll = (itemIds, answerId, reason) => postAnswer({ itemIds, answer: answerId, reason });
