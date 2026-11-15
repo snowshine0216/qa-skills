@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QA Harness Scorecard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">QA harness scorecard · Stage 1 baseline</p>
+      <h1>How well the QA harness performs</h1>
+    </div>
+    <div class="header-actions">
+      <span class="sample-badge">PROTOTYPE · SAMPLE DATA</span>
+      <button type="button" class="ghost-button" id="theme-toggle" aria-pressed="false">Light theme</button>
+    </div>
+  </header>
+
+  <nav class="control-bar" aria-label="Dashboard controls">
+    <div class="control-row">
+      <fieldset class="toggle">
+        <legend>Workflow</legend>
+        <button type="button" class="bar-button" data-tab="all">All</button>
+        <button type="button" class="bar-button" data-tab="pipeline">Grok automation pipeline</button>
+        <button type="button" class="bar-button" data-tab="skill">Individual skill calls</button>
+      </fieldset>
+      <fieldset class="toggle">
+        <legend>Time span</legend>
+        <button type="button" class="bar-button" data-range="7d">7 days</button>
+        <button type="button" class="bar-button" data-range="30d">30 days</button>
+        <button type="button" class="bar-button" data-range="all">Since cutoff</button>
+        <button type="button" class="bar-button" data-range="custom">Custom</button>
+      </fieldset>
+      <label class="bar-field">From <input type="date" id="range-from" min="2026-10-01" max="2026-11-14"></label>
+      <label class="bar-field">To <input type="date" id="range-to" min="2026-10-01" max="2026-11-14"></label>
+      <span class="range-error" id="range-error" role="alert"></span>
+    </div>
+    <div class="control-row">
+      <div class="chips" id="chips" aria-live="polite"></div>
+    </div>
+    <div class="freshness">
+      <span id="freshness"></span>
+      <button type="button" class="bar-button" disabled aria-describedby="refresh-note">Refresh now</button>
+      <span id="refresh-note">Wired to the local collector in the Stage 1 build.</span>
+    </div>
+  </nav>
+
+  <main>
+    <p class="section empty" id="load-error" role="alert" hidden></p>
+
+    <section class="section" aria-labelledby="h-headline" data-workflow="both">
+      <div class="section-head">
+        <h2 id="h-headline">Headline</h2>
+        <p>Rates count settled outcomes only. Pending items are shown separately, never as right or wrong. Every number recomputes for the time span and filters above.</p>
+      </div>
+      <div class="tile-grid" id="tiles"></div>
+    </section>
+
+    <section class="section" aria-labelledby="h-breakdown" data-workflow="both">
+      <div class="section-head">
+        <h2 id="h-breakdown">Breakdown</h2>
+        <p>Split any metric by Jira project, Jenkins view, job, model or week. “Filter to this” applies the value to the whole dashboard.</p>
+      </div>
+      <div class="filters">
+        <label>Metric <select id="bd-metric"></select></label>
+        <label>Split by <select id="bd-dim"></select></label>
+      </div>
+      <div id="breakdown"></div>
+    </section>
+
+    <section class="section" aria-labelledby="h-pipeline" data-workflow="pipeline">
+      <div class="section-head">
+        <h2 id="h-pipeline">Grok automation pipeline</h2>
+        <p>Jenkins → Review Bot triage → Test Bot hand repro → Diagnose / Jira Bot → dev outcome. Joined on TC id.</p>
+      </div>
+      <div id="pipeline"></div>
+    </section>
+
+    <section class="section" aria-labelledby="h-fix" data-workflow="both">
+      <div class="section-head">
+        <h2 id="h-fix">Automation script fixes</h2>
+        <p>Success means the TC stays green after merge, not that the bot said so.</p>
+      </div>
+      <div id="fix"></div>
+    </section>
+
+    <section class="section" aria-labelledby="h-skills" data-workflow="skill">
+      <div class="section-head">
+        <h2 id="h-skills">Individual skill calls</h2>
+        <p>qa-test-plan, qa-test-run, qa-wdio-fix-jobs, qa-wdio-author, fix-confirmation (RTT verify), escapes.</p>
+      </div>
+      <div id="skills"></div>
+    </section>
+
+    <section class="section" aria-labelledby="h-models" data-workflow="both">
+      <div class="section-head">
+        <h2 id="h-models">Models</h2>
+        <p>Shown where the run evidence records it.</p>
+      </div>
+      <div id="models"></div>
+    </section>
+
+    <section class="section" aria-labelledby="h-drill" data-workflow="pipeline">
+      <div class="section-head">
+        <h2 id="h-drill">TC drill-down</h2>
+        <p>One row per pipeline TC: triage → hand verdict → Jira or PR → outcome.</p>
+      </div>
+      <div class="filters">
+        <label>Outcome
+          <select id="dd-tone">
+            <option value="all">All</option>
+            <option value="ok">Good</option>
+            <option value="fail">Problem</option>
+            <option value="block">Blocked</option>
+            <option value="pending">Pending</option>
+          </select>
+        </label>
+        <label>Search <input id="dd-query" type="search" placeholder="TC, job, project or outcome"></label>
+      </div>
+      <div id="drilldown"></div>
+    </section>
+
+    <section class="section" aria-labelledby="h-coverage" data-workflow="both">
+      <div class="section-head">
+        <h2 id="h-coverage">Data coverage</h2>
+        <p>What each source supplied for this snapshot. Gaps are shown, not hidden.</p>
+      </div>
+      <div id="coverage"></div>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    Counted Jira labels: ai-discovered, ai-filed (AI precision) · ai-assisted (shown separately) · ai-verify-pass, ai-verify-block
+    (RTT verify; legacy ai-fix-confirmation counts as pass) · ai-escaped (escapes). Scope: any project, dated on or after the cutoff.
+  </footer>
+</body>
+</html>

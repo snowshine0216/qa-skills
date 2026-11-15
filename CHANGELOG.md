@@ -1,3 +1,13 @@
+## Unreleased
+
+### Removed
+- Retire the qa-progress skill, its AI Validation Metrics dashboard, daily reporter and the `dashboard:*` npm scripts (ADR-0052). Restore point: tag `pre-qa-progress-retirement`.
+- qa-wdio-fix-jobs no longer records fix sessions: the `run.sh record` route, the Recording and Owner review steps and the `eval/` projection are gone (ADR-0044 decided this; ADR-0052 completes it). The scan, validate and 3/3 rerun gates are unchanged.
+
+### Changed
+- The Wilson 95% interval helper moves to `lib/stats/wilson.mjs`, unchanged.
+- The qa-wdio-fix-jobs diff scanner owns its risky-change flag list (`scripts/lib/scan/flags.mjs`).
+
 ## v1.21.0 — 2026-11-04
 
 ### Added

@@ -47,7 +47,7 @@ const differsFromCandidate = async worktreePath =>
 
 const refused = error => ({ ok: false, errors: [error] })
 
-// The safetyScan object is the safety-scan event body for `run.sh record`.
+// The safetyScan object lists the risky-change flags for this candidate (ADR-0039 §5).
 function scanResult(candidateRevision, patch) {
   const { flags, findings } = scanPatch(patch)
   return { safetyScan: { kind: 'safety-scan', candidateRevision, flags: flags.length > 0 ? flags : 'none',

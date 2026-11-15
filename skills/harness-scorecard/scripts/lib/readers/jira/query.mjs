@@ -1,0 +1,51 @@
+// JQL builders and token-paging outcomes for /rest/api/3/search/jql. Pure.
+import { cfNumber } from './fields.mjs'
+
+export const AI_LABELS = Object.freeze(['ai-discovered', 'ai-filed', 'ai-verify-pass', 'ai-verify-block', 'ai-fix-confirmation'])
+export const PAGE_SIZE = 100
+export const KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/
+const PROJECT_RE = /^[A-Z][A-Z0-9_]+$/
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+const BASE_FIELDS = ['status', 'resolution', 'resolutiondate', 'created', 'labels', 'fixVersions', 'issuelinks', 'project', 'issuetype', 'parent']
+export const OWNED_FIELDS = Object.freeze(['issuetype', 'issuelinks', 'project', 'status'])
+
+const assertDate = (cutoff) => {
+  if (!DATE_RE.test(cutoff)) throw new Error('BAD_CUTOFF')
+  return cutoff
+}
+
+export const aiLabelJql = (cutoff) => `labels in (${AI_LABELS.join(', ')}) AND created >= "${assertDate(cutoff)}" ORDER BY key ASC`
+
+export const ownedJql = (qaOwnerId) => {
+  const number = cfNumber(qaOwnerId)
+  return number ? `cf[${number}] = currentUser() ORDER BY key ASC` : null
+}
+
+const validKeys = (keys) => keys.filter((key) => KEY_RE.test(key))
+
+export const linkedJql = ({ parents, keys, cutoff }) => {
+  const clauses = [
+    validKeys(parents).length ? `parent in (${validKeys(parents).join(', ')})` : null,
+    validKeys(keys).length ? `key in (${validKeys(keys).join(', ')})` : null,
+  ].filter(Boolean)
+  return clauses.length ? `(${clauses.join(' OR ')}) AND created >= "${assertDate(cutoff)}" ORDER BY key ASC` : null
+}
+
+export const projectJql = (project) => (PROJECT_RE.test(project ?? '') ? `project = "${project}"` : null)
+
+export const searchFields = (ids) => [...BASE_FIELDS, ids.qaOwner, ids.affectedCustomers].filter(Boolean)
+
+export const chunk = (list, size) =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, index) => list.slice(index * size, index * size + size))
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+// 'last' | 'more' (token) | 'incomplete' (non-final page with no way on → partial) | 'malformed'.
+export const pageOutcome = (body) => {
+  if (!isObject(body) || !Array.isArray(body.issues)) return { kind: 'malformed' }
+  const { issues } = body
+  if (body.isLast === true) return { kind: 'last', issues }
+  if (typeof body.nextPageToken === 'string' && body.nextPageToken !== '') return { kind: 'more', issues, token: body.nextPageToken }
+  return { kind: 'incomplete', issues }
+}

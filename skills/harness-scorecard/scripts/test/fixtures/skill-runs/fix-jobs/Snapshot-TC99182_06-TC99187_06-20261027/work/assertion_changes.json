@@ -1,0 +1,21 @@
+{
+  "note": "Owner approved A1+A2 2026-10-27 via Review Bot relay; skip A3",
+  "assertion_changes_requiring_approval": [
+    {
+      "id": "A1",
+      "tc": "TC99182_06",
+      "path": "tests/wdio/specs/regression/snapshot/DocumentSnapshotSubscription.spec.js",
+      "before": "old assertion",
+      "after": "new assertion",
+      "reason": "sanitized"
+    },
+    {
+      "id": "A2",
+      "tc": "TC99187_06",
+      "path": "tests/wdio/specs/regression/snapshot/ReportSnapshotSubscription.spec.js",
+      "before": "old assertion",
+      "after": "new assertion",
+      "reason": "sanitized"
+    }
+  ]
+}

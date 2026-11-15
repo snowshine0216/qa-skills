@@ -1,6 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { validWdioPath } from "../../../../../lib/wdio/reuse/validateReuseOwnership.mjs";
+import {
+  ASSERTION_CHANGES_KEY,
+  assertionChangeErrors,
+} from "./assertionChanges.mjs";
 import { approvalErrors } from "./planApproval.mjs";
 export { authorizationDigest } from "./planApproval.mjs";
 
@@ -120,8 +124,14 @@ function selectedCaseErrors(selectedCases) {
   return errors;
 }
 
+// assertion_changes is the one optional authorization field.
+const authKeysOf = (value) =>
+  value && Object.hasOwn(value, ASSERTION_CHANGES_KEY)
+    ? [...AUTH_KEYS, ASSERTION_CHANGES_KEY]
+    : AUTH_KEYS;
+
 function authorizationErrors(value, specPaths) {
-  if (!exactKeys(value, AUTH_KEYS))
+  if (!exactKeys(value, authKeysOf(value)))
     return ["fix_plan.json authorization has invalid fields"];
   const revisionErrors = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(
     String(value.source_revision),
@@ -134,6 +144,7 @@ function authorizationErrors(value, specPaths) {
     ...specPathErrors(value, specPaths),
     ...declarations.errors,
     ...selectedCaseErrors(value.selected_cases),
+    ...assertionChangeErrors(value),
   ];
 }
 

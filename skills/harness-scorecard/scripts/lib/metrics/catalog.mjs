@@ -1,0 +1,57 @@
+// Registry of every metric in METRICS-CATALOG.md. The catalog document is authoritative;
+// this file must match it. `plan.coverage` and `run.detection` each split into two ids.
+export const SOURCES = Object.freeze([
+  'grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts',
+  'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author',
+])
+
+const TC_DIMS = ['project', 'view', 'job', 'model', 'week']
+const LANE_DIMS = ['project', 'model', 'week']
+const GROK = ['grok-summary-json', 'grok-hand-report']
+
+const entry = (id, title, kind, better, requiredSources, optionalSources = [], { stage = 1, dims = TC_DIMS } = {}) =>
+  Object.freeze({ id, title, kind, better, stage, requiredSources, optionalSources, dims })
+
+const fixFamily = (prefix, label, base) => [
+  entry(`${prefix}.success`, `${label}: stays green ÷ handed`, 'rate', 'higher', base, ['grok-summary-json']),
+  entry(`${prefix}.precision`, `${label}: merged fixes that held`, 'rate', 'higher', base, ['grok-summary-json']),
+  entry(`${prefix}.false-fix`, `${label}: false-fix rate`, 'rate', 'lower', base, ['grok-summary-json']),
+  entry(`${prefix}.unauthorized`, `${label}: unauthorized risky changes`, 'rate', 'lower', ['github', base[0]]),
+]
+
+export const CATALOG = Object.freeze([
+  entry('review.coverage', 'Review Bot triage coverage', 'rate', 'higher', ['grok-summary-json']),
+  entry('review.prod-precision', 'Review Bot: possible-prod confirmed', 'rate', 'higher', GROK),
+  entry('review.prod-recall-observed', 'Review Bot: product issues called product (observed)', 'rate', 'higher', GROK, ['grok-fix-artifacts', 'jira']),
+  entry('misclassified', 'Misclassified product issues', 'rate', 'lower', GROK, ['grok-fix-artifacts', 'jira']),
+  entry('hand.conclusive', 'Test Bot: conclusive verdicts', 'rate', 'higher', ['grok-hand-report']),
+  entry('hand.product-precision', 'Test Bot: product verdicts confirmed real', 'rate', 'higher', ['grok-hand-report', 'jira']),
+  entry('hand.product-recall-observed', 'Test Bot: product issues caught (observed)', 'rate', 'higher', ['grok-hand-report'], ['grok-fix-artifacts', 'jira']),
+  entry('fallback', 'Pipeline fallback rate', 'rate', 'lower', GROK),
+  entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),
+  entry('defect.count', 'AI-claimed defects', 'count', null, ['jira'], [], { dims: LANE_DIMS }),
+  entry('defect.recall', 'Defect filing recall', 'rate', 'higher', ['jira'], [], { stage: 3, dims: LANE_DIMS }),
+  entry('defect.discovery-coverage', 'Defects on your features discovered by AI', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
+  ...fixFamily('fix', 'Grok Fix Bot', ['grok-fix-artifacts', 'github']),
+  ...fixFamily('fixdirect', 'qa-wdio-fix-jobs (direct)', ['qa-wdio-fix-jobs', 'github']),
+  entry('plan.approved', 'qa-test-plan: plans approved', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
+  entry('plan.coverage.precision', 'qa-test-plan: generated ÷ generated + noise', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
+  entry('plan.coverage.recall', 'qa-test-plan: generated ÷ expected', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
+  entry('run.detection.precision', 'qa-test-run: found ÷ reported', 'rate', 'higher', ['qa-test-run'], [], { dims: LANE_DIMS }),
+  entry('run.detection.recall-observed', 'qa-test-run: found ÷ expected defects (observed)', 'rate', 'higher', ['qa-test-run', 'jira'], [], { dims: LANE_DIMS }),
+  entry('author.merged', 'qa-wdio-author: PRs merged', 'rate', 'higher', ['github'], [], { dims: LANE_DIMS }),
+  entry('author.first-ci-green', 'qa-wdio-author: first CI run green', 'rate', 'higher', ['github'], [], { dims: LANE_DIMS }),
+  entry('author.contract-coverage', 'qa-wdio-author: contract TCs covered', 'rate', 'higher', ['github', 'qa-wdio-author'], [], { dims: LANE_DIMS }),
+  entry('verify.decided', 'Verify: pass ÷ (pass + block)', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
+  entry('verify.precision', 'Verify: passes not reopened in 30 days', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
+  entry('verify.coverage', 'Verify: eligible defects verified', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
+  entry('escape.rate', 'Customer escape rate', 'rate', 'lower', ['jira', 'qa-test-plan', 'qa-test-run'], [], { dims: LANE_DIMS }),
+])
+
+const BY_ID = new Map(CATALOG.map((e) => [e.id, e]))
+
+export const catalogEntry = (id) => {
+  const found = BY_ID.get(id)
+  if (!found) throw new Error(`UNKNOWN_METRIC: ${id}`)
+  return found
+}

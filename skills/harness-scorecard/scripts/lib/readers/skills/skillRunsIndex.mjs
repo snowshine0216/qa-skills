@@ -1,0 +1,158 @@
+// readSkillRuns: primary-checkout output/ → plan-scenario, run-finding and author-pr rows with one
+// receipt per source. I/O edge; read-only; regular files only (no symlinks), size-capped.
+import { existsSync, lstatSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { readRunsInWindow } from '../../../../../../lib/qa-plans/run-reader/readRuns.mjs'
+import { readCandidate } from '../grok/files.mjs'
+import { linkedCaseFiles, parseCaseHeadings } from './planMatch.mjs'
+import { buildPlanRows } from './testPlan.mjs'
+import { buildRunRows } from './testRun.mjs'
+import { buildAuthorRow, dedupeAuthorRows } from './author.mjs'
+
+const JIRA_FOLDER = /^[A-Z][A-Z0-9_]*-\d+$/
+
+const subdirs = (dir) => {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.isSymbolicLink()).map((e) => e.name).sort()
+  } catch {
+    return []
+  }
+}
+
+// → { text, hash } | { missing: true } | { quarantine }. A missing file is not an error.
+const tryRead = (abs, ref) => {
+  try {
+    return readCandidate(abs)
+  } catch (error) {
+    if (error.code === 'ENOENT') return { missing: true }
+    return { quarantine: { ref, reason: /^CANDIDATE_/.test(error.message) ? error.message : 'UNREADABLE', detail: null } }
+  }
+}
+
+const tryJson = (abs, ref) => {
+  const read = tryRead(abs, ref)
+  if (!read.text) return read
+  try {
+    return { value: JSON.parse(read.text), hash: read.hash }
+  } catch (error) {
+    return { quarantine: { ref, reason: 'JSON_UNPARSEABLE', detail: error.message.split('\n')[0] } }
+  }
+}
+
+const quarantined = (...reads) => reads.map((r) => r.quarantine).filter(Boolean)
+const dayOf = (abs) => lstatSync(abs).birthtime.toISOString().slice(0, 10)
+
+const casesFrom = (text, dirs) =>
+  [...parseCaseHeadings(text), ...linkedCaseFiles(text).flatMap((rel) => {
+    const abs = dirs.map((d) => join(d, rel)).find((p) => existsSync(p))
+    return abs ? parseCaseHeadings(tryRead(abs, rel).text ?? '') : []
+  })]
+const unique = (cases) => cases.filter((c, i) => cases.findIndex((o) => o.id === c.id) === i)
+
+// The frozen AI draft: qa-test-plan's write-once `draft.frozen.md` (2026-11-14), else the earliest
+// `detailed-*/main-draft.md`, else a `detailed-drafts/` folder.
+const findDraft = (dir, folderRef) => {
+  if (existsSync(join(dir, 'draft.frozen.md'))) {
+    const frozen = tryRead(join(dir, 'draft.frozen.md'), `${folderRef}/draft.frozen.md`)
+    if (frozen.text) return { ref: `${folderRef}/draft.frozen.md`, dir: '.', hash: frozen.hash, cases: unique(casesFrom(frozen.text, [dir])) }
+  }
+  const main = subdirs(dir).find((d) => /^detailed-\d/.test(d) && existsSync(join(dir, d, 'main-draft.md')))
+  if (main) {
+    const read = tryRead(join(dir, main, 'main-draft.md'), `${folderRef}/${main}/main-draft.md`)
+    return read.text ? { ref: `${folderRef}/${main}/main-draft.md`, dir: main, hash: read.hash, cases: unique(casesFrom(read.text, [join(dir, main), dir])) } : null
+  }
+  if (!subdirs(dir).includes('detailed-drafts')) return null
+  const files = readdirSync(join(dir, 'detailed-drafts')).filter((f) => f.endsWith('.md')).sort()
+  const cases = files.flatMap((f) => parseCaseHeadings(tryRead(join(dir, 'detailed-drafts', f), f).text ?? ''))
+  return { ref: `${folderRef}/detailed-drafts`, dir: 'detailed-drafts', hash: null, cases: unique(cases) }
+}
+
+const readPlanFolder = (root, folder, readAt) => {
+  const dir = join(root, folder)
+  const ref = `qa-test-plan/${folder}`
+  const plan = tryRead(join(dir, 'test-plan.md'), `${ref}/test-plan.md`)
+  const revision = tryJson(join(dir, 'CURRENT-REVISION.json'), `${ref}/CURRENT-REVISION.json`)
+  const skeleton = tryJson(join(dir, 'skeleton-approval.json'), `${ref}/skeleton-approval.json`)
+  const draft = findDraft(dir, ref)
+  const built = buildPlanRows({
+    folder, plan: plan.text ? { ref: `${ref}/test-plan.md`, hash: plan.hash, text: plan.text } : null,
+    currentRevision: revision.value ?? null, skeletonApproval: skeleton.value ?? null,
+    approvedCases: plan.text ? unique(casesFrom(plan.text, [dir])) : null,
+    draft: draft?.cases.length ? draft : null, fallbackDate: dayOf(plan.text ? join(dir, 'test-plan.md') : dir),
+  }, readAt)
+  return { ...built, quarantine: [...quarantined(plan, revision, skeleton), ...built.quarantine] }
+}
+
+const readPlans = (root, readAt) => {
+  const results = subdirs(root).map((folder) => readPlanFolder(root, folder, readAt))
+  const rows = results.flatMap((r) => r.rows)
+  return {
+    rows, quarantine: results.flatMap((r) => r.quarantine), itemsRead: results.length,
+    notes: { folders: results.length, noFrozenDraft: results.filter((r) => r.noFrozenDraft).length },
+  }
+}
+
+const runSkip = (root, skipped) => {
+  if (/\(ENOENT\)/.test(skipped.error)) return { noResults: true }
+  return { quarantine: { ref: `qa-test-run/${skipped.sourcePath}`, reason: 'RUN_UNPARSEABLE', detail: skipped.error.replaceAll(`${root}/`, '') } }
+}
+
+const readTestRuns = async (root, readAt) => {
+  const { runs, skipped } = await readRunsInWindow(root)
+  const built = runs.map((run) => buildRunRows(run, { readAt, hash: tryRead(join(root, run.sourcePath), run.sourcePath).hash ?? null }))
+  const skips = skipped.map((s) => runSkip(root, s))
+  const rows = built.flatMap((b) => b.rows)
+  return {
+    rows, quarantine: skips.map((s) => s.quarantine).filter(Boolean), itemsRead: runs.length, runs: built.map((b) => b.run),
+    notes: { runFolders: runs.length + skipped.length, parsed: runs.length, noResultsFile: skips.filter((s) => s.noResults).length, findings: rows.length },
+  }
+}
+
+const RUN_FILES = { run: 'run.json', pr: 'pr.json', contract: 'ledger/automation_contract.json', authorReceipt: 'author_spawn_receipt.json.dispatch-receipt.json', analyzeReceipt: 'ledger/automation_contract.draft.json.dispatch-receipt.json' }
+
+const readAuthorRun = (root, key, runId, opts) => {
+  const dir = join(root, key, 'runs', runId)
+  const ref = `qa-wdio-author/${key}/runs/${runId}`
+  const task = tryJson(join(dir, 'task.json'), `${ref}/task.json`)
+  if (task.missing) return { noTask: true }
+  if (task.quarantine) return { quarantine: [task.quarantine] }
+  const reads = Object.fromEntries(Object.entries(RUN_FILES).map(([name, rel]) => [name, tryJson(join(dir, rel), `${ref}/${rel}`)]))
+  const values = Object.fromEntries(Object.entries(reads).map(([name, r]) => [name, r.value ?? null]))
+  const out = buildAuthorRow({ key, runId, task: task.value, ...values, ref: `${ref}/task.json`, hash: task.hash }, opts)
+  return { ...out, read: true, quarantine: [...quarantined(...Object.values(reads)), ...(out.quarantine ? [out.quarantine] : [])] }
+}
+
+const readAuthors = (root, opts) => {
+  const keys = subdirs(root)
+  const results = keys.filter((k) => JIRA_FOLDER.test(k)).flatMap((key) => subdirs(join(root, key, 'runs')).map((runId) => readAuthorRun(root, key, runId, opts)))
+  const { rows, duplicates } = dedupeAuthorRows(results.map((r) => r.row).filter(Boolean))
+  const count = (pred) => results.filter(pred).length
+  return {
+    rows: [...rows].sort((a, b) => a.id.localeCompare(b.id)), quarantine: results.flatMap((r) => r.quarantine ?? []), itemsRead: count((r) => r.read),
+    notes: { runFolders: results.length, beforeCutoff: count((r) => r.skipped === 'BEFORE_CUTOFF'), noTaskFile: count((r) => r.noTask), nonKeyFolders: keys.filter((k) => !JIRA_FOLDER.test(k)).length, duplicates },
+  }
+}
+
+const EMPTY = { rows: [], quarantine: [], itemsRead: 0, notes: {}, runs: [] }
+
+const receiptOf = (sourceId, root, out, startedAt) => ({
+  sourceId, startedAt, finishedAt: new Date().toISOString(),
+  status: !existsSync(root) ? 'unavailable' : out.quarantine.length ? 'partial' : 'ok',
+  itemsRead: out.itemsRead, itemsExpected: null, quarantined: out.quarantine, warnings: [], error: null,
+})
+
+const guarded = async (root, read) => (existsSync(root) ? read() : EMPTY)
+
+export const readSkillRuns = async ({ outputRoot, readAt = new Date().toISOString(), cutoff = '2026-10-01' }) => {
+  const startedAt = new Date().toISOString()
+  const roots = { plan: join(outputRoot, 'qa-test-plan'), run: join(outputRoot, 'qa-test-run'), author: join(outputRoot, 'qa-wdio-author') }
+  const plans = await guarded(roots.plan, () => readPlans(roots.plan, readAt))
+  const runs = await guarded(roots.run, () => readTestRuns(roots.run, readAt))
+  const authors = await guarded(roots.author, () => readAuthors(roots.author, { readAt, cutoff }))
+  return {
+    rows: [...plans.rows, ...runs.rows, ...authors.rows],
+    quarantine: [...plans.quarantine, ...runs.quarantine, ...authors.quarantine],
+    receipts: [receiptOf('qa-test-plan', roots.plan, plans, startedAt), receiptOf('qa-test-run', roots.run, runs, startedAt), receiptOf('qa-wdio-author', roots.author, authors, startedAt)],
+    notes: { noFrozenDraft: plans.notes.noFrozenDraft ?? 0, runs: runs.runs ?? [], testPlan: plans.notes, testRun: runs.notes, author: authors.notes, cutoff },
+  }
+}

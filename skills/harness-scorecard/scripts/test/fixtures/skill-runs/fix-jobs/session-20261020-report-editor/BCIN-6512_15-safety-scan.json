@@ -1,0 +1,11 @@
+{
+  "kind": "safety-scan",
+  "now": "2026-10-20T12:00:00+08:00",
+  "actor": "codex",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "LibraryWeb_Report_MDXReport:BCIN-6512_15:20261020-codex",
+  "eventId": "LibraryWeb_Report_MDXReport:BCIN-6512_15:20261020-codex:safety-scan",
+  "candidateRevision": "2c72284665fbac44a8e820f1688bb57a6e184dca",
+  "flags": "none",
+  "scannerVersion": "diff-scan/2"
+}

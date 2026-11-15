@@ -1,0 +1,49 @@
+/* Strategy orange theme (accent as used on moss.strategy.com). Dark is the default;
+   a light theme is available through the header toggle (data-theme="light"). */
+:root {
+  --bg: #0a0b0e;
+  --surface: #121419;
+  --surface-alt: #1a1d23;
+  --line: #262a31;
+  --ink: #eceef1;
+  --mute: #8b929c;
+  --accent: #f7931a;          /* fills: bars, pressed buttons, CI band */
+  --accent-ink: #f7931a;      /* text and links on the page background */
+  --accent-soft: rgba(247, 147, 26, 0.14);
+  --on-accent: #111111;
+  --ok: #3fb950;
+  --fail: #f85149;
+  --block: #8b9cf7;           /* fallback / blocked: distinct from orange */
+  --pending: #6e7681;
+  --bar: #000000;
+  --bar-text: #b7bdc6;
+  --focus: #f7931a;
+  --font: "SF NS", "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s6: 1.5rem;
+  --s8: 2rem;
+  --radius: 6px;
+  --max: 1280px;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-alt: #f1f1ee;
+  --line: #e4e4e0;
+  --ink: #16181d;
+  --mute: #636a73;
+  --accent-ink: #a85a00;      /* darker orange keeps 4.5:1 for text on white */
+  --accent-soft: #fff1e0;
+  --ok: #1f7a3f;
+  --fail: #c42b2b;
+  --block: #5a5fd6;
+  --pending: #6b7280;
+  --bar: #16181d;
+  color-scheme: light;
+}

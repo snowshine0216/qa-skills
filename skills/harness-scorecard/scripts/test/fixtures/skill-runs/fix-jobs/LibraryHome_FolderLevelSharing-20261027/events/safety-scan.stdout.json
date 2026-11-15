@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "base": "fa420525b7e4898500f4d857976fe24e0c41ec81",
+  "safetyScan": {
+    "kind": "safety-scan",
+    "candidateRevision": "3af909df968611b8da7232034c6eaa32dc80d190",
+    "flags": [
+      "wait_or_sleep_added"
+    ],
+    "scannerVersion": "diff-scan/2"
+  },
+  "findings": [
+    {
+      "flag": "wait_or_sleep_added",
+      "path": "tests/wdio/pageObjects/auth/LoginPage.js"
+    }
+  ]
+}

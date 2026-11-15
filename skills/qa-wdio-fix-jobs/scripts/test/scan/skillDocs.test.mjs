@@ -7,11 +7,11 @@ const skillDoc = fileURLToPath(new URL('../../../SKILL.md', import.meta.url))
 const localGreen = () => readFileSync(skillDoc, 'utf8')
   .match(/## 5\. Local green([\s\S]*?)## 6\. CI green/)?.[1] ?? ''
 
-test('T11-02 step 5 scans the candidate and records safety-scan before the three reruns', () => {
+test('T11-02 step 5 scans the candidate and shows its flags before the three reruns', () => {
   const step = localGreen()
   const scan = step.indexOf('run.sh scan --worktree')
   expect(scan).toBeGreaterThan(-1)
-  expect(step).toMatch(/safety-scan/)
+  expect(step).toMatch(/`safetyScan` flags/)
   expect(scan).toBeLessThan(step.search(/three times/i))
 })
 

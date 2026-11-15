@@ -1,0 +1,38 @@
+{
+  "key": "BCFR-6617",
+  "fields": {
+    "status": {
+      "name": "In Progress",
+      "statusCategory": {
+        "key": "indeterminate"
+      }
+    }
+  },
+  "changelog": {
+    "startAt": 0,
+    "maxResults": 2,
+    "total": 2,
+    "histories": [
+      {
+        "created": "2026-10-25T05:37:27.293-0400",
+        "items": [
+          {
+            "field": "status",
+            "fromString": "To Do",
+            "toString": "In Progress"
+          }
+        ]
+      },
+      {
+        "created": "2026-10-26T00:33:04.442-0400",
+        "items": [
+          {
+            "field": "labels",
+            "fromString": "",
+            "toString": "ai-discovered"
+          }
+        ]
+      }
+    ]
+  }
+}

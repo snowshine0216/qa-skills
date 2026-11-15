@@ -1,0 +1,13 @@
+{
+  "kind": "task-start",
+  "now": "2026-10-20T10:59:00+08:00",
+  "actor": "codex",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "LibraryWeb_Report_MDXReport:BCIN-6512_15:20261020-codex",
+  "eventId": "LibraryWeb_Report_MDXReport:BCIN-6512_15:20261020-codex:task-start",
+  "obligation": {
+    "kind": "wdio-job-failure",
+    "job": "LibraryWeb_Report_MDXReport",
+    "failedTc": "BCIN-6512_15"
+  }
+}

@@ -23,9 +23,9 @@ case "${1:-}" in
     shift
     node "$SCRIPT_DIR/lib/scan/scanCommand.mjs" "$@"
     ;;
-  record)
+  pr-body)
     shift
-    node "$SCRIPT_DIR/../../qa-progress/scripts/run.mjs" record --owner qa-wdio-fix-jobs "$@"
+    node "$SCRIPT_DIR/lib/pr/prBodyCommand.mjs" "$@"
     ;;
   *)
     echo "Usage:
@@ -33,7 +33,7 @@ case "${1:-}" in
   bash skills/qa-wdio-fix-jobs/scripts/run.sh validate --worktree <path> --spec <path> [--spec <path>...] --reuse-evidence <path> --plan <path>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status|install --worktree <path>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <ref>
-  bash skills/qa-wdio-fix-jobs/scripts/run.sh record --input <event.json> [--fixture-root <temp store>]
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <job> --build <n> --scan <run-dir>/work/safety_scan.json [--body <PR.md>] [--tc-fixed <id>]... [--tc-not-fixed <id>=<reason>]... [--jenkins <url>]... [--jira <key>]
   bash skills/qa-wdio-fix-jobs/scripts/run.sh --help" >&2
     exit 1
     ;;

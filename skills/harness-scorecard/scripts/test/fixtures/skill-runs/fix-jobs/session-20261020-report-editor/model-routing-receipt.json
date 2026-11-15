@@ -1,0 +1,18 @@
+{
+  "status": "verified",
+  "issues": [],
+  "run_id": "report-editor-20261020-codex",
+  "observed": {
+    "schema": 1,
+    "workflow": "implement",
+    "coordinator": {
+      "turns": [
+        {
+          "turn_id": "t1",
+          "model": "gpt-6.1-sol",
+          "effort": "high"
+        }
+      ]
+    }
+  }
+}

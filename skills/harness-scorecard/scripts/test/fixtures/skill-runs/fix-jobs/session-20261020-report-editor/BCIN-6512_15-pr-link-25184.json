@@ -1,0 +1,11 @@
+{
+  "kind": "pr-link",
+  "now": "2026-10-20T15:00:00+08:00",
+  "actor": "codex",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "LibraryWeb_Report_MDXReport:BCIN-6512_15:20261020-codex",
+  "eventId": "LibraryWeb_Report_MDXReport:BCIN-6512_15:20261020-codex:pr-link",
+  "repository": "mstr-kiai/web-dossier",
+  "number": 25184,
+  "relation": "delivers"
+}

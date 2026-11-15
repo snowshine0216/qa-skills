@@ -1,0 +1,11 @@
+{
+  "kind": "pr-link",
+  "now": "2026-10-27T16:30:00+08:00",
+  "actor": "cursor-agent",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "Snapshot_E2E:TC99182_06:20261027",
+  "eventId": "Snapshot_E2E:TC99182_06:20261027:pr-link",
+  "repository": "mstr-kiai/web-dossier",
+  "number": 25306,
+  "relation": "delivers"
+}

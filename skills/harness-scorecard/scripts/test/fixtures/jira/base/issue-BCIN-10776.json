@@ -1,0 +1,43 @@
+{
+  "key": "BCIN-10776",
+  "fields": {
+    "status": {
+      "name": "Done",
+      "statusCategory": {
+        "key": "done"
+      }
+    }
+  },
+  "changelog": {
+    "startAt": 0,
+    "maxResults": 2,
+    "total": 2,
+    "histories": [
+      {
+        "created": "2026-11-13T04:45:43.596-0500",
+        "items": [
+          {
+            "field": "resolution",
+            "fromString": null,
+            "toString": "Will Not Fix"
+          },
+          {
+            "field": "status",
+            "fromString": "To Do",
+            "toString": "Done"
+          }
+        ]
+      },
+      {
+        "created": "2026-11-14T00:12:47.217-0500",
+        "items": [
+          {
+            "field": "labels",
+            "fromString": "ai-discovered",
+            "toString": "ai-discovered ai-verify-pass"
+          }
+        ]
+      }
+    ]
+  }
+}

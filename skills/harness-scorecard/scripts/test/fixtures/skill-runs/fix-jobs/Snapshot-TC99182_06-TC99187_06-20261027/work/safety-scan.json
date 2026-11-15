@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "base": "9d3a4f68a0523e3380f99e1ad917065229fd3216",
+  "safetyScan": {
+    "kind": "safety-scan",
+    "candidateRevision": "f3268575391d10a156a5de66f962733b2371e69f",
+    "flags": [
+      "assertion_loosened"
+    ],
+    "scannerVersion": "diff-scan/2",
+    "patchDigest": "sha256:5e40"
+  },
+  "findings": [
+    {
+      "flag": "assertion_loosened",
+      "path": "tests/wdio/specs/regression/snapshot/DocumentSnapshotSubscription.spec.js"
+    },
+    {
+      "flag": "assertion_loosened",
+      "path": "tests/wdio/specs/regression/snapshot/ReportSnapshotSubscription.spec.js"
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+// Entry point: the only module touching the DOM, URL and network. One immutable state object;
+// every interaction derives a new state, writes the URL and re-renders from the server's data.
+import { answer, loadAll, loadBreakdown, refresh } from './api.js';
+import { activeDimFilters, DIM_FILTERS, filterFromState, PRESETS, searchFromState, stateFromSearch } from './state.js';
+import { renderScorecard, GUARDRAILS } from './render/scorecard.js';
+import { renderTiles } from './render/tiles.js';
+import { renderPipeline } from './render/pipeline.js';
+import { renderFix } from './render/fix.js';
+import { DIM_LABELS, renderBreakdown } from './render/breakdown.js';
+import { filterTcs, renderCoverage, renderDrilldown } from './render/drilldown.js';
+import { renderChips, renderFreshness } from './render/controls.js';
+import { renderQueue } from './render/queue.js';
+import { initTheme } from './theme.js';
+
+const $ = (id) => document.getElementById(id);
+let current = stateFromSearch(location.search); // the single mutable reference, owned here
+let cache = null;
+
+const setStatus = (text, isError = false) => {
+  $('load-status').textContent = text;
+  $('load-status').classList.toggle('range-error', isError);
+};
+
+const renderBreakdownSection = (breakdown) => {
+  const metrics = cache.results.results.map((r) => r.metricId);
+  $('bd-metric').innerHTML = metrics.map((id) => `<option value="${id}">${id}</option>`).join('');
+  $('bd-dim').innerHTML = Object.entries(DIM_LABELS).map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+  $('bd-metric').value = current.bdMetric;
+  $('bd-dim').value = current.bdDim;
+  $('breakdown').innerHTML = renderBreakdown(breakdown);
+};
+
+const renderAll = (filter) => {
+  const { results, tcs, coverage, breakdown, queue } = cache;
+  $('queue').innerHTML = renderQueue(queue.items);
+  $('queue-count').textContent = queue.items.length ? `(${queue.items.length})` : '';
+  const summary = coverage.sources.find((s) => s.sourceId === 'grok-summary-json');
+  $('freshness').innerHTML = renderFreshness(coverage.freshness);
+  $('scorecard').innerHTML = renderScorecard(results.results);
+  $('tiles').innerHTML = renderTiles(GUARDRAILS, results.results);
+  $('pipeline').innerHTML = renderPipeline(tcs.tcs, summary?.dayCounts ?? [], filter);
+  $('fix').innerHTML = renderFix(tcs.tcs);
+  $('drilldown').innerHTML = renderDrilldown(filterTcs(tcs.tcs, current.ddQuery));
+  $('coverage').innerHTML = renderCoverage(coverage);
+  renderBreakdownSection(breakdown);
+  const violations = results.violations ?? [];
+  $('violations').hidden = violations.length === 0;
+  $('violations').textContent = violations.length ? `Check failed: ${violations.map((v) => v.name).join(', ')} — affected tiles show “Couldn’t calculate”.` : '';
+};
+
+const syncControls = (filter, error) => {
+  document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === current.range)));
+  $('range-from').value = filter.from ?? current.from ?? '';
+  $('range-to').value = filter.to ?? current.to ?? '';
+  $('range-error').textContent = error;
+  $('chips').innerHTML = renderChips(filter, activeDimFilters(current));
+};
+
+const reload = async () => {
+  const { filter, error } = filterFromState(current);
+  syncControls(filter, error);
+  setStatus('Loading…');
+  try {
+    cache = await loadAll(filter, { metric: current.bdMetric, dim: current.bdDim });
+    renderAll(filter);
+    setStatus('');
+  } catch (e) {
+    setStatus(`Could not load data: ${e.message}`, true);
+  }
+};
+
+const update = (patch, { refetch = true } = {}) => {
+  current = Object.freeze({ ...current, ...patch });
+  history.replaceState(null, '', `${location.pathname}${searchFromState(current)}`);
+  return refetch ? reload() : null;
+};
+
+const onBreakdownChange = async (patch) => {
+  update(patch, { refetch: false });
+  try {
+    $('breakdown').innerHTML = renderBreakdown(await loadBreakdown(filterFromState(current).filter, { metric: current.bdMetric, dim: current.bdDim }));
+  } catch (e) { setStatus(`Could not load the breakdown: ${e.message}`, true); }
+};
+
+const onRefresh = async () => {
+  const button = $('refresh');
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  try {
+    const { status, body } = await refresh();
+    if (status === 409) setStatus('A refresh is already running.');
+    else if (status !== 200) setStatus(`Refresh failed: ${body.error ?? status}`, true);
+    else await reload();
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Refresh now';
+  }
+};
+
+const onAnswer = async (button) => {
+  const itemId = button.dataset.item;
+  const box = document.querySelector(`[data-reason-for="${CSS.escape(itemId)}"]`);
+  const reason = box?.value.trim() ?? '';
+  if (!reason) { $('queue-status').textContent = 'Add a reason first.'; box?.focus(); return; }
+  button.disabled = true;
+  const { status, body } = await answer(itemId, button.dataset.answer, reason);
+  $('queue-status').textContent = status === 200 ? 'Saved as a correction.' : `Could not save: ${body.error ?? status}`;
+  if (status === 200) await reload(); else button.disabled = false;
+};
+
+const bindEvents = () => {
+  document.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => update({ range: b.dataset.range })));
+  $('range-from').addEventListener('change', (e) => update({ range: 'custom', from: e.target.value, to: $('range-to').value }));
+  $('range-to').addEventListener('change', (e) => update({ range: 'custom', from: $('range-from').value, to: e.target.value }));
+  $('bd-metric').addEventListener('change', (e) => onBreakdownChange({ bdMetric: e.target.value }));
+  $('bd-dim').addEventListener('change', (e) => onBreakdownChange({ bdDim: e.target.value }));
+  $('dd-query').addEventListener('input', (e) => { update({ ddQuery: e.target.value }, { refetch: false }); if (cache) $('drilldown').innerHTML = renderDrilldown(filterTcs(cache.tcs.tcs, current.ddQuery)); });
+  $('refresh').addEventListener('click', onRefresh);
+  document.body.addEventListener('click', (e) => {
+    const answerButton = e.target.closest('[data-answer]');
+    if (answerButton) { onAnswer(answerButton); return; }
+    const add = e.target.closest('[data-filter-dim]');
+    const clear = e.target.closest('[data-clear-dim]');
+    if (add) update({ [add.dataset.filterDim]: add.dataset.filterValue });
+    if (clear) update(clear.dataset.clearDim === '*' ? Object.fromEntries(DIM_FILTERS.map((d) => [d, ''])) : { [clear.dataset.clearDim]: '' });
+  });
+};
+
+initTheme($('theme-toggle'));
+$('range-buttons').innerHTML = PRESETS.map((p) => `<button type="button" class="bar-button" data-range="${p.id}">${p.label}</button>`).join('');
+$('dd-query').value = current.ddQuery;
+bindEvents();
+reload();

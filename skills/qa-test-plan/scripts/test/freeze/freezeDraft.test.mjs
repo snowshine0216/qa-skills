@@ -1,0 +1,115 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { freezeDraft } from '../../lib/freeze/freezeDraft.mjs';
+import { readPlan } from '../../../../../lib/qa-plans/readPlan.mjs';
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs';
+
+const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const fixture = resolve(skillRoot, 'scripts/test/contract/fixtures/skeleton.md');
+const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
+const clock = iso => () => new Date(iso);
+
+describe('freezeDraft', () => {
+  let dir;
+  beforeEach(async () => {
+    dir = await mkdtemp(resolve(tmpdir(), 'qa-test-plan-freeze-'));
+    await writeFile(resolve(dir, 'test-plan.md'), await readFile(fixture, 'utf8'));
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+
+  it('writes a verbatim draft.frozen.md and its record beside the plan', async () => {
+    const result = await freezeDraft({ featureDir: dir, now: clock('2026-11-14T01:02:03.000Z') });
+    const original = await readFile(resolve(dir, 'test-plan.md'), 'utf8');
+    expect(await readFile(resolve(dir, 'draft.frozen.md'), 'utf8')).toBe(original);
+    const record = await readJson(resolve(dir, 'draft.frozen.json'));
+    expect(result).toEqual({ status: 'frozen', record });
+    expect(record).toMatchObject({
+      schema: 'qa-test-plan-frozen-draft/v1', frozenAt: '2026-11-14T01:02:03.000Z',
+      revision: null, source: 'test-plan.md',
+    });
+    expect(record.caseIds).toEqual((await readPlan(dir)).cases.map(({ id }) => id));
+  });
+
+  it('takes the revision from CURRENT-REVISION.json and accepts another draft path', async () => {
+    await writeFile(resolve(dir, 'CURRENT-REVISION.json'), JSON.stringify({ revision: '20261025-r2' }));
+    await mkdir(resolve(dir, 'drafts'));
+    await writeFile(resolve(dir, 'drafts/main-draft.md'), '## Cases\n- TC-04 [P1] Only\n');
+    await freezeDraft({ featureDir: dir, source: 'drafts/main-draft.md', now: clock('2026-11-14T00:00:00Z') });
+    const record = await readJson(resolve(dir, 'draft.frozen.json'));
+    expect(record).toMatchObject({ revision: '20261025-r2', source: 'drafts/main-draft.md', caseIds: ['TC-04'] });
+  });
+
+  it('reads case ids from linked case files the way the plan reader does', async () => {
+    const plan = await readFile(fixture, 'utf8');
+    const [head, rest] = plan.split('### Functional\n');
+    const tail = rest.slice(rest.indexOf('\n### '));
+    const functional = rest.slice(0, rest.indexOf('\n### ') + 1);
+    await mkdir(resolve(dir, 'cases'));
+    await writeFile(resolve(dir, 'cases/functional.md'), `### Functional\n${functional}`);
+    await writeFile(resolve(dir, 'test-plan.md'), `${head}### Functional\n[Functional cases](cases/functional.md)\n${tail}`);
+
+    const { record } = await freezeDraft({ featureDir: dir });
+
+    expect(record.caseIdSource).toBe('plan-reader');
+    expect(record.caseIds).toEqual((await readPlan(dir)).cases.map(({ id }) => id));
+    expect(record.caseIds).toContain('TC-02');
+  });
+
+  it('never overwrites an existing freeze and appends a note instead', async () => {
+    await freezeDraft({ featureDir: dir, now: clock('2026-11-14T00:00:00.000Z') });
+    const firstMd = await readFile(resolve(dir, 'draft.frozen.md'), 'utf8');
+    const firstJson = await readFile(resolve(dir, 'draft.frozen.json'), 'utf8');
+    await writeFile(resolve(dir, 'test-plan.md'), `${firstMd}\n- edited by owner\n`);
+
+    const result = await freezeDraft({ featureDir: dir, now: clock('2026-11-15T00:00:00.000Z') });
+
+    expect(result.status).toBe('already-frozen');
+    expect(result.note).toMatchObject({
+      event: 'freeze-skipped', changedSinceFreeze: true, at: '2026-11-15T00:00:00.000Z',
+    });
+    expect(await readFile(resolve(dir, 'draft.frozen.md'), 'utf8')).toBe(firstMd);
+    expect(await readFile(resolve(dir, 'draft.frozen.json'), 'utf8')).toBe(firstJson);
+    const notes = (await readFile(resolve(dir, 'draft.frozen.notes.jsonl'), 'utf8')).trim().split('\n');
+    expect(notes.map(line => JSON.parse(line))).toEqual([result.note]);
+  });
+
+  it('refuses a draft path outside the feature folder', async () => {
+    await expect(freezeDraft({ featureDir: dir, source: '../elsewhere.md' }))
+      .rejects.toThrow(/outside the feature folder/);
+  });
+
+  it('fails clearly when the draft does not exist', async () => {
+    await expect(freezeDraft({ featureDir: dir, source: 'missing.md' })).rejects.toThrow(/cannot read draft/);
+  });
+});
+
+describe('freeze-draft CLI', () => {
+  const cli = args => spawnSync(process.execPath, ['scripts/freeze-draft.mjs', ...args], {
+    cwd: skillRoot, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+  });
+
+  it('freezes, then reports an existing freeze without failing', async () => {
+    const dir = await mkdtemp(resolve(tmpdir(), 'qa-test-plan-freeze-cli-'));
+    try {
+      await writeFile(resolve(dir, 'test-plan.md'), await readFile(fixture, 'utf8'));
+      const first = cli([dir]);
+      expect(first.status).toBe(0);
+      expect(first.stdout).toMatch(/Froze .*draft\.frozen\.md \(8 cases\)/);
+      const second = cli([dir]);
+      expect(second.status).toBe(0);
+      expect(second.stdout).toMatch(/already frozen/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 45000);
+
+  it('exits 1 with usage when the feature folder is missing', () => {
+    const result = cli([]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/Usage: node skills\/qa-test-plan\/scripts\/freeze-draft\.mjs/);
+  });
+});

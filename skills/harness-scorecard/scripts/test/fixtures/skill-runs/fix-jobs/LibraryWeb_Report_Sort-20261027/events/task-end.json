@@ -1,0 +1,10 @@
+{
+  "kind": "task-end",
+  "now": "2026-10-27T11:31:33+08:00",
+  "actor": "cursor-agent",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "LibraryWeb_Report_Sort:TC85322:20261027",
+  "eventId": "LibraryWeb_Report_Sort:TC85322:20261027:task-end",
+  "disposition": "no-code",
+  "note": "Plan-only halt at approval gate"
+}

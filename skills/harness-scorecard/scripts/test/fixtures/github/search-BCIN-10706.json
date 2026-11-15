@@ -1,0 +1,8 @@
+[
+  { "number": 25480, "repository": { "name": "web-dossier", "nameWithOwner": "mstr-kiai/web-dossier" }, "title": "BCIN-10706; keep sort order after page-by change" },
+  { "number": 17090, "repository": { "name": "productstrings", "nameWithOwner": "mstr-kiai/productstrings" }, "title": "QAC-569, BCIN-10706: add strings" },
+  { "number": 25481, "repository": { "name": "web-dossier", "nameWithOwner": "mstr-kiai/web-dossier" }, "title": "QAC-569; settle sort waits" },
+  { "number": 25482, "repository": { "name": "web-dossier", "nameWithOwner": "mstr-kiai/web-dossier" }, "title": "QAC-569; settle BCIN-10706_02 sort" },
+  { "number": 25483, "repository": { "name": "web-dossier", "nameWithOwner": "mstr-kiai/web-dossier" }, "title": "BCIN-107060; unrelated" },
+  { "number": 99, "repository": { "name": "web-dossier", "nameWithOwner": "someone-else/web-dossier" }, "title": "BCIN-10706; a fork" }
+]

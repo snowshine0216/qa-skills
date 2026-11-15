@@ -1,0 +1,1 @@
+{ "schema_version": 1, "runtime": "claude", "agent_id": "analyze-wdio-r1", "agent_type": "qa-wdio-planner", "model": "opus", "model_source": "parent_attested_runtime" }

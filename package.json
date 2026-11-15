@@ -16,10 +16,7 @@
     "test:browser:bcin-8194": "BCIN_8194_REQUIRE_PNG=1 playwright test tools/run-dashboard/tests/pngViewer.browser.test.mjs --workers=1",
     "eval:wiki-retrieval": "node skills/strategy-knowledge/benchmarks/wiki-retrieval/run-eval.mjs",
     "hooks:install": "bash .githooks/install.sh",
-    "eval:self-citation": "node lib/eval-harness/run-eval.mjs --adapter retrieval-self-citation",
-    "dashboard:review": "node skills/qa-progress/scripts/dashboard.mjs serve",
-    "dashboard:rebuild": "node skills/qa-progress/scripts/dashboard.mjs rebuild",
-    "dashboard:intake": "node skills/qa-progress/scripts/dashboard.mjs intake"
+    "eval:self-citation": "node lib/eval-harness/run-eval.mjs --adapter retrieval-self-citation"
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.40.0",

@@ -1,0 +1,24 @@
+[
+  [
+    {
+      "sha": "0000000000000000000000000000000000000000",
+      "filename": "tests/wdio/pageObjects/base/BasePage.js",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "changes": 1,
+      "patch": "@@ -133,6 +133,11 @@ export default class BasePage {\n+    getVisibleTooltip() {\n+        return this.$(\".ant-tooltip:not(.ant-tooltip-hidden)\");\n+    }"
+    }
+  ],
+  [
+    {
+      "sha": "0000000000000000000000000000000000000000",
+      "filename": "tests/wdio/specs/regression/customapp/CustomApp_FilterLeft.spec.js",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "changes": 1,
+      "patch": "@@ -40,3 +40,4 @@ describe(\"CustomApp\", () => {\n+        await browser.pause(2000);\n         await filter.open();"
+    }
+  ]
+]

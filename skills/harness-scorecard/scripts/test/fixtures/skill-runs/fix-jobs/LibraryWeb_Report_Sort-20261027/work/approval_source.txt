@@ -1,0 +1,1 @@
+Fix Bot widget t49s404 (2026-10-27 Asia/Shanghai): approve Sort A1 + Threshold wait-only + UICheck U1; skip A2/U2

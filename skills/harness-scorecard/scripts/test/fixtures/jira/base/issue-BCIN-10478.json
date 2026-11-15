@@ -1,0 +1,63 @@
+{
+  "key": "BCIN-10478",
+  "fields": {
+    "status": {
+      "name": "Done",
+      "statusCategory": {
+        "key": "done"
+      }
+    }
+  },
+  "changelog": {
+    "startAt": 0,
+    "maxResults": 4,
+    "total": 4,
+    "histories": [
+      {
+        "created": "2026-10-27T00:02:41.764-0400",
+        "items": [
+          {
+            "field": "status",
+            "fromString": "To Do",
+            "toString": "In Progress"
+          }
+        ]
+      },
+      {
+        "created": "2026-10-27T04:15:44.473-0400",
+        "items": [
+          {
+            "field": "status",
+            "fromString": "In Progress",
+            "toString": "Ready For Validation"
+          }
+        ]
+      },
+      {
+        "created": "2026-10-27T21:43:43.513-0400",
+        "items": [
+          {
+            "field": "resolution",
+            "fromString": null,
+            "toString": "Done"
+          },
+          {
+            "field": "status",
+            "fromString": "Ready For Validation",
+            "toString": "Done"
+          }
+        ]
+      },
+      {
+        "created": "2026-10-27T21:43:48.665-0400",
+        "items": [
+          {
+            "field": "labels",
+            "fromString": "",
+            "toString": "ai-fix-confirmation"
+          }
+        ]
+      }
+    ]
+  }
+}

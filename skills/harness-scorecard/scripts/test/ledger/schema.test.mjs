@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { LANES, validateRow } from '../../lib/ledger/schema.mjs'
+
+const validRow = (overrides = {}) => ({
+  id: 'defect:BCIN-10526',
+  lane: 'defect',
+  date: '2026-10-30',
+  project: 'BCIN',
+  view: null,
+  job: null,
+  model: null,
+  facts: { labels: ['ai-discovered'] },
+  source: { kind: 'jira-search', ref: 'jira:BCIN-10526', hash: 'sha256:abc', readAt: '2026-11-14T10:30:00Z' },
+  ...overrides,
+})
+
+const codes = (row) => validateRow(row).errors.map((e) => `${e.field}:${e.code}`)
+
+describe('validateRow', () => {
+  it('accepts a complete row', () => {
+    expect(validateRow(validRow())).toEqual({ ok: true, errors: [] })
+  })
+
+  it('exposes the Stage 1 lanes', () => {
+    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape'])
+  })
+
+  it.each([
+    [{ lane: 'nope' }, 'lane:UNKNOWN_LANE'],
+    [{ id: 'fix:TC1' }, 'id:LANE_PREFIX_MISMATCH'],
+    [{ id: '' }, 'id:REQUIRED'],
+    [{ date: '2026-02-30' }, 'date:INVALID_DATE'],
+    [{ date: undefined }, 'date:INVALID_DATE'],
+    [{ project: '' }, 'project:EMPTY_STRING_USE_NULL'],
+    [{ model: undefined }, 'model:MISSING_USE_NULL'],
+    [{ view: 7 }, 'view:NOT_STRING_OR_NULL'],
+    [{ facts: null }, 'facts:NOT_OBJECT'],
+    [{ facts: [] }, 'facts:NOT_OBJECT'],
+    [{ source: undefined }, 'source:NOT_OBJECT'],
+    [{ source: { kind: '', ref: 'x', hash: null, readAt: '2026-11-14T10:30:00Z' } }, 'source.kind:REQUIRED'],
+    [{ source: { kind: 'k', ref: '', hash: null, readAt: '2026-11-14T10:30:00Z' } }, 'source.ref:REQUIRED'],
+    [{ source: { kind: 'k', ref: 'r', hash: 'md5:x', readAt: '2026-11-14T10:30:00Z' } }, 'source.hash:NOT_SHA256'],
+    [{ source: { kind: 'k', ref: 'r', hash: null, readAt: 'yesterday' } }, 'source.readAt:INVALID_INSTANT'],
+    [{ revision: 0 }, 'revision:NOT_POSITIVE_INTEGER'],
+  ])('rejects %o with %s', (overrides, expected) => {
+    expect(codes(validRow(overrides))).toContain(expected)
+  })
+
+  it('allows a null source hash and an assigned revision', () => {
+    const row = validRow({ revision: 2, source: { kind: 'k', ref: 'r', hash: null, readAt: '2026-11-14T10:30:00Z' } })
+    expect(validateRow(row).ok).toBe(true)
+  })
+
+  it('rejects a non-object row without throwing', () => {
+    expect(validateRow(null)).toEqual({ ok: false, errors: [{ field: 'row', code: 'NOT_OBJECT' }] })
+  })
+})

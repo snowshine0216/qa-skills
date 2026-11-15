@@ -1,0 +1,12 @@
+{
+  "version": "wdio-author-contract/v2",
+  "repository": "mstr-kiai/web-dossier",
+  "selected_cases": [
+    { "id": "BCIN-9123_01", "modes": ["authoring"] },
+    { "id": "BCIN-9123_02", "modes": ["authoring"] }
+  ],
+  "coverage_map": [
+    { "requirement_id": "TC-01", "disposition": "selected_case", "case_ids": ["BCIN-9123_01"] },
+    { "requirement_id": "TC-02", "disposition": "deferred", "case_ids": [] }
+  ]
+}

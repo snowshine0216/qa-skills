@@ -1,0 +1,9 @@
+{
+  "kind": "task-end",
+  "now": "2026-10-27T16:20:00+08:00",
+  "actor": "cursor-agent",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "Snapshot_Report_And_InfoWindow:TC99187_06:20261027",
+  "eventId": "Snapshot_Report_And_InfoWindow:TC99187_06:20261027:task-end",
+  "disposition": "candidate-produced"
+}

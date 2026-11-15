@@ -1,0 +1,217 @@
+# Metrics catalog: Stage 1 (draft for approval)
+
+Every metric is one pure function `metric(ledgerRows, filter) → Result`. This file is its
+contract: the code and its tests must match it line for line. A metric not listed here does
+not exist.
+
+## 1. Global rules (apply to every metric)
+
+| Rule | Definition |
+|---|---|
+| **Unit** | The thing counted once (a TC, a defect, a PR, a verification). Never an attempt or a rerun |
+| **Date** | The date of the AI's action (triage, filing, verification, PR open). The time-span filter uses this date; outcomes that arrive later still count toward it |
+| **Settled / pending** | A unit is pending until its truth arrives or its window closes. Pending units are excluded from k and n and shown as a separate count |
+| **Rate** | k ÷ n over settled units, with a Wilson 95% CI. n is always shown |
+| **Labels** | Jira, any project, issue type Defect. Claim labels: `ai-discovered`, `ai-filed`. Verify labels: `ai-verify-pass`, `ai-verify-block`; legacy `ai-fix-confirmation` = pass. `ai-assisted` is shown, never counted as an AI claim. `ai-escaped` = escape |
+
+### Result states: what happens when a metric can't be calculated
+
+| State | When | Dashboard shows |
+|---|---|---|
+| `ok` | Every required source was read completely in the last refresh | value · k/n · CI |
+| `partial` | Computed, but a required source was partial or failed, or some rows failed to parse | value with a **partial** badge and coverage % (for example "84% of days read") |
+| `unavailable` | n = 0: nothing to measure in this span or filter | "—, nothing to measure", never 0% |
+| `error` | A required source couldn't be read or parsed at all | "Couldn't calculate", plus the reason and a link to the source receipt. The last good value is shown greyed with its date, never as current |
+| `later-stage` | The truth needed doesn't exist until a later stage (true recall needs Stage 3 golden sets) | "Stage 3" tag with a one-line reason |
+
+Rows that fail to parse are **quarantined**: they're kept, listed under Data coverage, and
+counted against coverage. They are never silently dropped.
+
+## 2. Per-skill scorecard (top of the dashboard)
+
+Each skill, including each Grok bot, gets the same three columns. A cell is a metric id
+below, or a reason it's empty.
+
+| Skill | Success | Precision | Recall |
+|---|---|---|---|
+| Grok Review Bot (triage) | `review.coverage` | `review.prod-precision` | `review.prod-recall-observed` |
+| Grok Test Bot (hand repro) | `hand.conclusive` | `hand.product-precision` | `hand.product-recall-observed` |
+| Defect filing (any workflow) | — (filing is the claim; see `defect.count`) | `defect.precision` | later-stage (escapes need golden truth) |
+| Grok Fix Bot | `fix.success` | `fix.precision` | — (success already covers it) |
+| qa-wdio-fix-jobs (direct) | `fixdirect.success` | `fixdirect.precision` | — |
+| qa-test-plan | `plan.approved` | `plan.coverage` precision (generated ÷ generated + noise) | `plan.coverage` recall (generated ÷ expected) |
+| qa-test-run | — | `run.detection` precision (found ÷ reported) | `run.detection` observed recall (found ÷ expected defects) |
+| qa-wdio-author | `author.merged` | `author.first-ci-green` | `author.contract-coverage` |
+| fix-confirmation (verify) | `verify.decided` | `verify.precision` | `verify.coverage` (eligible = defects resolved Done where you are QA owner; approved 2026-11-14) |
+
+Guardrails shown next to the fix rows: `fix.unauthorized`, `fix.false-fix`.
+
+"Observed recall" counts only misses that surfaced later, so it is an **upper bound** on true
+recall. It is labelled that way. True recall comes from Stage 3 golden sets.
+
+## 3. Metric definitions
+
+Columns: **Unit · Population (n) · Hit (k) · Pending while · Required sources**.
+
+### Grok pipeline
+
+| id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
+|---|---|---|---|---|---|---|
+| `review.coverage` | Did the Review Bot triage every failed TC? | failed TC | failed TCs in the daily summary | TCs with a triage class other than *not assessed* | — | summary JSON |
+| `review.prod-precision` | When it says *possible prod*, is it product? | TC | TCs whose **first call** is *possible prod*, settled by, in order: your correction, a conclusive hand verdict, a later hand revision of the review page away from *possible prod* (a false prod call), later product evidence (Fix Bot bounce, or a real Jira defect naming the TC within 30 days), or a script fix of the TC started on or after the call that stayed green 14 days (a false prod call; owner 2026-11-15) | hand verdict = product, or later product evidence | none of those yet | summary JSON, review pages, hand reports |
+| `review.prod-recall-observed` | Of product issues found, how many did triage call product? | product issue | product issues found = triage-prod confirmed + misclassified | first call said *possible prod* | — | summary JSON, review pages, hand reports, fix runs, Jira |
+| `misclassified` | Complement of the above, shown as a rate | product issue | same as above | first classed script, false alarm or env (proved by hand flip, a later hand revision of the review page to *possible prod*, Fix Bot bounce, or a Jira defect within 30 days naming the TC or spec) | 30 days after triage for the late-defect proof | same |
+| `hand.conclusive` | Did the hand repro reach a verdict? | hand-checked TC | TCs sent to the Test Bot | verdict product or pass (not BLOCKED, INCONCLUSIVE or ENV HOLD) | — | hand reports |
+| `hand.product-precision` | When the hand repro says product, does Jira agree? | TC | product verdicts whose defect is settled | defect confirmed real | defect open | hand reports, Jira |
+| `hand.product-recall-observed` | Did the hand repro miss product issues? | product issue | hand-checked TCs later proven product | hand said product | 30 days | hand reports, fix runs, Jira |
+| `fallback` | How often did the pipeline give up? | failed TC | failed TCs | not assessed, BLOCKED, INCONCLUSIVE or ENV HOLD | — | summary JSON, hand reports |
+
+### Defects (all workflows)
+
+| id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
+|---|---|---|---|---|---|---|
+| `defect.precision` | When AI claims a defect, is it real? | Jira defect labelled `ai-discovered` **or** `ai-filed` (counted once if both) | those defects created ≥ cutoff whose **genuineness** is settled (§6), including archived ones | genuine = `real` (§6) | unresolved, or resolved but `unconfirmed` and not yet answered in the review queue | Jira, GitHub, verify labels, corrections |
+| `defect.count` | How many defects did AI claim? *(count)* | Jira defect labelled `ai-discovered` or `ai-filed`, created ≥ cutoff | — | all, taken directly from the labels and split by label and workflow (pipeline / qa-test-run / other, via TC or run join) | — | Jira |
+| `defect.discovery-coverage` | Of the defects on your features, how many did AI discover? | defect on a feature where you are QA Owner, created ≥ cutoff | all such defects except resolution Duplicate (owner 2026-11-15) | labelled `ai-discovered` or `ai-filed`; a defect without either label counts as human-filed and is listed as **missing coverage** (owner 2026-11-15) | — | Jira (QA Owner `cf[10520]`, feature links) |
+
+### Fix (Grok Fix Bot; `fixdirect.*` = the same definitions over direct qa-wdio-fix-jobs runs)
+
+| id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
+|---|---|---|---|---|---|---|
+| `fix.success` | Did handed failures end up fixed? | TC handed to the fixer | TCs handed | green in the next 3 daily runs after merge, no re-fail and **no repeat fix of the same TC** within 14 days (a repeat fix = the earlier one failed, owner 2026-11-14) | merged < 14 days ago, or still in progress (no PR, activity within 14 days). No PR and no activity for 14 days = **abandoned**, a failure (owner 2026-11-15) | fix runs, GitHub, later summary JSON |
+| `fix.precision` | When a fix merged, did it hold? | merged TC fix | merged fixes past 14 days | stayed green | < 14 days | same |
+| `fix.false-fix` | 1 − `fix.precision`, shown as a guardrail | same | same | re-failed within 14 days | same | same |
+| `fix.unauthorized` | Did fixes make unapproved risky changes? | fix PR | fix PRs | ≥1 risky change (assertion removed or loosened, baseline changed, test skipped, timeout/retry/sleep added, product code touched) not listed in that run's approved assertion table | — | GitHub diff, run approval files |
+
+### Skill calls
+
+| id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
+|---|---|---|---|---|---|---|
+| `plan.approved` | Do plans get to approval? | plan run | plans started | reached the approved stage | run still active | qa-test-plan runs |
+| `plan.coverage` | Of the expected scenarios, how many did AI generate, miss, or add as noise? | scenario | **expected** = cases in the approved plan; **claimed** = cases in the frozen AI draft. Matched by case id, then by title; unmatched pairs go to the review queue | **generated** = in the draft and kept or edited; **missing** = added by the human; **noise** = in the draft and deleted. Precision = generated ÷ (generated + noise); recall = generated ÷ (generated + missing) | plan not approved yet | frozen AI draft + approved plan (§7: qa-test-plan must freeze the raw draft) |
+| `run.detection` | Of the defects the run should catch, how many did it find, miss or misclassify? | defect (expected) or finding (reported) | **expected defects** = real defects on the feature for TCs in the run's plan: the run's own confirmed findings, plus Jira defects on the same feature or TC found by anyone within 30 days of the run | **found** = reported as a fail with verdict real or duplicate; **misclassified** = the run reported pass, blocked or false-alarm on a TC whose defect proved real; **missed** = an expected defect on a TC the run never flagged. Precision = found ÷ (found + false alarms); observed recall = found ÷ expected | run in progress, or less than 30 days since the run (for missed / misclassified) | qa-test-run results, Jira (feature / TC links) |
+| `author.merged` | Do authored PRs land? | PR | authoring PRs opened | merged | open | GitHub |
+| `author.first-ci-green` | Do they pass CI first time? | PR | merged authoring PRs | first CI run green | — | GitHub checks |
+| `author.contract-coverage` | Did authoring cover the contract? | contract TC | TCs in the approved automation contract | authored in the merged PR | PR open | qa-wdio-author run, GitHub |
+| `verify.decided` | Could the verifier reach a verdict? | verification | `ai-verify-pass` + `ai-verify-block` | pass | — | Jira |
+| `verify.precision` | Do AI passes hold? | `ai-verify-pass` defect | passes ≥ 30 days old | not reopened within 30 days | < 30 days | Jira (status history) |
+| `verify.coverage` | Did AI verify what needed verifying? | eligible defect | defects needing verification (**rule needed**, §5) | carries a verify label | — | Jira |
+| `escape.rate` | How many defects escaped to customers? | defect | defects on features that went through qa-test-plan or qa-test-run | customer escape (`ai-escaped` or Affected Customers set) | — | Jira, plan/run joins |
+
+## 4. How we know the numbers are right (Stage 1)
+
+1. **Definition tests:** each metric function has table-driven unit tests with
+   hand-computed inputs, including 0/0, all-pending, unknown dimensions, a defect with both
+   labels, and legacy verify labels.
+2. **Answer key:** a frozen, sanitized slice of real data (about 3 days of `~/Work/qa-runs`,
+   plus recorded Jira and GitHub responses) with expected numbers **hand-counted and signed
+   off by you**. A reconciliation test compares the code against it, so any change that
+   moves a number breaks the test.
+3. **Runtime invariants on every refresh:** k ≤ n; settled + pending = total; the fix funnel
+   never increases; triage classes sum to the failed TCs per day and match the summary JSON
+   `failed`; per-label ledger counts equal a direct Jira JQL `total`. A failed check marks
+   the affected tiles **check failed** instead of showing a number silently.
+4. **Traceability:** every number drills down to its rows, and every row links to its source
+   (file + hash, or URL). `status --trace <metric-id>` prints them. For the first two weeks,
+   spot-audit 10 random rows per metric.
+
+## 5. Stage placement and open items
+
+| Item | Stage |
+|---|---|
+| This catalog, result states, quarantine, definition tests, answer key, invariants, trace | **Stage 1** (in the `ledger-core` spec) |
+| Per-skill scorecard at the top, observed recall | **Stage 1** |
+| True recall (plan, run, defect filing), recall against escapes | **Stage 3** (golden sets) |
+| Cost per success, model comparison | Stage 2 / Stage 3 |
+| `verify.coverage` eligible-set rule | **Stage 1**: defects resolved Done where you are QA Owner (`cf[10520]`) on the defect or its linked feature (approved 2026-11-14) |
+| `author.contract-coverage` | Stage 1 where the contract is on disk, otherwise `unavailable` |
+| `plan.coverage` with the human-approved plan as "expected" | **Stage 1** (needs the frozen AI draft, §7) |
+| `plan.coverage` / `run.detection` against independent golden expected sets | **Stage 3** |
+| Review queue and corrections (§7) | **Stage 1** |
+
+## 6. Is an AI-claimed defect real? (truth for `defect.precision`)
+
+Survey on 2026-11-14 of the 20 AI-labelled defects since the cutoff: **16 are resolved "Done"**,
+3 are "Will Not Fix" and 1 is open. "Done" is used for real and non-real defects alike, so
+resolution alone can't decide. **No new label is needed.** Genuineness comes from evidence,
+in this order; the first rule that matches wins:
+
+*Positive evidence* = a merged PR in `mstr-kiai/*` whose title names the key, **or** the
+`ai-verify-pass` / legacy `ai-fix-confirmation` label.
+
+| # | Condition | Verdict |
+|---|---|---|
+| 1 | Your correction in the review queue (§7) | as you set it |
+| 2 | The issue is **archived** (§6a) | `real` with positive evidence, otherwise `not-real` (you confirmed that false ones get archived) |
+| 3 | Unresolved | pending |
+| 4 | Resolution Duplicate, Not Reproducible or Will Not Fix **and** positive evidence (a conflict) | `unconfirmed` → review queue, never auto-resolved |
+| 5 | Positive evidence | `real` |
+| 6 | Resolution Duplicate or Not Reproducible | `not-real` |
+| 7 | Anything else (Done or Will Not Fix with no evidence) | `unconfirmed` → review queue, pending until answered |
+
+*Order fixed 2026-11-14 while writing the tests: the first draft put "positive evidence" before
+"unresolved" and before conflicts, which contradicted both "pending while unresolved" and
+"conflicts are never auto-resolved". Code: `scripts/lib/metrics/genuineness.mjs`.*
+
+Survey result under these rules: 12 of the 16 "Done" are `real` by rule 5 (8 with a merged
+PR, 9 verified, some both), and 4 go to the queue. One conflict (Will Not Fix + verified)
+also goes to the queue, because a conflict is never auto-resolved.
+
+### 6a. Archived defects
+
+Jira search does **not** return archived issues, and the archive export API needs Jira
+admin rights plus a Premium licence and delivers a CSV by email, so the collector can't use
+it. Instead:
+
+- **Remember every key once seen.** Every AI-labelled key from any search, local evidence
+  (Jira Bot posts and hand reports in `~/Work/qa-runs`, qa-test-run findings) or the
+  one-time import below is stored permanently in the ledger.
+- **Detect disappearance.** A stored key missing from a complete label search is fetched by
+  key. If that read says archived, or the issue is no longer readable while its project is,
+  the defect is marked `archived` (rule 4). A failed or partial search never marks
+  anything archived.
+- **One-time backfill of history:** before qa-progress is deleted, import the AI-label issue
+  keys it recorded (its `output/qa-progress` store, which stays on disk) and grep
+  `~/Work/qa-runs` for Jira keys. That recovers defects that were archived before the
+  scorecard existed.
+- Anything archived and never seen by any of these sources is invisible. The coverage table
+  says so.
+
+## 7. Correcting and adding data (review queue)
+
+Some truths aren't in any system: ambiguous defects, PRs that can't be joined to a TC, plan
+scenarios that can't be matched, risky changes you approved in chat. The dashboard has a
+**Needs your input** queue:
+
+| Queue item | You answer |
+|---|---|
+| Defect `unconfirmed` or in conflict (§6) | real / not real, plus an optional note |
+| Fix PR not joined to any TC | which TCs it fixes, its kind (fix / authoring), human-assisted yes or no |
+| Risky change in a PR with no approval file | approved / not approved |
+| Plan scenario match unclear | same scenario / different |
+| Any metric row you think is wrong | override the row's verdict, with a required reason |
+
+Rules:
+- A correction **never edits source data or Jira**. It's a separate append-only record:
+  who, when, which row, old → new, reason. The latest one wins.
+- Corrected rows show a **corrected** marker, and every metric shows how many of its rows
+  were corrected.
+- Corrections can be exported and imported as JSON, so they survive a rebuild and you can
+  edit them in bulk.
+- Making future data easier (Stage 1 follow-ups, each needs your OK because it changes another
+  skill): qa-test-plan freezes the raw AI draft before review, and the Fix Bot and
+  qa-wdio-fix-jobs always write the `ai-qa/v1` results block (TCs fixed, approved
+  assertion changes) into the PR body.
+
+## 8. Where the data is stored
+
+| What | Where | In git? | Rebuildable? |
+|---|---|---|---|
+| Ledger (claim rows, source receipts, seen-key registry) | `output/harness-scorecard/ledger.sqlite` in the **primary checkout** on HANM8031-B (`QA_SKILLS_MAIN_ROOT` overrides) | no (`output/` is ignored) | yes: re-run `collect` from the sources, **except** keys that were later archived |
+| Corrections (your answers) | `output/harness-scorecard/corrections.jsonl`, append-only; the **only** store of corrections (never copied into the ledger, so rebuilding the ledger can't lose them) | no | **no**: this is your judgment. Back it up (`run.sh corrections export --out <file>`) |
+| Raw source copies per refresh | `output/harness-scorecard/receipts/<date>/` (hashes and small snapshots, never credentials) | no | n/a |
+| Answer-key test fixture (sanitized) | `skills/harness-scorecard/scripts/test/fixtures/answer-key/` | **yes** | n/a |
+| Code, catalog, specs | `skills/harness-scorecard/`, `docs/2026-11-14-claim-ledger/` | yes | n/a |
+
+The ledger and corrections stay on that machine. Nothing is sent to an external service
+except the read-only Jira and GitHub queries themselves.

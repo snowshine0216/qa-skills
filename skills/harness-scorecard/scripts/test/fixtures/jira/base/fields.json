@@ -1,0 +1,50 @@
+[
+  {
+    "id": "resolution",
+    "name": "Resolution",
+    "custom": false,
+    "schema": {
+      "type": "resolution"
+    }
+  },
+  {
+    "id": "labels",
+    "name": "Labels",
+    "custom": false,
+    "schema": {
+      "type": "array"
+    }
+  },
+  {
+    "id": "customfield_10355",
+    "name": "Affected Customers",
+    "custom": true,
+    "schema": {
+      "type": "string"
+    }
+  },
+  {
+    "id": "status",
+    "name": "Status",
+    "custom": false,
+    "schema": {
+      "type": "status"
+    }
+  },
+  {
+    "id": "created",
+    "name": "Created",
+    "custom": false,
+    "schema": {
+      "type": "datetime"
+    }
+  },
+  {
+    "id": "customfield_10520",
+    "name": "QA Owner",
+    "custom": true,
+    "schema": {
+      "type": "user"
+    }
+  }
+]

@@ -29,6 +29,20 @@ missing behavior to the current owner. `new_surface` requires evidence that the
 UI surface itself is new. Every canonical UI step needs an operation mapping;
 API/data-only steps use `not-applicable`.
 
+## Risky changes
+
+One row per assertion change and per change the safety scan will flag (sleep or
+long wait, added or raised timeout, retry, skipped test, edit outside `tests/`).
+Each row needs its own approval; approving the plan does not cover them. Leave a
+row out of the implementation until it is approved, then record it in
+`authorization.assertion_changes` with the flags it raises.
+
+| TC      | Path | Flags                                   | Before | After | Reason |
+| ------- | ---- | --------------------------------------- | ------ | ----- | ------ |
+| TCxxxxx |      | `assertion_loosened` / `timeout_increased` / … |        |       |        |
+
+Write "None" when the fix needs no such change.
+
 ## Machine authorization
 
 Create `work/fix_plan.json` beside this file. This is the exact path/operation
@@ -57,6 +71,16 @@ and case-step projection reviewed with the Markdown plan:
           ]
         }
       }
+    ],
+    "assertion_changes": [
+      {
+        "tc": "TCxxxxx",
+        "path": "tests/wdio/specs/<path>.spec.js",
+        "flags": ["assertion_loosened"],
+        "before": "<assertion before>",
+        "after": "<assertion after>",
+        "reason": "<why the product behavior needs this oracle>"
+      }
     ]
   },
   "approval": {
@@ -74,6 +98,16 @@ the displayed Markdown, machine authorization, and reuse table. After approval,
 record current digests; never copy an earlier approval across changed artifacts.
 Actions are `create`, `modify`, or `delete`. List every permitted change,
 including specs/configs and each approved page-object extension.
+
+`assertion_changes` is optional (omit it when no assertion changes) and is the
+machine form of the assertion table: one entry per change the human approved,
+for a selected `tc` and a declared `path`, with the before, after and reason.
+`flags` lists the safety-scan flags (`assertion_removed`, `assertion_loosened`,
+`wait_or_sleep_added`, `retry_added`, `test_skipped`, `timeout_increased`,
+`product_code_touched`) the approved change is expected to raise, possibly none.
+The PR's `ai-qa/v1` results block (step 7, `run.sh pr-body`) marks a scan flag
+approved only when an entry on the same path names it and the approval digest
+still matches; every other flag is reported unapproved.
 
 ## Local runs
 

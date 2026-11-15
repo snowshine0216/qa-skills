@@ -65,6 +65,24 @@ describe("fix-jobs validate subprocess", () => {
     );
   });
 
+  it("accepts an approved plan whose authorization lists assertion_changes", () => {
+    const input = fixture();
+    const plan = readJson(input.planPath);
+    plan.authorization.assertion_changes = [
+      {
+        tc: "TC_FIX_01",
+        path: SPEC,
+        flags: [],
+        before: "expect(rows).toBe(12)",
+        after: "expect(rows).toBeGreaterThan(0)",
+        reason: "inventory is not frozen",
+      },
+    ];
+    refreshAuthorizationDigest(input.planPath, plan);
+    const result = runFix(input, validateArgs(input));
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+  });
+
   it("checks an approved unimported helper committed after the source revision", () => {
     const input = fixture();
     write(input.worktree, HELPER, "page['$']('BAD_SELECTOR')\n");

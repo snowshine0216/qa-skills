@@ -1,0 +1,9 @@
+{
+  "url": "https://github.com/mstr-kiai/web-dossier/pull/24921",
+  "title": "BCIN-9123; add Library standalone report filter coverage",
+  "base": "m2021",
+  "head": "codex/bcin-9123-report-save-filter",
+  "repository": "mstr-kiai/web-dossier",
+  "branch": "codex/bcin-9123-report-save-filter",
+  "assignee": null
+}

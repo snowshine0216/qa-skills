@@ -1,0 +1,16 @@
+{
+  "kind": "task-start",
+  "now": "2026-10-27T13:48:45+08:00",
+  "actor": "cursor-agent",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "LibraryHome_FolderLevelSharing:BCDA-10101:20261027-plan29",
+  "eventId": "LibraryHome_FolderLevelSharing:BCDA-10101:20261027-plan29:task-start",
+  "obligation": {
+    "kind": "wdio-job-failure",
+    "job": "LibraryHome_FolderLevelSharing",
+    "failedTcs": [
+      "BCDA-10101_3"
+    ],
+    "build": "29"
+  }
+}

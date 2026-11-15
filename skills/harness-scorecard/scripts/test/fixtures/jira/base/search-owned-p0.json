@@ -1,0 +1,197 @@
+{
+  "isLast": true,
+  "issues": [
+    {
+      "key": "BCIN-10482",
+      "fields": {
+        "status": {
+          "name": "Validated",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "BCIN-10665",
+              "fields": {
+                "issuetype": {
+                  "name": "Defect"
+                }
+              }
+            }
+          }
+        ],
+        "project": {
+          "key": "BCIN"
+        },
+        "issuetype": {
+          "name": "Feature"
+        },
+        "parent": null,
+        "customfield_10520": null,
+        "customfield_10355": null
+      }
+    },
+    {
+      "key": "BCIN-9416",
+      "fields": {
+        "status": {
+          "name": "Done",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "DOC-1082",
+              "fields": {
+                "issuetype": {
+                  "name": "Story"
+                }
+              }
+            }
+          },
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "BCIN-10504",
+              "fields": {
+                "issuetype": {
+                  "name": "Defect"
+                }
+              }
+            }
+          },
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "BCSA-6023",
+              "fields": {
+                "issuetype": {
+                  "name": "Defect"
+                }
+              }
+            }
+          },
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "BCFR-6572",
+              "fields": {
+                "issuetype": {
+                  "name": "Defect"
+                }
+              }
+            }
+          }
+        ],
+        "project": {
+          "key": "BCIN"
+        },
+        "issuetype": {
+          "name": "Feature"
+        },
+        "parent": null,
+        "customfield_10520": null,
+        "customfield_10355": null
+      }
+    },
+    {
+      "key": "BCIN-152",
+      "fields": {
+        "status": {
+          "name": "Done",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "DOC-1051",
+              "fields": {
+                "issuetype": {
+                  "name": "Story"
+                }
+              }
+            }
+          },
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "BCFR-6617",
+              "fields": {
+                "issuetype": {
+                  "name": "Defect"
+                }
+              }
+            }
+          },
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "BCGM-10285",
+              "fields": {
+                "issuetype": {
+                  "name": "Defect"
+                }
+              }
+            }
+          },
+          {
+            "type": {
+              "name": "Relates"
+            },
+            "outwardIssue": {
+              "key": "BCIN-10631",
+              "fields": {
+                "issuetype": {
+                  "name": "Defect"
+                }
+              }
+            }
+          }
+        ],
+        "project": {
+          "key": "BCIN"
+        },
+        "issuetype": {
+          "name": "Feature"
+        },
+        "parent": null,
+        "customfield_10520": null,
+        "customfield_10355": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "task-start",
+  "now": "2026-10-27T11:28:21+08:00",
+  "actor": "cursor-agent",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "LibraryWeb_Report_Sort:TC85322:20261027",
+  "eventId": "LibraryWeb_Report_Sort:TC85322:20261027:task-start",
+  "obligation": {
+    "kind": "wdio-job-failure",
+    "job": "LibraryWeb_Report_Sort",
+    "failedTc": "TC85322"
+  },
+  "specFile": "tests/wdio/specs/regression/reportEditor/ReportEditor_sort.spec.js",
+  "errorType": "assertion",
+  "errorExcerpt": "row 3 should be <= row 4, instead we have false",
+  "automationCommit": "d71aad2917089717a04d593f276364d38679dce0",
+  "productBuild": "11.6.1100.01092",
+  "jenkinsBuildUrl": "http://jenkins.example.invalid/job/LibraryWeb_Report_Sort/1133/"
+}

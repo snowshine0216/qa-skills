@@ -1,0 +1,102 @@
+[
+  {
+    "number": 25470,
+    "state": "MERGED",
+    "title": "QAC-569; WDIO test fixes: info window edit click intercepted by hover tooltip",
+    "createdAt": "2026-11-10T09:45:00Z",
+    "updatedAt": "2026-11-11T02:00:00Z",
+    "mergedAt": "2026-11-11T01:54:00Z",
+    "closedAt": "2026-11-11T01:54:00Z",
+    "headRefName": "fix-info-window-edit-tooltip",
+    "body": "## JIRA QAC-569\n\nSynthetic fixture body.\n\n```ai-qa\n{\"schema\":\"ai-qa/v1\",\"kind\":\"ai-fix\",\"jira\":\"QAC-569\",\"tcsFixed\":[\"TC99187_04\"],\"tcsNotFixed\":[],\"assertionChanges\":[{\"tc\":\"TC99187_04\",\"path\":\"tests/wdio/specs/snapshot.spec.js\",\"flags\":[\"wait_or_sleep_added\"]}]}\n```",
+    "statusCheckRollup": [
+      {
+        "__typename": "CheckRun",
+        "name": "Analyze (python)",
+        "status": "COMPLETED",
+        "conclusion": "SUCCESS",
+        "workflowName": "CodeQL - Code Quality"
+      },
+      {
+        "__typename": "StatusContext",
+        "context": "automated-wdio-e2e-tests",
+        "state": "SUCCESS",
+        "startedAt": "2026-11-10T09:45:37Z"
+      }
+    ]
+  },
+  {
+    "number": 25436,
+    "state": "MERGED",
+    "title": "QAC-569; TC85322 Sort settle + BCIN-152_07 Custom Sort in-use 8",
+    "createdAt": "2026-10-30T08:00:00Z",
+    "updatedAt": "2026-10-31T08:00:00Z",
+    "mergedAt": "2026-10-31T07:00:00Z",
+    "closedAt": "2026-10-31T07:00:00Z",
+    "headRefName": "fix/QAC-569-sort-tc85322-show-totals-reader",
+    "body": "Synthetic fixture body; found while checking BCIN-10706.",
+    "statusCheckRollup": [
+      {
+        "__typename": "StatusContext",
+        "context": "automated-build-tests",
+        "state": "SUCCESS",
+        "startedAt": "2026-11-10T09:45:37Z"
+      },
+      {
+        "__typename": "StatusContext",
+        "context": "automated-wdio-e2e-tests",
+        "state": "FAILURE"
+      }
+    ]
+  },
+  {
+    "number": 25318,
+    "state": "CLOSED",
+    "title": "QAC-569; Template BCIN-7306_02/_04 pause-mode waits",
+    "createdAt": "2026-10-28T03:00:00Z",
+    "updatedAt": "2026-10-28T09:00:00Z",
+    "mergedAt": null,
+    "closedAt": "2026-10-28T09:00:00Z",
+    "headRefName": "fix/QAC-template-bcin7306-02-04-20261028",
+    "body": "```ai-qa\n{\"schema\":\"ai-qa/v1\",\n```",
+    "statusCheckRollup": [
+      {
+        "__typename": "StatusContext",
+        "context": "automated-build-tests",
+        "state": "SUCCESS",
+        "startedAt": "2026-11-10T09:45:37Z"
+      },
+      {
+        "__typename": "CheckRun",
+        "name": "Analyze (ruby)",
+        "status": "IN_PROGRESS",
+        "conclusion": null,
+        "workflowName": "CodeQL - Code Quality"
+      }
+    ]
+  },
+  {
+    "number": 25438,
+    "state": "OPEN",
+    "title": "QAC-569; TC86625_02 Mailpit newest message + mention marker",
+    "createdAt": "2026-11-05T03:00:00Z",
+    "updatedAt": "2026-11-06T03:00:00Z",
+    "mergedAt": null,
+    "closedAt": null,
+    "headRefName": "fix/QAC-569-customizedemail-tc86625-02-mailpit-marker",
+    "body": null,
+    "statusCheckRollup": []
+  },
+  {
+    "number": 24990,
+    "state": "MERGED",
+    "title": "QAC-569; before the cutoff",
+    "createdAt": "2026-09-20T03:00:00Z",
+    "updatedAt": "2026-09-21T03:00:00Z",
+    "mergedAt": "2026-09-21T03:00:00Z",
+    "closedAt": "2026-09-21T03:00:00Z",
+    "headRefName": "fix/old",
+    "body": "",
+    "statusCheckRollup": []
+  }
+]

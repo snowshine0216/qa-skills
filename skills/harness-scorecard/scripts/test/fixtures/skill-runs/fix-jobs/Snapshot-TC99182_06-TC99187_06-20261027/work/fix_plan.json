@@ -1,0 +1,48 @@
+{
+  "version": "qa-wdio-fix-plan/v1",
+  "authorization": {
+    "source_revision": "16a5bb6e4204350c61694ac54a98916d8e59b192",
+    "spec_paths": [
+      "tests/wdio/specs/regression/snapshot/DocumentSnapshotSubscription.spec.js"
+    ],
+    "config_path": "",
+    "declared_changes": [
+      {
+        "path": "tests/wdio/specs/regression/snapshot/DocumentSnapshotSubscription.spec.js",
+        "action": "modify"
+      },
+      {
+        "path": "tests/wdio/specs/regression/snapshot/ReportSnapshotSubscription.spec.js",
+        "action": "modify"
+      }
+    ],
+    "selected_cases": [
+      {
+        "id": "TC99182_06",
+        "procedure": {
+          "steps": [
+            {
+              "action": "sanitized step",
+              "expected": "sanitized expectation"
+            }
+          ]
+        }
+      },
+      {
+        "id": "TC99187_06",
+        "procedure": {
+          "steps": [
+            {
+              "action": "sanitized step",
+              "expected": "sanitized expectation"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "approval": {
+    "approved": true,
+    "approved_at": "2026-10-27T15:12:00+08:00"
+  }
+}

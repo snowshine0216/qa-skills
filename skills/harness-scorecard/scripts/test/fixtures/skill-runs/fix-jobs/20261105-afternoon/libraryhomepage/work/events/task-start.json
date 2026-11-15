@@ -1,0 +1,17 @@
+{
+  "now": "2026-11-05T13:39:45.086685+08:00",
+  "actor": "qa-automation-fix-bot",
+  "owner": "qa-wdio-fix-jobs",
+  "taskKey": "LibraryHomePage_WDIO-72-TC23913-TC83699",
+  "eventId": "LibraryHomePage_WDIO-72-TC23913-TC83699:task-start",
+  "kind": "task-start",
+  "obligation": {
+    "kind": "wdio-job-failure",
+    "failedTcs": [
+      "TC23913",
+      "TC83699"
+    ]
+  },
+  "automationCommit": "sanitized",
+  "errorType": "timeout"
+}

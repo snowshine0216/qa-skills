@@ -1,0 +1,32 @@
+{
+  "version": "qa-wdio-fix-plan/v1",
+  "authorization": {
+    "source_revision": "16a5bb6e4204350c61694ac54a98916d8e59b192",
+    "spec_paths": [
+      "tests/wdio/specs/regression/reportEditor/ReportEditor_uiCheck.spec.js"
+    ],
+    "config_path": "",
+    "declared_changes": [
+      {
+        "path": "tests/wdio/specs/regression/reportEditor/ReportEditor_uiCheck.spec.js",
+        "action": "modify"
+      }
+    ],
+    "selected_cases": [
+      {
+        "id": "BCIN-9252_05",
+        "procedure": {
+          "steps": [
+            {
+              "action": "sanitized step",
+              "expected": "sanitized expectation"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "approval": {
+    "approved": false
+  }
+}
