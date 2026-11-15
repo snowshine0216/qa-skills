@@ -41,6 +41,8 @@ Each operation has exact fields `id`, `caseStepRefs`, `behavior`, `searches`, `s
 
 Match schema {{CONTRACT_SCHEMA_VERSION}}. ALL contract paths including `declared_changes` stay under `tests/wdio/`. Leave `binding_requirements` as `[]` when existing constants already identify the target.
 
+Place the config XML wherever the checkout's convention fits (flat or a subfolder of `specs/regression/config/`). Set `ci.config_file` to `config_path` relative to the CI Jenkinsfile's config root: `specs/regression/config/` for `libraryTest/Jenkinsfile_web.groovy` (so `config/customapp/X.config.xml` → `customapp/X.config.xml`), `specs/regression/config/reportEditor/` for `libraryTest/Jenkinsfile_web_report.groovy`.
+
 `requirements`, `coverage_map`, and selected-case `procedure` steps are the contract. The extract is not the sole case source. The operator request or plan feedback MAY add a requirement. Do not silently drop persisted source requirement ids.
 
 Every selected case needs a non-empty `procedure.steps` array of `{ action, expected }` pairs. When the persisted capability selects v3, copy its verified `clarification_sha256` and keep procedure `expected` equal to the source step `expected` for any `claim_keys`.

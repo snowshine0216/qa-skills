@@ -49,7 +49,8 @@ describe('references/halt.md ci-job-unconfirmed', () => {
   it('tells the operator stored ConfigFile can reset after a pipeline run', () => {
     const doc = readFileSync(HALT_DOC, 'utf8')
     expect(doc).toContain('ci-job-unconfirmed')
-    expect(doc).toMatch(/contract config basename/i)
+    expect(doc).toMatch(/contract `ci\.config_file`/)
+    expect(doc).not.toMatch(/contract config basename/i)
     expect(doc).not.toContain('ItemInfo_Description.config.xml')
     expect(doc).toContain('CustomApp')
   })

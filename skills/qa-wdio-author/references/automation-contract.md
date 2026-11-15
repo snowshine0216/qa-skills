@@ -27,9 +27,24 @@ Both versions are JSON objects with:
 - `binding_requirements` — `{ key, kind }` rows; `kind` is `object_id_name` or `string_array`; empty when existing constants already identify the target
 - `local_command` — `{ config_path, case_ids }` matching `config_path` and selected case ids
 - `pr` — `{ repository, base, title }`
-- `ci` — `{ config_file, script_path, base, head }`
+- `ci` — `{ config_file, script_path, base, head }`; `config_file` is `config_path` relative to the CI Jenkinsfile's config root (see [CI config file](#ci-config-file))
 
 A synthetic `FEAT-SYN` FolderFilter suite is a `create` example: new spec and config files, with binding keys only when the target needs a named object or a folder-path string array. A refactor of an existing suite leaves `declared_changes` and `binding_requirements` empty.
+
+### CI config file
+
+There is no placement rule for the config XML. Jenkins runs `--xml=<config root>/${ConfigFile}`,
+and the root depends on `ci.script_path`, so `ci.config_file` is `config_path` relative to that
+root. The validator accepts any whole-segment trailing path of `config_path` (the basename or a
+subfolder-relative path), and rejects empty, absolute or `..` values.
+
+| `ci.script_path` | Config root (under `tests/wdio/`) | `config_path` → `ci.config_file` |
+|---|---|---|
+| `libraryTest/Jenkinsfile_web.groovy` | `specs/regression/config/` | `.../config/customapp/X.config.xml` → `customapp/X.config.xml`; `.../config/X.config.xml` → `X.config.xml` |
+| `libraryTest/Jenkinsfile_web_report.groovy` | `specs/regression/config/reportEditor/` | `.../config/reportEditor/X.config.xml` → `X.config.xml` |
+
+The stored and triggered Jenkins `ConfigFile` must equal `ci.config_file` exactly. Many
+existing jobs already store subfolder values such as `aggrid/AGGrid_Drill.config.xml`.
 
 ### Generated binding destination
 

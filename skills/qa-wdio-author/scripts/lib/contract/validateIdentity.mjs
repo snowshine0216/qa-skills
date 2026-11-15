@@ -1,4 +1,3 @@
-import { posix } from 'node:path'
 import { isPlainObject } from './canonicalize.mjs'
 import { exactKeyErrors } from './validateKeys.mjs'
 import { declaredPathError, wdioPathError } from './validatePaths.mjs'
@@ -111,12 +110,22 @@ export function prErrors(pr, repository, base) {
   return errors
 }
 
+// Pure: Jenkins resolves `--xml=<script config root>/${ConfigFile}`, and the root differs by
+// Jenkinsfile (specs/regression/config/ vs .../config/reportEditor/), so ConfigFile is any
+// whole-segment trailing path of config_path: the basename or a subfolder-relative path.
+export function isTrailingConfigPath(configPath, configFile) {
+  if (typeof configPath !== 'string' || typeof configFile !== 'string') return false
+  const file = configFile.trim()
+  if (!file || file !== configFile || file.startsWith('/')) return false
+  if (file.split('/').some((segment) => segment === '' || segment === '.' || segment === '..')) return false
+  return configPath === file || configPath.endsWith(`/${file}`)
+}
+
 export function ciErrors(ci, configPath, base, head) {
   if (!isPlainObject(ci)) return ['ci must be an object']
   const errors = exactKeyErrors(ci, ['config_file', 'script_path', 'base', 'head'], 'ci')
-  const expectedFile = typeof configPath === 'string' ? posix.basename(configPath) : ''
-  if (ci.config_file !== expectedFile) {
-    errors.push('ci.config_file must equal the basename of config_path')
+  if (!isTrailingConfigPath(configPath, ci.config_file)) {
+    errors.push('ci.config_file must be a trailing path of config_path (relative to the CI config root)')
   }
   if (typeof ci.script_path !== 'string' || ci.script_path.trim() === '') {
     errors.push('ci.script_path must be a non-empty string')

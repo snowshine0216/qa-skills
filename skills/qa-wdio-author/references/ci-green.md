@@ -38,12 +38,12 @@ Queue time counts. No skill-side timeout cap.
 Stored ConfigFile is snapshotted at POST time. Jenkinsfile `properties {}`
 rewrites the job default afterward, so `job --job` after the run is not identity.
 `ci_job` must-match and the first POST need stored ConfigFile equal to the
-contract config basename at trigger time. Identity is this build's
+contract `ci.config_file` at trigger time. Identity is this build's
 ParametersAction, not the job after the run.
 
 **Green:** `result === SUCCESS` and that build's ParametersAction has
 `Branch` = contract `ci.head`,
-`ConfigFile` = the contract config basename (`ci.config_file`), and `tcList`
+`ConfigFile` = the contract `ci.config_file`, and `tcList`
 empty or absent.
 
 `Tester` / `TestURL` / `Password` / `ExtraArgs` are trigger fields, not pass-bar
