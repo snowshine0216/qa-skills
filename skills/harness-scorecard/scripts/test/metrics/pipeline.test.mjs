@@ -184,3 +184,52 @@ describe('fallback', () => {
     expect(run('fallback', rows)).toMatchObject({ k: 2, n: 4 })
   })
 })
+
+describe('known issues and nearby hand verdicts settle prod calls (owner 2026-11-16)', () => {
+  const on = (date, tcId) => ({ date, id: `pipeline-tc:${date}:JOB:${tcId}` })
+  const call = (tcId, date, facts = {}, extra = {}) => tc(tcId, { triage: 'possible-prod', ...facts }, { ...on(date, tcId), ...extra })
+  const hand = (tcId, date, verdict) => tc(tcId, { hand: verdict, inSummary: false }, on(date, tcId))
+  const prec = (rows) => run('review.prod-precision', rows)
+
+  it('a known product issue on the call (SKIPPED_KNOWN, or the page revised to KNOWN) is a correct call', () => {
+    const rows = [call('A', '2026-11-01', { known: true }), call('B', '2026-11-01', { finalTriage: 'known' })]
+    expect(prec(rows)).toMatchObject({ k: 2, n: 2, pending: 0 })
+  })
+
+  it("the call's own conclusive hand verdict and your answer still win over known", () => {
+    const rows = [
+      call('A', '2026-11-01', { known: true, hand: 'hand-pass' }),
+      call('B', '2026-11-01', { known: true }, { verdictOverride: 'not-real', corrections: [{ id: 'c' }] }),
+    ]
+    expect(prec(rows)).toMatchObject({ k: 0, n: 2 })
+  })
+
+  it('a conclusive hand verdict on the same TC within 7 days, before or after, settles the call', () => {
+    const rows = [
+      call('A', '2026-11-08'), hand('A', '2026-11-05', 'hand-pass'), // 3 days before → false call
+      call('B', '2026-11-08'), hand('B', '2026-11-15', 'product'),   // 7 days after → product
+      call('C', '2026-11-08'), hand('C', '2026-11-16', 'product'),   // 8 days → still pending
+      call('D', '2026-11-08'), hand('D', '2026-11-09', 'fallback'),  // not conclusive → still pending
+    ]
+    expect(prec(rows)).toMatchObject({ k: 1, n: 2, pending: 2 })
+  })
+
+  it('the nearest hand verdict wins; the later one breaks a tie', () => {
+    const rows = [
+      call('A', '2026-11-08'), hand('A', '2026-11-02', 'hand-pass'), hand('A', '2026-11-09', 'product'),
+      call('B', '2026-11-08'), hand('B', '2026-11-06', 'hand-pass'), hand('B', '2026-11-10', 'product'),
+    ]
+    expect(prec(rows)).toMatchObject({ k: 2, n: 2 })
+  })
+
+  it('a nearby conclusive hand verdict beats a KNOWN skip, which only cites an earlier verdict', () => {
+    // Real shape (TC96178_06): FAIL product 10-26, SKIPPED_KNOWN 10-27, hand PASS (script/oracle) 10-28.
+    const rows = [hand('A', '2026-10-26', 'product'), call('A', '2026-10-27', { known: true }), hand('A', '2026-10-28', 'hand-pass')]
+    expect(prec(rows)).toMatchObject({ k: 0, n: 1 })
+  })
+
+  it('a nearby hand verdict also clears the unchecked-prod guardrail', () => {
+    const rows = [call('A', '2026-11-01'), hand('A', '2026-11-06', 'hand-pass')]
+    expect(run('review.unchecked-prod', rows)).toMatchObject({ k: 0, n: 1 })
+  })
+})

@@ -2,6 +2,8 @@
 import { genuineness } from './genuineness.mjs'
 
 const LATE_DEFECT_WINDOW_DAYS = 30
+const NEARBY_HAND_DAYS = 7
+const CONCLUSIVE_HANDS = ['product', 'hand-pass']
 const DAY_MS = 86400000
 
 export const unit = (row, hit) => ({ row, hit, corrected: (row.corrections?.length ?? 0) > 0 })
@@ -10,11 +12,13 @@ export const byLane = (rows, lane) => rows.filter((r) => r.lane === lane)
 
 export const daysAfter = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS
 
-// One index built per metric call: tc → fix rows, tc → defect rows, key → defect row.
+// One index built per metric call: tc → fix rows, tc → conclusive hand rows, tc → defect rows,
+// key → defect row.
 export const indexRows = (rows) => {
   const defects = byLane(rows, 'defect')
   return {
     fixesByTc: groupBy(byLane(rows, 'fix'), (r) => [r.facts.tc]),
+    handsByTc: groupBy(byLane(rows, 'pipeline-tc').filter((r) => CONCLUSIVE_HANDS.includes(r.facts.hand)), (r) => [r.facts.tc]),
     defectsByTc: groupBy(defects, (r) => r.facts.tcs ?? []),
     defectByKey: new Map(defects.map((d) => [d.facts.key, d])),
   }
@@ -38,6 +42,20 @@ const lateRealDefect = (row, index) =>
 export const revisedToProd = (row) => row.facts.finalTriage === 'possible-prod' && row.facts.triage !== 'possible-prod'
 export const revisedFromProd = (row) =>
   row.facts.triage === 'possible-prod' && Boolean(row.facts.finalTriage) && row.facts.finalTriage !== 'possible-prod'
+
+// The call names a known product issue: the hand report skipped it as known (SKIPPED_KNOWN), or
+// the review page was later revised to KNOWN. Counts as a correct prod call (owner 2026-11-16).
+export const knownIssue = (row) => row.facts.known === true || row.facts.finalTriage === 'known'
+
+// A conclusive hand verdict ('product' | 'hand-pass') for the same TC from another review day at
+// most 7 days before or after the call, nearest first, the later one on a tie; else null
+// (owner 2026-11-16).
+export const nearbyHandVerdict = (row, index) => {
+  const distance = (other) => Math.abs(daysAfter(row.date, other.date))
+  const near = (index.handsByTc.get(row.facts.tc) ?? []).filter((other) => other.id !== row.id && distance(other) <= NEARBY_HAND_DAYS)
+  const [nearest] = [...near].sort((a, b) => distance(a) - distance(b) || b.date.localeCompare(a.date))
+  return nearest?.facts.hand ?? null
+}
 
 // Why a pipeline TC counts as a proven product issue, or null. Owner corrections win.
 export const productEvidence = (row, index) => {

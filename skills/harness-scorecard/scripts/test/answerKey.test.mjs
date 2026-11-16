@@ -18,7 +18,7 @@ const EXPECTED = {
   quarantine: 1,
   metrics: {
     'review.coverage': { state: 'partial', k: 90, n: 94, pending: 0 },
-    'review.prod-precision': { state: 'partial', k: 5, n: 6, pending: 3 },
+    'review.prod-precision': { state: 'partial', k: 7, n: 8, pending: 1 }, // amended 2026-11-16 (known-issue rule)
     'review.prod-recall-observed': { state: 'partial', k: 5, n: 9, pending: 0 },
     misclassified: { state: 'partial', k: 4, n: 9, pending: 0 },
     'hand.conclusive': { state: 'ok', k: 10, n: 17, pending: 0 },

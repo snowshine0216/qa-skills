@@ -145,7 +145,7 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
 | Metric | State | k | n | Pending | Value | Reason |
 |---|---|---|---|---|---|---|
 | `review.coverage` | partial | 90 | 94 | 0 | 95.7% | SOURCE_PARTIAL:grok-summary-json |
-| `review.prod-precision` | partial | 5 | 6 | 3 | 83.3% | SOURCE_PARTIAL:grok-summary-json |
+| `review.prod-precision` | partial | 7 | 8 | 1 | 87.5% | SOURCE_PARTIAL:grok-summary-json (amended 2026-11-16, see Amendments) |
 | `review.prod-recall-observed` | partial | 5 | 9 | 0 | 55.6% | SOURCE_PARTIAL:grok-summary-json, OPTIONAL_SOURCE_NOT_COLLECTED:jira, SOURCE_PARTIAL:grok-fix-artifacts, QUARANTINED:1 |
 | `misclassified` | partial | 4 | 9 | 0 | 44.4% | SOURCE_PARTIAL:grok-summary-json, OPTIONAL_SOURCE_NOT_COLLECTED:jira, SOURCE_PARTIAL:grok-fix-artifacts, QUARANTINED:1 |
 | `hand.conclusive` | ok | 10 | 17 | 0 | 58.8% |  |
@@ -181,3 +181,12 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
 - [x] I checked every row above against the original files and the counts are right.
 - Corrections needed (if any): none
 - Signed: owner (checkbox ticked; confirmed in the build session)  Date: 2026-11-14
+
+## Amendments
+
+- **2026-11-16, `review.prod-precision` 5/6 (3 pending) → 7/8 (1 pending).** The owner approved
+  the rule "a known product issue counts as a correct possible-prod call". On 2026-10-30
+  `BCIN-9416_12` and `BCIN-9416_13` were first called possible-prod, and that day's hand report
+  skipped both as `known FAIL PRODUCT` (confirmed by hand on 2026-10-29). They were pending and
+  are now correct calls. No other number on this worksheet moves; the companion rule "a hand
+  verdict on the same TC within 7 days" settles nothing in these fixtures.

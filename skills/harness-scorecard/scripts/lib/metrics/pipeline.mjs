@@ -6,7 +6,7 @@
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { genuineness } from './genuineness.mjs'
-import { byLane, daysAfter, defectForTc, indexRows, productEvidence, revisedFromProd, scriptFixHeld, unit } from './joins.mjs'
+import { byLane, daysAfter, defectForTc, indexRows, knownIssue, nearbyHandVerdict, productEvidence, revisedFromProd, scriptFixHeld, unit } from './joins.mjs'
 
 const CONCLUSIVE = ['product', 'hand-pass']
 const JUDGED_TRIAGE = ['possible-prod', 'script', 'image', 'env'] // catalog: "first classed script, false alarm or env"
@@ -14,12 +14,18 @@ const JUDGED_TRIAGE = ['possible-prod', 'script', 'image', 'env'] // catalog: "f
 const metric = (id, toUnits) => (rows, ctx) => buildResult(catalogEntry(id), toUnits(byLane(rows, 'pipeline-tc'), indexRows(rows)), ctx)
 const inSummary = (tcs) => tcs.filter((r) => r.facts.inSummary !== false)
 
-// Owner correction, then a conclusive hand verdict, then a later page revision away from prod,
-// then later evidence (owner 2026-11-15): a Fix Bot bounce or a real defect naming the TC within
-// 30 days proves product; a script fix that stayed green proves a false prod call.
+// Owner correction, then the call's own conclusive hand verdict, then a conclusive hand verdict on
+// the same TC within 7 days, then a known product issue (correct; a KNOWN skip only cites an
+// earlier verdict, so a real check nearby outranks it) (both owner 2026-11-16), then a later page
+// revision away from prod (false), then later evidence (owner 2026-11-15): a Fix Bot bounce or a
+// real defect naming the TC within 30 days proves product; a script fix that stayed green proves
+// a false prod call.
 const precisionUnit = (row, index) => {
   if (row.verdictOverride) return unit(row, row.verdictOverride === 'real')
   if (CONCLUSIVE.includes(row.facts.hand)) return unit(row, row.facts.hand === 'product')
+  const nearby = nearbyHandVerdict(row, index)
+  if (nearby !== null) return unit(row, nearby === 'product')
+  if (knownIssue(row)) return unit(row, true)
   if (revisedFromProd(row)) return unit(row, false)
   if (productEvidence(row, index) !== null) return unit(row, true)
   return unit(row, scriptFixHeld(row, index) ? false : null)

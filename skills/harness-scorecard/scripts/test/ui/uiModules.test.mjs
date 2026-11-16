@@ -128,6 +128,12 @@ describe('renderPipeline shows review-page revisions of the first call', () => {
     expect(html).toContain('false first call')
     expect(html).not.toContain('>TC1<')
   })
+
+  it('says a revision from Possible prod to Known issue is a correct call (owner 2026-11-16)', () => {
+    const html = renderPipeline([tc('TC2', 'possible-prod', 'known')], [], {})
+    expect(html).toMatch(/Possible prod\s*→\s*Known issue/)
+    expect(html).toContain('to Known issue = a correct prod call')
+  })
   it('health panel counts distinct days per family, not one per view dump', () => {
     const day = (date, view) => ({ date, group: 'Afternoon', view, jobs: 10, passed: 8 })
     const html = renderPipeline([tc('TC1', 'image', 'image')], [day('2026-10-20', 'LibraryHome'), day('2026-10-20', 'CustomAppWebTest'), day('2026-10-21', null)], {})

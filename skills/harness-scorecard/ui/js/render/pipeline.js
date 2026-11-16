@@ -34,14 +34,15 @@ const fallbackPanel = (tcs) => {
   return panel(`Fallback by reason (${rows.reduce((s, r) => s + r.n, 0)} TCs undecided)`, rows.length ? barList(rows, { label: 'Fallback reasons' }) : '<p class="note">No fallbacks in this range.</p>');
 };
 
-// A later hand revision on the review page proves the first call false (owner rule, 2026-11-14).
+// A later hand revision on the review page proves the first call false (owner rule, 2026-11-14),
+// except a revision from Possible prod to Known issue, which is a correct call (owner 2026-11-16).
 const revisionPanel = (tcs) => {
   const revised = tcs.filter((t) => t.finalTriage && t.finalTriage !== t.triage);
   const label = (tr) => TRIAGE_LABEL[tr] ?? tr;
   const list = revised.length
     ? `<ul class="revisions">${revised.map((t) => `<li><span class="mono">${esc(t.tc)}</span> · ${esc(t.date)} · ${esc(label(t.triage))} → ${esc(label(t.finalTriage))}</li>`).join('')}</ul>`
     : '<p class="note">No first calls were revised on a review page in this range.</p>';
-  return panel(`Revised on the review page (${revised.length})`, list, 'Each revision counts as a false first call: to Possible prod = a missed product issue, away from it = a false prod call.');
+  return panel(`Revised on the review page (${revised.length})`, list, 'Each revision counts as a false first call: to Possible prod = a missed product issue, away from it = a false prod call. One exception: from Possible prod to Known issue = a correct prod call.');
 };
 
 const healthPanel = (dayCounts, filter) => {
