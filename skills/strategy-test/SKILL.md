@@ -84,6 +84,19 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 
 `<ROLE>` ∈ `LIBRARY` | `WEBSTATION` | `BI`. `<SLOT>` is caller-defined (`DEFAULT`, `ADMIN`, `TESTUSER`, etc.). This skill never prompts for or persists credentials. Missing env vars → stop and escalate to the user.
 
+### Account gate: no bypass accounts (mandatory, before the browser opens)
+
+A test account holding **Bypass all object security access checks** (privilege 16) or **Bypass schema objects security access checks** (61) never hits an ACL check, so it hides ACL and multi-user defects (BCFR-6784 passed every bypass-user run). Before the first login, gate every slot the run will use:
+
+```bash
+bin/strategy-test-account-gate --account QA_LIBRARY_DEFAULT [--account QA_LIBRARY_TESTUSER ...] \
+  [--url <library-base-url>] [--project-id <id>]
+# reads <PREFIX>_USER / _PASS / _URL (falls back to --url) from the environment or .env
+# exit 0 = every account allowed · 2 = an account holds 16 or 61 · 1 = missing credentials or login/read error
+```
+
+Any non-zero exit: do not start the run, and report the `REJECTED`/`ERROR` lines to the user. Never substitute another account on your own. The gate signs each account in exactly once and logs it out (MSTR locks an account after a few failed logins), and never prints passwords. Behind a proxy, also set `NODE_USE_ENV_PROXY=1`.
+
 `env.json` (gitignored, local-only) is a scratch registry for env URLs and folder IDs discovered during runs — see `env.json.example` for the template. It must never contain real credentials; those always come from the `QA_<ROLE>_<SLOT>_*` env vars above.
 
 ## Topic map (read lazily — only what the scenario touches)
@@ -292,7 +305,7 @@ suppresses nothing by text similarity — suppression is by explicit id only.
 - **No run narration** or step-by-step of a specific task you just did. Capture the durable shape, not the diary.
 - **No secrets, cookies, or session tokens** anywhere under `skills/strategy-test/`. This tree is shared.
 - **Every topic file opens with `purpose` + `Related:`** on lines 1–2 of the body. Body is snippet-first. ≤ ~200 lines. Over-cap → promote to sub-folder (spec §5 Topic Growth Rule).
-- **REST API is forbidden in browser tests except as a mock/stub.** The only permitted exception is mocking a server response to simulate an error state when no browser-only path exists — and that exception requires explicit user confirmation before proceeding. For all other needs (navigation, object discovery, GUID lookup, state verification) you MUST use browser interactions via `playwright-cli`. Never call `fetch()`, REST endpoints, or `playwright-cli eval` with HTTP calls during a browser test run.
+- **REST API is forbidden in browser tests except as a mock/stub.** The pre-run `bin/strategy-test-account-gate` check (§ Account gate) is not part of the test and is always required. Inside the test, the only permitted exception is mocking a server response to simulate an error state when no browser-only path exists — and that exception requires explicit user confirmation before proceeding. For all other needs (navigation, object discovery, GUID lookup, state verification) you MUST use browser interactions via `playwright-cli`. Never call `fetch()`, REST endpoints, or `playwright-cli eval` with HTTP calls during a browser test run.
 - **Workflow files never duplicate selector or API content.** Every detail is a link.
 
 ## Contribute back

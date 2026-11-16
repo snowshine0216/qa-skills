@@ -1,0 +1,79 @@
+{
+  "privileges": [
+    {
+      "id": "1",
+      "name": "Create application objects",
+      "isUserLevelAllowed": true,
+      "projects": [
+        {
+          "id": "B7CA92F04B9FAE8D941C3E9B7E0CD754",
+          "isAllowed": true
+        },
+        {
+          "id": "CE52831411E696C8BD2F0080EFD5AF44",
+          "isAllowed": true
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "name": "Bypass all object security access checks",
+      "isUserLevelAllowed": true,
+      "projects": [
+        {
+          "id": "B7CA92F04B9FAE8D941C3E9B7E0CD754",
+          "isAllowed": true
+        },
+        {
+          "id": "CE52831411E696C8BD2F0080EFD5AF44",
+          "isAllowed": true
+        }
+      ]
+    },
+    {
+      "id": "61",
+      "name": "Bypass schema objects security access checks",
+      "isUserLevelAllowed": true,
+      "projects": [
+        {
+          "id": "B7CA92F04B9FAE8D941C3E9B7E0CD754",
+          "isAllowed": true
+        },
+        {
+          "id": "CE52831411E696C8BD2F0080EFD5AF44",
+          "isAllowed": true
+        }
+      ]
+    },
+    {
+      "id": "231",
+      "name": "Use Translation Editor bypass",
+      "isUserLevelAllowed": true,
+      "projects": [
+        {
+          "id": "B7CA92F04B9FAE8D941C3E9B7E0CD754",
+          "isAllowed": true
+        },
+        {
+          "id": "CE52831411E696C8BD2F0080EFD5AF44",
+          "isAllowed": true
+        }
+      ]
+    },
+    {
+      "id": "270",
+      "name": "Use Application Tableau",
+      "isUserLevelAllowed": false,
+      "projects": [
+        {
+          "id": "B7CA92F04B9FAE8D941C3E9B7E0CD754",
+          "isAllowed": false
+        },
+        {
+          "id": "CE52831411E696C8BD2F0080EFD5AF44",
+          "isAllowed": false
+        }
+      ]
+    }
+  ]
+}

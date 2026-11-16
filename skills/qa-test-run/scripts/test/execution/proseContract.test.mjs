@@ -28,6 +28,21 @@ it('separates never-started records from partial execution without erasing evide
   expect(results).toMatch(/excluded findings never enter defect candidates/i);
 });
 
+it('rejects bypass-privileged lane accounts before any live effect', async () => {
+  const [skill, execution] = await Promise.all([
+    document('SKILL.md'), document('references/execution-rules.md'),
+  ]);
+  for (const text of [skill, execution]) {
+    expect(text).toContain('bin/strategy-test-account-gate');
+    expect(text).toMatch(/Bypass all object security access checks/);
+  }
+  const gate = execution.split('\n\n').find(paragraph => paragraph.startsWith('**Account gate.**'));
+  expect(gate).toContain('--account QA_LANE_1');
+  expect(gate).toContain('exits non-zero');
+  expect(gate).toContain('do not start the run');
+  expect(gate).toMatch(/never substitute/i);
+});
+
 it('pauses a run-wide outage instead of blocking every remaining case', async () => {
   const execution = await document('references/execution-rules.md');
   const outage = execution.split('\n\n').find(paragraph => paragraph.startsWith('**Run-wide outage.**'));

@@ -1,6 +1,8 @@
 **Purpose:** Logging into MicroStrategy Library / Webstation / BI Web via the login page, using slot-based env credentials from the SKILL.md credential contract.
 **Related:** [../SKILL.md](../SKILL.md), [./named-session.md](./named-session.md), [./session-handling.md](./session-handling.md), [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md)
 
+> **Account gate first:** before the first login, run `bin/strategy-test-account-gate --account <PREFIX>` for every credential slot. A non-zero exit (the account holds Bypass all object security access checks or Bypass schema objects security access checks, or cannot sign in) stops the run. See [../SKILL.md](../SKILL.md) § Account gate.
+
 > **Non-negotiables:** No REST/`fetch()` without explicit user confirmation. Never `click <x> <y>` (raw-coordinate click crashes the CLI). Pace browser actions 2–4s apart.
 ## A logged-out Library deep link redirects to a BARE /auth/ui/loginPage that carries NO return path anywhere client-side (empty search, empty hash, empty sessionStorage, no redirect/return key in localStorage) - yet after login the app still lands on the deep-link target. The return target is stashed SERVER-SIDE in the session, so any probe that asserts the login URL carries a return/redirect parameter will wrongly conclude the login-then-redirect flow is broken. Assert on the POST-LOGIN rendered breadcrumb instead of on the login URL.
 

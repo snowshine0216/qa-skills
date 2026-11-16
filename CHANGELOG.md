@@ -1,5 +1,8 @@
 ## Unreleased
 
+### Added
+- `bin/strategy-test-account-gate` refuses test accounts that hold "Bypass all object security access checks" (16) or "Bypass schema objects security access checks" (61). It signs each account in once, reads its own `/api/sessions/privileges`, and exits 2 when one holds either privilege. strategy-test and qa-test-run now run it before the first login and stop on any non-zero exit. A bypass account never meets an ACL check, which is how BCFR-6784 slipped through.
+
 ### Removed
 - Retire the qa-progress skill, its AI Validation Metrics dashboard, daily reporter and the `dashboard:*` npm scripts (ADR-0052). Restore point: tag `pre-qa-progress-retirement`.
 - qa-wdio-fix-jobs no longer records fix sessions: the `run.sh record` route, the Recording and Owner review steps and the `eval/` projection are gone (ADR-0044 decided this; ADR-0052 completes it). The scan, validate and 3/3 rerun gates are unchanged.

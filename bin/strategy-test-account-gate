@@ -1,0 +1,13 @@
+#!/usr/bin/env node
+import tls from 'node:tls'
+import { runAccountGateCli } from '../lib/strategy-test/accountGateCli.mjs'
+import { trustSystemCertificates } from '../lib/strategy-test/systemCa.mjs'
+
+trustSystemCertificates(tls)
+try {
+  const code = await runAccountGateCli(process.argv.slice(2))
+  process.exit(code)
+} catch (error) {
+  process.stderr.write(`strategy-test-account-gate: ${error.message ?? error}\n`)
+  process.exit(1)
+}
