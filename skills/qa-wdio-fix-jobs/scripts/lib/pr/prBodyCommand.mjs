@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { buildAiQaBlock } from './buildAiQaBlock.mjs'
 import { runDirLabel, withResultsBlock } from './prBody.mjs'
 import { parsePrBodyArgs } from './prBodyArgs.mjs'
-import { parseResultsBlock } from './resultsBlock.mjs'
+import { parseResultsBlock } from '../../../../../lib/ai-qa/resultsBlock.mjs'
 
 // `run.sh pr-body`: writes the ai-qa/v1 results block into the run's PR body (default work/PR.md) from
 // work/fix_plan.json and the saved `run.sh scan` output. Opens no PR and calls no service: the PR is

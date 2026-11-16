@@ -53,6 +53,12 @@ describe('reviewQueue: what needs the owner (METRICS-CATALOG §7)', () => {
     ])
   })
 
+  it('names risky flags in plain words; product_code_touched reads as an edit outside tests/ (it flags any such path)', () => {
+    const fix = row('fix', 'grok:TC9:2026-10-01', { origin: 'grok', tc: 'TC9', pr: null, risky: [{ flag: 'product_code_touched', approved: null }, { flag: 'timeout_increased', approved: null }] })
+    const [item] = reviewQueue([fix])
+    expect(item.detail).toBe('Changes without an approval record: edit outside tests/ (product_code_touched), timeout increased (timeout_increased)')
+  })
+
   it('asks only about AI-claimed defects (defect.precision\'s population), not every unconfirmed defect', () => {
     const plain = row('defect', 'BCFR-1', { labels: [], resolution: 'Done', mergedPrs: 0, onOwnedFeature: true })
     const verifyOnly = row('defect', 'BCIN-7', { labels: ['ai-verify-pass'], resolution: 'Will Not Fix', mergedPrs: 0 })

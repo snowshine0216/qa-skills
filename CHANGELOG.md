@@ -7,6 +7,7 @@
 ### Changed
 - The Wilson 95% interval helper moves to `lib/stats/wilson.mjs`, unchanged.
 - The qa-wdio-fix-jobs diff scanner owns its risky-change flag list (`scripts/lib/scan/flags.mjs`).
+- The ai-qa/v1 PR-body block reader and the risky-change flag list move to `lib/ai-qa/` (`resultsBlock.mjs`, `safetyFlags.mjs`), unchanged, because qa-wdio-fix-jobs and harness-scorecard both use them. harness-scorecard drops its unused copy of the fence finder.
 
 ## v1.21.0 — 2026-11-04
 

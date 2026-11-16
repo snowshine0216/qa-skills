@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { BLOCK_MARKER, runDirLabel, withResultsBlock } from '../../lib/pr/prBody.mjs'
-import { parseResultsBlock } from '../../lib/pr/resultsBlock.mjs'
+import { parseResultsBlock } from '../../../../../lib/ai-qa/resultsBlock.mjs'
 
 const blockOf = tcs => `\`\`\`ai-qa\n${JSON.stringify({ schema: 'ai-qa/v1', kind: 'ai-fix', tcsFixed: tcs, tcsNotFixed: [] })}\n\`\`\``
 const PROSE = '## Description\n\nFixture prose.'

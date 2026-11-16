@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, expect, test } from 'vitest'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
-import { parseResultsBlock } from '../../lib/pr/resultsBlock.mjs'
+import { parseResultsBlock } from '../../../../../lib/ai-qa/resultsBlock.mjs'
 import { authorizationDigest } from '../../lib/validation/planApproval.mjs'
 
 // `run.sh pr-body` finalizes work/PR.md with the ai-qa/v1 block. Synthetic run dir; no GitHub call.

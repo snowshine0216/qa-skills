@@ -9,6 +9,7 @@ export const REPOS = Object.freeze([
 ])
 export const PRIMARY_REPO = REPOS[0].repo
 
+// No `commits` here: with --limit 1000 it exceeds GitHub's GraphQL node limit (prCommitsArgs instead).
 const PR_FIELDS = 'number,title,state,createdAt,updatedAt,mergedAt,closedAt,body,headRefName,statusCheckRollup'
 const REVERT_FIELDS = 'number,title,body,state,createdAt'
 const LIST_LIMIT = '1000'
@@ -30,6 +31,13 @@ export const revertArgs = ({ repo, cutoff }) =>
 
 export const filesArgs = ({ repo, number }) =>
   ['api', `repos/${repo}/pulls/${number}/files`, '--method', 'GET', '--paginate', '--slurp']
+
+// A PR's commits, oldest first (the first page holds the oldest 100).
+export const prCommitsArgs = ({ repo, number }) => ['api', `repos/${repo}/pulls/${number}/commits?per_page=100`, '--method', 'GET']
+
+// One commit's check runs and commit statuses (the latest status per context).
+export const checkRunsArgs = ({ repo, sha }) => ['api', `repos/${repo}/commits/${sha}/check-runs?per_page=100`, '--method', 'GET']
+export const statusArgs = ({ repo, sha }) => ['api', `repos/${repo}/commits/${sha}/status?per_page=100`, '--method', 'GET']
 
 export const searchArgs = (key) =>
   ['search', 'prs', key, 'in:title', '--owner', 'mstr-kiai', '--merged', '--limit', SEARCH_LIMIT, '--json', 'repository,number,title']

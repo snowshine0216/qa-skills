@@ -17,8 +17,9 @@ const prForRun = (row, prList) =>
   prList.filter((p) => p.repo === row.facts.repo && (p.keys ?? []).includes(row.facts.key) && after(row.date, day(p.createdAt)) >= 0)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0] ?? null
 
+// The reader stores the run's own PR as facts.prNumber (facts.pr is the 'repo#n' label).
 const linkAuthor = (row, prs, prList) => {
-  const own = row.facts.pr ? prs.get(`${row.facts.repo}#${row.facts.pr}`) ?? null : null
+  const own = row.facts.prNumber ? prs.get(`${row.facts.repo}#${row.facts.prNumber}`) ?? null : null
   const pr = own ?? prForRun(row, prList)
   if (!pr) return row
   const joined = own ? {} : { prJoinedBy: 'key' }

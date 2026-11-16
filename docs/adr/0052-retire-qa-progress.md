@@ -40,7 +40,7 @@ qa-progress store, which keeps ADR-0048's separation in spirit.
 | From | To | Why |
 |---|---|---|
 | `skills/qa-progress/scripts/lib/metrics/wilson.mjs` (+ test) | `lib/stats/wilson.mjs` | Wilson intervals (ADR-0049) are reused by harness-scorecard |
-| `SAFETY_FLAGS` in the qa-progress recorder contract | `skills/qa-wdio-fix-jobs/scripts/lib/scan/flags.mjs` | The diff scanner (`run.sh scan`) still needs them |
+| `SAFETY_FLAGS` in the qa-progress recorder contract | `skills/qa-wdio-fix-jobs/scripts/lib/scan/flags.mjs` (since 2026-11-16: `lib/ai-qa/safetyFlags.mjs`, shared with harness-scorecard) | The diff scanner (`run.sh scan`) still needs them |
 | The `grok usage` field mapping in the qa-wdio-fix-jobs SKILL.md | `docs/2026-11-14-claim-ledger/stage-2-notes-grok-usage.md` | Verified against 34 live sessions; Stage 2 (cost and model receipts) reuses it |
 
 ## Consequences

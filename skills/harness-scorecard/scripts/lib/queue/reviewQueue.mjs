@@ -42,11 +42,19 @@ const prodCallItems = (rows, asOf) => {
 
 const pendingFlags = (r) => (r.facts.risky ?? []).filter((x) => x.approved === null || x.approved === undefined)
 
+// Plain words for the owner; the flag name stays in brackets. product_code_touched is raised by any
+// path outside tests/ (an AGENTS.md edit included), which is what needs approval (owner 2026-11-15).
+const FLAG_WORDS = Object.freeze({
+  assertion_removed: 'assertion removed', assertion_loosened: 'assertion loosened', wait_or_sleep_added: 'wait or sleep added',
+  retry_added: 'retry added', test_skipped: 'test skipped', timeout_increased: 'timeout increased', product_code_touched: 'edit outside tests/',
+})
+const flagLabel = (flag) => (FLAG_WORDS[flag] ? `${FLAG_WORDS[flag]} (${flag})` : flag)
+
 const riskyItems = (rows) =>
   rows.filter((r) => r.lane === 'fix' && pendingFlags(r).length).map((r) => ({
     kind: 'risky-approval', rowId: r.id, title: `${r.facts.tc} · ${r.facts.pr ?? 'no PR'}`,
     question: 'Did you approve these risky changes?',
-    detail: `Flags without an approval record: ${pendingFlags(r).map((x) => x.flag).join(', ')}`,
+    detail: `Changes without an approval record: ${pendingFlags(r).map((x) => flagLabel(x.flag)).join(', ')}`,
     answers: [{ id: 'approved', label: 'Approved' }, { id: 'not-approved', label: 'Not approved' }],
   }))
 

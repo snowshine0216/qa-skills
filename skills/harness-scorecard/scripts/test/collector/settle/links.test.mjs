@@ -9,9 +9,17 @@ const prMap = (...prs) => new Map(prs.map((p) => [`${p.repo}#${p.number}`, p]))
 
 describe('linkAuthorPrs', () => {
   it('merged / closed / open PRs set merged true / false / null and carry firstCiGreen', () => {
-    const rows = ['1', '2', '3'].map((n) => base('author-pr', `mstr-kiai/web-dossier#${n}`, '2026-10-04', { key: 'BCIN-9', repo: 'mstr-kiai/web-dossier', pr: Number(n), merged: null, firstCiGreen: null, contract: [] }))
+    const rows = ['1', '2', '3'].map((n) => base('author-pr', `mstr-kiai/web-dossier#${n}`, '2026-10-04', { key: 'BCIN-9', repo: 'mstr-kiai/web-dossier', pr: `mstr-kiai/web-dossier#${n}`, prNumber: Number(n), merged: null, firstCiGreen: null, contract: [] }))
     const prs = prMap(pr('mstr-kiai/web-dossier', 1), pr('mstr-kiai/web-dossier', 2, { state: 'CLOSED', mergedAt: null, firstCiGreen: false }), pr('mstr-kiai/web-dossier', 3, { state: 'OPEN', mergedAt: null, firstCiGreen: null }))
     expect(linkAuthorPrs(rows, prs).map((r) => [r.facts.merged, r.facts.firstCiGreen])).toEqual([[true, true], [false, false], [null, null]])
+  })
+
+  it("a run's own PR (reader shape: pr 'repo#n', prNumber n) joins by number, even when the PR names no key", () => {
+    const row = base('author-pr', 'mstr-kiai/web-dossier#5', '2026-10-04', { key: 'BCIN-9', repo: 'mstr-kiai/web-dossier', pr: 'mstr-kiai/web-dossier#5', prNumber: 5, merged: null, firstCiGreen: null, contract: [] })
+    const [out] = linkAuthorPrs([row], prMap(pr('mstr-kiai/web-dossier', 5), pr('mstr-kiai/web-dossier', 6, { keys: ['BCIN-9'] })))
+    expect(out.id).toBe('author-pr:mstr-kiai/web-dossier#5')
+    expect(out.facts).toMatchObject({ pr: 5, merged: true })
+    expect(out.facts.prJoinedBy).toBeUndefined()
   })
 
   it('a run with no PR number joins the earliest PR in its repo naming its key, opened on or after the run', () => {

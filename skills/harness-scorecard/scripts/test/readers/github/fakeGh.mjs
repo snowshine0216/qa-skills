@@ -26,6 +26,7 @@ export const route = (args) => {
   }
   if (group === 'pr' && verb === 'list') return { stdout: read(listFixture(repoOf(args))) }
   if (group === 'pr' && verb === 'view') return view(args)
+  if (group === 'api' && /\/pulls\/\d+\/commits\b/.test(verb)) return { stdout: read(`commits-${verb.split('/')[4]}.json`) }
   if (group === 'api') return { stdout: read(`files-${verb.split('/')[4]}.json`, '[[]]') }
   if (group === 'search' && verb === 'prs') return { stdout: read(`search-${args[2]}.json`) }
   return { code: 2, stderr: `fake gh: unrouted ${args.join(' ')}` }

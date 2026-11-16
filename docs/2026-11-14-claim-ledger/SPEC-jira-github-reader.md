@@ -48,7 +48,7 @@ PR), and Jira defects to pipeline and run rows (by key, then by TC id).
 - **Pagination:** Jira 100 per page (the jira-cli limit) until exhausted; a short page that isn't
   the last makes the receipt `partial`, never silently complete.
 - **Risky-change scan** runs on PR patches with the existing `SAFETY_FLAGS` rules
-  (`skills/qa-wdio-fix-jobs/scripts/lib/scan/flags.mjs`), so fix-jobs and the scorecard agree.
+  (`lib/ai-qa/safetyFlags.mjs`, shared since 2026-11-16), so fix-jobs and the scorecard agree.
 - **Positive evidence for defects:** merged PR in any `mstr-kiai/*` repo whose title names the key
   (`gh search prs --owner mstr-kiai --merged "<KEY> in:title"`), cached per key, re-checked while
   the defect is unresolved or < 30 days resolved.

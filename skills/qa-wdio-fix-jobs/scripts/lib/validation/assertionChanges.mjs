@@ -1,4 +1,4 @@
-import { SAFETY_FLAGS } from '../scan/flags.mjs'
+import { SAFETY_FLAGS } from '../../../../../lib/ai-qa/safetyFlags.mjs'
 
 // `authorization.assertion_changes` in fix_plan.json: the machine form of the approved assertion table.
 // Optional. Each entry names the selected TC, the declared path, the before/after and reason the human

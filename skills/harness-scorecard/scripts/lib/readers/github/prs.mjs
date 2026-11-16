@@ -1,5 +1,6 @@
 // PR records from `gh pr list|view --json` → PR facts. Pure. The body and the raw checks are read
-// here and dropped: only keys, TC ids, the ai-qa/v1 summary and firstCiGreen leave.
+// here and dropped: only keys, TC ids, the ai-qa/v1 summary and the head's CI verdict leave
+// (firstCi.mjs replaces it with the first CI run's verdict).
 // QAC- keys stay in `keys` (they link a PR to its TCs); settle never treats them as defects.
 import { extractJiraKeys } from '../grok/jiraKeys.mjs'
 import { extractTcIds } from '../grok/tcIds.mjs'
@@ -22,8 +23,7 @@ const CHECKS = [
   [(r) => isText(r.title, false), 'BAD_TEXT:title'],
   [(r) => isText(r.headRefName, false), 'BAD_TEXT:headRefName'],
   [(r) => isText(r.body, true), 'BAD_TEXT:body'],
-  [(r) => r.statusCheckRollup == null || Array.isArray(r.statusCheckRollup), 'BAD_CHECKS'],
-]
+  [(r) => r.statusCheckRollup == null || Array.isArray(r.statusCheckRollup), 'BAD_CHECKS'],]
 
 export const validatePrRecord = (record) => {
   if (!isObject(record)) return { ok: false, reason: 'NOT_AN_OBJECT' }

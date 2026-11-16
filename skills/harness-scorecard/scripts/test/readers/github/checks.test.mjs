@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstCiGreen } from '../../../lib/readers/github/checks.mjs'
+import { firstCiGreen, restChecks } from '../../../lib/readers/github/checks.mjs'
 
 // Shapes recorded from `gh pr view --json statusCheckRollup` (mstr-kiai/web-dossier, sanitized).
 const run = (conclusion, status = 'COMPLETED') => ({ __typename: 'CheckRun', name: 'Analyze', status, conclusion })
@@ -24,5 +24,22 @@ describe('firstCiGreen', () => {
   it('is null when there are no checks at all', () => {
     expect(firstCiGreen([])).toBeNull()
     expect(firstCiGreen(null)).toBeNull()
+  })
+})
+
+// Shapes recorded from GET repos/{repo}/commits/{sha}/check-runs and /status (web-dossier, sanitized):
+// a PR's first commit whose final commit was all green.
+describe('restChecks', () => {
+  const checkRuns = { total_count: 2, check_runs: [{ name: 'Dependency Review', status: 'completed', conclusion: 'success' }, { name: 'Analyze (ruby)', status: 'completed', conclusion: 'success' }] }
+  const status = (state) => ({ state, statuses: [{ context: 'Is valid Jira item in the PR title?', state }, { context: 'automated-wdio-e2e-tests', state: 'success' }] })
+
+  it('maps REST check runs and commit statuses onto the rollup shape firstCiGreen reads', () => {
+    expect(firstCiGreen(restChecks(checkRuns, status('failure')))).toBe(false)
+    expect(firstCiGreen(restChecks(checkRuns, status('success')))).toBe(true)
+    expect(firstCiGreen(restChecks({ check_runs: [{ status: 'in_progress', conclusion: null }] }, { statuses: [] }))).toBeNull()
+  })
+
+  it('a commit with no check runs and no statuses has no checks', () => {
+    expect(restChecks({ total_count: 0, check_runs: [] }, { state: 'pending', statuses: [] })).toEqual([])
   })
 })

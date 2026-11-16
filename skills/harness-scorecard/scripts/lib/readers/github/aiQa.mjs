@@ -1,7 +1,6 @@
-// The ai-qa/v1 PR-body block. Pure adapter: qa-wdio-fix-jobs writes the block (`run.sh pr-body`) and
-// owns the one parser; the scorecard maps its result to { status, reason, tcs, approvedChanges, risky }.
-// (Candidate for lib/ once a third reader needs it.)
-import { parseResultsBlock } from '../../../../../qa-wdio-fix-jobs/scripts/lib/pr/resultsBlock.mjs'
+// The ai-qa/v1 PR-body block. Pure adapter: qa-wdio-fix-jobs writes the block (`run.sh pr-body`); the
+// one parser is shared in lib/ai-qa/. The scorecard maps its result to { status, reason, tcs, approvedChanges, risky }.
+import { parseResultsBlock } from '../../../../../../lib/ai-qa/resultsBlock.mjs'
 
 const empty = (status, reason = null) => ({ status, reason, tcs: [], approvedChanges: [], risky: [] })
 

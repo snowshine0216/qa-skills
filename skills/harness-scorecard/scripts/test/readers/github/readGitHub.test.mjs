@@ -81,6 +81,68 @@ describe('readGitHub over recorded fixtures (injected gh runner)', () => {
     expect(out.receipts[0].status).toBe('partial')
   })
 
+  describe('first CI run = the oldest commit with any checks (not the final commit)', () => {
+    const isCommits = (n) => (args) => args[0] === 'api' && args[1] === `repos/mstr-kiai/web-dossier/pulls/${n}/commits?per_page=100`
+    const listing = (n, shas) => [isCommits(n), { stdout: JSON.stringify(shas.map((sha) => ({ sha, commit: { message: 'm' } }))) }]
+    const isChecks = (sha, kind) => (args) => args[0] === 'api' && args[1].includes(`/commits/${sha}/${kind}`)
+    const checks = (sha, runs, statuses) => [
+      [isChecks(sha, 'check-runs'), { stdout: JSON.stringify({ total_count: runs.length, check_runs: runs }) }],
+      [isChecks(sha, 'status'), { stdout: JSON.stringify({ state: 'pending', statuses }) }],
+    ]
+    const ok = { status: 'completed', conclusion: 'success' }
+    const checkCalls = (calls) => calls.filter((args) => args[0] === 'api' && /\/commits\//.test(args[1]))
+
+    it('skips a first commit with no checks and reads the next one: a failed first run is false even when the head is green', async () => {
+      const { out, calls } = await read({}, [listing(25470, ['aaa', 'bbb', 'ccc']), ...checks('aaa', [], []), ...checks('bbb', [ok], [{ context: 'Is valid Jira item in the PR title?', state: 'failure' }])])
+      expect(byNumber(out, 25470)).toMatchObject({ firstCiGreen: false, firstCommit: 'aaa', firstCiFrom: 'first-run' })
+      expect(checkCalls(calls).map((args) => args[1])).toEqual([
+        'repos/mstr-kiai/web-dossier/commits/aaa/check-runs?per_page=100', 'repos/mstr-kiai/web-dossier/commits/aaa/status?per_page=100',
+        'repos/mstr-kiai/web-dossier/commits/bbb/check-runs?per_page=100', 'repos/mstr-kiai/web-dossier/commits/bbb/status?per_page=100',
+      ])
+      expect(checkCalls(calls).every((args) => args.includes('GET'))).toBe(true)
+    })
+
+    it('a whole branch pushed at once: only its last commit has checks, and that run decides', async () => {
+      // Real shape (web-dossier #25357): 27 commits, the first 10+ with no checks at all.
+      const shas = Array.from({ length: 27 }, (_, i) => `c${String(i).padStart(2, '0')}`)
+      const empty = shas.slice(0, 26).flatMap((sha) => checks(sha, [], []))
+      const { out } = await read({}, [listing(25470, shas), ...empty, ...checks('c26', [ok], [{ context: 'automated-wdio-e2e-tests', state: 'failure' }])])
+      expect(byNumber(out, 25470)).toMatchObject({ firstCiGreen: false, firstCommit: 'c00' })
+    })
+
+    it('reuses a settled cached result with no commits or checks calls', async () => {
+      const knownFirstCi = [{ repo: 'mstr-kiai/web-dossier', number: 25470, firstCommit: 'aaa', firstCiGreen: false }]
+      const { out, calls } = await read({ knownFirstCi }, [listing(25470, ['aaa', 'bbb'])])
+      expect(byNumber(out, 25470)).toMatchObject({ firstCiGreen: false, firstCommit: 'aaa', firstCiFrom: 'first-run' })
+      expect(checkCalls(calls)).toEqual([])
+      expect(calls.filter(isCommits(25470))).toEqual([])
+    })
+
+    it('never asks the PR listing for commits (GraphQL node limit)', async () => {
+      const { calls } = await read()
+      expect(calls.filter(isList).every((args) => !args[args.indexOf('--json') + 1].includes('commits'))).toBe(true)
+    })
+
+    it('unreadable or empty commits: the head rollup, labelled head so it is never cached', async () => {
+      const { out } = await read({}, [[isCommits(25470), { code: 1, stderr: 'HTTP 502: Bad Gateway' }]])
+      expect(byNumber(out, 25470)).toMatchObject({ firstCiGreen: true, firstCommit: null, firstCiFrom: 'head' })
+      expect(byNumber(out, 25436)).toMatchObject({ firstCiFrom: 'head' }) // fixture has no commits → []
+    })
+
+    it('a one-commit PR uses the listing rollup and makes no checks calls', async () => {
+      const { out, calls } = await read({}, [listing(25470, ['aaa'])])
+      expect(byNumber(out, 25470)).toMatchObject({ firstCiGreen: true, firstCommit: 'aaa', firstCiFrom: 'first-run' })
+      expect(checkCalls(calls)).toEqual([])
+    })
+
+    it('a failed checks call leaves firstCiGreen unknown and warns, without quarantining the PR', async () => {
+      const { out } = await read({}, [listing(25470, ['aaa', 'bbb']), [isChecks('aaa', 'check-runs'), { code: 1, stderr: 'HTTP 502: Bad Gateway' }]])
+      expect(byNumber(out, 25470)).toMatchObject({ firstCiGreen: null, firstCommit: 'aaa' })
+      expect(out.quarantine).toEqual([])
+      expect(out.receipts[0].warnings).toContainEqual(expect.objectContaining({ reason: 'GH_FAILED' }))
+    })
+  })
+
   it('returns an error receipt, never a throw, when gh cannot authenticate', async () => {
     const auth = [[() => true, { code: 4, stderr: 'HTTP 401: Bad credentials (https://api.github.com/graphql)\nTry authenticating with:  gh auth login' }]]
     const { out } = await read({ defectKeys: ['BCIN-10706'] }, auth)

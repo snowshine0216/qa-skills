@@ -1,4 +1,4 @@
-import { fenceSpans, linesOf } from './fences.mjs'
+import { fenceSpans, linesOf } from '../../../../../lib/ai-qa/fences.mjs'
 
 // Finalizes a PR body: drops any earlier well-formed ai-qa block (and its marker) and appends the new
 // one, so re-running is idempotent. Quoted examples are kept; a malformed ai-qa fence is kept too, so

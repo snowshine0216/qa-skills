@@ -18,16 +18,27 @@ export const mergePrs = (cached = [], fresh = []) => {
 
 const stillMoving = (p, asOf) => !p.mergedAt ? p.state === 'OPEN' : daysBetween(p.mergedAt, asOf) < RECENT_DAYS
 
+// Backfill: a cached PR whose first CI run was never read (a head-commit value from before first-run
+// reads, or commits unreadable) is re-read until it has one. A pending first run is re-read only
+// while the PR is still moving, so an old PR with no checks at all is not scanned every collect.
+const needsFirstCi = (p) => p.firstCiFrom !== 'first-run'
+
 // Positive evidence stays; a zero result is re-checked once it is a day old (a fix PR may merge later).
 const keptEvidence = (evidence, asOf) =>
   Object.fromEntries(Object.entries(evidence ?? {}).filter(([, e]) => e.mergedPrs > 0 || daysBetween(e.checkedAt, asOf) < ZERO_EVIDENCE_MAX_AGE_DAYS))
 
+// A settled first-run verdict (true / false) never changes for the same first commit, so it is
+// reused; head-commit values (before first-run reads) and pending ones are read again.
+const knownFirstCi = (prs) => prs.filter((p) => p.firstCiFrom === 'first-run' && typeof p.firstCiGreen === 'boolean' && p.firstCommit)
+  .map((p) => ({ repo: p.repo, number: p.number, firstCommit: p.firstCommit, firstCiGreen: p.firstCiGreen }))
+
 export const githubInputs = (cache, asOf) => {
-  if (!cache) return { since: null, openOrRecent: [], evidenceCache: {} }
+  if (!cache) return { since: null, openOrRecent: [], evidenceCache: {}, knownFirstCi: [] }
   return {
     since: cache.lastSuccessAt ? minusDays(cache.lastSuccessAt, OVERLAP_DAYS) : null,
-    openOrRecent: (cache.prs ?? []).filter((p) => stillMoving(p, asOf)).map((p) => ({ repo: p.repo, number: p.number })),
+    openOrRecent: (cache.prs ?? []).filter((p) => stillMoving(p, asOf) || needsFirstCi(p)).map((p) => ({ repo: p.repo, number: p.number })),
     evidenceCache: keptEvidence(cache.defectEvidence, asOf),
+    knownFirstCi: knownFirstCi(cache.prs ?? []),
   }
 }
 

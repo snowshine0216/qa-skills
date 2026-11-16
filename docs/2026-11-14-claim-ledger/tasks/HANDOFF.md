@@ -113,12 +113,23 @@ Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `task
    - Answer key amended: `review.prod-precision` 5/6 → 7/8 (BCIN-9416_12/_13, known), see
      `answer-key.md` § Amendments.
    - Evidence: `output/playwright/harness-scorecard/m5-revision-note-{desktop,mobile}.png`.
-5. **Open issues from Milestone 2** (`tasks/plan-milestone-2.md`):
-   - `author.first-ci-green` reads the checks on the final commit, so it overstates first-time green.
-   - Keys only mentioned in `~/Work/qa-runs` aren't used for archived detection.
-   - `product_code_touched` means any path outside `tests/`.
-   - The ai-qa parser is imported across skills; it could move to `lib/`.
-   - Author runs on or after 10-01 have no PR numbers.
+5. **Open issues from Milestone 2: DONE 2026-11-16** (branch `harness-scorecard-open-issues`).
+   - `author.first-ci-green` **fixed**: it reads the oldest commit that has any checks (CI runs on
+     each push's head), via read-only REST GETs, cached by first commit. Commits stay out of
+     `gh pr list` (GraphQL node limit). Live: 45 PRs, head 38 green / 7 red vs first run
+     30 / 12 / 3 pending. Author PRs: #25357 first run green (checks start at commit 27 of 27),
+     #25557 first run red (head green). First collect costs about 260 gh calls once.
+   - Keys only mentioned in `~/Work/qa-runs` **closed, not built**: Jira returns 404 for an
+     archived issue, so a never-listed key would show as archived without its labels, and the
+     scorecard couldn't tell if it was AI-filed. The one such key today (BCIN-10483) is live
+     and unlabelled, so it counts as human-filed under your rule.
+   - `product_code_touched` **kept**: "any path outside `tests/`" matches your approval rule.
+     The review queue now says "edit outside tests/ (product_code_touched)"; the catalog says so.
+     Not browser-checked: the live queue is empty, and only the server-side text changed.
+   - ai-qa parser **moved** to `lib/ai-qa/` (with `SAFETY_FLAGS`); the scorecard dropped its copy
+     of the flags and an unused duplicate fence finder.
+   - Author PR numbers: 5 of 7 runs never opened a PR (correct). **Fixed** a real bug: a run's own
+     PR never joined (settle looked up `repo#` + `repo#n`), so every row used the key fallback.
 6. **Later stages** (from the original ask, not started):
    - Stage 2: model and cost receipts per run.
    - Stage 3: golden datasets for true recall (`defect.recall` is "later-stage").

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { aiQaPayload, buildAiQaBlock, formatAiQaBlock } from '../../lib/pr/buildAiQaBlock.mjs'
-import { parseResultsBlock } from '../../lib/pr/resultsBlock.mjs'
+import { parseResultsBlock } from '../../../../../lib/ai-qa/resultsBlock.mjs'
 import { authorizationDigest } from '../../lib/validation/planApproval.mjs'
 
 const SPEC = 'tests/wdio/specs/feature/example.spec.js'

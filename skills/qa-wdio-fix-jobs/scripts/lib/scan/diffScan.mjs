@@ -1,4 +1,4 @@
-import { SAFETY_FLAGS } from './flags.mjs'
+import { SAFETY_FLAGS } from '../../../../../lib/ai-qa/safetyFlags.mjs'
 
 // Deterministic, offline diff scanner (spec R-T11-05, ADR-0039 §5). Conservative
 // pattern rules flag suspicious candidate patches for the human review; a flag

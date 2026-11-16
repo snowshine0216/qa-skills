@@ -5,6 +5,7 @@
 import { countingRunner, createGhRunner } from './ghRunner.mjs'
 import { listRepo, mapLimit, prFiles, revertCandidates, searchKey, viewPr } from './fetch.mjs'
 import { cachedEvidence, evidenceFor, keysToSearch } from './evidence.mjs'
+import { firstCiOf, knownIndex } from './firstCi.mjs'
 import { createdOnOrAfter, prFacts, validatePrRecord } from './prs.mjs'
 import { AUTHOR, PRIMARY_REPO, REPOS } from './queries.mjs'
 import { revertOf } from './revert.mjs'
@@ -76,15 +77,21 @@ const searchEvidence = async (run, keys, pause, readAt) => {
   }
 }
 
-const assemble = (items, scans, candidates) => items.map((item, index) => ({
+const withFirstCi = async (run, items, known) => {
+  const results = await mapLimit(items, FILES_CONCURRENCY, (item) => firstCiOf(run, item, known))
+  return { facts: results.map((r) => r.facts), warnings: results.filter((r) => r.warning).map((r) => r.warning) }
+}
+
+const assemble = (items, scans, ci, candidates) => items.map((item, index) => ({
   ...prFacts(item.record, item.repo),
+  ...ci[index],
   reverted: revertOf(item.record, candidates[item.repo] ?? []),
   ...scans[index],
 }))
 
 export const readGitHub = async ({
   readAt = new Date().toISOString(), cutoff = '2026-10-01', defectKeys = [], evidenceCache = {}, since = null,
-  openOrRecent = [], run = createGhRunner(), pause = () => sleep(SEARCH_PAUSE_MS), repos = REPOS, author = AUTHOR,
+  openOrRecent = [], knownFirstCi = [], run = createGhRunner(), pause = () => sleep(SEARCH_PAUSE_MS), repos = REPOS, author = AUTHOR,
 } = {}) => {
   const startedAt = new Date().toISOString()
   const gh = countingRunner(run)
@@ -99,11 +106,12 @@ export const readGitHub = async ({
   const { valid, quarantine: invalid } = validated([...listed.records, ...reread.records], cutoff)
   const reverts = await revertsByRepo(gh.run, [...new Set(valid.map((v) => v.repo))], cutoff)
   const files = await withFiles(gh.run, valid)
+  const ci = await withFirstCi(gh.run, valid, knownIndex(knownFirstCi))
   const search = await searchEvidence(gh.run, keysToSearch(defectKeys, evidenceCache), pause, readAt)
   return finish({
-    prs: assemble(valid, files.scans, reverts.candidates),
+    prs: assemble(valid, files.scans, ci.facts, reverts.candidates),
     quarantine: [...listed.quarantine, ...reread.quarantine, ...invalid, ...files.quarantine],
-    warnings: [...reverts.warnings, ...search.warnings],
+    warnings: [...reverts.warnings, ...ci.warnings, ...search.warnings],
     defectEvidence: { ...cachedEvidence(defectKeys, evidenceCache), ...search.evidence },
     searchedKeys: keysToSearch(defectKeys, evidenceCache).length,
     error: null,

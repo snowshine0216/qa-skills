@@ -1,6 +1,6 @@
 import { authorizationDigest } from '../validation/planApproval.mjs'
-import { presentFields } from './blockFields.mjs'
-import { SCHEMA } from './resultsBlock.mjs'
+import { presentFields } from '../../../../../lib/ai-qa/blockFields.mjs'
+import { SCHEMA } from '../../../../../lib/ai-qa/resultsBlock.mjs'
 
 // Builds the ai-qa/v1 results block for a qa-wdio-fix-jobs PR from the run's fix_plan.json, the
 // `run.sh scan` result and the TC outcome. Pure: no I/O, inputs are never mutated.
