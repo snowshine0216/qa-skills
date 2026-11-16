@@ -10,7 +10,7 @@ export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model']);
 
 export const DEFAULT_STATE = Object.freeze({
   range: 'all', from: '', to: '', project: '', view: '', job: '', model: '',
-  bdMetric: 'review.coverage', bdDim: 'view', ddQuery: '',
+  bdMetric: 'review.coverage', bdDim: 'view', bmSkill: 'review', ddQuery: '',
 });
 
 export const todayShanghai = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());

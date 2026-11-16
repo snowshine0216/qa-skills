@@ -17,7 +17,7 @@ the code must match it.
 
 ```bash
 bash skills/harness-scorecard/scripts/run.sh --self-test
-bash skills/harness-scorecard/scripts/run.sh collect [--root ~/Work/qa-runs] [--sources grok,fixjobs,skills,jira,github]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only)
+bash skills/harness-scorecard/scripts/run.sh collect [--root ~/Work/qa-runs] [--sources grok,fixjobs,skills,jira,github,usage]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only; usage = session stamps + ~/.claude/projects usage, read-only)
 bash skills/harness-scorecard/scripts/run.sh serve [--port 8126]                       # loopback dashboard; Refresh runs collect
 bash skills/harness-scorecard/scripts/run.sh schedule install|status|uninstall         # LaunchAgent: collect at 09:00 and 15:00 (local time)
 bash skills/harness-scorecard/scripts/run.sh status [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--project K] [--view V] [--job J] [--model M]
@@ -37,6 +37,8 @@ Output is one JSON object (`apiVersion: harness-scorecard/v1`). Exit codes: 0 ok
 
 Stored at the primary checkout under `output/harness-scorecard/` (`QA_SKILLS_MAIN_ROOT`
 overrides): `ledger.sqlite` (rebuildable) and `corrections.jsonl` (your answers; back it up).
+The `usage` source saves each session's usage reading to `cache/usage/<runtime>-<session-id>.json`
+(numbers and model ids only), so a session row survives its runtime deleting the log.
 Read-only everywhere: no Jira, GitHub, Jenkins or `~/Work` writes.
 
 Specs: `docs/2026-11-14-claim-ledger/` (capability map, ledger-core, grok-pipeline-reader).

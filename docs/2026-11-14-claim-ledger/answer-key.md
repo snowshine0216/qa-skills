@@ -190,3 +190,70 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   skipped both as `known FAIL PRODUCT` (confirmed by hand on 2026-10-29). They were pending and
   are now correct calls. No other number on this worksheet moves; the companion rule "a hand
   verdict on the same TC within 7 days" settles nothing in these fixtures.
+- **2026-11-16, Stage 2 cost metrics (new; signed by the owner 2026-11-16).** No number above moves. The
+  real fixtures have no session stamps, so every cost metric on them is `error`
+  (`SOURCE_NOT_COLLECTED:usage`). The cost rules (METRICS-CATALOG §3 "Cost per success") are checked
+  against a small synthetic ledger instead, `fixtures/answer-key-cost/ledger.json`. Its rows are the
+  state **before** settle, so the test runs the §4.3 attribution first. `RECEIPTS_SINCE` = 2026-11-16,
+  all sources `ok`.
+
+  Sessions (USD as reported; tokens = input + output + cache read + cache creation):
+
+  | Session | Stamped runs | Status | USD | Tokens | Primary model | §4.3 class |
+  |---|---|---|---|---|---|---|
+  | `claude:s1` | fix-jobs `run-a`, `run-b` | reported | 6.50 | 1000+200+4000+800 = 6000 | claude-opus-5-5 | shared-skill |
+  | `claude:s2` | fix-jobs `run-c` | reported | 2.50 | 300+100+1500+100 = 2000 | claude-sonnet-5 | single |
+  | `claude:s3` | fix-jobs `run-d` | reported | 4.00 | 4 | claude-opus-5-5 | single |
+  | `claude:s4` | fix-jobs `run-e` + qa-wdio-author `BCIN-1/runs/r1` | reported | 1.25 | 40 | claude-opus-5-5 | shared-cross-skill |
+  | `codex:c1` | fix-jobs `run-g` | tokens-only | — | 2000+500+7500+0 = 10000 | gpt-5.6-sol | single |
+
+  Run rows (`fixdirect.success` units; green = hit, refailed / abandoned = miss, open = pending):
+
+  | Row | Run | Date | Outcome | Paid by | Covered |
+  |---|---|---|---|---|---|
+  | TC0 | `run-z` | 2026-11-15 | green | — | before receipts |
+  | TC1 | `run-a` | 2026-11-16 | green (hit) | s1 | yes |
+  | TC2 | `run-b` | 2026-11-16 | abandoned (miss) | s1 | yes |
+  | TC3 | `run-c` | 2026-11-17 | green (hit) | s2 | yes |
+  | TC4 | `run-d` | 2026-11-17 | open (pending) | s3 | (pending, left out) |
+  | TC5 | `run-e` | 2026-11-16 | refailed (miss) | s4 | no (cross-skill) |
+  | TC6 | `run-f` | 2026-11-16 | green (hit) | — | no (no stamp) |
+  | TC7 | `run-g` | 2026-11-17 | green (hit) | c1 | no (tokens only) |
+  | `author-pr:BCIN-1:r1` | qa-wdio-author `r1` | 2026-11-16 | merged (hit) | s4 | no (cross-skill) |
+
+  Hand count:
+  - Settled `fixdirect` units since 2026-11-16: TC1, TC2, TC3, TC5, TC6, TC7 = 6. TC4 is pending;
+    TC0 is before receipts.
+  - USD sessions: s1 and s2. s3 is left out with its pending row, s4 is cross-skill, and c1 has no
+    USD. Spend = 6.50 + 2.50 = **9.00** over runs TC1, TC2, TC3 = **3**, with successes TC1, TC3 = **2**.
+  - Token sessions: s1, s2 and c1. Tokens = 6000 + 2000 + 10000 = **18000** over runs TC1, TC2, TC3,
+    TC7 = **4**, with successes TC1, TC3, TC7 = **3**.
+
+  | Metric | State | Value | Detail |
+  |---|---|---|---|
+  | `cost.coverage:fixdirect` | ok | 50.0% | k 3 / n 6, pending 1, before receipts 1 |
+  | `cost.per-success:fixdirect` | partial (`COST_COVERAGE:3/6`) | 4.50 USD | 9.00 USD ÷ 2 successes; 3 runs, 2 sessions; left out: 1 pending session, 1 not reported (c1); cross-skill: 1 session, 1.25 USD (s4) |
+  | `cost.per-run:fixdirect` | partial | 3.00 USD | 9.00 USD ÷ 3 runs |
+  | `tokens.per-success:fixdirect` | partial | 6000 tokens | 18000 ÷ 3 successes; 4 runs, 3 sessions |
+  | `cost.coverage:author` | ok | 0.0% | k 0 / n 1; cross-skill: 1 session, 1.25 USD |
+  | `cost.per-success:author` | unavailable | — | `NO_ELIGIBLE_SESSIONS` (its only session is cross-skill) |
+
+  Model breakdown (`tooFew` = fewer than 5 settled runs):
+
+  | Metric | Model | Result | Settled | Too few |
+  |---|---|---|---|---|
+  | `cost.per-success:fixdirect` | claude-opus-5-5 | 6.50 USD (1 success, 2 runs), partial: TC5 is opus and uncovered, 2 of 3 covered | 3 | yes |
+  | `cost.per-success:fixdirect` | claude-sonnet-5 | 2.50 USD (1 success, 1 run), ok | 1 | yes |
+  | `fixdirect.success` | claude-opus-5-5 | 1 / 3, 1 pending (TC1 hit; TC2, TC5 miss; TC4 pending) | 3 | yes |
+  | `fixdirect.success` | — (no model) | 2 / 2 (TC0, TC6) | 2 | yes |
+  | `fixdirect.success` | claude-sonnet-5 | 1 / 1 | 1 | yes |
+  | `fixdirect.success` | gpt-5.6-sol | 1 / 1 | 1 | yes |
+
+  The trace of `cost.per-success:fixdirect` lists sessions s1 and s2 with their cache files
+  (`harness-scorecard/cache/usage/claude-s1.json`, `claude-s2.json`) and run rows TC1, TC2 and TC3.
+  `answerKey.test.mjs` pins all of these numbers.
+
+  Sign-off for this amendment:
+  - [x] I checked the hand count and the cost values above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: owner (asked for in the build session, 2026-11-16)  Date: 2026-11-16

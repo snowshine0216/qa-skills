@@ -121,10 +121,11 @@ async function loadOrMint(resolved, parsed, argv, superseded) {
   }
 }
 
-async function driveResolved(resolved, parsed, argv, env, superseded) {
+async function driveResolved(resolved, parsed, argv, env, superseded, stamp) {
   const runId = resolved.runId || basename(resolved.runDir)
   const { runDir, mainRoot } = resolved
   const loaded = await loadOrMint(resolved, parsed, argv, superseded)
+  stamp(runDir, 'start')
   const blocked = resolved.action === 'mint' ? null : guardApprove(parsed, loaded.task)
   if (blocked) return blocked
   const started = await runInit(runDir, runId, loaded.task)
@@ -178,7 +179,7 @@ async function afterAuthor({ author, runDir, runId, parsed, save, env, run, main
   return { exitCode: 0, stdout: '', stderr, haltText: '', runDir, runId }
 }
 
-export async function runSkill({ argv = [], env = process.env } = {}) {
+export async function runSkill({ argv = [], env = process.env, stamp = () => {} } = {}) {
   let config
   try { config = loadAuthorConfig() }
   catch (error) { return fail(1, error.message) }
@@ -194,5 +195,7 @@ export async function runSkill({ argv = [], env = process.env } = {}) {
   catch (error) { return usageOrThrow(error) }
   const resolvedResult = resolveDir(parsed, env)
   if (resolvedResult.fail) return resolvedResult.fail
-  return driveResolved(resolvedResult.resolved, parsed, argv, env, superseded)
+  const { resolved } = resolvedResult
+  try { return await driveResolved(resolved, parsed, argv, env, superseded, stamp) }
+  finally { stamp(resolved.runDir, 'end') }
 }

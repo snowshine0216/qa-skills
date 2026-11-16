@@ -10,3 +10,17 @@ export const ciLabel = (ci) => (ci ? `95% CI ${pct(ci.lower)}–${pct(ci.upper)}
 export const share = (part, whole) => (whole ? part / whole : 0);
 
 export const tally = (items, keyOf) => items.reduce((acc, item) => ({ ...acc, [keyOf(item)]: (acc[keyOf(item)] ?? 0) + 1 }), {});
+
+const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const usd = (amount) => USD.format(amount);
+
+export const whole = (n) => Math.round(n).toLocaleString('en-US');
+
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// Token counts: 950, 6.0k, 2.4M.
+export const compactCount = (n) => {
+  if (n < 999.5) return String(Math.round(n));
+  if (n < 999_500) return `${(n / 1e3).toFixed(1)}k`;
+  return `${(n / 1e6).toFixed(1)}M`;
+};

@@ -1,4 +1,4 @@
-# Handoff: harness-scorecard, Stage 1 complete, Stage 2 next (2026-11-16)
+# Handoff: harness-scorecard, Stage 2 built on its branch, owner steps next (2026-11-16)
 
 Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `tasks/plan-milestone-2.md`
 (both in `docs/2026-11-14-claim-ledger/`), then run `git status`. **Stage 2 is the next work: jump to
@@ -84,7 +84,51 @@ Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `task
 
 ## Next: Stage 2 (model and cost receipts per run)
 
-Not started. Nothing below is decided; the first job is a spec the owner approves.
+**2026-11-16: the owner answered the 4 questions below**:
+1. All four skill groups.
+2. The Grok bots write a `grok usage` receipt into their reports.
+3. Reported cost only.
+4. Reuse each skill's success metric.
+
+The spec is `docs/2026-11-14-claim-ledger/SPEC-stage-2-receipts.md`, which the owner
+**approved 2026-11-16**. The plan is `tasks/plan-stage-2.md`, and progress is in `tasks/todo.md`.
+
+**State (2026-11-16): tasks 1-8 are built and reviewed** on branch
+`harness-scorecard-stage2-receipts`. The owner asked to push and merge it on 2026-11-16, and
+signed the cost answer-key amendment the same day.
+- **Tests:** `npx vitest run skills/harness-scorecard lib/run-receipt skills/qa-wdio-fix-jobs
+  skills/qa-wdio-author skills/qa-test-plan skills/qa-test-run lib/qa-plans` gives 2,948 passed
+  and 1 failed. The failure is the existing `skillBudget` qa-test-run reference count (4 vs 3),
+  the same as on `main`. Both `tests/*-session-stamp.sh` pass.
+- **Review:** the code-reviewer, security-auditor and test-engineer found nothing critical. All
+  important and medium findings are fixed in `e8a3baf66` and `02edf4e34`.
+- **Real-data check:** a temp root links the real skill outputs and stamps one copied fix-jobs
+  folder with session 5fa581b9.
+  - The session row read $23.03 reported, class single, covering 5 rows.
+  - Those fix rows got the model `claude-opus-5-5` from usage.
+  - Collecting again wrote 0 rows. The live ledger was never written.
+- **Browser evidence:** `output/playwright/harness-scorecard/s2-*.png` (desktop, mobile, dark,
+  by model, and real data) shows 0 console errors, no sideways scroll and English only.
+
+**Next, in order (owner steps first):**
+1. **Owner: push, PR and merge** the branch. Then run `git pull --ff-only` in the primary
+   checkout from your own terminal. The schedule runs from there, so it needs the stamps and the
+   usage source.
+2. ~~Owner: sign the answer-key amendment~~ **Signed 2026-11-16** (`answer-key.md` § Amendments).
+3. **Owner: paste the Grok "Usage receipt" block** from `grok-bot-changes.md` into each bot's
+   setup. Then run one review day and work through its "After pasting" list.
+4. **Task 9, the live check.** After the first real stamped run of each local skill, collect and
+   then run `status`. Check that the run's USD equals Claude Code's own session total, and record
+   the numbers here.
+
+**Open questions (spec §8, data needed):**
+- Does a Codex root rollout's total include its child threads?
+- Is `cachedReadTokens` in grok 1.0.62's session totals? If not, Grok tokens stay unknown while
+  cost still works.
+- If a newer Grok receipt is deleted from qa-runs, an older one replaces the cached reading.
+  This is low risk, because archives are kept.
+
+The history below is kept for the record.
 
 - **Ask (original, 2026-11-14):** model and cost receipts per run, so the scorecard can show cost
   per success and compare models (catalog §"Later": "Cost per success, model comparison").
@@ -178,4 +222,4 @@ Not started. Nothing below is decided; the first job is a spec the owner approve
   `~/Library/Application Support/qa-skills/harness-scorecard/collect.sh`. macOS privacy settings
   block launchd from running scripts under `~/Documents`.
 
-**Exact next action:** see "Next: Stage 2" above.
+**Exact next action:** see "Next, in order" under "Next: Stage 2" above.

@@ -53,7 +53,7 @@ describe('computeOne / computeAll', () => {
     const { results } = computeAll(rows, { receipts, asOf: '2026-11-14' })
     expect(results.find((r) => r.metricId === 'review.coverage')).toMatchObject({ state: 'ok', k: 2, n: 3 })
     expect(results.find((r) => r.metricId === 'defect.precision')).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:jira', value: null })
-    expect(results).toHaveLength(33)
+    expect(results).toHaveLength(61) // 33 Stage 1 + 28 cost metrics (7 skills × 4)
   })
 })
 
@@ -66,6 +66,17 @@ describe('breakdown and trace', () => {
   it('breakdown recomputes the metric per dimension value, largest first', () => {
     const groups = breakdown('review.coverage', rows, { receipts, dim: 'view' })
     expect(groups.map((g) => [g.key, g.result.k, g.result.n])).toEqual([['LibraryHome', 1, 2], ['ReportEditor', 1, 1]])
+  })
+  it('a model breakdown marks groups with fewer than 5 settled runs tooFew; null models are their own group', () => {
+    const byModel = [
+      ...['A', 'B', 'C', 'D', 'E'].map((id) => tc(id, { triage: 'script' }, { model: 'opus' })),
+      tc('F', { triage: 'script' }, { model: 'mixed' }), tc('G', { triage: 'not-assessed' }),
+    ]
+    const groups = breakdown('review.coverage', byModel, { receipts, dim: 'model' })
+    expect(groups.map((g) => [g.key, g.result.n, g.tooFew])).toEqual([['opus', 5, false], ['—', 1, true], ['mixed', 1, true]])
+  })
+  it('only a model breakdown carries tooFew', () => {
+    expect(breakdown('review.coverage', rows, { receipts, dim: 'view' })[0].tooFew).toBeUndefined()
   })
   it('trace lists exactly the rows behind k, n and pending, with their sources', () => {
     const result = computeOne('review.coverage', rows, { receipts, includeUnits: true })

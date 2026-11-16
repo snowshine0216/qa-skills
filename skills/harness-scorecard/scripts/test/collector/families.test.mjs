@@ -12,6 +12,10 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
   it('the Grok family retires only when all three Grok receipts completed', () => {
     expect(retireFamilies([r('grok-summary-json', 'ok'), r('grok-hand-report', 'error'), r('grok-fix-artifacts', 'ok')])).toEqual([])
   })
+  it('session-usage rows map to the usage receipt but are never retired (a deleted log must not drop a session)', () => {
+    expect(['usage-claude', 'usage-codex'].map(receiptOfKind)).toEqual(['usage', 'usage'])
+    expect(retireFamilies([r('usage', 'ok')])).toEqual([])
+  })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
     expect(['grok-review-html', 'fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['grok-summary-json', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
   })

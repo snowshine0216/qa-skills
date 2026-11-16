@@ -29,6 +29,13 @@ export const loadAll = async (filter, breakdownChoice) => {
 
 export const loadBreakdown = (filter, breakdownChoice) => getJson(`/api/breakdown${query(filter, breakdownChoice)}`);
 
+// "By model" for one skill: its success metric and the two per-success ratios, each split by model.
+export const loadByModel = async (filter, ids) => {
+  const split = (metric) => loadBreakdown(filter, { metric, dim: 'model' }).then((b) => b.groups);
+  const [success, cost, tokens] = await Promise.all([split(ids.success), split(ids.cost), split(ids.tokens)]);
+  return { success, cost, tokens };
+};
+
 export const refresh = async () => {
   const res = await fetch('/api/refresh', { method: 'POST', headers: { 'x-scorecard': '1' } });
   return { status: res.status, body: await res.json() };

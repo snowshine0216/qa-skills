@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evidenceCounts, mergeArchived, seenUpdates } from '../../lib/collector/merge.mjs'
+import { carriedRows, evidenceCounts, mergeArchived, seenUpdates } from '../../lib/collector/merge.mjs'
 
 const source = { kind: 'jira-issue', ref: 'jira:BCIN-1', hash: null, readAt: '2026-11-14T00:00:00Z' }
 const defect = (key, facts) => ({ id: `defect:${key}`, lane: 'defect', date: '2026-10-05', project: 'BCIN', view: null, job: null, model: null, source, facts })
@@ -16,6 +16,33 @@ describe('mergeArchived', () => {
   it('an archived key never stored stays as the reader gave it', () => {
     const fresh = [defect('BCIN-9', { labels: null, archived: true, factsComplete: false })]
     expect(mergeArchived(fresh, [])).toEqual(fresh)
+  })
+})
+
+describe('carriedRows: the stored side of the usage join a partial collect did not read', () => {
+  const stored = (lane, id, kind, facts = {}) => ({ id: `${lane}:${id}`, lane, date: '2026-11-17', project: null, view: null, job: null, model: 'm', revision: 3, source: { kind, ref: id, hash: null, readAt: 't' }, facts })
+  const rows = [
+    stored('session-usage', 'claude:s1', 'usage-claude', { attribution: { class: 'single', rowIds: [] } }),
+    stored('fix', 'direct:TC1', 'fixjobs-run', { outcome: 'green', usage: { covered: true }, models: ['a', 'b'], modelSource: 'usage' }),
+    stored('pipeline-tc', 'd:J:TC2', 'grok-summary-json'),
+    stored('plan-scenario', 'BCIN-2:plan', 'qa-test-plan'),
+    stored('defect', 'BCIN-5', 'jira-issue'),
+  ]
+  const ids = (read) => carriedRows(rows, new Set(read)).map((r) => r.id)
+
+  it('session rows when usage was not read; run rows when their own source was not read; never other lanes', () => {
+    expect(ids(['fixjobs', 'grok', 'skills'])).toEqual(['session-usage:claude:s1'])
+    expect(ids(['usage'])).toEqual(['fix:direct:TC1', 'pipeline-tc:d:J:TC2', 'plan-scenario:BCIN-2:plan'])
+    expect(ids(['usage', 'fixjobs', 'grok', 'skills', 'jira'])).toEqual([])
+  })
+
+  it('drops the stored revision and the run row\'s old usage facts (the join recomputes them); session rows keep theirs', () => {
+    const [session, fix] = carriedRows(rows, new Set())
+    expect(session).not.toHaveProperty('revision')
+    expect(session.facts.attribution).toEqual({ class: 'single', rowIds: [] })
+    expect(fix).not.toHaveProperty('revision')
+    expect(fix.facts).toEqual({ outcome: 'green' })
+    expect(rows[1].facts.usage).toEqual({ covered: true })
   })
 })
 

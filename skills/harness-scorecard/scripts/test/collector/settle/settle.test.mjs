@@ -29,3 +29,25 @@ describe('settle (collector, in memory before the write)', () => {
     out.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
   })
 })
+
+describe('settle attaches session usage as its last step', () => {
+  it('a fix-jobs task joined into a fix row carries the stamped session usage and model', () => {
+    const fixjobs = { ...source, kind: 'fixjobs-run', ref: 'qa-wdio-fix-jobs/A/events/task-end.json' }
+    const task = row('fix', 'fixjobs:TC3:2026-10-02', '2026-10-02', { origin: 'fixjobs', tc: 'TC3', step: 'planned', approved: false, pr: null, prs: [], risky: [], disposition: 'no-code', fixBotSignal: false, attempts: ['2026-10-02'], outcome: 'open', fixJobsRefs: [fixjobs.ref] }, { source: fixjobs })
+    const session = row('session-usage', 'claude:s1', '2026-10-02', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, primaryModel: 'claude-opus-5-5', runs: [{ skill: 'qa-wdio-fix-jobs', runDir: 'qa-wdio-fix-jobs/A' }] }, { model: 'claude-opus-5-5', source: { ...source, kind: 'usage-claude', ref: 'harness-scorecard/cache/usage/claude-s1.json' } })
+    const settled = settle({ rows: [task, session], asOf: '2026-11-30' })
+    expect(settled.find((r) => r.lane === 'fix')).toMatchObject({ model: 'claude-opus-5-5', facts: { usage: { covered: true, costUsd: 2 } } })
+    expect(settled.find((r) => r.lane === 'session-usage').facts.attribution.class).toBe('single')
+  })
+
+  it('carried stored rows join usage only, and a fresh row with the same id wins', () => {
+    const fixjobs = { ...source, kind: 'fixjobs-run', ref: 'qa-wdio-fix-jobs/A/events/task-end.json' }
+    const stored = row('fix', 'direct:TC4:2026-10-02', '2026-10-02', { origin: 'direct', tc: 'TC4', outcome: 'green', fixJobsRefs: [fixjobs.ref] }, { source: fixjobs })
+    const session = row('session-usage', 'claude:s2', '2026-10-02', { runtime: 'claude', sessionId: 's2', status: 'reported', costUsd: 1, primaryModel: 'claude-opus-5-5', runs: [{ skill: 'qa-wdio-fix-jobs', runDir: 'qa-wdio-fix-jobs/A' }] }, { source: { ...source, kind: 'usage-claude' } })
+    const settled = settle({ rows: [session], asOf: '2026-11-30', carried: [stored] })
+    expect(settled.find((r) => r.id === stored.id)).toMatchObject({ facts: { outcome: 'green', usage: { covered: true, costUsd: 1 } } })
+    expect(settled.find((r) => r.lane === 'session-usage').facts.attribution).toEqual({ class: 'single', rowIds: [stored.id] })
+    const staleSession = { ...session, facts: { ...session.facts, costUsd: 99 } }
+    expect(settle({ rows: [session], asOf: '2026-11-30', carried: [staleSession] }).filter((r) => r.id === session.id).map((r) => r.facts.costUsd)).toEqual([1])
+  })
+})

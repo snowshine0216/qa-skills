@@ -4,5 +4,9 @@ import { PIPELINE_METRICS } from './pipeline.mjs'
 import { FIX_METRICS } from './fix.mjs'
 import { DEFECT_METRICS } from './defect.mjs'
 import { SKILL_METRICS } from './skills.mjs'
+import { costMetrics } from './cost.mjs'
 
-export const METRIC_FUNCTIONS = Object.freeze({ ...PIPELINE_METRICS, ...FIX_METRICS, ...DEFECT_METRICS, ...SKILL_METRICS })
+const STAGE_1 = Object.freeze({ ...PIPELINE_METRICS, ...FIX_METRICS, ...DEFECT_METRICS, ...SKILL_METRICS })
+
+// Stage 2 cost metrics read the Stage 1 success metrics' units, passed in explicitly.
+export const METRIC_FUNCTIONS = Object.freeze({ ...STAGE_1, ...costMetrics(STAGE_1) })

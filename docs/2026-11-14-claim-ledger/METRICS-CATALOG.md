@@ -44,6 +44,10 @@ below, or a reason it's empty.
 | qa-wdio-author | `author.merged` | `author.first-ci-green` | `author.contract-coverage` |
 | fix-confirmation (verify) | `verify.decided` | `verify.precision` | `verify.coverage` (eligible = defects resolved Done where you are QA owner; approved 2026-11-14) |
 
+Stage 2 adds cost columns to each of these skills except defect filing and fix-confirmation:
+`cost.coverage`, `cost.per-success`, `tokens.per-success` and `cost.per-run`, each as
+`<metric>:<skill>` (§3 "Cost per success").
+
 Guardrails shown next to the fix rows: `fix.unauthorized`, `fix.false-fix`. Guardrail for the Review Bot → Test Bot
 hand-off: `review.unchecked-prod` (owner 2026-11-15).
 
@@ -100,6 +104,92 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 | `verify.coverage` | Did AI verify what needed verifying? | eligible defect | defects needing verification (**rule needed**, §5) | carries a verify label | — | Jira |
 | `escape.rate` | How many defects escaped to customers? | defect | defects on features that went through qa-test-plan or qa-test-run | customer escape (`ai-escaped` or Affected Customers set) | — | Jira, plan/run joins |
 
+### Cost per success (Stage 2, [SPEC-stage-2-receipts.md](SPEC-stage-2-receipts.md) §5)
+
+**Ids.** One id per metric and skill: `<metric>:<skill>`, for example `cost.per-success:fixdirect`.
+The skill key is the prefix of the skill's success metric, and the cost metric reuses that metric's
+own hit / miss / pending for each unit (success is never worked out a second time):
+
+| Skill key | Skill | Success metric (its hits are the successes) |
+|---|---|---|
+| `fix` | Grok Fix Bot | `fix.success` |
+| `fixdirect` | qa-wdio-fix-jobs (direct) | `fixdirect.success` |
+| `plan` | qa-test-plan | `plan.approved` |
+| `author` | qa-wdio-author | `author.merged` |
+| `run` | qa-test-run | `run.detection.precision` (a confirmed finding: verdict real or duplicate) |
+| `review` | Grok Review Bot | `review.coverage` (TCs triaged) |
+| `hand` | Grok Test Bot | `hand.conclusive` |
+
+**`RECEIPTS_SINCE` = 2026-11-16**, the day the session stamps shipped
+(`scripts/lib/metrics/costSkills.mjs`). A success-metric unit dated before it is counted as
+**before receipts** and shown, never put in n. There is no backfill. Pending units are left out of the
+spend, the successes and the coverage.
+
+**Sessions, not rows.** Spend is counted once per session (`session-usage` row), however many run rows
+it paid for. For a skill, a session is **eligible** when:
+
+1. its §4.3 class is `single` or `shared-skill` (a `shared-cross-skill` session is never spend for any
+   skill; its count and USD are listed in the result notes for Data coverage);
+2. it stamped at least one unit of the skill's success metric (other rows it stamped, such as plan
+   scenarios or bounced fixes, are ignored), and its stamped runs belong to this skill (a Review Bot
+   day and a Test Bot day can touch the same pipeline rows; each is spend only for its own bot);
+3. every such unit is settled, dated on or after `RECEIPTS_SINCE`, and inside the current filter. A
+   session with any pending unit is left out together with all its units, so unsettled work never moves
+   the number.
+
+**Spend on a run with no success unit counts** (spec §5.3). A session whose stamped runs belong to this
+skill but that matched no unit of the success metric (a qa-test-run run with no findings, a fix-jobs
+run whose rows are all bounced or belong to a Fix Bot episode) is eligible spend with 0 successes when
+it is not cross-skill, its own row (date = earliest stamp start) is on or after `RECEIPTS_SINCE` and
+inside the filter, and none of its runs is stamped by a session of this skill that has a pending unit.
+A session that names no run skill never counts this way.
+
+**Per-skill view.** All of this looks only at the sessions of this skill on a row (rule 2): a Review Bot
+and a Test Bot session on the same `pipeline-tc` row, or a Fix Bot and a local qa-wdio-fix-jobs session
+on the same `fix:grok` row, never affect each other's spend, completeness or coverage. A session that
+stamped this skill and another one is still on the row for this skill, so the row is not covered.
+Settle's `facts.usage` on a run row stays the summary over **all** its sessions; the cost metrics don't
+read it.
+
+An eligible session counts toward USD when it has a reported cost **and** every run row it paid for is
+covered (it has at least one session of this skill, and each of them is reported and not cross-skill).
+It counts toward tokens when its tokens are known (status `reported` or `tokens-only`; tokens = input +
+output + cache read + cache creation, and any null category makes them unknown) and every run row it
+paid for has known tokens in all of this skill's sessions. This is spec §5.1's "covered runs": a run
+half paid by an unreported session would make the cost look cheaper than it was.
+
+**Runs** in the ratios are distinct stamped runs, one per (skill, run folder) among the counted
+sessions' `facts.runs` (a session that names no run counts as one run), not run rows: one plan folder
+with many scenarios, or one Review Bot day with many TCs, is one run.
+
+| id | Question | Population | Value | State |
+|---|---|---|---|---|
+| `cost.coverage:<skill>` | How many runs have a fully reported cost? | settled units on or after `RECEIPTS_SINCE` | units with ≥1 session of this skill, all reported and none cross-skill, ÷ n, with a Wilson CI (a k/n rate) | as any rate (§1) |
+| `cost.per-success:<skill>` | What does one success cost? | eligible sessions counted toward USD | Σ reported USD ÷ success hits among their run rows | see below |
+| `cost.per-run:<skill>` | Average spend per run | same | Σ reported USD ÷ their distinct stamped runs | see below |
+| `tokens.per-success:<skill>` | Same, in tokens (Codex runs count here too) | eligible sessions counted toward tokens | Σ tokens ÷ success hits among their run rows | see below |
+
+The three ratios are **ratios of sums**: no Wilson CI (`kind: ratio`). The result carries
+`value`, `spendUsd` or `tokens`, `successes`, `runs` (distinct stamped runs), `unitCount` (their run
+rows), `sessions`, `settled` (the coverage n) and
+`coverage`, plus `notes` (`beforeReceipts`, `pendingRuns`, `sessionsLeftOut`, `sharedCrossSkill`).
+States: `error` when a required source (the success metric's sources or `usage`) was not collected;
+`unavailable` when no session counts (`NO_ELIGIBLE_SESSIONS`) or, for the two per-success ratios, the
+counted runs have no success (`NO_COVERED_SUCCESS`): never 0 and never a division by zero. Cost per run
+still has a value when no run succeeded, because spend on failed runs is the point of it. `partial` when
+`cost.coverage` < 100% (reason `COST_COVERAGE:k/n`, coverage carried in `coverage`); otherwise `ok`.
+Tokens are never priced and never added to USD.
+
+**Model comparison (§5.2).** `breakdown(<id>, { dim: 'model' })` splits any success rate or cost
+metric by the run rows' `model` (filled from usage, §4.5). `mixed` and a missing model (`—`) are their
+own groups. A group with fewer than 5 settled runs (n for a rate, `settled` for a ratio) carries
+`tooFew: true` and is still shown. A session whose runs fall in different model groups is in neither
+group (rule 3).
+
+**Trace.** `status --metric <id> --trace` lists the counted run rows (hits and misses) and, for the
+ratios, `sessions`: each session's id, status, USD, tokens, §4.3 class, the run rows it paid for and its
+source (the usage cache file).
+
 ## 4. How we know the numbers are right (Stage 1)
 
 1. **Definition tests:** each metric function has table-driven unit tests with
@@ -124,7 +214,7 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 | This catalog, result states, quarantine, definition tests, answer key, invariants, trace | **Stage 1** (in the `ledger-core` spec) |
 | Per-skill scorecard at the top, observed recall | **Stage 1** |
 | True recall (plan, run, defect filing), recall against escapes | **Stage 3** (golden sets) |
-| Cost per success, model comparison | Stage 2 / Stage 3 |
+| Cost per success, model comparison | **Stage 2, built** (§3 "Cost per success"; `RECEIPTS_SINCE` 2026-11-16) |
 | `verify.coverage` eligible-set rule | **Stage 1**: defects resolved Done where you are QA Owner (`cf[10520]`) on the defect or its linked feature (approved 2026-11-14) |
 | `author.contract-coverage` | Stage 1 where the contract is on disk, otherwise `unavailable` |
 | `plan.coverage` with the human-approved plan as "expected" | **Stage 1** (needs the frozen AI draft, §7) |
@@ -214,6 +304,7 @@ Rules:
 | Corrections (your answers) | `output/harness-scorecard/corrections.jsonl`, append-only; the **only** store of corrections (never copied into the ledger, so rebuilding the ledger can't lose them) | no | **no**: this is your judgment. Back it up (`run.sh corrections export --out <file>`) |
 | Raw source copies per refresh | `output/harness-scorecard/receipts/<date>/` (hashes and small snapshots, never credentials) | no | n/a |
 | Answer-key test fixture (sanitized) | `skills/harness-scorecard/scripts/test/fixtures/answer-key/` | **yes** | n/a |
+| Stage 2 cost answer-key fixture (synthetic, hand-computed) | `skills/harness-scorecard/scripts/test/fixtures/answer-key-cost/ledger.json` | **yes** | n/a |
 | Code, catalog, specs | `skills/harness-scorecard/`, `docs/2026-11-14-claim-ledger/` | yes | n/a |
 
 The ledger and corrections stay on that machine. Nothing is sent to an external service

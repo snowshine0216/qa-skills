@@ -1,12 +1,14 @@
 // Entry point: the only module touching the DOM, URL and network. One immutable state object;
 // every interaction derives a new state, writes the URL and re-renders from the server's data.
-import { answer, loadAll, loadBreakdown, refresh, answerAll } from './api.js';
+import { answer, loadAll, loadBreakdown, loadByModel, refresh, answerAll } from './api.js';
 import { activeDimFilters, DIM_FILTERS, filterFromState, PRESETS, searchFromState, stateFromSearch } from './state.js';
 import { renderScorecard, GUARDRAILS } from './render/scorecard.js';
 import { renderTiles } from './render/tiles.js';
 import { renderPipeline } from './render/pipeline.js';
 import { renderFix } from './render/fix.js';
-import { DIM_LABELS, renderBreakdown } from './render/breakdown.js';
+import { DIM_LABELS, metricOptions, renderBreakdown } from './render/breakdown.js';
+import { modelMetricIds, modelRows, renderByModel, skillOptions, validSkill } from './render/byModel.js';
+import { renderSharedSessions, sharedSessions } from './render/cost.js';
 import { filterTcs, renderCoverage, renderDrilldown } from './render/drilldown.js';
 import { renderChips, renderFreshness } from './render/controls.js';
 import { renderQueue } from './render/queue.js';
@@ -23,15 +25,21 @@ const setStatus = (text, isError = false) => {
 
 const renderBreakdownSection = (breakdown) => {
   const metrics = cache.results.results.map((r) => r.metricId);
-  $('bd-metric').innerHTML = metrics.map((id) => `<option value="${id}">${id}</option>`).join('');
+  $('bd-metric').innerHTML = metricOptions(metrics);
   $('bd-dim').innerHTML = Object.entries(DIM_LABELS).map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
   $('bd-metric').value = current.bdMetric;
   $('bd-dim').value = current.bdDim;
   $('breakdown').innerHTML = renderBreakdown(breakdown);
 };
 
+const renderByModelSection = (groups) => {
+  const skill = validSkill(current.bmSkill);
+  $('bm-skill').value = skill;
+  $('by-model').innerHTML = renderByModel(skill, modelRows(groups));
+};
+
 const renderAll = (filter) => {
-  const { results, tcs, coverage, breakdown, queue } = cache;
+  const { results, tcs, coverage, breakdown, queue, byModel } = cache;
   $('queue').innerHTML = renderQueue(queue.items);
   $('queue-count').textContent = queue.items.length ? `(${queue.items.length})` : '';
   const summary = coverage.sources.find((s) => s.sourceId === 'grok-summary-json');
@@ -41,8 +49,9 @@ const renderAll = (filter) => {
   $('pipeline').innerHTML = renderPipeline(tcs.tcs, summary?.dayCounts ?? [], filter);
   $('fix').innerHTML = renderFix(tcs.tcs);
   $('drilldown').innerHTML = renderDrilldown(filterTcs(tcs.tcs, current.ddQuery));
-  $('coverage').innerHTML = renderCoverage(coverage);
+  $('coverage').innerHTML = renderCoverage(coverage) + renderSharedSessions(sharedSessions(results.results));
   renderBreakdownSection(breakdown);
+  renderByModelSection(byModel);
   const violations = results.violations ?? [];
   $('violations').hidden = violations.length === 0;
   $('violations').textContent = violations.length ? `Check failed: ${violations.map((v) => v.name).join(', ')} — affected tiles show “Couldn’t calculate”.` : '';
@@ -61,7 +70,11 @@ const reload = async () => {
   syncControls(filter, error);
   setStatus('Loading…');
   try {
-    cache = await loadAll(filter, { metric: current.bdMetric, dim: current.bdDim });
+    const [all, byModel] = await Promise.all([
+      loadAll(filter, { metric: current.bdMetric, dim: current.bdDim }),
+      loadByModel(filter, modelMetricIds(validSkill(current.bmSkill))),
+    ]);
+    cache = { ...all, byModel };
     renderAll(filter);
     setStatus('');
   } catch (e) {
@@ -80,6 +93,14 @@ const onBreakdownChange = async (patch) => {
   try {
     $('breakdown').innerHTML = renderBreakdown(await loadBreakdown(filterFromState(current).filter, { metric: current.bdMetric, dim: current.bdDim }));
   } catch (e) { setStatus(`Could not load the breakdown: ${e.message}`, true); }
+};
+
+const onByModelChange = async (skill, { scroll = false } = {}) => {
+  update({ bmSkill: validSkill(skill) }, { refetch: false });
+  if (scroll) $('h-by-model').scrollIntoView({ block: 'start' });
+  try {
+    renderByModelSection(await loadByModel(filterFromState(current).filter, modelMetricIds(current.bmSkill)));
+  } catch (e) { setStatus(`Could not load the model comparison: ${e.message}`, true); }
 };
 
 const onRefresh = async () => {
@@ -126,6 +147,7 @@ const bindEvents = () => {
   $('range-to').addEventListener('change', (e) => update({ range: 'custom', from: $('range-from').value, to: e.target.value }));
   $('bd-metric').addEventListener('change', (e) => onBreakdownChange({ bdMetric: e.target.value }));
   $('bd-dim').addEventListener('change', (e) => onBreakdownChange({ bdDim: e.target.value }));
+  $('bm-skill').addEventListener('change', (e) => onByModelChange(e.target.value));
   $('dd-query').addEventListener('input', (e) => { update({ ddQuery: e.target.value }, { refetch: false }); if (cache) $('drilldown').innerHTML = renderDrilldown(filterTcs(cache.tcs.tcs, current.ddQuery)); });
   $('refresh').addEventListener('click', onRefresh);
   document.body.addEventListener('click', (e) => {
@@ -133,6 +155,8 @@ const bindEvents = () => {
     if (answerButton) { onAnswer(answerButton); return; }
     const bulkButton = e.target.closest('[data-bulk-answer]');
     if (bulkButton) { onAnswerAll(bulkButton); return; }
+    const byModel = e.target.closest('[data-by-model]');
+    if (byModel) { onByModelChange(byModel.dataset.byModel, { scroll: true }); return; }
     const add = e.target.closest('[data-filter-dim]');
     const clear = e.target.closest('[data-clear-dim]');
     if (add) update({ [add.dataset.filterDim]: add.dataset.filterValue });
@@ -142,6 +166,7 @@ const bindEvents = () => {
 
 initTheme($('theme-toggle'));
 $('range-buttons').innerHTML = PRESETS.map((p) => `<button type="button" class="bar-button" data-range="${p.id}">${p.label}</button>`).join('');
+$('bm-skill').innerHTML = skillOptions();
 $('dd-query').value = current.ddQuery;
 bindEvents();
 reload();

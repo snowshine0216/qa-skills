@@ -1,0 +1,107 @@
+// attachUsage: join `session-usage` rows to the run rows their stamps name (SPEC-stage-2-receipts
+// §4.3 who pays, §4.4 Grok bot receipts, §4.5 the model field). Pure; inputs are never mutated.
+// A run row belongs to a stamped local run when one of its refs lies under that run's folder.
+// A Grok bot run (skill `grok-<bot>-bot`, run dir = the receipt's report folder) pays for its
+// bot's units instead: see GROK_UNITS.
+
+const COVERED = 'reported'
+const TOKEN_STATUSES = ['reported', 'tokens-only']
+
+const refsOf = (row) => [row.source?.ref, ...(Array.isArray(row.facts?.fixJobsRefs) ? row.facts.fixJobsRefs : [])].filter((r) => typeof r === 'string')
+
+// Only skill-run rows can be paid for by a stamped session.
+const isRunRow = (row) => {
+  if (row.lane === 'fix') return refsOf(row).some((ref) => ref.startsWith('qa-wdio-fix-jobs/'))
+  if (row.lane === 'run-finding') return row.source?.kind === 'qa-test-run'
+  return row.lane === 'author-pr' || row.lane === 'plan-scenario'
+}
+
+const underAny = (row, runDirs) => refsOf(row).some((ref) => runDirs.some((dir) => ref.startsWith(`${dir}/`)))
+
+// ── Grok bot runs (§4.4) ─────────────────────────────────────────────────────
+// Review pages and summaries often sit outside the day's folder (review-html/, aft1027/), and a
+// hand verdict lands on the review row, so review and test units match by the report day and
+// family (afternoon / reporteditor), or by lying in the folder itself. Grok fix rows carry the
+// path of their last Fix Bot artifact, so fix units match by folder only.
+const GROK_SKILL = /^grok-(review|test|fix)-bot$/
+const isGrokRun = (run) => GROK_SKILL.test(run.skill)
+const familyOf = (text) => {
+  if (/reporteditor/i.test(text)) return 'reporteditor'
+  return /afternoon|(^|[^a-z])aft\d{4}/i.test(text) ? 'afternoon' : null
+}
+const familiesAgree = (a, b) => a === null || b === null || a === b
+const inFolder = (row, folder) => typeof row.source?.ref === 'string' && row.source.ref.startsWith(`${folder}/`)
+const inReportRun = (row, run, reportDay) =>
+  inFolder(row, run.runDir) || (reportDay !== null && row.date === reportDay && familiesAgree(familyOf(row.source?.ref ?? ''), familyOf(run.runDir)))
+
+// bot skill → is this row one of its units: review.coverage, hand.conclusive and fix units.
+const GROK_UNITS = Object.freeze({
+  'grok-review-bot': (row, run, day) => row.lane === 'pipeline-tc' && row.facts?.inSummary !== false && inReportRun(row, run, day),
+  'grok-test-bot': (row, run, day) => row.lane === 'pipeline-tc' && row.facts?.hand != null && inReportRun(row, run, day),
+  'grok-fix-bot': (row, run) => row.lane === 'fix' && row.source?.kind === 'grok-fix-artifacts' && inFolder(row, run.runDir),
+})
+
+const matchedRowIds = (session, runRows, rows) => {
+  const runs = session.facts.runs ?? []
+  const localDirs = runs.filter((r) => !isGrokRun(r)).map((r) => r.runDir)
+  const grokRuns = runs.filter(isGrokRun)
+  const day = session.facts.reportDay ?? null
+  const local = runRows.filter((row) => underAny(row, localDirs))
+  const grok = grokRuns.length ? rows.filter((row) => grokRuns.some((run) => GROK_UNITS[run.skill](row, run, day))) : []
+  return [...new Set([...local, ...grok].map((row) => row.id))].sort()
+}
+
+// §4.3 counts runs (stamped run folders), not rows: one plan folder with many scenarios is one run.
+const classOf = (runs, matched) => {
+  if (new Set(runs.map((r) => r.skill)).size > 1) return 'shared-cross-skill'
+  if (matched.length === 0) return 'unmatched'
+  return new Set(runs.map((r) => r.runDir)).size === 1 ? 'single' : 'shared-skill'
+}
+
+// → the session rows, each with facts.attribution = { class, rowIds }
+const attributeSessions = (sessions, runRows, rows) => sessions.map((session) => {
+  const rowIds = matchedRowIds(session, runRows, rows)
+  const attribution = { class: classOf(session.facts.runs ?? [], rowIds), rowIds }
+  return { ...session, facts: { ...session.facts, attribution } }
+})
+
+// A row gets its own cost only when every session paid for this one row alone.
+const paysOnlyFor = (session, rowId) => session.facts.attribution.class === 'single' && session.facts.attribution.rowIds.length === 1 && session.facts.attribution.rowIds[0] === rowId
+
+const usageOf = (rowId, sessions) => {
+  const covered = sessions.every((s) => s.facts.status === COVERED && s.facts.attribution.class !== 'shared-cross-skill')
+  const allSingle = sessions.every((s) => paysOnlyFor(s, rowId))
+  return {
+    sessions: sessions.map((s) => s.id).sort(),
+    covered,
+    costUsd: covered && allSingle ? sessions.reduce((sum, s) => sum + s.facts.costUsd, 0) : null,
+    tokensOnly: !covered && sessions.every((s) => TOKEN_STATUSES.includes(s.facts.status)),
+  }
+}
+
+// The model from usage: one primary model, `mixed` for several, else the declared hint.
+const modelFill = (row, sessions) => {
+  const models = [...new Set(sessions.map((s) => s.facts.primaryModel).filter((m) => typeof m === 'string' && m))].sort()
+  if (models.length === 1) return { model: models[0], facts: { modelSource: 'usage' } }
+  if (models.length > 1) return { model: 'mixed', facts: { models, modelSource: 'usage' } }
+  return row.model ? { model: row.model, facts: { modelSource: 'declared' } } : { model: row.model, facts: {} }
+}
+
+const withUsage = (row, sessions) => {
+  const fill = modelFill(row, sessions)
+  return { ...row, model: fill.model, facts: { ...row.facts, usage: usageOf(row.id, sessions), ...fill.facts } }
+}
+
+// §4.5: a run row with a model hint and no usage keeps the hint, marked declared.
+const withDeclared = (row) => (isRunRow(row) && row.model ? { ...row, facts: { ...row.facts, modelSource: 'declared' } } : row)
+
+export const attachUsage = (rows) => {
+  const sessions = attributeSessions(rows.filter((r) => r.lane === 'session-usage'), rows.filter(isRunRow), rows)
+  const sessionById = new Map(sessions.map((s) => [s.id, s]))
+  const sessionsOfRow = (id) => sessions.filter((s) => s.facts.attribution.rowIds.includes(id))
+  return rows.map((row) => {
+    if (sessionById.has(row.id)) return sessionById.get(row.id)
+    const mine = sessionsOfRow(row.id)
+    return mine.length ? withUsage(row, mine) : withDeclared(row)
+  })
+}

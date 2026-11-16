@@ -7,15 +7,15 @@ describe('metric catalog registry', () => {
     const ids = CATALOG.map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
     CATALOG.forEach((entry) => {
-      expect(['rate', 'count']).toContain(entry.kind)
-      expect([1, 3]).toContain(entry.stage)
+      expect(['rate', 'count', 'ratio']).toContain(entry.kind)
+      expect([1, 2, 3]).toContain(entry.stage)
       ;[...entry.requiredSources, ...entry.optionalSources].forEach((s) => expect(SOURCES).toContain(s))
       entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week']).toContain(d))
-      if (entry.kind === 'rate') expect(['higher', 'lower']).toContain(entry.better)
+      if (entry.kind !== 'count') expect(['higher', 'lower']).toContain(entry.better)
     })
   })
 
-  it('covers every per-skill scorecard cell named in METRICS-CATALOG §2', () => {
+  it('covers every per-skill scorecard cell named in METRICS-CATALOG §2 plus the Stage 2 cost metrics', () => {
     const expected = [
       'review.coverage', 'review.prod-precision', 'review.unchecked-prod', 'review.prod-recall-observed', 'misclassified',
       'hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed', 'fallback',
@@ -27,7 +27,9 @@ describe('metric catalog registry', () => {
       'author.merged', 'author.first-ci-green', 'author.contract-coverage',
       'verify.decided', 'verify.precision', 'verify.coverage', 'escape.rate',
     ]
-    expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected].sort())
+    const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand']
+      .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run'].map((m) => `${m}:${skill}`))
+    expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost].sort())
   })
 
   it('catalogEntry throws on an unknown id', () => {

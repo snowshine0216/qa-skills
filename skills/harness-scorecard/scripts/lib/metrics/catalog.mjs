@@ -1,8 +1,11 @@
 // Registry of every metric in METRICS-CATALOG.md. The catalog document is authoritative;
 // this file must match it. `plan.coverage` and `run.detection` each split into two ids.
+// Stage 2 cost metrics are one id per (metric, skill): `<metric>:<skill>` (costSkills.mjs).
+import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
+
 export const SOURCES = Object.freeze([
   'grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts',
-  'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author',
+  'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
 ])
 
 const TC_DIMS = ['project', 'view', 'job', 'model', 'week']
@@ -19,7 +22,7 @@ const fixFamily = (prefix, label, base) => [
   entry(`${prefix}.unauthorized`, `${label}: unauthorized risky changes`, 'rate', 'lower', ['github', base[0]]),
 ]
 
-export const CATALOG = Object.freeze([
+const STAGE_1 = [
   entry('review.coverage', 'Review Bot triage coverage', 'rate', 'higher', ['grok-summary-json']),
   entry('review.prod-precision', 'Review Bot: possible-prod confirmed', 'rate', 'higher', GROK),
   entry('review.unchecked-prod', 'Possible-prod calls left unchecked after 2 days', 'rate', 'lower', GROK),
@@ -47,7 +50,16 @@ export const CATALOG = Object.freeze([
   entry('verify.precision', 'Verify: passes not reopened in 30 days', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   entry('verify.coverage', 'Verify: eligible defects verified', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   entry('escape.rate', 'Customer escape rate', 'rate', 'lower', ['jira', 'qa-test-plan', 'qa-test-run'], [], { dims: LANE_DIMS }),
-])
+]
+
+// Each cost metric needs its success metric's sources plus the usage receipts.
+const costEntries = () => COST_SKILLS.flatMap((skill) => {
+  const success = STAGE_1.find((e) => e.id === skill.success)
+  return Object.entries(COST_METRICS).map(([metric, m]) => entry(costMetricId(metric, skill.key), `${skill.label}: ${m.title}`, m.kind, m.better,
+    [...success.requiredSources, 'usage'], success.optionalSources, { stage: 2, dims: success.dims }))
+})
+
+export const CATALOG = Object.freeze([...STAGE_1, ...costEntries()])
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]))
 

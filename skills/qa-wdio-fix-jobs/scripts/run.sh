@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(dirname "$0")"
 
 source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+source "${SCRIPT_DIR}/lib/stamp.sh"
 load_node_runtime
 
 case "${1:-}" in
@@ -13,7 +14,7 @@ case "${1:-}" in
     ;;
   validate)
     shift
-    node "$SCRIPT_DIR/lib/validation/validateSpecs.mjs" "$@"
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/validation/validateSpecs.mjs" "$@"
     ;;
   hook)
     shift
@@ -25,7 +26,7 @@ case "${1:-}" in
     ;;
   pr-body)
     shift
-    node "$SCRIPT_DIR/lib/pr/prBodyCommand.mjs" "$@"
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/pr/prBodyCommand.mjs" "$@"
     ;;
   *)
     echo "Usage:

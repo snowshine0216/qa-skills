@@ -7,14 +7,17 @@ const empty = (entry, state, extra) => ({
   ci: null, count: null, corrected: 0, reason: null, reasons: [], lastGood: null, ...extra,
 })
 
-const requiredError = (entry, units, sources) => {
+// Stages whose truth exists today; a metric from a later stage is `later-stage`.
+const BUILT_STAGE = 2
+
+export const requiredError = (entry, units, sources) => {
   const missing = entry.requiredSources.find((id) => !sources.has(id))
   if (missing) return `SOURCE_NOT_COLLECTED:${missing}`
   const failed = entry.requiredSources.find((id) => sources.get(id).status === 'failed')
   return failed && units.length === 0 ? `SOURCE_FAILED:${failed}` : null
 }
 
-const partialReasons = (entry, sources, quarantinedInScope) => [
+export const partialReasons = (entry, sources, quarantinedInScope) => [
   ...entry.requiredSources.filter((id) => sources.get(id).status !== 'ok').map((id) => `SOURCE_PARTIAL:${id}`),
   ...entry.optionalSources.filter((id) => !sources.has(id)).map((id) => `OPTIONAL_SOURCE_NOT_COLLECTED:${id}`),
   ...entry.optionalSources.filter((id) => sources.has(id) && sources.get(id).status !== 'ok').map((id) => `SOURCE_PARTIAL:${id}`),
@@ -42,7 +45,7 @@ export const buildResult = (entry, allUnits, ctx) => {
 }
 
 const buildState = (entry, units, { sources, quarantinedInScope = 0 }) => {
-  if (entry.stage > 1) return empty(entry, 'later-stage', { reason: `STAGE_${entry.stage}` })
+  if (entry.stage > BUILT_STAGE) return empty(entry, 'later-stage', { reason: `STAGE_${entry.stage}` })
   const error = requiredError(entry, units, sources)
   if (error) return empty(entry, 'error', { reason: error })
   const corrected = units.filter((u) => u.corrected).length

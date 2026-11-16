@@ -1,5 +1,29 @@
 // Pure steps between reading and writing a collect.
 import { nextPresence } from '../ledger/seenKeys.mjs'
+import { sourceOfKind } from './families.mjs'
+
+// The usage join (settle/usage.mjs) needs both sides every collect. A partial collect carries the
+// stored latest rows of each side it did not read: session rows when `usage` was not read, and the
+// run rows a session can pay for when their source (grok, fixjobs, skills) was not read. They are
+// joined again and written back (an unchanged digest is a no-op). Their old usage facts are
+// dropped first, so the join recomputes them from the current sessions.
+const RUN_LANES = ['fix', 'author-pr', 'plan-scenario', 'run-finding', 'pipeline-tc']
+const RUN_SOURCES = ['grok', 'fixjobs', 'skills']
+
+const carries = (row, read) => {
+  const source = sourceOfKind(row.source?.kind)
+  if (row.lane === 'session-usage') return source === 'usage' && !read.has('usage')
+  return RUN_LANES.includes(row.lane) && RUN_SOURCES.includes(source) && !read.has(source)
+}
+
+const withoutUsage = ({ revision: _revision, ...row }) => {
+  if (row.lane === 'session-usage') return row
+  const { usage: _usage, models: _models, modelSource: _modelSource, ...facts } = row.facts
+  return { ...row, facts }
+}
+
+// stored: the ledger's latest rows; read: Set of the sources this collect read.
+export const carriedRows = (stored, read) => stored.filter((row) => carries(row, read)).map(withoutUsage)
 
 // Jira can't read an archived issue, so its row has no labels; keep the last stored facts.
 export const mergeArchived = (rows, storedDefects) => {

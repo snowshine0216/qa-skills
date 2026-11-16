@@ -10,6 +10,8 @@ disable-model-invocation: true
 
 Given a Jira feature key, create or continue `output/qa-test-plan/<KEY>/test-plan.md`, and always its companion `briefing.md` beside it, in the primary `qa-skills` checkout. Run from that checkout so plans do not land in a managed clone. Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [briefing template](templates/briefing.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
 
+At the start of each session on a plan, create `output/qa-test-plan/<KEY>/` if missing and run `node lib/run-receipt/stamp.mjs --skill qa-test-plan --run-dir output/qa-test-plan/<KEY> --phase start`. When you stop for the owner, run it again with `--phase end`. Stamps are best effort: ignore a failed stamp; it never blocks the plan.
+
 ## Helper loading
 
 Load helper instructions at the branch below; keep their findings in this plan. Resolve installed `mattpocock-skills:grilling`, `mattpocock-skills:research`, and `mattpocock-skills:domain-modeling` through the session skill catalog and read the returned `SKILL.md` paths. Repository helpers have the paths below. If a helper is unavailable, record the gap and continue only with supported facts. Reuse guidance without starting a helper's separate reproduction, publishing, or artifact workflow; honor its invocation restrictions.

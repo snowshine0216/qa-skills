@@ -1,0 +1,73 @@
+// Stage 2 cost metrics per skill (SPEC-stage-2-receipts §5.1, METRICS-CATALOG §3 "Cost"). Pure.
+// Success is never re-derived: each metric reads the success metric's own units (hit / miss / pending).
+// `costMetrics(base)` takes the Stage 1 metric functions explicitly, so there is no import cycle.
+import { catalogEntry } from './catalog.mjs'
+import { COST_SKILLS, RECEIPTS_SINCE, costMetricId } from './costSkills.mjs'
+import { costPopulation, sessionTokens } from './costPopulation.mjs'
+import { buildResult, partialReasons, requiredError } from './result.mjs'
+
+const allRows = () => true
+
+const successUnits = (base, skill, rows, ctx) =>
+  base[skill.success](rows, { sources: ctx.sources, asOf: ctx.asOf, includeUnits: true }).units ?? []
+
+const populationOf = (base, skill, rows, ctx) =>
+  costPopulation(successUnits(base, skill, rows, ctx), rows.filter((r) => r.lane === 'session-usage'), ctx.unitFilter ?? allRows, skill.runSkill)
+
+const notesOf = (skill, pop) => ({
+  successMetric: skill.success, receiptsSince: RECEIPTS_SINCE, beforeReceipts: pop.beforeReceipts, pendingRuns: pop.pendingRuns,
+  sharedCrossSkill: pop.sharedCrossSkill,
+})
+
+const coverageMetric = (base, skill) => (rows, ctx) => {
+  const pop = populationOf(base, skill, rows, ctx)
+  return { ...buildResult(catalogEntry(costMetricId('cost.coverage', skill.key)), pop.coverageUnits, ctx), notes: notesOf(skill, pop) }
+}
+
+// Ratio measures: which totals they read, the amount field and the divisor. `runs` = distinct
+// stamped runs (skill, run folder) of the counted sessions, not run rows.
+const MEASURES = {
+  'cost.per-success': { totals: 'usd', field: 'spendUsd', divisor: 'successes' },
+  'cost.per-run': { totals: 'usd', field: 'spendUsd', divisor: 'runs' },
+  'tokens.per-success': { totals: 'tokens', field: 'tokens', divisor: 'successes' },
+}
+
+const sessionUnit = (s) => ({
+  rowId: s.row.id, status: s.row.facts.status, costUsd: s.row.facts.costUsd ?? null, tokens: sessionTokens(s.row.facts),
+  attribution: s.row.facts.attribution.class, runRowIds: s.units.map((u) => u.rowId), source: s.row.source,
+})
+
+const ratioState = (entry, measure, totals, pop, ctx) => {
+  const error = requiredError(entry, pop.since, ctx.sources)
+  if (error) return { state: 'error', reason: error, reasons: [] }
+  if (totals.sessions.length === 0) return { state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', reasons: [] }
+  if (totals[measure.divisor] === 0) return { state: 'unavailable', reason: 'NO_COVERED_SUCCESS', reasons: [] }
+  const { k, n } = pop.coverage
+  const reasons = [...partialReasons(entry, ctx.sources, ctx.quarantinedInScope ?? 0), ...(k < n ? [`COST_COVERAGE:${k}/${n}`] : [])]
+  return { state: reasons.length ? 'partial' : 'ok', reason: null, reasons, value: totals.amount / totals[measure.divisor] }
+}
+
+const ratioMetric = (base, skill, metric) => (rows, ctx) => {
+  const entry = catalogEntry(costMetricId(metric, skill.key))
+  const measure = MEASURES[metric]
+  const pop = populationOf(base, skill, rows, ctx)
+  const totals = pop[measure.totals]
+  const { value = null, ...state } = ratioState(entry, measure, totals, pop, ctx)
+  const shown = state.state !== 'error'
+  return {
+    metricId: entry.id, kind: entry.kind, ...state, value, k: null, n: null, pending: null, ci: null, count: null, lastGood: null,
+    corrected: totals.units.filter((u) => u.corrected).length, unitCount: totals.units.length,
+    [measure.field]: shown ? totals.amount : null, successes: shown ? totals.successes : null, runs: shown ? totals.runs : null,
+    sessions: shown ? totals.sessions.length : null, settled: pop.coverage.n,
+    coverage: pop.coverage.n ? pop.coverage.k / pop.coverage.n : null,
+    notes: { ...notesOf(skill, pop), sessionsLeftOut: { ...pop.sessionsLeftOut, incomplete: totals.incomplete, notReported: totals.notReported } },
+    ...(ctx.includeUnits ? { units: totals.units, sessionUnits: totals.sessions.map(sessionUnit) } : {}),
+  }
+}
+
+const skillMetrics = (base, skill) => [
+  [costMetricId('cost.coverage', skill.key), coverageMetric(base, skill)],
+  ...Object.keys(MEASURES).map((metric) => [costMetricId(metric, skill.key), ratioMetric(base, skill, metric)]),
+]
+
+export const costMetrics = (base) => Object.freeze(Object.fromEntries(COST_SKILLS.flatMap((skill) => skillMetrics(base, skill))))

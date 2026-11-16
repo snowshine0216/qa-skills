@@ -4,7 +4,8 @@
 const COMPLETE = ['ok', 'partial']
 const GROK_RECEIPTS = ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts']
 
-// receipt sourceId → the row source-kind prefix it owns.
+// receipt sourceId → the row source-kind prefix it owns. `usage` is deliberately absent: a
+// session log gets deleted by its runtime, and its cached reading must keep the session row.
 const FAMILY = {
   'qa-wdio-fix-jobs': 'fixjobs-',
   'qa-test-plan': 'qa-test-plan',
@@ -22,9 +23,22 @@ const KIND_TO_RECEIPT = [
   [/^qa-test-run$/, 'qa-test-run'],
   [/^author-/, 'qa-wdio-author'],
   [/^jira-/, 'jira'],
+  [/^usage-/, 'usage'],
 ]
 
 export const receiptOfKind = (kind) => KIND_TO_RECEIPT.find(([re]) => re.test(kind ?? ''))?.[1] ?? null
+
+// collect source (`--sources`) → the receipts its reader writes.
+export const RECEIPT_IDS = Object.freeze({
+  grok: ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts'], fixjobs: ['qa-wdio-fix-jobs'],
+  skills: ['qa-test-plan', 'qa-test-run', 'qa-wdio-author'], jira: ['jira'], github: ['github'], usage: ['usage'],
+})
+
+// The collect source that writes a row of this source kind, or null.
+export const sourceOfKind = (kind) => {
+  const receipt = receiptOfKind(kind)
+  return Object.keys(RECEIPT_IDS).find((source) => RECEIPT_IDS[source].includes(receipt)) ?? null
+}
 
 const completeIds = (receipts) => new Set(receipts.filter((r) => COMPLETE.includes(r.status)).map((r) => r.sourceId))
 

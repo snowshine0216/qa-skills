@@ -1,0 +1,97 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { parseStamp, readStamps } from '../../../lib/readers/usage/stamps.mjs'
+
+const REL = 'qa-wdio-fix-jobs/LibraryHome_X-20261027/receipts/session-claude-abc.json'
+const stamp = (overrides = {}) => ({
+  schema: 1, skill: 'qa-wdio-fix-jobs', runtime: 'claude', sessionId: 'abc',
+  startedAt: '2026-10-27T03:00:00.000Z', endedAt: '2026-10-27T04:00:00.000Z', ...overrides,
+})
+const parse = (value, rel = REL) => parseStamp({ rel, text: typeof value === 'string' ? value : JSON.stringify(value) })
+
+describe('parseStamp (pure)', () => {
+  it('turns a valid stamp into { skill, runtime, sessionId, startedAt, endedAt, runDir }', () => {
+    expect(parse(stamp())).toEqual({
+      stamp: {
+        skill: 'qa-wdio-fix-jobs', runtime: 'claude', sessionId: 'abc',
+        startedAt: '2026-10-27T03:00:00.000Z', endedAt: '2026-10-27T04:00:00.000Z', runDir: 'qa-wdio-fix-jobs/LibraryHome_X-20261027',
+      },
+    })
+  })
+
+  it('keeps a nested run dir and an unknown runtime with no session id', () => {
+    const rel = 'qa-wdio-author/BCIN-1/runs/r1/receipts/session-unknown-unknown.json'
+    expect(parse(stamp({ skill: 'qa-wdio-author', runtime: 'unknown', sessionId: null, endedAt: null }), rel).stamp)
+      .toMatchObject({ runtime: 'unknown', sessionId: null, endedAt: null, runDir: 'qa-wdio-author/BCIN-1/runs/r1' })
+  })
+
+  it('accepts a 128-character session id and a time without milliseconds', () => {
+    expect(parse(stamp({ sessionId: 'a'.repeat(128), startedAt: '2026-10-27T03:00:00Z' })).stamp).toMatchObject({ sessionId: 'a'.repeat(128), startedAt: '2026-10-27T03:00:00Z' })
+  })
+
+  it('an unparseable stamp is quarantined without echoing its text', () => {
+    const out = parse('{"secret prompt text": oops')
+    expect(out.quarantine).toMatchObject({ ref: REL, reason: 'STAMP_UNPARSEABLE' })
+    expect(out.quarantine.detail).not.toContain('secret')
+  })
+
+  it.each([
+    ['wrong schema', stamp({ schema: 2 }), 'SCHEMA'],
+    ['not an object', [1], 'NOT_OBJECT'],
+    ['skill outside the four', stamp({ skill: 'qa-other' }), 'SKILL'],
+    ['skill not matching its top folder', stamp({ skill: 'qa-test-plan' }), 'SKILL_FOLDER_MISMATCH'],
+    ['unsafe runtime', stamp({ runtime: '../x' }), 'RUNTIME'],
+    ['unsafe session id', stamp({ sessionId: '../../etc' }), 'SESSION_ID'],
+    ['missing session id on a known runtime', stamp({ sessionId: null }), 'SESSION_ID'],
+    ['a time that is not an instant', stamp({ startedAt: 'yesterday' }), 'TIME'],
+    ['free text that Date.parse accepts', stamp({ startedAt: 'secret note T 2026-01-01' }), 'TIME'],
+    ['a time with an offset instead of Z', stamp({ endedAt: '2026-10-27T12:00:00+08:00' }), 'TIME'],
+    ['a time without a zone', stamp({ startedAt: '2026-10-27T03:00:00' }), 'TIME'],
+    ['a session id longer than 128', stamp({ sessionId: 'a'.repeat(129) }), 'SESSION_ID'],
+  ])('%s → STAMP_INVALID', (_, value, detail) => {
+    expect(parse(value)).toEqual({ quarantine: { ref: REL, reason: 'STAMP_INVALID', detail } })
+  })
+})
+
+describe('readStamps (real temp output root)', () => {
+  let root
+  const put = (rel, value) => {
+    mkdirSync(join(root, rel, '..'), { recursive: true })
+    writeFileSync(join(root, rel), typeof value === 'string' ? value : JSON.stringify(value))
+  }
+
+  beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'hs-stamps-')) })
+  afterEach(() => { rmSync(root, { recursive: true, force: true }) })
+
+  it('finds receipts/session-*.json under the four skill folders only', () => {
+    put(REL, stamp())
+    put('qa-test-plan/BCIN-2/receipts/session-claude-p1.json', stamp({ skill: 'qa-test-plan', sessionId: 'p1' }))
+    put('qa-test-plan/BCIN-2/receipts/other.json', stamp({ skill: 'qa-test-plan' }))
+    put('qa-other/X/receipts/session-claude-z.json', stamp({ skill: 'qa-other' }))
+    const out = readStamps(root)
+    expect(out.stamps.map((s) => s.runDir)).toEqual(['qa-test-plan/BCIN-2', 'qa-wdio-fix-jobs/LibraryHome_X-20261027'])
+    expect(out.quarantine).toEqual([])
+  })
+
+  it('quarantines bad stamps and keeps the good ones', () => {
+    put(REL, stamp())
+    put('qa-test-run/BCIN-3/runs/r1/receipts/session-claude-q.json', 'not json')
+    const out = readStamps(root)
+    expect(out.stamps).toHaveLength(1)
+    expect(out.quarantine).toEqual([expect.objectContaining({ ref: 'qa-test-run/BCIN-3/runs/r1/receipts/session-claude-q.json', reason: 'STAMP_UNPARSEABLE' })])
+  })
+
+  it('stops at depth 6 and never follows symlinks', () => {
+    put('qa-wdio-author/a/b/c/d/e/receipts/session-claude-deep6.json', stamp({ skill: 'qa-wdio-author', sessionId: 'deep6' }))
+    put('qa-wdio-author/a/b/c/d/e/f/receipts/session-claude-deep7.json', stamp({ skill: 'qa-wdio-author', sessionId: 'deep7' }))
+    put('elsewhere/X/receipts/session-claude-link.json', stamp({ skill: 'qa-wdio-author', sessionId: 'link' }))
+    symlinkSync(join(root, 'elsewhere', 'X'), join(root, 'qa-wdio-author', 'linked'))
+    expect(readStamps(root).stamps.map((s) => s.sessionId)).toEqual(['deep6'])
+  })
+
+  it('a missing output root reads nothing', () => {
+    expect(readStamps(join(root, 'nope'))).toEqual({ stamps: [], quarantine: [] })
+  })
+})

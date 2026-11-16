@@ -40,11 +40,14 @@ export const readCandidate = (abs, { maxBytes = MAX_CANDIDATE_BYTES } = {}) => {
 const LIST_TIMEOUT_MS = 2 * 60 * 1000
 const archiveNames = (abs) => execFileSync('tar', ['-tzf', abs], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: LIST_TIMEOUT_MS }).split('\n').filter(Boolean)
 
+const isReviewMember = (ref) => !NOT_REVIEW.has(classifyFile(ref))
+
+// wanted(memberRef): extract only when some member is wanted (default: a review-bearing file).
 // → { members: [{ ref, abs }], outcome: 'extracted'|'reused'|'noReviewFiles'|'rejected', reason }
-export const expandArchive = (root, rel, extractRoot) => {
+export const expandArchive = (root, rel, extractRoot, wanted = isReviewMember) => {
   const abs = join(root, rel)
   try {
-    if (!archiveNames(abs).some((name) => !NOT_REVIEW.has(classifyFile(`${rel}!${name}`)))) return { members: [], outcome: 'noReviewFiles' }
+    if (!archiveNames(abs).some((name) => wanted(`${rel}!${name}`))) return { members: [], outcome: 'noReviewFiles' }
   } catch (error) {
     return { members: [], outcome: 'rejected', reason: `TAR_LIST_FAILED:${String(error.message).split('\n')[0]}` }
   }

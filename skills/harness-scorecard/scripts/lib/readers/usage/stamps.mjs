@@ -1,0 +1,98 @@
+// Session stamps under the primary checkout's output/ (SPEC-stage-2-receipts §4.1).
+// `parseStamp` is pure; `readStamps` walks the four skill folders (bounded depth, no symlinks)
+// and reads each `receipts/session-*.json` through the size-capped candidate reader.
+// Only plain values pass: a runtime or session id outside [A-Za-z0-9._-]{1,128}, or a time that is
+// not strict ISO-8601 UTC (e.g. 2026-10-27T03:00:00.000Z), quarantines the whole stamp as
+// STAMP_INVALID (detail SESSION_ID / RUNTIME / TIME) rather than nulling the field, so no free
+// text from a stamp reaches the ledger and a stamp with a bad field never counts half-read.
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { readCandidate } from '../grok/files.mjs'
+import { isIsoUtc, isSafeSessionId } from './values.mjs'
+
+export const STAMP_SKILLS = Object.freeze(['qa-wdio-fix-jobs', 'qa-wdio-author', 'qa-test-plan', 'qa-test-run'])
+const SCHEMA = 1
+const MAX_DEPTH = 6
+const MAX_BYTES = 64 * 1024
+const STAMP_FILE = /^session-.+\.json$/
+const SKIP_DIRS = new Set(['node_modules', '.git'])
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const isSafe = isSafeSessionId
+const isTime = (v) => v === null || isIsoUtc(v)
+const validSessionId = ({ runtime, sessionId }) => (runtime === 'unknown' ? sessionId === null || isSafe(sessionId) : isSafe(sessionId))
+
+// First failed check → its detail code; null when the stamp is valid.
+const invalidDetail = (value, topFolder) => {
+  if (!isPlainObject(value)) return 'NOT_OBJECT'
+  if (value.schema !== SCHEMA) return 'SCHEMA'
+  if (!STAMP_SKILLS.includes(value.skill)) return 'SKILL'
+  if (value.skill !== topFolder) return 'SKILL_FOLDER_MISMATCH'
+  if (!isSafe(value.runtime)) return 'RUNTIME'
+  if (!validSessionId(value)) return 'SESSION_ID'
+  if (!isTime(value.startedAt ?? null) || !isTime(value.endedAt ?? null)) return 'TIME'
+  return null
+}
+
+// The parser message names a position, never the file's text.
+const jsonErrorDetail = (error) => String(error.message).split('"')[0].replace(/[\s,]+$/, '')
+
+const parseJson = (text) => {
+  try {
+    return { value: JSON.parse(text) }
+  } catch (error) {
+    return { error: jsonErrorDetail(error) }
+  }
+}
+
+// rel: path under outputRoot, POSIX, ending in `<runDir>/receipts/session-*.json`.
+export const parseStamp = ({ rel, text }) => {
+  const parsed = parseJson(text)
+  if (parsed.error !== undefined) return { quarantine: { ref: rel, reason: 'STAMP_UNPARSEABLE', detail: parsed.error } }
+  const parts = rel.split('/')
+  const detail = invalidDetail(parsed.value, parts[0])
+  if (detail) return { quarantine: { ref: rel, reason: 'STAMP_INVALID', detail } }
+  const { skill, runtime, sessionId, startedAt = null, endedAt = null } = parsed.value
+  return { stamp: { skill, runtime, sessionId: sessionId ?? null, startedAt, endedAt, runDir: parts.slice(0, -2).join('/') } }
+}
+
+const entriesOf = (dir) => {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return []
+  }
+}
+
+const stampFilesIn = (entries, segments) =>
+  segments.at(-1) === 'receipts'
+    ? entries.filter((e) => e.isFile() && !e.isSymbolicLink() && STAMP_FILE.test(e.name)).map((e) => [...segments, e.name].join('/'))
+    : []
+
+// Paths (POSIX, relative to outputRoot) of stamp files; segments = folders from outputRoot.
+const walkStamps = (outputRoot, segments, depth) => {
+  const entries = entriesOf(join(outputRoot, ...segments))
+  const subdirs = depth < MAX_DEPTH
+    ? entries.filter((e) => e.isDirectory() && !e.isSymbolicLink() && !SKIP_DIRS.has(e.name)).map((e) => e.name).sort()
+    : []
+  return [...stampFilesIn(entries, segments).sort(), ...subdirs.flatMap((name) => walkStamps(outputRoot, [...segments, name], depth + 1))]
+}
+
+const readOne = (outputRoot, rel) => {
+  try {
+    return parseStamp({ rel, text: readCandidate(join(outputRoot, ...rel.split('/')), { maxBytes: MAX_BYTES }).text })
+  } catch (error) {
+    return { quarantine: { ref: rel, reason: 'STAMP_UNPARSEABLE', detail: /^CANDIDATE_/.test(error.message) ? error.message : 'UNREADABLE' } }
+  }
+}
+
+const skillRoots = (outputRoot) =>
+  entriesOf(outputRoot).filter((e) => e.isDirectory() && !e.isSymbolicLink() && STAMP_SKILLS.includes(e.name)).map((e) => e.name).sort()
+
+export const readStamps = (outputRoot) => {
+  const reads = skillRoots(outputRoot).flatMap((skill) => walkStamps(outputRoot, [skill], 0)).map((rel) => readOne(outputRoot, rel))
+  return {
+    stamps: reads.flatMap((r) => (r.stamp ? [r.stamp] : [])),
+    quarantine: reads.flatMap((r) => (r.quarantine ? [r.quarantine] : [])),
+  }
+}

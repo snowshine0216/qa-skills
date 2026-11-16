@@ -1,5 +1,5 @@
 // Claim-row contract (SPEC-ledger-core §Data contracts). Pure: returns errors, never throws.
-export const LANES = Object.freeze(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape'])
+export const LANES = Object.freeze(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage'])
 
 const DIMENSIONS = ['project', 'view', 'job', 'model']
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/

@@ -9,12 +9,13 @@
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/cost.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
   <header class="page-header">
     <div>
-      <p class="eyebrow">QA harness scorecard · Stage 1</p>
+      <p class="eyebrow">QA harness scorecard · Stage 2</p>
       <h1>How well the QA harness performs</h1>
     </div>
     <div class="header-actions">
@@ -49,7 +50,7 @@
     <section class="section" aria-labelledby="h-scorecard">
       <div class="section-head">
         <h2 id="h-scorecard">Per-skill scorecard</h2>
-        <p>Success, precision and recall for each skill and Grok bot. Every cell shows its state; missing data is never shown as 0%.</p>
+        <p>Success, precision and recall for each skill and Grok bot, and what one success costs. Every cell shows its state; missing data is never shown as 0% or $0.</p>
       </div>
       <div id="scorecard"></div>
     </section>
@@ -81,6 +82,17 @@
         <label>Split by <select id="bd-dim"></select></label>
       </div>
       <div id="breakdown"></div>
+    </section>
+
+    <section class="section" aria-labelledby="h-by-model">
+      <div class="section-head">
+        <h2 id="h-by-model">By model</h2>
+        <p>One skill’s success rate, cost per success and tokens per success for each model. Models with fewer than 5 settled runs are shown muted.</p>
+      </div>
+      <div class="filters">
+        <label>Skill <select id="bm-skill"></select></label>
+      </div>
+      <div id="by-model"></div>
     </section>
 
     <section class="section" aria-labelledby="h-pipeline">
@@ -120,8 +132,8 @@
   </main>
 
   <footer class="page-footer">
-    Read-only over ~/Work/qa-runs. Definitions: docs/2026-11-14-claim-ledger/METRICS-CATALOG.md. Jira, GitHub and skill-run sources arrive in Milestone 2;
-    model and cost receipts in Stage 2.
+    Read-only over ~/Work/qa-runs. Definitions: docs/2026-11-14-claim-ledger/METRICS-CATALOG.md. Cost and model come from agent session
+    receipts (Stage 2); runs before the receipts began have no cost.
   </footer>
 </body>
 </html>

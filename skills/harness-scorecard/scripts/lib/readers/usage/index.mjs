@@ -1,0 +1,56 @@
+// readUsage: session stamps under output/ + Grok bot receipts under qa-runs + each session's usage
+// reading → one `session-usage` row per (runtime, session id), one `usage` receipt
+// (SPEC-stage-2-receipts §4.1–4.2, §4.4).
+// I/O edge: stamps, logs and receipts are read-only; only the usage cache is written.
+import { hasReader, readSession as readCachedSession } from './cache.mjs'
+import { readGrokSession, receiptStamps, unknownSessionFolders } from './grokReceipts.mjs'
+import { buildSessionRow, groupSessions, notCoveredReading } from './sessionRows.mjs'
+import { readStamps } from './stamps.mjs'
+import { findUsageReceipts } from '../grok/usageReceipts.mjs'
+
+export const SOURCE_ID = 'usage'
+
+const NO_RECEIPTS = { receipts: [], quarantine: [], notes: { duplicates: 0 } }
+
+// → { reading, from: 'log' | 'receipt' | 'cache' | 'none' }. Runtimes without a reader are not covered.
+const readSession = async (session, { roots, cacheDir, readAt }) => {
+  const { runtime, sessionId } = session
+  if (runtime === 'grok') {
+    const { reading, from } = readGrokSession(session, { cacheDir, readAt })
+    return { reading: reading ?? notCoveredReading(runtime, sessionId, 'NO_READER'), from }
+  }
+  if (!hasReader(runtime)) return { reading: notCoveredReading(runtime, sessionId, 'NO_READER'), from: 'none' }
+  const { reading, from } = await readCachedSession({ runtime, roots, cacheDir, sessionId, readAt })
+  return { reading: reading ?? notCoveredReading(runtime, sessionId, 'NO_LOG'), from }
+}
+
+const receiptOf = ({ startedAt, itemsRead, quarantine }) => ({
+  sourceId: SOURCE_ID, status: quarantine.length ? 'partial' : 'ok', startedAt, finishedAt: new Date().toISOString(),
+  itemsRead, itemsExpected: null, quarantined: quarantine, warnings: [], error: null,
+})
+
+const countFrom = (reads, from) => reads.filter((r) => r.from === from).length
+
+const grokReceiptsOf = (qaRunsRoot, extractRoot) => (qaRunsRoot ? findUsageReceipts({ root: qaRunsRoot, extractRoot }) : NO_RECEIPTS)
+
+export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsRoot, cacheDir, qaRunsRoot, extractRoot, readAt = new Date().toISOString() }) => {
+  const roots = { claude: claudeProjectsRoot, codex: codexSessionsRoot }
+  const startedAt = new Date().toISOString()
+  const { stamps, quarantine: stampQuarantine } = readStamps(outputRoot)
+  const grok = grokReceiptsOf(qaRunsRoot, extractRoot)
+  const quarantine = [...stampQuarantine, ...grok.quarantine]
+  const { sessions, unknownRuntimeRuns } = groupSessions([...stamps, ...receiptStamps(grok.receipts)])
+  // One session at a time, so two cache writes never race.
+  const reads = await sessions.reduce(async (prior, session) => [...(await prior), await readSession(session, { roots, cacheDir, readAt })], Promise.resolve([]))
+  return {
+    rows: sessions.map((session, i) => buildSessionRow(session, reads[i].reading, readAt)),
+    quarantine,
+    receipts: [receiptOf({ startedAt, itemsRead: stamps.length + grok.receipts.length, quarantine })],
+    notes: {
+      stamps: stamps.length, sessions: sessions.length, unknownRuntimeRuns,
+      fromLog: countFrom(reads, 'log'), fromCache: countFrom(reads, 'cache'), noReading: countFrom(reads, 'none'),
+      grokReceipts: grok.receipts.length, grokReceiptDuplicates: grok.notes.duplicates, fromReceipt: countFrom(reads, 'receipt'),
+      unknownSessionReceipts: unknownSessionFolders(grok.receipts),
+    },
+  }
+}

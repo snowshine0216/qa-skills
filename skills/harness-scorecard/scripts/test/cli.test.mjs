@@ -58,9 +58,9 @@ describe('harness-scorecard CLI', () => {
     expect(JSON.parse(run(['corrections', 'list'], { QA_SKILLS_MAIN_ROOT: root }).stdout).corrections).toEqual([])
   }, 3 * BASH_TIMEOUT_MS)
 
-  it('status on an empty store: every stage-1 metric is an error (source not collected), never a number', () => {
+  it('status on an empty store: every metric is an error (source not collected), never a number', () => {
     const body = JSON.parse(run(['status'], { QA_SKILLS_MAIN_ROOT: root }).stdout)
-    expect(body.results).toHaveLength(33)
+    expect(body.results).toHaveLength(61) // 33 Stage 1 + 28 Stage 2 cost metrics
     body.results.filter((r) => r.state !== 'later-stage').forEach((r) => {
       expect(r.state).toBe('error')
       expect(r.reason).toMatch(/^SOURCE_NOT_COLLECTED:/)

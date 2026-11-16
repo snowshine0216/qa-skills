@@ -1,4 +1,4 @@
-// `collect [--root <qa-runs>] [--sources grok,fixjobs,skills,jira,github]` — read every source,
+// `collect [--root <qa-runs>] [--sources grok,fixjobs,skills,jira,github,usage]` — read every source,
 // settle the rows in memory, then write them to the ledger in one transaction.
 // Single-flight: a second concurrent collect is refused with COLLECT_RUNNING (never waits).
 import { existsSync } from 'node:fs'
@@ -11,7 +11,7 @@ import { validateRow } from '../ledger/schema.mjs'
 import { settle } from './settle/index.mjs'
 import { ALL_SOURCES, runReaders } from './sources.mjs'
 import { receiptOfKind, retireFamilies } from './families.mjs'
-import { evidenceCounts, mergeArchived, seenUpdates } from './merge.mjs'
+import { carriedRows, evidenceCounts, mergeArchived, seenUpdates } from './merge.mjs'
 import { loadGithubCache, mergePrs, saveGithubCache } from './githubCache.mjs'
 
 const COMPLETE = ['ok', 'partial']
@@ -33,10 +33,11 @@ const partition = (rows) => rows.reduce((acc, row) => {
 }, { valid: [], rejected: [] })
 
 const storedState = (paths) => {
-  if (!existsSync(paths.store)) return { seen: new Map(), defects: [] }
+  if (!existsSync(paths.store)) return { seen: new Map(), defects: [], latest: [] }
   const store = openStore(paths.store)
   try {
-    return { seen: new Map(store.seenKeys().map((s) => [s.key, s.presence])), defects: store.latestRows().filter((r) => r.lane === 'defect') }
+    const latest = store.latestRows()
+    return { seen: new Map(store.seenKeys().map((s) => [s.key, s.presence])), defects: latest.filter((r) => r.lane === 'defect'), latest }
   } finally {
     store.close()
   }
@@ -57,18 +58,19 @@ const writeLedger = (paths, { rows, receipts, jiraKeyCandidates, seen }, readAt)
 
 const githubComplete = (receipts) => receipts.some((r) => r.sourceId === 'github' && COMPLETE.includes(r.status))
 
-const collectOnce = async (paths, { qaRuns, sources }, readAt) => {
+const collectOnce = async (paths, { qaRuns, sources, claudeProjectsRoot, codexSessionsRoot }, readAt) => {
   const asOf = shanghaiDay(readAt)
   const state = storedState(paths)
   const cachePath = join(paths.dir, 'cache', 'github.json')
   const githubCache = sources.has('github') ? loadGithubCache(cachePath) : null
   const seenKeys = [...state.seen].filter(([, p]) => TRACKED.includes(p)).map(([k]) => k)
   const storedDefectKeys = state.defects.map((r) => r.id.slice('defect:'.length))
-  const out = await runReaders({ paths, qaRuns, readAt, asOf, sources, seenKeys, storedDefectKeys, githubCache })
+  const out = await runReaders({ paths, qaRuns, readAt, asOf, sources, seenKeys, storedDefectKeys, githubCache, claudeProjectsRoot, codexSessionsRoot })
   const fresh = githubComplete(out.receipts)
   const prs = fresh ? mergePrs(githubCache?.prs, out.prs) : githubCache?.prs ?? []
   const evidence = { ...(githubCache?.defectEvidence ?? {}), ...out.defectEvidence }
-  const rows = settle({ rows: mergeArchived(out.rows, state.defects), prs, defectEvidence: evidenceCounts(evidence), runs: out.runs, asOf })
+  const carried = carriedRows(state.latest, sources)
+  const rows = settle({ rows: mergeArchived(out.rows, state.defects), prs, defectEvidence: evidenceCounts(evidence), runs: out.runs, asOf, carried })
   const written = writeLedger(paths, { rows, receipts: out.receipts, jiraKeyCandidates: out.jiraKeyCandidates, seen: seenUpdates(state.seen, out.seenObservations, readAt) }, readAt)
   if (fresh) saveGithubCache(cachePath, { lastSuccessAt: readAt, prs, defectEvidence: evidence })
   return { written, out }
@@ -89,7 +91,9 @@ const summarize = ({ written, out }) => ({
 
 const parseSources = (text) => new Set(String(text).split(',').map((s) => s.trim()).filter((s) => ALL_SOURCES.includes(s)))
 
-export const collectCommand = async (paths, args, { now = () => new Date().toISOString() } = {}) => {
+// deps.claudeProjectsRoot / deps.codexSessionsRoot point the usage source at other Claude
+// projects / Codex sessions roots (tests).
+export const collectCommand = async (paths, args, { now = () => new Date().toISOString(), claudeProjectsRoot, codexSessionsRoot } = {}) => {
   const { values } = parseArgs({ args, options: { root: { type: 'string', default: join(homedir(), 'Work', 'qa-runs') }, sources: { type: 'string', default: ALL_SOURCES.join(',') } } })
   const sources = parseSources(values.sources)
   if (!sources.size) return { exitCode: 1, error: 'NO_SOURCES', allowed: ALL_SOURCES }
@@ -98,7 +102,7 @@ export const collectCommand = async (paths, args, { now = () => new Date().toISO
   try {
     return await mutex.run(async () => {
       const readAt = now()
-      return { ...summarize(await collectOnce(paths, { qaRuns: values.root, sources }, readAt)), root: values.root, sources: [...sources], readAt }
+      return { ...summarize(await collectOnce(paths, { qaRuns: values.root, sources, claudeProjectsRoot, codexSessionsRoot }, readAt)), root: values.root, sources: [...sources], readAt }
     })
   } catch (error) {
     if (/collect is busy/.test(error.message)) return { exitCode: 1, error: 'COLLECT_RUNNING' }

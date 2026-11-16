@@ -1,5 +1,6 @@
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { runSkill } from './lib/pipeline/runDriver.mjs'
+import { stampSession } from './lib/pipeline/sessionStamp.mjs'
 
 export { runSkill }
 
@@ -8,7 +9,8 @@ const write = (stream, text) => {
 }
 
 export async function main(argv = process.argv.slice(2), env = process.env) {
-  const result = await runSkill({ argv, env })
+  const stamp = (runDir, phase) => stampSession({ runDir, phase, env })
+  const result = await runSkill({ argv, env, stamp })
   write(process.stdout, result.stdout)
   write(process.stderr, result.stderr)
   if (result.haltText && result.haltText !== result.stderr) write(process.stderr, result.haltText)

@@ -21,8 +21,8 @@ describe('validateRow', () => {
     expect(validateRow(validRow())).toEqual({ ok: true, errors: [] })
   })
 
-  it('exposes the Stage 1 lanes', () => {
-    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape'])
+  it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane', () => {
+    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage'])
   })
 
   it.each([
