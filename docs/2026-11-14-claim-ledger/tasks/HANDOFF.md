@@ -1,7 +1,8 @@
-# Handoff: harness-scorecard after Stage 1 (2026-11-15)
+# Handoff: harness-scorecard, Stage 1 complete, Stage 2 next (2026-11-16)
 
 Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `tasks/plan-milestone-2.md`
-(both in `docs/2026-11-14-claim-ledger/`), then run `git status`.
+(both in `docs/2026-11-14-claim-ledger/`), then run `git status`. **Stage 2 is the next work: jump to
+"Next: Stage 2" below.** Steps 1-5 under "Resume" are done and kept as the record.
 
 ## Active work
 
@@ -11,6 +12,8 @@ Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `task
 - **Shipped on `main`:**
   - #1201 (`3c8345c3c`): Stage 1 scorecard; retires qa-progress (ADR-0052).
   - #1202 (`7399bb274`): the possible-prod queue question and the `review.unchecked-prod` guardrail.
+  - #1203 (`4b4c716d6`): Grok bot setup contract (step 3) and the two owner-approved settle rules (step 4).
+  - #1204 (`e625fd04b`): first CI run, author PR join, shared `lib/ai-qa/` reader (step 5).
 - **Specs and decisions:** `docs/2026-11-14-claim-ledger/`.
   - `METRICS-CATALOG.md` is authoritative for every metric and owner rule.
   - Also: `SPEC-*.md`, `answer-key.md` (signed 2026-11-14), `tasks/plan.md` (Milestone 1),
@@ -23,8 +26,8 @@ Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `task
   - `corrections.jsonl`: your answers, append-only. Never edit or answer it for the owner.
   - `cache/github.json`: the GitHub cache.
   - `logs/collect.log`: the schedule's log.
-- **Old worktree:** `.claude/worktrees/sprightly-jumping-barto`, created by the previous session.
-  - Its branches are all merged or docs-only. Safe to remove once this handoff is on `main`.
+- **Old worktree:** `.claude/worktrees/sprightly-jumping-barto`. All its branches are merged; safe to
+  remove. Start Stage 2 on a new branch from `main`.
 
 ## Evidence and decisions
 
@@ -79,7 +82,31 @@ Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `task
   - 2 Grok job-count mismatches and 1 conflicting duplicate TC.
   - 1 broken qa-wdio-fix-jobs JSON file.
 
-## Resume
+## Next: Stage 2 (model and cost receipts per run)
+
+Not started. Nothing below is decided; the first job is a spec the owner approves.
+
+- **Ask (original, 2026-11-14):** model and cost receipts per run, so the scorecard can show cost
+  per success and compare models (catalog §"Later": "Cost per success, model comparison").
+- **What exists:**
+  - `stage-2-notes-grok-usage.md`: how to read `grok usage <session-id>` (tokens, turns, cost),
+    verified against 34 live sessions on 2026-10-20. The recorder-specific parts are history only.
+  - `stage-1-metrics.md` §D.4: model info is sparse. It is in some qa-wdio-fix-jobs events
+    (`attempt-start*.json`, `model-routing-receipt.json`) and as `code_engine` in some Grok summaries.
+  - Rows already carry a `model` field (often null); author rows read `model` from their receipts
+    (`readers/skills/author.mjs`). Stage 1 shows model coverage only.
+- **Open questions for the owner (ask before speccing):**
+  1. Which runs need receipts first: Grok bots, qa-wdio-fix-jobs, qa-test-run, qa-wdio-author?
+  2. The Grok bots run in a remote workspace (`/workspace/reports`). Can `grok usage` be read for
+     their sessions from this Mac, or must the bots write a receipt into their reports?
+  3. Cost source: reported cost only (never price tokens ourselves, per the notes), or also an
+     estimate where none is reported?
+  4. What "per success" means per skill (an accepted fix, an approved plan, a merged authoring PR).
+- **Exact next action:** run `spec-driven-development` for Stage 2: answer the questions above with
+  the owner, then write `docs/2026-11-14-claim-ledger/SPEC-stage-2-receipts.md` for approval.
+  Before any code, `git pull --ff-only` in the primary checkout (the schedule runs from there).
+
+## Resume (Stage 1 follow-ups, all done)
 
 **Remaining work, in dependency order:**
 
@@ -151,5 +178,4 @@ Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `task
   `~/Library/Application Support/qa-skills/harness-scorecard/collect.sh`. macOS privacy settings
   block launchd from running scripts under `~/Documents`.
 
-**Exact next action:** step 1 above, then `run.sh collect` and `run.sh serve`, and confirm the
-dashboard loads at http://127.0.0.1:8126/.
+**Exact next action:** see "Next: Stage 2" above.
