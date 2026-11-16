@@ -10,6 +10,6 @@
 - [x] 6 Stamps in the four skills (`929863668`)
 - [x] 7 Codex usage reader (`0e76af317`; live: tokens matched total_tokens on all 23 local rollouts)
 - [x] 8 Grok bot receipt text + archive reader (`53de5dd7f`; the live part waits on the owner's paste)
-- [ ] 9 Live check: waits on the merge, the primary checkout pull and the first real stamped runs
+- [ ] 9 Live check: merged (#1206) and pulled; 4 real stamps collected 2026-11-16 (2 sessions, 34 open fix rows). Waits on the sessions exiting (Claude Code writes cost-state then), the fixes settling, and the first Grok receipt (see HANDOFF)
 - [x] Checkpoint C review: three personas; fixes in `e8a3baf66`, `02edf4e34`
-- [ ] PR (owner asks to push)
+- [x] PR #1206 merged 2026-11-16 (`3a9743727`)
