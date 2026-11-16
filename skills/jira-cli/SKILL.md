@@ -79,7 +79,7 @@ bash skills/jira-cli/scripts/resolve-jira-user.sh alice@example.com
 bash skills/jira-cli/scripts/build-comment-payload.sh input.json [output.html]
 ```
 
-`build-adf.sh` is for **descriptions**. Evidence comments always use `build-comment-payload.sh` + `contentFormat: html`.
+`build-adf.sh` is for **descriptions**. It writes the ADF doc to `output.json`, or to stdout when no output is given, and reads markdown from stdin for `-`. Evidence comments always use `build-comment-payload.sh` + `contentFormat: html`.
 
 ## Recommended Workflow
 

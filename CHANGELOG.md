@@ -9,6 +9,10 @@
 - The qa-wdio-fix-jobs diff scanner owns its risky-change flag list (`scripts/lib/scan/flags.mjs`).
 - The ai-qa/v1 PR-body block reader and the risky-change flag list move to `lib/ai-qa/` (`resultsBlock.mjs`, `safetyFlags.mjs`), unchanged, because qa-wdio-fix-jobs and harness-scorecard both use them. harness-scorecard drops its unused copy of the fence finder.
 
+### Fixed
+- jira-cli `build-adf.sh` works. It resolved the repo root one level too high and called a `markdown-to-adf` sub-command that `lib/jira/adf.mjs` never had, so it always failed. It now runs `scripts/build-adf.mjs`, which writes the ADF doc to the output path or stdout and reads stdin for `-`.
+- `markdownToAdf` keeps consecutive list items in one list. It used to emit one single-item list per line, so Jira numbered every ordered step "1.". Ordered lists keep their first number.
+
 ## v1.21.0 — 2026-11-04
 
 ### Added

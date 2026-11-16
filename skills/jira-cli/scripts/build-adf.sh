@@ -8,4 +8,4 @@ if [[ $# -lt 1 || $# -gt 2 ]]; then
   exit 1
 fi
 
-REPO_ROOT=$(cd "$SCRIPT_DIR/../../../.." && pwd) && node "$REPO_ROOT/lib/jira/adf.mjs" markdown-to-adf "$@"
+node "$SCRIPT_DIR/build-adf.mjs" "$@"
