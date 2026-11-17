@@ -39,6 +39,19 @@ Check each trigger even when no defect names the state. Exercise a transition on
 | Active search | Search/filter operates over navigable content | Search → navigate away (such as folder switch) → return; check stale results and restored context. |
 | View-mode toggle | At least two presentation modes show the same data | Toggle with selection, sort, or filter applied; check carry-over or a sourced reset. |
 | Enter child and return | Navigation follows a hierarchy, nested container, or drill path | Enter child → return to parent; check restored sort, selection, and scroll. |
+| Dirty executed working instance | The feature manipulates an open report, dashboard, or document instance that the user can also edit structurally in the same session | Unsaved template edit → execute → feature action; check the result renders and the operation succeeds, beyond the dialog closing. See Prior session state. |
+
+## Prior session state
+
+A prepared fixture puts the feature action first in a pristine instance; users rarely work that way. When the feature acts on a live working instance, vary what happened earlier in that same instance before the feature action, and keep the feature step identical across the variants:
+
+- clean saved open: the target object is already in the saved definition (the usual fixture baseline);
+- unsaved template edit, not executed: add or remove an attribute or metric, then the feature action before data returns;
+- unsaved template edit, then executed: the same edit, execute or resume retrieval, then the feature action;
+- target object added in this session: the feature acts on an object the user just placed, not one already saved;
+- after undo/redo, a prompt re-answer, a page-by change, or pause/resume of data retrieval.
+
+The cheap set is the clean saved open plus the edit-then-execute variant on the same object. Add the rest where the source shows the server handles those states differently. In BCFR-6858, the BCIN-152 plan began every case from a saved copy whose template already held the target attribute. Creating a derived element after an unsaved, executed template change failed with an Analytical Engine error. Edit without executing passed, as did the saved attribute. Retrieve the [[xf_operation_after_unsaved_executed_template_change]] pattern for the scenario template.
 
 ## Value boundaries
 
@@ -46,7 +59,7 @@ Consider temporal, null-or-absent, zero/falsy, unknown-enum fallback, delimiter/
 
 ## Journey sizing
 
-For a user-facing feature, consider one happy path, one interruption, and one error-recovery journey per design surface. Keep at most three E2E cases per surface. Put acceptance-criterion variations in Functional cases; name the user-visible outcome and its source. Give an inapplicable journey a concrete reason.
+For a user-facing feature, consider one happy path, one interruption, and one error-recovery journey per design surface. Keep at most three E2E cases per surface. At least one E2E journey builds its state in the session, the way a user would (open, change the template, execute, then the feature action), instead of starting from a prepared fixture that already holds the end state. Put acceptance-criterion variations in Functional cases; name the user-visible outcome and its source. Give an inapplicable journey a concrete reason.
 
 ## Cross-functional patterns
 

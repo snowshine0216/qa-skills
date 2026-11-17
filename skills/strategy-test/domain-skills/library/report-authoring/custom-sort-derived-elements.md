@@ -1,4 +1,4 @@
-**Purpose:** Library REPORT editor: the `Custom Sort...` derived-element flow — auto-created elements, the Options panel (Display/Subtotal/All Other radio groups), and the per-cell sweep recipe that saved 18 option-combination reports in one run.
+**Purpose:** Library REPORT editor: the `Custom Sort...` derived-element flow — auto-created elements, the Options panel (Display/Subtotal/All Other radio groups), the session-order failure after an executed template edit (BCFR-6858), and the per-cell sweep recipe that saved 18 option-combination reports in one run.
 **Related:** [./README.md](./README.md), [../advanced-sort.md](../advanced-sort.md), [../../bi-web/derived-elements-dialog.md](../../bi-web/derived-elements-dialog.md), [../../bi-web/report-export.md](../../bi-web/report-export.md)
 
 ## Right-click attribute header → "Custom Sort..." auto-creates the derived element and opens "Edit Derived Element"; the Options panel radios are `label.ant-radio-wrapper` and JS-clickable; menu items and dialog icon buttons are NOT.
@@ -43,6 +43,22 @@ playwright-cli click '[aria-label="Resume Data Retrieval"]'
 ```
 
 Evidence: run 20261105-0952; the editor grid renders XXX placeholder cells while paused; Resume populated 45,293 rows in ~12s.
+
+## Session order matters: a derived element created after an unsaved, executed template edit fails (BCFR-6858, open). Always run DE checks on a saved attribute AND after an in-session template edit + execution.
+
+```text
+Fails:  open saved report → Resume → add Region to Rows (executes) → Region header → Custom Sort... → Done
+Passes: same attribute already in the saved template, no template edit
+Passes: template edit (PUT template) but NOT executed before the DE is created
+Wire:   POST /api/model/reports/{id}/derivedElements → 201
+        POST /api/documents/{id}/instances/{mid}/manipulations {"actions":[{"act":"rebuildDocument"}]} → 500
+        {"code":"ERR001","iServerCode":-2147466604, ... "subErrors":[{"iServerCode":-2147155974}]}
+UI:     Done fails, then the client silently auto-undoes the DE — the dialog closing is NOT a pass signal.
+```
+
+Diagnose any Done failure from the `/manipulations` response, not the toast: read the network log and record `iServerCode` and every `subErrors[].iServerCode`. A `-2147155974` after a template edit + execution matches BCFR-6858; do not classify it as a setup error. The shape of the DE doesn't matter: default Custom Sort list + All Others, a two-member group, and a DE without All Others all fail. A unit that already has a saved DE does not fail when that DE is replaced. Custom Sort is not offered while retrieval is paused, so the UI has no workaround.
+
+Evidence: BCFR-6858 on tec-l-1183620 (web 11.6.1200.00500J, iServer 11.6.1200.00452), RPT_DerivedElements (37F8B6ADCD440F00576C67BDACE98066) and PG_R05_Region_8_Rows (CAAAEB375445C88E5C6095B4B0837BA6), each REST case run 2–3 times. iServer path: `hAddDE0FromJSON` records `EnumChangeDEonDT` → `DssExecutionXTab` re-crosstabs the working set without SQL, which fails when that set came from a lean-JSON template change + execution.
 
 ## Report Save As from the editor: File menu → Save As is one-click commit; the Save Report dialog defaults "Save in" to the report's current folder; the dialog folder list doubles as a folder-content enumerator.
 

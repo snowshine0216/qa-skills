@@ -35,6 +35,8 @@ Classify each case by what was observed:
 
 A failure later traced to the wrong object, data, or permissions is a setup blocker; rerun the case after fixing the setup.
 
+**Setup errors.** A server or application error during preparation (an error overlay, a 4xx/5xx response, an `iServerCode`) is a finding, not a setup detour, until it is traced to the wrong object, data, or permissions. Before recovering, capture the screenshot, the failing request (endpoint, HTTP status, `iServerCode`, message) and the exact preceding actions. Give it one replay of those actions on a fresh copy. Reopening the saved copy to continue the case is allowed, but it never closes the finding. A coordinator's choice to work around the trigger still leaves it open, so record it as `product (suspected)` with what is missing. In BCIN-152, two server errors while removing objects from an executed report with derived elements were logged as setup and routed around; BCFR-6858 later escaped with the same trigger family.
+
 **Run-wide outage.** When the environment, login, or a shared account is down for every lane, set `Run state: paused: <cause>`, pause all lanes together, and write one `B-NN` run-level blocker. Cases already started keep their evidence; untouched cases stay `not run` with `run paused (B-NN)` as the reason. Resume in the same run folder once the cause clears.
 
 For a never-started case, its audit case log retains every intended action as `Action: not attempted`, with `Actual: not observed`, zero attempts, and the reason. A setup blocker can be `blocked` with zero actions and attempts; a deliberate exclusion is `not run`.

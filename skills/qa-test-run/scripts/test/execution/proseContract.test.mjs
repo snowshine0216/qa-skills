@@ -140,3 +140,14 @@ it('routes API-only plans to a harness run instead of browser lanes, and keeps A
   expect(api).toContain('drafts/inbox.md');
   expect(api).toMatch(/never call a bulk delete/i);
 });
+
+it('keeps an unexplained server error during setup open as a suspected product finding', async () => {
+  const execution = await document('references/execution-rules.md');
+  const setup = execution.split('\n\n').find(paragraph => paragraph.startsWith('**Setup errors.**'));
+  expect(setup).toBeDefined();
+  expect(setup).toContain('iServerCode');
+  expect(setup).toContain('product (suspected)');
+  expect(setup).toMatch(/reopening the saved copy[^.]*never closes/i);
+  expect(setup).toMatch(/one replay/i);
+  expect(setup).toContain('BCFR-6858');
+});
