@@ -143,6 +143,8 @@ Any non-zero exit: do not start the run, and report the `REJECTED`/`ERROR` lines
 - [domain-skills/bi-web/object-browser.md](domain-skills/bi-web/object-browser.md) — BI Web ObjectBrowser dialog (`mstr583`): widget map, search vs browse, 50-item pagination
 - [domain-skills/bi-web/report-authoring.md](domain-skills/bi-web/report-authoring.md) — create BI Web report in Design Mode, add metrics/attributes/user-hierarchies (single, multi-hierarchy, same-hierarchy duplicate), add prompt to filter
 - [domain-skills/bi-web/report-save.md](domain-skills/bi-web/report-save.md) — force-save-as flip + Save As dialog mechanic + two-OK-button gotcha for Design Mode reports
+- [domain-skills/bi-web/derived-elements-dialog.md](domain-skills/bi-web/derived-elements-dialog.md) — Sort ▸ Custom... / Derived Elements dialog: Properties-tab option mapping (`#deAggregation`, `#deLevel*`), real-mouse OK, run-mode force-save-as + save-success text
+- [domain-skills/bi-web/report-export.md](domain-skills/bi-web/report-export.md) — Export Options page → plain-text CSV download (run-code hook), mojo-grid readiness signals, tab cleanup
 - [domain-skills/bi-web/report-fixture-limits.md](domain-skills/bi-web/report-fixture-limits.md) — fixtures BI Web Design Mode cannot author (User Hierarchy, locked-element-list, per-user ACL); zero-attribute hierarchy verification recipe
 - [domain-skills/bi-web/tutorial-i18n-fixtures.md](domain-skills/bi-web/tutorial-i18n-fixtures.md) — OOB non-ASCII attribute/folder fixtures shipped in Tutorial for i18n display tests
 - [domain-skills/bi-web/prompt-authoring.md](domain-skills/bi-web/prompt-authoring.md) — create value/element-list/qualification/object prompts via UI; `promptType` URL mapping
