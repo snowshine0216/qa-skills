@@ -1300,6 +1300,126 @@
         "last_seen_at": "2026-10-23T13:29:02.773Z",
         "deep": true
       }
+    },
+    {
+      "position": 362,
+      "object": {
+        "name": "APP_BCIN6386_ReportMode",
+        "object_type": "application",
+        "object_id": "157849E0A61E4CE4947F2CB55B1A0C81",
+        "folder_path": "Library Applications",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "library-application",
+          "report-settings",
+          "remove-objects-from-report"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/157849E0A61E4CE4947F2CB55B1A0C81",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:06.850Z"
+      }
+    },
+    {
+      "position": 363,
+      "object": {
+        "name": "APP_BCIN6386_Toggle",
+        "object_type": "application",
+        "object_id": "6B10ED28D6D344BD89B83574DFB20204",
+        "folder_path": "Library Applications",
+        "owner": "ai-admin-1",
+        "project": null,
+        "capabilities": [
+          "library-application",
+          "report-settings",
+          "remove-objects-from-grid",
+          "writable-fixture"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/6B10ED28D6D344BD89B83574DFB20204",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:07.011Z"
+      }
+    },
+    {
+      "position": 364,
+      "object": {
+        "name": "APP_BCIN6386_GridExplicit",
+        "object_type": "application",
+        "object_id": "30A7888A6D0C45F78263F7C41F8BD57E",
+        "folder_path": "Library Applications",
+        "owner": "ai-admin-1",
+        "project": null,
+        "capabilities": [
+          "library-application",
+          "report-settings",
+          "remove-objects-from-grid"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/30A7888A6D0C45F78263F7C41F8BD57E",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:07.253Z"
+      }
+    },
+    {
+      "position": 365,
+      "object": {
+        "name": "APP_BCIN6386_PreUpgrade",
+        "object_type": "application",
+        "object_id": "D438A28A31AA405595C2BD2283209E1A",
+        "folder_path": "Library Applications",
+        "owner": "ai-admin-1",
+        "project": null,
+        "capabilities": [
+          "library-application",
+          "no-report-settings",
+          "pre-upgrade-simulated"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/D438A28A31AA405595C2BD2283209E1A",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:07.417Z"
+      }
+    },
+    {
+      "position": 369,
+      "object": {
+        "name": "TPL_BCIN6386",
+        "object_type": "template",
+        "object_id": "06B6358E6C44CABFA8313A861FF81E73",
+        "folder_path": "Shared Reports/BCIN_6386",
+        "owner": null,
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "standalone-template",
+          "library-template-session"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:07.941Z"
+      }
     }
   ]
 }

@@ -1161,15 +1161,18 @@
         "owner": "mstr1",
         "project": "MicroStrategy Tutorial",
         "capabilities": [
-          "derived-elements-intended"
+          "derived-elements-intended",
+          "derived-elements"
         ],
         "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/37F8B6ADCD440F00576C67BDACE98066",
         "source": "created",
         "created_by_run": "BCIN-8324",
         "feature_tags": [
-          "BCIN-8324"
+          "BCIN-8324",
+          "BCIN-6386"
         ],
-        "last_seen_at": "2026-07-17T05:09:17.880Z"
+        "last_seen_at": "2026-11-17T06:18:08.318Z",
+        "deep": true
       }
     },
     {
@@ -4276,6 +4279,130 @@
           "BCIN-152"
         ],
         "last_seen_at": "2026-10-23T13:29:02.866Z"
+      }
+    },
+    {
+      "position": 366,
+      "object": {
+        "name": "RPT_BCIN6386_Standard",
+        "object_type": "report",
+        "object_id": "16DD31EC8F4B6E5AB27CBD9F79C3DA42",
+        "folder_path": "Shared Reports/BCIN_6386",
+        "owner": null,
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "attribute",
+          "metric",
+          "derived-metric",
+          "page-by",
+          "metric-sort"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/16DD31EC8F4B6E5AB27CBD9F79C3DA42",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:07.548Z"
+      }
+    },
+    {
+      "position": 367,
+      "object": {
+        "name": "RPT_BCIN6386_Special",
+        "object_type": "report",
+        "object_id": "4D9CCA0963426EBA7C4D26B421CBB543",
+        "folder_path": "Shared Reports/BCIN_6386",
+        "owner": null,
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "consolidation",
+          "hierarchy",
+          "derived-metric",
+          "page-by"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/4D9CCA0963426EBA7C4D26B421CBB543",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:07.667Z"
+      }
+    },
+    {
+      "position": 368,
+      "object": {
+        "name": "RPT_CustomSortRegion",
+        "object_type": "report",
+        "object_id": "13A7237BE94ADF60FC1D3E9488FA1A85",
+        "folder_path": "Shared Reports/BCIN_6386",
+        "owner": null,
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "custom-sort"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/13A7237BE94ADF60FC1D3E9488FA1A85",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:07.791Z"
+      }
+    },
+    {
+      "position": 370,
+      "object": {
+        "name": "Smart attribute report",
+        "object_type": "report",
+        "object_id": "56CA308FF34C1134136EFD8EFDC5C113",
+        "folder_path": "Shared Reports/bxu/02. Reports",
+        "owner": null,
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "smart-attribute"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/56CA308FF34C1134136EFD8EFDC5C113",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:08.081Z"
+      }
+    },
+    {
+      "position": 371,
+      "object": {
+        "name": "object prompt in report objects",
+        "object_type": "report",
+        "object_id": "3EB02D5970427B2ADD2267B1ADC9D83E",
+        "folder_path": "Profiles/mstr1 (mstr1)/My Reports",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "object-prompt",
+          "attribute-object-prompt",
+          "metric-object-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3EB02D5970427B2ADD2267B1ADC9D83E",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-17T06:18:08.204Z"
       }
     }
   ]
