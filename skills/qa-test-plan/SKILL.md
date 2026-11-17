@@ -8,9 +8,16 @@ disable-model-invocation: true
 
 # QA test plan
 
-Given a Jira feature key, create or continue `output/qa-test-plan/<KEY>/test-plan.md`, and always its companion `briefing.md` beside it, in the primary `qa-skills` checkout. Run from that checkout so plans do not land in a managed clone. Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [briefing template](templates/briefing.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
+Given a Jira feature key, create or continue `test-plan.md`, and always its companion `briefing.md` beside it, in the feature's canonical folder (below). Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [briefing template](templates/briefing.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply.
 
-At the start of each session on a plan, create `output/qa-test-plan/<KEY>/` if missing and run `node lib/run-receipt/stamp.mjs --skill qa-test-plan --run-dir output/qa-test-plan/<KEY> --phase start`. When you stop for the owner, run it again with `--phase end`. Stamps are best effort: ignore a failed stamp; it never blocks the plan.
+## Canonical folder
+
+Every plan lives in exactly one place: `<main-root>/output/qa-test-plan/<KEY>/`, where `<main-root>` is the primary `qa-skills` checkout (`resolveMainRepoRoot`; `QA_SKILLS_MAIN_ROOT` overrides). A worktree or managed clone is never the home of a plan: its `output/` is gitignored and deleted with the clone. `<feature-dir>` below always means this folder.
+
+1. At the start of each session, run `node skills/qa-test-plan/scripts/feature-dir.mjs <KEY>`. It creates the canonical folder and prints its absolute path. Use that path for the stamp, every file edit, and every script, and give the owner that path.
+2. If your file tools cannot write there (for example, a worktree-isolated session refuses the primary checkout), work in the current clone's `output/qa-test-plan/<KEY>/`. When the canonical folder already holds a plan, first run `feature-dir.mjs <KEY> --seed-to <clone-folder>`. Before every stop for the owner, run `feature-dir.mjs <KEY> --sync-from <clone-folder>` and confirm it exits 0. The sync copies new and changed files, never replaces a different `draft.frozen.*`, and copies nothing on a conflict. Report the canonical path, never the clone path, as the plan's location.
+
+Then run `node lib/run-receipt/stamp.mjs --skill qa-test-plan --run-dir <feature-dir> --phase start`. When you stop for the owner, run it again with `--phase end`. Stamps are best effort: ignore a failed stamp; it never blocks the plan.
 
 ## Helper loading
 
@@ -65,4 +72,4 @@ Optional: run `node skills/qa-test-plan/scripts/xmind.mjs <feature-dir> <output.
 
 Run `node skills/qa-test-plan/scripts/check-briefing.mjs <feature-dir>` after each plan or briefing edit; it exits 0 only when `briefing.md` exists, the plan links it, its required sections are present, and its case, question, and risk references resolve.
 
-The skeleton is ready when the shared plan reader accepts it, the briefing check passes, all coverage references resolve, all empty categories explain why, the skeleton line budget holds, and the owner can review its one-line approval gate. The detailed stage is ready when the same reader accepts all main-file or linked cases, the briefing check passes with Objects to provide filled, and the separate final `approved` gate remains closed.
+A stage is never ready while its files exist only in a clone: the canonical folder must hold the current plan, briefing, and freeze (step 2 of Canonical folder). The skeleton is ready when the shared plan reader accepts it, the briefing check passes, all coverage references resolve, all empty categories explain why, the skeleton line budget holds, and the owner can review its one-line approval gate. The detailed stage is ready when the same reader accepts all main-file or linked cases, the briefing check passes with Objects to provide filled, and the separate final `approved` gate remains closed.
