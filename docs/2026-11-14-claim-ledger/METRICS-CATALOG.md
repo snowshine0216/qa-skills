@@ -12,7 +12,7 @@ not exist.
 | **Date** | The date of the AI's action (triage, filing, verification, PR open). The time-span filter uses this date; outcomes that arrive later still count toward it |
 | **Settled / pending** | A unit is pending until its truth arrives or its window closes. Pending units are excluded from k and n and shown as a separate count |
 | **Rate** | k ÷ n over settled units, with a Wilson 95% CI. n is always shown |
-| **Labels** | Jira, any project, issue type Defect. Claim labels: `ai-discovered`, `ai-filed`. Verify labels: `ai-verify-pass`, `ai-verify-block`; legacy `ai-fix-confirmation` = pass. `ai-assisted` is shown, never counted as an AI claim. `ai-escaped` = escape |
+| **Labels** | Jira, any project, issue type Defect. Claim labels: `ai-discovered`, `ai-filed`. Verify labels (SPEC-verify-labels, 2026-11-17): `ai-verify-pass` = pass, `ai-verify-failed` = fail (the AI ran the check and the defect still reproduces: not fixed, environment not up to date, or PR not merged; not genuineness evidence), `ai-verify-blocked` = block (fell back to a person); legacy `ai-fix-confirmation` = pass, legacy `ai-verify-block` = block. With several, the label added last wins; without dates, fail over block over pass. `ai-assisted` is shown, never counted as an AI claim. `ai-escaped` = escape |
 
 ### Result states: what happens when a metric can't be calculated
 
@@ -99,7 +99,7 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 | `author.merged` | Do authored PRs land? | PR | authoring PRs opened | merged | open | GitHub |
 | `author.first-ci-green` | Do they pass CI first time? | PR | merged authoring PRs | first CI run green: the checks on the PR's oldest commit that has any (CI runs on each push's head; 2026-11-16, was the final commit) | first run still pending | GitHub checks |
 | `author.contract-coverage` | Did authoring cover the contract? | contract TC | TCs in the approved automation contract | authored in the merged PR | PR open | qa-wdio-author run, GitHub |
-| `verify.decided` | Could the verifier reach a verdict? | verification | `ai-verify-pass` + `ai-verify-block` | pass | — | Jira |
+| `verify.decided` | Could the verifier reach a verdict? | verification | every verify label (pass, fail, block) | pass or fail (a verdict) | — | Jira |
 | `verify.precision` | Do AI passes hold? | `ai-verify-pass` defect | passes ≥ 30 days old | not reopened within 30 days | < 30 days | Jira (status history) |
 | `verify.coverage` | Did AI verify what needed verifying? | eligible defect | defects needing verification (**rule needed**, §5) | carries a verify label | — | Jira |
 | `escape.rate` | How many defects escaped to customers? | defect | defects on features that went through qa-test-plan or qa-test-run | customer escape (`ai-escaped` or Affected Customers set) | — | Jira, plan/run joins |
@@ -213,7 +213,7 @@ per-skill columns below like every skill key.
 
 | id | Question | Population | Value | State |
 |---|---|---|---|---|
-| `verify.fallback` | How often did the AI verifier fall back to a human? | `ai-verify-pass` + `ai-verify-block` | block ÷ (pass + block) = 1 − `verify.decided` (a k/n rate, Wilson CI) | as any rate; lower is better |
+| `verify.fallback` | How often did the AI verifier fall back to a human? | every verify label (pass, fail, block) | block ÷ (pass + fail + block) = 1 − `verify.decided` (a k/n rate, Wilson CI) | as any rate; lower is better |
 | `time.active-per-success:<skill>` | AI active time per success | eligible sessions (as `cost.per-success`) with a reported active time | Σ active ms ÷ success hits among their run rows | as the cost ratios; `TIME_NOT_REPORTED` when eligible sessions exist but none reports time |
 | `time.active-per-run:<skill>` | AI active time per run | same | Σ active ms ÷ their distinct stamped runs | same |
 | `cost.total:<function>` | What did this function cost? | `session-usage` rows on or after `RECEIPTS_SINCE`, in the filter, whose stamped skills **all** belong to the function (a session running two skills of one function counts) | Σ reported USD (`kind: total`) | `unavailable` `NO_SESSIONS` when none; `partial` `COST_COVERAGE:k/n` when some are not reported; sessions spanning functions are listed as `sharedAcross` (count, USD), never counted |

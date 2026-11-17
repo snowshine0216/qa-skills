@@ -38,6 +38,7 @@ const automationReview = (rows) => [
 
 const rttVerify = (rows) => [
   { id: 'verified-pass', value: lane(rows, 'verify').filter((r) => r.facts.label === 'pass').length },
+  { id: 'verified-fail', value: lane(rows, 'verify').filter((r) => r.facts.label === 'fail').length },
   { id: 'verified-block', value: lane(rows, 'verify').filter((r) => r.facts.label === 'block').length },
 ]
 

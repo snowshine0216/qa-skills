@@ -33,11 +33,16 @@ export const pipelineSection = (body) => `
   </section>`;
 
 // ── RTT verify: AI-verified defects ───────────────────────────────────────────
-const OUTCOMES = { held: ['Held 30 days', 'ok'], reopened: ['Reopened within 30 days', 'fail'], 'window-open': ['Holding · 30-day window open', 'pending'], 'fell-back': ['Fell back to a person', 'block'] };
+const OUTCOMES = {
+  held: ['Held 30 days', 'ok'], reopened: ['Reopened within 30 days', 'fail'], 'window-open': ['Holding · 30-day window open', 'pending'],
+  'still-reproduces': ['Still reproduces', 'fail'], 'fell-back': ['Fell back to a person', 'block'],
+};
+const RESULTS = { pass: ['AI verify pass', 'ok'], fail: ['AI verify failed', 'fail'], block: ['AI verify blocked', 'block'] };
 const verifiedRow = (d) => {
   const [text, tone] = OUTCOMES[d.outcome] ?? [d.outcome, 'pending'];
+  const [result, resultTone] = RESULTS[d.result] ?? [d.result, 'pending'];
   return `<tr><th scope="row">${jiraLink(d.key)}</th><td class="mono">${esc(d.resolved ?? '—')}</td><td class="mono">${esc(d.verified ?? '—')}</td>
-    <td>${d.result === 'pass' ? chip('AI verify pass', 'ok') : chip('AI verify block', 'block')}</td><td>${chip(text, tone)}</td></tr>`;
+    <td>${chip(result, resultTone)}</td><td>${chip(text, tone)}</td></tr>`;
 };
 
 export const verifiedSection = (body) => `

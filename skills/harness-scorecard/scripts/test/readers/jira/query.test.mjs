@@ -4,7 +4,7 @@ import { aiLabelJql, claimTextJql, TEXT_FIELDS, TEXT_PAGE_SIZE, chunk, linkedJql
 describe('JQL builders', () => {
   it('AI-label search covers every claim and verify label since the cutoff', () => {
     expect(aiLabelJql('2026-10-01')).toBe(
-      'labels in (ai-discovered, ai-filed, ai-verify-pass, ai-verify-block, ai-fix-confirmation) AND created >= "2026-10-01" ORDER BY key ASC')
+      'labels in (ai-discovered, ai-filed, ai-verify-pass, ai-verify-blocked, ai-verify-failed, ai-verify-block, ai-fix-confirmation) AND created >= "2026-10-01" ORDER BY key ASC')
   })
 
   it('owned search uses the discovered QA Owner field number', () => {

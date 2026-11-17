@@ -14,8 +14,10 @@ const ageDays = (from, asOf) => (Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`$
 const keyOf = (row, lane) => row.id.slice(lane.length + 1)
 const newestFirst = (field) => (a, b) => (b[field] ?? '').localeCompare(a[field] ?? '') || a.key.localeCompare(b.key)
 
-// held / reopened / window-open for a pass; fell-back for a block (spec §6).
+// held / reopened / window-open for a pass; still-reproduces for a fail; fell-back for a block
+// (spec §6, SPEC-verify-labels).
 const outcomeOf = (facts, verified, asOf) => {
+  if (facts.label === 'fail') return 'still-reproduces'
   if (facts.label !== 'pass') return 'fell-back'
   if (facts.reopened) return 'reopened'
   return verified && ageDays(verified, asOf) >= VERIFY_WINDOW_DAYS ? 'held' : 'window-open'

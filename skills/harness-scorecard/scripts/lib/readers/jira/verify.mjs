@@ -1,25 +1,27 @@
 // Verify-label mapping, label date and eligibility (catalog §3 Skill calls; owner decision 1). Pure.
 import { reopenedWithin } from './changelog.mjs'
+import { VERIFY_KINDS } from './verifyLabels.mjs'
 
-const PASS_LABELS = ['ai-verify-pass', 'ai-fix-confirmation']
-const BLOCK_LABEL = 'ai-verify-block'
 const VERIFY_WINDOW_DAYS = 30
+const NO_LABEL = Object.freeze({ label: null, labelName: null })
 
 const latest = (dates) => dates.filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null
 
-// 'pass' (ai-verify-pass or legacy ai-fix-confirmation) | 'block' | null. When both kinds are
-// present, the label added last wins; without history, block wins (the conservative reading).
+const presentKinds = (labels, labelDates) => VERIFY_KINDS.flatMap(({ label, names }) => {
+  const present = names.filter((name) => labels.includes(name))
+  if (!present.length) return []
+  const labelName = present.find((name) => labelDates[name]) ?? present[0]
+  return [{ label, labelName, at: latest(present.map((name) => labelDates[name])) }]
+})
+
+// 'pass' | 'block' | 'fail' | null. With several kinds, the label added last wins; if any of them
+// has no changelog date, the most cautious kind wins (fail over block over pass).
 export const verifyLabel = (labels, labelDates = {}) => {
-  const passLabels = PASS_LABELS.filter((l) => labels.includes(l))
-  const block = labels.includes(BLOCK_LABEL)
-  if (!passLabels.length) return block ? { label: 'block', labelName: BLOCK_LABEL } : { label: null, labelName: null }
-  const passName = passLabels.find((l) => labelDates[l]) ?? passLabels[0]
-  if (!block) return { label: 'pass', labelName: passName }
-  const passAt = latest(passLabels.map((l) => labelDates[l]))
-  const blockAt = labelDates[BLOCK_LABEL]
-  return passAt && blockAt && Date.parse(passAt) > Date.parse(blockAt)
-    ? { label: 'pass', labelName: passName }
-    : { label: 'block', labelName: BLOCK_LABEL }
+  const kinds = presentKinds(labels, labelDates)
+  if (!kinds.length) return NO_LABEL
+  const allDated = kinds.every((k) => k.at)
+  const winner = allDated ? [...kinds].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] : kinds[0]
+  return { label: winner.label, labelName: winner.labelName }
 }
 
 // Label date: when the changelog shows the label added, else resolutiondate.

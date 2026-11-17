@@ -297,3 +297,21 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the hand count above, and it is right.
   - Corrections needed (if any): none
   - Signed: owner (stated in the build session, 2026-11-17)  Date: 2026-11-17
+
+- **2026-11-17, the real verify labels (SPEC-verify-labels). Signed by the owner 2026-11-17.**
+  New fixtures only; every number above is unchanged (`answerKey.test.mjs` green, 1,362 tests).
+  Pinned by `scripts/test/metrics/byFunction.test.mjs` and `scripts/test/readers/jira/verify.test.mjs`.
+
+  | Metric / rule | Fixture | Hand count | Result |
+  |---|---|---|---|
+  | `verify.decided` | 4 verify labels: pass, pass, fail, block | verdicts 3 of 4 (a fail is a verdict) | 75% (3 / 4) |
+  | `verify.fallback` | same | block 1 of 4 | 25% (1 / 4) = 1 − `verify.decided` |
+  | `verify.precision` | pass (not reopened) and fail, both ≥ 30 days old | the fail is not a pass | 100% (1 / 1) |
+  | label mapping | `ai-verify-blocked`; `ai-verify-block`; `ai-verify-failed` | — | block; block (legacy); fail |
+  | precedence | pass 11-02, blocked 11-01, failed 11-03 | added last | fail |
+  | precedence | pass and blocked, no dates | cautious reading | block |
+
+  Sign-off for this amendment:
+  - [x] I checked the hand counts above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: owner (stated in the build session, 2026-11-17)  Date: 2026-11-17

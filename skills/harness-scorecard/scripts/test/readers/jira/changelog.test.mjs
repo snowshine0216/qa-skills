@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstReopenAfterResolution, labelAddedAt, normalizeHistories, reopenedWithin, resolutionEvents } from '../../../lib/readers/jira/changelog.mjs'
+import { firstReopenAfterResolution, labelAddedAt, normalizeHistories, reopenedWithin, resolutionEvents, summarizeHistory } from '../../../lib/readers/jira/changelog.mjs'
 import { fixture } from './scenario.mjs'
 
 const DONE = new Set(['Done'])
@@ -53,5 +53,11 @@ describe('changelog history', () => {
   it('label date when the label joins existing labels (recorded ai-verify-pass)', () => {
     const histories = normalizeHistories(fixture('issue-BCIN-10776').changelog)
     expect(labelAddedAt(histories, 'ai-verify-pass')).toBe('2026-11-14T00:12:47.217-0500')
+  })
+
+  it('summarizeHistory reads the added date of every verify label, the real blocked and failed ones too', () => {
+    const added = (label, created) => h(created, ['labels', 'ai-discovered', `ai-discovered ${label}`])
+    const { labelDates } = summarizeHistory([RESOLVED, added('ai-verify-blocked', '2026-11-01T00:00:00.000+0000'), added('ai-verify-failed', '2026-11-02T00:00:00.000+0000')], DONE)
+    expect(labelDates).toMatchObject({ 'ai-verify-blocked': '2026-11-01T00:00:00.000+0000', 'ai-verify-failed': '2026-11-02T00:00:00.000+0000', 'ai-verify-block': null })
   })
 })

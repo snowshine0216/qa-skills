@@ -78,7 +78,7 @@ the AI-verified defects. The per-feature table stays only on New feature test.
 | | Confirmation (Test Bot) | `hand.conclusive`, `hand.product-precision`, `hand.product-recall-observed` |
 | | Script fixing | `fix.success`, `fix.precision` (Grok Fix Bot); `fixdirect.success`, `fixdirect.precision` (qa-wdio-fix-jobs); guardrails `fix.unauthorized`, `fix.false-fix` |
 | | Defect filing | `defect.precision`, `defect.count` with `workflow = pipeline` |
-| RTT verify | Verify | `verify.precision` (fix-confirm precision), **`verify.fallback`** = `ai-verify-block` ÷ (pass + block), `verify.coverage` |
+| RTT verify | Verify | `verify.precision` (fix-confirm precision), **`verify.fallback`** = `ai-verify-blocked` ÷ (pass + fail + block) (SPEC-verify-labels), `verify.coverage` |
 | New feature test | Test plan | `plan.approved`, `plan.coverage` (precision, recall) |
 | | Test run | `run.detection` (precision, observed recall), `defect.precision` with `workflow = qa-test-run`, `defect.discovery-coverage` |
 | | Automation | `author.merged`, `author.first-ci-green`, `author.contract-coverage` |
@@ -182,9 +182,9 @@ first call, hand verdict, Jira key or PR, and outcome. Built from the existing `
 `fix` rows and the existing TC drill-down data; no new reads.
 
 **RTT verify → AI-verified defects.** One row per defect carrying `ai-verify-pass`,
-`ai-verify-block` or legacy `ai-fix-confirmation` in the span: defect key, resolved date, AI
-verify date, AI result (pass / block), and outcome (held 30 days, reopened within 30 days,
-30-day window open, or fell back to a human with the block reason when the AI comment gives one).
+`ai-verify-failed`, `ai-verify-blocked` or a legacy label in the span: defect key, resolved date,
+AI verify date, AI result (pass / failed / blocked), and outcome (held 30 days, reopened within
+30 days, 30-day window open, still reproduces for a fail, or fell back to a human with the block reason when the AI comment gives one).
 From the existing `verify` and `defect` rows.
 
 **New feature test → By feature.** The rest of this section.
@@ -234,7 +234,7 @@ From the existing `verify` and `defect` rows.
     jobs and failed TCs), regression defects found by AI (`ai-discovered` and Regression = Yes),
     hand repros done (TCs with a hand verdict), automation PRs submitted (distinct fix PRs; Grok
     Fix Bot and qa-wdio-fix-jobs).
-  - RTT verify: defects verified pass, verified block.
+  - RTT verify: defects verified pass, verified failed, verified blocked (SPEC-verify-labels).
   - New feature test: features with an approved plan, features tested with qa-test-run (one run
     row per run, never a metric or cost unit), defects found by AI (`ai-discovered` and
     Regression = Found by new feature testing).

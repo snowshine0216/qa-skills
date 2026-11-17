@@ -68,9 +68,20 @@ describe('headline counts and defect lists (owner 2026-11-17)', () => {
   it('each Overview card leads with its counts', () => {
     const html = overviewCards(functions)
     ;['Pipeline runs reviewed', 'Regression defects found by AI', 'Hand repros done', 'Automation PRs submitted',
-      'Defects verified: pass', 'Defects verified: block', 'Features with an approved plan', 'Features tested with qa-test-run', 'New-feature defects found by AI']
+      'Defects verified: pass', 'Defects verified: failed', 'Defects verified: blocked', 'Features with an approved plan', 'Features tested with qa-test-run', 'New-feature defects found by AI']
       .forEach((label) => expect(html).toContain(label))
     expect(html.match(/class="fn-counts"/g)).toHaveLength(3)
+    // owner 2026-11-17: a failed verify is not fixed, an environment not up to date, or a PR not merged
+    expect(html).toContain('ai-verify-failed · not fixed, environment behind or PR not merged')
+  })
+
+  it('the verified list shows a failed verify as still reproducing and a block as blocked (SPEC-verify-labels)', () => {
+    const defect = (key, result, outcome) => ({ key, resolved: null, verified: '2026-11-20', result, labelName: null, outcome, featureKeys: [] })
+    const html = functionPanel(fn('rtt-verify'), { verified: { defects: [defect('BCIN-3', 'fail', 'still-reproduces'), defect('BCIN-2', 'block', 'fell-back')] } })
+    expect(html).toContain('AI verify failed')
+    expect(html).toContain('Still reproduces')
+    expect(html).toContain('AI verify blocked')
+    expect(html).toContain('Fell back to a person')
   })
 
   it('each tab shows the same counts at the top, before its sections', () => {

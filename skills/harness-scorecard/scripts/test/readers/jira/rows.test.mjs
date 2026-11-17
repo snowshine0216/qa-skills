@@ -69,6 +69,13 @@ describe('issueRows: verify row', () => {
     expect(lane(rowsOf(issue), 'verify').facts.label).toBe('block')
   })
 
+  it('ai-verify-blocked = block and ai-verify-failed = fail, each named by its label', () => {
+    const blocked = lane(rowsOf(withFields(aiIssue('BCIN-10478'), { labels: ['ai-discovered', 'ai-verify-blocked'] })), 'verify')
+    const failed = lane(rowsOf(withFields(aiIssue('BCIN-10478'), { labels: ['ai-verify-failed'] })), 'verify')
+    expect(blocked.facts).toMatchObject({ label: 'block', labelName: 'ai-verify-blocked' })
+    expect(failed.facts).toMatchObject({ label: 'fail', labelName: 'ai-verify-failed' })
+  })
+
   it('without a changelog the label date falls back to resolutiondate and reopened is null', () => {
     const verify = lane(rowsOf(aiIssue('BCIN-10478')), 'verify')
     expect(verify.facts).toMatchObject({ labelAt: '2026-10-27T21:43:43.471-0400', labelDateBasis: 'resolutiondate', reopened: null })

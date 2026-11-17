@@ -30,7 +30,7 @@ const rows = [
   defect('BCIN-5', '2026-11-12', ['ai-discovered'], 'no'),
   defect('BCIN-6', '2026-11-12', ['ai-discovered'], null),
   defect('BCIN-7', '2026-11-12', [], 'yes'),
-  verify('BCIN-8', '2026-11-12', 'pass'), verify('BCIN-9', '2026-11-12', 'pass'), verify('BCIN-10', '2026-11-12', 'block'), verify('BCIN-11', '2026-11-12', null),
+  verify('BCIN-8', '2026-11-12', 'pass'), verify('BCIN-9', '2026-11-12', 'pass'), verify('BCIN-10', '2026-11-12', 'block'), verify('BCIN-11', '2026-11-12', null), verify('BCIN-12', '2026-11-12', 'fail'),
   plan('BCIN-1140', '2026-11-01', 'approved'), plan('BCIN-1140-web', '2026-11-02', 'approved'), plan('BCIN-2000', '2026-11-03', 'active'), plan('BCIN-3000', '2026-11-04', 'approved'),
   run('BCIN-1140-web', 'r1', '2026-11-05'), run('BCIN-1140-ios', 'r2', '2026-11-06'), run('BCIN-10482', 'r3', '2026-11-07'),
 ]
@@ -50,9 +50,11 @@ describe('headline counts per function (/api/functions → counts)', () => {
     expect(counts['automation-prs']).toMatchObject({ value: 3, parts: { grok: 1, direct: 2 } })
   })
 
-  it('RTT verify: verified pass and verified block', () => {
+  it('RTT verify: verified pass, verified failed and verified block', () => {
     const counts = countsOf('rtt-verify')
+    expect(Object.keys(counts)).toEqual(['verified-pass', 'verified-fail', 'verified-block'])
     expect(counts['verified-pass'].value).toBe(2)
+    expect(counts['verified-fail'].value).toBe(1)
     expect(counts['verified-block'].value).toBe(1)
   })
 

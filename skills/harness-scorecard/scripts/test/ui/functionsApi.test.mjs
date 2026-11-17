@@ -72,6 +72,12 @@ describe('/api/verified (RTT: one row per AI-verified defect)', () => {
   it('respects the span', () => {
     expect(get('/api/verified', 'from=2026-11-01').body.defects.map((d) => d.key)).toEqual(['BCIN-2'])
   })
+
+  it('a failed verify reads as still reproducing, not as a fallback', () => {
+    const failed = row('verify', 'BCIN-3', '2026-11-21', { label: 'fail', labelName: 'ai-verify-failed', labelAt: '2026-11-21T02:00:00.000Z', labelDateBasis: 'changelog', reopened: null, eligible: true, featureKeys: [] })
+    const { body } = apiResponse('/api/verified', new URLSearchParams(), { rows: [...rows, failed], receipts }, AS_OF)
+    expect(body.defects[0]).toMatchObject({ key: 'BCIN-3', result: 'fail', labelName: 'ai-verify-failed', outcome: 'still-reproduces' })
+  })
 })
 
 describe('/api/untagged (AI defects with no TC in the ticket)', () => {

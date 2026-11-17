@@ -14,11 +14,12 @@ const PLAN_STATUS = { approved: true, abandoned: false }
 const RUN_OUTCOME = { found: true, missed: false, misclassified: false }
 
 export const SKILL_METRICS = Object.freeze({
+  // A verdict is a pass or a fail; a block fell back to a person (SPEC-verify-labels).
   'verify.decided': metric('verify.decided', 'verify', (rows) =>
-    rows.filter((r) => r.facts.label).map((r) => unit(r, r.facts.label === 'pass'))),
+    rows.filter((r) => r.facts.label).map((r) => unit(r, r.facts.label !== 'block'))),
   // The owner's word for the complement of verify.decided (SPEC-by-function §2).
   'verify.fallback': metric('verify.fallback', 'verify', (rows) =>
-    rows.filter((r) => r.facts.label).map((r) => unit(r, r.facts.label !== 'pass'))),
+    rows.filter((r) => r.facts.label).map((r) => unit(r, r.facts.label === 'block'))),
   'verify.precision': metric('verify.precision', 'verify', (rows, ctx) =>
     rows.filter((r) => r.facts.label === 'pass').map((r) => unit(r, ageDays(r.date, ctx.asOf) < VERIFY_WINDOW_DAYS ? null : !r.facts.reopened))),
   'verify.coverage': metric('verify.coverage', 'verify', (rows) =>

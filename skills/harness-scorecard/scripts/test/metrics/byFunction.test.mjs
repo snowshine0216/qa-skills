@@ -37,6 +37,20 @@ describe('verify.fallback', () => {
     expect(fallback).toMatchObject({ k: 1, n: 4, value: 0.25 })
     expect(fallback.value).toBe(1 - run('verify.decided', rows).value)
   })
+
+  // SPEC-verify-labels: a failed verify is a verdict, so it is decided, not a fallback.
+  it('a fail is decided, not a fallback; the two still add up to 1', () => {
+    const rows = ['pass', 'pass', 'fail', 'block'].map((label, i) => row('verify', `BCIN-${i}`, '2026-11-01', { label, eligible: true }))
+    expect(run('verify.decided', rows)).toMatchObject({ k: 3, n: 4, value: 0.75 })
+    const fallback = run('verify.fallback', rows)
+    expect(fallback).toMatchObject({ k: 1, n: 4, value: 0.25 })
+    expect(fallback.value).toBe(1 - run('verify.decided', rows).value)
+  })
+
+  it('verify.precision stays pass-only: a fail is not a pass that held or reopened', () => {
+    const rows = [row('verify', 'BCIN-1', '2026-10-01', { label: 'pass', reopened: false }), row('verify', 'BCIN-2', '2026-10-01', { label: 'fail', reopened: false })]
+    expect(run('verify.precision', rows)).toMatchObject({ k: 1, n: 1 })
+  })
 })
 
 describe('time.active-per-*:<skill> (reported active time, as the cost ratios)', () => {

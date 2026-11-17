@@ -1,5 +1,7 @@
 // Issue history → resolve / reopen events and label dates. Pure.
 // Reopen = a resolution being cleared, or a status leaving a done-category status.
+import { VERIFY_LABEL_NAMES } from './verifyLabels.mjs'
+
 const KEPT_FIELDS = new Set(['status', 'resolution', 'labels'])
 const DAY_MS = 86400000
 
@@ -48,7 +50,7 @@ export const reopenedWithin = (events, fromAt, days) => {
   return events.some((e) => e.kind === 'reopened' && Date.parse(e.at) >= start && Date.parse(e.at) <= start + days * DAY_MS)
 }
 
-export const VERIFY_LABELS = Object.freeze(['ai-verify-pass', 'ai-fix-confirmation', 'ai-verify-block'])
+export const VERIFY_LABELS = VERIFY_LABEL_NAMES
 
 export const summarizeHistory = (histories, doneNames) => {
   const events = resolutionEvents(histories, doneNames)
