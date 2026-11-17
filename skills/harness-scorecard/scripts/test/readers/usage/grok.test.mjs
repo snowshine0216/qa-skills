@@ -20,7 +20,7 @@ describe('readGrokUsage: a complete receipt', () => {
       runtime: 'grok', sessionId: SID, status: 'reported', costUsd: 2.17345, costSource: 'reported', costSkipReason: null,
       tokens: { input: 231306, output: 41877, cacheRead: 1611904, cacheCreation: 0 },
       models: [{ id: 'grok-4.5', costUsd: null, outputTokens: null }], primaryModel: 'grok-4.5',
-      records: 1, skipped: 0, readAt: READ_AT, warnings: [],
+      records: 1, skipped: 0, readAt: READ_AT, warnings: [], activeMs: 512340, timeSkipReason: null,
     })
   })
 

@@ -41,23 +41,24 @@ const findTriage = (rows, tc, date) =>
   [...rows.values()].filter((r) => r.facts.tc === tc && r.date <= date && days(r.date, date) <= HAND_WINDOW_DAYS)
     .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
 
-const withVerdict = (row, v) =>
+// handAt = the day of the hand report that set the verdict (turnaround.hand-verdict).
+const withVerdict = (row, v, handAt) =>
   v.verdict === 'known'
     ? { ...row, facts: { ...row.facts, known: true } }
-    : { ...row, facts: { ...row.facts, hand: v.verdict, fallbackReason: v.fallbackReason, jiraKeys: [...new Set([...row.facts.jiraKeys, ...(v.jiraKeys ?? [])])] } }
+    : { ...row, facts: { ...row.facts, hand: v.verdict, fallbackReason: v.fallbackReason, handAt, jiraKeys: [...new Set([...row.facts.jiraKeys, ...(v.jiraKeys ?? [])])] } }
 
 const handOnlyRow = (file, v, readAt) => withVerdict({
   id: rowId('pipeline-tc', file.date, 'unknown-job', v.tc), lane: 'pipeline-tc', date: file.date, project: null, view: null, job: null, model: null,
   facts: { tc: v.tc, triage: v.verdict === 'known' ? 'known' : 'unknown', hand: null, fallbackReason: null, handTo: null, spec: null, build: null, jiraKeys: [], known: false, inSummary: false },
   source: source(file, readAt),
-}, v)
+}, v, file.date)
 
 const applyHands = (rows, files, readAt) =>
   [...dated(files, 'hand-report')].sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref)).reduce((acc, file) =>
     file.parsed.verdicts.reduce((map, v) => {
       // findTriage also matches earlier hand-only rows, so a second verdict for the same TC updates it.
       const target = findTriage(map, v.tc, file.date)
-      const next = target ? withVerdict(target, v) : handOnlyRow(file, v, readAt)
+      const next = target ? withVerdict(target, v, file.date) : handOnlyRow(file, v, readAt)
       return new Map(map).set(next.id, next)
     }, acc), rows)
 

@@ -5,17 +5,14 @@ import { breakdown, computeAll, computeOne } from '../metrics/compute.mjs'
 import { catalogEntry } from '../metrics/catalog.mjs'
 import { rowPredicate, validateFilter } from '../metrics/filters.mjs'
 import { latestReceipts } from '../metrics/sources.mjs'
+import { FUNCTION_ROUTES } from './functionsApi.mjs'
+import { rowSummary, tcSummary } from './tcRows.mjs'
 
-const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model']
-const DIMS = ['project', 'view', 'job', 'model', 'week']
+const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature']
+const DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
 
 const reply = (status, body) => ({ status, body })
 const filterFrom = (params) => Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]))
-
-const rowSummary = (row) => ({
-  rowId: row.id, date: row.date, tc: row.facts.tc ?? row.facts.key ?? null,
-  job: row.job, view: row.view, project: row.project, source: row.source.ref,
-})
 
 const knownMetric = (id) => {
   try { catalogEntry(id); return true } catch { return false }
@@ -47,11 +44,7 @@ const tcsRoute = ({ ledger, options }) => {
   const fixStep = new Map(ledger.rows.filter((r) => r.lane === 'fix').map((r) => [r.facts.tc, r.facts]))
   const tcs = ledger.rows.filter((r) => r.lane === 'pipeline-tc' && keep(r))
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
-    .map((r) => ({
-      ...rowSummary(r), triage: r.facts.triage, finalTriage: r.facts.finalTriage ?? null, hand: r.facts.hand, fallbackReason: r.facts.fallbackReason,
-      jiraKeys: r.facts.jiraKeys ?? [], known: Boolean(r.facts.known), fix: fixStep.get(r.facts.tc) ?? null,
-      corrected: (r.corrections?.length ?? 0) > 0,
-    }))
+    .map((r) => tcSummary(r, fixStep))
   return reply(200, { total: tcs.length, tcs })
 }
 
@@ -63,7 +56,7 @@ const coverageRoute = ({ ledger }) => {
 
 const queueRoute = ({ ledger, options }) => reply(200, { items: reviewQueue(ledger.rows, { asOf: options.asOf }) })
 
-const ROUTES = { '/api/results': results, '/api/breakdown': breakdownRoute, '/api/rows': rowsRoute, '/api/tcs': tcsRoute, '/api/coverage': coverageRoute, '/api/queue': queueRoute }
+const ROUTES = { '/api/results': results, '/api/breakdown': breakdownRoute, '/api/rows': rowsRoute, '/api/tcs': tcsRoute, '/api/coverage': coverageRoute, '/api/queue': queueRoute, ...FUNCTION_ROUTES }
 
 export const apiResponse = (pathname, params, ledger, asOf) => {
   const route = ROUTES[pathname]

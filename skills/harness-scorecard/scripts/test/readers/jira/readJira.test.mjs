@@ -18,6 +18,29 @@ const read = async (overrides = {}, options = {}) => {
 const ids = (out, lane) => out.rows.filter((r) => r.lane === lane).map((r) => r.id.split(':')[1]).sort()
 const row = (out, id) => out.rows.find((r) => r.id === id)
 
+describe('readJira: TC ids from the ticket text (owner 2026-11-16)', () => {
+  const claimPage = (key, fields) => page([{ key, fields }])
+
+  it('only the claim-label text search asks for summary and description; only the ids are kept', async () => {
+    const out = await read({ 'search-claim-p0.json': claimPage('BCIN-10445', { summary: 'Private title naming BCIN-9416_12', description: 'Private steps; TC85100_3' }) })
+    const searches = scenario.calls().filter((c) => c.startsWith('search'))
+    const text = searches.filter((c) => c.includes('labels in (ai-discovered, ai-filed)'))
+    expect(text).toHaveLength(1)
+    expect(text[0]).toContain(' summary,description 25')
+    expect(searches.filter((c) => !text.includes(c)).some((c) => c.includes('summary'))).toBe(false)
+    expect(row(out, 'defect:BCIN-10445').facts.tcIds).toEqual(['BCIN-9416_12', 'TC85100_3'])
+    expect(row(out, 'defect:BCIN-10478').facts.tcIds).toEqual([])
+    expect(JSON.stringify(out)).not.toContain('Private')
+  }, BUDGET)
+
+  it('a failed text search only warns: the Jira source still reads, with no TC ids', async () => {
+    const out = await read({ 'search-claim-p0.exit': '5' })
+    expect(out.receipts[0].error).toBe(null)
+    expect(out.receipts[0].warnings).toContainEqual(expect.objectContaining({ code: 'TC_TEXT_SEARCH_INCOMPLETE', status: 'error' }))
+    expect(row(out, 'defect:BCIN-10445').facts.tcIds).toEqual([])
+  }, BUDGET)
+})
+
 describe('readJira', () => {
   it('complete read: AI defects, owned-feature defects, verify and escape rows; receipt ok', async () => {
     const out = await read()
@@ -28,7 +51,7 @@ describe('readJira', () => {
     expect(row(out, 'defect:BCIN-10445').facts).toMatchObject({ aiClaimed: true, links: ['BCIN-10468', 'BCIN-9416'], featureKeys: ['BCIN-9416'] })
     expect(row(out, 'verify:BCIN-10478').facts).toMatchObject({ label: 'pass', labelDateBasis: 'changelog', reopened: false, eligible: true })
     expect(out.receipts).toHaveLength(1)
-    expect(out.receipts[0]).toMatchObject({ sourceId: 'jira', status: 'ok', error: null, itemsRead: 7, calls: 8 })
+    expect(out.receipts[0]).toMatchObject({ sourceId: 'jira', status: 'ok', error: null, itemsRead: 7, calls: 9 }) // 8 + the claim-label TC-id text search
     expect(out.quarantine).toEqual([])
     expect(out.seenKeys).toEqual(AI_KEYS.map((key) => ({ key, observation: { kind: 'listed' } })))
     expect(scenario.calls().filter((c) => c.startsWith('issue')).map((c) => c.split(' ')[1]).sort()).toEqual(AI_KEYS)

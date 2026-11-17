@@ -1,7 +1,7 @@
 // Entry point: the only module touching the DOM, URL and network. One immutable state object;
 // every interaction derives a new state, writes the URL and re-renders from the server's data.
 import { answer, loadAll, loadBreakdown, loadByModel, refresh, answerAll } from './api.js';
-import { activeDimFilters, DIM_FILTERS, filterFromState, PRESETS, searchFromState, stateFromSearch } from './state.js';
+import { activeDimFilters, DIM_FILTERS, filterFromState, PRESETS, stateFromSearch, urlFor } from './state.js';
 import { renderScorecard, GUARDRAILS } from './render/scorecard.js';
 import { renderTiles } from './render/tiles.js';
 import { renderPipeline } from './render/pipeline.js';
@@ -13,10 +13,12 @@ import { filterTcs, renderCoverage, renderDrilldown } from './render/drilldown.j
 import { renderChips, renderFreshness } from './render/controls.js';
 import { renderQueue } from './render/queue.js';
 import { initTheme } from './theme.js';
+import { renderFunctionView } from './fnView.js';
 
 const $ = (id) => document.getElementById(id);
 let current = stateFromSearch(location.search); // the single mutable reference, owned here
 let cache = null;
+let functionsBody = null;
 
 const setStatus = (text, isError = false) => {
   $('load-status').textContent = text;
@@ -76,6 +78,7 @@ const reload = async () => {
     ]);
     cache = { ...all, byModel };
     renderAll(filter);
+    functionsBody = await renderFunctionView(filter);
     setStatus('');
   } catch (e) {
     setStatus(`Could not load data: ${e.message}`, true);
@@ -84,7 +87,8 @@ const reload = async () => {
 
 const update = (patch, { refetch = true } = {}) => {
   current = Object.freeze({ ...current, ...patch });
-  history.replaceState(null, '', `${location.pathname}${searchFromState(current)}`);
+  // The hash is the open tab: a filter or span change keeps it (SPEC-by-function §1).
+  history.replaceState(null, '', urlFor(location.pathname, current, location.hash));
   return refetch ? reload() : null;
 };
 
@@ -150,6 +154,12 @@ const bindEvents = () => {
   $('bm-skill').addEventListener('change', (e) => onByModelChange(e.target.value));
   $('dd-query').addEventListener('input', (e) => { update({ ddQuery: e.target.value }, { refetch: false }); if (cache) $('drilldown').innerHTML = renderDrilldown(filterTcs(cache.tcs.tcs, current.ddQuery)); });
   $('refresh').addEventListener('click', onRefresh);
+  window.addEventListener('hashchange', async () => {
+    try {
+      functionsBody = await renderFunctionView(filterFromState(current).filter, functionsBody);
+      window.scrollTo({ top: 0 });
+    } catch (e) { setStatus(`Could not load the tab: ${e.message}`, true); }
+  });
   document.body.addEventListener('click', (e) => {
     const answerButton = e.target.closest('[data-answer]');
     if (answerButton) { onAnswer(answerButton); return; }

@@ -1,0 +1,57 @@
+// Headline counts per function (owner 2026-11-17): plain volumes shown on the Overview cards and at
+// the top of each tab, beside the rates. Pure. Every count follows the page's span and filters.
+import { NO_FEATURE, featuresOf, pipelineOf } from '../metrics/dims.mjs'
+import { rowPredicate } from '../metrics/filters.mjs'
+
+const AI_DISCOVERED = 'ai-discovered'
+const lane = (rows, name) => rows.filter((r) => r.lane === name)
+const distinct = (values) => [...new Set(values)]
+const featureKeys = (rows) => distinct(rows.flatMap(featuresOf)).filter((k) => k !== NO_FEATURE).sort()
+
+// An AI-discovered defect whose Jira Regression field has this value ('yes' | 'new-feature').
+export const isAiDiscovered = (row, regression) =>
+  row.lane === 'defect' && (row.facts.labels ?? []).includes(AI_DISCOVERED) && row.facts.regression === regression
+
+// A pipeline run reviewed = one daily report of one pipeline (date × family), from summary TCs.
+const pipelinesReviewed = (rows) => {
+  const summary = lane(rows, 'pipeline-tc').filter((r) => r.facts.inSummary !== false)
+  return {
+    id: 'pipelines-reviewed', value: distinct(summary.map((r) => `${r.date}|${pipelineOf(r)}`)).length,
+    parts: { jobs: distinct(summary.map((r) => r.job ?? 'unknown-job')).length, failedTcs: summary.length },
+  }
+}
+
+const prsOf = (rows) => distinct(rows.flatMap((r) => (Array.isArray(r.facts.prs) && r.facts.prs.length ? r.facts.prs : [r.facts.pr])).filter(Boolean))
+
+const automationPrs = (rows) => {
+  const fixes = lane(rows, 'fix')
+  const byOrigin = (origin) => prsOf(fixes.filter((r) => r.facts.origin === origin)).length
+  return { id: 'automation-prs', value: prsOf(fixes).length, parts: { grok: byOrigin('grok'), direct: byOrigin('direct') } }
+}
+
+const automationReview = (rows) => [
+  pipelinesReviewed(rows),
+  { id: 'regression-defects', value: rows.filter((r) => isAiDiscovered(r, 'yes')).length },
+  { id: 'hand-repros', value: lane(rows, 'pipeline-tc').filter((r) => r.facts.hand != null).length },
+  automationPrs(rows),
+]
+
+const rttVerify = (rows) => [
+  { id: 'verified-pass', value: lane(rows, 'verify').filter((r) => r.facts.label === 'pass').length },
+  { id: 'verified-block', value: lane(rows, 'verify').filter((r) => r.facts.label === 'block').length },
+]
+
+const keyCount = (id, rows) => {
+  const keys = featureKeys(rows)
+  return { id, value: keys.length, keys }
+}
+
+const newFeatureTest = (rows) => [
+  keyCount('features-plan-approved', lane(rows, 'plan-scenario').filter((r) => r.facts.kind === 'plan' && r.facts.status === 'approved')),
+  keyCount('features-tested', lane(rows, 'run-finding').filter((r) => r.facts.kind === 'run')),
+  { id: 'new-feature-defects', value: rows.filter((r) => isAiDiscovered(r, 'new-feature')).length },
+]
+
+const BY_FUNCTION = Object.freeze({ 'automation-review': automationReview, 'rtt-verify': rttVerify, 'new-feature-test': newFeatureTest })
+
+export const functionCounts = (fnId, rows, { filter }) => BY_FUNCTION[fnId]?.(rows.filter(rowPredicate(filter))) ?? []

@@ -257,3 +257,43 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the hand count and the cost values above, and they are right.
   - Corrections needed (if any): none
   - Signed: owner (asked for in the build session, 2026-11-16)  Date: 2026-11-16
+
+- **2026-11-16, by function (SPEC-by-function, plan task 6). Signed by the owner 2026-11-17.**
+  New metrics only; every number above is unchanged (`answerKey.test.mjs` green at 1,309 tests).
+  The fixtures and hand counts below are pinned by `scripts/test/metrics/byFunction.test.mjs`.
+
+  | Metric | Fixture | Hand count | Result |
+  |---|---|---|---|
+  | `verify.fallback` | 4 verify labels: pass, pass, pass, block | block 1 of 4 | 25% (1 / 4) = 1 − `verify.decided` (75%) |
+  | `time.active-per-success:fixdirect` | fixes T1 green, T2 refailed; sessions s1 (T1, 600,000 ms), s2 (T2, 300,000 ms) | 900,000 ms ÷ 1 success | 900,000 ms (15 min) |
+  | `time.active-per-run:fixdirect` | same | 900,000 ms ÷ 2 runs | 450,000 ms |
+  | `time.active-per-run:fixdirect` | T1 with s1 reporting no time | no time reported | unavailable, `TIME_NOT_REPORTED` |
+  | `cost.total:new-feature-test` | s1 qa-test-run + qa-wdio-author, $4, reported; s4 qa-test-plan, not covered; s5 qa-test-plan before receipts | s1 + s4 in; s5 left out (before 2026-11-16) | $4.00, partial `COST_COVERAGE:1/2` |
+  | `cost.total:automation-review` | s2 qa-wdio-fix-jobs + qa-test-plan, $6.20; s3 qa-wdio-fix-jobs, $2 | s3 in; s2 spans two functions | $2.00; `sharedAcross` 1 session, $6.20 (also listed on New feature test) |
+  | `cost.per-success:plan` | plan approved; one session stamped qa-test-plan + qa-test-run | cross-skill: no skill's spend | unavailable `NO_ELIGIBLE_SESSIONS`; `cost.total:new-feature-test` = $1.00 |
+  | `time.active-total:new-feature-test` | s1 1,000 ms; s4 no time | 1 of 2 sessions | 1,000 ms, partial `TIME_COVERAGE:1/2` |
+  | `turnaround.hand-verdict` | TC1 11-01 → 11-02, TC2 11-01 → 11-04, TC3 hand-only, TC4 no verdict | 1 d, 3 d | median 2 d, p75 2.5 d, n 2, too few |
+  | `turnaround.fix-merge:fixdirect` | T1 attempts 11-01, 11-03, merged 11-04; T3 not merged | 11-01 → 11-04 | 3 d, n 1 |
+  | `turnaround.fix-merge:fix` | T2 attempt 11-02, merged 11-02 | same day | 0 d, n 1 |
+  | `turnaround.verify` | BCIN-1 resolved 10-25, pass label 10-28; BCIN-2 no defect row | 10-25 → 10-28 | 3 d, n 1 |
+  | `turnaround.author-merge` | PR run 11-01, merged 11-03; no PRs | 2 d; none | 2 d, n 1; unavailable `NOTHING_TO_MEASURE` |
+
+  Median and p75 are linear-interpolated: p75 of 1 d and 3 d is 1 + 0.75 × 2 = 2.5 d.
+
+  Sign-off for this amendment:
+  - [x] I checked the hand counts above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: owner (stated in the build session, 2026-11-17)  Date: 2026-11-17
+
+- **2026-11-17, RTT verify cost (SPEC-by-function §8). Signed by the owner 2026-11-17.**
+  One new pinned number; every number above is unchanged. Pinned by
+  `scripts/test/metrics/byFunction.test.mjs`.
+
+  | Metric | Fixture | Hand count | Result |
+  |---|---|---|---|
+  | `cost.per-success:verify` | verify BCIN-152 pass; one session, $2, stamped `rtt-verify/BCIN-152/20261117T0200Z-jira-bot` | $2 ÷ 1 decided pass | $2.00, ok |
+
+  Sign-off for this amendment:
+  - [x] I checked the hand count above, and it is right.
+  - Corrections needed (if any): none
+  - Signed: owner (stated in the build session, 2026-11-17)  Date: 2026-11-17

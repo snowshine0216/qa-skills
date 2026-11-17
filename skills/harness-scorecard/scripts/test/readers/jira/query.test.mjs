@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiLabelJql, chunk, linkedJql, ownedJql, pageOutcome, projectJql, searchFields } from '../../../lib/readers/jira/query.mjs'
+import { aiLabelJql, claimTextJql, TEXT_FIELDS, TEXT_PAGE_SIZE, chunk, linkedJql, ownedJql, pageOutcome, projectJql, searchFields } from '../../../lib/readers/jira/query.mjs'
 
 describe('JQL builders', () => {
   it('AI-label search covers every claim and verify label since the cutoff', () => {
@@ -30,6 +30,13 @@ describe('JQL builders', () => {
     expect(searchFields({ qaOwner: 'customfield_10520', affectedCustomers: null })).toContain('customfield_10520')
     expect(searchFields({ qaOwner: null, affectedCustomers: null })).not.toContain(null)
     expect(searchFields({ qaOwner: null, affectedCustomers: null })).not.toContain('summary')
+  })
+
+  it('the TC-id text search covers the claim labels only, asks for summary and description only, in small pages', () => {
+    expect(claimTextJql('2026-10-01')).toBe('labels in (ai-discovered, ai-filed) AND created >= "2026-10-01" ORDER BY key ASC')
+    expect(TEXT_FIELDS).toEqual(['summary', 'description'])
+    expect(TEXT_PAGE_SIZE).toBeLessThan(100)
+    expect(() => claimTextJql('soon')).toThrow('BAD_CUTOFF')
   })
 
   it('chunk splits a list without mutating it', () => {

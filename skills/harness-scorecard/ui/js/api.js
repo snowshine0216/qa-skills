@@ -1,5 +1,5 @@
 // The only module that talks to the server. Throws an Error with the server's message on failure.
-const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model'];
+const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature'];
 
 const query = (filter, extra = {}) => {
   const params = new URLSearchParams();
@@ -35,6 +35,22 @@ export const loadByModel = async (filter, ids) => {
   const [success, cost, tokens] = await Promise.all([split(ids.success), split(ids.cost), split(ids.tokens)]);
   return { success, cost, tokens };
 };
+
+// Function tabs (SPEC-by-function): every number is computed by the server.
+export const loadFunctions = (filter) => getJson(`/api/functions${query(filter)}`);
+
+const EXTRAS = {
+  'automation-review': async (filter) => {
+    const [pipelines, untagged, aiDefects] = await Promise.all(['pipelines', 'untagged', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)));
+    return { pipelines, untagged, aiDefects };
+  },
+  'rtt-verify': async (filter) => ({ verified: await getJson(`/api/verified${query(filter)}`) }),
+  'new-feature-test': async (filter) => {
+    const [features, aiDefects] = await Promise.all(['features', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)));
+    return { features, aiDefects };
+  },
+};
+export const loadFunctionExtras = (tab, filter) => (EXTRAS[tab] ? EXTRAS[tab](filter) : Promise.resolve({}));
 
 export const refresh = async () => {
   const res = await fetch('/api/refresh', { method: 'POST', headers: { 'x-scorecard': '1' } });

@@ -19,10 +19,10 @@ const afterPage = (acc, name, page, body) => {
   return { next, token: outcome.token }
 }
 
-export const searchAll = async (invoke, { name, jql, fields }) => {
+export const searchAll = async (invoke, { name, jql, fields, pageSize = PAGE_SIZE }) => {
   const step = async (acc, token, page) => {
     if (page >= MAX_PAGES) return { ...acc, status: 'partial', warnings: [...acc.warnings, { code: 'SEARCH_PAGE_CAP', search: name }] }
-    const result = await invoke(['search', jql, fields.join(','), String(PAGE_SIZE), ...(token ? [token] : [])])
+    const result = await invoke(['search', jql, fields.join(','), String(pageSize), ...(token ? [token] : [])])
     if (!result.ok) return failed(acc, name, page, result.code)
     const { done, next, token: nextToken } = afterPage(acc, name, page, result.body)
     return done ?? step(next, nextToken, page + 1)

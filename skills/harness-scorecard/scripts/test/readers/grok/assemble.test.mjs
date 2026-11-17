@@ -89,6 +89,22 @@ describe('assembleRows', () => {
     expect(byId['pipeline-tc:2026-11-05:JOB_A:TC1'].facts.hand).toBeNull()
   })
 
+  it('keeps the hand report day of the verdict that set hand (handAt, for turnaround)', () => {
+    const out = assembleRows([
+      summary('2026-11-05', [entry('TC1', 'possible-prod'), entry('TC2', 'possible-prod')]),
+      hand('2026-11-06', [verdict('TC1', 'product')]),
+      hand('2026-11-07', [verdict('TC1', 'hand-pass')]),
+    ], READ_AT)
+    const byId = Object.fromEntries(out.rows.map((r) => [r.id, r]))
+    expect(byId['pipeline-tc:2026-11-05:JOB_A:TC1'].facts).toMatchObject({ hand: 'hand-pass', handAt: '2026-11-07' })
+    expect(byId['pipeline-tc:2026-11-05:JOB_A:TC2'].facts.handAt).toBeUndefined()
+  })
+
+  it('a known-issue verdict sets no handAt', () => {
+    const out = assembleRows([summary('2026-11-06', [entry('TC1', 'possible-prod')]), hand('2026-11-06', [verdict('TC1', 'known')])], READ_AT)
+    expect(out.rows[0].facts.handAt).toBeUndefined()
+  })
+
   it('a hand verdict with no triage row within 3 days creates a row with triage "unknown"', () => {
     const out = assembleRows([hand('2026-11-10', [verdict('TC9', 'fallback', { fallbackReason: 'credentials' })])], READ_AT)
     expect(out.rows).toEqual([expect.objectContaining({ id: 'pipeline-tc:2026-11-10:unknown-job:TC9', facts: expect.objectContaining({ triage: 'unknown', hand: 'fallback', fallbackReason: 'credentials' }) })])

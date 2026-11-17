@@ -24,9 +24,14 @@ const readSession = async (session, { roots, cacheDir, readAt }) => {
   return { reading: reading ?? notCoveredReading(runtime, sessionId, 'NO_LOG'), from }
 }
 
-const receiptOf = ({ startedAt, itemsRead, quarantine }) => ({
+// Runs a bot recorded on an engine the readers can't price: "runtime not covered: <engine>".
+const engineWarnings = (uncoveredEngines) => uncoveredEngines.map(({ engine, runs }) => ({
+  code: 'RUNTIME_NOT_COVERED', engine, runs, ref: `engine:${engine}`, reason: `runtime not covered: ${engine} (${runs} run${runs === 1 ? '' : 's'})`,
+}))
+
+const receiptOf = ({ startedAt, itemsRead, quarantine, warnings = [] }) => ({
   sourceId: SOURCE_ID, status: quarantine.length ? 'partial' : 'ok', startedAt, finishedAt: new Date().toISOString(),
-  itemsRead, itemsExpected: null, quarantined: quarantine, warnings: [], error: null,
+  itemsRead, itemsExpected: null, quarantined: quarantine, warnings, error: null,
 })
 
 const countFrom = (reads, from) => reads.filter((r) => r.from === from).length
@@ -39,15 +44,15 @@ export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsR
   const { stamps, quarantine: stampQuarantine } = readStamps(outputRoot)
   const grok = grokReceiptsOf(qaRunsRoot, extractRoot)
   const quarantine = [...stampQuarantine, ...grok.quarantine]
-  const { sessions, unknownRuntimeRuns } = groupSessions([...stamps, ...receiptStamps(grok.receipts)])
+  const { sessions, unknownRuntimeRuns, uncoveredEngines } = groupSessions([...stamps, ...receiptStamps(grok.receipts)])
   // One session at a time, so two cache writes never race.
   const reads = await sessions.reduce(async (prior, session) => [...(await prior), await readSession(session, { roots, cacheDir, readAt })], Promise.resolve([]))
   return {
     rows: sessions.map((session, i) => buildSessionRow(session, reads[i].reading, readAt)),
     quarantine,
-    receipts: [receiptOf({ startedAt, itemsRead: stamps.length + grok.receipts.length, quarantine })],
+    receipts: [receiptOf({ startedAt, itemsRead: stamps.length + grok.receipts.length, quarantine, warnings: engineWarnings(uncoveredEngines) })],
     notes: {
-      stamps: stamps.length, sessions: sessions.length, unknownRuntimeRuns,
+      stamps: stamps.length, sessions: sessions.length, unknownRuntimeRuns, uncoveredEngines,
       fromLog: countFrom(reads, 'log'), fromCache: countFrom(reads, 'cache'), noReading: countFrom(reads, 'none'),
       grokReceipts: grok.receipts.length, grokReceiptDuplicates: grok.notes.duplicates, fromReceipt: countFrom(reads, 'receipt'),
       unknownSessionReceipts: unknownSessionFolders(grok.receipts),

@@ -18,6 +18,7 @@ export const sessionTokens = (facts) => {
 
 const hasUsd = (s) => s.facts.status === 'reported' && Number.isFinite(s.facts.costUsd)
 const hasTokens = (s) => TOKEN_STATUSES.includes(s.facts.status) && sessionTokens(s.facts) !== null
+const hasActive = (s) => Number.isFinite(s.facts.activeMs)
 const spends = (s) => SPEND_CLASSES.includes(s.facts.attribution.class)
 
 // A Review Bot day and a Test Bot day can touch the same pipeline rows, and a local fix-jobs run
@@ -110,11 +111,16 @@ export const costPopulation = (successUnits, sessionRows, keep, runSkill = null)
   // cost.coverage's units: hit = this skill's sessions on the row are all reported, none cross-skill.
   const coverageUnits = since.map((u) => ({ row: u.row, hit: u.hit === null ? null : usdComplete(u), corrected: u.corrected }))
   const settled = coverageUnits.filter((u) => u.hit !== null)
+  // Active time has its own coverage: a run is covered when all its sessions of this skill report time.
+  const activeComplete = completeFor(byRow, hasActive)
+  const settledSince = since.filter((u) => u.hit !== null)
   return {
     since, coverageUnits,
     coverage: { k: settled.filter((u) => u.hit).length, n: settled.length },
+    activeCoverage: { k: settledSince.filter(activeComplete).length, n: settledSince.length },
     usd: totalsOf(counted(eligible, usdComplete, hasUsd), (s) => s.facts.costUsd),
     tokens: totalsOf(counted(eligible, completeFor(byRow, hasTokens), hasTokens), (s) => sessionTokens(s.facts)),
+    active: totalsOf(counted(eligible, completeFor(byRow, hasActive), hasActive), (s) => s.facts.activeMs),
     beforeReceipts: inScope.length - since.length,
     pendingRuns: since.length - settled.length,
     sessionsLeftOut: { pending: countBy(sessions, 'pending'), beforeReceipts: countBy(sessions, 'beforeReceipts'), otherSkill: countBy(sessions, 'otherSkill') },

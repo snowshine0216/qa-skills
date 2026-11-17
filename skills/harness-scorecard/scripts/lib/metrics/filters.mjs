@@ -1,7 +1,10 @@
 // Time-span and dimension filters. Pure. Applied to metric units after joins (see buildResult).
 import { isIsoDate } from '../ledger/schema.mjs'
+import { featuresOf } from './dims.mjs'
 
 export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model'])
+// `feature` matches any of a row's feature keys (dims.mjs; a defect may have two).
+export const FEATURE_FILTER = 'feature'
 
 export const validateFilter = (filter = {}) => {
   const errors = [
@@ -15,4 +18,5 @@ export const validateFilter = (filter = {}) => {
 export const rowPredicate = (filter = {}) => (row) =>
   (!filter.from || row.date >= filter.from) &&
   (!filter.to || row.date <= filter.to) &&
-  DIM_FILTERS.every((dim) => !filter[dim] || row[dim] === filter[dim])
+  DIM_FILTERS.every((dim) => !filter[dim] || row[dim] === filter[dim]) &&
+  (!filter.feature || featuresOf(row).includes(filter.feature))

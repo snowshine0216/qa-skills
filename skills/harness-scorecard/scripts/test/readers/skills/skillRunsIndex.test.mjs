@@ -85,7 +85,7 @@ describe('readSkillRuns (real temp folders)', () => {
 
     it('emits finding rows, notes every parsed run (with or without findings), and quarantines a broken file', async () => {
       const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
-      expect(out.rows.map((r) => r.id)).toEqual(['run-finding:BCIN-8171-web:20261023-1405:DC-1'])
+      expect(out.rows.map((r) => r.id)).toEqual(['run-finding:BCIN-8171-web:20261023-1405:run', 'run-finding:BCIN-8171-web:20261023-1405:DC-1', 'run-finding:BCIN-8171-web:20261024-0900:run'])
       expect(out.notes.runs).toEqual([
         { feature: 'BCIN-8171-web', run: '20261023-1405', date: '2026-10-23', planKey: 'BCIN-8171', runState: 'finished' },
         { feature: 'BCIN-8171-web', run: '20261024-0900', date: '2026-10-24', planKey: 'BCIN-8171', runState: 'finished' },

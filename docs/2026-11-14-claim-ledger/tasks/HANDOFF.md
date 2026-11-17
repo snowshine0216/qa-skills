@@ -1,4 +1,4 @@
-# Handoff: harness-scorecard, Stage 2 shipped and collecting, owner enhancement next (2026-11-16)
+# Handoff: harness-scorecard, by-function view with the owner answers of 2026-11-17 (2026-11-17)
 
 Start here in a new session. Read this file, then `METRICS-CATALOG.md` and
 `SPEC-stage-2-receipts.md` (both in `docs/2026-11-14-claim-ledger/`), then run `git status`.
@@ -87,8 +87,41 @@ below; none is a bug.
 
 ## Next
 
-1. **Owner's enhancement for the scorecard** (to be described by the owner). Restate it, ask the
-   open questions, then write a spec for approval before code.
+1. **Scorecard by function: built on branch `harness-scorecard-by-function`, not pushed.**
+   Spec `SPEC-by-function.md` and plan `tasks/plan-by-function.md`, both approved by the owner
+   2026-11-16. Tasks 2-8 are done and committed (tests: 1,346 pass in `skills/harness-scorecard`):
+   - Defect → TC link from the ticket text (only ids kept); bots' `Evidence:` lines and the
+     `receipts/evidence.json` reader; Claude/Grok active time on usage readings; `handAt`,
+     author `mergedAt`.
+   - 93 catalog ids (was 61): `verify.fallback`, the `verify` skill key, `time.active-*`,
+     `cost.total:<fn>`, `time.active-total:<fn>`, five `turnaround.*`; `feature` and `pipeline`
+     dimensions.
+   - API: `/api/functions`, `/api/pipelines`, `/api/verified`, `/api/untagged`, `/api/features`.
+   - Page: Overview (function cards, then every existing section unchanged) and three function
+     tabs. Browser evidence: `output/playwright/harness-scorecard/live-*.png` (worktree).
+   - Checkpoint A (real collect into a temp root, 2026-11-16): 8 AI defects pipeline-filed via
+     the ticket's TC, 21 unlinked, no ticket text stored; 63/63 hand verdicts carry `handAt`;
+     session ac1a9b34 reported $38.46 and 4.1 h active time. Checkpoint B: `status` lists all
+     93 ids with a state.
+   - Checkpoint C done (code-reviewer, security-auditor, test-engineer): no Critical/High
+     security finding; fixes in `e09eec6fa` and `f945fbfd7`.
+   - **Owner answers of 2026-11-17 (spec §8), built:** Jira Regression field (`regression`,
+     `workflowBasis`; Yes → pipeline, Found by new feature testing → qa-test-run); headline
+     counts on cards and tab tops (`/api/functions` → `counts`); `/api/ai-defects` (regression and
+     new-feature lists, split by Regression); Jira links on every defect key; one qa-test-run run
+     row per run (never a metric or cost unit); RTT verify cost from `rtt-verify` runs (Jira Bot and
+     QA-Test Bot evidence lines in `bots/`). By-function answer-key amendment signed; the
+     By model function filter and the drill's fix success / spend columns are deferred.
+   - Real collect into the scratch root (2026-11-17): Regression split Yes 12 · new feature 17 ·
+     No 1 · not set 0; counts 38 pipeline runs (79 jobs, 995 failed TCs), 12 regression defects,
+     63 hand repros, 28 automation PRs, 36 verified pass, 0 block, 6 features with an approved
+     plan, 3 tested, 17 new-feature defects; to-do down to 5 (Yes, no TC named). CGWI-9036 is
+     pipeline-filed by its TC but Regression = No, so defect.count shows 13 vs 12 regression.
+     Browser evidence: `output/playwright/harness-scorecard/counts-*.png` (worktree).
+   - Both answer-key amendments signed by the owner (2026-11-17). Shipped as a PR, squash-merged
+     to `main` at the owner's request; the owner pulls the primary checkout and starts the server.
+   - **Next:** 2026-11-18, check `apiDurationMs` on the first live Grok usage receipt (the owner
+     paused the schedule on 2026-11-17 while fix PRs land; none existed that day).
 2. **Task 9** above, as the data arrives (no code expected).
 3. **Stage 3:** golden datasets for true recall (`defect.recall` is "later-stage"). Later: the
    central knowledge base and the LLM-eval principles.

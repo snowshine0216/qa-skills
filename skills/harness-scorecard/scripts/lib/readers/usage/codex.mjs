@@ -98,7 +98,11 @@ const verdictOf = (scanned) => {
   }
 }
 
+// Codex reports no durations (SPEC-by-function §4).
+const timeOf = (verdict) => ({ activeMs: null, timeSkipReason: verdict.status === 'not-covered' ? verdict.costSkipReason : 'TIME_NOT_REPORTED' })
+
 export const readCodexUsage = ({ sessionId, lines, readAt }) => {
   const scanned = scan(lines)
-  return { runtime: 'codex', sessionId, ...verdictOf(scanned), records: scanned.totals.length, skipped: scanned.skipped, readAt }
+  const verdict = verdictOf(scanned)
+  return { runtime: 'codex', sessionId, ...verdict, ...timeOf(verdict), records: scanned.totals.length, skipped: scanned.skipped, readAt }
 }

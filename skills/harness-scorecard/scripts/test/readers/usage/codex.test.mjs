@@ -27,7 +27,7 @@ describe('readCodexUsage: tokens-only', () => {
       runtime: 'codex', sessionId: SID, status: 'tokens-only', costUsd: null, costSource: null, costSkipReason: 'COST_NOT_REPORTED',
       tokens: { input: 17461, output: 2609, cacheRead: 896768, cacheCreation: 0 },
       models: [{ id: 'gpt-6-luna', costUsd: null, outputTokens: null }], primaryModel: 'gpt-6-luna',
-      records: 2, skipped: 0, warnings: [], readAt: READ_AT,
+      records: 2, skipped: 0, warnings: [], readAt: READ_AT, activeMs: null, timeSkipReason: 'TIME_NOT_REPORTED',
     })
   })
 
@@ -91,6 +91,7 @@ describe('readCodexUsage: not covered', () => {
     expect(read([meta(), turn('gpt-6-luna'), tokenCount(null)])).toEqual({
       runtime: 'codex', sessionId: SID, status: 'not-covered', costUsd: null, costSource: null, costSkipReason: 'NO_USAGE',
       tokens: null, models: [], primaryModel: null, records: 0, skipped: 0, warnings: [], readAt: READ_AT,
+      activeMs: null, timeSkipReason: 'NO_USAGE',
     })
   })
 

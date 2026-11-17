@@ -4,6 +4,8 @@
 // A Grok bot run (skill `grok-<bot>-bot`, run dir = the receipt's report folder) pays for its
 // bot's units instead: see GROK_UNITS.
 
+import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
+
 const COVERED = 'reported'
 const TOKEN_STATUSES = ['reported', 'tokens-only']
 
@@ -12,7 +14,7 @@ const refsOf = (row) => [row.source?.ref, ...(Array.isArray(row.facts?.fixJobsRe
 // Only skill-run rows can be paid for by a stamped session.
 const isRunRow = (row) => {
   if (row.lane === 'fix') return refsOf(row).some((ref) => ref.startsWith('qa-wdio-fix-jobs/'))
-  if (row.lane === 'run-finding') return row.source?.kind === 'qa-test-run'
+  if (row.lane === 'run-finding') return row.source?.kind === 'qa-test-run' && row.facts?.kind !== 'run'
   return row.lane === 'author-pr' || row.lane === 'plan-scenario'
 }
 
@@ -41,14 +43,23 @@ const GROK_UNITS = Object.freeze({
   'grok-fix-bot': (row, run) => row.lane === 'fix' && row.source?.kind === 'grok-fix-artifacts' && inFolder(row, run.runDir),
 })
 
+// ── RTT verify runs (owner 2026-11-17) ────────────────────────────────────────
+// A run folder rtt-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly.
+const RTT_SKILL = 'rtt-verify'
+const verifyKeysOf = (runs) => new Set(runs.filter((r) => r.skill === RTT_SKILL).map((r) => r.runDir.split('/')[1]).filter(Boolean))
+const verifyUnits = (rows, runs) => {
+  const keys = verifyKeysOf(runs)
+  return keys.size ? rows.filter((row) => row.lane === 'verify' && keys.has(row.id.slice('verify:'.length))) : []
+}
+
 const matchedRowIds = (session, runRows, rows) => {
   const runs = session.facts.runs ?? []
-  const localDirs = runs.filter((r) => !isGrokRun(r)).map((r) => r.runDir)
+  const localDirs = runs.filter((r) => !isGrokRun(r) && r.skill !== RTT_SKILL).map((r) => r.runDir)
   const grokRuns = runs.filter(isGrokRun)
   const day = session.facts.reportDay ?? null
   const local = runRows.filter((row) => underAny(row, localDirs))
   const grok = grokRuns.length ? rows.filter((row) => grokRuns.some((run) => GROK_UNITS[run.skill](row, run, day))) : []
-  return [...new Set([...local, ...grok].map((row) => row.id))].sort()
+  return [...new Set([...local, ...grok, ...verifyUnits(rows, runs)].map((row) => row.id))].sort()
 }
 
 // §4.3 counts runs (stamped run folders), not rows: one plan folder with many scenarios is one run.
@@ -58,10 +69,14 @@ const classOf = (runs, matched) => {
   return new Set(runs.map((r) => r.runDir)).size === 1 ? 'single' : 'shared-skill'
 }
 
-// → the session rows, each with facts.attribution = { class, rowIds }
-const attributeSessions = (sessions, runRows, rows) => sessions.map((session) => {
+// The feature keys of the rows a session paid for (SPEC-by-function §6), resolved from the rows.
+const featuresPaid = (rowIds, byId) => [...new Set(rowIds.flatMap((id) => (byId.has(id) ? featuresOf(byId.get(id)) : [])))]
+  .filter((key) => key !== NO_FEATURE).sort()
+
+// → the session rows, each with facts.attribution = { class, rowIds, features }
+const attributeSessions = (sessions, runRows, rows, byId = new Map(rows.map((r) => [r.id, r]))) => sessions.map((session) => {
   const rowIds = matchedRowIds(session, runRows, rows)
-  const attribution = { class: classOf(session.facts.runs ?? [], rowIds), rowIds }
+  const attribution = { class: classOf(session.facts.runs ?? [], rowIds), rowIds, features: featuresPaid(rowIds, byId) }
   return { ...session, facts: { ...session.facts, attribution } }
 })
 

@@ -57,6 +57,7 @@ describe('pickReading: append-only logs never go down', () => {
     expect(pickReading(cached, fresh)).toEqual({
       ...fresh, status: 'not-covered', costUsd: null, costSource: null, costSkipReason: 'COST_NOT_MONOTONIC',
       tokens: null, models: [], primaryModel: null, warnings: [],
+      activeMs: null, timeSkipReason: 'COST_NOT_MONOTONIC',
     })
   })
 

@@ -46,5 +46,13 @@
     "schema": {
       "type": "user"
     }
+  },
+  {
+    "id": "customfield_10040",
+    "name": "Regression",
+    "custom": true,
+    "schema": {
+      "type": "option"
+    }
   }
 ]

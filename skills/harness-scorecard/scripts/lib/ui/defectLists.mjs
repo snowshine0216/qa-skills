@@ -1,0 +1,68 @@
+// Defect lists on the function tabs (SPEC-by-function §2, §6). Pure.
+// - verifiedDefects: RTT verify, one row per AI-verified defect in the span;
+// - untaggedDefects: Automation review, AI-claimed defects still unlinked after the TC join
+//   (the owner's to-do: name the TC in the ticket and the next collect links it);
+// - aiDefects: AI-discovered defects by the Jira Regression field (owner 2026-11-17): Yes on
+//   Automation review, Found by new feature testing on New feature test.
+import { rowPredicate } from '../metrics/filters.mjs'
+import { isAiDiscovered } from './functionCounts.mjs'
+
+const VERIFY_WINDOW_DAYS = 30
+const CLAIM_LABELS = ['ai-discovered', 'ai-filed']
+const day = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null)
+const ageDays = (from, asOf) => (Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
+const keyOf = (row, lane) => row.id.slice(lane.length + 1)
+const newestFirst = (field) => (a, b) => (b[field] ?? '').localeCompare(a[field] ?? '') || a.key.localeCompare(b.key)
+
+// held / reopened / window-open for a pass; fell-back for a block (spec §6).
+const outcomeOf = (facts, verified, asOf) => {
+  if (facts.label !== 'pass') return 'fell-back'
+  if (facts.reopened) return 'reopened'
+  return verified && ageDays(verified, asOf) >= VERIFY_WINDOW_DAYS ? 'held' : 'window-open'
+}
+
+export const verifiedDefects = (rows, { filter, asOf }) => {
+  const keep = rowPredicate(filter)
+  const resolved = new Map(rows.filter((r) => r.lane === 'defect').map((d) => [keyOf(d, 'defect'), day(d.facts.resolutiondate)]))
+  return rows.filter((r) => r.lane === 'verify' && r.facts.label && keep(r)).map((r) => {
+    // Only a changelog label date is shown as the verify date; a stand-in shows as unknown.
+    const verified = r.facts.labelDateBasis === 'changelog' ? day(r.facts.labelAt) : null
+    return {
+      key: keyOf(r, 'verify'), resolved: resolved.get(keyOf(r, 'verify')) ?? null, verified, result: r.facts.label,
+      labelName: r.facts.labelName ?? null, outcome: outcomeOf(r.facts, verified ?? r.date, asOf), featureKeys: r.facts.featureKeys ?? [],
+    }
+  }).sort(newestFirst('verified'))
+}
+
+const isAiClaim = (row) => (row.facts.labels ?? []).some((label) => CLAIM_LABELS.includes(label))
+
+// Linked to a TC or run: a pipeline TC join, a run join or a TC named in the ticket. The Regression
+// field alone places a defect on a function but names no TC, so a Yes defect stays on the to-do;
+// a new-feature defect needs no pipeline TC. Rows settled before workflowBasis read the workflow.
+const TC_LINKED = new Set(['pipeline-tc', 'run', 'ticket-tc'])
+const needsTc = (facts) => {
+  if (facts.regression === 'new-feature') return false
+  return facts.workflowBasis === undefined ? facts.workflow === 'other' : !TC_LINKED.has(facts.workflowBasis)
+}
+
+export const untaggedDefects = (rows, { filter }) => {
+  const keep = rowPredicate(filter)
+  return rows.filter((r) => r.lane === 'defect' && isAiClaim(r) && needsTc(r.facts) && keep(r))
+    .map((r) => ({ key: keyOf(r, 'defect'), created: day(r.facts.created) ?? r.date, status: r.facts.status ?? null, resolution: r.facts.resolution ?? null, regression: r.facts.regression ?? null, tcNotFound: r.facts.tcIds ?? [] }))
+    .sort(newestFirst('created'))
+}
+
+const aiRow = (r) => ({
+  key: keyOf(r, 'defect'), created: day(r.facts.created) ?? r.date, status: r.facts.status ?? null, resolution: r.facts.resolution ?? null,
+  linkedBy: r.facts.workflowBasis ?? null, tcIds: r.facts.tcIds ?? [], featureKeys: r.facts.featureKeys ?? [],
+})
+const REGRESSION_VALUES = ['yes', 'new-feature', 'no', 'other']
+const regressionBucket = (value) => (REGRESSION_VALUES.includes(value) ? value : 'unset')
+const zeroCounts = () => Object.fromEntries([...REGRESSION_VALUES, 'unset'].map((k) => [k, 0]))
+
+export const aiDefects = (rows, { filter }) => {
+  const defects = rows.filter((r) => r.lane === 'defect' && rowPredicate(filter)(r))
+  const listOf = (regression) => defects.filter((r) => isAiDiscovered(r, regression)).map(aiRow).sort(newestFirst('created'))
+  const byRegression = defects.filter(isAiClaim).reduce((acc, r) => ({ ...acc, [regressionBucket(r.facts.regression)]: acc[regressionBucket(r.facts.regression)] + 1 }), zeroCounts())
+  return { regression: listOf('yes'), newFeature: listOf('new-feature'), byRegression }
+}

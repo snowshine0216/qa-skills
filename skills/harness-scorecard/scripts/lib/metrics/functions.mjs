@@ -1,0 +1,38 @@
+// The three functions the page is organised by (SPEC-by-function §2, METRICS-CATALOG "By
+// function"): their skill keys (for cost, time and model) and the metrics each tab shows. Pure data.
+import { COST_SKILLS } from './costSkills.mjs'
+
+export const FUNCTIONS = Object.freeze([
+  {
+    id: 'automation-review', name: 'Automation review', skills: ['review', 'hand', 'fix', 'fixdirect'],
+    metrics: [
+      'review.coverage', 'review.prod-precision', 'review.prod-recall-observed', 'misclassified', 'review.unchecked-prod', 'fallback',
+      'hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed',
+      'fix.success', 'fix.precision', 'fixdirect.success', 'fixdirect.precision', 'fix.false-fix', 'fix.unauthorized',
+      'defect.precision', 'defect.count',
+    ],
+    workflow: 'pipeline',
+    turnaround: ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect'],
+  },
+  {
+    id: 'rtt-verify', name: 'RTT verify', skills: ['verify'],
+    metrics: ['verify.precision', 'verify.fallback', 'verify.coverage'],
+    workflow: null,
+    turnaround: ['turnaround.verify'],
+  },
+  {
+    id: 'new-feature-test', name: 'New feature test', skills: ['plan', 'run', 'author'],
+    metrics: [
+      'plan.approved', 'plan.coverage.precision', 'plan.coverage.recall',
+      'run.detection.precision', 'run.detection.recall-observed', 'defect.precision', 'defect.discovery-coverage',
+      'author.merged', 'author.first-ci-green', 'author.contract-coverage', 'escape.rate',
+    ],
+    workflow: 'qa-test-run',
+    turnaround: ['turnaround.author-merge'],
+  },
+].map(Object.freeze))
+
+// The stamp skill names (facts.runs[].skill) of a function's skill keys.
+export const runSkillsOf = (fn) => new Set(COST_SKILLS.filter((s) => fn.skills.includes(s.key)).map((s) => s.runSkill))
+
+export const functionById = (id) => FUNCTIONS.find((f) => f.id === id) ?? null

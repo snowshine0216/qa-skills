@@ -26,7 +26,7 @@ describe('cache files', () => {
 
   it('round-trips a reading, creating the directory and leaving no temp file', () => {
     const nested = join(dir, 'cache', 'usage')
-    const full = { ...reading('reported'), costSource: 'reported', tokens: null, models: [], primaryModel: null, records: 1, skipped: 0, warnings: [] }
+    const full = { ...reading('reported'), costSource: 'reported', tokens: null, models: [], primaryModel: null, records: 1, skipped: 0, warnings: [], activeMs: 720000, timeSkipReason: null }
     saveReading(nested, full)
     expect(loadReading(nested, 'claude', SID)).toEqual(full)
     expect(readdirSync(nested)).toEqual([`claude-${SID}.json`])
@@ -35,7 +35,7 @@ describe('cache files', () => {
   it('loads only the allowlisted reading fields, filling a missing warnings list', () => {
     const { warnings: _w, ...stored } = { ...reading('reported'), tokens: null, models: [], primaryModel: null, records: 1, skipped: 0, costSource: 'reported' }
     writeFileSync(cacheFile(dir, 'claude', SID), JSON.stringify({ ...stored, prompt: 'secret text', cwd: '/Users/someone' }))
-    expect(loadReading(dir, 'claude', SID)).toEqual({ ...stored, warnings: [] })
+    expect(loadReading(dir, 'claude', SID)).toEqual({ ...stored, warnings: [], activeMs: null, timeSkipReason: 'TIME_NOT_CACHED' })
   })
 
   it.each([

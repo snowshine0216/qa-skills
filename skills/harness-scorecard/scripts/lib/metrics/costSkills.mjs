@@ -14,6 +14,9 @@ export const COST_SKILLS = Object.freeze([
   { key: 'run', runSkill: 'qa-test-run', label: 'qa-test-run', success: 'run.detection.precision' }, // hit = confirmed finding
   { key: 'review', runSkill: 'grok-review-bot', label: 'Grok Review Bot', success: 'review.coverage' },
   { key: 'hand', runSkill: 'grok-test-bot', label: 'Grok Test Bot', success: 'hand.conclusive' },
+  // RTT verify (owner 2026-11-17): the Jira Bot (strategy-test) applies the ai-verify label and the
+  // QA-Test Bot tests; each stamps an rtt-verify run that pays for the defect's verify row.
+  { key: 'verify', runSkill: 'rtt-verify', label: 'RTT verify (Jira Bot · QA-Test Bot)', success: 'verify.decided' },
 ].map(Object.freeze))
 
 // metric → { title suffix, kind, better }. cost.coverage is a k/n rate; the rest are ratios of sums.
@@ -22,6 +25,12 @@ export const COST_METRICS = Object.freeze({
   'cost.per-success': { title: 'USD per success', kind: 'ratio', better: 'lower' },
   'tokens.per-success': { title: 'tokens per success', kind: 'ratio', better: 'lower' },
   'cost.per-run': { title: 'USD per run', kind: 'ratio', better: 'lower' },
+  // Reported AI active time (SPEC-by-function §4), same sessions as cost.
+  'time.active-per-success': { title: 'active time per success', kind: 'ratio', better: 'lower' },
+  'time.active-per-run': { title: 'active time per run', kind: 'ratio', better: 'lower' },
 })
 
 export const costMetricId = (metric, skillKey) => `${metric}:${skillKey}`
+
+// Fewer units than this are shown but marked too few (models, turnaround).
+export const TOO_FEW_UNITS = 5

@@ -30,6 +30,8 @@ const MEASURES = {
   'cost.per-success': { totals: 'usd', field: 'spendUsd', divisor: 'successes' },
   'cost.per-run': { totals: 'usd', field: 'spendUsd', divisor: 'runs' },
   'tokens.per-success': { totals: 'tokens', field: 'tokens', divisor: 'successes' },
+  'time.active-per-success': { totals: 'active', field: 'activeMs', divisor: 'successes', notReported: 'TIME_NOT_REPORTED', coverage: 'activeCoverage', coverageCode: 'TIME_COVERAGE' },
+  'time.active-per-run': { totals: 'active', field: 'activeMs', divisor: 'runs', notReported: 'TIME_NOT_REPORTED', coverage: 'activeCoverage', coverageCode: 'TIME_COVERAGE' },
 }
 
 const sessionUnit = (s) => ({
@@ -37,13 +39,18 @@ const sessionUnit = (s) => ({
   attribution: s.row.facts.attribution.class, runRowIds: s.units.map((u) => u.rowId), source: s.row.source,
 })
 
+// Cost and tokens use the USD coverage (Stage 2, unchanged); active time uses its own.
+const coverageOf = (measure, pop) => pop[measure.coverage ?? 'coverage']
+
 const ratioState = (entry, measure, totals, pop, ctx) => {
   const error = requiredError(entry, pop.since, ctx.sources)
   if (error) return { state: 'error', reason: error, reasons: [] }
+  // Time only: eligible sessions exist but none reports it (Codex, an old cache) → say so, never 0.
+  if (totals.sessions.length === 0 && measure.notReported && totals.notReported > 0) return { state: 'unavailable', reason: measure.notReported, reasons: [] }
   if (totals.sessions.length === 0) return { state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', reasons: [] }
   if (totals[measure.divisor] === 0) return { state: 'unavailable', reason: 'NO_COVERED_SUCCESS', reasons: [] }
-  const { k, n } = pop.coverage
-  const reasons = [...partialReasons(entry, ctx.sources, ctx.quarantinedInScope ?? 0), ...(k < n ? [`COST_COVERAGE:${k}/${n}`] : [])]
+  const { k, n } = coverageOf(measure, pop)
+  const reasons = [...partialReasons(entry, ctx.sources, ctx.quarantinedInScope ?? 0), ...(k < n ? [`${measure.coverageCode ?? 'COST_COVERAGE'}:${k}/${n}`] : [])]
   return { state: reasons.length ? 'partial' : 'ok', reason: null, reasons, value: totals.amount / totals[measure.divisor] }
 }
 
@@ -58,8 +65,8 @@ const ratioMetric = (base, skill, metric) => (rows, ctx) => {
     metricId: entry.id, kind: entry.kind, ...state, value, k: null, n: null, pending: null, ci: null, count: null, lastGood: null,
     corrected: totals.units.filter((u) => u.corrected).length, unitCount: totals.units.length,
     [measure.field]: shown ? totals.amount : null, successes: shown ? totals.successes : null, runs: shown ? totals.runs : null,
-    sessions: shown ? totals.sessions.length : null, settled: pop.coverage.n,
-    coverage: pop.coverage.n ? pop.coverage.k / pop.coverage.n : null,
+    sessions: shown ? totals.sessions.length : null, settled: coverageOf(measure, pop).n,
+    coverage: coverageOf(measure, pop).n ? coverageOf(measure, pop).k / coverageOf(measure, pop).n : null,
     notes: { ...notesOf(skill, pop), sessionsLeftOut: { ...pop.sessionsLeftOut, incomplete: totals.incomplete, notReported: totals.notReported } },
     ...(ctx.includeUnits ? { units: totals.units, sessionUnits: totals.sessions.map(sessionUnit) } : {}),
   }

@@ -18,6 +18,16 @@ export const whole = (n) => Math.round(n).toLocaleString('en-US');
 
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+// Reported AI active time: 45 s, 35 min, 4.1 h (never estimated; SPEC-by-function §4).
+export const duration = (ms) => {
+  if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
+  if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min`;
+  return `${(ms / 3_600_000).toFixed(1)} h`;
+};
+
+// Turnaround days: 0 d, 1.5 d.
+export const days = (n) => `${Number.isInteger(n) ? n : n.toFixed(1)} d`;
+
 // Token counts: 950, 6.0k, 2.4M.
 export const compactCount = (n) => {
   if (n < 999.5) return String(Math.round(n));

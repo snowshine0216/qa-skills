@@ -11,6 +11,7 @@ printf '%s\n' "$*" >> "$HERE/calls.log"
 
 search_route() {
   case "$1" in
+    *'labels in (ai-discovered, ai-filed)'*) printf 'search-claim' ;;
     *'labels in'*) printf 'search-ai' ;;
     *'currentUser()'*) printf 'search-owned' ;;
     *'parent in'* | *'key in'*) printf 'search-linked' ;;
@@ -27,6 +28,10 @@ case "${1:-}" in
   *) echo 'JIRA_READ_ERROR=ENDPOINT_NOT_ALLOWED' >&2; exit 2 ;;
 esac
 
+# The claim-text search falls back to the AI-label pages when a test gives it no fixture.
+if [[ "$NAME" == search-claim-* && ! -e "$HERE/$NAME.json" && ! -e "$HERE/$NAME.exit" && ! -e "$HERE/$NAME.raw" ]]; then
+  NAME="search-ai-${NAME#search-claim-}"
+fi
 if [[ -f "$HERE/$NAME.exit" ]]; then
   echo "JIRA_READ_ERROR=fixture" >&2
   exit "$(cat "$HERE/$NAME.exit")"

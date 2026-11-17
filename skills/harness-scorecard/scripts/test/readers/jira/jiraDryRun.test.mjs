@@ -13,7 +13,7 @@ describe('dryRunSummary', () => {
     const out = await readJira({ readAt: '2026-11-14T10:00:00.000Z', scriptPath: scenario.scriptPath, timeoutMs: BASH_TIMEOUT_MS })
     const summary = dryRunSummary(out, { ms: 5 })
     expect(summary).toMatchObject({
-      receipt: { status: 'ok', calls: 8 },
+      receipt: { status: 'ok', calls: 9 }, // includes the TC-id text search
       aiIssues: 4,
       aiByProject: { BCIN: 3, BCFR: 1 },
       defectRows: 7,

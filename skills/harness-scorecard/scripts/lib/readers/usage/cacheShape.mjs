@@ -23,7 +23,13 @@ const CHECKS = Object.freeze([
   (r) => isNumOrNull(r.costUsd) && (r.costSource === null || r.costSource === 'reported') && isCodeOrNull(r.costSkipReason),
   (r) => isTokens(r.tokens) && Array.isArray(r.models) && r.models.every(isModel) && isModelOrNull(r.primaryModel),
   (r) => isNumOrNull(r.records) && isNumOrNull(r.skipped) && isWarnings(r.warnings) && typeof r.readAt === 'string',
+  (r) => (r.activeMs === undefined || isNumOrNull(r.activeMs)) && (r.timeSkipReason === undefined || isCodeOrNull(r.timeSkipReason)),
 ])
+
+// A reading cached before active time was kept (SPEC-by-function §4) has no time, never a guess.
+const timeOf = (value) => (value.activeMs === undefined
+  ? { activeMs: null, timeSkipReason: 'TIME_NOT_CACHED' }
+  : { activeMs: value.activeMs, timeSkipReason: value.timeSkipReason ?? null })
 
 const pickTokens = (t) => (t === null ? null : Object.fromEntries(TOKEN_KEYS.map((key) => [key, t[key]])))
 const pickModel = ({ id, costUsd, outputTokens }) => ({ id, costUsd, outputTokens })
@@ -34,6 +40,6 @@ export const cachedReading = (value, { runtime, sessionId }) => {
   return {
     runtime, sessionId, status: value.status, costUsd: value.costUsd, costSource: value.costSource, costSkipReason: value.costSkipReason,
     tokens: pickTokens(value.tokens), models: value.models.map(pickModel), primaryModel: value.primaryModel,
-    records: value.records, skipped: value.skipped, warnings: value.warnings ?? [], readAt: value.readAt,
+    records: value.records, skipped: value.skipped, warnings: value.warnings ?? [], ...timeOf(value), readAt: value.readAt,
   }
 }

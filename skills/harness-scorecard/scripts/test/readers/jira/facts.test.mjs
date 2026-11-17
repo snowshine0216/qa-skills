@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { storedFields } from '../../../lib/readers/jira/facts.mjs'
 import { aiIssue, fixture, withFields } from './scenario.mjs'
 
-const IDS = { qaOwner: 'customfield_10520', affectedCustomers: 'customfield_10355' }
+const IDS = { qaOwner: 'customfield_10520', affectedCustomers: 'customfield_10355', regression: 'customfield_10040' }
 
 describe('storedFields (the only Jira fields the ledger keeps)', () => {
   it('keeps the minimal fields of a recorded issue', () => {
@@ -12,7 +12,7 @@ describe('storedFields (the only Jira fields the ledger keeps)', () => {
         key: 'BCIN-10445', project: 'BCIN', issuetype: 'Defect', status: 'Done', statusCategory: 'done',
         resolution: 'Will Not Fix', resolutiondate: '2026-10-24T01:47:07.207-0400', created: '2026-10-24T01:29:04.814-0400',
         labels: ['ai-discovered'], fixVersions: ['Never'], parent: 'BCIN-9416',
-        links: ['BCIN-10468', 'BCIN-9416'], qaOwnerSet: false, affectedCustomersSet: false,
+        links: ['BCIN-10468', 'BCIN-9416'], qaOwnerSet: false, affectedCustomersSet: false, regression: null,
       },
     })
   })
@@ -42,6 +42,11 @@ describe('storedFields (the only Jira fields the ledger keeps)', () => {
     expect(JSON.stringify(stored)).not.toMatch(/redacted|CUSTOMER-/)
   })
 
+  it('never keeps a summary or description, even when the issue carries them', () => {
+    const issue = withFields(aiIssue('BCIN-10445'), { summary: 'Grid breaks (private wording)', description: 'Secret repro steps' })
+    expect(JSON.stringify(storedFields(issue, IDS).stored)).not.toMatch(/Secret|private|Grid breaks/)
+  })
+
   it('a field that was not discovered gives a null fact', () => {
     expect(storedFields(aiIssue('BCIN-10478'), { qaOwner: null, affectedCustomers: null }).stored)
       .toMatchObject({ qaOwnerSet: null, affectedCustomersSet: null })
@@ -55,5 +60,20 @@ describe('storedFields (the only Jira fields the ledger keeps)', () => {
     [withFields(aiIssue('BCIN-10478'), { labels: 'ai-filed' }), 'BAD_LABELS'],
   ])('malformed issue %# → %s', (issue, reason) => {
     expect(storedFields(issue, IDS)).toMatchObject({ ok: false, reason })
+  })
+
+  it('stores the Regression option as a small fixed value (owner 2026-11-17), never free text', () => {
+    const read = (value) => storedFields(withFields(aiIssue('BCIN-10445'), { customfield_10040: value }), IDS).stored.regression
+    expect(read({ id: '10020', value: 'Yes' })).toBe('yes')
+    expect(read({ id: '10384', value: 'Found by new feature testing' })).toBe('new-feature')
+    expect(read({ id: '10021', value: 'No' })).toBe('no')
+    expect(read({ id: '99999', value: 'Something new' })).toBe('other')
+    expect(read(null)).toBe(null)
+    expect(read([{ id: '10020', value: 'Yes' }])).toBe('yes')
+  })
+
+  it('an unknown Regression field id stores null, never a guess', () => {
+    const issue = withFields(aiIssue('BCIN-10445'), { customfield_10040: { id: '10020', value: 'Yes' } })
+    expect(storedFields(issue, { ...IDS, regression: null }).stored.regression).toBe(null)
   })
 })

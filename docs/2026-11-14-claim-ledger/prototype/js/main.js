@@ -1,122 +1,82 @@
-// Entry point: the only module touching the DOM, URL and storage. It holds one immutable
-// state object; every interaction derives a new state, writes the URL and re-renders.
-import { buildSampleLedger } from './data/ledger.js';
-import { COVERAGE, REFRESH, SNAPSHOT_DATE } from './data/catalog.js';
-import { METRICS, metricById } from './model/registry.js';
-import { breakdown, DIM_LABELS, statOf } from './model/aggregate.js';
-import { modelMix } from './model/panels.js';
-import { activeDimFilters, DIM_FILTERS, filterLedger, resolveRange, searchFromState, stateFromSearch } from './model/filters.js';
-import { renderTiles } from './render/tiles.js';
-import { tileFacts } from './render/tile-facts.js';
-import { renderPipeline } from './render/pipeline.js';
-import { renderFix } from './render/fix.js';
-import { renderModels, renderSkills, SKILL_ROWS } from './render/skills.js';
-import { renderBreakdown } from './render/breakdown.js';
-import { drillRows, renderCoverage, renderDrilldown } from './render/drilldown.js';
-import { renderChips, renderFreshness } from './render/controls.js';
+// Prototype shell: function tabs (hash-routed); span, filters and refresh from controls.js.
+// SAMPLE data only: the controls behave as specified, but the numbers do not recompute here.
+import { applyCustom, applyPreset, renderChips, renderControls, stateFromUrl, urlFromState } from './controls.js';
+import { automation } from './data/automation.js';
+import { newFeature } from './data/newFeature.js';
+import { rtt } from './data/rtt.js';
+import { esc } from './format.js';
+import { functionTab } from './render/functionTab.js';
+import { overview } from './render/overview.js';
 import { initTheme } from './theme.js';
 
-const LEDGER = buildSampleLedger();
-const TILE_GROUPS = { pipeline: ['Grok pipeline', 'Script fix'], skill: ['Skill calls', 'Script fix'] };
-const $ = (id) => document.getElementById(id);
-const unitsOf = (metric, filtered) => metric.units(filtered, SNAPSHOT_DATE);
+const FUNCTIONS = [automation, rtt, newFeature];
+const SHARED_ACROSS = { sessions: 1, usd: 6.2, note: 'qa-wdio-fix-jobs + qa-test-plan in one session' };
+const TABS = [{ id: 'overview', name: 'Overview' }, ...FUNCTIONS.map(({ id, name }) => ({ id, name }))];
+const REFRESH_MS = 1200;
 
-const headlineTiles = (state, filtered) =>
-  METRICS.filter((m) => m.headline && (state.tab === 'all' || TILE_GROUPS[state.tab].includes(m.group))).map((metric) => ({
-    metric,
-    stat: statOf(metric, unitsOf(metric, filtered)),
-    facts: tileFacts(metric.id, filtered),
-  }));
+const tabFromHash = () => (TABS.some((t) => `#${t.id}` === location.hash) ? location.hash.slice(1) : 'overview');
 
-const skillRows = (filtered) =>
-  SKILL_ROWS.map((row) => {
-    const metric = metricById(row.metric);
-    const units = unitsOf(metric, filtered);
-    return { ...row, metric, units, stat: statOf(metric, units) };
-  });
-
-const syncBreakdownControls = (metric, dim) => {
-  [...$('bd-dim').options].forEach((option) => {
-    option.disabled = !metric.dims.includes(option.value);
-  });
-  $('bd-metric').value = metric.id;
-  $('bd-dim').value = dim;
+const renderTabs = (active) => {
+  document.getElementById('tabs').innerHTML = TABS.map(
+    (t) => `<a role="tab" href="#${t.id}" id="tab-${t.id}" aria-selected="${t.id === active}" aria-controls="panel" class="tab">${esc(t.name)}</a>`,
+  ).join('');
 };
 
-const renderBreakdownSection = (state, filtered) => {
-  const metric = metricById(state.bdMetric);
-  const dim = metric.dims.includes(state.bdDim) ? state.bdDim : metric.dims[0];
-  syncBreakdownControls(metric, dim);
-  $('breakdown').innerHTML = renderBreakdown(metric, dim, breakdown(metric, unitsOf(metric, filtered), dim));
-};
-
-const syncControls = (state, range) => {
-  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === state.tab)));
-  document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === state.range)));
-  $('range-from').value = range.from;
-  $('range-to').value = range.to;
-  $('range-error').textContent = range.error;
-  $('chips').innerHTML = renderChips(range, activeDimFilters(state));
-  document.querySelectorAll('[data-workflow]').forEach((s) => {
-    s.hidden = state.tab !== 'all' && s.dataset.workflow !== state.tab && s.dataset.workflow !== 'both';
-  });
+const renderPanel = (active) => {
+  const fn = FUNCTIONS.find((f) => f.id === active);
+  const panel = document.getElementById('panel');
+  panel.setAttribute('aria-labelledby', `tab-${active}`);
+  panel.innerHTML = fn ? functionTab(fn) : overview(FUNCTIONS, SHARED_ACROSS);
 };
 
 const render = (state) => {
-  const range = resolveRange(state);
-  const filtered = filterLedger(LEDGER, state, range);
-  syncControls(state, range);
-  $('tiles').innerHTML = renderTiles(headlineTiles(state, filtered));
-  $('pipeline').innerHTML = renderPipeline(filtered);
-  $('fix').innerHTML = renderFix(filtered);
-  $('skills').innerHTML = renderSkills(skillRows(filtered));
-  $('models').innerHTML = renderModels(modelMix(filtered));
-  renderBreakdownSection(state, filtered);
-  $('drilldown').innerHTML = renderDrilldown(drillRows(filtered.tcs, { tone: state.ddTone, query: state.ddQuery }));
+  history.replaceState(null, '', urlFromState(state, location.hash));
+  const active = tabFromHash();
+  renderTabs(active);
+  renderPanel(active);
+  renderControls(state);
+  renderChips(state);
 };
 
-const createApp = () => {
-  let current = stateFromSearch(location.search); // the single mutable reference, owned here
-  const update = (patch) => {
-    current = Object.freeze({ ...current, ...patch });
-    history.replaceState(null, '', `${location.pathname}${searchFromState(current)}`);
-    render(current);
+const fromClick = (state, target) => {
+  if (target.dataset.range === 'custom') {
+    document.getElementById('range-from').focus();
+    return state;
+  }
+  if (target.dataset.range) return applyPreset(state, target.dataset.range);
+  if (target.dataset.filterFeature) return { ...state, features: [...new Set([...state.features, target.dataset.filterFeature])] };
+  if (target.dataset.removeFeature) return { ...state, features: state.features.filter((k) => k !== target.dataset.removeFeature) };
+  return state;
+};
+
+const boot = () => {
+  initTheme(document.getElementById('theme-toggle'));
+  let state = stateFromUrl(location.search);
+  const update = (next) => {
+    if (next === state) return;
+    state = next;
+    render(state);
   };
-  return { update, get: () => current };
-};
-
-const fillStaticControls = () => {
-  $('bd-metric').innerHTML = METRICS.map((m) => `<option value="${m.id}">${m.title}${m.kind === 'count' ? ' (count)' : ''}</option>`).join('');
-  $('bd-dim').innerHTML = Object.entries(DIM_LABELS).map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
-  $('freshness').innerHTML = renderFreshness(REFRESH);
-  $('coverage').innerHTML = renderCoverage(COVERAGE);
-};
-
-const bindEvents = (app) => {
-  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => app.update({ tab: b.dataset.tab })));
-  document.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => app.update({ range: b.dataset.range })));
-  $('range-from').addEventListener('change', (e) => app.update({ range: 'custom', from: e.target.value, to: $('range-to').value }));
-  $('range-to').addEventListener('change', (e) => app.update({ range: 'custom', from: $('range-from').value, to: e.target.value }));
-  $('bd-metric').addEventListener('change', (e) => app.update({ bdMetric: e.target.value }));
-  $('bd-dim').addEventListener('change', (e) => app.update({ bdDim: e.target.value }));
-  $('dd-tone').addEventListener('change', (e) => app.update({ ddTone: e.target.value }));
-  $('dd-query').addEventListener('input', (e) => app.update({ ddQuery: e.target.value }));
-  document.body.addEventListener('click', (e) => {
-    const add = e.target.closest('[data-filter-dim]');
-    const clear = e.target.closest('[data-clear-dim]');
-    if (add) app.update({ [add.dataset.filterDim]: add.dataset.filterValue });
-    if (clear) app.update(clear.dataset.clearDim === '*' ? Object.fromEntries(DIM_FILTERS.map((d) => [d, ''])) : { [clear.dataset.clearDim]: '' });
+  // Any action other than a rejected custom span clears the span error (the inputs reset too).
+  const act = (next) => update(next === state ? next : { ...next, error: '' });
+  render(state);
+  window.addEventListener('hashchange', () => {
+    state = { ...state, error: '' };
+    render(state);
+    window.scrollTo({ top: 0 });
+  });
+  document.body.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-range],[data-filter-feature],[data-remove-feature]');
+    if (target) act(fromClick(state, target));
+  });
+  document.getElementById('range-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    update(applyCustom(state, document.getElementById('range-from').value.trim(), document.getElementById('range-to').value.trim()));
+  });
+  document.getElementById('refresh-now').addEventListener('click', () => {
+    act({ ...state, refreshing: true });
+    setTimeout(() => update({ ...state, refreshing: false, refreshedAt: `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC` }), REFRESH_MS);
   });
 };
 
-try {
-  initTheme($('theme-toggle'));
-  fillStaticControls();
-  const app = createApp();
-  bindEvents(app);
-  $('dd-tone').value = app.get().ddTone;
-  render(app.get());
-} catch (error) {
-  $('load-error').hidden = false;
-  $('load-error').textContent = `The dashboard could not render: ${error.message}`;
-}
+boot();

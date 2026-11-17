@@ -44,9 +44,20 @@ const findingRow = (run, ctx, candidate, { readAt, hash }) => ({
   source: { kind: 'qa-test-run', ref: `qa-test-run/${run.sourcePath}`, hash, readAt },
 })
 
+// One row per run, findings or not, so a tested feature always counts (owner 2026-11-17). It is
+// never a metric unit (run.detection reads findings and expected defects) nor a cost unit.
+const runRow = (run, ctx, { readAt, hash }) => ({
+  id: rowId('run-finding', run.feature, run.name, 'run'),
+  lane: 'run-finding', date: ctx.date,
+  project: ctx.planKey ? ctx.planKey.split('-')[0] : null, view: null, job: null, model: modelSlug(run.header?.model),
+  facts: { kind: 'run', feature: run.feature, run: run.name, runState: ctx.runState, inProgress: Boolean(run.inProgress), planKey: ctx.planKey, planFolder: ctx.planFolder },
+  source: { kind: 'qa-test-run', ref: `qa-test-run/${run.sourcePath}`, hash, readAt },
+})
+
 export const buildRunRows = (run, { readAt, hash = null }) => {
   const ctx = runContext(run)
   return {
+    runRow: runRow(run, ctx, { readAt, hash }),
     rows: (run.defectCandidates ?? []).map((c) => findingRow(run, ctx, c, { readAt, hash })),
     run: { feature: run.feature, run: run.name, date: ctx.date, planKey: ctx.planKey, runState: ctx.runState },
   }

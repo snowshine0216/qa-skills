@@ -1,6 +1,8 @@
 // Session stamps under the primary checkout's output/ (SPEC-stage-2-receipts §4.1).
-// `parseStamp` is pure; `readStamps` walks the four skill folders (bounded depth, no symlinks)
-// and reads each `receipts/session-*.json` through the size-capped candidate reader.
+// `parseStamp` is pure; `readStamps` walks the skill folders (the four skills, plus rtt-verify:
+// the Jira Bot and QA-Test Bot write output/rtt-verify/<KEY>/<run>/receipts/, owner 2026-11-17) (bounded depth, no symlinks)
+// and reads each `receipts/session-*.json` (and a bot's `receipts/evidence.json`, evidence.mjs)
+// through the size-capped candidate reader.
 // Only plain values pass: a runtime or session id outside [A-Za-z0-9._-]{1,128}, or a time that is
 // not strict ISO-8601 UTC (e.g. 2026-10-27T03:00:00.000Z), quarantines the whole stamp as
 // STAMP_INVALID (detail SESSION_ID / RUNTIME / TIME) rather than nulling the field, so no free
@@ -8,13 +10,14 @@
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readCandidate } from '../grok/files.mjs'
+import { EVIDENCE_FILE, evidenceDetail, evidenceStamp } from './evidence.mjs'
 import { isIsoUtc, isSafeSessionId } from './values.mjs'
 
-export const STAMP_SKILLS = Object.freeze(['qa-wdio-fix-jobs', 'qa-wdio-author', 'qa-test-plan', 'qa-test-run'])
+export const STAMP_SKILLS = Object.freeze(['qa-wdio-fix-jobs', 'qa-wdio-author', 'qa-test-plan', 'qa-test-run', 'rtt-verify'])
 const SCHEMA = 1
 const MAX_DEPTH = 6
 const MAX_BYTES = 64 * 1024
-const STAMP_FILE = /^session-.+\.json$/
+const STAMP_FILE = /^(session-.+|evidence)\.json$/
 const SKIP_DIRS = new Set(['node_modules', '.git'])
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -22,12 +25,18 @@ const isSafe = isSafeSessionId
 const isTime = (v) => v === null || isIsoUtc(v)
 const validSessionId = ({ runtime, sessionId }) => (runtime === 'unknown' ? sessionId === null || isSafe(sessionId) : isSafe(sessionId))
 
-// First failed check → its detail code; null when the stamp is valid.
-const invalidDetail = (value, topFolder) => {
+// Checks shared by stamps and bot evidence files.
+const commonDetail = (value, topFolder) => {
   if (!isPlainObject(value)) return 'NOT_OBJECT'
   if (value.schema !== SCHEMA) return 'SCHEMA'
   if (!STAMP_SKILLS.includes(value.skill)) return 'SKILL'
-  if (value.skill !== topFolder) return 'SKILL_FOLDER_MISMATCH'
+  return value.skill !== topFolder ? 'SKILL_FOLDER_MISMATCH' : null
+}
+
+// First failed check → its detail code; null when the stamp is valid.
+const invalidDetail = (value, topFolder) => {
+  const common = commonDetail(value, topFolder)
+  if (common) return common
   if (!isSafe(value.runtime)) return 'RUNTIME'
   if (!validSessionId(value)) return 'SESSION_ID'
   if (!isTime(value.startedAt ?? null) || !isTime(value.endedAt ?? null)) return 'TIME'
@@ -50,8 +59,10 @@ export const parseStamp = ({ rel, text }) => {
   const parsed = parseJson(text)
   if (parsed.error !== undefined) return { quarantine: { ref: rel, reason: 'STAMP_UNPARSEABLE', detail: parsed.error } }
   const parts = rel.split('/')
-  const detail = invalidDetail(parsed.value, parts[0])
+  const isEvidence = parts.at(-1) === EVIDENCE_FILE
+  const detail = isEvidence ? commonDetail(parsed.value, parts[0]) ?? evidenceDetail(parsed.value) : invalidDetail(parsed.value, parts[0])
   if (detail) return { quarantine: { ref: rel, reason: 'STAMP_INVALID', detail } }
+  if (isEvidence) return { stamp: evidenceStamp(parsed.value, parts.slice(0, -2).join('/')) }
   const { skill, runtime, sessionId, startedAt = null, endedAt = null } = parsed.value
   return { stamp: { skill, runtime, sessionId: sessionId ?? null, startedAt, endedAt, runDir: parts.slice(0, -2).join('/') } }
 }
@@ -64,10 +75,13 @@ const entriesOf = (dir) => {
   }
 }
 
-const stampFilesIn = (entries, segments) =>
-  segments.at(-1) === 'receipts'
-    ? entries.filter((e) => e.isFile() && !e.isSymbolicLink() && STAMP_FILE.test(e.name)).map((e) => [...segments, e.name].join('/'))
-    : []
+// A bot's evidence.json is a fallback: a real session stamp in the same folder wins (spec §3).
+const stampFilesIn = (entries, segments) => {
+  if (segments.at(-1) !== 'receipts') return []
+  const files = entries.filter((e) => e.isFile() && !e.isSymbolicLink() && STAMP_FILE.test(e.name)).map((e) => e.name)
+  const hasStamp = files.some((name) => name !== EVIDENCE_FILE)
+  return files.filter((name) => !(hasStamp && name === EVIDENCE_FILE)).map((name) => [...segments, name].join('/'))
+}
 
 // Paths (POSIX, relative to outputRoot) of stamp files; segments = folders from outputRoot.
 const walkStamps = (outputRoot, segments, depth) => {

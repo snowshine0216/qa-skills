@@ -16,6 +16,9 @@ const RUN_OUTCOME = { found: true, missed: false, misclassified: false }
 export const SKILL_METRICS = Object.freeze({
   'verify.decided': metric('verify.decided', 'verify', (rows) =>
     rows.filter((r) => r.facts.label).map((r) => unit(r, r.facts.label === 'pass'))),
+  // The owner's word for the complement of verify.decided (SPEC-by-function §2).
+  'verify.fallback': metric('verify.fallback', 'verify', (rows) =>
+    rows.filter((r) => r.facts.label).map((r) => unit(r, r.facts.label !== 'pass'))),
   'verify.precision': metric('verify.precision', 'verify', (rows, ctx) =>
     rows.filter((r) => r.facts.label === 'pass').map((r) => unit(r, ageDays(r.date, ctx.asOf) < VERIFY_WINDOW_DAYS ? null : !r.facts.reopened))),
   'verify.coverage': metric('verify.coverage', 'verify', (rows) =>

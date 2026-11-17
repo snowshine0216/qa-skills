@@ -40,6 +40,7 @@ const decreaseOf = (cached, fresh) => {
 // The fresh reading turned into a not-covered verdict: no cost, no tokens, no models.
 const verdictReading = (fresh, costSkipReason) => ({
   ...fresh, status: 'not-covered', costUsd: null, costSource: null, costSkipReason, tokens: null, models: [], primaryModel: null, warnings: [],
+  activeMs: null, timeSkipReason: costSkipReason,
 })
 
 const pickAppendOnly = (cached, fresh) => {

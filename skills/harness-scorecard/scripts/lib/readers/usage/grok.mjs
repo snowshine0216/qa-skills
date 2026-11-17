@@ -78,8 +78,15 @@ const verdictOf = (session) => {
 }
 
 // json: the receipt's text; error: the text of a `.error.txt` receipt (grok usage failed).
+// Active time = session.apiDurationMs when the receipt has it (to verify on a live receipt,
+// SPEC-by-function §4); otherwise TIME_NOT_REPORTED, never estimated.
+const timeOf = (session, verdict) => {
+  if (verdict.status === 'not-covered') return { activeMs: null, timeSkipReason: verdict.costSkipReason }
+  return isCount(session.apiDurationMs) ? { activeMs: session.apiDurationMs, timeSkipReason: null } : { activeMs: null, timeSkipReason: 'TIME_NOT_REPORTED' }
+}
+
 export const readGrokUsage = ({ sessionId, json, error, readAt }) => {
   const found = error !== undefined ? { reason: 'NO_USAGE' } : sessionOf(json)
   const verdict = found.session ? verdictOf(found.session) : notCovered(found.reason, 0)
-  return { runtime: 'grok', sessionId, ...verdict, skipped: found.reason === 'RECEIPT_UNPARSEABLE' ? 1 : 0, readAt }
+  return { runtime: 'grok', sessionId, ...verdict, ...timeOf(found.session ?? {}, verdict), skipped: found.reason === 'RECEIPT_UNPARSEABLE' ? 1 : 0, readAt }
 }

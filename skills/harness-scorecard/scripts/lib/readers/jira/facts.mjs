@@ -1,7 +1,9 @@
 // Raw Jira issue → the minimal stored fields (the only Jira data the ledger keeps). Pure.
 // No summaries, descriptions, comments, user names or emails; custom user/customer fields are
-// stored as "is it set" booleans only.
+// stored as "is it set" booleans only; the Regression option as a fixed value (regression.mjs). The TC ids a ticket names come from a separate text
+// search and are merged in by key (index.mjs, tcIds.mjs).
 import { KEY_RE } from './query.mjs'
+import { regressionOf } from './regression.mjs'
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isInstant = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value))
@@ -51,6 +53,7 @@ export const storedFields = (issue, ids) => {
       links: linkKeys(fields),
       qaOwnerSet: isSet(fields, ids.qaOwner),
       affectedCustomersSet: isSet(fields, ids.affectedCustomers),
+      regression: regressionOf(fields, ids.regression),
     },
   }
 }

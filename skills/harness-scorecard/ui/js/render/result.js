@@ -1,6 +1,6 @@
 // Renders one metric Result in any of its states. Missing data is never shown as 0%.
 // Rates show value, k/n and a CI; cost ratios (kind "ratio") are sums, so they show no CI and no k/n.
-import { ciLabel, compactCount, esc, pct, plural, usd, whole } from '../format.js';
+import { ciLabel, compactCount, days, duration, esc, pct, plural, usd, whole } from '../format.js';
 import { ciStrip } from './primitives.js';
 
 const SOURCE_NAMES = {
@@ -31,6 +31,7 @@ const reasonText = (reason) => {
   if (code === 'QUARANTINED') return `${value} unreadable item(s) set aside`;
   if (code === 'OPTIONAL_SOURCE_NOT_COLLECTED') return `${SOURCE_NAMES[value] ?? value} not collected yet`;
   if (code === 'COST_COVERAGE') return `Cost reported for ${value.replace('/', ' of ')} runs`;
+  if (code === 'TIME_COVERAGE') return `Active time reported for ${value.replace('/', ' of ')} sessions`;
   return reason;
 };
 
@@ -39,20 +40,31 @@ export const partialTitle = (r) => [...(r.reasons ?? []).map(reasonText), 'See D
 export const partialBadge = (r) =>
   r.state === 'partial' ? `<span class="chip chip-block" title="${esc(partialTitle(r))}">partial</span>` : '';
 
-const UNAVAILABLE_TEXT = { NO_ELIGIBLE_SESSIONS: 'no run with a reported cost yet', NO_COVERED_SUCCESS: 'no success among covered runs' };
+const UNAVAILABLE_TEXT = {
+  NO_ELIGIBLE_SESSIONS: 'no run with a reported cost yet', NO_COVERED_SUCCESS: 'no success among covered runs',
+  NO_SESSIONS: 'no session in this span', COST_NOT_REPORTED: 'no session reported its cost', TIME_NOT_REPORTED: 'time not reported yet',
+};
 export const unavailableText = (r) => UNAVAILABLE_TEXT[r.reason] ?? 'nothing to measure';
 
 export const isTokens = (r) => String(r.metricId ?? '').startsWith('tokens.');
+export const isTime = (r) => String(r.metricId ?? '').startsWith('time.');
 
 // The headline number of an ok/partial result: %, USD or compact tokens.
 export const valueText = (r) => {
-  if (r.kind !== 'ratio') return pct(r.value);
+  if (r.kind === 'duration') return days(r.value);
+  if (r.kind !== 'ratio' && r.kind !== 'total') return pct(r.value);
+  if (isTime(r)) return duration(r.value);
   return isTokens(r) ? compactCount(r.value) : usd(r.value);
 };
 
 // "$9.00 spent · 2 successes · 3 runs · 2 sessions" (or "6,000 tokens · …").
+const amountFact = (r) => {
+  if (isTime(r)) return `${duration(r.activeMs ?? 0)} active`;
+  return isTokens(r) ? `${whole(r.tokens ?? 0)} tokens` : `${usd(r.spendUsd ?? 0)} spent`;
+};
+
 export const ratioFacts = (r) => [
-  isTokens(r) ? `${whole(r.tokens ?? 0)} tokens` : `${usd(r.spendUsd ?? 0)} spent`,
+  amountFact(r),
   plural(r.successes ?? 0, 'success', 'successes'), plural(r.runs ?? 0, 'run'), plural(r.sessions ?? 0, 'session'),
 ].join(' · ');
 
@@ -71,6 +83,8 @@ export const resultCell = (r) => {
   if (r.state === 'unavailable') return `<span class="note">— ${esc(unavailableText(r))}</span>`;
   if (r.kind === 'count') return `<b>${r.count}</b> ${partialBadge(r)}`;
   if (r.kind === 'ratio') return `<b>${esc(valueText(r))}</b> <span class="note">${esc(ratioFacts(r))}</span> ${partialBadge(r)}`;
+  if (r.kind === 'total') return `<b>${esc(valueText(r))}</b> <span class="note">${r.k} of ${plural(r.n, 'session')} reported</span> ${partialBadge(r)}`;
+  if (r.kind === 'duration') return `<b>${esc(days(r.median))}</b> <span class="note">median · p75 ${esc(days(r.p75))} · n ${r.n}${r.tooFew ? ' · too few to compare' : ''}</span> ${partialBadge(r)}`;
   return rateCell(r);
 };
 

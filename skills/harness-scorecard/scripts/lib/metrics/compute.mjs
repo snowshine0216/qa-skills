@@ -5,7 +5,7 @@ import { METRIC_FUNCTIONS } from './index.mjs'
 import { rowPredicate } from './filters.mjs'
 import { sourceStatus } from './sources.mjs'
 import { applyInvariants, checkInvariants } from './invariants.mjs'
-import { weekStart } from './week.mjs'
+import { dimValues } from './dims.mjs'
 
 const quarantineFor = (entry, sources) =>
   [...entry.requiredSources, ...entry.optionalSources].reduce((sum, id) => sum + (sources.get(id)?.quarantined ?? 0), 0)
@@ -28,7 +28,6 @@ export const computeAll = (rows, options = {}) => {
   return { results: applyInvariants(results, violations), violations }
 }
 
-const dimValue = (row, dim) => (dim === 'week' ? weekStart(row.date) : row[dim]) ?? '—'
 
 const sizeOf = (result) => (result.kind === 'count' ? result.count ?? 0 : result.kind === 'ratio' ? result.runs ?? 0 : result.n ?? 0)
 
@@ -40,11 +39,11 @@ export const TOO_FEW_RUNS = 5
 const withTooFew = (dim) => (group) => (dim === 'model' ? { ...group, tooFew: settledOf(group.result) < TOO_FEW_RUNS } : group)
 
 // One result per dimension value, recomputed on that subset; weeks oldest first, else largest first.
-// `mixed` and missing (—) models are their own groups.
+// `mixed` and missing (—) models are their own groups; a row with two features is in both groups.
 export const breakdown = (id, rows, { dim, ...options }) => {
   const all = computeOne(id, rows, { ...options, includeUnits: true })
-  const keys = [...new Set((all.units ?? []).map((u) => dimValue(u.row, dim)))]
-  const groups = keys.map((key) => ({ key, result: computeOne(id, rows, { ...options, extraPredicate: (row) => dimValue(row, dim) === key }) }))
+  const keys = [...new Set((all.units ?? []).flatMap((u) => dimValues(u.row, dim)))]
+  const groups = keys.map((key) => ({ key, result: computeOne(id, rows, { ...options, extraPredicate: (row) => dimValues(row, dim).includes(key) }) }))
   return groups.sort((a, b) => (dim === 'week' ? a.key.localeCompare(b.key) : sizeOf(b.result) - sizeOf(a.result) || a.key.localeCompare(b.key)))
     .map(withTooFew(dim))
 }

@@ -4,4 +4,4 @@
 | `approvedAutomationRows(await readRun(runDir), { actionableOnly: true })` | QA-Automation-Author Bot | Nonblank Spec is complete; dispatch eligible rows only |
 | `realDefectRows(await readRun(runDir), { actionableOnly: true })` | Jira Bot | Nonblank Jira is complete; dispatch eligible rows only |
 
-Runtime: follow `code-engine` (off/default=native, on=Codex, use cursor after `cursor-agent login`, status=active engine).
+Runtime: follow `code-engine` (off/default=native, on=Codex, use cursor after `cursor-agent login`, status=active engine); name the active engine in every dispatch report.

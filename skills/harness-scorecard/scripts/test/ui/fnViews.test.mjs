@@ -1,0 +1,124 @@
+// Function-tab HTML builders over real API bodies (SPEC-by-function §1-6). Pure.
+import { describe, expect, it } from 'vitest'
+import { apiResponse } from '../../lib/ui/api.mjs'
+import { functionPanel, overviewCards, renderTabs, tabFromHash } from '../../../ui/js/render/fnPanel.js'
+import { resultCell } from '../../../ui/js/render/result.js'
+import { DIM_LABELS } from '../../../ui/js/render/breakdown.js'
+import { DIM_FILTERS, searchFromState, stateFromSearch, urlFor } from '../../../ui/js/state.js'
+
+const source = (ref = 't') => ({ kind: 't', ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
+const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source: source(), facts, corrections: [], verdictOverride: null, ...extra })
+const receipts = ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
+  .map((sourceId) => ({ sourceId, status: 'ok', startedAt: 'a', finishedAt: '2026-11-16T00:00:00Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
+const rows = [
+  row('pipeline-tc', '2026-11-10:RE_A:BCIN-9416_12', '2026-11-10', { tc: 'BCIN-9416_12', triage: 'possible-prod', hand: 'product', handAt: '2026-11-11', inSummary: true, jiraKeys: [] }, { job: 'RE_A', source: source('20261110-reporteditor/s.json') }),
+  row('defect', 'BCIN-10818', '2026-11-15', { labels: ['ai-filed'], workflow: 'other', tcIds: [], resolution: null, mergedPrs: 0, featureKeys: [], status: 'To Do', created: '2026-11-15T01:00:00.000-0400' }),
+  row('defect', 'BCIN-20', '2026-11-14', { labels: ['ai-discovered'], regression: 'yes', workflow: 'pipeline', workflowBasis: 'regression-field', tcIds: [], resolution: null, featureKeys: [], status: 'To Do', created: '2026-11-14T01:00:00.000-0400' }),
+  row('defect', 'BCIN-21', '2026-11-13', { labels: ['ai-discovered'], regression: 'new-feature', workflow: 'qa-test-run', workflowBasis: 'regression-field', tcIds: [], resolution: null, featureKeys: ['BCIN-1140'], status: 'To Do', created: '2026-11-13T01:00:00.000-0400' }),
+  row('verify', 'BCIN-1', '2026-10-28', { label: 'pass', labelAt: '2026-10-28T02:00:00.000Z', labelDateBasis: 'changelog', reopened: false, eligible: true, featureKeys: [] }),
+  row('author-pr', 'repo#1', '2026-11-01', { key: 'BCIN-1140', merged: true, mergedAt: '2026-11-03', firstCiGreen: true, contract: [{ covered: true }] }),
+  row('session-usage', 'claude:s1', '2026-11-16', { status: 'reported', costUsd: 38.46, activeMs: 14881300, timeSkipReason: null, runs: [{ skill: 'qa-wdio-fix-jobs', runDir: 'f' }], attribution: { class: 'single', rowIds: [] }, tokens: null }),
+]
+const get = (path) => apiResponse(path, new URLSearchParams(), { rows, receipts }, '2026-11-30').body
+const functions = get('/api/functions').functions
+const fn = (id) => functions.find((f) => f.id === id)
+
+describe('tabs', () => {
+  it('four tabs, one selected; an unknown hash opens Overview', () => {
+    expect(renderTabs('rtt-verify').match(/role="tab"/g)).toHaveLength(4)
+    expect(renderTabs('rtt-verify')).toContain('id="tab-rtt-verify" aria-selected="true"')
+    expect(tabFromHash('#nope')).toBe('overview')
+    expect(tabFromHash('#new-feature-test')).toBe('new-feature-test')
+  })
+})
+
+describe('function panels', () => {
+  it('Automation review: its sections, cost · time · model, the defect to-do and the pipeline drill', () => {
+    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
+    ;['Product issue classification', 'Product issue confirmation', 'Automation script fixing', 'Defect filing', 'Cost · time · model', 'By pipeline'].forEach((h) => expect(html).toContain(h))
+    expect(html).toContain('Pipeline-filed defects confirmed real')
+    expect(html).toContain('AI defects with no TC in the ticket <span class="muted">(2)</span>')
+    expect(html).toContain('BCIN-10818')
+    expect(html).toContain('ReportEditor')
+    expect(html).toContain('$38.46')
+    expect(html).toContain('4.1 h')
+  })
+
+  it('RTT verify lists the AI-verified defects; New feature test has the by-feature table with a filter button', () => {
+    expect(functionPanel(fn('rtt-verify'), { verified: get('/api/verified') })).toContain('Held 30 days')
+    const nf = functionPanel(fn('new-feature-test'), { features: get('/api/features') })
+    expect(nf).toContain('data-filter-dim="feature" data-filter-value="BCIN-1140"')
+    expect(nf).toContain('Approved contract TCs automated in the merged PR')
+  })
+
+  it('before the tab lists load, the panel still renders its sections', () => {
+    expect(functionPanel(fn('rtt-verify'))).toContain('Cost · time · model')
+  })
+
+  it('Overview: one card per function with spend, active time and a turnaround', () => {
+    const html = overviewCards(functions)
+    expect(html.match(/class="fn-card"/g)).toHaveLength(3)
+    expect(html).toContain('href="#rtt-verify"')
+  })
+})
+
+const JIRA = 'https://strategyagile.atlassian.net/browse/'
+
+describe('headline counts and defect lists (owner 2026-11-17)', () => {
+  it('each Overview card leads with its counts', () => {
+    const html = overviewCards(functions)
+    ;['Pipeline runs reviewed', 'Regression defects found by AI', 'Hand repros done', 'Automation PRs submitted',
+      'Defects verified: pass', 'Defects verified: block', 'Features with an approved plan', 'Features tested with qa-test-run', 'New-feature defects found by AI']
+      .forEach((label) => expect(html).toContain(label))
+    expect(html.match(/class="fn-counts"/g)).toHaveLength(3)
+  })
+
+  it('each tab shows the same counts at the top, before its sections', () => {
+    const html = functionPanel(fn('rtt-verify'))
+    expect(html.indexOf('class="fn-counts"')).toBeGreaterThan(-1)
+    expect(html.indexOf('class="fn-counts"')).toBeLessThan(html.indexOf('h-rtt-verify-0'))
+  })
+
+  it('defect keys are Jira links that open in a new tab', () => {
+    const verified = functionPanel(fn('rtt-verify'), { verified: get('/api/verified') })
+    expect(verified).toContain(`<a class="mono jira-link" href="${JIRA}BCIN-1" target="_blank" rel="noopener noreferrer">BCIN-1</a>`)
+    const automation = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') })
+    expect(automation).toContain(`href="${JIRA}BCIN-10818"`)
+  })
+
+  it('Automation review lists the AI regression defects (ai-discovered, Regression = Yes) and the Regression split', () => {
+    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') })
+    expect(html).toContain('Regression defects found by AI <span class="muted">(1)</span>')
+    expect(html).toContain(`href="${JIRA}BCIN-20"`)
+    expect(html).toContain('Regression field only')
+    expect(html).toMatch(/By the Jira Regression field: Yes 1 · Found by new feature testing 1 · No 0 · Not set 1/)
+  })
+
+  it('New feature test lists the AI defects found by new feature testing', () => {
+    const html = functionPanel(fn('new-feature-test'), { features: get('/api/features'), aiDefects: get('/api/ai-defects') })
+    expect(html).toContain('New-feature defects found by AI <span class="muted">(1)</span>')
+    expect(html).toContain(`href="${JIRA}BCIN-21"`)
+  })
+})
+
+describe('result cells for the new kinds', () => {
+  it('total, duration and time ratios read as USD, days and hours; empty ones say why', () => {
+    expect(resultCell(fn('automation-review').totals.cost)).toContain('$38.46')
+    expect(resultCell(fn('automation-review').totals.time)).toContain('4.1 h')
+    expect(resultCell(fn('new-feature-test').turnaround[0])).toContain('2 d')
+    expect(resultCell(fn('rtt-verify').totals.cost)).toContain('no session in this span')
+  })
+})
+
+describe('feature filter state', () => {
+  it('feature is a dimension filter kept in the URL query, with a chip label', () => {
+    expect(DIM_FILTERS).toContain('feature')
+    expect(searchFromState(stateFromSearch('?feature=BCIN-1140'))).toBe('?feature=BCIN-1140')
+    expect(DIM_LABELS.feature).toBe('Feature (Jira key)')
+  })
+
+  it('a filter change keeps the custom span, the feature and the open tab in the URL', () => {
+    const state = stateFromSearch('?range=custom&from=2026-11-01&to=2026-11-10&feature=BCIN-1140')
+    expect(urlFor('/', state, '#rtt-verify')).toBe('/?range=custom&from=2026-11-01&to=2026-11-10&feature=BCIN-1140#rtt-verify')
+  })
+})

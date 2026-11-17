@@ -34,7 +34,15 @@ export const linkedJql = ({ parents, keys, cutoff }) => {
 
 export const projectJql = (project) => (PROJECT_RE.test(project ?? '') ? `project = "${project}"` : null)
 
-export const searchFields = (ids) => [...BASE_FIELDS, ids.qaOwner, ids.affectedCustomers].filter(Boolean)
+export const searchFields = (ids) => [...BASE_FIELDS, ids.qaOwner, ids.affectedCustomers, ids.regression].filter(Boolean)
+
+// TC ids named in AI-claimed defects (SPEC-by-function §2): a separate search over the claim
+// labels only, asking for summary and description and nothing else, in small pages (descriptions
+// are large). Only the matched ids are kept (tcIds.mjs); the text is never stored.
+export const CLAIM_LABELS = Object.freeze(['ai-discovered', 'ai-filed'])
+export const TEXT_FIELDS = Object.freeze(['summary', 'description'])
+export const TEXT_PAGE_SIZE = 25
+export const claimTextJql = (cutoff) => `labels in (${CLAIM_LABELS.join(', ')}) AND created >= "${assertDate(cutoff)}" ORDER BY key ASC`
 
 export const chunk = (list, size) =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, index) => list.slice(index * size, index * size + size))

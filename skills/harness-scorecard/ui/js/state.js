@@ -6,10 +6,10 @@ export const PRESETS = Object.freeze([
   { id: 'custom', label: 'Custom' },
 ]);
 
-export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model']);
+export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model', 'feature']);
 
 export const DEFAULT_STATE = Object.freeze({
-  range: 'all', from: '', to: '', project: '', view: '', job: '', model: '',
+  range: 'all', from: '', to: '', project: '', view: '', job: '', model: '', feature: '',
   bdMetric: 'review.coverage', bdDim: 'view', bmSkill: 'review', ddQuery: '',
 });
 
@@ -43,3 +43,6 @@ export const searchFromState = (state) => {
   const text = params.toString();
   return text ? `?${text}` : '';
 };
+
+// The page URL: span and filters in the query, the open tab in the hash (SPEC-by-function §1).
+export const urlFor = (pathname, state, hash = '') => `${pathname}${searchFromState(state)}${hash}`;

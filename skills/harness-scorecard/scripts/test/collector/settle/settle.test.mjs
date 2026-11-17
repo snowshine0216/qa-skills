@@ -46,7 +46,7 @@ describe('settle attaches session usage as its last step', () => {
     const session = row('session-usage', 'claude:s2', '2026-10-02', { runtime: 'claude', sessionId: 's2', status: 'reported', costUsd: 1, primaryModel: 'claude-opus-5-5', runs: [{ skill: 'qa-wdio-fix-jobs', runDir: 'qa-wdio-fix-jobs/A' }] }, { source: { ...source, kind: 'usage-claude' } })
     const settled = settle({ rows: [session], asOf: '2026-11-30', carried: [stored] })
     expect(settled.find((r) => r.id === stored.id)).toMatchObject({ facts: { outcome: 'green', usage: { covered: true, costUsd: 1 } } })
-    expect(settled.find((r) => r.lane === 'session-usage').facts.attribution).toEqual({ class: 'single', rowIds: [stored.id] })
+    expect(settled.find((r) => r.lane === 'session-usage').facts.attribution).toMatchObject({ class: 'single', rowIds: [stored.id] })
     const staleSession = { ...session, facts: { ...session.facts, costUsd: 99 } }
     expect(settle({ rows: [session], asOf: '2026-11-30', carried: [staleSession] }).filter((r) => r.id === session.id).map((r) => r.facts.costUsd)).toEqual([1])
   })

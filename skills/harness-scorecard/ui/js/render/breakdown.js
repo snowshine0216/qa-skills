@@ -5,7 +5,10 @@ import { COST_SKILLS } from './cost.js';
 import { TOO_FEW_TEXT } from './byModel.js';
 
 const FILTERABLE = new Set(['project', 'view', 'job', 'model']);
-export const DIM_LABELS = Object.freeze({ project: 'Jira project', view: 'Jenkins view', job: 'Jenkins job', model: 'Model', week: 'Week starting' });
+export const DIM_LABELS = Object.freeze({
+  project: 'Jira project', view: 'Jenkins view', job: 'Jenkins job', model: 'Model', week: 'Week starting',
+  feature: 'Feature (Jira key)', pipeline: 'Pipeline',
+});
 
 const option = (id) => `<option value="${esc(id)}">${esc(id)}</option>`;
 const skillOf = (id) => id.split(':')[1];

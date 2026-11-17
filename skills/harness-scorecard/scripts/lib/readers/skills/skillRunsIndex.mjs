@@ -101,10 +101,10 @@ const readTestRuns = async (root, readAt) => {
   const { runs, skipped } = await readRunsInWindow(root)
   const built = runs.map((run) => buildRunRows(run, { readAt, hash: tryRead(join(root, run.sourcePath), run.sourcePath).hash ?? null }))
   const skips = skipped.map((s) => runSkip(root, s))
-  const rows = built.flatMap((b) => b.rows)
+  const rows = built.flatMap((b) => [b.runRow, ...b.rows])
   return {
     rows, quarantine: skips.map((s) => s.quarantine).filter(Boolean), itemsRead: runs.length, runs: built.map((b) => b.run),
-    notes: { runFolders: runs.length + skipped.length, parsed: runs.length, noResultsFile: skips.filter((s) => s.noResults).length, findings: rows.length },
+    notes: { runFolders: runs.length + skipped.length, parsed: runs.length, noResultsFile: skips.filter((s) => s.noResults).length, findings: built.flatMap((b) => b.rows).length },
   }
 }
 

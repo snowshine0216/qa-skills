@@ -1,6 +1,7 @@
 // Claude Code session log → one usage reading (SPEC-stage-2-receipts §4.2). Pure.
 // Only `cost-state` records are parsed; every other line is dropped unread. The reading holds
-// numbers, model ids, the session id and fixed strings — never message text. A modelUsage key
+// numbers, model ids, the session id and fixed strings — never message text. Active time is
+// totalAPIDuration + totalToolDuration of the same record (SPEC-by-function §4). A modelUsage key
 // that is not a plain model id becomes null and adds the warning MODEL_ID_INVALID.
 import { MODEL_ID_INVALID, isModelId } from './values.mjs'
 
@@ -56,7 +57,15 @@ const modelsOf = (entries, keepCost) => entries
 
 const notCovered = (costSkipReason) => ({
   status: 'not-covered', costUsd: null, costSource: null, costSkipReason, tokens: null, models: [], primaryModel: null, warnings: [],
+  activeMs: null, timeSkipReason: costSkipReason,
 })
+
+// AI active time (SPEC-by-function §4): API time plus tool time of the same record as the cost.
+// Wall time (totalDuration) is never used: it includes waiting on a person.
+const isDuration = (v) => isNum(v) && v >= 0
+const timeOf = (record) => (isDuration(record.totalAPIDuration) && isDuration(record.totalToolDuration)
+  ? { activeMs: record.totalAPIDuration + record.totalToolDuration, timeSkipReason: null }
+  : { activeMs: null, timeSkipReason: 'TIME_FIELD_MISSING' })
 
 const warningsOf = (entries) => (entries.every(([id]) => isModelId(id)) ? [] : [MODEL_ID_INVALID])
 
@@ -64,7 +73,7 @@ const fromRecord = (record) => {
   const entries = usageEntries(record)
   const unknown = record.hasUnknownModelCost === true
   const models = modelsOf(entries, !unknown)
-  const usage = { tokens: tokensOf(entries), models, primaryModel: models[0]?.id ?? null, warnings: warningsOf(entries) }
+  const usage = { tokens: tokensOf(entries), models, primaryModel: models[0]?.id ?? null, warnings: warningsOf(entries), ...timeOf(record) }
   if (unknown) return { status: 'tokens-only', costUsd: null, costSource: null, costSkipReason: 'UNKNOWN_MODEL_COST', ...usage }
   return { status: 'reported', costUsd: record.totalCostUSD, costSource: 'reported', costSkipReason: null, ...usage }
 }

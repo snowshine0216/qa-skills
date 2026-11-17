@@ -7,10 +7,10 @@ describe('metric catalog registry', () => {
     const ids = CATALOG.map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
     CATALOG.forEach((entry) => {
-      expect(['rate', 'count', 'ratio']).toContain(entry.kind)
+      expect(['rate', 'count', 'ratio', 'total', 'duration']).toContain(entry.kind)
       expect([1, 2, 3]).toContain(entry.stage)
       ;[...entry.requiredSources, ...entry.optionalSources].forEach((s) => expect(SOURCES).toContain(s))
-      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week']).toContain(d))
+      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']).toContain(d))
       if (entry.kind !== 'count') expect(['higher', 'lower']).toContain(entry.better)
     })
   })
@@ -25,11 +25,14 @@ describe('metric catalog registry', () => {
       'plan.approved', 'plan.coverage.precision', 'plan.coverage.recall',
       'run.detection.precision', 'run.detection.recall-observed',
       'author.merged', 'author.first-ci-green', 'author.contract-coverage',
-      'verify.decided', 'verify.precision', 'verify.coverage', 'escape.rate',
+      'verify.decided', 'verify.fallback', 'verify.precision', 'verify.coverage', 'escape.rate',
     ]
-    const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand']
-      .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run'].map((m) => `${m}:${skill}`))
-    expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost].sort())
+    const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify']
+      .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
+    // By function (SPEC-by-function): totals per function and the turnarounds.
+    const byFunction = ['automation-review', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
+    const turnaround = ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'turnaround.verify', 'turnaround.author-merge']
+    expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost, ...byFunction, ...turnaround].sort())
   })
 
   it('catalogEntry throws on an unknown id', () => {

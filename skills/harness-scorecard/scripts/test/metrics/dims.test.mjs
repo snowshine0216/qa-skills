@@ -1,0 +1,60 @@
+// The `feature` and `pipeline` dimensions (SPEC-by-function §6). Pure.
+import { describe, expect, it } from 'vitest'
+import { breakdown, computeOne } from '../../lib/metrics/compute.mjs'
+import { NO_FEATURE, dimValues, featuresOf } from '../../lib/metrics/dims.mjs'
+import { rowPredicate } from '../../lib/metrics/filters.mjs'
+
+const row = (lane, id, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date: '2026-11-10', project: 'BCIN', view: null, job: null, model: null, source: { kind: 't', ref: 't', hash: null, readAt: 'x' }, facts, corrections: [], verdictOverride: null, ...extra })
+
+describe('featuresOf (the Jira key, per lane)', () => {
+  it.each([
+    ['pipeline-tc', { tc: 'BCIN-9416_12' }, ['BCIN-9416']],
+    ['pipeline-tc', { tc: 'TC85100_3' }, [NO_FEATURE]],
+    ['fix', { tc: 'BCDA-12_01' }, ['BCDA-12']],
+    ['plan-scenario', { key: 'BCIN-1140' }, ['BCIN-1140']],
+    ['author-pr', { key: 'BCIN-9' }, ['BCIN-9']],
+    ['run-finding', { feature: 'BCIN-1140-web' }, ['BCIN-1140']],
+    ['escape', { feature: null }, [NO_FEATURE]],
+    ['defect', { featureKeys: ['BCIN-2', 'BCIN-1'] }, ['BCIN-1', 'BCIN-2']],
+    ['verify', { featureKeys: [] }, [NO_FEATURE]],
+  ])('%s %j → %j', (lane, facts, expected) => {
+    expect(featuresOf(row(lane, 'x', facts))).toEqual(expected)
+  })
+
+  it('a session row takes the features settle recorded for the rows it paid for, never a guess from ids', () => {
+    const session = row('session-usage', 'claude:s1', { attribution: { class: 'single', rowIds: ['run-finding:BCIN-1140-web:r1:expected:BCIN-10815'], features: ['BCIN-1140'] } })
+    expect(featuresOf(session)).toEqual(['BCIN-1140'])
+    expect(featuresOf(row('session-usage', 'claude:s2', { attribution: { class: 'single', rowIds: ['pipeline-tc:2026-11-06:JOB:BCIN-9416_12'] } }))).toEqual([NO_FEATURE])
+  })
+})
+
+describe('dimValues, filter and breakdown', () => {
+  it('pipeline = the report family of a pipeline TC; other lanes have none', () => {
+    expect(dimValues(row('pipeline-tc', 'a', { tc: 'T' }, { source: { ref: '20261116-reporteditor/review.html' } }), 'pipeline')).toEqual(['ReportEditor'])
+    expect(dimValues(row('pipeline-tc', 'b', { tc: 'T' }, { source: { ref: '20261116-afternoon/x.json' } }), 'pipeline')).toEqual(['Afternoon'])
+    expect(dimValues(row('defect', 'c', {}), 'pipeline')).toEqual(['—'])
+  })
+
+  it('a feature filter keeps rows of that feature, including multi-feature defects', () => {
+    const keep = rowPredicate({ feature: 'BCIN-2' })
+    expect(keep(row('defect', 'd', { featureKeys: ['BCIN-1', 'BCIN-2'] }))).toBe(true)
+    expect(keep(row('author-pr', 'e', { key: 'BCIN-1' }))).toBe(false)
+    expect(rowPredicate({ feature: NO_FEATURE })(row('escape', 'f', { feature: null }))).toBe(true)
+  })
+
+  it('a two-feature defect counts once in the total, once in each feature group', () => {
+    const receipts = [{ sourceId: 'jira', status: 'ok' }].map((r) => ({ ...r, startedAt: 'a', finishedAt: 'b', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
+    const defects = [row('defect', 'BCIN-10', { labels: ['ai-filed'], featureKeys: ['BCIN-1', 'BCIN-2'] }), row('defect', 'BCIN-11', { labels: ['ai-filed'], featureKeys: ['BCIN-1'] })]
+    expect(computeOne('defect.count', defects, { receipts, asOf: '2026-11-30' }).count).toBe(2)
+  })
+
+  it('a defect on two features is in both feature groups', () => {
+    const defects = [
+      row('defect', 'BCIN-10', { labels: ['ai-filed'], featureKeys: ['BCIN-1', 'BCIN-2'], resolution: 'Done', mergedPrs: 1 }),
+      row('defect', 'BCIN-11', { labels: ['ai-filed'], featureKeys: ['BCIN-1'], resolution: 'Done', mergedPrs: 1 }),
+    ]
+    const receipts = [{ sourceId: 'jira', status: 'ok' }, { sourceId: 'github', status: 'ok' }].map((r) => ({ ...r, startedAt: 'a', finishedAt: 'b', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
+    const groups = breakdown('defect.count', defects, { dim: 'feature', receipts, asOf: '2026-11-30' })
+    expect(groups.map((g) => [g.key, g.result.count])).toEqual([['BCIN-1', 2], ['BCIN-2', 1]])
+  })
+})

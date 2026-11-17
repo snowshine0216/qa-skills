@@ -27,6 +27,7 @@ describe('notCoveredReading (pure)', () => {
     expect(notCoveredReading('codex', 'x', 'NO_READER')).toEqual({
       runtime: 'codex', sessionId: 'x', status: 'not-covered', costUsd: null, costSource: null, costSkipReason: 'NO_READER',
       tokens: null, models: [], primaryModel: null, records: null, skipped: null, warnings: [],
+      activeMs: null, timeSkipReason: 'NO_READER',
     })
   })
 })

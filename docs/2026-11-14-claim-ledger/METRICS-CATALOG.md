@@ -190,6 +190,62 @@ group (rule 3).
 ratios, `sessions`: each session's id, status, USD, tokens, §4.3 class, the run rows it paid for and its
 source (the usage cache file).
 
+### By function (V3, [SPEC-by-function.md](SPEC-by-function.md), owner-approved 2026-11-16)
+
+**Owner rules of 2026-11-17 (SPEC-by-function §8).** A defect's `workflow` comes from the pipeline
+TC join, the run join or the TC named in the ticket, else the Jira Regression field (Yes =
+`pipeline`, Found by new feature testing = `qa-test-run`); `workflowBasis` says which. The
+`verify` skill key's stamp skill is `rtt-verify` (Jira Bot and QA-Test Bot evidence). The
+headline counts on the cards and tabs are plain volumes, not catalog metrics: pipeline runs
+reviewed, AI regression defects, hand repros, automation PRs; verified pass / block; features with
+an approved plan, features tested, AI new-feature defects.
+
+**Functions.** The page groups metrics by what the AI does for QA. Function ids and their skill keys:
+
+| Function id | Name | Skill keys (stamp skill) | Metrics shown |
+|---|---|---|---|
+| `automation-review` | Automation review | `review`, `hand`, `fix`, `fixdirect` | `review.*`, `misclassified`, `fallback`, `hand.*`, `fix.*`, `fixdirect.*`, `defect.precision` / `defect.count` with `workflow = pipeline` |
+| `rtt-verify` | RTT verify | `verify` (`rtt-verify`: Jira Bot · QA-Test Bot) | `verify.precision`, `verify.fallback`, `verify.coverage` |
+| `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.precision` with `workflow = qa-test-run`, `defect.discovery-coverage`, `author.*`, `escape.rate` |
+
+**New skill key `verify`** (stamp skill `rtt-verify` since 2026-11-17; success metric `verify.decided`). It gets the six
+per-skill columns below like every skill key.
+
+| id | Question | Population | Value | State |
+|---|---|---|---|---|
+| `verify.fallback` | How often did the AI verifier fall back to a human? | `ai-verify-pass` + `ai-verify-block` | block ÷ (pass + block) = 1 − `verify.decided` (a k/n rate, Wilson CI) | as any rate; lower is better |
+| `time.active-per-success:<skill>` | AI active time per success | eligible sessions (as `cost.per-success`) with a reported active time | Σ active ms ÷ success hits among their run rows | as the cost ratios; `TIME_NOT_REPORTED` when eligible sessions exist but none reports time |
+| `time.active-per-run:<skill>` | AI active time per run | same | Σ active ms ÷ their distinct stamped runs | same |
+| `cost.total:<function>` | What did this function cost? | `session-usage` rows on or after `RECEIPTS_SINCE`, in the filter, whose stamped skills **all** belong to the function (a session running two skills of one function counts) | Σ reported USD (`kind: total`) | `unavailable` `NO_SESSIONS` when none; `partial` `COST_COVERAGE:k/n` when some are not reported; sessions spanning functions are listed as `sharedAcross` (count, USD), never counted |
+| `time.active-total:<function>` | How much AI active time did it take? | same sessions | Σ active ms (`kind: total`) | same, with `TIME_COVERAGE:k/n` |
+| `turnaround.hand-verdict` | Review day → hand verdict | failed TCs from a daily summary that got a hand verdict | median days, with p75 and n (`kind: duration`) | `unavailable` `NOTHING_TO_MEASURE` with no unit |
+| `turnaround.fix-merge:fix` / `:fixdirect` | First fix attempt → PR merged | fix episodes with a merged PR | same | same |
+| `turnaround.verify` | Defect resolved → AI verify label | verify-labelled defects with both dates | same | same |
+| `turnaround.author-merge` | Author run → PR merged | merged authoring PRs | same | same |
+
+**Active time** is reported only: Claude Code `totalAPIDuration + totalToolDuration` from the same
+`cost-state` record as the cost; Grok `apiDurationMs` from the usage receipt when present; Codex
+reports none. Session wall time is never used (it includes waiting on a person).
+
+**Turnaround** counts only units with both dates recorded (days between two calendar days, no
+estimate). Median and p75 are linear-interpolated quantiles over the units; n is always shown, and
+fewer than 5 units carries `tooFew: true`. `turnaround.plan-approve` is deferred: plans record no
+approval date.
+
+**Dimension `feature`** (the Jira key, owner 2026-11-16), derived per row: `pipeline-tc` and `fix`
+→ the key prefix of the TC id (`BCIN-9416_12` → `BCIN-9416`); `plan-scenario`, `author-pr` →
+`facts.key`; `run-finding`, `escape` → the key prefix of `facts.feature`; `defect`, `verify` →
+each of `facts.featureKeys` (a row with two features is in both groups). A row with none is
+"(no feature key)". Legacy `TC12345_nn` ids stay there (no map exists).
+
+**Dimension `pipeline`** (Automation review drill-down): the daily report family of a
+`pipeline-tc` row's source (`afternoon`, `reporteditor`, …), then `job`, then the TC.
+
+**Defect workflow.** A defect is `pipeline` when a pipeline TC's hand verdict names it, or (owner
+2026-11-16) when one of the TC ids named in its summary or description (`facts.tcIds`; the text is
+never stored) is a pipeline TC; `qa-test-run` when a run finding names it; otherwise `other`. The
+existing joins apply first.
+
 ## 4. How we know the numbers are right (Stage 1)
 
 1. **Definition tests:** each metric function has table-driven unit tests with

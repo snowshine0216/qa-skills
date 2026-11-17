@@ -10,12 +10,13 @@ import { discoverFields } from './fields.mjs'
 import { doneStatusNames, readHistories } from './history.mjs'
 import { isDefectType } from './ownership.mjs'
 import { readOwnership } from './ownershipRead.mjs'
-import { aiLabelJql, KEY_RE, searchFields } from './query.mjs'
+import { aiLabelJql, claimTextJql, KEY_RE, searchFields, TEXT_FIELDS, TEXT_PAGE_SIZE } from './query.mjs'
 import { jiraReceipt, searchWarnings } from './receipt.mjs'
 import { issueRows } from './rows.mjs'
 import { searchAll } from './search.mjs'
+import { tcIdsByKey } from './tcIds.mjs'
 
-const NO_IDS = { qaOwner: null, affectedCustomers: null }
+const NO_IDS = { qaOwner: null, affectedCustomers: null, regression: null }
 
 const errorResult = ({ code, seen, startedAt, calls, notes = {} }) => ({
   rows: [],
@@ -40,6 +41,14 @@ const storeAll = (aiIssues, linkedIssues, ids) => {
   const stored = [...firstByKey.values()].filter((p) => p.ai || isDefectType(p.result.stored.issuetype))
   const quarantine = parsed.filter((p) => !p.result.ok).map((p) => ({ ref: p.result.key ? `jira:${p.result.key}` : 'jira:unknown', reason: p.result.reason, detail: null }))
   return { stored: stored.map((p) => ({ ...p.result.stored })), aiKeys: stored.filter((p) => p.ai).map((p) => p.result.stored.key), quarantine }
+}
+
+// TC ids named in AI-claimed defects (SPEC-by-function §2). A failed or partial text search
+// leaves the ids it could not read empty and adds a warning; it never fails the Jira source.
+const readTcIds = async (invoke, cutoff) => {
+  const search = await searchAll(invoke, { name: 'claim-text', jql: claimTextJql(cutoff), fields: [...TEXT_FIELDS], pageSize: TEXT_PAGE_SIZE })
+  const warnings = search.status === 'complete' ? [] : [{ code: 'TC_TEXT_SEARCH_INCOMPLETE', search: 'claim-text', status: search.status, error: search.error ?? null, ref: 'jira:search:claim-text', reason: `TC_TEXT_SEARCH_${String(search.status).toUpperCase()}` }]
+  return { byKey: search.status === 'error' ? new Map() : tcIdsByKey(search.issues), warnings }
 }
 
 const listedKeysOf = (issues) => new Set(issues.map((i) => i?.key).filter((key) => typeof key === 'string' && KEY_RE.test(key)))
@@ -68,8 +77,10 @@ export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '20
 
   const ai = await searchAll(client.invoke, { name: 'ai-label', jql: aiLabelJql(cutoff), fields: searchFields(ids) })
   if (ai.status === 'error') return errorResult({ code: ai.error, seen, startedAt, calls: client.calls(), notes: { fields: fieldNotes } })
+  const text = await readTcIds(client.invoke, cutoff)
   const owned = await readOwnership(client.invoke, { ids, cutoff })
-  const { stored, aiKeys, quarantine: issueQuarantine } = storeAll(ai.issues, owned.linkedIssues, ids)
+  const { stored: plain, aiKeys, quarantine: issueQuarantine } = storeAll(ai.issues, owned.linkedIssues, ids)
+  const stored = plain.map((s) => ({ ...s, tcIds: text.byKey.get(s.key) ?? [] }))
   const histories = await readHistories(client.invoke, aiKeys, doneStatusNames([...ai.issues, ...owned.linkedIssues]))
   const rows = stored.flatMap((s) => issueRows(s, { ownership: owned.ownership, history: histories.byKey.get(s.key) ?? null, readAt }))
 
@@ -77,7 +88,7 @@ export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '20
   const archived = await detectArchived(client.invoke, { seenKeys: seen, listedKeys: listed, searchStatus: ai.status, readAt })
   const searches = [ai, ...owned.searches]
   const quarantine = [...fieldQuarantine, ...searches.flatMap((s) => s.quarantine), ...issueQuarantine, ...histories.quarantine]
-  const warnings = [...fieldNotes, ...searchWarnings(searches), ...histories.warnings, ...archived.warnings]
+  const warnings = [...fieldNotes, ...searchWarnings(searches), ...text.warnings, ...histories.warnings, ...archived.warnings]
   const allRows = [...rows, ...archived.rows]
   return {
     rows: allRows,

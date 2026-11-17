@@ -1,0 +1,24 @@
+// Headline counts per function (owner 2026-11-17): on each Overview card and at the top of each tab.
+// Pure HTML from /api/functions → counts. Every count follows the page's span and filters.
+import { esc, whole } from '../format.js';
+
+const keysText = (c) => (c.keys?.length ? c.keys.join(', ') : 'none in this span');
+
+export const COUNTS = Object.freeze({
+  'pipelines-reviewed': { label: 'Pipeline runs reviewed', sub: (c) => `daily report × pipeline · ${whole(c.parts.jobs)} jobs · ${whole(c.parts.failedTcs)} failed TCs` },
+  'regression-defects': { label: 'Regression defects found by AI', sub: () => 'ai-discovered · Regression = Yes' },
+  'hand-repros': { label: 'Hand repros done', sub: () => 'Grok Test Bot verdicts' },
+  'automation-prs': { label: 'Automation PRs submitted', sub: (c) => `Grok Fix Bot ${whole(c.parts.grok)} · qa-wdio-fix-jobs ${whole(c.parts.direct)}` },
+  'verified-pass': { label: 'Defects verified: pass', sub: () => 'ai-verify-pass' },
+  'verified-block': { label: 'Defects verified: block', sub: () => 'ai-verify-block · fell back to a person' },
+  'features-plan-approved': { label: 'Features with an approved plan', sub: keysText },
+  'features-tested': { label: 'Features tested with qa-test-run', sub: keysText },
+  'new-feature-defects': { label: 'New-feature defects found by AI', sub: () => 'ai-discovered · Regression = Found by new feature testing' },
+});
+
+const countItem = (c) => {
+  const meta = COUNTS[c.id] ?? { label: c.id, sub: () => '' };
+  return `<div class="fn-count"><dt>${esc(meta.label)}</dt><dd>${whole(c.value)}</dd><dd class="fn-count-sub">${esc(meta.sub(c))}</dd></div>`;
+};
+
+export const countStrip = (fn) => (fn.counts?.length ? `<dl class="fn-counts">${fn.counts.map(countItem).join('')}</dl>` : '');

@@ -8,8 +8,8 @@ export const SOURCES = Object.freeze([
   'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
 ])
 
-const TC_DIMS = ['project', 'view', 'job', 'model', 'week']
-const LANE_DIMS = ['project', 'model', 'week']
+const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
+const LANE_DIMS = ['project', 'model', 'week', 'feature']
 const GROK = ['grok-summary-json', 'grok-hand-report']
 
 const entry = (id, title, kind, better, requiredSources, optionalSources = [], { stage = 1, dims = TC_DIMS } = {}) =>
@@ -47,6 +47,7 @@ const STAGE_1 = [
   entry('author.first-ci-green', 'qa-wdio-author: first CI run green', 'rate', 'higher', ['github'], [], { dims: LANE_DIMS }),
   entry('author.contract-coverage', 'qa-wdio-author: contract TCs covered', 'rate', 'higher', ['github', 'qa-wdio-author'], [], { dims: LANE_DIMS }),
   entry('verify.decided', 'Verify: pass ÷ (pass + block)', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
+  entry('verify.fallback', 'Verify: AI fell back to a human (block ÷ pass + block)', 'rate', 'lower', ['jira'], [], { dims: LANE_DIMS }),
   entry('verify.precision', 'Verify: passes not reopened in 30 days', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   entry('verify.coverage', 'Verify: eligible defects verified', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   entry('escape.rate', 'Customer escape rate', 'rate', 'lower', ['jira', 'qa-test-plan', 'qa-test-run'], [], { dims: LANE_DIMS }),
@@ -59,7 +60,21 @@ const costEntries = () => COST_SKILLS.flatMap((skill) => {
     [...success.requiredSources, 'usage'], success.optionalSources, { stage: 2, dims: success.dims }))
 })
 
-export const CATALOG = Object.freeze([...STAGE_1, ...costEntries()])
+// By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
+const FUNCTION_IDS = ['automation-review', 'rtt-verify', 'new-feature-test']
+const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
+  entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),
+  entry(`time.active-total:${fn}`, `${fn}: reported AI active time of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),
+])
+const turnaroundEntries = () => [
+  entry('turnaround.hand-verdict', 'Review day → hand verdict (days)', 'duration', 'lower', GROK),
+  entry('turnaround.fix-merge:fix', 'Grok Fix Bot: first attempt → PR merged (days)', 'duration', 'lower', ['grok-fix-artifacts', 'github']),
+  entry('turnaround.fix-merge:fixdirect', 'qa-wdio-fix-jobs: first attempt → PR merged (days)', 'duration', 'lower', ['qa-wdio-fix-jobs', 'github']),
+  entry('turnaround.verify', 'Defect resolved → AI verify label (days)', 'duration', 'lower', ['jira'], [], { dims: LANE_DIMS }),
+  entry('turnaround.author-merge', 'qa-wdio-author: run → PR merged (days)', 'duration', 'lower', ['github'], [], { dims: LANE_DIMS }),
+]
+
+export const CATALOG = Object.freeze([...STAGE_1, ...costEntries(), ...totalEntries(), ...turnaroundEntries()])
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]))
 

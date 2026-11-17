@@ -16,13 +16,13 @@ describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () =
     expect(RECEIPTS_SINCE).toBe('2026-11-16')
   })
 
-  it('registers four metrics for each of the seven skills in spec §5.1, with the success metric it reuses', () => {
+  it('registers six cost and time metrics for each of the eight skills (spec §5.1 plus RTT verify), with the success metric it reuses', () => {
     expect(COST_SKILLS.map((s) => [s.key, s.success])).toEqual([
       ['fix', 'fix.success'], ['fixdirect', 'fixdirect.success'], ['plan', 'plan.approved'], ['author', 'author.merged'],
-      ['run', 'run.detection.precision'], ['review', 'review.coverage'], ['hand', 'hand.conclusive'],
+      ['run', 'run.detection.precision'], ['review', 'review.coverage'], ['hand', 'hand.conclusive'], ['verify', 'verify.decided'],
     ])
-    const ids = CATALOG.filter((e) => e.id.includes(':')).map((e) => e.id)
-    expect(ids).toHaveLength(28)
+    const ids = CATALOG.filter((e) => e.id.includes(':') && !e.id.startsWith('cost.total') && !e.id.startsWith('time.active-total') && !e.id.startsWith('turnaround')).map((e) => e.id)
+    expect(ids).toHaveLength(48)
     expect(ids).toContain('cost.per-success:fixdirect')
     expect(ids).toContain('tokens.per-success:hand')
   })

@@ -20,6 +20,7 @@ describe('readClaudeUsage: no usage', () => {
     expect(read([message('hello')])).toEqual({
       runtime: 'claude', sessionId: SID, status: 'not-covered', costUsd: null, costSource: null,
       costSkipReason: 'NO_USAGE', tokens: null, models: [], primaryModel: null, records: 0, skipped: 0, warnings: [], readAt: READ_AT,
+      activeMs: null, timeSkipReason: 'NO_USAGE',
     })
   })
 

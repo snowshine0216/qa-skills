@@ -3,16 +3,16 @@ import { cfNumber, discoverFields } from '../../../lib/readers/jira/fields.mjs'
 import { fixture } from './scenario.mjs'
 
 describe('discoverFields (field ids by name)', () => {
-  it('finds QA Owner and Affected Customers in the recorded field list', () => {
+  it('finds QA Owner, Affected Customers and Regression in the recorded field list', () => {
     expect(discoverFields(fixture('fields'))).toEqual({
-      ok: true, ids: { qaOwner: 'customfield_10520', affectedCustomers: 'customfield_10355' }, notes: [],
+      ok: true, ids: { qaOwner: 'customfield_10520', affectedCustomers: 'customfield_10355', regression: 'customfield_10040' }, notes: [],
     })
   })
 
   it('a missing field becomes a FIELD_NOT_FOUND note and a null id, never a guess', () => {
     const list = fixture('fields').filter((f) => f.name !== 'QA Owner')
     expect(discoverFields(list)).toEqual({
-      ok: true, ids: { qaOwner: null, affectedCustomers: 'customfield_10355' },
+      ok: true, ids: { qaOwner: null, affectedCustomers: 'customfield_10355', regression: 'customfield_10040' },
       notes: [{ code: 'FIELD_NOT_FOUND', field: 'QA Owner' }],
     })
   })

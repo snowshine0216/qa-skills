@@ -1,5 +1,7 @@
-// Small pure HTML builders shared by every section.
-import { esc, pct, share } from '../format.js';
+// Small pure HTML builders shared by every tab.
+import { esc, pct, rateOf } from '../format.js';
+
+export const chip = (text, tone) => `<span class="chip chip-${tone}">${esc(text)}</span>`;
 
 export const ciStrip = (r) =>
   r
@@ -9,32 +11,43 @@ export const ciStrip = (r) =>
        </div>`
     : '';
 
-// rows: [{ label, n, tone? }]; max: value that fills the track; detail(row) -> extra text.
-export const barList = (rows, { max, detail = () => '', value = (row) => row.n, label = 'Values' } = {}) => {
-  const top = max ?? Math.max(...rows.map((row) => row.n), 1);
-  const items = rows
-    .map(
-      (row) => `<li>
-        <span>${esc(row.label)}</span>
-        <span class="bar-track" aria-hidden="true"><span class="bar-fill ${row.tone ? `tone-${row.tone}` : ''}" style="width:${share(row.n, top) * 100}%"></span></span>
-        <span class="bar-value"><b>${esc(value(row))}</b>${detail(row) ? ` · ${esc(detail(row))}` : ''}</span>
-      </li>`,
-    )
-    .join('');
-  return `<ul class="bars" aria-label="${esc(label)}">${items}</ul>`;
+const stateChips = (m) =>
+  [
+    m.guard ? chip('guardrail · lower is better', 'block') : '',
+    m.state === 'partial' ? chip('partial', 'pending') : '',
+    m.pending ? chip(`${m.pending} pending`, 'pending') : '',
+  ].join(' ');
+
+const rateBody = (m) => {
+  const r = rateOf(m.k, m.n);
+  if (!r) return '<p class="big-number muted">—</p><p class="tile-facts">Nothing to measure in this span.</p>';
+  return `<p class="big-number">${pct(r.value)}<small>${m.k} / ${m.n}</small></p>
+    ${ciStrip(r)}
+    <p class="tile-facts">95% CI ${pct(r.lower)}–${pct(r.upper)}</p>`;
 };
 
-// parts: [{ label, n, tone }]
-export const stackedBar = (parts, label) => {
-  const total = parts.reduce((t, p) => t + p.n, 0) || 1;
-  const segments = parts
-    .map((p) => `<span class="tone-${p.tone}" style="width:${(p.n / total) * 100}%" title="${esc(p.label)}: ${p.n}"></span>`)
-    .join('');
-  const legend = parts.map((p) => `<li><i class="tone-${p.tone}"></i>${esc(p.label)} ${p.n}</li>`).join('');
-  return `<div class="stacked" role="img" aria-label="${esc(label)}">${segments}</div><ul class="legend">${legend}</ul>`;
+const countBody = (m) => {
+  const split = (m.split ?? []).map(([label, n]) => `${esc(label)} ${n}`).join(' · ');
+  return `<p class="big-number">${m.count}<small>count</small></p><p class="tile-facts">${split}</p>`;
 };
 
-export const chip = (text, tone) => `<span class="chip chip-${tone}">${esc(text)}</span>`;
+const unavailableBody = (m) => `<p class="big-number muted">—</p><p class="tile-facts">${esc(m.reason)}</p>`;
 
-export const panel = (title, body, note = '') =>
-  `<article class="panel"><h3>${esc(title)}</h3>${body}${note ? `<p class="note">${esc(note)}</p>` : ''}</article>`;
+export const metricTile = (m) => {
+  const body = m.state === 'unavailable' ? unavailableBody(m) : m.kind === 'count' ? countBody(m) : rateBody(m);
+  const reason = m.state === 'partial' && m.reason ? `<p class="tile-facts">Why partial: ${esc(m.reason)}</p>` : '';
+  const note = m.note ? `<p class="tile-facts">${esc(m.note)}</p>` : '';
+  return `<article class="tile${m.state === 'unavailable' ? ' unavailable' : ''}">
+    <div class="tile-head"><span class="mono">${esc(m.id)}</span></div>
+    <h3>${esc(m.label)}</h3>
+    ${body}${reason}${note}
+    <p class="tile-chips">${stateChips(m)}</p>
+  </article>`;
+};
+
+export const sectionHead = (id, title, text) =>
+  `<div class="section-head"><h2 id="${esc(id)}">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}</div>`;
+
+export const modelChips = (models) => (models ?? []).map((m) => `<span class="chip chip-model mono">${esc(m)}</span>`).join(' ');
+
+export const findMetric = (fn, id) => fn.sections.flatMap((s) => s.metrics).find((m) => m.id === id);

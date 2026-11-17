@@ -27,7 +27,7 @@ const settle = (rows) => {
 describe('attachUsage: §4.3 attribution classes', () => {
   it('single: one session stamped exactly one run row → per-run cost and the usage model', () => {
     const { byId } = settle([sess('s1', ['qa-wdio-fix-jobs/A'], { costUsd: 1.5 }), fix('TC1', 'A')])
-    expect(byId['session-usage:claude:s1'].facts.attribution).toEqual({ class: 'single', rowIds: ['fix:direct:TC1:2026-11-15'] })
+    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['fix:direct:TC1:2026-11-15'] })
     expect(byId['fix:direct:TC1:2026-11-15']).toMatchObject({
       model: 'claude-opus-5-5',
       facts: { usage: { sessions: ['session-usage:claude:s1'], covered: true, costUsd: 1.5, tokensOnly: false }, modelSource: 'usage' },
@@ -36,25 +36,25 @@ describe('attachUsage: §4.3 attribution classes', () => {
 
   it('shared-skill: several runs of one skill → covered, but no per-run cost', () => {
     const { byId } = settle([sess('s1', ['qa-wdio-fix-jobs/A', 'qa-wdio-fix-jobs/B']), fix('TC1', 'A'), fix('TC2', 'B')])
-    expect(byId['session-usage:claude:s1'].facts.attribution).toEqual({ class: 'shared-skill', rowIds: ['fix:direct:TC1:2026-11-15', 'fix:direct:TC2:2026-11-15'] })
+    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'shared-skill', rowIds: ['fix:direct:TC1:2026-11-15', 'fix:direct:TC2:2026-11-15'] })
     expect(byId['fix:direct:TC2:2026-11-15'].facts.usage).toEqual({ sessions: ['session-usage:claude:s1'], covered: true, costUsd: null, tokensOnly: false })
   })
 
   it('single: one run folder holding several rows (plan scenarios) is one run → single, but no per-row cost', () => {
     const { byId } = settle([sess('s1', ['qa-test-plan/BCIN-2'], { costUsd: 4 }), plan(1), plan(2)])
-    expect(byId['session-usage:claude:s1'].facts.attribution).toEqual({ class: 'single', rowIds: ['plan-scenario:BCIN-2:1', 'plan-scenario:BCIN-2:2'] })
+    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['plan-scenario:BCIN-2:1', 'plan-scenario:BCIN-2:2'] })
     expect(byId['plan-scenario:BCIN-2:1'].facts.usage).toEqual({ sessions: ['session-usage:claude:s1'], covered: true, costUsd: null, tokensOnly: false })
   })
 
   it('shared-cross-skill: runs of more than one skill → not covered, no cost', () => {
     const { byId } = settle([sess('s1', ['qa-wdio-fix-jobs/A', 'qa-wdio-author/BCIN-1/runs/r1']), fix('TC1', 'A'), author('r1')])
-    expect(byId['session-usage:claude:s1'].facts.attribution).toEqual({ class: 'shared-cross-skill', rowIds: ['author-pr:BCIN-1:r1', 'fix:direct:TC1:2026-11-15'] })
+    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'shared-cross-skill', rowIds: ['author-pr:BCIN-1:r1', 'fix:direct:TC1:2026-11-15'] })
     expect(byId['author-pr:BCIN-1:r1'].facts.usage).toEqual({ sessions: ['session-usage:claude:s1'], covered: false, costUsd: null, tokensOnly: true })
   })
 
   it('unmatched: no run row under the stamped run dir', () => {
     const { byId } = settle([sess('s1', ['qa-wdio-fix-jobs/A']), fix('TC1', 'AB')])
-    expect(byId['session-usage:claude:s1'].facts.attribution).toEqual({ class: 'unmatched', rowIds: [] })
+    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
     expect(byId['fix:direct:TC1:2026-11-15'].facts.usage).toBeUndefined()
   })
 })
@@ -66,10 +66,23 @@ describe('attachUsage: which run rows can match', () => {
     expect(byId['fix:grok:TC9:2026-11-15'].facts.usage.sessions).toEqual(['session-usage:claude:s1'])
   })
 
+  it('an rtt-verify run pays for the verify row of the defect its folder names (owner 2026-11-17)', () => {
+    const verify = (key) => row(`verify:${key}`, 'verify', 'jira-issue', `jira:${key}`, { facts: { label: 'pass' } })
+    const rtt = { ...sess('s9', []), facts: { ...sess('s9', []).facts, runs: [{ skill: 'rtt-verify', runDir: 'rtt-verify/BCIN-152/20261117T0200Z-jira-bot' }] } }
+    const { byId } = settle([rtt, verify('BCIN-152'), verify('BCIN-15')])
+    expect(byId['session-usage:claude:s9'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['verify:BCIN-152'] })
+  })
+
+  it('a run row (kind run) is never a cost unit: the session pays for the findings only', () => {
+    const runRow = row('run-finding:BCIN-3:r1:run', 'run-finding', 'qa-test-run', 'qa-test-run/BCIN-3/runs/r1/test-results.md', { facts: { kind: 'run' } })
+    const { byId } = settle([sess('s1', ['qa-test-run/BCIN-3/runs/r1']), finding(1), runRow])
+    expect(byId['session-usage:claude:s1'].facts.attribution.rowIds).toEqual(['run-finding:BCIN-3:1'])
+  })
+
   it('run findings match only with source kind qa-test-run; other lanes never match', () => {
     const other = row('defect:BCIN-9', 'defect', 'jira-search', 'qa-test-run/BCIN-3/runs/r1/x.md')
     const { byId } = settle([sess('s1', ['qa-test-run/BCIN-3/runs/r1']), finding(1), finding(2, 'grok-hand-report'), other])
-    expect(byId['session-usage:claude:s1'].facts.attribution).toEqual({ class: 'single', rowIds: ['run-finding:BCIN-3:1'] })
+    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['run-finding:BCIN-3:1'] })
     expect(byId['run-finding:BCIN-3:2'].facts.usage).toBeUndefined()
     expect(byId['defect:BCIN-9'].facts.usage).toBeUndefined()
   })
@@ -161,7 +174,7 @@ describe('attachUsage: Grok Review Bot sessions → the review rows of their rep
 
   it('same day and family, wherever the page sits; not the other family, another day or a hand-only row; one folder = single', () => {
     const { byId } = settle([grokSess('g1', 'review', '20261117-afternoon', '2026-11-17'), ...rows])
-    expect(byId['session-usage:grok:g1'].facts.attribution).toEqual({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B'] })
+    expect(byId['session-usage:grok:g1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B'] })
     expect(byId['pipeline-tc:2026-11-17:A']).toMatchObject({ model: 'grok-4.5', facts: { usage: { sessions: ['session-usage:grok:g1'], covered: true, costUsd: null }, modelSource: 'usage' } })
     expect(byId['pipeline-tc:2026-11-17:C'].facts.usage).toBeUndefined()
   })
@@ -179,7 +192,7 @@ describe('attachUsage: Grok Review Bot sessions → the review rows of their rep
 
   it('an undated folder matches only its own rows', () => {
     const { byId } = settle([grokSess('g1', 'review', 'misc', null), ...rows])
-    expect(byId['session-usage:grok:g1'].facts.attribution).toEqual({ class: 'unmatched', rowIds: [] })
+    expect(byId['session-usage:grok:g1'].facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
   })
 })
 
@@ -193,7 +206,7 @@ describe('attachUsage: Grok Test Bot sessions → the hand-checked rows of their
       ptc('E', '2026-11-17', 'review-html/reporteditor-review-2026-11-17.html', { hand: 'product' }),
     ]
     const { byId } = settle([grokSess('t1', 'test', '20261117-afternoon', '2026-11-17', { costUsd: 0.5 }), ...rows])
-    expect(byId['session-usage:grok:t1'].facts.attribution).toEqual({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B', 'pipeline-tc:2026-11-18:D'] })
+    expect(byId['session-usage:grok:t1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B', 'pipeline-tc:2026-11-18:D'] })
     expect(byId['pipeline-tc:2026-11-17:C'].facts.usage).toBeUndefined()
   })
 
@@ -213,7 +226,7 @@ describe('attachUsage: Grok Fix Bot sessions → the Grok fix rows of their repo
       fix('TC1', '20261028-afternoon'),
     ]
     const { byId } = settle([grokSess('f1', 'fix', '20261028-afternoon', '2026-10-28'), ...rows])
-    expect(byId['session-usage:grok:f1'].facts.attribution).toEqual({ class: 'single', rowIds: ['fix:grok:BCDA-10101_3:2026-10-28', 'fix:grok:BCDA-10101_5:2026-10-28'] })
+    expect(byId['session-usage:grok:f1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['fix:grok:BCDA-10101_3:2026-10-28', 'fix:grok:BCDA-10101_5:2026-10-28'] })
   })
 
   it('one fix row in its own folder → per-run cost', () => {
@@ -232,11 +245,26 @@ describe('attachUsage: Grok and local runs together', () => {
     const s = grokSess('g1', 'review', '20261117-afternoon', '2026-11-17')
     const both = { ...s, facts: { ...s.facts, runs: [...s.facts.runs, { skill: 'qa-wdio-fix-jobs', runDir: 'qa-wdio-fix-jobs/A' }] } }
     const { byId } = settle([both, ptc('A', '2026-11-17', '20261117-afternoon/afternoon-review-2026-11-17-summary.json'), fix('TC1', 'A')])
-    expect(byId['session-usage:grok:g1'].facts.attribution).toEqual({ class: 'shared-cross-skill', rowIds: ['fix:direct:TC1:2026-11-15', 'pipeline-tc:2026-11-17:A'] })
+    expect(byId['session-usage:grok:g1'].facts.attribution).toMatchObject({ class: 'shared-cross-skill', rowIds: ['fix:direct:TC1:2026-11-15', 'pipeline-tc:2026-11-17:A'] })
   })
 
   it('a local stamp never matches pipeline rows by day', () => {
     const { byId } = settle([sess('s1', ['qa-wdio-fix-jobs/A']), ptc('A', '2026-11-15', 'qa-wdio-fix-jobs/A/x.json')])
-    expect(byId['session-usage:claude:s1'].facts.attribution).toEqual({ class: 'unmatched', rowIds: [] })
+    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
+  })
+})
+
+describe('attachUsage: the features a session paid for (SPEC-by-function §6)', () => {
+  it('come from the paid rows themselves: an author PR by its key, a run finding by its feature only', async () => {
+    const { attachUsage } = await import('../../../lib/collector/settle/usage.mjs')
+    const src = (ref, kind = 't') => ({ kind, ref, hash: null, readAt: 'x' })
+    const rows = [
+      { id: 'author-pr:mstr-kiai/web-dossier#5', lane: 'author-pr', date: '2026-11-16', project: null, view: null, job: null, model: null, source: src('qa-wdio-author/BCIN-9/runs/r1/result.md'), facts: { key: 'BCIN-9' } },
+      { id: 'run-finding:BCIN-1140-web:r1:expected:BCIN-10815', lane: 'run-finding', date: '2026-11-16', project: null, view: null, job: null, model: null, source: src('qa-test-run/BCIN-1140-web/runs/r1/test-results.md', 'qa-test-run'), facts: { kind: 'expected-defect', feature: 'BCIN-1140', jiraKey: 'BCIN-10815' } },
+      { id: 'session-usage:claude:s1', lane: 'session-usage', date: '2026-11-16', project: null, view: null, job: null, model: null, source: src('c'),
+        facts: { status: 'reported', costUsd: 1, runs: [{ skill: 'qa-wdio-author', runDir: 'qa-wdio-author/BCIN-9/runs/r1' }, { skill: 'qa-test-run', runDir: 'qa-test-run/BCIN-1140-web/runs/r1' }] } },
+    ]
+    const session = attachUsage(rows).find((r) => r.lane === 'session-usage')
+    expect(session.facts.attribution.features).toEqual(['BCIN-1140', 'BCIN-9'])
   })
 })

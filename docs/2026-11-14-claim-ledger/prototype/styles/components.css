@@ -97,7 +97,7 @@
 .tone-mute { background: var(--pending); }
 
 /* Tables */
-.table-scroll { max-width: 100%; overflow-x: auto; }
+.table-scroll { position: relative; max-width: 100%; overflow-x: auto; } /* positioned: hidden labels inside stay clipped */
 .table-scroll table { min-width: 40rem; }
 table { border-collapse: collapse; width: 100%; background: var(--surface); font-size: 12px; }
 caption { text-align: left; font-size: 11px; color: var(--mute); padding-bottom: var(--s2); }
@@ -135,3 +135,30 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   .bars li { grid-template-columns: minmax(0, 1fr) 6.5rem; }
   .bars li .bar-track { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Scorecard */
+.scorecard th[scope="row"] { min-width: 10rem; }
+.tile-value { margin-top: var(--s3); }
+code { font-family: var(--font-mono); font-size: 12px; }
+details summary { cursor: pointer; color: var(--accent-ink); }
+details ul { margin: var(--s2) 0 0; padding-left: var(--s4); }
+td.mono, th.mono { white-space: nowrap; }
+td.outcome { min-width: 14rem; }
+td.source { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Review-page revisions of the first call */
+.revisions { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.revisions li { overflow-wrap: anywhere; }
+
+/* Needs your input */
+.queue { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.queue-item { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
+.queue-question { margin: 0; font-weight: 600; }
+.queue-reason { display: grid; gap: 4px; font-size: 12px; color: var(--mute); }
+.queue-reason textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+.queue-answers { display: flex; flex-wrap: wrap; gap: 8px; }
+.queue + .queue-group, .queue-group + .queue-group { margin-top: 12px; }
+.queue-group { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.queue-group > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
+.queue-group[open] > summary { margin-bottom: 10px; }
+.queue-bulk { display: grid; gap: 6px; padding: 10px 12px; margin-bottom: 12px; border: 1px dashed var(--line); border-radius: 6px; }

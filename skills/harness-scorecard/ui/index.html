@@ -10,13 +10,15 @@
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/cost.css">
+  <link rel="stylesheet" href="styles/function.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
   <header class="page-header">
     <div>
-      <p class="eyebrow">QA harness scorecard · Stage 2</p>
+      <p class="eyebrow">QA harness scorecard · by function</p>
       <h1>How well the QA harness performs</h1>
+      <p class="address">http://127.0.0.1:8126/ · start it with <code>bash skills/harness-scorecard/scripts/run.sh serve</code> from the primary checkout. Data always lives in the primary checkout (<code>output/harness-scorecard/</code>).</p>
     </div>
     <div class="header-actions">
       <span class="sample-badge">LOCAL · READ-ONLY</span>
@@ -42,9 +44,18 @@
       <button type="button" class="bar-button" id="refresh">Refresh now</button>
       <span id="load-status" role="status" aria-live="polite"></span>
     </div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Functions"></div>
   </nav>
 
   <main>
+    <div id="overview-panel">
+    <section class="section" aria-labelledby="h-functions">
+      <div class="section-head">
+        <h2 id="h-functions">By function</h2>
+        <p>What the AI does for QA: automation review, RTT verify and new-feature testing. Open a tab for its sections, cost · time · model, and its own breakdown.</p>
+      </div>
+      <div id="fn-cards"></div>
+    </section>
     <p class="section empty range-error" id="violations" role="alert" hidden></p>
 
     <section class="section" aria-labelledby="h-scorecard">
@@ -129,6 +140,8 @@
       </div>
       <div id="coverage"></div>
     </section>
+    </div>
+    <div id="fn-panel" role="tabpanel" hidden></div>
   </main>
 
   <footer class="page-footer">

@@ -71,6 +71,16 @@ describe('buildRunRows', () => {
     expect(out.run).toEqual({ feature: 'BCIN-8171-web', run: '20261023-1405', date: '2026-10-23', planKey: 'BCIN-8171', runState: 'paused' })
   })
 
+  it('emits one run row per run, findings or not, so a tested feature always counts (owner 2026-11-17)', () => {
+    const out = buildRunRows(runOf(candidates([]), { status: 'paused' }), { readAt: READ_AT, hash: null })
+    expect(out.runRow).toMatchObject({
+      id: 'run-finding:BCIN-8171-web:20261023-1405:run', lane: 'run-finding', date: '2026-10-23', project: 'BCIN',
+      facts: { kind: 'run', feature: 'BCIN-8171-web', run: '20261023-1405', planKey: 'BCIN-8171', runState: 'paused' },
+      source: { kind: 'qa-test-run', ref: 'qa-test-run/BCIN-8171-web/runs/20261023-1405/test-results.md' },
+    })
+    expect(validateRow(out.runRow).ok).toBe(true)
+  })
+
   it('takes the model dimension from the run header when recorded', () => {
     const text = candidates([['DC-1', 'F1', 'Major', 'real', 'r', '']]).replace('· Tester:', '· Model: opus · Tester:')
     expect(buildRunRows(runOf(text), { readAt: READ_AT, hash: null }).rows[0].model).toBe('opus')

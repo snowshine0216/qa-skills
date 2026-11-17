@@ -104,7 +104,7 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
     expect(latest()[FIX_ID]).toMatchObject({ model: 'claude-opus-5-5', facts: { usage: { sessions: [SESSION_ID], covered: true }, modelSource: 'usage' } })
     expect(await collect('usage')).toMatchObject({ exitCode: 0, written: 0, rejected: 0 })
     expect(latest()[SESSION_ID]).toEqual(before[SESSION_ID])
-    expect(latest()[SESSION_ID].facts.attribution).toEqual({ class: 'single', rowIds: [FIX_ID] })
+    expect(latest()[SESSION_ID].facts.attribution).toMatchObject({ class: 'single', rowIds: [FIX_ID] })
   })
 
   it('a codex stamp is read from a rollout under the injected Codex sessions root: tokens-only; a second collect writes 0', async () => {
@@ -126,7 +126,7 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
     const rows = latest()
     const session = rows[`session-usage:grok:${GROK_SID}`]
     expect(session).toMatchObject({ date: '2026-11-17', model: 'grok-4.5', facts: { status: 'reported', costUsd: 2.17345, reportDay: '2026-11-17', runs: [{ skill: 'grok-review-bot', runDir: '20261117-afternoon' }] } })
-    expect(session.facts.attribution).toEqual({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:JOB_A:TC1001_01', 'pipeline-tc:2026-11-17:JOB_B:TC1002_01'] })
+    expect(session.facts.attribution).toMatchObject({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:JOB_A:TC1001_01', 'pipeline-tc:2026-11-17:JOB_B:TC1002_01'] })
     expect(rows['pipeline-tc:2026-11-17:JOB_A:TC1001_01']).toMatchObject({ model: 'grok-4.5', facts: { usage: { covered: true, costUsd: null }, modelSource: 'usage' } })
     expect(JSON.stringify(rows)).not.toContain('PLANTED-PROMPT-TEXT')
   })
