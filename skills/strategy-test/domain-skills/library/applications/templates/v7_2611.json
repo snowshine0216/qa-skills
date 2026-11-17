@@ -1,0 +1,15 @@
+{
+  "version": "v7",
+  "release": "26.11",
+  "extends": "v5",
+  "summary": "applicationDefaultFont (custom font). Extends v5, not v6: no nuggets/aiSettings, and drops homeScreen.contentType",
+  "set": {
+    "applicationDefaultFont": ""
+  },
+  "drop": [
+    [
+      "homeScreen",
+      "contentType"
+    ]
+  ]
+}

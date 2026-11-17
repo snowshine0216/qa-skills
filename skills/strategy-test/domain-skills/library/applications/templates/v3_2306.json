@@ -1,0 +1,76 @@
+{
+  "version": "v3",
+  "release": "23.06",
+  "extends": "v2",
+  "summary": "Granular control flags; help and legal links (customizedItemProperties)",
+  "set": {
+    "homeScreen": {
+      "homeLibrary": {
+        "customizedItems": {
+          "insights": true,
+          "content_discovery": true,
+          "mobile_account_panel_user_name": true,
+          "mobile_account_panel_preferences_my_language": true,
+          "mobile_account_panel_preferences_my_time_zone": true,
+          "mobile_account_panel_preferences_face_id_login": true,
+          "mobile_account_panel_preferences_take_a_tour": true,
+          "mobile_account_panel_preferences_refresh_view_automatically": true,
+          "mobile_account_panel_preferences_smart_download": true,
+          "mobile_account_panel_preferences_automatically_add_to_library": true,
+          "mobile_account_panel_advanced_settings_app_settings": true,
+          "mobile_account_panel_advanced_settings_security_settings": true,
+          "mobile_account_panel_advanced_settings_logging": true,
+          "mobile_account_panel_help_and_legal": true,
+          "mobile_account_panel_help_and_legal_help": true,
+          "mobile_account_panel_help_and_legal_legal": true,
+          "mobile_account_panel_help_and_legal_report_a_problem": true,
+          "mobile_account_panel_log_out": true,
+          "filter_summary": true,
+          "share_panel_share": true,
+          "share_panel_export_to_excel": true,
+          "share_panel_export_to_pdf": true,
+          "share_panel_download": true,
+          "share_panel_subscribe": true,
+          "share_panel_annotate_and_share": true,
+          "web_account_panel_user_name": true,
+          "web_account_panel_my_library": true,
+          "web_account_panel_manage_library": true,
+          "web_account_panel_preference": true,
+          "web_account_panel_preference_my_language": true,
+          "web_account_panel_preference_my_time_zone": true,
+          "web_account_panel_switch_workspace": true,
+          "web_account_panel_take_a_tour": true,
+          "web_account_panel_help": true,
+          "web_account_panel_log_out": true,
+          "mobile_downloads": true,
+          "table_of_contents_header": true,
+          "table_of_contents_content_info": true,
+          "table_of_contents_chapter_and_page": true,
+          "switch_library_server": true,
+          "create_new_content_dossier": true,
+          "create_new_content_report": true,
+          "content_info_content_creator": true,
+          "content_info_timestamp": true,
+          "content_info_info_window": true,
+          "control_filter_summary": true,
+          "hide_filter_summary": false
+        },
+        "customizedItemProperties": {
+          "mobile_account_panel_help_and_legal_legal": {
+            "link_name": "Legal",
+            "address": ""
+          },
+          "mobile_account_panel_help_and_legal_help": {
+            "link_name": "Help",
+            "address": ""
+          },
+          "web_account_panel_help": {
+            "link_name": "Help",
+            "address": ""
+          }
+        }
+      }
+    }
+  },
+  "drop": []
+}

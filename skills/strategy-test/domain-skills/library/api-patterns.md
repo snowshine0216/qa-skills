@@ -1,5 +1,5 @@
 **Purpose:** MicroStrategy Library REST API patterns — auth + X-MSTR-AuthToken, GET-modify-PUT roundtrip, timezone validation, objectVersion staleness. Use this file as the API fallback when the workstation UI blocks required-field clearing.
-**Related:** [./system-status-banner.md](./system-status-banner.md), [../webstation/custom-application-banner.md](../webstation/custom-application-banner.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md), [./collaboration/moderation-api.md](./collaboration/moderation-api.md)
+**Related:** [./system-status-banner.md](./system-status-banner.md), [../webstation/custom-application-banner.md](../webstation/custom-application-banner.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [../../workflows/custom-application-banner.md](../../workflows/custom-application-banner.md), [./collaboration/moderation-api.md](./collaboration/moderation-api.md), [./applications/README.md](./applications/README.md)
 ## Live report SQL oracle = POST /api/v2/reports/{id}/instances then GET .../instances/{inst}/sqlView (returns {sqlStatement}); statistics are NOT included.
 
 ```text

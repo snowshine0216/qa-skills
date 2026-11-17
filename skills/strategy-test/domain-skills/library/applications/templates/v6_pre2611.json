@@ -1,0 +1,15 @@
+{
+  "version": "v6",
+  "release": "pre-26.11",
+  "extends": "v5",
+  "summary": "applicationNuggets; aiSettings",
+  "set": {
+    "applicationNuggets": [],
+    "aiSettings": {
+      "feedback": true,
+      "learning": true,
+      "disclaimer": ""
+    }
+  },
+  "drop": []
+}

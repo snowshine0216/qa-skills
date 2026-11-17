@@ -1,0 +1,8 @@
+{
+  "version": "vN",
+  "release": "YY.MM",
+  "extends": "vN-1",
+  "summary": "<feature / Jira id>: the settings this release introduced",
+  "set": {},
+  "drop": []
+}

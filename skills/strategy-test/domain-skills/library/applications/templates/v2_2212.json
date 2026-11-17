@@ -1,0 +1,77 @@
+{
+  "version": "v2",
+  "release": "22.12",
+  "extends": "v1",
+  "summary": "Customized email: emailSettings",
+  "set": {
+    "emailSettings": {
+      "brandingImage": {
+        "url": ""
+      },
+      "button": {
+        "browserButtonStyle": {
+          "backgroundColor": "#3492ed",
+          "fontColor": "#ffffff",
+          "text": "View in Browser"
+        },
+        "description": "’View in Mobile App‘ may not work for all mobile mail apps. Use ‘View in Browser’ option for such cases.",
+        "mobileButtonLinkType": "DEFAULT",
+        "mobileButtonScheme": "dossier",
+        "mobileButtonStyle": {
+          "backgroundColor": "#3492ed",
+          "fontColor": "#ffffff",
+          "text": "View in Mobile App"
+        }
+      },
+      "content": {
+        "MEMBER_ADDED": {
+          "body": "Hi, {&RecipientName}!\n{&SenderName} invited you to a discussion in a dossier.",
+          "subject": "You have been invited to a discussion"
+        },
+        "SHARE_BOOKMARK": {
+          "body": "Hi, {&RecipientName}!\n{&SenderName} shared {&DossierName} and {&BookmarkCount} bookmark with you.",
+          "subject": "You have been invited to view {&DossierName} with share"
+        },
+        "SHARE_DOSSIER": {
+          "body": "Hi, {&RecipientName}!\n{&SenderName} shared {&DossierName} with you.",
+          "subject": "You have been invited to view {&DossierName}"
+        },
+        "USER_MENTION": {
+          "body": "Hi, {&RecipientName}!\n{&SenderName} mentioned you in a comment in {&DossierName}.",
+          "subject": "You have been mentioned in a {&MentionTarget}"
+        }
+      },
+      "enabled": false,
+      "hostPortal": "",
+      "reminder": {
+        "linkText": "View Notification Center",
+        "text": "Since you last checked, {&NewNotificationCount} notification has been sent to you."
+      },
+      "sender": {
+        "address": "library@microstrategy.com",
+        "displayName": "MicroStrategy Library"
+      },
+      "sentByText": "",
+      "showBrandingImage": true,
+      "showBrowserButton": true,
+      "showButtonDescription": true,
+      "showMobileButton": true,
+      "showReminder": true,
+      "showSentBy": true,
+      "showSentByInfo": true,
+      "showSocialMedia": true,
+      "showSubscription": true,
+      "socialMedia": {
+        "facebookLink": "google",
+        "linkedInLink": "google",
+        "showFacebook": true,
+        "showLinkedIn": true,
+        "showTwitter": true,
+        "showYouTube": true,
+        "twitterLink": "google",
+        "youTubeLink": "google"
+      }
+    }
+  },
+  "drop": []
+}

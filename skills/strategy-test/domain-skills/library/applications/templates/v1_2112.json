@@ -1,0 +1,96 @@
+{
+  "version": "v1",
+  "release": "21.12",
+  "extends": null,
+  "summary": "Original custom application (base template)",
+  "set": {
+    "name": "<name>",
+    "description": "",
+    "platforms": [
+      "mobile",
+      "web",
+      "desktop"
+    ],
+    "objectNames": [],
+    "objectAcl": [],
+    "homeScreen": {
+      "mode": 0,
+      "homeLibrary": {
+        "icons": [
+          "sidebars",
+          "sort_and_filter",
+          "search",
+          "notifications",
+          "multi_select",
+          "options"
+        ],
+        "sidebars": [
+          "all",
+          "favorites",
+          "recents",
+          "default_groups",
+          "my_groups",
+          "options"
+        ],
+        "contentBundleIds": [],
+        "showAllContents": false,
+        "defaultGroupsName": "Default Groups",
+        "toolbarMode": 0,
+        "toolbarEnabled": true,
+        "customizedItems": {
+          "my_content": true,
+          "subscriptions": true,
+          "new_dossier": true,
+          "edit_dossier": true,
+          "add_library_server": true,
+          "data_search": true,
+          "hyper_intelligence": true,
+          "font_size": true,
+          "undo_and_redo": true
+        }
+      },
+      "homeDocument": {
+        "url": "",
+        "icons": [
+          "table_of_contents",
+          "bookmarks",
+          "reset",
+          "filters",
+          "comments",
+          "share",
+          "notifications",
+          "options"
+        ],
+        "homeDocumentType": "dossier",
+        "toolbarMode": 0,
+        "toolbarEnabled": true
+      },
+      "theme": {}
+    },
+    "general": {
+      "disableAdvancedSettings": false,
+      "disablePreferences": false,
+      "networkTimeout": 180,
+      "cacheClearMode": 1,
+      "clearCacheOnLogout": false,
+      "maxLogSize": 500,
+      "logLevel": 12,
+      "updateInterval": 30
+    },
+    "applicationPalettes": [],
+    "applicationDefaultPalette": "",
+    "isDefault": false,
+    "systemStatus": {
+      "enabled": false,
+      "range": "all_screen",
+      "enableTopContent": false,
+      "topContent": "",
+      "enableBottomContent": false,
+      "bottomContent": "",
+      "allowClose": false,
+      "topContentBackgroundColor": "#FFFFFF",
+      "bottomContentBackgroundColor": "#FFFFFF"
+    }
+  },
+  "drop": []
+}

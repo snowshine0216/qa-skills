@@ -1,0 +1,30 @@
+{
+  "version": "v4",
+  "release": "23.09",
+  "extends": "v3",
+  "summary": "Pin / allow-close panels; filter panel position (F38343)",
+  "set": {
+    "homeScreen": {
+      "homeLibrary": {
+        "customizedItems": {
+          "table_of_contents_unpin": true,
+          "table_of_contents_allow_close": true,
+          "filter_panel_unpin": true,
+          "filter_panel_allow_close": true,
+          "comments_panel_unpin": true,
+          "comments_panel_allow_close": true,
+          "sidebars_unpin": true,
+          "filter_panel": true,
+          "ai_assistant_unpin": true,
+          "ai_assistant_allow_close": true
+        },
+        "customizedItemProperties": {
+          "filter_panel": {
+            "panel_position": "right"
+          }
+        }
+      }
+    }
+  },
+  "drop": []
+}

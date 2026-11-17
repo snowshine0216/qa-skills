@@ -1,0 +1,28 @@
+{
+  "version": "v5",
+  "release": "23.12",
+  "extends": "v4",
+  "summary": "Bot: bot window flags; homeScreen.contentType",
+  "set": {
+    "homeScreen": {
+      "homeLibrary": {
+        "customizedItems": {
+          "bot_window_share_panel": true,
+          "bot_window_share_panel_share_bot": true,
+          "bot_window_share_panel_embed_bot": true,
+          "bot_window_share_panel_manage_access": true,
+          "bot_window_edit_bot": true,
+          "share_panel_manage_access": true,
+          "create_new_content_bot": true
+        }
+      },
+      "contentType": {
+        "dossier": true,
+        "document": true,
+        "report": true,
+        "bot": true
+      }
+    }
+  },
+  "drop": []
+}
