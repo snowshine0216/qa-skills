@@ -26,6 +26,7 @@ export const FUNCTIONS = Object.freeze([
       'plan.approved', 'plan.coverage.precision', 'plan.coverage.recall',
       'run.detection.precision', 'run.detection.recall-observed', 'defect.precision', 'defect.discovery-coverage',
       'author.merged', 'author.first-ci-green', 'author.contract-coverage', 'escape.rate',
+      'escape.recall', 'escape.by-step', 'escape.by-code',
     ],
     workflow: 'qa-test-run',
     turnaround: ['turnaround.author-merge'],

@@ -10,11 +10,12 @@ import { dimValues } from './dims.mjs'
 const quarantineFor = (entry, sources) =>
   [...entry.requiredSources, ...entry.optionalSources].reduce((sum, id) => sum + (sources.get(id)?.quarantined ?? 0), 0)
 
-const contextFor = (id, { receipts = [], filter = {}, asOf, includeUnits = false, extraPredicate = null }) => {
+// codebook: the signed escape codebook or null (escape.by-code is unavailable without one).
+const contextFor = (id, { receipts = [], filter = {}, asOf, includeUnits = false, extraPredicate = null, codebook = null }) => {
   const sources = sourceStatus(receipts)
   const base = rowPredicate(filter)
   return {
-    sources, asOf, includeUnits,
+    sources, asOf, includeUnits, codebook,
     quarantinedInScope: quarantineFor(catalogEntry(id), sources),
     unitFilter: extraPredicate ? (row) => base(row) && extraPredicate(row) : base,
   }

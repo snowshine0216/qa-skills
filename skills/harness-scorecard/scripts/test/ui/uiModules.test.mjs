@@ -7,6 +7,7 @@ import { renderScorecard } from '../../../ui/js/render/scorecard.js'
 import { renderPipeline } from '../../../ui/js/render/pipeline.js'
 import { renderQueue } from '../../../ui/js/render/queue.js'
 import { renderFix } from '../../../ui/js/render/fix.js'
+import { renderCoverage } from '../../../ui/js/render/drilldown.js'
 
 const base = (patch) => ({ ...DEFAULT_STATE, ...patch })
 
@@ -53,10 +54,11 @@ describe('renderScorecard', () => {
     expect(html).toContain('97%')
     expect(html).toContain('filing is the claim')
   })
-  it('defect filing recall shows discovery coverage on your features', () => {
+  it('defect filing recall is a fixed note: the two function recalls cover it (SPEC-stage-3 §2)', () => {
     const html = renderScorecard([{ metricId: 'defect.discovery-coverage', state: 'ok', kind: 'rate', value: 0.25, k: 1, n: 4, pending: 0, corrected: 0, ci: { lower: 0.05, upper: 0.7 } }])
-    expect(html).toContain('25%')
-    expect(html).toContain('discovered on your features')
+    expect(html).toContain('— covered by New feature test and Automation review recall')
+    expect(html).not.toContain('25%')
+    expect(html).not.toContain('discovered on your features')
   })
 })
 
@@ -155,5 +157,19 @@ describe('English-only page (owner 2026-11-15)', () => {
   })
   it('a typed date that is not YYYY-MM-DD is an English error', () => {
     expect(filterFromState(base({ range: 'custom', from: '2026/11/01' }), '2026-11-14').error).toBe('“From” is not a date.')
+  })
+})
+
+describe('Data coverage: label conflicts (SPEC-stage-3 §1)', () => {
+  const sources = [{ sourceId: 'jira', status: 'ok', itemsRead: 3, quarantined: [], warnings: [] }]
+  it('lists each conflicting key as a Jira link under "Label conflicts"', () => {
+    const html = renderCoverage({ sources, labelConflicts: ['BCIN-61', 'BCIN-62'] })
+    expect(html).toContain('Label conflicts (AI claim and ai-missed)')
+    expect(html).toContain('href="https://strategyagile.atlassian.net/browse/BCIN-61"')
+    expect(html).toContain('href="https://strategyagile.atlassian.net/browse/BCIN-62"')
+  })
+  it('shows nothing about conflicts when there are none or the field is absent', () => {
+    expect(renderCoverage({ sources, labelConflicts: [] })).not.toContain('Label conflicts')
+    expect(renderCoverage({ sources })).not.toContain('Label conflicts')
   })
 })

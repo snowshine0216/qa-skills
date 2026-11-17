@@ -8,7 +8,7 @@ const empty = (entry, state, extra) => ({
 })
 
 // Stages whose truth exists today; a metric from a later stage is `later-stage`.
-const BUILT_STAGE = 2
+const BUILT_STAGE = 3
 
 export const requiredError = (entry, units, sources) => {
   const missing = entry.requiredSources.find((id) => !sources.has(id))
@@ -42,6 +42,14 @@ export const buildResult = (entry, allUnits, ctx) => {
   const units = ctx.unitFilter ? allUnits.filter((u) => ctx.unitFilter(u.row)) : allUnits
   const base = buildState(entry, units, ctx)
   return { ...base, unitCount: units.length, ...(ctx.includeUnits ? { units: units.map(unitView) } : {}) }
+}
+
+// A metric whose truth does not exist yet (e.g. no signed codebook). A later stage or a missing
+// source still wins, so the reason shown is the first one in the state rules.
+export const buildUnavailable = (entry, reason, ctx) => {
+  const base = buildResult(entry, [], ctx)
+  if (base.state === 'later-stage' || base.state === 'error') return base
+  return { ...base, state: 'unavailable', reason, count: null, value: null }
 }
 
 const buildState = (entry, units, { sources, quarantinedInScope = 0 }) => {

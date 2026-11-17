@@ -22,6 +22,15 @@ const fixFamily = (prefix, label, base) => [
   entry(`${prefix}.unauthorized`, `${label}: unauthorized risky changes`, 'rate', 'lower', ['github', base[0]]),
 ]
 
+// Stage 3 (SPEC-stage-3 §2): escapes on features qa-test-run tested; truth the AI did not produce.
+const ESCAPE_SOURCES = ['jira', 'qa-test-run']
+const stage3 = (id, title, kind, better) => entry(id, title, kind, better, ESCAPE_SOURCES, [], { stage: 3, dims: LANE_DIMS })
+const STAGE_3 = [
+  stage3('escape.recall', 'Escape recall (against escapes)', 'rate', 'higher'),
+  stage3('escape.by-step', 'Confirmed escapes by step', 'count', null),
+  stage3('escape.by-code', 'Confirmed escapes by code', 'count', null),
+]
+
 const STAGE_1 = [
   entry('review.coverage', 'Review Bot triage coverage', 'rate', 'higher', ['grok-summary-json']),
   entry('review.prod-precision', 'Review Bot: possible-prod confirmed', 'rate', 'higher', GROK),
@@ -34,7 +43,6 @@ const STAGE_1 = [
   entry('fallback', 'Pipeline fallback rate', 'rate', 'lower', GROK),
   entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),
   entry('defect.count', 'AI-claimed defects', 'count', null, ['jira'], [], { dims: LANE_DIMS }),
-  entry('defect.recall', 'Defect filing recall', 'rate', 'higher', ['jira'], [], { stage: 3, dims: LANE_DIMS }),
   entry('defect.discovery-coverage', 'Defects on your features discovered by AI', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   ...fixFamily('fix', 'Grok Fix Bot', ['grok-fix-artifacts', 'github']),
   ...fixFamily('fixdirect', 'qa-wdio-fix-jobs (direct)', ['qa-wdio-fix-jobs', 'github']),
@@ -74,7 +82,7 @@ const turnaroundEntries = () => [
   entry('turnaround.author-merge', 'qa-wdio-author: run → PR merged (days)', 'duration', 'lower', ['github'], [], { dims: LANE_DIMS }),
 ]
 
-export const CATALOG = Object.freeze([...STAGE_1, ...costEntries(), ...totalEntries(), ...turnaroundEntries()])
+export const CATALOG = Object.freeze([...STAGE_1, ...STAGE_3, ...costEntries(), ...totalEntries(), ...turnaroundEntries()])
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]))
 

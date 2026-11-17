@@ -1,7 +1,7 @@
 ---
 name: harness-scorecard
 disable-model-invocation: true
-description: Read-only scorecard of how well the QA harness performs — per-skill success, precision and recall from Grok pipeline runs, skill runs, Jira and GitHub evidence.
+description: Scorecard (read-only apart from one owner-confirmed Jira label) of how well the QA harness performs — per-skill success, precision and recall from Grok pipeline runs, skill runs, Jira and GitHub evidence.
 version: 0.1.0
 command: bash skills/harness-scorecard/scripts/run.sh
 ---
@@ -25,6 +25,7 @@ bash skills/harness-scorecard/scripts/run.sh status --metric <id> [--trace] [--b
 bash skills/harness-scorecard/scripts/run.sh corrections add --row <rowId> --set verdict=not-real --reason "<text>"
 bash skills/harness-scorecard/scripts/run.sh corrections list|export --out <file>|import --in <file>
 bash skills/harness-scorecard/scripts/run.sh read grok|skills|jira|github --dry-run [--root ~/Work/qa-runs]  # one reader, summary only, writes nothing
+bash skills/harness-scorecard/scripts/run.sh escape-codes   # writes a spawn manifest of confirmed escapes; prints SPAWN_MANIFEST: <path> for orchestrator dispatch
 ```
 
 Milestone 1 reads the Grok pipeline only (`~/Work/qa-runs`). Metrics whose source is Jira,
@@ -39,6 +40,15 @@ Stored at the primary checkout under `output/harness-scorecard/` (`QA_SKILLS_MAI
 overrides): `ledger.sqlite` (rebuildable) and `corrections.jsonl` (your answers; back it up).
 The `usage` source saves each session's usage reading to `cache/usage/<runtime>-<session-id>.json`
 (numbers and model ids only), so a session row survives its runtime deleting the log.
-Read-only everywhere: no Jira, GitHub, Jenkins or `~/Work` writes.
+Read-only everywhere: no GitHub, Jenkins or `~/Work` writes, and one Jira write only
+(SPEC-stage-3 §4): when you confirm an escape in Needs your input, the server adds the
+`ai-missed` label to that defect through `scripts/jira-label.sh add-ai-missed <KEY>` (the
+script's only verb). It runs only after your answer is saved, only when the data root is the
+primary checkout (a preview root logs `PREVIEW_ROOT` and sends nothing), and every call is
+logged to `jira-writes.jsonl`. A failed write keeps your answer and offers Retry.
+
+Escape codebook: `run.sh escape-codes` asks for a proposed codebook; you edit and sign it as
+`docs/2026-11-14-claim-ledger/escape-codebook.md` (`| code | label | definition |` and
+`Signed: owner, YYYY-MM-DD`). Only a signed file is read.
 
 Specs: `docs/2026-11-14-claim-ledger/` (capability map, ledger-core, grok-pipeline-reader).

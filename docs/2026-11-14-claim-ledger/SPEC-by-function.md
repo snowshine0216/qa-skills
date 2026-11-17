@@ -82,7 +82,7 @@ the AI-verified defects. The per-feature table stays only on New feature test.
 | New feature test | Test plan | `plan.approved`, `plan.coverage` (precision, recall) |
 | | Test run | `run.detection` (precision, observed recall), `defect.precision` with `workflow = qa-test-run`, `defect.discovery-coverage` |
 | | Automation | `author.merged`, `author.first-ci-green`, `author.contract-coverage` |
-| | Escapes | `escape.rate` |
+| | Escapes | `escape.rate`; Stage 3 (SPEC-stage-3): **`escape.recall`** (against escapes), **`escape.by-step`**, **`escape.by-code`** |
 
 `verify.fallback` is the complement of `verify.decided` (as `fix.false-fix` is of
 `fix.precision`), named for the owner's word.

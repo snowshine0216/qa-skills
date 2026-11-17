@@ -5,6 +5,7 @@ import { breakdown, computeAll, computeOne } from '../metrics/compute.mjs'
 import { catalogEntry } from '../metrics/catalog.mjs'
 import { rowPredicate, validateFilter } from '../metrics/filters.mjs'
 import { latestReceipts } from '../metrics/sources.mjs'
+import { labelConflicts } from '../metrics/escape.mjs'
 import { FUNCTION_ROUTES } from './functionsApi.mjs'
 import { rowSummary, tcSummary } from './tcRows.mjs'
 
@@ -48,13 +49,14 @@ const tcsRoute = ({ ledger, options }) => {
   return reply(200, { total: tcs.length, tcs })
 }
 
+// labelConflicts: defects carrying an AI claim label and ai-missed (SPEC-stage-3 §1).
 const coverageRoute = ({ ledger }) => {
   const sources = latestReceipts(ledger.receipts)
   const finished = sources.map((s) => s.finishedAt).filter(Boolean).sort().at(-1) ?? null
-  return reply(200, { sources, freshness: { asOf: finished }, correctionsInvalidLines: ledger.correctionsInvalid ?? [] })
+  return reply(200, { sources, freshness: { asOf: finished }, correctionsInvalidLines: ledger.correctionsInvalid ?? [], labelConflicts: labelConflicts(ledger.rows) })
 }
 
-const queueRoute = ({ ledger, options }) => reply(200, { items: reviewQueue(ledger.rows, { asOf: options.asOf }) })
+const queueRoute = ({ ledger, options }) => reply(200, { items: reviewQueue(ledger.rows, { asOf: options.asOf, jiraWrites: ledger.jiraWrites ?? [], codebook: options.codebook }) })
 
 const ROUTES = { '/api/results': results, '/api/breakdown': breakdownRoute, '/api/rows': rowsRoute, '/api/tcs': tcsRoute, '/api/coverage': coverageRoute, '/api/queue': queueRoute, ...FUNCTION_ROUTES }
 
@@ -64,5 +66,5 @@ export const apiResponse = (pathname, params, ledger, asOf) => {
   const filter = filterFrom(params)
   const check = validateFilter(filter)
   if (!check.ok) return reply(400, { error: 'INVALID_FILTER', errors: check.errors })
-  return route({ ledger, params, options: { receipts: ledger.receipts, filter, asOf } })
+  return route({ ledger, params, options: { receipts: ledger.receipts, filter, asOf, codebook: ledger.codebook ?? null } })
 }

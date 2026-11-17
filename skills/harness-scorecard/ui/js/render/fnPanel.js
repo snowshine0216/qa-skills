@@ -3,7 +3,8 @@ import { esc, pct } from '../format.js';
 import { costBlock, functionModels } from './fnCost.js';
 import { countStrip } from './fnCounts.js';
 import { aiDefectList } from './fnDefects.js';
-import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
+import { escapeSection } from './fnEscapes.js';
+import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
 import { featureSection, pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell } from './result.js';
 
@@ -13,12 +14,14 @@ const LOWER_IS_BETTER = new Set(['misclassified', 'review.unchecked-prod', 'fall
 const tile = (r) => `<article class="tile">
     <div class="tile-head"><span>${esc(r.metricId)}</span><span>${LOWER_IS_BETTER.has(r.metricId) ? '↓ lower is better' : ''}</span></div>
     <h3>${esc(labelOf(r))}</h3>
+    ${SUBTITLES[r.metricId] ? `<p class="tile-sub">${esc(SUBTITLES[r.metricId])}</p>` : ''}
     <div class="tile-value">${resultCell(r)}</div>
     ${NOTES[r.metricId] ? `<p class="note">${esc(NOTES[r.metricId])}</p>` : ''}
   </article>`;
 
-// A list under a section, once the tab's own lists have loaded.
-const sectionList = (list, extras) => {
+// A list under a section: escapes come with /api/functions; the rest once the tab's own lists load.
+const sectionList = (fn, list, extras) => {
+  if (list === 'escapes') return escapeSection(fn.escapes);
   if (list === 'untagged') return extras.untagged ? untaggedList(extras.untagged) : '';
   return extras.aiDefects ? aiDefectList(list, extras.aiDefects) : '';
 };
@@ -27,7 +30,7 @@ const section = (fn, byId, extras) => (s, i) => `
   <section class="section" aria-labelledby="h-${fn.id}-${i}">
     <div class="section-head"><h2 id="h-${fn.id}-${i}">${esc(s.title)}</h2><p>${esc(s.who)}</p></div>
     <div class="tile-grid">${s.ids.map((id) => byId.get(id)).filter(Boolean).map(tile).join('')}</div>
-    ${(s.lists ?? []).map((list) => sectionList(list, extras)).join('')}
+    ${(s.lists ?? []).map((list) => sectionList(fn, list, extras)).join('')}
   </section>`;
 
 const BREAKDOWN = {

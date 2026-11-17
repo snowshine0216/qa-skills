@@ -17,16 +17,22 @@ const correctionsFor = (item, changes, { body, now, newId }) =>
   (item.rowIds ?? [item.rowId]).flatMap((rowId) =>
     changes.map((c) => ({ id: newId(), rowId, field: c.field, from: null, to: c.to, reason: body.reason.trim(), actor: 'owner', at: now() })))
 
-export const answerToCorrections = ({ rows, body, now, newId, asOf = null }) => {
+// A reason is the text of a correction, so an offered answer that records nothing (Retry on a
+// label write) needs none; every other answer, offered or not, still needs one first.
+const recordsNothing = (changes) => changes.every((c) => Array.isArray(c) && c.length === 0)
+const hasReason = (body) => typeof body.reason === 'string' && Boolean(body.reason.trim())
+
+// → { ok: true, corrections, items } (items: the live queue items answered) | { ok: false, status, error }.
+export const answerToCorrections = ({ rows, body, now, newId, asOf = null, jiraWrites = [], codebook = null }) => {
   const ids = requestedIds(body)
   if (!ids) return fail(400, 'ITEMS_REQUIRED')
-  const queue = new Map(reviewQueue(rows, { asOf }).map((i) => [i.id, i]))
+  const queue = new Map(reviewQueue(rows, { asOf, jiraWrites, codebook }).map((i) => [i.id, i]))
   const items = ids.map((id) => queue.get(id))
   if (items.some((i) => !i)) return fail(404, 'QUEUE_ITEM_NOT_FOUND')
-  if (typeof body.reason !== 'string' || !body.reason.trim()) return fail(400, 'REASON_REQUIRED')
   const changes = items.map((item) => correctionsForAnswer(item, body.answer))
+  if (!recordsNothing(changes) && !hasReason(body)) return fail(400, 'REASON_REQUIRED')
   if (changes.some((c) => !c)) return fail(400, 'ANSWER_NOT_OFFERED')
   const corrections = items.flatMap((item, i) => correctionsFor(item, changes[i], { body, now, newId }))
   const invalid = corrections.flatMap((c) => validateCorrection(c).errors)
-  return invalid.length ? fail(400, 'INVALID_CORRECTION') : { ok: true, corrections }
+  return invalid.length ? fail(400, 'INVALID_CORRECTION') : { ok: true, corrections, items }
 }

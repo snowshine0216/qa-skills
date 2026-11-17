@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { aiLabelJql, claimTextJql, TEXT_FIELDS, TEXT_PAGE_SIZE, chunk, linkedJql, ownedJql, pageOutcome, projectJql, searchFields } from '../../../lib/readers/jira/query.mjs'
 
 describe('JQL builders', () => {
-  it('AI-label search covers every claim and verify label since the cutoff', () => {
+  it('AI-label search covers every claim, verify and ai-missed label since the cutoff', () => {
     expect(aiLabelJql('2026-10-01')).toBe(
-      'labels in (ai-discovered, ai-filed, ai-verify-pass, ai-verify-blocked, ai-verify-failed, ai-verify-block, ai-fix-confirmation) AND created >= "2026-10-01" ORDER BY key ASC')
+      'labels in (ai-discovered, ai-filed, ai-verify-pass, ai-verify-blocked, ai-verify-failed, ai-verify-block, ai-fix-confirmation, ai-missed) AND created >= "2026-10-01" ORDER BY key ASC')
   })
 
   it('owned search uses the discovered QA Owner field number', () => {

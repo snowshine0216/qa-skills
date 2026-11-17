@@ -23,8 +23,8 @@ describe('defect.*', () => {
   it('defect.count counts AI-claimed defects straight from the labels', () => {
     expect(DEFECT_METRICS['defect.count'](rows, ctx)).toMatchObject({ state: 'ok', count: 4 })
   })
-  it('defect.recall is later-stage', () => {
-    expect(DEFECT_METRICS['defect.recall'](rows, ctx)).toMatchObject({ state: 'later-stage', reason: 'STAGE_3' })
+  it('defect.recall is removed (SPEC-stage-3 decision 2)', () => {
+    expect(Object.keys(DEFECT_METRICS)).not.toContain('defect.recall')
   })
 })
 

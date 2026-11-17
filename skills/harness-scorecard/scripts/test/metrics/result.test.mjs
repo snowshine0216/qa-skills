@@ -8,8 +8,12 @@ const units = (...hits) => hits.map((hit) => ({ hit, corrected: false }))
 
 describe('buildResult state precedence (SPEC-ledger-core state rules)', () => {
   it('1. a later-stage metric is later-stage even with data', () => {
-    const result = buildResult({ ...rateEntry, stage: 3 }, units(true), { sources: ok })
-    expect(result).toMatchObject({ state: 'later-stage', reason: 'STAGE_3', value: null })
+    const result = buildResult({ ...rateEntry, stage: 4 }, units(true), { sources: ok })
+    expect(result).toMatchObject({ state: 'later-stage', reason: 'STAGE_4', value: null })
+  })
+
+  it('1. Stage 3 is built (SPEC-stage-3): a stage-3 metric is computed', () => {
+    expect(buildResult({ ...rateEntry, stage: 3 }, units(true), { sources: ok })).toMatchObject({ state: 'ok', k: 1, n: 1 })
   })
 
   it('2. a required source never collected is an error, not 0', () => {
@@ -52,7 +56,7 @@ describe('buildResult state precedence (SPEC-ledger-core state rules)', () => {
 
   it('never returns value 0 for a non-ok, non-partial state', () => {
     const states = [
-      buildResult({ ...rateEntry, stage: 3 }, units(false), { sources: ok }),
+      buildResult({ ...rateEntry, stage: 4 }, units(false), { sources: ok }),
       buildResult(rateEntry, units(false), { sources: new Map() }),
       buildResult(rateEntry, [], { sources: ok }),
     ]

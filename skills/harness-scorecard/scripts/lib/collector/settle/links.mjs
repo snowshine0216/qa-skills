@@ -66,9 +66,9 @@ export const linkDefects = (rows, evidence = {}) => {
 }
 
 // ── expected defects per run ───────────────────────────────────────────────────
-const featureKeyOf = (feature) => feature.match(/^[A-Z][A-Z0-9]+-\d+/)?.[0] ?? null
+export const featureKeyOf = (feature) => feature.match(/^[A-Z][A-Z0-9]+-\d+/)?.[0] ?? null
 
-const runsFromFindings = (findings) => [...findings.reduce((m, r) => {
+export const runsFromFindings = (findings) => [...findings.reduce((m, r) => {
   const [, feature, run] = r.id.split(':')
   return m.has(`${feature}:${run}`) ? m : new Map(m).set(`${feature}:${run}`, { feature, run, date: r.date })
 }, new Map()).values()]

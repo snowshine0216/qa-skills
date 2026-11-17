@@ -4,6 +4,7 @@
 import { genuineness } from '../metrics/genuineness.mjs'
 import { daysAfter } from '../metrics/joins.mjs'
 import { prodCallUnits } from '../metrics/pipeline.mjs'
+import { CODE_KIND, ESCAPE_ANSWERS, escapeCodeCorrections, escapeItems } from './escapeItems.mjs'
 
 // Only AI claims are asked about: they are defect.precision's population.
 const CLAIM_LABELS = ['ai-discovered', 'ai-filed']
@@ -66,7 +67,9 @@ const planItems = (rows) =>
     answers: [{ id: 'same', label: 'Same scenario' }, { id: 'different', label: 'Different' }],
   }))
 
-export const reviewQueue = (rows, { asOf = null } = {}) => [...defectItems(rows), ...riskyItems(rows), ...planItems(rows), ...prodCallItems(rows, asOf)]
+// jiraWrites: the jira-writes.jsonl records, for the escape-label-retry cards.
+// codebook: the signed escape codebook or null, for the escape-code cards.
+export const reviewQueue = (rows, { asOf = null, jiraWrites = [], codebook = null } = {}) => [...defectItems(rows), ...riskyItems(rows), ...planItems(rows), ...prodCallItems(rows, asOf), ...escapeItems(rows, jiraWrites, codebook)]
   .map((item) => ({ ...item, id: `${item.kind}:${item.rowId}`, row: rows.find((r) => r.id === item.rowId) }))
   .map(({ row, ...item }) => ({ ...item, risky: item.kind === 'risky-approval' ? row.facts.risky : undefined }))
 
@@ -81,7 +84,14 @@ const ANSWERS = {
     same: () => [{ field: 'facts.inApproved', to: true }, { field: 'facts.matchUnclear', to: false }],
     different: () => [{ field: 'facts.inApproved', to: false }, { field: 'facts.matchUnclear', to: false }],
   },
+  ...ESCAPE_ANSWERS,
 }
 
 // → [{ field, to }] or null for an answer the item doesn't offer.
-export const correctionsForAnswer = (item, answerId) => ANSWERS[item.kind]?.[answerId]?.(item) ?? null
+// Own keys only: an answer id like "toString" must not reach Object.prototype.
+// An escape-code item's answers depend on the codebook it was built from, so the item decides.
+const offered = (kind, answerId) => Object.hasOwn(ANSWERS, kind) && Object.hasOwn(ANSWERS[kind], answerId)
+export const correctionsForAnswer = (item, answerId) => {
+  if (item.kind === CODE_KIND) return escapeCodeCorrections(item, answerId)
+  return offered(item.kind, answerId) ? ANSWERS[item.kind][answerId](item) : null
+}

@@ -1,6 +1,7 @@
 // TC drill-down from /api/tcs and the data-coverage view from /api/coverage. Pure HTML builders.
 import { esc } from '../format.js';
 import { chip } from './primitives.js';
+import { jiraLink } from './jira.js';
 
 const PAGE = 50;
 
@@ -49,7 +50,12 @@ export const renderDrilldown = (tcs) =>
 
 const STATUS_TONE = { ok: 'ok', partial: 'block', failed: 'fail' };
 
-export const renderCoverage = ({ sources }) => {
+// Defects carrying an AI claim label and ai-missed (SPEC-stage-3 §1); nothing when there are none.
+const labelConflictsNote = (keys = []) => (keys.length
+  ? `<p class="note label-conflicts">Label conflicts (AI claim and ai-missed): ${keys.map(jiraLink).join(', ')}</p>`
+  : '');
+
+export const renderCoverage = ({ sources, labelConflicts }) => {
   if (!sources.length) return '<p class="empty" role="status">Nothing collected yet. Run Refresh (or <code>run.sh collect</code>).</p>';
   const body = sources.map((s) => `<tr>
     <th scope="row">${esc(s.sourceId)}</th>
@@ -60,5 +66,5 @@ export const renderCoverage = ({ sources }) => {
   </tr>`).join('');
   return `<div class="table-scroll"><table>
     <thead><tr><th scope="col">Source</th><th scope="col">Status</th><th scope="col" class="num">Files read</th><th scope="col">Quarantine</th><th scope="col">Warnings</th></tr></thead>
-    <tbody>${body}</tbody></table></div>`;
+    <tbody>${body}</tbody></table></div>${labelConflictsNote(labelConflicts)}`;
 };

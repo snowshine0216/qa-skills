@@ -28,7 +28,7 @@ export const SECTIONS = Object.freeze({
     { title: 'Test plan', who: 'qa-test-plan', ids: ['plan.approved', 'plan.coverage.precision', 'plan.coverage.recall'] },
     { title: 'Test run', who: 'qa-test-run', ids: ['run.detection.precision', 'run.detection.recall-observed', 'defect.precision', 'defect.discovery-coverage'], lists: ['newFeature'] },
     { title: 'Automation', who: 'qa-wdio-author', ids: ['author.merged', 'author.first-ci-green', 'author.contract-coverage'] },
-    { title: 'Escapes', who: 'Customer escapes', ids: ['escape.rate'] },
+    { title: 'Escapes', who: 'Defects on features qa-test-run tested that people found before the AI · owner-confirmed', ids: ['escape.recall', 'escape.rate'], lists: ['escapes'] },
   ],
 });
 
@@ -67,6 +67,7 @@ export const LABELS = Object.freeze({
   'author.first-ci-green': 'Merged PRs green on first CI run',
   'author.contract-coverage': 'Approved contract TCs automated in the merged PR',
   'escape.rate': 'Defects that escaped to customers',
+  'escape.recall': 'Defects the AI found before people did',
 });
 
 // Defect filing reads per function: only the defects that function's workflow filed.
@@ -75,10 +76,16 @@ export const workflowLabel = (r) => ({
   'defect.count': r.workflow === 'pipeline' ? 'Pipeline-filed defects (all AI labels)' : 'Run-filed defects (all AI labels)',
 })[r.metricId];
 
+// A short qualifier under a tile's title (SPEC-stage-3 §6: escape recall reads "against escapes").
+export const SUBTITLES = Object.freeze({
+  'escape.recall': 'against escapes',
+});
+
 export const NOTES = Object.freeze({
   'author.contract-coverage': 'The contract is the TCs approved for automation (automate: yes) before qa-wdio-author runs; a hit is a spec for that TC in the merged PR.',
   'defect.precision': 'Real = a merged fix PR naming the key, or an AI verify pass. Duplicate / Not Reproducible = not real. Anything else goes to Needs your input.',
   'review.prod-recall-observed': 'Upper bound: only misses that surfaced later.',
+  'escape.recall': 'Observed: a defect nobody found is not counted. Candidates and unsettled AI defects are pending.',
 });
 
 export const TURNAROUND_LABELS = Object.freeze({

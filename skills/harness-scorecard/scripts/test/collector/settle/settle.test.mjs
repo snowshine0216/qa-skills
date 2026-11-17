@@ -51,3 +51,11 @@ describe('settle attaches session usage as its last step', () => {
     expect(settle({ rows: [session], asOf: '2026-11-30', carried: [staleSession] }).filter((r) => r.id === session.id).map((r) => r.facts.costUsd)).toEqual([1])
   })
 })
+
+describe('settle marks escapes on defects after expected defects', () => {
+  it('a defect on a run feature from the run list (no findings) becomes an escape candidate', () => {
+    const d = row('defect', 'BCIN-7', '2026-10-10', { labels: [], resolution: 'Done', mergedPrs: 0, links: ['BCIN-1140'], regression: 'new-feature' })
+    const out = settle({ rows: [d], runs: [{ feature: 'BCIN-1140-web', run: 'r1', date: '2026-10-01' }], asOf: '2026-11-30' })
+    expect(out.find((r) => r.id === 'defect:BCIN-7').facts).toMatchObject({ escapeState: 'candidate', escapeFeature: 'BCIN-1140' })
+  })
+})

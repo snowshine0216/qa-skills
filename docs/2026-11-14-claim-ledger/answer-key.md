@@ -315,3 +315,26 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the hand counts above, and they are right.
   - Corrections needed (if any): none
   - Signed: owner (stated in the build session, 2026-11-17)  Date: 2026-11-17
+
+- **2026-11-17, Stage 3 escape recall (SPEC-stage-3). Signed by the owner 2026-11-17.**
+  The `defect.recall` row above (later-stage, `STAGE_3`) is removed: every AI-filed defect comes
+  from New feature test or Automation review, so defect-filing recall is covered by those two
+  functions' recalls (SPEC-stage-3 decision 2). The catalog no longer has the id, and no metric is
+  later-stage now (`BUILT_STAGE` = 3). Every other number above is unchanged; the three new escape
+  metrics are errors on the answer-key fixtures (`SOURCE_NOT_COLLECTED:jira`), never numbers
+  (`answerKey.test.mjs` green, 1,440 tests). The fixtures and hand counts below are pinned by
+  `scripts/test/metrics/escape.test.mjs`.
+
+  | Metric | Fixture | Hand count | Result |
+  |---|---|---|---|
+  | `escape.recall` | 2 `ai-found` real (BCIN-1 merged PR, BCIN-2 `ai-verify-pass`); 1 `ai-found` not real (BCIN-3, Not Reproducible); 1 `ai-found` unconfirmed (BCIN-4, Done, no evidence); 2 `confirmed` (BCIN-5, BCIN-6); 1 `candidate` (BCIN-7); 1 `rejected` (BCIN-8); BCIN-9 with no escape state | hits BCIN-1, BCIN-2; misses BCIN-5, BCIN-6; pending BCIN-4, BCIN-7; outside n BCIN-3, BCIN-8, BCIN-9 | 50% (2 / 4), pending 2 |
+  | `escape.recall` | no escape facts | 0 / 0 | unavailable, `NOTHING_TO_MEASURE` |
+  | `escape.recall` (time span) | D-1 `ai-found` real created 10-20; D-2, D-3 `confirmed` created 11-10, 11-12 | all: 1 of 3; from 11-01: 0 of 2 | 33.3% (1 / 3); 0% (0 / 2) |
+  | `escape.by-step` | `confirmed`: S-1 plan (11-03), S-2 plan (11-10), S-3 run (11-11), S-4 out of reach (11-12), S-5 no step (11-12); S-6 `candidate` (filing), S-7 `rejected`, S-8 `ai-found` | 5 confirmed escapes | count 5: plan 2, run 1, misclassified 0, filing 0, out of reach 1, not given 1 |
+  | `escape.by-step` weekly | same, by Monday of the created day | week 11-02: S-1; week 11-09: S-2 … S-5 | 11-02: plan 1; 11-09: plan 1, run 1, out of reach 1, not given 1 |
+  | `escape.by-code` | any rows, no signed codebook | — | unavailable, `NO_CODEBOOK` |
+
+  Sign-off for this amendment:
+  - [x] I checked the hand counts above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: owner (stated in the build session, 2026-11-17)  Date: 2026-11-17

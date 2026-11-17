@@ -7,6 +7,12 @@ import { loadLedger } from '../cli/statusCommand.mjs'
 import { apiResponse } from './api.mjs'
 import { answerToCorrections } from '../queue/answer.mjs'
 import { appendCorrection } from '../ledger/correctionsFile.mjs'
+import { appendJiraWrite, readJiraWrites } from '../ledger/jiraWritesFile.mjs'
+import { labelKeys } from '../queue/labelWrite.mjs'
+import { jiraWriteAllowed } from '../cli/paths.mjs'
+import { createLabelWriter } from '../readers/jira/labelClient.mjs'
+import { writeLabels } from './labelWrites.mjs'
+import { readCodebook } from '../cli/codebookFile.mjs'
 import { randomUUID } from 'node:crypto'
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost'])
@@ -58,28 +64,41 @@ const readJson = (req) => new Promise((resolveBody) => {
   req.on('end', () => { try { resolveBody(size > MAX_BODY_BYTES ? null : JSON.parse(Buffer.concat(chunks).toString('utf8'))) } catch { resolveBody(null) } })
 })
 
-// "Needs your input" answers: same guard as refresh; corrections derived server-side.
-const handleAnswer = async (req, res, { paths, port, asOf }) => {
+const nowIso = () => new Date().toISOString()
+
+// "Needs your input" answers: same guard as refresh; corrections derived server-side. The
+// ai-missed label write follows the save; its keys come from the live queue, never the body,
+// and a failed write never fails the answer (the queue offers Retry).
+const handleAnswer = async (req, res, { paths, port, asOf, writeLabel, labelAllowed, loadCodebook }) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
   if (!refreshAllowed(req, port())) return send(res, 403, { error: 'FORBIDDEN_ANSWER' })
   const body = await readJson(req)
   if (!body) return send(res, 400, { error: 'INVALID_JSON' })
-  const result = answerToCorrections({ rows: loadLedger(paths).rows, body, asOf: asOf(), now: () => new Date().toISOString(), newId: () => `c-${randomUUID()}` })
+  const { rows } = loadLedger(paths)
+  const result = answerToCorrections({
+    rows, body, asOf: asOf(), jiraWrites: readJiraWrites(paths.jiraWrites), codebook: loadCodebook(), now: nowIso, newId: () => `c-${randomUUID()}`,
+  })
   if (!result.ok) return send(res, result.status, { error: result.error })
   result.corrections.forEach((c) => appendCorrection(paths.corrections, c))
-  return send(res, 200, { written: result.corrections.length })
+  const keys = labelKeys({ rows, corrections: result.corrections, items: result.items, answer: body.answer })
+  const records = await writeLabels({ keys, allowed: labelAllowed, write: writeLabel, now: nowIso })
+  records.forEach((r) => appendJiraWrite(paths.jiraWrites, r))
+  return send(res, 200, { written: result.corrections.length, labels: records.map(({ key, ok, code }) => ({ key, ok, code })) })
 }
 
-const handleApi = async (req, res, url, { paths, asOf, collect, port }) => {
+// The queue route reads ledger.jiraWrites for the label retry cards; every route gets the codebook.
+const ledgerWithWrites = (paths, loadCodebook) => ({ ...loadLedger(paths), jiraWrites: readJiraWrites(paths.jiraWrites), codebook: loadCodebook() })
+
+const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel, labelAllowed, loadCodebook }) => {
   if (url.pathname === '/api/refresh') {
     if (req.method !== 'POST') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
     if (!refreshAllowed(req, port())) return send(res, 403, { error: 'FORBIDDEN_REFRESH' })
     const result = await collect()
     return send(res, result.error === 'COLLECT_RUNNING' ? 409 : result.exitCode === 0 ? 200 : 500, result)
   }
-  if (url.pathname === '/api/corrections') return handleAnswer(req, res, { paths, port, asOf })
+  if (url.pathname === '/api/corrections') return handleAnswer(req, res, { paths, port, asOf, writeLabel, labelAllowed, loadCodebook })
   if (req.method !== 'GET') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
-  const { status, body } = apiResponse(url.pathname, url.searchParams, loadLedger(paths), asOf())
+  const { status, body } = apiResponse(url.pathname, url.searchParams, ledgerWithWrites(paths, loadCodebook), asOf())
   return send(res, status, body)
 }
 
@@ -96,10 +115,16 @@ const handler = (options) => async (req, res) => {
   }
 }
 
-export const startServer = ({ paths, port = 8126, host = '127.0.0.1', asOf = todayShanghai, collect = async () => ({ exitCode: 1, error: 'NOT_CONFIGURED' }) }) =>
+// writeLabel / labelAllowed: the Jira label write and the preview guard, injectable for tests.
+// loadCodebook: the signed escape codebook from this repo (null until one is signed).
+// The default guard refuses any root that isn't the primary checkout, so a temp root never writes.
+export const startServer = ({
+  paths, port = 8126, host = '127.0.0.1', asOf = todayShanghai, collect = async () => ({ exitCode: 1, error: 'NOT_CONFIGURED' }),
+  writeLabel = createLabelWriter().write, labelAllowed = () => jiraWriteAllowed({ root: paths.root }), loadCodebook = () => readCodebook(),
+}) =>
   new Promise((resolveStart, rejectStart) => {
     if (!LOOPBACK.has(host)) return rejectStart(new Error(`NON_LOOPBACK_HOST: ${host}`))
-    const server = createServer(handler({ paths, asOf, collect, port: () => server.address().port }))
+    const server = createServer(handler({ paths, asOf, collect, writeLabel, labelAllowed, loadCodebook, port: () => server.address().port }))
     server.once('error', rejectStart)
     server.listen(port, host, () => resolveStart({
       port: server.address().port,

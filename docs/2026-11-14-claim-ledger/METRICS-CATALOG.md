@@ -36,7 +36,7 @@ below, or a reason it's empty.
 |---|---|---|---|
 | Grok Review Bot (triage) | `review.coverage` | `review.prod-precision` | `review.prod-recall-observed` |
 | Grok Test Bot (hand repro) | `hand.conclusive` | `hand.product-precision` | `hand.product-recall-observed` |
-| Defect filing (any workflow) | — (filing is the claim; see `defect.count`) | `defect.precision` | later-stage (escapes need golden truth) |
+| Defect filing (any workflow) | — (filing is the claim; see `defect.count`) | `defect.precision` | — covered by New feature test and Automation review recall (SPEC-stage-3 decision 2; `defect.recall` removed 2026-11-17) |
 | Grok Fix Bot | `fix.success` | `fix.precision` | — (success already covers it) |
 | qa-wdio-fix-jobs (direct) | `fixdirect.success` | `fixdirect.precision` | — |
 | qa-test-plan | `plan.approved` | `plan.coverage` precision (generated ÷ generated + noise) | `plan.coverage` recall (generated ÷ expected) |
@@ -52,7 +52,8 @@ Guardrails shown next to the fix rows: `fix.unauthorized`, `fix.false-fix`. Guar
 hand-off: `review.unchecked-prod` (owner 2026-11-15).
 
 "Observed recall" counts only misses that surfaced later, so it is an **upper bound** on true
-recall. It is labelled that way. True recall comes from Stage 3 golden sets.
+recall. It is labelled that way. Stage 3 (SPEC-stage-3, 2026-11-17) grades New feature test
+against escapes instead of hand-written golden sets: `escape.recall` below.
 
 ## 3. Metric definitions
 
@@ -102,6 +103,9 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 | `verify.decided` | Could the verifier reach a verdict? | verification | every verify label (pass, fail, block) | pass or fail (a verdict) | — | Jira |
 | `verify.precision` | Do AI passes hold? | `ai-verify-pass` defect | passes ≥ 30 days old | not reopened within 30 days | < 30 days | Jira (status history) |
 | `verify.coverage` | Did AI verify what needed verifying? | eligible defect | defects needing verification (**rule needed**, §5) | carries a verify label | — | Jira |
+| `escape.recall` | Of the defects on features `qa-test-run` tested, how many did the AI find before people did? (Stage 3) | defect on a qa-test-run feature (`facts.escapeState`, SPEC-stage-3 §1) | `ai-found` (claim label, Regression = new feature) whose genuineness is `real`, plus `confirmed` escapes (`ai-missed`, or confirmed in the review queue); rejected candidates and `not-real` AI defects are outside n | `ai-found` | AI defect genuineness not settled; candidate not answered | Jira, qa-test-run runs, corrections |
+| `escape.by-step` | Where did confirmed escapes slip through? *(count)* | confirmed escape | — | count per *missed at*: plan, run, misclassified, filing, out of reach, not given; weekly by created day | — | corrections |
+| `escape.by-code` | Which kinds of miss repeat? *(count)* | confirmed escape | — | count per code of the signed `escape-codebook.md`, plus *code retired* and *not coded* | no signed codebook → `unavailable` (`NO_CODEBOOK`) | corrections, codebook |
 | `escape.rate` | How many defects escaped to customers? | defect | defects on features that went through qa-test-plan or qa-test-run | customer escape (`ai-escaped` or Affected Customers set) | — | Jira, plan/run joins |
 
 ### Cost per success (Stage 2, [SPEC-stage-2-receipts.md](SPEC-stage-2-receipts.md) §5)
@@ -206,7 +210,7 @@ an approved plan, features tested, AI new-feature defects.
 |---|---|---|---|
 | `automation-review` | Automation review | `review`, `hand`, `fix`, `fixdirect` | `review.*`, `misclassified`, `fallback`, `hand.*`, `fix.*`, `fixdirect.*`, `defect.precision` / `defect.count` with `workflow = pipeline` |
 | `rtt-verify` | RTT verify | `verify` (`rtt-verify`: Jira Bot · QA-Test Bot) | `verify.precision`, `verify.fallback`, `verify.coverage` |
-| `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.precision` with `workflow = qa-test-run`, `defect.discovery-coverage`, `author.*`, `escape.rate` |
+| `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.precision` with `workflow = qa-test-run`, `defect.discovery-coverage`, `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code` |
 
 **New skill key `verify`** (stamp skill `rtt-verify` since 2026-11-17; success metric `verify.decided`). It gets the six
 per-skill columns below like every skill key.
@@ -269,12 +273,13 @@ existing joins apply first.
 |---|---|
 | This catalog, result states, quarantine, definition tests, answer key, invariants, trace | **Stage 1** (in the `ledger-core` spec) |
 | Per-skill scorecard at the top, observed recall | **Stage 1** |
-| True recall (plan, run, defect filing), recall against escapes | **Stage 3** (golden sets) |
+| Recall against escapes for New feature test (`escape.recall`, `escape.by-step`, `escape.by-code`) | **Stage 3, built** (SPEC-stage-3; truth = owner-confirmed escapes, not golden sets) |
+| Defect-filing recall | **Dropped** (SPEC-stage-3 decision 2: covered by the two function recalls) |
 | Cost per success, model comparison | **Stage 2, built** (§3 "Cost per success"; `RECEIPTS_SINCE` 2026-11-16) |
 | `verify.coverage` eligible-set rule | **Stage 1**: defects resolved Done where you are QA Owner (`cf[10520]`) on the defect or its linked feature (approved 2026-11-14) |
 | `author.contract-coverage` | Stage 1 where the contract is on disk, otherwise `unavailable` |
 | `plan.coverage` with the human-approved plan as "expected" | **Stage 1** (needs the frozen AI draft, §7) |
-| `plan.coverage` / `run.detection` against independent golden expected sets | **Stage 3** |
+| `plan.coverage` / `run.detection` against independent golden expected sets | **Deferred** (SPEC-stage-3: escapes give independent truth at no up-front cost) |
 | Review queue and corrections (§7) | **Stage 1** |
 
 ## 6. Is an AI-claimed defect real? (truth for `defect.precision`)

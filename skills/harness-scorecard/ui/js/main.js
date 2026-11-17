@@ -126,7 +126,8 @@ const onAnswer = async (button) => {
   const itemId = button.dataset.item;
   const box = document.querySelector(`[data-reason-for="${CSS.escape(itemId)}"]`);
   const reason = box?.value.trim() ?? '';
-  if (!reason) { $('queue-status').textContent = 'Add a reason first.'; box?.focus(); return; }
+  // A card without a reason box records nothing (Retry), so it needs no reason.
+  if (box && !reason) { $('queue-status').textContent = 'Add a reason first.'; box.focus(); return; }
   button.disabled = true;
   const { status, body } = await answer(itemId, button.dataset.answer, reason);
   $('queue-status').textContent = status === 200 ? 'Saved as a correction.' : `Could not save: ${body.error ?? status}`;

@@ -16,7 +16,6 @@ const verdictHit = (row) => {
 export const DEFECT_METRICS = Object.freeze({
   'defect.precision': (rows, ctx) => buildResult(catalogEntry('defect.precision'), claims(rows).map((r) => unit(r, verdictHit(r))), ctx),
   'defect.count': (rows, ctx) => buildResult(catalogEntry('defect.count'), claims(rows).map((r) => unit(r, true)), ctx),
-  'defect.recall': (rows, ctx) => buildResult(catalogEntry('defect.recall'), [], ctx),
   // Defects on features you QA-own (owner 2026-11-14); undiscovered ones are missing coverage.
   // Duplicates are not separate defects; no AI label = filed by a human (owner 2026-11-15).
   'defect.discovery-coverage': (rows, ctx) => buildResult(catalogEntry('defect.discovery-coverage'),

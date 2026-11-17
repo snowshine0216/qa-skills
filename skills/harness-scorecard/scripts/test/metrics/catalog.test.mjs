@@ -19,13 +19,15 @@ describe('metric catalog registry', () => {
     const expected = [
       'review.coverage', 'review.prod-precision', 'review.unchecked-prod', 'review.prod-recall-observed', 'misclassified',
       'hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed', 'fallback',
-      'defect.precision', 'defect.count', 'defect.recall', 'defect.discovery-coverage',
+      'defect.precision', 'defect.count', 'defect.discovery-coverage',
       'fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized',
       'fixdirect.success', 'fixdirect.precision', 'fixdirect.false-fix', 'fixdirect.unauthorized',
       'plan.approved', 'plan.coverage.precision', 'plan.coverage.recall',
       'run.detection.precision', 'run.detection.recall-observed',
       'author.merged', 'author.first-ci-green', 'author.contract-coverage',
       'verify.decided', 'verify.fallback', 'verify.precision', 'verify.coverage', 'escape.rate',
+      // Stage 3 (SPEC-stage-3 §2): escapes on New feature test; defect.recall is removed.
+      'escape.recall', 'escape.by-step', 'escape.by-code',
     ]
     const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
@@ -33,6 +35,19 @@ describe('metric catalog registry', () => {
     const byFunction = ['automation-review', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
     const turnaround = ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'turnaround.verify', 'turnaround.author-merge']
     expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost, ...byFunction, ...turnaround].sort())
+  })
+
+  it('defect.recall is gone (SPEC-stage-3 decision 2), and no catalog entry is later-stage', () => {
+    expect(() => catalogEntry('defect.recall')).toThrow('UNKNOWN_METRIC')
+    expect(CATALOG.filter((e) => e.stage > 3)).toEqual([])
+  })
+
+  it('the escape metrics read jira and qa-test-run, with the lane dimensions', () => {
+    ;['escape.recall', 'escape.by-step', 'escape.by-code'].forEach((id) =>
+      expect(catalogEntry(id)).toMatchObject({ stage: 3, requiredSources: ['jira', 'qa-test-run'], dims: ['project', 'model', 'week', 'feature'] }))
+    expect(catalogEntry('escape.recall')).toMatchObject({ kind: 'rate', better: 'higher', title: 'Escape recall (against escapes)' })
+    expect(catalogEntry('escape.by-step')).toMatchObject({ kind: 'count', title: 'Confirmed escapes by step' })
+    expect(catalogEntry('escape.by-code')).toMatchObject({ kind: 'count', title: 'Confirmed escapes by code' })
   })
 
   it('catalogEntry throws on an unknown id', () => {

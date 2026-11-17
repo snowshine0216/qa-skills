@@ -112,6 +112,17 @@ describe('headline counts and defect lists (owner 2026-11-17)', () => {
   })
 })
 
+describe('New feature test → Escapes (SPEC-stage-3 §6)', () => {
+  const html = functionPanel(fn('new-feature-test'))
+  it('the escape.recall tile is labelled "against escapes"', () => {
+    expect(html).toMatch(/<span>escape\.recall<\/span>[\s\S]*?<p class="tile-sub">against escapes<\/p>/)
+  })
+  it('the Escapes section carries the counts, the codebook line, the weekly table and the confirmed list', () => {
+    ;['Escape candidates waiting', 'Codebook: not yet (0 of about 10 confirmed escapes)', 'Escapes by week', 'Confirmed escapes', 'No confirmed escapes yet.']
+      .forEach((text) => expect(html).toContain(text))
+  })
+})
+
 describe('result cells for the new kinds', () => {
   it('total, duration and time ratios read as USD, days and hours; empty ones say why', () => {
     expect(resultCell(fn('automation-review').totals.cost)).toContain('$38.46')

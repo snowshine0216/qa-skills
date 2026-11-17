@@ -9,6 +9,7 @@ import { breakdown, computeAll, computeOne } from '../metrics/compute.mjs'
 import { validateFilter } from '../metrics/filters.mjs'
 import { isIsoDate } from '../ledger/schema.mjs'
 import { traceOf } from '../metrics/trace.mjs'
+import { readCodebook } from './codebookFile.mjs'
 
 const OPTIONS = {
   from: { type: 'string' }, to: { type: 'string' }, project: { type: 'string' }, view: { type: 'string' },
@@ -50,7 +51,7 @@ export const statusCommand = (paths, args) => {
   if (!check.ok) return { exitCode: 1, error: 'INVALID_FILTER', errors: check.errors }
   const ledger = loadLedger(paths)
   if (values['as-of'] !== undefined && !isIsoDate(values['as-of'])) return { exitCode: 1, error: 'INVALID_AS_OF', asOf: values['as-of'] }
-  const options = { receipts: ledger.receipts, filter, asOf: values['as-of'] ?? todayInShanghai() }
+  const options = { receipts: ledger.receipts, filter, asOf: values['as-of'] ?? todayInShanghai(), codebook: readCodebook() }
   const meta = { store: paths.store, filter, asOf: options.asOf, rows: ledger.rows.length, correctionsInvalidLines: ledger.correctionsInvalid }
   if (values.metric) return { ...meta, ...single(values.metric, ledger, options, values) }
   const { results, violations } = computeAll(ledger.rows, options)

@@ -47,3 +47,25 @@
   --bar: #16181d;
   color-scheme: light;
 }
+
+/* Escape "missed at" steps (SPEC-stage-3 §6): six categorical colors, distinct from the status tones,
+   plus one for a retired escape code (escape codes reuse the step colors). */
+:root {
+  --step-plan: #e69f00;
+  --step-run: #56b4e9;
+  --step-misclassified: #cc79a7;
+  --step-filing: #2bb58c;
+  --step-out-of-reach: #f0e442;
+  --step-not-given: #8b929c;
+  --code-retired: #9c6b4e;
+}
+
+:root[data-theme="light"] {
+  --step-plan: #b36b00;
+  --step-run: #2b7bba;
+  --step-misclassified: #a8457f;
+  --step-filing: #007a59;
+  --step-out-of-reach: #8f7f00;
+  --step-not-given: #a3a9b1;
+  --code-retired: #7a4a2e;
+}

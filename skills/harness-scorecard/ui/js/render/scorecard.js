@@ -7,7 +7,7 @@ import { COST_HEADERS, costRow, renderCostCells, renderCostInline } from './cost
 const ROWS = Object.freeze([
   { skill: 'Grok Review Bot', role: 'triage', success: 'review.coverage', precision: 'review.prod-precision', recall: 'review.prod-recall-observed', cost: 'review' },
   { skill: 'Grok Test Bot', role: 'hand repro', success: 'hand.conclusive', precision: 'hand.product-precision', recall: 'hand.product-recall-observed', cost: 'hand' },
-  { skill: 'Defect filing', role: 'any workflow · recall = discovered on your features', success: { note: 'filing is the claim' }, precision: 'defect.precision', recall: 'defect.discovery-coverage' },
+  { skill: 'Defect filing', role: 'any workflow', success: { note: 'filing is the claim' }, precision: 'defect.precision', recall: { note: '— covered by New feature test and Automation review recall' } },
   { skill: 'Grok Fix Bot', role: 'script fixes', success: 'fix.success', precision: 'fix.precision', recall: { note: 'success covers it' }, cost: 'fix' },
   { skill: 'qa-wdio-fix-jobs', role: 'direct calls', success: 'fixdirect.success', precision: 'fixdirect.precision', recall: { note: 'success covers it' }, cost: 'fixdirect' },
   { skill: 'qa-test-plan', role: 'plans', success: 'plan.approved', precision: 'plan.coverage.precision', recall: 'plan.coverage.recall', cost: 'plan' },

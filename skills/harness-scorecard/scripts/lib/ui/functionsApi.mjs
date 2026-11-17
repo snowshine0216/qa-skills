@@ -8,6 +8,7 @@ import { rowPredicate } from '../metrics/filters.mjs'
 import { FUNCTIONS } from '../metrics/functions.mjs'
 import { pipelineDrill } from './pipelineDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
+import { escapeTab } from './escapeData.mjs'
 import { functionCounts } from './functionCounts.mjs'
 
 const reply = (status, body) => ({ status, body })
@@ -35,6 +36,7 @@ const functionBlock = (fn, rows, options) => ({
   skills: COST_SKILLS.filter((s) => fn.skills.includes(s.key)).map((s) => skillBlock(s, rows, options)),
   totals: { cost: computeOne(`cost.total:${fn.id}`, rows, options), time: computeOne(`time.active-total:${fn.id}`, rows, options) },
   turnaround: fn.turnaround.map((id) => computeOne(id, rows, options)),
+  ...(fn.id === 'new-feature-test' ? { escapes: escapeTab(rows, options) } : {}),
 })
 
 // A violated invariant turns the affected results into errors here too (never a silent number).

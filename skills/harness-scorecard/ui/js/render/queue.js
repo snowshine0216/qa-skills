@@ -1,19 +1,33 @@
 // "Needs your input" queue (METRICS-CATALOG §7). Pure HTML builder; main.js posts the answers.
 // Possible-prod questions are grouped by their latest call day; each day offers one bulk answer.
+// Escape cards (SPEC-stage-3 §3) show the key as a Jira link and a customer chip when set.
 import { esc } from '../format.js';
+import { jiraLink } from './jira.js';
+import { chip } from './primitives.js';
 
-const KIND_LABEL = { 'defect-verdict': 'Defect', 'risky-approval': 'Risky change', 'plan-match': 'Plan match', 'prod-call': 'Possible prod' };
+const KIND_LABEL = {
+  'defect-verdict': 'Defect', 'risky-approval': 'Risky change', 'plan-match': 'Plan match', 'prod-call': 'Possible prod',
+  'escape-candidate': 'Escape candidate', 'escape-reason': 'Escape: where was it missed?', 'escape-label-retry': 'Label not in Jira yet',
+  'escape-code': 'Escape code',
+};
+const ESCAPE_KINDS = new Set(['escape-candidate', 'escape-reason', 'escape-label-retry', 'escape-code']);
+const titleOf = (item) => (ESCAPE_KINDS.has(item.kind) ? jiraLink(item.title) : `<span class="mono">${esc(item.title)}</span>`);
 
 const answerButtons = (item) =>
   item.answers.map((a) => `<button type="button" class="ghost-button" data-item="${esc(item.id)}" data-answer="${esc(a.id)}">${esc(a.label)}</button>`).join('');
 
+// Answers that record no correction need no reason (the server agrees): no box, and main.js skips
+// the reason check for a card without one.
+const RECORDS_NOTHING = new Set(['escape-label-retry']);
+const reasonBox = (item) => (RECORDS_NOTHING.has(item.kind) ? '' : `<label class="queue-reason">Reason (required)
+      <textarea rows="2" data-reason-for="${esc(item.id)}" required></textarea>
+    </label>`);
+
 const card = (item) => `<li class="queue-item" data-item-id="${esc(item.id)}">
-    <div class="queue-head"><span class="stage-tag">${esc(KIND_LABEL[item.kind] ?? item.kind)}</span> <span class="mono">${esc(item.title)}</span></div>
+    <div class="queue-head"><span class="stage-tag">${esc(KIND_LABEL[item.kind] ?? item.kind)}</span> ${titleOf(item)}${item.customer ? ` ${chip('customer', 'fail')}` : ''}</div>
     <p class="queue-question">${esc(item.question)}</p>
     <p class="note">${esc(item.detail)}</p>
-    <label class="queue-reason">Reason (required)
-      <textarea rows="2" data-reason-for="${esc(item.id)}" required></textarea>
-    </label>
+    ${reasonBox(item)}
     <div class="queue-answers">${answerButtons(item)}</div>
   </li>`;
 

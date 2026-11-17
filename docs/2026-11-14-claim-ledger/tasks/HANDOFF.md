@@ -1,11 +1,12 @@
-# Handoff: harness-scorecard, before Stage 3 (2026-11-17, after #1211)
+# Handoff: harness-scorecard, Stage 3 built (2026-11-17)
 
-Start here in a new session. Read this file, then `METRICS-CATALOG.md` and `SPEC-by-function.md`
-(both in `docs/2026-11-14-claim-ledger/`), then run `git status`. Start new work on a new branch
-from `main`.
+Start here in a new session. Read this file, then `SPEC-stage-3.md`, `METRICS-CATALOG.md` and
+`SPEC-by-function.md` (all in `docs/2026-11-14-claim-ledger/`), then run `git status`.
 
-**Verify labels: done** (#1211, merged 2026-11-17). Next up: the `apiDurationMs` check on
-2026-11-18 (§ Next 1), then the Stage 2 live check, then Stage 3.
+**State (2026-11-17):** Stage 3 (escape recall for New feature test) is merged to `main` (PR from
+branch `harness-scorecard-stage3`); the owner signed the answer-key amendment. Next for the owner:
+pull `main` in the primary checkout, run a collect, and answer the escape candidates (§ Next 1).
+The Stage 2 live check still waits until 2026-11-18 or later (§ Next 2).
 
 ## Active work
 
@@ -53,23 +54,48 @@ from `main`.
 
 ## Next
 
-### 1. `apiDurationMs`: check on 2026-11-18
+### 1. Stage 3: escape recall (merged 2026-11-17; answer-key amendment signed)
 
-Check `apiDurationMs` on the first live Grok usage receipt, at
-`~/Work/qa-runs/<day>-<family>/usage/<bot>-<session>.json`. None existed on 2026-11-17, because
-the schedule was paused. The recorded fixture has the field, and the reader takes it as active
-time (`TIME_NOT_REPORTED` if it is missing).
+**Decided in the interview (owner, 2026-11-17), see `SPEC-stage-3.md`:**
+- One recall for the New feature test function: `escape.recall` = AI-found real ÷ (AI-found real +
+  confirmed escapes) on features `qa-test-run` tested. `plan.coverage` unchanged. Defect-filing
+  recall dropped (`defect.recall` removed). No hand-written golden sets.
+- Escape candidate: a Defect linked/parented to such a feature, Regression = Found by new feature
+  testing, no `ai-discovered`/`ai-filed`/`ai-missed`; or a customer escape (`ai-escaped` or
+  Affected Customers) with any Regression. `ai-assisted` plays no part.
+- `ai-missed` = confirmed escape: the owner labels it when filing, or confirms a candidate in Needs
+  your input and the scorecard adds the label. **This is the scorecard's only Jira write**
+  (`scripts/jira-label.sh add-ai-missed <KEY>`), after the answer is saved, only on the primary data
+  root (a preview root logs `PREVIEW_ROOT`), logged to `output/harness-scorecard/jira-writes.jsonl`.
+- Each escape gets "missed at" (plan, run, misclassified, filing, out of reach) + free-text reason in
+  `corrections.jsonl`. From about 10 confirmed escapes: `run.sh escape-codes` → spawn manifest →
+  agent proposes axial codes → owner signs `escape-codebook.md` → `escape.by-code` and code cards.
 
-### 2. Stage 2 live check (task 9), as data arrives
+**Built (commits on the branch, tasks 1–8 of `tasks/plan-stage-3.md`; checklist `tasks/todo-stage-3.md`).**
 
+**Owner next steps:**
+1. Done: answer-key amendment signed; merged to `main`.
+2. Pull `main` in the primary checkout and run a collect.
+3. Answer the escape candidates in Needs your input (13 on the scratch collect of 2026-11-17:
+   11 on BCIN-9416 created 10-22 … 10-27, BCIN-10665 and BCIN-10666 on BCIN-10482). Each confirm
+   labels the Jira defect `ai-missed`. Check the first `jira-writes.jsonl` line: if it says `AUTH`,
+   the Jira token lacks edit permission; the answer still counts and the card offers Retry.
+
+**Known, accepted (security review 2026-11-17, Low):** the preview guard trusts a git checkout used
+as both the working directory and the data root; `HARNESS_JIRA_REST_LIB` can swap the REST library
+for anyone who controls the server's environment (shared with `jira-read.sh`); `jira-cli`'s curl
+passes the token on the command line (pre-existing, visible in `ps`).
+
+### 2. Stage 2 live check: on 2026-11-18 or later (owner: hold until then)
+
+Stage 2 (#1206) code is shipped; this only confirms it on real data. It needs the collect schedule
+resumed (the owner paused it) and a few daily runs. Check:
+- `apiDurationMs` on the first live Grok usage receipt, at
+  `~/Work/qa-runs/<day>-<family>/usage/<bot>-<session>.json`. The reader takes it as active time
+  (`TIME_NOT_REPORTED` if missing). None existed on 2026-11-17.
 - Session USD equals the last `cost-state.totalCostUSD` once a session exits.
 - `cost.*:fixdirect` gets values after fixes settle (3 daily runs).
 - Grok review and hand rows are paid by receipts.
-
-### 3. Stage 3
-
-Golden datasets for true recall (`defect.recall` is "later-stage"). Later still: the central
-knowledge base and the LLM-eval principles.
 
 **Deferred by the owner (2026-11-17):**
 - the By model view's function filter;
