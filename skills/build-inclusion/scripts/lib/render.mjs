@@ -1,0 +1,40 @@
+// Pure: the human-readable `check` report.
+
+const short = (sha) => String(sha ?? '').slice(0, 8)
+
+function evidenceText(e) {
+  if (e.files) return e.files.map((f) => `${f.path} ${f.verdict}`).join(', ')
+  const compare = `(compare ${e.compareStatus})`
+  if (e.app) return `app ${e.appVersion} commit ${short(e.deployed)} ${compare}`
+  if (e.rreVersion) return `RRE ${e.rreVersion} via web-dossier ${short(e.webDossierCommit)} ${compare}`
+  if (e.image) return `${e.image} ${e.tag} commit ${short(e.deployed)} ${compare}`
+  return ''
+}
+
+function detail(record) {
+  if (record.error) return `error: ${record.error}`
+  if (record.reason) return record.reason
+  return evidenceText(record.evidence ?? {})
+}
+
+function latestDetail(latest) {
+  const e = latest.evidence ?? {}
+  if (latest.error || latest.reason || e.deployed || e.files) return detail(latest)
+  return `${e.tag ?? e.app ?? ''}${latest.sameBuild ? ' (same build as the target)' : ''}`
+}
+
+function prLines(pr) {
+  const head = `  ${pr.repo}#${pr.number}  ${pr.method}  ${pr.verdict}  ${detail(pr)}`
+  return pr.latest ? [head, `    latest: ${pr.latest.verdict}  ${latestDetail(pr.latest)}`] : [head]
+}
+
+export function renderCheckText(result) {
+  const title = ['build-inclusion', result.key, 'on', result.target.label].filter(Boolean).join(' ')
+  return [
+    title,
+    ...result.prs.flatMap(prLines),
+    '',
+    `verdict: ${result.verdict}   nextAction: ${result.nextAction}`,
+    `hint: ${result.hint}`,
+  ].join('\n')
+}

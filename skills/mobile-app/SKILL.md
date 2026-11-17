@@ -50,6 +50,10 @@ bash skills/mobile-app/scripts/run.sh ios-install --app /path/Older.app --clean 
   Names match `xcrun simctl list devices available`.
 - The first launch sits on the splash screen for about 25 s and then opens the
   built-in demo server (`mobiledossier.microstrategy.com`).
+- The `.app` `Info.plist` key `commit_id` is the `mstr-kiai/dossier-mobile`
+  commit the build came from (`plutil -extract commit_id raw <App>.app/Info.plist`).
+  `build-inclusion check --ios-app|--ios-device` uses it to prove a fix PR is in
+  the build before a fix verification.
 
 ## Android (emulator or USB device)
 

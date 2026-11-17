@@ -1,0 +1,108 @@
+// The `check` verb: evaluate every PR on the target, then (only if something is
+// missing) on the newest build, and decide the next action.
+import { parsePrUrl, routeFor } from './routes.mjs'
+import { evaluatePr } from './evaluate.mjs'
+import { evaluateLatest } from './latest.mjs'
+import { buildCurrentTarget, buildLatestTarget } from './buildTargets.mjs'
+import { prAction, keyVerdict, keyNextAction } from './verdict.mjs'
+import { nextActionHint, missingEvidence } from './hints.mjs'
+import { isCommitSha } from './refs.mjs'
+
+export const CHECK_SCHEMA = 'build-inclusion/check/v1'
+
+function readMerge(pr, github) {
+  try {
+    return github.pull(pr.repoFull, pr.number)
+  } catch (error) {
+    return { error: String(error.message ?? error) }
+  }
+}
+
+async function currentFor(pr, route, merge, target, deps) {
+  if (merge.error) return { method: route.method, verdict: 'unknown', evidence: {}, error: merge.error }
+  if (!merge.merged) return { method: route.method, verdict: 'unknown', evidence: {}, reason: 'PR not merged' }
+  if (!isCommitSha(merge.mergeSha)) {
+    return { method: route.method, verdict: 'unknown', evidence: {}, reason: `merge SHA "${merge.mergeSha}" is not a commit SHA` }
+  }
+  return evaluatePr({ pr, route, merge, target, deps })
+}
+
+async function evaluateCurrent(url, target, deps) {
+  const pr = parsePrUrl(url)
+  const route = routeFor(pr.repoFull)
+  const merge = readMerge(pr, deps.github)
+  return { pr, route, merge, current: await currentFor(pr, route, merge, target, deps) }
+}
+
+async function attachLatest(item, currentTarget, latestTarget, deps) {
+  if (!latestTarget || item.current.verdict !== 'not-included') return item
+  const latest = await evaluateLatest({ ...item, currentTarget, latestTarget, deps })
+  return { ...item, latest }
+}
+
+function toRecord({ pr, route, merge, current, latest }) {
+  const mobile = Boolean(route.mobile)
+  return {
+    url: pr.url,
+    repo: pr.repoFull,
+    number: pr.number,
+    method: current.method,
+    mobile,
+    merged: merge.merged ?? null,
+    mergeSha: merge.mergeSha ?? null,
+    baseRef: merge.baseRef ?? null,
+    verdict: current.verdict,
+    evidence: current.evidence,
+    ...(current.reason ? { reason: current.reason } : {}),
+    ...(current.error ? { error: current.error } : {}),
+    ...(latest ? { latest } : {}),
+    action: prAction({ current: current.verdict, latest: latest?.verdict, mobile }),
+  }
+}
+
+function targetSummary(opts, target) {
+  return {
+    label: target.label,
+    env: opts.env,
+    container: opts.container,
+    imagesSource: target.imagesSource ?? null,
+    libraryUrl: target.libraryUrl ?? null,
+    ios: target.ios ?? null,
+  }
+}
+
+function latestSummary(target) {
+  if (!target) return null
+  return { label: target.label, containerVersion: target.containerVersion ?? null, iosApp: target.ios?.path ?? null }
+}
+
+function assemble(opts, deps, currentTarget, latestTarget, prs) {
+  const nextAction = keyNextAction(prs.map((p) => p.action))
+  const latest = latestSummary(latestTarget)
+  const missing = missingEvidence(prs)
+  const result = {
+    schema: CHECK_SCHEMA,
+    key: opts.key,
+    checkedAt: deps.now().toISOString(),
+    branch: opts.branch,
+    target: targetSummary(opts, currentTarget),
+    latest,
+    verdict: keyVerdict(prs.map((p) => p.verdict)),
+    nextAction,
+    hint: nextActionHint({ nextAction, opts, latest, prs, missing }),
+    missing,
+    prs,
+  }
+  const failed = prs.some((p) => p.error || p.latest?.error)
+  return { result, exitCode: failed ? 3 : 0 }
+}
+
+export async function runCheck(opts, deps) {
+  const built = buildCurrentTarget(opts, deps)
+  if (built.error) return { exitCode: 1, error: built.error }
+  const current = await Promise.all(opts.prs.map((url) => evaluateCurrent(url, built.target, deps)))
+  const needLatest = current.some((item) => item.current.verdict === 'not-included')
+  const latestTarget = needLatest ? await buildLatestTarget(opts, deps) : null
+  const items = await Promise.all(current.map((item) => attachLatest(item, built.target, latestTarget, deps)))
+  return assemble(opts, deps, built.target, latestTarget, items.map(toRecord))
+}

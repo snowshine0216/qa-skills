@@ -20,8 +20,8 @@
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 
 # run.sh scripts whose --help is answered by a pure-bash heredoc.
-# Deliberately excluded: fix-tracker and strategy-object-inventory answer --help by
-# invoking `node cli.mjs`, so they genuinely require nvm and cannot be hoisted.
+# Deliberately excluded: strategy-object-inventory answers --help by invoking
+# `node cli.mjs`, so it genuinely requires nvm and cannot be hoisted.
 HELP_ONLY_BASH_SCRIPTS=(
     "skills/strategy-knowledge/scripts/run.sh"
 )

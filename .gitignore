@@ -107,8 +107,6 @@ skills/fix-script-failure/learnings/cases/*.md
 .autodev-current
 skills/ocu-sanity-test/.env.*.bak
 
-# fix-tracker runtime state (snapshot.json, registry.json, per-issue state)
-output/fix-tracker/
 .superpowers/
 
 # strategy-object-inventory recovery/promotion artifacts (siblings of environments/<env-id>/inventory/)

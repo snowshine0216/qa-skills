@@ -95,14 +95,16 @@ bin/strategy-test-account-gate --account QA_LIBRARY_DEFAULT [--account QA_LIBRAR
 # exit 0 = every account allowed · 2 = an account holds 16 or 61 · 1 = missing credentials or login/read error
 ```
 
-Any non-zero exit: do not start the run, and report the `REJECTED`/`ERROR` lines to the user. Never substitute another account on your own. The gate signs each account in exactly once and logs it out (MSTR locks an account after a few failed logins), and never prints passwords. Behind a proxy, also set `NODE_USE_ENV_PROXY=1`.
+Any non-zero exit: do not start the run, and report the `REJECTED`/`ERROR` lines to the user. Never substitute another account on your own.
+
+**Declared exemption.** When the ticket or an approved case needs a bypass account on purpose (the account the defect was filed with, or a bypass *control* such as BCFR-6784's `ai-admin-3`), name it: `--allow-bypass <PREFIX> --reason "<ticket> <case>: <why>"`. Only the named prefixes pass (`ALLOWED-BYPASS … reason: …`, exit 0); any other bypass account still exits 2. Put the `ALLOWED-BYPASS` line in the run evidence. Do not use the exemption for the account whose ACL behaviour is under test, with one exception: the same account, with the same privileges, already reproduced the defect before the fix (that pre-fix failure is the control, so a post-fix pass is attributable to the fix). Say so in `--reason`, citing the pre-fix evidence. Example: BCFR-6784's User B `ai-admin-1` holds 61 but not 16 and still got ERR017 pre-fix. A declared but empty `<PREFIX>_PASS=` is a blank password; an absent key is still missing. The gate signs each account in exactly once and logs it out (MSTR locks an account after a few failed logins), and never prints passwords. Behind a proxy, also set `NODE_USE_ENV_PROXY=1`.
 
 `env.json` (gitignored, local-only) is a scratch registry for env URLs and folder IDs discovered during runs — see `env.json.example` for the template. It must never contain real credentials; those always come from the `QA_<ROLE>_<SLOT>_*` env vars above.
 
 ## Topic map (read lazily — only what the scenario touches)
 
 ### By workflow (cross-surface — read the workflow FIRST, then its linked files)
-- [workflows/issue-confirmation.md](workflows/issue-confirmation.md) — defect fix confirmation: list cases from comments + PR, get approval, then test; results feed the jira-cli Done comment shape
+- [workflows/issue-confirmation.md](workflows/issue-confirmation.md) — defect fix confirmation: prove inclusion with `build-inclusion` (install a mobile build with `mobile-app` when needed), list cases from comments + PR, get approval, then test; results feed the jira-cli Done comment shape
 - [workflows/custom-application-banner.md](workflows/custom-application-banner.md) — edit custom app in Webstation → open in Library → verify banner / locale / timezone / schedule
 - [workflows/report-based-authoring.md](workflows/report-based-authoring.md) — 4 BI Web variants: simple/prompted × dashboard/document; create prompt → create report → create dashboard or document
 

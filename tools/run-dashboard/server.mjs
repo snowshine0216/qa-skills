@@ -6,8 +6,7 @@
 // reduced the run tree into the cross-run index, and S9's view model decided
 // what a row says; this file is the I/O edge that hands those three their
 // inputs and serializes their output, plus a filesystem walk the pure reducer
-// is not allowed to do for itself. The pattern is
-// skills/fix-tracker/scripts/server.mjs, kept deliberately close to it.
+// is not allowed to do for itself.
 //
 // THE WRITE SURFACE IS BOUNDED, AND THE BOUND IS STRUCTURAL.
 //

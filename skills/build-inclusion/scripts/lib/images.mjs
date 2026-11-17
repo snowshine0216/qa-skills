@@ -1,0 +1,41 @@
+// Pure: turn deployed-workload JSON into an image-name -> tag map.
+
+export function parseImageRef(ref) {
+  const text = String(ref ?? '')
+  if (text.includes('@')) return null
+  const lastSlash = text.lastIndexOf('/')
+  const nameAndTag = text.slice(lastSlash + 1)
+  const colon = nameAndTag.lastIndexOf(':')
+  if (colon <= 0) return null
+  return { name: nameAndTag.slice(0, colon), tag: nameAndTag.slice(colon + 1) }
+}
+
+const mainContainers = (item) => item?.spec?.template?.spec?.containers ?? []
+
+// k3s `kubectl get deploy,sts -o json`. Init containers are utility images
+// (mstr-utilbox) and never carry the product build, so only main containers count.
+export function imagesFromK3sJson(json) {
+  const refs = (json?.items ?? [])
+    .flatMap(mainContainers)
+    .map((container) => parseImageRef(container.image))
+    .filter(Boolean)
+  return refs.reduce(
+    (acc, { name, tag }) => (name in acc ? acc : { ...acc, [name]: tag }),
+    {},
+  )
+}
+
+// EKS `kubectl get mstrenvironment -o json`.
+export function imagesFromMstrEnvironment(json) {
+  const items = json?.items ?? []
+  if (items.length !== 1) {
+    throw new Error(`expected exactly one MstrEnvironment, found ${items.length}`)
+  }
+  const spec = items[0].spec ?? {}
+  return { images: { ...(spec.imageTags ?? {}) }, buildNumber: spec.buildNumber ?? null }
+}
+
+export function branchFromTag(tag) {
+  const m = String(tag).match(/^(m\d+)-\.-/)
+  return m ? m[1] : null
+}

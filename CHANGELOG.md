@@ -2,8 +2,11 @@
 
 ### Added
 - `bin/strategy-test-account-gate` refuses test accounts that hold "Bypass all object security access checks" (16) or "Bypass schema objects security access checks" (61). It signs each account in once, reads its own `/api/sessions/privileges`, and exits 2 when one holds either privilege. strategy-test and qa-test-run now run it before the first login and stop on any non-zero exit. A bypass account never meets an ACL check, which is how BCFR-6784 slipped through.
+- New `build-inclusion` skill proves a merged PR is in the env or app before a fix verification and says what to do when it is not (`VERIFY`, `INSTALL_APP`, `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD`, `UNKNOWN`). It uses commit ancestry from devops image components (I-Server, web-dossier, BIWeb), the web-dossier react-report-editor pin, and the iOS app's `commit_id`, plus a code-token match on served mojojs files. `upgrade` runs only with `--allow-upgrade`. strategy-test issue confirmation runs it before asking for case approval.
+- The account gate takes `--allow-bypass <PREFIX> --reason "<why>"` for a ticket-named bypass account a test needs on purpose, and treats a declared but empty `<PREFIX>_PASS=` as a blank password.
 
 ### Removed
+- Remove the fix-tracker skill and fix-confirmation's containment domain, whose only source was fix-tracker (ADR-0053). build-inclusion replaces both.
 - Retire the qa-progress skill, its AI Validation Metrics dashboard, daily reporter and the `dashboard:*` npm scripts (ADR-0052). Restore point: tag `pre-qa-progress-retirement`.
 - qa-wdio-fix-jobs no longer records fix sessions: the `run.sh record` route, the Recording and Owner review steps and the `eval/` projection are gone (ADR-0044 decided this; ADR-0052 completes it). The scan, validate and 3/3 rerun gates are unchanged.
 

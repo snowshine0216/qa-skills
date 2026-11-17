@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest'
+import { parsePrUrl, routeFor, MOJO_SOURCE_PREFIX } from '../lib/routes.mjs'
+
+describe('parsePrUrl', () => {
+  it('parses a GitHub PR URL', () => {
+    expect(parsePrUrl('https://github.com/mstr-kiai/server/pull/15127')).toEqual({
+      url: 'https://github.com/mstr-kiai/server/pull/15127',
+      owner: 'mstr-kiai',
+      repo: 'server',
+      repoFull: 'mstr-kiai/server',
+      number: 15127,
+    })
+  })
+  it('accepts a trailing path such as /files', () => {
+    expect(parsePrUrl('https://github.com/mstr-kiai/mojojs/pull/10752/files').number).toBe(10752)
+  })
+  it.each([
+    'https://github.com/mstr-kiai/server/issues/1',
+    'https://github.com/../server/pull/1',
+    'https://example.com/a/b/pull/1',
+    'not a url',
+  ])('rejects %s', (url) => {
+    expect(parsePrUrl(url)).toBeNull()
+  })
+})
+
+describe('routeFor', () => {
+  it.each([
+    ['mstr-kiai/server', { method: 'sha', kind: 'image', image: 'iserver', gitRepo: 'mstr-kiai/server' }],
+    ['mstr-kiai/web-dossier', { method: 'sha', kind: 'image', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier' }],
+    ['mstr-kiai/biweb', { method: 'sha', kind: 'image', image: 'biweb', gitRepo: 'mstr-kiai/biweb' }],
+    ['mstr-modules/react-report-editor', { method: 'sha', kind: 'rre', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier' }],
+    ['mstr-kiai/mojojs', { method: 'fingerprint', kind: 'mojo', image: 'web-dossier' }],
+    ['mstr-kiai/dossier-mobile', { method: 'sha', kind: 'ios', mobile: true }],
+  ])('%s', (repoFull, expected) => {
+    expect(routeFor(repoFull)).toEqual(expected)
+  })
+  it('unknown for any other repository', () => {
+    expect(routeFor('someone/else')).toEqual({ method: 'unknown', kind: 'none' })
+  })
+  it('exposes the mojo source prefix', () => {
+    expect(MOJO_SOURCE_PREFIX).toBe('production/code/mojo/js/source/')
+  })
+})

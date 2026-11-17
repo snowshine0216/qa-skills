@@ -1,0 +1,167 @@
+---
+name: build-inclusion
+disable-model-invocation: true
+description: Prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, the web-dossier RRE pin, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), and say what to do when it is not (VERIFY, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs check and upgrade (gated).
+version: 0.1.0
+command: bash skills/build-inclusion/scripts/run.sh
+---
+
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-build-inclusion" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-build-inclusion" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+**BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, you MUST stop and read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow BEFORE doing anything else. Do NOT skip or defer.
+
+# build-inclusion
+
+Before you verify a fix, run `check` to prove the merged PR is in the build
+you will test. "Not deployed yet" is a decision (`AWAIT_ENV_UPGRADE`,
+`INSTALL_APP`, `WAITING_FOR_BUILD`), not a blocker. The caller passes the PR
+URLs; this skill does not read Jira.
+
+```bash
+bash skills/build-inclusion/scripts/run.sh check --env TEC_L_1183620 --key BCFR-6784 \
+  --pr https://github.com/mstr-kiai/server/pull/15127 --json
+```
+
+## `check`
+
+```
+check --pr <github-pr-url> [--pr ...] [--key <ISSUE-KEY>]
+      --env <SLOT> | --container <version>
+      [--ios-app <path> | --ios-device <name|udid>] [--branch m2021] [--json]
+```
+
+For each PR it reads the merge commit (an unmerged PR is `unknown`, reason
+`PR not merged`), picks the route
+by repository, finds the deployed commit or fingerprint, and compares.
+
+| Repository | Deployed evidence | Method |
+|---|---|---|
+| `mstr-kiai/server` | `iserver` image, component with `git_repo=mstr-kiai/server` | `sha` |
+| `mstr-kiai/web-dossier` | `web-dossier` image component | `sha` |
+| `mstr-kiai/biweb` | `biweb` image component | `sha` |
+| `mstr-modules/react-report-editor` | web-dossier commit, `production/src/react/package.json` exact `@mstr/react-report-editor` pin, tag `v<ver>` | `sha` |
+| `mstr-kiai/mojojs` | served `<LIBRARY_URL>/javascript/mojo/js/source/<path>` for each PR file under `production/code/mojo/js/source/` | `fingerprint` |
+| `mstr-kiai/dossier-mobile` | iOS `.app` `Info.plist` `commit_id` | `sha` |
+| anything else | none | `unknown` |
+
+- **`sha`**: GitHub `compare/<merge>...<deployed>`. `ahead` or `identical`
+  means included. `behind` or `diverged` means not included. This is an
+  ancestry test, not an identity test, so a newer deployed build still passes.
+  Both refs are checked first: the merge SHA must be 7-40 lower-case hex, and
+  the deployed ref such a SHA or a `v<digits and dots>` tag. Anything else
+  (including a prerelease RRE pin) is `unknown` with the reason.
+- **`fingerprint`**: identifiers that the PR patch adds to a file and that are
+  absent from its removed lines. The PR is included when each one occurs in the
+  served (minified) file at least as often as in the file at the merge commit.
+  Comments are stripped from the merge file only, by a tokenizer that skips
+  string, template, and regex literals; the served file is counted as served.
+  A token absent from the merge file is ignored. A file with no distinctive
+  token left is `unknown` (never `included`), and any `unknown` file makes the
+  PR `unknown` unless another file is `not-included`.
+- **Image tags to commits**: an env slot gives image tags only. The skill walks
+  devops `docker/tags` down from the newest container version (at most 40
+  versions) until an entry with the same name and tag appears. That entry's
+  components carry the commits. `--container <ver>` reads that version directly.
+- **iOS**: `--ios-app` reads a `.app` directly. `--ios-device` finds
+  `com.microstrategy.ipad` on that simulator. A booted device answers through
+  `simctl get_app_container`. On a shut-down device the skill reads the bundle
+  directory, so it never boots, installs, or launches anything.
+
+### Verdicts and next action
+
+Each PR gets `included`, `not-included`, or `unknown`, with its `method` and
+evidence (merge SHA, deployed commit or token counts, compare status, and
+source URLs). A key is `included` only when every PR is included.
+
+When something is missing, `check` also evaluates the newest build: the latest
+container for `--branch` (devops `version/official/latest`) and the newest iOS
+build fetched by `mobile-app` (`output/mobile-builds/ios/<branch>/latest`).
+
+| Condition | nextAction |
+|---|---|
+| every PR included | `VERIFY` |
+| a mobile PR is missing from the installed app but present in the latest fetched build | `INSTALL_APP` (hint: `mobile-app ios-install`) |
+| the env lacks it and the latest container has it | `AWAIT_ENV_UPGRADE`: wait for the env's scheduled upgrade (the default). The hint prints only the plan command (`upgrade` without `--allow-upgrade`); an on-demand upgrade requires owner approval |
+| no build has it yet | `WAITING_FOR_BUILD`: re-check later; do **not** mark the ticket blocked |
+| evidence is missing, or a PR is not merged | `UNKNOWN`: `missing[]` says which evidence (an unmerged PR reads `PR not merged`) |
+
+When PRs disagree, the key's action follows this precedence:
+`WAITING_FOR_BUILD` > `UNKNOWN` > `AWAIT_ENV_UPGRADE` > `INSTALL_APP` > `VERIFY`.
+The printed hint still lists every distinct per-PR action (after the winner,
+as `| also <ACTION>: ...`), so an env upgrade and an app install both show.
+
+If the target and the latest container run the same image tag, the latest
+verdict reuses the target's verdict (`sameBuild: true`). A mojojs PR that is
+missing from the env, when the latest container ships a different web-dossier,
+is `UNKNOWN`: a container that is not deployed has no served files to
+fingerprint.
+
+### Output and exit codes
+
+The result goes to stdout as text, or as JSON (schema
+`build-inclusion/check/v1`) with `--json`. With `--key` it is also written to
+`output/build-inclusion/<KEY>/inclusion.json` at the primary checkout
+(`QA_SKILLS_MAIN_ROOT` overrides).
+
+| Exit | Meaning |
+|---|---|
+| 0 | decision made (any nextAction) |
+| 1 | usage or config error (bad flags, missing slot keys) |
+| 3 | an evidence read failed (ssh, gh, devops, curl, plutil). The result is still printed, and the failing PRs carry `error`. |
+
+## `upgrade`
+
+```
+upgrade --env <SLOT> --version <container-version|latest> [--branch m2021] [--allow-upgrade]
+```
+
+The default is to wait for the env's own scheduled upgrade. Without
+`--allow-upgrade` the verb prints the plan and exits **4**. An on-demand
+upgrade requires the env owner's approval: never pass `--allow-upgrade` on your
+own because `check` said `AWAIT_ENV_UPGRADE`.
+
+- **k3s/local MCP**: env_manage `POST /environment/version` with `env_ip`,
+  `env_user`, and `env_pwd` from the slot, plus `branch`, `version`,
+  `verbose=false`, and `wait=false`, then a poll hint for `GET /environment/`.
+  The API takes the password as a query parameter, so every printed URL shows
+  `env_pwd=***`.
+- **EKS**: `bash skills/eks-env/scripts/apply-jfrog-images.sh <alias> --build <ver>`,
+  or `--branch <branch>` when the version is `latest`.
+
+## Limits
+
+- Image tags come from the requested spec (the k3s deployment/statefulset
+  template, or EKS `spec.imageTags`), not from running pods. During a rollout
+  the requested tag may not be running yet, so right after an upgrade check pod
+  readiness and `GET /api/status` (`isIServerConfigured`) before trusting an
+  `included`.
+
+## Env slots
+
+Set these in `.env` (see `.env.example`). `<SLOT>` is the `--env` value in
+upper case, with dashes written as underscores.
+
+| Key | Use |
+|---|---|
+| `QA_ENV_<SLOT>_KIND` | `k3s` or `eks` |
+| `QA_ENV_<SLOT>_HOST`, `_SSH_USER`, `_SSH_PASS` | k3s: `sshpass -e ssh` reads `deploy,sts` images through `sudo kubectl`. The password goes through `SSHPASS` and ssh stdin, never argv. |
+| `QA_ENV_<SLOT>_NAMESPACE` | k3s namespace (default `microstrategy`) |
+| `QA_ENV_<SLOT>_EKS_ALIAS` | eks: alias resolved by `skills/eks-env/scripts/resolve-ns.sh`. Reads `spec.imageTags` and `spec.buildNumber`. |
+| `QA_ENV_<SLOT>_LIBRARY_URL`, `_PROXY` | Library base URL for the mojojs fingerprint, and an optional HTTP proxy (handed to curl as `HTTPS_PROXY`/`HTTP_PROXY` in its environment, never argv) |
+| `QA_ENV_<SLOT>_ENV_MANAGE_URL` | env_manage base (default `http://10.23.35.208:8073`) |
+
+## Layout
+
+- `scripts/cli.mjs`: entry. `scripts/lib/*.mjs` holds the pure core: routes,
+  verdicts, fingerprint, container walk, plans, and rendering.
+- `scripts/lib/io/*.mjs`: I/O edges (gh, devops, ssh/kubectl, plutil/simctl,
+  curl, output). Each takes an injected runner or fetch.
+- `scripts/test/`: vitest, mirroring `scripts/lib/`.

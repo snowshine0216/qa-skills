@@ -9,6 +9,24 @@ Verify the fix against every case implied by the ticket and its linked PR, then 
 ## Before testing (blocking)
 
 1. Read the issue: description, all comments, attachments notes, linked issues, and every linked PR (description, files, and any verification / test matrix in the PR body or review comments).
+1a. **Prove the fix is in what you will test** (before asking for approval):
+
+   ```bash
+   bash skills/build-inclusion/scripts/run.sh check --key <ISSUE> --pr <PR-URL> [--pr …] \
+     --env <SLOT> [--ios-device "<sim>" | --ios-app <path>] --json
+   ```
+
+   Every linked PR must be `included`. Ancestry against the deployed commit is the test (`sha`); for mojojs a PR-diff code-token match on the served JS (`fingerprint`) is accepted. Never compare a served file for identity with the merge-SHA file: deployed code is newer. Act on `nextAction`:
+
+   | nextAction | Do |
+   |---|---|
+   | `VERIFY` | continue to step 2 |
+   | `INSTALL_APP` | `bash skills/mobile-app/scripts/run.sh ios-fetch` / `ios-install` (or the `android-*` pair), then re-check |
+   | `AWAIT_ENV_UPGRADE` | default: wait for the env's scheduled upgrade and re-check; on-demand only when the owner approves: `build-inclusion upgrade --env <SLOT> --version <ver> --allow-upgrade` (a shared env is down ~10 min) |
+   | `WAITING_FOR_BUILD` | no build has the fix yet — report "waiting for build" with the re-check time, not BLOCKED |
+   | `UNKNOWN` | report which evidence is missing; that is a real block |
+
+   Credentials come from `QA_LIBRARY_<SLOT>_*` (ask the owner to add missing ticket users) and pass `bin/strategy-test-account-gate`; use `--allow-bypass … --reason` for ticket-named bypass accounts (see SKILL.md *Account gate*).
 2. Extract a candidate case list. Prefer explicit tables (for example SE "Verified on … with the fix" matrices). Also pull:
    - original repro steps from the description
    - alternate repros called out in comments

@@ -50,7 +50,6 @@ const ENTRY_POINTS = [
 
   // --- the `file://${argv[1]}` template form -------------------------------
   { path: 'lib/confluence/markdown.mjs' },
-  { path: 'skills/fix-tracker/scripts/cli.mjs' },
   { path: 'skills/jenkins/scripts/analyze-job.mjs' },
   { path: 'skills/jenkins/scripts/analyze.mjs' },
   { path: 'skills/jenkins/scripts/generate-manifest.mjs' },

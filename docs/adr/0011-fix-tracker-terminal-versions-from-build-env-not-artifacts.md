@@ -1,5 +1,7 @@
 # fix-tracker derives terminal containment from build evidence and embedded artifacts
 
+Status: Superseded by ADR 0053 (2026-11-17).
+
 The final output is a route-defined set of terminal targets, each with every retained
 containing Jenkins match and the history observed by previous sweeps. Build environment
 versions remain useful display metadata, but neither a build number nor an image tag proves
