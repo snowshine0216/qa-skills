@@ -1,0 +1,330 @@
+{
+  "generated_at": "2026-11-16 11:23 Asia/Shanghai",
+  "overall": 36,
+  "passed": 23,
+  "failed": 11,
+  "unstable": 0,
+  "not_assessed": 2,
+  "not_assessed_jobs": [
+    {
+      "job": "LibraryWeb_Report_ContextualLinking",
+      "class": "NOT ASSESSED",
+      "notes": "notbuilt"
+    },
+    {
+      "job": "LibraryWeb_Report_Formatting",
+      "class": "NOT ASSESSED",
+      "notes": "disabled"
+    }
+  ],
+  "failures": [
+    {
+      "id": "c0",
+      "class": "KNOWN",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "BCIN-7840_10"
+      ],
+      "hand_check": "2026-11-16 owner: confirmed issue, won’t fix",
+      "notes": "KNOWN, image-only: error-presentation difference (Notification vs Server Error). Owner: confirmed issue, won’t fix. Friday CI still flakes across retries. No new ticket.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c1",
+      "class": "KNOWN",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "BCIN-6585_02"
+      ],
+      "hand_check": "2026-11-16 owner: acceptable minor location switch, not a defect",
+      "notes": "KNOWN, image-only: Cost Forecast still ~2nd in search (0.62%). Owner: acceptable minor location switch, not a defect.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c2",
+      "class": "KNOWN",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "BCIN-8868_14"
+      ],
+      "hand_check": "2026-11-16 owner: acceptable minor location switch, not a defect",
+      "notes": "KNOWN, image-only: Region_SameForm2 / Region1 still swapped (0.16%). Owner: acceptable minor location switch, not a defect.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c3",
+      "class": "KNOWN",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "BCIN-9445_12"
+      ],
+      "hand_check": "2026-11-16 owner: accepted position changes, not a defect",
+      "notes": "KNOWN, image-only: hierarchy catalog order (1.02%) on BCIN-9445_12_01, BCIN-9445_12_02, BCIN-9445_12_03. Owner: accepted position changes, not a defect.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c4",
+      "class": "KNOWN",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "BCIN-9445_01",
+        "BCIN-9445_02"
+      ],
+      "hand_check": "2026-11-02 confirmed known skip",
+      "notes": "Muted known (owner 10-21 / 11-02): Workstation dialog “Unable to load the attribute definition”. Do not re-send. Cite (local evidence path removed).",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c5",
+      "class": "KNOWN",
+      "job": "LibraryWeb_Report_UndoRedo",
+      "build_number": 1232,
+      "test_ids": [
+        "TC97485_18"
+      ],
+      "hand_check": "—",
+      "notes": "Muted known skip: Undo 2 set small padding, Top padding expected 5, actual 3.4. Stays on the UndoRedo card notes; not re-sent.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c6",
+      "class": "SCRIPT",
+      "job": "E2E-Tanzu-ReportEditor",
+      "build_number": 1370,
+      "test_ids": [
+        "TC84700_2"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING (already queued 11-12, env flag). Schema Objects / Cost not found on create-new, all 3 retries on ac4b2 00940. Do not re-implement from this review; STOP queue only.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c7",
+      "class": "SCRIPT",
+      "job": "Library_web_report_SeamlessEditing",
+      "build_number": 51,
+      "test_ids": [
+        "BCIN-9446_03",
+        "BCIN-9446_04",
+        "BCIN-9446_05",
+        "BCIN-9446_07"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING STOP: waitUntil 30s at SaveAs browseFolderInSaveAsDialog + cleanup AggregateError, all 3 retries each.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c8",
+      "class": "SCRIPT",
+      "job": "LibraryWeb_Report_DerivedElements",
+      "build_number": 19,
+      "test_ids": [
+        "BCIN-152_04"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING STOP: object-picker folder did not change to BCIN-9416_run_. Runtime GUID gap (same family as Filter Transitions).",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c9",
+      "class": "SCRIPT",
+      "job": "LibraryWeb_Report_ObjectsPanel",
+      "build_number": 1124,
+      "test_ids": [
+        "TC85824_3"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING STOP: Revenue object-item-text still not displayed after 60000ms. Related to today’s object-browser cluster, but already queued — do not re-send.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c10",
+      "class": "SCRIPT",
+      "job": "LibraryWeb_Report_Template",
+      "build_number": 611,
+      "test_ids": [
+        "BCIN-3749_09"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING STOP: SaveAs browseFolder waitUntil 30s, Friday #611 (not rebuilt today).",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c11",
+      "class": "SCRIPT",
+      "job": "LibraryWeb_Report_UndoRedo",
+      "build_number": 1232,
+      "test_ids": [
+        "TC97485_10",
+        "TC97485_03"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING STOP: TC97485_10 undo/redo not both disabled; TC97485_03 Number Format editor did not appear. TC97485_18 is a separate KNOWN skip.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c12",
+      "class": "SCRIPT",
+      "job": "LibraryWeb_Report_ReportFilter_Transitions",
+      "build_number": 18,
+      "test_ids": [
+        "BCIN-9416_04",
+        "BCIN-9416_06"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING STOP (11-12: _04 Native Components Properties empty / runtime GUID gap; _06 prompt editor not found). Do not re-implement from this review.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c13",
+      "class": "SCRIPT",
+      "job": "LibraryWeb_Report_ReportFilter_Transitions",
+      "build_number": 18,
+      "test_ids": [
+        "BCIN-9416_01",
+        "BCIN-9416_02",
+        "BCIN-9416_07",
+        "BCIN-9416_08",
+        "BCIN-9416_13"
+      ],
+      "hand_check": "—",
+      "notes": "NEW on #18 / 00940 wave: object-browser filter identity misses (RegionFilteredByCost, ElementsOfRegionDefaultAnswer, CostPrompt-noanswer, runtime BCIN-9416_13_filter_*). Queue/plan only under existing STOP. Flag cluster with ObjectsPanel TC85824_3 and E2E TC84700_2.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": true
+    },
+    {
+      "id": "c14",
+      "class": "SCRIPT",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "TC99679_10",
+        "BCIN-9252_01",
+        "BCIN-9252_02",
+        "BCIN-9252_03",
+        "BCIN-9252_04",
+        "BCIN-9252_05",
+        "BCIN-9252_06",
+        "BCIN-9252_07",
+        "BCIN-9252_08",
+        "BCIN-9252_09",
+        "BCIN-9252_11",
+        "BCIN-9252_12",
+        "BCIN-9252_13",
+        "BCIN-9352_11",
+        "BCIN-9467_04",
+        "BCIN-9467_05"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING STOP: TC99679_10 Month object-item not displayed 60s; BCIN-9252_01, BCIN-9252_02, BCIN-9252_03, BCIN-9252_04, BCIN-9252_05, BCIN-9252_06, BCIN-9252_07, BCIN-9252_08, BCIN-9252_09, BCIN-9252_11, BCIN-9252_12, BCIN-9252_13, BCIN-9352_11, BCIN-9467_04, BCIN-9467_05 SaveAs browseFolder 30s waits. Friday #726.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c15",
+      "class": "IMAGE",
+      "job": "LibraryWeb_Report_SubsetReportsFunc",
+      "build_number": 461,
+      "test_ids": [
+        "BCIN-6422_05"
+      ],
+      "hand_check": "2026-11-10 INCONCLUSIVE; 2026-11-13 validation PASS",
+      "notes": "CHANGED vs 11-12: test now shows Cube Filter Year 2020–2022 (the BCIN-10706 expected default); baseline is View Filter + Total > 7,000,000. Sibling TC85100_3 cleared today on Subset #1169. Not a continuing product miss; baseline looks stale after the fix. Friday #461 not rebuilt today. Not re-sent.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c16",
+      "class": "IMAGE",
+      "job": "LibraryWeb_Report_Theme",
+      "build_number": 462,
+      "test_ids": [
+        "BCIN-6488_02",
+        "BCIN-6490_01",
+        "BCIN-6490_02",
+        "BCIN-6490_03"
+      ],
+      "hand_check": "—",
+      "notes": "NEW vs 11-12 (Theme #461 was green): Format panel gained a Pagination toggle (off) above Spacing. Accounting / orange / outline / hide-headers settings otherwise match. Noted only; not sent to Test Bot. Friday #462.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c17",
+      "class": "IMAGE",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "BCIN-6864_01"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING: viz context menu gained Conditional Display… (2.48%), same as 11-12. Not sent to Test Bot.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c18",
+      "class": "IMAGE",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "BCIN-9445_03",
+        "BCIN-9445_04",
+        "BCIN-9445_05",
+        "BCIN-9445_07",
+        "BCIN-9445_09",
+        "BCIN-9445_11",
+        "BCIN-9445_13"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING: Workstation/Library properties Name-field width / rail (0.79–1.07%), same family as 11-12. Not sent to Test Bot.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c19",
+      "class": "IMAGE",
+      "job": "LibraryWeb_Report_UICheck",
+      "build_number": 726,
+      "test_ids": [
+        "BCIN-5296"
+      ],
+      "hand_check": "—",
+      "notes": "CONTINUING: JP format-panel / object-browser font/AA 0.28–0.51% (slightly up from 11-12’s 0.28–0.32% on BCIN-5296_03 and BCIN-5296_04). Content looks correct. Not sent to Test Bot.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    },
+    {
+      "id": "c20",
+      "class": "ENV",
+      "job": "LibraryWeb_Report_MultiJob",
+      "build_number": 914,
+      "test_ids": [
+        "—"
+      ],
+      "hand_check": "—",
+      "notes": "Failed to trigger disabled LibraryWeb_Report_Formatting (3 attempts). Child rollup: ObjectsPanel #1124, SeamlessEditing #51, UndoRedo #1232. Functional failures are on those job cards. Sort and Prompt are not in today’s rollup.",
+      "send_to_test_bot": false,
+      "send_to_fix_bot": false
+    }
+  ],
+  "_fixture": "Sanitized copy of the Grok 2026-11-16 ReportEditor review summary: header fields with hosts and paths removed; failures rows kept (local paths in notes replaced)."
+}

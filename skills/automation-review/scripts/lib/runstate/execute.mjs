@@ -48,8 +48,9 @@ const extractPhase = async (ctx, run, gathered) => {
 }
 
 /**
- * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, dataRoot?, qe?, renderRun? }} ctx
+ * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, registry?, dataRoot?, qe?, renderRun? }} ctx
  *   dataRoot: where earlier runs and the registry live (history; defaults from runDir)
+ *   registry = a valid loadRegistry result (the caller stops on an invalid one; none = empty)
  *   rules = a valid loadPack result plus its `path` (the caller stops on an invalid pack)
  * @returns {{ run, report } | { run, report, renderErrors } | { run, envError }}
  */
@@ -65,8 +66,8 @@ export const executeRun = async (ctx) => {
   const d = await decidePhase(ctx, extracted, { snapshots: g.snapshots, cases: x.cases })
   const decided = await save(d.run)
   const counts = runReport({ snapshots: g.snapshots, gathered: g.gathered, cases: d.cases, invalid: x.invalid })
-  const report = { ...counts, rules: rulesReport(d.cases, d.pending), history: d.history }
-  const r = await renderPhase(ctx, decided, { snapshots: g.snapshots, cases: d.cases, pending: d.pending })
+  const report = { ...counts, rules: rulesReport(d.cases, d.pending), history: d.history, known: d.known }
+  const r = await renderPhase(ctx, decided, { snapshots: g.snapshots, cases: d.cases, pending: d.pending, expiredKnown: d.known.expired })
   const run = await save(r.run)
   return r.renderErrors ? { run, report, renderErrors: r.renderErrors } : { run, report: { ...report, render: r.render } }
 }

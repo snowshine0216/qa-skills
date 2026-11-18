@@ -1,8 +1,10 @@
-// The page: ref head + CSS, h1, meta, counts, pattern notes, resolution, summary
-// table, then per view its heading, tally and cards (SPEC-report-render "Layout"). Pure.
+// The page: ref head + CSS, h1, meta, counts, pattern notes, resolution, expired known
+// issues (only when any), summary table, then per view its heading, tally and cards
+// (SPEC-report-render "Layout"). Pure.
 import { renderCard } from './card.mjs'
 import { renderCounts } from './counts.mjs'
 import { esc } from './escape.mjs'
+import { renderExpiredKnown } from './expiredKnown.mjs'
 import { renderMeta, renderPatternNotes, renderResolution, renderViewHeader } from './meta.mjs'
 import { PAGE_STYLES } from './styles.mjs'
 import { renderSummaryTable } from './summaryTable.mjs'
@@ -27,7 +29,8 @@ export const renderPage = (model) => [
   renderCounts(model.counts),
   renderPatternNotes(model.patternNotes),
   renderResolution(model.cases),
-  `<h2>Summary by classification</h2>${renderSummaryTable(model.cards)}`,
+  ...[renderExpiredKnown(model.expiredKnown)].filter(Boolean),
+  `<h2>Summary by classification</h2>${renderSummaryTable(model.cards, model.notAssessedJobs)}`,
   ...sectionViews(model).map((view) => viewSection(model, view)),
   '</div></body></html>\n',
 ].join('\n')

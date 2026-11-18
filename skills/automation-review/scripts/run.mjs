@@ -4,10 +4,12 @@
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { runCommand } from './lib/cli/runCommand.mjs'
 import { RUN_USAGE } from './lib/cli/args.mjs'
+import { knownCommand } from './lib/cli/known.mjs'
+import { KNOWN_USAGE } from './lib/cli/knownArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${KNOWN_USAGE} | run.sh --help`
 
 const print = (body, write) => {
   write(`${JSON.stringify({ apiVersion: API_VERSION, ...body })}\n`)
@@ -18,6 +20,7 @@ const COMMANDS = Object.freeze({
   '--help': async () => ({ exitCode: 0, usage: USAGE }),
   '-h': async () => ({ exitCode: 0, usage: USAGE }),
   run: (args, deps) => runCommand(args, deps),
+  known: (args, deps) => knownCommand(args, deps),
 })
 
 export const main = async (argv, deps = {}, write = (s) => process.stdout.write(s)) => {

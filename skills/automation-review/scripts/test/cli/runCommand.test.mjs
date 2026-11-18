@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, mkdirSync, realpathSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -128,6 +128,38 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_PACK', errors: [expect.stringMatching(/R-X.*when\.nope: unknown predicate/)] })
     expect(existsSync(join(root, 'output'))).toBe(false)
     expect(calls).toEqual([])
+  })
+
+  it('an invalid known-issue registry in the data root exits 1 before any I/O', async () => {
+    const path = join(root, 'output/automation-review/registry/known-issues.json')
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, JSON.stringify({ apiVersion: 'qa-review-registry/v1', entries: [{ id: 'K-1' }] }))
+    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_REGISTRY', path })
+    expect(out.errors[0]).toMatch(/^registry: entries\[0\] \(K-1\)\.id: must match K-dddd/)
+    expect(existsSync(join(root, 'output/automation-review/reporteditor'))).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('the data-root registry decides KNOWN by R-KNOWN and the page lists expired entries', async () => {
+    const path = join(root, 'output/automation-review/registry/known-issues.json')
+    const key = 'wdio-jenkins:LibraryWeb_Report_DerivedElements:BCIN-152_01'
+    const base = { reason: 'acceptable', jira: null, addedBy: 'owner', addedAt: '2026-11-01', reviewBy: '2027-01-01' }
+    const entries = [
+      { ...base, id: 'K-0001', status: 'active', match: { caseKeys: [key], anyFailure: true }, note: 'Accepted element-browser gap.' },
+      { ...base, id: 'K-0002', status: 'active', match: { caseKeys: ['wdio-jenkins:Gone:TC1_01'], signature: '0badf00d' }, note: 'Old & stale', reviewBy: '2026-11-10' },
+    ]
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, JSON.stringify({ apiVersion: 'qa-review-registry/v1', entries }))
+    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    expect(out.exitCode).toBe(0)
+    const de01 = readJson(join(RUN_DIR(), 'cases', `${slug(`reporteditor:2026-11-18:${key}`)}.json`))
+    expect(de01.decision).toMatchObject({ class: 'KNOWN', knownRef: 'K-0001', decidedBy: 'rule:R-KNOWN' })
+    expect(readJson(join(RUN_DIR(), 'rules.json')).known).toMatchObject({ matched: [{ id: 'K-0001', caseIds: [de01.caseId] }], expired: [{ id: 'K-0002' }] })
+    const html = readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')
+    expect(html).toContain('<p class="muted"><b>Expired known issues.</b> K-0002 (review by 2026-11-10): Old &amp; stale</p>')
+    expect(html).toContain('KNOWN (K-0001)')
+    expect(out.known).toMatchObject({ entries: 2, matched: [{ id: 'K-0001' }], expired: [{ id: 'K-0002' }] })
   })
 
   it('a failed render self-check exits 1, writes no report and keeps the run at decided-by-rules', async () => {

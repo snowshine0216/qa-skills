@@ -24,11 +24,11 @@ const renderReport = (out, written, runDir) => ({
  * @param {{ profile, runDir, clock, qe?, renderRun? }} ctx
  * @returns {Promise<{ run, render } | { run, renderErrors: string[] }>}
  */
-export const renderPhase = async (ctx, run, { snapshots, cases, pending = [] }) => {
+export const renderPhase = async (ctx, run, { snapshots, cases, pending = [], expiredKnown = [] }) => {
   const startedAt = isoNow(ctx.clock)
   const images = await readEvidenceImages(ctx.runDir, cases)
   const times = { startedAt, endedAt: isoNow(ctx.clock) }
-  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, pending, qe: ctx.qe, times, images })
+  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, pending, expiredKnown, qe: ctx.qe, times, images })
   if (!out.ok) return { run: addErrors(run, out.errors.map((e) => `render: ${e}`)), renderErrors: out.errors }
   const written = await writeRendered(ctx.runDir, { html: out.html, summary: out.summary })
   const next = transition(addPhase(run, { name: 'render', ...times }), 'rendered', isoNow(ctx.clock))

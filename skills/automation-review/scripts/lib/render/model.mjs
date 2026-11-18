@@ -1,8 +1,10 @@
 // Render input → the page/summary model: jobs, counts, cards, view links, environment.
-// Pure. input = { profile, run (run.json), snapshots (snapshot.json), cases, pending (rules.json), qe, times }.
+// Pure. input = { profile, run (run.json), snapshots (snapshot.json), cases, pending (rules.json),
+// expiredKnown (rules.json known.expired), qe, times }.
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { buildCards } from './cards.mjs'
 import { countJobs, summaryJobs } from './counts.mjs'
+import { notAssessedJobs } from './summaryTable.mjs'
 
 const distinct = (values) => [...new Set(values)].toSorted()
 const resolvedValues = (cases, pick) => distinct(cases.map(pick).filter(isResolved).map((f) => f.value))
@@ -30,6 +32,7 @@ export const buildModel = (input) => {
   const { profile, run, snapshots, cases } = input
   const views = profile.sources.map((s) => s.name)
   const jobs = summaryJobs(snapshots, run.gather?.childBuilds ?? [])
+  const cards = buildCards(cases, views, input.pending ?? [])
   return {
     title: pageTitle(profile, run),
     qe: input.qe || null,
@@ -39,7 +42,9 @@ export const buildModel = (input) => {
     viewUrls: viewUrls(profile.sources, snapshots),
     jobs,
     counts: countJobs(jobs, cases),
-    cards: buildCards(cases, views, input.pending ?? []),
+    cards,
+    notAssessedJobs: notAssessedJobs(jobs, cards, cases),
+    expiredKnown: input.expiredKnown ?? [],
     children: run.gather?.children ?? [],
     cases,
     environment: environmentOf(cases),

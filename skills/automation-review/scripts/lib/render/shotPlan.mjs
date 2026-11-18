@@ -1,7 +1,12 @@
 // Shot plan for the page (SPEC-report-render "Card" .shots and "Safety"). Pure.
 // Which cases get .shots, their Spectre sets (from evidence, reasons from run.json
 // gather.spectre), embedded data URIs (PNG/JPEG bytes only), lightbox ids, and the 25 MB
-// page cap: full-size lightbox copies are dropped first, then thumbs, from the last card back.
+// page cap: lightbox copies are dropped first by role (every baseline, then test, diff last:
+// the diff is what a reviewer opens), each role from the last card back; then thumbs.
+// The thumb embeds the image's `.thumb.jpg` copy (made at gather, T10a), the original when the
+// copy is missing or invalid; the lightbox embeds the smaller of its `.view.jpg` copy and the
+// original (each only with a PNG/JPEG signature).
+import { derivativePath } from '../media/derivatives.mjs'
 import { MIME, imageType } from '../media/imageType.mjs'
 
 export const PAGE_CAP_BYTES = 25 * 1024 * 1024
@@ -31,15 +36,19 @@ export const shotSets = (kase, records) => {
 }
 
 const dataUri = (buf) => {
-  const type = imageType(buf)
+  const type = buf ? imageType(buf) : null
   return type ? `data:${MIME[type]};base64,${buf.toString('base64')}` : null
 }
 
+const smaller = (a, b) => (a && b ? (a.length <= b.length ? a : b) : a ?? b)
+
 const embed = (images, id) => (img) => {
   const buf = images[img.path]
-  const uri = buf ? dataUri(buf) : null
+  const original = dataUri(buf)
+  const uri = dataUri(images[derivativePath(img.path, 'thumb')]) ?? original
+  const viewUri = smaller(dataUri(images[derivativePath(img.path, 'view')]), original)
   const why = !buf ? 'file not readable' : 'not a PNG or JPEG file'
-  return { role: img.role, id: `${id}_${img.role}`, uri, note: uri ? null : `${img.role} image not embedded (${why})`, drop: null }
+  return { role: img.role, id: `${id}_${img.role}`, uri, viewUri, note: uri ? null : `${img.role} image not embedded (${why})`, drop: null }
 }
 
 const caseEntry = (cardId, images, records) => (kase, ci) => ({
@@ -75,7 +84,7 @@ const LIGHTBOX_MARKUP = 64
 const NOTE_MARGIN_PER_SET = 256
 const NOTE_MARGIN_PER_IMAGE = 64
 export const thumbCost = (img) => img.uri.length + THUMB_MARKUP + img.id.length + 2 * img.role.length
-export const lightboxCost = (img) => img.uri.length + LIGHTBOX_MARKUP + img.id.length + img.role.length
+export const lightboxCost = (img) => (img.viewUri ?? img.uri).length + LIGHTBOX_MARKUP + img.id.length + img.role.length
 
 const allSets = (plan) => [...plan.values()].flatMap((entries) => entries.flatMap((e) => e.sets))
 
@@ -92,12 +101,16 @@ export const dropAll = (plan) => mapImages(plan, (img) => (img.uri ? { ...img, d
 const dropUntil = (items, start, level, cost) =>
   items.toReversed().reduce((acc, img) => (acc.over <= 0 ? acc : { over: acc.over - cost(img), ids: new Map(acc.ids).set(img.id, level) }), start)
 
+// Lightbox copies by role, ROLES order (baseline first, diff last), each role from the last card back.
+const dropLightboxes = (items, start) =>
+  ROLES.reduce((acc, role) => dropUntil(items.filter((img) => img.role === role), acc, 'lightbox', lightboxCost), start)
+
 /** Plan with drops so that baseBytes (bareShots page) + the embedded images fit `cap`. */
 export const capShots = (plan, baseBytes, cap = PAGE_CAP_BYTES) => {
   const items = embedded(plan)
   const margin = noteMargin(plan)
   const total = baseBytes + margin + items.reduce((n, img) => n + thumbCost(img) + lightboxCost(img), 0)
-  const afterLightbox = dropUntil(items, { over: total - cap, ids: new Map() }, 'lightbox', lightboxCost)
+  const afterLightbox = dropLightboxes(items, { over: total - cap, ids: new Map() })
   const afterThumb = dropUntil(items, afterLightbox, 'thumb', thumbCost)
   return mapImages(plan, (img) => (afterThumb.ids.has(img.id) ? { ...img, drop: afterThumb.ids.get(img.id) } : img))
 }

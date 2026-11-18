@@ -4,11 +4,14 @@
 // call, nothing in process.env changes, and binary bodies come back as a bounded Buffer.
 // Read-only GETs on the profile's Spectre host only. Downloads are capped at 15 MB, must
 // carry a PNG/JPEG signature, are written only inside the run folder, never executed.
+// derive(path) makes the page's JPEG copies of a downloaded file (lib/media/downscale.mjs,
+// sips through the same execFile boundary), again only inside the run folder.
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
+import { makeDerivatives } from '../media/downscale.mjs'
 import { imageType } from '../media/imageType.mjs'
 
 export const DOWNLOAD_CAP_BYTES = 15 * 1024 * 1024
@@ -74,8 +77,10 @@ export const createSpectreIo = ({ proxy, baseUrl, root, run = defaultRun }) => {
     await writeAtomic(path, body)
     return { path, ext, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex') }
   }
+  const derive = async (path) => (isInside(root, path) ? makeDerivatives(resolve(path), { run }) : { thumb: null, view: null })
   return Object.freeze({
     fetchPage: async (url) => (await get(url, PAGE_CAP_BYTES, 'spectre page')).toString('utf8'),
     download,
+    derive,
   })
 }

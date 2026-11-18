@@ -100,6 +100,48 @@ describe('gatherSpectre', () => {
   })
 })
 
+describe('gatherSpectre: JPEG copies for the page (io.spectre.derive)', () => {
+  const JPEG = Buffer.from('ffd8ffe000104a464946', 'hex')
+  // The converter boundary: writes <name>.thumb.jpg / .view.jpg, or fails for one role.
+  const withDerive = (spectre, { failRole } = {}) => {
+    const derived = []
+    const derive = async (path) => {
+      derived.push(path)
+      if (failRole && path.endsWith(`/${failRole}.png`)) return { thumb: null, view: { path: path.replace(/\.png$/, '.view.jpg'), bytes: 1 } }
+      const copies = ['thumb', 'view'].map((kind) => [kind, path.replace(/\.png$/, `.${kind}.jpg`)])
+      copies.forEach(([, p]) => writeFileSync(p, JPEG))
+      return Object.fromEntries(copies.map(([kind, p]) => [kind, { path: p, bytes: JPEG.length }]))
+    }
+    return { ...spectre, derive, derived }
+  }
+
+  it('makes both copies after each verified download; evidence entries stay the full-size PNG (path + sha256)', async () => {
+    const dir = runDir()
+    const spectre = withDerive(fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') }))
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, dir, RUN_ID)
+    const caseSlug = slug(`${RUN_ID}:wdio-jenkins:Reset_WDIO:TC56748`)
+    expect(spectre.derived.slice(0, 3)).toEqual(['baseline', 'test', 'diff'].map((r) => join(dir, `evidence/${caseSlug}/spectre/${r}.png`)))
+    expect(spectre.derived).toHaveLength(6)
+    expect(out.spectre[0].images.map((i) => Object.keys(i))).toEqual(Array(3).fill(['role', 'path', 'url', 'sha256']))
+    expect(out.spectre[0].images[0]).toMatchObject({ path: `evidence/${caseSlug}/spectre/baseline.png`, sha256: sha(PNG) })
+    expect(out.spectre[0].unconverted).toEqual([])
+    expect(readFileSync(join(dir, `evidence/${caseSlug}/spectre/baseline.thumb.jpg`))).toEqual(JPEG)
+  })
+
+  it('a failed conversion names the role (run warning), keeps the image and no reason', async () => {
+    const spectre = withDerive(fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') }), { failRole: 'diff' })
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID)
+    expect(out.spectre[0].images.map((i) => i.role)).toEqual(['baseline', 'test', 'diff'])
+    expect(out.spectre[0]).toMatchObject({ unconverted: ['diff'], reason: null })
+  })
+
+  it('no converter on the io (non-macOS fake) → nothing converted, nothing flagged', async () => {
+    const spectre = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') })
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID)
+    expect(out.spectre[0].unconverted).toEqual([])
+  })
+})
+
 describe('gatherRun wiring', () => {
   it('runs the Spectre step when io.spectre and a runId are given', async () => {
     const snapshots = [{ kind: 'JobSnapshot', source: 'LibraryHome', job: 'Reset_WDIO', url: 'http://j.test/job/Reset_WDIO/', state: 'failed',

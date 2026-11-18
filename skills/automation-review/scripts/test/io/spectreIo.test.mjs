@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DOWNLOAD_CAP_BYTES, createSpectreIo } from '../../lib/io/spectreIo.mjs'
@@ -103,5 +103,34 @@ describe('createSpectreIo.download', () => {
     const root = tmpRoot()
     const io = createSpectreIo({ proxy: PROXY, baseUrl: BASE, root, run: fakeRun(JPEG).run })
     expect((await io.download(`${BASE}/media/j`, join(root, 'evidence/c1/spectre/test'))).path).toBe(join(root, 'evidence/c1/spectre/test.jpg'))
+  })
+})
+
+describe('createSpectreIo.derive (JPEG copies for the page, lib/media/downscale.mjs)', () => {
+  // sips through the same execFile boundary: answers the probe, writes JPEG bytes to --out.
+  const sipsAnswer = (args) => {
+    if (args[0] === '-g') return 'pixelWidth: 2000\n  pixelHeight: 900\n'
+    writeFileSync(args.at(-1), JPEG)
+    return ''
+  }
+
+  it('converts a downloaded file inside the run folder with /usr/bin/sips', async () => {
+    const root = tmpRoot()
+    const png = await createSpectreIo({ proxy: PROXY, baseUrl: BASE, root, run: fakeRun(PNG).run })
+      .download(`${BASE}/media/abc`, join(root, 'evidence/c1/spectre/baseline'))
+    const { run, calls } = fakeRun(sipsAnswer)
+    const io = createSpectreIo({ proxy: PROXY, baseUrl: BASE, root, run })
+    expect(await io.derive(png.path)).toEqual({
+      thumb: { path: join(root, 'evidence/c1/spectre/baseline.thumb.jpg'), bytes: JPEG.length },
+      view: { path: join(root, 'evidence/c1/spectre/baseline.view.jpg'), bytes: JPEG.length },
+    })
+    expect(calls.map((c) => c.file)).toEqual(['/usr/bin/sips', '/usr/bin/sips', '/usr/bin/sips'])
+  })
+
+  it('never converts a file outside the run folder', async () => {
+    const { run, calls } = fakeRun(sipsAnswer)
+    const io = createSpectreIo({ proxy: PROXY, baseUrl: BASE, root: tmpRoot(), run })
+    expect(await io.derive('/tmp/baseline.png')).toEqual({ thumb: null, view: null })
+    expect(calls).toHaveLength(0)
   })
 })

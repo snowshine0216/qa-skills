@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { buildCards } from '../../lib/render/cards.mjs'
-import { SUMMARY_HEADERS, renderSummaryTable, summaryRows } from '../../lib/render/summaryTable.mjs'
+import { SUMMARY_HEADERS, notAssessedJobs, renderSummaryTable, summaryRows } from '../../lib/render/summaryTable.mjs'
 import { exampleInput } from './fixtures/exampleInput.mjs'
-import { syntheticCases } from './fixtures/synthetic.mjs'
+import { syntheticCases, syntheticSnapshots } from './fixtures/synthetic.mjs'
 
 const rowsOf = (html) => [...html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => m[1])
 
@@ -46,6 +46,32 @@ describe('summary table', () => {
     const [, a] = syntheticCases()
     const html = renderSummaryTable(buildCards([{ ...a, hand: { verdict: 'BLOCKED (<owner> & stop)', when: '2026-11-17' } }], ['ViewA']))
     expect(html).toContain('<td>2026-11-17 BLOCKED (&lt;owner&gt; &amp; stop)</td>')
+  })
+
+  it('lists not-built / disabled / no-completed-build jobs as NOT ASSESSED rows after the NOT ASSESSED cards', () => {
+    const cards = buildCards(syntheticCases(), ['ViewA'])
+    const jobs = [
+      { job: 'Off_WDIO', url: 'http://jenkins.test:8080/job/Off_WDIO/', notAssessedReason: 'disabled' },
+      { job: 'New_WDIO', url: 'http://jenkins.test:8080/job/New_WDIO/', notAssessedReason: 'notbuilt' },
+    ]
+    const rows = rowsOf(renderSummaryTable(cards, jobs)).slice(1)
+    expect(rows).toHaveLength(7)
+    expect(rows[0]).toMatch(/^<td rowspan="7"><span class="badge"[^>]*>NOT ASSESSED<\/span><\/td>/)
+    expect(rows[5]).toBe('<td><a href="http://jenkins.test:8080/job/Off_WDIO/" target="_blank">Off_WDIO</a></td><td>—</td><td></td><td>disabled</td>')
+    expect(rows[6]).toBe('<td><a href="http://jenkins.test:8080/job/New_WDIO/" target="_blank">New_WDIO</a></td><td>—</td><td></td><td>notbuilt</td>')
+  })
+
+  it('a job row gets its own Class cell when the cards end with another class', () => {
+    const [, a] = syntheticCases()
+    const script = { ...a, decision: { class: 'SCRIPT', knownRef: null }, prose: { notes: 'x' } }
+    const rows = rowsOf(renderSummaryTable(buildCards([script], ['ViewA']), [{ job: 'Off', url: 'javascript:alert(1)', notAssessedReason: 'disabled' }])).slice(1)
+    expect(rows[1]).toMatch(/^<td><span class="badge"[^>]*>NOT ASSESSED<\/span><\/td><td>Off<\/td><td>—<\/td><td><\/td><td>disabled<\/td>$/)
+  })
+
+  it('notAssessedJobs: only not-assessed jobs with a reason and no card', () => {
+    const cards = buildCards(syntheticCases(), ['ViewA'])
+    const jobs = syntheticSnapshots()
+    expect(notAssessedJobs(jobs, cards, syntheticCases()).map((j) => [j.job, j.notAssessedReason])).toEqual([['Off_WDIO', 'disabled']])
   })
 
   it('shows full ids, a dash for a job-level card, and the pending note', () => {

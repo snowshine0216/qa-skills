@@ -11,12 +11,19 @@ export const gatherRecord = (gathered) => ({
   // Spectre shots (L0.5): the render reads each shot's reason from here ("Spectre images missing").
   spectre: gathered.raws.flatMap((r) => (r.spectre ?? []).map((s) => ({
     caseId: s.caseId, job: r.job, build: r.build.number, tcId: s.tcId, name: s.name, url: s.url, images: s.images.length, reason: s.reason,
+    ...(s.unconverted?.length > 0 ? { unconverted: s.unconverted } : {}),
   }))),
 })
 
-/** run.json warnings for Spectre shots that are missing images. */
-export const spectreWarnings = (shots = []) =>
-  shots.filter((s) => s.reason).map((s) => `spectre: ${s.job} #${s.build} ${s.tcId} "${s.name}": ${s.reason}`)
+const shotPrefix = (s) => `spectre: ${s.job} #${s.build} ${s.tcId} "${s.name}"`
+const unconvertedLine = (s) =>
+  `${shotPrefix(s)}: JPEG copies of ${s.unconverted.join(', ')} not made (sips unavailable or failed); the full-size images are embedded`
+
+/** run.json warnings for Spectre shots that are missing images or their page JPEG copies. */
+export const spectreWarnings = (shots = []) => shots.flatMap((s) => [
+  ...(s.reason ? [`${shotPrefix(s)}: ${s.reason}`] : []),
+  ...(s.unconverted?.length > 0 ? [unconvertedLine(s)] : []),
+])
 
 const isJobLevel = (c) => isJobLevelTcId(c.tcId, c.job)
 const distinct = (items) => [...new Set(items)]

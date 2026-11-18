@@ -49,5 +49,24 @@ describe('run.mjs main guard', () => {
     const out = node(['--help'])
     expect(out.status).toBe(0)
     expect(jsonLine(out.stdout).usage).toMatch(/run --profile/)
+    expect(jsonLine(out.stdout).usage).toMatch(/run\.sh known list \| seed --from/)
+  })
+
+  it('known list on an empty data root exits 0 with one JSON line and writes nothing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ar-smoke-known-'))
+    const out = sh(['known', 'list'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(out.status).toBe(0)
+    expect(out.stdout.trim().split('\n')).toHaveLength(1)
+    expect(jsonLine(out.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 0, command: 'known list', entries: [] })
+    expect(existsSync(join(root, 'output'))).toBe(false)
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('known activate of an unknown id exits 1', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ar-smoke-known-'))
+    const out = node(['known', 'activate', 'K-0001'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(out.status).toBe(1)
+    expect(jsonLine(out.stdout)).toMatchObject({ exitCode: 1, error: 'UNKNOWN_ID' })
+    rmSync(root, { recursive: true, force: true })
   })
 })

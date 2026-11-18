@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { IMAGE_READ_CAP_BYTES, readEvidenceImages } from '../../lib/render/evidenceImages.mjs'
-import { PNG_1X1, shotCase } from './fixtures/shots.mjs'
+import { JPEG_THUMB, JPEG_VIEW, PNG_1X1, shotCase } from './fixtures/shots.mjs'
 
 const runDir = () => mkdtempSync(join(tmpdir(), 'ev-images-'))
 
@@ -16,6 +16,22 @@ describe('readEvidenceImages (render I/O edge)', () => {
     const images = await readEvidenceImages(dir, [kase])
     expect(Object.keys(images).toSorted()).toEqual(['evidence/TC3001/spectre/baseline.png', 'evidence/TC3001/spectre/test.png'])
     expect(images['evidence/TC3001/spectre/baseline.png']).toEqual(PNG_1X1)
+  })
+
+  it('also reads the <name>.thumb.jpg / <name>.view.jpg copies next to each image, when present', async () => {
+    const dir = runDir()
+    const kase = shotCase()
+    mkdirSync(join(dir, 'evidence/TC3001/spectre'), { recursive: true })
+    writeFileSync(join(dir, 'evidence/TC3001/spectre/baseline.png'), PNG_1X1)
+    writeFileSync(join(dir, 'evidence/TC3001/spectre/baseline.thumb.jpg'), JPEG_THUMB)
+    writeFileSync(join(dir, 'evidence/TC3001/spectre/baseline.view.jpg'), JPEG_VIEW)
+    writeFileSync(join(dir, 'evidence/TC3001/spectre/test.thumb.jpg'), JPEG_THUMB)
+    const images = await readEvidenceImages(dir, [kase])
+    expect(Object.keys(images).toSorted()).toEqual([
+      'evidence/TC3001/spectre/baseline.png', 'evidence/TC3001/spectre/baseline.thumb.jpg', 'evidence/TC3001/spectre/baseline.view.jpg',
+      'evidence/TC3001/spectre/test.thumb.jpg',
+    ])
+    expect(images['evidence/TC3001/spectre/baseline.view.jpg']).toEqual(JPEG_VIEW)
   })
 
   it('skips unsafe paths, non-image kinds and files over the cap', async () => {

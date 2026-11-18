@@ -19,4 +19,13 @@ describe('gatherRecord.spectre (run.json)', () => {
     const rec = gatherRecord({ raws: [raw([shot(), shot({ images: [], reason: 'Spectre run page not read (timeout)' })])], children: [], triggerFailures: [] })
     expect(spectreWarnings(rec.spectre)).toEqual(['spectre: A_WDIO #4 TC1 "TC1 - a": Spectre run page not read (timeout)'])
   })
+
+  it('a shot whose JPEG copies were not made: kept in run.json, one warning naming the roles', () => {
+    const rec = gatherRecord({ raws: [raw([shot({ unconverted: ['baseline', 'diff'] }), shot({ unconverted: [] })])], children: [], triggerFailures: [] })
+    expect(rec.spectre[0].unconverted).toEqual(['baseline', 'diff'])
+    expect(rec.spectre[1]).not.toHaveProperty('unconverted')
+    expect(spectreWarnings(rec.spectre)).toEqual([
+      'spectre: A_WDIO #4 TC1 "TC1 - a": JPEG copies of baseline, diff not made (sips unavailable or failed); the full-size images are embedded',
+    ])
+  })
 })

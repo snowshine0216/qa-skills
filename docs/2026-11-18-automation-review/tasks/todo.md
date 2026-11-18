@@ -126,7 +126,13 @@ verification recorded here when done. Base test command:
   - Files: `…/wdio-jenkins/signals.mjs`, `scripts/lib/rules/{pack,predicates,decide,notes}.mjs`, `rules/wdio-jenkins.json`, tests.
   - Deps: T5.
 
-- [ ] **T7 Known registry + `known` CLI** (S–M) — SPEC-rule-engine registry
+- [x] **T7 Known registry + `known` CLI** (S–M) — SPEC-rule-engine registry
+  - Done: registry in the data root (atomic, 0600; invalid file stops the run before any I/O); match =
+    TC + failure (signature | messageMatches | explicit anyFailure); expiry by reviewBy; R-KNOWN before
+    hand/carry/env. `known list|seed|activate [--from-case|--any-failure]|add --from-case|retire`.
+    Not-built/disabled jobs listed as NOT ASSESSED rows; expired-entries block. Live (scratch registry):
+    seed from the 11-16 ReportEditor summary proposed 6 entries; `activate K-0001 --from-case` bound
+    BCIN-7840_10's current signature → decided `KNOWN (K-0001)` by rule with the Grok note.
   - Added from T6 review: the page lists not-built / disabled jobs as NOT ASSESSED rows (job + reason, no card), as the Grok pages did.
   - Acceptance: match needs TC + failure; expiry; `proposed` doesn't match; `known seed --from <grok summary>` / `list` / `activate` / `retire`; expired entries listed in the report.
   - Verify: table tests; seed from the sanitized 11-16 summary proposes BCIN-7840_10 and BCIN-6585_02.
@@ -167,7 +173,12 @@ verification recorded here when done. Base test command:
   - Gap → T10a: reporteditor (453 PNG, 46.9 MB) hits the 25 MB page cap: all lightbox copies and 299
     thumbs dropped. Afternoon (90 PNG, 4.9 MB) keeps everything.
 
-- [ ] **T10a Downscaled image embedding** (S)
+- [x] **T10a Downscaled image embedding** (S)
+  - Done: `/usr/bin/sips` (argument array, absolute path, 30 s timeout, JPEG signature checked) makes a
+    480 px q60 thumbnail and a 1000 px q60 larger view per image; the page embeds the smaller of copy
+    and original; full-size PNGs stay as evidence (sha256 unchanged). Drop order: baseline views →
+    test → diff → thumbnails. Live reporteditor `-16`: 24.9 MB, thumbnails 453/453, larger views
+    baseline 10/151, test 151/151, diff 151/151; conversion ≈25 s for 453 images; 0 failures.
   - Acceptance: at gather, make a small JPEG thumbnail and a medium lightbox JPEG per Spectre image with
     macOS `sips` (built-in, no new dependency; execFile argument array). Embed those; keep the
     full-size PNGs on disk as evidence (sha256 unchanged). Reporteditor fits the 25 MB cap with every

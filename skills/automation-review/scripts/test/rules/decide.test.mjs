@@ -3,6 +3,9 @@ import { decide } from '../../lib/rules/decide.mjs'
 import { loadPack } from '../../lib/rules/pack.mjs'
 import { handRule } from '../../lib/rules/hand.mjs'
 import { carryRule } from '../../lib/rules/carry.mjs'
+import { knownRule } from '../../lib/rules/known.mjs'
+import { loadRegistry } from '../../lib/rules/knownRegistry.mjs'
+import { entry, registry } from './knownFixtures.mjs'
 import { validateDecision } from '../../../../../lib/qa-review/index.mjs'
 import { SIGNALS, envRule, jobCase, kase, naRule, pack, priorRule } from './fixtures.mjs'
 
@@ -170,5 +173,38 @@ describe('decide: the real hand (3) and carry (4) built-ins', () => {
     const d = decisionOf(run([c], { builtins: builtinsFor({ hand: [], calls: [owner] }) }), 'BCIN-3_01').decision
     expect(d).toMatchObject({ decidedBy: 'owner', rulesFired: ['R-CARRY'] })
     expect(validateDecision(d).errors).toEqual([])
+  })
+})
+
+describe('decide: the real known built-in (2) before hand (3), carry (4) and env (5)', () => {
+  const c = { ...kase({ tcId: 'BCIN-7840_10', job: 'LibraryWeb_Report_UICheck', signals: ['network', 'retry-consistent'] }), signature: '3fa1c2d9' }
+  const failProduct = { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: 'PRODUCT', jira: 'BCIN-9', knownRef: null, caseId: null, runId: null, source: 'outcome' }
+  const settledCall = {
+    runId: 'reporteditor:2026-11-10', caseId: `reporteditor:2026-11-10:${c.caseKey}`, reviewDate: '2026-11-10', class: 'SCRIPT', knownRef: null,
+    decidedBy: 'rule:R-X', signature: '3fa1c2d9', build: 1, commit: '0123456789abcdef0123456789abcdef01234567', libraryVersion: 'L', iServerVersion: 'I',
+    specChangedSince: [], productVersionSince: { library: { from: 'L', to: 'L' }, iServer: { from: 'I', to: 'I' } },
+    settlement: { by: 'hand', verdict: 'FAIL SCRIPT', when: '2026-11-11', ref: 'reporteditor:2026-11-10' },
+  }
+  const builtins = (entries, hand = [failProduct]) => {
+    const ctx = { history: { [c.caseKey]: { hand, calls: [settledCall] } }, asOf: '2026-11-18', params: LOADED.pack.params }
+    const loaded = loadRegistry(JSON.stringify(registry(entries)))
+    return { known: knownRule({ loaded, asOf: '2026-11-18' }), hand: handRule(ctx), carry: carryRule(ctx) }
+  }
+  const decisionFor = (entries, hand) => decisionOf(run([c], { builtins: builtins(entries, hand) }), 'BCIN-7840_10')
+
+  it('an active matching entry decides KNOWN (K id) over hand, carry and env', () => {
+    const d = decisionFor([entry()])
+    expect(d.decision).toMatchObject({ class: 'KNOWN', knownRef: 'K-0001', decidedBy: 'rule:R-KNOWN', rulesFired: ['R-KNOWN'] })
+    expect(d.prose.notes).toMatch(/^Error-presentation difference .*\(registry K-0001, wont-fix\)\.$/)
+    expect(validateDecision(d.decision).errors).toEqual([])
+  })
+
+  it('without a known match: hand (3), then carry (4), then env (5)', () => {
+    const proposed = [entry({ status: 'proposed' })]
+    expect(decisionFor(proposed).decision.decidedBy).toBe('rule:R-HAND')
+    expect(decisionFor([entry({ reviewBy: '2026-11-17' })]).decision.decidedBy).toBe('rule:R-HAND')
+    expect(decisionFor(proposed, []).decision.decidedBy).toBe('rule:R-CARRY')
+    const bare = decide([c], LOADED, { decidedAt: AT, builtins: { known: knownRule({ loaded: null, asOf: '2026-11-18' }) } })
+    expect(decisionOf(bare, 'BCIN-7840_10').decision.decidedBy).toBe('rule:R-ENV-NETWORK')
   })
 })

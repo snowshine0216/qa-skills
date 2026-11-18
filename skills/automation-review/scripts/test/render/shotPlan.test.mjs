@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildCards } from '../../lib/render/cards.mjs'
 import { PAGE_CAP_BYTES, capShots, dropAll, lightboxCost, needsShots, noteMargin, planShots, shotSets, thumbCost, visualStats } from '../../lib/render/shotPlan.mjs'
-import { PNG_URI, SPECTRE, imagesOf, shotCase } from './fixtures/shots.mjs'
+import { JPEG_VIEW, PNG_1X1, PNG_URI, SPECTRE, THUMB_URI, VIEW_URI, copiesOf, imagesOf, shotCase } from './fixtures/shots.mjs'
 import { makeCase } from './fixtures/synthetic.mjs'
 
 const plainCase = () => makeCase({ job: 'Plain_WDIO', n: 1, tcId: 'TC1', title: 't', signature: 'cccc0000' })
@@ -61,7 +61,63 @@ describe('planShots', () => {
   })
 })
 
-describe('capShots (page cap: full-size copies first, then thumbs, from the last card back)', () => {
+describe('planShots with the JPEG copies made at gather', () => {
+  const imagesOfPlan = (plan) => [...plan.values()].flatMap((es) => es.flatMap((e) => e.sets.flatMap((s) => s.images)))
+
+  it('the thumb embeds <name>.thumb.jpg and the lightbox <name>.view.jpg', () => {
+    const a = shotCase()
+    const plan = planShots(buildCards([a], ['ViewA']), { images: { ...imagesOf([a]), ...copiesOf([a]) }, spectre: [] })
+    expect(imagesOfPlan(plan).map((i) => [i.uri, i.viewUri, i.note])).toEqual(Array(3).fill([THUMB_URI, VIEW_URI, null]))
+  })
+
+  it('falls back to the original for a missing copy only', () => {
+    const a = shotCase()
+    const onlyThumbs = planShots(buildCards([a], ['ViewA']), { images: { ...imagesOf([a]), ...copiesOf([a], ['thumb']) }, spectre: [] })
+    expect(imagesOfPlan(onlyThumbs).map((i) => [i.uri, i.viewUri])).toEqual(Array(3).fill([THUMB_URI, PNG_URI]))
+    const none = planShots(buildCards([a], ['ViewA']), { images: imagesOf([a]), spectre: [] })
+    expect(imagesOfPlan(none).map((i) => [i.uri, i.viewUri])).toEqual(Array(3).fill([PNG_URI, PNG_URI]))
+  })
+
+  it('the lightbox embeds the smaller of its copy and the original (both signature-checked)', () => {
+    const a = shotCase()
+    const bigView = Object.fromEntries(Object.keys(copiesOf([a], ['view'])).map((p) => [p, Buffer.concat([JPEG_VIEW, Buffer.alloc(200)])]))
+    const plan = planShots(buildCards([a], ['ViewA']), { images: { ...imagesOf([a]), ...copiesOf([a], ['thumb']), ...bigView }, spectre: [] })
+    expect(imagesOfPlan(plan).map((i) => [i.uri, i.viewUri])).toEqual(Array(3).fill([THUMB_URI, PNG_URI]))
+    const noOriginal = planShots(buildCards([a], ['ViewA']), { images: copiesOf([a]), spectre: [] })
+    expect(imagesOfPlan(noOriginal).map((i) => [i.uri, i.viewUri])).toEqual(Array(3).fill([THUMB_URI, VIEW_URI]))
+    const badOriginal = imagesOf([a], Buffer.from('<x>'))
+    const plan2 = planShots(buildCards([a], ['ViewA']), { images: { ...badOriginal, ...copiesOf([a]) }, spectre: [] })
+    expect(imagesOfPlan(plan2).map((i) => i.viewUri)).toEqual(Array(3).fill(VIEW_URI))
+  })
+
+  it('a copy without a JPEG/PNG signature is never embedded (the original is used)', () => {
+    const a = shotCase()
+    const bad = Object.fromEntries(Object.keys(copiesOf([a])).map((p) => [p, Buffer.from('<svg onload=alert(1)>')]))
+    const plan = planShots(buildCards([a], ['ViewA']), { images: { ...imagesOf([a]), ...bad }, spectre: [] })
+    expect(imagesOfPlan(plan).map((i) => [i.uri, i.viewUri])).toEqual(Array(3).fill([PNG_URI, PNG_URI]))
+  })
+
+  it('sizes: the thumb costs its thumb URI, the lightbox its view URI', () => {
+    const a = shotCase()
+    const [img] = imagesOfPlan(planShots(buildCards([a], ['ViewA']), { images: { ...imagesOf([a]), ...copiesOf([a]) }, spectre: [] }))
+    expect(thumbCost(img)).toBe(THUMB_URI.length + 96 + img.id.length + 2 * img.role.length)
+    expect(lightboxCost(img)).toBe(VIEW_URI.length + 64 + img.id.length + img.role.length)
+  })
+
+  it('small copies keep every thumb and lightbox under a cap the full-size originals overflow', () => {
+    const cases = [shotCase({ job: 'A_WDIO', tcId: 'TC1', signature: 'aaaa0001' }), shotCase({ job: 'B_WDIO', tcId: 'TC2', signature: 'aaaa0002' })]
+    const cards = buildCards(cases, ['ViewA'])
+    const bigPng = Buffer.concat([PNG_1X1, Buffer.alloc(3000)])
+    const originals = planShots(cards, { images: imagesOf(cases, bigPng), spectre: [] })
+    const withCopies = planShots(cards, { images: { ...imagesOf(cases, bigPng), ...copiesOf(cases) }, spectre: [] })
+    const cap = 1000 + noteMargin(withCopies) + imagesOfPlan(withCopies).reduce((n, img) => n + thumbCost(img) + lightboxCost(img), 0)
+    const drops = (p) => imagesOfPlan(p).map((i) => i.drop)
+    expect(drops(capShots(withCopies, 1000, cap))).toEqual(Array(6).fill(null))
+    expect(drops(capShots(originals, 1000, cap))).toEqual(Array(6).fill('thumb'))
+  })
+})
+
+describe('capShots (page cap: lightbox copies by role first, then thumbs, from the last card back)', () => {
   const cases = [shotCase({ job: 'A_WDIO', tcId: 'TC1', signature: 'aaaa0001' }), shotCase({ job: 'B_WDIO', tcId: 'TC2', signature: 'aaaa0002' })]
   const cards = buildCards(cases, ['ViewA'])
   const plan = planShots(cards, { images: imagesOf(cases), spectre: [] })
@@ -76,11 +132,20 @@ describe('capShots (page cap: full-size copies first, then thumbs, from the last
     expect(drops(capShots(plan, 1000, full))).toEqual(Array(6).fill(null))
   })
 
-  it('drops the last card\'s full-size copies first', () => {
-    expect(drops(capShots(plan, 1000, full - sum(imgs.slice(3), lightboxCost)))).toEqual([null, null, null, 'lightbox', 'lightbox', 'lightbox'])
+  // imgs: [A baseline, A test, A diff, B baseline, B test, B diff]
+  it('drops lightbox copies by role: baseline (last card first), then test, diff last', () => {
+    const [aBase, aTest, aDiff, bBase, bTest, bDiff] = imgs
+    const without = (list) => full - sum(list, lightboxCost)
+    const L = 'lightbox'
+    expect(drops(capShots(plan, 1000, without([bBase])))).toEqual([null, null, null, L, null, null])
+    expect(drops(capShots(plan, 1000, without([bBase, aBase])))).toEqual([L, null, null, L, null, null])
+    expect(drops(capShots(plan, 1000, without([bBase, aBase, bTest])))).toEqual([L, null, null, L, L, null])
+    expect(drops(capShots(plan, 1000, without([bBase, aBase, bTest, aTest])))).toEqual([L, L, null, L, L, null])
+    expect(drops(capShots(plan, 1000, without([bBase, aBase, bTest, aTest, bDiff])))).toEqual([L, L, null, L, L, L])
+    expect(drops(capShots(plan, 1000, without([bBase, aBase, bTest, aTest, bDiff, aDiff])))).toEqual(Array(6).fill(L))
   })
 
-  it('then every full-size copy, then thumbs from the last card', () => {
+  it('then every lightbox copy, then thumbs from the last card', () => {
     const noLightbox = full - sum(imgs, lightboxCost)
     expect(drops(capShots(plan, 1000, noLightbox))).toEqual(Array(6).fill('lightbox'))
     expect(drops(capShots(plan, 1000, noLightbox - sum(imgs.slice(4), thumbCost)))).toEqual(['lightbox', 'lightbox', 'lightbox', 'lightbox', 'thumb', 'thumb'])

@@ -11,8 +11,15 @@ const sha256 = (text) => createHash('sha256').update(text).digest('hex')
 const TRIAGE = { 'POSSIBLE PROD': 'possible-prod', SCRIPT: 'script', IMAGE: 'image', ENV: 'env', KNOWN: 'known', 'NOT ASSESSED': 'not-assessed' }
 const isJobLevel = (c) => c.tcId === `${c.job}#job`
 
-const expectedEntries = (summary) =>
-  summary.cases.map((c) => ({ tc: isJobLevel(c) ? `JOB:${c.job}` : c.tcId, triage: TRIAGE[c.class], job: c.job, build: c.build }))
+// Not-built / disabled jobs with no case are NOT ASSESSED rows of their own (no build).
+const jobRows = (summary) =>
+  summary.jobs.filter((j) => j.notAssessedReason && j.state !== 'running' && !summary.cases.some((c) => c.job === j.job))
+    .map((j) => ({ tc: `JOB:${j.job}`, triage: 'not-assessed', job: j.job, build: null }))
+
+const expectedEntries = (summary) => [
+  ...summary.cases.map((c) => ({ tc: isJobLevel(c) ? `JOB:${c.job}` : c.tcId, triage: TRIAGE[c.class], job: c.job, build: c.build })),
+  ...jobRows(summary),
+]
 
 describe('renderRun', () => {
   it('renders the example run: valid summary, sha256 of the page, clean self-check', () => {
@@ -30,6 +37,20 @@ describe('renderRun', () => {
     expect(out.errors).toEqual([])
     expect(out.summary.counts).toEqual({ overall: 7, passed: 1, failed: 2, unstable: 1, notAssessed: 2, running: 1 })
     expect(out.html).toContain('at &lt;Jasmine&gt;')
+  })
+
+  it('lists the disabled job as a NOT ASSESSED row without a card; counts and summary jobs unchanged', () => {
+    const out = renderRun(syntheticInput())
+    expect(out.html).toContain('<td><a href="http://jenkins.test:8080/job/Off_WDIO/" target="_blank">Off_WDIO</a></td><td>—</td><td></td><td>disabled</td>')
+    expect(out.cards.some((c) => c.job === 'Off_WDIO')).toBe(false)
+    expect(out.summary.jobs.find((j) => j.job === 'Off_WDIO')).toMatchObject({ state: 'disabled', notAssessedReason: 'disabled' })
+    expect(out.html).not.toContain('Expired known issues')
+  })
+
+  it('shows the expired known issues block only when given', () => {
+    const out = renderRun(syntheticInput({ expiredKnown: [{ id: 'K-0002', note: 'stale', reviewBy: '2026-11-10' }] }))
+    expect(out.ok).toBe(true)
+    expect(out.html).toContain('<p class="muted"><b>Expired known issues.</b> K-0002 (review by 2026-11-10): stale</p>')
   })
 
   it('stops on a placeholder outside <pre> (no summary)', () => {
@@ -86,21 +107,25 @@ describe('renderRun with Spectre shots (T10)', () => {
     expect(out.html).not.toContain('<script')
   })
 
-  it('past the page cap drops full-size copies (last card first), then thumbs, noting each drop', () => {
+  it('past the page cap drops lightbox copies by role (baselines, then tests; diffs last), then thumbs, noting each drop', () => {
     const full = renderRun(withShots())
     const cap = Buffer.byteLength(full.html) - 2 * uriBytes
     const lightboxOnly = renderRun({ ...withShots(), pageCapBytes: cap })
-    const kept = [...lightboxOnly.html.matchAll(/class="lb" id="(c\d+)_/g)].map((m) => m[1])
-    const firstShotCard = /class="lb" id="(c\d+)_/.exec(full.html)[1]
+    const kept = [...lightboxOnly.html.matchAll(/class="lb" id="c\d+_\d+_\d+_([a-z]+)"/g)].map((m) => m[1])
     expect(kept.length).toBeGreaterThan(0)
     expect(kept.length).toBeLessThan(6)
-    expect(kept.filter((id) => id === firstShotCard)).toHaveLength(3)
+    expect(kept).not.toContain('baseline')
+    expect(kept.filter((role) => role === 'diff')).toHaveLength(2)
     expect(lightboxOnly.html.match(/class="thumb"/g)).toHaveLength(6)
     expect(Buffer.byteLength(lightboxOnly.html)).toBeLessThanOrEqual(cap)
-    expect(lightboxOnly.html).toContain('Full-size copies of baseline, test, diff dropped (page size cap 25 MB); open the Spectre link.')
+    expect(lightboxOnly.html).toMatch(/Larger views of baseline(, test)? dropped to fit the 25 MB page; open them in Spectre\./)
+    const allLightboxes = renderRun({ ...withShots(), pageCapBytes: Buffer.byteLength(full.html) - Math.round(5.5 * uriBytes) })
+    expect(allLightboxes.html).not.toContain('class="lb"')
+    expect(allLightboxes.html.match(/class="thumb"/g)).toHaveLength(6)
+    expect(allLightboxes.html.match(/Larger views of baseline, test, diff dropped to fit the 25 MB page; open them in Spectre\./g)).toHaveLength(2)
     const none = renderRun({ ...withShots(), pageCapBytes: 1 })
     expect(none.html).not.toMatch(/class="(thumb|lb)"/)
-    expect(none.html.match(/Images baseline, test, diff dropped/g)).toHaveLength(2)
+    expect(none.html.match(/Thumbnails and larger views of baseline, test, diff dropped/g)).toHaveLength(2)
     expect(none.summary.quality).toMatchObject({ visualCases: 2, visualCasesWithShots: 2 })
   })
 })

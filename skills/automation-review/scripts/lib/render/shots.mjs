@@ -1,10 +1,10 @@
 // `.shots` for one case entry of the shot plan (shotPlan.mjs), as in the ref: the Spectre
-// link only in `.lbl`, baseline/test/diff `figure` thumbs, a CSS-:target lightbox
-// `a.lb#<id>` per image, no JavaScript. Drops, missing images and non-image files are
+// link only in `.lbl`, baseline/test/diff `figure` thumbs (the `.thumb.jpg` copy), a
+// CSS-:target lightbox `a.lb#<id>` per image (the `.view.jpg` copy), no JavaScript. Drops, missing images and non-image files are
 // noted in a further `.lbl`, the Spectre link kept. Pure; all escaped.
 import { esc, link } from './escape.mjs'
 
-const CAP_NOTE = 'page size cap 25 MB'
+const CAP_NOTE = 'dropped to fit the 25 MB page; open them in Spectre.'
 
 // `suite/runs/N#test_ID` as in the ref; the whole URL when it has no /suites/ part.
 const linkText = (url) => {
@@ -20,7 +20,7 @@ const figure = (img) => {
   if (img.drop === 'lightbox') return `<figure>${thumb}<figcaption>${esc(img.role)}</figcaption></figure>`
   const id = esc(img.id)
   return `<figure><a href="#${id}">${thumb}</a><figcaption>${esc(img.role)}</figcaption></figure>` +
-    `<a href="#_" class="lb" id="${id}"><img src="${img.uri}" alt="${esc(img.role)} full"></a>`
+    `<a href="#_" class="lb" id="${id}"><img src="${img.viewUri ?? img.uri}" alt="${esc(img.role)} full"></a>`
 }
 
 const roles = (images, level) => images.filter((i) => i.drop === level).map((i) => i.role).join(', ')
@@ -30,8 +30,8 @@ const notes = (set) => {
   const thumb = roles(set.images, 'thumb')
   return [
     ...set.images.filter((i) => i.note).map((i) => i.note),
-    ...(lightbox ? [`Full-size copies of ${lightbox} dropped (${CAP_NOTE}); open the Spectre link.`] : []),
-    ...(thumb ? [`Images ${thumb} dropped (${CAP_NOTE}); open the Spectre link.`] : []),
+    ...(lightbox ? [`Larger views of ${lightbox} ${CAP_NOTE}`] : []),
+    ...(thumb ? [`Thumbnails and larger views of ${thumb} ${CAP_NOTE}`] : []),
     ...(set.reason ? [`Spectre images missing (${set.reason})`] : []),
   ]
 }

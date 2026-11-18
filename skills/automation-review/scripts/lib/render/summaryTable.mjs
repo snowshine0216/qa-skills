@@ -1,11 +1,15 @@
 // "Summary by classification" table: one row per card, contract class order, the
 // Class cell row-spanned across consecutive rows with the same cell text. Pure.
+// Not-built / disabled / no-completed-build jobs (no case, no card) follow the NOT
+// ASSESSED cards as rows of their own: job linked to the job page, Notes = the reason.
 // The columns are the scorecard bot contract (its parser finds them by header).
 import { CLASS_ORDER } from '../../../../../lib/qa-review/index.mjs'
 import { badge, classCellText } from './badge.mjs'
+import { caseIndex, jobBucket } from './counts.mjs'
 import { cardLink, esc, hostSet, link } from './escape.mjs'
 
 export const SUMMARY_HEADERS = Object.freeze(['Class', 'Job', 'Test IDs', 'Hand check', 'Notes'])
+const NOT_ASSESSED = 'NOT ASSESSED'
 
 const cardNumber = (card) => Number(card.id.slice(1))
 
@@ -24,10 +28,10 @@ const spans = (rows) =>
 
 const testIds = (card) => (card.jobLevel ? '—' : card.cases.map((c) => c.tcId).join(', '))
 
-const classTd = (card, span) => {
+const classTd = (cls, knownRef, span) => {
   if (span === 0) return ''
   const attr = span > 1 ? ` rowspan="${span}"` : ''
-  return `<td${attr}>${badge(card.class, card.knownRef)}</td>`
+  return `<td${attr}>${badge(cls, knownRef)}</td>`
 }
 
 const handText = (hand) => `${hand.when} ${hand.verdict}`
@@ -41,15 +45,27 @@ export const handCell = (card) => {
   return withHand.map((c) => `${c.tcId}: ${handText(c.hand)}`).join('; ')
 }
 
-const rowHtml = (card, span) => {
+const cardRowHtml = (card, span) => {
   const job = link(card.build.url, `${card.job} #${card.build.number}`, hostSet([card.build.url]))
   const notes = `${esc(card.note)} ${cardLink(card.id)}`.trim()
-  return `<tr>${classTd(card, span)}<td>${job}</td><td>${esc(testIds(card))}</td><td>${esc(handCell(card))}</td><td>${notes}</td></tr>`
+  return `<tr>${classTd(card.class, card.knownRef, span)}<td>${job}</td><td>${esc(testIds(card))}</td><td>${esc(handCell(card))}</td><td>${notes}</td></tr>`
 }
 
-export const renderSummaryTable = (cards) => {
-  const rows = summaryRows(cards)
+const jobRowHtml = (job, span) =>
+  `<tr>${classTd(NOT_ASSESSED, null, span)}<td>${link(job.url, job.job, hostSet([job.url]))}</td><td>—</td><td></td><td>${esc(job.notAssessedReason)}</td></tr>`
+
+/** Jobs counted not assessed for want of a completed build (a reason, no case, no card). */
+export const notAssessedJobs = (jobs, cards, cases) => {
+  const carded = new Set(cards.map((c) => c.job))
+  const index = caseIndex(cases)
+  return jobs.filter((j) => j.notAssessedReason && !carded.has(j.job) && jobBucket(j, index) === 'notAssessed')
+}
+
+// NOT ASSESSED is the last class in contract order, so job rows close the table.
+export const renderSummaryTable = (cards, jobs = []) => {
+  const rows = [...summaryRows(cards), ...jobs.map((job) => ({ cell: NOT_ASSESSED, job }))]
   const counts = spans(rows)
   const head = `<tr>${SUMMARY_HEADERS.map((h) => `<th>${h}</th>`).join('')}</tr>`
-  return ['<div class="sumwrap"><table class="sum">', head, ...rows.map((r, i) => rowHtml(r.card, counts[i])), '</table></div>'].join('\n')
+  const html = rows.map((r, i) => (r.card ? cardRowHtml(r.card, counts[i]) : jobRowHtml(r.job, counts[i])))
+  return ['<div class="sumwrap"><table class="sum">', head, ...html, '</table></div>'].join('\n')
 }

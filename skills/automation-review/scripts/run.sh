@@ -8,11 +8,18 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
 automation-review: review a Jenkins view's failed WDIO jobs.
 
   bash skills/automation-review/scripts/run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run]
+  bash skills/automation-review/scripts/run.sh known list
+  bash skills/automation-review/scripts/run.sh known seed --from <grok summary.json>
+  bash skills/automation-review/scripts/run.sh known activate <K-dddd> [--from-case <caseId> | --any-failure]
+  bash skills/automation-review/scripts/run.sh known retire <K-dddd>
+  bash skills/automation-review/scripts/run.sh known add --from-case <caseId> --reason jira|wont-fix|acceptable|baseline-refresh-suite \
+      [--jira KEY] [--review-by YYYY-MM-DD] [--note "<text>"]
   bash skills/automation-review/scripts/run.sh --help
 
 Profiles: skills/automation-review/profiles/<id>.json (afternoon, reporteditor).
 Output: one JSON line (apiVersion automation-review/v1). Run folder:
   <primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/  (QA_SKILLS_MAIN_ROOT overrides)
+Known-issue registry: <primary checkout>/output/automation-review/registry/known-issues.json
 Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held).
 USAGE
   exit 0

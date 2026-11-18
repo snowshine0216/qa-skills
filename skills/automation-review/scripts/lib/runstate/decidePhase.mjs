@@ -1,12 +1,15 @@
 // Rules phase: extracted → decided-by-rules. buildHistory first (its I/O, history.json),
-// then pure decide over the extracted Cases with the hand/carry built-ins, then the write
+// then pure decide over the extracted Cases with the known/hand/carry built-ins (the
+// registry arrives loaded and validated in ctx.registry; none = empty), then the write
 // edge: each Case file with a decision or an attached recent hand result is rewritten, and
-// rules.json records the pack version and the pending Cases (prior, rulesFired).
+// rules.json records the pack version, the pending Cases (prior, rulesFired) and the
+// registry's matched and expired entries.
 import { join } from 'node:path'
 import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { decide } from '../rules/decide.mjs'
 import { attachRecentHand, handRule } from '../rules/hand.mjs'
 import { carryRule } from '../rules/carry.mjs'
+import { knownRecord, knownRule } from '../rules/known.mjs'
 import { buildHistory, historyRecord } from './history.mjs'
 import { addErrors, addPhase, transition } from './state.mjs'
 import { writeJsonAtomic } from './runFolder.mjs'
@@ -36,13 +39,14 @@ export const applyDecisions = (cases, decided) => {
   }, { cases: [], errors: [] })
 }
 
-export const rulesRecord = (rules, out) => ({
+export const rulesRecord = (rules, out, known = null) => ({
   apiVersion: 'automation-review/v1',
   kind: 'RulesResult',
   pack: { path: rules.path, sha: rules.sha },
   decided: out.decided.map((d) => ({ caseId: d.caseId, rule: d.decision.rulesFired[0], class: d.decision.class })),
   pending: out.pending,
   errors: out.errors,
+  known,
 })
 
 const writeCases = (runDir, cases) =>
@@ -62,15 +66,16 @@ const historyFor = async (ctx, run, cases) => {
   return { entries: history.entries, report: { runsRead: history.runsRead.length, stats: record.stats, warnings: history.warnings } }
 }
 
-/** The family 3–4 built-ins over the history (injected `ctx.builtins` override them, e.g. known). */
-export const historyBuiltins = (entries, asOf, params, overrides = {}) => {
+/** The family 2–4 built-ins: registry, then history (injected `ctx.builtins` override them). */
+export const historyBuiltins = (entries, asOf, params, overrides = {}, registry = null) => {
   const ctx = { history: entries, asOf, params: { ...DEFAULT_PARAMS, ...params } }
-  return { hand: handRule(ctx), carry: carryRule(ctx), ...overrides }
+  return { known: knownRule({ loaded: registry, asOf }), hand: handRule(ctx), carry: carryRule(ctx), ...overrides }
 }
 
 /**
- * @param ctx { runDir, runId?, dataRoot?, profile, io?, clock, rules: { pack, compiled, sha, path }, builtins?, buildHistory? }
- * @returns {Promise<{ run, cases, pending, history }>}
+ * @param ctx { runDir, runId?, dataRoot?, profile, io?, clock, rules: { pack, compiled, sha, path },
+ *   registry?: loadRegistry(...) result, builtins?, buildHistory? }
+ * @returns {Promise<{ run, cases, pending, history, known }>}
  */
 export const decidePhase = async (ctx, run, { snapshots, cases }) => {
   const startedAt = isoNow(ctx.clock)
@@ -78,14 +83,16 @@ export const decidePhase = async (ctx, run, { snapshots, cases }) => {
   const params = { ...DEFAULT_PARAMS, ...ctx.rules.pack.params }
   const withHand = attachRecentHand(cases, history.entries, run.reviewDate, params.handWindowDays)
   const jobStates = jobStatesOf(snapshots, run.gather?.childBuilds ?? [])
-  const builtins = historyBuiltins(history.entries, run.reviewDate, params, ctx.builtins)
+  const registry = ctx.registry ?? null
+  const builtins = historyBuiltins(history.entries, run.reviewDate, params, ctx.builtins, registry)
   const out = decide(withHand, ctx.rules, { decidedAt: startedAt, jobStates, builtins })
   const applied = applyDecisions(withHand, out.decided)
+  const known = knownRecord(registry, applied.cases, run.reviewDate)
   await writeCases(ctx.runDir, applied.cases.filter((c) => c.decision !== null || c.hand !== null))
-  await writeJsonAtomic(join(ctx.runDir, 'rules.json'), rulesRecord(ctx.rules, out))
+  await writeJsonAtomic(join(ctx.runDir, 'rules.json'), rulesRecord(ctx.rules, out, known))
   const errors = [...out.errors.map((e) => `rules: ${e}`), ...applied.errors]
   const done = addErrors(addPhase(run, { name: 'rules', startedAt, endedAt: isoNow(ctx.clock) }), errors)
   const next = transition(done, 'decided-by-rules', isoNow(ctx.clock))
   if (!next.ok) throw new Error(next.error)
-  return { run: next.run, cases: applied.cases, pending: out.pending, history: history.report }
+  return { run: next.run, cases: applied.cases, pending: out.pending, history: history.report, known }
 }

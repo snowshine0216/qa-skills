@@ -1,5 +1,6 @@
 // `run --profile <id> [--date YYYY-MM-DD] [--dry-run]`: validate (profile, rule pack;
-// an invalid pack exits 1 before any run I/O), resolve
+// an invalid pack exits 1 before any run I/O), resolve the data root and read its
+// known-issue registry (missing = empty; invalid = exit 1 before any run I/O), resolve
 // the data root, take the per-profile lock, allocate the run folder, run to
 // `rendered` (QE name from AUTOMATION_REVIEW_QE, omitted when unset). Returns the one-line result body; exit 0 ok, 1 usage/validation,
 // 2 environment (network, lock).
@@ -14,6 +15,7 @@ import { createSpectreIo } from '../io/spectreIo.mjs'
 import { existsSync } from 'node:fs'
 import { SIGNAL_IDS, adapter } from '../adapters/wdio-jenkins/index.mjs'
 import { loadPack } from '../rules/pack.mjs'
+import { readRegistryFile } from '../io/registryIo.mjs'
 import { executeRun } from '../runstate/execute.mjs'
 import { loadOtherProfiles, loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
@@ -55,7 +57,7 @@ const runLocked = (d, plan) => async ({ holder, setRunId }) => {
   const lock = { pid: holder.pid, host: holder.host, acquiredAt: holder.acquiredAt }
   const others = await loadOtherProfiles(plan.profile.id, d.profilesDir)
   const qe = d.env.AUTOMATION_REVIEW_QE || undefined
-  const result = await executeRun({ profile: plan.profile, others, runDir, runId: alloc.runId, reviewDate: plan.reviewDate, dataRoot: plan.dataRoot, io, clock: d.now, lock, rules: plan.rules, qe, renderRun: d.renderRun })
+  const result = await executeRun({ profile: plan.profile, others, runDir, runId: alloc.runId, reviewDate: plan.reviewDate, dataRoot: plan.dataRoot, io, clock: d.now, lock, rules: plan.rules, registry: plan.registry, qe, renderRun: d.renderRun })
   const where = { command: 'run', dryRun: plan.dryRun, dataRoot: plan.dataRoot, runId: alloc.runId, runDir, state: result.run.state }
   if (result.envError) return { exitCode: 2, error: 'ENVIRONMENT', message: result.envError, ...where }
   if (result.renderErrors) return { exitCode: 1, error: 'RENDER_FAILED', errors: result.renderErrors, ...where, ...result.report }
@@ -80,8 +82,10 @@ export const runCommand = async (argv, deps = {}) => {
   if (!rules.ok) return { exitCode: 1, error: 'INVALID_PACK', errors: rules.errors }
   const reviewDate = parsed.args.date ?? reviewDateIn(d.now(), profile.timeZone)
   const dataRoot = await dataRootFor(parsed.args.dryRun, d.env)
+  const registry = await readRegistryFile(dataRoot)
+  if (!registry.ok) return { exitCode: 1, error: 'INVALID_REGISTRY', path: registry.path, errors: registry.errors }
   const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
-  const plan = { profile, reviewDate, dataRoot, profileDir, dryRun: parsed.args.dryRun, rules }
+  const plan = { profile, reviewDate, dataRoot, profileDir, dryRun: parsed.args.dryRun, rules, registry: registry.loaded }
   const locked = await withProfileLock(profileDir, profile.id, runLocked(d, plan))
   if (locked.held) return { exitCode: 2, error: 'LOCK_HELD', message: `profile ${profile.id} is locked by another run`, holder: locked.holder }
   return locked.value

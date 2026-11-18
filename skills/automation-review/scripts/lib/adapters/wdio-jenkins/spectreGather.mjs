@@ -3,6 +3,9 @@
 // them to evidence/<caseSlug>/spectre/. I/O through io.spectre ({ fetchPage, download })
 // and io.fs.writeText only. Every shot gets a record; a shot without all three images
 // carries the reason (the contract has no unresolved evidence entry: run.json warns).
+// After each verified download, io.spectre.derive (when present) writes the page's JPEG
+// copies next to the image (lib/media/derivatives.mjs naming); the record's images stay the
+// full-size originals. Roles whose copies were not made are listed in `unconverted`.
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { caseId, caseKey, slug } from '../../../../../../lib/qa-review/index.mjs'
@@ -50,6 +53,13 @@ const createPageReader = (io, runDir) => {
   }
 }
 
+// Both JPEG copies made? No converter on the io (test fakes) counts as nothing to flag.
+const converted = async (io, path) => {
+  if (typeof io.spectre.derive !== 'function') return true
+  const copies = await io.spectre.derive(path)
+  return Boolean(copies?.thumb && copies?.view)
+}
+
 const downloadAll = async (io, runDir, shot, urls) => {
   const caseSlug = slug(shot.caseId)
   return urls.reduce(async (acc, { role, url }) => {
@@ -57,16 +67,18 @@ const downloadAll = async (io, runDir, shot, urls) => {
     const rel = shotFile(caseSlug, shot.k, role)
     try {
       const out = await io.spectre.download(url, join(runDir, rel))
-      return { ...done, images: [...done.images, { role, path: `${rel}.${out.ext}`, url, sha256: out.sha256 }] }
+      const image = { role, path: `${rel}.${out.ext}`, url, sha256: out.sha256 }
+      const unconverted = (await converted(io, out.path)) ? done.unconverted : [...done.unconverted, role]
+      return { ...done, images: [...done.images, image], unconverted }
     } catch (error) {
       return { ...done, failed: [...done.failed, `${role} not downloaded (${error.message})`] }
     }
-  }, Promise.resolve({ images: [], failed: [] }))
+  }, Promise.resolve({ images: [], failed: [], unconverted: [] }))
 }
 
-const shotRecord = (shot, page, images, reason) => ({
+const shotRecord = (shot, page, images, reason, unconverted = []) => ({
   tcId: shot.tcId, caseId: shot.caseId, name: shot.name, url: shot.url, runUrl: shot.runUrl, runId: shot.runId,
-  testId: shot.testId, line: shot.line, page, images, reason,
+  testId: shot.testId, line: shot.line, page, images, reason, unconverted,
 })
 
 const fetchShot = async (io, runDir, readPage, shot) => {
@@ -75,8 +87,8 @@ const fetchShot = async (io, runDir, readPage, shot) => {
   const pageRef = { path: page.path, sha256: page.sha256 }
   const found = shotUrls(page.html, shot.runUrl, shot.testId)
   if (!found.ok) return shotRecord(shot, pageRef, [], found.reason)
-  const { images, failed } = await downloadAll(io, runDir, shot, found.urls)
-  return shotRecord(shot, pageRef, images, failed.length > 0 ? failed.join('; ') : null)
+  const { images, failed, unconverted } = await downloadAll(io, runDir, shot, found.urls)
+  return shotRecord(shot, pageRef, images, failed.length > 0 ? failed.join('; ') : null, unconverted)
 }
 
 const mapSeries = (items, fn) =>
