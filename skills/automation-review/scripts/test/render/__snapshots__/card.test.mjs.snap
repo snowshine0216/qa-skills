@@ -1,0 +1,19 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renderCard > shows a resolved password only in the Login row and the decided doubt as .pat 1`] = `
+"<section class="card" id="c1" style="border-left-color:#1f5fbf">
+<div class="ch"><h3>Derived element group renames in the editor</h3><span class="badge" style="color:#1f5fbf;background:#e8f0fe;border-color:#1f5fbf">SCRIPT</span></div><div class="pat">The object GUID is unresolved, so the open URL could not be checked by hand.</div>
+<table class="kv">
+<tr><th>Job / build</th><td><a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/" target="_blank">DossierAuthoring_WDIO #455</a> · <a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/console" target="_blank">console</a> · <a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/consoleText" target="_blank">consoleText</a></td></tr>
+<tr><th>Spec</th><td><code>tests/wdio/specs/authoring/derivedElements.spec.js</code> · commit <code>7c8d9e0f1a2b</code></td></tr>
+<tr><th>Test ID</th><td><span class="id">BCIN-152_01</span></td></tr>
+<tr><th>Login</th><td><b>author-user</b> / dummy-pass · CI user ci-user · web-server user web-admin</td></tr>
+</table>
+<pre>attempt 1 — failed: invalid selector: An invalid or illegal selector was specified
+attempt 2 — failed: invalid selector: An invalid or illegal selector was specified
+attempt 3 — failed: invalid selector: An invalid or illegal selector was specified
+
+[0-1] invalid selector: An invalid or illegal selector was specified
+[0-1]     at DerivedElementEditor.rename (derivedElementEditor.js:88)</pre>
+</section>"
+`;

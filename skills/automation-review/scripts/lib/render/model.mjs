@@ -1,0 +1,49 @@
+// Render input → the page/summary model: jobs, counts, cards, view links, environment.
+// Pure. input = { profile, run (run.json), snapshots (snapshot.json), cases, qe, times }.
+import { isResolved } from '../../../../../lib/qa-review/index.mjs'
+import { buildCards } from './cards.mjs'
+import { countJobs, summaryJobs } from './counts.mjs'
+
+const distinct = (values) => [...new Set(values)].toSorted()
+const resolvedValues = (cases, pick) => distinct(cases.map(pick).filter(isResolved).map((f) => f.value))
+
+export const environmentOf = (cases) => ({
+  libraryVersions: resolvedValues(cases, (c) => c.server.libraryVersion),
+  iServerVersions: resolvedValues(cases, (c) => c.server.iServerVersion),
+  testRepoCommits: resolvedValues(cases, (c) => c.testRepo.commit),
+})
+
+// Jenkins root from any job URL (`…/job/<name>/` → `…/`).
+const jenkinsRoot = (snapshots) => {
+  const url = snapshots.map((s) => s.url).find((u) => typeof u === 'string' && /\/job\//.test(u))
+  return url ? url.slice(0, url.indexOf('/job/') + 1) : null
+}
+
+export const viewUrls = (sources, snapshots) => {
+  const root = jenkinsRoot(snapshots)
+  return Object.fromEntries(sources.map((s) => [s.name, root ? `${root}view/${encodeURIComponent(s.name)}/` : null]))
+}
+
+export const pageTitle = (profile, run) => `${profile.title} automation review — ${run.reviewDate} (${run.timeZone})`
+
+export const buildModel = (input) => {
+  const { profile, run, snapshots, cases } = input
+  const views = profile.sources.map((s) => s.name)
+  const jobs = summaryJobs(snapshots, run.gather?.childBuilds ?? [])
+  return {
+    title: pageTitle(profile, run),
+    qe: input.qe || null,
+    profile,
+    run,
+    views,
+    viewUrls: viewUrls(profile.sources, snapshots),
+    jobs,
+    counts: countJobs(jobs, cases),
+    cards: buildCards(cases, views),
+    children: run.gather?.children ?? [],
+    cases,
+    environment: environmentOf(cases),
+    patternNotes: [],
+    times: input.times,
+  }
+}

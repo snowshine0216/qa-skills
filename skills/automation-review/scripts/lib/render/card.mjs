@@ -1,0 +1,78 @@
+// One card (section.card#cN): header + badge, optional .pat, kv rows, <pre> excerpt.
+// Steps and shots come in T9/T10. Pure; every value is escaped.
+import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
+import { badge, classColor } from './badge.mjs'
+import { cardTitle, childLines } from './cards.mjs'
+import { cardLink, esc, hostSet, link, proseHtml } from './escape.mjs'
+
+const kvRow = (label, html) => `<tr><th>${esc(label)}</th><td>${html}</td></tr>`
+
+const caseHosts = (kase, profile) =>
+  hostSet([kase.build.url, profile.spectre?.baseUrl, isResolved(kase.baseUrl) ? kase.baseUrl.value : null])
+
+const jobRow = (card, hosts) => {
+  const { url, consoleUrl, consoleTextUrl, number } = card.build
+  return kvRow('Job / build', [
+    link(url, `${card.job} #${number}`, hosts), link(consoleUrl, 'console', hosts), link(consoleTextUrl, 'consoleText', hosts),
+  ].join(' · '))
+}
+
+const shortSha = (field) => (isResolved(field) ? String(field.value).slice(0, 12) : display(field))
+
+const specRow = (kase) =>
+  kvRow('Spec', `<code>${esc(display(kase.spec))}</code> · commit <code>${esc(shortSha(kase.testRepo.commit))}</code>`)
+
+const idsRow = (card) =>
+  kvRow('Test ID', card.jobLevel ? '—' : card.cases.map((c) => `<span class="id">${esc(c.tcId)}</span>`).join(''))
+
+const passwordText = (field) => {
+  if (!isResolved(field)) return display(field)
+  return field.value === '' ? 'empty' : String(field.value)
+}
+
+const otherUser = (label, field, user) =>
+  isResolved(field) && !(isResolved(user) && user.value === field.value) ? [`${label} ${field.value}`] : []
+
+// The password appears only here (SPEC-report-render "Login row").
+const loginRow = (kase) => {
+  const { user, password, ciUser, webServerUser } = kase.account
+  const parts = [`<b>${esc(display(user))}</b> / ${esc(passwordText(password))}`,
+    ...otherUser('CI user', ciUser, user).map(esc), ...otherUser('web-server user', webServerUser, user).map(esc)]
+  return kvRow('Login', parts.join(' · '))
+}
+
+const childText = (line) => {
+  const see = line.cardId ? ` → see card ${cardLink(line.cardId)}` : ''
+  return `${esc(`${line.job} #${line.number} — ${line.state}`)}${see}`
+}
+
+const childrenRow = (lines) => (lines.length === 0 ? [] : [kvRow('Children', lines.map(childText).join('<br>'))])
+
+const patOf = (card) => {
+  if (!card.decided) return card.note
+  return card.cases[0].decision?.doubt ?? null
+}
+
+const attemptLines = (kase) => kase.attempts.map((a) => `attempt ${a.n} — ${a.outcome}: ${a.message}`)
+
+const excerptText = (kase) => [attemptLines(kase).join('\n'), kase.excerpt].filter((s) => s !== '').join('\n\n')
+
+/** @param {{ profile, children: object[], cards: object[] }} ctx */
+export const renderCard = (card, ctx) => {
+  const first = card.cases[0]
+  const hosts = caseHosts(first, ctx.profile)
+  const pat = patOf(card)
+  return [
+    `<section class="card" id="${esc(card.id)}" style="border-left-color:${classColor(card.class)}">`,
+    `<div class="ch"><h3>${esc(cardTitle(card))}</h3>${badge(card.class, card.knownRef)}</div>${pat ? `<div class="pat">${proseHtml(pat)}</div>` : ''}`,
+    '<table class="kv">',
+    jobRow(card, hosts),
+    specRow(first),
+    idsRow(card),
+    loginRow(first),
+    ...childrenRow(childLines(card, ctx.children, ctx.cards)),
+    '</table>',
+    `<pre>${esc(excerptText(first))}</pre>`,
+    '</section>',
+  ].join('\n')
+}

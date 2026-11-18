@@ -69,7 +69,26 @@ verification recorded here when done. Base test command:
     `scripts/lib/{run/state.mjs,io/jenkinsIo.mjs,adapters/wdio-jenkins/{index,gather,extract}.mjs}`.
   - Deps: T2, T3.
 
-- [ ] **T5 Minimal render + summary JSON** (M) — SPEC-report-render (shell, counts, table, cards w/o steps/shots, escape, self-check)
+- [x] **T5 Minimal render + summary JSON** (M) — SPEC-report-render (shell, counts, table, cards w/o steps/shots, escape, self-check)
+  - Done: 529 tests green (plus the scorecard suite and noBridgeSelector: 2690). Live: reporteditor
+    121 cases → 98 cards, counts 36 = 23 passed + 9 failed + 4 not assessed (MultiJob parent;
+    ReportFilter_Transitions #24 heap crash; ContextualLinking notbuilt; Formatting disabled);
+    afternoon 31 cases → 26 cards; self-check 0 placeholders; sha256 verified.
+  - Versus the Grok 11-18 ReportEditor summary: identical TC sets on the builds both reviewed
+    (DerivedElements #23, UndoRedo #1238, SeamlessEditing #55). Grok ran at 10:22 while 6 jobs were
+    building and used their older passing builds, so our larger set is newer builds, not noise.
+  - Gap found → T5a: a spec that crashes (heap) before the summary hides its failed TCs. The live
+    reporter still marks them (`👉❌ [BCIN-9416_06] …`, `Error in "… [BCIN-9416_06] …"`).
+  - Scorecard parser note: `tcIds.mjs` reads a bare Jira key (`BCIN-5296`) as a defect, so the HTML
+    round-trip drops such ids. Not a blocker: areview rows come from `review-summary.json`
+    (SPEC-scorecard-areview §1), never from the HTML. Recorded for T19.
+
+- [ ] **T5a Recover failed TCs of crashed specs from live reporter lines** (S)
+  - Acceptance: parser for `👉❌ [<TC>] <title>` and `Error in "… [<TC>] …"` plus the error line
+    that follows; for a spec in the crashed list, those TCs become TC cases (attempts = occurrences),
+    and the job is no longer job-level-only. ReportFilter_Transitions #24 yields BCIN-9416_06 (and
+    any other ❌ TC), with its `Can't call $ … wasn't found` message.
+  - Verify: parser tests on a sanitized excerpt; live reporteditor rerun.
   - Acceptance: undecided cases render as `NOT ASSESSED` "pending judgment"; ref CSS verbatim;
     summary validates; self-check (placeholders, coverage) enforced; version rename + sha256.
   - Verify: section snapshots; escaping test; the scorecard's review-page parser reads the table;

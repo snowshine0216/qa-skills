@@ -1,4 +1,4 @@
-// The run phases up to `extracted`: created → gathered → extracted. Each state is
+// The run phases: created → gathered → extracted → rendered (tracer). Each state is
 // written atomically to run.json before the next phase starts. I/O goes through
 // the adapter `io` (Jenkins, console files) and the run-folder writers.
 import { join } from 'node:path'
@@ -6,6 +6,7 @@ import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { coveredByOthers, extract, gatherRun, snapshotViews } from '../adapters/wdio-jenkins/index.mjs'
 import { addErrors, addPhase, newRun, transition, withFields } from './state.mjs'
 import { gatherRecord, runReport } from './report.mjs'
+import { renderPhase } from './renderPhase.mjs'
 import { writeJsonAtomic } from './runFolder.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -44,8 +45,8 @@ const extractPhase = async (ctx, run, gathered) => {
 }
 
 /**
- * @param {{ profile, runDir, runId, reviewDate, io, clock, lock }} ctx
- * @returns {{ run, report } | { run, envError }}
+ * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, qe?, renderRun? }} ctx
+ * @returns {{ run, report } | { run, report, renderErrors } | { run, envError }}
  */
 export const executeRun = async (ctx) => {
   const save = async (run) => { await writeJsonAtomic(join(ctx.runDir, 'run.json'), run); return run }
@@ -55,6 +56,9 @@ export const executeRun = async (ctx) => {
   if (g.envError) return { run: await save(g.run), envError: g.envError }
   const gatheredRun = await save(g.run)
   const x = await extractPhase(ctx, gatheredRun, g.gathered)
-  const run = await save(x.run)
-  return { run, report: runReport({ snapshots: g.snapshots, gathered: g.gathered, cases: x.cases, invalid: x.invalid }) }
+  const extracted = await save(x.run)
+  const report = runReport({ snapshots: g.snapshots, gathered: g.gathered, cases: x.cases, invalid: x.invalid })
+  const r = await renderPhase(ctx, extracted, { snapshots: g.snapshots, cases: x.cases })
+  const run = await save(r.run)
+  return r.renderErrors ? { run, report, renderErrors: r.renderErrors } : { run, report: { ...report, render: r.render } }
 }

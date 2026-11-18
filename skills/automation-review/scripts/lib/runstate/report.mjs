@@ -4,6 +4,8 @@ import { isJobLevelTcId } from '../../../../../lib/qa-review/index.mjs'
 export const gatherRecord = (gathered) => ({
   selected: gathered.raws.filter((r) => r.parent === null).map((r) => ({ job: r.job, source: r.source, build: r.build.number })),
   children: gathered.children,
+  // Gathered children's own builds: the render adds them to the summary's jobs.
+  childBuilds: gathered.raws.filter((r) => r.parent !== null).map((r) => ({ job: r.job, source: r.source, parent: r.parent, build: r.build })),
   triggerFailures: gathered.triggerFailures,
   consoleErrors: gathered.raws.filter((r) => r.consoleError).map((r) => ({ job: r.job, build: r.build.number, error: r.consoleError })),
 })

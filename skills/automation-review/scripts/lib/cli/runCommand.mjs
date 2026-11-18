@@ -1,6 +1,6 @@
 // `run --profile <id> [--date YYYY-MM-DD] [--dry-run]`: validate (no I/O), resolve
 // the data root, take the per-profile lock, allocate the run folder, run to
-// `extracted`. Returns the one-line result body; exit 0 ok, 1 usage/validation,
+// `rendered` (QE name from AUTOMATION_REVIEW_QE, omitted when unset). Returns the one-line result body; exit 0 ok, 1 usage/validation,
 // 2 environment (network, lock).
 import { mkdtemp } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
@@ -40,9 +40,11 @@ const runLocked = (d, plan) => async ({ holder, setRunId }) => {
   const io = { jenkins: d.makeJenkinsIo(plan.profile, d.env), fs: d.fsIo }
   const lock = { pid: holder.pid, host: holder.host, acquiredAt: holder.acquiredAt }
   const others = await loadOtherProfiles(plan.profile.id, d.profilesDir)
-  const result = await executeRun({ profile: plan.profile, others, runDir, runId: alloc.runId, reviewDate: plan.reviewDate, io, clock: d.now, lock })
+  const qe = d.env.AUTOMATION_REVIEW_QE || undefined
+  const result = await executeRun({ profile: plan.profile, others, runDir, runId: alloc.runId, reviewDate: plan.reviewDate, io, clock: d.now, lock, qe, renderRun: d.renderRun })
   const where = { command: 'run', dryRun: plan.dryRun, dataRoot: plan.dataRoot, runId: alloc.runId, runDir, state: result.run.state }
   if (result.envError) return { exitCode: 2, error: 'ENVIRONMENT', message: result.envError, ...where }
+  if (result.renderErrors) return { exitCode: 1, error: 'RENDER_FAILED', errors: result.renderErrors, ...where, ...result.report }
   return { exitCode: 0, ...where, ...result.report }
 }
 

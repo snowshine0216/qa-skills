@@ -6,10 +6,12 @@ command: bash skills/automation-review/scripts/run.sh
 
 # automation-review (stub)
 
-Work in progress (V1 plan task T4). Only the first stages exist: `run` snapshots the profile's
-Jenkins views, fetches the consoles of failed, unstable and aborted jobs, and extracts one Case per
-failed TC. The run stops at state `extracted`. Rules, judgment and the report come in later tasks
-(see `docs/2026-11-18-automation-review/tasks/todo.md`).
+Work in progress (V1 plan task T5). Only the first stages exist: `run` snapshots the profile's
+Jenkins views, fetches the consoles of failed, unstable and aborted jobs, extracts one Case per
+failed TC, and renders `report.html` + `review-summary.json` in the run folder (state `rendered`).
+Every case is `NOT ASSESSED` ("pending judgment") until rules and judgment land in later tasks
+(see `docs/2026-11-18-automation-review/tasks/todo.md`). Set `AUTOMATION_REVIEW_QE` to show a QE
+name in the report header.
 
 ```bash
 bash skills/automation-review/scripts/run.sh run --profile reporteditor [--date YYYY-MM-DD] [--dry-run]

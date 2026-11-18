@@ -11,7 +11,13 @@ export const STATES = Object.freeze([
 // Linear order: every state may only advance to the next one.
 const NEXT = Object.freeze(Object.fromEntries(STATES.slice(0, -1).map((s, i) => [s, STATES[i + 1]])))
 
-export const canTransition = (from, to) => NEXT[from] === to
+// TRACER-ONLY (T5): render straight after extract. Replace when rules and judgment
+// land (T6/T11) so every run passes through decided-by-rules … synthesized again.
+const TRACER_EDGES = Object.freeze([['extracted', 'rendered']])
+
+const isTracerEdge = (from, to) => TRACER_EDGES.some(([a, b]) => a === from && b === to)
+
+export const canTransition = (from, to) => NEXT[from] === to || isTracerEdge(from, to)
 
 export const newRun = ({ runId, profile, reviewDate, timeZone, at }) => Object.freeze({
   apiVersion: RUN_API_VERSION,

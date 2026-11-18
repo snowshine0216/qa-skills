@@ -18,6 +18,13 @@ describe('state machine', () => {
     ['gathered', 'gathered', false],
     ['handed-off', 'awaiting-hand', true],
     ['nonsense', 'gathered', false],
+    // TRACER-ONLY (T5): render straight after extract until rules/judgment land (T6/T11).
+    ['extracted', 'rendered', true],
+    ['gathered', 'rendered', false],
+    ['decided-by-rules', 'rendered', false],
+    ['synthesized', 'rendered', true],
+    ['rendered', 'handed-off', true],
+    ['rendered', 'extracted', false],
   ])('%s → %s is %s', (from, to, ok) => {
     expect(canTransition(from, to)).toBe(ok)
   })
@@ -37,6 +44,13 @@ describe('newRun / transition', () => {
     expect(next.run.state).toBe('gathered')
     expect(next.run.history.map((h) => h.state)).toEqual(['created', 'gathered'])
     expect(run.state).toBe('created')
+  })
+
+  it('allows extracted → rendered (tracer-only edge)', () => {
+    const extracted = [transition(run, 'gathered', AT).run].map((r) => transition(r, 'extracted', AT).run)[0]
+    const next = transition(extracted, 'rendered', AT)
+    expect(next.ok).toBe(true)
+    expect(next.run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'rendered'])
   })
 
   it('rejects an illegal transition with a message', () => {

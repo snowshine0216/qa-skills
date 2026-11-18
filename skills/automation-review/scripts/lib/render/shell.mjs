@@ -1,0 +1,33 @@
+// The page: ref head + CSS, h1, meta, counts, pattern notes, resolution, summary
+// table, then per view its heading, tally and cards (SPEC-report-render "Layout"). Pure.
+import { renderCard } from './card.mjs'
+import { renderCounts } from './counts.mjs'
+import { esc } from './escape.mjs'
+import { renderMeta, renderPatternNotes, renderResolution, renderViewHeader } from './meta.mjs'
+import { STYLES } from './styles.mjs'
+import { renderSummaryTable } from './summaryTable.mjs'
+
+const head = (title) =>
+  `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${STYLES}</style></head>`
+
+// Profile views first; a card from any other view still gets a section.
+const sectionViews = (model) => [...new Set([...model.views, ...model.cards.map((c) => c.view)])]
+
+const viewSection = (model, view) => {
+  const ctx = { profile: model.profile, children: model.children, cards: model.cards }
+  const cards = model.cards.filter((c) => c.view === view).map((c) => renderCard(c, ctx))
+  return [renderViewHeader(model, view), ...cards].join('')
+}
+
+export const renderPage = (model) => [
+  head(model.title),
+  '<body><div class="wrap">',
+  `<h1>${esc(model.title)}</h1>`,
+  renderMeta(model),
+  renderCounts(model.counts),
+  renderPatternNotes(model.patternNotes),
+  renderResolution(model.cases),
+  `<h2>Summary by classification</h2>${renderSummaryTable(model.cards)}`,
+  ...sectionViews(model).map((view) => viewSection(model, view)),
+  '</div></body></html>\n',
+].join('\n')

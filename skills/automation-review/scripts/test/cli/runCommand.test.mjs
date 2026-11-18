@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
-import { validateCase, slug } from '../../../../../lib/qa-review/index.mjs'
+import { validateCase, validateRunSummary, slug } from '../../../../../lib/qa-review/index.mjs'
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../adapters/wdio-jenkins/parse/fixtures')
 const fixture = (name) => readFileSync(join(FIXTURES, name), 'utf8')
@@ -56,13 +56,13 @@ beforeEach(() => { root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-run-'))); 
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('run --profile reporteditor (fake io, temp data root)', () => {
-  it('runs to extracted and writes run.json, snapshot.json, consoles and valid cases', async () => {
+  it('runs to rendered and writes run.json, snapshot.json, consoles and valid cases', async () => {
     const out = await runCommand(['--profile', 'reporteditor'], deps())
-    expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'extracted', runDir: RUN_DIR(), jobs: 5, selectedJobs: 3, failedOrUnstableJobs: 2, invalidCases: 0 })
+    expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'rendered', runDir: RUN_DIR(), jobs: 5, selectedJobs: 3, failedOrUnstableJobs: 2, invalidCases: 0 })
 
     const run = readJson(join(RUN_DIR(), 'run.json'))
-    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted'])
-    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract'])
+    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'rendered'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'render'])
     expect(run.errors).toEqual([])
     expect(run.gather.consoleErrors).toEqual([{ job: 'Unreadable', build: 5, error: 'jenkins console Unreadable#5 failed (exit 10)' }])
 
@@ -80,6 +80,31 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(out.jobLevelCases).toEqual([{ caseId: 'reporteditor:2026-11-18:wdio-jenkins:Unreadable:Unreadable#job', reason: expect.stringMatching(/^console unreadable/) }])
   })
 
+  it('renders report.html, report.sha256 and a valid review-summary.json', async () => {
+    const out = await runCommand(['--profile', 'reporteditor'], deps({ env: { QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_QE: 'Test QE' } }))
+    const html = readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')
+    const summary = readJson(join(RUN_DIR(), 'review-summary.json'))
+    expect(validateRunSummary(summary).errors).toEqual([])
+    // Menubar is running; its older completed build failed with TCs, so it counts as failed.
+    expect(summary.counts).toEqual({ overall: 5, passed: 1, failed: 2, unstable: 0, notAssessed: 2, running: 0 })
+    expect(summary.cases.every((c) => c.class === 'NOT ASSESSED' && c.decidedBy === null)).toBe(true)
+    expect(readFileSync(join(RUN_DIR(), 'report.sha256'), 'utf8')).toBe(`${summary.rendered.sha256}  report.html\n`)
+    expect(html).toContain('<h1>ReportEditor automation review — 2026-11-18 (Asia/Shanghai)</h1>')
+    expect(html).toContain('<p class="muted">QE: Test QE · ')
+    expect(out.render).toMatchObject({ action: 'written', cards: expect.any(Number), counts: summary.counts,
+      quality: { placeholders: 0 }, reportPath: join(RUN_DIR(), 'report.html'), reportBytes: Buffer.byteLength(html) })
+  })
+
+  it('a failed render self-check exits 1, writes no report and keeps the run at extracted', async () => {
+    const out = await runCommand(['--profile', 'reporteditor'], deps({ renderRun: () => ({ ok: false, errors: ['self-check: 1 placeholder(s) outside <pre>'], html: null, summary: null, cards: [] }) }))
+    expect(out).toMatchObject({ exitCode: 1, error: 'RENDER_FAILED', state: 'extracted', errors: ['self-check: 1 placeholder(s) outside <pre>'] })
+    expect(existsSync(join(RUN_DIR(), 'report.html'))).toBe(false)
+    expect(existsSync(join(RUN_DIR(), 'review-summary.json'))).toBe(false)
+    const run = readJson(join(RUN_DIR(), 'run.json'))
+    expect(run.state).toBe('extracted')
+    expect(run.errors).toContain('render: self-check: 1 placeholder(s) outside <pre>')
+  })
+
   it('allocates -2 when the date folder exists', async () => {
     mkdirSync(RUN_DIR(), { recursive: true })
     const out = await runCommand(['--profile', 'reporteditor'], deps())
@@ -94,7 +119,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
 
   it('--dry-run writes nothing under the data root', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--dry-run'], deps())
-    expect(out).toMatchObject({ exitCode: 0, dryRun: true, state: 'extracted' })
+    expect(out).toMatchObject({ exitCode: 0, dryRun: true, state: 'rendered' })
     expect(out.runDir.startsWith(root)).toBe(false)
     expect(existsSync(join(root, 'output'))).toBe(false)
     rmSync(out.dataRoot, { recursive: true, force: true })

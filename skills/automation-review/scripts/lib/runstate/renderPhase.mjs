@@ -1,0 +1,35 @@
+// Render phase: extracted → rendered (TRACER-ONLY edge, see state.mjs). Pure render,
+// then the write edge. A failed self-check or summary validation writes nothing,
+// records the errors in run.json and leaves the run at `extracted`.
+import { renderRun as defaultRenderRun } from '../render/renderRun.mjs'
+import { writeRendered } from '../render/write.mjs'
+import { join } from 'node:path'
+import { addErrors, addPhase, transition } from './state.mjs'
+
+const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
+
+const renderReport = (out, written, runDir) => ({
+  action: written.action,
+  previous: written.previous,
+  cards: out.cards.length,
+  counts: out.summary.counts,
+  quality: out.summary.quality,
+  reportPath: join(runDir, 'report.html'),
+  reportBytes: written.bytes,
+  sha256: written.sha256,
+})
+
+/**
+ * @param {{ profile, runDir, clock, qe?, renderRun? }} ctx
+ * @returns {Promise<{ run, render } | { run, renderErrors: string[] }>}
+ */
+export const renderPhase = async (ctx, run, { snapshots, cases }) => {
+  const startedAt = isoNow(ctx.clock)
+  const times = { startedAt, endedAt: isoNow(ctx.clock) }
+  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, qe: ctx.qe, times })
+  if (!out.ok) return { run: addErrors(run, out.errors.map((e) => `render: ${e}`)), renderErrors: out.errors }
+  const written = await writeRendered(ctx.runDir, { html: out.html, summary: out.summary })
+  const next = transition(addPhase(run, { name: 'render', ...times }), 'rendered', isoNow(ctx.clock))
+  if (!next.ok) throw new Error(next.error)
+  return { run: next.run, render: renderReport(out, written, ctx.runDir) }
+}
