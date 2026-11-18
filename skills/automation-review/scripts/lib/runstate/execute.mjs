@@ -7,7 +7,7 @@ import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { coveredByOthers, extract, gatherRun, snapshotViews, withSignals } from '../adapters/wdio-jenkins/index.mjs'
 import { decidePhase } from './decidePhase.mjs'
 import { addErrors, addPhase, newRun, transition, withFields } from './state.mjs'
-import { gatherRecord, rulesReport, runReport } from './report.mjs'
+import { gatherRecord, rulesReport, runReport, spectreWarnings } from './report.mjs'
 import { renderPhase } from './renderPhase.mjs'
 import { writeJsonAtomic } from './runFolder.mjs'
 
@@ -26,8 +26,9 @@ const gatherPhase = async (ctx, run) => {
   await writeJsonAtomic(join(ctx.runDir, 'snapshot.json'), snapshots)
   const others = ctx.others ?? { profiles: [], warnings: [] }
   const { covered, warnings } = await coveredByOthers(ctx.profile, others.profiles, ctx.io)
-  const gathered = await gatherRun(snapshots, ctx.profile, ctx.io, ctx.runDir, covered)
-  const record = { ...gatherRecord(gathered), warnings: [...others.warnings, ...warnings] }
+  const gathered = await gatherRun(snapshots, ctx.profile, ctx.io, ctx.runDir, covered, { runId: ctx.runId })
+  const base = gatherRecord(gathered)
+  const record = { ...base, warnings: [...others.warnings, ...warnings, ...spectreWarnings(base.spectre)] }
   const done = withFields(addPhase(run, { name: 'gather', startedAt, endedAt: isoNow(ctx.clock) }), { gather: record })
   return { snapshots, gathered, run: advance(done, 'gathered', isoNow(ctx.clock)) }
 }
@@ -47,7 +48,8 @@ const extractPhase = async (ctx, run, gathered) => {
 }
 
 /**
- * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, qe?, renderRun? }} ctx
+ * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, dataRoot?, qe?, renderRun? }} ctx
+ *   dataRoot: where earlier runs and the registry live (history; defaults from runDir)
  *   rules = a valid loadPack result plus its `path` (the caller stops on an invalid pack)
  * @returns {{ run, report } | { run, report, renderErrors } | { run, envError }}
  */
@@ -63,7 +65,7 @@ export const executeRun = async (ctx) => {
   const d = await decidePhase(ctx, extracted, { snapshots: g.snapshots, cases: x.cases })
   const decided = await save(d.run)
   const counts = runReport({ snapshots: g.snapshots, gathered: g.gathered, cases: d.cases, invalid: x.invalid })
-  const report = { ...counts, rules: rulesReport(d.cases, d.pending) }
+  const report = { ...counts, rules: rulesReport(d.cases, d.pending), history: d.history }
   const r = await renderPhase(ctx, decided, { snapshots: g.snapshots, cases: d.cases, pending: d.pending })
   const run = await save(r.run)
   return r.renderErrors ? { run, report, renderErrors: r.renderErrors } : { run, report: { ...report, render: r.render } }

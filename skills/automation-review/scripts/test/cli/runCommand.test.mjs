@@ -147,6 +147,20 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(existsSync(join(`${RUN_DIR()}-2`, 'run.json'))).toBe(true)
   })
 
+  it('a second run reads the first run as history: history.json, the report line, no carry or hand without settlement', async () => {
+    const first = await runCommand(['--profile', 'reporteditor'], deps())
+    const second = await runCommand(['--profile', 'reporteditor'], deps())
+    expect(second.runId).toBe('reporteditor:2026-11-18-2')
+    const history = readJson(join(`${RUN_DIR()}-2`, 'history.json'))
+    expect(history).toMatchObject({ kind: 'History', runId: second.runId, runsRead: [first.runId], warnings: [] })
+    const de01 = history.cases['wdio-jenkins:LibraryWeb_Report_DerivedElements:BCIN-152_01']
+    expect(de01.calls).toEqual([expect.objectContaining({ runId: first.runId, class: 'NOT ASSESSED', decidedBy: null, settlement: null, specChangedSince: null })])
+    expect(de01.productVersionSince.library.from).toBe(de01.productVersionSince.library.to)
+    expect(second.history).toEqual({ runsRead: 1, stats: history.stats, warnings: [] })
+    expect(second.rules.decidedByRule).toEqual(first.rules.decidedByRule)
+    expect(readJson(join(RUN_DIR(), 'history.json')).runsRead).toEqual([])
+  })
+
   it('uses --date over today in the profile time zone', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-16'], deps())
     expect(out.runId).toBe('reporteditor:2026-11-16')
@@ -225,5 +239,19 @@ describe('run with a test-repo boundary (T9 spec sources)', () => {
     expect(menubar.account.user.value).toBe('tqmsuser')
     expect(menubar.evidence.filter((e) => e.kind === 'spec-source').every((e) => existsSync(join(RUN_DIR(), e.path)))).toBe(true)
     expect(cases.every((c) => validateCase(c).ok)).toBe(true)
+  })
+})
+
+describe('run with a Spectre boundary (T10)', () => {
+  it('builds the Spectre io for the profile proxy, Spectre host and the run folder', async () => {
+    const made = []
+    const makeSpectreIo = (profile, runDir) => {
+      made.push({ proxy: profile.network.proxy, baseUrl: profile.spectre.baseUrl, runDir })
+      return { fetchPage: async () => { throw new Error('not expected: no screenshot console') }, download: async () => { throw new Error('not expected') } }
+    }
+    const out = await runCommand(['--profile', 'reporteditor'], deps({ makeSpectreIo }))
+    expect(out.exitCode).toBe(0)
+    expect(made).toEqual([{ proxy: 'http://10.23.37.244:8888', baseUrl: 'http://10.23.33.4:3000', runDir: RUN_DIR() }])
+    expect(readJson(join(RUN_DIR(), 'run.json')).gather.spectre).toEqual([])
   })
 })

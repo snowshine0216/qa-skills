@@ -15,5 +15,9 @@ attempt 3 — failed: invalid selector: An invalid or illegal selector was speci
 
 [0-1] invalid selector: An invalid or illegal selector was specified
 [0-1]     at DerivedElementEditor.rename (derivedElementEditor.js:88)</pre>
+<div class="steps"><b>Manual verification — environment</b>
+<table class="kv"><tr><th>baseUrl</th><td>https://library.example.test/MicroStrategyLibrary</td></tr><tr><th>project</th><td>Tutorial Project (B7CA92F04B9FAE8D941C3E9B7E0CD754)</td></tr><tr><th>object</th><td>Derived Elements Sample (UNRESOLVED — need dossierConstants.derivedElementsSample GUID)</td></tr><tr><th>exact open URL</th><td>UNRESOLVED — need object.guid</td></tr><tr><th>Library/server</th><td>Library 11.6.1200.00940 / iServer 11.6.1200.00940</td></tr></table>
+<b>Steps (from spec)</b><ol><li>Open UNRESOLVED — need object.guid as author-user (password in account.password)</li></ol>
+<p><b>Actual:</b> The locator matched nothing.</p></div>
 </section>"
 `;

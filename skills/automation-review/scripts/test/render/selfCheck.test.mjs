@@ -5,6 +5,8 @@ import { countPlaceholders, countsMismatch, resolution, selfCheck, uncoveredJobs
 import { exampleInput } from './fixtures/exampleInput.mjs'
 import { loadSummary } from '../../../../../lib/qa-review/tests/fixtures/exampleRun.mjs'
 import { syntheticCases, syntheticRun, syntheticSnapshots } from './fixtures/synthetic.mjs'
+import { imagesOf, shotCase } from './fixtures/shots.mjs'
+import { planShots } from '../../lib/render/shotPlan.mjs'
 
 const jobs = () => summaryJobs(syntheticSnapshots(), syntheticRun().gather.childBuilds)
 const counts = () => countJobs(jobs(), syntheticCases())
@@ -50,6 +52,19 @@ describe('selfCheck', () => {
     expect(countsMismatch(page(''), { ...counts(), failed: 3 }, syntheticCases()).join('\n')).toMatch(/Failed/)
     expect(countsMismatch(page(''), counts(), syntheticCases().filter((c) => c.job !== 'Child_WDIO')).join('\n'))
       .toMatch(/failed \+ unstable/)
+  })
+})
+
+describe('selfCheck visual numbers', () => {
+  it('visualCases = screenshot-mismatch cases; visualCasesWithShots = all three images or a noted drop', () => {
+    const full = shotCase({ job: 'Cluster_WDIO', n: 12, tcId: 'TC1001_01', signature: 'aaaa1111' })
+    const missing = shotCase({ job: 'Cluster_WDIO', n: 12, tcId: 'TC1001_02', signature: 'aaaa1111', over: { evidence: [] } })
+    const cases = syntheticCases().map((c) => (c.tcId === full.tcId ? full : c.tcId === missing.tcId ? missing : c))
+    const cards = buildCards(cases, ['ViewA'])
+    const shots = planShots(cards, { images: imagesOf([full]), spectre: [] })
+    const out = selfCheck({ html: page(''), jobs: jobs(), cards, counts: countJobs(jobs(), cases), cases, shots })
+    expect(out.quality).toMatchObject({ visualCases: 2, visualCasesWithShots: 1 })
+    expect(out.ok).toBe(true)
   })
 })
 

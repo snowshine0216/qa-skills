@@ -1,0 +1,93 @@
+// L0.5 Spectre: for each failed TC's screenshot mismatch (the last attempt's link per
+// screenshot name), read the run page once per run, take baseline/test/diff and download
+// them to evidence/<caseSlug>/spectre/. I/O through io.spectre ({ fetchPage, download })
+// and io.fs.writeText only. Every shot gets a record; a shot without all three images
+// carries the reason (the contract has no unresolved evidence entry: run.json warns).
+import { createHash } from 'node:crypto'
+import { join } from 'node:path'
+import { caseId, caseKey, slug } from '../../../../../../lib/qa-review/index.mjs'
+import { ADAPTER_ID } from './caseBase.mjs'
+import { latestShots, parseSpectreLinks } from './parse/spectreLinks.mjs'
+import { shotUrls } from './parse/spectrePage.mjs'
+
+export const MAX_SHOTS_PER_CASE = 3
+
+export const runPageFile = (runId) => `evidence/_spectre/run-${runId}.html`
+
+/** Relative path (no extension) of one image: the first shot flat, later ones in shot-<k>/. */
+export const shotFile = (caseSlug, k, role) =>
+  k === 0 ? `evidence/${caseSlug}/spectre/${role}` : `evidence/${caseSlug}/spectre/shot-${k + 1}/${role}`
+
+const isReadable = (raw) => typeof raw.consoleText === 'string' && raw.consoleText.trim() !== ''
+
+/** Pure: the shots to fetch for one raw. */
+export const spectrePlan = (raw, runId) => {
+  if (!isReadable(raw)) return []
+  const shots = latestShots(parseSpectreLinks(raw.consoleText))
+  return [...shots].flatMap(([tcId, links]) => links.slice(0, MAX_SHOTS_PER_CASE).map((link, k) => ({
+    ...link, k, caseId: caseId(runId, caseKey(ADAPTER_ID, raw.job, tcId)),
+  })))
+}
+
+const sha256 = (text) => createHash('sha256').update(text).digest('hex')
+
+// One page reader per run: each run URL is fetched and saved once (I/O edge state).
+const createPageReader = (io, runDir) => {
+  const pages = new Map()
+  const read = async (runUrl, runId) => {
+    try {
+      const html = await io.spectre.fetchPage(runUrl)
+      const path = runPageFile(runId)
+      await io.fs.writeText(join(runDir, path), html)
+      return { html, path, sha256: sha256(html) }
+    } catch (error) {
+      return { error: error.message }
+    }
+  }
+  return (runUrl, runId) => {
+    if (!pages.has(runUrl)) pages.set(runUrl, read(runUrl, runId))
+    return pages.get(runUrl)
+  }
+}
+
+const downloadAll = async (io, runDir, shot, urls) => {
+  const caseSlug = slug(shot.caseId)
+  return urls.reduce(async (acc, { role, url }) => {
+    const done = await acc
+    const rel = shotFile(caseSlug, shot.k, role)
+    try {
+      const out = await io.spectre.download(url, join(runDir, rel))
+      return { ...done, images: [...done.images, { role, path: `${rel}.${out.ext}`, url, sha256: out.sha256 }] }
+    } catch (error) {
+      return { ...done, failed: [...done.failed, `${role} not downloaded (${error.message})`] }
+    }
+  }, Promise.resolve({ images: [], failed: [] }))
+}
+
+const shotRecord = (shot, page, images, reason) => ({
+  tcId: shot.tcId, caseId: shot.caseId, name: shot.name, url: shot.url, runUrl: shot.runUrl, runId: shot.runId,
+  testId: shot.testId, line: shot.line, page, images, reason,
+})
+
+const fetchShot = async (io, runDir, readPage, shot) => {
+  const page = await readPage(shot.runUrl, shot.runId)
+  if (page.error) return shotRecord(shot, null, [], `Spectre run page not read (${page.error})`)
+  const pageRef = { path: page.path, sha256: page.sha256 }
+  const found = shotUrls(page.html, shot.runUrl, shot.testId)
+  if (!found.ok) return shotRecord(shot, pageRef, [], found.reason)
+  const { images, failed } = await downloadAll(io, runDir, shot, found.urls)
+  return shotRecord(shot, pageRef, images, failed.length > 0 ? failed.join('; ') : null)
+}
+
+const mapSeries = (items, fn) =>
+  items.reduce(async (acc, item) => [...(await acc), await fn(item)], Promise.resolve([]))
+
+/** Raws with `spectre` records attached (raws without Spectre sentences are returned unchanged). */
+export const gatherSpectre = async (raws, io, runDir, runId) => {
+  const readPage = createPageReader(io, runDir)
+  return mapSeries(raws, async (raw) => {
+    const plan = spectrePlan(raw, runId)
+    if (plan.length === 0) return raw
+    return { ...raw, spectre: await mapSeries(plan, (shot) => fetchShot(io, runDir, readPage, shot)) }
+  })
+}

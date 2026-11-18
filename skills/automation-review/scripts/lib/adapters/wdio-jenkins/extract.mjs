@@ -11,6 +11,7 @@ import { entryRange, failureInventory } from './inventory.mjs'
 import { NO_TC_REASON, crashReason, jobLevelCase, multijobReason, unexpandedReason, unreadableReason } from './jobCase.mjs'
 import { failedChildren, parseMultijob } from './parse/multijob.mjs'
 import { signatureOf } from './signature.mjs'
+import { withSpectreEvidence } from './spectreEvidence.mjs'
 import { consoleSource, toLines } from './parse/lines.mjs'
 import { programOf, resolveSpecFields } from './resolve/index.mjs'
 
@@ -86,7 +87,8 @@ export const extract = (raw, context) => {
     ...inventory.tcs.map(detailParts(text, toLines(text), inventory.details)),
     ...recovered.flatMap((entry) => entry.tcs.map(liveParts(text, entry))),
   ].map(tcCase({ raw, context, build, env, program: programOf(raw.specSources, context.profile.testRepo.specRoot) }))
+  const withShots = withSpectreEvidence(tcs, raw.spectre)
   const reasons = jobReasons(inventory, crashed, text)
-  if (reasons.length === 0) return tcs
-  return [...tcs, jobLevelCase({ raw, context, build, env, reasons, crashed })]
+  if (reasons.length === 0) return withShots
+  return [...withShots, jobLevelCase({ raw, context, build, env, reasons, crashed })]
 }

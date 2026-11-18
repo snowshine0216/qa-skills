@@ -1,6 +1,12 @@
-import { describe, it, expect } from 'vitest'
-import { applyDecisions, jobStatesOf, rulesRecord } from '../../lib/runstate/decidePhase.mjs'
-import { syntheticCases } from '../render/fixtures/synthetic.mjs'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { slug } from '../../../../../lib/qa-review/index.mjs'
+import { applyDecisions, decidePhase, jobStatesOf, rulesRecord } from '../../lib/runstate/decidePhase.mjs'
+import { loadPack } from '../../lib/rules/pack.mjs'
+import { SIGNALS, pack } from '../rules/fixtures.mjs'
+import { RUN_ID, syntheticCases, syntheticProfile, syntheticRun, syntheticSnapshots } from '../render/fixtures/synthetic.mjs'
 import { ruleDecided } from '../render/fixtures/ruleDecided.mjs'
 
 describe('jobStatesOf', () => {
@@ -30,6 +36,40 @@ describe('applyDecisions', () => {
     const out = applyDecisions([parent], [asDecided(parent, { cls: 'SCRIPT' })])
     expect(out.cases[0].decision).toBeNull()
     expect(out.errors[0]).toMatch(/rules: decision on .*Parent_MultiJob#job rejected: decision\.class: a job-level case must be NOT ASSESSED or ENV/)
+  })
+})
+
+describe('decidePhase: history before decide (temp run dir, injected buildHistory)', () => {
+  const [, tc1, tc2] = syntheticCases()
+  const failProduct = { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: 'PRODUCT', jira: 'BCIN-9', knownRef: null, caseId: null, runId: null, source: 'outcome' }
+  const pass = { ...failProduct, verdict: 'PASS', jira: null, class: null }
+  const entries = { [tc1.caseKey]: { calls: [], hand: [failProduct], owner: [], specChangedSince: null, productVersionSince: null },
+    [tc2.caseKey]: { calls: [], hand: [pass], owner: [], specChangedSince: null, productVersionSince: null } }
+  let dir
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ar-decide-')) })
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  const ctxFor = (seen) => ({
+    runDir: dir, dataRoot: dir, runId: RUN_ID, profile: syntheticProfile, io: {}, clock: () => new Date('2026-11-18T05:00:00Z'),
+    rules: { ...loadPack(JSON.stringify(pack([])), { signalIds: SIGNALS }), path: 'rules/x.json' },
+    buildHistory: async (input) => { seen.push(input); return { entries, runsRead: ['synth:2026-11-17'], warnings: ['history: w'] } },
+  })
+
+  it('calls buildHistory with the cases, decides R-HAND, attaches hand results and writes history.json', async () => {
+    const seen = []
+    const run = { ...syntheticRun(), state: 'extracted', history: [], errors: [] }
+    const out = await decidePhase(ctxFor(seen), run, { snapshots: syntheticSnapshots(), cases: [tc1, tc2] })
+    expect(seen[0]).toMatchObject({ dataRoot: dir, runId: RUN_ID, profile: syntheticProfile, cases: [tc1, tc2] })
+    const one = out.cases.find((c) => c.caseId === tc1.caseId)
+    expect(one.decision).toMatchObject({ class: 'KNOWN', knownRef: 'BCIN-9', decidedBy: 'rule:R-HAND' })
+    const two = out.cases.find((c) => c.caseId === tc2.caseId)
+    expect(two.decision).toBeNull()
+    expect(two.hand).toMatchObject({ verdict: 'PASS', when: '2026-11-17' })
+    const written = JSON.parse(readFileSync(join(dir, 'cases', `${slug(tc2.caseId)}.json`), 'utf8'))
+    expect(written.hand.verdict).toBe('PASS')
+    const history = JSON.parse(readFileSync(join(dir, 'history.json'), 'utf8'))
+    expect(history).toMatchObject({ kind: 'History', runId: RUN_ID, runsRead: ['synth:2026-11-17'], warnings: ['history: w'] })
+    expect(out.history).toMatchObject({ runsRead: 1, stats: { caseKeys: 2, withHand: 2 }, warnings: ['history: w'] })
   })
 })
 

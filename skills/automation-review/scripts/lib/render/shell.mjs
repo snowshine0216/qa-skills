@@ -14,7 +14,7 @@ const head = (title) =>
 const sectionViews = (model) => [...new Set([...model.views, ...model.cards.map((c) => c.view)])]
 
 const viewSection = (model, view) => {
-  const ctx = { profile: model.profile, children: model.children, cards: model.cards }
+  const ctx = { profile: model.profile, children: model.children, cards: model.cards, shots: model.shots }
   const cards = model.cards.filter((c) => c.view === view).map((c) => renderCard(c, ctx))
   return [renderViewHeader(model, view), ...cards].join('')
 }

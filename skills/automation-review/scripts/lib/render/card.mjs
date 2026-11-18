@@ -1,9 +1,11 @@
-// One card (section.card#cN): header + badge, optional .pat, kv rows, <pre> excerpt.
-// Steps and shots come in T9/T10. Pure; every value is escaped.
+// One card (section.card#cN): header + badge, optional .pat, kv rows, <pre> excerpt,
+// the Manual verification block (steps.mjs) and planned .shots (shots.mjs). Pure; every value is escaped.
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { badge, classColor } from './badge.mjs'
 import { cardTitle, childLines } from './cards.mjs'
 import { cardLink, esc, hostSet, link, proseHtml } from './escape.mjs'
+import { renderShots } from './shots.mjs'
+import { renderSteps } from './steps.mjs'
 
 const kvRow = (label, html) => `<tr><th>${esc(label)}</th><td>${html}</td></tr>`
 
@@ -62,7 +64,9 @@ const attemptLines = (kase) => kase.attempts.map((a) => `attempt ${a.n} — ${a.
 
 const excerptText = (kase) => [attemptLines(kase).join('\n'), kase.excerpt].filter((s) => s !== '').join('\n\n')
 
-/** @param {{ profile, children: object[], cards: object[] }} ctx */
+const shotsOf = (card, ctx, hosts) => (ctx.shots?.get(card.id) ?? []).map((entry) => renderShots(entry, hosts)).join('')
+
+/** @param {{ profile, children: object[], cards: object[], shots?: Map }} ctx shots = shotPlan (cardId → entries) */
 export const renderCard = (card, ctx) => {
   const first = card.cases[0]
   const hosts = caseHosts(first, ctx.profile)
@@ -78,6 +82,7 @@ export const renderCard = (card, ctx) => {
     ...childrenRow(childLines(card, ctx.children, ctx.cards)),
     '</table>',
     `<pre>${esc(excerptText(first))}</pre>`,
+    `${renderSteps(first, hosts)}${shotsOf(card, ctx, hosts)}`,
     '</section>',
   ].join('\n')
 }

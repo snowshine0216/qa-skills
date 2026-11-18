@@ -133,7 +133,15 @@ verification recorded here when done. Base test command:
   - Files: `scripts/lib/rules/known.mjs`, `scripts/lib/cli/known.mjs`, render block, tests.
   - Deps: T6.
 
-- [ ] **T8 History + hand + carry-forward** (M) — SPEC-review-run History, rule-engine families 3–4
+- [x] **T8 History + hand + carry-forward** (M) — SPEC-review-run History, rule-engine families 3–4
+  - Done: 899 tests green. `runstate/history.mjs` (+ pure `historyAssemble.mjs`), `rules/{hand,carry}.mjs`,
+    `history.json` per run, Hand check column. Live reporteditor `-12`: history for 122/122 caseKeys
+    (5 earlier calls each, all same-day dev runs, none settled) → R-HAND / R-CARRY fired 0 times, as
+    expected with no hand check or owner answer yet. Carry needs the hand verdict to agree with the
+    earlier class; a Jira key comes only from an explicit hand field.
+  - Carry into T17/T18: the hand result must carry an explicit `jira` field (R-HAND reads only that,
+    never notes). Carry into T16/T19: owner answers live in the scorecard's `corrections.jsonl`; carry
+    by owner answer stays inert until a reader feeds history.
   - Acceptance: `buildHistory` (last 5 calls, hand, outcomes, `specChangedSince` via git, product versions; missing = null); R-HAND and R-CARRY per spec.
   - Verify: pure tests; integration with a temp git repo.
   - Files: `scripts/lib/run/history.mjs`, `scripts/lib/io/gitIo.mjs`, `scripts/lib/rules/{hand,carry}.mjs`, tests.
@@ -151,7 +159,21 @@ verification recorded here when done. Base test command:
   - Files: `…/wdio-jenkins/resolve/{account,objects,openUrl,actions,imports}.mjs`, gather addition, tests.
   - Deps: T5 (gitIo shared with T8: coordinate, gitIo lands in whichever finishes first).
 
-- [ ] **T10 Spectre evidence + steps/shots rendering** (M) — adapter L0.5, render steps + shots
+- [x] **T10 Spectre evidence + steps/shots rendering** (M) — adapter L0.5, render steps + shots
+  - Done: 936 tests green. Spectre through the proxy (`curl` argument array, Spectre host only, PNG/JPEG
+    signature, 15 MB cap, atomic writes in the run folder). Live: afternoon 19/19 and reporteditor
+    101/101 screenshot cases with all three images from their own `<tr id="test_…">` row. Manual
+    verification block on every card; CSS-only lightbox.
+  - Gap → T10a: reporteditor (453 PNG, 46.9 MB) hits the 25 MB page cap: all lightbox copies and 299
+    thumbs dropped. Afternoon (90 PNG, 4.9 MB) keeps everything.
+
+- [ ] **T10a Downscaled image embedding** (S)
+  - Acceptance: at gather, make a small JPEG thumbnail and a medium lightbox JPEG per Spectre image with
+    macOS `sips` (built-in, no new dependency; execFile argument array). Embed those; keep the
+    full-size PNGs on disk as evidence (sha256 unchanged). Reporteditor fits the 25 MB cap with every
+    thumbnail kept; drops, if any, are lightbox copies only. Without `sips` (non-macOS), fall back to
+    today's behaviour with a run warning.
+  - Verify: unit tests with a fake converter; live reporteditor size and drop counts.
   - Acceptance: run page → first three `/media/` hrefs; image signature + size cap; evidence sha256; Manual-verification block and `.shots` with CSS lightbox; size-cap drop order.
   - Verify: fixture run-page tests; render snapshots; **live:** one IMAGE-candidate case shows three thumbs.
   - Files: `scripts/lib/io/spectreIo.mjs`, `…/parse/spectreLinks.mjs`, `scripts/lib/render/{steps,shots}.mjs`, tests.

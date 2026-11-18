@@ -3,6 +3,7 @@
 // nothing, records the errors in run.json and leaves the run at `decided-by-rules`.
 import { renderRun as defaultRenderRun } from '../render/renderRun.mjs'
 import { writeRendered } from '../render/write.mjs'
+import { readEvidenceImages } from '../render/evidenceImages.mjs'
 import { join } from 'node:path'
 import { addErrors, addPhase, transition } from './state.mjs'
 
@@ -25,8 +26,9 @@ const renderReport = (out, written, runDir) => ({
  */
 export const renderPhase = async (ctx, run, { snapshots, cases, pending = [] }) => {
   const startedAt = isoNow(ctx.clock)
+  const images = await readEvidenceImages(ctx.runDir, cases)
   const times = { startedAt, endedAt: isoNow(ctx.clock) }
-  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, pending, qe: ctx.qe, times })
+  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, pending, qe: ctx.qe, times, images })
   if (!out.ok) return { run: addErrors(run, out.errors.map((e) => `render: ${e}`)), renderErrors: out.errors }
   const written = await writeRendered(ctx.runDir, { html: out.html, summary: out.summary })
   const next = transition(addPhase(run, { name: 'render', ...times }), 'rendered', isoNow(ctx.clock))

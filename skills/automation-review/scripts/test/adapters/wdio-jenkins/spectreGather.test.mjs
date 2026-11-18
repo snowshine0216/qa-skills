@@ -1,0 +1,112 @@
+import { describe, it, expect } from 'vitest'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { slug } from '../../../../../../lib/qa-review/index.mjs'
+import { gatherSpectre, runPageFile, spectrePlan } from '../../../lib/adapters/wdio-jenkins/spectreGather.mjs'
+import { gatherRun } from '../../../lib/adapters/wdio-jenkins/gather.mjs'
+import { createFsIo } from '../../../lib/runstate/runFolder.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const fixture = (name) => readFileSync(join(HERE, 'parse', 'fixtures', name), 'utf8')
+const RUN_ID = 'afternoon:2026-11-18'
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
+const sha = (b) => createHash('sha256').update(b).digest('hex')
+const S = 'http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs'
+
+const raw = (consoleText, job = 'Reset_WDIO') => ({ job, source: 'LibraryHome', parent: null, build: { number: 72, url: 'http://j.test/job/Reset_WDIO/72/', timestamp: 1, result: 'FAILURE' }, consolePath: 'x', consoleText, consoleError: null })
+
+// The Spectre boundary: canned pages; downloads write real PNG bytes inside the run dir.
+const fakeSpectre = (pages, { failRole } = {}) => {
+  const fetched = []
+  return {
+    fetched,
+    fetchPage: async (url) => {
+      fetched.push(url)
+      if (!(url in pages)) throw new Error('spectre fetch failed (exit 22): 404')
+      return pages[url]
+    },
+    download: async (url, dest) => {
+      if (failRole && dest.endsWith(`/${failRole}`)) throw new Error('spectre download: not a PNG or JPEG')
+      mkdirSync(dirname(dest), { recursive: true })
+      writeFileSync(`${dest}.png`, PNG)
+      return { path: `${dest}.png`, ext: 'png', bytes: PNG.length, sha256: sha(PNG) }
+    },
+  }
+}
+
+const runDir = () => mkdtempSync(join(tmpdir(), 'spectre-gather-'))
+
+describe('spectrePlan', () => {
+  it('Reset #72: one shot per screenshot name, the last attempt, with the case id', () => {
+    const plan = spectrePlan(raw(fixture('reset-72.console.txt')), RUN_ID)
+    expect(plan.map((s) => [s.tcId, s.k, s.runId, s.testId])).toEqual([['TC56748', 0, 4975, 8112343], ['TC56748', 1, 4975, 8112348]])
+    expect(plan[0].caseId).toBe('afternoon:2026-11-18:wdio-jenkins:Reset_WDIO:TC56748')
+  })
+
+  it('an unreadable console plans nothing', () => {
+    expect(spectrePlan({ ...raw(null), consoleError: 'x' }, RUN_ID)).toEqual([])
+  })
+})
+
+describe('gatherSpectre', () => {
+  it('fetches each run page once, downloads baseline/test/diff into evidence/<caseSlug>/spectre/', async () => {
+    const dir = runDir()
+    const spectre = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') })
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, dir, RUN_ID)
+    expect(spectre.fetched).toEqual([`${S}/4975`])
+    const caseSlug = slug(`${RUN_ID}:wdio-jenkins:Reset_WDIO:TC56748`)
+    const [first, second] = out.spectre
+    expect(first).toMatchObject({ tcId: 'TC56748', name: 'TC56748 - 600_CancelReset', url: `${S}/4975#test_8112343`, reason: null })
+    expect(first.page.path).toBe(runPageFile(4975))
+    expect(first.page.sha256).toBe(sha(Buffer.from(fixture('spectre-run-4975.html'))))
+    expect(readFileSync(join(dir, runPageFile(4975)), 'utf8')).toBe(fixture('spectre-run-4975.html'))
+    expect(first.images).toEqual(['baseline', 'test', 'diff'].map((role, i) => ({
+      role, path: `evidence/${caseSlug}/spectre/${role}.png`, sha256: sha(PNG),
+      url: ['http://10.23.33.4:3000/media/AAAbaseline8112343?sha=b3a1d0483db65676', 'http://10.23.33.4:3000/media/BBBtest8112343?sha=90302204c1f20373&v=2', 'http://10.23.33.4:3000/media/CCCdiff8112343?sha=9852412eb217f4db'][i],
+    })))
+    expect(second.images[0].path).toBe(`evidence/${caseSlug}/spectre/shot-2/baseline.png`)
+    expect(readFileSync(join(dir, first.images[2].path))).toEqual(PNG)
+  })
+
+  it('fewer than three images → the reason, no downloads', async () => {
+    const page = '<tr id="test_8112343"><a href="/media/a"></a></tr>'
+    const spectre = fakeSpectre({ [`${S}/4975`]: page })
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID)
+    expect(out.spectre[0]).toMatchObject({ images: [], reason: 'only 1 of 3 images on the Spectre run page' })
+    expect(out.spectre[1]).toMatchObject({ images: [], reason: 'test_8112348 not on the Spectre run page' })
+  })
+
+  it('an unreadable run page → reason on every shot of that run, page null', async () => {
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre: fakeSpectre({}), fs: createFsIo() }, runDir(), RUN_ID)
+    expect(out.spectre.map((s) => [s.page, s.reason])).toEqual([
+      [null, 'Spectre run page not read (spectre fetch failed (exit 22): 404)'],
+      [null, 'Spectre run page not read (spectre fetch failed (exit 22): 404)'],
+    ])
+  })
+
+  it('a rejected download keeps the other images and names the failed role', async () => {
+    const spectre = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') }, { failRole: 'diff' })
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID)
+    expect(out.spectre[0].images.map((i) => i.role)).toEqual(['baseline', 'test'])
+    expect(out.spectre[0].reason).toBe('diff not downloaded (spectre download: not a PNG or JPEG)')
+  })
+
+  it('a console without Spectre sentences is returned unchanged', async () => {
+    const r = raw(fixture('derivedElements-23.console.txt'))
+    expect(await gatherSpectre([r], { spectre: fakeSpectre({}), fs: createFsIo() }, runDir(), RUN_ID)).toEqual([r])
+  })
+})
+
+describe('gatherRun wiring', () => {
+  it('runs the Spectre step when io.spectre and a runId are given', async () => {
+    const snapshots = [{ kind: 'JobSnapshot', source: 'LibraryHome', job: 'Reset_WDIO', url: 'http://j.test/job/Reset_WDIO/', state: 'failed',
+      lastBuild: null, assessedBuild: { number: 72, url: 'http://j.test/job/Reset_WDIO/72/', timestamp: 1, result: 'FAILURE' }, olderCompleted: false, notAssessedReason: null }]
+    const spectre = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') })
+    const io = { jenkins: { console: async () => fixture('reset-72.console.txt') }, fs: createFsIo(), spectre }
+    const { raws } = await gatherRun(snapshots, { sources: [] }, io, runDir(), new Map(), { runId: RUN_ID })
+    expect(raws[0].spectre).toHaveLength(2)
+  })
+})

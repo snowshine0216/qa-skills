@@ -30,11 +30,21 @@ const classTd = (card, span) => {
   return `<td${attr}>${badge(card.class, card.knownRef)}</td>`
 }
 
+const handText = (hand) => `${hand.when} ${hand.verdict}`
+
+// `YYYY-MM-DD <verdict>` of the attached hand result (R-HAND window or this run's hand check);
+// a multi-TC card names the TC before each result. Empty when no case has one.
+export const handCell = (card) => {
+  const withHand = card.cases.filter((c) => c.hand?.verdict && c.hand?.when)
+  if (withHand.length === 0) return ''
+  if (card.cases.length === 1) return handText(withHand[0].hand)
+  return withHand.map((c) => `${c.tcId}: ${handText(c.hand)}`).join('; ')
+}
+
 const rowHtml = (card, span) => {
   const job = link(card.build.url, `${card.job} #${card.build.number}`, hostSet([card.build.url]))
   const notes = `${esc(card.note)} ${cardLink(card.id)}`.trim()
-  // Hand check stays empty until the hand-check re-render (L8) adds `hand` facts.
-  return `<tr>${classTd(card, span)}<td>${job}</td><td>${esc(testIds(card))}</td><td></td><td>${notes}</td></tr>`
+  return `<tr>${classTd(card, span)}<td>${job}</td><td>${esc(testIds(card))}</td><td>${esc(handCell(card))}</td><td>${notes}</td></tr>`
 }
 
 export const renderSummaryTable = (cards) => {

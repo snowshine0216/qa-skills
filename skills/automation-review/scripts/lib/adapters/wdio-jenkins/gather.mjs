@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { snapshotFromJenkins } from './snapshot.mjs'
 import { FAILING_RESULTS, failedChildren, parseMultijob } from './parse/multijob.mjs'
 import { gatherSpecSources } from './specSources.mjs'
+import { gatherSpectre } from './spectreGather.mjs'
 
 const mapSeries = (items, fn) =>
   items.reduce(async (acc, item) => [...(await acc), await fn(item)], Promise.resolve([]))
@@ -110,13 +111,17 @@ const childRecord = (c) => ({
   job: c.job, number: c.number, parent: parentKey(c.parentRaw), gathered: !c.skipped, ...(c.skipped ? { skipped: c.skipped } : {}),
 })
 
-/** Selected jobs plus their failed MultiJob children (once each), except children another profile covers. */
-export const gatherRun = async (snapshots, profile, io, runDir, covered = new Map()) => {
+/**
+ * Selected jobs plus their failed MultiJob children (once each), except children another profile covers.
+ * With io.spectre and options.runId, screenshot mismatches get their Spectre images (spectreGather.mjs).
+ */
+export const gatherRun = async (snapshots, profile, io, runDir, covered = new Map(), options = {}) => {
   const selected = selectJobs(snapshots).map((s) => ({ job: s.job, source: s.source, parent: null, build: s.assessedBuild }))
   const viewRaws = await mapSeries(selected, (ref) => gatherJob(ref, io, runDir))
   const children = childRefs(viewRaws, new Set(snapshots.map((s) => s.job)), covered)
   const childRaws = await mapSeries(children.filter((c) => !c.skipped), (c) => gatherChild(io, runDir, c))
   const consoles = [...viewRaws, ...childRaws]
-  const raws = io.git ? await gatherSpecSources(consoles, profile, io, runDir) : consoles
+  const sourced = io.git ? await gatherSpecSources(consoles, profile, io, runDir) : consoles
+  const raws = io.spectre && options.runId ? await gatherSpectre(sourced, io, runDir, options.runId) : sourced
   return { raws, children: children.map(childRecord), triggerFailures: triggerFailuresOf(viewRaws) }
 }

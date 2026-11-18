@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { decide } from '../../lib/rules/decide.mjs'
 import { loadPack } from '../../lib/rules/pack.mjs'
+import { handRule } from '../../lib/rules/hand.mjs'
+import { carryRule } from '../../lib/rules/carry.mjs'
 import { validateDecision } from '../../../../../lib/qa-review/index.mjs'
 import { SIGNALS, envRule, jobCase, kase, naRule, pack, priorRule } from './fixtures.mjs'
 
@@ -128,5 +130,45 @@ describe('decide: determinism and purity', () => {
     const before = JSON.stringify(cases)
     run(cases)
     expect(JSON.stringify(cases)).toBe(before)
+  })
+})
+
+describe('decide: the real hand (3) and carry (4) built-ins', () => {
+  const c = { ...kase({ tcId: 'BCIN-3_01', job: 'J', signals: ['network', 'retry-consistent'] }), signature: 'aaaa1111' }
+  const failProduct = { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: 'PRODUCT', jira: null, knownRef: null, caseId: null, runId: null, source: 'outcome' }
+  const settledCall = {
+    runId: 'reporteditor:2026-11-10', caseId: `reporteditor:2026-11-10:${c.caseKey}`, reviewDate: '2026-11-10', class: 'SCRIPT', knownRef: null,
+    decidedBy: 'rule:R-X', signature: 'aaaa1111', build: 1, commit: '0123456789abcdef0123456789abcdef01234567', libraryVersion: 'L', iServerVersion: 'I',
+    specChangedSince: [], productVersionSince: { library: { from: 'L', to: 'L' }, iServer: { from: 'I', to: 'I' } },
+    settlement: { by: 'hand', verdict: 'FAIL SCRIPT', when: '2026-11-11', ref: 'reporteditor:2026-11-10' },
+  }
+  const builtinsFor = (entry, extra = {}) => {
+    const ctx = { history: { [c.caseKey]: entry }, asOf: '2026-11-18', params: LOADED.pack.params }
+    return { hand: handRule(ctx), carry: carryRule(ctx), ...extra }
+  }
+
+  it('the known built-in (2) still wins over a recent hand result (3)', () => {
+    const known = () => ({ class: 'KNOWN', knownRef: 'K-0001', ruleId: 'R-KNOWN', note: 'known' })
+    const d = decisionOf(run([c], { builtins: builtinsFor({ hand: [failProduct], calls: [] }, { known }) }), 'BCIN-3_01').decision
+    expect(d).toMatchObject({ class: 'KNOWN', decidedBy: 'rule:R-KNOWN' })
+  })
+
+  it('a recent FAIL PRODUCT without a key decides POSSIBLE PROD by R-HAND, handTo null, before carry and env', () => {
+    const d = decisionOf(run([c], { builtins: builtinsFor({ hand: [failProduct], calls: [settledCall] }) }), 'BCIN-3_01')
+    expect(d.decision).toMatchObject({ class: 'POSSIBLE PROD', decidedBy: 'rule:R-HAND', rulesFired: ['R-HAND'], handTo: null, couldBeProduct: true })
+    expect(validateDecision(d.decision).errors).toEqual([])
+  })
+
+  it('carry (4) decides when hand has nothing, before env (5)', () => {
+    const d = decisionOf(run([c], { builtins: builtinsFor({ hand: [], calls: [settledCall] }) }), 'BCIN-3_01')
+    expect(d.decision).toMatchObject({ class: 'SCRIPT', decidedBy: 'rule:R-CARRY', rulesFired: ['R-CARRY'] })
+    expect(d.prose.notes).toMatch(/^Carried from reporteditor:2026-11-10/)
+  })
+
+  it('an owner-settled carry is decidedBy owner with rulesFired R-CARRY (contract-valid)', () => {
+    const owner = { ...settledCall, settlement: { by: 'owner', class: 'SCRIPT', knownRef: null, answeredAt: '2026-11-12' } }
+    const d = decisionOf(run([c], { builtins: builtinsFor({ hand: [], calls: [owner] }) }), 'BCIN-3_01').decision
+    expect(d).toMatchObject({ decidedBy: 'owner', rulesFired: ['R-CARRY'] })
+    expect(validateDecision(d).errors).toEqual([])
   })
 })

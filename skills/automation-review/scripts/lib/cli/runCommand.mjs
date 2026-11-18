@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { createJenkinsIo } from '../io/jenkinsIo.mjs'
 import { createGitIo } from '../io/gitIo.mjs'
+import { createSpectreIo } from '../io/spectreIo.mjs'
 import { existsSync } from 'node:fs'
 import { SIGNAL_IDS, adapter } from '../adapters/wdio-jenkins/index.mjs'
 import { loadPack } from '../rules/pack.mjs'
@@ -32,6 +33,8 @@ const defaults = (deps) => ({
   makeJenkinsIo: (profile, env) => createJenkinsIo({ ci: profile.ci, proxy: profile.network.proxy, env }),
   // No clone at the profile path → no git io; cases keep "need spec source" reasons.
   makeGitIo: (profile, env) => (existsSync(profile.testRepo.path) ? createGitIo({ repoPath: profile.testRepo.path, env }) : null),
+  // Spectre through the profile proxy; downloads only inside this run's folder.
+  makeSpectreIo: (profile, runDir) => createSpectreIo({ proxy: profile.network.proxy, baseUrl: profile.spectre.baseUrl, root: runDir }),
   fsIo: createFsIo(),
   packPath: join(SKILL_ROOT, adapter.rulePack),
   ...deps,
@@ -47,11 +50,12 @@ const runLocked = (d, plan) => async ({ holder, setRunId }) => {
   const runDir = join(plan.profileDir, alloc.folder)
   await setRunId(alloc.runId)
   const git = d.makeGitIo(plan.profile, d.env)
-  const io = { jenkins: d.makeJenkinsIo(plan.profile, d.env), fs: d.fsIo, ...(git ? { git } : {}) }
+  const spectre = d.makeSpectreIo(plan.profile, runDir)
+  const io = { jenkins: d.makeJenkinsIo(plan.profile, d.env), fs: d.fsIo, spectre, ...(git ? { git } : {}) }
   const lock = { pid: holder.pid, host: holder.host, acquiredAt: holder.acquiredAt }
   const others = await loadOtherProfiles(plan.profile.id, d.profilesDir)
   const qe = d.env.AUTOMATION_REVIEW_QE || undefined
-  const result = await executeRun({ profile: plan.profile, others, runDir, runId: alloc.runId, reviewDate: plan.reviewDate, io, clock: d.now, lock, rules: plan.rules, qe, renderRun: d.renderRun })
+  const result = await executeRun({ profile: plan.profile, others, runDir, runId: alloc.runId, reviewDate: plan.reviewDate, dataRoot: plan.dataRoot, io, clock: d.now, lock, rules: plan.rules, qe, renderRun: d.renderRun })
   const where = { command: 'run', dryRun: plan.dryRun, dataRoot: plan.dataRoot, runId: alloc.runId, runDir, state: result.run.state }
   if (result.envError) return { exitCode: 2, error: 'ENVIRONMENT', message: result.envError, ...where }
   if (result.renderErrors) return { exitCode: 1, error: 'RENDER_FAILED', errors: result.renderErrors, ...where, ...result.report }

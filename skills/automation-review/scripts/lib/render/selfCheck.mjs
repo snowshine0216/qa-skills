@@ -5,10 +5,13 @@
 //   Coverage: every failed / unstable job has a card; the page pills equal the counts and
 //     the counts invariant holds
 //   Resolution: casesFullyResolved, possibleProdFullyResolved, unresolvedByField
-//   Visual (IMAGE cards have three shots) arrives with shots in T10.
+//   Visual: visualCases (screenshot-mismatch cases) and visualCasesWithShots (all three
+//     images, embedded or dropped by the page cap with a note); numbers only, a Spectre
+//     outage must not block the page (each missing set is noted on its card)
 import { CASE_FIELD_PATHS, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { caseClass } from './cards.mjs'
 import { caseIndex } from './counts.mjs'
+import { visualStats } from './shotPlan.mjs'
 
 const PRE = /<pre\b[^>]*>[\s\S]*?<\/pre>/gi
 const PLACEHOLDERS = [/&lt;[a-z][\w-]*&gt;/gi, /\{\{[\s\S]*?\}\}/g]
@@ -62,12 +65,11 @@ export const resolution = (cases) => {
 }
 
 /** @returns {{ ok, quality, errors }} */
-export const selfCheck = ({ html, jobs, cards, counts, cases }) => {
+export const selfCheck = ({ html, jobs, cards, counts, cases, shots = new Map() }) => {
   const placeholders = countPlaceholders(html)
   const uncovered = uncoveredJobs(jobs, cards)
   const mismatch = countsMismatch(html, counts, cases)
-  const visualCases = cases.filter((k) => caseClass(k) === 'IMAGE').length
-  const quality = { placeholders, ...resolution(cases), visualCases, visualCasesWithShots: 0, uncoveredJobs: uncovered, countsMismatch: mismatch }
+  const quality = { placeholders, ...resolution(cases), ...visualStats(cases, shots), uncoveredJobs: uncovered, countsMismatch: mismatch }
   const errors = [
     ...(placeholders > 0 ? [`self-check: ${placeholders} placeholder(s) outside <pre>`] : []),
     ...uncovered.map((job) => `self-check: failed/unstable job ${job} has no card`),

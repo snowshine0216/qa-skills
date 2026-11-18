@@ -5,6 +5,7 @@ import { parseReviewHtml } from '../../../../harness-scorecard/scripts/lib/reade
 import { renderRun } from '../../lib/render/renderRun.mjs'
 import { exampleInput } from './fixtures/exampleInput.mjs'
 import { syntheticInput } from './fixtures/synthetic.mjs'
+import { PNG_1X1, imagesOf, shotCase } from './fixtures/shots.mjs'
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
 const TRIAGE = { 'POSSIBLE PROD': 'possible-prod', SCRIPT: 'script', IMAGE: 'image', ENV: 'env', KNOWN: 'known', 'NOT ASSESSED': 'not-assessed' }
@@ -61,5 +62,45 @@ describe('parser round trip (harness-scorecard review-page reader)', () => {
       .toEqual(expect.arrayContaining(expectedEntries(out.summary)))
     expect(parsed.entries).toHaveLength(expectedEntries(out.summary).length)
     expect(parsed.counts).toMatchObject({ jobs: out.summary.counts.overall, passed: out.summary.counts.passed, failed: out.summary.counts.failed, notAssessed: out.summary.counts.notAssessed })
+  })
+})
+
+describe('renderRun with Spectre shots (T10)', () => {
+  const withShots = () => {
+    const input = syntheticInput()
+    const a = shotCase({ job: 'Cluster_WDIO', n: 12, tcId: 'TC1001_01', signature: 'aaaa1111' })
+    const b = shotCase({ job: 'Unstable_WDIO', n: 5, tcId: 'BCIN-5_01', signature: 'cccc3333' })
+    const cases = input.cases.map((c) => (c.tcId === a.tcId ? a : c.tcId === b.tcId ? b : c))
+    return { ...input, cases, images: imagesOf([a, b], BIG_PNG) }
+  }
+  // PNG signature + 20 KB: each embedded copy is ~27 KB of base64.
+  const BIG_PNG = Buffer.concat([PNG_1X1, Buffer.alloc(20 * 1024)])
+  const uriBytes = `data:image/png;base64,${BIG_PNG.toString('base64')}`.length
+
+  it('embeds the three images per screenshot case and reports the visual numbers', () => {
+    const out = renderRun(withShots())
+    expect(out.ok).toBe(true)
+    expect(out.html.match(/class="thumb"/g)).toHaveLength(6)
+    expect(out.html.match(/class="lb"/g)).toHaveLength(6)
+    expect(out.summary.quality).toMatchObject({ visualCases: 2, visualCasesWithShots: 2 })
+    expect(out.html).not.toContain('<script')
+  })
+
+  it('past the page cap drops full-size copies (last card first), then thumbs, noting each drop', () => {
+    const full = renderRun(withShots())
+    const cap = Buffer.byteLength(full.html) - 2 * uriBytes
+    const lightboxOnly = renderRun({ ...withShots(), pageCapBytes: cap })
+    const kept = [...lightboxOnly.html.matchAll(/class="lb" id="(c\d+)_/g)].map((m) => m[1])
+    const firstShotCard = /class="lb" id="(c\d+)_/.exec(full.html)[1]
+    expect(kept.length).toBeGreaterThan(0)
+    expect(kept.length).toBeLessThan(6)
+    expect(kept.filter((id) => id === firstShotCard)).toHaveLength(3)
+    expect(lightboxOnly.html.match(/class="thumb"/g)).toHaveLength(6)
+    expect(Buffer.byteLength(lightboxOnly.html)).toBeLessThanOrEqual(cap)
+    expect(lightboxOnly.html).toContain('Full-size copies of baseline, test, diff dropped (page size cap 25 MB); open the Spectre link.')
+    const none = renderRun({ ...withShots(), pageCapBytes: 1 })
+    expect(none.html).not.toMatch(/class="(thumb|lb)"/)
+    expect(none.html.match(/Images baseline, test, diff dropped/g)).toHaveLength(2)
+    expect(none.summary.quality).toMatchObject({ visualCases: 2, visualCasesWithShots: 2 })
   })
 })

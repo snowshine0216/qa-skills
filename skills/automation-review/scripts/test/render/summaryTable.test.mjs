@@ -31,6 +31,23 @@ describe('summary table', () => {
     expect(rows.slice(1).every((r) => !r.includes('class="badge"'))).toBe(true)
   })
 
+  it('Hand check column: YYYY-MM-DD <verdict> from the attached hand result, empty otherwise', () => {
+    const [, a, b, c, ...rest] = syntheticCases()
+    const withHand = (kase, verdict, when) => ({ ...kase, hand: { verdict, when, source: 'hand-file' } })
+    const single = renderSummaryTable(buildCards([withHand(rest[0], 'INCONCLUSIVE (fixture)', '2026-11-17')], ['ViewA']))
+    expect(rowsOf(single)[1]).toContain('</a></td><td>TC1002</td><td>2026-11-17 INCONCLUSIVE (fixture)</td><td>')
+    const cluster = renderSummaryTable(buildCards([withHand(a, 'PASS', '2026-11-16'), b, withHand(c, 'FAIL SCRIPT', '2026-11-17')], ['ViewA']))
+    expect(rowsOf(cluster)[1]).toContain('<td>TC1001_01, TC1001_02, TC1001_03</td><td>TC1001_01: 2026-11-16 PASS; TC1001_03: 2026-11-17 FAIL SCRIPT</td>')
+    const none = renderSummaryTable(buildCards([b], ['ViewA']))
+    expect(rowsOf(none)[1]).toContain('<td>TC1001_02</td><td></td>')
+  })
+
+  it('escapes the hand verdict text', () => {
+    const [, a] = syntheticCases()
+    const html = renderSummaryTable(buildCards([{ ...a, hand: { verdict: 'BLOCKED (<owner> & stop)', when: '2026-11-17' } }], ['ViewA']))
+    expect(html).toContain('<td>2026-11-17 BLOCKED (&lt;owner&gt; &amp; stop)</td>')
+  })
+
   it('shows full ids, a dash for a job-level card, and the pending note', () => {
     const html = renderSummaryTable(buildCards(syntheticCases(), ['ViewA']))
     expect(html).toContain('<td>TC1001_01, TC1001_02, TC1001_03</td>')

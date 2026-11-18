@@ -74,6 +74,10 @@ attempt 3 — failed: invalid selector: An invalid or illegal selector was speci
 
 [0-1] invalid selector: An invalid or illegal selector was specified
 [0-1]     at DerivedElementEditor.rename (derivedElementEditor.js:88)</pre>
+<div class="steps"><b>Manual verification — environment</b>
+<table class="kv"><tr><th>baseUrl</th><td>https://library.example.test/MicroStrategyLibrary</td></tr><tr><th>project</th><td>Tutorial Project (B7CA92F04B9FAE8D941C3E9B7E0CD754)</td></tr><tr><th>object</th><td>Derived Elements Sample (UNRESOLVED — need dossierConstants.derivedElementsSample GUID)</td></tr><tr><th>exact open URL</th><td>UNRESOLVED — need object.guid</td></tr><tr><th>Library/server</th><td>Library 11.6.1200.00940 / iServer 11.6.1200.00940</td></tr></table>
+<b>Steps (from spec)</b><ol><li>Open UNRESOLVED — need object.guid as author-user (password in account.password)</li></ol>
+<p><b>Actual:</b> The locator matched nothing.</p></div>
 </section><section class="card" id="c2" style="border-left-color:#2e7d32">
 <div class="ch"><h3>Threshold error shows a notification</h3><span class="badge" style="color:#2e7d32;background:#e8f5e9;border-color:#2e7d32">KNOWN (BCIN-10526)</span></div><div class="pat">Matches known issue BCIN-10526 (error presentation difference; confirmed, won&#39;t fix).</div>
 <table class="kv">
@@ -86,6 +90,10 @@ attempt 3 — failed: invalid selector: An invalid or illegal selector was speci
 attempt 2 — failed: Expected notification but found Server Error dialog
 
 [0-2] Expected notification but found Server Error dialog</pre>
+<div class="steps"><b>Manual verification — environment</b>
+<table class="kv"><tr><th>baseUrl</th><td>https://library.example.test/MicroStrategyLibrary</td></tr><tr><th>project</th><td>Tutorial Project (B7CA92F04B9FAE8D941C3E9B7E0CD754)</td></tr><tr><th>object</th><td>Threshold Report (C0FFEE00C0FFEE00C0FFEE00C0FFEE00)</td></tr><tr><th>exact open URL</th><td><a href="https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/C0FFEE00C0FFEE00C0FFEE00C0FFEE00" target="_blank">https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/C0FFEE00C0FFEE00C0FFEE00C0FFEE00</a></td></tr><tr><th>Library/server</th><td>Library 11.6.1200.00940 / iServer 11.6.1200.00940</td></tr></table>
+<b>Steps (from spec)</b><ol><li>Open the threshold report</li><li>Apply an invalid threshold</li></ol>
+<p><b>Actual:</b> Expected notification but found Server Error dialog</p></div>
 </section><section class="card" id="c3" style="border-left-color:#b3261e">
 <div class="ch"><h3>Favorite a dossier from the home grid</h3><span class="badge" style="color:#b3261e;background:#fdecea;border-color:#b3261e">POSSIBLE PROD</span></div>
 <table class="kv">
@@ -101,6 +109,10 @@ attempt 2 — failed: Server Error: favorite request failed with status 500
 [0-0]     at FavoritesPage.clickStar (favorites.page.js:51)
 [0-0]     at &lt;Jasmine&gt;
 [0-0]     at UserContext.&lt;anonymous&gt; (tests/wdio/specs/libraryHome/favorites.spec.js:33:9)</pre>
+<div class="steps"><b>Manual verification — environment</b>
+<table class="kv"><tr><th>baseUrl</th><td>https://library.example.test/MicroStrategyLibrary</td></tr><tr><th>project</th><td>Tutorial Project (B7CA92F04B9FAE8D941C3E9B7E0CD754)</td></tr><tr><th>object</th><td>Sales Overview (3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C)</td></tr><tr><th>exact open URL</th><td><a href="https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C" target="_blank">https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C</a></td></tr><tr><th>Library/server</th><td>Library 11.6.1200.00940 / iServer 11.6.1200.00940</td></tr></table>
+<b>Steps (from spec)</b><ol><li>Open https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C as report-user (password in account.password)</li><li>Click the favorite star in the dossier header.</li><li>Return to Library home.</li><li>Expect the dossier to appear in the Favorites section.</li></ol>
+<p><b>Actual:</b> A server error dialog appears and the dossier is not favorited.</p></div>
 </section>
 <h2 id="ReportEditor">ReportEditor</h2><p class="muted"><a href="https://ci.example.test/view/ReportEditor/" target="_blank">https://ci.example.test/view/ReportEditor/</a> · total 1, passed 0, failed 0, unstable 0, not assessed 1. not assessed: ReportEditor_WDIO (job-level case)</p><section class="card" id="c4" style="border-left-color:#777">
 <div class="ch"><h3>ReportEditor_WDIO #77 — console unreadable</h3><span class="badge" style="color:#777;background:#f3f3f3;border-color:#777">NOT ASSESSED</span></div><div class="pat">Console unreadable: the consoleText request returned an empty body, so no TC could be extracted.</div>
@@ -111,6 +123,10 @@ attempt 2 — failed: Server Error: favorite request failed with status 500
 <tr><th>Login</th><td><b>UNRESOLVED — console unreadable</b> / UNRESOLVED — console unreadable</td></tr>
 </table>
 <pre></pre>
+<div class="steps"><b>Manual verification — environment</b>
+<table class="kv"><tr><th>baseUrl</th><td>UNRESOLVED — console unreadable</td></tr><tr><th>project</th><td>UNRESOLVED — console unreadable</td></tr><tr><th>object</th><td>UNRESOLVED — console unreadable</td></tr><tr><th>exact open URL</th><td>UNRESOLVED — need baseUrl, project.guid, object.guid</td></tr><tr><th>Library/server</th><td>Library UNRESOLVED — console unreadable / iServer UNRESOLVED — console unreadable</td></tr></table>
+<b>Steps (from spec)</b><ol><li>UNRESOLVED — console unreadable</li></ol>
+<p><b>Actual:</b> UNRESOLVED — console unreadable</p></div>
 </section>
 </div></body></html>
 "

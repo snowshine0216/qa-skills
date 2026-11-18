@@ -5,6 +5,8 @@ import { renderCard } from '../../lib/render/card.mjs'
 import { exampleInput, exampleProfile } from './fixtures/exampleInput.mjs'
 import { makeCase, syntheticCases, syntheticProfile, syntheticRun } from './fixtures/synthetic.mjs'
 import { ruleDecided } from './fixtures/ruleDecided.mjs'
+import { imagesOf, shotCase } from './fixtures/shots.mjs'
+import { planShots } from '../../lib/render/shotPlan.mjs'
 
 const synthCards = (cases = syntheticCases()) => buildCards(cases, ['ViewA'])
 const render = (card, cards = synthCards()) =>
@@ -20,7 +22,7 @@ describe('renderCard', () => {
     expect(html).toContain('<tr><th>Spec</th><td><code>tests/wdio/specs/a.spec.js</code> · commit <code>0123456789ab</code></td></tr>')
     expect(html).toContain('<tr><th>Test ID</th><td><span class="id">TC1001_01</span><span class="id">TC1001_02</span><span class="id">TC1001_03</span></td></tr>')
     expect(html).toContain('<tr><th>Login</th><td><b>UNRESOLVED — need spec source (not read yet)</b> / empty · CI user ci · web-server user admin</td></tr>')
-    expect(html).toMatch(/<pre>attempt 1 — failed: Error: boom\nattempt 2 — failed: Error: boom\n\n\[0-0\] Error: boom<\/pre>\n<\/section>$/)
+    expect(html).toMatch(/<pre>attempt 1 — failed: Error: boom\nattempt 2 — failed: Error: boom\n\n\[0-0\] Error: boom<\/pre>\n<div class="steps">[\s\S]*<\/div>\n<\/section>$/)
   })
 
   it('lists a MultiJob parent card\'s children with their state and card links', () => {
@@ -61,6 +63,22 @@ describe('renderCard', () => {
     const cards = synthCards([ruleDecided(syntheticCases()[5])])
     const html = render(cards[0], cards)
     expect(html).toContain('>ENV</span></div><div class="pat">Base URL unreachable on every attempt.</div>')
+  })
+
+  it('puts the Manual verification block on every card, after the excerpt', () => {
+    const cards = synthCards()
+    const html = cards.map((card) => render(card, cards))
+    expect(html.every((h) => /<\/pre>\n<div class="steps"><b>Manual verification — environment<\/b>/.test(h))).toBe(true)
+    expect(html.every((h) => !h.includes('class="shots"'))).toBe(true)
+  })
+
+  it('adds .shots after the steps for a planned screenshot case', () => {
+    const kase = shotCase()
+    const cards = synthCards([kase])
+    const shots = planShots(cards, { images: imagesOf([kase]), spectre: [] })
+    const html = renderCard(cards[0], { profile: syntheticProfile, children: [], cards, shots })
+    expect(html).toMatch(/<\/div><div class="shots"><div class="lbl">Spectre: <a href="http:\/\/spectre\.test:3000\/[^"]+" target="_blank">grid-suite\/runs\/42#test_900<\/a><\/div><figure>/)
+    expect(html).toMatch(/<\/div>\n<\/section>$/)
   })
 
   it('omits the CI user when it equals the spec user', () => {

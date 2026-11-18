@@ -1,9 +1,13 @@
-// Rules phase: extracted → decided-by-rules. Pure decide over the extracted Cases,
-// then the write edge: each Case file is rewritten with its decision and prose, and
+// Rules phase: extracted → decided-by-rules. buildHistory first (its I/O, history.json),
+// then pure decide over the extracted Cases with the hand/carry built-ins, then the write
+// edge: each Case file with a decision or an attached recent hand result is rewritten, and
 // rules.json records the pack version and the pending Cases (prior, rulesFired).
 import { join } from 'node:path'
 import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { decide } from '../rules/decide.mjs'
+import { attachRecentHand, handRule } from '../rules/hand.mjs'
+import { carryRule } from '../rules/carry.mjs'
+import { buildHistory, historyRecord } from './history.mjs'
 import { addErrors, addPhase, transition } from './state.mjs'
 import { writeJsonAtomic } from './runFolder.mjs'
 
@@ -44,20 +48,44 @@ export const rulesRecord = (rules, out) => ({
 const writeCases = (runDir, cases) =>
   Promise.all(cases.map((c) => writeJsonAtomic(join(runDir, 'cases', `${slug(c.caseId)}.json`), c)))
 
+const DEFAULT_PARAMS = Object.freeze({ handWindowDays: 3, carryForwardMaxDays: 14 })
+
+// The run folder is <dataRoot>/output/automation-review/<profile>/<folder>.
+const dataRootOf = (ctx) => ctx.dataRoot ?? join(ctx.runDir, '..', '..', '..', '..')
+
+// History I/O (earlier runs, outcomes, git) happens here, before the pure decide.
+const historyFor = async (ctx, run, cases) => {
+  const build = ctx.buildHistory ?? buildHistory
+  const history = await build({ cases, dataRoot: dataRootOf(ctx), profile: ctx.profile, runId: ctx.runId ?? run.runId, io: { git: ctx.io?.git } })
+  const record = historyRecord(ctx.runId ?? run.runId, history)
+  await writeJsonAtomic(join(ctx.runDir, 'history.json'), record)
+  return { entries: history.entries, report: { runsRead: history.runsRead.length, stats: record.stats, warnings: history.warnings } }
+}
+
+/** The family 3–4 built-ins over the history (injected `ctx.builtins` override them, e.g. known). */
+export const historyBuiltins = (entries, asOf, params, overrides = {}) => {
+  const ctx = { history: entries, asOf, params: { ...DEFAULT_PARAMS, ...params } }
+  return { hand: handRule(ctx), carry: carryRule(ctx), ...overrides }
+}
+
 /**
- * @param ctx { runDir, clock, rules: { pack, compiled, sha, path }, builtins? }
- * @returns {Promise<{ run, cases, pending }>}
+ * @param ctx { runDir, runId?, dataRoot?, profile, io?, clock, rules: { pack, compiled, sha, path }, builtins?, buildHistory? }
+ * @returns {Promise<{ run, cases, pending, history }>}
  */
 export const decidePhase = async (ctx, run, { snapshots, cases }) => {
   const startedAt = isoNow(ctx.clock)
+  const history = await historyFor(ctx, run, cases)
+  const params = { ...DEFAULT_PARAMS, ...ctx.rules.pack.params }
+  const withHand = attachRecentHand(cases, history.entries, run.reviewDate, params.handWindowDays)
   const jobStates = jobStatesOf(snapshots, run.gather?.childBuilds ?? [])
-  const out = decide(cases, ctx.rules, { decidedAt: startedAt, jobStates, builtins: ctx.builtins })
-  const applied = applyDecisions(cases, out.decided)
-  await writeCases(ctx.runDir, applied.cases.filter((c) => c.decision !== null))
+  const builtins = historyBuiltins(history.entries, run.reviewDate, params, ctx.builtins)
+  const out = decide(withHand, ctx.rules, { decidedAt: startedAt, jobStates, builtins })
+  const applied = applyDecisions(withHand, out.decided)
+  await writeCases(ctx.runDir, applied.cases.filter((c) => c.decision !== null || c.hand !== null))
   await writeJsonAtomic(join(ctx.runDir, 'rules.json'), rulesRecord(ctx.rules, out))
   const errors = [...out.errors.map((e) => `rules: ${e}`), ...applied.errors]
   const done = addErrors(addPhase(run, { name: 'rules', startedAt, endedAt: isoNow(ctx.clock) }), errors)
   const next = transition(done, 'decided-by-rules', isoNow(ctx.clock))
   if (!next.ok) throw new Error(next.error)
-  return { run: next.run, cases: applied.cases, pending: out.pending }
+  return { run: next.run, cases: applied.cases, pending: out.pending, history: history.report }
 }
