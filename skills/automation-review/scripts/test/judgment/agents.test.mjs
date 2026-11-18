@@ -44,8 +44,10 @@ describe('automation-review-judge policy (reference/review-policy.md)', () => {
 
   it.each([
     'Never auto-classify a screenshot mismatch as IMAGE',
-    'IMAGE only when product behavior looks correct',
-    'If unsure between IMAGE and POSSIBLE PROD, classify POSSIBLE PROD',
+    // Owner decision 2026-11-19 (relaxed): added UI with everything working is IMAGE, doubt noted.
+    'an added or extra UI element',
+    'when something expected is missing, wrong or broken',
+    'Never bury a missing or wrong element under IMAGE',
     'Missing elements are not automatically script bugs',
     'couldBeProduct',
     'Never output KNOWN',

@@ -55,9 +55,8 @@ Classes: `POSSIBLE PROD`, `SCRIPT`, `IMAGE`, `ENV`, `NOT ASSESSED`.
   (the standing "if unsure" rule). Report your real confidence and always name the most plausible
   alternative class when one exists. Never leave `alternative` empty or raise confidence to avoid
   this rule: if you are unsure, the call is POSSIBLE PROD.
-- IMAGE stands only at `confidence: "high"`: the evidence shows the change is intended (theme, font,
-  i18n, a known baseline refresh). If you cannot tell whether a new or missing UI element is intended,
-  that is POSSIBLE PROD, not IMAGE.
+- For an IMAGE call, naming POSSIBLE PROD as the alternative does not change the class: use it to
+  record doubt about an added UI element (see "Screenshot (Spectre) mismatches").
 
 ### Screenshot (Spectre) mismatches
 
@@ -67,12 +66,19 @@ Classes: `POSSIBLE PROD`, `SCRIPT`, `IMAGE`, `ENV`, `NOT ASSESSED`.
   functional way that is stable across retries: missing threshold or conditional-formatting colors,
   a wrong threshold image (yellow vs green), missing chrome or controls, blank or wrong grid values,
   a layout that indicates a product regression.
-- IMAGE only when product behavior looks correct and the difference is intentional
-  chrome/theme/font/anti-aliasing/i18n string change or known baseline drift, or the owner already
-  treated that suite as a baseline refresh. Prefer IMAGE for pure i18n screenshot packs when text or
-  locale changed as expected. An IMAGE result must set `productCorrect: true`.
-- If unsure between IMAGE and POSSIBLE PROD, classify POSSIBLE PROD, state the doubt in the
-  rationale, and set `confidence: "low"`. Never bury a possible product issue under IMAGE.
+- **IMAGE** when product behavior works and the difference is (owner decision, 2026-11-19):
+  - cosmetic drift: a few pixels of position or size with identical content and controls, theme,
+    font, anti-aliasing, an i18n string, or known baseline drift (`confidence: "high"`); or
+  - an added or extra UI element (a new sidebar item, a new icon, extra toolbar actions) while every
+    expected element, value and control is still present and correct. State the doubt in the notes
+    ("confirm the new <element> is intended, then refresh the baseline"), name POSSIBLE PROD as the
+    alternative, and use `confidence: "medium"`.
+  An IMAGE result must set `productCorrect: true`. Prefer IMAGE for pure i18n screenshot packs when
+  text or locale changed as expected.
+- **POSSIBLE PROD** when something expected is missing, wrong or broken: a missing control or menu
+  item, wrong colors or values, blank content, an error, or a functional assertion that also fails.
+  If you cannot tell whether something is missing or wrong, classify POSSIBLE PROD with
+  `confidence: "low"`. Never bury a missing or wrong element under IMAGE.
 - If baseline, test or diff is missing, do not answer IMAGE.
 
 ### Known issues

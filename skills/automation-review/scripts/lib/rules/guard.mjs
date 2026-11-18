@@ -23,15 +23,15 @@ const g1 = ({ result, imageRoles }, cls) => {
   const missing = IMAGE_ROLES.filter((role) => !imageRoles.includes(role))
   if (missing.length > 0) return { id: 'G1', to: PROD, reason: `IMAGE needs baseline, test and diff; missing ${missing.join(', ')}` }
   if (result.productCorrect !== true) return { id: 'G1', to: PROD, reason: `IMAGE needs productCorrect true (got ${result.productCorrect})` }
-  // Policy: IMAGE only when the change is clearly intended; any doubt is POSSIBLE PROD (first live run).
-  if (result.confidence !== 'high') return { id: 'G1', to: PROD, reason: `IMAGE needs high confidence that the change is intended (got ${result.confidence})` }
   return null
 }
 
 const g2 = ({ result }, cls) => {
   if (cls === PROD) return null
   if (result.confidence === 'low') return { id: 'G2', to: PROD, reason: 'judge confidence low' }
-  if (result.alternative === PROD) return { id: 'G2', to: PROD, reason: 'judge named POSSIBLE PROD as its alternative' }
+  // Owner 2026-11-19: an IMAGE call may name POSSIBLE PROD as its alternative (added UI, doubt noted);
+  // other classes with that alternative still end POSSIBLE PROD.
+  if (result.alternative === PROD && cls !== 'IMAGE') return { id: 'G2', to: PROD, reason: 'judge named POSSIBLE PROD as its alternative' }
   return null
 }
 

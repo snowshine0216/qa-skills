@@ -30,14 +30,11 @@ describe('G1 IMAGE needs all three images and productCorrect true', () => {
     expect(run({ class: 'IMAGE', productCorrect: true }, { imageRoles: ALL_ROLES })).toMatchObject({ class: 'IMAGE', guardrails: [] })
   })
 
-  // First live judged run (afternoon 2026-11-18): a judge called a new "Data" nav item IMAGE at medium
-  // confidence, left the alternative empty "because naming POSSIBLE PROD would force it", and wrote that
-  // it could not confirm the change was intended; another group called the same item POSSIBLE PROD.
-  // Policy: IMAGE only when the change is clearly intended; unsure → POSSIBLE PROD.
-  it('fires when IMAGE is not at high confidence (unsure between IMAGE and POSSIBLE PROD)', () => {
-    const out = run({ class: 'IMAGE', productCorrect: true, confidence: 'medium' }, { imageRoles: ALL_ROLES })
-    expect(out.class).toBe('POSSIBLE PROD')
-    expect(out.guardrails).toEqual([{ id: 'G1', from: 'IMAGE', to: 'POSSIBLE PROD', reason: 'IMAGE needs high confidence that the change is intended (got medium)' }])
+  // Owner 2026-11-19 (relaxed policy, after the first live judged run): an added or extra UI element with
+  // everything else working is IMAGE with the doubt noted; POSSIBLE PROD only when something is missing,
+  // wrong or broken. So IMAGE stands at medium confidence; low confidence still ends POSSIBLE PROD (G2).
+  it('does not fire on a medium-confidence IMAGE with three images and productCorrect true', () => {
+    expect(run({ class: 'IMAGE', productCorrect: true, confidence: 'medium' }, { imageRoles: ALL_ROLES })).toMatchObject({ class: 'IMAGE', guardrails: [] })
   })
 })
 
@@ -50,6 +47,20 @@ describe('G2 low confidence or POSSIBLE PROD as the alternative', () => {
   it('fires on alternative POSSIBLE PROD', () => {
     const out = run({ class: 'NOT ASSESSED', alternative: 'POSSIBLE PROD' })
     expect(out.guardrails).toEqual([{ id: 'G2', from: 'NOT ASSESSED', to: 'POSSIBLE PROD', reason: 'judge named POSSIBLE PROD as its alternative' }])
+  })
+
+  it('does not force an IMAGE call whose alternative is POSSIBLE PROD (added UI, doubt noted; owner 2026-11-19)', () => {
+    const out = run({ class: 'IMAGE', productCorrect: true, confidence: 'medium', alternative: 'POSSIBLE PROD' }, { imageRoles: ALL_ROLES })
+    expect(out).toMatchObject({ class: 'IMAGE', guardrails: [] })
+  })
+
+  it('still forces a SCRIPT call whose alternative is POSSIBLE PROD', () => {
+    expect(run({ class: 'SCRIPT', scriptReason: 'flaky-retries', confidence: 'medium', alternative: 'POSSIBLE PROD' }).class).toBe('POSSIBLE PROD')
+  })
+
+  it('still forces a low-confidence IMAGE call', () => {
+    const out = run({ class: 'IMAGE', productCorrect: true, confidence: 'low' }, { imageRoles: ALL_ROLES })
+    expect(out.guardrails).toEqual([{ id: 'G2', from: 'IMAGE', to: 'POSSIBLE PROD', reason: 'judge confidence low' }])
   })
 
   it('does not fire on medium confidence with another alternative, nor on a POSSIBLE PROD call', () => {

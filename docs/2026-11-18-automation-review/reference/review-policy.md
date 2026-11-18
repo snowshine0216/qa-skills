@@ -28,17 +28,19 @@ Script failure → SCRIPT, Image baseline needs update → IMAGE, Infra / pipeli
 - Wrong data that is the same on every retry, a server error dialog, or an API 5xx: **POSSIBLE PROD**.
 - Trigger or pipeline errors: **ENV**.
 - Screenshot / Spectre mismatch — **never auto-classify as IMAGE**. Decide from baseline vs test (and
-  the console), after looking at the images:
-  - **POSSIBLE PROD** when the product UI or content looks wrong compared with the baseline in a
-    functional way that is stable across retries: missing threshold/conditional-formatting colors, a
-    wrong threshold image (yellow vs green), missing chrome or controls, blank or wrong grid values, a
-    layout that indicates a product regression.
-  - **IMAGE** only when product behavior looks correct and the difference is intentional
-    chrome/theme/font/anti-aliasing/i18n string/known baseline drift, or the owner already treated
-    that suite as a baseline refresh. Prefer IMAGE for pure i18n screenshot packs when text or locale
-    changed as expected.
-  - **If unsure between IMAGE and POSSIBLE PROD, classify POSSIBLE PROD**, state the doubt, and send it
-    for a hand check. Never bury a possible product issue under IMAGE.
+  the console), after looking at the images. *(Relaxed by the owner, 2026-11-19, after the first live
+  judged run, where strict "unsure → POSSIBLE PROD" made 26 of 31 afternoon cases POSSIBLE PROD.)*
+  - **IMAGE** when product behavior works and the difference is cosmetic drift (a few pixels of
+    position or size with identical content, theme, font, anti-aliasing, an i18n string, known baseline
+    drift), **or an added or extra UI element** (new sidebar item, new icon, extra toolbar actions)
+    while every expected element, value and control is still present and correct. For an added
+    element, state the doubt ("confirm it is intended, then refresh the baseline") and name POSSIBLE
+    PROD as the alternative; the call stays IMAGE.
+  - **POSSIBLE PROD** when something expected is **missing, wrong or broken**: missing threshold or
+    conditional-formatting colors, a wrong threshold image, missing chrome or controls, blank or wrong
+    grid values, an error, or a functional assertion that also fails.
+  - If you cannot tell whether something is missing or wrong, classify POSSIBLE PROD (low confidence)
+    and send it for a hand check. Never bury a missing or wrong element under IMAGE.
 - Flag script failures that could really be product bugs (`couldBeProduct`).
 - Known issues are decided by the registry (rules), never by the judge; the judge may only suggest one.
 

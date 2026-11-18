@@ -118,8 +118,8 @@ attached.
 
 | Id | Condition | Result |
 |---|---|---|
-| G1 | judge says `IMAGE`, but baseline, test or diff is missing, `productCorrect !== true`, or confidence is not `high` (added after the first live judged run, 2026-11-18: a judge called a new nav item IMAGE at medium confidence while writing that it could not confirm the change was intended) | `POSSIBLE PROD`, doubt noted |
-| G2 | judge confidence `low`, or the judge names `POSSIBLE PROD` as its alternative | `POSSIBLE PROD` (the standing "if unsure" rule) |
+| G1 | judge says `IMAGE`, but baseline, test or diff is missing, or `productCorrect !== true` (a high-confidence requirement added after the first live run was removed on 2026-11-19 by the owner's relaxed policy: added UI with everything working is IMAGE) | `POSSIBLE PROD`, doubt noted |
+| G2 | judge confidence `low`, or the judge names `POSSIBLE PROD` as its alternative on a non-IMAGE call (an IMAGE call may name it to record doubt about an added element; owner 2026-11-19) | `POSSIBLE PROD` (the standing "if unsure" rule) |
 | G3 | judge says `SCRIPT` with an `element-not-found` signal and no `scriptReason` ∈ {`selector-changed`, `flaky-retries`, `element-visible`, `hand-pass`} | `POSSIBLE PROD` |
 | G4 | judge output fails the schema after one repair attempt | `NOT ASSESSED`, note "judge output invalid" |
 | G5 | judge says `KNOWN` (only rules may decide KNOWN) | the judge's `alternative` class, or `POSSIBLE PROD` if none. Its suggested ref goes into the notes as "possibly KNOWN (<ref>): add to registry?" |
