@@ -35,6 +35,6 @@ describe('summary table', () => {
     const html = renderSummaryTable(buildCards(syntheticCases(), ['ViewA']))
     expect(html).toContain('<td>TC1001_01, TC1001_02, TC1001_03</td>')
     expect(html).toContain('Parent_MultiJob #9</a></td><td>—</td>')
-    expect(html).toContain('<td>pending judgment (rules and judge not run yet) <a href="#c2">c2</a></td>')
+    expect(html).toContain('<td>pending judgment <a href="#c2">c2</a></td>')
   })
 })

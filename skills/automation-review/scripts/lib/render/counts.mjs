@@ -1,7 +1,8 @@
 // Summary jobs (view snapshots + gathered MultiJob children) and the job counts,
 // per the contract's counts semantics. Pure.
-//   failed / unstable: a job with at least one TC-level case (its failure was read)
-//   notAssessed: only a job-level case, or not-built / disabled / aborted without TCs
+//   failed / unstable: a job with at least one TC-level case, or an ENV job-level case (its failure
+//     was read: a pipeline failure on the job itself)
+//   notAssessed: only a NOT ASSESSED or undecided job-level case, or not-built / disabled / aborted without TCs
 //   running: running with no earlier completed build
 import { isJobLevelTcId } from '../../../../../lib/qa-review/index.mjs'
 
@@ -34,10 +35,11 @@ export const summaryJobs = (snapshots, childBuilds = []) => {
 }
 
 const isTcLevel = (kase) => !isJobLevelTcId(kase.tcId, kase.job)
+const isUnderstood = (kase) => isTcLevel(kase) || kase.decision?.class === 'ENV'
 
-/** Pure index of which jobs have TC-level / job-level cases. */
+/** Pure index of which jobs have a read failure (TC-level or ENV job-level case) / other job-level cases. */
 export const caseIndex = (cases) => ({
-  tc: new Set(cases.filter(isTcLevel).map((c) => c.job)),
+  tc: new Set(cases.filter(isUnderstood).map((c) => c.job)),
   jobLevel: new Set(cases.filter((c) => !isTcLevel(c)).map((c) => c.job)),
 })
 

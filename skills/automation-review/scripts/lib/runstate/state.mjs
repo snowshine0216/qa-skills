@@ -11,9 +11,9 @@ export const STATES = Object.freeze([
 // Linear order: every state may only advance to the next one.
 const NEXT = Object.freeze(Object.fromEntries(STATES.slice(0, -1).map((s, i) => [s, STATES[i + 1]])))
 
-// TRACER-ONLY (T5): render straight after extract. Replace when rules and judgment
-// land (T6/T11) so every run passes through decided-by-rules … synthesized again.
-const TRACER_EDGES = Object.freeze([['extracted', 'rendered']])
+// TRACER-ONLY (T6): render straight after the rules. Replace when judgment lands
+// (T11) so every run passes through awaiting-judgment … synthesized again.
+const TRACER_EDGES = Object.freeze([['decided-by-rules', 'rendered']])
 
 const isTracerEdge = (from, to) => TRACER_EDGES.some(([a, b]) => a === from && b === to)
 

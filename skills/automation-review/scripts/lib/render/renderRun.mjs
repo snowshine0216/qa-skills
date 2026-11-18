@@ -10,7 +10,7 @@ import { buildSummary } from './summaryJson.mjs'
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
 
-/** @param {{ profile, run, snapshots, cases, qe?, times: { startedAt, endedAt } }} input */
+/** @param {{ profile, run, snapshots, cases, pending?, qe?, times: { startedAt, endedAt } }} input */
 export const renderRun = (input) => {
   const model = buildModel(input)
   const html = renderPage(model)

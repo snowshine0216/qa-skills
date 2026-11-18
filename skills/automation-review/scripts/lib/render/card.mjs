@@ -48,9 +48,14 @@ const childText = (line) => {
 
 const childrenRow = (lines) => (lines.length === 0 ? [] : [kvRow('Children', lines.map(childText).join('<br>'))])
 
+const isRuleProse = (kase) => String(kase.prose?.authoredBy ?? '').startsWith('rule:')
+
+// Pending: the pending note (with any rule prior). Decided: the doubt; else a rule's note
+// (judge prose gets its own blocks in T13).
 const patOf = (card) => {
   if (!card.decided) return card.note
-  return card.cases[0].decision?.doubt ?? null
+  const first = card.cases[0]
+  return first.decision?.doubt ?? (isRuleProse(first) && card.note ? card.note : null)
 }
 
 const attemptLines = (kase) => kase.attempts.map((a) => `attempt ${a.n} — ${a.outcome}: ${a.message}`)

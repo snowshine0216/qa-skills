@@ -1,5 +1,5 @@
 // Render input → the page/summary model: jobs, counts, cards, view links, environment.
-// Pure. input = { profile, run (run.json), snapshots (snapshot.json), cases, qe, times }.
+// Pure. input = { profile, run (run.json), snapshots (snapshot.json), cases, pending (rules.json), qe, times }.
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { buildCards } from './cards.mjs'
 import { countJobs, summaryJobs } from './counts.mjs'
@@ -39,7 +39,7 @@ export const buildModel = (input) => {
     viewUrls: viewUrls(profile.sources, snapshots),
     jobs,
     counts: countJobs(jobs, cases),
-    cards: buildCards(cases, views),
+    cards: buildCards(cases, views, input.pending ?? []),
     children: run.gather?.children ?? [],
     cases,
     environment: environmentOf(cases),

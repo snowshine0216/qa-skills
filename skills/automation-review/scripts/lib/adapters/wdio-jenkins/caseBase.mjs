@@ -1,7 +1,7 @@
 // Shared Case scaffolding: identity, build links, console evidence, and the
-// fields that stay unresolved until spec sources are read (T9). Pure.
+// spec-source fields (resolved by resolve/*, or unresolved with the reason). Pure.
 import { createHash } from 'node:crypto'
-import { API_VERSION, caseId, caseKey, derived, unresolved } from '../../../../../../lib/qa-review/index.mjs'
+import { API_VERSION, caseId, caseKey, derived, isResolved, resolved, unresolved } from '../../../../../../lib/qa-review/index.mjs'
 
 export const ADAPTER_ID = 'wdio-jenkins'
 export const NEED_SPEC = 'need spec source (not read yet)'
@@ -37,6 +37,12 @@ export const specFields = (reason = NEED_SPEC) => {
 export const openUrlOf = (baseUrl, project, object) =>
   derived({ baseUrl, 'project.guid': project.guid, 'object.guid': object.guid }, (v) => `${v.baseUrl}app/${v['project.guid']}/${v['object.guid']}`)
 
+/** The console's CI password standing in for the spec account's password: its source says so. */
+export const ciPasswordFallback = (f) => (isResolved(f) ? resolved(f.value, 'derived:account.ciPassword', { secret: true }) : f)
+
+// Optional spec-source parts: password (from the spec's login), open URL, evidence, judge refs.
+const specExtras = (spec) => (spec.specRefs ? { specRefs: spec.specRefs } : {})
+
 /** Assemble a Case from identity, env fields, spec fields and console-derived parts. */
 export const assembleCase = ({ raw, context, tcId, build, env, spec, title, specPath, excerpt, attempts, signature }) => {
   const key = caseKey(ADAPTER_ID, raw.job, tcId)
@@ -51,11 +57,11 @@ export const assembleCase = ({ raw, context, tcId, build, env, spec, title, spec
     build,
     title,
     spec: specPath,
-    account: { user: spec.user, password: env.password, ciUser: env.ciUser, webServerUser: env.webServerUser },
+    account: { user: spec.user, password: spec.password ?? ciPasswordFallback(env.password), ciUser: env.ciUser, webServerUser: env.webServerUser },
     baseUrl: env.baseUrl,
     project: spec.project,
     object: spec.object,
-    openUrl: openUrlOf(env.baseUrl, spec.project, spec.object),
+    openUrl: spec.openUrl ?? openUrlOf(env.baseUrl, spec.project, spec.object),
     server: { libraryVersion: env.libraryVersion, iServerVersion: env.iServerVersion },
     testRepo: { repo: env.repo, commit: env.commit },
     actions: spec.actions,
@@ -66,9 +72,10 @@ export const assembleCase = ({ raw, context, tcId, build, env, spec, title, spec
     signals: [],
     signature,
     cluster: `${raw.job}#${build.number}:${signature}`,
-    evidence: consoleEvidence(raw, build),
+    evidence: [...consoleEvidence(raw, build), ...(spec.evidence ?? [])],
     decision: null,
     prose: null,
     hand: null,
+    ...specExtras(spec),
   }
 }

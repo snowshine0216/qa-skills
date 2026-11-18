@@ -4,6 +4,7 @@ import { buildCards } from '../../lib/render/cards.mjs'
 import { renderCard } from '../../lib/render/card.mjs'
 import { exampleInput, exampleProfile } from './fixtures/exampleInput.mjs'
 import { makeCase, syntheticCases, syntheticProfile, syntheticRun } from './fixtures/synthetic.mjs'
+import { ruleDecided } from './fixtures/ruleDecided.mjs'
 
 const synthCards = (cases = syntheticCases()) => buildCards(cases, ['ViewA'])
 const render = (card, cards = synthCards()) =>
@@ -14,7 +15,7 @@ describe('renderCard', () => {
     const cards = synthCards()
     const html = render(cards[1], cards)
     expect(html).toMatch(/^<section class="card" id="c2" style="border-left-color:#777">\n<div class="ch"><h3>Grid renders \(\+2 more\)<\/h3><span class="badge"/)
-    expect(html).toContain('<div class="pat">pending judgment (rules and judge not run yet)</div>')
+    expect(html).toContain('<div class="pat">pending judgment</div>')
     expect(html).toContain('<tr><th>Job / build</th><td><a href="http://jenkins.test:8080/job/Cluster_WDIO/12/" target="_blank">Cluster_WDIO #12</a> · <a href="http://jenkins.test:8080/job/Cluster_WDIO/12/console" target="_blank">console</a> · <a href="http://jenkins.test:8080/job/Cluster_WDIO/12/consoleText" target="_blank">consoleText</a></td></tr>')
     expect(html).toContain('<tr><th>Spec</th><td><code>tests/wdio/specs/a.spec.js</code> · commit <code>0123456789ab</code></td></tr>')
     expect(html).toContain('<tr><th>Test ID</th><td><span class="id">TC1001_01</span><span class="id">TC1001_02</span><span class="id">TC1001_03</span></td></tr>')
@@ -54,6 +55,12 @@ describe('renderCard', () => {
     expect(html).toContain('<tr><th>Login</th><td><b>author-user</b> / dummy-pass · CI user ci-user · web-server user web-admin</td></tr>')
     expect(html).toContain('<div class="pat">The object GUID is unresolved, so the open URL could not be checked by hand.</div>')
     expect(html).toMatchSnapshot()
+  })
+
+  it('shows a rule-decided card\'s class badge and its rule note as .pat', () => {
+    const cards = synthCards([ruleDecided(syntheticCases()[5])])
+    const html = render(cards[0], cards)
+    expect(html).toContain('>ENV</span></div><div class="pat">Base URL unreachable on every attempt.</div>')
   })
 
   it('omits the CI user when it equals the spec user', () => {

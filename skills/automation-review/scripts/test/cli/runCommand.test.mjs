@@ -61,8 +61,8 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'rendered', runDir: RUN_DIR(), jobs: 5, selectedJobs: 3, failedOrUnstableJobs: 2, invalidCases: 0 })
 
     const run = readJson(join(RUN_DIR(), 'run.json'))
-    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'rendered'])
-    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'render'])
+    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'rendered'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'render'])
     expect(run.errors).toEqual([])
     expect(run.gather.consoleErrors).toEqual([{ job: 'Unreadable', build: 5, error: 'jenkins console Unreadable#5 failed (exit 10)' }])
 
@@ -87,7 +87,11 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(validateRunSummary(summary).errors).toEqual([])
     // Menubar is running; its older completed build failed with TCs, so it counts as failed.
     expect(summary.counts).toEqual({ overall: 5, passed: 1, failed: 2, unstable: 0, notAssessed: 2, running: 0 })
-    expect(summary.cases.every((c) => c.class === 'NOT ASSESSED' && c.decidedBy === null)).toBe(true)
+    const unreadable = summary.cases.find((c) => c.job === 'Unreadable')
+    expect(unreadable).toMatchObject({ class: 'NOT ASSESSED', decidedBy: 'rule:R-NA-CONSOLE' })
+    expect(summary.cases.filter((c) => c.job !== 'Unreadable').every((c) => c.class === 'NOT ASSESSED' && c.decidedBy === null)).toBe(true)
+    expect(html).toContain('Console unreadable: console unreadable: jenkins console Unreadable#5 failed (exit 10).')
+    expect(html).toContain('pending judgment — rule prior: POSSIBLE PROD (R-DATA-STABLE)')
     expect(readFileSync(join(RUN_DIR(), 'report.sha256'), 'utf8')).toBe(`${summary.rendered.sha256}  report.html\n`)
     expect(html).toContain('<h1>ReportEditor automation review — 2026-11-18 (Asia/Shanghai)</h1>')
     expect(html).toContain('<p class="muted">QE: Test QE · ')
@@ -95,13 +99,44 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
       quality: { placeholders: 0 }, reportPath: join(RUN_DIR(), 'report.html'), reportBytes: Buffer.byteLength(html) })
   })
 
-  it('a failed render self-check exits 1, writes no report and keeps the run at extracted', async () => {
+  it('writes signals and rule decisions into the case files and rules.json with the pending priors', async () => {
+    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    const caseFile = (job, tcId) => readJson(join(RUN_DIR(), 'cases', `${slug(`reporteditor:2026-11-18:wdio-jenkins:${job}:${tcId}`)}.json`))
+    const de01 = caseFile('LibraryWeb_Report_DerivedElements', 'BCIN-152_01')
+    expect(de01.signals.map((s) => s.id)).toEqual(['element-not-found', 'assertion-data', 'retry-consistent'])
+    expect(de01.decision).toBeNull()
+    const unreadable = caseFile('Unreadable', 'Unreadable#job')
+    expect(unreadable.decision).toMatchObject({ class: 'NOT ASSESSED', decidedBy: 'rule:R-NA-CONSOLE', rulesFired: ['R-NA-CONSOLE'] })
+    expect(unreadable.prose.authoredBy).toBe('rule:R-NA-CONSOLE')
+    expect(validateCase(unreadable).errors).toEqual([])
+
+    const rules = readJson(join(RUN_DIR(), 'rules.json'))
+    expect(rules.pack).toEqual({ path: 'rules/wdio-jenkins.json', sha: unreadable.decision.versions.pack })
+    expect(rules.decided).toEqual([{ caseId: unreadable.caseId, rule: 'R-NA-CONSOLE', class: 'NOT ASSESSED' }])
+    expect(rules.pending.find((p) => p.caseId === de01.caseId)).toEqual({ caseId: de01.caseId, prior: 'POSSIBLE PROD', rulesFired: ['R-DATA-STABLE'] })
+    expect(out.rules).toMatchObject({ decidedByRule: { 'R-NA-CONSOLE': 1 }, pendingByPrior: { 'POSSIBLE PROD': expect.any(Number) } })
+    expect(out.rules.signals['element-not-found']).toBeGreaterThan(0)
+  })
+
+  it('an invalid rule pack exits 1 before any I/O', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ar-pack-'))
+    const { writeFileSync } = await import('node:fs')
+    const packPath = join(dir, 'bad.json')
+    writeFileSync(packPath, JSON.stringify({ apiVersion: 'qa-review-rules/v1', adapter: 'wdio-jenkins', rules: [{ id: 'R-X', family: 'env', when: { nope: [] }, then: { class: 'ENV', terminal: true, note: 'x' } }] }))
+    const out = await runCommand(['--profile', 'reporteditor'], deps({ packPath }))
+    rmSync(dir, { recursive: true, force: true })
+    expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_PACK', errors: [expect.stringMatching(/R-X.*when\.nope: unknown predicate/)] })
+    expect(existsSync(join(root, 'output'))).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('a failed render self-check exits 1, writes no report and keeps the run at decided-by-rules', async () => {
     const out = await runCommand(['--profile', 'reporteditor'], deps({ renderRun: () => ({ ok: false, errors: ['self-check: 1 placeholder(s) outside <pre>'], html: null, summary: null, cards: [] }) }))
-    expect(out).toMatchObject({ exitCode: 1, error: 'RENDER_FAILED', state: 'extracted', errors: ['self-check: 1 placeholder(s) outside <pre>'] })
+    expect(out).toMatchObject({ exitCode: 1, error: 'RENDER_FAILED', state: 'decided-by-rules', errors: ['self-check: 1 placeholder(s) outside <pre>'] })
     expect(existsSync(join(RUN_DIR(), 'report.html'))).toBe(false)
     expect(existsSync(join(RUN_DIR(), 'review-summary.json'))).toBe(false)
     const run = readJson(join(RUN_DIR(), 'run.json'))
-    expect(run.state).toBe('extracted')
+    expect(run.state).toBe('decided-by-rules')
     expect(run.errors).toContain('render: self-check: 1 placeholder(s) outside <pre>')
   })
 
@@ -170,5 +205,25 @@ describe('run usage and validation errors exit 1 before any I/O', () => {
     rmSync(dir, { recursive: true, force: true })
     expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_PROFILE' })
     expect(out.errors.some((e) => e.startsWith('adapter:'))).toBe(true)
+  })
+})
+
+describe('run with a test-repo boundary (T9 spec sources)', () => {
+  it('builds the git io for the expanded testRepo path and enriches cases from spec sources', async () => {
+    const { fixtureFiles } = await import('../adapters/wdio-jenkins/resolve/fixtureSources.mjs')
+    const files = fixtureFiles()
+    const repos = []
+    const makeGitIo = (profile) => {
+      repos.push(profile.testRepo.path)
+      return { hasCommit: async () => true, fetchBranch: async () => ({ ok: true }), show: async (sha, path) => files[path] ?? null }
+    }
+    const out = await runCommand(['--profile', 'reporteditor'], deps({ makeGitIo }))
+    expect(out.exitCode).toBe(0)
+    expect(repos).toEqual(['/Users/u/Documents/Repository/web-dossier'])
+    const cases = readdirSync(join(RUN_DIR(), 'cases')).map((f) => readJson(join(RUN_DIR(), 'cases', f)))
+    const menubar = cases.find((c) => c.tcId === 'TC85654')
+    expect(menubar.account.user.value).toBe('tqmsuser')
+    expect(menubar.evidence.filter((e) => e.kind === 'spec-source').every((e) => existsSync(join(RUN_DIR(), e.path)))).toBe(true)
+    expect(cases.every((c) => validateCase(c).ok)).toBe(true)
   })
 })

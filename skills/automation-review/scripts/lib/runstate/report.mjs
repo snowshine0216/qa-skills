@@ -29,3 +29,12 @@ export const runReport = ({ snapshots, gathered, cases, invalid }) => {
     invalidCases: invalid.length,
   }
 }
+
+const tally = (keys) => keys.reduce((acc, k) => ({ ...acc, [k]: (acc[k] ?? 0) + 1 }), {})
+
+/** Rule outcome counts for the CLI line: decided by rule id, pending by prior, signal frequency. */
+export const rulesReport = (cases, pending) => ({
+  decidedByRule: tally(cases.filter((c) => c.decision).map((c) => c.decision.rulesFired[0])),
+  pendingByPrior: tally(pending.map((p) => p.prior ?? (p.rulesFired.length > 1 ? 'disagree' : 'none'))),
+  signals: tally(cases.flatMap((c) => c.signals.map((s) => s.id))),
+})

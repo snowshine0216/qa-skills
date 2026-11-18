@@ -1,11 +1,13 @@
-// L0 Gather (SPEC-wdio-jenkins-adapter items 1–3). All I/O goes through `io`:
+// L0 Gather (SPEC-wdio-jenkins-adapter items 1–4). All I/O goes through `io`:
 //   io.jenkins.viewSnapshot(view) → view-snapshot JSON
 //   io.jenkins.console(job, n)    → console text (throws on failure)
 //   io.jenkins.build(job, n)      → build JSON { number, url, result, timestamp }
+//   io.git (optional)             → spec sources at the test-repo commit (specSources.mjs)
 //   io.fs.writeText(absPath, text)
 import { join } from 'node:path'
 import { snapshotFromJenkins } from './snapshot.mjs'
 import { FAILING_RESULTS, failedChildren, parseMultijob } from './parse/multijob.mjs'
+import { gatherSpecSources } from './specSources.mjs'
 
 const mapSeries = (items, fn) =>
   items.reduce(async (acc, item) => [...(await acc), await fn(item)], Promise.resolve([]))
@@ -114,5 +116,7 @@ export const gatherRun = async (snapshots, profile, io, runDir, covered = new Ma
   const viewRaws = await mapSeries(selected, (ref) => gatherJob(ref, io, runDir))
   const children = childRefs(viewRaws, new Set(snapshots.map((s) => s.job)), covered)
   const childRaws = await mapSeries(children.filter((c) => !c.skipped), (c) => gatherChild(io, runDir, c))
-  return { raws: [...viewRaws, ...childRaws], children: children.map(childRecord), triggerFailures: triggerFailuresOf(viewRaws) }
+  const consoles = [...viewRaws, ...childRaws]
+  const raws = io.git ? await gatherSpecSources(consoles, profile, io, runDir) : consoles
+  return { raws, children: children.map(childRecord), triggerFailures: triggerFailuresOf(viewRaws) }
 }

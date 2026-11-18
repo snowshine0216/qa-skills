@@ -18,10 +18,12 @@ describe('state machine', () => {
     ['gathered', 'gathered', false],
     ['handed-off', 'awaiting-hand', true],
     ['nonsense', 'gathered', false],
-    // TRACER-ONLY (T5): render straight after extract until rules/judgment land (T6/T11).
-    ['extracted', 'rendered', true],
+    // TRACER-ONLY (T6): render straight after the rules until judgment lands (T11).
+    ['decided-by-rules', 'rendered', true],
+    ['extracted', 'rendered', false],
     ['gathered', 'rendered', false],
-    ['decided-by-rules', 'rendered', false],
+    ['decided-by-rules', 'awaiting-judgment', true],
+    ['decided-by-rules', 'extracted', false],
     ['synthesized', 'rendered', true],
     ['rendered', 'handed-off', true],
     ['rendered', 'extracted', false],
@@ -46,11 +48,13 @@ describe('newRun / transition', () => {
     expect(run.state).toBe('created')
   })
 
-  it('allows extracted → rendered (tracer-only edge)', () => {
-    const extracted = [transition(run, 'gathered', AT).run].map((r) => transition(r, 'extracted', AT).run)[0]
-    const next = transition(extracted, 'rendered', AT)
+  it('allows decided-by-rules → rendered (tracer-only edge) and rejects extracted → rendered', () => {
+    const decided = ['gathered', 'extracted', 'decided-by-rules'].reduce((r, s) => transition(r, s, AT).run, run)
+    const next = transition(decided, 'rendered', AT)
     expect(next.ok).toBe(true)
-    expect(next.run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'rendered'])
+    expect(next.run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'rendered'])
+    const extracted = ['gathered', 'extracted'].reduce((r, s) => transition(r, s, AT).run, run)
+    expect(transition(extracted, 'rendered', AT)).toEqual({ ok: false, error: 'illegal transition extracted → rendered' })
   })
 
   it('rejects an illegal transition with a message', () => {

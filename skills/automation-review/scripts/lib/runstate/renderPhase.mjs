@@ -1,6 +1,6 @@
-// Render phase: extracted → rendered (TRACER-ONLY edge, see state.mjs). Pure render,
-// then the write edge. A failed self-check or summary validation writes nothing,
-// records the errors in run.json and leaves the run at `extracted`.
+// Render phase: decided-by-rules → rendered (TRACER-ONLY edge, see state.mjs). Pure
+// render, then the write edge. A failed self-check or summary validation writes
+// nothing, records the errors in run.json and leaves the run at `decided-by-rules`.
 import { renderRun as defaultRenderRun } from '../render/renderRun.mjs'
 import { writeRendered } from '../render/write.mjs'
 import { join } from 'node:path'
@@ -23,10 +23,10 @@ const renderReport = (out, written, runDir) => ({
  * @param {{ profile, runDir, clock, qe?, renderRun? }} ctx
  * @returns {Promise<{ run, render } | { run, renderErrors: string[] }>}
  */
-export const renderPhase = async (ctx, run, { snapshots, cases }) => {
+export const renderPhase = async (ctx, run, { snapshots, cases, pending = [] }) => {
   const startedAt = isoNow(ctx.clock)
   const times = { startedAt, endedAt: isoNow(ctx.clock) }
-  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, qe: ctx.qe, times })
+  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, pending, qe: ctx.qe, times })
   if (!out.ok) return { run: addErrors(run, out.errors.map((e) => `render: ${e}`)), renderErrors: out.errors }
   const written = await writeRendered(ctx.runDir, { html: out.html, summary: out.summary })
   const next = transition(addPhase(run, { name: 'render', ...times }), 'rendered', isoNow(ctx.clock))

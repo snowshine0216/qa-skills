@@ -1,0 +1,61 @@
+{
+  "apiVersion": "qa-review-rules/v1",
+  "adapter": "wdio-jenkins",
+  "params": { "handWindowDays": 3, "carryForwardMaxDays": 14 },
+  "rules": [
+    {
+      "id": "R-NA-JOB",
+      "family": "not-assessed",
+      "when": { "jobState": ["not-built", "disabled"] },
+      "then": { "class": "NOT ASSESSED", "terminal": true, "note": "Job {jobState}; no completed build." }
+    },
+    {
+      "id": "R-NA-CONSOLE",
+      "family": "not-assessed",
+      "when": { "unresolvedAny": ["console"] },
+      "then": { "class": "NOT ASSESSED", "terminal": true, "note": "Console unreadable: {unresolved.console}." }
+    },
+    {
+      "id": "R-NA-MULTIJOB",
+      "family": "not-assessed",
+      "when": { "signalsAny": ["multijob-parent"], "signalsNone": ["trigger-failed"] },
+      "then": { "class": "NOT ASSESSED", "terminal": true, "note": "MultiJob parent: its failures are its children's ({children})" }
+    },
+    {
+      "id": "R-ENV-TRIGGER",
+      "family": "env",
+      "when": { "signalsAny": ["trigger-failed", "npm-install-failed"] },
+      "then": { "class": "ENV", "terminal": true, "note": "Pipeline failure ({signal.id}) at {signal.evidence}." }
+    },
+    {
+      "id": "R-ENV-NETWORK",
+      "family": "env",
+      "when": { "signalsAny": ["network"], "signalsNone": ["assertion-data", "screenshot-mismatch"], "retry": ["consistent"] },
+      "then": { "class": "ENV", "terminal": true, "note": "Base URL unreachable on every attempt." }
+    },
+    {
+      "id": "R-SEL-INVALID",
+      "family": "prior",
+      "when": { "signalsAny": ["invalid-selector"] },
+      "then": { "prior": "SCRIPT", "terminal": false }
+    },
+    {
+      "id": "R-FLAKY",
+      "family": "prior",
+      "when": { "retry": ["flaky"] },
+      "then": { "prior": "SCRIPT", "terminal": false }
+    },
+    {
+      "id": "R-SERVER-ERR",
+      "family": "prior",
+      "when": { "signalsAny": ["error-dialog", "api-5xx"], "retry": ["consistent"] },
+      "then": { "prior": "POSSIBLE PROD", "terminal": false }
+    },
+    {
+      "id": "R-DATA-STABLE",
+      "family": "prior",
+      "when": { "signalsAny": ["assertion-data"], "retry": ["consistent"] },
+      "then": { "prior": "POSSIBLE PROD", "terminal": false }
+    }
+  ]
+}

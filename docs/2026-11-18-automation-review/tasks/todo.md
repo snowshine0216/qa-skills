@@ -113,13 +113,21 @@ verification recorded here when done. Base test command:
 
 ## Phase 1: Rules and evidence
 
-- [ ] **T6 Signals + rule pack + decide (families 1, 5, 6)** (M) — SPEC-rule-engine, adapter signals
+- [x] **T6 Signals + rule pack + decide (families 1, 5, 6)** (M) — SPEC-rule-engine, adapter signals
+  - Done: signals with console-line evidence + retry consistency; closed-vocabulary pack (sha8 in
+    `versions.pack`); decide order with injected known/hand/carry built-ins (T7/T8). Live: reporteditor
+    R-ENV-TRIGGER ×1 (MultiJob cannot trigger disabled Formatting), afternoon R-NA-MULTIJOB ×3 +
+    R-ENV-TRIGGER ×1; the rest pending with priors. Coordinator: job-level ENV allowed by the contract
+    (`0cb5e9618`) and counted as failed (ReportEditor counts now = Jenkins: 23/11/2); `network` counts
+    codes on the case lines whatever the host (real consoles name an IP or none). `npm-install-failed`
+    is unverified on real data (no real install failure in history).
   - Acceptance: signals with console-line evidence; retry consistency; pack loader with closed vocabulary; `decide` order; notes templating; invalid pack → exit 1.
   - Verify: table tests per rule and predicate; determinism property.
   - Files: `…/wdio-jenkins/signals.mjs`, `scripts/lib/rules/{pack,predicates,decide,notes}.mjs`, `rules/wdio-jenkins.json`, tests.
   - Deps: T5.
 
 - [ ] **T7 Known registry + `known` CLI** (S–M) — SPEC-rule-engine registry
+  - Added from T6 review: the page lists not-built / disabled jobs as NOT ASSESSED rows (job + reason, no card), as the Grok pages did.
   - Acceptance: match needs TC + failure; expiry; `proposed` doesn't match; `known seed --from <grok summary>` / `list` / `activate` / `retire`; expired entries listed in the report.
   - Verify: table tests; seed from the sanitized 11-16 summary proposes BCIN-7840_10 and BCIN-6585_02.
   - Files: `scripts/lib/rules/known.mjs`, `scripts/lib/cli/known.mjs`, render block, tests.
@@ -131,7 +139,13 @@ verification recorded here when done. Base test command:
   - Files: `scripts/lib/run/history.mjs`, `scripts/lib/io/gitIo.mjs`, `scripts/lib/rules/{hand,carry}.mjs`, tests.
   - Deps: T6.
 
-- [ ] **T9 Spec sources + resolution** (M) — adapter L0.4 + resolve/*
+- [x] **T9 Spec sources + resolution** (M) — adapter L0.4 + resolve/*
+  - Done: specs + helpers read at the build commit (acorn parse, never executed), saved under
+    `evidence/_spec/`. Live completeness, reporteditor (121 TC): open URL / object / project 93, account 121,
+    actions 121, expected 121; afternoon (27 TC): object 0 (14 `openCustomAppById` builds an
+    `app/config` URL with no project; 8 have no helper call), user 18, expected 18. Coordinator: the
+    "first referenced constant" object fallback was a guess; it is now an unresolved reason naming the
+    candidate (1 reporteditor + 5 afternoon cases). CI-password fallback is `derived:account.ciPassword`.
   - Acceptance: `git show` at the commit (fetch once if missing; never checkout); helpers from stack frames + imports (depth 2); account, project, object, open URL, actions resolved or unresolved with the constant named.
   - Verify: resolver tests on fixture specs; **live:** field-completeness numbers recorded.
   - Files: `…/wdio-jenkins/resolve/{account,objects,openUrl,actions,imports}.mjs`, gather addition, tests.

@@ -4,6 +4,7 @@ import { buildModel } from '../../lib/render/model.mjs'
 import { buildSummary } from '../../lib/render/summaryJson.mjs'
 import { exampleInput } from './fixtures/exampleInput.mjs'
 import { syntheticInput } from './fixtures/synthetic.mjs'
+import { ruleDecided } from './fixtures/ruleDecided.mjs'
 
 const SHA = 'a'.repeat(64)
 const QUALITY = { placeholders: 0, casesTotal: 0, casesFullyResolved: 0, possibleProdFullyResolved: 0, visualCases: 0, visualCasesWithShots: 0, unresolvedByField: {} }
@@ -42,6 +43,14 @@ describe('buildSummary', () => {
     expect(s.cases.every((c) => c.class === 'NOT ASSESSED' && c.decidedBy === null && c.handTo === null)).toBe(true)
     expect(s.jobs.map((j) => j.job)).toContain('Child_WDIO')
     expect(s.counts).toEqual({ overall: 7, passed: 1, failed: 2, unstable: 1, notAssessed: 2, running: 1 })
+  })
+
+  it('carries class and decidedBy of rule-decided cases', () => {
+    const input = syntheticInput()
+    const cases = input.cases.map((c) => (c.tcId === 'BCIN-5_01' ? ruleDecided(c) : c))
+    const s = summaryOf({ ...input, cases })
+    expect(validateRunSummary(s).errors).toEqual([])
+    expect(s.cases.find((c) => c.tcId === 'BCIN-5_01')).toMatchObject({ class: 'ENV', decidedBy: 'rule:R-ENV-NETWORK', handTo: null })
   })
 
   it('without the gathered child in jobs the MultiJob invariant would break', () => {

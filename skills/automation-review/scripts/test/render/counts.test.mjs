@@ -40,6 +40,15 @@ describe('countJobs (contract counts semantics)', () => {
     expect(countJobs(summaryJobs(input.snapshots, []), input.cases)).toEqual({ overall: 4, passed: 1, failed: 1, unstable: 1, notAssessed: 1, running: 0 })
   })
 
+  // Contract 2026-11-18 (T6): an ENV job-level case is an understood failure → failed, not not assessed.
+  it('counts a job whose only case is an ENV job-level case as failed; a NOT ASSESSED one as not assessed', () => {
+    const job = (name) => ({ kind: 'JobSnapshot', source: 'V', job: name, state: 'failed', lastBuild: { building: false }, assessedBuild: { number: 9, result: 'FAILURE' }, olderCompleted: false })
+    const env = { job: 'M', tcId: 'M#job', decision: { class: 'ENV' } }
+    const na = { job: 'N', tcId: 'N#job', decision: { class: 'NOT ASSESSED' } }
+    const pending = { job: 'P', tcId: 'P#job', decision: null }
+    expect(countJobs([job('M'), job('N'), job('P')], [env, na, pending])).toMatchObject({ failed: 1, notAssessed: 2 })
+  })
+
   it('counts a running job by its older completed build when it has TC cases', () => {
     const running = { kind: 'JobSnapshot', source: 'V', job: 'R', state: 'running', lastBuild: { building: true }, assessedBuild: { number: 4, result: 'FAILURE' }, olderCompleted: true }
     const kase = { job: 'R', tcId: 'TC1', decision: null }

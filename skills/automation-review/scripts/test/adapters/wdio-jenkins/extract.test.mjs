@@ -5,7 +5,8 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extract } from '../../../lib/adapters/wdio-jenkins/extract.mjs'
 import { signatureOf } from '../../../lib/adapters/wdio-jenkins/signature.mjs'
-import { validateCase, isResolved } from '../../../../../../lib/qa-review/index.mjs'
+import { validateCase, isResolved, GUID_PATTERN } from '../../../../../../lib/qa-review/index.mjs'
+import { fixtureSpecSources } from './resolve/fixtureSources.mjs'
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'parse', 'fixtures')
 const fixture = (name) => readFileSync(join(FIXTURES, name), 'utf8')
@@ -57,7 +58,7 @@ describe('extract on DerivedElements #23', () => {
   it('reads the env line, versions and test repo commit with sources', () => {
     expect(tc01.account.ciUser).toEqual({ value: 'tqmsuser', source: 'console:L45' })
     expect(tc01.account.webServerUser).toEqual({ value: 'mstr', source: 'console:L45' })
-    expect(tc01.account.password).toEqual({ value: '', source: 'console:L45', secret: true })
+    expect(tc01.account.password).toEqual({ value: '', source: 'derived:account.ciPassword', secret: true })
     expect(tc01.baseUrl.value).toBe('https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/')
     expect(tc01.server.libraryVersion.value).toBe('11.6.1200.01281')
     expect(tc01.server.iServerVersion.value).toBe('11.6.1200.0104')
@@ -229,5 +230,54 @@ describe('extract on every committed console fixture', () => {
     expect(cases.length).toBeGreaterThan(0)
     expect(cases.some((c) => !c.tcId.endsWith('#job'))).toBe(true)
     expect(invalid(cases)).toEqual([])
+  })
+})
+
+describe('extract with spec sources (T9)', () => {
+  const MENUBAR = 'tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js'
+  const BASE = 'https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/'
+  const menubarRaw = (specSources) => raw(fixture('menubar-1031.console.txt'), {
+    job: 'LibraryWeb_Report_Menubar',
+    consolePath: 'evidence/_consoles/LibraryWeb_Report_Menubar_1031.txt',
+    specSources,
+  })
+
+  it('fills account, project, open URL, actions and expected from the spec, and the case validates', () => {
+    const cases = extract(menubarRaw(fixtureSpecSources()), CONTEXT)
+    const tc = cases.find((c) => c.tcId === 'TC85654')
+    expect(tc.spec.value).toBe(MENUBAR)
+    expect(tc.account.user).toEqual({ value: 'tqmsuser', source: 'constant:report.reportUser.username' })
+    expect(tc.account.password).toEqual({ value: '', source: 'constant:report.reportUser.password', secret: true })
+    expect(tc.project.guid).toEqual({ value: 'B628A31F11E7BD953EAE0080EF0583BD', source: 'spec:tests/wdio/pageObjects/library/LibraryPage.js@7989aecb:L31' })
+    expect(tc.openUrl).toEqual({ value: `${BASE}app/B628A31F11E7BD953EAE0080EF0583BD/05B202B9999F4C1AB960DA6208CADF3D/K53--K46/edit?isNew=true&continue`, source: `spec:${MENUBAR}@7989aecb:L38` })
+    expect(tc.actions.value).toContain("reportMenubar.clickMenuItem('File')")
+    expect(tc.expected.value).toMatch(/^The File menu should list Close/)
+    expect(tc.specRefs.itBlock).toMatchObject({ path: MENUBAR, from: 36 })
+    expect(tc.specRefs.helpers.map((h) => h.fn)).toEqual(['ReportMenubar.clickMenuItem'])
+    expect(tc.evidence.map((e) => e.kind)).toEqual(['console-excerpt', 'spec-source', 'spec-source'])
+    expect(invalid(cases)).toEqual([])
+  })
+
+  it('GUID and placeholder rules hold on every enriched case', () => {
+    const cases = extract(menubarRaw(fixtureSpecSources()), CONTEXT)
+    const guids = cases.flatMap((c) => [c.project.guid, c.object.guid]).filter(isResolved).map((f) => f.value)
+    expect(guids.length).toBeGreaterThan(0)
+    expect(guids.every((g) => GUID_PATTERN.test(g))).toBe(true)
+    expect(cases.flatMap((c) => validateCase(c).errors).filter((e) => /placeholder|GUID/.test(e))).toEqual([])
+  })
+
+  it('a commit missing after the fetch: spec fields name that reason; the console fields stay', () => {
+    const error = { commit: '9f366312d18d45f38a38ee5ff9916a2ee7c43b8e', sha8: '9f366312', files: {}, missing: {}, error: 'test repo commit 9f366312 not in the clone after fetch origin m2021' }
+    const tc = extract(menubarRaw(error), CONTEXT).find((c) => c.tcId === 'TC85654')
+    expect(tc.object.guid).toEqual({ unresolved: 'spec source unresolved: test repo commit 9f366312 not in the clone after fetch origin m2021' })
+    expect(tc.account.user.unresolved).toMatch(/^spec source unresolved/)
+    expect(tc.baseUrl.value).toBe(BASE)
+    expect(validateCase(tc).errors).toEqual([])
+  })
+
+  it('no spec sources gathered: the T4 reasons are unchanged', () => {
+    const tc = extract(menubarRaw(undefined), CONTEXT).find((c) => c.tcId === 'TC85654')
+    expect(tc.object.guid).toEqual({ unresolved: 'need spec source (not read yet)' })
+    expect(tc.specRefs).toBeUndefined()
   })
 })

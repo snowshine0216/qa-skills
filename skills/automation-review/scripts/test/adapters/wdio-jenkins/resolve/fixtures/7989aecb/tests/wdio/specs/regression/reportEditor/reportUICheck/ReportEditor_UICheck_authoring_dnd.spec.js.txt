@@ -1,0 +1,76 @@
+import * as reportConstants from '../../../../constants/report.js';
+import { takeScreenshotByElement } from '../../../../utils/TakeScreenshot.js';
+import logoutFromCurrentBrowser from '../../../../api/logoutFromCurrentBrowser.js';
+import { browserWindow } from '../../../../constants/index.js';
+import setWindowSize from '../../../../config/setWindowSize.js';
+
+describe('Report UI - Authoring DnD', () => {
+    let {
+        loginPage,
+        libraryPage,
+        reportPage,
+        reportGridView,
+        reportToolbar,
+        reportPromptEditor,
+        reportEditorPanel,
+        reportFilterPanel,
+        reportTOC,
+        reportDatasetPanel,
+    } = browsers.pageObj1;
+    const testUser = reportConstants.reportUICheckUser;
+    const attrRegion = 'SF-Region';
+    const metricMinRevenue = 'MIN_Revenue';
+    const objectPrompt = 'Region or Category';
+    const metricCost = 'Cost';
+
+    beforeAll(async () => {
+        await loginPage.login(testUser);
+        await setWindowSize(browserWindow);
+    });
+
+    afterEach(async () => {
+        await libraryPage.openDefaultApp();
+    });
+
+    afterAll(async () => {
+        await logoutFromCurrentBrowser();
+        await libraryPage.openDefaultApp();
+    });
+
+    it('[TC99679_01] Show both report objects and folder browser in authoring', async () => {
+        await libraryPage.editReportByUrl({
+            dossierId: reportConstants.UIReportProductWithPageBy.id,
+            projectId: reportConstants.UIReportProductWithPageBy.project.id,
+        });
+        await reportDatasetPanel.clickBottomBarToLoseFocus();
+        await takeScreenshotByElement(
+            reportDatasetPanel.ObjectsPanel,
+            'TC99679_01_01',
+            'object panel view in pause mode'
+        );
+        await reportToolbar.switchToDesignMode();
+        await reportDatasetPanel.clickBottomBarToLoseFocus();
+        await reportGridView.waitForGridCellToBeExpectedValue(7, 4, '$1,254,030');
+        await takeScreenshotByElement(
+            reportPage.getContainer(),
+            'TC99679_01_02',
+            'report authoring view in design mode'
+        );
+    });
+
+    it('[TC99679_02] Adding attribute to report objects by D&D from object browser', async () => {
+        await libraryPage.editReportByUrl({
+            dossierId: reportConstants.UIReportProductWithPageBy.id,
+            projectId: reportConstants.UIReportProductWithPageBy.project.id,
+        });
+        await reportDatasetPanel.searchObjectInObjectBrowser(attrRegion);
+        await reportDatasetPanel.dndFromObjectBrowserToReportObjectsPanel(attrRegion);
+    });
+
+    it('[TC99679_03] Missing constant stays unresolved', async () => {
+        await libraryPage.editReportByUrl({
+            dossierId: reportConstants.NotInTheConstantsModule.id,
+            projectId: reportConstants.NotInTheConstantsModule.project.id,
+        });
+    });
+});

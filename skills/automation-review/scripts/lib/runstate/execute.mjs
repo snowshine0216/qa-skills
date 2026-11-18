@@ -1,11 +1,13 @@
-// The run phases: created → gathered → extracted → rendered (tracer). Each state is
+// The run phases: created → gathered → extracted → decided-by-rules → rendered
+// (tracer until judgment lands). Each state is
 // written atomically to run.json before the next phase starts. I/O goes through
 // the adapter `io` (Jenkins, console files) and the run-folder writers.
 import { join } from 'node:path'
 import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
-import { coveredByOthers, extract, gatherRun, snapshotViews } from '../adapters/wdio-jenkins/index.mjs'
+import { coveredByOthers, extract, gatherRun, snapshotViews, withSignals } from '../adapters/wdio-jenkins/index.mjs'
+import { decidePhase } from './decidePhase.mjs'
 import { addErrors, addPhase, newRun, transition, withFields } from './state.mjs'
-import { gatherRecord, runReport } from './report.mjs'
+import { gatherRecord, rulesReport, runReport } from './report.mjs'
 import { renderPhase } from './renderPhase.mjs'
 import { writeJsonAtomic } from './runFolder.mjs'
 
@@ -35,7 +37,7 @@ const writeCases = (runDir, cases) =>
 
 const extractPhase = async (ctx, run, gathered) => {
   const startedAt = isoNow(ctx.clock)
-  const all = gathered.raws.flatMap((raw) => extract(raw, { runId: ctx.runId, profile: ctx.profile }))
+  const all = gathered.raws.flatMap((raw) => withSignals(extract(raw, { runId: ctx.runId, profile: ctx.profile }), raw.consoleText))
   const checked = all.map((c) => ({ c, result: validateCase(c) }))
   const valid = checked.filter((x) => x.result.ok).map((x) => x.c)
   const invalid = checked.filter((x) => !x.result.ok).map((x) => `invalid case ${x.c.caseId}: ${x.result.errors.join('; ')}`)
@@ -45,7 +47,8 @@ const extractPhase = async (ctx, run, gathered) => {
 }
 
 /**
- * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, qe?, renderRun? }} ctx
+ * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, qe?, renderRun? }} ctx
+ *   rules = a valid loadPack result plus its `path` (the caller stops on an invalid pack)
  * @returns {{ run, report } | { run, report, renderErrors } | { run, envError }}
  */
 export const executeRun = async (ctx) => {
@@ -57,8 +60,11 @@ export const executeRun = async (ctx) => {
   const gatheredRun = await save(g.run)
   const x = await extractPhase(ctx, gatheredRun, g.gathered)
   const extracted = await save(x.run)
-  const report = runReport({ snapshots: g.snapshots, gathered: g.gathered, cases: x.cases, invalid: x.invalid })
-  const r = await renderPhase(ctx, extracted, { snapshots: g.snapshots, cases: x.cases })
+  const d = await decidePhase(ctx, extracted, { snapshots: g.snapshots, cases: x.cases })
+  const decided = await save(d.run)
+  const counts = runReport({ snapshots: g.snapshots, gathered: g.gathered, cases: d.cases, invalid: x.invalid })
+  const report = { ...counts, rules: rulesReport(d.cases, d.pending) }
+  const r = await renderPhase(ctx, decided, { snapshots: g.snapshots, cases: d.cases, pending: d.pending })
   const run = await save(r.run)
   return r.renderErrors ? { run, report, renderErrors: r.renderErrors } : { run, report: { ...report, render: r.render } }
 }

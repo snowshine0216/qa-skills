@@ -12,6 +12,7 @@ import { NO_TC_REASON, crashReason, jobLevelCase, multijobReason, unexpandedReas
 import { failedChildren, parseMultijob } from './parse/multijob.mjs'
 import { signatureOf } from './signature.mjs'
 import { consoleSource, toLines } from './parse/lines.mjs'
+import { programOf, resolveSpecFields } from './resolve/index.mjs'
 
 const failedAttempts = (attempts) =>
   (attempts ?? []).map((a) => ({ n: a.n, outcome: 'failed', message: messageOf(a.messages[0]?.text ?? '') }))
@@ -28,9 +29,12 @@ const excerptFor = (text, lines, tc, details) => {
   return excerptOf(text, from, to)
 }
 
-// Console-derived parts → Case. parts = { tcId, title, specPath, excerpt, attempts }
-const tcCase = ({ raw, context, build, env }) => (parts) =>
-  assembleCase({ raw, context, build, env, spec: specFields(), ...parts, signature: signatureOf(parts.attempts[0]?.message ?? '') })
+// Console-derived parts → Case. parts = { tcId, title, specPath, excerpt, attempts, frames }.
+// Spec fields come from the gathered spec sources when present (resolve/*).
+const tcCase = ({ raw, context, build, env, program }) => ({ frames, ...parts }) => {
+  const resolvedSpec = resolveSpecFields({ program, specSources: raw.specSources, specPath: parts.specPath, tcId: parts.tcId, frames, env })
+  return assembleCase({ raw, context, build, env, spec: resolvedSpec ?? specFields(), ...parts, signature: signatureOf(parts.attempts[0]?.message ?? '') })
+}
 
 const detailParts = (text, lines, details) => (tc) => ({
   tcId: tc.tcId,
@@ -38,6 +42,7 @@ const detailParts = (text, lines, details) => (tc) => ({
   specPath: specPathOf(tc.spec),
   excerpt: excerptFor(text, lines, tc, details),
   attempts: failedAttempts(tc.detail?.attempts),
+  frames: tc.detail?.frames ?? [],
 })
 
 // A failed TC of a crashed spec, read from the live reporter lines (`👉❌ [TC] …`).
@@ -47,6 +52,7 @@ const liveParts = (text, entry) => (tc) => ({
   specPath: specPathOf({ path: entry.spec, line: entry.line }),
   excerpt: excerptOfRanges(text, tc.attempts[0]?.ranges ?? []),
   attempts: failedAttempts(tc.attempts),
+  frames: [],
 })
 
 // A console with no TC and no crashed spec: a MultiJob parent (its children carry
@@ -79,7 +85,7 @@ export const extract = (raw, context) => {
   const tcs = [
     ...inventory.tcs.map(detailParts(text, toLines(text), inventory.details)),
     ...recovered.flatMap((entry) => entry.tcs.map(liveParts(text, entry))),
-  ].map(tcCase({ raw, context, build, env }))
+  ].map(tcCase({ raw, context, build, env, program: programOf(raw.specSources, context.profile.testRepo.specRoot) }))
   const reasons = jobReasons(inventory, crashed, text)
   if (reasons.length === 0) return tcs
   return [...tcs, jobLevelCase({ raw, context, build, env, reasons, crashed })]

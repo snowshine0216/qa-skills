@@ -1,0 +1,132 @@
+import { describe, it, expect } from 'vitest'
+import { decide } from '../../lib/rules/decide.mjs'
+import { loadPack } from '../../lib/rules/pack.mjs'
+import { validateDecision } from '../../../../../lib/qa-review/index.mjs'
+import { SIGNALS, envRule, jobCase, kase, naRule, pack, priorRule } from './fixtures.mjs'
+
+const AT = '2026-11-18T05:00:00Z'
+const load = (rules) => {
+  const loaded = loadPack(JSON.stringify(pack(rules)), { signalIds: SIGNALS })
+  if (!loaded.ok) throw new Error(loaded.errors.join('; '))
+  return loaded
+}
+const RULES = [
+  naRule('R-NA-CONSOLE', { unresolvedAny: ['console'] }, 'Console unreadable: {unresolved.console}.'),
+  envRule('R-ENV-TRIGGER', { signalsAny: ['trigger-failed', 'npm-install-failed'] }, 'Pipeline failure: {signal.evidence}.'),
+  envRule('R-ENV-NETWORK', { signalsAny: ['network'], retry: ['consistent'] }, 'Base URL unreachable on every attempt.'),
+  priorRule('R-SEL-INVALID', { signalsAny: ['invalid-selector'] }, 'SCRIPT'),
+  priorRule('R-FLAKY', { retry: ['flaky'] }, 'SCRIPT'),
+  priorRule('R-DATA-STABLE', { signalsAny: ['assertion-data'], retry: ['consistent'] }, 'POSSIBLE PROD'),
+]
+const LOADED = load(RULES)
+const run = (cases, opts = {}) => decide(cases, LOADED, { decidedAt: AT, ...opts })
+const decisionOf = (out, tc) => out.decided.find((d) => d.caseId.endsWith(`:${tc}`))
+const pendingOf = (out, tc) => out.pending.find((p) => p.caseId.endsWith(`:${tc}`))
+
+describe('decide: terminal rules', () => {
+  it('an env rule decides ENV with decidedBy, versions.pack, rule prose and empty steps', () => {
+    const out = run([kase({ tcId: 'BCIN-1_01', signals: ['network', 'retry-consistent'] })])
+    const d = decisionOf(out, 'BCIN-1_01')
+    expect(d.decision).toMatchObject({ class: 'ENV', decidedBy: 'rule:R-ENV-NETWORK', rulesFired: ['R-ENV-NETWORK'], prior: null, knownRef: null, decidedAt: AT })
+    expect(d.decision.versions).toEqual({ pack: LOADED.sha, judge: null, synth: null, model: null })
+    expect(validateDecision(d.decision).errors).toEqual([])
+    expect(d.prose).toEqual({ notes: 'Base URL unreachable on every attempt.', steps: [], expect: '', actual: '', authoredBy: 'rule:R-ENV-NETWORK' })
+    expect(out.pending).toEqual([])
+  })
+
+  it('fills the note from the case (signal evidence of the matched signal)', () => {
+    const out = run([kase({ tcId: 'BCIN-1_02', signals: ['assertion-data', 'npm-install-failed'] })])
+    expect(decisionOf(out, 'BCIN-1_02').prose.notes).toBe('Pipeline failure: console:L2.')
+  })
+
+  it('a job-level case decided by an env rule is ENV (contract allows NOT ASSESSED or ENV)', () => {
+    const out = run([jobCase('P', 'MultiJob parent: failed children none; trigger failure at console:L9', { signals: ['trigger-failed'] })])
+    const d = decisionOf(out, 'P#job')
+    expect(d.decision).toMatchObject({ class: 'ENV', decidedBy: 'rule:R-ENV-TRIGGER', rulesFired: ['R-ENV-TRIGGER'] })
+    expect(d.prose.notes).toBe('Pipeline failure: console:L1.')
+  })
+
+  it('a note that cannot be filled skips the rule and records an error', () => {
+    const noteRules = load([envRule('R-ENV-X', { signalsAny: ['network'] }, 'children {children}')])
+    const out = decide([kase({ signals: ['network'] })], noteRules, { decidedAt: AT })
+    expect(out.decided).toEqual([])
+    expect(out.pending).toHaveLength(1)
+    expect(out.errors).toEqual([expect.stringMatching(/R-ENV-X.*note variable \{children\} has no value/)])
+  })
+})
+
+describe('decide: evaluation order', () => {
+  it('not-assessed (1) beats env (5)', () => {
+    const c = jobCase('U', 'console unreadable: exit 10', { evidence: [], signals: ['trigger-failed'] })
+    expect(decisionOf(run([c]), 'U#job').decision.decidedBy).toBe('rule:R-NA-CONSOLE')
+  })
+
+  it('a known built-in (2) beats env (5); hand (3) and carry (4) come before env too', () => {
+    const c = kase({ tcId: 'BCIN-1_03', signals: ['network', 'retry-consistent'] })
+    const known = () => ({ class: 'KNOWN', knownRef: 'K-0001', ruleId: 'R-KNOWN', note: 'won\'t fix' })
+    const d = decisionOf(run([c], { builtins: { known } }), 'BCIN-1_03').decision
+    expect(d).toMatchObject({ class: 'KNOWN', knownRef: 'K-0001', decidedBy: 'rule:R-KNOWN' })
+    const calls = []
+    const spy = (name) => () => { calls.push(name); return null }
+    run([c], { builtins: { known: spy('known'), hand: spy('hand'), carry: spy('carry') } })
+    expect(calls).toEqual(['known', 'hand', 'carry'])
+  })
+
+  it('a not-assessed match never reaches the built-ins', () => {
+    const calls = []
+    const c = jobCase('U', 'console unreadable: exit 10', { evidence: [] })
+    run([c], { builtins: { known: () => { calls.push('known'); return null } } })
+    expect(calls).toEqual([])
+  })
+
+  it('env (5) beats priors (6)', () => {
+    const c = kase({ tcId: 'BCIN-1_04', signals: ['network', 'invalid-selector', 'retry-consistent'] })
+    const out = run([c])
+    expect(decisionOf(out, 'BCIN-1_04').decision.class).toBe('ENV')
+    expect(out.pending).toEqual([])
+  })
+})
+
+describe('decide: priors', () => {
+  it('one prior → pending with that prior and the rule id', () => {
+    const out = run([kase({ tcId: 'BCIN-1_05', signals: ['invalid-selector', 'retry-single'] })])
+    expect(pendingOf(out, 'BCIN-1_05')).toEqual({ caseId: expect.any(String), prior: 'SCRIPT', rulesFired: ['R-SEL-INVALID'] })
+  })
+
+  it('agreeing priors keep the prior and list both ids', () => {
+    const out = run([kase({ tcId: 'BCIN-1_06', signals: ['invalid-selector', 'retry-flaky'] })])
+    expect(pendingOf(out, 'BCIN-1_06')).toMatchObject({ prior: 'SCRIPT', rulesFired: ['R-SEL-INVALID', 'R-FLAKY'] })
+  })
+
+  it('disagreeing priors → prior null with both ids', () => {
+    const out = run([kase({ tcId: 'BCIN-1_07', signals: ['invalid-selector', 'assertion-data', 'retry-consistent'] })])
+    expect(pendingOf(out, 'BCIN-1_07')).toMatchObject({ prior: null, rulesFired: ['R-SEL-INVALID', 'R-DATA-STABLE'] })
+  })
+
+  it('no rule → pending with prior null and no rules', () => {
+    expect(pendingOf(run([kase({ tcId: 'BCIN-1_08', signals: ['element-not-found', 'retry-consistent'] })]), 'BCIN-1_08'))
+      .toMatchObject({ prior: null, rulesFired: [] })
+  })
+})
+
+describe('decide: determinism and purity', () => {
+  const cases = [
+    kase({ tcId: 'BCIN-2_01', signals: ['network', 'retry-consistent'] }),
+    kase({ tcId: 'BCIN-2_02', signals: ['invalid-selector', 'retry-single'] }),
+    kase({ tcId: 'BCIN-2_03', signals: ['assertion-data', 'retry-consistent'] }),
+    jobCase('U', 'console unreadable: exit 10', { evidence: [] }),
+    kase({ tcId: 'BCIN-2_04', signals: ['retry-flaky', 'assertion-data'] }),
+  ]
+
+  it('a shuffled case list gives the same decisions per caseId', () => {
+    const base = run(cases)
+    const rotations = cases.map((_, i) => [...cases.slice(i), ...cases.slice(0, i)])
+    for (const order of [...rotations, cases.toReversed()]) expect(run(order)).toEqual(base)
+  })
+
+  it('does not mutate the cases', () => {
+    const before = JSON.stringify(cases)
+    run(cases)
+    expect(JSON.stringify(cases)).toBe(before)
+  })
+})

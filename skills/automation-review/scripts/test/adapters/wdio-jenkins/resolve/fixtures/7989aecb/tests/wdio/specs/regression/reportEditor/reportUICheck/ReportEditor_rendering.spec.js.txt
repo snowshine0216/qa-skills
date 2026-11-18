@@ -1,0 +1,71 @@
+import * as reportConstants from '../../../../constants/report.js';
+import { takeScreenshotByElement } from '../../../../utils/TakeScreenshot.js';
+import logoutFromCurrentBrowser from '../../../../api/logoutFromCurrentBrowser.js';
+import { browserWindow } from '../../../../constants/index.js';
+import setWindowSize from '../../../../config/setWindowSize.js';
+
+describe('Report Rendering', () => {
+    let {
+        loginPage,
+        libraryPage,
+        reportTOC,
+        reportDatasetPanel,
+        newFormatPanelForGrid,
+        reportFormatPanel,
+        reportGridView,
+        reportToolbar,
+        reportPage,
+    } = browsers.pageObj1;
+    const testUser = reportConstants.reportUICheckUser;
+    const tutorialProject = reportConstants.tutorialProject;
+
+    beforeAll(async () => {
+        await loginPage.login(testUser);
+        await setWindowSize(browserWindow);
+    });
+
+    beforeEach(async () => {
+        await libraryPage.openDefaultApp();
+    });
+
+    afterEach(async () => {
+        await libraryPage.openDefaultApp();
+    });
+
+    afterAll(async () => {
+        await logoutFromCurrentBrowser();
+        await libraryPage.openDefaultApp();
+    });
+
+    it('[BCIN-9890_01] verify attribute and metric in column when remove extra column = N', async () => {
+        const report = {
+            name: 'rec01. attr+metric in column',
+            id: '99DCD77DDE4C75E5E82C14B55C2998A5',
+            projectId: tutorialProject.id,
+        };
+        await libraryPage.openReportByUrl({
+            documentId: report.id,
+            projectId: report.projectId,
+        });
+        await reportGridView.waitForGridCellToBeExpectedValue(0, 0, 'Region');
+        await takeScreenshotByElement(
+            reportPage.getReportGridContent(),
+            'BCIN-9890_01_01',
+            'Run report in consumption'
+        );
+        await libraryPage.editReportByUrl({ dossierId: report.id, projectId: report.projectId });
+        await reportToolbar.switchToDesignMode();
+        await reportGridView.waitForGridCellToBeExpectedValue(0, 0, 'Region');
+        await reportTOC.switchToFormatPanel();
+        await newFormatPanelForGrid.expandLayoutSection(reportConstants.Locales.English);
+        await reportDatasetPanel.clickBottomBarToLoseFocus();
+        await takeScreenshotByElement(
+            reportPage.getReportViewContainer(),
+            'BCIN-9890_01_02',
+            'Run report in authoring'
+        );
+        await reportTOC.switchToFormatPanel();
+        await reportDatasetPanel.clickBottomBarToLoseFocus();
+        await takeScreenshotByElement(reportFormatPanel.FormatPanel, 'BCIN-9890_01_03', 'format panel');
+    });
+});

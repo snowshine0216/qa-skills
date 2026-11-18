@@ -75,7 +75,7 @@ attempt 3 — failed: invalid selector: An invalid or illegal selector was speci
 [0-1] invalid selector: An invalid or illegal selector was specified
 [0-1]     at DerivedElementEditor.rename (derivedElementEditor.js:88)</pre>
 </section><section class="card" id="c2" style="border-left-color:#2e7d32">
-<div class="ch"><h3>Threshold error shows a notification</h3><span class="badge" style="color:#2e7d32;background:#e8f5e9;border-color:#2e7d32">KNOWN (BCIN-10526)</span></div>
+<div class="ch"><h3>Threshold error shows a notification</h3><span class="badge" style="color:#2e7d32;background:#e8f5e9;border-color:#2e7d32">KNOWN (BCIN-10526)</span></div><div class="pat">Matches known issue BCIN-10526 (error presentation difference; confirmed, won&#39;t fix).</div>
 <table class="kv">
 <tr><th>Job / build</th><td><a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/" target="_blank">DossierAuthoring_WDIO #455</a> · <a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/console" target="_blank">console</a> · <a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/consoleText" target="_blank">consoleText</a></td></tr>
 <tr><th>Spec</th><td><code>tests/wdio/specs/authoring/thresholds.spec.js</code> · commit <code>7c8d9e0f1a2b</code></td></tr>
@@ -103,7 +103,7 @@ attempt 2 — failed: Server Error: favorite request failed with status 500
 [0-0]     at UserContext.&lt;anonymous&gt; (tests/wdio/specs/libraryHome/favorites.spec.js:33:9)</pre>
 </section>
 <h2 id="ReportEditor">ReportEditor</h2><p class="muted"><a href="https://ci.example.test/view/ReportEditor/" target="_blank">https://ci.example.test/view/ReportEditor/</a> · total 1, passed 0, failed 0, unstable 0, not assessed 1. not assessed: ReportEditor_WDIO (job-level case)</p><section class="card" id="c4" style="border-left-color:#777">
-<div class="ch"><h3>ReportEditor_WDIO #77 — console unreadable</h3><span class="badge" style="color:#777;background:#f3f3f3;border-color:#777">NOT ASSESSED</span></div>
+<div class="ch"><h3>ReportEditor_WDIO #77 — console unreadable</h3><span class="badge" style="color:#777;background:#f3f3f3;border-color:#777">NOT ASSESSED</span></div><div class="pat">Console unreadable: the consoleText request returned an empty body, so no TC could be extracted.</div>
 <table class="kv">
 <tr><th>Job / build</th><td><a href="https://ci.example.test/job/ReportEditor_WDIO/77/" target="_blank">ReportEditor_WDIO #77</a> · <a href="https://ci.example.test/job/ReportEditor_WDIO/77/console" target="_blank">console</a> · <a href="https://ci.example.test/job/ReportEditor_WDIO/77/consoleText" target="_blank">consoleText</a></td></tr>
 <tr><th>Spec</th><td><code>UNRESOLVED — console unreadable</code> · commit <code>UNRESOLVED — console unreadable</code></td></tr>

@@ -1,15 +1,16 @@
 // The wdio-jenkins adapter object (checked by assertAdapter) and its run-level helpers.
 import { extract } from './extract.mjs'
 import { coveredByOthers, gatherJob, gatherRun, selectJobs, snapshotViews } from './gather.mjs'
+import { judgeContext } from './judgeContext.mjs'
+import { gatherSpecSources } from './specSources.mjs'
 
-export { coveredByOthers, extract, gatherJob, gatherRun, selectJobs, snapshotViews }
+export { coveredByOthers, extract, gatherJob, gatherRun, judgeContext, selectJobs, snapshotViews }
+export { SIGNAL_IDS, withSignals } from './signals.mjs'
 
-// Minimal bounded prompt sections until the judge context lands (T11).
-const judgeContext = (kase) => [{ title: 'Console excerpt', body: kase.excerpt }]
-
-const gather = async (snapshot, profile, io, runDir) => [
-  await gatherJob({ job: snapshot.job, source: snapshot.source, parent: null, build: snapshot.assessedBuild }, io, runDir),
-]
+const gather = async (snapshot, profile, io, runDir) => {
+  const raws = [await gatherJob({ job: snapshot.job, source: snapshot.source, parent: null, build: snapshot.assessedBuild }, io, runDir)]
+  return io.git ? gatherSpecSources(raws, profile, io, runDir) : raws
+}
 
 export const adapter = Object.freeze({
   id: 'wdio-jenkins',

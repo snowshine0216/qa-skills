@@ -59,6 +59,10 @@ terminal or a terminal rule a prior. Nothing changes the pack by itself.
   run stops with exit 1 before any case is decided.
 - **Note templates** use `{field}` from a fixed variable list. A note with a variable left unfilled
   fails the contract's placeholder check.
+- **Added during T6 (2026-11-18):** `R-NA-MULTIJOB` (a MultiJob parent whose failures are its children's,
+  NOT ASSESSED, note lists the children); `R-ENV-TRIGGER` also covers a MultiJob that cannot trigger a
+  child (a job-level ENV case; every real occurrence so far is a disabled or missing child, which the
+  Grok pages also called Infra / pipeline).
 - **Element not found has no rule on purpose:** "missing elements aren't automatically script
   bugs". Spectre mismatches always go to the judge.
 - Every V1 terminal rule is listed above. Adding one needs your approval (CAPABILITY-MAP §7).

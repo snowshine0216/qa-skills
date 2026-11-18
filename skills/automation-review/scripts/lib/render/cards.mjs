@@ -1,23 +1,31 @@
 // Cases → cards (one per cluster and class; job-level cases alone) and a MultiJob
 // parent's child list. Pure. Card ids c1… follow page order: profile view order,
-// then job, build, contract class order, first TC id.
+// then job, build, contract class order, first TC id. A pending case shows its rule
+// prior (rules.json pending entry) next to "pending judgment".
 import { CLASS_ORDER, display, isJobLevelTcId } from '../../../../../lib/qa-review/index.mjs'
 
-export const PENDING_NOTE = 'pending judgment (rules and judge not run yet)'
+export const PENDING_NOTE = 'pending judgment'
 
 export const isJobLevelCase = (kase) => isJobLevelTcId(kase.tcId, kase.job)
 export const caseClass = (kase) => kase.decision?.class ?? 'NOT ASSESSED'
 const knownRefOf = (kase) => kase.decision?.knownRef ?? null
-const noteOf = (kase) => (kase.decision ? kase.prose?.notes ?? '' : PENDING_NOTE)
+/** "pending judgment", plus the rule prior (or the disagreeing rule ids) when rules fired. */
+export const pendingNote = (entry) => {
+  if (!entry || entry.rulesFired.length === 0) return PENDING_NOTE
+  const ids = entry.rulesFired.join(', ')
+  return entry.prior ? `${PENDING_NOTE} — rule prior: ${entry.prior} (${ids})` : `${PENDING_NOTE} — rule priors disagree (${ids})`
+}
 
-const groupKey = (kase) =>
+const noteOf = (kase, priors) => (kase.decision ? kase.prose?.notes ?? '' : pendingNote(priors.get(kase.caseId)))
+
+const groupKey = (priors) => (kase) =>
   isJobLevelCase(kase)
     ? `job|${kase.caseId}`
-    : [kase.cluster, caseClass(kase), knownRefOf(kase), kase.decision ? 'decided' : 'pending'].join('|')
+    : [kase.cluster, caseClass(kase), knownRefOf(kase), kase.decision ? 'decided' : 'pending', noteOf(kase, priors)].join('|')
 
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
-const cardOf = (cases) => {
+const cardOf = (priors) => (cases) => {
   const sorted = cases.toSorted((a, b) => byText(a.tcId, b.tcId))
   const first = sorted[0]
   return {
@@ -28,7 +36,7 @@ const cardOf = (cases) => {
     knownRef: knownRefOf(first),
     decided: first.decision != null,
     jobLevel: isJobLevelCase(first),
-    note: noteOf(first),
+    note: noteOf(first, priors),
     cases: sorted,
   }
 }
@@ -42,12 +50,17 @@ const compareCards = (rank) => (a, b) =>
   rank(a.view) - rank(b.view) || byText(a.view, b.view) || byText(a.job, b.job) ||
   a.build.number - b.build.number || CLASS_ORDER[a.class] - CLASS_ORDER[b.class] || byText(a.cases[0].tcId, b.cases[0].tcId)
 
-/** @param {string[]} views profile source view names, in order */
-export const buildCards = (cases, views) =>
-  [...Map.groupBy(cases, groupKey).values()]
-    .map(cardOf)
+/**
+ * @param {string[]} views profile source view names, in order
+ * @param {{ caseId, prior, rulesFired }[]} pending rules.json pending entries
+ */
+export const buildCards = (cases, views, pending = []) => {
+  const priors = new Map(pending.map((p) => [p.caseId, p]))
+  return [...Map.groupBy(cases, groupKey(priors)).values()]
+    .map(cardOf(priors))
     .toSorted(compareCards(viewRank(views)))
     .map((card, i) => Object.freeze({ id: `c${i + 1}`, ...card }))
+}
 
 /** Card title until judge prose exists: first TC's title (+n more); job-level: job #n — reason. */
 export const cardTitle = (card) => {

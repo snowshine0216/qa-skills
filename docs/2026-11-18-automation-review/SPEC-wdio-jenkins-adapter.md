@@ -87,8 +87,10 @@ Console parsers, one module each, each with sanitized real fixtures:
 `element wasn't found`, `still not displayed|existing|clickable|enabled`), `stale-element`,
 `error-dialog` (`Unexpected error dialog(ue)?`), `api-5xx` (a DiagTrace line with status 5xx; a bare
 `500` does not count), `screenshot-mismatch`, `assertion-data` (`expected … instead we have`,
-`should contain exactly`), `type-error`, `timeout`, `network` (`ECONNREFUSED|ENOTFOUND|ETIMEDOUT` to
-the baseUrl host), `trigger-failed`, `npm-install-failed`. Each signal records its console line.
+`should contain exactly`), `type-error`, `timeout`, `network` (`ECONNREFUSED|ENOTFOUND|ETIMEDOUT` on
+the case's own lines, whatever the host, except package registries; real consoles name an IP:port or
+no host, clarified 2026-11-18), `trigger-failed`, `npm-install-failed`, `worker-crash`,
+`multijob-parent`. Each signal records its console line.
 **Retry consistency** is a signal too: `consistent` (every attempt has the same normalized first
 message), `flaky` (an attempt passed, or the messages differ), or `single` (one attempt).
 

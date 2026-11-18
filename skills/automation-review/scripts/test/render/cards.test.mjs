@@ -3,6 +3,7 @@ import { validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { PENDING_NOTE, buildCards, cardTitle, caseClass, childLines } from '../../lib/render/cards.mjs'
 import { syntheticCases, syntheticRun } from './fixtures/synthetic.mjs'
 import { exampleInput } from './fixtures/exampleInput.mjs'
+import { pendingFor, ruleDecided } from './fixtures/ruleDecided.mjs'
 
 const VIEWS = ['ViewA']
 
@@ -29,7 +30,25 @@ describe('buildCards', () => {
   it('renders undecided cases as NOT ASSESSED pending judgment', () => {
     expect(caseClass(syntheticCases()[1])).toBe('NOT ASSESSED')
     expect(cards.every((c) => c.class === 'NOT ASSESSED' && c.note === PENDING_NOTE)).toBe(true)
-    expect(PENDING_NOTE).toBe('pending judgment (rules and judge not run yet)')
+    expect(PENDING_NOTE).toBe('pending judgment')
+  })
+
+  it('shows a pending case\'s rule prior, or that the priors disagree, and splits cards by prior', () => {
+    const cases = syntheticCases()
+    const [tc1, tc2] = [cases[1], cases[2]]
+    const withPriors = buildCards(cases, VIEWS, [pendingFor(tc1, 'SCRIPT', ['R-SEL-INVALID']), pendingFor(tc2, null, ['R-SEL-INVALID', 'R-DATA-STABLE'])])
+    const noteOf = (tcId) => withPriors.find((c) => c.cases.some((k) => k.tcId === tcId)).note
+    expect(noteOf('TC1001_01')).toBe('pending judgment — rule prior: SCRIPT (R-SEL-INVALID)')
+    expect(noteOf('TC1001_02')).toBe('pending judgment — rule priors disagree (R-SEL-INVALID, R-DATA-STABLE)')
+    expect(noteOf('TC1001_03')).toBe(PENDING_NOTE)
+    expect(withPriors.filter((c) => c.job === 'Cluster_WDIO')).toHaveLength(4)
+  })
+
+  it('a rule-decided case gets its class and the rule note', () => {
+    const cases = syntheticCases()
+    const decided = buildCards([ruleDecided(cases[5]), ...cases.filter((_, i) => i !== 5)], VIEWS)
+    const card = decided.find((c) => c.job === 'Unstable_WDIO')
+    expect(card).toMatchObject({ class: 'ENV', decided: true, note: 'Base URL unreachable on every attempt.' })
   })
 
   it('titles a grouped card with the first TC title and (+n more)', () => {
