@@ -4,16 +4,17 @@
 // context = { runId, profile }
 import { resolved, unresolved } from '../../../../../../lib/qa-review/index.mjs'
 import { assembleCase, buildLinks, specFields } from './caseBase.mjs'
+import { recoverCrashed } from './crashRecovery.mjs'
 import { envFields, unreadableEnv } from './envFields.mjs'
-import { excerptOf, messageOf } from './excerpt.mjs'
+import { excerptOf, excerptOfRanges, messageOf } from './excerpt.mjs'
 import { entryRange, failureInventory } from './inventory.mjs'
 import { NO_TC_REASON, crashReason, jobLevelCase, multijobReason, unexpandedReason, unreadableReason } from './jobCase.mjs'
 import { failedChildren, parseMultijob } from './parse/multijob.mjs'
 import { signatureOf } from './signature.mjs'
 import { consoleSource, toLines } from './parse/lines.mjs'
 
-const attemptsOf = (detail) =>
-  (detail?.attempts ?? []).map((a) => ({ n: a.n, outcome: 'failed', message: messageOf(a.messages[0]?.text ?? '') }))
+const failedAttempts = (attempts) =>
+  (attempts ?? []).map((a) => ({ n: a.n, outcome: 'failed', message: messageOf(a.messages[0]?.text ?? '') }))
 
 const titleOf = (detail) =>
   detail ? resolved(detail.title, consoleSource(detail.line)) : unresolved('no Failed Detail entry for this TC')
@@ -27,22 +28,26 @@ const excerptFor = (text, lines, tc, details) => {
   return excerptOf(text, from, to)
 }
 
-const tcCase = ({ raw, context, build, env, lines, details }) => (tc) => {
-  const attempts = attemptsOf(tc.detail)
-  return assembleCase({
-    raw,
-    context,
-    tcId: tc.tcId,
-    build,
-    env,
-    spec: specFields(),
-    title: titleOf(tc.detail),
-    specPath: specPathOf(tc.spec),
-    excerpt: excerptFor(raw.consoleText, lines, tc, details),
-    attempts,
-    signature: signatureOf(attempts[0]?.message ?? ''),
-  })
-}
+// Console-derived parts → Case. parts = { tcId, title, specPath, excerpt, attempts }
+const tcCase = ({ raw, context, build, env }) => (parts) =>
+  assembleCase({ raw, context, build, env, spec: specFields(), ...parts, signature: signatureOf(parts.attempts[0]?.message ?? '') })
+
+const detailParts = (text, lines, details) => (tc) => ({
+  tcId: tc.tcId,
+  title: titleOf(tc.detail),
+  specPath: specPathOf(tc.spec),
+  excerpt: excerptFor(text, lines, tc, details),
+  attempts: failedAttempts(tc.detail?.attempts),
+})
+
+// A failed TC of a crashed spec, read from the live reporter lines (`👉❌ [TC] …`).
+const liveParts = (text, entry) => (tc) => ({
+  tcId: tc.tcId,
+  title: resolved(tc.title, consoleSource(tc.line)),
+  specPath: specPathOf({ path: entry.spec, line: entry.line }),
+  excerpt: excerptOfRanges(text, tc.attempts[0]?.ranges ?? []),
+  attempts: failedAttempts(tc.attempts),
+})
 
 // A console with no TC and no crashed spec: a MultiJob parent (its children carry
 // the failures) or a plain "no TC list" job.
@@ -53,9 +58,9 @@ const emptyReason = (text) => {
   return multijobReason({ children, triggerFailures: multijob.triggerFailures })
 }
 
-const jobReasons = (inventory, text) => [
+const jobReasons = (inventory, crashed, text) => [
   ...(inventory.tcs.length === 0 && inventory.crashed.length === 0 ? [emptyReason(text)] : []),
-  ...inventory.crashed.map((c) => crashReason(c.spec)),
+  ...crashed.map((c) => crashReason(c.spec)),
   ...(inventory.unexpanded.length > 0 ? [unexpandedReason(inventory.unexpanded)] : []),
 ]
 
@@ -67,11 +72,15 @@ export const extract = (raw, context) => {
     const reason = unreadableReason(raw.consoleError)
     return [jobLevelCase({ raw, context, build, env: unreadableEnv(reason), reasons: [reason] })]
   }
-  const env = envFields(raw.consoleText)
-  const inventory = failureInventory(raw.consoleText, context.profile.testRepo.specRoot)
-  const lines = toLines(raw.consoleText)
-  const tcs = inventory.tcs.map(tcCase({ raw, context, build, env, lines, details: inventory.details }))
-  const reasons = jobReasons(inventory, raw.consoleText)
+  const text = raw.consoleText
+  const env = envFields(text)
+  const inventory = failureInventory(text, context.profile.testRepo.specRoot)
+  const { recovered, crashed } = recoverCrashed(text, inventory)
+  const tcs = [
+    ...inventory.tcs.map(detailParts(text, toLines(text), inventory.details)),
+    ...recovered.flatMap((entry) => entry.tcs.map(liveParts(text, entry))),
+  ].map(tcCase({ raw, context, build, env }))
+  const reasons = jobReasons(inventory, crashed, text)
   if (reasons.length === 0) return tcs
-  return [...tcs, jobLevelCase({ raw, context, build, env, reasons, crashed: inventory.crashed })]
+  return [...tcs, jobLevelCase({ raw, context, build, env, reasons, crashed })]
 }

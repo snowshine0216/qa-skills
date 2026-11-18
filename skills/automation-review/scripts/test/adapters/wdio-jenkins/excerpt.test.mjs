@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { redactConsoleText, capBytes, sliceLines, EXCERPT_MAX_BYTES } from '../../../lib/adapters/wdio-jenkins/excerpt.mjs'
+import { redactConsoleText, capBytes, sliceLines, excerptOfRanges, EXCERPT_MAX_BYTES } from '../../../lib/adapters/wdio-jenkins/excerpt.mjs'
 
 describe('redactConsoleText', () => {
   it.each([
@@ -44,5 +44,18 @@ describe('capBytes', () => {
 describe('sliceLines', () => {
   it('returns 1-based inclusive line ranges', () => {
     expect(sliceLines('a\nb\nc\nd', 2, 3)).toBe('b\nc')
+  })
+})
+
+describe('excerptOfRanges', () => {
+  const text = ['a', 'b password=hunter2', 'c', 'd', 'e'].join('\n')
+
+  it('joins the redacted line ranges with a gap marker', () => {
+    expect(excerptOfRanges(text, [{ from: 1, to: 2 }, { from: 4, to: 5 }])).toBe('a\nb password=[REDACTED]\n…\nd\ne')
+  })
+
+  it('caps the joined text at 4 KB', () => {
+    const big = Array.from({ length: 200 }, (_, i) => `line ${i} ${'x'.repeat(40)}`).join('\n')
+    expect(Buffer.byteLength(excerptOfRanges(big, [{ from: 1, to: 200 }]))).toBeLessThanOrEqual(EXCERPT_MAX_BYTES)
   })
 })

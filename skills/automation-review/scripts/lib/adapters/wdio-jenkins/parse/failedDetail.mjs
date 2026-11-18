@@ -12,7 +12,8 @@ const NOISE = /^\s+error properties:|^\s*$/
 const FRAME_PAREN = /^\s+at\s+(?:async\s+)?(.+?)\s+\((?:file:\/\/)?\/[^()]*?\/(tests\/wdio\/[^():]+):(\d+):(\d+)\)\s*$/
 const FRAME_BARE = /^\s+at\s+(?:async\s+)?(?:file:\/\/)?\/\S*?\/(tests\/wdio\/[^\s:]+):(\d+):(\d+)\s*$/
 
-const parseFrame = (text, consoleLine) => {
+/** A stack frame under tests/wdio/ → `{ path, line, col, fn, consoleLine }`, else null. */
+export const parseFrame = (text, consoleLine) => {
   const p = FRAME_PAREN.exec(text)
   if (p) return { path: p[2], line: Number(p[3]), col: Number(p[4]), fn: p[1], consoleLine }
   const b = FRAME_BARE.exec(text)

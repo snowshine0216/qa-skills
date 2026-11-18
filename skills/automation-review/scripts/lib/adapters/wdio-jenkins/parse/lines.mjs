@@ -6,6 +6,12 @@ export const toLines = (raw) => (Array.isArray(raw) ? raw : String(raw ?? '').sp
 /** Strip the WDIO worker prefix, e.g. `[0-1] `. */
 export const stripWorker = (text) => text.replace(/^\[\d+-\d+\]\s*/, '')
 
+/** Split off the worker prefix, keeping the rest verbatim (indentation included): `{ worker: '0-1' | null, text }`. */
+export const splitWorker = (text) => {
+  const m = /^\[(\d+-\d+)\] ?/.exec(text)
+  return m ? { worker: m[1], text: text.slice(m[0].length) } : { worker: null, text }
+}
+
 /** Evidence reference for a 1-based console line. */
 export const consoleSource = (line) => `console:L${line}`
 

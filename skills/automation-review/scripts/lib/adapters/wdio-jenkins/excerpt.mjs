@@ -34,5 +34,9 @@ export const capBytes = (text, max) => {
 /** Redacted, capped excerpt of console lines `from`..`to`. */
 export const excerptOf = (text, from, to) => capBytes(redactConsoleText(sliceLines(text, from, to)), EXCERPT_MAX_BYTES)
 
+/** Redacted, capped excerpt of several 1-based inclusive line ranges, joined by a `…` line. */
+export const excerptOfRanges = (text, ranges) =>
+  capBytes(redactConsoleText(ranges.map((r) => sliceLines(text, r.from, r.to)).join('\n…\n')), EXCERPT_MAX_BYTES)
+
 /** Redacted attempt message, at most 500 characters. */
 export const messageOf = (text) => redactConsoleText(text).slice(0, MESSAGE_MAX_CHARS)

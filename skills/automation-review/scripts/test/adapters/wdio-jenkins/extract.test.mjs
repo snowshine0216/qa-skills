@@ -144,6 +144,84 @@ describe('job-level NOT ASSESSED cases', () => {
   })
 })
 
+describe('extract on ReportFilter_Transitions #24 (spec crashed on heap, TCs from live reporter lines)', () => {
+  const RFT_URL = 'http://jenkins.test:8080/job/LibraryWeb_Report_ReportFilter_Transitions/24/'
+  const PROMPTS = 'tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js'
+  const MSG = 'Error: Can\'t call $ on element with selector "#mstrdossierPromptEditor, .mstrPromptEditor" because element wasn\'t found'
+  const rft = (text) =>
+    raw(text, {
+      job: 'LibraryWeb_Report_ReportFilter_Transitions',
+      build: { number: 24, url: RFT_URL, timestamp: Date.parse('2026-11-17T22:50:00Z'), result: 'FAILURE' },
+      consolePath: 'evidence/_consoles/LibraryWeb_Report_ReportFilter_Transitions_24.txt',
+    })
+  const text = fixture('reportFilterTransitions-24.console.txt')
+  const cases = extract(rft(text), CONTEXT)
+  const [tc06, tc13] = cases
+  const CRASH = 'worker crashed during this test: FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory'
+
+  it('yields BCIN-9416_06 (❌) and BCIN-9416_13 (cut by the crash) as TC cases, no job-level case, not _08', () => {
+    expect(cases.map((c) => c.tcId)).toEqual(['BCIN-9416_06', 'BCIN-9416_13'])
+    expect(invalid(cases)).toEqual([])
+  })
+
+  it('gives BCIN-9416_13 one failed attempt per crash, with the FATAL ERROR line as message', () => {
+    expect(tc13.title.source).toBe('console:L125')
+    expect(tc13.spec).toEqual({ value: PROMPTS, source: 'console:L356' })
+    expect(tc13.attempts).toEqual([1, 2, 3].map((n) => ({ n, outcome: 'failed', message: CRASH })))
+    expect(tc13.excerpt).toContain('👉👇 [BCIN-9416_13]')
+    expect(tc13.excerpt).toContain('[0-1] FATAL ERROR: Ineffective mark-compacts')
+  })
+
+  it('carries the title, the crashed spec and three failed attempts with the message', () => {
+    expect(tc06.title.value).toMatch(/^saves Month filter plus a standalone Region prompt/)
+    expect(tc06.title.source).toBe('console:L60')
+    expect(tc06.spec).toEqual({ value: PROMPTS, source: 'console:L356' })
+    expect(tc06.attempts).toEqual([1, 2, 3].map((n) => ({ n, outcome: 'failed', message: MSG })))
+    expect(tc06.signature).toBe(signatureOf(MSG))
+  })
+
+  it('takes a redacted excerpt of the failure lines, within 4 KB', () => {
+    expect(tc06.excerpt).toContain('BCIN9416_PRIMARY_FAILURE BCIN-9416_06 Error: Can\'t call $')
+    expect(tc06.excerpt).toContain('👉❌ [BCIN-9416_06]')
+    expect(Buffer.byteLength(tc06.excerpt)).toBeLessThanOrEqual(4096)
+  })
+
+  it('keeps the job-level case when the crashed spec has no failed or crash-cut TC in the live lines', () => {
+    const noFail = text
+      .replaceAll('👉❌ [BCIN-9416_06]', '👉✅ [BCIN-9416_06]')
+      .replaceAll('[BCIN-9416_06] saves Month', 'saves Month')
+      .replace(/^(\[0-1\] )👉👇 (\[BCIN-9416_13\].*)$/gm, '$&\n$1👉✅ $2')
+    const out = extract(rft(noFail), CONTEXT)
+    expect(out.map((c) => c.tcId)).toEqual(['LibraryWeb_Report_ReportFilter_Transitions#job'])
+    expect(out[0].title.unresolved).toMatch(/ReportEditor_filterPrompts\.spec\.js FAILED in chrome with no TC list/)
+  })
+})
+
+describe('extract on a mixed console: Failed Detail for one spec, another spec crashed', () => {
+  const crashSpec = 'file:///specs/regression/reportEditor/ReportEditor_crash.spec.js'
+  const live = [
+    `[0-5] RUNNING in chrome - ${crashSpec}`,
+    '[0-5] 👉👇 [BCIN-777_01] opens the crashing report',
+    '[0-5] X_PRIMARY_FAILURE BCIN-777_01 Error: boom',
+    '[0-5] 👉❌ [BCIN-777_01] opens the crashing report',
+    '[0-5] FATAL ERROR: JavaScript heap out of memory',
+    `[0-5] FAILED in chrome - ${crashSpec} (2 retries)`,
+  ].join('\n')
+  const text = fixture('derivedElements-23.console.txt').replace('Failed Spec Files:', `${live}\nFailed Spec Files:`)
+  const cases = extract(raw(text), CONTEXT)
+
+  it('gives TC cases for both specs and no job-level case', () => {
+    expect(cases.map((c) => c.tcId)).toEqual([...['01', '02', '03', '04', '05', '06', '10', '11'].map((s) => `BCIN-152_${s}`), 'BCIN-777_01'])
+    expect(invalid(cases)).toEqual([])
+  })
+
+  it('the crashed spec TC carries its spec and message', () => {
+    const tc = cases.at(-1)
+    expect(tc.spec.value).toBe('tests/wdio/specs/regression/reportEditor/ReportEditor_crash.spec.js')
+    expect(tc.attempts).toEqual([{ n: 1, outcome: 'failed', message: 'Error: boom' }])
+  })
+})
+
 describe('extract on every committed console fixture', () => {
   const files = readdirSync(FIXTURES).filter((f) => f.endsWith('.console.txt'))
   it.each(files)('%s yields valid TC cases', (file) => {

@@ -83,7 +83,12 @@ verification recorded here when done. Base test command:
     round-trip drops such ids. Not a blocker: areview rows come from `review-summary.json`
     (SPEC-scorecard-areview §1), never from the HTML. Recorded for T19.
 
-- [ ] **T5a Recover failed TCs of crashed specs from live reporter lines** (S)
+- [x] **T5a Recover failed TCs of crashed specs from live reporter lines** (S)
+  - Done: 570 tests green. Live reporteditor `-5`: ReportFilter_Transitions #24 → BCIN-9416_06 (❌ ×3,
+    `Can't call $ … wasn't found`) and BCIN-9416_13 (cut by the heap crash on all 3 attempts, message
+    `worker crashed during this test: FATAL ERROR …`); BCIN-9416_08 (failed once, passed on retry) not
+    a case. Counts 36 = 23 + 10 failed + 3 not assessed. Recovery applies in mixed consoles too; a TC
+    still running when its worker's spec ends (FATAL, FAILED or RETRYING line) counts as interrupted.
   - Acceptance: parser for `👉❌ [<TC>] <title>` and `Error in "… [<TC>] …"` plus the error line
     that follows; for a spec in the crashed list, those TCs become TC cases (attempts = occurrences),
     and the job is no longer job-level-only. ReportFilter_Transitions #24 yields BCIN-9416_06 (and
