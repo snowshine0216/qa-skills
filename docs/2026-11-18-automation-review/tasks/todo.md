@@ -6,7 +6,10 @@ verification recorded here when done. Base test command:
 
 ## Phase 0: Tracer bullet
 
-- [ ] **T1 Contract core** (S–M) — SPEC-review-contract
+- [x] **T1 Contract core** (S–M) — SPEC-review-contract
+  - Done: 250 tests green (`lib/qa-review`), 558 `lib/tests` unaffected. Clarified in the spec:
+    the placeholder rule covers produced values only (raw console frames are exempt); a failed job
+    whose failure couldn't be read counts in `notAssessed`. Job-level tcId `<job>#job` accepted.
   - Acceptance: `classes`, `field`, `ids`, `redact`/`toPublic`, `validateCase`, `validateDecision`
     (incl. `versions`), `validateRunSummary` with invariants; every rule has a failing-example test;
     the example run fixture validates.
