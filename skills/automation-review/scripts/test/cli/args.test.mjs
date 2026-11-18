@@ -27,8 +27,12 @@ describe('parseRunArgs', () => {
 describe('parseResumeArgs', () => {
   it('reads --run <dir>', () => {
     expect(parseResumeArgs(['--run', '/data/output/automation-review/reporteditor/2026-11-18'])).toEqual({
-      ok: true, args: { run: '/data/output/automation-review/reporteditor/2026-11-18' },
+      ok: true, args: { run: '/data/output/automation-review/reporteditor/2026-11-18', finalize: false },
     })
+  })
+
+  it('reads --finalize', () => {
+    expect(parseResumeArgs(['--run', '/d', '--finalize'])).toEqual({ ok: true, args: { run: '/d', finalize: true } })
   })
 
   it.each([

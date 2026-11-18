@@ -1,15 +1,15 @@
 // Pure argv parsing for `run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]`
-// and `resume --run <dir>`.
+// and `resume --run <dir> [--finalize]`.
 import { isCalendarDate } from '../../../../../lib/qa-review/ids.mjs'
 
 export const RUN_USAGE = 'run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]'
-export const RESUME_USAGE = 'run.sh resume --run <run folder>'
+export const RESUME_USAGE = 'run.sh resume --run <run folder> [--finalize]'
 
 const RUN_SPEC = Object.freeze({
   values: Object.freeze({ '--profile': 'profile', '--date': 'date' }),
   flags: Object.freeze({ '--dry-run': 'dryRun', '--no-judge': 'noJudge' }),
 })
-const RESUME_SPEC = Object.freeze({ values: Object.freeze({ '--run': 'run' }), flags: Object.freeze({}) })
+const RESUME_SPEC = Object.freeze({ values: Object.freeze({ '--run': 'run' }), flags: Object.freeze({ '--finalize': 'finalize' }) })
 
 const step = (spec, state, argv, i) => {
   const arg = argv[i]
@@ -47,10 +47,10 @@ export const parseRunArgs = (argv) => {
   return { ok: true, args: { profile: s.profile, date: s.date, dryRun: s.dryRun, noJudge: s.noJudge } }
 }
 
-/** @returns {{ ok: true, args: { run } } | { ok: false, errors: string[] }} */
+/** @returns {{ ok: true, args: { run, finalize } } | { ok: false, errors: string[] }} */
 export const parseResumeArgs = (argv) => {
-  const s = walk(RESUME_SPEC, argv, { run: null, errors: [] })
+  const s = walk(RESUME_SPEC, argv, { run: null, finalize: false, errors: [] })
   const errors = [...s.errors, ...required(s, '--run', 'run')]
   if (errors.length > 0) return { ok: false, errors }
-  return { ok: true, args: { run: s.run } }
+  return { ok: true, args: { run: s.run, finalize: s.finalize } }
 }

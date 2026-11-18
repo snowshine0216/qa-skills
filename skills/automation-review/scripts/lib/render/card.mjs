@@ -4,6 +4,7 @@ import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { badge, classColor } from './badge.mjs'
 import { cardTitle, childLines } from './cards.mjs'
 import { cardLink, esc, hostSet, link, proseHtml } from './escape.mjs'
+import { passwordText } from './login.mjs'
 import { renderShots } from './shots.mjs'
 import { renderSteps } from './steps.mjs'
 
@@ -26,11 +27,6 @@ const specRow = (kase) =>
 
 const idsRow = (card) =>
   kvRow('Test ID', card.jobLevel ? '—' : card.cases.map((c) => `<span class="id">${esc(c.tcId)}</span>`).join(''))
-
-const passwordText = (field) => {
-  if (!isResolved(field)) return display(field)
-  return field.value === '' ? 'empty' : String(field.value)
-}
 
 const otherUser = (label, field, user) =>
   isResolved(field) && !(isResolved(user) && user.value === field.value) ? [`${label} ${field.value}`] : []

@@ -4,8 +4,9 @@ import { STATES, canTransition, transition, newRun } from '../../lib/runstate/st
 const AT = '2026-11-18T02:00:00Z'
 
 describe('state machine', () => {
-  it('lists the spec states in order', () => {
+  it('lists the spec states in order, with awaiting-repair between awaiting-judgment and judged', () => {
     expect(STATES.slice(0, 4)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules'])
+    expect(STATES.slice(4, 8)).toEqual(['awaiting-judgment', 'awaiting-repair', 'judged', 'synthesized'])
     expect(STATES.at(-1)).toBe('re-rendered')
   })
 
@@ -27,6 +28,17 @@ describe('state machine', () => {
     ['synthesized', 'rendered', true],
     ['rendered', 'handed-off', true],
     ['rendered', 'extracted', false],
+    // T12 judgment: one repair round, or straight to judged when every output is valid.
+    ['awaiting-judgment', 'awaiting-repair', true],
+    ['awaiting-repair', 'judged', true],
+    ['awaiting-judgment', 'judged', true],
+    ['awaiting-repair', 'awaiting-judgment', false],
+    ['awaiting-repair', 'awaiting-repair', false],
+    ['awaiting-repair', 'rendered', false],
+    ['decided-by-rules', 'awaiting-repair', false],
+    // Until synthesis lands (T13), a judged run renders directly.
+    ['judged', 'rendered', true],
+    ['judged', 'synthesized', true],
   ])('%s → %s is %s', (from, to, ok) => {
     expect(canTransition(from, to)).toBe(ok)
   })

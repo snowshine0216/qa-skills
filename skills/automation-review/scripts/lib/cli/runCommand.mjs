@@ -6,6 +6,9 @@
 // run.mjs prints them as SPAWN_MANIFEST: / RESUME: lines) or to `rendered` (`--no-judge`, or
 // nothing pending; QE name from AUTOMATION_REVIEW_QE, omitted when unset). Returns the
 // one-line result body; exit 0 ok, 1 usage/validation, 2 environment (network, lock).
+// TEST SEAM: with TEST_SPAWN_OUTPUT_MODE exactly 'materialize', a run that stops for judgment
+// writes stub judge outputs in-process (judgment/materialize.mjs) and continues through
+// `resume` after the lock is released, so a pipeline test reaches `rendered` without an agent.
 import { mkdtemp, readFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -24,7 +27,10 @@ import { withProfileLock } from '../runstate/lock.mjs'
 import { expandHome } from '../runstate/profile.mjs'
 import { allocateRun, reviewDateIn } from '../runstate/runId.mjs'
 import { createFsIo, listNames } from '../runstate/runFolder.mjs'
+import { isMaterializeMode } from '../judgment/materialize.mjs'
+import { writeMaterializedOutputs } from '../judgment/outputIo.mjs'
 import { parseRunArgs, RUN_USAGE } from './args.mjs'
+import { resumeCommand } from './resumeCommand.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = join(HERE, '..', '..', '..')
@@ -91,5 +97,15 @@ export const runCommand = async (argv, deps = {}) => {
   const plan = { profile, reviewDate, dataRoot, profileDir, dryRun: parsed.args.dryRun, noJudge: parsed.args.noJudge, rules, registry: registry.loaded }
   const locked = await withProfileLock(profileDir, profile.id, runLocked(d, plan))
   if (locked.held) return { exitCode: 2, error: 'LOCK_HELD', message: `profile ${profile.id} is locked by another run`, holder: locked.holder }
+  if (locked.value.spawnManifest && isMaterializeMode(d.env)) return materializeAndResume(d, locked.value)
   return locked.value
+}
+
+// TEST SEAM only (isMaterializeMode): stub outputs for the manifest, then resume in-process.
+const materializeAndResume = async (d, ran) => {
+  const manifest = JSON.parse(await readFile(ran.spawnManifest, 'utf8'))
+  const requests = await writeMaterializedOutputs(ran.runDir, manifest)
+  const resumed = await resumeCommand(['--run', ran.runDir], d)
+  const { spawnManifest, resume, ...report } = ran
+  return { ...report, ...resumed, command: 'run', materialized: { requests } }
 }

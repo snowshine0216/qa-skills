@@ -29,7 +29,7 @@ const COMMANDS = Object.freeze({
   '--help': async () => ({ exitCode: 0, usage: USAGE }),
   '-h': async () => ({ exitCode: 0, usage: USAGE }),
   run: (args, deps) => runCommand(args, deps),
-  resume: (args) => resumeCommand(args),
+  resume: (args, deps) => resumeCommand(args, deps),
   known: (args, deps) => knownCommand(args, deps),
 })
 

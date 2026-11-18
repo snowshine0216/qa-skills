@@ -228,7 +228,12 @@ verification recorded here when done. Base test command:
   - Files: `.github/agents/…`, `.claude/agents/…`, `.codex/agents/…`, `scripts/lib/judgment/{cluster,judgeInput,manifest,io}.mjs`, tests.
   - Deps: T6–T10.
 
-- [ ] **T12 Resume: validate, repair, guard** (M) — SPEC-judgment validation, rule-engine L4
+- [x] **T12 Resume: validate, repair, guard** (M) — SPEC-judgment validation, rule-engine L4
+  - Done: 1419 tests green (incl. noBridgeSelector, unbounded-exec, spawn-timeout-budget). Output
+    validation (incl. `visual` required for any case with images), one repair round (`awaiting-repair`),
+    G1–G5 (property test: never away from POSSIBLE PROD), decisions with `versions`, `{{login}}` filled
+    only in the HTML, `resume --finalize` for a stuck repair round, materialize stub for end-to-end
+    tests. Live: resume on the undispatched `-20` run exits 1 `OUTPUTS_MISSING` and changes nothing.
   - Acceptance: output validation; one repair round; G1–G5; `Decision.versions`; materialized pipeline test run → resume → decisions.
   - Verify: tests per validation rule and guardrail; `TEST_SPAWN_OUTPUT_MODE=materialize` pipeline test.
   - Files: `scripts/lib/judgment/{validate,repair}.mjs`, `scripts/lib/rules/guard.mjs`, resume in `run.mjs`, tests.

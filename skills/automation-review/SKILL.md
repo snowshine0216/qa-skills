@@ -16,7 +16,7 @@ per failed TC, and decides what the rule pack can. Cases still pending go to the
 
 ```bash
 bash skills/automation-review/scripts/run.sh run --profile reporteditor [--date YYYY-MM-DD] [--dry-run] [--no-judge]
-bash skills/automation-review/scripts/run.sh resume --run <run folder>
+bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
 bash skills/automation-review/scripts/run.sh --help
 ```
 
@@ -45,5 +45,10 @@ writes its `dispatch.args.output_file`, then you run the printed `RESUME:` comma
   `model` only for `grok-4.5` / `grok-4.6`, never set thinking effort
   (`docs/reference/grok-subagent-dispatch.md`).
 
-T11 limit: `resume` only reports which judge outputs are present or missing. Validation, the repair
-round, guardrails, synthesis and the final render arrive in T12/T13.
+`resume` validates every judge output. A missing or invalid output gets one repair round: resume
+prints `SPAWN_MANIFEST:` (judgment/repair/manifest.json) and `RESUME:` again; dispatch it the same
+way, then resume. Still invalid after that → NOT ASSESSED (guardrail G4). Then guardrails G1–G5,
+decisions, and the render (T12). No output at all → exit 1 OUTPUTS_MISSING (dispatch first; nothing
+changes). A rendered run is a no-op. `--finalize` (awaiting-repair only) closes an unfinished repair
+round: still missing or invalid repair outputs → G4, then decisions and the render. Synthesis
+(pattern notes) arrives in T13.

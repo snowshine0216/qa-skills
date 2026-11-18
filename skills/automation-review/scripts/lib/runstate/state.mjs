@@ -4,7 +4,7 @@
 export const RUN_API_VERSION = 'automation-review/v1'
 
 export const STATES = Object.freeze([
-  'created', 'gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'judged',
+  'created', 'gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'awaiting-repair', 'judged',
   'synthesized', 'rendered', 'handed-off', 'awaiting-hand', 'hand-done', 're-rendered',
 ])
 
@@ -16,9 +16,19 @@ const NEXT = Object.freeze(Object.fromEntries(STATES.slice(0, -1).map((s, i) => 
 // awaiting-judgment (execute.mjs decides which).
 const SKIP_JUDGMENT_EDGES = Object.freeze([['decided-by-rules', 'rendered']])
 
-const isSkipJudgmentEdge = (from, to) => SKIP_JUDGMENT_EDGES.some(([a, b]) => a === from && b === to)
+// Judgment (T12): awaiting-judgment → awaiting-repair → judged is the one repair round
+// (linear above); when every judge output is valid, the run goes straight to judged.
+const ALL_VALID_EDGES = Object.freeze([['awaiting-judgment', 'judged']])
 
-export const canTransition = (from, to) => NEXT[from] === to || isSkipJudgmentEdge(from, to)
+// TEMPORARY until synthesis (T13): a judged run renders directly with empty pattern notes.
+// T13 replaces this edge with judged → synthesized → rendered.
+const UNTIL_SYNTHESIS_EDGES = Object.freeze([['judged', 'rendered']])
+
+const EXTRA_EDGES = Object.freeze([...SKIP_JUDGMENT_EDGES, ...ALL_VALID_EDGES, ...UNTIL_SYNTHESIS_EDGES])
+
+const isExtraEdge = (from, to) => EXTRA_EDGES.some(([a, b]) => a === from && b === to)
+
+export const canTransition = (from, to) => NEXT[from] === to || isExtraEdge(from, to)
 
 export const newRun = ({ runId, profile, reviewDate, timeZone, at }) => Object.freeze({
   apiVersion: RUN_API_VERSION,

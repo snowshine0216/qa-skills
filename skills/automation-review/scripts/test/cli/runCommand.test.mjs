@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
 import { validateCase, validateRunSummary, slug } from '../../../../../lib/qa-review/index.mjs'
+import { esc } from '../../lib/render/escape.mjs'
+import { loginText } from '../../lib/render/login.mjs'
+import { pipelineDeps } from './pipelineFixture.mjs'
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../adapters/wdio-jenkins/parse/fixtures')
 const fixture = (name) => readFileSync(join(FIXTURES, name), 'utf8')
@@ -325,5 +328,63 @@ describe('run hands pending cases to the judge (T11)', () => {
     expect(out).toMatchObject({ exitCode: 0, state: 'rendered', noJudge: true })
     expect(existsSync(join(RUN_DIR(), 'judgment'))).toBe(false)
     expect(readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')).toContain('pending judgment')
+  })
+})
+
+describe('TEST_SPAWN_OUTPUT_MODE=materialize: run → stub outputs → resume → rendered, in one process (T12)', () => {
+  const PIPELINE_PACK = join(dirname(fileURLToPath(import.meta.url)), '../../../rules/wdio-jenkins.json')
+  // The default pack plus two test-only priors, so the stub judge sees SCRIPT and POSSIBLE PROD priors,
+  // the latter on a case whose open URL and account the spec sources resolve (TC85654).
+  const packWithPriors = () => {
+    const pack = readJson(PIPELINE_PACK)
+    const extra = [
+      { id: 'R-TEST-PROD', family: 'prior', when: { tcIn: ['TC85654'] }, then: { prior: 'POSSIBLE PROD', terminal: false } },
+      { id: 'R-TEST-SCRIPT', family: 'prior', when: { tcIn: ['BCIN-152_02'] }, then: { prior: 'SCRIPT', terminal: false } },
+    ]
+    const path = join(root, 'pack.json')
+    writeFileSync(path, JSON.stringify({ ...pack, rules: [...pack.rules, ...extra] }))
+    return path
+  }
+
+  it('decides every pending case by the judge (llm/guardrail) with versions; the POSSIBLE PROD card opens the URL as user / password', async () => {
+    const out = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors() })
+    expect(out).toMatchObject({ exitCode: 0, command: 'run', state: 'rendered', materialized: { requests: out.judgment.requests } })
+    expect(out.spawnManifest).toBeUndefined()
+
+    const run = readJson(join(RUN_DIR(), 'run.json'))
+    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'judged', 'rendered'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge', 'render'])
+
+    const rules = readJson(join(RUN_DIR(), 'rules.json'))
+    const cases = readdirSync(join(RUN_DIR(), 'cases')).map((f) => readJson(join(RUN_DIR(), 'cases', f)))
+    const pendingIds = new Set(rules.pending.map((p) => p.caseId))
+    const judged = cases.filter((c) => pendingIds.has(c.caseId))
+    expect(judged.length).toBe(rules.pending.length)
+    expect(judged.every((c) => /^(llm|guardrail):/.test(c.decision.decidedBy) && validateCase(c).ok)).toBe(true)
+    expect(judged.every((c) => c.decision.versions.pack === rules.pack.sha && /^[0-9a-f]{8}$/.test(c.decision.versions.judge)
+      && c.decision.versions.model === 'sonnet' && c.decision.versions.synth === null)).toBe(true)
+
+    const byTc = Object.fromEntries(cases.map((c) => [c.tcId, c]))
+    expect(byTc['BCIN-152_02'].decision).toMatchObject({ class: 'SCRIPT', handTo: 'fix', llm: { scriptReason: 'selector-changed' }, rulesFired: ['R-TEST-SCRIPT'] })
+    expect(byTc['BCIN-152_03'].decision).toMatchObject({ class: 'NOT ASSESSED', decidedBy: expect.stringMatching(/^llm:/) })
+    const prod = byTc.TC85654
+    expect(prod.decision).toMatchObject({ class: 'POSSIBLE PROD', handTo: 'qa-test', couldBeProduct: true, prior: 'POSSIBLE PROD' })
+    expect(prod.prose.steps[0]).toBe(`Open ${prod.openUrl.value} as {{login}}`)
+
+    const html = readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')
+    expect(loginText(prod.account)).toMatch(/^tqmsuser \/ /)
+    expect(html).toContain(`<li>${esc(`Open ${prod.openUrl.value} as ${loginText(prod.account)}`)}</li>`)
+    expect(html).not.toContain('{{')
+    expect(html).not.toContain('pending judgment')
+    const summary = readJson(join(RUN_DIR(), 'review-summary.json'))
+    expect(validateRunSummary(summary).errors).toEqual([])
+    expect(summary.cases.find((c) => c.tcId === 'TC85654')).toMatchObject({ class: 'POSSIBLE PROD', decidedBy: expect.stringMatching(/^llm:/), handTo: 'qa-test' })
+    expect(summary.handoff.qaTest).toContain(prod.caseId)
+  })
+
+  it('any other value of TEST_SPAWN_OUTPUT_MODE stops at awaiting-judgment as in production', async () => {
+    const out = await runCommand(['--profile', 'reporteditor'], pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialise' }))
+    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-judgment', spawnManifest: join(RUN_DIR(), 'judgment/manifest.json') })
+    expect(existsSync(join(RUN_DIR(), 'judgment/out'))).toBe(false)
   })
 })

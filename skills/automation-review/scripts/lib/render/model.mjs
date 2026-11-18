@@ -1,8 +1,9 @@
 // Render input → the page/summary model: jobs, counts, cards, view links, environment.
 // Pure. input = { profile, run (run.json), snapshots (snapshot.json), cases, pending (rules.json),
-// expiredKnown (rules.json known.expired), qe, times }.
+// expiredKnown (rules.json known.expired), qe, times }. Prose {{login}} is filled here (login.mjs).
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { buildCards } from './cards.mjs'
+import { withLoginFilled } from './login.mjs'
 import { countJobs, summaryJobs } from './counts.mjs'
 import { notAssessedJobs } from './summaryTable.mjs'
 
@@ -28,8 +29,10 @@ export const viewUrls = (sources, snapshots) => {
 
 export const pageTitle = (profile, run) => `${profile.title} automation review — ${run.reviewDate} (${run.timeZone})`
 
+// The page's cases: the {{login}} token in judge prose filled with the case's user / password.
 export const buildModel = (input) => {
-  const { profile, run, snapshots, cases } = input
+  const { profile, run, snapshots } = input
+  const cases = input.cases.map(withLoginFilled)
   const views = profile.sources.map((s) => s.name)
   const jobs = summaryJobs(snapshots, run.gather?.childBuilds ?? [])
   const cards = buildCards(cases, views, input.pending ?? [])

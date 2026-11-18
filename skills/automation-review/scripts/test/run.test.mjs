@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -98,14 +98,19 @@ describe('run.mjs main guard', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('resume on a run awaiting judgment exits 0 and reports the missing outputs (stub)', () => {
+  it('resume on a run awaiting judgment with no judge output exits 1 OUTPUTS_MISSING and changes nothing', () => {
     const root = mkdtempSync(join(tmpdir(), 'ar-smoke-resume-'))
-    mkdirSync(join(root, 'judgment'), { recursive: true })
-    writeFileSync(join(root, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: 'r:2026-11-18', state: 'awaiting-judgment' }))
-    writeFileSync(join(root, 'judgment/manifest.json'), JSON.stringify({ requests: [{ cluster: 'A#1:aaaa1111', output: 'judgment/out/A_1_aaaa1111.json' }] }))
-    const out = node(['resume', '--run', root])
-    expect(out.status).toBe(0)
-    expect(jsonLine(out.stdout)).toMatchObject({ exitCode: 0, command: 'resume', stub: true, present: [], missing: ['A#1:aaaa1111'] })
+    const runDir = join(root, 'reporteditor', '2026-11-18')
+    mkdirSync(join(runDir, 'judgment/in'), { recursive: true })
+    const run = JSON.stringify({ apiVersion: 'automation-review/v1', runId: 'reporteditor:2026-11-18', profile: 'reporteditor', state: 'awaiting-judgment', history: [], phases: [], errors: [] })
+    writeFileSync(join(runDir, 'run.json'), run)
+    writeFileSync(join(runDir, 'judgment/in/A_1_aaaa1111.json'), '{}')
+    writeFileSync(join(runDir, 'judgment/manifest.json'), JSON.stringify({ requests: [{ cluster: 'A#1:aaaa1111', input: 'judgment/in/A_1_aaaa1111.json', output: 'judgment/out/A_1_aaaa1111.json' }] }))
+    const out = node(['resume', '--run', runDir])
+    expect(out.status).toBe(1)
+    expect(out.stdout.trim().split('\n')).toHaveLength(1)
+    expect(jsonLine(out.stdout)).toMatchObject({ exitCode: 1, command: 'resume', error: 'OUTPUTS_MISSING', state: 'awaiting-judgment', requests: 1, missing: 1 })
+    expect(readFileSync(join(runDir, 'run.json'), 'utf8')).toBe(run)
     rmSync(root, { recursive: true, force: true })
   })
 
