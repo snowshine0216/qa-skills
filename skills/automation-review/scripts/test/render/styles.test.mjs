@@ -31,16 +31,21 @@ describe('PAGE_STYLES', () => {
   })
 
   // T10 review: long job names and spec paths in card fields still widened a 390px page to 678px.
-  it('lets long values in card and summary cells wrap at phone width', () => {
+  // Checkpoint B: `anywhere` shrank table min-content so desktop columns broke mid-word ("Han d chec k").
+  // Card field tables are fixed-layout and may break anywhere; the summary table only breaks on overflow.
+  it('lets long values in card and summary cells wrap without collapsing desktop columns', () => {
     const extra = PAGE_STYLES.slice(STYLES.length)
-    expect(extra).toMatch(/\.kv td,\s*\.sum td\{overflow-wrap:anywhere\}/)
+    expect(extra).toMatch(/\.kv\{table-layout:fixed\}/)
+    expect(extra).toMatch(/\.kv td\{overflow-wrap:anywhere\}/)
+    expect(extra).toMatch(/\.sum td\{overflow-wrap:break-word\}/)
+    expect(extra).not.toMatch(/\.sum td[^{]*\{overflow-wrap:anywhere/)
   })
 
   // Probe at 390px (afternoon -13): long view URLs, card titles with unbroken job names, and the
   // badges those titles push right. Text anywhere in the page may wrap; a card title may shrink.
   it('lets page text wrap and card titles shrink beside their badge', () => {
     const extra = PAGE_STYLES.slice(STYLES.length)
-    expect(extra).toMatch(/\.wrap\{overflow-wrap:anywhere\}/)
+    expect(extra).toMatch(/\.wrap\{overflow-wrap:break-word\}/)
     expect(extra).toMatch(/\.ch h3\{min-width:0\}/)
   })
 })

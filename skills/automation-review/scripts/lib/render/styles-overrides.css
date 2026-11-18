@@ -2,6 +2,8 @@
 /* automation-review overrides (owner, 2026-11-18): the ref overflows at phone width and on long console paths */
 .sumwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 pre{overflow-wrap:anywhere}
-.kv td,.sum td{overflow-wrap:anywhere}
-.wrap{overflow-wrap:anywhere}
+.kv{table-layout:fixed}
+.kv td{overflow-wrap:anywhere}
+.sum td{overflow-wrap:break-word}
+.wrap{overflow-wrap:break-word}
 .ch h3{min-width:0}

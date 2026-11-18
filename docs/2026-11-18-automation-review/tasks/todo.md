@@ -191,7 +191,25 @@ verification recorded here when done. Base test command:
   - Deps: T5.
 
 ### Checkpoint B
-- [ ] Suite green. Answer-key slice (11-16 ReportEditor): KNOWN and NOT ASSESSED rows decided by rule, matching the Grok page. Live field-completeness recorded. Report to owner.
+- [x] Suite green. Answer-key slice (11-16 ReportEditor): KNOWN and NOT ASSESSED rows decided by rule, matching the Grok page. Live field-completeness recorded. Report to owner.
+  - `skills/automation-review` + `lib/qa-review` + noBridgeSelector: 1148/1148 (render 123/123 after the
+    CSS fix). Live reporteditor `-17`: counts 23/11/2 = Jenkins; R-KNOWN ×2 (K-0001 = Grok's 11-16
+    BCIN-7840_10 won't-fix, seeded + bound; K-0007 demo), R-ENV-TRIGGER ×1; ContextualLinking and
+    Formatting listed NOT ASSESSED as on the Grok page; 119 pending for judgment with priors.
+    The 11-16 builds themselves are no longer the latest, so the slice is checked on today's builds.
+  - Visual 101/101 with shots; open URL resolved 93/121 (reporteditor), 0/27 (afternoon, custom apps).
+  - Screenshots `output/playwright/automation-review/checkpointB-*`; no page scroll at 390 or 1280 px.
+    Fixed here: `anywhere` collapsed desktop table columns → `.kv` fixed layout + `break-word` elsewhere.
+  - Found → T10b: `casesFullyResolved` is 0 because `testRepo.repo` (122) and `actual` (122) are never
+    resolved. The spec of BCIN-152_01 calls `newCase('BCIN-9416_01')` (copied id in the spec itself:
+    the resolver is right; a script smell the judge should see).
+
+- [ ] **T10b Resolve `testRepo.repo` and `actual` at extract** (XS)
+  - Acceptance: `testRepo.repo` from the console's git remote line for the test-repo checkout
+    (`Fetching upstream changes from <url>` / `git config remote.origin.url <url>`; credentials in the
+    URL redacted); `actual` = the last attempt's first failure message (source `console:L<n>`), so a
+    judge-written Actual can replace it later. Live `casesFullyResolved` > 0 on reporteditor.
+  - Verify: extract tests on the committed fixtures; live reporteditor run.
 
 ## Phase 2: Judgment (first usable manual run)
 
