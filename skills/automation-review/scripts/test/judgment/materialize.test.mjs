@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { resolved } from '../../../../../lib/qa-review/index.mjs'
-import { isMaterializeMode, stubOutput } from '../../lib/judgment/materialize.mjs'
+import { isMaterializeMode, stubOutput, stubSynthOutput } from '../../lib/judgment/materialize.mjs'
+import { validateSynthOutput } from '../../lib/judgment/synthValidate.mjs'
 import { validateOutput } from '../../lib/judgment/validate.mjs'
 import { judgeCase, judgeInput } from './judgeFixtures.mjs'
 
@@ -61,5 +62,28 @@ describe('stubOutput (deterministic stand-in for the judge, tests only)', () => 
 
   it('is deterministic', () => {
     expect(stubOutput(INPUT)).toEqual(out)
+  })
+})
+
+describe('stubSynthOutput (deterministic stand-in for the synthesizer, tests only)', () => {
+  const entry = (n, cls, decidedBy) => ({ caseId: `r:${n}`, tcId: `TC${n}`, job: 'J', build: 1, class: cls, knownRef: null, decidedBy, signature: 'aaaa1111', group: null, rulesFired: [], note: '' })
+  const SYNTH = {
+    kind: 'SynthInput', runId: 'r', previous: null,
+    decisions: [entry(1, 'SCRIPT', 'llm:g1'), entry(2, 'ENV', 'rule:R-ENV-NETWORK'), entry(3, 'POSSIBLE PROD', 'guardrail:G2'), entry(4, 'SCRIPT', 'llm:g2')],
+  }
+
+  it('one note per class of the judged (llm / guardrail) decisions, in contract class order, labelled as a stub', () => {
+    const out = stubSynthOutput(SYNTH)
+    expect(out.patternNotes).toEqual([
+      { letter: 'A', text: 'Materialized test stub (no agent ran): 1 case decided POSSIBLE PROD by the judge.', caseIds: ['r:3'] },
+      { letter: 'B', text: 'Materialized test stub (no agent ran): 2 cases decided SCRIPT by the judge.', caseIds: ['r:1', 'r:4'] },
+    ])
+    expect(out.headline).toBe('Materialized test stub: 4 decisions, 2 pattern notes; no agent ran.')
+    expect(validateSynthOutput(out, new Set(SYNTH.decisions.map((d) => d.caseId)))).toEqual({ ok: true, errors: [] })
+    expect(stubSynthOutput(SYNTH)).toEqual(out)
+  })
+
+  it('no judged decision → no notes', () => {
+    expect(stubSynthOutput({ ...SYNTH, decisions: [entry(2, 'ENV', 'rule:R-ENV-NETWORK')] }).patternNotes).toEqual([])
   })
 })

@@ -43,7 +43,8 @@ const fakeGit = () => {
 
 /** runCommand / resumeCommand deps for a temp data root (`root`); `env` is merged in. */
 export const pipelineDeps = (root, env = {}) => ({
-  env: { QA_SKILLS_MAIN_ROOT: root, ...env },
+  // Publish copies go under the temp root, never the real ~/Work.
+  env: { QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_PUBLISH_DIR: join(root, 'publish'), ...env },
   now: () => new Date('2026-11-18T05:00:00Z'),
   home: '/Users/u',
   makeJenkinsIo: () => fakeJenkins(),

@@ -1,7 +1,8 @@
 // Decision assembly (SPEC-judgment "After validation", SPEC-review-contract "Decision"). Pure.
 // A validated judge result → guard (rules/guard.mjs) → the case's Decision + Prose:
 //   decidedBy  llm:<cluster>, or guardrail:<id> of the last guardrail that fired
-//   versions   { pack, judge, model } from the frozen input; synth null (T13)
+//   versions   { pack, judge, model } from the frozen input; synth null (synthesis runs after the
+//              decision and never changes it; its sha8 is run.json versions.synth)
 //   rulesFired / prior from the rules.json pending entry
 //   handTo     qa-test for POSSIBLE PROD, fix for SCRIPT, else null
 //   doubt      the guardrail reasons and the rationale, when a guardrail fired or confidence is low

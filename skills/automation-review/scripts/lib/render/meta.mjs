@@ -1,7 +1,7 @@
-// Page header pieces: meta line, pattern notes, resolution line, per-view heading
-// and tally. Pure; values only (no authored prose).
+// Page header pieces: meta line (ending with the synthesizer's headline, escaped), resolution
+// line, per-view heading and tally. Pure; values only, plus that one authored headline.
 import { caseIndex, jobBucket } from './counts.mjs'
-import { esc, hostSet, link, proseHtml } from './escape.mjs'
+import { esc, hostSet, link } from './escape.mjs'
 import { resolution } from './selfCheck.mjs'
 
 const jenkinsHosts = (model) => hostSet(model.jobs.map((j) => j.url))
@@ -32,13 +32,9 @@ export const renderMeta = (model) => {
     ...versionsPart(model.environment),
     ...commitsPart(model.environment.testRepoCommits, model.profile.testRepo?.branch ?? ''),
     ...runningPart(model.jobs),
+    ...(model.headline ? [esc(model.headline)] : []),
   ]
   return `<p class="muted">${parts.join(' · ')}</p>`
-}
-
-export const renderPatternNotes = (notes) => {
-  const text = notes.length > 0 ? notes.map((n) => `${esc(n.letter)}) ${proseHtml(n.text)}`).join('<br>') : '—'
-  return `<p><b>Pattern notes.</b> ${text}</p>`
 }
 
 export const renderResolution = (cases) => {

@@ -1,6 +1,7 @@
 // TEST SEAM ONLY (CLAUDE.md "Spawn Bridge": TEST_SPAWN_OUTPUT_MODE=materialize is the only
 // non-AI seam). A deterministic stand-in for the judge so a pipeline test runs run → resume →
-// rendered without an agent. Production paths call it only when isMaterializeMode(env).
+// rendered without an agent (stubOutput for the judge, stubSynthOutput for the synthesizer).
+// Production paths call it only when isMaterializeMode(env).
 // Pure. The stub classifies by the rule prior, never by evidence:
 //   prior SCRIPT        → SCRIPT, scriptReason flaky-retries (retry-flaky signal) or selector-changed
 //   prior POSSIBLE PROD → POSSIBLE PROD with a full STR built from the case (open URL or its
@@ -9,7 +10,7 @@
 // Confidence is medium (G2 never fires); visual is a fixed "not looked at" text for a case
 // with images (null otherwise); text from the case is neutralized
 // (angle brackets, double braces) and cut to the judge field limits.
-import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
+import { CLASS_ORDER, display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { JUDGE_FIELD_LIMITS as L } from './limits.mjs'
 import { LOGIN_TOKEN } from './proseRules.mjs'
 import { safeText } from './resultRules.mjs'
@@ -62,3 +63,21 @@ const stubResult = (input) => (kase) => {
 
 /** The stub judge output for one frozen JudgeInput. */
 export const stubOutput = (input) => ({ cluster: input.cluster, results: input.cases.map(stubResult(input)) })
+
+// The stub synthesizer: one note per class of the judged (llm / guardrail) decisions, in
+// contract class order; every text says no agent ran.
+const isJudged = (d) => /^(llm|guardrail):/.test(d.decidedBy)
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+const stubNote = ([cls, entries], i) => ({
+  letter: String.fromCharCode(65 + i),
+  text: `Materialized test stub (no agent ran): ${plural(entries.length, 'case')} decided ${cls} by the judge.`,
+  caseIds: entries.map((d) => d.caseId),
+})
+
+/** The stub synth output for the frozen SynthInput. */
+export const stubSynthOutput = (input) => {
+  const byClass = [...Map.groupBy(input.decisions.filter(isJudged), (d) => d.class)].toSorted(([a], [b]) => CLASS_ORDER[a] - CLASS_ORDER[b])
+  const patternNotes = byClass.map(stubNote)
+  return { patternNotes, headline: `Materialized test stub: ${plural(input.decisions.length, 'decision')}, ${plural(patternNotes.length, 'pattern note')}; no agent ran.` }
+}

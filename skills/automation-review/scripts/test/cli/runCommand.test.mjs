@@ -8,6 +8,7 @@ import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
 import { validateCase, validateRunSummary, slug } from '../../../../../lib/qa-review/index.mjs'
 import { esc } from '../../lib/render/escape.mjs'
 import { loginText } from '../../lib/render/login.mjs'
+import { countPlaceholders } from '../../lib/render/selfCheck.mjs'
 import { pipelineDeps } from './pipelineFixture.mjs'
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../adapters/wdio-jenkins/parse/fixtures')
@@ -46,7 +47,8 @@ const fakeJenkins = (calls) => ({
 let root
 let calls
 const deps = (extra = {}) => ({
-  env: { QA_SKILLS_MAIN_ROOT: root },
+  // Publish copies go under the temp root, never the real ~/Work.
+  env: { QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_PUBLISH_DIR: join(root, 'publish') },
   now: () => new Date('2026-11-18T05:00:00Z'),
   home: '/Users/u',
   makeJenkinsIo: () => fakeJenkins(calls),
@@ -84,7 +86,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
   })
 
   it('renders report.html, report.sha256 and a valid review-summary.json', async () => {
-    const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ env: { QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_QE: 'Test QE' } }))
+    const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ env: { QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_PUBLISH_DIR: join(root, 'publish'), AUTOMATION_REVIEW_QE: 'Test QE' } }))
     const html = readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')
     const summary = readJson(join(RUN_DIR(), 'review-summary.json'))
     expect(validateRunSummary(summary).errors).toEqual([])
@@ -199,6 +201,22 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
   it('uses --date over today in the profile time zone', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-16'], deps())
     expect(out.runId).toBe('reporteditor:2026-11-16')
+  })
+
+  it('--no-judge publishes the copy; a second identical render is a publish no-op; publish.copy false skips', async () => {
+    const pub = join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
+    const first = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
+    expect(first.publish).toEqual({ path: pub, sha256: readJson(join(RUN_DIR(), 'review-summary.json')).rendered.sha256, action: 'written' })
+    expect(readJson(join(RUN_DIR(), 'run.json')).publish).toEqual(first.publish)
+    expect(readFileSync(pub, 'utf8')).toBe(readFileSync(join(RUN_DIR(), 'report.html'), 'utf8'))
+    const second = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
+    expect(second.publish).toMatchObject({ path: pub, action: 'unchanged' })
+    const profilesDir = join(root, 'profiles')
+    mkdirSync(profilesDir)
+    const profile = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../profiles/reporteditor.json'), 'utf8'))
+    writeFileSync(join(profilesDir, 'reporteditor.json'), JSON.stringify({ ...profile, publish: { copy: false } }))
+    const third = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ profilesDir }))
+    expect(third.publish).toEqual({ action: 'skipped', reason: 'publish.copy is false' })
   })
 
   it('--dry-run writes nothing under the data root', async () => {
@@ -348,12 +366,13 @@ describe('TEST_SPAWN_OUTPUT_MODE=materialize: run → stub outputs → resume �
 
   it('decides every pending case by the judge (llm/guardrail) with versions; the POSSIBLE PROD card opens the URL as user / password', async () => {
     const out = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors() })
-    expect(out).toMatchObject({ exitCode: 0, command: 'run', state: 'rendered', materialized: { requests: out.judgment.requests } })
+    expect(out).toMatchObject({ exitCode: 0, command: 'run', state: 'rendered', materialized: { requests: out.judgment.requests, synth: 1 } })
     expect(out.spawnManifest).toBeUndefined()
 
     const run = readJson(join(RUN_DIR(), 'run.json'))
-    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'judged', 'rendered'])
-    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge', 'render'])
+    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'judged', 'awaiting-synthesis', 'synthesized', 'rendered'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge', 'synth', 'render'])
+    expect(run.synthesis).toMatchObject({ status: 'ok', headline: expect.stringMatching(/^Materialized test stub/) })
 
     const rules = readJson(join(RUN_DIR(), 'rules.json'))
     const cases = readdirSync(join(RUN_DIR(), 'cases')).map((f) => readJson(join(RUN_DIR(), 'cases', f)))
@@ -380,6 +399,25 @@ describe('TEST_SPAWN_OUTPUT_MODE=materialize: run → stub outputs → resume �
     expect(validateRunSummary(summary).errors).toEqual([])
     expect(summary.cases.find((c) => c.tcId === 'TC85654')).toMatchObject({ class: 'POSSIBLE PROD', decidedBy: expect.stringMatching(/^llm:/), handTo: 'qa-test' })
     expect(summary.handoff.qaTest).toContain(prod.caseId)
+
+    // Synthesis (stub): notes on the page, .pat on every referenced card, the headline in the meta line.
+    expect(summary.patternNotes.length).toBeGreaterThan(0)
+    expect(summary.patternNotes.every((n) => n.text.startsWith('Materialized test stub'))).toBe(true)
+    expect(html).toMatch(/<p><b>Pattern notes\.<\/b> A\) Materialized test stub/)
+    const prodCard = summary.cases.find((c) => c.caseId === prod.caseId).card
+    const prodNote = summary.patternNotes.find((n) => n.caseIds.includes(prod.caseId))
+    const section = html.slice(html.indexOf(`<section class="card" id="${prodCard}"`), html.indexOf('</section>', html.indexOf(`id="${prodCard}"`)))
+    expect(section).toContain(`<div class="pat">${prodNote.letter}) ${esc(prodNote.text)}</div>`)
+    expect(html).toContain(`· ${esc(run.synthesis.headline)}</p>`)
+    expect(countPlaceholders(html)).toBe(0)
+    expect(out.publish).toMatchObject({ action: 'written', path: join(root, 'publish', 'areview-reporteditor-2026-11-18.html') })
+  })
+
+  it('--dry-run never publishes, even when it renders', async () => {
+    const out = await runCommand(['--profile', 'reporteditor', '--dry-run'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors() })
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', dryRun: true, publish: { action: 'skipped', reason: 'dry-run' } })
+    expect(existsSync(join(root, 'publish'))).toBe(false)
+    rmSync(out.dataRoot, { recursive: true, force: true })
   })
 
   it('any other value of TEST_SPAWN_OUTPUT_MODE stops at awaiting-judgment as in production', async () => {

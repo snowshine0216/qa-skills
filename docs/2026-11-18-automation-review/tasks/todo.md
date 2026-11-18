@@ -239,7 +239,13 @@ verification recorded here when done. Base test command:
   - Files: `scripts/lib/judgment/{validate,repair}.mjs`, `scripts/lib/rules/guard.mjs`, resume in `run.mjs`, tests.
   - Deps: T11.
 
-- [ ] **T13 Synthesis + prose rendering + publish** (M) — SPEC-judgment L5, render prose/patterns/publish
+- [x] **T13 Synthesis + prose rendering + publish** (M) — SPEC-judgment L5, render prose/patterns/publish
+  - Done: 1501 tests green. judged → awaiting-synthesis → synthesized → rendered; synthesis never blocks
+    (fallback text); pattern notes + `.pat` letters on cards; publish copy with `.prior` kept and sha256
+    re-check (exit 2 on mismatch). `versions.synth` recorded in run.json (RunSummary has no versions
+    field). Live materialized afternoon run passed every state and published a verified copy (scratch dir).
+  - Coordinator fix (RED→GREEN): the credential rule flagged `…/app/<guid>/` in every Library URL when
+    the account is `app`; a username preceded by `/`, `.`, `-` or a word character is no longer a credential.
   - Acceptance: synth manifest + validation (non-blocking); pattern notes; `{{login}}` substitution; publish copy with sha check and `.prior` kept.
   - Verify: tests; publish checksum mismatch → exit 2.
   - Files: `scripts/lib/judgment/synth.mjs`, `scripts/lib/render/{patterns,publish}.mjs`, tests.

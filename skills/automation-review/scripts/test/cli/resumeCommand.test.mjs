@@ -6,7 +6,8 @@ import { validateCase, validateDecision, validateRunSummary } from '../../../../
 import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
 import { resumeCommand } from '../../lib/cli/resumeCommand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
-import { stubOutput } from '../../lib/judgment/materialize.mjs'
+import { stubOutput, stubSynthOutput } from '../../lib/judgment/materialize.mjs'
+import { countPlaceholders } from '../../lib/render/selfCheck.mjs'
 import { pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 let root
@@ -23,6 +24,19 @@ const writeOut = (request, value) => {
 const writeStub = (request) => writeOut(request, stubOutput(inputOf(request)))
 const runJson = () => readJson(join(dir, 'run.json'))
 const cases = () => readdirSync(join(dir, 'cases')).map((f) => readJson(join(dir, 'cases', f)))
+const synthManifest = () => readJson(join(dir, 'judgment/synth-manifest.json'))
+const writeSynth = (value) => writeOut(synthManifest().requests[0], value)
+const finishSynthesis = async () => {
+  writeSynth(stubSynthOutput(readJson(join(dir, 'judgment/in/_synth.json'))))
+  return resume()
+}
+const toRendered = async () => {
+  manifest().requests.forEach(writeStub)
+  expect((await resume()).state).toBe('awaiting-synthesis')
+  const out = await finishSynthesis()
+  expect(out.state).toBe('rendered')
+  return out
+}
 const casesOf = (request) => { const ids = new Set(inputOf(request).cases.map((c) => c.caseId)); return cases().filter((c) => ids.has(c.caseId)) }
 
 beforeEach(async () => {
@@ -47,20 +61,23 @@ describe('resume: outputs missing', () => {
 })
 
 describe('resume: every output valid', () => {
-  it('guards, assembles, records judged with the judge phase, renders → exit 0 rendered', async () => {
+  it('guards, assembles, records judged with the judge phase, then stops for synthesis → exit 0 awaiting-synthesis', async () => {
     manifest().requests.forEach(writeStub)
     const out = await resume()
-    expect(out).toMatchObject({ exitCode: 0, command: 'resume', state: 'rendered', runDir: dir })
+    expect(out).toMatchObject({ exitCode: 0, command: 'resume', state: 'awaiting-synthesis', runDir: dir,
+      spawnManifest: join(dir, 'judgment/synth-manifest.json'), resume: `bash skills/automation-review/scripts/run.sh resume --run ${dir}` })
     expect(out.judgment).toMatchObject({ requests: manifest().requests.length, valid: manifest().requests.length, invalid: 0, repaired: 0 })
     const run = runJson()
-    expect(run.history.map((h) => h.state).slice(-3)).toEqual(['awaiting-judgment', 'judged', 'rendered'])
-    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge', 'render'])
+    expect(run.history.map((h) => h.state).slice(-3)).toEqual(['awaiting-judgment', 'judged', 'awaiting-synthesis'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge'])
     expect(run.phases.find((p) => p.name === 'judge').startedAt).toBe(run.judgment.preparedAt)
+    expect(existsSync(join(dir, 'report.html'))).toBe(false)
     const all = cases()
     expect(all.every((c) => c.decision !== null && validateCase(c).ok && validateDecision(c.decision).ok)).toBe(true)
     const judged = all.filter((c) => /^(llm|guardrail):/.test(c.decision.decidedBy))
     expect(judged.length).toBe(readJson(join(dir, 'rules.json')).pending.length)
     expect(judged.every((c) => c.decision.versions.judge && c.decision.versions.model === 'sonnet' && c.decision.versions.synth === null)).toBe(true)
+    await finishSynthesis()
     expect(validateRunSummary(readJson(join(dir, 'review-summary.json'))).errors).toEqual([])
     expect(readFileSync(join(dir, 'report.html'), 'utf8')).not.toContain('pending judgment')
   })
@@ -98,8 +115,8 @@ describe('resume: the repair round', () => {
 
     writeStub(first)
     const done = await resume()
-    expect(done).toMatchObject({ exitCode: 0, state: 'rendered', judgment: { repaired: 1, invalid: 0 } })
-    expect(runJson().history.map((h) => h.state).slice(-4)).toEqual(['awaiting-judgment', 'awaiting-repair', 'judged', 'rendered'])
+    expect(done).toMatchObject({ exitCode: 0, state: 'awaiting-synthesis', judgment: { repaired: 1, invalid: 0 } })
+    expect(runJson().history.map((h) => h.state).slice(-4)).toEqual(['awaiting-judgment', 'awaiting-repair', 'judged', 'awaiting-synthesis'])
     expect(casesOf(first).every((c) => /^(llm|guardrail):/.test(c.decision.decidedBy) && c.decision.decidedBy !== 'guardrail:G4')).toBe(true)
   })
 
@@ -110,7 +127,7 @@ describe('resume: the repair round', () => {
     expect((await resume()).state).toBe('awaiting-repair')
     writeOut(first, { cluster: 'wrong', results: [] })
     const out = await resume()
-    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', judgment: { invalid: 1, repaired: 1 } })
+    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-synthesis', judgment: { invalid: 1, repaired: 1 } })
     const g4 = casesOf(first)
     expect(g4.length).toBeGreaterThan(0)
     expect(g4.every((c) => c.decision.class === 'NOT ASSESSED' && c.decision.decidedBy === 'guardrail:G4')).toBe(true)
@@ -131,14 +148,16 @@ describe('resume: the repair round', () => {
 describe('resume --finalize (the scheduler, when a session ends mid-repair)', () => {
   const finalize = () => resumeCommand(['--run', dir, '--finalize'], deps())
 
-  it('in awaiting-repair with no repair output: G4 "repair output missing" for that group, then judged → rendered', async () => {
+  it('in awaiting-repair with no repair output: G4 "repair output missing" for that group, then judged → synthesis closed (no dispatch) → rendered', async () => {
     const [first, ...rest] = manifest().requests
     rest.forEach(writeStub)
     await resume()
     expect(runJson().state).toBe('awaiting-repair')
     const out = await finalize()
     expect(out).toMatchObject({ exitCode: 0, state: 'rendered', judgment: { invalid: 1, repaired: 1, finalized: true } })
-    expect(runJson().history.map((h) => h.state).slice(-3)).toEqual(['awaiting-repair', 'judged', 'rendered'])
+    expect(out.spawnManifest).toBeUndefined()
+    expect(runJson().history.map((h) => h.state).slice(-5)).toEqual(['awaiting-repair', 'judged', 'awaiting-synthesis', 'synthesized', 'rendered'])
+    expect(readFileSync(join(dir, 'report.html'), 'utf8')).toContain(`Pattern notes unavailable (synthesis output invalid: output: missing (judgment/out/_synth.json))`)
     const g4 = casesOf(first)
     expect(g4.length).toBeGreaterThan(0)
     expect(g4.every((c) => c.decision.decidedBy === 'guardrail:G4' && c.prose.notes === 'judge output invalid: repair output missing')).toBe(true)
@@ -173,8 +192,7 @@ describe('resume --finalize (the scheduler, when a session ends mid-repair)', ()
 
 describe('resume: states and idempotency', () => {
   it('a rendered run is a no-op with exit 0 (twice), the page and run.json unchanged', async () => {
-    manifest().requests.forEach(writeStub)
-    await resume()
+    await toRendered()
     const html = readFileSync(join(dir, 'report.html'), 'utf8')
     const run = readFileSync(join(dir, 'run.json'), 'utf8')
     for (const _ of [1, 2]) expect(await resume()).toMatchObject({ exitCode: 0, state: 'rendered', noop: true })
@@ -182,21 +200,30 @@ describe('resume: states and idempotency', () => {
     expect(readFileSync(join(dir, 'run.json'), 'utf8')).toBe(run)
   })
 
-  it('a judged run (stopped before render) renders', async () => {
+  it('a judged run (stopped before synthesis) writes the synth manifest and stops at awaiting-synthesis', async () => {
     manifest().requests.forEach(writeStub)
     await resume()
     const run = runJson()
-    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...run, state: 'judged', history: run.history.slice(0, -1), phases: run.phases.slice(0, -1) }))
+    rmSync(join(dir, 'judgment/synth-manifest.json'))
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...run, state: 'judged', history: run.history.slice(0, -1) }))
+    expect(await resume()).toMatchObject({ exitCode: 0, state: 'awaiting-synthesis', spawnManifest: join(dir, 'judgment/synth-manifest.json') })
+    expect(existsSync(join(dir, 'judgment/synth-manifest.json'))).toBe(true)
+  })
+
+  it('a synthesized run (stopped before render) renders with its notes', async () => {
+    await toRendered()
+    const run = runJson()
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...run, state: 'synthesized', history: run.history.slice(0, -1), phases: run.phases.slice(0, -1) }))
     rmSync(join(dir, 'report.html'))
     expect(await resume()).toMatchObject({ exitCode: 0, state: 'rendered' })
-    expect(existsSync(join(dir, 'report.html'))).toBe(true)
+    expect(readFileSync(join(dir, 'report.html'), 'utf8')).toContain('<p><b>Pattern notes.</b> A) Materialized test stub')
   })
 
   it('another state exits 1 with a clear message', async () => {
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...runJson(), state: 'decided-by-rules' }))
     const out = await resume()
     expect(out).toMatchObject({ exitCode: 1, error: 'NOT_RESUMABLE', state: 'decided-by-rules' })
-    expect(out.message).toMatch(/awaiting-judgment, awaiting-repair or judged/)
+    expect(out.message).toMatch(/awaiting-judgment, awaiting-repair, judged, awaiting-synthesis or synthesized/)
   })
 
   it('a folder without run.json is not a run; a missing --run is a usage error', async () => {
@@ -218,5 +245,120 @@ describe('resume: states and idempotency', () => {
     release()
     await held
     expect(out).toMatchObject({ exitCode: 2, error: 'LOCK_HELD' })
+  })
+})
+
+describe('resume: synthesis (L5)', () => {
+  beforeEach(async () => {
+    manifest().requests.forEach(writeStub)
+    expect((await resume()).state).toBe('awaiting-synthesis')
+  })
+
+  it('writes ONE synth request and a public frozen input listing every final decision', () => {
+    const m = synthManifest()
+    expect(m).toMatchObject({ kind: 'SynthManifest', stage: 'synth', runDir: dir })
+    expect(m.requests).toHaveLength(1)
+    expect(m.requests[0].dispatch).toMatchObject({ agentName: 'automation-review-synth', args: { label: 'synth', output_file: join(dir, 'judgment/out/_synth.json') } })
+    const input = readJson(join(dir, 'judgment/in/_synth.json'))
+    expect(input.decisions.map((d) => d.caseId).toSorted()).toEqual(cases().filter((c) => c.decision).map((c) => c.caseId).toSorted())
+    expect(input.previous).toBeNull()
+    const judged = input.decisions.filter((d) => /^llm:/.test(d.decidedBy))
+    expect(judged.length).toBeGreaterThan(0)
+    expect(judged.every((d) => d.group === d.decidedBy.slice('llm:'.length))).toBe(true)
+    expect(JSON.stringify(input)).not.toMatch(/"password"|"secret": ?true/)
+    const run = runJson()
+    expect(run.synthesis).toMatchObject({ manifest: 'judgment/synth-manifest.json', input: 'judgment/in/_synth.json', decisions: input.decisions.length, versions: { synth: expect.stringMatching(/^[0-9a-f]{8}$/) } })
+    expect(run.versions.synth).toBe(run.synthesis.versions.synth)
+    expect(input.versions.synth).toBe(run.synthesis.versions.synth)
+  })
+
+  it('a valid output → synthesized → rendered with the notes, .pat on referenced cards and the headline in the meta line', async () => {
+    const input = readJson(join(dir, 'judgment/in/_synth.json'))
+    const [a, b] = input.decisions
+    writeSynth({ patternNotes: [{ letter: 'A', text: 'First pattern & co.', caseIds: [a.caseId] }, { letter: 'B', text: 'Second pattern.', caseIds: [b.caseId] }], headline: 'Two patterns today.' })
+    const out = await resume()
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', synthesis: { status: 'ok', patternNotes: 2 } })
+    const run = runJson()
+    expect(run.history.map((h) => h.state).slice(-4)).toEqual(['judged', 'awaiting-synthesis', 'synthesized', 'rendered'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge', 'synth', 'render'])
+    expect(run.phases.find((p) => p.name === 'synth').startedAt).toBe(run.synthesis.preparedAt)
+    expect(run.synthesis).toMatchObject({ status: 'ok', headline: 'Two patterns today.', error: null })
+    const html = readFileSync(join(dir, 'report.html'), 'utf8')
+    expect(html).toContain('<p><b>Pattern notes.</b> A) First pattern &amp; co.\nB) Second pattern.</p>')
+    expect(html).toContain('<div class="pat">A) First pattern &amp; co.</div>')
+    expect(html).toContain('<div class="pat">B) Second pattern.</div>')
+    expect(html).toMatch(/<p class="muted">[^\n]* · Two patterns today\.<\/p>/)
+    expect(countPlaceholders(html)).toBe(0)
+    const summary = readJson(join(dir, 'review-summary.json'))
+    expect(summary.patternNotes).toHaveLength(2)
+    expect(summary.phases.map((p) => p.name)).toContain('synth')
+    expect(validateRunSummary(summary).errors).toEqual([])
+  })
+
+  it.each([
+    ['missing (dispatched, nothing written)', null, 'output: missing (judgment/out/_synth.json)'],
+    ['not JSON', 'oops {', /^output: not valid JSON/],
+    ['letters out of order', { patternNotes: [{ letter: 'B', text: 't', caseIds: [] }], headline: 'h' }, 'patternNotes[0].letter: must be "A"'],
+    ['a placeholder', { patternNotes: [], headline: 'Fix {{this}}' }, 'headline: contains a placeholder "{ {this} }"'],
+  ])('an output %s → rendered with the fallback line (no repair round)', async (_, value, error) => {
+    if (value !== null) writeSynth(value)
+    const out = await resume()
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', synthesis: { status: 'unavailable' } })
+    expect(out.spawnManifest).toBeUndefined()
+    const run = runJson()
+    expect(run.synthesis.status).toBe('unavailable')
+    expect(run.synthesis.error).toEqual(typeof error === 'string' ? error : expect.stringMatching(error))
+    const html = readFileSync(join(dir, 'report.html'), 'utf8')
+    expect(html).toContain('<p><b>Pattern notes.</b> Pattern notes unavailable (synthesis output invalid: ')
+    expect(html).not.toMatch(/class="pat">[A-Z]\) /)
+    expect(html).not.toContain('{{')
+    expect(readJson(join(dir, 'review-summary.json')).patternNotes).toEqual([])
+  })
+
+  it('--finalize in awaiting-synthesis → the same fallback', async () => {
+    const out = await resumeCommand(['--run', dir, '--finalize'], deps())
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', synthesis: { status: 'unavailable' } })
+    expect(readFileSync(join(dir, 'report.html'), 'utf8')).toContain('Pattern notes unavailable (synthesis output invalid: output: missing (judgment/out/_synth.json))')
+  })
+
+  it('a second run reads the first run\'s pattern notes as previous', async () => {
+    await finishSynthesis()
+    const notes = readJson(join(dir, 'review-summary.json')).patternNotes
+    expect(notes.length).toBeGreaterThan(0)
+    const next = await runCommand(['--profile', 'reporteditor'], deps())
+    expect(next.state).toBe('awaiting-judgment')
+    const dir2 = next.runDir
+    readJson(join(dir2, 'judgment/manifest.json')).requests.forEach((r) => {
+      mkdirSync(dirname(join(dir2, r.output)), { recursive: true })
+      writeFileSync(join(dir2, r.output), JSON.stringify(stubOutput(readJson(join(dir2, r.input)))))
+    })
+    expect((await resumeCommand(['--run', dir2], deps())).state).toBe('awaiting-synthesis')
+    expect(readJson(join(dir2, 'judgment/in/_synth.json')).previous).toEqual({ runId: 'reporteditor:2026-11-18', patternNotes: notes })
+  })
+})
+
+describe('resume: publish copy (profile publish.copy: true)', () => {
+  const pubDir = () => join(root, 'publish')
+  const pubPath = () => join(pubDir(), 'areview-reporteditor-2026-11-18.html')
+
+  it('after the render: copies report.html, verifies the sha256, records publish in run.json and the JSON line', async () => {
+    const out = await toRendered()
+    const sha = readFileSync(join(dir, 'report.sha256'), 'utf8').split(/\s+/)[0]
+    expect(out.publish).toEqual({ path: pubPath(), sha256: sha, action: 'written' })
+    expect(readFileSync(pubPath(), 'utf8')).toBe(readFileSync(join(dir, 'report.html'), 'utf8'))
+    expect(runJson().publish).toEqual({ path: pubPath(), sha256: sha, action: 'written' })
+  })
+
+  it('a checksum mismatch → exit 2 with a clear error, the run stays rendered, publish recorded as failed', async () => {
+    await toRendered()
+    rmSync(pubDir(), { recursive: true })
+    writeFileSync(join(dir, 'report.sha256'), `${'0'.repeat(64)}  report.html\n`)
+    const run = runJson()
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...run, state: 'synthesized', history: run.history.slice(0, -1), phases: run.phases.slice(0, -1) }))
+    const out = await resume()
+    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', state: 'rendered', publish: { path: pubPath(), action: 'failed' } })
+    expect(out.message).toMatch(/sha256 mismatch/)
+    expect(runJson()).toMatchObject({ state: 'rendered', publish: { action: 'failed', expected: '0'.repeat(64) } })
+    expect(runJson().errors.some((e) => /^publish: sha256 mismatch/.test(e))).toBe(true)
   })
 })

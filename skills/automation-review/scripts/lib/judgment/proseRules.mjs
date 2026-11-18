@@ -34,7 +34,8 @@ const strErrors = (r, kase, ruling) => {
 const credentialErrors = (leaves, kase) => {
   const user = isResolved(kase.account?.user) ? String(kase.account.user.value) : ''
   if (user.length < 2) return []
-  const written = new RegExp(`${escapeRegExp(user)}\\s*/\\s*\\S`)
+  // `as app / pw` or `app/pw` is a credential; `…/app/<guid>/` in a Library URL is not (user "app").
+  const written = new RegExp(`(?<![\\w/.-])${escapeRegExp(user)}\\s*/\\s*\\S`)
   return leaves.filter((l) => written.test(l.value)).map((l) => `${l.path}: writes a credential (${safeText(user)} / …); use the login token`)
 }
 

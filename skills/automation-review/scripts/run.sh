@@ -21,12 +21,18 @@ Profiles: skills/automation-review/profiles/<id>.json (afternoon, reporteditor).
 With cases pending after the rules, `run` writes judgment/manifest.json, stops at awaiting-judgment
 and prints SPAWN_MANIFEST: <path> and RESUME: <command> after the JSON line; dispatch the manifest,
 then run the RESUME command. resume validates the outputs: a missing or invalid one gets one repair
-round (SPAWN_MANIFEST: + RESUME: again), then guardrails, decisions and the render. --no-judge
-renders at once, pending cases as NOT ASSESSED.
+round (SPAWN_MANIFEST: + RESUME: again), then guardrails and decisions. resume then writes
+judgment/synth-manifest.json (one synthesizer request) and stops at awaiting-synthesis; dispatch it
+and resume again to render. A missing or invalid synth output renders "Pattern notes unavailable"
+(no repair round). --finalize closes an unfinished repair or synthesis round without dispatch.
+--no-judge renders at once, pending cases as NOT ASSESSED, with no synthesis.
+Publish copy (profile publish.copy: true): areview-<profile>-<reviewDate>.html in
+AUTOMATION_REVIEW_PUBLISH_DIR, else profile publish.dir, else ~/Work/qa-runs/review-html
+(a differing earlier file kept as …-<sha8>.prior.html; --dry-run never publishes).
 Output: one JSON line (apiVersion automation-review/v1). Run folder:
   <primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/  (QA_SKILLS_MAIN_ROOT overrides)
 Known-issue registry: <primary checkout>/output/automation-review/registry/known-issues.json
-Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held).
+Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 USAGE
   exit 0
 fi

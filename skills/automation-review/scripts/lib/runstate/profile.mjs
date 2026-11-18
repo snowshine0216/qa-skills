@@ -24,7 +24,8 @@ const isTimeZone = (tz) => {
 
 const isHttpUrl = (v) => isText(v) && /^https?:\/\/[^\s/]+/.test(v)
 const isRelativeInside = (p) => isText(p) && !p.startsWith('/') && !p.split('/').includes('..')
-const isClock = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+const isHomeOrAbsolute = (p) => isText(p) && (p.startsWith('/') || p.startsWith('~/'))
+const isClock =(v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 
 const sourceErrors = (sources) => {
   if (!Array.isArray(sources) || sources.length === 0) return ['sources: must be a non-empty array']
@@ -57,6 +58,7 @@ const policyErrors = (p) => [
   ...check(isPositiveInt(p.handCheck?.maxCases), 'handCheck.maxCases', 'must be a positive integer'),
   ...check(isPositiveInt(p.handCheck?.repeats), 'handCheck.repeats', 'must be a positive integer'),
   ...check(typeof p.publish?.copy === 'boolean', 'publish.copy', 'must be a boolean'),
+  ...check(p.publish?.dir === undefined || isHomeOrAbsolute(p.publish.dir), 'publish.dir', 'must be an absolute path or start with ~/ (optional)'),
   ...check(isPositiveInt(p.schedule?.everyHours), 'schedule.everyHours', 'must be a positive integer'),
   ...check(isClock(p.schedule?.at), 'schedule.at', 'must be HH:MM'),
   ...check(isPositiveInt(p.schedule?.catchUpAfterHours), 'schedule.catchUpAfterHours', 'must be a positive integer'),

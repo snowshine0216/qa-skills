@@ -1,75 +1,64 @@
-// `resume --run <dir>` (SPEC-review-run, SPEC-judgment). Takes the profile lock, then from
+// `resume --run <dir> [--finalize]` (SPEC-review-run, SPEC-judgment). Takes the profile lock, then
+// (steps in resumeSteps.mjs):
 //   awaiting-judgment / awaiting-repair: validate the judge outputs → the one repair round
-//     (SPAWN_MANIFEST + RESUME, exit 0) or guard + assemble → judged → render
-//   judged: render (a run stopped between the two)
+//     (SPAWN_MANIFEST + RESUME, exit 0) or guard + assemble → judged → synthesis
+//   judged: write the synth input + manifest → awaiting-synthesis (SPAWN_MANIFEST + RESUME, exit 0)
+//   awaiting-synthesis: read the synth output → synthesized (a missing or invalid output renders
+//     "Pattern notes unavailable (…)"; synthesis never blocks) → render → publish
+//   synthesized: render → publish (a run stopped between the two)
 //   rendered: a no-op, exit 0 (idempotent)
 //   any other state: exit 1 with the state named.
-// Outputs not dispatched at all → exit 1 OUTPUTS_MISSING, nothing changed.
-// --finalize (awaiting-repair; what the scheduler calls when a session ends mid-repair): every
-// repair request still missing or invalid gets G4, then judged → render. Refused in
-// awaiting-judgment (the first dispatch has not happened). Until synthesis
-// lands (T13), judged → rendered directly with empty pattern notes.
-// Exit 0 ok · 1 usage / state / run files · 2 environment (lock held).
+// Judge outputs not dispatched at all → exit 1 OUTPUTS_MISSING, nothing changed.
+// --finalize (what the scheduler calls when a session ends): in awaiting-repair every repair
+// request still missing or invalid gets G4, then judged → synthesis closed without dispatch
+// (fallback) → render. In awaiting-synthesis the same as plain resume. Refused in
+// awaiting-judgment (the first dispatch has not happened).
+// Exit 0 ok · 1 usage / state / run files · 2 environment (lock held, publish checksum mismatch).
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
-import { resumeCommand as resumeLine } from '../judgment/manifest.mjs'
 import { loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { expandHome } from '../runstate/profile.mjs'
-import { renderStored } from '../runstate/renderPhase.mjs'
-import { resumeJudgment } from '../runstate/resumePhase.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
-import { writeJsonAtomic } from '../runstate/runFolder.mjs'
 import { parseResumeArgs, RESUME_USAGE } from './args.mjs'
+import { judging, render, synthesize, synthesized, where } from './resumeSteps.mjs'
 
-const JUDGING = Object.freeze(['awaiting-judgment', 'awaiting-repair'])
-const RESUMABLE = Object.freeze([...JUDGING, 'judged'])
+const STEPS = Object.freeze({
+  'awaiting-judgment': judging,
+  'awaiting-repair': judging,
+  judged: (ctx, run) => synthesize(ctx, run),
+  'awaiting-synthesis': (ctx, run) => synthesized(ctx, run),
+  synthesized: (ctx, run) => render(ctx, run),
+})
+const RESUMABLE = Object.freeze(Object.keys(STEPS))
 
 const defaults = (deps) => ({ env: process.env, now: () => new Date(), home: homedir(), profilesDir: PROFILES_DIR, ...deps })
 
 const readRun = (runDir) => readJsonOrNull(join(runDir, 'run.json'))
-const save = async (runDir, run) => { await writeJsonAtomic(join(runDir, 'run.json'), run); return run }
-const where = (runDir, run) => ({ command: 'resume', runDir, runId: run.runId, state: run.state })
 
 const noop = (runDir, run) => ({ exitCode: 0, ...where(runDir, run), noop: true, message: 'run already rendered; nothing to do' })
 
-const render = async (ctx, run, judgment) => {
-  const r = await renderStored(ctx, run)
-  const saved = await save(ctx.runDir, r.run)
-  if (r.renderErrors) return { exitCode: 1, error: 'RENDER_FAILED', errors: r.renderErrors, ...where(ctx.runDir, saved) }
-  return { exitCode: 0, ...where(ctx.runDir, saved), judgment: judgment ?? saved.judgment?.stats ?? null, render: r.render }
-}
-
-const judging = async (ctx, run) => {
-  const r = await resumeJudgment(ctx, run)
-  if (r.kind === 'error') return { exitCode: 1, error: r.error, ...(r.message ? { message: r.message } : {}), ...(r.errors ? { errors: r.errors } : {}), ...where(ctx.runDir, run) }
-  if (r.kind === 'outputs-missing') {
-    return { exitCode: 1, error: 'OUTPUTS_MISSING', message: r.message, ...where(ctx.runDir, run), requests: r.requests, missing: r.missing, manifest: r.manifest }
-  }
-  const saved = await save(ctx.runDir, r.run)
-  if (r.kind === 'repair') return { exitCode: 0, ...where(ctx.runDir, saved), repair: r.repair, spawnManifest: r.spawnManifest, resume: resumeLine(ctx.runDir) }
-  return render(ctx, saved, r.stats)
-}
-
 const finalizeRefused = (runDir, run) => ({
   exitCode: 1, error: 'FINALIZE_NOT_ALLOWED', ...where(runDir, run),
-  message: 'resume --finalize closes an unfinished repair round (state awaiting-repair); this run is at awaiting-judgment: the first dispatch has not happened. Dispatch judgment/manifest.json, then run resume.',
+  message: 'resume --finalize closes an unfinished round (awaiting-repair or awaiting-synthesis); this run is at awaiting-judgment: the first dispatch has not happened. Dispatch judgment/manifest.json, then run resume.',
+})
+
+const notResumable = (runDir, run) => ({
+  exitCode: 1, error: 'NOT_RESUMABLE', ...where(runDir, run),
+  message: `run is at ${run.state}; resume continues a run from awaiting-judgment, awaiting-repair, judged, awaiting-synthesis or synthesized (a rendered run is a no-op)`,
 })
 
 const resumeLocked = (d, runDir, profile, finalize) => async () => {
   const run = await readRun(runDir)
-  const ctx = { runDir, profile, clock: d.now, qe: d.env.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun, finalize }
+  const ctx = {
+    runDir, profile, clock: d.now, env: d.env, home: d.home, qe: d.env.AUTOMATION_REVIEW_QE || undefined,
+    renderRun: d.renderRun, synthAgentPath: d.synthAgentPath, finalize,
+  }
   if (run.state === 'rendered') return noop(runDir, run)
   if (finalize && run.state === 'awaiting-judgment') return finalizeRefused(runDir, run)
-  if (JUDGING.includes(run.state)) return judging(ctx, run)
-  if (run.state === 'judged') return render(ctx, run)
-  return notResumable(runDir, run)
+  const step = STEPS[run.state]
+  return step ? step(ctx, run) : notResumable(runDir, run)
 }
-
-const notResumable = (runDir, run) => ({
-  exitCode: 1, error: 'NOT_RESUMABLE', ...where(runDir, run),
-  message: `run is at ${run.state}; resume continues a run from awaiting-judgment, awaiting-repair or judged (a rendered run is a no-op)`,
-})
 
 const withHome = (profile, home) => ({ ...profile, testRepo: { ...profile.testRepo, path: expandHome(profile.testRepo.path, home) } })
 

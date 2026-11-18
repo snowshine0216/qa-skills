@@ -48,6 +48,8 @@ describe('validateProfile rejects', () => {
     ['a bad schedule time', set(base, 'schedule.at', '25:00'), 'reporteditor', 'schedule.at'],
     ['zero hand repeats', set(base, 'handCheck.repeats', 0), 'reporteditor', 'handCheck.repeats'],
     ['a non-boolean publish.copy', set(base, 'publish.copy', 'yes'), 'reporteditor', 'publish.copy'],
+    ['an empty publish.dir', set(base, 'publish.dir', ' '), 'reporteditor', 'publish.dir'],
+    ['a relative publish.dir', set(base, 'publish.dir', 'pub/html'), 'reporteditor', 'publish.dir'],
   ])('%s', (_, profile, id, path) => {
     const { ok, errors } = validateProfile(profile, id)
     expect(ok).toBe(false)

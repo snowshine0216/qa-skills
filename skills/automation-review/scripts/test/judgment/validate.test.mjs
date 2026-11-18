@@ -130,6 +130,20 @@ describe('validateOutput: prose rules', () => {
       .toEqual(['results[0] (TC1001_01).prose.notes: writes a credential (tqmsuser / …); use the login token'])
   })
 
+  // T13 live: the afternoon account is `app`, and every Library URL contains `/app/<projectGuid>/`.
+  it('a username that is also a URL path segment is not a credential (account "app")', () => {
+    const appCase = { ...A, account: { ...A.account, user: { value: 'app', source: 'console:L5' } } }
+    const input = judgeInput([appCase])
+    const run = (over) => errorsOf(judgeOutput([judgeResult(appCase, over)]), input)
+    // The fixture open URL is …/app/<projectGuid>/<objectGuid>: the step opens it as {{login}}.
+    expect(appCase.openUrl.value).toContain('/app/')
+    expect(run({})).toEqual([])
+    expect(run({ prose: { ...judgeResult(appCase).prose, notes: 'Log in as app / s3cr3t first.' } }))
+      .toEqual(['results[0] (TC1001_01).prose.notes: writes a credential (app / …); use the login token'])
+    expect(run({ prose: { ...judgeResult(appCase).prose, notes: 'Log in as app/s3cr3t first.' } }))
+      .toEqual(['results[0] (TC1001_01).prose.notes: writes a credential (app / …); use the login token'])
+  })
+
   it('only the login token may use double braces', () => {
     expect(one({ prose: prose({ actual: 'Shows {{value}}' }) }))
       .toEqual(['results[0] (TC1001_01).prose.actual: unknown token "{ {value} }"; only the login token is allowed'])

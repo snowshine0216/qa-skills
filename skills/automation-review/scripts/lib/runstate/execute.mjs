@@ -50,7 +50,8 @@ const extractPhase = async (ctx, run, gathered) => {
 }
 
 /**
- * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, registry?, dataRoot?, qe?, renderRun?, noJudge?, judgeAgentPath? }} ctx
+ * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, registry?, dataRoot?, qe?, renderRun?, noJudge?, judgeAgentPath?, dryRun? }} ctx
+ *   dryRun: recorded in run.json, so a later publish (here or from resume) skips the copy
  *   noJudge: render with the pending cases as NOT ASSESSED "pending judgment" (no judge manifest)
  *   dataRoot: where earlier runs and the registry live (history; defaults from runDir)
  *   registry = a valid loadRegistry result (the caller stops on an invalid one; none = empty)
@@ -60,7 +61,7 @@ const extractPhase = async (ctx, run, gathered) => {
 export const executeRun = async (ctx) => {
   const save = async (run) => { await writeJsonAtomic(join(ctx.runDir, 'run.json'), run); return run }
   const fresh = newRun({ runId: ctx.runId, profile: ctx.profile.id, reviewDate: ctx.reviewDate, timeZone: ctx.profile.timeZone, at: isoNow(ctx.clock) })
-  const created = await save(withFields(fresh, { lock: ctx.lock }))
+  const created = await save(withFields(fresh, { lock: ctx.lock, ...(ctx.dryRun ? { dryRun: true } : {}) }))
   const g = await gatherPhase(ctx, created)
   if (g.envError) return { run: await save(g.run), envError: g.envError }
   const gatheredRun = await save(g.run)

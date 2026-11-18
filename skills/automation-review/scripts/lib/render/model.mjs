@@ -1,6 +1,6 @@
 // Render input → the page/summary model: jobs, counts, cards, view links, environment.
 // Pure. input = { profile, run (run.json), snapshots (snapshot.json), cases, pending (rules.json),
-// expiredKnown (rules.json known.expired), qe, times }. Prose {{login}} is filled here (login.mjs).
+// expiredKnown (rules.json known.expired), qe, times, synthesis? (run.json synthesis) }. Prose {{login}} is filled here (login.mjs).
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { buildCards } from './cards.mjs'
 import { withLoginFilled } from './login.mjs'
@@ -27,6 +27,13 @@ export const viewUrls = (sources, snapshots) => {
   return Object.fromEntries(sources.map((s) => [s.name, root ? `${root}view/${encodeURIComponent(s.name)}/` : null]))
 }
 
+// synthesis = run.json `synthesis` (status ok | unavailable); none = a run without synthesis.
+const synthesisFields = (synthesis) => ({
+  patternNotes: synthesis?.status === 'ok' ? synthesis.patternNotes : [],
+  patternUnavailable: synthesis?.status === 'unavailable' ? synthesis.error : null,
+  headline: synthesis?.status === 'ok' ? synthesis.headline : null,
+})
+
 export const pageTitle = (profile, run) => `${profile.title} automation review — ${run.reviewDate} (${run.timeZone})`
 
 // The page's cases: the {{login}} token in judge prose filled with the case's user / password.
@@ -51,7 +58,7 @@ export const buildModel = (input) => {
     children: run.gather?.children ?? [],
     cases,
     environment: environmentOf(cases),
-    patternNotes: [],
+    ...synthesisFields(input.synthesis),
     times: input.times,
   }
 }

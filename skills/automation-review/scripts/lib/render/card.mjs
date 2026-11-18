@@ -1,10 +1,12 @@
-// One card (section.card#cN): header + badge, optional .pat, kv rows, <pre> excerpt,
+// One card (section.card#cN): header + badge, optional .pat (doubt / pending / rule note, then
+// one per pattern note naming the card), kv rows, <pre> excerpt,
 // the Manual verification block (steps.mjs) and planned .shots (shots.mjs). Pure; every value is escaped.
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { badge, classColor } from './badge.mjs'
 import { cardTitle, childLines } from './cards.mjs'
 import { cardLink, esc, hostSet, link, proseHtml } from './escape.mjs'
 import { passwordText } from './login.mjs'
+import { cardPatterns } from './patterns.mjs'
 import { renderShots } from './shots.mjs'
 import { renderSteps } from './steps.mjs'
 
@@ -49,7 +51,8 @@ const childrenRow = (lines) => (lines.length === 0 ? [] : [kvRow('Children', lin
 const isRuleProse = (kase) => String(kase.prose?.authoredBy ?? '').startsWith('rule:')
 
 // Pending: the pending note (with any rule prior). Decided: the doubt; else a rule's note
-// (judge prose gets its own blocks in T13).
+// (judge prose: steps and Actual in the Manual verification block, notes in the summary table;
+// pattern notes naming the card follow as their own .pat, patterns.mjs).
 const patOf = (card) => {
   if (!card.decided) return card.note
   const first = card.cases[0]
@@ -62,14 +65,17 @@ const excerptText = (kase) => [attemptLines(kase).join('\n'), kase.excerpt].filt
 
 const shotsOf = (card, ctx, hosts) => (ctx.shots?.get(card.id) ?? []).map((entry) => renderShots(entry, hosts)).join('')
 
-/** @param {{ profile, children: object[], cards: object[], shots?: Map }} ctx shots = shotPlan (cardId → entries) */
+/**
+ * @param {{ profile, children: object[], cards: object[], shots?: Map, patternNotes?: object[] }} ctx
+ *   shots = shotPlan (cardId → entries); patternNotes = the synthesis notes (each naming card gets a .pat)
+ */
 export const renderCard = (card, ctx) => {
   const first = card.cases[0]
   const hosts = caseHosts(first, ctx.profile)
   const pat = patOf(card)
   return [
     `<section class="card" id="${esc(card.id)}" style="border-left-color:${classColor(card.class)}">`,
-    `<div class="ch"><h3>${esc(cardTitle(card))}</h3>${badge(card.class, card.knownRef)}</div>${pat ? `<div class="pat">${proseHtml(pat)}</div>` : ''}`,
+    `<div class="ch"><h3>${esc(cardTitle(card))}</h3>${badge(card.class, card.knownRef)}</div>${pat ? `<div class="pat">${proseHtml(pat)}</div>` : ''}${cardPatterns(card, ctx.patternNotes)}`,
     '<table class="kv">',
     jobRow(card, hosts),
     specRow(first),
