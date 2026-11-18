@@ -1,0 +1,68 @@
+Checking out Revision 377465ff64485a7a3eaac810ac99c5a7f6ec0633 (refs/remotes/origin/master)
+... (fixture: lines trimmed) ...
+Checking out Revision dd83f51311cf68823da357fffe4cf55d0398f7e3 (refs/remotes/origin/m2021)
+... (fixture: lines trimmed) ...
++ npm run regression-CI -- --xml=specs/regression/config/Reset.config.xml --baseUrl=https://mci-54nav-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tester_auto --params.credentials.password= --params.credentials.webServerUsername=mstr --params.credentials.webServerPassword=*** --spectre.tolerance=0.1 --branch=m2021 --save2DB.postExecutionResults=newman1# --save2DB.testSuite=Reset.config.xml --save2DB.buildNumber=11.6.1200.0079 --save2DB.team=CT-Applications-CTC '--save2DB.owner=QA Owner' '--save2DB.product=Library Web - Part2' --tcList= --addsIn= --save2DB.enableTeamsMessage=true --save2DB.buildUrl=http://tec-l-1081462.labs.microstrategy.com:8080/job/Reset_WDIO/72/ --params.dbUrl=postgresql://mstr_collab:***@10.23.35.208:5432/mstr_collab
+... (fixture: lines trimmed) ...
+[0-0] Library version is: 0
+... (fixture: lines trimmed) ...
+[0-1] FAILED in chrome - file:///specs/regression/dossier/ResetFromInfoWindow.spec.js (3 retries)
+... (fixture: lines trimmed) ...
+
+****************************** Test Result Summary ******************************
+Run 2 Spec Files, 1 passed, 1 failed.
+Run 21 test cases, 20 passed, 1 failed, 0 blocked, 0 skipped.
+
+============================== Failed Summary ==============================
+Failed Spec Files:
+dossier/ResetFromInfoWindow.spec.js(1 failed)
+- TC56748
+
+Failed test cases:
+TC56748
+
+------------------------------ Failed Detail ------------------------------
+specs/regression/dossier/ResetFromInfoWindow.spec.js(1 failed)
+  [TC56748] Responsive UI Check:
+    ✗ run_1
+      - Failed:Screenshot "TC56748 - 600_CancelReset" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs/4972#test_8112087 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/specs/regression/dossier/ResetFromInfoWindow.spec.js:459:9)
+      - Failed:Screenshot "TC56748 - 400_ClickReset" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs/4972#test_8112108 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/specs/regression/dossier/ResetFromInfoWindow.spec.js:470:9)
+    ✗ run_2
+      - Failed:Screenshot "TC56748 - 600_CancelReset" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs/4973#test_8112168 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/specs/regression/dossier/ResetFromInfoWindow.spec.js:459:9)
+      - Failed:Screenshot "TC56748 - 400_ClickReset" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs/4973#test_8112173 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/specs/regression/dossier/ResetFromInfoWindow.spec.js:470:9)
+    ✗ run_3
+      - Failed:Screenshot "TC56748 - 600_CancelReset" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs/4974#test_8112252 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/specs/regression/dossier/ResetFromInfoWindow.spec.js:459:9)
+      - Failed:Screenshot "TC56748 - 400_ClickReset" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs/4974#test_8112260 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/specs/regression/dossier/ResetFromInfoWindow.spec.js:470:9)
+    ✗ run_4
+      - Failed:Screenshot "TC56748 - 600_CancelReset" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs/4975#test_8112343 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/specs/regression/dossier/ResetFromInfoWindow.spec.js:459:9)
+      - Failed:Screenshot "TC56748 - 400_ClickReset" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/reset-reset-from-info-window/runs/4975#test_8112348 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Reset_WDIO/tests/wdio/specs/regression/dossier/ResetFromInfoWindow.spec.js:470:9)
+[allure-cleaner] Started to scan ./reports/allure-raw folder...
+[allure-cleaner] Found 38 skipped or superseded test result files, removing...

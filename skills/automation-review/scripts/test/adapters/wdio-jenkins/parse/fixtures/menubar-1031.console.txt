@@ -1,0 +1,84 @@
+Checking out Revision 9f366312d18d45f38a38ee5ff9916a2ee7c43b8e (refs/remotes/origin/m2021)
+... (fixture: lines trimmed) ...
++ npm run regression-CI -- --xml=specs/regression/config/reportEditor/ReportEditor_menubar.config.xml --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tqmsuser --params.credentials.password= --params.credentials.webServerUsername=mstr --params.credentials.webServerPassword=*** --spectre.tolerance=0.1 --branch=m2021 --save2DB.postExecutionResults=newman1# --save2DB.testSuite=ReportEditor_menubar.config.xml --save2DB.buildNumber=11.6.1100.0149 --save2DB.team=CT-Applications-CTC '--save2DB.owner=QA Owner' '--save2DB.product=Library Web - Part2' --tcList= --addsIn= --save2DB.enableTeamsMessage=true --save2DB.buildUrl=http://tec-l-1081462.labs.microstrategy.com:8080/job/LibraryWeb_Report_Menubar/1031/
+... (fixture: lines trimmed) ...
+[0-0] Library version is: 11.6.1100.01311
+... (fixture: lines trimmed) ...
+[0-0] FAILED in chrome - file:///specs/regression/reportEditor/ReportEditor_menubar.spec.js (2 retries)
+... (fixture: lines trimmed) ...
+
+
+
+****************************** Test Result Summary ******************************
+Run 1 Spec Files, 0 passed, 1 failed.
+Run 1 test cases, 0 passed, 1 failed, 0 blocked, 0 skipped.
+
+============================== Failed Summary ==============================
+Failed Spec Files:
+reportEditor/ReportEditor_menubar.spec.js(1 failed)
+- TC85654
+
+Failed test cases:
+TC85654
+
+------------------------------ Failed Detail ------------------------------
+specs/regression/reportEditor/ReportEditor_menubar.spec.js(1 failed)
+  [TC85654] Test report menubar:
+    ✗ run_1
+      - Failed:The report editor format panel exist should be true, while we get false
+        at <Jasmine>
+        at UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:123:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      - Failed:element click intercepted: element click intercepted: Element <div class="menu-item-name">...</div> is not clickable at point (247, 19). Other element would receive the click: <div class="ReactModal__Overlay ReactModal__Overlay--after-open mstr-rc-dialog-curtain mstr-as-dialog-theme">...</div>
+  (Session info: chrome=139.0.7258.154)
+    element click intercepted: element click intercepted: Element <div class="menu-item-name">...</div> is not clickable at point (247, 19). Other element would receive the click: <div class="ReactModal__Overlay ReactModal__Overlay--after-open mstr-rc-dialog-curtain mstr-as-dialog-theme">...</div>
+      (Session info: chrome=139.0.7258.154)
+        at async ReportMenubar.clickMenuItem (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/report/reportEditor/ReportMenubar.js:37:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:125:9)
+      - Failed:Error: element (".mstr-nav-icon.icon-library,.mstrd-LibraryNavItem-link") still not clickable after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/utils/patched-selector.js:143:20)
+        at async DossierPage.waitForElementClickable (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:1859:9)
+        at async DossierPage.clickAndNoWait (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:865:13)
+        at async DossierPage.click (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:919:9)
+        at async DossierPage.goToLibrary (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/dossier/DossierPage.js:670:17)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:29:9)
+    ✗ run_2
+      - Failed:The report editor format panel exist should be true, while we get false
+        at <Jasmine>
+        at UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:123:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      - Failed:element click intercepted: element click intercepted: Element <div class="menu-item-name">...</div> is not clickable at point (247, 19). Other element would receive the click: <div class="ReactModal__Overlay ReactModal__Overlay--after-open mstr-rc-dialog-curtain mstr-as-dialog-theme">...</div>
+  (Session info: chrome=139.0.7258.154)
+    element click intercepted: element click intercepted: Element <div class="menu-item-name">...</div> is not clickable at point (247, 19). Other element would receive the click: <div class="ReactModal__Overlay ReactModal__Overlay--after-open mstr-rc-dialog-curtain mstr-as-dialog-theme">...</div>
+      (Session info: chrome=139.0.7258.154)
+        at async ReportMenubar.clickMenuItem (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/report/reportEditor/ReportMenubar.js:37:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:125:9)
+      - Failed:Error: element (".mstr-nav-icon.icon-library,.mstrd-LibraryNavItem-link") still not clickable after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/utils/patched-selector.js:143:20)
+        at async DossierPage.waitForElementClickable (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:1859:9)
+        at async DossierPage.clickAndNoWait (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:865:13)
+        at async DossierPage.click (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:919:9)
+        at async DossierPage.goToLibrary (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/dossier/DossierPage.js:670:17)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:29:9)
+    ✗ run_3
+      - Failed:The report editor format panel exist should be true, while we get false
+        at <Jasmine>
+        at UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:123:14)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      - Failed:element click intercepted: element click intercepted: Element <div class="menu-item-name">...</div> is not clickable at point (247, 19). Other element would receive the click: <div class="ReactModal__Overlay ReactModal__Overlay--after-open mstr-rc-dialog-curtain mstr-as-dialog-theme">...</div>
+  (Session info: chrome=139.0.7258.154)
+    element click intercepted: element click intercepted: Element <div class="menu-item-name">...</div> is not clickable at point (247, 19). Other element would receive the click: <div class="ReactModal__Overlay ReactModal__Overlay--after-open mstr-rc-dialog-curtain mstr-as-dialog-theme">...</div>
+      (Session info: chrome=139.0.7258.154)
+        at async ReportMenubar.clickMenuItem (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/report/reportEditor/ReportMenubar.js:37:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:125:9)
+      - Failed:Error: element (".mstr-nav-icon.icon-library,.mstrd-LibraryNavItem-link") still not clickable after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/utils/patched-selector.js:143:20)
+        at async DossierPage.waitForElementClickable (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:1859:9)
+        at async DossierPage.clickAndNoWait (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:865:13)
+        at async DossierPage.click (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/base/BasePage.js:919:9)
+        at async DossierPage.goToLibrary (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/pageObjects/dossier/DossierPage.js:670:17)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_Menubar/tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js:29:9)
+[allure-cleaner] Started to scan ./reports/allure-raw folder...

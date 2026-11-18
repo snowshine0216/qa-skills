@@ -1,0 +1,46 @@
+Checking out Revision c9aab60e59dde15ee5c08e26b7671286a08a89c7 (refs/remotes/origin/wdio)
+... (fixture: lines trimmed) ...
+Checking out Revision 5109b9ddc8547a00f872379eebf9a2ba065bbdab (refs/remotes/origin/m2021)
+... (fixture: lines trimmed) ...
++ npm run regression-ABA -- --xml=specs/regression/config/snapshots/SnapshotsBlade.config.xml --baseUrl=https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=app --params.credentials.password= --params.credentials.webServerUsername=mstr --params.credentials.webServerPassword=*** --spectre.tolerance=0.1 --branch=m2021 --save2DB.postExecutionResults=newman1# --save2DB.testSuite=snapshots/SnapshotsBlade.config.xml --save2DB.buildNumber=11.6.1200.0056 --save2DB.team=CT-Applications-CTC '--save2DB.owner=QA Owner' '--save2DB.product=Library Web Tanzu' --tcList= --save2DB.enableTeamsMessage=true --save2DB.buildUrl=http://tec-l-1081462.labs.microstrategy.com:8080/job/Snapshots_Blade/781/
+... (fixture: lines trimmed) ...
+> wdio@1.0.0 regression-ABA
+> cross-env RETRY=2 HEADLESS=1 wdio run ./wdio.conf.ts --specKind regression --xml=specs/regression/config/snapshots/SnapshotsBlade.config.xml --baseUrl=https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=app --params.credentials.password= --params.credentials.webServerUsername=mstr --params.credentials.webServerPassword=*** --spectre.tolerance=0.1 --branch=m2021 --save2DB.postExecutionResults=newman1# --save2DB.testSuite=snapshots/SnapshotsBlade.config.xml --save2DB.buildNumber=11.6.1200.0056 --save2DB.team=CT-Applications-CTC '--save2DB.owner=QA Owner' --save2DB.product=Library Web Tanzu --tcList= --save2DB.enableTeamsMessage=true --save2DB.buildUrl=http://tec-l-1081462.labs.microstrategy.com:8080/job/Snapshots_Blade/781/
+... (fixture: lines trimmed) ...
+[0-0] Library version is: 11.6.1200.00741
+... (fixture: lines trimmed) ...
+[0-0] FAILED in chrome - file:///specs/regression/snapshot/snapshots/Snapshots_Manipulations.spec.js (2 retries)
+... (fixture: lines trimmed) ...
+
+
+****************************** Test Result Summary ******************************
+Run 3 Spec Files, 2 passed, 1 failed.
+Run 6 test cases, 5 passed, 1 failed, 0 blocked, 0 skipped.
+
+============================== Failed Summary ==============================
+Failed Spec Files:
+snapshots/Snapshots_Manipulations.spec.js(1 failed)
+- TC99396_1
+
+Failed test cases:
+TC99396_1
+
+------------------------------ Failed Detail ------------------------------
+specs/regression/snapshot/snapshots/Snapshots_Manipulations.spec.js(1 failed)
+  [TC99396_1] Check Snapshot lists:
+    ✗ run_1
+      - Failed:Screenshot "TC99396_1_02 - check error snapshot list" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/test-manipulations-on-snapshots-blade/runs/1352#test_8087566 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Snapshots_Blade/web-dossier/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Snapshots_Blade/web-dossier/tests/wdio/specs/regression/snapshot/snapshots/Snapshots_Manipulations.spec.js:78:9)
+    ✗ run_2
+      - Failed:Screenshot "TC99396_1_02 - check error snapshot list" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/test-manipulations-on-snapshots-blade/runs/1353#test_8087596 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Snapshots_Blade/web-dossier/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Snapshots_Blade/web-dossier/tests/wdio/specs/regression/snapshot/snapshots/Snapshots_Manipulations.spec.js:78:9)
+    ✗ run_3
+      - Failed:Screenshot "TC99396_1_02 - check error snapshot list" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/test-manipulations-on-snapshots-blade/runs/1354#test_8087627 for details.
+        at <Jasmine>
+        at takeScreenshotByElement (/home/admin/jenkins/workspace/Snapshots_Blade/web-dossier/tests/wdio/utils/TakeScreenshot.ts:36:30)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/Snapshots_Blade/web-dossier/tests/wdio/specs/regression/snapshot/snapshots/Snapshots_Manipulations.spec.js:78:9)
+[allure-cleaner] Started to scan ./reports/allure-raw folder...
