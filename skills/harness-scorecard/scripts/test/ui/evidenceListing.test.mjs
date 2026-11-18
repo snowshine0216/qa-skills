@@ -120,6 +120,8 @@ describe('listEvidence (temp output folder)', () => {
     put('qa-test-plan/BCIN-1/test-plan.md', '- TC-02 [P1] Sort grid, approved wording\n  → sorted')
     put('qa-test-plan/BCIN-2/cases/b.md', '##### TC-07 [P1] Second case (x)')
     put('qa-test-plan/BCIN-2/cases/a.md', '##### TC-03 [P1] First case (x)')
+    put('qa-test-plan/BCIN-1-web/test-plan.md', '- TC-01 [P0] Web case (Library)')
+    put('qa-test-plan/BCIN-1-web/briefing.md', '# web briefing')
     writeFileSync(join(outside, 'secret.png'), 'x')
     mkdirSync(join(outside, 'runs', 'r1'), { recursive: true })
     writeFileSync(join(outside, 'runs', 'r1', 'test-results.md'), 'outside')
@@ -143,7 +145,17 @@ describe('listEvidence (temp output folder)', () => {
     expect(plan.caseFiles).toEqual(['qa-test-plan/BCIN-1/cases/functional.md'])
     expect(plan.receipts).toEqual([{ file: 'qa-test-plan/BCIN-1/receipts/session-claude-p1.json', runtime: 'claude', sessionId: 'p1', startedAt: '2026-10-31T23:50:00.000Z', endedAt: '2026-11-01T00:10:00.000Z' }])
     expect(plan.briefing).toBe('qa-test-plan/BCIN-1/briefing.md')
+    expect(plan.planFile).toBe('qa-test-plan/BCIN-1/test-plan.md')
     expect(plan.caseText).toBeNull()
+  })
+
+  // SPEC-unit-details §2.7: a plan row's own folder (a platform plan such as BCIN-1140-web).
+  it('with a plan folder: lists that folder, not the feature-key folder; an unsafe folder lists nothing', () => {
+    const { plan, runs } = listEvidence({ outputDir: out, featureKey: 'BCIN-1', planFolder: 'BCIN-1-web' })
+    expect([plan.folder, plan.planFile, plan.briefing, plan.frozen]).toEqual(['qa-test-plan/BCIN-1-web', 'qa-test-plan/BCIN-1-web/test-plan.md', 'qa-test-plan/BCIN-1-web/briefing.md', null])
+    expect(plan.caseFiles).toEqual(['qa-test-plan/BCIN-1-web/test-plan.md'])
+    expect(runs.map((r) => r.folder)).toContain('BCIN-1')
+    expect(listEvidence({ outputDir: out, featureKey: 'BCIN-1', planFolder: '../BCIN-1' }).plan.folder).toBeNull()
   })
 
   it('with a case id: that case in the frozen draft and in the approved plan (case files first, then test-plan.md)', () => {
@@ -264,7 +276,7 @@ describe('listEvidence (temp output folder)', () => {
   })
 
   it('a missing feature, a missing output folder or an unsafe key gives empty sections', () => {
-    const empty = { folder: null, frozen: null, caseFiles: [], cases: [], receipts: [], briefing: null, caseText: null }
+    const empty = { folder: null, planFile: null, frozen: null, caseFiles: [], cases: [], receipts: [], briefing: null, caseText: null }
     expect(listEvidence({ outputDir: out, featureKey: 'BCIN-404' })).toEqual({ featureKey: 'BCIN-404', plan: empty, runs: [] })
     expect(listEvidence({ outputDir: join(root, 'nope'), featureKey: 'BCIN-1' }).runs).toEqual([])
     expect(listEvidence({ outputDir: out, featureKey: '../BCIN-1' })).toEqual({ featureKey: null, plan: empty, runs: [] })

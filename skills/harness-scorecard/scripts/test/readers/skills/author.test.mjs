@@ -43,7 +43,7 @@ describe('buildAuthorRow', () => {
       facts: {
         key: 'BCIN-9123', runId: '20261020T210636Z-beb9fb8d', repo: 'mstr-kiai/web-dossier', pr: 'mstr-kiai/web-dossier#24921', prNumber: 24921,
         prStatus: 'completed', runStatus: 'in_progress', merged: null, firstCiGreen: null, contractApproved: true,
-        contract: [{ tc: 'BCIN-9123_01', covered: true }, { tc: 'BCIN-9123_02', covered: true }],
+        contract: [{ tc: 'BCIN-9123_01', purpose: null, specPath: null }, { tc: 'BCIN-9123_02', purpose: null, specPath: null }],
       },
       source: { kind: 'author-run', ref: 'qa-wdio-author/BCIN-9123/runs/20261020T210636Z-beb9fb8d/task.json', hash: 'sha256:abc', readAt: READ_AT },
     })
@@ -59,10 +59,24 @@ describe('buildAuthorRow', () => {
     expect(validateRow(row).ok).toBe(true)
   })
 
-  it('marks approved contract cases uncovered when the run never opened a PR', () => {
+  // SPEC-unit-details §2.5: the PR join reads how far the run got and the spec files it wrote.
+  it('keeps the author stage and the distinct spec paths of the contract (approved or not)', () => {
+    const contract = { selected_cases: [{ id: 'X_01', spec_path: 'tests/a.spec.js' }, { id: 'X_02', spec_path: 'tests/a.spec.js' }, { id: 'X_03', spec_path: 'tests/b.spec.js' }, { id: 'X_04' }] }
+    const task = { ...halted().task, stages: { ...halted().task.stages, author: { status: 'completed' } } }
+    const facts = buildAuthorRow({ ...halted(), task, contract }, OPTS).row.facts
+    expect(facts.specPaths).toEqual(['tests/a.spec.js', 'tests/b.spec.js'])
+    expect(facts.authorStage).toBe('completed')
+    expect(buildAuthorRow({ ...halted(), contract: null }, OPTS).row.facts.specPaths).toEqual([])
+  })
+
+  // SPEC-unit-details §2.6: coverage comes from the merged PRs' files in settle; the reader keeps
+  // each approved TC's purpose (cut at 200 characters) and spec path.
+  it('keeps each approved contract TC with its purpose (cut at 200) and spec path, and no coverage of its own', () => {
     const input = halted()
-    const task = { ...input.task, plan_approval: { approved: true }, stages: { ...input.task.stages, author: { status: 'completed' }, local_run: { status: 'failed' } } }
-    expect(buildAuthorRow({ ...input, task }, OPTS).row.facts.contract).toEqual([{ tc: 'BCIN-9123_01', covered: false }, { tc: 'BCIN-9123_02', covered: false }])
+    const task = { ...input.task, plan_approval: { approved: true } }
+    const contract = { selected_cases: [{ id: 'X_01', purpose: 'p'.repeat(250), spec_path: 'tests/a.spec.js' }, { id: 'X_02', purpose: 'Short', spec_path: 7 }, { purpose: 'no id' }] }
+    const out = buildAuthorRow({ ...input, task, contract }, OPTS).row.facts.contract
+    expect(out).toEqual([{ tc: 'X_01', purpose: `${'p'.repeat(199)}…`, specPath: 'tests/a.spec.js' }, { tc: 'X_02', purpose: 'Short', specPath: null }])
   })
 
   it('prefers the author dispatch model over the planner model; "unavailable" is null', () => {

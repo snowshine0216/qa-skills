@@ -464,6 +464,10 @@
    "job": null,
    "model": null,
    "facts": {
+    "key": "BCIN-1",
+    "runId": "r1",
+    "repo": "org/repo",
+    "pr": 1,
     "merged": true,
     "firstCiGreen": true,
     "contract": []

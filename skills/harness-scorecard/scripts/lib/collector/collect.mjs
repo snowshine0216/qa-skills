@@ -10,8 +10,8 @@ import { openStore } from '../ledger/store.mjs'
 import { validateRow } from '../ledger/schema.mjs'
 import { settle } from './settle/index.mjs'
 import { ALL_SOURCES, runReaders } from './sources.mjs'
-import { receiptOfKind, retireFamilies } from './families.mjs'
-import { carriedRows, evidenceCounts, mergeArchived, seenUpdates } from './merge.mjs'
+import { RECEIPT_IDS, receiptOfKind, retireFamilies } from './families.mjs'
+import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from './merge.mjs'
 import { loadGithubCache, mergePrs, saveGithubCache } from './githubCache.mjs'
 
 const COMPLETE = ['ok', 'partial']
@@ -69,8 +69,8 @@ const collectOnce = async (paths, { qaRuns, sources, claudeProjectsRoot, codexSe
   const fresh = githubComplete(out.receipts)
   const prs = fresh ? mergePrs(githubCache?.prs, out.prs) : githubCache?.prs ?? []
   const evidence = { ...(githubCache?.defectEvidence ?? {}), ...out.defectEvidence }
-  const carried = carriedRows(state.latest, sources)
-  const rows = settle({ rows: mergeArchived(out.rows, state.defects), prs, defectEvidence: evidenceCounts(evidence), runs: out.runs, asOf, carried })
+  const carried = carriedRows(state.latest, readSources(sources, out.receipts, RECEIPT_IDS))
+  const rows = settle({ rows: mergeArchived(out.rows, state.defects), prs, defectEvidence: evidenceCounts(evidence), runs: out.runs, asOf, readAt, carried })
   const written = writeLedger(paths, { rows, receipts: out.receipts, jiraKeyCandidates: out.jiraKeyCandidates, seen: seenUpdates(state.seen, out.seenObservations, readAt) }, readAt)
   if (fresh) saveGithubCache(cachePath, { lastSuccessAt: readAt, prs, defectEvidence: evidence })
   return { written, out }

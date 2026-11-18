@@ -4,7 +4,7 @@
 import { esc } from '../format.js';
 import { dataTable, tableView } from './dataTable.js';
 import { LABELS } from './fnConfig.js';
-import { jiraLink } from './jira.js';
+import { jiraLink, jiraSearchUrl } from './jira.js';
 import { chip } from './primitives.js';
 import { clearTable, setFilter } from './tableFilters.js';
 import { nextSort } from './tableSort.js';
@@ -40,7 +40,6 @@ const tags = (u) => {
 };
 
 const laneOf = (u) => String(u.rowId ?? '').split(':')[0];
-const HAS_EVIDENCE = new Set(['defect', 'run-finding', 'plan-scenario']);
 
 const keyCell = (u) => {
   const lane = laneOf(u);
@@ -49,16 +48,31 @@ const keyCell = (u) => {
   return `<span class="mono">${esc(u.key ?? u.rowId)}</span>`;
 };
 
-const evidenceCell = (u) => (HAS_EVIDENCE.has(laneOf(u))
+// The server sets evidenceId only where it builds a bundle (SPEC-unit-details §1 N1).
+const evidenceCell = (u) => (u.evidenceId
   ? `<button type="button" class="ghost-button small" data-evidence="${esc(u.evidenceId)}" aria-label="Evidence for ${esc(u.key ?? u.rowId)}">Evidence</button>`
   : '<span class="muted">—</span>');
+
+// The owner's notes (SPEC-unit-details §2.1): under the Why, each with its day; a Note button per
+// row opens the note form (unitsController.js). Notes never change a number.
+const noteLine = (n) => `<p class="units-note"><span class="note">Your note, ${esc(String(n.at ?? '').slice(0, 10))}:</span> ${esc(n.note).replace(/\n/g, '<br>')}</p>`;
+const noteButton = (u) => `<button type="button" class="ghost-button small units-note-button" data-note-row="${esc(u.rowId)}"${u.noteDetail ? ` data-note-detail="${esc(u.noteDetail)}"` : ''} aria-label="Add a note on ${esc(u.key ?? u.rowId)}">Note</button>`;
+
+// The form a Note button opens under its row; unitsController.js inserts it and posts it.
+export const noteForm = (rowId, detail = '') => `<div class="units-note-form" data-note-form="${esc(rowId)}" data-note-detail="${esc(detail)}">
+    <label class="note">Your note (saved with your answers; it changes no number)
+      <textarea rows="3" maxlength="2000"></textarea></label>
+    <p><button type="button" class="ghost-button small" data-note-save>Save note</button>
+      <button type="button" class="ghost-button small" data-note-cancel>Cancel</button></p>
+    <p class="note" role="status" data-note-status></p>
+  </div>`;
 
 const rowHtml = (u) => `<tr>
     <th scope="row" class="units-key">${keyCell(u)}</th>
     <td class="cell-summary" title="${esc(u.title)}">${esc(u.title)}</td>
     <td class="mono">${esc(u.feature)}</td>
     <td class="mono">${esc(u.date)}</td>
-    <td class="units-why">${esc(u.reason?.text ?? '—')} ${tags(u)}</td>
+    <td class="units-why">${esc(u.reason?.text ?? '—')} ${tags(u)}${(u.notes ?? []).map(noteLine).join('')} ${noteButton(u)}</td>
     <td>${evidenceCell(u)}</td>
   </tr>`;
 
@@ -74,12 +88,13 @@ const newestFirst = (a, b) => String(b.date ?? '').localeCompare(String(a.date ?
 const group = (rows, tables) => (g) => {
   const list = rows[g.field] ?? [];
   if (g.hideEmpty && !list.length) return '';
+  const label = g.field === 'hits' && rows.display?.hitsLabel ? rows.display.hitsLabel : g.label;
   const table = dataTable({
     id: g.id, labelledBy: `${g.id}-h`, tableClass: 'units-table', columns: COLUMNS, filterColumns: FILTERS, rows: list,
     view: tableView(tables, g.id), rowHtml, empty: 'None.', defaultSort: newestFirst,
   });
   return `<section class="units-group" aria-labelledby="${g.id}-h">
-      <h3 id="${g.id}-h">${chip(String(list.length), g.tone)} ${esc(g.label)}</h3>
+      <h3 id="${g.id}-h">${chip(String(list.length), g.tone)} ${esc(label)}</h3>
       ${table}
     </section>`;
 };
@@ -96,8 +111,18 @@ const chosenFeature = (tables) => {
   return values[0] && values.every((v) => v === values[0]) ? values[0] : null;
 };
 
+// A hits-only rate (SPEC-unit-details §2.2): the server's display block names the hit group and
+// counts the units it does not list; only the hit group is drawn.
+const notListedLine = (display) => `<p class="note units-not-listed">${esc(String(display.notListed.count))} ${esc(display.notListed.text)}</p>`;
+// The population of a hits-only rate as a Jira filter (customer escapes): text, copy, open in Jira.
+const populationBlock = (p) => (p?.jql ? `<div class="units-population"><p class="note">${esc(p.note ?? '')}</p>
+    <pre class="evidence-text units-jql">${esc(p.jql)}</pre>
+    <p><button type="button" class="ghost-button small" data-copy="${esc(p.jql)}">Copy JQL</button>
+      <a class="link-button" href="${esc(jiraSearchUrl(p.jql))}" target="_blank" rel="noopener noreferrer">Open in Jira</a></p></div>` : '');
+const groupsOf = (rows) => (rows.display ? GROUPS.filter((g) => g.field === 'hits') : GROUPS);
+
 // meta: { title, formula }; rows: the /api/rows body; tables: { filters, sorts, pages }.
-export const unitsDialog = (meta, rows, tables) => `${head(meta)}${byFeatureTable(rows, chosenFeature(tables))}${GROUPS.map(group(rows, tables)).join('')}`;
+export const unitsDialog = (meta, rows, tables) => `${head(meta)}${byFeatureTable(rows, chosenFeature(tables))}${groupsOf(rows).map(group(rows, tables)).join('')}${rows.display ? `${notListedLine(rows.display)}${populationBlock(rows.display.population)}` : ''}`;
 
 // Loading or failure, in the same frame so the dialog keeps its title and Close button.
 export const unitsStatus = (meta, text) => `${head(meta)}<p class="note units-status" role="status">${esc(text)}</p>`;

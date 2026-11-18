@@ -9,7 +9,7 @@ import { readJira } from '../readers/jira/index.mjs'
 import { featureInputs } from '../readers/jira/features.mjs'
 import { readGitHub } from '../readers/github/index.mjs'
 import { readUsage } from '../readers/usage/index.mjs'
-import { githubInputs } from './githubCache.mjs'
+import { githubInputs, recordedPrTargets } from './githubCache.mjs'
 import { RECEIPT_IDS } from './families.mjs'
 
 export const ALL_SOURCES = Object.freeze(['grok', 'fixjobs', 'skills', 'jira', 'github', 'usage'])
@@ -48,7 +48,7 @@ export const runReaders = async (ctx) => {
   const features = featureInputs(skills.rows, ctx.storedRows)
   const jira = on('jira') ? await guarded('jira', () => readJira({ readAt: ctx.readAt, seenKeys: ctx.seenKeys, features }), ctx.readAt) : EMPTY
   const defectKeys = [...new Set([...defectKeysOf(jira.rows), ...ctx.storedDefectKeys])].sort()
-  const github = on('github') ? await guarded('github', () => readGitHub({ readAt: ctx.readAt, defectKeys, ...githubInputs(ctx.githubCache, ctx.asOf) }), ctx.readAt) : EMPTY
+  const github = on('github') ? await guarded('github', () => readGitHub({ readAt: ctx.readAt, defectKeys, ...githubInputs(ctx.githubCache, ctx.asOf, recordedPrTargets([...(skills.rows ?? []), ...ctx.storedRows])) }), ctx.readAt) : EMPTY
   const usage = on('usage') ? await guarded('usage', () => readUsage(usageInputs(ctx, output)), ctx.readAt) : EMPTY
   const parts = [grok, fixjobs, skills, jira, github, usage]
   return {

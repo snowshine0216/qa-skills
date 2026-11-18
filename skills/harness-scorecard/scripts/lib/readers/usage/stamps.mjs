@@ -1,7 +1,8 @@
 // Session stamps under the primary checkout's output/ (SPEC-stage-2-receipts §4.1).
 // `parseStamp` is pure; `readStamps` walks the skill folders (the four skills, plus rtt-verify:
-// the Jira Bot and QA-Test Bot write output/rtt-verify/<KEY>/<run>/receipts/, owner 2026-11-17) (bounded depth, no symlinks)
-// and reads each `receipts/session-*.json` (and a bot's `receipts/evidence.json`, evidence.mjs)
+// strategy-test sessions stamp output/rtt-verify/<KEY>/<run>/receipts/, SPEC-unit-details §2.3)
+// (bounded depth, no symlinks) and reads each `receipts/session-*.json` (and a bot's
+// `receipts/evidence.json`, evidence.mjs, except under rtt-verify where the bots are retired)
 // through the size-capped candidate reader.
 // Only plain values pass: a runtime or session id outside [A-Za-z0-9._-]{1,128}, or a time that is
 // not strict ISO-8601 UTC (e.g. 2026-10-27T03:00:00.000Z), quarantines the whole stamp as
@@ -76,11 +77,14 @@ const entriesOf = (dir) => {
 }
 
 // A bot's evidence.json is a fallback: a real session stamp in the same folder wins (spec §3).
+// Under rtt-verify only session stamps count (SPEC-unit-details §2.3).
+const STAMPS_ONLY = new Set(['rtt-verify'])
 const stampFilesIn = (entries, segments) => {
   if (segments.at(-1) !== 'receipts') return []
   const files = entries.filter((e) => e.isFile() && !e.isSymbolicLink() && STAMP_FILE.test(e.name)).map((e) => e.name)
   const hasStamp = files.some((name) => name !== EVIDENCE_FILE)
-  return files.filter((name) => !(hasStamp && name === EVIDENCE_FILE)).map((name) => [...segments, name].join('/'))
+  const dropEvidence = hasStamp || STAMPS_ONLY.has(segments[0])
+  return files.filter((name) => !(dropEvidence && name === EVIDENCE_FILE)).map((name) => [...segments, name].join('/'))
 }
 
 // Paths (POSIX, relative to outputRoot) of stamp files; segments = folders from outputRoot.

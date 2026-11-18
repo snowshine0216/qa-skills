@@ -112,6 +112,29 @@ describe('headline counts and defect lists (owner 2026-11-17)', () => {
   })
 })
 
+describe('New feature test → By feature cost columns (SPEC-unit-details §2.8)', () => {
+  const cost = (usd, k, n, shared = 0) => ({ usd, k, n, shared })
+  const body = {
+    features: get('/api/features').features.map((f, i) => ({ ...f, cost: { skills: { 'qa-test-plan': cost(8.45, 1, 1), 'qa-test-run': cost(10, 1, 2, i === 0 ? 1 : 0), 'qa-wdio-author': cost(null, 0, 0) }, total: cost(18.45, 2, 3, i === 0 ? 1 : 0) } })),
+    all: { cost: { skills: { 'qa-test-plan': cost(8.45, 1, 1), 'qa-test-run': cost(20, 2, 2), 'qa-wdio-author': cost(null, 0, 0) }, total: cost(28.45, 3, 3) } },
+  }
+  const html = functionPanel(fn('new-feature-test'), { features: body, aiDefects: get('/api/ai-defects') }).split('id="h-by-feature"')[1]
+  it('three skill cost columns and a total, with coverage, a shared marker and — for no session', () => {
+    ;['Plan cost', 'Run cost', 'Author cost', 'Total cost'].forEach((h) => expect(html).toContain(h))
+    expect(html).toContain('$8.45')
+    expect(html).toContain('1 / 2 sessions')
+    expect(html).toMatch(/class="stage-tag"[^>]*title="[^"]*another feature[^"]*">shared/)
+  })
+  it('an All features row whose total is the function Spend, under the Total cost header', () => {
+    expect(html).toContain('All features')
+    const headers = [...html.split('<thead>')[1].split('</thead>')[0].matchAll(/<th[\s>][\s\S]*?<\/th>/g)].map((m) => m[0])
+    const cells = [...html.split('<tfoot>')[1].split('</tfoot>')[0].matchAll(/<t[hd][\s>][\s\S]*?<\/t[hd]>/g)].map((m) => m[0])
+    expect(cells).toHaveLength(headers.length)
+    expect(cells[headers.findIndex((h) => h.includes('Total cost'))]).toContain('$28.45')
+    expect(cells[headers.findIndex((h) => h.includes('Plan cost'))]).toContain('$8.45')
+  })
+})
+
 describe('New feature test → Escapes (SPEC-stage-3 §6)', () => {
   const html = functionPanel(fn('new-feature-test'))
   it('the escape.recall tile is labelled "against escapes"', () => {

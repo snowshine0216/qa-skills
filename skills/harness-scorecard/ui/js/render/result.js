@@ -73,10 +73,14 @@ export const ratioFacts = (r) => [
 // tab) gets none: /api/rows does not scope by workflow, so its groups would not add up to the tile.
 // Only the function-tab tile (fnPanel.js) places it: a per-feature or per-group cell would open a
 // dialog filtered by the page alone, so its groups would not add up to that cell.
+// A hits-only rate (SPEC-unit-details §2.2, the server's unitsDisplay.mjs) lists only its hits, so
+// N is k there, 0 included.
+const HITS_ONLY = new Set(['verify.fallback', 'escape.rate']);
 export const unitsLink = (r) => {
   const total = (r.n ?? 0) + (r.pending ?? 0);
   if (!r.metricId || r.workflow || !total) return '';
-  return `<button type="button" class="link-button units-link" data-units="${esc(r.metricId)}">Show the ${whole(total)} behind this</button>`;
+  const shown = HITS_ONLY.has(r.metricId) ? r.k ?? 0 : total;
+  return `<button type="button" class="link-button units-link" data-units="${esc(r.metricId)}">Show the ${whole(shown)} behind this</button>`;
 };
 
 const rateCell = (r) => {

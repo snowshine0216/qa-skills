@@ -1,6 +1,7 @@
 // Function-tab lists (SPEC-by-function §2, §6): pipeline drill, AI-verified defects and the
 // "no TC in the ticket" to-do (by feature: fnFeatures.js). Pure HTML from /api/* bodies.
 import { esc } from '../format.js';
+import { evidenceButton } from './evidencePanel.js';
 import { jiraLink } from './jira.js';
 import { chip } from './primitives.js';
 import { dataTable, newestUpdateFirst, tableView } from './dataTable.js';
@@ -45,7 +46,7 @@ const featureCell = (d) => `<td class="mono">${esc(d.featureKeys.join(', ') || '
 const verifiedRow = (d) => {
   const [text, tone] = OUTCOMES[d.outcome] ?? [d.outcome, 'pending'];
   const [result, resultTone] = RESULTS[d.result] ?? [d.result, 'pending'];
-  return `<tr><th scope="row">${jiraLink(d.key)}</th>${jiraCells(d)}<td class="mono">${esc(d.resolved ?? '—')}</td><td class="mono">${esc(d.verified ?? '—')}</td><td class="mono">${esc(d.updated ?? '—')}</td>
+  return `<tr><th scope="row">${jiraLink(d.key)} ${evidenceButton(`verify:${d.key}`, d.key)}</th>${jiraCells(d)}<td class="mono">${esc(d.resolved ?? '—')}</td><td class="mono">${esc(d.verified ?? '—')}</td><td class="mono">${esc(d.updated ?? '—')}</td>
     <td>${chip(result, resultTone)}</td><td>${chip(text, tone)}</td>${featureCell(d)}</tr>`;
 };
 

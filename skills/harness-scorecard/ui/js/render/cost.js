@@ -13,7 +13,7 @@ export const COST_SKILLS = Object.freeze([
   { key: 'run', label: 'qa-test-run', success: 'run.detection.precision' },
   { key: 'review', label: 'Grok Review Bot', success: 'review.coverage' },
   { key: 'hand', label: 'Grok Test Bot', success: 'hand.conclusive' },
-  { key: 'verify', label: 'RTT verify (Jira Bot · QA-Test Bot)', success: 'verify.decided' },
+  { key: 'verify', label: 'RTT verify (strategy-test)', success: 'verify.decided' },
 ].map(Object.freeze));
 export const COST_SKILL_KEYS = COST_SKILLS.map((s) => s.key);
 export const SUCCESS_METRIC = Object.freeze(Object.fromEntries(COST_SKILLS.map((s) => [s.key, s.success])));

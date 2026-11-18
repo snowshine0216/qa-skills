@@ -30,7 +30,8 @@ const header = (target, rows) => {
 const ranCase = (audit) => audit.result !== 'not run'
 const executedIds = (runs) => new Set(runs.filter((r) => r.hasResults).flatMap((r) => list(r.caseAudits).filter(ranCase).map((c) => c.tc)))
 
-const coverage = (target, rows, runs) => {
+// target: a plan case or a plan row (both carry facts.folder and facts.key).
+export const coverage = (target, rows, runs) => {
   const scenarios = rows.filter((r) => isScenario(r) && r.facts.folder === target.facts.folder)
   const approved = scenarios.filter((s) => s.facts.planApproved && s.facts.inApproved)
   const drafted = scenarios.filter((s) => s.facts.inDraft)
@@ -62,7 +63,7 @@ const ledgerSessions = (rows, folder) => rows.filter((r) => r.lane === 'session-
 
 const byStart = (a, b) => (time(a.startedAt) || Infinity) - (time(b.startedAt) || Infinity) || String(a.sessionId).localeCompare(String(b.sessionId))
 
-const sessions = (target, rows, plan) => {
+export const sessions = (target, rows, plan) => {
   const receipts = list(plan?.receipts)
   const seen = new Set(receipts.map((r) => r.sessionId).filter(Boolean))
   const extra = ledgerSessions(rows, target.facts.folder).filter((s) => s.sessionId && !seen.has(s.sessionId))

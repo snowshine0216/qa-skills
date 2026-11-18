@@ -7,7 +7,8 @@
 import { joinFixJobs, normalizePr } from './fixJoin.mjs'
 import { settleFixOutcomes } from './fixOutcome.mjs'
 import { markEscapes } from './escapes.mjs'
-import { linkAuthorPrs, linkDefects } from './links.mjs'
+import { linkAuthorPrs } from './authorPrs.mjs'
+import { linkDefects } from './links.mjs'
 import { attachUsage } from './usage.mjs'
 
 const prMapOf = (prs) => new Map((prs ?? []).map((p) => [normalizePr(`${p.repo}#${p.number}`), p]))
@@ -15,12 +16,13 @@ const prMapOf = (prs) => new Map((prs ?? []).map((p) => [normalizePr(`${p.repo}#
 // prs: PR records (GitHub reader); defectEvidence: { KEY: merged PR count }; runs: run list
 // from the run reader or null; carried: already-settled stored rows of sources this collect did
 // not read (collector/merge.mjs carriedRows). They join usage only; a fresh row with the same id wins.
-export const settle = ({ rows, prs = [], defectEvidence = {}, runs = null, asOf, carried = [] }) => {
+// readAt: the collect time, stamped on PR rows no author run produced (authorPrs.mjs).
+export const settle = ({ rows, prs = [], defectEvidence = {}, runs = null, asOf, readAt = `${asOf}T00:00:00.000Z`, carried = [] }) => {
   const prMap = prMapOf(prs)
   const joined = joinFixJobs(rows)
   const defects = linkDefects(joined, defectEvidence)
   const fixes = settleFixOutcomes(defects, prMap, asOf)
-  const authored = linkAuthorPrs(fixes, prMap)
+  const authored = linkAuthorPrs(fixes, prMap, readAt)
   const settled = markEscapes(authored, runs)
   const fresh = new Set(settled.map((r) => r.id))
   return attachUsage([...settled, ...carried.filter((r) => !fresh.has(r.id))])

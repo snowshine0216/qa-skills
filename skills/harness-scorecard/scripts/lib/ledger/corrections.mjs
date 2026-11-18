@@ -4,11 +4,19 @@
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 
 export const EXPORT_SCHEMA = 'harness-scorecard-corrections/v1'
-const FIELD = /^(verdict|facts\.[A-Za-z][A-Za-z0-9_]*)$/
+// field `note` (SPEC-unit-details §2.1): the owner's free text on a unit, in `note`; it is kept apart
+// from the answers on read (row.notes), so it never changes a fact, a verdict or a number.
+const FIELD = /^(verdict|note|facts\.[A-Za-z][A-Za-z0-9_]*)$/
+export const NOTE_MAX_CHARS = 2000
 const VERDICTS = ['real', 'not-real']
 const nonEmpty = (value) => typeof value === 'string' && value.trim() !== ''
 const isInstant = (value) => typeof value === 'string' && /T/.test(value) && !Number.isNaN(Date.parse(value))
 const err = (field, code) => ({ field, code })
+
+const noteError = (note) => {
+  if (!nonEmpty(note)) return err('note', 'REQUIRED')
+  return note.length > NOTE_MAX_CHARS ? err('note', 'TOO_LONG') : null
+}
 
 export const validateCorrection = (c) => {
   const errors = [
@@ -16,7 +24,7 @@ export const validateCorrection = (c) => {
     nonEmpty(c?.rowId) ? null : err('rowId', 'REQUIRED'),
     typeof c?.field === 'string' && FIELD.test(c.field) ? null : err('field', 'NOT_ALLOWED'),
     c?.field === 'verdict' && !VERDICTS.includes(c.to) ? err('to', 'INVALID_VERDICT') : null,
-    nonEmpty(c?.reason) ? null : err('reason', 'REQUIRED'),
+    ...(c?.field === 'note' ? [noteError(c.note)] : [nonEmpty(c?.reason) ? null : err('reason', 'REQUIRED')]),
     nonEmpty(c?.actor) ? null : err('actor', 'REQUIRED'),
     isInstant(c?.at) ? null : err('at', 'INVALID_INSTANT'),
   ].filter(Boolean)
@@ -46,9 +54,18 @@ const applyToRow = (row, corrections) => {
 const groupByRow = (corrections) =>
   corrections.reduce((map, c) => new Map(map).set(c.rowId, [...(map.get(c.rowId) ?? []), c]), new Map())
 
+// Notes ride on row.notes, oldest first; the row before corrections stays reachable as row.base.
+const isNote = (c) => c.field === 'note'
+const withNotes = (row, notes) => {
+  if (!notes) return row
+  const noted = { ...row, notes: [...notes].sort(byTimeThenId).map(({ id, note, at, detail }) => ({ id, note, at, ...(detail ? { detail } : {}) })) }
+  return Object.defineProperty(noted, 'base', { value: row.base ?? row, enumerable: false })
+}
+
 export const applyCorrections = (rows, corrections) => {
-  const byRow = groupByRow(corrections)
-  return rows.map((row) => (byRow.has(row.id) ? applyToRow(row, byRow.get(row.id)) : row))
+  const answers = groupByRow(corrections.filter((c) => !isNote(c)))
+  const notes = groupByRow(corrections.filter(isNote))
+  return rows.map((row) => withNotes(answers.has(row.id) ? applyToRow(row, answers.get(row.id)) : row, notes.get(row.id)))
 }
 
 export const exportDocument = (corrections) =>

@@ -22,13 +22,6 @@ describe('parseStamp on evidence.json', () => {
     })
   })
 
-  it('RTT verify (owner 2026-11-17): the Jira Bot and QA-Test Bot each write one under rtt-verify/<KEY>/<run>/', () => {
-    const rel = 'rtt-verify/BCIN-152/20261117T0200Z-jira-bot/receipts/evidence.json'
-    expect(parse(evidence({ skill: 'rtt-verify', engine: 'claude', sessionId: 's-1' }), rel).stamp).toMatchObject({
-      skill: 'rtt-verify', runtime: 'claude', sessionId: 's-1', runDir: 'rtt-verify/BCIN-152/20261117T0200Z-jira-bot',
-    })
-  })
-
   it('a session id on a runtime with a reader counts like a stamp', () => {
     expect(parse(evidence({ engine: 'codex', sessionId: 'thread-1' })).stamp).toMatchObject({ runtime: 'codex', sessionId: 'thread-1' })
   })
@@ -59,6 +52,26 @@ describe('readStamps: a real stamp wins over evidence.json', () => {
     writeFileSync(join(dir, 'evidence.json'), JSON.stringify(evidence({ engine: 'claude', sessionId: 'other' })))
     writeFileSync(join(dir, 'session-claude-abc.json'), JSON.stringify({ schema: 1, skill: 'qa-test-run', runtime: 'claude', sessionId: 'abc', startedAt: '2026-11-16T01:00:00Z', endedAt: null }))
     expect(readStamps(root).stamps.map((s) => s.sessionId)).toEqual(['abc'])
+  })
+})
+
+// RTT verify is done by strategy-test sessions that stamp their runs (SPEC-unit-details §2.3); the
+// Grok bots' evidence.json is retired there and never read, not even quarantined.
+describe('readStamps under rtt-verify/', () => {
+  let root
+  afterEach(() => root && rmSync(root, { recursive: true, force: true }))
+
+  it('reads the session stamp and ignores a bot evidence.json', () => {
+    root = mkdtempSync(join(tmpdir(), 'harness-evidence-'))
+    const bot = join(root, 'rtt-verify', 'BCIN-152', '20261117T0200Z-jira-bot', 'receipts')
+    const run = join(root, 'rtt-verify', 'BCIN-153', '20261118T0604Z-claude', 'receipts')
+    mkdirSync(bot, { recursive: true })
+    mkdirSync(run, { recursive: true })
+    writeFileSync(join(bot, 'evidence.json'), JSON.stringify(evidence({ skill: 'rtt-verify', engine: 'claude', sessionId: 's-1' })))
+    writeFileSync(join(run, 'session-claude-s2.json'), JSON.stringify({ schema: 1, skill: 'rtt-verify', runtime: 'claude', sessionId: 's2', startedAt: '2026-11-18T06:04:59.812Z', endedAt: null }))
+    const { stamps, quarantine } = readStamps(root)
+    expect(stamps.map((s) => [s.sessionId, s.runDir])).toEqual([['s2', 'rtt-verify/BCIN-153/20261118T0604Z-claude']])
+    expect(quarantine).toEqual([])
   })
 })
 

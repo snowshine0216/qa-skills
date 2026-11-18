@@ -407,3 +407,31 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the rule changes and the live results above, and they are right.
   - Corrections needed (if any):
   - Signed:  Date:
+
+- **2026-11-18, unit details: authored PRs and contract coverage (SPEC-unit-details §2.5, §2.6).
+  Signed by the owner on 2026-11-18.** No number in the pinned answer-key tables above moves
+  (`answerKey.test.mjs` green; the cost fixture's one author row gained the `pr` a merged row always
+  carries, so `cost.coverage:author` stays 0 / 1). Two rules change:
+
+  1. **`author.merged` counts feature automation PRs, not author runs.** A run joins a PR by the PR
+     it recorded (`pr.json` / `task.pr_url`, or `record-pr`), else, if it wrote tests, by the PR's
+     changed spec files, then the feature key, a TC id or the branch name. A feature with no claimed
+     PR gets its first PR naming the key as a unit marked "no qa-wdio-author run found". A run that
+     opened no PR is left out ("superseded: <PR> of <KEY>" or "no PR opened (run <status>)").
+  2. **`author.contract-coverage`: a TC is authored when a merged PR of its feature changed its
+     `spec_path`** (was: the run itself reached the author and PR stages).
+
+  Live check on a scratch copy of the primary data (collect of 2026-11-18 10:44 UTC, Jira read):
+
+  | Metric | Before (live page, 2026-11-18) | After | Why |
+  |---|---|---|---|
+  | `author.merged` | 2 / 2 · 5 pending | 5 / 5 · 5 left out | 25162 (BCED-7586), 25313 and 25444 (BCIN-10482) now count; the 5 runs with no PR are left out with their reason |
+  | `author.contract-coverage` | 2 / 15 | 15 / 15 | 25357 changed all three BCIN-9416 spec files; 25557 changed the BCIN-1140 one |
+
+  Until the owner runs the `record-pr` backfill, 25313 sits on BCIN-9416 (its body names that key);
+  after it, 25313 joins BCIN-152.
+
+  Sign-off for this amendment:
+  - [x] I checked the rule changes and the moved results above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-18

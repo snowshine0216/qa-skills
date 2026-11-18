@@ -6,6 +6,9 @@ import { esc } from '../format.js';
 import { fileItem, list, nameOf, openButton, sessionList, unreadLabel, unreadNote } from './evidenceItems.js';
 import { jiraLink } from './jira.js';
 import { planCasePanel } from './planEvidencePanel.js';
+import { planPanel } from './planRowEvidencePanel.js';
+import { authorPanel } from './authorEvidencePanel.js';
+import { verifyPanel } from './verifyEvidencePanel.js';
 import { chip } from './primitives.js';
 
 // The button that opens a row's evidence (defect rows: `defect:<KEY>`); the units panel reuses it.
@@ -104,8 +107,10 @@ const runsSection = (b) => `<section class="evidence-section" aria-label="Runs">
   </section>`;
 
 // bundle: the /api/evidence-bundle body { id, kind, header, plan, runs }; a plan case (kind
-// 'scenario') has its own panel (§4.9).
-export const evidencePanel = (bundle) => (bundle.kind === 'scenario' ? planCasePanel(bundle) : `${header(bundle.header)}
+// 'scenario', §4.9), a plan (kind 'plan'), an authored PR (kind 'author') and a verify (kind 'verify',
+// SPEC-unit-details §2.7) have their own panels.
+const OWN_PANELS = Object.freeze({ scenario: planCasePanel, plan: planPanel, verify: verifyPanel, author: authorPanel });
+export const evidencePanel = (bundle) => (Object.hasOwn(OWN_PANELS, bundle.kind) ? OWN_PANELS[bundle.kind](bundle) : `${header(bundle.header)}
   ${callout(bundle.header)}
   ${planSection(bundle.plan ?? {})}
   ${runsSection(bundle)}`);

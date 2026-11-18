@@ -6,13 +6,15 @@ import { sourceOfKind } from './families.mjs'
 // stored latest rows of each side it did not read: session rows when `usage` was not read, and the
 // run rows a session can pay for when their source (grok, fixjobs, skills) was not read. They are
 // joined again and written back (an unchanged digest is a no-op). Their old usage facts are
-// dropped first, so the join recomputes them from the current sessions.
+// dropped first, so the join recomputes them from the current sessions. Verify rows come from Jira
+// and an rtt-verify session pays for them, so they are carried when Jira was not read (or failed).
 const RUN_LANES = ['fix', 'author-pr', 'plan-scenario', 'run-finding', 'pipeline-tc']
 const RUN_SOURCES = ['grok', 'fixjobs', 'skills']
 
 const carries = (row, read) => {
   const source = sourceOfKind(row.source?.kind)
   if (row.lane === 'session-usage') return source === 'usage' && !read.has('usage')
+  if (row.lane === 'verify') return source === 'jira' && !read.has('jira')
   return RUN_LANES.includes(row.lane) && RUN_SOURCES.includes(source) && !read.has(source)
 }
 
@@ -22,8 +24,15 @@ const withoutUsage = ({ revision: _revision, ...row }) => {
   return { ...row, facts }
 }
 
-// stored: the ledger's latest rows; read: Set of the sources this collect read.
+// stored: the ledger's latest rows; read: Set of the sources this collect read (a source whose
+// every receipt is an error counts as not read: readSources).
 export const carriedRows = (stored, read) => stored.filter((row) => carries(row, read)).map(withoutUsage)
+
+// The sources this collect actually read: requested, and at least one receipt that is not an error.
+export const readSources = (requested, receipts, receiptIds) => new Set([...requested].filter((source) => {
+  const mine = receipts.filter((r) => (receiptIds[source] ?? []).includes(r.sourceId))
+  return mine.length === 0 || mine.some((r) => r.status !== 'error')
+}))
 
 // Jira can't read an archived issue, so its row has no labels; keep the last stored facts.
 export const mergeArchived = (rows, storedDefects) => {

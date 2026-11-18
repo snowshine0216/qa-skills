@@ -1,5 +1,6 @@
 // Evidence file viewer (SPEC-data-accuracy §4.7): serves only what the evidence panel links to,
-// under output/qa-test-run/ and output/qa-test-plan/: `.md` files, session receipts
+// under output/qa-test-run/, output/qa-test-plan/, output/rtt-verify/ (SPEC-unit-details §2.7;
+// its network logs are .txt and never served) and output/qa-wdio-author/ (markdown only): `.md` files, session receipts
 // (`…/receipts/session-*.json`), the plan's frozen draft (`qa-test-plan/<KEY>/draft.frozen.json`)
 // and images. Other run artifacts (step JSON, postman collections) can hold auth tokens and are
 // never served; no dotfile or dot-folder is. checkEvidencePath is the pure lexical check;
@@ -8,9 +9,13 @@
 // served, and containment is measured against its real path.
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
-import { join, posix, sep } from 'node:path'
+import { join, posix, relative, sep } from 'node:path'
 
-const ROOTS = new Set(['qa-test-run', 'qa-test-plan'])
+const ROOTS = new Set(['qa-test-run', 'qa-test-plan', 'rtt-verify', 'qa-wdio-author'])
+// qa-wdio-author/ serves only what the author evidence lists (SPEC-unit-details §2.7): a run's
+// HANDOFF.md, reports/*.md and halt_*.md. Its context, work folders, JSON, logs and diffs never are.
+const AUTHOR_FILE = /^qa-wdio-author\/[A-Z][A-Z0-9_]*-\d+\/runs\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/(?:HANDOFF\.md|reports\/[^/]+\.md|halt_[A-Za-z0-9_-]+\.md)$/
+const authorFileAllowed = (relPath) => relPath.split('/')[0] !== 'qa-wdio-author' || AUTHOR_FILE.test(relPath)
 const TEXT_TYPE = 'text/plain; charset=utf-8'
 const TYPES = Object.freeze({
   '.md': TEXT_TYPE, '.json': TEXT_TYPE,
@@ -18,7 +23,7 @@ const TYPES = Object.freeze({
 })
 // The only JSON files the panel links to (exact lowercase `.json`).
 const ALLOWED_JSON = Object.freeze([
-  /^qa-test-(?:run|plan)\/(?:[^/]+\/)*receipts\/session-[^/]+\.json$/,
+  /^(?:qa-test-(?:run|plan)|rtt-verify)\/(?:[^/]+\/)*receipts\/session-[^/]+\.json$/,
   /^qa-test-plan\/[A-Z][A-Z0-9_]*-\d+\/draft\.frozen\.json$/,
 ])
 const jsonAllowed = (relPath) => ALLOWED_JSON.some((re) => re.test(relPath))
@@ -63,6 +68,7 @@ export const checkEvidencePath = (relPath) => {
   if (failure) return failure
   if (!typeOf(relPath)) return fail(403, 'EXTENSION_NOT_ALLOWED')
   if (extOf(relPath) === '.json' && !jsonAllowed(relPath)) return fail(403, 'FILE_NOT_ALLOWED')
+  if (!authorFileAllowed(relPath)) return fail(403, extOf(relPath) === '.md' ? 'FILE_NOT_ALLOWED' : 'EXTENSION_NOT_ALLOWED')
   return { ok: true, root: relPath.split('/')[0], rel: relPath }
 }
 
@@ -106,6 +112,13 @@ const readInside = async (fileReal, contentType) => {
   }
 }
 
+// The rules apply to the file a symlink resolves to as well (security review 2026-11-18): a link
+// named *.md to a run's JSON is refused, a link to another allowed file of the same type is served.
+const targetAllowed = (check, rootReal, fileReal) => {
+  const resolved = [check.root, ...relative(rootReal, fileReal).split(sep)].join('/')
+  return resolved === check.rel || (checkEvidencePath(resolved).ok && extOf(resolved) === extOf(check.rel))
+}
+
 // → { status: 200, contentType, body: Buffer } | { status: 4xx, code }
 export const readEvidenceFile = async ({ outputDir, relPath }) => {
   const check = checkEvidencePath(relPath)
@@ -113,5 +126,6 @@ export const readEvidenceFile = async ({ outputDir, relPath }) => {
   const { failure, rootReal, fileReal } = await realPaths(outputDir, check)
   if (failure) return result(failure)
   if (!fileReal.startsWith(rootReal + sep)) return result(fail(403, 'OUTSIDE_ROOTS'))
+  if (!targetAllowed(check, rootReal, fileReal)) return result(fail(403, 'LINK_TARGET_NOT_ALLOWED'))
   return readInside(fileReal, typeOf(check.rel))
 }

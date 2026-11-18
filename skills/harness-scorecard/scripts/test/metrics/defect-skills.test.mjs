@@ -122,10 +122,10 @@ describe('run.detection.*', () => {
 describe('author.* and escape.rate', () => {
   it('author.merged / first-ci-green / contract-coverage', () => {
     const rows = [
-      row('author-pr', '1', { merged: true, firstCiGreen: true, contract: [{ tc: 'T1', covered: true }, { tc: 'T2', covered: false }] }),
-      row('author-pr', '2', { merged: true, firstCiGreen: false, contract: null }),
-      row('author-pr', '3', { merged: false, firstCiGreen: null, contract: null }),
-      row('author-pr', '4', { merged: null, firstCiGreen: null, contract: null }),
+      row('author-pr', '1', { pr: 1, merged: true, firstCiGreen: true, contract: [{ tc: 'T1', covered: true }, { tc: 'T2', covered: false }] }),
+      row('author-pr', '2', { pr: 2, merged: true, firstCiGreen: false, contract: null }),
+      row('author-pr', '3', { pr: 3, merged: false, firstCiGreen: null, contract: null }),
+      row('author-pr', '4', { pr: 4, merged: null, firstCiGreen: null, contract: null }),
     ]
     expect(SKILL_METRICS['author.merged'](rows, ctx)).toMatchObject({ k: 2, n: 3, pending: 1 })
     expect(SKILL_METRICS['author.first-ci-green'](rows, ctx)).toMatchObject({ k: 1, n: 2 })

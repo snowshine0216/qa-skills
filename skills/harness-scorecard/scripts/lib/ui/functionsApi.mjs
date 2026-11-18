@@ -8,7 +8,8 @@ import { FUNCTIONS } from '../metrics/functions.mjs'
 import { pipelineDrill } from './pipelineDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
-import { featureTable } from './featureTable.mjs'
+import { costSessions } from './costSessions.mjs'
+import { allFeaturesRow, featureTable } from './featureTable.mjs'
 import { functionCounts } from './functionCounts.mjs'
 
 const reply = (status, body) => ({ status, body })
@@ -36,6 +37,7 @@ const functionBlock = (fn, rows, options) => ({
   skills: COST_SKILLS.filter((s) => fn.skills.includes(s.key)).map((s) => skillBlock(s, rows, options)),
   totals: { cost: computeOne(`cost.total:${fn.id}`, rows, options), time: computeOne(`time.active-total:${fn.id}`, rows, options) },
   turnaround: fn.turnaround.map((id) => computeOne(id, rows, options)),
+  sessions: costSessions(fn, rows, options),
   ...(fn.id === 'new-feature-test' ? { escapes: escapeTab(rows, options) } : {}),
 })
 
@@ -62,7 +64,7 @@ const untaggedRoute = ({ ledger, options }) => reply(200, { defects: untaggedDef
 const aiDefectsRoute = ({ ledger, options }) => reply(200, aiDefects(ledger.rows, options))
 
 // New feature test → by feature (featureTable.mjs).
-const featuresRoute = ({ ledger, options }) => reply(200, { features: featureTable(ledger.rows, options) })
+const featuresRoute = ({ ledger, options }) => reply(200, { features: featureTable(ledger.rows, options), all: allFeaturesRow(ledger.rows, options) })
 
 export const FUNCTION_ROUTES = Object.freeze({
   '/api/functions': functionsRoute, '/api/pipelines': pipelinesRoute, '/api/verified': verifiedRoute,

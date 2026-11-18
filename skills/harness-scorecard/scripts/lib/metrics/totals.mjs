@@ -15,13 +15,17 @@ const MEASURES = Object.freeze({
 
 const skillsOf = (session) => (session.facts.runs ?? []).map((r) => r.skill).filter(Boolean)
 
-const membership = (sessions, own) => {
+// sessions: session-usage rows; own: the function's stamp skills → { members, shared }.
+export const membership = (sessions, own) => {
   const named = sessions.filter((s) => skillsOf(s).length > 0)
   return {
     members: named.filter((s) => skillsOf(s).every((skill) => own.has(skill))),
     shared: named.filter((s) => skillsOf(s).some((skill) => own.has(skill)) && !skillsOf(s).every((skill) => own.has(skill))),
   }
 }
+
+// The session rows a function total can count: on or after RECEIPTS_SINCE and inside the filter.
+export const sessionsInSpan = (rows, keep) => rows.filter((r) => r.lane === 'session-usage' && r.date >= RECEIPTS_SINCE && keep(r))
 
 const sum = (sessions, m) => sessions.filter(m.has).reduce((total, s) => total + m.amount(s), 0)
 
@@ -39,8 +43,7 @@ const totalMetric = (metric, fn) => (rows, ctx) => {
   const entry = catalogEntry(`${metric}:${fn.id}`)
   const m = MEASURES[metric]
   const keep = ctx.unitFilter ?? (() => true)
-  const inSpan = rows.filter((r) => r.lane === 'session-usage' && r.date >= RECEIPTS_SINCE && keep(r))
-  const { members, shared } = membership(inSpan, runSkillsOf(fn))
+  const { members, shared } = membership(sessionsInSpan(rows, keep), runSkillsOf(fn))
   const { value = null, ...state } = stateOf(entry, m, members, ctx)
   return {
     metricId: entry.id, kind: entry.kind, ...state, value, k: members.filter(m.has).length, n: members.length,

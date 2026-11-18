@@ -168,5 +168,7 @@ body[data-read-only] #refresh,
 body[data-read-only] .queue-answers,
 body[data-read-only] .queue-bulk,
 body[data-read-only] .queue-reason,
-body[data-read-only] .address { display: none; }
+body[data-read-only] .address,
+body[data-read-only] .units-note-button,
+body[data-read-only] .units-note-form { display: none; }
 .read-only-note { margin: 0; font-size: 12px; color: var(--mute); }

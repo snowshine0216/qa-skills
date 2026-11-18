@@ -20,7 +20,7 @@ const rows = [
   row('defect', 'BCIN-1', '2026-10-20', { labels: [], workflow: 'other', resolution: 'Done', resolutiondate: '2026-10-25T10:00:00.000-0400', featureKeys: ['BCIN-1140'], status: 'Done', created: '2026-10-20T01:00:00.000-0400' }),
   row('verify', 'BCIN-1', '2026-10-28', { label: 'pass', labelAt: '2026-10-28T02:00:00.000Z', labelDateBasis: 'changelog', reopened: false, eligible: true, featureKeys: ['BCIN-1140'] }),
   row('verify', 'BCIN-2', '2026-11-20', { label: 'block', labelAt: '2026-11-20T02:00:00.000Z', labelDateBasis: 'changelog', reopened: null, eligible: true, featureKeys: [] }),
-  row('author-pr', 'repo#1', '2026-11-01', { key: 'BCIN-1140', merged: true, mergedAt: '2026-11-03', firstCiGreen: true, contract: [{ covered: true }, { covered: false }] }),
+  row('author-pr', 'repo#1', '2026-11-01', { key: 'BCIN-1140', repo: 'repo', pr: 1, merged: true, mergedAt: '2026-11-03', firstCiGreen: true, contract: [{ tc: 'BCIN-1140_01', covered: true }, { tc: 'BCIN-1140_02', covered: false }] }),
   row('plan-scenario', 'BCIN-1140:plan', '2026-11-01', { kind: 'plan', status: 'approved', key: 'BCIN-1140' }),
 ]
 const ledger = { rows, receipts }
@@ -40,6 +40,14 @@ describe('/api/functions', () => {
     expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect'])
   })
 
+  // SPEC-unit-details §2.4: the sessions behind each Spend, members and shared ones.
+  it('each function lists the sessions behind its Spend', () => {
+    const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'rtt-verify', runDir: 'rtt-verify/BCIN-2/r1' }], attribution: { class: 'single', rowIds: [], features: [] } })
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session], receipts }, AS_OF).body.functions
+    const rtt = fns.find((f) => f.id === 'rtt-verify')
+    expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])
+    expect(fns.find((f) => f.id === 'new-feature-test').sessions).toEqual({ members: [], shared: [] })
+  })
   it('defect filing is split by workflow: pipeline on Automation review, qa-test-run on New feature test', () => {
     const count = (id) => fn(id).metrics.find((m) => m.metricId === 'defect.count')
     expect(count('automation-review')).toMatchObject({ count: 1, workflow: 'pipeline' })
@@ -102,6 +110,16 @@ describe('/api/features (New feature test → by feature)', () => {
     expect(feature.metrics['author.merged']).toMatchObject({ k: 1, n: 1 })
     expect(feature.metrics['author.contract-coverage']).toMatchObject({ k: 1, n: 2 })
     expect(feature.metrics['cost.total:new-feature-test'].metricId).toBe('cost.total:new-feature-test')
+  })
+
+  // SPEC-unit-details §2.8: qa-test-plan, qa-test-run and qa-wdio-author cost per feature, a total,
+  // and an All features row equal to the New feature test Spend.
+  it('each feature carries per-skill cost; the All features row equals the function Spend', () => {
+    const { body } = get('/api/features')
+    expect(Object.keys(body.features[0].cost.skills)).toEqual(['qa-test-plan', 'qa-test-run', 'qa-wdio-author'])
+    const spend = get('/api/functions').body.functions.find((f) => f.id === 'new-feature-test').totals.cost
+    expect(body.all.cost.total.usd).toBeCloseTo(spend.value, 6)
+    expect([body.all.cost.total.k, body.all.cost.total.n]).toEqual([spend.k, spend.n])
   })
 
   it('the feature filter and the feature split are accepted by the existing routes', () => {

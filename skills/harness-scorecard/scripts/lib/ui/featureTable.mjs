@@ -6,6 +6,7 @@ import { featuresOf } from '../metrics/dims.mjs'
 import { countedEscape, escapeRows, isConfirmed } from '../metrics/escape.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { featureColumns } from './jiraColumns.mjs'
+import { featureCost } from './featureCost.mjs'
 
 const FEATURE_LANES = new Set(['plan-scenario', 'run-finding', 'author-pr', 'escape'])
 export const FEATURE_METRICS = Object.freeze([
@@ -43,7 +44,7 @@ const featureRow = (key, rows, options, featureRows) => {
   const units = UNIT_METRICS.reduce((sum, id) => sum + (metrics[id].unitCount ?? 0), 0)
   return {
     key, ...featureColumns(key, featureRows.get(key)), metrics, models, units,
-    ...escapeColumns(key, rows, options, metrics), freezeProvenance: provenanceOf(key, rows),
+    ...escapeColumns(key, rows, options, metrics), freezeProvenance: provenanceOf(key, rows), cost: featureCost(rows, key, options),
   }
 }
 
@@ -59,3 +60,6 @@ export const featureTable = (rows, options) => {
     .map((key) => featureRow(key, rows, options, featureRows))
     .sort((a, b) => b.units - a.units || a.key.localeCompare(b.key))
 }
+
+// The All features row (SPEC-unit-details §2.8): each session once, equal to the function's Spend.
+export const allFeaturesRow = (rows, options) => ({ cost: featureCost(rows, null, options) })

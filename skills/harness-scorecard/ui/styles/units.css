@@ -51,6 +51,17 @@
 .units-feature-table [aria-pressed="true"] { font-weight: 700; text-decoration: underline; }
 .units-by-feature .note { margin: 0 0 var(--s2); }
 
+/* The owner's note per unit (SPEC-unit-details §2.1): under the Why; the form opens in the cell. */
+.units-note { margin: var(--s1) 0 0; font-size: 12px; }
+.units-note-form { margin-top: var(--s2); }
+.units-note-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: var(--s1); font: inherit; }
+.units-note-form p { margin: var(--s1) 0 0; }
+
+/* Customer escapes (SPEC-unit-details §2.2): the population as a Jira filter to copy or open. */
+.units-population { margin-top: var(--s3); }
+.units-population p { margin: var(--s2) 0; }
+.units-population .link-button { margin-left: var(--s2); }
+
 @media (max-width: 640px) {
   .units-dialog { padding: var(--s3); }
   .units-head { flex-direction: column-reverse; }
