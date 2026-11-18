@@ -40,12 +40,12 @@
       "recursive": true
     }
   ],
-  "last_scanned_at": "2026-11-17T06:18:08.318Z",
+  "last_scanned_at": "2026-11-18T05:32:12.705Z",
   "shards": {
     "report": {
       "file": "report.json",
-      "count": 195,
-      "sha256": "cec0aab8a5fd0770dd67b344c5f3bea33da40d6671c34836a682138a612f4e8b"
+      "count": 196,
+      "sha256": "c9e344098cce9811249eb29bab05dc92d07f1929ad500e8787308c3bb389d611"
     },
     "dashboard": {
       "file": "dashboard.json",
@@ -64,9 +64,9 @@
     },
     "others": {
       "file": "others.json",
-      "count": 65,
-      "sha256": "05dad43ac73c4b770a2441199c721c0c42ed3e4cc965b79958fdf39ca55b91ce"
+      "count": 66,
+      "sha256": "78f4a5f9542cbf2d872d2da46b1331bcb3aa8c203e8d85fe16546b2d26b27f13"
     }
   },
-  "total_objects": 372
+  "total_objects": 374
 }

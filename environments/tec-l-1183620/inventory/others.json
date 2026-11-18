@@ -1347,7 +1347,8 @@
           "BCIN-6386"
         ],
         "deep": true,
-        "last_seen_at": "2026-11-17T06:18:07.011Z"
+        "last_seen_at": "2026-11-18T05:32:12.155Z",
+        "notes": "BCIN-6386 round 2 Restore (2026-11-18): set back to Remove from the grid in WebStation; REST field false (run 1 had left it true)."
       }
     },
     {
@@ -1395,16 +1396,17 @@
           "BCIN-6386"
         ],
         "deep": true,
-        "last_seen_at": "2026-11-17T06:18:07.417Z"
+        "last_seen_at": "2026-11-18T05:32:12.450Z",
+        "notes": "BCIN-6386 round 2 (2026-11-18): run 1 left reportSettings (field false) from an untouched WebStation save; TC-24 removed it by REST; REST confirms no reportSettings. Any WebStation save writes the block again; restore by REST."
       }
     },
     {
-      "position": 369,
+      "position": 371,
       "object": {
         "name": "TPL_BCIN6386",
         "object_type": "template",
         "object_id": "06B6358E6C44CABFA8313A861FF81E73",
-        "folder_path": "Shared Reports/BCIN_6386",
+        "folder_path": "Shared Reports/BCIN-6386",
         "owner": null,
         "project": "MicroStrategy Tutorial",
         "capabilities": [
@@ -1418,7 +1420,33 @@
           "BCIN-6386"
         ],
         "deep": true,
-        "last_seen_at": "2026-11-17T06:18:07.941Z"
+        "last_seen_at": "2026-11-18T02:19:08.870Z",
+        "notes": "Re-recorded by BCIN-6386 round 2 with the real folder name; the old Shared Reports/BCIN_6386 row remains for removal in the inventory PR."
+      }
+    },
+    {
+      "position": 373,
+      "object": {
+        "name": "APP_BCIN6386_RestProbe",
+        "object_type": "application",
+        "object_id": "39A9CB98512244A5936E03850A043743",
+        "folder_path": "Library Applications",
+        "owner": "ai-admin-1",
+        "project": null,
+        "capabilities": [
+          "library-application",
+          "writable-fixture",
+          "rest-probe"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/39A9CB98512244A5936E03850A043743",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-18T05:32:12.705Z",
+        "notes": "Created by BCIN-6386 round 2 G6 by REST from APP_BCIN6386_Toggle body; scratch app for TC-53/TC-54; ends with dropZoneRemoveFromReportByDefault false."
       }
     }
   ]
