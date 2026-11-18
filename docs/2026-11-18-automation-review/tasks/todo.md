@@ -288,7 +288,17 @@ verification recorded here when done. Base test command:
     no horizontal scroll at 390 px (`output/playwright/automation-review/afternoon-relaxed-*.png`).
     Agreement with Grok 14 → 21 of 31; Grok POSSIBLE PROD kept 11 of 14 (TC78888, TC89557_11 moved to
     IMAGE: owner to rule; possible judge rule "stated test intent beats added-UI").
-  - Known gap: afternoon cases resolve 0/31 open URLs (specs open custom apps / dossiers through helpers
+  - Owner decision 2026-11-19: stated test intent beats "added = IMAGE" (commit with judge text,
+    policy, SPEC-judgment). Run `afternoon:2026-11-18-17` judged under both decisions (19 judge calls
+    + 2 placeholder repairs): 17 POSSIBLE PROD, 9 IMAGE, 1 SCRIPT, 1 ENV, 3 NOT ASSESSED; agreement
+    with Grok 21/31 (POSSIBLE PROD kept 12/14, IMAGE 8/11). TC78888 back to POSSIBLE PROD; TC83617
+    POSSIBLE PROD (low) because the judge saw the baseline download icon missing. `answer-key.md`
+    now compares `-17`. Screenshots `output/playwright/automation-review/afternoon-intent-*.png`.
+  - Finding (fix first in Phase 3 session): synthesis has no repair round, so the `-17` synth output
+    (8 valid notes) was discarded for a 205-character headline (max 200) and the page shows "Pattern
+    notes unavailable". Add one synth repair round (same pattern as the judge repair) before falling
+    back.
+ (specs open custom apps / dossiers through helpers
     with no URL template, e.g. openCustomAppById); same in the first run, honestly unresolved. Candidate
     follow-up: resolve custom-app ids from consts files. ReportEditor resolves 93/122.
   - Findings: (1) Claude Code does not reload an agent definition changed mid-session; scheduled

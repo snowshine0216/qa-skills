@@ -1,0 +1,79 @@
+# Handoff: automation-review V1 (after Checkpoint C, before Phase 3)
+
+Written 2026-11-19 for a clean session. Read this, then `tasks/todo.md` (done-notes per task) and
+`git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
+task in `tasks/plan.md`; checkpoints need a short report to the owner before the next phase.
+
+## Active work
+
+- **Goal and accepted scope:** the `automation-review` skill that replaces the Grok Review Bot's WDIO
+  review: Jenkins view → per-case extraction → layered classification (rules, then LLM judge where
+  needed, then guardrails) → self-contained HTML page + summary JSON → gated bot handoffs → outcomes →
+  scorecard → every-other-day schedule. Capability map: `CAPABILITY-MAP.md` (§9 deferred:
+  knowledge integration, eval pipeline; §10 owner decisions).
+- **Specs:** `SPEC-*.md` in this folder (contract, adapter, rule engine, judgment, render, run,
+  handoff, outcomes, hand check, scorecard, scheduler). Judge policy: `reference/review-policy.md`.
+  ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
+- **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
+  the latest commit is the run-17 answer-key commit (see `git log --oneline -5`).
+- **Tasks:** Phases 0–2 (T1–T14) done; Checkpoint C done except the owner's signature on
+  `answer-key.md`. **Next: Phase 3, T15 → T16 → T17 → T18, then Checkpoint D.** Then Phase 4
+  (T19–T22) and Phase 5 (T23–T24).
+- **Worktrees:** only this one. No subagent holds a checkout.
+
+## Evidence and decisions
+
+- **Verification at handoff:** `npx vitest run skills/automation-review lib/qa-review lib/tests` →
+  170 files, 2152 tests pass; `bash skills/automation-review/scripts/run.sh --self-test` → ok (9
+  checks incl. no-secrets). Tree clean after the last commit.
+- **Live runs** (scratch data root, see Resume): reporteditor `2026-11-19` (122 cases; counts =
+  Jenkins), afternoon `2026-11-18-15` (strict policy), `-16` (relaxed), `-17` (relaxed + stated
+  intent, the answer-key run). Numbers per run: `tasks/todo.md` Checkpoint C.
+- **Code review** (`code-reviewer`, Phases 0–2): no Critical; 3 Important + 6 suggestions fixed
+  (commit `dbb3767d5`).
+- **Owner decisions (2026-11-19):**
+  - Relaxed screenshot policy: added UI with everything expected present → IMAGE (doubt in notes,
+    POSSIBLE PROD as the alternative).
+  - **Stated test intent beats "added = IMAGE":** an added element that contradicts what the spec,
+    an assertion or the screenshot name says must (not) appear → POSSIBLE PROD.
+  - Earlier: replace Grok now; headless orchestrator for scheduled runs; local hand-check executor in
+    V1; `test-changed-only` clearance settles calls for both skills; ReportEditor STOP = plan only.
+- **Known gaps / findings:**
+  - Claude Code caches agent definitions per session: judges in a session that started before a
+    judge-text change follow the old text. Workaround used: one task line pointing at
+    `.claude/agents/automation-review-judge.agent.md` ("follow it where it differs"). A clean
+    session does not need it. Scheduled runs (T24) start fresh sessions.
+  - A judge once wrote its output under a misspelled name; T24 should detect stray output names.
+  - Afternoon open URLs resolve 0/31 (custom apps / dossiers opened through helpers with no URL
+    template, e.g. `openCustomAppById`); candidate follow-up: resolve custom-app ids from consts.
+  - Judge prose sometimes contains `<placeholder>` tokens; the repair round fixes them.
+  - Cost: afternoon ≈ 0.8–0.9 M subagent tokens per full judged run (19 requests); reporteditor
+    ≈ 3–4 M (64+ requests).
+  - Answer key awaits the owner's signature and per-row verdicts (`answer-key.md`, run `-17`:
+    21/31 agree with Grok; Grok POSSIBLE PROD kept 12/14).
+  - **Synthesis has no repair round:** run `-17`'s synth output (8 valid notes) was discarded for a
+    205-character headline (max 200); the page shows "Pattern notes unavailable". Fix first (small,
+    TDD): one synth repair round, mirroring the judge repair, before the unavailable fallback.
+
+## Resume
+
+- **Remaining work (dependency order):** synth repair round (finding above, small) → T15 handoff gates + packets + approve (SPEC-handoff) → T16
+  outcomes + clearance (SPEC-outcomes) → T17 hand check: selection, secrets, manifest, agent → T18
+  hand resume: validate, audit, report, re-render, live check (SPEC-hand-check) → Checkpoint D
+  (`code-reviewer` + `security-auditor`, live hand check) → T19–T22 scorecard → Checkpoint E →
+  T23–T24 scheduler (verify Claude CLI flags first) → Checkpoint F.
+- **Environment facts (names only, never values):**
+  - Node: `export PATH=~/.nvm/versions/node/v25.8.2/bin:$PATH`.
+  - Jenkins is reachable only through the lab proxy: `NODE_USE_ENV_PROXY=1 HTTP_PROXY=…` (the
+    `jenkins` skill reads it); credentials `JENKINS_WEB_DOSSIER_CI_*` live in the primary
+    checkout's `.env`. A scratch `QA_SKILLS_MAIN_ROOT` also moves the `.env` lookup, so export
+    those variables (without printing them) for live dev runs.
+  - Spec sources: `~/Documents/Repository/web-dossier`, branch `m2021`, read with `git show` only.
+  - Live dev runs use a scratch data root (`QA_SKILLS_MAIN_ROOT=<scratch>/data-root`,
+    `AUTOMATION_REVIEW_PUBLISH_DIR=<scratch>/publish`), never the real data root. The previous
+    session's scratch folder may be gone; a new `run` re-gathers.
+  - Git in this worktree: plain single commands from the worktree root (compound git commands are
+    refused by the worktree guard); never bare `git stash`.
+- **Exact next action:** in the clean session, read this file, `tasks/todo.md` (Phase 3 section) and
+  `SPEC-handoff.md`; run the verification command above to confirm green; fix the synth repair
+  round first, then start T15 with `incremental-implementation` + `test-driven-development`.
