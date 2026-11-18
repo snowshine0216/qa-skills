@@ -48,6 +48,11 @@ single file, because you need a self-contained page.
   when they differ. The password appears **only** in the HTML (and in hand-check secrets, see
   `SPEC-hand-check`).
 
+**Owner-approved overrides (2026-11-18, Checkpoint A):** the ref CSS stays verbatim. Two rules are
+appended after it (`styles-overrides.css`): the summary table sits in `div.sumwrap`
+(`overflow-x:auto`) so a phone doesn't scroll the whole page sideways, and `pre{overflow-wrap:anywhere}`
+so long stack-frame paths wrap inside the card.
+
 ## Safety
 
 - **Everything is escaped by default.** Console text, spec text, LLM prose and Jenkins names are

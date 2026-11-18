@@ -41,5 +41,5 @@ export const renderSummaryTable = (cards) => {
   const rows = summaryRows(cards)
   const counts = spans(rows)
   const head = `<tr>${SUMMARY_HEADERS.map((h) => `<th>${h}</th>`).join('')}</tr>`
-  return ['<table class="sum">', head, ...rows.map((r, i) => rowHtml(r.card, counts[i])), '</table>'].join('\n')
+  return ['<div class="sumwrap"><table class="sum">', head, ...rows.map((r, i) => rowHtml(r.card, counts[i])), '</table></div>'].join('\n')
 }

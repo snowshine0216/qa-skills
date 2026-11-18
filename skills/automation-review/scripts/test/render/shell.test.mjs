@@ -1,21 +1,21 @@
 import { describe, it, expect } from 'vitest'
 import { buildModel } from '../../lib/render/model.mjs'
 import { renderPage } from '../../lib/render/shell.mjs'
-import { STYLES } from '../../lib/render/styles.mjs'
+import { PAGE_STYLES, STYLES } from '../../lib/render/styles.mjs'
 import { exampleInput } from './fixtures/exampleInput.mjs'
 import { syntheticInput } from './fixtures/synthetic.mjs'
 
 const examplePage = (extra) => renderPage(buildModel(exampleInput(extra)))
 const synthPage = (extra) => renderPage(buildModel(syntheticInput(extra)))
 
-const refClasses = () => new Set([...STYLES.matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]))
+const refClasses = () => new Set([...PAGE_STYLES.matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]))
 const usedClasses = (html) => new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)))
 
 describe('page shell', () => {
-  it('opens with the ref head, the ref CSS verbatim and the title', () => {
+  it('opens with the ref head, the ref CSS verbatim plus the owner overrides, and the title', () => {
     const html = examplePage()
     const title = 'Afternoon automation review — 2026-11-20 (Asia/Shanghai)'
-    expect(html.startsWith(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><style>${STYLES}</style></head>\n<body><div class="wrap">\n<h1>${title}</h1>\n`)).toBe(true)
+    expect(html.startsWith(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><style>${PAGE_STYLES}</style></head>\n<body><div class="wrap">\n<h1>${title}</h1>\n`)).toBe(true)
     expect(html.endsWith('</div></body></html>\n')).toBe(true)
   })
 
@@ -38,14 +38,14 @@ describe('page shell', () => {
 
   it('keeps the ref section order', () => {
     const html = examplePage()
-    const marks = ['<h1>', '<div class="counts">', '<p><b>Pattern notes.</b>', '<h2>Summary by classification</h2><table class="sum">',
+    const marks = ['<h1>', '<div class="counts">', '<p><b>Pattern notes.</b>', '<h2>Summary by classification</h2><div class="sumwrap"><table class="sum">',
       '<h2 id="LibraryHome">LibraryHome</h2>', '<section class="card" id="c1"', '<h2 id="ReportEditor">ReportEditor</h2>', '<section class="card" id="c4"']
     const at = marks.map((m) => html.indexOf(m))
     expect(at.every((i) => i >= 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
-  it('uses only class names defined by the ref CSS', () => {
+  it('uses only class names defined by the ref CSS or the owner overrides', () => {
     const allowed = refClasses()
     expect([...usedClasses(synthPage())].filter((c) => !allowed.has(c))).toEqual([])
     expect([...usedClasses(examplePage())].filter((c) => !allowed.has(c))).toEqual([])

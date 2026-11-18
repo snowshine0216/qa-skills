@@ -4,11 +4,11 @@ import { renderCard } from './card.mjs'
 import { renderCounts } from './counts.mjs'
 import { esc } from './escape.mjs'
 import { renderMeta, renderPatternNotes, renderResolution, renderViewHeader } from './meta.mjs'
-import { STYLES } from './styles.mjs'
+import { PAGE_STYLES } from './styles.mjs'
 import { renderSummaryTable } from './summaryTable.mjs'
 
 const head = (title) =>
-  `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${STYLES}</style></head>`
+  `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PAGE_STYLES}</style></head>`
 
 // Profile views first; a card from any other view still gets a section.
 const sectionViews = (model) => [...new Set([...model.views, ...model.cards.map((c) => c.view)])]

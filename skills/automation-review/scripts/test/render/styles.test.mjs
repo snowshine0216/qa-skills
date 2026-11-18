@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { STYLES } from '../../lib/render/styles.mjs'
+import { PAGE_STYLES, STYLES } from '../../lib/render/styles.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REF = join(process.env.HOME ?? '', 'Work/qa-runs/review-html/afternoon-review-2026-10-26-ref.html')
@@ -18,5 +18,15 @@ describe('styles.css', () => {
 
   it.runIf(existsSync(REF))('the committed copy matches the ref page', () => {
     expect(COMMITTED).toBe(refStyle())
+  })
+})
+
+// Owner 2026-11-18 (Checkpoint A): the ref overflows at phone width and on long console paths.
+describe('PAGE_STYLES', () => {
+  it('is the verbatim ref block followed by the two owner-approved overrides', () => {
+    expect(PAGE_STYLES.startsWith(STYLES)).toBe(true)
+    const extra = PAGE_STYLES.slice(STYLES.length)
+    expect(extra).toMatch(/\.sumwrap\{overflow-x:auto/)
+    expect(extra).toMatch(/pre\{overflow-wrap:anywhere\}/)
   })
 })

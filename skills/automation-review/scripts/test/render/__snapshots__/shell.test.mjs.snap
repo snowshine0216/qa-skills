@@ -36,6 +36,10 @@ pre{background:#f6f8fa;border:1px solid var(--bd);border-radius:6px;padding:10px
 .counts{display:flex;flex-wrap:wrap;gap:10px;margin:.8rem 0}
 .counts .pill{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 12px}
 .counts b{font-size:1.2rem}
+
+/* automation-review overrides (owner, 2026-11-18): the ref overflows at phone width and on long console paths */
+.sumwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+pre{overflow-wrap:anywhere}
 </style></head>
 <body><div class="wrap">
 <h1>Afternoon automation review — 2026-11-20 (Asia/Shanghai)</h1>
@@ -49,13 +53,13 @@ pre{background:#f6f8fa;border:1px solid var(--bd);border-radius:6px;padding:10px
 </div>
 <p><b>Pattern notes.</b> —</p>
 <p class="muted"><b>Resolution.</b> 2 of 4 cases fully resolved · POSSIBLE PROD fully resolved 1 · unresolved: object.guid 2, openUrl 2, title 1, spec 1, account.user 1, account.password 1, account.ciUser 1, account.webServerUser 1, baseUrl 1, project.name 1, project.guid 1, object.name 1, server.libraryVersion 1, server.iServerVersion 1, testRepo.repo 1, testRepo.commit 1, actions 1, expected 1, actual 1</p>
-<h2>Summary by classification</h2><table class="sum">
+<h2>Summary by classification</h2><div class="sumwrap"><table class="sum">
 <tr><th>Class</th><th>Job</th><th>Test IDs</th><th>Hand check</th><th>Notes</th></tr>
 <tr><td><span class="badge" style="color:#b3261e;background:#fdecea;border-color:#b3261e">POSSIBLE PROD</span></td><td><a href="https://ci.example.test/job/LibraryHomePage_WDIO/812/" target="_blank">LibraryHomePage_WDIO #812</a></td><td>TC99187_04</td><td></td><td>Favoriting fails with a server error on both attempts; the spec is unchanged since the last green run. <a href="#c3">c3</a></td></tr>
 <tr><td><span class="badge" style="color:#1f5fbf;background:#e8f0fe;border-color:#1f5fbf">SCRIPT</span></td><td><a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/" target="_blank">DossierAuthoring_WDIO #455</a></td><td>BCIN-152_01</td><td></td><td>The rename locator no longer matches the editor; update the page object. <a href="#c1">c1</a></td></tr>
 <tr><td><span class="badge" style="color:#2e7d32;background:#e8f5e9;border-color:#2e7d32">KNOWN (BCIN-10526)</span></td><td><a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/" target="_blank">DossierAuthoring_WDIO #455</a></td><td>BCIN-7840_10</td><td></td><td>Matches known issue BCIN-10526 (error presentation difference; confirmed, won&#39;t fix). <a href="#c2">c2</a></td></tr>
 <tr><td><span class="badge" style="color:#777;background:#f3f3f3;border-color:#777">NOT ASSESSED</span></td><td><a href="https://ci.example.test/job/ReportEditor_WDIO/77/" target="_blank">ReportEditor_WDIO #77</a></td><td>—</td><td></td><td>Console unreadable: the consoleText request returned an empty body, so no TC could be extracted. <a href="#c4">c4</a></td></tr>
-</table>
+</table></div>
 <h2 id="LibraryHome">LibraryHome</h2><p class="muted"><a href="https://ci.example.test/view/LibraryHome/" target="_blank">https://ci.example.test/view/LibraryHome/</a> · total 3, passed 1, failed 1, unstable 1, not assessed 0.</p><section class="card" id="c1" style="border-left-color:#1f5fbf">
 <div class="ch"><h3>Derived element group renames in the editor</h3><span class="badge" style="color:#1f5fbf;background:#e8f0fe;border-color:#1f5fbf">SCRIPT</span></div><div class="pat">The object GUID is unresolved, so the open URL could not be checked by hand.</div>
 <table class="kv">
