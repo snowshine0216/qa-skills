@@ -23,6 +23,8 @@ const g1 = ({ result, imageRoles }, cls) => {
   const missing = IMAGE_ROLES.filter((role) => !imageRoles.includes(role))
   if (missing.length > 0) return { id: 'G1', to: PROD, reason: `IMAGE needs baseline, test and diff; missing ${missing.join(', ')}` }
   if (result.productCorrect !== true) return { id: 'G1', to: PROD, reason: `IMAGE needs productCorrect true (got ${result.productCorrect})` }
+  // Policy: IMAGE only when the change is clearly intended; any doubt is POSSIBLE PROD (first live run).
+  if (result.confidence !== 'high') return { id: 'G1', to: PROD, reason: `IMAGE needs high confidence that the change is intended (got ${result.confidence})` }
   return null
 }
 

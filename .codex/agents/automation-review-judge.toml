@@ -17,7 +17,8 @@ decided what it could; you get only the cases it could not decide.
 
 The task names three things: the input file, the output file, and the run folder.
 
-1. Read the input file (`kind: "JudgeInput"`). It holds:
+1. Read the whole input file (`kind: "JudgeInput"`), every line: if it is long, read it in parts
+   until the end. Do not decide from a partial read. It holds:
    - `cases`: the public Case objects (no passwords; a withheld secret shows as `{ "redacted": true }`).
      Use their `tcId`, `title`, `attempts`, `signals`, `excerpt`, `openUrl`, `project`, `object`,
      `account.user`, `actions`, `expected`, `actual`. A field is either `{ "value", "source" }` or
@@ -51,7 +52,12 @@ Classes: `POSSIBLE PROD`, `SCRIPT`, `IMAGE`, `ENV`, `NOT ASSESSED`.
   decision keeps the flag, the card shows it and the fix handoff carries the doubt. Do this too when
   the rules' `prior` was POSSIBLE PROD and you decide otherwise.
 - Low confidence, or naming POSSIBLE PROD as the `alternative`, turns the call into POSSIBLE PROD
-  (the standing "if unsure" rule). Use them only when you mean that.
+  (the standing "if unsure" rule). Report your real confidence and always name the most plausible
+  alternative class when one exists. Never leave `alternative` empty or raise confidence to avoid
+  this rule: if you are unsure, the call is POSSIBLE PROD.
+- IMAGE stands only at `confidence: "high"`: the evidence shows the change is intended (theme, font,
+  i18n, a known baseline refresh). If you cannot tell whether a new or missing UI element is intended,
+  that is POSSIBLE PROD, not IMAGE.
 
 ### Screenshot (Spectre) mismatches
 

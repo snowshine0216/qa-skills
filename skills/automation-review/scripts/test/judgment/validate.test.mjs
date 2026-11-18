@@ -144,6 +144,18 @@ describe('validateOutput: prose rules', () => {
       .toEqual(['results[0] (TC1001_01).prose.notes: writes a credential (app / …); use the login token'])
   })
 
+  // First live judged run: the resolver's own UNRESOLVED reason says "no app/ URL template found", and the
+  // contract makes steps[0] repeat it. Only credential phrasing ("as app / …", "login app / …") counts.
+  it('the word "app/" in prose (an UNRESOLVED reason) is not a credential', () => {
+    const reason = 'need the URL shape of openCustomAppById (no app/ URL template found in the page objects read)'
+    const appCase = { ...A, account: { ...A.account, user: { value: 'app', source: 'console:L5' } }, openUrl: { unresolved: reason } }
+    const input = judgeInput([appCase])
+    const steps = [`Open UNRESOLVED — ${reason} as {{login}}`, '1. Open the grid', '2. Expect threshold colours']
+    expect(errorsOf(judgeOutput([judgeResult(appCase, { prose: { ...judgeResult(appCase).prose, steps } })]), input)).toEqual([])
+    expect(errorsOf(judgeOutput([judgeResult(appCase, { prose: { ...judgeResult(appCase).prose, notes: 'Login: app / s3cr3t' } })]), input))
+      .toEqual(['results[0] (TC1001_01).prose.notes: writes a credential (app / …); use the login token'])
+  })
+
   it('only the login token may use double braces', () => {
     expect(one({ prose: prose({ actual: 'Shows {{value}}' }) }))
       .toEqual(['results[0] (TC1001_01).prose.actual: unknown token "{ {value} }"; only the login token is allowed'])

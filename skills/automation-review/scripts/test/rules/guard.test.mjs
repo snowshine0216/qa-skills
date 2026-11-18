@@ -26,8 +26,18 @@ describe('G1 IMAGE needs all three images and productCorrect true', () => {
     expect(out.guardrails).toEqual([{ id: 'G1', from: 'IMAGE', to: 'POSSIBLE PROD', reason: 'IMAGE needs productCorrect true (got false)' }])
   })
 
-  it('does not fire with three images and productCorrect true', () => {
+  it('does not fire with three images, productCorrect true and high confidence', () => {
     expect(run({ class: 'IMAGE', productCorrect: true }, { imageRoles: ALL_ROLES })).toMatchObject({ class: 'IMAGE', guardrails: [] })
+  })
+
+  // First live judged run (afternoon 2026-11-18): a judge called a new "Data" nav item IMAGE at medium
+  // confidence, left the alternative empty "because naming POSSIBLE PROD would force it", and wrote that
+  // it could not confirm the change was intended; another group called the same item POSSIBLE PROD.
+  // Policy: IMAGE only when the change is clearly intended; unsure → POSSIBLE PROD.
+  it('fires when IMAGE is not at high confidence (unsure between IMAGE and POSSIBLE PROD)', () => {
+    const out = run({ class: 'IMAGE', productCorrect: true, confidence: 'medium' }, { imageRoles: ALL_ROLES })
+    expect(out.class).toBe('POSSIBLE PROD')
+    expect(out.guardrails).toEqual([{ id: 'G1', from: 'IMAGE', to: 'POSSIBLE PROD', reason: 'IMAGE needs high confidence that the change is intended (got medium)' }])
   })
 })
 

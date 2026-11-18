@@ -34,8 +34,10 @@ const strErrors = (r, kase, ruling) => {
 const credentialErrors = (leaves, kase) => {
   const user = isResolved(kase.account?.user) ? String(kase.account.user.value) : ''
   if (user.length < 2) return []
-  // `as app / pw` or `app/pw` is a credential; `…/app/<guid>/` in a Library URL is not (user "app").
-  const written = new RegExp(`(?<![\\w/.-])${escapeRegExp(user)}\\s*/\\s*\\S`)
+  // Credential phrasing only ("as app / pw", "log in as app/pw", "Login: app / pw"): a bare username
+  // is too common a word (user "app" appears in every Library URL and in "no app/ URL template").
+  const lead = '(?:\\bas|\\blog\\s*-?\\s*in(?:\\s+as)?|\\buser(?:name)?|\\baccount|\\bcredentials?)\\s*:?\\s*'
+  const written = new RegExp(`${lead}${escapeRegExp(user)}\\s*/\\s*\\S`, 'i')
   return leaves.filter((l) => written.test(l.value)).map((l) => `${l.path}: writes a credential (${safeText(user)} / …); use the login token`)
 }
 
