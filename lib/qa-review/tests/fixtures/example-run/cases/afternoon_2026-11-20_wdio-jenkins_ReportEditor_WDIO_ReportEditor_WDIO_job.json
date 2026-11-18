@@ -1,0 +1,73 @@
+{
+  "apiVersion": "qa-review/v1",
+  "kind": "Case",
+  "caseId": "afternoon:2026-11-20:wdio-jenkins:ReportEditor_WDIO:ReportEditor_WDIO#job",
+  "caseKey": "wdio-jenkins:ReportEditor_WDIO:ReportEditor_WDIO#job",
+  "tcId": "ReportEditor_WDIO#job",
+  "job": "ReportEditor_WDIO",
+  "source": "ReportEditor",
+  "build": {
+    "number": 77,
+    "url": "https://ci.example.test/job/ReportEditor_WDIO/77/",
+    "consoleUrl": "https://ci.example.test/job/ReportEditor_WDIO/77/console",
+    "consoleTextUrl": "https://ci.example.test/job/ReportEditor_WDIO/77/consoleText",
+    "timestamp": "2026-11-20T01:10:00Z"
+  },
+  "title": { "unresolved": "console unreadable" },
+  "spec": { "unresolved": "console unreadable" },
+  "account": {
+    "user": { "unresolved": "console unreadable" },
+    "password": { "unresolved": "console unreadable", "secret": true },
+    "ciUser": { "unresolved": "console unreadable" },
+    "webServerUser": { "unresolved": "console unreadable" }
+  },
+  "baseUrl": { "unresolved": "console unreadable" },
+  "project": {
+    "name": { "unresolved": "console unreadable" },
+    "guid": { "unresolved": "console unreadable" }
+  },
+  "object": {
+    "name": { "unresolved": "console unreadable" },
+    "guid": { "unresolved": "console unreadable" }
+  },
+  "openUrl": { "unresolved": "need baseUrl, project.guid, object.guid" },
+  "server": {
+    "libraryVersion": { "unresolved": "console unreadable" },
+    "iServerVersion": { "unresolved": "console unreadable" }
+  },
+  "testRepo": {
+    "repo": { "unresolved": "console unreadable" },
+    "commit": { "unresolved": "console unreadable" }
+  },
+  "actions": { "unresolved": "console unreadable" },
+  "expected": { "unresolved": "console unreadable" },
+  "actual": { "unresolved": "console unreadable" },
+  "excerpt": "",
+  "attempts": [],
+  "signals": [],
+  "signature": "e3b0c442",
+  "cluster": "ReportEditor_WDIO#77:e3b0c442",
+  "evidence": [],
+  "decision": {
+    "class": "NOT ASSESSED",
+    "knownRef": null,
+    "decidedBy": "rule:R-NA-CONSOLE",
+    "prior": null,
+    "rulesFired": ["R-NA-CONSOLE"],
+    "llm": null,
+    "guardrails": [],
+    "handTo": null,
+    "couldBeProduct": false,
+    "doubt": null,
+    "versions": { "pack": "1a2b3c4d", "judge": null, "synth": null, "model": null },
+    "decidedAt": "2026-11-20T02:00:05Z"
+  },
+  "prose": {
+    "notes": "Console unreadable: the consoleText request returned an empty body, so no TC could be extracted.",
+    "steps": [],
+    "expect": "",
+    "actual": "",
+    "authoredBy": "rule:R-NA-CONSOLE"
+  },
+  "hand": null
+}

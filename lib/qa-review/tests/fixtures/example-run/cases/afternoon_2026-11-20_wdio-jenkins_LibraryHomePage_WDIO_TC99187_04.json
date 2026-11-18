@@ -1,0 +1,100 @@
+{
+  "apiVersion": "qa-review/v1",
+  "kind": "Case",
+  "caseId": "afternoon:2026-11-20:wdio-jenkins:LibraryHomePage_WDIO:TC99187_04",
+  "caseKey": "wdio-jenkins:LibraryHomePage_WDIO:TC99187_04",
+  "tcId": "TC99187_04",
+  "job": "LibraryHomePage_WDIO",
+  "source": "LibraryHome",
+  "build": {
+    "number": 812,
+    "url": "https://ci.example.test/job/LibraryHomePage_WDIO/812/",
+    "consoleUrl": "https://ci.example.test/job/LibraryHomePage_WDIO/812/console",
+    "consoleTextUrl": "https://ci.example.test/job/LibraryHomePage_WDIO/812/consoleText",
+    "timestamp": "2026-11-20T01:32:10Z"
+  },
+  "title": { "value": "Favorite a dossier from the home grid", "source": "console:L1204" },
+  "spec": { "value": "tests/wdio/specs/libraryHome/favorites.spec.js", "source": "console:L1188" },
+  "account": {
+    "user": { "value": "report-user", "source": "console:L41" },
+    "password": { "value": "dummy-pass", "source": "console:L41", "secret": true },
+    "ciUser": { "value": "ci-user", "source": "console:L39" },
+    "webServerUser": { "value": "web-admin", "source": "console:L40" }
+  },
+  "baseUrl": { "value": "https://library.example.test/MicroStrategyLibrary", "source": "console:L38" },
+  "project": {
+    "name": { "value": "Tutorial Project", "source": "constant:projectConstants.tutorial" },
+    "guid": { "value": "B7CA92F04B9FAE8D941C3E9B7E0CD754", "source": "constant:projectConstants.tutorial" }
+  },
+  "object": {
+    "name": { "value": "Sales Overview", "source": "spec:tests/wdio/specs/libraryHome/favorites.spec.js@4f1d2c3b:L22" },
+    "guid": { "value": "3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C", "source": "spec:tests/wdio/specs/libraryHome/favorites.spec.js@4f1d2c3b:L23" }
+  },
+  "openUrl": {
+    "value": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C",
+    "source": "derived:baseUrl,project.guid,object.guid"
+  },
+  "server": {
+    "libraryVersion": { "value": "11.6.1200.00940", "source": "jenkins-api" },
+    "iServerVersion": { "value": "11.6.1200.00940", "source": "jenkins-api" }
+  },
+  "testRepo": {
+    "repo": { "value": "example-org/web-dossier-tests", "source": "console:L12" },
+    "commit": { "value": "4f1d2c3b9a8e7d6c5b4a39281706f5e4d3c2b1a0", "source": "console:L14" }
+  },
+  "actions": {
+    "value": ["Open the dossier", "Click the favorite star in the header", "Return to Library home"],
+    "source": "spec:tests/wdio/specs/libraryHome/favorites.spec.js@4f1d2c3b:L30"
+  },
+  "expected": { "value": "The dossier appears in the Favorites section", "source": "spec:tests/wdio/specs/libraryHome/favorites.spec.js@4f1d2c3b:L41" },
+  "actual": { "value": "A server error dialog appears and the dossier is not favorited", "source": "console:L1230" },
+  "excerpt": "[0-0] Error: Server Error: favorite request failed with status 500\n[0-0]     at FavoritesPage.clickStar (favorites.page.js:51)\n[0-0]     at <Jasmine>\n[0-0]     at UserContext.<anonymous> (tests/wdio/specs/libraryHome/favorites.spec.js:33:9)",
+  "attempts": [
+    { "n": 1, "outcome": "failed", "message": "Server Error: favorite request failed with status 500" },
+    { "n": 2, "outcome": "failed", "message": "Server Error: favorite request failed with status 500" }
+  ],
+  "signals": [{ "id": "error-dialog", "evidence": "console:L1230" }],
+  "signature": "9f3c2a1b",
+  "cluster": "LibraryHomePage_WDIO#812:9f3c2a1b",
+  "evidence": [
+    {
+      "kind": "console-excerpt",
+      "path": "evidence/LibraryHomePage_WDIO-812-console.txt",
+      "url": "https://ci.example.test/job/LibraryHomePage_WDIO/812/consoleText",
+      "sha256": "0b4e6f1a2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7"
+    }
+  ],
+  "decision": {
+    "class": "POSSIBLE PROD",
+    "knownRef": null,
+    "decidedBy": "llm:LibraryHomePage_WDIO#812:9f3c2a1b",
+    "prior": "POSSIBLE PROD",
+    "rulesFired": ["R-SERVER-ERR"],
+    "llm": {
+      "class": "POSSIBLE PROD",
+      "confidence": "high",
+      "rationale": "The same 500 error dialog appears on both attempts and the spec did not change.",
+      "productCorrect": null,
+      "scriptReason": null
+    },
+    "guardrails": [],
+    "handTo": "qa-test",
+    "couldBeProduct": true,
+    "doubt": null,
+    "versions": { "pack": "1a2b3c4d", "judge": "5e6f7a8b", "synth": "9c0d1e2f", "model": "claude-opus" },
+    "decidedAt": "2026-11-20T02:05:00Z"
+  },
+  "prose": {
+    "notes": "Favoriting fails with a server error on both attempts; the spec is unchanged since the last green run.",
+    "steps": [
+      "Open https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C as report-user (password in account.password)",
+      "1. Click the favorite star in the dossier header.",
+      "2. Return to Library home.",
+      "Expect the dossier to appear in the Favorites section."
+    ],
+    "expect": "The dossier appears in the Favorites section.",
+    "actual": "A server error dialog appears and the dossier is not favorited.",
+    "authoredBy": "llm:LibraryHomePage_WDIO#812:9f3c2a1b"
+  },
+  "hand": null
+}

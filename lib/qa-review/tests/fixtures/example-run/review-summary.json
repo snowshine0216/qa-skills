@@ -1,0 +1,104 @@
+{
+  "apiVersion": "qa-review/v1",
+  "kind": "RunSummary",
+  "runId": "afternoon:2026-11-20",
+  "profile": "afternoon",
+  "adapter": "wdio-jenkins",
+  "reviewDate": "2026-11-20",
+  "timeZone": "Asia/Shanghai",
+  "generatedAt": "2026-11-20T02:10:00Z",
+  "sources": [
+    { "kind": "jenkins-view", "name": "LibraryHome", "url": "https://ci.example.test/view/LibraryHome/" },
+    { "kind": "jenkins-view", "name": "ReportEditor", "url": "https://ci.example.test/view/ReportEditor/" }
+  ],
+  "environment": {
+    "libraryVersions": ["11.6.1200.00940"],
+    "iServerVersions": ["11.6.1200.00940"],
+    "testRepoCommits": ["4f1d2c3b9a8e7d6c5b4a39281706f5e4d3c2b1a0", "7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f809"]
+  },
+  "counts": { "overall": 4, "passed": 1, "failed": 1, "unstable": 1, "notAssessed": 1, "running": 0 },
+  "jobs": [
+    {
+      "kind": "JobSnapshot",
+      "source": "LibraryHome",
+      "job": "LibraryHomePage_WDIO",
+      "url": "https://ci.example.test/job/LibraryHomePage_WDIO/",
+      "state": "failed",
+      "lastBuild": { "number": 812, "url": "https://ci.example.test/job/LibraryHomePage_WDIO/812/", "timestamp": "2026-11-20T01:32:10Z", "building": false, "result": "FAILURE" },
+      "assessedBuild": { "number": 812, "url": "https://ci.example.test/job/LibraryHomePage_WDIO/812/", "timestamp": "2026-11-20T01:32:10Z", "result": "FAILURE" },
+      "olderCompleted": false,
+      "notAssessedReason": null
+    },
+    {
+      "kind": "JobSnapshot",
+      "source": "LibraryHome",
+      "job": "DossierAuthoring_WDIO",
+      "url": "https://ci.example.test/job/DossierAuthoring_WDIO/",
+      "state": "unstable",
+      "lastBuild": { "number": 455, "url": "https://ci.example.test/job/DossierAuthoring_WDIO/455/", "timestamp": "2026-11-20T00:58:44Z", "building": false, "result": "UNSTABLE" },
+      "assessedBuild": { "number": 455, "url": "https://ci.example.test/job/DossierAuthoring_WDIO/455/", "timestamp": "2026-11-20T00:58:44Z", "result": "UNSTABLE" },
+      "olderCompleted": false,
+      "notAssessedReason": null
+    },
+    {
+      "kind": "JobSnapshot",
+      "source": "ReportEditor",
+      "job": "ReportEditor_WDIO",
+      "url": "https://ci.example.test/job/ReportEditor_WDIO/",
+      "state": "failed",
+      "lastBuild": { "number": 77, "url": "https://ci.example.test/job/ReportEditor_WDIO/77/", "timestamp": "2026-11-20T01:10:00Z", "building": false, "result": "FAILURE" },
+      "assessedBuild": null,
+      "olderCompleted": false,
+      "notAssessedReason": "console unreadable"
+    },
+    {
+      "kind": "JobSnapshot",
+      "source": "LibraryHome",
+      "job": "Subscription_WDIO",
+      "url": "https://ci.example.test/job/Subscription_WDIO/",
+      "state": "passed",
+      "lastBuild": { "number": 301, "url": "https://ci.example.test/job/Subscription_WDIO/301/", "timestamp": "2026-11-20T00:40:00Z", "building": false, "result": "SUCCESS" },
+      "assessedBuild": { "number": 301, "url": "https://ci.example.test/job/Subscription_WDIO/301/", "timestamp": "2026-11-20T00:40:00Z", "result": "SUCCESS" },
+      "olderCompleted": false,
+      "notAssessedReason": null
+    }
+  ],
+  "cases": [
+    { "caseId": "afternoon:2026-11-20:wdio-jenkins:LibraryHomePage_WDIO:TC99187_04", "caseKey": "wdio-jenkins:LibraryHomePage_WDIO:TC99187_04", "tcId": "TC99187_04", "job": "LibraryHomePage_WDIO", "build": 812, "class": "POSSIBLE PROD", "knownRef": null, "decidedBy": "llm:LibraryHomePage_WDIO#812:9f3c2a1b", "card": "c1", "handTo": "qa-test" },
+    { "caseId": "afternoon:2026-11-20:wdio-jenkins:DossierAuthoring_WDIO:BCIN-152_01", "caseKey": "wdio-jenkins:DossierAuthoring_WDIO:BCIN-152_01", "tcId": "BCIN-152_01", "job": "DossierAuthoring_WDIO", "build": 455, "class": "SCRIPT", "knownRef": null, "decidedBy": "llm:DossierAuthoring_WDIO#455:2d4e6f80", "card": "c2", "handTo": "fix" },
+    { "caseId": "afternoon:2026-11-20:wdio-jenkins:DossierAuthoring_WDIO:BCIN-7840_10", "caseKey": "wdio-jenkins:DossierAuthoring_WDIO:BCIN-7840_10", "tcId": "BCIN-7840_10", "job": "DossierAuthoring_WDIO", "build": 455, "class": "KNOWN", "knownRef": "BCIN-10526", "decidedBy": "rule:R-KNOWN", "card": "c3", "handTo": null },
+    { "caseId": "afternoon:2026-11-20:wdio-jenkins:ReportEditor_WDIO:ReportEditor_WDIO#job", "caseKey": "wdio-jenkins:ReportEditor_WDIO:ReportEditor_WDIO#job", "tcId": "ReportEditor_WDIO#job", "job": "ReportEditor_WDIO", "build": 77, "class": "NOT ASSESSED", "knownRef": null, "decidedBy": "rule:R-NA-CONSOLE", "card": "c4", "handTo": null }
+  ],
+  "patternNotes": [
+    { "letter": "A", "text": "Two DossierAuthoring failures share build 455 but have different signatures.", "caseIds": ["afternoon:2026-11-20:wdio-jenkins:DossierAuthoring_WDIO:BCIN-152_01", "afternoon:2026-11-20:wdio-jenkins:DossierAuthoring_WDIO:BCIN-7840_10"] }
+  ],
+  "quality": {
+    "placeholders": 0,
+    "casesTotal": 4,
+    "casesFullyResolved": 2,
+    "possibleProdFullyResolved": 1,
+    "visualCases": 0,
+    "visualCasesWithShots": 0,
+    "unresolvedByField": {
+      "title": 1, "spec": 1, "account.user": 1, "account.password": 1, "account.ciUser": 1,
+      "account.webServerUser": 1, "baseUrl": 1, "project.name": 1, "project.guid": 1,
+      "object.name": 1, "object.guid": 2, "openUrl": 2, "server.libraryVersion": 1,
+      "server.iServerVersion": 1, "testRepo.repo": 1, "testRepo.commit": 1, "actions": 1,
+      "expected": 1, "actual": 1
+    }
+  },
+  "phases": [
+    { "name": "gather", "startedAt": "2026-11-20T01:55:00Z", "endedAt": "2026-11-20T01:58:00Z" },
+    { "name": "extract", "startedAt": "2026-11-20T01:58:00Z", "endedAt": "2026-11-20T01:59:30Z" },
+    { "name": "rules", "startedAt": "2026-11-20T01:59:30Z", "endedAt": "2026-11-20T02:01:30Z" },
+    { "name": "judge", "startedAt": "2026-11-20T02:01:30Z", "endedAt": "2026-11-20T02:07:00Z" },
+    { "name": "render", "startedAt": "2026-11-20T02:07:00Z", "endedAt": "2026-11-20T02:10:00Z" }
+  ],
+  "handoff": {
+    "qaTest": ["afternoon:2026-11-20:wdio-jenkins:LibraryHomePage_WDIO:TC99187_04"],
+    "fix": ["afternoon:2026-11-20:wdio-jenkins:DossierAuthoring_WDIO:BCIN-152_01"],
+    "diagnose": [],
+    "jira": []
+  },
+  "rendered": { "html": "report.html", "sha256": "5f2b8c1d9e0a7b6c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c" }
+}

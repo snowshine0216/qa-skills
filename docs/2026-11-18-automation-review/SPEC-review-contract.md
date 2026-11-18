@@ -125,7 +125,11 @@ exists.
 Validation rules:
 - A GUID value must match `^[0-9A-F]{32}$` (case-insensitive). Anything else is invalid, never
   coerced.
-- No string value anywhere in a Case may contain an angle-bracket placeholder (`/<[a-z][\w-]*>/i`).
+- No value the review **produces** may contain an angle-bracket placeholder (`/<[a-z][\w-]*>/i`):
+  Field values (open URL, names, GUIDs), prose, decision text, `knownRef`, evidence URLs. Raw console
+  text (`excerpt`, attempt messages, signal evidence, stack frames) is exempt, because real consoles
+  print `at <Jasmine>` and `UserContext.<anonymous>`. It is always rendered escaped. *(Clarified
+  2026-11-18 during T1.)*
 - `openUrl` is resolved only if `baseUrl`, `project.guid` and `object.guid` are resolved (unless the
   spec opens a create-new path, which is recorded as `source: 'spec:…'` with no object).
 - `evidence[].path` is relative, has no `..`, and must exist (checked by the I/O layer, not here).
@@ -189,6 +193,11 @@ Invariants (validator):
 - Every `cases[].caseId` starts with `runId`. Every failed or unstable job has at least one case.
   A job whose console yields no TC gets one job-level case with `tcId: '<job>#job'` and class
   `NOT ASSESSED` (reason in prose).
+- **Counts semantics** (clarified 2026-11-18 during T1): `counts.failed` / `counts.unstable` count jobs
+  whose failure was read, meaning they have at least one TC-level case. A failed job whose failure
+  couldn't be read (only a job-level NOT ASSESSED case) counts in `counts.notAssessed`, together
+  with not-built and disabled jobs. So `overall = passed + failed + unstable + notAssessed + running`,
+  where `running` counts running jobs with no earlier completed build.
 - `toPublic(summary)` has no secret field. The summary on disk is always the public form.
 
 ### `Outcome` (`outcomes.jsonl`, append-only)

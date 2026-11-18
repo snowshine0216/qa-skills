@@ -14,7 +14,12 @@ verification recorded here when done. Base test command:
   - Files: `lib/qa-review/{classes,field,ids,redact,case,decision,summary,index}.mjs`, tests + `tests/fixtures/example-run/`.
   - Deps: none.
 
-- [ ] **T2 `view-snapshot` verb + JobSnapshot mapping** (S) — SPEC-wdio-jenkins-adapter L0.1
+- [x] **T2 `view-snapshot` verb + JobSnapshot mapping** (S) — SPEC-wdio-jenkins-adapter L0.1
+  - Done `a999e6eb3`: 223 tests green (`skills/jenkins` + snapshot). Live ReportEditor: 36 jobs = 23
+    passed, 11 failed, 1 not-built (ContextualLinking), 1 disabled (Formatting), 0 running, matching
+    the 11-16 Grok summary. `running` path covered by unit + fake-Jenkins CLI tests only.
+  - Note for T4: choose jobs to gather by `assessedBuild.result` (FAILURE/UNSTABLE/ABORTED), not by
+    `state`, so a running job whose last completed build failed is still reviewed (`olderCompleted`).
   - Acceptance: `jenkins.mjs --ci <l> view-snapshot --view <v>` returns lastBuild + lastCompletedBuild
     + building; `snapshotFromJenkins` maps running / notbuilt / disabled / failed / unstable / aborted.
   - Verify: jenkins skill CLI test with `fakeJenkins.mjs`; **live:** ReportEditor via proxy.
@@ -22,7 +27,17 @@ verification recorded here when done. Base test command:
     `skills/automation-review/scripts/lib/adapters/wdio-jenkins/snapshot.mjs` + test.
   - Deps: T1.
 
-- [ ] **T3 Console parsers** (M) — SPEC-wdio-jenkins-adapter L1 table
+- [x] **T3 Console parsers** (M) — SPEC-wdio-jenkins-adapter L1 table
+  - Done `631971ac5`: 77 tests green. DerivedElements #23 → BCIN-152_01…06, _10, _11, 3 attempts
+    each, frames into `tests/wdio/specs` and `pageObjects`; m2021 commit picked; product build
+    `11.6.1200.0104`. Coordinator fix (RED→GREEN): Library build (`01281`, its own line) and
+    product/iServer build (`0104`) are kept apart; the product build is an iServer fallback only.
+  - Carry into T4: (a) the npm script varies (`regression-CI`, `regression-ABA`, `regression-CI-HQ`);
+    (b) a `FAILED in chrome` spec with no TC list (worker out of heap, ReportFilter_Transitions #24)
+    → spec-level NOT ASSESSED case; (c) spec paths differ by block (`reportDerivedElements/…` vs
+    `specs/regression/…`): normalize in extract; (d) env lines can hold a DB URL with a password
+    (`postgresql://user:pw@…`): any excerpt shown or stored in a Case must be redacted; (e) the CI
+    password is usually empty, only the web-server password is set.
   - Acceptance: `failedSpecs`, `failedSpecFiles`, `failedDetail` (attempts + stack frames),
     `envLine` (password marked secret), `checkout` (test repo by `--branch`), `versions`; sanitized
     fixtures from 11-16 and 11-18 consoles.
