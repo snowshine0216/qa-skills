@@ -11,6 +11,7 @@ import { readSynthesis, prepareSynthesis } from '../judgment/synthIo.mjs'
 import { SYNTH_INPUT_FILE, SYNTH_MANIFEST_FILE } from '../judgment/synth.mjs'
 import { resumeCommand } from '../judgment/manifest.mjs'
 import { addErrors, addPhase, transition, withFields } from './state.mjs'
+import { phaseTracer } from './measure.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -26,6 +27,7 @@ const advance = (run, to, at) => {
  */
 export const prepareSynthPhase = async (ctx, run) => {
   const preparedAt = isoNow(ctx.clock)
+  phaseTracer(ctx.runDir, run.runId)('synth', 'open', preparedAt)
   const prepared = await prepareSynthesis({
     runDir: ctx.runDir, runId: run.runId, profileId: run.profile, ...(ctx.synthAgentPath ? { agentPath: ctx.synthAgentPath } : {}),
   })
@@ -44,6 +46,7 @@ export const closeSynthPhase = async (ctx, run) => {
   const result = await readSynthesis(ctx.runDir)
   const synthesizedAt = isoNow(ctx.clock)
   const phase = { name: 'synth', startedAt: run.synthesis?.preparedAt ?? synthesizedAt, endedAt: synthesizedAt }
+  phaseTracer(ctx.runDir, run.runId)('synth', 'close', synthesizedAt)
   const warnings = result.status === 'ok' ? [] : [`synth: pattern notes unavailable (${result.error})`]
   const recorded = withFields(addErrors(addPhase(run, phase), warnings), { synthesis: { ...run.synthesis, synthesizedAt, ...result } })
   return {

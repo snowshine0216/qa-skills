@@ -6,25 +6,33 @@
 import { publishCopy } from '../render/publish.mjs'
 import { publishDir, skipReason } from '../render/publishTarget.mjs'
 import { addErrors, withFields } from './state.mjs'
+import { phaseTracer } from './measure.mjs'
+
+const isoNow = (clock) => (clock ?? (() => new Date()))().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
 const recordOf = (out) => (out.ok
   ? { path: out.path, sha256: out.sha256, action: out.action, ...(out.prior ? { prior: out.prior } : {}) }
   : { path: out.path, sha256: out.sha256, expected: out.expected, action: 'failed', error: out.error })
 
 /**
- * @param {{ runDir, profile, env, home }} ctx
+ * Traced as the `publish` phase: skip (with the reason), or open then close / fail.
+ * @param {{ runDir, profile, env, home, clock? }} ctx
  * @returns {Promise<{ run, publish, failed: boolean, error?: string }>}
  *   publish = the record for run.json and the command's JSON line
  */
 export const publishRun = async (ctx, run) => {
+  const trace = phaseTracer(ctx.runDir, run.runId)
   const reason = skipReason({ profile: ctx.profile, run })
   if (reason) {
+    trace('publish', 'skip', isoNow(ctx.clock), reason)
     const publish = { action: 'skipped', reason }
     return { run: withFields(run, { publish }), publish, failed: false }
   }
+  trace('publish', 'open', isoNow(ctx.clock))
   const dir = publishDir({ env: ctx.env, profile: ctx.profile, home: ctx.home })
   const out = await publishCopy({ runDir: ctx.runDir, dir, profileId: run.profile, reviewDate: run.reviewDate })
   const publish = recordOf(out)
+  trace('publish', out.ok ? 'close' : 'fail', isoNow(ctx.clock), out.ok ? undefined : out.error)
   if (out.ok) return { run: withFields(run, { publish }), publish, failed: false }
   return { run: withFields(addErrors(run, [`publish: ${out.error}`]), { publish }), publish, failed: true, error: out.error }
 }

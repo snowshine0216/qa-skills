@@ -251,7 +251,13 @@ verification recorded here when done. Base test command:
   - Files: `scripts/lib/judgment/synth.mjs`, `scripts/lib/render/{patterns,publish}.mjs`, tests.
   - Deps: T12.
 
-- [ ] **T14 SKILL.md, stamps, trace, lock, self-test, live runs** (M) — SPEC-review-run Measurement + SKILL.md
+- [x] **T14 SKILL.md, stamps, trace, lock, self-test, live runs** (M) — SPEC-review-run Measurement + SKILL.md
+  - Done: 2107 tests green (skill + contract + `lib/tests`). Session stamps (start on run, end at
+    rendered; failures are warnings), trace open/close per phase (agrees with run.json and summary),
+    `--self-test` (offline materialized run, 9 checks, ~0.2 s), resume from every saved state with
+    byte-identical summaries (crash matrix; `PACK_CHANGED` / `INVALID_RUN_FILES` guards), SKILL.md with
+    per-runtime dispatch, `status` / `list` / `show` (secrets redacted). End stamp moves to `handed-off`
+    in T15. Live judged runs: see Checkpoint C.
   - Acceptance: SKILL.md with per-runtime dispatch instructions + telemetry; start/end stamps; run-trace stage records; per-profile lock; `--self-test`; crash-at-each-state resume test.
   - Verify: tests; **live:** one full manual run per profile (run → dispatch → resume); answer-key day worksheet written.
   - Files: `skills/automation-review/SKILL.md`, `scripts/lib/run/{measure,lock}.mjs`, `run.mjs`, tests, `../answer-key.md`.

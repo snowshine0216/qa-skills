@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { readCases, readJson, readJsonOrNull } from './runFiles.mjs'
 import { addErrors, addPhase, transition } from './state.mjs'
 import { storedSynthesis } from './synthPhase.mjs'
+import { phaseTracer } from './measure.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -29,12 +30,18 @@ const renderReport = (out, written, runDir) => ({
  * @returns {Promise<{ run, render } | { run, renderErrors: string[] }>}
  */
 export const renderPhase = async (ctx, run, { snapshots, cases, pending = [], expiredKnown = [], synthesis }) => {
+  const trace = phaseTracer(ctx.runDir, run.runId)
   const startedAt = isoNow(ctx.clock)
+  trace('render', 'open', startedAt)
   const images = await readEvidenceImages(ctx.runDir, cases)
   const times = { startedAt, endedAt: isoNow(ctx.clock) }
   const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, pending, expiredKnown, qe: ctx.qe, times, images, synthesis })
-  if (!out.ok) return { run: addErrors(run, out.errors.map((e) => `render: ${e}`)), renderErrors: out.errors }
+  if (!out.ok) {
+    trace('render', 'fail', isoNow(ctx.clock), out.errors[0])
+    return { run: addErrors(run, out.errors.map((e) => `render: ${e}`)), renderErrors: out.errors }
+  }
   const written = await writeRendered(ctx.runDir, { html: out.html, summary: out.summary })
+  trace('render', 'close', times.endedAt)
   const next = transition(addPhase(run, { name: 'render', ...times }), 'rendered', isoNow(ctx.clock))
   if (!next.ok) throw new Error(next.error)
   return { run: next.run, render: renderReport(out, written, ctx.runDir) }

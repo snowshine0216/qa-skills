@@ -2,11 +2,12 @@
 // inputs and the spawn manifest (judgment/io.mjs), records them in run.json and stops:
 // the orchestrator dispatches the manifest and runs `resume`. No phase entry is added
 // here (the summary's `judge` phase spans dispatch, so resume records it from
-// run.judgment.preparedAt). Nothing is rendered.
+// run.judgment.preparedAt); the trace opens `judge` here and resume closes it. Nothing is rendered.
 import { judgeContext } from '../adapters/wdio-jenkins/index.mjs'
 import { MANIFEST_FILE, resumeCommand } from '../judgment/manifest.mjs'
 import { prepareJudgment } from '../judgment/io.mjs'
 import { transition, withFields } from './state.mjs'
+import { phaseTracer } from './measure.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -19,6 +20,7 @@ export const shouldJudge = ({ noJudge }, pending) => noJudge !== true && pending
  */
 export const judgePhase = async (ctx, run, { cases, pending }) => {
   const preparedAt = isoNow(ctx.clock)
+  phaseTracer(ctx.runDir, ctx.runId ?? run.runId)('judge', 'open', preparedAt)
   const ids = new Set(pending.map((p) => p.caseId))
   const prepared = await prepareJudgment({
     runDir: ctx.runDir, runId: ctx.runId ?? run.runId, cases: cases.filter((c) => ids.has(c.caseId)),

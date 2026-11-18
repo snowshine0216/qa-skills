@@ -9,10 +9,14 @@ import { RESUME_USAGE, RUN_USAGE } from './lib/cli/args.mjs'
 import { resumeCommand } from './lib/cli/resumeCommand.mjs'
 import { knownCommand } from './lib/cli/known.mjs'
 import { KNOWN_USAGE } from './lib/cli/knownArgs.mjs'
+import { selfTestCommand } from './lib/cli/selfTest.mjs'
+import { listCommand, statusCommand } from './lib/cli/status.mjs'
+import { showCommand } from './lib/cli/show.mjs'
+import { VIEW_USAGE } from './lib/cli/viewArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${KNOWN_USAGE} | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | run.sh --self-test | run.sh --help`
 
 /** Pure: the stdout lines for a command result. */
 export const outputLines = (body) => [
@@ -31,6 +35,10 @@ const COMMANDS = Object.freeze({
   run: (args, deps) => runCommand(args, deps),
   resume: (args, deps) => resumeCommand(args, deps),
   known: (args, deps) => knownCommand(args, deps),
+  '--self-test': (args, deps) => selfTestCommand(args, deps),
+  status: (args, deps) => statusCommand(args, deps),
+  list: (args, deps) => listCommand(args, deps),
+  show: (args, deps) => showCommand(args, deps),
 })
 
 export const main = async (argv, deps = {}, write = (s) => process.stdout.write(s)) => {

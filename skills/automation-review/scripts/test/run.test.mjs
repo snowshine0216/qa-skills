@@ -29,6 +29,9 @@ const node = (args, env = {}) =>
   spawnSync(process.execPath, [join(SCRIPTS, 'run.mjs'), ...args], { encoding: 'utf8', timeout: 30_000, env: { ...process.env, ...env } })
 
 const jsonLine = (stdout) => JSON.parse(stdout.trim().split('\n')[0])
+// Budgets for tests with several 30 s-bounded spawns (spawn-timeout-budget gate: sum + headroom).
+const TWO_SPAWNS_BUDGET_MS = 65_000
+const THREE_SPAWNS_BUDGET_MS = 95_000
 
 describe('run.sh smoke', () => {
   it('--help exits 0 and prints usage', () => {
@@ -113,6 +116,30 @@ describe('run.mjs main guard', () => {
     expect(readFileSync(join(runDir, 'run.json'), 'utf8')).toBe(run)
     rmSync(root, { recursive: true, force: true })
   })
+
+  it('status, list and show are routed: one JSON line each, nothing written on an empty data root', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ar-smoke-views-'))
+    const status = node(['status'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(status.status).toBe(0)
+    expect(jsonLine(status.stdout)).toMatchObject({ command: 'status', profiles: [{ profile: 'afternoon', latest: null }, { profile: 'reporteditor', latest: null }] })
+    const list = node(['list', '--profile', 'afternoon'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(jsonLine(list.stdout)).toMatchObject({ command: 'list', profiles: [{ profile: 'afternoon', runs: [] }] })
+    const show = node(['show', '--case', 'afternoon:2026-11-18:wdio-jenkins:Job:TC1'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(show.status).toBe(1)
+    expect(jsonLine(show.stdout)).toMatchObject({ command: 'show', error: 'CASE_NOT_FOUND' })
+    expect(existsSync(join(root, 'output'))).toBe(false)
+    rmSync(root, { recursive: true, force: true })
+  }, THREE_SPAWNS_BUDGET_MS)
+
+  it('--help lists status, list, show and --self-test (node usage and run.sh help)', () => {
+    const usage = jsonLine(node(['--help']).stdout).usage
+    const help = sh(['--help']).stdout
+    for (const text of [usage, help]) {
+      expect(text).toMatch(/run\.sh status \[--profile <id>\]/)
+      expect(text).toMatch(/show --case <caseId>/)
+      expect(text).toMatch(/--self-test/)
+    }
+  }, TWO_SPAWNS_BUDGET_MS)
 
   it('known activate of an unknown id exits 1', () => {
     const root = mkdtempSync(join(tmpdir(), 'ar-smoke-known-'))

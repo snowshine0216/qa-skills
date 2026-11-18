@@ -1,0 +1,69 @@
+// `run.sh --self-test`: a fully materialized pipeline on committed fixtures with a fake Jenkins,
+// in a temp data root; one JSON line { ok, checks }, exit 0 / 1.
+import { describe, it, expect } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { SELF_TEST_CHECKS, selfTestChecks } from '../../lib/cli/selfTest.mjs'
+
+const RUN_SH = join(dirname(fileURLToPath(import.meta.url)), '../../run.sh')
+
+const goodFacts = () => ({
+  body: { exitCode: 0, state: 'rendered', materialized: { requests: 3, synth: 1 }, publish: { action: 'written', path: '/t/root/publish/a.html' } },
+  root: '/t/root',
+  summaryErrors: [],
+  undecided: 0,
+  reportSha: 'a'.repeat(64),
+  summarySha: 'a'.repeat(64),
+  phases: { gather: ['open', 'close'], extract: ['open', 'close'], rules: ['open', 'close'], judge: ['open', 'close'], synth: ['open', 'close'], render: ['open', 'close'] },
+  stamps: [{ startedAt: '2026-11-18T05:00:00Z', endedAt: '2026-11-18T05:00:09Z' }],
+  summarySecrets: 0,
+})
+
+describe('selfTestChecks (pure)', () => {
+  it('every check passes on a good run, in the documented order', () => {
+    const checks = selfTestChecks(goodFacts())
+    expect(checks.map((c) => c.name)).toEqual(SELF_TEST_CHECKS)
+    expect(checks.every((c) => c.ok)).toBe(true)
+  })
+
+  it('names what failed: not rendered, invalid summary, a phase without close, no end stamp, a publish outside the temp root', () => {
+    const facts = {
+      ...goodFacts(),
+      body: { exitCode: 1, state: 'awaiting-judgment', publish: { action: 'written', path: '/Users/u/Work/x.html' } },
+      summaryErrors: ['counts: bad'],
+      phases: { ...goodFacts().phases, render: ['open'] },
+      stamps: [{ startedAt: '2026-11-18T05:00:00Z', endedAt: null }],
+    }
+    const failed = selfTestChecks(facts).filter((c) => !c.ok).map((c) => c.name)
+    expect(failed).toEqual(expect.arrayContaining(['rendered', 'summary-valid', 'trace', 'stamps', 'publish-in-temp']))
+    expect(selfTestChecks(facts).find((c) => c.name === 'summary-valid').detail).toContain('counts: bad')
+  })
+})
+
+describe('run.sh --self-test (subprocess)', () => {
+  it('reaches rendered with a valid summary, prints one JSON line ok:true, exits 0, and leaves the real data root and home alone', () => {
+    const sentinel = mkdtempSync(join(tmpdir(), 'ar-selftest-root-'))
+    const home = mkdtempSync(join(tmpdir(), 'ar-selftest-home-'))
+    const out = spawnSync('bash', [RUN_SH, '--self-test'], {
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+      env: { ...process.env, QA_SKILLS_MAIN_ROOT: sentinel, HOME: home, AUTOMATION_REVIEW_PUBLISH_DIR: join(sentinel, 'publish'), TEST_SPAWN_OUTPUT_MODE: '' },
+    })
+    const lines = out.stdout.trim().split('\n')
+    expect(lines, out.stderr).toHaveLength(1)
+    const body = JSON.parse(lines[0])
+    expect(body).toMatchObject({ apiVersion: 'automation-review/v1', command: 'self-test', exitCode: 0, ok: true })
+    expect(body.checks.map((c) => c.name)).toEqual(SELF_TEST_CHECKS)
+    expect(body.checks.filter((c) => !c.ok)).toEqual([])
+    expect(out.status).toBe(0)
+    expect(readdirSync(sentinel)).toEqual([])
+    expect(readdirSync(home)).toEqual([])
+    expect(body.dataRoot.startsWith(sentinel)).toBe(false)
+    expect(existsSync(body.dataRoot)).toBe(false)
+    rmSync(sentinel, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true })
+  })
+})

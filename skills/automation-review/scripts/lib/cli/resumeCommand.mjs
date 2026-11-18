@@ -1,5 +1,8 @@
-// `resume --run <dir> [--finalize]` (SPEC-review-run, SPEC-judgment). Takes the profile lock, then
-// (steps in resumeSteps.mjs):
+// `resume --run <dir> [--finalize]` (SPEC-review-run, SPEC-judgment). Takes the profile lock,
+// stamps a session start when this session has no stamp in the run yet, then runs the step for
+// the stored state:
+//   gathered / extracted / decided-by-rules: continue the run from its stored files
+//     (resumeStored.mjs; a crash before the first dispatch) → awaiting-judgment or rendered
 //   awaiting-judgment / awaiting-repair: validate the judge outputs → the one repair round
 //     (SPAWN_MANIFEST + RESUME, exit 0) or guard + assemble → judged → synthesis
 //   judged: write the synth input + manifest → awaiting-synthesis (SPAWN_MANIFEST + RESUME, exit 0)
@@ -7,7 +10,8 @@
 //     "Pattern notes unavailable (…)"; synthesis never blocks) → render → publish
 //   synthesized: render → publish (a run stopped between the two)
 //   rendered: a no-op, exit 0 (idempotent)
-//   any other state: exit 1 with the state named.
+//   created: exit 1 (gather never finished: start a new run).
+// Reaching rendered stamps the session end. A stamp failure is a warning, never a failure.
 // Judge outputs not dispatched at all → exit 1 OUTPUTS_MISSING, nothing changed.
 // --finalize (what the scheduler calls when a session ends): in awaiting-repair every repair
 // request still missing or invalid gets G4, then judged → synthesis closed without dispatch
@@ -15,15 +19,22 @@
 // awaiting-judgment (the first dispatch has not happened).
 // Exit 0 ok · 1 usage / state / run files · 2 environment (lock held, publish checksum mismatch).
 import { dirname, join, resolve } from 'node:path'
-import { homedir } from 'node:os'
-import { loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
+import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
-import { expandHome } from '../runstate/profile.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
+import { addErrors } from '../runstate/state.mjs'
+import { stampEndIfRendered, stampStartIfNewSession, withWarnings } from '../runstate/stamps.mjs'
 import { parseResumeArgs, RESUME_USAGE } from './args.mjs'
+import { runDefaults, withHome } from './runDeps.mjs'
 import { judging, render, synthesize, synthesized, where } from './resumeSteps.mjs'
+import { resumeStored } from './resumeStored.mjs'
+
+const stored = (ctx, run) => resumeStored(ctx.deps, ctx, run)
 
 const STEPS = Object.freeze({
+  gathered: stored,
+  extracted: stored,
+  'decided-by-rules': stored,
   'awaiting-judgment': judging,
   'awaiting-repair': judging,
   judged: (ctx, run) => synthesize(ctx, run),
@@ -31,8 +42,6 @@ const STEPS = Object.freeze({
   synthesized: (ctx, run) => render(ctx, run),
 })
 const RESUMABLE = Object.freeze(Object.keys(STEPS))
-
-const defaults = (deps) => ({ env: process.env, now: () => new Date(), home: homedir(), profilesDir: PROFILES_DIR, ...deps })
 
 const readRun = (runDir) => readJsonOrNull(join(runDir, 'run.json'))
 
@@ -45,25 +54,26 @@ const finalizeRefused = (runDir, run) => ({
 
 const notResumable = (runDir, run) => ({
   exitCode: 1, error: 'NOT_RESUMABLE', ...where(runDir, run),
-  message: `run is at ${run.state}; resume continues a run from awaiting-judgment, awaiting-repair, judged, awaiting-synthesis or synthesized (a rendered run is a no-op)`,
+  message: `run is at ${run.state}; resume continues a run from ${RESUMABLE.join(', ')} (a rendered run is a no-op; a run at created never finished its gather: start a new run)`,
 })
 
 const resumeLocked = (d, runDir, profile, finalize) => async () => {
   const run = await readRun(runDir)
   const ctx = {
     runDir, profile, clock: d.now, env: d.env, home: d.home, qe: d.env.AUTOMATION_REVIEW_QE || undefined,
-    renderRun: d.renderRun, synthAgentPath: d.synthAgentPath, finalize,
+    renderRun: d.renderRun, synthAgentPath: d.synthAgentPath, finalize, afterStateSaved: d.afterStateSaved, deps: d,
   }
   if (run.state === 'rendered') return noop(runDir, run)
   if (finalize && run.state === 'awaiting-judgment') return finalizeRefused(runDir, run)
   const step = STEPS[run.state]
-  return step ? step(ctx, run) : notResumable(runDir, run)
+  if (!step) return notResumable(runDir, run)
+  const started = await stampStartIfNewSession(d.stampIo, runDir)
+  const body = await step(ctx, started.length > 0 ? addErrors(run, started) : run)
+  return withWarnings(body, [...started, ...(await stampEndIfRendered(d.stampIo, runDir, body))])
 }
 
-const withHome = (profile, home) => ({ ...profile, testRepo: { ...profile.testRepo, path: expandHome(profile.testRepo.path, home) } })
-
 export const resumeCommand = async (argv, deps = {}) => {
-  const d = defaults(deps)
+  const d = runDefaults(deps)
   const parsed = parseResumeArgs(argv)
   if (!parsed.ok) return { exitCode: 1, error: 'USAGE', errors: parsed.errors, usage: RESUME_USAGE }
   const runDir = resolve(parsed.args.run)

@@ -13,6 +13,7 @@ import { knownRecord, knownRule } from '../rules/known.mjs'
 import { buildHistory, historyRecord } from './history.mjs'
 import { addErrors, addPhase, transition } from './state.mjs'
 import { writeJsonAtomic } from './runFolder.mjs'
+import { phaseTracer } from './measure.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -78,7 +79,9 @@ export const historyBuiltins = (entries, asOf, params, overrides = {}, registry 
  * @returns {Promise<{ run, cases, pending, history, known }>}
  */
 export const decidePhase = async (ctx, run, { snapshots, cases }) => {
+  const trace = phaseTracer(ctx.runDir, ctx.runId ?? run.runId)
   const startedAt = isoNow(ctx.clock)
+  trace('rules', 'open', startedAt)
   const history = await historyFor(ctx, run, cases)
   const params = { ...DEFAULT_PARAMS, ...ctx.rules.pack.params }
   const withHand = attachRecentHand(cases, history.entries, run.reviewDate, params.handWindowDays)
@@ -91,7 +94,9 @@ export const decidePhase = async (ctx, run, { snapshots, cases }) => {
   await writeCases(ctx.runDir, applied.cases.filter((c) => c.decision !== null || c.hand !== null))
   await writeJsonAtomic(join(ctx.runDir, 'rules.json'), rulesRecord(ctx.rules, out, known))
   const errors = [...out.errors.map((e) => `rules: ${e}`), ...applied.errors]
-  const done = addErrors(addPhase(run, { name: 'rules', startedAt, endedAt: isoNow(ctx.clock) }), errors)
+  const endedAt = isoNow(ctx.clock)
+  trace('rules', 'close', endedAt)
+  const done = addErrors(addPhase(run, { name: 'rules', startedAt, endedAt }), errors)
   const next = transition(done, 'decided-by-rules', isoNow(ctx.clock))
   if (!next.ok) throw new Error(next.error)
   return { run: next.run, cases: applied.cases, pending: out.pending, history: history.report, known }

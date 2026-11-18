@@ -220,10 +220,11 @@ describe('resume: states and idempotency', () => {
   })
 
   it('another state exits 1 with a clear message', async () => {
-    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...runJson(), state: 'decided-by-rules' }))
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...runJson(), state: 'created' }))
     const out = await resume()
-    expect(out).toMatchObject({ exitCode: 1, error: 'NOT_RESUMABLE', state: 'decided-by-rules' })
-    expect(out.message).toMatch(/awaiting-judgment, awaiting-repair, judged, awaiting-synthesis or synthesized/)
+    expect(out).toMatchObject({ exitCode: 1, error: 'NOT_RESUMABLE', state: 'created' })
+    expect(out.message).toMatch(/gathered, extracted, decided-by-rules, awaiting-judgment, awaiting-repair, judged, awaiting-synthesis, synthesized/)
+    expect(out.message).toMatch(/start a new run/)
   })
 
   it('a folder without run.json is not a run; a missing --run is a usage error', async () => {

@@ -1,45 +1,11 @@
-// Fake Jenkins + spec-source boundary for pipeline tests of run / resume (temp data root).
-import { readFileSync } from 'node:fs'
+// Pipeline-test deps for run / resume over a temp data root: the fake Jenkins and spec-source
+// boundaries of the self-test (lib/selftest/fixtureIo.mjs), plus a pack with test-only priors.
+import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fixtureFiles } from '../adapters/wdio-jenkins/resolve/fixtureSources.mjs'
+import { fakeGit, fakeJenkins } from '../../lib/selftest/fixtureIo.mjs'
 
-const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../adapters/wdio-jenkins/parse/fixtures')
-const fixture = (name) => readFileSync(join(FIXTURES, name), 'utf8')
-const J = 'http://jenkins.test:8080/job'
-const TS = Date.parse('2026-11-17T22:50:00Z')
-
-const job = (name, color, last, completed) => ({
-  name, url: `${J}/${name}/`, color, buildable: true,
-  lastBuild: last && { number: last.n, url: `${J}/${name}/${last.n}/`, result: last.result ?? null, timestamp: TS, building: last.building === true },
-  lastCompletedBuild: completed && { number: completed.n, url: `${J}/${name}/${completed.n}/`, result: completed.result, timestamp: TS },
-})
-
-export const VIEW = Object.freeze({
-  view: 'ReportEditor',
-  jobs: [
-    job('LibraryWeb_Report_DerivedElements', 'red', { n: 23, result: 'FAILURE' }, { n: 23, result: 'FAILURE' }),
-    job('Menubar', 'red_anime', { n: 1032, building: true }, { n: 1031, result: 'FAILURE' }),
-    job('Unreadable', 'yellow', { n: 5, result: 'UNSTABLE' }, { n: 5, result: 'UNSTABLE' }),
-    job('Green', 'blue', { n: 9, result: 'SUCCESS' }, { n: 9, result: 'SUCCESS' }),
-    job('Formatting', 'disabled', null, null),
-  ],
-})
-
-export const fakeJenkins = () => ({
-  viewSnapshot: async () => VIEW,
-  console: async (name) => {
-    if (name === 'LibraryWeb_Report_DerivedElements') return fixture('derivedElements-23.console.txt')
-    if (name === 'Menubar') return fixture('menubar-1031.console.txt')
-    throw new Error('jenkins console Unreadable#5 failed (exit 10)')
-  },
-  build: async () => { throw new Error('not expected') },
-})
-
-const fakeGit = () => {
-  const files = fixtureFiles()
-  return { hasCommit: async () => true, fetchBranch: async () => ({ ok: true }), show: async (sha, path) => files[path] ?? null }
-}
+export { VIEW, fakeJenkins } from '../../lib/selftest/fixtureIo.mjs'
 
 /** runCommand / resumeCommand deps for a temp data root (`root`); `env` is merged in. */
 export const pipelineDeps = (root, env = {}) => ({
@@ -52,3 +18,21 @@ export const pipelineDeps = (root, env = {}) => ({
 })
 
 export const runDirOf = (root) => join(root, 'output/automation-review/reporteditor/2026-11-18')
+
+const PACK = join(dirname(fileURLToPath(import.meta.url)), '../../../rules/wdio-jenkins.json')
+
+/**
+ * The committed pack plus two test-only priors (written under `root`), so the stub judge sees a
+ * SCRIPT and a POSSIBLE PROD prior (TC85654: open URL and account resolved by the spec sources).
+ * @returns {string} the pack path
+ */
+export const packWithPriors = (root) => {
+  const pack = JSON.parse(readFileSync(PACK, 'utf8'))
+  const extra = [
+    { id: 'R-TEST-PROD', family: 'prior', when: { tcIn: ['TC85654'] }, then: { prior: 'POSSIBLE PROD', terminal: false } },
+    { id: 'R-TEST-SCRIPT', family: 'prior', when: { tcIn: ['BCIN-152_02'] }, then: { prior: 'SCRIPT', terminal: false } },
+  ]
+  const path = join(root, 'pack.json')
+  writeFileSync(path, JSON.stringify({ ...pack, rules: [...pack.rules, ...extra] }))
+  return path
+}

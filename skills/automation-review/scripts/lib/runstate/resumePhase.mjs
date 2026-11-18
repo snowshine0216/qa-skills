@@ -18,6 +18,7 @@ import { REPAIR_MANIFEST_FILE, failingRequests } from '../judgment/repair.mjs'
 import { readCases, readJsonOrNull } from './runFiles.mjs'
 import { writeJsonAtomic } from './runFolder.mjs'
 import { addErrors, addPhase, transition, withFields } from './state.mjs'
+import { phaseTracer } from './measure.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -51,6 +52,7 @@ const judged = async (ctx, run, checked) => {
   await Promise.all(out.cases.map((k) => writeJsonAtomic(join(ctx.runDir, 'cases', `${slug(k.caseId)}.json`), k)))
   const stats = { ...out.stats, repaired: run.judgment?.repair?.requests ?? 0, ...(ctx.finalize ? { finalized: true } : {}) }
   const phase = { name: 'judge', startedAt: run.judgment?.preparedAt ?? decidedAt, endedAt: isoNow(ctx.clock) }
+  phaseTracer(ctx.runDir, run.runId)('judge', 'close', phase.endedAt)
   const recorded = withFields(addErrors(addPhase(run, phase), out.errors), { judgment: { ...run.judgment, judgedAt: decidedAt, stats } })
   return { kind: 'judged', run: advance(recorded, 'judged', isoNow(ctx.clock)), stats }
 }

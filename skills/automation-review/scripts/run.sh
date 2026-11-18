@@ -15,6 +15,10 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh known retire <K-dddd>
   bash skills/automation-review/scripts/run.sh known add --from-case <caseId> --reason jira|wont-fix|acceptable|baseline-refresh-suite \
       [--jira KEY] [--review-by YYYY-MM-DD] [--note "<text>"]
+  bash skills/automation-review/scripts/run.sh status [--profile <id>]     # latest run per profile + next step
+  bash skills/automation-review/scripts/run.sh list [--profile <id>]       # runs per profile, newest first
+  bash skills/automation-review/scripts/run.sh show --case <caseId>        # one case, public view (no secrets)
+  bash skills/automation-review/scripts/run.sh --self-test                 # materialized run on fixtures, temp root
   bash skills/automation-review/scripts/run.sh --help
 
 Profiles: skills/automation-review/profiles/<id>.json (afternoon, reporteditor).
@@ -26,6 +30,11 @@ judgment/synth-manifest.json (one synthesizer request) and stops at awaiting-syn
 and resume again to render. A missing or invalid synth output renders "Pattern notes unavailable"
 (no repair round). --finalize closes an unfinished repair or synthesis round without dispatch.
 --no-judge renders at once, pending cases as NOT ASSESSED, with no synthesis.
+resume also continues a run that stopped (crash) at gathered, extracted or decided-by-rules from
+its saved files (checked first; a changed file or rule pack is exit 1, never silently redone).
+Session stamps: <run folder>/receipts/ (start at run, end at rendered); phase trace: <run folder>/trace/.
+--self-test: one materialized run of the reporteditor profile on committed fixtures (fake Jenkins,
+no network) in a temp data root; prints { ok, checks }, exit 0 / 1.
 Publish copy (profile publish.copy: true): areview-<profile>-<reviewDate>.html in
 AUTOMATION_REVIEW_PUBLISH_DIR, else profile publish.dir, else ~/Work/qa-runs/review-html
 (a differing earlier file kept as …-<sha8>.prior.html; --dry-run never publishes).

@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
 
 const lockName = (profile) => `automation-review-${profile}`
-const holderPath = (dir, profile) => join(dir, `.${lockName(profile)}.holder.json`)
+/** The holder file next to the profile lock (present while a run holds it). */
+export const holderPath = (dir, profile) => join(dir, `.${lockName(profile)}.holder.json`)
 
 const isBusy = (error) =>
   /is busy$/.test(error?.message ?? '') || (error?.code === 'ERR_SQLITE_ERROR' && /busy|locked/i.test(`${error.message} ${error.errstr}`))

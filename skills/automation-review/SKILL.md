@@ -1,54 +1,98 @@
 ---
 name: automation-review
-description: Review a Jenkins view's failed WDIO jobs into qa-review/v1 cases (stub; V1 in progress).
+description: Review a Jenkins view's failed WDIO jobs into a qa-review/v1 report (rules, then judge and synth agents) with resumable runs.
 command: bash skills/automation-review/scripts/run.sh
 ---
 
-# automation-review (stub)
+# automation-review
 
-Work in progress (V1 plan, `docs/2026-11-18-automation-review/tasks/todo.md`). `run` snapshots the
-profile's Jenkins views, fetches the consoles of failed, unstable and aborted jobs, extracts one Case
-per failed TC, and decides what the rule pack can. Cases still pending go to the
-`automation-review-judge` agent: `run` writes the frozen inputs and a spawn manifest, stops at state
-`awaiting-judgment`, and prints `SPAWN_MANIFEST:` and `RESUME:`. With nothing pending, or with
-`--no-judge`, it renders `report.html` + `review-summary.json` at once (pending cases shown as
-`NOT ASSESSED` "pending judgment"). Set `AUTOMATION_REVIEW_QE` to show a QE name in the header.
+`run` snapshots the profile's Jenkins views, fetches the consoles of failed, unstable and aborted
+jobs, extracts one Case per failed TC, decides what the rule pack can, and hands the rest to the
+`automation-review-judge` agent. `resume` validates the judge outputs, applies the guardrails,
+asks the `automation-review-synth` agent for pattern notes, renders `report.html` and copies it
+to the publish folder. The script never runs an agent: it prints `SPAWN_MANIFEST:` and stops.
+
+## Commands
 
 ```bash
-bash skills/automation-review/scripts/run.sh run --profile reporteditor [--date YYYY-MM-DD] [--dry-run] [--no-judge]
+bash skills/automation-review/scripts/run.sh run --profile reporteditor|afternoon [--date YYYY-MM-DD] [--dry-run] [--no-judge]
 bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
-bash skills/automation-review/scripts/run.sh --help
+bash skills/automation-review/scripts/run.sh status [--profile <id>]   # latest run per profile and its next step
+bash skills/automation-review/scripts/run.sh list [--profile <id>]     # runs per profile, newest first
+bash skills/automation-review/scripts/run.sh show --case <caseId>      # one case, public view (secrets removed)
+bash skills/automation-review/scripts/run.sh known list                # registry; other known verbs: owner only (below)
+bash skills/automation-review/scripts/run.sh --self-test               # materialized run on fixtures in a temp root
 ```
 
-- Profiles: `skills/automation-review/profiles/<id>.json` (`afternoon`, `reporteditor`).
-- Run folder: `<primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/`
-  (`QA_SKILLS_MAIN_ROOT` overrides). It holds `run.json`, `snapshot.json`, `cases/*.json` (full
-  form, with secrets, never shared), `evidence/`, and `judgment/` (`in/<cluster>.json` public-only
-  judge inputs, `manifest.json`, `out/<cluster>.json` written by the judge).
-- Jenkins is read only through `skills/jenkins/scripts/jenkins.mjs`, and the profile proxy goes
-  only into that child process.
-- Output: one JSON line (`apiVersion: automation-review/v1`), then `SPAWN_MANIFEST:` / `RESUME:`
-  lines when the run waits for judgment. Exit 0 ok, 1 usage or validation, 2 environment (network,
-  lock held).
+- `--no-judge`: render at once; pending cases show as NOT ASSESSED "pending judgment"; no agents.
+- `--dry-run`: temp data root, no publish copy.
+- `--finalize` (`awaiting-repair` / `awaiting-synthesis` only): close an unfinished round without
+  dispatch. Missing repair outputs become NOT ASSESSED (G4). Missing synthesis renders "Pattern notes unavailable".
+- `resume` continues a run from any stored state. After a crash at `gathered`, `extracted` or
+  `decided-by-rules` it works from the saved files. A changed file or rule pack is exit 1, never redone silently.
+- Output: one JSON line (`apiVersion: automation-review/v1`). Exit 0 ok (also "stopped for
+  dispatch"), 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 
-## At SPAWN_MANIFEST
+## At `SPAWN_MANIFEST:`
 
-The script never runs an agent. You dispatch every request in the manifest (in parallel), each
-writes its `dispatch.args.output_file`, then you run the printed `RESUME:` command.
+A line `SPAWN_MANIFEST: <path>` is followed by `RESUME: <command>`. Read the manifest. Dispatch
+**every** request in it **in parallel**, forwarding `request.dispatch.args.task` verbatim. Each
+agent writes its own `dispatch.args.output_file`. When all of them have finished, run the `RESUME:`
+command exactly as printed.
 
-- **Claude Code:** one Agent call per request: `subagent_type` = `dispatch.agentName`
-  (`automation-review-judge`), `description` = `args.label`, `prompt` = `args.task` verbatim.
-- **Copilot:** `runSubagent({ agentName: dispatch.agentName, prompt: args.task })`.
-- **Codex:** the matching project role `.codex/agents/<agentName>.toml`, task forwarded verbatim
-  (`docs/reference/codex-subagent-dispatch.md`).
-- **Grok:** `spawn_subagent({ subagent_type: agentName, prompt: task, description: label })`; pass
-  `model` only for `grok-4.5` / `grok-4.6`, never set thinking effort
+- **Claude Code:** one Agent call per request, all in one message: `subagent_type` =
+  `dispatch.agentName`, `description` = `args.label`, `prompt` = `args.task`.
+- **Copilot:** `runSubagent({ agentName: dispatch.agentName, prompt: args.task })` per request.
+- **Codex:** the matching project role `.codex/agents/<agentName>.toml`, with the task forwarded
+  verbatim (`docs/reference/codex-subagent-dispatch.md`).
+- **Grok:** `spawn_subagent({ subagent_type: agentName, prompt: task, description: label })`.
+  Pass `model` only for `grok-4.5` / `grok-4.6`, and never set thinking effort
   (`docs/reference/grok-subagent-dispatch.md`).
 
-`resume` validates every judge output. A missing or invalid output gets one repair round: resume
-prints `SPAWN_MANIFEST:` (judgment/repair/manifest.json) and `RESUME:` again; dispatch it the same
-way, then resume. Still invalid after that → NOT ASSESSED (guardrail G4). Then guardrails G1–G5,
-decisions, and the render (T12). No output at all → exit 1 OUTPUTS_MISSING (dispatch first; nothing
-changes). A rendered run is a no-op. `--finalize` (awaiting-repair only) closes an unfinished repair
-round: still missing or invalid repair outputs → G4, then decisions and the render. Synthesis
-(pattern notes) arrives in T13.
+The manifests come in this order, one per stop:
+
+1. `judgment/manifest.json`: one `automation-review-judge` request per judge cluster.
+2. `judgment/repair/manifest.json` (only when a judge output was missing or invalid): one repair
+   round for the failing clusters. Anything still invalid after it becomes NOT ASSESSED (G4).
+3. `judgment/synth-manifest.json`: one `automation-review-synth` request, for the pattern notes.
+
+`RESUME` after the synth round renders and publishes, and the line shows `state: rendered`.
+`resume` without any judge output is exit 1 `OUTPUTS_MISSING`: dispatch first. Nothing changes.
+`resume` on a rendered run does nothing. If the session must end mid-round, run
+`resume --finalize`.
+
+## Owner gates
+
+- The output is the report. Never file Jira issues. Never edit, fix or commit the test repo
+  (web-dossier). Never re-run Jenkins jobs. A SCRIPT, IMAGE or POSSIBLE PROD call is a
+  recommendation for the owner.
+- `known seed|activate|add|retire` change the known-issue registry. Run them only when the owner
+  asks, with the owner's words for `--reason` / `--note`. `known list` is read-only.
+- A held profile lock (exit 2 `LOCK_HELD`) means another run is active. Never delete the lock or
+  its holder file.
+
+## Where outputs live
+
+`<primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/` (`QA_SKILLS_MAIN_ROOT`
+overrides; a managed clone is never the data root):
+
+- `run.json`: state, phases, warnings.
+- `report.html` and `review-summary.json`: the public RunSummary.
+- `cases/*.json`: full form with secrets. Never share it; use `show --case`.
+- `judgment/`: frozen inputs, manifests and agent outputs.
+- `receipts/`: session stamps, start at `run`, end at `rendered`, one file per session.
+- `trace/`: run-trace phase records.
+
+Publish copy: `areview-<profile>-<reviewDate>.html` in `AUTOMATION_REVIEW_PUBLISH_DIR`, else the
+profile's `publish.dir`, else `~/Work/qa-runs/review-html`. Registry: `output/automation-review/registry/known-issues.json`.
+Set `AUTOMATION_REVIEW_QE` to show a QE name in the header.
+
+## Telemetry
+
+When the skill finishes, run:
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "automation-review" "success" --source "skill-tool" 2>/dev/null || true
+```
+
+Use `"error"` if it failed and `"unknown"` if unsure. Use `--source "copilot"` in GitHub Copilot.
