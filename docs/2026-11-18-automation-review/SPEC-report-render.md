@@ -51,7 +51,7 @@ single file, because you need a self-contained page.
 **Owner-approved overrides (2026-11-18, Checkpoint A):** the ref CSS stays verbatim. Two rules are
 appended after it (`styles-overrides.css`): the summary table sits in `div.sumwrap`
 (`overflow-x:auto`) so a phone doesn't scroll the whole page sideways, and `pre{overflow-wrap:anywhere}`
-so long stack-frame paths wrap inside the card.
+so long stack-frame paths wrap inside the card. Added after T10 (probe at 390px): `.kv td,.sum td` and `.wrap` wrap long values (view URLs, job names) and `.ch h3{min-width:0}` keeps a card title from pushing its badge off-screen.
 
 ## Safety
 
