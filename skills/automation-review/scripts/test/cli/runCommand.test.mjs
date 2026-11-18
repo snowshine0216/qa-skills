@@ -1,0 +1,149 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, mkdirSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { runCommand } from '../../lib/cli/runCommand.mjs'
+import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
+import { validateCase, slug } from '../../../../../lib/qa-review/index.mjs'
+
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../adapters/wdio-jenkins/parse/fixtures')
+const fixture = (name) => readFileSync(join(FIXTURES, name), 'utf8')
+const J = 'http://jenkins.test:8080/job'
+const TS = Date.parse('2026-11-17T22:50:00Z')
+
+const job = (name, color, last, completed) => ({
+  name, url: `${J}/${name}/`, color, buildable: true,
+  lastBuild: last && { number: last.n, url: `${J}/${name}/${last.n}/`, result: last.result ?? null, timestamp: TS, building: last.building === true },
+  lastCompletedBuild: completed && { number: completed.n, url: `${J}/${name}/${completed.n}/`, result: completed.result, timestamp: TS },
+})
+
+const VIEW = {
+  view: 'ReportEditor',
+  jobs: [
+    job('LibraryWeb_Report_DerivedElements', 'red', { n: 23, result: 'FAILURE' }, { n: 23, result: 'FAILURE' }),
+    job('Menubar', 'red_anime', { n: 1032, building: true }, { n: 1031, result: 'FAILURE' }),
+    job('Unreadable', 'yellow', { n: 5, result: 'UNSTABLE' }, { n: 5, result: 'UNSTABLE' }),
+    job('Green', 'blue', { n: 9, result: 'SUCCESS' }, { n: 9, result: 'SUCCESS' }),
+    job('Formatting', 'disabled', null, null),
+  ],
+}
+
+const fakeJenkins = (calls) => ({
+  viewSnapshot: async (view) => { calls.push(['viewSnapshot', view]); return VIEW },
+  console: async (name, n) => {
+    calls.push(['console', name, n])
+    if (name === 'LibraryWeb_Report_DerivedElements') return fixture('derivedElements-23.console.txt')
+    if (name === 'Menubar') return fixture('menubar-1031.console.txt')
+    throw new Error('jenkins console Unreadable#5 failed (exit 10)')
+  },
+  build: async () => { throw new Error('not expected') },
+})
+
+let root
+let calls
+const deps = (extra = {}) => ({
+  env: { QA_SKILLS_MAIN_ROOT: root },
+  now: () => new Date('2026-11-18T05:00:00Z'),
+  home: '/Users/u',
+  makeJenkinsIo: () => fakeJenkins(calls),
+  ...extra,
+})
+const RUN_DIR = () => join(root, 'output/automation-review/reporteditor/2026-11-18')
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
+
+beforeEach(() => { root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-run-'))); calls = [] })
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+describe('run --profile reporteditor (fake io, temp data root)', () => {
+  it('runs to extracted and writes run.json, snapshot.json, consoles and valid cases', async () => {
+    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'extracted', runDir: RUN_DIR(), jobs: 5, selectedJobs: 3, failedOrUnstableJobs: 2, invalidCases: 0 })
+
+    const run = readJson(join(RUN_DIR(), 'run.json'))
+    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract'])
+    expect(run.errors).toEqual([])
+    expect(run.gather.consoleErrors).toEqual([{ job: 'Unreadable', build: 5, error: 'jenkins console Unreadable#5 failed (exit 10)' }])
+
+    expect(readJson(join(RUN_DIR(), 'snapshot.json')).map((s) => s.job)).toEqual(VIEW.jobs.map((j) => j.name))
+    expect(existsSync(join(RUN_DIR(), 'evidence/_consoles/LibraryWeb_Report_DerivedElements_23.txt'))).toBe(true)
+    expect(existsSync(join(RUN_DIR(), 'evidence/_consoles/Menubar_1031.txt'))).toBe(true)
+
+    const files = readdirSync(join(RUN_DIR(), 'cases'))
+    const cases = files.map((f) => readJson(join(RUN_DIR(), 'cases', f)))
+    expect(cases.every((c) => validateCase(c).ok)).toBe(true)
+    expect(files).toContain(`${slug('reporteditor:2026-11-18:wdio-jenkins:LibraryWeb_Report_DerivedElements:BCIN-152_01')}.json`)
+    expect(cases.filter((c) => c.job === 'LibraryWeb_Report_DerivedElements')).toHaveLength(8)
+    expect(cases.find((c) => c.job === 'Menubar').build.number).toBe(1031)
+    expect(cases.find((c) => c.job === 'Unreadable').tcId).toBe('Unreadable#job')
+    expect(out.jobLevelCases).toEqual([{ caseId: 'reporteditor:2026-11-18:wdio-jenkins:Unreadable:Unreadable#job', reason: expect.stringMatching(/^console unreadable/) }])
+  })
+
+  it('allocates -2 when the date folder exists', async () => {
+    mkdirSync(RUN_DIR(), { recursive: true })
+    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    expect(out.runId).toBe('reporteditor:2026-11-18-2')
+    expect(existsSync(join(`${RUN_DIR()}-2`, 'run.json'))).toBe(true)
+  })
+
+  it('uses --date over today in the profile time zone', async () => {
+    const out = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-16'], deps())
+    expect(out.runId).toBe('reporteditor:2026-11-16')
+  })
+
+  it('--dry-run writes nothing under the data root', async () => {
+    const out = await runCommand(['--profile', 'reporteditor', '--dry-run'], deps())
+    expect(out).toMatchObject({ exitCode: 0, dryRun: true, state: 'extracted' })
+    expect(out.runDir.startsWith(root)).toBe(false)
+    expect(existsSync(join(root, 'output'))).toBe(false)
+    rmSync(out.dataRoot, { recursive: true, force: true })
+  })
+
+  it('a held profile lock exits 2 with the holder', async () => {
+    const lockDir = join(root, 'output/automation-review/reporteditor')
+    const mutex = createProcessMutex(lockDir, 'automation-review-reporteditor', { lockAttempts: 1, retryMs: 1 })
+    let release
+    const held = mutex.run(() => new Promise((resolve) => { release = resolve }))
+    await new Promise((r) => setTimeout(r, 50))
+    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    release()
+    await held
+    expect(out).toMatchObject({ exitCode: 2, error: 'LOCK_HELD' })
+    expect(calls).toEqual([])
+  })
+
+  it('a snapshot network failure exits 2 and records the error in run.json', async () => {
+    const failing = () => ({ ...fakeJenkins(calls), viewSnapshot: async () => { throw new Error('jenkins view-snapshot ReportEditor failed (timeout)') } })
+    const out = await runCommand(['--profile', 'reporteditor'], deps({ makeJenkinsIo: failing }))
+    expect(out).toMatchObject({ exitCode: 2, error: 'ENVIRONMENT' })
+    const run = readJson(join(RUN_DIR(), 'run.json'))
+    expect(run.state).toBe('created')
+    expect(run.errors[0]).toMatch(/view-snapshot ReportEditor failed/)
+  })
+})
+
+describe('run usage and validation errors exit 1 before any I/O', () => {
+  it.each([
+    [['--profile', 'nope'], 'UNKNOWN_PROFILE'],
+    [['--profile', '../etc'], 'UNKNOWN_PROFILE'],
+    [[], 'USAGE'],
+    [['--profile', 'reporteditor', '--date', 'tomorrow'], 'USAGE'],
+  ])('%j → %s', async (argv, error) => {
+    const out = await runCommand(argv, deps())
+    expect(out).toMatchObject({ exitCode: 1, error })
+    expect(existsSync(join(root, 'output'))).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('an invalid profile file exits 1 with its errors', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ar-prof-'))
+    const bad = { id: 'bad', adapter: 'junit' }
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(join(dir, 'bad.json'), JSON.stringify(bad))
+    const out = await runCommand(['--profile', 'bad'], deps({ profilesDir: dir }))
+    rmSync(dir, { recursive: true, force: true })
+    expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_PROFILE' })
+    expect(out.errors.some((e) => e.startsWith('adapter:'))).toBe(true)
+  })
+})

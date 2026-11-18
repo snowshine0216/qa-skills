@@ -1,0 +1,31 @@
+import { describe, it, expect } from 'vitest'
+import { reviewDateIn, allocateRun } from '../../lib/runstate/runId.mjs'
+
+describe('reviewDateIn', () => {
+  it('is the calendar date in the profile time zone', () => {
+    // 2026-11-18T17:30Z is already 11-19 in Shanghai (UTC+8)
+    expect(reviewDateIn(new Date('2026-11-18T17:30:00Z'), 'Asia/Shanghai')).toBe('2026-11-19')
+    expect(reviewDateIn(new Date('2026-11-18T15:30:00Z'), 'Asia/Shanghai')).toBe('2026-11-18')
+  })
+})
+
+describe('allocateRun', () => {
+  it('uses the bare date when no folder exists', () => {
+    expect(allocateRun('reporteditor', '2026-11-18', [])).toEqual({ folder: '2026-11-18', n: 1, runId: 'reporteditor:2026-11-18' })
+  })
+
+  it('uses -2 when the date folder exists', () => {
+    expect(allocateRun('reporteditor', '2026-11-18', ['2026-11-18', '2026-11-17'])).toEqual({
+      folder: '2026-11-18-2', n: 2, runId: 'reporteditor:2026-11-18-2',
+    })
+  })
+
+  it('takes the next free suffix and ignores unrelated names', () => {
+    const existing = ['2026-11-18', '2026-11-18-2', '2026-11-18-3', 'registry', '2026-11-18-x']
+    expect(allocateRun('afternoon', '2026-11-18', existing).folder).toBe('2026-11-18-4')
+  })
+
+  it('fills from the highest suffix, not a gap', () => {
+    expect(allocateRun('afternoon', '2026-11-18', ['2026-11-18', '2026-11-18-3']).n).toBe(4)
+  })
+})

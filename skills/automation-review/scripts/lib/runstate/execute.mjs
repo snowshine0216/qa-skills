@@ -1,0 +1,60 @@
+// The run phases up to `extracted`: created → gathered → extracted. Each state is
+// written atomically to run.json before the next phase starts. I/O goes through
+// the adapter `io` (Jenkins, console files) and the run-folder writers.
+import { join } from 'node:path'
+import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
+import { coveredByOthers, extract, gatherRun, snapshotViews } from '../adapters/wdio-jenkins/index.mjs'
+import { addErrors, addPhase, newRun, transition, withFields } from './state.mjs'
+import { gatherRecord, runReport } from './report.mjs'
+import { writeJsonAtomic } from './runFolder.mjs'
+
+const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
+
+const advance = (run, to, at) => {
+  const next = transition(run, to, at)
+  if (!next.ok) throw new Error(next.error)
+  return next.run
+}
+
+const gatherPhase = async (ctx, run) => {
+  const startedAt = isoNow(ctx.clock)
+  const snapshots = await snapshotViews(ctx.profile, ctx.io).catch((error) => ({ error }))
+  if (snapshots.error) return { envError: snapshots.error.message, run: addErrors(run, [`gather: ${snapshots.error.message}`]) }
+  await writeJsonAtomic(join(ctx.runDir, 'snapshot.json'), snapshots)
+  const others = ctx.others ?? { profiles: [], warnings: [] }
+  const { covered, warnings } = await coveredByOthers(ctx.profile, others.profiles, ctx.io)
+  const gathered = await gatherRun(snapshots, ctx.profile, ctx.io, ctx.runDir, covered)
+  const record = { ...gatherRecord(gathered), warnings: [...others.warnings, ...warnings] }
+  const done = withFields(addPhase(run, { name: 'gather', startedAt, endedAt: isoNow(ctx.clock) }), { gather: record })
+  return { snapshots, gathered, run: advance(done, 'gathered', isoNow(ctx.clock)) }
+}
+
+const writeCases = (runDir, cases) =>
+  Promise.all(cases.map((c) => writeJsonAtomic(join(runDir, 'cases', `${slug(c.caseId)}.json`), c)))
+
+const extractPhase = async (ctx, run, gathered) => {
+  const startedAt = isoNow(ctx.clock)
+  const all = gathered.raws.flatMap((raw) => extract(raw, { runId: ctx.runId, profile: ctx.profile }))
+  const checked = all.map((c) => ({ c, result: validateCase(c) }))
+  const valid = checked.filter((x) => x.result.ok).map((x) => x.c)
+  const invalid = checked.filter((x) => !x.result.ok).map((x) => `invalid case ${x.c.caseId}: ${x.result.errors.join('; ')}`)
+  await writeCases(ctx.runDir, valid)
+  const done = addErrors(addPhase(run, { name: 'extract', startedAt, endedAt: isoNow(ctx.clock) }), invalid)
+  return { cases: valid, invalid, run: advance(done, 'extracted', isoNow(ctx.clock)) }
+}
+
+/**
+ * @param {{ profile, runDir, runId, reviewDate, io, clock, lock }} ctx
+ * @returns {{ run, report } | { run, envError }}
+ */
+export const executeRun = async (ctx) => {
+  const save = async (run) => { await writeJsonAtomic(join(ctx.runDir, 'run.json'), run); return run }
+  const fresh = newRun({ runId: ctx.runId, profile: ctx.profile.id, reviewDate: ctx.reviewDate, timeZone: ctx.profile.timeZone, at: isoNow(ctx.clock) })
+  const created = await save(withFields(fresh, { lock: ctx.lock }))
+  const g = await gatherPhase(ctx, created)
+  if (g.envError) return { run: await save(g.run), envError: g.envError }
+  const gatheredRun = await save(g.run)
+  const x = await extractPhase(ctx, gatheredRun, g.gathered)
+  const run = await save(x.run)
+  return { run, report: runReport({ snapshots: g.snapshots, gathered: g.gathered, cases: x.cases, invalid: x.invalid }) }
+}

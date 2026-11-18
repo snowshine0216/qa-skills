@@ -48,7 +48,18 @@ verification recorded here when done. Base test command:
   - Files: `…/wdio-jenkins/parse/*.mjs` (6), tests + fixtures.
   - Deps: T1.
 
-- [ ] **T4 Run skeleton + gather consoles + extract tracer** (M) — SPEC-review-run, adapter L0.2
+- [x] **T4 Run skeleton + gather consoles + extract tracer** (M) — SPEC-review-run, adapter L0.2
+  - Done: 452 tests green. Live (scratch data root): reporteditor 36 jobs → 11 selected → 121 cases
+    (119 TC), 0 invalid, 0 console errors; afternoon 60 jobs → 15 selected → 31 cases (27 TC), 0
+    invalid. Coordinator changes: `lib/run/` renamed `lib/runstate/` (`.gitignore` `**/run` hid it);
+    **MultiJob children reviewed by another committed profile are listed, not re-reviewed** (owner
+    practice, 10-26 afternoon page). This removed 108 duplicate ReportEditor cases from afternoon.
+  - Carry into T5: (a) add gathered children to the summary's `jobs` (source = parent) so the counts
+    invariant holds; (b) a MultiJob parent card lists its children with their state ("reviewed in
+    profile reporteditor" / card link); (c) a scratch `QA_SKILLS_MAIN_ROOT` also moves the `.env`
+    lookup: live dev runs export `JENKINS_WEB_DOSSIER_CI_*` from the primary `.env`.
+  - Found, not fixed here: shared `lib/redaction.mjs` misses camel-case keys
+    (`webServerPassword=`). T4 uses its own pure redactor. To raise with the owner.
   - Acceptance: `run.sh run --profile <p> [--dry-run]`; profiles `afternoon`, `reporteditor`
     validated; run folder + `run.json` states up to `extracted`; `jenkinsIo` exports the proxy to
     child processes only; Cases with tcId, title, attempts, build links; job-level NOT ASSESSED case

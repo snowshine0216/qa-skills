@@ -1,0 +1,75 @@
+// Pure profile validation (SPEC-review-run "Profiles"). Runs before any I/O.
+// Returns { ok, errors } with `path: message` entries; never throws.
+
+export const PROFILE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
+export const ADAPTERS = Object.freeze(['wdio-jenkins'])
+export const FIX_MODES = Object.freeze(['plan-only', 'implement'])
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const isText = (v) => typeof v === 'string' && v.trim() !== ''
+const isPositiveInt = (v) => Number.isInteger(v) && v > 0
+const check = (ok, path, message) => (ok ? [] : [`${path}: ${message}`])
+
+export const isProfileId = (id) => typeof id === 'string' && PROFILE_ID_PATTERN.test(id)
+
+const isTimeZone = (tz) => {
+  if (!isText(tz)) return false
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
+
+const isHttpUrl = (v) => isText(v) && /^https?:\/\/[^\s/]+/.test(v)
+const isRelativeInside = (p) => isText(p) && !p.startsWith('/') && !p.split('/').includes('..')
+const isClock = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+
+const sourceErrors = (sources) => {
+  if (!Array.isArray(sources) || sources.length === 0) return ['sources: must be a non-empty array']
+  return sources.flatMap((s, i) => [
+    ...check(s?.kind === 'jenkins-view', `sources[${i}].kind`, 'must be "jenkins-view"'),
+    ...check(isText(s?.name), `sources[${i}].name`, 'must be a non-empty string'),
+  ])
+}
+
+const identityErrors = (p, expectedId) => [
+  ...check(isProfileId(p.id) && p.id === expectedId, 'id', `must equal the profile file name "${expectedId}"`),
+  ...check(isText(p.title), 'title', 'must be a non-empty string'),
+  ...check(ADAPTERS.includes(p.adapter), 'adapter', `must be one of ${ADAPTERS.join(', ')}`),
+  ...check(isTimeZone(p.timeZone), 'timeZone', 'must be an IANA time zone'),
+  ...check(isText(p.ci) && /^[A-Za-z0-9_]+$/.test(p.ci), 'ci', 'must be a Jenkins instance label'),
+]
+
+const environmentErrors = (p) => [
+  ...check(isHttpUrl(p.network?.proxy), 'network.proxy', 'must be an http(s) URL'),
+  ...sourceErrors(p.sources),
+  ...check(isText(p.testRepo?.path), 'testRepo.path', 'must be a path (may start with ~)'),
+  ...check(isText(p.testRepo?.branch), 'testRepo.branch', 'must be a non-empty string'),
+  ...check(isRelativeInside(p.testRepo?.specRoot), 'testRepo.specRoot', 'must be relative, without ..'),
+  ...check(isHttpUrl(p.spectre?.baseUrl), 'spectre.baseUrl', 'must be an http(s) URL'),
+  ...check(isRelativeInside(p.rulePack), 'rulePack', 'must be a relative path'),
+]
+
+const policyErrors = (p) => [
+  ...check(FIX_MODES.includes(p.handoff?.fix?.mode), 'handoff.fix.mode', `must be one of ${FIX_MODES.join(', ')}`),
+  ...check(isPositiveInt(p.handCheck?.maxCases), 'handCheck.maxCases', 'must be a positive integer'),
+  ...check(isPositiveInt(p.handCheck?.repeats), 'handCheck.repeats', 'must be a positive integer'),
+  ...check(typeof p.publish?.copy === 'boolean', 'publish.copy', 'must be a boolean'),
+  ...check(isPositiveInt(p.schedule?.everyHours), 'schedule.everyHours', 'must be a positive integer'),
+  ...check(isClock(p.schedule?.at), 'schedule.at', 'must be HH:MM'),
+  ...check(isPositiveInt(p.schedule?.catchUpAfterHours), 'schedule.catchUpAfterHours', 'must be a positive integer'),
+]
+
+export const validateProfile = (profile, expectedId) => {
+  if (!isObject(profile)) return { ok: false, errors: ['profile: must be an object'] }
+  const errors = [...identityErrors(profile, expectedId), ...environmentErrors(profile), ...policyErrors(profile)]
+  return { ok: errors.length === 0, errors }
+}
+
+/** `~` or `~/…` → under `home`; anything else unchanged. */
+export const expandHome = (path, home) => {
+  if (path === '~') return home
+  return path.startsWith('~/') ? `${home}${path.slice(1)}` : path
+}

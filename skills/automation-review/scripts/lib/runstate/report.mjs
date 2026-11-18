@@ -1,0 +1,29 @@
+// Pure: the gather record kept in run.json and the counts printed by `run`.
+import { isJobLevelTcId } from '../../../../../lib/qa-review/index.mjs'
+
+export const gatherRecord = (gathered) => ({
+  selected: gathered.raws.filter((r) => r.parent === null).map((r) => ({ job: r.job, source: r.source, build: r.build.number })),
+  children: gathered.children,
+  triggerFailures: gathered.triggerFailures,
+  consoleErrors: gathered.raws.filter((r) => r.consoleError).map((r) => ({ job: r.job, build: r.build.number, error: r.consoleError })),
+})
+
+const isJobLevel = (c) => isJobLevelTcId(c.tcId, c.job)
+const distinct = (items) => [...new Set(items)]
+
+/** Counts for the one-line CLI output (and the live-check report). */
+export const runReport = ({ snapshots, gathered, cases, invalid }) => {
+  const tcCases = cases.filter((c) => !isJobLevel(c))
+  return {
+    jobs: snapshots.length,
+    selectedJobs: gathered.raws.filter((r) => r.parent === null).length,
+    gatheredChildren: gathered.raws.filter((r) => r.parent !== null).length,
+    failedOrUnstableJobs: snapshots.filter((s) => s.state === 'failed' || s.state === 'unstable').length,
+    distinctJobsWithTcCases: distinct(tcCases.map((c) => c.job)).length,
+    cases: cases.length,
+    tcCases: tcCases.length,
+    jobLevelCases: cases.filter(isJobLevel).map((c) => ({ caseId: c.caseId, reason: c.title.unresolved ?? null })),
+    consoleErrors: gathered.raws.filter((r) => r.consoleError).length,
+    invalidCases: invalid.length,
+  }
+}

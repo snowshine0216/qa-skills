@@ -1,0 +1,18 @@
+{
+  "id": "reporteditor",
+  "title": "ReportEditor",
+  "adapter": "wdio-jenkins",
+  "timeZone": "Asia/Shanghai",
+  "ci": "web_dossier_ci",
+  "network": { "proxy": "http://10.23.37.244:8888" },
+  "sources": [
+    { "kind": "jenkins-view", "name": "ReportEditor" }
+  ],
+  "testRepo": { "path": "~/Documents/Repository/web-dossier", "branch": "m2021", "specRoot": "tests/wdio" },
+  "spectre": { "baseUrl": "http://10.23.33.4:3000" },
+  "rulePack": "rules/wdio-jenkins.json",
+  "handoff": { "fix": { "mode": "plan-only" } },
+  "handCheck": { "maxCases": 6, "repeats": 3 },
+  "publish": { "copy": true },
+  "schedule": { "everyHours": 48, "at": "10:00", "catchUpAfterHours": 40 }
+}
