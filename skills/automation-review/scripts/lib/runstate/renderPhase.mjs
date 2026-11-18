@@ -1,4 +1,4 @@
-// Render phase: decided-by-rules → rendered (TRACER-ONLY edge, see state.mjs). Pure
+// Render phase: decided-by-rules → rendered (the skip-judgment edge: --no-judge or nothing pending, see state.mjs). Pure
 // render, then the write edge. A failed self-check or summary validation writes
 // nothing, records the errors in run.json and leaves the run at `decided-by-rules`.
 import { renderRun as defaultRenderRun } from '../render/renderRun.mjs'

@@ -56,8 +56,8 @@ beforeEach(() => { root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-run-'))); 
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('run --profile reporteditor (fake io, temp data root)', () => {
-  it('runs to rendered and writes run.json, snapshot.json, consoles and valid cases', async () => {
-    const out = await runCommand(['--profile', 'reporteditor'], deps())
+  it('--no-judge runs to rendered and writes run.json, snapshot.json, consoles and valid cases', async () => {
+    const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
     expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'rendered', runDir: RUN_DIR(), jobs: 5, selectedJobs: 3, failedOrUnstableJobs: 2, invalidCases: 0 })
 
     const run = readJson(join(RUN_DIR(), 'run.json'))
@@ -81,7 +81,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
   })
 
   it('renders report.html, report.sha256 and a valid review-summary.json', async () => {
-    const out = await runCommand(['--profile', 'reporteditor'], deps({ env: { QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_QE: 'Test QE' } }))
+    const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ env: { QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_QE: 'Test QE' } }))
     const html = readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')
     const summary = readJson(join(RUN_DIR(), 'review-summary.json'))
     expect(validateRunSummary(summary).errors).toEqual([])
@@ -151,7 +151,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     ]
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, JSON.stringify({ apiVersion: 'qa-review-registry/v1', entries }))
-    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
     expect(out.exitCode).toBe(0)
     const de01 = readJson(join(RUN_DIR(), 'cases', `${slug(`reporteditor:2026-11-18:${key}`)}.json`))
     expect(de01.decision).toMatchObject({ class: 'KNOWN', knownRef: 'K-0001', decidedBy: 'rule:R-KNOWN' })
@@ -163,7 +163,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
   })
 
   it('a failed render self-check exits 1, writes no report and keeps the run at decided-by-rules', async () => {
-    const out = await runCommand(['--profile', 'reporteditor'], deps({ renderRun: () => ({ ok: false, errors: ['self-check: 1 placeholder(s) outside <pre>'], html: null, summary: null, cards: [] }) }))
+    const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ renderRun: () => ({ ok: false, errors: ['self-check: 1 placeholder(s) outside <pre>'], html: null, summary: null, cards: [] }) }))
     expect(out).toMatchObject({ exitCode: 1, error: 'RENDER_FAILED', state: 'decided-by-rules', errors: ['self-check: 1 placeholder(s) outside <pre>'] })
     expect(existsSync(join(RUN_DIR(), 'report.html'))).toBe(false)
     expect(existsSync(join(RUN_DIR(), 'review-summary.json'))).toBe(false)
@@ -180,8 +180,8 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
   })
 
   it('a second run reads the first run as history: history.json, the report line, no carry or hand without settlement', async () => {
-    const first = await runCommand(['--profile', 'reporteditor'], deps())
-    const second = await runCommand(['--profile', 'reporteditor'], deps())
+    const first = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
+    const second = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
     expect(second.runId).toBe('reporteditor:2026-11-18-2')
     const history = readJson(join(`${RUN_DIR()}-2`, 'history.json'))
     expect(history).toMatchObject({ kind: 'History', runId: second.runId, runsRead: [first.runId], warnings: [] })
@@ -200,7 +200,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
 
   it('--dry-run writes nothing under the data root', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--dry-run'], deps())
-    expect(out).toMatchObject({ exitCode: 0, dryRun: true, state: 'rendered' })
+    expect(out).toMatchObject({ exitCode: 0, dryRun: true, state: 'awaiting-judgment' })
     expect(out.runDir.startsWith(root)).toBe(false)
     expect(existsSync(join(root, 'output'))).toBe(false)
     rmSync(out.dataRoot, { recursive: true, force: true })
@@ -285,5 +285,45 @@ describe('run with a Spectre boundary (T10)', () => {
     expect(out.exitCode).toBe(0)
     expect(made).toEqual([{ proxy: 'http://10.23.37.244:8888', baseUrl: 'http://10.23.33.4:3000', runDir: RUN_DIR() }])
     expect(readJson(join(RUN_DIR(), 'run.json')).gather.spectre).toEqual([])
+  })
+})
+
+describe('run hands pending cases to the judge (T11)', () => {
+  it('stops at awaiting-judgment: frozen inputs + manifest written, SPAWN_MANIFEST and RESUME returned, no report', async () => {
+    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    const manifestPath = join(RUN_DIR(), 'judgment/manifest.json')
+    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-judgment', spawnManifest: manifestPath,
+      resume: `bash skills/automation-review/scripts/run.sh resume --run ${RUN_DIR()}` })
+    expect(existsSync(join(RUN_DIR(), 'report.html'))).toBe(false)
+    expect(existsSync(join(RUN_DIR(), 'review-summary.json'))).toBe(false)
+
+    const run = readJson(join(RUN_DIR(), 'run.json'))
+    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules'])
+    expect(run.judgment).toMatchObject({ manifest: 'judgment/manifest.json', requests: out.judgment.requests, preparedAt: '2026-11-18T05:00:00Z' })
+
+    const rules = readJson(join(RUN_DIR(), 'rules.json'))
+    const manifest = readJson(manifestPath)
+    expect(out.judgment).toMatchObject({ pendingCases: rules.pending.length, requests: manifest.requests.length, manifest: manifestPath })
+    expect(manifest.requests.every((r) => r.dispatch.agentName === 'automation-review-judge' && existsSync(join(RUN_DIR(), r.input)))).toBe(true)
+    const inputs = manifest.requests.map((r) => readJson(join(RUN_DIR(), r.input)))
+    expect(inputs.flatMap((i) => i.cases.map((c) => c.caseId)).sort()).toEqual(rules.pending.map((p) => p.caseId).sort())
+    expect(inputs.every((i) => i.versions.pack === rules.pack.sha && i.versions.model === 'sonnet')).toBe(true)
+  })
+
+  it('renders as before when nothing is pending', async () => {
+    const view = { view: 'ReportEditor', jobs: VIEW.jobs.filter((j) => ['Unreadable', 'Green'].includes(j.name)) }
+    const out = await runCommand(['--profile', 'reporteditor'], deps({ makeJenkinsIo: () => ({ ...fakeJenkins(calls), viewSnapshot: async () => view }) }))
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered' })
+    expect(out.spawnManifest).toBeUndefined()
+    expect(existsSync(join(RUN_DIR(), 'report.html'))).toBe(true)
+    expect(existsSync(join(RUN_DIR(), 'judgment'))).toBe(false)
+  })
+
+  it('--no-judge renders the pending cases as NOT ASSESSED and writes no judgment folder', async () => {
+    const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', noJudge: true })
+    expect(existsSync(join(RUN_DIR(), 'judgment'))).toBe(false)
+    expect(readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')).toContain('pending judgment')
   })
 })

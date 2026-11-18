@@ -14,10 +14,16 @@ pipeline can replay them later.
 
 ### Clusters (pure)
 
-- Pending cases are grouped by `case.cluster` (`<job>#<build>:<signature>`).
-- A cluster is split when it exceeds 12 cases or 6 images (two Spectre triples). Split clusters get
-  ids `…:p1`, `…:p2`.
-- Cases are ordered by TC id, so cluster ids and their contents are deterministic.
+- Pending cases are grouped by a **judge-group key** (changed during T11, 2026-11-18), separate from
+  `case.cluster`, which keeps serving the known registry and carry-forward:
+  `<job>#<build>:<sorted signal ids>:<sha8 of the message shape>`, where the shape is the first failure
+  message normalized hard (screenshot names → SHOT, URLs → URL, selector bodies → SEL, quoted strings →
+  "…", numbers → #, whitespace collapsed). Per-TC signatures were too fine: 119 pending cases had
+  become 108 judge calls; with the group key they are 64 (live reporteditor, 2026-11-18).
+- A group is split when it exceeds 12 cases or 12 images. Split groups get ids `…:p1`, `…:p2`.
+- Cases are ordered by TC id, so group ids and their contents are deterministic.
+- Remaining granularity comes from cases with two or three Spectre shots each (6–9 images); cost per
+  run is measured from the first run before any cap is changed.
 
 ### Frozen judge input (`judgment/in/<clusterSlug>.json`)
 

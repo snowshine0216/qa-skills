@@ -11,13 +11,14 @@ export const STATES = Object.freeze([
 // Linear order: every state may only advance to the next one.
 const NEXT = Object.freeze(Object.fromEntries(STATES.slice(0, -1).map((s, i) => [s, STATES[i + 1]])))
 
-// TRACER-ONLY (T6): render straight after the rules. Replace when judgment lands
-// (T11) so every run passes through awaiting-judgment … synthesized again.
-const TRACER_EDGES = Object.freeze([['decided-by-rules', 'rendered']])
+// Render straight after the rules, skipping judgment. Legal only for `run --no-judge`
+// and for a run whose rules left nothing pending; every other run passes through
+// awaiting-judgment (execute.mjs decides which).
+const SKIP_JUDGMENT_EDGES = Object.freeze([['decided-by-rules', 'rendered']])
 
-const isTracerEdge = (from, to) => TRACER_EDGES.some(([a, b]) => a === from && b === to)
+const isSkipJudgmentEdge = (from, to) => SKIP_JUDGMENT_EDGES.some(([a, b]) => a === from && b === to)
 
-export const canTransition = (from, to) => NEXT[from] === to || isTracerEdge(from, to)
+export const canTransition = (from, to) => NEXT[from] === to || isSkipJudgmentEdge(from, to)
 
 export const newRun = ({ runId, profile, reviewDate, timeZone, at }) => Object.freeze({
   apiVersion: RUN_API_VERSION,

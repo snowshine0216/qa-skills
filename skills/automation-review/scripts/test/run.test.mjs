@@ -1,9 +1,24 @@
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { outputLines } from '../run.mjs'
+
+describe('outputLines', () => {
+  it('is one JSON line, then SPAWN_MANIFEST: and RESUME: lines when the body carries a manifest', () => {
+    const body = { exitCode: 0, state: 'awaiting-judgment', spawnManifest: '/d/run/judgment/manifest.json', resume: 'bash skills/automation-review/scripts/run.sh resume --run /d/run' }
+    const lines = outputLines(body)
+    expect(lines).toHaveLength(3)
+    expect(JSON.parse(lines[0])).toMatchObject({ apiVersion: 'automation-review/v1', ...body })
+    expect(lines.slice(1)).toEqual(['SPAWN_MANIFEST: /d/run/judgment/manifest.json', 'RESUME: bash skills/automation-review/scripts/run.sh resume --run /d/run'])
+  })
+
+  it('is just the JSON line otherwise', () => {
+    expect(outputLines({ exitCode: 0, state: 'rendered' })).toHaveLength(1)
+  })
+})
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..')
 const RUN_SH = join(SCRIPTS, 'run.sh')
@@ -59,6 +74,38 @@ describe('run.mjs main guard', () => {
     expect(out.stdout.trim().split('\n')).toHaveLength(1)
     expect(jsonLine(out.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 0, command: 'known list', entries: [] })
     expect(existsSync(join(root, 'output'))).toBe(false)
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('--help lists the resume verb and --no-judge (node usage and run.sh help)', () => {
+    const usage = jsonLine(node(['--help']).stdout).usage
+    expect(usage).toMatch(/run\.sh resume --run <run folder>/)
+    expect(usage).toMatch(/--no-judge/)
+  })
+
+  it('run.sh --help lists the resume verb and --no-judge', () => {
+    const help = sh(['--help']).stdout
+    expect(help).toMatch(/run\.sh resume --run <run folder>/)
+    expect(help).toMatch(/--no-judge/)
+  })
+
+  it('resume on a folder that is not a run exits 1 with one JSON line', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ar-smoke-resume-'))
+    const out = sh(['resume', '--run', root])
+    expect(out.status).toBe(1)
+    expect(out.stdout.trim().split('\n')).toHaveLength(1)
+    expect(jsonLine(out.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 1, error: 'NOT_A_RUN' })
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('resume on a run awaiting judgment exits 0 and reports the missing outputs (stub)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ar-smoke-resume-'))
+    mkdirSync(join(root, 'judgment'), { recursive: true })
+    writeFileSync(join(root, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: 'r:2026-11-18', state: 'awaiting-judgment' }))
+    writeFileSync(join(root, 'judgment/manifest.json'), JSON.stringify({ requests: [{ cluster: 'A#1:aaaa1111', output: 'judgment/out/A_1_aaaa1111.json' }] }))
+    const out = node(['resume', '--run', root])
+    expect(out.status).toBe(0)
+    expect(jsonLine(out.stdout)).toMatchObject({ exitCode: 0, command: 'resume', stub: true, present: [], missing: ['A#1:aaaa1111'] })
     rmSync(root, { recursive: true, force: true })
   })
 

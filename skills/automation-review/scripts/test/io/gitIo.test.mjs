@@ -6,8 +6,9 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createGitIo } from '../../lib/io/gitIo.mjs'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim()
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim()
 
 const commitFile = (repo, path, text, message) => {
   mkdirSync(join(repo, path, '..'), { recursive: true })
@@ -19,6 +20,9 @@ const commitFile = (repo, path, text, message) => {
 
 let root, upstream, clone, first, second, third
 
+// 11 bounded git calls (SMALL_BINARY_TIMEOUT_MS each) plus setup headroom (spawn-timeout-budget gate).
+const SETUP_BUDGET_MS = 60000
+
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'gitio-'))
   upstream = join(root, 'upstream')
@@ -29,7 +33,7 @@ beforeAll(() => {
   clone = join(root, 'clone')
   git(root, 'clone', '-q', '--branch', 'm2021', upstream, clone)
   third = commitFile(upstream, 'tests/wdio/specs/a.spec.js', 'it("[TC1] a2", () => {})\n', 'three')
-})
+}, SETUP_BUDGET_MS)
 
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 

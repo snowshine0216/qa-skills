@@ -1,11 +1,13 @@
-// The run phases: created → gathered → extracted → decided-by-rules → rendered
-// (tracer until judgment lands). Each state is
-// written atomically to run.json before the next phase starts. I/O goes through
-// the adapter `io` (Jenkins, console files) and the run-folder writers.
+// The run phases: created → gathered → extracted → decided-by-rules, then either
+// awaiting-judgment (cases pending: judge inputs + manifest written, the run stops for
+// orchestrator dispatch and `resume`) or rendered (`--no-judge`, or nothing pending).
+// Each state is written atomically to run.json before the next phase starts. I/O goes
+// through the adapter `io` (Jenkins, console files) and the run-folder writers.
 import { join } from 'node:path'
 import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { coveredByOthers, extract, gatherRun, snapshotViews, withSignals } from '../adapters/wdio-jenkins/index.mjs'
 import { decidePhase } from './decidePhase.mjs'
+import { judgePhase, shouldJudge } from './judgePhase.mjs'
 import { addErrors, addPhase, newRun, transition, withFields } from './state.mjs'
 import { gatherRecord, rulesReport, runReport, spectreWarnings } from './report.mjs'
 import { renderPhase } from './renderPhase.mjs'
@@ -48,11 +50,12 @@ const extractPhase = async (ctx, run, gathered) => {
 }
 
 /**
- * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, registry?, dataRoot?, qe?, renderRun? }} ctx
+ * @param {{ profile, runDir, runId, reviewDate, io, clock, lock, rules, registry?, dataRoot?, qe?, renderRun?, noJudge?, judgeAgentPath? }} ctx
+ *   noJudge: render with the pending cases as NOT ASSESSED "pending judgment" (no judge manifest)
  *   dataRoot: where earlier runs and the registry live (history; defaults from runDir)
  *   registry = a valid loadRegistry result (the caller stops on an invalid one; none = empty)
  *   rules = a valid loadPack result plus its `path` (the caller stops on an invalid pack)
- * @returns {{ run, report } | { run, report, renderErrors } | { run, envError }}
+ * @returns {{ run, report } | { run, report, judgment, spawnManifest, resume } | { run, report, renderErrors } | { run, envError }}
  */
 export const executeRun = async (ctx) => {
   const save = async (run) => { await writeJsonAtomic(join(ctx.runDir, 'run.json'), run); return run }
@@ -66,7 +69,11 @@ export const executeRun = async (ctx) => {
   const d = await decidePhase(ctx, extracted, { snapshots: g.snapshots, cases: x.cases })
   const decided = await save(d.run)
   const counts = runReport({ snapshots: g.snapshots, gathered: g.gathered, cases: d.cases, invalid: x.invalid })
-  const report = { ...counts, rules: rulesReport(d.cases, d.pending), history: d.history, known: d.known }
+  const report = { ...counts, rules: rulesReport(d.cases, d.pending), history: d.history, known: d.known, ...(ctx.noJudge ? { noJudge: true } : {}) }
+  if (shouldJudge(ctx, d.pending)) {
+    const j = await judgePhase(ctx, decided, { cases: d.cases, pending: d.pending })
+    return { run: await save(j.run), report, judgment: j.report, spawnManifest: j.spawnManifest, resume: j.resume }
+  }
   const r = await renderPhase(ctx, decided, { snapshots: g.snapshots, cases: d.cases, pending: d.pending, expiredKnown: d.known.expired })
   const run = await save(r.run)
   return r.renderErrors ? { run, report, renderErrors: r.renderErrors } : { run, report: { ...report, render: r.render } }

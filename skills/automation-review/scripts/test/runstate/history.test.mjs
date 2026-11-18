@@ -9,8 +9,9 @@ import { validateCase, validateRunSummary } from '../../../../../lib/qa-review/i
 import { createGitIo } from '../../lib/io/gitIo.mjs'
 import { buildHistory, historyRecord } from '../../lib/runstate/history.mjs'
 import { HELPER, PROFILE, SPEC, caseAt, handFile, summaryOf, writeOutcomes, writeRun } from './historyFixtures.mjs'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 const commitFile = (repo, path, text) => {
   mkdirSync(join(repo, path, '..'), { recursive: true })
   writeFileSync(join(repo, path), text)
@@ -28,6 +29,9 @@ const decidedBy = (cls) => ({
   class: cls, knownRef: null, decidedBy: 'rule:R-X', prior: null, rulesFired: ['R-X'], llm: null, guardrails: [], handTo: null,
   couldBeProduct: false, doubt: null, versions: { pack: '0a1b2c3d', judge: null, synth: null, model: null }, decidedAt: '2026-11-10T02:00:00Z',
 })
+
+// 10 bounded git calls (SMALL_BINARY_TIMEOUT_MS each) plus setup headroom (spawn-timeout-budget gate).
+const SETUP_BUDGET_MS = 60000
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'ar-history-'))
@@ -55,7 +59,7 @@ beforeAll(() => {
     { apiVersion: 'qa-review/v1', kind: 'Outcome', caseKey: 'wdio-jenkins:Cluster_WDIO:BCIN-1_02', settles: null, event: 'clearance', value: {}, observedAt: '2026-11-17T08:00:00Z', source: {} },
     'not json',
   ])
-})
+}, SETUP_BUDGET_MS)
 
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 

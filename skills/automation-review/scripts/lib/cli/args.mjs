@@ -1,14 +1,21 @@
-// Pure argv parsing for `run --profile <id> [--date YYYY-MM-DD] [--dry-run]`.
+// Pure argv parsing for `run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]`
+// and `resume --run <dir>`.
 import { isCalendarDate } from '../../../../../lib/qa-review/ids.mjs'
 
-export const RUN_USAGE = 'run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run]'
+export const RUN_USAGE = 'run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]'
+export const RESUME_USAGE = 'run.sh resume --run <run folder>'
 
-const VALUE_FLAGS = Object.freeze({ '--profile': 'profile', '--date': 'date' })
+const RUN_SPEC = Object.freeze({
+  values: Object.freeze({ '--profile': 'profile', '--date': 'date' }),
+  flags: Object.freeze({ '--dry-run': 'dryRun', '--no-judge': 'noJudge' }),
+})
+const RESUME_SPEC = Object.freeze({ values: Object.freeze({ '--run': 'run' }), flags: Object.freeze({}) })
 
-const step = (state, argv, i) => {
+const step = (spec, state, argv, i) => {
   const arg = argv[i]
-  if (arg === '--dry-run') return { state: { ...state, dryRun: true }, next: i + 1 }
-  const key = VALUE_FLAGS[arg]
+  const flag = spec.flags[arg]
+  if (flag) return { state: { ...state, [flag]: true }, next: i + 1 }
+  const key = spec.values[arg]
   if (!key) return { state: { ...state, errors: [...state.errors, `unknown argument ${arg}`] }, next: i + 1 }
   const value = argv[i + 1]
   if (value === undefined || value.startsWith('--')) {
@@ -17,22 +24,33 @@ const step = (state, argv, i) => {
   return { state: { ...state, [key]: value }, next: i + 2 }
 }
 
-const walk = (argv, state = { profile: null, date: null, dryRun: false, errors: [] }, i = 0) => {
+const walk = (spec, argv, state, i = 0) => {
   if (i >= argv.length) return state
-  const { state: next, next: j } = step(state, argv, i)
-  return walk(argv, next, j)
+  const { state: next, next: j } = step(spec, state, argv, i)
+  return walk(spec, argv, next, j)
 }
 
-const finalErrors = (s) => [
+const required = (s, flag, key) =>
+  (s[key] === null && !s.errors.some((e) => e.startsWith(flag)) ? [`${flag} is required`] : [])
+
+const runErrors = (s) => [
   ...s.errors,
-  ...(s.profile === null && !s.errors.some((e) => e.startsWith('--profile')) ? ['--profile is required'] : []),
+  ...required(s, '--profile', 'profile'),
   ...(s.date !== null && !isCalendarDate(s.date) ? ['--date must be YYYY-MM-DD (a real calendar date)'] : []),
 ]
 
-/** @returns {{ ok: true, args: { profile, date, dryRun } } | { ok: false, errors: string[] }} */
+/** @returns {{ ok: true, args: { profile, date, dryRun, noJudge } } | { ok: false, errors: string[] }} */
 export const parseRunArgs = (argv) => {
-  const s = walk(argv)
-  const errors = finalErrors(s)
+  const s = walk(RUN_SPEC, argv, { profile: null, date: null, dryRun: false, noJudge: false, errors: [] })
+  const errors = runErrors(s)
   if (errors.length > 0) return { ok: false, errors }
-  return { ok: true, args: { profile: s.profile, date: s.date, dryRun: s.dryRun } }
+  return { ok: true, args: { profile: s.profile, date: s.date, dryRun: s.dryRun, noJudge: s.noJudge } }
+}
+
+/** @returns {{ ok: true, args: { run } } | { ok: false, errors: string[] }} */
+export const parseResumeArgs = (argv) => {
+  const s = walk(RESUME_SPEC, argv, { run: null, errors: [] })
+  const errors = [...s.errors, ...required(s, '--run', 'run')]
+  if (errors.length > 0) return { ok: false, errors }
+  return { ok: true, args: { run: s.run } }
 }

@@ -1,18 +1,27 @@
 #!/usr/bin/env node
 // CLI boundary for automation-review: parse the verb, call the command, print one JSON line.
+// A run that stops for judgment also prints `SPAWN_MANIFEST: <abs path>` and `RESUME: <command>`
+// after the JSON line; the orchestrator dispatches the manifest, then runs the RESUME command.
 // Exit codes: 0 ok · 1 usage / validation · 2 environment (network, lock).
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { runCommand } from './lib/cli/runCommand.mjs'
-import { RUN_USAGE } from './lib/cli/args.mjs'
+import { RESUME_USAGE, RUN_USAGE } from './lib/cli/args.mjs'
+import { resumeCommand } from './lib/cli/resumeCommand.mjs'
 import { knownCommand } from './lib/cli/known.mjs'
 import { KNOWN_USAGE } from './lib/cli/knownArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | ${KNOWN_USAGE} | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${KNOWN_USAGE} | run.sh --help`
+
+/** Pure: the stdout lines for a command result. */
+export const outputLines = (body) => [
+  JSON.stringify({ apiVersion: API_VERSION, ...body }),
+  ...(body.spawnManifest ? [`SPAWN_MANIFEST: ${body.spawnManifest}`, `RESUME: ${body.resume}`] : []),
+]
 
 const print = (body, write) => {
-  write(`${JSON.stringify({ apiVersion: API_VERSION, ...body })}\n`)
+  write(outputLines(body).map((line) => `${line}\n`).join(''))
   return body.exitCode
 }
 
@@ -20,6 +29,7 @@ const COMMANDS = Object.freeze({
   '--help': async () => ({ exitCode: 0, usage: USAGE }),
   '-h': async () => ({ exitCode: 0, usage: USAGE }),
   run: (args, deps) => runCommand(args, deps),
+  resume: (args) => resumeCommand(args),
   known: (args, deps) => knownCommand(args, deps),
 })
 

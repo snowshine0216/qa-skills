@@ -216,7 +216,13 @@ verification recorded here when done. Base test command:
 
 ## Phase 2: Judgment (first usable manual run)
 
-- [ ] **T11 Agents + clusters + frozen input + manifest** (M) — SPEC-judgment
+- [x] **T11 Agents + clusters + frozen input + manifest** (M) — SPEC-judgment
+  - Done: judge + synth agents (Claude/Copilot mirrors, Codex roles via the generator); judge-group key
+    (job, build, signals, message shape); frozen public inputs (secrets removed and scrubbed from text);
+    manifest via `buildDispatchRequest`; state `awaiting-judgment`; `--no-judge`; read-only `resume`
+    stub. Live reporteditor `-20`: 119 pending → 64 requests (median 9 images, max 12; inputs median
+    40.7 KB, max 144 KB); 0 password matches under `judgment/`. `lib/tests` 1843 green (exec timeouts
+    added to three earlier test files; setup budgets declared).
   - Acceptance: `automation-review-judge` / `-synth` agent files with mirrors; clusters and splits; `judgment/in/*.json` public only; manifest via `buildDispatchRequest`; state `awaiting-judgment`; `SPAWN_MANIFEST:` + `RESUME:` printed.
   - Verify: pure tests; no-secret property; agent mirror parity test.
   - Files: `.github/agents/…`, `.claude/agents/…`, `.codex/agents/…`, `scripts/lib/judgment/{cluster,judgeInput,manifest,io}.mjs`, tests.

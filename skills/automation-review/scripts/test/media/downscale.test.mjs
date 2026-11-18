@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { SIPS, SIPS_TIMEOUT_MS, convertArgs, makeDerivatives, parseMaxSide, probeArgs } from '../../lib/media/downscale.mjs'
 import { imageType } from '../../lib/media/imageType.mjs'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
 const JPEG = Buffer.from('ffd8ffe000104a464946', 'hex')
@@ -136,7 +137,7 @@ describe.skipIf(!existsSync('/usr/bin/sips'))('makeDerivatives with the real /us
     expect(imageType(readFileSync(out.thumb.path))).toBe('jpg')
     expect(imageType(readFileSync(out.view.path))).toBe('jpg')
     expect(dirname(out.thumb.path)).toBe(dir)
-    const sizeOf = (path) => parseMaxSide(execFileSync(SIPS, probeArgs(path), { encoding: 'utf8' }))
+    const sizeOf = (path) => parseMaxSide(execFileSync(SIPS, probeArgs(path), { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }))
     expect(sizeOf(out.thumb.path)).toBe(480)
     expect(sizeOf(out.view.path)).toBe(1000)
     const tiny = await makeDerivatives(small)
