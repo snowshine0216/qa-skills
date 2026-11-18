@@ -14,6 +14,7 @@ The reader issue is the Jira description verbatim, so write it for a developer w
 - Seen: <N> of <M> (<which try was the fresh session>)
 - Cases: <TC-NN, ...>
 - Audit: [audit/I-01.md](../../audit/I-01.md)
+- Jira: [<KEY>](https://strategyagile.atlassian.net/browse/<KEY>)
 
 ## Summary
 <One to three sentences: what the user does, what goes wrong, and why it matters.>
@@ -37,6 +38,8 @@ The reader issue is the Jira description verbatim, so write it for a developer w
 ## Expected
 <observable correct behavior>. Source: <acceptance criterion, design, or linked defect>.
 ```
+
+The `- Jira:` bullet is optional: add it once the defect is filed, and it must name the same key as the finding's Jira cell in the Defect candidates table.
 
 Optional sections: `## Control` names a passing neighboring case; `## Notes` holds one or two lines a developer needs, such as a workaround.
 

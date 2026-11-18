@@ -2,7 +2,7 @@
 
 ## Where to write
 
-Run from the primary `qa-skills` checkout. Resolve the approved plan at `output/qa-test-plan/<KEY>/test-plan.md` and write each run to `output/qa-test-run/<KEY>/runs/<YYYYMMDD-HHMM>/`, laid out as in the [results format](results-template.md). Keep plan and run roots separate; plan links point to the plan under `output/qa-test-plan/`. A selected rerun is a new partial run folder; resuming a paused run continues in the same folder. Resolve the main worktree before writing so managed clones never own durable artifacts.
+Resolve the approved plan at `output/qa-test-plan/<KEY>/test-plan.md` and write each run to `output/qa-test-run/<KEY>/runs/<YYYYMMDD-HHMM>/` in the primary `qa-skills` checkout, laid out as in the [results format](results-template.md). Keep plan and run roots separate; plan links point to the plan under `output/qa-test-plan/`. A selected rerun is a new partial run folder; resuming a paused run continues in the same folder. Resolve the main worktree before writing so managed clones never own durable artifacts: `node skills/qa-test-run/scripts/run-dir.mjs <KEY>` (new) or `run-dir.mjs <KEY> <RUN_ID>` (resume) prints the absolute run dir, and every script, file edit and lane prompt uses that path.
 
 ## Before you start
 
@@ -66,6 +66,6 @@ After the full reproduction gate, the coordinator runs `node skills/qa-test-run/
 {"root":"/absolute/qa-skills/output/qa-test-run","runDir":"/absolute/qa-skills/output/qa-test-run/BCIN-1/runs/run-a","id":"DC-1","finding":"[I-1](findings/issues/I-1.md)","severity":"High"}
 ```
 
-For an existing candidate, omit `changes` to preserve human cells exactly; an intentional review update may supply only `changes.verdict`, `changes.reason`, `changes.jira` or `changes.severity`. Use `expectedText` containing the exact previously read report when requesting a stale-write check. A failed operation leaves the report intact; reread and reconcile before retrying.
+For an existing candidate, omit `changes` to preserve human cells exactly; an intentional review update may supply only `changes.verdict`, `changes.reason`, `changes.jira` or `changes.severity`. A Jira handoff (verdict `real` with `changes.jira`) also writes the same key as a `- Jira:` bullet into the reader issue, right after `- Audit:`; `validate-run` flags a mismatch between the two, or a filed row whose reader issue has no bullet. Use `expectedText` containing the exact previously read report when requesting a stale-write check. A failed operation leaves the report intact; reread and reconcile before retrying.
 
 The operation validates the exact run/finding association and confirmed 3-of-3 finding, then inserts its own clock and a per-row versioned native binding. Keep the full reproduction audit gate above: this operation does not perform reproduction. Preserve its optional First recorded at column and `qa-candidates/v1` comment when updating surrounding results. Existing clocks/bindings are immutable; legacy rows lacking proof stay unproven even when another candidate is inserted in the same table. Run start, findings Recorded text and import time never supply a missing candidate clock. Identity changes, deletion/recreation and caller timestamps are outside the supported update operation.

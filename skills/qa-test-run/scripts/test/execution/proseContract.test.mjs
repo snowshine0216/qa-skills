@@ -80,6 +80,17 @@ it('places plans and runs under separate canonical roots in the primary checkout
   expect(text).not.toContain('~/Documents/Repository/qa-plans');
 });
 
+it('resolves every run folder to the main checkout through run-dir.mjs, never a clone', async () => {
+  const [skill, execution] = await Promise.all([document('SKILL.md'), document('references/execution-rules.md')]);
+  expect(skill).toContain('## Canonical run folder');
+  expect(skill).toContain('`node skills/qa-test-run/scripts/run-dir.mjs <KEY>`');
+  expect(skill).toContain('`node skills/qa-test-run/scripts/run-dir.mjs <KEY> <RUN_ID>`');
+  expect(skill).toMatch(/worktree or managed clone is never the home of a run/);
+  expect(skill).toMatch(/cannot write to the main checkout, stop and tell the owner/);
+  expect(skill).not.toContain('4. Create `output/qa-test-run/');
+  expect(execution).toContain('run-dir.mjs');
+});
+
 it('illustrates retaining an observed failure while only untouched remaining work is stopped', async () => {
   const [failure, blocker] = await Promise.all([
     document('scripts/test/execution/fixtures/partial-failure.md'),
