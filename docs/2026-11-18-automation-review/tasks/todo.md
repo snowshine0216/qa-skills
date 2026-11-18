@@ -282,7 +282,15 @@ verification recorded here when done. Base test command:
     keeping doubt; judges see only a redacted console copy; quoted/`&` password redaction and two more
     secret fields; G5 reachable; repair crash-safe; partial repair waits; all spec-context credentials
     scrubbed; no curl redirects; Spectre 4-way concurrency). 1601 tests, self-test ok incl. no-secrets.
-  - Answer key: draft awaiting the owner (re-run afternoon under the relaxed policy, or sign as is).
+  - Answer key: owner chose to re-judge afternoon first. Run `afternoon:2026-11-18-16` (same gathered
+    builds rolled back to `gathered`, re-extracted with current code, 19 judge calls + 1 repair): 15
+    POSSIBLE PROD, 11 IMAGE, 1 SCRIPT, 1 ENV, 3 NOT ASSESSED; 19/19 visual cases with images; page 2.9 MB,
+    no horizontal scroll at 390 px (`output/playwright/automation-review/afternoon-relaxed-*.png`).
+    Agreement with Grok 14 → 21 of 31; Grok POSSIBLE PROD kept 11 of 14 (TC78888, TC89557_11 moved to
+    IMAGE: owner to rule; possible judge rule "stated test intent beats added-UI").
+  - Known gap: afternoon cases resolve 0/31 open URLs (specs open custom apps / dossiers through helpers
+    with no URL template, e.g. openCustomAppById); same in the first run, honestly unresolved. Candidate
+    follow-up: resolve custom-app ids from consts files. ReportEditor resolves 93/122.
   - Findings: (1) Claude Code does not reload an agent definition changed mid-session; scheduled
     sessions start fresh, this session used an "instructions file wins" note in the task. (2) One judge
     wrote its output under a misspelled file name (renamed by the operator); T24 should make the
