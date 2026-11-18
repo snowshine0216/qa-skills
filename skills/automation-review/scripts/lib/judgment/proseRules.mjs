@@ -49,14 +49,15 @@ const placeholderErrors = (leaves) => leaves
   .filter((l) => PLACEHOLDER_PATTERN.test(l.value))
   .map((l) => `${l.path}: contains an angle-bracket placeholder "${safeText(PLACEHOLDER_PATTERN.exec(l.value)[0])}"`)
 
-const caseGuids = (kase) => new Set((JSON.stringify(kase).match(GUID_IN_TEXT) ?? []).map((g) => g.toUpperCase()))
+// GUIDs the judge may quote: anywhere in its frozen input (cases, evidence context, history). Quoting
+// evidence (a DiagTrace URL) is not inventing a GUID; a GUID found nowhere in the input is.
+export const inputGuids = (input) => new Set((JSON.stringify(input).match(GUID_IN_TEXT) ?? []).map((g) => g.toUpperCase()))
 
-const guidErrors = (r, kase) => {
+const guidErrors = (r, known) => {
   if (!Array.isArray(r.prose?.steps)) return []
-  const known = caseGuids(kase)
   return r.prose.steps.flatMap((s, i) => (typeof s === 'string' ? s.match(GUID_IN_TEXT) ?? [] : [])
     .filter((g) => !known.has(g.toUpperCase()))
-    .map((g) => `prose.steps[${i}]: GUID ${g} is not in the case`))
+    .map((g) => `prose.steps[${i}]: GUID ${g} is not in the judge input`))
 }
 
 const resultLeaves = (r) => stringLeaves(Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'caseId')))
@@ -65,7 +66,7 @@ const resultLeaves = (r) => stringLeaves(Object.fromEntries(Object.entries(r).fi
  * @param r one judge result whose class is an allowed class
  * @param {{ kase, prior, imageRoles: string[] }} ctx kase = the public case from the frozen input
  */
-export const proseErrors = (r, { kase, prior = null, imageRoles = [] }) => {
+export const proseErrors = (r, { kase, prior = null, imageRoles = [], knownGuids = null }) => {
   const ruling = guard({ result: r, prior, signals: (kase.signals ?? []).map((s) => s.id), imageRoles })
   const leaves = isObject(r) ? resultLeaves(r) : []
   return [
@@ -73,6 +74,6 @@ export const proseErrors = (r, { kase, prior = null, imageRoles = [] }) => {
     ...credentialErrors(leaves, kase),
     ...tokenErrors(leaves),
     ...placeholderErrors(leaves),
-    ...guidErrors(r, kase),
+    ...guidErrors(r, knownGuids ?? inputGuids({ kase })),
   ]
 }

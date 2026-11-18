@@ -156,6 +156,15 @@ describe('validateOutput: prose rules', () => {
       .toEqual(['results[0] (TC1001_01).prose.notes: writes a credential (app / …); use the login token'])
   })
 
+  // Live ReportEditor run: judges quoted attribute GUIDs from DiagTrace lines in the input's evidence
+  // context (api/attributes/<guid>/elements returned 500). Quoting evidence is not inventing a GUID.
+  it('accepts a GUID that appears only in the input evidence context', () => {
+    const attr = '6F755182D94C825C72FA5E8D9893E8CA'
+    const input = { ...INPUT, context: [...(INPUT.context ?? []), { title: 'DiagTrace', body: `GET api/attributes/${attr}/elements → 500` }] }
+    const steps = [judgeResult(A).prose.steps[0], `1. Browse attribute ${attr} elements`, '2. Expect the element list']
+    expect(errorsOf(judgeOutput([judgeResult(A, { prose: prose({ steps }) }), judgeResult(B)]), input)).toEqual([])
+  })
+
   it('only the login token may use double braces', () => {
     expect(one({ prose: prose({ actual: 'Shows {{value}}' }) }))
       .toEqual(['results[0] (TC1001_01).prose.actual: unknown token "{ {value} }"; only the login token is allowed'])
@@ -168,10 +177,10 @@ describe('validateOutput: prose rules', () => {
       .toEqual(['results[0] (TC1001_01).rationale: contains an angle-bracket placeholder "‹anonymous›"'])
   })
 
-  it('a GUID in a step must be one present in the case', () => {
+  it('a GUID in a step must be one present in the frozen input (never invented)', () => {
     const other = 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF'
     expect(one({ prose: prose({ steps: [judgeResult(A).prose.steps[0], `1. Open object ${other}`, '2. Expect x'] }) }))
-      .toEqual([`results[0] (TC1001_01).prose.steps[1]: GUID ${other} is not in the case`])
+      .toEqual([`results[0] (TC1001_01).prose.steps[1]: GUID ${other} is not in the judge input`])
     expect(one({ prose: prose({ steps: [judgeResult(A).prose.steps[0], `1. Open object ${OBJECT.toLowerCase()}`, '2. Expect x'] }) })).toEqual([])
   })
 

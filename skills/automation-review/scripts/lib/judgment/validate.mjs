@@ -5,7 +5,7 @@
 // prose rules (proseRules.mjs).
 // @returns { ok, errors: string[], cases: { [caseId]: { ok, errors } } }
 import { fieldErrors, isObject, safeText } from './resultRules.mjs'
-import { proseErrors } from './proseRules.mjs'
+import { inputGuids, proseErrors } from './proseRules.mjs'
 
 /** Output file text → { ok, value } | { ok: false, errors }. */
 export const parseOutput = (text) => {
@@ -23,7 +23,7 @@ const resultErrors = (r, kase, input) => {
   const imageRoles = rolesOf(input, kase.caseId)
   const fields = fieldErrors(r, input.allowedClasses, { hasImages: imageRoles.length > 0 })
   if (!input.allowedClasses.includes(r.class) || !isObject(r.prose)) return fields
-  return [...fields, ...proseErrors(r, { kase, prior: input.priors?.[kase.caseId]?.prior ?? null, imageRoles })]
+  return [...fields, ...proseErrors(r, { kase, prior: input.priors?.[kase.caseId]?.prior ?? null, imageRoles, knownGuids: inputGuids(input) })]
 }
 
 const label = (kase) => `${kase.caseId} (${kase.tcId})`
