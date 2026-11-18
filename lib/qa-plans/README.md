@@ -174,8 +174,8 @@ the index, so older runs stay readable.
 `lintIssueReport({ text, filePath })` is the pure issue-report linter. It returns
 `{ id, title, kind, severity, seen, cases, auditLink, problems }` and collects
 problems (`title`, `kind`, `seen`, `confirmed-gate`, `intermittent-gate`,
-`audit`, `section:<Name>`, `steps`, `issue-here`, `summary-length`, `guid`,
-`alias`, `squashed`, `length`) instead of throwing.
+`audit`, `section:<Name>`, `steps`, `issue-here`, `credentials`, `summary-length`,
+`guid`, `alias`, `squashed`, `length`) instead of throwing.
 
 ```sh
 node lib/qa-plans/cli.mjs validate-run /path/to/run

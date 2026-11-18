@@ -4,7 +4,7 @@ Every finding has a short **reader** file under `findings/` and, for issues, a f
 
 ## Reader issue: `findings/issues/I-NN.md`
 
-The reader issue is the Jira description verbatim, so write it for a developer who has never seen the plan: plain sentences, exact UI labels in bold, real names and paths. Keep it within 40 non-blank lines. Object IDs belong in URLs only; lane IDs, aliases, and run jargon belong in the audit file.
+The reader issue is the Jira description verbatim, so write it for a developer who has never seen the plan: plain sentences, exact UI labels in bold, real names and paths. Keep it within 40 non-blank lines. Object IDs belong in URLs only; lane IDs, aliases, and run jargon belong in the audit file. Give the login name and password the developer signs in with, read from `.env` when the coordinator writes the file: a developer can't read an env var name. Use lab test accounts only, never a customer or production credential. Run folders live under the gitignored `output/`, so the password stays out of git; it does travel into the Jira description.
 
 ```markdown
 # I-01: [<Area>] <symptom a developer recognizes>
@@ -22,10 +22,10 @@ The reader issue is the Jira description verbatim, so write it for a developer w
 - URL: <Library URL>
 - Build: <build>
 - Browser: <name and version>
-- User: `<ENV_VAR>` (<role and the rights that matter>)
+- User: `<login name>` / password `<password>` (<role and the rights that matter>)
 
 ## Steps to reproduce
-1. Log in as `<ENV_VAR>` and open <direct URL of BUG_<KEY>_I-01 or the existing object>
+1. Log in as `<login name>` (password `<password>`) and open <direct URL of BUG_<KEY>_I-01 or the existing object>
 2. <one action per step, exact UI labels in bold>
 3. <action>
    Issue here: <what visibly goes wrong>

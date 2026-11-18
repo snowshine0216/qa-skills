@@ -6,7 +6,7 @@ Run: [20261023-1405](../../test-results.md) · First seen 14:41 · Last updated 
 ## Where
 
 - Env: `https://<env>/MicroStrategyLibrary/`, build 26.08.0012, project `Python QA`, Chrome 141
-- User: `QA_USER_AUTHOR` (env var; role: report author)
+- User: `qa-author` / password `example-pass` (report author)
 - URL at failure: `https://<env>/MicroStrategyLibrary/app/<projectId>/<reportId>/edit`
 - Objects: report `Shared Reports/QA/ObjectBrowser/RPT_OB_CORE`; folder `Public Objects/QA/ObjectBrowser/FLD_OB_TYPES` containing Python query report `PYQ_Sales_Daily`
 
