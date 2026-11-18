@@ -265,6 +265,25 @@ verification recorded here when done. Base test command:
 
 ### Checkpoint C
 - [ ] Suite green; CAPABILITY-MAP success 1–3 on live runs; `code-reviewer` review of Phases 0–2; answer-key worksheet sent to owner to sign. Report to owner.
+  - Live judged runs (real judge + synth agents, scratch data root):
+    - afternoon `2026-11-18-15`: 19 judge requests (+1 repair), 31 cases → 26 POSSIBLE PROD, 1 SCRIPT,
+      1 ENV, 3 NOT ASSESSED (MultiJob parents); judged under the strict policy (before 2026-11-19).
+    - reporteditor `2026-11-19`: 64 judge requests (+10 re-judged, +2 repairs), 122 cases → 30 POSSIBLE
+      PROD, 86 IMAGE, 2 ENV, 2 KNOWN, 2 NOT ASSESSED (G4); counts 23/11/2 = Jenkins; 101/101 visual cases
+      with images; 93 fully resolved; 0 placeholders; page 26.2 MB; 8 pattern notes.
+  - Answer key (`../answer-key.md`, draft): afternoon vs Grok on the same builds, 14/31 agree; 13/14 Grok
+    POSSIBLE PROD also ours; 11 screenshot differences predate the relaxed policy.
+  - Owner decision 2026-11-19: relaxed screenshot policy (added UI with everything working → IMAGE).
+  - Fixes from the live runs (all RED→GREEN, committed): G1 high-confidence (added, then removed by the
+    owner's decision); judge text (read the whole input, always name the alternative); credential rule
+    keyed on login phrasing (account `app`); GUIDs may be quoted from the input or its referenced console
+    evidence.
+  - Findings: (1) Claude Code does not reload an agent definition changed mid-session; scheduled
+    sessions start fresh, this session used an "instructions file wins" note in the task. (2) One judge
+    wrote its output under a misspelled file name (renamed by the operator); T24 should make the
+    scheduled flow detect a stray output name. (3) Judge prose sometimes writes `<placeholder>` tokens;
+    the repair round fixes them. (4) Judge cost: afternoon ≈ 0.8 M subagent tokens for 19 requests;
+    reporteditor ≈ 4 M for 76 requests incl. re-judging.
 
 ## Phase 3: Handoff, outcomes, hand checks
 
