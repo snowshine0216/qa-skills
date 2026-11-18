@@ -62,3 +62,18 @@ playwright-cli click <snapshot-ref-for-button-Show-Sidebar>; playwright-cli clic
 ```
 
 Evidence: BCIN-8194 fresh pilot lane w2 on Library 26.08; `[data-feature-id="library-sidebar-subscriptions"]` existed at 0×0 until the accessible Show Sidebar control was activated, then measured 240×34 and was hit-testable.
+
+## `navbar-share` toggles its menu, so gate on `share-subscribe` being visible before clicking Share
+
+After a subscription is submitted the Share menu can still be open. A blind "click Share, then click share-subscribe" loop then alternately closes the menu and opens nothing, with no error. Same toggle trap as exports ([../consumption-view.md](../consumption-view.md) § Share menu / exports).
+
+```bash
+for _ in 1 2 3; do
+  V=$(playwright-cli --raw eval '() => !!(document.querySelector("[data-feature-id=share-subscribe]")||{}).offsetParent')
+  [ "$V" = "true" ] && break
+  playwright-cli click '[data-feature-id="navbar-share"]'; sleep 3
+done
+playwright-cli click '[data-feature-id="share-subscribe"]'
+```
+
+Evidence: BCED-8036 / BCVE-11686 fix confirmation, u6btx, container 11.6.1200.0104, 2026-11-18 (dashboard "1.1 Snapshot, city, report based dashboard"; 2 of 6 scripted runs without the gate never opened the dialog).

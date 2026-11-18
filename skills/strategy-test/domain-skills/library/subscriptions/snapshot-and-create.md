@@ -46,3 +46,17 @@ playwright-cli --raw eval '() => { const d=document.querySelector(".mstrd-Subscr
 ```
 
 Evidence: BCIN-8194 Stage-5 object creation (SUB_PlainEmail), Library 26.08 on tec-l-1183620
+
+## Open a fresh snapshot from sidebar Snapshots, not from its toast, and click the row's overlay link, not the name cell
+
+Item context menu "Create a Snapshot" is `[data-feature-id=library-item-context-menu-create-snapshot]`. Its toast "Snapshot is ready to view. Open" disappears within seconds and the notifications panel does not keep it. Sidebar `[data-feature-id=library-sidebar-snapshots]` lists snapshots in an ag-grid (Name | Content | Status | Date Created). A click on a row's name cell times out because the overlay link `a[data-feature-id=centralized-snapshots-item-open]` (href `…?dossier.instance={"mid":…,"viewMode":"snapshot"}`) intercepts pointer events. Click the overlay. Document selectors inside a snapshot are inert ([../document-selectors.md](../document-selectors.md)).
+
+```bash
+playwright-cli click '[data-feature-id="library-item-context-menu-create-snapshot"]'
+playwright-cli click '[data-feature-id="library-sidebar-snapshots"]'; sleep 8
+playwright-cli click '[data-feature-id="centralized-snapshots-item-open"]'   # first row; NOT the name cell
+playwright-cli --raw eval '() => (document.querySelector(".mstrd-PageNotification")||{}).innerText'
+# => "Snapshot with data from <ts>. Open Document" (or "Open Dashboard")
+```
+
+Evidence: BCED-8036 / BCVE-11686 fix confirmation, u6btx, container 11.6.1200.0104, 2026-11-18 (Library sidebar Snapshots).

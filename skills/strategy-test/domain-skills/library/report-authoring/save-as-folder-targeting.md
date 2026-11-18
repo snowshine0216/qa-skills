@@ -1,5 +1,5 @@
 **Purpose:** The **folder-targeting** half of the report Save Report (Save As) dialog — reading and asserting the session-sticky **Save in** folder, retargeting through the `.mstrmojo-OBNavigatorPopup` tree, the clip/curtain and hidden-level traps that make a retarget silently no-op, and proving where a saved copy actually landed (browser-only, no REST). The **commit mechanics** (two-click Save vs one-click Save-As, `.okBtn` vs `.okButton`, the name/description fields, Confirm Overwrite, the Save-As dirty-flag defect) live in [./save-and-save-as.md](./save-and-save-as.md) — cross-reference it rather than re-deriving them here.
-**Related:** [./save-and-save-as.md](./save-and-save-as.md), [./object-browser.md](./object-browser.md), [./template-and-certify.md](./template-and-certify.md), [./README.md](./README.md), [../report-editor.md](../report-editor.md)
+**Related:** [./save-and-save-as.md](./save-and-save-as.md), [./save-commit-oracle.md](./save-commit-oracle.md), [./object-browser.md](./object-browser.md), [./template-and-certify.md](./template-and-certify.md), [./README.md](./README.md), [../report-editor.md](../report-editor.md)
 ## After the first Save As of a never-saved blank report into a Shared Reports subfolder, reopening File > Save As does NOT default Save in to that object's own folder. Name prefills 'New Report' and Save in stays Shared Reports (the parent). Placement proof (A) in save-as-folder-targeting.md therefore fails on this path. Reliable oracle: Browse Folders deep link /app/<projId>/folder/<folderId>?type=8 and read ol.mstrd-folderPath plus the ag-grid name/type row.
 
 ```text
@@ -96,7 +96,7 @@ playwright-cli --raw eval '() => { const r=document.querySelector(".mstrmojo-Sav
 #   commit      = .okButton (label 'Save')   |   Cancel = .mstrmojo-Button leaf text 'Cancel' (no class alias)
 ```
 
-## `Save in` is session-sticky across objects, units, and tickets — assert it before every commit
+## `Save in` is session-sticky across objects, units, and tickets on 11.6.0800-era builds (11.6.1200 falls back to the source folder instead; see [./save-commit-oracle.md](./save-commit-oracle.md)) — assert it before every commit
 
 The `Save in` folder is NOT derived from the source object's own parent folder. It retains the last folder saved into by ANY prior report in the shared browser session — across objects, across units, and even across tickets. It has been observed opening on the foreign folder `BCDA-9155` (a different ticket's folder left by an earlier unit) and on unrelated residue like `bxu`. A blind commit silently misfiles the copy: the save succeeds, the editor rebinds to the copy, the title looks right, and the error only surfaces much later when a downstream scenario cannot find its fixture. Reading `Save in` costs one eval and prevents a whole misfiled run — so gate every `.okButton` click on it.
 

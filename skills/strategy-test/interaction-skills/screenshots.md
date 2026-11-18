@@ -48,6 +48,18 @@ Screenshots are runtime evidence. Keep raw pixel coordinates out of topic files 
 
 `playwright-cli run-code --filename` uses the same session-owner sandbox. Stage scripts beneath `<sessionOwner>/.playwright-cli/<unitId>/` before invoking them.
 
+## `--filename` must stay inside the allowed roots; copy elsewhere afterwards
+
+`playwright-cli screenshot --filename=<path>` refuses paths outside its allowed roots (the current checkout and its `.playwright-cli/`) with "File access denied: … is outside allowed roots". Write under the repository's `output/…` run folder, then `cp` the files to any other destination. `.playwright-cli/` also gains one page snapshot per command, so `ls .playwright-cli/page-*.yml` can exceed the shell's argument limit: use `find`, or name the snapshots you need with `snapshot --filename`.
+
+```bash
+playwright-cli screenshot --filename=output/rtt-verify/<KEY>/<run>/screenshots/01.png
+cp output/rtt-verify/<KEY>/<run>/screenshots/*.png <destination>/
+find .playwright-cli -name 'page-*.yml' | wc -l    # not: ls .playwright-cli/page-*.yml
+```
+
+Evidence: BCED-8036 / BCVE-11686 fix confirmation, u6btx, container 11.6.1200.0104, 2026-11-18 (playwright-cli 0.1.8).
+
 ## TODO
 
 - [ ] Per-feature expected-state screenshots as reference images (out of v1 scope — lives under benchmarks/ later).

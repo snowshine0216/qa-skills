@@ -1,5 +1,5 @@
-**Purpose:** The report **commit paths** — File > Save (two-click) vs File > Save As (one-click), menu actuation, the SaveAsEditor dialog, Confirm Overwrite, the dirty flag, and what each path does to the running instance.
-**Related:** [../README.md](../README.md), [./README.md](./README.md), [./template-and-certify.md](./template-and-certify.md), [./prompts.md](./prompts.md), [../report-editor.md](../report-editor.md), [../../bi-web/report-save.md](../../bi-web/report-save.md)
+**Purpose:** The report **commit paths** — File > Save (two-click where the User Comments dialog appears; build/setting-dependent, see [./save-commit-oracle.md](./save-commit-oracle.md)) vs File > Save As (one-click), menu actuation, the SaveAsEditor dialog, Confirm Overwrite, the dirty flag, and what each path does to the running instance.
+**Related:** [../README.md](../README.md), [./README.md](./README.md), [./template-and-certify.md](./template-and-certify.md), [./prompts.md](./prompts.md), [../report-editor.md](../report-editor.md), [../../bi-web/report-save.md](../../bi-web/report-save.md), [./save-commit-oracle.md](./save-commit-oracle.md)
 
 ## Report Save-with-comment writes a 'Change' row to the report Change Journal; the comment lands verbatim in the Comments column (newest row on top). Read via Workstation direct URL type=3 for reports.
 

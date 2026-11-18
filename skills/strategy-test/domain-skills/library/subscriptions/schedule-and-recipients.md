@@ -21,8 +21,10 @@ playwright-cli click '[data-qa-schedopt="1"]'; sleep 4
 # Subscribe only now becomes enabled:
 playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrd-SubscriptionDialog button")].find(b=>b.innerText.trim()==="Subscribe").disabled'   # => false
 
-# NOTE: the schedule list stays open over the form; `playwright-cli press Escape` closes
-# the LIST ONLY and does NOT close the .mstrd-SubscriptionDialog behind it.
+# NOTE: if the schedule list is still open over the form, `playwright-cli press Escape` closes
+# the LIST ONLY (seen on 26.08). But the list may already be closed after a pick, and then
+# Escape closes the whole .mstrd-SubscriptionDialog (11.6.1200). Close it by clicking a dialog
+# heading instead (see "Event schedules" below).
 ```
 
 Evidence: run 20260728T100433Z-e4466533, unit SUB_MigratedSnapshot, dashboard 8B00C5A16F49008BAFFC13B917D0E1AC, Library 26.08 tec-l-1183620; screenshots 005/006
@@ -84,3 +86,19 @@ playwright-cli --raw eval '() => document.querySelector("input[role=combobox]").
 ```
 
 Evidence: Edit Subscription dialog on DSH_SnapshotCapable, subscription SUB_CMP11_TypeSwitch: switched Type Email->Snapshot, the Schedule combobox value was silently cleared to empty (verified via input.value===''), which kept the Save button disabled until the schedule was re-picked. A subsequent `playwright-cli press Escape` (intended to close only the schedule/type sub-list) instead closed the ENTIRE .mstrd-SubscriptionDialog, discarding all unsaved edits (Type/Email-Notification changes lost).
+
+## Event schedules appear only after the picker's Event tab is clicked; close the list by clicking a dialog heading, never Escape
+
+The Schedule picker has tabs `.mstrd-ScheduleComboBox-tab` ("Time Schedule (N)" / "Event Schedule (N)"). Event schedules (Books Closed, Load Metadata Event Schedule, On Database Load) render as `.mstrd-ScheduleComboBox-single-item` only after the Event tab is clicked, and the click re-renders the list, so query items after it. Once a schedule is picked the list may already be closed, and `press Escape` then closes the whole `.mstrd-SubscriptionDialog` with no POST sent. Click a dialog heading such as "DELIVERY" to close the list.
+
+```bash
+playwright-cli --raw eval '() => { [...document.querySelectorAll(".mstrd-ScheduleComboBox-tab")].find(e=>/Event Schedule/.test(e.innerText)).setAttribute("data-qa-evtab","1"); return 1 }'
+playwright-cli click '[data-qa-evtab="1"]'; sleep 2
+playwright-cli --raw eval '() => { [...document.querySelectorAll(".mstrd-ScheduleComboBox-single-item")].find(e=>e.offsetParent && e.innerText.trim()==="Books Closed").setAttribute("data-qa-schedopt","1"); return 1 }'
+playwright-cli click '[data-qa-schedopt="1"]'
+# close the list without Escape:
+playwright-cli --raw eval '() => { [...document.querySelectorAll(".mstrd-SubscriptionDialog *")].find(e=>e.children.length===0 && e.textContent.trim()==="DELIVERY").setAttribute("data-qa-hdr","1"); return 1 }'
+playwright-cli click '[data-qa-hdr="1"]'
+```
+
+Evidence: BCED-8036 / BCVE-11686 fix confirmation, u6btx, container 11.6.1200.0104, 2026-11-18 (Escape after picking a single schedule closed the whole Subscribe dialog; no subscription POST).
