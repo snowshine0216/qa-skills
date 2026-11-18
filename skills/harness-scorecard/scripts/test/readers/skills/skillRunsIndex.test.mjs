@@ -191,6 +191,29 @@ describe('readSkillRuns (real temp folders)', () => {
       expect(receipt.quarantined).toEqual([{ ref: 'qa-test-run/BCIN-8171-web/runs/20261026-0900/test-results.md', reason: 'RUN_UNPARSEABLE', detail: expect.not.stringContaining(root) }])
       expect(out.rows.every((r) => validateRow(r).ok)).toBe(true)
     })
+
+    it('notes a run folder with no test-results.md as RUN_FORMAT_UNREAD in the receipt warnings', async () => {
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      expect(byId(out)['qa-test-run'].warnings).toEqual([{ ref: 'qa-test-run/BCIN-8171-web/runs/20261025-0900', reason: 'RUN_FORMAT_UNREAD' }])
+    })
+
+    it('emits one finding row per product issue file, folds the DC row that links it, and quarantines a broken one', async () => {
+      const dir = 'qa-test-run/BCIN-8171-web/runs/20261023-1405'
+      write(`${dir}/findings/issues/I-02-python-query-type-label.md`, '# I-02: [Library] Python query report shows Type "Report"\n\n- Kind: product (confirmed)\n- Severity (proposed): High\n- Jira: BCIN-10816\n')
+      write(`${dir}/findings/issues/I-04.md`, '# I-04: [Library] Second\n\n- Kind: product (suspected)\n- Cases: TC-04\n')
+      write(`${dir}/findings/issues/I-05.md`, 'broken, no heading')
+      write(`${dir}/findings/issues/B-01.md`, '# B-01: Blocker\n\n- Kind: blocker\n')
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      const findings = out.rows.filter((r) => r.facts.kind === 'finding' && r.id.includes('20261023-1405'))
+      expect(findings.map((r) => [r.id, r.facts.jiraKey, r.facts.jiraKeySource, r.facts.severity])).toEqual([
+        ['run-finding:BCIN-8171-web:20261023-1405:I-02', 'BCIN-10816', 'issue-file', 'Major'],
+        ['run-finding:BCIN-8171-web:20261023-1405:I-04', null, null, null],
+      ])
+      expect(findings[0].facts.sourceRef).toBe(`${dir}/findings/issues/I-02-python-query-type-label.md`)
+      expect(byId(out)['qa-test-run'].quarantined).toContainEqual({ ref: `${dir}/findings/issues/I-05.md`, reason: 'RUN_ISSUE_UNREADABLE', detail: 'NO_HEADING' })
+      expect(out.notes.testRun).toMatchObject({ findings: 2 })
+      expect(out.rows.every((r) => validateRow(r).ok)).toBe(true)
+    })
   })
 
   describe('qa-wdio-author', () => {

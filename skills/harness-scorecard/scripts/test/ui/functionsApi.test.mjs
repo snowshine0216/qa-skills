@@ -90,7 +90,7 @@ describe('/api/untagged (AI defects with no TC in the ticket)', () => {
   })
 
   it('each row carries exactly the list columns, so no other Jira field (accountId, email, description) leaks', () => {
-    const KEYS = ['assignee', 'created', 'featureKeys', 'key', 'labels', 'project', 'regression', 'release', 'resolution', 'status', 'summary', 'tcNotFound']
+    const KEYS = ['assignee', 'created', 'featureKeys', 'key', 'labels', 'project', 'regression', 'release', 'resolution', 'status', 'summary', 'tcNotFound', 'updated']
     get('/api/untagged').body.defects.forEach((row) => expect(Object.keys(row).sort()).toEqual(KEYS))
   })
 })
@@ -179,6 +179,27 @@ describe('table columns and escapes by feature (SPEC-nft-authentic §4.7, §4.8)
     expect(f).toMatchObject({ aiFoundReal: 1, leaked: 2 })
     expect(f.metrics['escape.recall']).toMatchObject({ k: 1, n: 3, pending: 1 })
     expect(f.metrics['escape.rate'].metricId).toBe('escape.rate')
+  })
+
+  it('by feature: leakedKeys lists each leaked defect (key, counted), as many as the Leaked count', () => {
+    const features = at('/api/features').features
+    for (const f of features) expect(f.leakedKeys).toHaveLength(f.leaked)
+    const f = features.find((x) => x.key === 'BCIN-9416')
+    expect(f.leakedKeys.every((k) => typeof k.key === 'string' && typeof k.counted === 'boolean')).toBe(true)
+    expect([...f.leakedKeys].map((k) => k.key)).toEqual([...f.leakedKeys].map((k) => k.key).sort())
+  })
+
+  it('by feature: a Won\'t Fix confirmed escape counts in leaked with counted:false, and the feature\'s escape.recall leaves it out', () => {
+    const wontFix = escapeDefect('BCIN-37', { escapeState: 'confirmed', missedAt: 'run', resolution: "Won't Fix" })
+    const withWontFix = { rows: [...rows, ...extra, wontFix], receipts }
+    const f = apiResponse('/api/features', new URLSearchParams(), withWontFix, AS_OF).body.features.find((x) => x.key === 'BCIN-9416')
+    expect(f.leaked).toBe(3)
+    expect(f.leakedKeys).toContainEqual({ key: 'BCIN-37', counted: false })
+    expect(f.leakedKeys.filter((k) => k.key !== 'BCIN-37').every((k) => k.counted)).toBe(true)
+    expect(f.metrics['escape.recall']).toMatchObject({ k: 1, n: 3, pending: 1 })
+    const units = apiResponse('/api/rows', new URLSearchParams('metric=escape.recall&feature=BCIN-9416'), withWontFix, AS_OF).body
+    expect(units.leftOut.map((u) => [u.key, u.counted])).toContainEqual(['BCIN-37', false])
+    expect([...units.hits, ...units.misses, ...units.pending].map((u) => u.key)).not.toContain('BCIN-37')
   })
 
   it('by feature: a feature named only by escapeFeature on defect rows gets a row', () => {

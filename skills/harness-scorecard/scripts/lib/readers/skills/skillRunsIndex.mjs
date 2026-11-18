@@ -1,12 +1,15 @@
 // readSkillRuns: primary-checkout output/ → plan-scenario, run-finding and author-pr rows with one
-// receipt per source. I/O edge; read-only; regular files only (no symlinks), size-capped.
+// receipt per source. I/O edge; read-only; size-capped. Folders are walked without following
+// symlinks; a run's issue files may be symlinks whose real path stays inside the run folder
+// (runIssueFiles.mjs).
 import { existsSync, lstatSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { readRunsInWindow } from '../../../../../../lib/qa-plans/run-reader/readRuns.mjs'
 import { readCandidate } from '../grok/files.mjs'
 import { linkedCaseFiles, parseCaseHeadings } from './planMatch.mjs'
 import { buildPlanRows } from './testPlan.mjs'
 import { buildRunRows } from './testRun.mjs'
+import { readRunIssueFiles } from './runIssueFiles.mjs'
 import { buildAuthorRow, dedupeAuthorRows } from './author.mjs'
 
 const JIRA_FOLDER = /^[A-Z][A-Z0-9_]*-\d+$/
@@ -116,19 +119,28 @@ const readPlans = (root, readAt) => {
   }
 }
 
+// A run folder with no test-results.md is an older format, noted in Data coverage (SPEC-data-accuracy A8).
 const runSkip = (root, skipped) => {
-  if (/\(ENOENT\)/.test(skipped.error)) return { noResults: true }
+  if (/\(ENOENT\)/.test(skipped.error)) return { warning: { ref: `qa-test-run/${dirname(skipped.sourcePath)}`, reason: 'RUN_FORMAT_UNREAD' } }
   return { quarantine: { ref: `qa-test-run/${skipped.sourcePath}`, reason: 'RUN_UNPARSEABLE', detail: skipped.error.replaceAll(`${root}/`, '') } }
+}
+
+const buildRun = (root, run, readAt) => {
+  const results = tryRead(join(root, run.sourcePath), run.sourcePath)
+  const issueFiles = readRunIssueFiles(join(root, dirname(run.sourcePath)))
+  return buildRunRows(run, { readAt, hash: results.hash ?? null, issueFiles })
 }
 
 const readTestRuns = async (root, readAt) => {
   const { runs, skipped } = await readRunsInWindow(root)
-  const built = runs.map((run) => buildRunRows(run, { readAt, hash: tryRead(join(root, run.sourcePath), run.sourcePath).hash ?? null }))
+  const built = runs.map((run) => buildRun(root, run, readAt))
   const skips = skipped.map((s) => runSkip(root, s))
   const rows = built.flatMap((b) => [b.runRow, ...b.rows])
+  const formatWarnings = skips.map((s) => s.warning).filter(Boolean)
   return {
-    rows, quarantine: skips.map((s) => s.quarantine).filter(Boolean), itemsRead: runs.length, runs: built.map((b) => b.run),
-    notes: { runFolders: runs.length + skipped.length, parsed: runs.length, noResultsFile: skips.filter((s) => s.noResults).length, findings: built.flatMap((b) => b.rows).length },
+    rows, quarantine: [...skips.map((s) => s.quarantine).filter(Boolean), ...built.flatMap((b) => b.quarantine)],
+    warnings: [...formatWarnings, ...built.flatMap((b) => b.warnings)], itemsRead: runs.length, runs: built.map((b) => b.run),
+    notes: { runFolders: runs.length + skipped.length, parsed: runs.length, noResultsFile: formatWarnings.length, findings: built.flatMap((b) => b.rows).length, issuesNotProduct: built.reduce((n, b) => n + b.notProduct, 0) },
   }
 }
 
@@ -162,7 +174,7 @@ const EMPTY = { rows: [], quarantine: [], itemsRead: 0, notes: {}, runs: [] }
 const receiptOf = (sourceId, root, out, startedAt) => ({
   sourceId, startedAt, finishedAt: new Date().toISOString(),
   status: !existsSync(root) ? 'unavailable' : out.quarantine.length ? 'partial' : 'ok',
-  itemsRead: out.itemsRead, itemsExpected: null, quarantined: out.quarantine, warnings: [], error: null,
+  itemsRead: out.itemsRead, itemsExpected: null, quarantined: out.quarantine, warnings: out.warnings ?? [], error: null,
 })
 
 const guarded = async (root, read) => (existsSync(root) ? read() : EMPTY)

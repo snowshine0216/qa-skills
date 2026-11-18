@@ -15,9 +15,15 @@ const assigneeOf = (facts) => {
   return facts.assignee || null
 }
 
-// row: a defect row (or undefined when the ledger has none for the key).
+// An ISO instant or day → its YYYY-MM-DD day; anything else → null.
+const DAY = /^\d{4}-\d{2}-\d{2}/
+const dayOf = (value) => (typeof value === 'string' && DAY.test(value) ? value.slice(0, 10) : null)
+
+// row: a defect row (or undefined when the ledger has none for the key). created and updated
+// order the defect tables, newest update first (SPEC-data-accuracy §4.6); a row read before
+// updated was fetched has none, so the table falls back to created.
 export const defectColumns = (row) => {
-  if (!row) return { summary: null, project: null, release: [], assignee: null, labels: [] }
+  if (!row) return { summary: null, project: null, release: [], assignee: null, labels: [], created: null, updated: null }
   const facts = row.facts ?? {}
   return {
     summary: facts.summary ?? null,
@@ -25,6 +31,8 @@ export const defectColumns = (row) => {
     release: releasesOf(facts.fixVersions),
     assignee: assigneeOf(facts),
     labels: labelsOf(facts.labels),
+    created: dayOf(facts.created) ?? dayOf(row.date),
+    updated: dayOf(facts.updated),
   }
 }
 

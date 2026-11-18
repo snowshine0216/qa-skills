@@ -13,9 +13,20 @@ describe('storedFields (the only Jira fields the ledger keeps)', () => {
         resolution: 'Will Not Fix', resolutiondate: '2026-10-24T01:47:07.207-0400', created: '2026-10-24T01:29:04.814-0400',
         labels: ['ai-discovered'], fixVersions: ['Never'], parent: 'BCIN-9416',
         links: ['BCIN-10468', 'BCIN-9416'], qaOwnerSet: false, affectedCustomersSet: false, regression: null,
-        summary: null, assignee: null,
+        summary: null, assignee: null, updated: null,
       },
     })
+  })
+
+  // SPEC-data-accuracy §4.6: Jira last updated orders the defect tables; it is optional.
+  it('keeps updated as Jira sent it when it is an instant', () => {
+    const issue = withFields(aiIssue('BCIN-10445'), { updated: '2026-11-02T09:00:00.000-0400' })
+    expect(storedFields(issue, IDS).stored.updated).toBe('2026-11-02T09:00:00.000-0400')
+  })
+  it('a missing or bad updated is null and never quarantines the row', () => {
+    expect(storedFields(withFields(aiIssue('BCIN-10445'), { updated: 'yesterday' }), IDS)).toMatchObject({ ok: true, stored: { updated: null } })
+    expect(storedFields(withFields(aiIssue('BCIN-10445'), { updated: 42 }), IDS)).toMatchObject({ ok: true, stored: { updated: null } })
+    expect(storedFields(withFields(aiIssue('BCIN-10445'), { updated: null }), IDS)).toMatchObject({ ok: true, stored: { updated: null } })
   })
 
   it('links = sorted, unique issue keys of inward and outward links plus the parent; keys only', () => {

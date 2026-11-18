@@ -3,6 +3,7 @@ import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { byLane, unit } from './joins.mjs'
 import { RUN_DETECTION_METRICS } from './runDetection.mjs'
+import { reasonFrom } from './unitReasons.mjs'
 
 const VERIFY_WINDOW_DAYS = 30
 const ageDays = (date, asOf) => (Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000
@@ -12,6 +13,32 @@ const metric = (id, lane, toUnits) => (rows, ctx) => buildResult(catalogEntry(id
 const kind = (rows, k) => rows.filter((r) => r.facts.kind === k)
 
 const PLAN_STATUS = { approved: true, abandoned: false }
+
+// plan.coverage: why each scenario counts (SPEC-data-accuracy §4.5), one table of sentences.
+const matched = (r) => (r.facts.matchedBy ? ` (matched by ${r.facts.matchedBy})` : '')
+const PLAN_REASONS = Object.freeze({
+  'case-kept': (r) => `in the AI draft and kept in the approved plan${matched(r)}`,
+  'case-dropped': () => 'in the frozen AI draft, not in the approved plan (noise)',
+  'plan-not-approved': () => 'in the AI draft · plan not approved yet',
+  'case-in-draft': (r) => `in the approved plan and the AI draft${matched(r)}`,
+  'case-added': () => 'in the approved plan, not in the frozen AI draft (added in review or a later revision)',
+})
+const planUnit = (r, hit, code) => unit(r, hit, undefined, reasonFrom(PLAN_REASONS, code, r))
+const draftUnit = (r) => {
+  if (!r.facts.planApproved) return planUnit(r, null, 'plan-not-approved')
+  return r.facts.inApproved ? planUnit(r, true, 'case-kept') : planUnit(r, false, 'case-dropped')
+}
+const approvedUnit = (r) => (r.facts.inDraft ? planUnit(r, true, 'case-in-draft') : planUnit(r, false, 'case-added'))
+const inPrecision = (r) => r.facts.inDraft
+const inRecall = (r) => r.facts.planApproved && r.facts.inApproved
+const standingOf = (u) => ({ hit: u.hit, reason: u.reason })
+
+// One scenario's standing in both plan rates, with the same reasons the units carry (§4.9); null
+// where the scenario is not a unit of that rate.
+export const planScenarioStanding = (r) => ({
+  precision: inPrecision(r) ? standingOf(draftUnit(r)) : null,
+  recall: inRecall(r) ? standingOf(approvedUnit(r)) : null,
+})
 
 export const SKILL_METRICS = Object.freeze({
   // A verdict is a pass or a fail; a block fell back to a person (SPEC-verify-labels).
@@ -28,9 +55,9 @@ export const SKILL_METRICS = Object.freeze({
   'plan.approved': metric('plan.approved', 'plan-scenario', (rows) =>
     kind(rows, 'plan').map((r) => unit(r, PLAN_STATUS[r.facts.status] ?? null))),
   'plan.coverage.precision': metric('plan.coverage.precision', 'plan-scenario', (rows) =>
-    kind(rows, 'scenario').filter((r) => r.facts.inDraft).map((r) => unit(r, r.facts.planApproved ? Boolean(r.facts.inApproved) : null))),
+    kind(rows, 'scenario').filter(inPrecision).map(draftUnit)),
   'plan.coverage.recall': metric('plan.coverage.recall', 'plan-scenario', (rows) =>
-    kind(rows, 'scenario').filter((r) => r.facts.planApproved && r.facts.inApproved).map((r) => unit(r, Boolean(r.facts.inDraft)))),
+    kind(rows, 'scenario').filter(inRecall).map(approvedUnit)),
 
   ...RUN_DETECTION_METRICS,
 

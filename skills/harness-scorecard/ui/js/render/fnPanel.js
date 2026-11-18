@@ -7,7 +7,7 @@ import { escapeSection } from './fnEscapes.js';
 import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
 import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
-import { resultCell } from './result.js';
+import { resultCell, unitsLink } from './result.js';
 
 const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
 const LOWER_IS_BETTER = new Set(['misclassified', 'review.unchecked-prod', 'fallback', 'fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate']);
@@ -18,6 +18,7 @@ const tile = (r) => `<article class="tile">
     ${SUBTITLES[r.metricId] ? `<p class="tile-sub">${esc(SUBTITLES[r.metricId])}</p>` : ''}
     <div class="tile-value">${resultCell(r)}</div>
     ${NOTES[r.metricId] ? `<p class="note">${esc(NOTES[r.metricId])}</p>` : ''}
+    ${r.kind === 'rate' && ['ok', 'partial'].includes(r.state) ? unitsLink(r) : ''}
   </article>`;
 
 // A list under a section: escapes come with /api/functions; the rest once the tab's own lists load.

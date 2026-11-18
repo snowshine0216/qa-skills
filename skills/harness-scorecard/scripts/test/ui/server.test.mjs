@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { request as httpRequest } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -34,8 +34,12 @@ describe('scorecard server (loopback, ephemeral port, real ledger)', () => {
   })
   afterAll(async () => { await server.close(); rmSync(main, { recursive: true, force: true }); rmSync(qaRuns, { recursive: true, force: true }) })
 
-  it('refuses to bind anything but loopback', async () => {
+  it('refuses to bind anything but loopback unless started public', async () => {
     await expect(startServer({ paths, port: 0, host: '0.0.0.0' })).rejects.toThrow('NON_LOOPBACK_HOST')
+  })
+
+  it('/api/access says a loopback viewer is not read-only', async () => {
+    expect(await get('/api/access')).toEqual({ status: 200, body: { readOnly: false, public: false } })
   })
 
   it('/api/results equals status for the same filters', async () => {
@@ -119,5 +123,61 @@ describe('scorecard server (loopback, ephemeral port, real ledger)', () => {
 
   it('static file requests cannot escape the assets folder', async () => {
     expect((await get('/assets/..%2F..%2F..%2Fpackage.json')).status).toBe(404)
+  })
+})
+
+// Owner 2026-11-18: `serve --public` lets everyone on the LAN read the site; only this machine,
+// through a loopback address, may refresh or answer.
+describe('scorecard server, public (read-only for everyone but this machine)', () => {
+  let main, paths, server, collects
+  const lanIp = Object.values(networkInterfaces()).flat().find((i) => i?.family === 'IPv4' && !i.internal)?.address
+  const call = ({ host = '127.0.0.1', path, method = 'GET', headers = {} }) => new Promise((resolve, reject) => {
+    const req = httpRequest({ host, port: server.port, path, method, headers }, (res) => {
+      const chunks = []
+      res.on('data', (c) => chunks.push(c))
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8')
+        resolve({ status: res.statusCode, body: res.headers['content-type']?.includes('json') ? JSON.parse(text) : text })
+      })
+    })
+    req.on('error', reject)
+    req.end()
+  })
+
+  beforeAll(async () => {
+    main = mkdtempSync(join(tmpdir(), 'hs-ui-public-'))
+    paths = dataPaths(main)
+    collects = 0
+    server = await startServer({ paths, port: 0, public: true, asOf: () => '2026-11-14', collect: async () => { collects += 1; return { exitCode: 0 } } })
+  })
+  afterAll(async () => { await server.close(); rmSync(main, { recursive: true, force: true }) })
+
+  it('serves the page and the API to a LAN Host name', async () => {
+    const lanHost = { host: `scorecard.lan:${server.port}` }
+    expect((await call({ path: '/', headers: lanHost })).status).toBe(200)
+    expect((await call({ path: '/api/coverage', headers: lanHost })).status).toBe(200)
+    expect((await call({ path: '/api/access', headers: lanHost })).body).toEqual({ readOnly: true, public: true })
+  })
+
+  it('refuses refresh and answers through a LAN Host, even from this machine', async () => {
+    const headers = { host: `scorecard.lan:${server.port}`, 'x-scorecard': '1', 'content-type': 'application/json' }
+    expect(await call({ path: '/api/refresh', method: 'POST', headers })).toEqual({ status: 403, body: { error: 'READ_ONLY' } })
+    expect(await call({ path: '/api/corrections', method: 'POST', headers })).toEqual({ status: 403, body: { error: 'READ_ONLY' } })
+    expect(collects).toBe(0)
+  })
+
+  it('this machine through 127.0.0.1 can still refresh, and is not read-only', async () => {
+    const headers = { host: `127.0.0.1:${server.port}`, 'x-scorecard': '1' }
+    expect((await call({ path: '/api/access', headers })).body).toEqual({ readOnly: false, public: true })
+    expect((await call({ path: '/api/refresh', method: 'POST', headers })).status).toBe(200)
+    expect(collects).toBe(1)
+    expect((await call({ path: '/api/refresh', method: 'POST', headers: { ...headers, origin: 'http://evil.example' } })).status).toBe(403)
+  })
+
+  it.skipIf(!lanIp)('over the real LAN address the site reads and refuses writes', async () => {
+    const headers = { host: `${lanIp}:${server.port}`, 'x-scorecard': '1' }
+    expect((await call({ host: lanIp, path: '/', headers })).status).toBe(200)
+    expect((await call({ host: lanIp, path: '/api/access', headers })).body).toEqual({ readOnly: true, public: true })
+    expect((await call({ host: lanIp, path: '/api/refresh', method: 'POST', headers })).status).toBe(403)
   })
 })

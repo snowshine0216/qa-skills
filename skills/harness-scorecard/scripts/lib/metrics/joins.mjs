@@ -6,7 +6,12 @@ const NEARBY_HAND_DAYS = 7
 const CONCLUSIVE_HANDS = ['product', 'hand-pass']
 const DAY_MS = 86400000
 
-export const unit = (row, hit) => ({ row, hit, corrected: (row.corrections?.length ?? 0) > 0 })
+// corrected (SPEC-data-accuracy §4.4): with hitOf, only when the hit on the row before
+// corrections (row.base; undefined = left out) differs from this hit. Without hitOf, any answer.
+// reason (SPEC-data-accuracy §4.5): { code, text } from the metric's own table, else null.
+const answered = (row) => (row.corrections?.length ?? 0) > 0
+const outcomeChanged = (row, hit, hitOf) => (typeof hitOf === 'function' ? hitOf(row.base ?? row) !== hit : true)
+export const unit = (row, hit, hitOf, reason = null) => ({ row, hit, corrected: answered(row) && outcomeChanged(row, hit, hitOf), reason })
 
 export const byLane = (rows, lane) => rows.filter((r) => r.lane === lane)
 

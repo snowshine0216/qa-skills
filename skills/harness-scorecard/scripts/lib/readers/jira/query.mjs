@@ -9,8 +9,9 @@ export const KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/
 const PROJECT_RE = /^[A-Z][A-Z0-9_]+$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-// summary and assignee are display fields (spec §4.8); the description is never asked for here.
-const BASE_FIELDS = ['status', 'resolution', 'resolutiondate', 'created', 'labels', 'fixVersions', 'issuelinks', 'project', 'issuetype', 'parent', 'summary', 'assignee']
+// summary and assignee are display fields (spec §4.8); updated orders the defect tables
+// (SPEC-data-accuracy §4.6). The description is never asked for here.
+const BASE_FIELDS = ['status', 'resolution', 'resolutiondate', 'created', 'updated', 'labels', 'fixVersions', 'issuelinks', 'project', 'issuetype', 'parent', 'summary', 'assignee']
 export const OWNED_FIELDS = Object.freeze(['issuetype', 'issuelinks', 'project', 'status'])
 
 const assertDate = (cutoff) => {

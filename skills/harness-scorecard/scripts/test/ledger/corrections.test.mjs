@@ -50,6 +50,15 @@ describe('applyCorrections', () => {
     expect(out.verdictOverride).toBe('not-real')
   })
 
+  it('keeps the row before corrections as a non-enumerable base, so JSON output does not change', () => {
+    const before = row()
+    const [out, plain] = applyCorrections([before, row({ id: 'defect:BCIN-2' })], [correction()])
+    expect(out.base).toBe(before)
+    expect(Object.keys(out)).not.toContain('base')
+    expect(JSON.parse(JSON.stringify(out))).not.toHaveProperty('base')
+    expect(plain.base).toBeUndefined()
+  })
+
   it('leaves uncorrected rows untouched and never mutates its inputs', () => {
     const rows = [row(), row({ id: 'defect:BCIN-2' })]
     const corrections = [correction()]

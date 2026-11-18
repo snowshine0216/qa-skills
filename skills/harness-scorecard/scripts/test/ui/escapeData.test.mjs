@@ -60,8 +60,16 @@ describe('escapes block: confirmed escape list', () => {
     ])
   })
   it('each row carries exactly the list columns, so no other Jira field (accountId, email, description) leaks', () => {
-    const KEYS = ['assignee', 'code', 'codeRetired', 'created', 'customer', 'feature', 'key', 'labelInJira', 'labels', 'missedAt', 'project', 'reason', 'release', 'status', 'summary']
+    const KEYS = ['assignee', 'code', 'codeRetired', 'counted', 'created', 'customer', 'feature', 'key', 'labelInJira', 'labels', 'missedAt', 'project', 'reason', 'release', 'status', 'summary', 'updated']
     tab().list.forEach((row) => expect(Object.keys(row).sort()).toEqual(KEYS))
+  })
+})
+
+describe('escapes block: a Won\'t Fix confirmed escape', () => {
+  it('stays in the list with counted: false; every other entry is counted', () => {
+    const wontFix = defect('BCIN-12', '2026-11-12', { escapeState: 'confirmed', missedAt: 'plan', resolution: "Won't Fix" })
+    const list = escapeTab([...ROWS, wontFix], { receipts, filter: {}, asOf: AS_OF }).list
+    expect(list.map((e) => [e.key, e.counted])).toEqual([['BCIN-12', false], ['BCIN-9', true], ['BCIN-6', true], ['BCIN-5', true]])
   })
 })
 

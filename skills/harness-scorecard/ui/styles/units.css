@@ -1,0 +1,57 @@
+/* "Show the N behind this" link and the units dialog (SPEC-data-accuracy §4.5).
+   Reuses .link-button, .ghost-button, .chip, .stage-tag, .note and the shared data table. */
+
+/* fnPanel.js places the link on a function tab's rate tiles only, where the tile's number is the
+   page-filtered rate that /api/rows splits. */
+.units-link { display: block; margin-top: var(--s2); text-align: left; }
+
+/* The by-feature Leaked cell: a count that opens the leaked defects, each with its Evidence button. */
+.leaked-list summary { cursor: pointer; }
+.leaked-list ul { list-style: none; margin: var(--s1) 0 0; padding: 0; text-align: left; display: grid; gap: var(--s1); }
+.leaked-list li { white-space: nowrap; color: var(--ink); font-weight: 400; }
+
+.units-dialog {
+  width: min(70rem, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.units-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+
+.units-head { display: flex; justify-content: space-between; align-items: start; gap: var(--s3); margin-bottom: var(--s2); }
+.units-head > div { min-width: 0; }
+.units-head h2 { font-size: 1.05rem; margin: var(--s1) 0; overflow-wrap: anywhere; }
+.units-head .note { margin: 0; max-width: 60rem; }
+
+.units-group { margin-top: var(--s4); min-width: 0; }
+.units-group h3 { font-size: 0.9rem; margin: 0 0 var(--s1); display: flex; gap: var(--s2); align-items: center; }
+.units-group .chip { font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.table-scroll .units-table { min-width: 58rem; }
+.units-table .units-key { white-space: nowrap; }
+.units-table .units-run { display: block; font-size: 11px; white-space: nowrap; }
+.units-table .units-why { min-width: 16rem; max-width: 30rem; white-space: normal; overflow-wrap: anywhere; }
+.units-table .units-why .stage-tag, .units-table .units-why .chip { margin-left: var(--s1); }
+.units-table .units-why .note[title], .units-table .units-why .stage-tag[title] { cursor: help; }
+
+.ghost-button.small { padding: 2px var(--s2); font-size: 11px; min-height: 0; }
+
+.units-status { margin-top: var(--s4); }
+
+/* By feature (§4.9): counts per feature; the chosen feature's button is bold. */
+.units-feature-table td { font-variant-numeric: tabular-nums; text-align: right; }
+.units-feature-table th[scope="row"] { white-space: nowrap; }
+.units-feature-table [aria-pressed="true"] { font-weight: 700; text-decoration: underline; }
+.units-by-feature .note { margin: 0 0 var(--s2); }
+
+@media (max-width: 640px) {
+  .units-dialog { padding: var(--s3); }
+  .units-head { flex-direction: column-reverse; }
+}

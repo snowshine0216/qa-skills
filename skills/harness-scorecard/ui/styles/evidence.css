@@ -1,0 +1,78 @@
+/* Evidence dialog and viewer (SPEC-data-accuracy §4.7). Reuses .ghost-button, .link-button, .chip, .note. */
+.evidence-dialog {
+  width: min(70rem, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.evidence-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+
+.dialog-head { display: flex; justify-content: space-between; align-items: start; gap: var(--s3); margin-bottom: var(--s3); }
+.dialog-head > div { min-width: 0; }
+.dialog-head h2 { font-size: 1.05rem; margin: var(--s1) 0; overflow-wrap: anywhere; }
+
+.ghost-button.small { padding: 2px var(--s2); font-size: 11px; }
+.evidence-open { margin-left: var(--s1); font-size: 11px; }
+
+.evidence-callout {
+  margin: var(--s3) 0;
+  padding: var(--s2) var(--s3);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.evidence-section { margin-top: var(--s4); min-width: 0; }
+.evidence-section h3 { font-size: 0.9rem; margin: 0 0 var(--s2); }
+.evidence-section h4, .evidence-run h4 { font-size: 11px; margin: var(--s3) 0 var(--s1); color: var(--mute); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.evidence-run { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s2) var(--s3); margin: var(--s2) 0; min-width: 0; }
+.evidence-run summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.evidence-files summary { cursor: pointer; color: var(--accent-ink); }
+
+.evidence-list { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s2); font-size: 13px; min-width: 0; }
+.evidence-list li { overflow-wrap: anywhere; min-width: 0; }
+.evidence-list .link-button { font-size: 13px; text-align: left; overflow-wrap: anywhere; }
+.evidence-path { display: block; }
+
+.evidence-viewer { margin-top: var(--s2); min-width: 0; }
+.evidence-text {
+  margin: 0;
+  padding: var(--s3);
+  max-height: 28rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.evidence-linked { display: grid; gap: var(--s2); margin-top: var(--s2); }
+.evidence-figure { margin: 0; min-width: 0; }
+.evidence-image { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.evidence-error { color: var(--fail); }
+
+/* Plan case (§4.9): the case in the frozen AI draft and in the approved plan, side by side. */
+.evidence-standing { margin-top: var(--s2); }
+.evidence-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+.evidence-side { min-width: 0; }
+.evidence-side h4 { margin-top: 0; }
+.evidence-excerpt { max-height: 18rem; }
+
+@media (max-width: 640px) {
+  .evidence-compare { grid-template-columns: minmax(0, 1fr); }
+  .evidence-dialog { width: calc(100vw - 32px); padding: var(--s3) 16px; }
+  .dialog-head { flex-direction: column-reverse; }
+  .evidence-run { padding: var(--s2); }
+}

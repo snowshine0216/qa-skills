@@ -11,8 +11,9 @@ export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model', 'fe
 export const DEFAULT_STATE = Object.freeze({
   range: 'all', from: '', to: '', project: '', view: '', job: '', model: '', feature: '',
   bdMetric: 'review.coverage', bdDim: 'view', bmSkill: 'review', ddQuery: '',
-  // Per-table filters and sorts (SPEC-nft-authentic §4.8): render/tableFilters.js and tableSort.js.
-  tf: '', ts: '',
+  // Per-table filters and sorts (SPEC-nft-authentic §4.8): render/tableFilters.js and tableSort.js;
+  // per-table pages (SPEC-data-accuracy §4.6): tableState.js.
+  tf: '', ts: '', tp: '',
 });
 
 export const todayShanghai = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
@@ -31,6 +32,12 @@ export const filterFromState = (state, today = todayShanghai()) => {
   if (state.from && state.to && state.from > state.to) return { filter: dims, error: '“From” is after “To”.' };
   return { filter: { ...dims, ...(state.from ? { from: state.from } : {}), ...(state.to ? { to: state.to } : {}) }, error: '' };
 };
+
+// A span or dimension-filter change sends every table back to page 1 (SPEC-data-accuracy §4.6):
+// the rows under a page number have changed. → the patch, with tp cleared when that happens.
+const GLOBAL_KEYS = Object.freeze(['range', 'from', 'to', ...DIM_FILTERS]);
+export const withPageReset = (state, patch) =>
+  (GLOBAL_KEYS.some((k) => Object.hasOwn(patch, k) && patch[k] !== state[k]) ? { ...patch, tp: '' } : patch);
 
 export const activeDimFilters = (state) => DIM_FILTERS.filter((d) => state[d]).map((d) => ({ dim: d, value: state[d] }));
 

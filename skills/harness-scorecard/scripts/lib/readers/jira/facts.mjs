@@ -21,6 +21,10 @@ export const summaryText = (value) => (typeof value === 'string' && value.trim()
 export const assigneeName = (value) =>
   isObject(value) && typeof value.displayName === 'string' && value.displayName.trim() !== '' ? value.displayName.trim() : null
 
+// Jira last updated (SPEC-data-accuracy §4.6): optional, so a missing or bad value is null and
+// never quarantines the row.
+const instantOrNull = (value) => (isInstant(value) ? value : null)
+
 export const versionNames = (versions) => (Array.isArray(versions) ? versions.map(name).filter(Boolean) : [])
 
 const linkKeys = (fields) => {
@@ -70,6 +74,7 @@ export const storedFields = (issue, ids) => {
       regression: regressionOf(fields, ids.regression),
       summary: summaryText(fields.summary),
       assignee: assigneeName(fields.assignee),
+      updated: instantOrNull(fields.updated),
     },
   }
 }

@@ -100,7 +100,7 @@ describe('/api/ai-defects (AI-discovered defects by the Jira Regression field)',
   })
 
   it('each regression row carries exactly the list columns, so no other Jira field leaks', () => {
-    const KEYS = ['assignee', 'created', 'featureKeys', 'key', 'labels', 'linkedBy', 'project', 'release', 'resolution', 'status', 'summary', 'tcIds']
+    const KEYS = ['assignee', 'created', 'featureKeys', 'key', 'labels', 'linkedBy', 'project', 'release', 'resolution', 'status', 'summary', 'tcIds', 'updated']
     body.regression.forEach((row) => expect(Object.keys(row).sort()).toEqual(KEYS))
   })
 

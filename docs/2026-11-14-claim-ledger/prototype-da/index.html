@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" translate="no" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google" content="notranslate">
+  <title>Scorecard Accuracy Prototype</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/function.css">
+  <link rel="stylesheet" href="styles/prototype.css">
+  <link rel="stylesheet" href="styles/accuracy.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">QA harness scorecard · Every number correct and explainable (prototype)</p>
+      <h1>New feature test</h1>
+      <p class="address">Only the changed parts are shown. Orange dashed outlines and badges mark what is new or changed.
+        Spec: <code>docs/2026-11-14-claim-ledger/SPEC-data-accuracy.md</code></p>
+    </div>
+    <div class="header-actions">
+      <span class="sample-badge">PROTOTYPE · LIVE DATA, 2026-11-18 09:55</span>
+      <button type="button" class="ghost-button" id="theme-toggle" aria-pressed="false">Light theme</button>
+    </div>
+  </header>
+
+  <main id="panel"></main>
+
+  <dialog id="units-dialog" class="proto-dialog" aria-labelledby="units-title"></dialog>
+  <dialog id="evidence-dialog" class="proto-dialog" aria-labelledby="evidence-title"></dialog>
+
+  <footer class="page-footer">
+    Numbers computed from a copy of the live ledger and the real <code>output/qa-test-run</code> and
+    <code>output/qa-test-plan</code> folders, as they will read after the spec's changes. File contents open in the
+    real build only; here the viewer shows the path.
+  </footer>
+</body>
+</html>

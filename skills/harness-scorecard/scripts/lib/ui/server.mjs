@@ -1,4 +1,5 @@
-// Loopback-only HTTP server: JSON API + static UI. I/O boundary.
+// HTTP server: JSON API + static UI. I/O boundary. Loopback-only by default; `public: true` binds
+// every interface for LAN read-only viewing (access.mjs decides who may read and who may write).
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, extname, join, resolve, sep } from 'node:path'
@@ -13,7 +14,11 @@ import { jiraWriteAllowed } from '../cli/paths.mjs'
 import { createLabelWriter } from '../readers/jira/labelClient.mjs'
 import { writeLabels } from './labelWrites.mjs'
 import { readCodebook } from '../cli/codebookFile.mjs'
+import { readEvidenceFile } from './evidenceFile.mjs'
+import { bundleScope, evidenceBundle, evidenceTarget } from './evidenceBundle.mjs'
+import { listEvidence } from './evidenceListing.mjs'
 import { randomUUID } from 'node:crypto'
+import { hostServed, isLocalViewer, viewOf, writeAllowed } from './access.mjs'
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost'])
 const UI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'ui')
@@ -25,22 +30,21 @@ const todayShanghai = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/S
 // Inline style attributes are used for bar widths, hence 'unsafe-inline' for styles only.
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
-const send = (res, status, body, type = 'application/json; charset=utf-8') => {
+const send = (res, status, body, type = 'application/json; charset=utf-8', extraHeaders = {}) => {
   res.writeHead(status, {
     'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
-    'content-security-policy': CSP, 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
+    'content-security-policy': CSP, 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', ...extraHeaders,
   })
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body))
 }
 
-// DNS-rebinding guard: only loopback Host headers for this port are served.
-const loopbackHosts = (port) => new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`])
-const loopbackOrigins = (port) => new Set([...loopbackHosts(port)].map((h) => `http://${h}`))
-
-// Refresh changes state, so a cross-site page must not trigger it: the UI sends a custom header
-// (which a plain form post cannot), and any Origin present must be this server's own.
-const refreshAllowed = (req, port) =>
-  req.headers['x-scorecard'] === '1' && (req.headers.origin === undefined || loopbackOrigins(port).has(req.headers.origin))
+// A state change: READ_ONLY for anyone but this machine through a loopback Host (public mode),
+// else the page marker and origin checks (code names the refused route).
+const writeRefusal = (req, port, code) => {
+  const view = viewOf(req)
+  if (!isLocalViewer(view, port)) return { status: 403, error: 'READ_ONLY' }
+  return writeAllowed(view, port) ? null : { status: 403, error: code }
+}
 
 // Serves files under one base folder only; anything that resolves outside it is a 404.
 const safeFile = (base, relative) => {
@@ -66,12 +70,40 @@ const readJson = (req) => new Promise((resolveBody) => {
 
 const nowIso = () => new Date().toISOString()
 
+// Evidence files (§4.7) come from output/qa-test-run/ and output/qa-test-plan/ beside the ledger.
+// The file CSP forbids scripts outright; CORP stops another site embedding them as images.
+const FILE_HEADERS = { 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'", 'cross-origin-resource-policy': 'same-origin' }
+const handleEvidenceFile = async (req, res, url, paths) => {
+  if (req.method !== 'GET') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
+  const given = url.searchParams.getAll('path') // URLSearchParams decodes exactly once
+  if (given.length > 1) return send(res, 400, { error: 'MULTIPLE_PATHS' })
+  const file = await readEvidenceFile({ outputDir: dirname(paths.dir), relPath: given[0] ?? '' })
+  if (file.status !== 200) return send(res, file.status, { error: file.code })
+  return send(res, 200, file.body, file.contentType, FILE_HEADERS)
+}
+
+// The evidence bundle of one defect, run finding or plan case: ledger rows plus a listing of that
+// feature's plan and run folders (and, for a plan case, its text). Paths in it are relative to
+// output/, for the evidence-file route.
+const handleEvidenceBundle = (req, res, url, paths) => {
+  if (req.method !== 'GET') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
+  const ids = url.searchParams.getAll('id')
+  if (ids.length > 1) return send(res, 400, { error: 'MULTIPLE_IDS' })
+  const { rows } = loadLedger(paths)
+  const target = evidenceTarget(rows, ids[0] ?? '')
+  if (!target.ok) return send(res, target.status, { error: target.code })
+  const { featureKey, runFolders, caseId } = bundleScope(target.row, rows)
+  const listing = listEvidence({ outputDir: dirname(paths.dir), featureKey, runFolders, caseId })
+  return send(res, 200, evidenceBundle(target.row, rows, listing))
+}
+
 // "Needs your input" answers: same guard as refresh; corrections derived server-side. The
 // ai-missed label write follows the save; its keys come from the live queue, never the body,
 // and a failed write never fails the answer (the queue offers Retry).
 const handleAnswer = async (req, res, { paths, port, asOf, writeLabel, labelAllowed, loadCodebook }) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
-  if (!refreshAllowed(req, port())) return send(res, 403, { error: 'FORBIDDEN_ANSWER' })
+  const refused = writeRefusal(req, port(), 'FORBIDDEN_ANSWER')
+  if (refused) return send(res, refused.status, { error: refused.error })
   const body = await readJson(req)
   if (!body) return send(res, 400, { error: 'INVALID_JSON' })
   const { rows } = loadLedger(paths)
@@ -89,14 +121,18 @@ const handleAnswer = async (req, res, { paths, port, asOf, writeLabel, labelAllo
 // The queue route reads ledger.jiraWrites for the label retry cards; every route gets the codebook.
 const ledgerWithWrites = (paths, loadCodebook) => ({ ...loadLedger(paths), jiraWrites: readJiraWrites(paths.jiraWrites), codebook: loadCodebook() })
 
-const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel, labelAllowed, loadCodebook }) => {
+const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel, labelAllowed, loadCodebook, isPublic }) => {
+  if (url.pathname === '/api/access') return send(res, 200, { readOnly: !isLocalViewer(viewOf(req), port()), public: isPublic })
   if (url.pathname === '/api/refresh') {
     if (req.method !== 'POST') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
-    if (!refreshAllowed(req, port())) return send(res, 403, { error: 'FORBIDDEN_REFRESH' })
+    const refused = writeRefusal(req, port(), 'FORBIDDEN_REFRESH')
+    if (refused) return send(res, refused.status, { error: refused.error })
     const result = await collect()
     return send(res, result.error === 'COLLECT_RUNNING' ? 409 : result.exitCode === 0 ? 200 : 500, result)
   }
   if (url.pathname === '/api/corrections') return handleAnswer(req, res, { paths, port, asOf, writeLabel, labelAllowed, loadCodebook })
+  if (url.pathname === '/api/evidence-file') return handleEvidenceFile(req, res, url, paths)
+  if (url.pathname === '/api/evidence-bundle') return handleEvidenceBundle(req, res, url, paths)
   if (req.method !== 'GET') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
   const { status, body } = apiResponse(url.pathname, url.searchParams, ledgerWithWrites(paths, loadCodebook), asOf())
   return send(res, status, body)
@@ -104,7 +140,7 @@ const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel
 
 const handler = (options) => async (req, res) => {
   try {
-    if (!loopbackHosts(options.port()).has(req.headers.host ?? '')) return send(res, 403, { error: 'FORBIDDEN_HOST' })
+    if (!hostServed(req.headers.host, options.port(), options.isPublic)) return send(res, 403, { error: 'FORBIDDEN_HOST' })
     const url = new URL(req.url, 'http://127.0.0.1')
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url, options)
     const file = req.method === 'GET' ? staticPath(url.pathname) : null
@@ -118,15 +154,16 @@ const handler = (options) => async (req, res) => {
 // writeLabel / labelAllowed: the Jira label write and the preview guard, injectable for tests.
 // loadCodebook: the signed escape codebook from this repo (null until one is signed).
 // The default guard refuses any root that isn't the primary checkout, so a temp root never writes.
+// public: bind every interface (0.0.0.0) so the LAN can read; writes stay with this machine.
 export const startServer = ({
-  paths, port = 8126, host = '127.0.0.1', asOf = todayShanghai, collect = async () => ({ exitCode: 1, error: 'NOT_CONFIGURED' }),
+  paths, port = 8126, host = '127.0.0.1', public: isPublic = false, asOf = todayShanghai, collect = async () => ({ exitCode: 1, error: 'NOT_CONFIGURED' }),
   writeLabel = createLabelWriter().write, labelAllowed = () => jiraWriteAllowed({ root: paths.root }), loadCodebook = () => readCodebook(),
 }) =>
   new Promise((resolveStart, rejectStart) => {
-    if (!LOOPBACK.has(host)) return rejectStart(new Error(`NON_LOOPBACK_HOST: ${host}`))
-    const server = createServer(handler({ paths, asOf, collect, writeLabel, labelAllowed, loadCodebook, port: () => server.address().port }))
+    if (!isPublic && !LOOPBACK.has(host)) return rejectStart(new Error(`NON_LOOPBACK_HOST: ${host}`))
+    const server = createServer(handler({ paths, asOf, collect, writeLabel, labelAllowed, loadCodebook, isPublic, port: () => server.address().port }))
     server.once('error', rejectStart)
-    server.listen(port, host, () => resolveStart({
+    server.listen(port, isPublic ? '0.0.0.0' : host, () => resolveStart({
       port: server.address().port,
       close: () => new Promise((done) => server.close(() => done())),
     }))

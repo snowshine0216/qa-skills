@@ -1,14 +1,55 @@
-# Handoff: harness-scorecard, Stage 3 built (2026-11-17)
+# Handoff: harness-scorecard, data accuracy merged (2026-11-18)
 
-Start here in a new session. Read this file, then `SPEC-stage-3.md`, `METRICS-CATALOG.md` and
-`SPEC-by-function.md` (all in `docs/2026-11-14-claim-ledger/`), then run `git status`.
+Start here in a new session. Read this file, then `SPEC-data-accuracy.md`, `METRICS-CATALOG.md`,
+`SPEC-stage-2-receipts.md` and `SPEC-by-function.md` (all in `docs/2026-11-14-claim-ledger/`), then
+run `git status`.
 
-**State (2026-11-17, evening):** Stage 3 (escape recall for New feature test) is merged to `main`
-as #1216 (`a5642ec67`). The owner pulled `main`, collected and answered all 13 escape candidates
-(6 confirmed, 7 rejected; § Next 1). Open owner item: add `ai-discovered` to the 5 rejected defects
-the AI did find. The Stage 2 live check waits until 2026-11-18 or later (§ Next 2).
+**State (2026-11-18):** "Every number correct and explainable" (areas 2 and 3: metrics and UI) is
+merged to `main` as #1222, with the owner's signed answer-key amendment. **Next session: area 1,
+verify cost and time (§ Next 0), before the Stage 4 knowledge center.** The owner pulls `main` in the
+primary checkout, collects and restarts the server (with `serve --public` to share it on the LAN).
 
-## Current: New feature test metrics you can trust (built 2026-11-17, signed 2026-11-18, merged to main)
+## Current: Every number correct and explainable (signed and merged 2026-11-18, #1222)
+
+- **Branch:** `harness-scorecard-data-accuracy`, merged to `main` as #1222 (squash). Spec
+  `SPEC-data-accuracy.md`, plan `tasks/plan-data-accuracy.md`, todo `tasks/todo-data-accuracy.md`,
+  prototype `prototype-da/`.
+- **Built:** T1–T11 plus review fixes. Gate: `npx vitest run skills/harness-scorecard skills/qa-test-plan
+  skills/qa-test-run lib/tests/noBridgeSelector.test.mjs lib/run-receipt lib/qa-plans` → 2,954 pass, 0 fail (after §4.10).
+- **Review:** code-reviewer, security-auditor and test-engineer: no Critical or High; every Medium
+  and the Low security items fixed (strict Jira keys, no double-counted issues, re-step timing,
+  evidence files narrowed to what the UI links, symlink-safe listing, jsdom viewer test).
+- **Real check on a scratch copy (collect 2026-11-18 03:35 UTC):** run precision 6 / 10 · 26 pending,
+  run recall 19 / 19 · 3 corrected · 12 left out, escape recall 19 / 24, plan recall 112 / 163,
+  plan precision 112 / 116; every units panel equals its tile; 25 match cards; 11 run folders
+  `RUN_FORMAT_UNREAD`. Screenshots `output/playwright/harness-scorecard/da-final-*.png`.
+- **Data moved during the session (not code):** BCIN-10867 to BCIN-10870 were closed Won't Fix in Jira;
+  the BCIN-6386 and BCVE-11350 approved plans gained cases.
+- **Defaults taken (reversible):** a run paused 7+ days is done for match cards; the re-step card only
+  for runs on or before the defect's creation; per-answer `changed` dropped (unit-level only);
+  `defect.precision` has no units link (workflow-scoped).
+- **Plan case evidence (§4.9, after sign-off):** "By feature" table in every units panel (a feature
+  click filters every group), an Evidence button on every plan case: standing in both plan rates,
+  coverage of its plan (covered / not covered / dropped / executed), the case text in the frozen
+  draft and the approved plan, the plan sessions (which one wrote the frozen draft) and every run
+  (executed with the audit's result, or not). Real check: BCIN-6386 29 / 54 covered, TC-31..TC-55
+  not; 36 / 54 executed in 2 runs; plan sessions $8.45 (wrote the frozen draft), $10.85, $11.38.
+  BCVE-11350 and BCIN-152 have no plan session receipt. Screenshots
+  `output/playwright/harness-scorecard/plan-*.png`.
+- **LAN read-only (§4.10):** `serve --public` binds 0.0.0.0 and prints `lanUrls`; everyone on the
+  network reads, only this machine at 127.0.0.1 can Refresh or answer (others get 403 READ_ONLY).
+  Checked over 10.197.105.22: LAN viewer sees the note and no write controls; a LAN POST is refused.
+  The Mac firewall is off, so colleagues reach it without a prompt. 198.18.0.1 in `lanUrls` is a
+  local proxy interface, not an address colleagues can use.
+- **Owner steps after the merge:**
+  1. Done: signed the 2026-11-18 amendment; merged as #1222.
+  2. Pull `main` in the primary checkout, run a collect (every Jira row re-versions once because
+     `updated` is now stored), restart the server (`serve --public` to share it read-only on the LAN).
+  3. Answer the 25 "Which Jira defect is this?" cards in Needs your input.
+  4. Look at BCIN-10867 to BCIN-10870 (closed Won't Fix on 2026-11-18): if they were really "by
+     design", the precision count is right; if they were real defects deferred, say so.
+
+## Previous: New feature test metrics you can trust (built 2026-11-17, signed 2026-11-18, merged to main)
 
 - **Branch:** `harness-scorecard-nft-authentic`, merged to `main`.
   Spec `SPEC-nft-authentic.md`, plan `tasks/plan-nft-authentic.md`, todo `tasks/todo-nft-authentic.md`.
@@ -71,7 +112,7 @@ the AI did find. The Stage 2 live check waits until 2026-11-18 or later (§ Next
   - `SPEC-stage-2-receipts.md`, `grok-bot-changes.md`.
   - `answer-key.md`: every amendment is signed, the last three on 2026-11-17.
 - **Skill:** `skills/harness-scorecard/`. Run `bash skills/harness-scorecard/scripts/run.sh <command>`.
-  - Commands: `collect`, `serve [--port 8126]`, `status`, `read <source> --dry-run`,
+  - Commands: `collect`, `serve [--port 8126] [--public]`, `status`, `read <source> --dry-run`,
     `corrections`, `schedule install|status|uninstall`.
 - **Data:** everything goes to the primary checkout's `output/harness-scorecard/`.
   - `ledger.sqlite` is the ledger.
@@ -85,6 +126,36 @@ the AI did find. The Stage 2 live check waits until 2026-11-18 or later (§ Next
     (the owner pulls `main` in the primary checkout first).
 
 ## Next
+
+### 0. Area 1: verify cost and time (next session, before the Stage 4 knowledge center)
+
+The owner split data accuracy into three areas on 2026-11-18. Areas 2 (metric calculations) and 3
+(UI) are done (#1222). Area 1 is the same treatment for cost and time: every spend, active-time and
+turnaround number on the page must be correct and explainable, with a way to see the sessions or
+units behind it. Start with spec-driven-development as `SPEC-cost-time.md` (owner interview first;
+reuse the units-panel and evidence patterns from §4.5, §4.7 and §4.9 of `SPEC-data-accuracy.md`).
+
+What to verify, on a scratch copy of the live data (see § Environment facts):
+- **Spend per function** (the SPEND tile on each Overview card and function tab; `metrics/cost.mjs`,
+  `costPopulation.mjs`, `costSkills.mjs`): for each function, list the sessions behind the dollar
+  figure and reconcile a sample against the transcript's own totals (session USD should equal the
+  last `cost-state.totalCostUSD`, SPEC-stage-2-receipts). Check "N of M sessions reported" and why
+  the missing ones are missing (`costSkipReason`).
+- **Attribution** (`collector/settle/usage.mjs`): every session's class (single, shared-skill,
+  shared-cross-skill, unmatched) and the rows it paid for. Unmatched sessions are spend that no
+  function shows; count them and their dollars.
+- **AI active time** (`activeMs`, `timeSkipReason`) and **turnaround** (`metrics/turnaround.mjs`:
+  review day → hand verdict, defect resolved → AI verify label, author run → PR): the units behind
+  each median and p75, and the rows left out for a missing date (never estimated, owner rule).
+- **Known gaps found in this session:** only BCIN-6386 has plan session receipts (three sessions,
+  $8.45 + $10.85 + $11.38). BCVE-11350 and BCIN-152 plans have none, so their plan cost is not on
+  the page. Decide with the owner whether to recover them (e.g. from transcripts) or show them as
+  "not recorded".
+- **Stage 2 live check** (§ Next 2 below) folds into this: `apiDurationMs` on Grok receipts,
+  `cost.*:fixdirect` after fixes settle, Grok review and hand rows paid by receipts.
+
+After area 1: the Stage 4 knowledge center (the owner gives the background), then the Stage 5 eval
+(the evidence panels of #1222 are its input: traces, lane briefs, case audits, plan sessions).
 
 ### 1. Stage 3: escape recall (merged 2026-11-17; answer-key amendment signed)
 

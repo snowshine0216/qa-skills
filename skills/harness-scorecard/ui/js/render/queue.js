@@ -1,6 +1,8 @@
 // "Needs your input" queue (METRICS-CATALOG §7). Pure HTML builder; main.js posts the answers.
 // Possible-prod questions are grouped by their latest call day; each day offers one bulk answer.
 // Escape cards (SPEC-stage-3 §3) show the key as a Jira link and a customer chip when set.
+// Match cards (SPEC-data-accuracy §4.3) list their candidates and an "Another key" input; the
+// button carries data-answer-input, so main.js sends `other:<typed key>`.
 import { esc } from '../format.js';
 import { jiraLink } from './jira.js';
 import { chip } from './primitives.js';
@@ -8,9 +10,9 @@ import { chip } from './primitives.js';
 const KIND_LABEL = {
   'defect-verdict': 'Defect', 'risky-approval': 'Risky change', 'plan-match': 'Plan match', 'prod-call': 'Possible prod',
   'escape-candidate': 'Escape candidate', 'escape-reason': 'Escape: where was it missed?', 'escape-label-retry': 'Label not in Jira yet',
-  'escape-code': 'Escape code', 'finding-verdict': 'Run finding',
+  'escape-code': 'Escape code', 'finding-verdict': 'Run finding', 'finding-match': 'Run finding', 'escape-restep': 'Escape step',
 };
-const ESCAPE_KINDS = new Set(['escape-candidate', 'escape-reason', 'escape-label-retry', 'escape-code']);
+const ESCAPE_KINDS = new Set(['escape-candidate', 'escape-reason', 'escape-label-retry', 'escape-code', 'escape-restep']);
 const titleOf = (item) => (ESCAPE_KINDS.has(item.kind) ? jiraLink(item.title) : `<span class="mono">${esc(item.title)}</span>`);
 
 const answerButtons = (item) =>
@@ -27,9 +29,26 @@ const card = (item) => `<li class="queue-item" data-item-id="${esc(item.id)}">
     <div class="queue-head"><span class="stage-tag">${esc(KIND_LABEL[item.kind] ?? item.kind)}</span> ${titleOf(item)}${item.customer ? ` ${chip('customer', 'fail')}` : ''}</div>
     <p class="queue-question">${esc(item.question)}</p>
     <p class="note">${esc(item.detail)}</p>
+    ${isMatch(item) ? candidateList(item.candidates ?? []) : ''}
     ${reasonBox(item)}
     <div class="queue-answers">${answerButtons(item)}</div>
+    ${isMatch(item) ? anotherKey(item) : ''}
   </li>`;
+
+const isMatch = (item) => item.kind === 'finding-match';
+const ESCAPE_WORDS = { confirmed: 'confirmed escape', candidate: 'escape candidate', rejected: 'not an escape', 'ai-found': 'AI found it' };
+const escapeNote = (c) => (c.escapeState
+  ? ` · ${ESCAPE_WORDS[c.escapeState] ?? c.escapeState}${c.missedAt ? `, missed at ${c.missedAt}` : ''}` : '');
+const candidateLine = (c) => `<li>${jiraLink(c.key)} ${esc(c.summary)} <span class="note">· overlap ${esc(c.score.toFixed(2))}${esc(escapeNote(c))}</span></li>`;
+
+const candidateList = (candidates) => (candidates.length
+  ? `<ul class="queue-candidates">${candidates.map(candidateLine).join('')}</ul>`
+  : '<p class="note">No defect on this feature has a similar title.</p>');
+
+const anotherKey = (item) => `<div class="queue-answers queue-other-key">
+      <label class="queue-reason">Or type a Jira key <input type="text" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="BCIN-1234" data-key-for="${esc(item.id)}"></label>
+      <button type="button" class="ghost-button" data-item="${esc(item.id)}" data-answer="other" data-answer-input="${esc(item.id)}">Another key</button>
+    </div>`;
 
 const groupsOf = (items) => [...new Set(items.map((i) => i.group))].map((group) => ({ group, items: items.filter((i) => i.group === group) }));
 

@@ -1,0 +1,79 @@
+// GET /api/evidence-bundle through the real loopback server (SPEC-data-accuracy §4.7).
+// Temp data root: the ledger store under output/harness-scorecard/, run and plan folders beside it.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { dataPaths } from '../../lib/cli/paths.mjs'
+import { openStore } from '../../lib/ledger/store.mjs'
+import { startServer } from '../../lib/ui/server.mjs'
+
+const RUN = 'qa-test-run/BCIN-1/runs/20261101-0900'
+const source = { kind: 'test', ref: 'test', hash: 'sha256:x', readAt: '2026-11-14T00:00:00Z' }
+const row = (id, lane, facts) => ({ id, lane, date: '2026-11-01', project: 'BCIN', view: null, job: null, model: null, facts, source })
+const ROWS = [
+  row('defect:BCIN-9', 'defect', { summary: 'Cancel execution of prompted report shows unsupported', escapeFeature: 'BCIN-1', escapeState: 'confirmed', missedAt: 'run', resolution: null, status: 'To Do', labels: [] }),
+  row('run-finding:BCIN-1:20261101-0900:run', 'run-finding', { kind: 'run', feature: 'BCIN-1', run: '20261101-0900', planKey: 'BCIN-1', runState: 'finished' }),
+  row('run-finding:BCIN-1:20261101-0900:I-01', 'run-finding', { kind: 'finding', feature: 'BCIN-1', run: '20261101-0900', findingId: 'I-01', issueId: 'I-01', title: 'Cancel shows unsupported', cases: ['TC-01'], jiraKey: 'BCIN-9', planKey: 'BCIN-1' }),
+  row('plan-scenario:BCIN-1:scenario:TC-01', 'plan-scenario', { kind: 'scenario', key: 'BCIN-1', folder: 'BCIN-1', caseId: 'TC-01', title: 'Cancel a prompted report', inDraft: true, inApproved: true, planApproved: true, matchedBy: 'id', matchUnclear: false }),
+]
+
+describe('GET /api/evidence-bundle (real server, temp output folder)', () => {
+  let main, server, base
+  const get = (query) => fetch(`${base}/api/evidence-bundle${query}`)
+
+  beforeAll(async () => {
+    main = mkdtempSync(join(tmpdir(), 'hs-evbundle-'))
+    const paths = dataPaths(main)
+    const out = dirname(paths.dir)
+    const put = (rel, text = '') => { const p = join(out, rel); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text) }
+    put(`${RUN}/test-results.md`, '# results')
+    put(`${RUN}/audit/cases/TC-01.md`, '# TC-01: Cancel a prompted report')
+    put(`${RUN}/receipts/session-claude-s1.json`, JSON.stringify({ runtime: 'claude', sessionId: 's1' }))
+    put('qa-test-plan/BCIN-1/draft.frozen.md', '- TC-01 [P0] Cancel a prompted report (Library)')
+    put('qa-test-plan/BCIN-1/cases/functional.md', '##### TC-01 [P0] Cancel a prompted report\n1. Cancel.\n   → Editor stays.')
+    const store = openStore(paths.store)
+    store.appendRows(ROWS, '2026-11-14T00:00:00Z', { receipts: [] })
+    store.close()
+    server = await startServer({ paths, port: 0 })
+    base = `http://127.0.0.1:${server.port}`
+  })
+  afterAll(async () => { await server.close(); rmSync(main, { recursive: true, force: true }) })
+
+  it('returns the bundle of a defect as JSON, with output-relative paths and a transcript location only', async () => {
+    const res = await get('?id=defect%3ABCIN-9')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    const body = await res.json()
+    expect(body.header).toMatchObject({ key: 'BCIN-9', feature: 'BCIN-1' })
+    expect(body.runs).toHaveLength(1)
+    expect(body.runs[0].linked[0].cases).toEqual([{ tc: 'TC-01', audit: `${RUN}/audit/cases/TC-01.md` }])
+    expect(body.runs[0].session.receipts[0]).toMatchObject({ sessionId: 's1', transcript: '~/.claude/projects/…/s1.jsonl' })
+    expect(JSON.stringify(body)).not.toContain(main)
+  })
+
+  it('returns the bundle of a run finding', async () => {
+    const res = await get(`?id=${encodeURIComponent('run-finding:BCIN-1:20261101-0900:I-01')}`)
+    expect(res.status).toBe(200)
+    expect((await res.json()).kind).toBe('finding')
+  })
+
+  it('returns the bundle of a plan case with its draft and approved text and the run that executed it (§4.9)', async () => {
+    const res = await get(`?id=${encodeURIComponent('plan-scenario:BCIN-1:scenario:TC-01')}`)
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.kind).toBe('scenario')
+    expect(body.plan.draftCase).toEqual({ file: 'qa-test-plan/BCIN-1/draft.frozen.md', excerpt: '- TC-01 [P0] Cancel a prompted report (Library)' })
+    expect(body.plan.approvedCase.excerpt).toContain('→ Editor stays.')
+    expect(body.runs[0]).toMatchObject({ run: '20261101-0900', executed: true, audit: { file: `${RUN}/audit/cases/TC-01.md`, heading: 'Cancel a prompted report' } })
+    expect(body.coverage).toMatchObject({ approved: 1, covered: 1, executed: 1, notExecuted: [] })
+  })
+
+  it('404 for an unknown id; 400 for a run row, no id or two ids; 405 for a POST', async () => {
+    expect([(await get('?id=defect%3ANOPE-1')).status, await (await get('?id=defect%3ANOPE-1')).json()]).toEqual([404, { error: 'UNKNOWN_ROW' }])
+    expect((await get(`?id=${encodeURIComponent('run-finding:BCIN-1:20261101-0900:run')}`)).status).toBe(400)
+    expect((await get('')).status).toBe(400)
+    expect((await get('?id=defect%3ABCIN-9&id=defect%3ABCIN-9')).status).toBe(400)
+    expect((await fetch(`${base}/api/evidence-bundle?id=defect%3ABCIN-9`, { method: 'POST' })).status).toBe(405)
+  })
+})

@@ -7,7 +7,7 @@ import { rowPredicate, validateFilter } from '../metrics/filters.mjs'
 import { latestReceipts } from '../metrics/sources.mjs'
 import { labelConflicts } from '../metrics/escape.mjs'
 import { FUNCTION_ROUTES } from './functionsApi.mjs'
-import { rowSummary, tcSummary } from './tcRows.mjs'
+import { tcSummary, unitSummary } from './tcRows.mjs'
 
 const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature']
 const DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
@@ -35,9 +35,10 @@ const breakdownRoute = ({ ledger, options, params }) => {
 const rowsRoute = ({ ledger, options, params }) => {
   const metric = params.get('metric')
   if (!knownMetric(metric)) return reply(400, { error: 'UNKNOWN_METRIC', metric })
-  const units = computeOne(metric, ledger.rows, { ...options, includeUnits: true }).units ?? []
-  const pick = (hit) => units.filter((u) => u.hit === hit).map((u) => ({ ...rowSummary(u.row), corrected: u.corrected }))
-  return reply(200, { metric, hits: pick(true), misses: pick(false), pending: pick(null) })
+  const result = computeOne(metric, ledger.rows, { ...options, includeUnits: true })
+  const units = result.units ?? []
+  const pick = (hit) => units.filter((u) => u.hit === hit).map(unitSummary)
+  return reply(200, { metric, hits: pick(true), misses: pick(false), pending: pick(null), leftOut: (result.leftOut ?? []).map(unitSummary) })
 }
 
 const tcsRoute = ({ ledger, options }) => {

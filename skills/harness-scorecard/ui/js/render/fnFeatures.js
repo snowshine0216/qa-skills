@@ -4,6 +4,7 @@
 import { esc } from '../format.js';
 import { dataTable, tableView } from './dataTable.js';
 import { chip } from './primitives.js';
+import { evidenceButton } from './evidencePanel.js';
 import { isNumeric, resultCell } from './result.js';
 import { JIRA_COLUMNS, JIRA_FILTERS, jiraCells } from './tableCells.js';
 
@@ -31,10 +32,15 @@ const keyCell = (f) => `<th scope="row" class="mono">${esc(f.key)}${isKey(f) ? `
 const metricCell = (f) => ([, , id]) => `<td>${resultCell(f.metrics[id])}</td>`;
 const planCell = (f) => `<td>${resultCell(f.metrics['plan.coverage.recall'])}${f.freezeProvenance === 'rebuilt-from-transcript' ? ` ${chip('rebuilt', 'block')}` : ''}</td>`;
 const count = (n, tone = '') => `<td class="num${n && tone ? ` ${tone}` : ''}">${n === null || n === undefined ? '<span class="muted">—</span>' : n}</td>`;
+// The Leaked count opens a list of the leaked defects, each with its Evidence button.
+const leakedItem = ({ key, counted }) => `<li><span class="mono">${esc(key)}</span> ${evidenceButton(`defect:${key}`, key)}${counted ? '' : ' <span class="stage-tag">Won\'t Fix, not counted</span>'}</li>`;
+const leakedCell = (f) => (f.leakedKeys?.length
+  ? `<td class="num tone-text-fail"><details class="leaked-list"><summary>${f.leaked}</summary><ul>${f.leakedKeys.map(leakedItem).join('')}</ul></details></td>`
+  : count(f.leaked, 'tone-text-fail'));
 const models = (f) => `<td>${f.models.length ? f.models.map((m) => `<span class="chip chip-model">${esc(m)}</span>`).join(' ') : '<span class="note">—</span>'}</td>`;
 
 const featureRow = (f) => `<tr class="${isKey(f) ? '' : 'no-key'}">${keyCell(f)}${jiraCells(f)}
-    ${planCell(f)}${METRICS.slice(1).map(metricCell(f)).join('')}${count(f.aiFoundReal)}${count(f.leaked, 'tone-text-fail')}
+    ${planCell(f)}${METRICS.slice(1).map(metricCell(f)).join('')}${count(f.aiFoundReal)}${leakedCell(f)}
     ${ESCAPE_METRICS.map(metricCell(f)).join('')}${COST_METRICS.map(metricCell(f)).join('')}${models(f)}</tr>`;
 
 export const featureSection = (body, tables) => `

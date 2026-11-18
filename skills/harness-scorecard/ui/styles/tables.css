@@ -46,12 +46,22 @@ th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button 
 
 .tone-text-fail { color: var(--fail); font-weight: 600; }
 
-.table-scroll .ai-defect-table, .table-scroll .untagged-table, .table-scroll .verified-table { min-width: 72rem; }
-.table-scroll .escape-table { min-width: 90rem; }
+.table-scroll .ai-defect-table, .table-scroll .untagged-table, .table-scroll .verified-table { min-width: 78rem; }
+.table-scroll .escape-table { min-width: 96rem; }
 .table-scroll .feature-table { min-width: 110rem; }
 
 @media (max-width: 640px) {
   .table-filter { flex: 1 1 45%; }
   .table-filter select { min-width: 0; width: 100%; max-width: none; }
   .data-table .cell-summary { min-width: 10rem; max-width: 16rem; }
+}
+
+/* Pager under a data table (SPEC-data-accuracy §4.6): reuses .bar-button and .note. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2) var(--s3);
+  margin: var(--s2) 0 var(--s3);
 }

@@ -49,6 +49,28 @@ describe('buildResult state precedence (SPEC-ledger-core state rules)', () => {
     expect(result.corrected).toBe(1)
   })
 
+  it('included units list every answer on the row (field, to, reason, at) next to corrected', () => {
+    const answer = { id: 'c1', rowId: 'r:1', field: 'verdict', from: null, to: 'real', reason: 'fixed in 11.6', actor: 'owner', at: '2026-11-18T00:00:00Z' }
+    const units = [{ row: { id: 'r:1', corrections: [answer] }, hit: true, corrected: false }, { row: { id: 'r:2' }, hit: false, corrected: false }]
+    const result = buildResult(rateEntry, units, { sources: ok, includeUnits: true })
+    expect(result.units.map((u) => [u.rowId, u.corrected, u.answers])).toEqual([
+      ['r:1', false, [{ field: 'verdict', to: 'real', reason: 'fixed in 11.6', at: '2026-11-18T00:00:00Z' }]],
+      ['r:2', false, []],
+    ])
+  })
+
+  it('included units carry their reason; left-out units attach only when given (§4.5)', () => {
+    const reason = { code: 'ai-found-real', text: 'ai-discovered label · real (Done)' }
+    const units = [{ row: { id: 'r:1' }, hit: true, corrected: false, reason }, { row: { id: 'r:2' }, hit: false, corrected: false }]
+    const left = [{ row: { id: 'r:3' }, hit: undefined, corrected: true, reason: { code: 'left-out-rejected', text: 'no' } }]
+    const result = buildResult(rateEntry, units, { sources: ok, includeUnits: true }, left)
+    expect(result.units.map((u) => u.reason)).toEqual([reason, null])
+    expect(result.leftOut.map((u) => [u.rowId, u.corrected, u.reason.code])).toEqual([['r:3', true, 'left-out-rejected']])
+    expect(result).toMatchObject({ k: 1, n: 2, pending: 0, unitCount: 2 })
+    expect(buildResult(rateEntry, units, { sources: ok, includeUnits: true })).not.toHaveProperty('leftOut')
+    expect(buildResult(rateEntry, units, { sources: ok }, left)).not.toHaveProperty('leftOut')
+  })
+
   it('a count metric reports count and treats 0 with healthy sources as a real 0', () => {
     expect(buildResult(countEntry, units(true, null, false), { sources: ok })).toMatchObject({ state: 'ok', kind: 'count', count: 3 })
     expect(buildResult(countEntry, [], { sources: ok })).toMatchObject({ state: 'ok', count: 0 })

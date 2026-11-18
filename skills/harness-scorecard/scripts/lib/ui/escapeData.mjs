@@ -1,11 +1,11 @@
 // New feature test → escapes block (SPEC-stage-3 §6). Pure: ledger rows (corrections applied on read)
 // → headline counts, weekly escape recall and missed-at split, weekly counts by code once a codebook
-// is signed, the confirmed escape list and the codebook line. Every number follows the page's span
+// is signed, the confirmed escape list (a Won't Fix one stays, counted: false) and the codebook line. Every number follows the page's span
 // and filters by the defect's created day, except two: candidates waiting (it matches the queue)
 // and the codebook count, which tracks every confirmed escape toward a first codebook.
 import { CODE_RETIRED, codeBucket, codebookStatus } from '../metrics/codebook.mjs'
 import { computeOne } from '../metrics/compute.mjs'
-import { ZERO_STEPS, countCodes, effectiveEscapeState, escapeReason, escapeRows, escapesByStepWeekly, isConfirmed, stepOf } from '../metrics/escape.mjs'
+import { ZERO_STEPS, countCodes, countedEscape, effectiveEscapeState, escapeReason, escapeRows, escapesByStepWeekly, isConfirmed, stepOf } from '../metrics/escape.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { weekStart } from '../metrics/week.mjs'
 import { defectColumns } from './jiraColumns.mjs'
@@ -49,6 +49,7 @@ const listRow = (codebook) => (row) => ({
   key: keyOf(row), feature: row.facts.escapeFeature ?? null, created: day(row.facts.created) ?? row.date,
   missedAt: stepOf(row), code: row.facts.escapeCode ?? null, codeRetired: isRetired(codebook, row.facts.escapeCode),
   customer: row.facts.escapeCustomer === true, labelInJira: row.facts.escapeLabelInJira === true, reason: escapeReason(row),
+  counted: countedEscape(row),
   status: row.facts.status ?? null, ...defectColumns(row),
 })
 const newestFirst = (a, b) => b.created.localeCompare(a.created) || a.key.localeCompare(b.key)

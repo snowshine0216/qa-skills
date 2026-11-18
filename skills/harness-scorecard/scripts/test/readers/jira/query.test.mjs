@@ -37,6 +37,10 @@ describe('JQL builders', () => {
     expect(fields).not.toContain('description')
   })
 
+  it('search fields bring Jira last updated, which orders the defect tables (SPEC-data-accuracy §4.6)', () => {
+    expect(searchFields({ qaOwner: null, affectedCustomers: null })).toContain('updated')
+  })
+
   it('the TC-id text search covers the claim labels only, asks for summary and description only, in small pages', () => {
     expect(claimTextJql('2026-10-01')).toBe('labels in (ai-discovered, ai-filed) AND created >= "2026-10-01" ORDER BY key ASC')
     expect(TEXT_FIELDS).toEqual(['summary', 'description'])

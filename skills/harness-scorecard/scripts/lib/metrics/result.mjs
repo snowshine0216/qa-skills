@@ -35,13 +35,23 @@ const rateFields = (units) => {
   }
 }
 
-const unitView = (u) => ({ rowId: u.row?.id ?? null, hit: u.hit, corrected: u.corrected, source: u.row?.source ?? null, row: u.row ?? null })
+const answerView = ({ field, to, reason, at }) => ({ field, to, reason, at })
+const unitView = (u) => ({
+  rowId: u.row?.id ?? null, hit: u.hit, corrected: u.corrected, reason: u.reason ?? null,
+  answers: (u.row?.corrections ?? []).map(answerView), source: u.row?.source ?? null, row: u.row ?? null,
+})
+
+const narrowed = (units, ctx) => (ctx.unitFilter ? units.filter((u) => ctx.unitFilter(u.row)) : units)
 
 // ctx.unitFilter (row → boolean) narrows units AFTER joins; ctx.includeUnits attaches them for trace/breakdown.
-export const buildResult = (entry, allUnits, ctx) => {
-  const units = ctx.unitFilter ? allUnits.filter((u) => ctx.unitFilter(u.row)) : allUnits
+// leftOut (SPEC-data-accuracy §4.5): units the metric saw but does not count, each with its reason.
+// They never touch k, n or pending, and attach only with includeUnits when the metric gives them.
+export const buildResult = (entry, allUnits, ctx, leftOut) => {
+  const units = narrowed(allUnits, ctx)
   const base = buildState(entry, units, ctx)
-  return { ...base, unitCount: units.length, ...(ctx.includeUnits ? { units: units.map(unitView) } : {}) }
+  if (!ctx.includeUnits) return { ...base, unitCount: units.length }
+  const left = leftOut ? { leftOut: narrowed(leftOut, ctx).map(unitView) } : {}
+  return { ...base, unitCount: units.length, units: units.map(unitView), ...left }
 }
 
 // A metric whose truth does not exist yet (e.g. no signed codebook). A later stage or a missing

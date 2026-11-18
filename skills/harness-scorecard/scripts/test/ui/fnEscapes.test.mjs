@@ -54,6 +54,12 @@ describe('Confirmed escapes list', () => {
     expect(html).toMatch(/BCIN-9<\/a>[\s\S]*?BCIN-100[\s\S]*?2026-11-10[\s\S]*?Run passed or skipped it[\s\S]*?E1[\s\S]*?customer[\s\S]*?not yet[\s\S]*?The run &lt;skipped&gt; it/)
     expect(html).toMatch(/BCIN-5<\/a>[\s\S]*?Not given[\s\S]*?—[\s\S]*?yes/)
   })
+  it('a Won\'t Fix escape (counted: false) is tagged beside its key; a counted one is not', () => {
+    const list = [{ ...ESCAPES.list[0], counted: false }, { ...ESCAPES.list[1], counted: true }]
+    const out = escapeSection({ ...ESCAPES, list })
+    expect(out).toMatch(/BCIN-9<\/a>[^<]*<button[\s\S]*?<\/button>\s*<span class="stage-tag">Won't Fix, not counted<\/span><\/th>/)
+    expect(out.match(/Won't Fix, not counted/g)).toHaveLength(1)
+  })
   it('says so when there is none', () => {
     expect(escapeSection({ ...ESCAPES, list: [], weekly: [] })).toContain('No confirmed escapes yet.')
   })

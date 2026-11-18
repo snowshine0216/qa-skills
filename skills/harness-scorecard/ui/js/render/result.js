@@ -68,6 +68,17 @@ export const ratioFacts = (r) => [
   plural(r.successes ?? 0, 'success', 'successes'), plural(r.runs ?? 0, 'run'), plural(r.sessions ?? 0, 'session'),
 ].join(' · ');
 
+// "Show the N behind this" (SPEC-data-accuracy §4.5): N = hits + misses + pending; the left-out
+// count is known only once /api/rows answers. A workflow-scoped rate (defect.precision on a function
+// tab) gets none: /api/rows does not scope by workflow, so its groups would not add up to the tile.
+// Only the function-tab tile (fnPanel.js) places it: a per-feature or per-group cell would open a
+// dialog filtered by the page alone, so its groups would not add up to that cell.
+export const unitsLink = (r) => {
+  const total = (r.n ?? 0) + (r.pending ?? 0);
+  if (!r.metricId || r.workflow || !total) return '';
+  return `<button type="button" class="link-button units-link" data-units="${esc(r.metricId)}">Show the ${whole(total)} behind this</button>`;
+};
+
 const rateCell = (r) => {
   const pending = r.pending ? ` · ${r.pending} pending` : '';
   const corrected = r.corrected ? ` · ${r.corrected} corrected` : '';

@@ -374,3 +374,36 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the rule changes and the moved fixture result above, and they are right.
   - Corrections needed (if any):
   - Signed:  Date:
+
+- **2026-11-18, every number correct and explainable (SPEC-data-accuracy). Awaiting the owner's
+  signature.** No number in the pinned answer-key tables above moves (`answerKey.test.mjs` green
+  unchanged). Three rules change:
+
+  1. **Won't Fix leaves every recall (§4.2, owner decision 1).** A confirmed escape that is archived
+     (without positive evidence) or Won't Fix is left out of `run.detection.recall-observed` and
+     `escape.recall`; an unconfirmed one is pending. It is still listed in the leaked count and the
+     step split, tagged "Won't Fix, not counted".
+  2. **A reported finding is every product issue in the run's report (§4.1, owner decision 2).**
+     `run.detection.precision` counts each `findings/issues/I-xx.md` of kind product (confirmed,
+     suspected, intermittent), not only filing-table rows. Its Jira key comes from the issue file,
+     then the filing table, then a match you confirm (§4.3).
+  3. **"Corrected" means your answer changed the outcome (§4.4, default 5)** for `run.detection.*`
+     and `escape.recall`.
+
+  Live check on a scratch copy of the primary data (collect of 2026-11-18 03:35 UTC):
+
+  | Metric | Before (live page, 2026-11-18 09:55) | After | Why |
+  |---|---|---|---|
+  | `run.detection.precision` | 8 / 8 · 3 pending | 6 / 10 · 26 pending | 36 reported issues, not 11 filed ones; BCIN-10867 to BCIN-10870 were closed Won't Fix in Jira that day, so they count as false alarms |
+  | `run.detection.recall-observed` | 23 / 24 · 10 corrected | 19 / 19 · 3 corrected, 12 left out | BCIN-10464 (Won't Fix) and BCIN-10867 to BCIN-10870 (Won't Fix) left out; only answers that changed a result count as corrected |
+  | `escape.recall` | 23 / 29 | 19 / 24 · 3 corrected, 7 left out | the same Won't Fix defects left out |
+  | `plan.coverage.recall` | 112 / 139 (2026-11-17) | 112 / 163 | not this change: the BCIN-6386 and BCVE-11350 approved plans gained cases |
+
+  Every rate's units panel adds up to its tile (hits = k, misses = n − k, pending = pending).
+  Needs your input gains 25 "Which Jira defect is this?" cards; 11 older run folders are listed in
+  Data coverage as `RUN_FORMAT_UNREAD`.
+
+  Sign-off for this amendment:
+  - [x] I checked the rule changes and the live results above, and they are right.
+  - Corrections needed (if any):
+  - Signed:  Date:

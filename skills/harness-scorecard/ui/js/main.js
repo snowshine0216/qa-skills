@@ -1,7 +1,8 @@
 // Entry point: the only module touching the DOM, URL and network. One immutable state object;
 // every interaction derives a new state, writes the URL and re-renders from the server's data.
-import { answer, loadAll, loadBreakdown, loadByModel, refresh, answerAll } from './api.js';
-import { activeDimFilters, DIM_FILTERS, filterFromState, PRESETS, stateFromSearch, urlFor } from './state.js';
+import { answer, fetchAccess, loadAll, loadBreakdown, loadByModel, refresh, answerAll } from './api.js';
+import { readOnlyNote } from './render/readOnly.js';
+import { activeDimFilters, DIM_FILTERS, filterFromState, PRESETS, stateFromSearch, urlFor, withPageReset } from './state.js';
 import { renderScorecard, GUARDRAILS } from './render/scorecard.js';
 import { renderTiles } from './render/tiles.js';
 import { renderPipeline } from './render/pipeline.js';
@@ -14,7 +15,9 @@ import { renderChips, renderFreshness } from './render/controls.js';
 import { renderQueue } from './render/queue.js';
 import { initTheme } from './theme.js';
 import { renderFunctionView, repaintFunctionPanel } from './fnView.js';
-import { clearPatch, filterPatch, sortPatch, tablesOf } from './tableState.js';
+import { clearPatch, filterPatch, pagePatch, sortPatch, tablesOf } from './tableState.js';
+import { bindEvidence } from './evidenceController.js';
+import { bindUnits } from './unitsController.js';
 
 const $ = (id) => document.getElementById(id);
 let current = stateFromSearch(location.search); // the single mutable reference, owned here
@@ -87,7 +90,7 @@ const reload = async () => {
 };
 
 const update = (patch, { refetch = true } = {}) => {
-  current = Object.freeze({ ...current, ...patch });
+  current = Object.freeze({ ...current, ...withPageReset(current, patch) });
   // The hash is the open tab: a filter or span change keeps it (SPEC-by-function §1).
   history.replaceState(null, '', urlFor(location.pathname, current, location.hash));
   return refetch ? reload() : null;
@@ -108,14 +111,24 @@ const onByModelChange = async (skill, { scroll = false } = {}) => {
   } catch (e) { setStatus(`Could not load the model comparison: ${e.message}`, true); }
 };
 
-// A table filter, sort or clear (SPEC-nft-authentic §4.8): URL state, repaint, focus back on the control.
-const onTableChange = (patch, focusSelector) => {
+// A table filter, sort, clear or page (SPEC-nft-authentic §4.8, SPEC-data-accuracy §4.6): URL state,
+// repaint, focus back on the control (the first selector that matches). The patches reset the page.
+const onTableChange = (patch, focusSelectors) => {
   update(patch, { refetch: false });
   repaintFunctionPanel(functionsView, tablesOf(current));
-  document.querySelector(focusSelector)?.focus();
+  [focusSelectors].flat().map((s) => document.querySelector(s)).find(Boolean)?.focus();
+};
+
+// Prev / Next: focus stays on the same button, or the other one once it is disabled.
+const pageClick = (button) => {
+  const { pageTable, page, pageDir } = button.dataset;
+  const table = `[data-page-table="${CSS.escape(pageTable)}"]`;
+  onTableChange(pagePatch(current, pageTable, Number(page)), [`${table}[data-page-dir="${CSS.escape(pageDir)}"]:not([disabled])`, `${table}:not([disabled])`]);
 };
 
 const tableClick = (target) => {
+  const page = target.closest('[data-page-table]');
+  if (page) { pageClick(page); return true; }
   const sort = target.closest('[data-sort-table]');
   if (sort) {
     const { sortTable, sortColumn } = sort.dataset;
@@ -149,8 +162,12 @@ const onAnswer = async (button) => {
   const reason = box?.value.trim() ?? '';
   // A card without a reason box records nothing (Retry), so it needs no reason.
   if (box && !reason) { $('queue-status').textContent = 'Add a reason first.'; box.focus(); return; }
+  // "Another key" on a match card sends the typed key as `other:<KEY>`; the server validates it.
+  const keyBox = button.dataset.answerInput ? document.querySelector(`[data-key-for="${CSS.escape(button.dataset.answerInput)}"]`) : null;
+  const typedKey = keyBox?.value.trim().toUpperCase() ?? '';
+  if (keyBox && !typedKey) { $('queue-status').textContent = 'Type a Jira key first.'; keyBox.focus(); return; }
   button.disabled = true;
-  const { status, body } = await answer(itemId, button.dataset.answer, reason);
+  const { status, body } = await answer(itemId, keyBox ? `other:${typedKey}` : button.dataset.answer, reason);
   $('queue-status').textContent = status === 200 ? 'Saved as a correction.' : `Could not save: ${body.error ?? status}`;
   if (status === 200) await reload(); else button.disabled = false;
 };
@@ -203,9 +220,21 @@ const bindEvents = () => {
   });
 };
 
+// A LAN viewer of `serve --public` gets a read-only page; the server refuses its writes anyway.
+const applyAccess = async () => {
+  const note = readOnlyNote(await fetchAccess().catch(() => null));
+  if (!note) return;
+  document.body.dataset.readOnly = 'true';
+  $('read-only-note').textContent = note;
+  $('read-only-note').hidden = false;
+};
+
 initTheme($('theme-toggle'));
 $('range-buttons').innerHTML = PRESETS.map((p) => `<button type="button" class="bar-button" data-range="${p.id}">${p.label}</button>`).join('');
 $('bm-skill').innerHTML = skillOptions();
 $('dd-query').value = current.ddQuery;
 bindEvents();
+bindEvidence();
+bindUnits(() => filterFromState(current).filter);
+applyAccess();
 reload();

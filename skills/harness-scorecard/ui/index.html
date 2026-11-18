@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="styles/cost.css">
   <link rel="stylesheet" href="styles/function.css">
   <link rel="stylesheet" href="styles/tables.css">
+  <link rel="stylesheet" href="styles/evidence.css">
+  <link rel="stylesheet" href="styles/units.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -44,6 +46,7 @@
       <span id="freshness"></span>
       <button type="button" class="bar-button" id="refresh">Refresh now</button>
       <span id="load-status" role="status" aria-live="polite"></span>
+      <p id="read-only-note" class="read-only-note" role="note" hidden></p>
     </div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Functions"></div>
   </nav>
@@ -149,5 +152,7 @@
     Read-only over ~/Work/qa-runs. Definitions: docs/2026-11-14-claim-ledger/METRICS-CATALOG.md. Cost and model come from agent session
     receipts (Stage 2); runs before the receipts began have no cost.
   </footer>
+  <dialog id="units-dialog" class="units-dialog" aria-labelledby="units-title"></dialog>
+  <dialog id="evidence-dialog" class="evidence-dialog" aria-labelledby="evidence-title"></dialog>
 </body>
 </html>

@@ -3,7 +3,7 @@
 // with its metrics, the escape columns and the Jira display columns from the `feature` lane.
 import { computeOne } from '../metrics/compute.mjs'
 import { featuresOf } from '../metrics/dims.mjs'
-import { escapeRows, isConfirmed } from '../metrics/escape.mjs'
+import { countedEscape, escapeRows, isConfirmed } from '../metrics/escape.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { featureColumns } from './jiraColumns.mjs'
 
@@ -17,10 +17,14 @@ const UNIT_METRICS = FEATURE_METRICS.slice(0, 6)
 const byEscapeFeature = (key) => (row) => row.facts?.escapeFeature === key
 
 // Escape recall restricted to the feature (escapeFeature), so the cells add up to escape.recall.
+// leakedKeys names each leaked defect so the cell can open its evidence (SPEC-data-accuracy §4.7);
+// counted is false for a Won't Fix one that recall leaves out.
 const escapeColumns = (key, rows, options, metrics) => {
   const keep = rowPredicate(options.filter)
-  const leaked = escapeRows(rows).filter((r) => keep(r) && isConfirmed(r) && byEscapeFeature(key)(r)).length
-  return { aiFoundReal: metrics['escape.recall'].k ?? null, leaked }
+  const leakedRows = escapeRows(rows).filter((r) => keep(r) && isConfirmed(r) && byEscapeFeature(key)(r))
+  const leakedKeys = leakedRows.map((r) => ({ key: r.id.slice('defect:'.length), counted: countedEscape(r) }))
+    .sort((a, b) => a.key.localeCompare(b.key))
+  return { aiFoundReal: metrics['escape.recall'].k ?? null, leaked: leakedRows.length, leakedKeys }
 }
 
 const metricOptions = (id, key, options) => {

@@ -1,14 +1,37 @@
-// `serve [--port N] [--root <qa-runs>]` — start the loopback scorecard server; Refresh runs collect.
-// Prints one JSON line with the URL, then keeps running until the process is stopped.
+// `serve [--port N] [--root <qa-runs>] [--public]` — start the scorecard server; Refresh runs collect.
+// Loopback-only by default. --public binds every interface so everyone on the network can read the
+// site; Refresh and answers still work only from this machine at 127.0.0.1 (owner 2026-11-18).
+// Prints one JSON line with the URL(s), then keeps running until the process is stopped.
+import { networkInterfaces } from 'node:os'
 import { parseArgs } from 'node:util'
 import { startServer } from '../ui/server.mjs'
 import { collectCommand } from '../collector/collect.mjs'
+import { lanUrls } from '../ui/access.mjs'
+
+const USAGE = 'serve [--port 0-65535] [--root <qa-runs>] [--public]'
+
+// args → { ok: true, port, root, public } | { ok: false, message }. Pure.
+export const serveOptions = (args) => {
+  const { values } = parseArgs({ args, options: { port: { type: 'string', default: '8126' }, root: { type: 'string' }, public: { type: 'boolean', default: false } } })
+  const port = Number(values.port)
+  if (!Number.isInteger(port) || port < 0 || port > 65535) return { ok: false, message: USAGE }
+  return { ok: true, port, root: values.root ?? null, public: values.public }
+}
+
+// The printed line. Pure: the interfaces are passed in.
+export const serveOutput = ({ port, isPublic, interfaces, store }) => {
+  const url = `http://127.0.0.1:${port}/`
+  if (!isPublic) return { exitCode: 0, url, store }
+  return {
+    exitCode: 0, url, store, public: true, lanUrls: lanUrls(interfaces, port),
+    note: `Everyone on the network can read these URLs. Refresh and answers work only at ${url} on this machine.`,
+  }
+}
 
 export const serveCommand = async (paths, args) => {
-  const { values } = parseArgs({ args, options: { port: { type: 'string', default: '8126' }, root: { type: 'string' } } })
-  const port = Number(values.port)
-  if (!Number.isInteger(port) || port < 0 || port > 65535) return { exitCode: 1, error: 'USAGE', message: 'serve [--port 0-65535] [--root <qa-runs>]' }
-  const collectArgs = values.root ? ['--root', values.root] : []
-  const server = await startServer({ paths, port, collect: () => collectCommand(paths, collectArgs) })
-  return { exitCode: 0, url: `http://127.0.0.1:${server.port}/`, store: paths.store }
+  const options = serveOptions(args)
+  if (!options.ok) return { exitCode: 1, error: 'USAGE', message: options.message }
+  const collectArgs = options.root ? ['--root', options.root] : []
+  const server = await startServer({ paths, port: options.port, public: options.public, collect: () => collectCommand(paths, collectArgs) })
+  return serveOutput({ port: server.port, isPublic: options.public, interfaces: networkInterfaces(), store: paths.store })
 }

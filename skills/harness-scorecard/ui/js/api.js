@@ -29,6 +29,9 @@ export const loadAll = async (filter, breakdownChoice) => {
 
 export const loadBreakdown = (filter, breakdownChoice) => getJson(`/api/breakdown${query(filter, breakdownChoice)}`);
 
+// The units behind one rate under the page's filters (SPEC-data-accuracy §4.5).
+export const fetchRows = (metricId, filter) => getJson(`/api/rows${query(filter, { metric: metricId })}`);
+
 // "By model" for one skill: its success metric and the two per-success ratios, each split by model.
 export const loadByModel = async (filter, ids) => {
   const split = (metric) => loadBreakdown(filter, { metric, dim: 'model' }).then((b) => b.groups);
@@ -52,6 +55,9 @@ const EXTRAS = {
 };
 export const loadFunctionExtras = (tab, filter) => (EXTRAS[tab] ? EXTRAS[tab](filter) : Promise.resolve({}));
 
+// { readOnly, public }: whether this viewer may refresh and answer (LAN viewers of --public may not).
+export const fetchAccess = () => getJson('/api/access');
+
 export const refresh = async () => {
   const res = await fetch('/api/refresh', { method: 'POST', headers: { 'x-scorecard': '1' } });
   return { status: res.status, body: await res.json() };
@@ -65,3 +71,16 @@ const postAnswer = async (payload) => {
 export const answer = (itemId, answerId, reason) => postAnswer({ itemId, answer: answerId, reason });
 // One answer for every question in a day group (all or nothing on the server).
 export const answerAll = (itemIds, answerId, reason) => postAnswer({ itemIds, answer: answerId, reason });
+
+// Evidence (SPEC-data-accuracy §4.7): one defect's or run finding's bundle, and one file's text.
+export const fetchEvidenceBundle = (id) => getJson(`/api/evidence-bundle?id=${encodeURIComponent(id)}`);
+
+// → { status, text }: never throws, so the viewer can say "Not allowed", "Not found" or "Too large".
+export const fetchEvidenceText = async (path) => {
+  try {
+    const res = await fetch(`/api/evidence-file?path=${encodeURIComponent(path)}`, { headers: { accept: 'text/plain' } });
+    return { status: res.status, text: res.ok ? await res.text() : '' };
+  } catch {
+    return { status: 0, text: '' };
+  }
+};

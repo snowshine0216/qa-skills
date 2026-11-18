@@ -29,15 +29,18 @@ const byTimeThenId = (a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.
 const latestPerField = (corrections) =>
   new Map([...corrections].sort(byTimeThenId).map((c) => [c.field, c]))
 
+// The row before corrections stays reachable as row.base (not enumerable, so JSON output is
+// unchanged): a metric compares a unit's outcome on both to tell whether an answer changed it.
 const applyToRow = (row, corrections) => {
   const latest = latestPerField(corrections)
   const factOverrides = Object.fromEntries([...latest.values()].filter((c) => c.field.startsWith('facts.')).map((c) => [c.field.slice(6), c.to]))
-  return {
+  const corrected = {
     ...row,
     facts: { ...row.facts, ...factOverrides },
     verdictOverride: latest.get('verdict')?.to ?? null,
     corrections: [...corrections].sort(byTimeThenId),
   }
+  return Object.defineProperty(corrected, 'base', { value: row, enumerable: false })
 }
 
 const groupByRow = (corrections) =>

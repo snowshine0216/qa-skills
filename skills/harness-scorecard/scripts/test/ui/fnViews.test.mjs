@@ -117,6 +117,19 @@ describe('New feature test → Escapes (SPEC-stage-3 §6)', () => {
   it('the escape.recall tile is labelled "against escapes"', () => {
     expect(html).toMatch(/<span>escape\.recall<\/span>[\s\S]*?<p class="tile-sub">against escapes<\/p>/)
   })
+  it('rate tiles with something to measure carry the units link; empty tiles and by-feature cells do not (SPEC-data-accuracy §4.5)', () => {
+    const full = functionPanel(fn('new-feature-test'), { features: get('/api/features'), aiDefects: get('/api/ai-defects') })
+    const [tiles, featureSection = ''] = full.split('id="h-by-feature"')
+    const tileArticles = tiles.split('<article class="tile">').slice(1)
+    // defect.precision is workflow-scoped on the tab and /api/rows cannot split it that way: no link.
+    const workflowScoped = (t) => t.includes('<span>defect.precision</span>')
+    tileArticles.filter(workflowScoped).forEach((t) => expect(t).not.toContain('data-units='))
+    const withData = tileArticles.filter((t) => /\d+ \/ \d+/.test(t) && !workflowScoped(t))
+    expect(withData.length).toBeGreaterThan(0)
+    withData.forEach((t) => expect(t).toMatch(/data-units="[^"]+">Show the [\d,]+ behind this<\/button>/))
+    tileArticles.filter((t) => t.includes('nothing to measure')).forEach((t) => expect(t).not.toContain('data-units='))
+    expect(featureSection).not.toContain('data-units=')
+  })
   it('the Escapes section carries the counts, the codebook line, the weekly table and the confirmed list', () => {
     ;['Escape candidates waiting', 'Codebook: not yet (0 of about 10 confirmed escapes)', 'Escapes by week', 'Confirmed escapes', 'No confirmed escapes yet.']
       .forEach((text) => expect(html).toContain(text))

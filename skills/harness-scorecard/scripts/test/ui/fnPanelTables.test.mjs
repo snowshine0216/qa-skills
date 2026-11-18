@@ -36,11 +36,11 @@ describe('every defect and feature table gets the Jira columns, filters and sort
   const rtt = functionPanel(fn('rtt-verify'), { verified: get('/api/verified') })
 
   it.each([
-    ['ai-new-feature', () => nft, ['created', 'linkedBy', 'feature']],
-    ['escapes', () => nft, ['feature', 'created', 'missedAt', 'code', 'customer', 'labelInJira', 'reason']],
+    ['ai-new-feature', () => nft, ['created', 'updated', 'linkedBy', 'feature']],
+    ['escapes', () => nft, ['feature', 'created', 'updated', 'missedAt', 'code', 'customer', 'labelInJira', 'reason']],
     ['features', () => nft, ['planRecall', 'runPrecision', 'authorMerged', 'contractCoverage', 'aiFoundReal', 'leaked', 'escapeRecall', 'customerEscapes', 'spend', 'activeTime', 'models']],
-    ['untagged', () => automation, ['created', 'tcLink', 'feature']],
-    ['verified', () => rtt, ['resolved', 'verified', 'result', 'outcome', 'feature']],
+    ['untagged', () => automation, ['created', 'updated', 'tcLink', 'feature']],
+    ['verified', () => rtt, ['resolved', 'verified', 'updated', 'result', 'outcome', 'feature']],
   ])('%s: key, the six Jira columns, then its own columns', (table, html, own) => {
     expect(columnsOf(html(), table)).toEqual(['key', ...JIRA, ...own])
   })
@@ -77,7 +77,23 @@ describe('escapes beside AI-found defects (§4.7)', () => {
   it('by feature shows AI-found real, Leaked, Escape recall and Customer escapes, with a rebuilt chip on the plan recall', () => {
     const html = functionPanel(fn('new-feature-test'), nftExtras)
     ;['AI-found real', 'Leaked', 'Escape recall', 'Customer escapes'].forEach((label) => expect(html).toContain(`>${label}</button>`))
-    expect(html).toMatch(/class="num tone-text-fail">2</)
+    expect(html).toMatch(/class="num tone-text-fail"><details class="leaked-list"><summary>2<\/summary>/)
+  })
+
+  it('the Leaked cell lists each leaked defect with an Evidence button, tagging one that is not counted (SPEC-data-accuracy §4.7)', () => {
+    const row = { ...nftExtras.features.features.find((f) => f.key === 'BCIN-9416'), leaked: 2, leakedKeys: [{ key: 'BCFR-1', counted: true }, { key: 'BCIN-2', counted: false }] }
+    const html = functionPanel(fn('new-feature-test'), { ...nftExtras, features: { ...nftExtras.features, features: [row] } })
+    const cell = html.split('class="leaked-list"')[1].split('</details>')[0]
+    expect(cell).toContain('data-evidence="defect:BCFR-1"')
+    expect(cell).toContain('data-evidence="defect:BCIN-2"')
+    expect(cell).toMatch(/BCIN-2[\s\S]*Won't Fix, not counted/)
+    expect(cell).not.toMatch(/BCFR-1[^<]*<\/span>\s*<span[^>]*>Won't Fix/)
+  })
+
+  it('a feature with nothing leaked keeps a plain count cell', () => {
+    const row = { ...nftExtras.features.features.find((f) => f.key === 'BCIN-9416'), leaked: 0, leakedKeys: [] }
+    const html = functionPanel(fn('new-feature-test'), { ...nftExtras, features: { ...nftExtras.features, features: [row] } })
+    expect(html).not.toContain('class="leaked-list"')
   })
 
   it('the rebuilt chip sits in the row of the rebuilt feature only, not in a row with no provenance', () => {
@@ -103,12 +119,46 @@ describe('escapes beside AI-found defects (§4.7)', () => {
   })
 })
 
+// SPEC-data-accuracy §4.6: defect tables open on the newest Jira update (else created), show it in an
+// Updated column, and page at 10 rows; the feature table keeps its own order and pages too.
+describe('defect tables: Updated column, newest update first, paging', () => {
+  const later = (key, updated) => (r) => (r.id === `defect:${key}` ? { ...r, facts: { ...r.facts, updated } } : r)
+  const updatedRows = rows.map(later('BCIN-32', '2026-11-20T08:00:00.000-0400')).map(later('BCIN-33', '2026-11-21T08:00:00.000-0400'))
+  const body = (path) => apiResponse(path, new URLSearchParams(), { rows: updatedRows, receipts }, '2026-11-30').body
+  const panel = (tables) => functionPanel(body('/api/functions').functions.find((f) => f.id === 'new-feature-test'), { features: body('/api/features'), aiDefects: body('/api/ai-defects') }, tables)
+  // A key cell: the Jira link, then the Evidence button where the table has one (SPEC-data-accuracy §4.7).
+  const EVIDENCE = '(?: <button[^>]*>Evidence</button>)?'
+  const afterKey = (html, key) => html.split(new RegExp(`>${key}</a>${EVIDENCE}</th>`))[1]
+  const keysIn = (html, labelledBy) => [...html.split(`aria-labelledby="${labelledBy}"`)[1].split('</table>')[0].matchAll(new RegExp(`>(BCIN-\\d+)</a>${EVIDENCE}</th>`, 'g'))].map((m) => m[1])
+
+  it('newest update first, falling back to created when a row has none', () => {
+    const html = panel()
+    expect(keysIn(html, 'h-ai-new-feature')).toEqual(['BCIN-32', 'BCIN-31'])
+    expect(keysIn(html, 'h-escape-list')).toEqual(['BCIN-33', 'BCIN-32'])
+  })
+  it('the Updated cell shows the day, or a dash before updated was fetched', () => {
+    const html = panel()
+    expect(afterKey(html, 'BCIN-32').split('</tr>')[0]).toContain('<td class="mono">2026-11-20</td>')
+    expect(afterKey(html.split('aria-labelledby="h-ai-new-feature"')[1], 'BCIN-31').split('</tr>')[0]).toContain('<td class="mono">—</td>')
+  })
+  it('a header sort replaces the default order', () => {
+    expect(keysIn(panel({ sorts: { 'ai-new-feature': { column: 'key', dir: 'asc' } } }), 'h-ai-new-feature')).toEqual(['BCIN-31', 'BCIN-32'])
+  })
+  it('defect lists of more than 10 rows page at 10', () => {
+    const many = Array.from({ length: 12 }, (_, i) => defect(`BCIN-${500 + i}`, { labels: ['ai-discovered'] }))
+    const extra = apiResponse('/api/ai-defects', new URLSearchParams(), { rows: [...rows, ...many], receipts }, '2026-11-30').body
+    const html = functionPanel(fn('new-feature-test'), { ...nftExtras, aiDefects: extra }, { pages: { 'ai-new-feature': 2 } })
+    expect(html).toContain('Page 2 of 2 · 14 rows')
+    expect(keysIn(html, 'h-ai-new-feature')).toHaveLength(4)
+  })
+})
+
 describe('table state in the URL', () => {
   it('tf and ts sit beside the span, filters and the open tab', () => {
     const state = { ...stateFromSearch('?range=30d&feature=BCIN-9416'), tf: 'escapes.labels:web', ts: 'escapes.key:desc' }
     expect(urlFor('/', state, '#new-feature-test')).toBe('/?range=30d&feature=BCIN-9416&tf=escapes.labels%3Aweb&ts=escapes.key%3Adesc#new-feature-test')
     expect(stateFromSearch(searchFromState(state))).toMatchObject({ range: '30d', feature: 'BCIN-9416', tf: 'escapes.labels:web', ts: 'escapes.key:desc' })
-    expect(DEFAULT_STATE).toMatchObject({ tf: '', ts: '' })
+    expect(DEFAULT_STATE).toMatchObject({ tf: '', ts: '', tp: '' })
   })
 })
 

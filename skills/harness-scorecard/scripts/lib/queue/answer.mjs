@@ -3,6 +3,7 @@
 // page can never write an arbitrary correction. A bulk answer (itemIds) is all or nothing.
 // An item may cover several rows (a prod-call question covers every call of its TC).
 import { validateCorrection } from '../ledger/corrections.mjs'
+import { isBadTypedKey, MATCH_KIND } from './matchItems.mjs'
 import { correctionsForAnswer, reviewQueue } from './reviewQueue.mjs'
 
 const MAX_ITEMS = 500
@@ -22,6 +23,10 @@ const correctionsFor = (item, changes, { body, now, newId }) =>
 const recordsNothing = (changes) => changes.every((c) => Array.isArray(c) && c.length === 0)
 const hasReason = (body) => typeof body.reason === 'string' && Boolean(body.reason.trim())
 
+// A malformed "Another key" on a match card gets its own code, so the page can say why.
+const notOffered = (items, answer) =>
+  (items.every((i) => i.kind === MATCH_KIND) && isBadTypedKey(answer) ? 'INVALID_JIRA_KEY' : 'ANSWER_NOT_OFFERED')
+
 // → { ok: true, corrections, items } (items: the live queue items answered) | { ok: false, status, error }.
 export const answerToCorrections = ({ rows, body, now, newId, asOf = null, jiraWrites = [], codebook = null }) => {
   const ids = requestedIds(body)
@@ -31,7 +36,7 @@ export const answerToCorrections = ({ rows, body, now, newId, asOf = null, jiraW
   if (items.some((i) => !i)) return fail(404, 'QUEUE_ITEM_NOT_FOUND')
   const changes = items.map((item) => correctionsForAnswer(item, body.answer))
   if (!recordsNothing(changes) && !hasReason(body)) return fail(400, 'REASON_REQUIRED')
-  if (changes.some((c) => !c)) return fail(400, 'ANSWER_NOT_OFFERED')
+  if (changes.some((c) => !c)) return fail(400, notOffered(items, body.answer))
   const corrections = items.flatMap((item, i) => correctionsFor(item, changes[i], { body, now, newId }))
   const invalid = corrections.flatMap((c) => validateCorrection(c).errors)
   return invalid.length ? fail(400, 'INVALID_CORRECTION') : { ok: true, corrections, items }
