@@ -75,6 +75,11 @@ Classes: `POSSIBLE PROD`, `SCRIPT`, `IMAGE`, `ENV`, `NOT ASSESSED`.
     alternative, and use `confidence: "medium"`.
   An IMAGE result must set `productCorrect: true`. Prefer IMAGE for pure i18n screenshot packs when
   text or locale changed as expected.
+- **Stated test intent beats "added = IMAGE"** (owner decision, 2026-11-19): when the spec, its
+  comments, an assertion or the screenshot name states what must or must not appear (for example a
+  screenshot named "Only show all 7 icons", or an assertion that an element is hidden), an added
+  element that contradicts that statement is **POSSIBLE PROD**, not IMAGE. Quote the statement and
+  where it comes from in the rationale.
 - **POSSIBLE PROD** when something expected is missing, wrong or broken: a missing control or menu
   item, wrong colors or values, blank content, an error, or a functional assertion that also fails.
   If you cannot tell whether something is missing or wrong, classify POSSIBLE PROD with

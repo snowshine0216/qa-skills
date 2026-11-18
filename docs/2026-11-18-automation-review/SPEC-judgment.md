@@ -86,6 +86,9 @@ After validation, `guard` (rule-engine L4) turns each result into the final `Dec
   `--finalize` turns missing repair outputs into G4. The repair manifest and state are written before
   invalid outputs are moved aside, so a crash keeps the real errors.
 - A step may quote a GUID found in the frozen input or in the redacted console evidence it references.
+- Judge policy (owner, 2026-11-19): "added UI = IMAGE" yields to stated test intent. An added element
+  that contradicts what the spec, an assertion or the screenshot name says must (not) appear is
+  POSSIBLE PROD (`reference/review-policy.md`).
 
 ### Synthesis (L5)
 

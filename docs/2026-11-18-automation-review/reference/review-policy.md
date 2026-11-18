@@ -36,6 +36,10 @@ Script failure → SCRIPT, Image baseline needs update → IMAGE, Infra / pipeli
     while every expected element, value and control is still present and correct. For an added
     element, state the doubt ("confirm it is intended, then refresh the baseline") and name POSSIBLE
     PROD as the alternative; the call stays IMAGE.
+  - **Stated test intent beats "added = IMAGE"** *(owner, 2026-11-19, from the answer-key review of
+    TC78888)*: when the spec, its comments, an assertion or the screenshot name states what must or must
+    not appear ("Only show all 7 icons", an element asserted hidden), an added element that contradicts
+    it is **POSSIBLE PROD**.
   - **POSSIBLE PROD** when something expected is **missing, wrong or broken**: missing threshold or
     conditional-formatting colors, a wrong threshold image, missing chrome or controls, blank or wrong
     grid values, an error, or a functional assertion that also fails.
