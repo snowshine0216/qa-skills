@@ -2,6 +2,8 @@
 // spec-source fields (resolved by resolve/*, or unresolved with the reason). Pure.
 import { createHash } from 'node:crypto'
 import { API_VERSION, caseId, caseKey, derived, isResolved, resolved, unresolved } from '../../../../../../lib/qa-review/index.mjs'
+import { messageOf } from './excerpt.mjs'
+import { consoleSource } from './parse/lines.mjs'
 
 export const ADAPTER_ID = 'wdio-jenkins'
 export const NEED_SPEC = 'need spec source (not read yet)'
@@ -19,8 +21,9 @@ export const consoleEvidence = (raw, build) =>
     ? [{ kind: 'console-excerpt', path: raw.consolePath, url: build.consoleTextUrl, sha256: createHash('sha256').update(raw.consoleText).digest('hex') }]
     : []
 
-// Fields the console cannot give: account.user, project, object, open URL,
-// actions, expected, actual. `reason` overrides NEED_SPEC (job-level cases).
+// Fields the spec sources give: account.user, project, object, open URL, actions,
+// expected; actual until the console's failure message replaces it (actualOf).
+// `reason` overrides NEED_SPEC (job-level cases).
 export const specFields = (reason = NEED_SPEC) => {
   const project = { name: unresolved(reason), guid: unresolved(reason) }
   const object = { name: unresolved(reason), guid: unresolved(reason) }
@@ -37,6 +40,20 @@ export const specFields = (reason = NEED_SPEC) => {
 export const openUrlOf = (baseUrl, project, object) =>
   derived({ baseUrl, 'project.guid': project.guid, 'object.guid': object.guid }, (v) => `${v.baseUrl}app/${v['project.guid']}/${v['object.guid']}`)
 
+// `actual` quotes the console (source `console:L<n>`), so the contract exempts it from the placeholder
+// rule and the text stays exactly as printed, `UserContext.<anonymous>` included (rendered escaped).
+
+/**
+ * The observed Actual: the last attempt's first failure message (trimmed, redacted,
+ * at most 500 chars) with its console line; null when that attempt has no message.
+ * A judge-written Actual (prose) replaces it later.
+ */
+export const actualOf = (attempts) => {
+  const message = attempts?.at(-1)?.messages?.[0]
+  const text = messageOf(String(message?.text ?? '').trim()).trim()
+  return text ? resolved(text, consoleSource(message.line)) : null
+}
+
 /** The console's CI password standing in for the spec account's password: its source says so. */
 export const ciPasswordFallback = (f) => (isResolved(f) ? resolved(f.value, 'derived:account.ciPassword', { secret: true }) : f)
 
@@ -44,7 +61,7 @@ export const ciPasswordFallback = (f) => (isResolved(f) ? resolved(f.value, 'der
 const specExtras = (spec) => (spec.specRefs ? { specRefs: spec.specRefs } : {})
 
 /** Assemble a Case from identity, env fields, spec fields and console-derived parts. */
-export const assembleCase = ({ raw, context, tcId, build, env, spec, title, specPath, excerpt, attempts, signature }) => {
+export const assembleCase = ({ raw, context, tcId, build, env, spec, title, specPath, excerpt, attempts, actual, signature }) => {
   const key = caseKey(ADAPTER_ID, raw.job, tcId)
   return {
     apiVersion: API_VERSION,
@@ -66,7 +83,7 @@ export const assembleCase = ({ raw, context, tcId, build, env, spec, title, spec
     testRepo: { repo: env.repo, commit: env.commit },
     actions: spec.actions,
     expected: spec.expected,
-    actual: spec.actual,
+    actual: actual ?? spec.actual,
     excerpt,
     attempts,
     signals: [],

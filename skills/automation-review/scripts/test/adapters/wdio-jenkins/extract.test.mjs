@@ -65,8 +65,16 @@ describe('extract on DerivedElements #23', () => {
     expect(tc01.testRepo.commit).toEqual({ value: 'a5d9b4d4ae277c5d7945c012545f98cc5a6f95e8', source: 'console:L37' })
   })
 
+  it('reads the test repo remote of the m2021 checkout, not the config repo remote', () => {
+    expect(tc01.testRepo.repo).toEqual({ value: 'git@github.com:mstr-kiai/web-dossier.git', source: 'console:L33' })
+  })
+
+  it('takes actual from the last attempt\'s first failure message', () => {
+    expect(tc01.actual).toEqual({ value: 'The existing Item Category should contain exactly one Books - Miscellaneous', source: 'console:L127' })
+  })
+
   it('leaves spec-derived fields unresolved with a reason', () => {
-    for (const path of ['account.user', 'project.guid', 'object.guid', 'actions', 'expected', 'actual']) {
+    for (const path of ['account.user', 'project.guid', 'object.guid', 'actions', 'expected']) {
       const field = path.split('.').reduce((v, k) => v[k], tc01)
       expect(isResolved(field)).toBe(false)
       expect(field.unresolved).toMatch(/\S/)
@@ -104,6 +112,44 @@ describe('extract redacts excerpts and messages', () => {
     expect(tc01.excerpt).not.toMatch(/Pa55word|hunter2/)
     expect(tc01.attempts[0].message).not.toMatch(/Pa55word|hunter2/)
     expect(validateCase(tc01).errors).toEqual([])
+  })
+})
+
+describe('extract redacts the test repo remote and keeps actual free of placeholders', () => {
+  const base = fixture('derivedElements-23.console.txt')
+
+  it('drops credentials embedded in the remote URL', () => {
+    const text = base
+      .replace(' > git config remote.origin.url git@github.com:mstr-kiai/web-dossier.git', ' > git config remote.origin.url https://bot:s3cr3t@github.com/mstr-kiai/web-dossier.git')
+      .replace('Fetching upstream changes from git@github.com:mstr-kiai/web-dossier.git', 'Fetching upstream changes from https://bot:s3cr3t@github.com/mstr-kiai/web-dossier.git')
+    const [tc01] = extract(raw(text), CONTEXT)
+    expect(tc01.testRepo.repo).toEqual({ value: 'https://github.com/mstr-kiai/web-dossier.git', source: 'console:L33' })
+    expect(JSON.stringify(tc01.testRepo)).not.toContain('s3cr3t')
+    expect(validateCase(tc01).errors).toEqual([])
+  })
+
+  it('leaves the remote unresolved with a reason when the checkout block has no remote line', () => {
+    const text = base.split('\n').map((t, i) => (i >= 31 && i <= 35 ? '... (trimmed) ...' : t)).join('\n')
+    const [tc01] = extract(raw(text), CONTEXT)
+    expect(tc01.testRepo.repo).toEqual({ unresolved: 'no git remote line before the m2021 checkout at console:L37' })
+  })
+
+  it('an angle-bracket token in the failure message does not become a placeholder in actual', () => {
+    const text = base.replaceAll(
+      '      - Failed:The existing Item Category should contain exactly one Books - Miscellaneous',
+      '      - Failed:Expected <div> to be displayed at UserContext.<anonymous>',
+    )
+    const [tc01] = extract(raw(text), CONTEXT)
+    // A console-sourced Field is quoted text: the contract exempts it from the placeholder rule (T10b review).
+    expect(tc01.actual.value).toBe('Expected <div> to be displayed at UserContext.<anonymous>')
+    expect(tc01.attempts[0].message).toBe('Expected <div> to be displayed at UserContext.<anonymous>')
+    expect(validateCase(tc01).errors).toEqual([])
+  })
+
+  it('keeps actual unresolved when the last attempt has no message', () => {
+    const text = base.replace(/^ {6}- Failed:.*$/gm, '')
+    const [tc01] = extract(raw(text), CONTEXT)
+    expect(tc01.actual).toEqual({ unresolved: 'not extracted yet (judgment)' })
   })
 })
 
@@ -169,6 +215,7 @@ describe('extract on ReportFilter_Transitions #24 (spec crashed on heap, TCs fro
     expect(tc13.title.source).toBe('console:L125')
     expect(tc13.spec).toEqual({ value: PROMPTS, source: 'console:L356' })
     expect(tc13.attempts).toEqual([1, 2, 3].map((n) => ({ n, outcome: 'failed', message: CRASH })))
+    expect(tc13.actual).toEqual({ value: CRASH, source: 'console:L352' })
     expect(tc13.excerpt).toContain('👉👇 [BCIN-9416_13]')
     expect(tc13.excerpt).toContain('[0-1] FATAL ERROR: Ineffective mark-compacts')
   })
@@ -179,6 +226,8 @@ describe('extract on ReportFilter_Transitions #24 (spec crashed on heap, TCs fro
     expect(tc06.spec).toEqual({ value: PROMPTS, source: 'console:L356' })
     expect(tc06.attempts).toEqual([1, 2, 3].map((n) => ({ n, outcome: 'failed', message: MSG })))
     expect(tc06.signature).toBe(signatureOf(MSG))
+    expect(tc06.actual).toEqual({ value: MSG, source: expect.stringMatching(/^console:L\d+$/) })
+    expect(tc06.testRepo.repo).toEqual({ value: 'git@github.com:mstr-kiai/web-dossier.git', source: 'console:L4' })
   })
 
   it('takes a redacted excerpt of the failure lines, within 4 KB', () => {

@@ -204,7 +204,10 @@ verification recorded here when done. Base test command:
     resolved. The spec of BCIN-152_01 calls `newCase('BCIN-9416_01')` (copied id in the spec itself:
     the resolver is right; a script smell the judge should see).
 
-- [ ] **T10b Resolve `testRepo.repo` and `actual` at extract** (XS)
+- [x] **T10b Resolve `testRepo.repo` and `actual` at extract** (XS)
+  - Done: live reporteditor `-18` `casesFullyResolved` 0 → 93/122 (remaining: 29 without a confirmed
+    object; 1 MultiJob parent). Coordinator: console-sourced Fields are exempt from the placeholder rule
+    (contract), so `actual` quotes `UserContext.<anonymous>` faithfully instead of rewriting it.
   - Acceptance: `testRepo.repo` from the console's git remote line for the test-repo checkout
     (`Fetching upstream changes from <url>` / `git config remote.origin.url <url>`; credentials in the
     URL redacted); `actual` = the last attempt's first failure message (source `console:L<n>`), so a

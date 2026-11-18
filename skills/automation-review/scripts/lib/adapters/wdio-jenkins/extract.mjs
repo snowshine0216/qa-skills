@@ -3,7 +3,7 @@
 //         consolePath, consoleText|null, consoleError|null }
 // context = { runId, profile }
 import { resolved, unresolved } from '../../../../../../lib/qa-review/index.mjs'
-import { assembleCase, buildLinks, specFields } from './caseBase.mjs'
+import { actualOf, assembleCase, buildLinks, specFields } from './caseBase.mjs'
 import { recoverCrashed } from './crashRecovery.mjs'
 import { envFields, unreadableEnv } from './envFields.mjs'
 import { excerptOf, excerptOfRanges, messageOf } from './excerpt.mjs'
@@ -30,7 +30,7 @@ const excerptFor = (text, lines, tc, details) => {
   return excerptOf(text, from, to)
 }
 
-// Console-derived parts → Case. parts = { tcId, title, specPath, excerpt, attempts, frames }.
+// Console-derived parts → Case. parts = { tcId, title, specPath, excerpt, attempts, actual, frames }.
 // Spec fields come from the gathered spec sources when present (resolve/*).
 const tcCase = ({ raw, context, build, env, program }) => ({ frames, ...parts }) => {
   const resolvedSpec = resolveSpecFields({ program, specSources: raw.specSources, specPath: parts.specPath, tcId: parts.tcId, frames, env })
@@ -43,6 +43,7 @@ const detailParts = (text, lines, details) => (tc) => ({
   specPath: specPathOf(tc.spec),
   excerpt: excerptFor(text, lines, tc, details),
   attempts: failedAttempts(tc.detail?.attempts),
+  actual: actualOf(tc.detail?.attempts),
   frames: tc.detail?.frames ?? [],
 })
 
@@ -53,6 +54,7 @@ const liveParts = (text, entry) => (tc) => ({
   specPath: specPathOf({ path: entry.spec, line: entry.line }),
   excerpt: excerptOfRanges(text, tc.attempts[0]?.ranges ?? []),
   attempts: failedAttempts(tc.attempts),
+  actual: actualOf(tc.attempts),
   frames: [],
 })
 

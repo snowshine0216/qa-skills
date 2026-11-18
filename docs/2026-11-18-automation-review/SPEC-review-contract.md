@@ -129,7 +129,8 @@ Validation rules:
   Field values (open URL, names, GUIDs), prose, decision text, `knownRef`, evidence URLs. Raw console
   text (`excerpt`, attempt messages, signal evidence, stack frames) is exempt, because real consoles
   print `at <Jasmine>` and `UserContext.<anonymous>`. It is always rendered escaped. *(Clarified
-  2026-11-18 during T1.)*
+  2026-11-18 during T1.)* A Field whose `source` is a console line (`console:L<n>`, e.g. `actual`) is
+  quoted console text too and is exempt in the same way *(clarified during T10b)*.
 - `openUrl` is resolved only if `baseUrl`, `project.guid` and `object.guid` are resolved (unless the
   spec opens a create-new path, which is recorded as `source: 'spec:…'` with no object).
 - `evidence[].path` is relative, has no `..`, and must exist (checked by the I/O layer, not here).
