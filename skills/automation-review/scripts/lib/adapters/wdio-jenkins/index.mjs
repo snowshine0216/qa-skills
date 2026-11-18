@@ -1,10 +1,10 @@
 // The wdio-jenkins adapter object (checked by assertAdapter) and its run-level helpers.
-import { extract } from './extract.mjs'
+import { extract, extractWithConsole } from './extract.mjs'
 import { coveredByOthers, gatherJob, gatherRun, selectJobs, snapshotViews } from './gather.mjs'
 import { judgeContext } from './judgeContext.mjs'
 import { gatherSpecSources } from './specSources.mjs'
 
-export { coveredByOthers, extract, gatherJob, gatherRun, judgeContext, selectJobs, snapshotViews }
+export { coveredByOthers, extract, extractWithConsole, gatherJob, gatherRun, judgeContext, selectJobs, snapshotViews }
 export { SIGNAL_IDS, withSignals } from './signals.mjs'
 
 const gather = async (snapshot, profile, io, runDir) => {

@@ -6,14 +6,18 @@
 // After each verified download, io.spectre.derive (when present) writes the page's JPEG
 // copies next to the image (lib/media/derivatives.mjs naming); the record's images stay the
 // full-size originals. Roles whose copies were not made are listed in `unconverted`.
+// Shots run SHOT_CONCURRENCY at a time (each shot: its run page once, then its downloads and
+// conversions in order); records keep the input order.
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { caseId, caseKey, slug } from '../../../../../../lib/qa-review/index.mjs'
 import { ADAPTER_ID } from './caseBase.mjs'
+import { mapLimit } from './mapLimit.mjs'
 import { latestShots, parseSpectreLinks } from './parse/spectreLinks.mjs'
 import { shotUrls } from './parse/spectrePage.mjs'
 
 export const MAX_SHOTS_PER_CASE = 3
+export const SHOT_CONCURRENCY = 4
 
 export const runPageFile = (runId) => `evidence/_spectre/run-${runId}.html`
 
@@ -91,15 +95,14 @@ const fetchShot = async (io, runDir, readPage, shot) => {
   return shotRecord(shot, pageRef, images, failed.length > 0 ? failed.join('; ') : null, unconverted)
 }
 
-const mapSeries = (items, fn) =>
-  items.reduce(async (acc, item) => [...(await acc), await fn(item)], Promise.resolve([]))
-
 /** Raws with `spectre` records attached (raws without Spectre sentences are returned unchanged). */
 export const gatherSpectre = async (raws, io, runDir, runId) => {
   const readPage = createPageReader(io, runDir)
-  return mapSeries(raws, async (raw) => {
-    const plan = spectrePlan(raw, runId)
-    if (plan.length === 0) return raw
-    return { ...raw, spectre: await mapSeries(plan, (shot) => fetchShot(io, runDir, readPage, shot)) }
+  const plans = raws.map((raw) => spectrePlan(raw, runId))
+  const jobs = plans.flatMap((plan, r) => plan.map((shot) => ({ r, shot })))
+  const records = await mapLimit(jobs, SHOT_CONCURRENCY, ({ shot }) => fetchShot(io, runDir, readPage, shot))
+  return raws.map((raw, r) => {
+    if (plans[r].length === 0) return raw
+    return { ...raw, spectre: records.filter((_, i) => jobs[i].r === r) }
   })
 }

@@ -76,6 +76,17 @@ invalid). A missing output file counts as a failure.
 After validation, `guard` (rule-engine L4) turns each result into the final `Decision`, with
 `versions` filled in.
 
+**Clarified at Checkpoint C (code review, 2026-11-19):**
+- Before the repair round, any error sends the whole request to repair (the repair task re-classifies
+  every case). After the repair round, G4 applies **only to cases whose own check failed**, quoting that
+  case's error. Cases that validated keep their judged class. A judged POSSIBLE PROD that ends G4 keeps
+  `couldBeProduct: true`.
+- A judge KNOWN passes validation so G5 handles it (alternative or POSSIBLE PROD + registry note).
+- In `awaiting-repair`, plain `resume` waits (OUTPUTS_MISSING) until every repair output exists. Only
+  `--finalize` turns missing repair outputs into G4. The repair manifest and state are written before
+  invalid outputs are moved aside, so a crash keeps the real errors.
+- A step may quote a GUID found in the frozen input or in the redacted console evidence it references.
+
 ### Synthesis (L5)
 
 - Input `judgment/in/_synth.json`: every decision (public form), signatures, rules fired, and the

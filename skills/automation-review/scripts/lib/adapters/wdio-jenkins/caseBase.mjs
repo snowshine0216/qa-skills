@@ -1,6 +1,6 @@
 // Shared Case scaffolding: identity, build links, console evidence, and the
 // spec-source fields (resolved by resolve/*, or unresolved with the reason). Pure.
-import { createHash } from 'node:crypto'
+// The console-excerpt evidence entry is added by consoleRedaction.mjs (the redacted copy).
 import { API_VERSION, caseId, caseKey, derived, isResolved, resolved, unresolved } from '../../../../../../lib/qa-review/index.mjs'
 import { messageOf } from './excerpt.mjs'
 import { consoleSource } from './parse/lines.mjs'
@@ -15,11 +15,6 @@ export const buildLinks = (build) => {
   const url = withSlash(build.url)
   return { number: build.number, url, consoleUrl: `${url}console`, consoleTextUrl: `${url}consoleText`, timestamp: isoSeconds(build.timestamp) }
 }
-
-export const consoleEvidence = (raw, build) =>
-  raw.consolePath && typeof raw.consoleText === 'string'
-    ? [{ kind: 'console-excerpt', path: raw.consolePath, url: build.consoleTextUrl, sha256: createHash('sha256').update(raw.consoleText).digest('hex') }]
-    : []
 
 // Fields the spec sources give: account.user, project, object, open URL, actions,
 // expected; actual until the console's failure message replaces it (actualOf).
@@ -60,6 +55,17 @@ export const ciPasswordFallback = (f) => (isResolved(f) ? resolved(f.value, 'der
 // Optional spec-source parts: password (from the spec's login), open URL, evidence, judge refs.
 const specExtras = (spec) => (spec.specRefs ? { specRefs: spec.specRefs } : {})
 
+// The console's CI and web-server passwords stay on the case as secret fields even when the spec
+// has its own login password, so every secret value of the job is known (scrubbed from text).
+const consoleSecrets = (env) => ({
+  ...(isResolved(env.password) ? { ciPassword: env.password } : {}),
+  ...(isResolved(env.webServerPassword) ? { webServerPassword: env.webServerPassword } : {}),
+})
+
+const accountOf = (spec, env) => ({
+  user: spec.user, password: spec.password ?? ciPasswordFallback(env.password), ciUser: env.ciUser, webServerUser: env.webServerUser, ...consoleSecrets(env),
+})
+
 /** Assemble a Case from identity, env fields, spec fields and console-derived parts. */
 export const assembleCase = ({ raw, context, tcId, build, env, spec, title, specPath, excerpt, attempts, actual, signature }) => {
   const key = caseKey(ADAPTER_ID, raw.job, tcId)
@@ -74,7 +80,7 @@ export const assembleCase = ({ raw, context, tcId, build, env, spec, title, spec
     build,
     title,
     spec: specPath,
-    account: { user: spec.user, password: spec.password ?? ciPasswordFallback(env.password), ciUser: env.ciUser, webServerUser: env.webServerUser },
+    account: accountOf(spec, env),
     baseUrl: env.baseUrl,
     project: spec.project,
     object: spec.object,
@@ -89,7 +95,7 @@ export const assembleCase = ({ raw, context, tcId, build, env, spec, title, spec
     signals: [],
     signature,
     cluster: `${raw.job}#${build.number}:${signature}`,
-    evidence: [...consoleEvidence(raw, build), ...(spec.evidence ?? [])],
+    evidence: [...(spec.evidence ?? [])],
     decision: null,
     prose: null,
     hand: null,

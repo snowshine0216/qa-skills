@@ -8,7 +8,7 @@
 // run-folder writers.
 import { join } from 'node:path'
 import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
-import { coveredByOthers, extract, gatherRun, snapshotViews, withSignals } from '../adapters/wdio-jenkins/index.mjs'
+import { coveredByOthers, extractWithConsole, gatherRun, snapshotViews, withSignals } from '../adapters/wdio-jenkins/index.mjs'
 import { decidePhase } from './decidePhase.mjs'
 import { GATHERED_FILE, storedGather } from './gatherStore.mjs'
 import { judgePhase, shouldJudge } from './judgePhase.mjs'
@@ -16,7 +16,7 @@ import { phaseTracer } from './measure.mjs'
 import { addErrors, addPhase, newRun, transition, withFields } from './state.mjs'
 import { gatherRecord, rulesReport, runReport, spectreWarnings } from './report.mjs'
 import { renderPhase } from './renderPhase.mjs'
-import { saveRun, writeJsonAtomic } from './runFolder.mjs'
+import { saveRun, writeJsonAtomic, writeTextAtomic } from './runFolder.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -55,7 +55,10 @@ const extractPhase = async (ctx, run, gathered) => {
   const trace = phaseTracer(ctx.runDir, ctx.runId)
   const startedAt = isoNow(ctx.clock)
   trace('extract', 'open', startedAt)
-  const all = gathered.raws.flatMap((raw) => withSignals(extract(raw, { runId: ctx.runId, profile: ctx.profile }), raw.consoleText))
+  const extracted = gathered.raws.map((raw) => ({ raw, ...extractWithConsole(raw, { runId: ctx.runId, profile: ctx.profile }) }))
+  // The redacted console copies the cases reference are saved before the cases (judges read only those).
+  await Promise.all(extracted.filter((x) => x.console).map((x) => writeTextAtomic(join(ctx.runDir, x.console.path), x.console.text)))
+  const all = extracted.flatMap((x) => withSignals(x.cases, x.raw.consoleText))
   const checked = all.map((c) => ({ c, result: validateCase(c) }))
   const valid = checked.filter((x) => x.result.ok).map((x) => x.c)
   const invalid = checked.filter((x) => !x.result.ok).map((x) => `invalid case ${x.c.caseId}: ${x.result.errors.join('; ')}`)

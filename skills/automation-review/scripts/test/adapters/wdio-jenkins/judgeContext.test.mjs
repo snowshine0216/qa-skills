@@ -69,6 +69,31 @@ describe('judgeContext', () => {
     expect(titled(out, 'Helper').every((s) => s.body.split('\n').length === 60)).toBe(true)
   })
 
+  it('scrubs every password literal passed to a login or credential call in the it block and helpers', () => {
+    const spec = [
+      "it('[TC1] two logins', async () => {",
+      "  await loginPage.login('admin', 'adminPw1');",
+      '  await libraryPage.logout();',
+      '  await loginPage.login("tester", "testerPw2", { remember: true });',
+      '  await api.setCredentials(user, `tmplPw3`);',
+      '});',
+    ].join('\n')
+    const helper = ['async loginAs() {', "  return this.login({ username: 'x', password: 'helperPw4' });", '}'].join('\n')
+    const sources = { 'evidence/_spec/x/a.spec.js': spec, 'evidence/_spec/x/h.js': helper }
+    const refs = {
+      itBlock: { path: 'a.spec.js', file: 'evidence/_spec/x/a.spec.js', from: 1, to: 6 },
+      helpers: [{ path: 'h.js', file: 'evidence/_spec/x/h.js', fn: 'Page.loginAs', from: 1, to: 3 }],
+    }
+    const out = judgeContext(kase(refs), sources)
+    const text = JSON.stringify(out)
+    for (const pw of ['adminPw1', 'testerPw2', 'tmplPw3', 'helperPw4']) expect(text).not.toContain(pw)
+    const itBody = titled(out, 'it block')[0].body.split('\n')
+    expect(itBody).toHaveLength(6)
+    expect(itBody[1]).toBe("2 |   await loginPage.login('admin', '***');")
+    expect(itBody[3]).toBe('4 |   await loginPage.login("tester", "***", { remember: true });')
+    expect(titled(out, 'Helper')[0].body).toContain("password: '***'")
+  })
+
   it('without spec sources or refs: no source sections, the rest still present', () => {
     expect(judgeContext(kase(REFS)).map((s) => s.title)).toEqual(['Console excerpt', 'Attempts', 'Signals', 'Resolved fields', 'Unresolved fields'])
     expect(judgeContext({ ...kase(undefined), signals: [] }, SOURCES).map((s) => s.title)).toEqual(['Console excerpt', 'Attempts', 'Resolved fields', 'Unresolved fields'])

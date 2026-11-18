@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extract } from '../../../lib/adapters/wdio-jenkins/extract.mjs'
 import { signatureOf } from '../../../lib/adapters/wdio-jenkins/signature.mjs'
+import { redactConsoleText } from '../../../lib/adapters/wdio-jenkins/excerpt.mjs'
 import { validateCase, isResolved, GUID_PATTERN } from '../../../../../../lib/qa-review/index.mjs'
 import { fixtureSpecSources } from './resolve/fixtureSources.mjs'
 
@@ -88,8 +89,8 @@ describe('extract on DerivedElements #23', () => {
     expect(tc01.cluster).toBe(`LibraryWeb_Report_DerivedElements#23:${tc01.signature}`)
   })
 
-  it('points evidence at the saved console with its sha256', () => {
-    expect(tc01.evidence).toEqual([{ kind: 'console-excerpt', path: 'evidence/_consoles/LibraryWeb_Report_DerivedElements_23.txt', url: `${URL}consoleText`, sha256: sha256(text) }])
+  it('points evidence at the redacted console copy with its sha256, never the raw console', () => {
+    expect(tc01.evidence).toEqual([{ kind: 'console-excerpt', path: 'evidence/_consoles/LibraryWeb_Report_DerivedElements_23.redacted.txt', url: `${URL}consoleText`, sha256: sha256(redactConsoleText(text)) }])
   })
 
   it('takes the excerpt from the TC Failed Detail entry, within 4 KB', () => {

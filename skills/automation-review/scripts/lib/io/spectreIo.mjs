@@ -2,7 +2,9 @@
 // jenkins.mjs-only rule does not apply. Each request runs `curl` through execFile with an
 // argument array (no shell) and the profile proxy passed as `-x`: the proxy is explicit per
 // call, nothing in process.env changes, and binary bodies come back as a bounded Buffer.
-// Read-only GETs on the profile's Spectre host only. Downloads are capped at 15 MB, must
+// Read-only GETs on the profile's Spectre host only; redirects are never followed (no -L, so
+// a redirect cannot carry a request to another host), and a 3xx answer, reported through the
+// curl write-out on stderr, is rejected. Downloads are capped at 15 MB, must
 // carry a PNG/JPEG signature, are written only inside the run folder, never executed.
 // derive(path) makes the page's JPEG copies of a downloaded file (lib/media/downscale.mjs,
 // sips through the same execFile boundary), again only inside the run folder.
@@ -29,10 +31,20 @@ const hostOf = (url) => {
   }
 }
 
+const STATUS_MARK = 'spectre-status='
 const curlArgs = (proxy, url, cap) => [
-  '-g', '-sS', '-L', '--fail', '--proto', '=http,https', '--proto-redir', '=http,https', '--max-redirs', '3',
+  '-g', '-sS', '--fail', '--proto', '=http,https', '-w', `%{stderr}${STATUS_MARK}%{http_code} %{redirect_url}\n`,
   '-m', String(TIMEOUT_SECONDS), '-x', proxy, '--max-filesize', String(cap), url,
 ]
+
+const STATUS_LINE = new RegExp(`${STATUS_MARK}(\\d{3}) ?(\\S*)`)
+
+/** The redirect curl reported on stderr (status 3xx), or null. */
+export const redirectOf = (stderr) => {
+  const m = STATUS_LINE.exec(String(stderr ?? ''))
+  if (!m || !m[1].startsWith('3')) return null
+  return { status: Number(m[1]), host: hostOf(m[2]) ?? 'an unknown location' }
+}
 
 const mb = (bytes) => Math.round(bytes / (1024 * 1024))
 
@@ -61,15 +73,20 @@ export const createSpectreIo = ({ proxy, baseUrl, root, run = defaultRun }) => {
   const get = async (url, cap, label) => {
     assertUrl(url)
     try {
-      const { stdout } = await run('curl', curlArgs(proxy, url, cap), { encoding: 'buffer', maxBuffer: cap + 1, timeout: (TIMEOUT_SECONDS + 10) * 1000 })
-      return Buffer.from(stdout)
+      const { stdout, stderr } = await run('curl', curlArgs(proxy, url, cap), { encoding: 'buffer', maxBuffer: cap + 1, timeout: (TIMEOUT_SECONDS + 10) * 1000 })
+      return { body: Buffer.from(stdout), redirect: redirectOf(stderr) }
     } catch (error) {
       throw failure(label, cap, error)
     }
   }
+  const getChecked = async (url, cap, label) => {
+    const { body, redirect } = await get(url, cap, label)
+    if (redirect) throw new Error(`${label}: redirect (HTTP ${redirect.status}) to ${redirect.host} is not followed`)
+    return body
+  }
   const download = async (url, dest) => {
     if (!isInside(root, dest)) throw new Error('spectre: download target is outside the run folder')
-    const body = await get(url, DOWNLOAD_CAP_BYTES, 'spectre download')
+    const body = await getChecked(url, DOWNLOAD_CAP_BYTES, 'spectre download')
     if (body.length > DOWNLOAD_CAP_BYTES) throw new Error('spectre download: over the 15 MB cap')
     const ext = imageType(body)
     if (!ext) throw new Error('spectre download: not a PNG or JPEG')
@@ -79,7 +96,7 @@ export const createSpectreIo = ({ proxy, baseUrl, root, run = defaultRun }) => {
   }
   const derive = async (path) => (isInside(root, path) ? makeDerivatives(resolve(path), { run }) : { thumb: null, view: null })
   return Object.freeze({
-    fetchPage: async (url) => (await get(url, PAGE_CAP_BYTES, 'spectre page')).toString('utf8'),
+    fetchPage: async (url) => (await getChecked(url, PAGE_CAP_BYTES, 'spectre page')).toString('utf8'),
     download,
     derive,
   })

@@ -2,8 +2,10 @@
 // raw = { job, source, parent, build: { number, url, timestamp(ms), result },
 //         consolePath, consoleText|null, consoleError|null }
 // context = { runId, profile }
+// extractWithConsole also returns the redacted console copy the cases reference (consoleRedaction.mjs).
 import { resolved, unresolved } from '../../../../../../lib/qa-review/index.mjs'
 import { actualOf, assembleCase, buildLinks, specFields } from './caseBase.mjs'
+import { withRedactedConsole } from './consoleRedaction.mjs'
 import { recoverCrashed } from './crashRecovery.mjs'
 import { envFields, unreadableEnv } from './envFields.mjs'
 import { excerptOf, excerptOfRanges, messageOf } from './excerpt.mjs'
@@ -75,8 +77,7 @@ const jobReasons = (inventory, crashed, text) => [
 
 const isReadable = (raw) => typeof raw.consoleText === 'string' && raw.consoleText.trim() !== ''
 
-export const extract = (raw, context) => {
-  const build = buildLinks(raw.build)
+const extractCases = (raw, context, build) => {
   if (!isReadable(raw)) {
     const reason = unreadableReason(raw.consoleError)
     return [jobLevelCase({ raw, context, build, env: unreadableEnv(reason), reasons: [reason] })]
@@ -94,3 +95,11 @@ export const extract = (raw, context) => {
   if (reasons.length === 0) return withShots
   return [...withShots, jobLevelCase({ raw, context, build, env, reasons, crashed })]
 }
+
+/** @returns {{ cases: Case[], console: { path, text } | null }} console = the redacted copy to save */
+export const extractWithConsole = (raw, context) => {
+  const build = buildLinks(raw.build)
+  return withRedactedConsole(extractCases(raw, context, build), raw, build)
+}
+
+export const extract = (raw, context) => extractWithConsole(raw, context).cases

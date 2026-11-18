@@ -122,6 +122,10 @@ exists.
   decision: Decision | null, prose: Prose | null, hand: HandResult | null }
 ```
 
+Clarified at Checkpoint C (2026-11-19): `account` may also carry `ciPassword` and `webServerPassword`
+(secret Fields, so they are scrubbed everywhere). The `console-excerpt` evidence entry points at the
+**redacted** console copy, never at the raw console.
+
 Validation rules:
 - A GUID value must match `^[0-9A-F]{32}$` (case-insensitive). Anything else is invalid, never
   coerced.

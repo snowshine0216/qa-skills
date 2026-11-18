@@ -41,7 +41,9 @@ describe('createSpectreIo.fetchPage', () => {
     expect(await io.fetchPage(`${BASE}/projects/wdio_ci/suites/s/runs/7`)).toBe('<html>run</html>')
     expect(calls).toHaveLength(1)
     expect(calls[0].file).toBe('curl')
-    expect(calls[0].args).toEqual(expect.arrayContaining(['-g', '-sS', '-L', '--fail', '-m', '60', '-x', PROXY]))
+    expect(calls[0].args).toEqual(expect.arrayContaining(['-g', '-sS', '--fail', '-m', '60', '-x', PROXY]))
+    expect(calls[0].args).not.toContain('-L')
+    expect(calls[0].args).not.toContain('--location')
     expect(calls[0].args.at(-1)).toBe(`${BASE}/projects/wdio_ci/suites/s/runs/7`)
     expect(calls[0].options.shell).toBeUndefined()
   })
@@ -53,6 +55,12 @@ describe('createSpectreIo.fetchPage', () => {
     await expect(io.fetchPage('file:///etc/passwd')).rejects.toThrow(/not on the Spectre host/)
     await expect(io.fetchPage('-o/tmp/x')).rejects.toThrow(/not on the Spectre host/)
     expect(calls).toHaveLength(0)
+  })
+
+  it('rejects a redirect (to another host or not): redirects are never followed', async () => {
+    const run = async () => ({ stdout: Buffer.from('<html>moved</html>'), stderr: Buffer.from('spectre-status=302 http://evil.test/steal\n') })
+    const io = createSpectreIo({ proxy: PROXY, baseUrl: BASE, root: tmpRoot(), run })
+    await expect(io.fetchPage(`${BASE}/runs/7`)).rejects.toThrow(/redirect \(HTTP 302\) to evil\.test is not followed/)
   })
 
   it('reports a curl failure with its exit code and first stderr line', async () => {

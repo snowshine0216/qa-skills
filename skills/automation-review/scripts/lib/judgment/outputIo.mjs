@@ -1,6 +1,6 @@
 // Judge output I/O edge (resume): read each request's frozen input and output and validate
-// them (pure validate.mjs); write the repair round (keep each previous output under
-// judgment/repair/, write judgment/repair/manifest.json); write the materialized stub
+// them (pure validate.mjs); write the repair round (judgment/repair/manifest.json, then keep
+// each previous output under judgment/repair/); write the materialized stub
 // outputs (TEST_SPAWN_OUTPUT_MODE=materialize only). Nothing here dispatches an agent.
 import { access, mkdir, readFile, rename } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -50,25 +50,47 @@ export const checkRequests = async (runDir, requests) => {
   return errors.length > 0 ? { errors } : { checked: all }
 }
 
-// The output file is moved aside so the repair agent writes a fresh one; a previous copy left
-// by an interrupted earlier attempt is reused.
-const keepPrevious = async (runDir, c) => {
+// Crash-safe order (resumePhase.mjs): the repair manifest (with the real errors) is written first,
+// then run.json moves to awaiting-repair, and only then are the invalid outputs moved aside so the
+// repair agent writes fresh ones. A previous copy left by an interrupted earlier attempt is reused.
+const previousOf = async (runDir, c) => {
   const previous = previousPath(c.request)
-  if (c.present) {
-    await mkdir(dirname(join(runDir, previous)), { recursive: true })
-    await rename(join(runDir, c.request.output), join(runDir, previous))
-    return previous
-  }
+  if (c.present) return previous
   return (await exists(join(runDir, previous))) ? previous : null
 }
 
-/** Write the repair round for the failing checked requests. @returns {{ manifestPath, manifest }} */
-export const writeRepairRound = async ({ runDir, runId, failing }) => {
-  const failures = await Promise.all(failing.map(async (c) => ({ request: c.request, errors: c.validation.errors, previous: await keepPrevious(runDir, c) })))
+/** Write judgment/repair/manifest.json for the failing checked requests; moves nothing. @returns {{ manifestPath, manifest }} */
+export const writeRepairManifest = async ({ runDir, runId, failing }) => {
+  const failures = await Promise.all(failing.map(async (c) => ({ request: c.request, errors: c.validation.errors, previous: await previousOf(runDir, c) })))
   const manifest = buildRepairManifest({ runId, runDir, failures })
   const manifestPath = join(runDir, REPAIR_MANIFEST_FILE)
   await writeTextAtomic(manifestPath, jsonText(manifest))
   return { manifestPath, manifest }
+}
+
+const moveAside = async (runDir, r) => {
+  await mkdir(dirname(join(runDir, r.previous)), { recursive: true })
+  await rename(join(runDir, r.output), join(runDir, r.previous))
+  return r.output
+}
+
+const isMovable = (r) => isJudgmentRel(r?.output) && isJudgmentRel(r?.previous)
+
+/** Move every present invalid output of the repair round to its previous path. */
+export const moveOutputsAside = (runDir, failing) =>
+  Promise.all(failing.filter((c) => c.present).map((c) => moveAside(runDir, { output: c.request.output, previous: previousPath(c.request) })))
+
+/**
+ * Recovery on an awaiting-repair resume: a repair request whose previous copy is missing while its
+ * output exists was never moved aside (the run stopped after run.json was saved); move it now.
+ * @returns {Promise<string[]>} the outputs moved
+ */
+export const finishRepairMoves = async (runDir) => {
+  const text = await readTextOrNull(join(runDir, REPAIR_MANIFEST_FILE))
+  const parsed = text === null ? null : parseOutput(text)
+  const requests = Array.isArray(parsed?.value?.requests) ? parsed.value.requests.filter(isMovable) : []
+  const pending = await Promise.all(requests.map(async (r) => ((await exists(join(runDir, r.output))) && !(await exists(join(runDir, r.previous))) ? r : null)))
+  return Promise.all(pending.filter(Boolean).map((r) => moveAside(runDir, r)))
 }
 
 /** TEST SEAM: a stub output for every request of the judge manifest (materialize.mjs). */

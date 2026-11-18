@@ -131,7 +131,7 @@ describe('resume: the repair round', () => {
     const g4 = casesOf(first)
     expect(g4.length).toBeGreaterThan(0)
     expect(g4.every((c) => c.decision.class === 'NOT ASSESSED' && c.decision.decidedBy === 'guardrail:G4')).toBe(true)
-    expect(g4[0].prose.notes).toMatch(/^judge output invalid: cluster: must be "/)
+    expect(g4[0].prose.notes).toMatch(/^judge output invalid: results: no result for /)
     expect(g4.every((c) => validateCase(c).ok)).toBe(true)
   })
 

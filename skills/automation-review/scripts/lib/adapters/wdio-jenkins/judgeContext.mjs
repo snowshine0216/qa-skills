@@ -1,7 +1,9 @@
 // judgeContext(case, sources): bounded prompt sections for the judge. Pure.
 // `sources` maps a saved spec-source file (evidence/_spec/<sha8>/<path>, as in
-// case.specRefs) to its text; the caller reads those files at the I/O edge.
+// case.specRefs) to its text; the caller reads those files at the I/O edge. Source text has
+// every inline login / credential password literal masked (credentialScrub.mjs).
 import { CASE_FIELD_PATHS, isResolved, isSecret } from '../../../../../../lib/qa-review/index.mjs'
+import { scrubCredentialLiterals } from './credentialScrub.mjs'
 import { HELPER_MAX, HELPER_MAX_LINES, IT_MAX_LINES } from './resolve/refs.mjs'
 
 const BODY_MAX_CHARS = 12_000
@@ -19,7 +21,7 @@ const sourceSection = (label, ref, sources, maxLines) => {
   const text = sources?.[ref?.file]
   if (typeof text !== 'string') return []
   const to = Math.min(ref.to, ref.from + maxLines - 1)
-  return [section(`${label} (${ref.path}:L${ref.from}-L${to})`, numbered(text, ref.from, ref.to, maxLines))]
+  return [section(`${label} (${ref.path}:L${ref.from}-L${to})`, numbered(scrubCredentialLiterals(text), ref.from, ref.to, maxLines))]
 }
 
 const valueText = (f) => {

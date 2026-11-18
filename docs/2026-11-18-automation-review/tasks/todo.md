@@ -264,7 +264,7 @@ verification recorded here when done. Base test command:
   - Deps: T13.
 
 ### Checkpoint C
-- [ ] Suite green; CAPABILITY-MAP success 1–3 on live runs; `code-reviewer` review of Phases 0–2; answer-key worksheet sent to owner to sign. Report to owner.
+- [x] Suite green; CAPABILITY-MAP success 1–3 on live runs; `code-reviewer` review of Phases 0–2; answer-key worksheet sent to owner to sign. Report to owner.
   - Live judged runs (real judge + synth agents, scratch data root):
     - afternoon `2026-11-18-15`: 19 judge requests (+1 repair), 31 cases → 26 POSSIBLE PROD, 1 SCRIPT,
       1 ENV, 3 NOT ASSESSED (MultiJob parents); judged under the strict policy (before 2026-11-19).
@@ -278,6 +278,11 @@ verification recorded here when done. Base test command:
     owner's decision); judge text (read the whole input, always name the alternative); credential rule
     keyed on login phrasing (account `app`); GUIDs may be quoted from the input or its referenced console
     evidence.
+  - Code review (`code-reviewer`): no Critical; 3 Important + 6 suggestions fixed RED→GREEN (per-case G4
+    keeping doubt; judges see only a redacted console copy; quoted/`&` password redaction and two more
+    secret fields; G5 reachable; repair crash-safe; partial repair waits; all spec-context credentials
+    scrubbed; no curl redirects; Spectre 4-way concurrency). 1601 tests, self-test ok incl. no-secrets.
+  - Answer key: draft awaiting the owner (re-run afternoon under the relaxed policy, or sign as is).
   - Findings: (1) Claude Code does not reload an agent definition changed mid-session; scheduled
     sessions start fresh, this session used an "instructions file wins" note in the task. (2) One judge
     wrote its output under a misspelled file name (renamed by the operator); T24 should make the

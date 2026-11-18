@@ -1,7 +1,9 @@
 // Validated judge requests → decided cases (SPEC-judgment "After validation"). Pure.
-// A valid request: each case's result goes through guard + assembly. An invalid one (after
-// the repair round): every case gets G4 with the request's first error. Every updated case
-// is checked with validateCase; a decision the contract rejects falls back to G4 (reported).
+// Each case whose own result validated goes through guard + assembly. After the repair round,
+// G4 is per case: a case whose own check failed (validation.cases[caseId].ok === false) gets G4
+// quoting its own first error; an output with no per-case verdict (missing, not JSON, not an
+// object) gives every case G4 with the request's first error. Every updated case is checked
+// with validateCase; a decision the contract rejects falls back to G4 (reported).
 import { validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { assembleInvalid, assembleJudged } from './assemble.mjs'
 import { safeText } from './resultRules.mjs'
@@ -12,10 +14,19 @@ const rolesOf = (input, caseId) => (input.images ?? []).filter((i) => i.caseId =
 
 const resultFor = (output, caseId) => (Array.isArray(output?.results) ? output.results.find((r) => r?.caseId === caseId) : undefined)
 
+// null = the case's own result validated; else the error its G4 note quotes.
+const caseError = (validation, caseId) => {
+  if (validation.ok) return null
+  const own = validation.cases?.[caseId]
+  if (!own) return validation.errors[0]
+  return own.ok ? null : (own.errors[0] ?? validation.errors[0])
+}
+
 const assembled = (c, kase, decidedAt) => {
   const common = { kase, cluster: c.input.cluster, pending: c.input.priors?.[kase.caseId], versions: c.input.versions, decidedAt }
-  if (c.validation.ok) return assembleJudged({ ...common, result: resultFor(c.output, kase.caseId), imageRoles: rolesOf(c.input, kase.caseId) })
-  return assembleInvalid({ ...common, error: c.validation.errors[0], judgeClass: resultFor(c.output, kase.caseId)?.class ?? null })
+  const error = caseError(c.validation, kase.caseId)
+  if (error === null) return assembleJudged({ ...common, result: resultFor(c.output, kase.caseId), imageRoles: rolesOf(c.input, kase.caseId) })
+  return assembleInvalid({ ...common, error, judgeClass: resultFor(c.output, kase.caseId)?.class ?? null })
 }
 
 const withDecision = (kase, out) => ({ ...kase, decision: out.decision, prose: out.prose })

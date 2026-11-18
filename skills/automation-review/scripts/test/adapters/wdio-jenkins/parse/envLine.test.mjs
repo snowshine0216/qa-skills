@@ -56,6 +56,12 @@ describe('parseEnvLine variants', () => {
     })
   })
 
+  it('takes quoted password values whole (spaces and quotes) as secrets', () => {
+    const env = parseEnvLine(`+ npm run regression-CI -- --params.credentials.password='s3cr et' --params.credentials.webServerPassword="abc" --branch=m2021`)
+    expect(env.ciPassword).toEqual({ value: 's3cr et', secret: true })
+    expect(env.webServerPassword).toEqual({ value: 'abc', secret: true })
+  })
+
   it('marks a non-empty password secret and handles a line without "+ "', () => {
     const env = parseEnvLine("npm run regression-CI -- --params.credentials.password=s3cr3t '--branch=m2021'")
     expect(env.ciPassword).toEqual({ value: 's3cr3t', secret: true })

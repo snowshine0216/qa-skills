@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { redactConsoleText, capBytes, sliceLines, excerptOfRanges, EXCERPT_MAX_BYTES } from '../../../lib/adapters/wdio-jenkins/excerpt.mjs'
+import { redactConsoleText, redactSecrets, capBytes, sliceLines, excerptOfRanges, EXCERPT_MAX_BYTES } from '../../../lib/adapters/wdio-jenkins/excerpt.mjs'
 
 describe('redactConsoleText', () => {
   it.each([
@@ -11,6 +11,16 @@ describe('redactConsoleText', () => {
   ])('removes the secret in %s', (text, secret) => {
     const out = redactConsoleText(text)
     expect(out).not.toContain(secret)
+  })
+
+  it.each([
+    ["--params.credentials.password='s3cr et' --x=1", ['s3cr', 'et\''], '--params.credentials.password=[REDACTED] --x=1'],
+    ['--params.credentials.webServerPassword="abc" --y', ['abc'], '--params.credentials.webServerPassword=[REDACTED] --y'],
+    ['password=a&b next', ['&b'], 'password=[REDACTED] next'],
+  ])('removes a quoted or &-containing value in %s', (text, leaks, expected) => {
+    const out = redactConsoleText(text)
+    leaks.forEach((leak) => expect(out).not.toContain(leak))
+    expect(out).toBe(expected)
   })
 
   it('keeps the user name of a URL credential and marks the password', () => {
@@ -57,5 +67,16 @@ describe('excerptOfRanges', () => {
   it('caps the joined text at 4 KB', () => {
     const big = Array.from({ length: 200 }, (_, i) => `line ${i} ${'x'.repeat(40)}`).join('\n')
     expect(Buffer.byteLength(excerptOfRanges(big, [{ from: 1, to: 200 }]))).toBeLessThanOrEqual(EXCERPT_MAX_BYTES)
+  })
+})
+
+describe('redactSecrets', () => {
+  it('replaces every known secret value (4+ characters) wherever it appears', () => {
+    expect(redactSecrets('login s3cr et failed; again s3cr et; abc', ['s3cr et', 'abc'])).toBe('login [REDACTED] failed; again [REDACTED]; abc')
+  })
+
+  it('replaces the longer of two overlapping secrets first and ignores empty input', () => {
+    expect(redactSecrets('pw=hunter22', ['hunter2', 'hunter22'])).toBe('pw=[REDACTED]')
+    expect(redactSecrets('', ['hunter2'])).toBe('')
   })
 })

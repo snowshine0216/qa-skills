@@ -30,7 +30,7 @@ describe('validateOutput: request-level rules', () => {
     const out = validateOutput(judgeOutput([judgeResult(A)]), INPUT)
     expect(out.ok).toBe(false)
     expect(out.errors).toEqual([`results: no result for ${B.caseId} (TC1001_02)`])
-    expect(out.cases[B.caseId]).toEqual({ ok: false, errors: ['no result'] })
+    expect(out.cases[B.caseId]).toEqual({ ok: false, errors: [`results: no result for ${B.caseId} (TC1001_02)`] })
     expect(out.cases[A.caseId].ok).toBe(true)
   })
 
@@ -49,7 +49,9 @@ describe('validateOutput: per-result fields', () => {
 
   it.each([
     ['class in allowedClasses', { class: 'SCRIPT', scriptReason: 'selector-changed' }, []],
-    ['KNOWN is not allowed', { class: 'KNOWN' }, ['results[0] (TC1001_01).class: must be one of POSSIBLE PROD, SCRIPT, IMAGE, ENV, NOT ASSESSED']],
+    ['KNOWN passes (guardrail G5 turns it into POSSIBLE PROD)', { class: 'KNOWN' }, []],
+    ['KNOWN with an alternative passes', { class: 'KNOWN', alternative: 'SCRIPT', scriptReason: 'flaky-retries', suggestKnown: { ref: 'K-0007', reason: 'same failure' } }, []],
+    ['KNOWN is no alternative', { alternative: 'KNOWN' }, ['results[0] (TC1001_01).alternative: must be null or one of POSSIBLE PROD, SCRIPT, IMAGE, ENV, NOT ASSESSED']],
     ['unknown class', { class: 'BUG' }, ['results[0] (TC1001_01).class: must be one of POSSIBLE PROD, SCRIPT, IMAGE, ENV, NOT ASSESSED']],
     ['alternative a class', { alternative: 'SCRIPT' }, []],
     ['alternative bogus', { alternative: 'MAYBE' }, ['results[0] (TC1001_01).alternative: must be null or one of POSSIBLE PROD, SCRIPT, IMAGE, ENV, NOT ASSESSED']],

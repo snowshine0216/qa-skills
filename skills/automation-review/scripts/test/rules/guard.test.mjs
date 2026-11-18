@@ -92,6 +92,11 @@ describe('G4 judge output invalid after the repair round', () => {
     })
   })
 
+  it('keeps the doubt when the judge itself said POSSIBLE PROD', () => {
+    expect(invalidOutputGuard({ judgeClass: 'POSSIBLE PROD', prior: 'SCRIPT', error: 'e' }).couldBeProduct).toBe(true)
+    expect(invalidOutputGuard({ judgeClass: 'SCRIPT', prior: 'ENV', error: 'e' }).couldBeProduct).toBe(false)
+  })
+
   it('takes from the prior, else NOT ASSESSED, when the judge gave no usable class', () => {
     expect(invalidOutputGuard({ judgeClass: 'BUG', prior: 'SCRIPT', error: 'e' }).guardrails[0].from).toBe('SCRIPT')
     expect(invalidOutputGuard({ judgeClass: undefined, prior: null, error: 'e' })).toMatchObject({ couldBeProduct: false, guardrails: [{ from: 'NOT ASSESSED' }] })

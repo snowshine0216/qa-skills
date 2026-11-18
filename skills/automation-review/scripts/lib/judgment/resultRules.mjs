@@ -19,8 +19,13 @@ export const safeText = (text, max = 80) => String(text).slice(0, max)
 const tooLong = (path, value, max) => (typeof value === 'string' && value.length > max ? [`${path}: ${value.length} characters, max ${max}`] : [])
 const str = (path, value, max) => (typeof value === 'string' ? tooLong(path, value, max) : [`${path}: must be a string`])
 
+// A judge KNOWN is not offered (allowedClasses) but passes validation: guardrail G5 turns it into
+// its alternative or POSSIBLE PROD and keeps the suggested ref as a registry note.
+export const JUDGE_KNOWN = 'KNOWN'
+export const isJudgeClass = (cls, allowed) => allowed.includes(cls) || cls === JUDGE_KNOWN
+
 const classErrors = (r, allowed) => [
-  ...(allowed.includes(r.class) ? [] : [`class: must be one of ${allowed.join(', ')}`]),
+  ...(isJudgeClass(r.class, allowed) ? [] : [`class: must be one of ${allowed.join(', ')}`]),
   ...(r.alternative === null || allowed.includes(r.alternative) ? [] : [`alternative: must be null or one of ${allowed.join(', ')}`]),
   ...(r.alternative !== null && r.alternative === r.class ? ['alternative: must differ from class'] : []),
   ...(CONFIDENCE.includes(r.confidence) ? [] : [`confidence: must be one of ${CONFIDENCE.join(', ')}`]),

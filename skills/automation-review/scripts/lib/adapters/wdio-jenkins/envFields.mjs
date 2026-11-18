@@ -12,10 +12,10 @@ const NO_BRANCH = 'no --branch on the env line to pick the test repo checkout'
 const fromEnv = (env, key, reason = NO_ENV) =>
   env?.[key] != null ? resolved(env[key], consoleSource(env.line)) : unresolved(reason)
 
-const passwordField = (env) => {
+const secretField = (env, key, flag) => {
   if (!env) return unresolved(NO_ENV, { secret: true })
-  if (!env.ciPassword) return unresolved('no --params.credentials.password on the env line', { secret: true })
-  return resolved(env.ciPassword.value, consoleSource(env.line), { secret: true })
+  if (!env[key]) return unresolved(`no --${flag} on the env line`, { secret: true })
+  return resolved(env[key].value, consoleSource(env.line), { secret: true })
 }
 
 const versionField = (version, which) =>
@@ -44,6 +44,7 @@ export const unreadableEnv = (reason) => ({
   ciUser: unresolved(reason),
   webServerUser: unresolved(reason),
   password: unresolved(reason, { secret: true }),
+  webServerPassword: unresolved(reason, { secret: true }),
   libraryVersion: unresolved(reason),
   iServerVersion: unresolved(reason),
   repo: unresolved(reason),
@@ -57,7 +58,8 @@ export const envFields = (text) => {
     baseUrl: fromEnv(env, 'baseUrl'),
     ciUser: fromEnv(env, 'ciUser'),
     webServerUser: fromEnv(env, 'webServerUser'),
-    password: passwordField(env),
+    password: secretField(env, 'ciPassword', 'params.credentials.password'),
+    webServerPassword: secretField(env, 'webServerPassword', 'params.credentials.webServerPassword'),
     libraryVersion: versionField(versions.library, 'Library'),
     iServerVersion: versionField(versions.iserver, 'iServer'),
     ...testRepoFields(text, env),

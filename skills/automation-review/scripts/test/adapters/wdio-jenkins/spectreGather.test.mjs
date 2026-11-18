@@ -120,7 +120,7 @@ describe('gatherSpectre: JPEG copies for the page (io.spectre.derive)', () => {
     const spectre = withDerive(fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') }))
     const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, dir, RUN_ID)
     const caseSlug = slug(`${RUN_ID}:wdio-jenkins:Reset_WDIO:TC56748`)
-    expect(spectre.derived.slice(0, 3)).toEqual(['baseline', 'test', 'diff'].map((r) => join(dir, `evidence/${caseSlug}/spectre/${r}.png`)))
+    expect(spectre.derived.filter((p) => !p.includes('/shot-2/'))).toEqual(['baseline', 'test', 'diff'].map((r) => join(dir, `evidence/${caseSlug}/spectre/${r}.png`)))
     expect(spectre.derived).toHaveLength(6)
     expect(out.spectre[0].images.map((i) => Object.keys(i))).toEqual(Array(3).fill(['role', 'path', 'url', 'sha256']))
     expect(out.spectre[0].images[0]).toMatchObject({ path: `evidence/${caseSlug}/spectre/baseline.png`, sha256: sha(PNG) })
@@ -139,6 +139,35 @@ describe('gatherSpectre: JPEG copies for the page (io.spectre.derive)', () => {
     const spectre = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') })
     const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID)
     expect(out.spectre[0].unconverted).toEqual([])
+  })
+})
+
+describe('gatherSpectre: bounded concurrency', () => {
+  const JOBS = ['A_WDIO', 'B_WDIO', 'C_WDIO', 'D_WDIO', 'E_WDIO']
+  const raws = () => JOBS.map((job) => raw(fixture('reset-72.console.txt'), job))
+  // Downloads (and conversions) that take time, later jobs faster, counting how many run at once.
+  const slowSpectre = () => {
+    const base = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') })
+    const state = { inFlight: 0, max: 0 }
+    const timed = (fn) => async (...args) => {
+      state.inFlight += 1
+      state.max = Math.max(state.max, state.inFlight)
+      const job = JOBS.findIndex((j) => args.map(String).join(' ').includes(j))
+      await new Promise((r) => setTimeout(r, 2 + 3 * (JOBS.length - Math.max(0, job))))
+      state.inFlight -= 1
+      return fn(...args)
+    }
+    return { spectre: { ...base, download: timed(base.download), derive: timed(async (path) => ({ thumb: { path }, view: { path } })) }, state }
+  }
+
+  it('runs up to 4 shots at once and keeps the output order and records of a one-at-a-time run', async () => {
+    const serial = await gatherSpectre(raws(), { spectre: fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') }), fs: createFsIo() }, runDir(), RUN_ID)
+    const { spectre, state } = slowSpectre()
+    const parallel = await gatherSpectre(raws(), { spectre, fs: createFsIo() }, runDir(), RUN_ID)
+    expect(parallel).toEqual(serial)
+    expect(parallel.map((r) => r.job)).toEqual(JOBS)
+    expect(state.max).toBeGreaterThan(1)
+    expect(state.max).toBeLessThanOrEqual(4)
   })
 })
 

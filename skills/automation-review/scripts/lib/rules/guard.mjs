@@ -70,12 +70,12 @@ export const guard = ({ result, prior = null, signals = [], imageRoles = [] }) =
   }
 }
 
-/** G4: the judge output still fails the schema after the repair round. */
+/** G4: the judge output still fails the schema after the repair round; a judge or rule POSSIBLE PROD keeps the doubt. */
 export const invalidOutputGuard = ({ judgeClass, prior = null, error }) => {
   const from = CLASSES.includes(judgeClass) ? judgeClass : (CLASSES.includes(prior) ? prior : NA)
   return {
     class: NA,
-    couldBeProduct: prior === PROD,
+    couldBeProduct: prior === PROD || judgeClass === PROD,
     guardrails: [{ id: 'G4', from, to: NA, reason: `judge output invalid: ${error}` }],
   }
 }

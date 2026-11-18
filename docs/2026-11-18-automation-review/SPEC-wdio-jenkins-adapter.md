@@ -51,6 +51,9 @@ as tested parsers.
    `jenkins.mjs console --job <j> --build <n>`, saved to `evidence/_consoles/<job>_<n>.txt`
    (size cap 20 MB; over the cap = the head and the tail 5 MB, with a truncation marker). A console
    that can't be read makes a job-level `NOT ASSESSED` case.
+   *Clarified at Checkpoint C:* a redacted copy (`evidence/_consoles/<job>_<n>.redacted.txt`, with every
+   secret known for that job removed, quoted values included) is written next to it. Cases and judge
+   inputs reference only the redacted copy; the raw console stays for re-extraction and resume.
 3. **MultiJob children.** A MultiJob console's `Build <child> #<n> completed: FAILURE` lines add the
    child builds to the gather list, once each, recorded with `parent`. `Failed to trigger build` is
    an ENV signal on the parent.
