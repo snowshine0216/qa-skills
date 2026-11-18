@@ -45,15 +45,25 @@ const scenario = (input, ctx, c, { inDraft, inApproved, matchedBy, matchUnclear 
     { kind: 'scenario', key: ctx.key, folder: input.folder, caseId: c.id, title: c.title, inDraft, inApproved, planApproved: ctx.planApproved, matchedBy, matchUnclear },
     { kind: 'qa-test-plan', ref: input.draft.ref, hash: input.draft.hash ?? null, readAt: ctx.readAt })
 
+// SPEC-nft-authentic decision 1: TC ids are never reused, so a frozen draft's TC cases match by id
+// only — draft-only is deleted, approved-only is added, and neither is a match question. Legacy
+// drafts and T-numbered cases keep the title fallback, and their leftovers stay unclear.
+const idOnlyOf = (draft) => (c) => draft.frozen === true && c.id.startsWith('TC-')
+
 const scenarioRows = (input, ctx) => {
   if (!input.approvedCases) return input.draft.cases.map((c) => scenario(input, ctx, c, { inDraft: true, inApproved: null, matchedBy: null, matchUnclear: false }))
-  const { pairs, draftOnly, approvedOnly } = matchCases(input.draft.cases, input.approvedCases)
+  const idOnly = idOnlyOf(input.draft)
+  const { pairs, draftOnly, approvedOnly } = matchCases(input.draft.cases, input.approvedCases, { idOnly })
+  const addedUnclear = input.draft.frozen !== true || draftOnly.some((c) => !idOnly(c))
   return [
-    ...pairs.map((p) => scenario(input, ctx, p.draft, { inDraft: true, inApproved: true, matchedBy: p.by, matchUnclear: false })),
-    ...draftOnly.map((c) => scenario(input, ctx, c, { inDraft: true, inApproved: false, matchedBy: null, matchUnclear: true })),
-    ...approvedOnly.map((c) => scenario(input, ctx, c, { inDraft: false, inApproved: true, matchedBy: null, matchUnclear: true })),
+    ...pairs.map((p) => scenario(input, ctx, { ...p.draft, title: p.draft.title || p.approved.title }, { inDraft: true, inApproved: true, matchedBy: p.by, matchUnclear: false })),
+    ...draftOnly.map((c) => scenario(input, ctx, c, { inDraft: true, inApproved: false, matchedBy: null, matchUnclear: !idOnly(c) })),
+    ...approvedOnly.map((c) => scenario(input, ctx, c, { inDraft: false, inApproved: true, matchedBy: null, matchUnclear: addedUnclear })),
   ].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))
 }
+
+// draft.frozen.json `provenance.kind` (e.g. 'rebuilt-from-transcript'); anything but a short slug → null.
+export const freezeProvenanceOf = (kind) => (typeof kind === 'string' && /^[a-z-]{1,40}$/.test(kind) ? kind : null)
 
 const caseCountOf = (input) => (input.approvedCases?.length ? input.approvedCases.length : input.currentRevision?.case_count ?? null)
 
@@ -65,7 +75,7 @@ export const buildPlanRows = (input, readAt) => {
   const key = planKeyOf(input.folder)
   const date = planDate({ ...input, planText, draftDir: input.draft?.dir ?? null })
   const plan = baseRow(rowId('plan-scenario', input.folder, 'plan'), date, key,
-    { kind: 'plan', key, folder: input.folder, status, statusRaw, caseCount: caseCountOf(input), hasFrozenDraft: Boolean(input.draft) },
+    { kind: 'plan', key, folder: input.folder, status, statusRaw, caseCount: caseCountOf(input), hasFrozenDraft: Boolean(input.draft), freezeProvenance: freezeProvenanceOf(input.freezeProvenance) },
     { kind: 'qa-test-plan', ref: input.plan?.ref ?? folderRef, hash: input.plan?.hash ?? null, readAt })
   const ctx = { date, key, readAt, planApproved: status === 'approved' }
   return { rows: [plan, ...(input.draft ? scenarioRows(input, ctx) : [])], quarantine: [], noFrozenDraft: !input.draft }

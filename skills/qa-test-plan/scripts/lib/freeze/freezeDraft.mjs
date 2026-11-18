@@ -33,7 +33,7 @@ async function readIfPresent(path) {
 }
 
 // Linked cases/<category>.md contents keyed as the shared plan reader expects; missing links stay out.
-async function linkedCaseFiles(text, path) {
+export async function linkedCaseFiles(text, path) {
   let targets;
   try {
     targets = planCaseLinks(text, path);

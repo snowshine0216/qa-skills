@@ -84,9 +84,14 @@ describe('/api/untagged (AI defects with no TC in the ticket)', () => {
   it('lists AI-claimed defects still unlinked, with a named TC that was not found', () => {
     const { body } = get('/api/untagged')
     expect(body.defects).toEqual([
-      { key: 'BCIN-10818', created: '2026-11-15', status: 'To Do', resolution: null, regression: null, tcNotFound: [] },
-      { key: 'BCIN-10705', created: '2026-11-10', status: 'Done', resolution: 'Done', regression: null, tcNotFound: ['BCIN-10482_16'] },
+      expect.objectContaining({ key: 'BCIN-10818', created: '2026-11-15', status: 'To Do', resolution: null, regression: null, tcNotFound: [] }),
+      expect.objectContaining({ key: 'BCIN-10705', created: '2026-11-10', status: 'Done', resolution: 'Done', regression: null, tcNotFound: ['BCIN-10482_16'] }),
     ])
+  })
+
+  it('each row carries exactly the list columns, so no other Jira field (accountId, email, description) leaks', () => {
+    const KEYS = ['assignee', 'created', 'featureKeys', 'key', 'labels', 'project', 'regression', 'release', 'resolution', 'status', 'summary', 'tcNotFound']
+    get('/api/untagged').body.defects.forEach((row) => expect(Object.keys(row).sort()).toEqual(KEYS))
   })
 })
 
@@ -119,5 +124,88 @@ describe('review fixes (Checkpoint C)', () => {
     expect(body.violations.map((v) => v.name)).toContain('fix-funnel-consistency')
     const tile = body.functions.find((f) => f.id === 'automation-review').metrics.find((m) => m.metricId === 'fixdirect.success')
     expect(tile).toMatchObject({ state: 'error', reason: 'INVARIANT:fix-funnel-consistency', value: null })
+  })
+})
+
+// SPEC-nft-authentic §4.8 (T10) and §4.7 (T8): Jira display columns on every list, escapes by feature.
+describe('table columns and escapes by feature (SPEC-nft-authentic §4.7, §4.8)', () => {
+  const jira = { summary: 'Export <b>fails</b>', assignee: 'Ann Lee', fixVersions: ['26.04', '26.10'] }
+  const escapeDefect = (key, facts) => row('defect', key, '2026-11-12', {
+    labels: [], regression: 'new-feature', resolution: null, status: 'To Do', created: '2026-11-12T01:00:00.000-0400', tcIds: [],
+    featureKeys: [facts.escapeFeature ?? 'BCIN-9416'], escapeFeature: 'BCIN-9416', escapeCustomer: false, ...facts,
+  }, key.startsWith('BCVE') ? { project: 'BCVE' } : {})
+  const extra = [
+    row('defect', 'BCIN-31', '2026-11-12', { labels: ['ai-discovered', 'web'], regression: 'new-feature', workflow: 'qa-test-run', workflowBasis: 'run', tcIds: [], featureKeys: ['BCIN-9416'], status: 'To Do', resolution: null, created: '2026-11-12T01:00:00.000-0400', escapeFeature: 'BCIN-9416', escapeState: 'ai-found', ...jira }),
+    escapeDefect('BCIN-32', { escapeState: 'confirmed', missedAt: 'plan' }),
+    escapeDefect('BCIN-33', { escapeState: 'confirmed', missedAt: 'run', escapeCustomer: true, assignee: null }),
+    escapeDefect('BCIN-34', { escapeState: 'candidate' }),
+    escapeDefect('BCIN-35', { escapeState: 'rejected' }),
+    escapeDefect('BCVE-36', { escapeState: 'confirmed', missedAt: 'filing', escapeFeature: 'BCVE-77' }),
+    row('plan-scenario', 'BCIN-9416:plan', '2026-11-01', { kind: 'plan', status: 'approved', key: 'BCIN-9416', freezeProvenance: 'rebuilt-from-transcript' }),
+    row('feature', 'BCIN-9416', '2026-10-01', { key: 'BCIN-9416', summary: 'Report export', assignee: 'Bo Chen', fixVersions: ['26.04'], status: 'In Progress', labels: ['web'], project: 'BCIN' }),
+  ]
+  const wide = { rows: [...rows, ...extra], receipts }
+  const at = (path, query = '') => apiResponse(path, new URLSearchParams(query), wide, AS_OF).body
+  const COLUMNS = ['summary', 'project', 'release', 'assignee', 'labels']
+
+  it('the AI-defect lists carry summary, project, release, assignee and labels', () => {
+    const d = at('/api/ai-defects').newFeature.find((x) => x.key === 'BCIN-31')
+    expect(d).toMatchObject({ summary: 'Export <b>fails</b>', project: 'BCIN', release: ['26.04', '26.10'], assignee: 'Ann Lee', labels: ['ai-discovered', 'web'] })
+  })
+
+  it('the no-TC to-do and the verified list carry them too (verified reads the defect row)', () => {
+    const untagged = at('/api/untagged').defects.find((x) => x.key === 'BCIN-10818')
+    expect(untagged).toMatchObject({ summary: null, project: 'BCIN', release: [], assignee: null, labels: ['ai-filed'], featureKeys: [] })
+    const verified = at('/api/verified').defects.find((x) => x.key === 'BCIN-1')
+    expect(verified).toMatchObject({ project: 'BCIN', release: [], assignee: null, labels: [], status: 'Done' })
+    const noDefectRow = at('/api/verified').defects.find((x) => x.key === 'BCIN-2')
+    COLUMNS.forEach((c) => expect(noDefectRow).toHaveProperty(c))
+    expect(noDefectRow).toMatchObject({ release: [], assignee: null })
+  })
+
+  it('the escape list carries them with the status', () => {
+    const list = at('/api/functions').functions.find((f) => f.id === 'new-feature-test').escapes.list
+    expect(list.find((e) => e.key === 'BCIN-33')).toMatchObject({ project: 'BCIN', release: [], assignee: 'Unassigned', labels: [], status: 'To Do', summary: null })
+  })
+
+  it('by feature: Jira columns from the feature row, null-safe without one', () => {
+    const features = at('/api/features').features
+    expect(features.find((f) => f.key === 'BCIN-9416')).toMatchObject({ summary: 'Report export', project: 'BCIN', release: ['26.04'], assignee: 'Bo Chen', status: 'In Progress', labels: ['web'] })
+    expect(features.find((f) => f.key === 'BCIN-1140')).toMatchObject({ summary: null, project: 'BCIN', release: [], assignee: null, status: null, labels: [] })
+  })
+
+  it('by feature: AI-found real, Leaked and Escape recall per escapeFeature; Customer escapes stays escape.rate', () => {
+    const f = at('/api/features').features.find((x) => x.key === 'BCIN-9416')
+    expect(f).toMatchObject({ aiFoundReal: 1, leaked: 2 })
+    expect(f.metrics['escape.recall']).toMatchObject({ k: 1, n: 3, pending: 1 })
+    expect(f.metrics['escape.rate'].metricId).toBe('escape.rate')
+  })
+
+  it('by feature: a feature named only by escapeFeature on defect rows gets a row', () => {
+    const f = at('/api/features').features.find((x) => x.key === 'BCVE-77')
+    expect(f).toMatchObject({ aiFoundReal: 0, leaked: 1, project: 'BCVE' })
+    expect(f.metrics['escape.recall']).toMatchObject({ k: 0, n: 1 })
+  })
+
+  it('by feature: the plan recall carries the freeze provenance (rebuilt) or null', () => {
+    const features = at('/api/features').features
+    expect(features.find((x) => x.key === 'BCIN-9416').freezeProvenance).toBe('rebuilt-from-transcript')
+    expect(features.find((x) => x.key === 'BCIN-1140').freezeProvenance).toBeNull()
+  })
+
+  it.each(['', 'from=2026-11-01', 'to=2026-11-11'])('by feature: the Leaked column adds up to the leaked headline count (%s)', (query) => {
+    const leaked = at('/api/features', query).features.reduce((sum, f) => sum + f.leaked, 0)
+    const count = at('/api/functions', query).functions.find((f) => f.id === 'new-feature-test').counts.find((c) => c.id === 'new-feature-leaked')
+    expect(count.value).toBe(leaked)
+    if (!query) expect(leaked).toBe(3)
+  })
+
+  it('by feature: escape columns follow the span', () => {
+    const f = at('/api/features', 'to=2026-11-11').features.find((x) => x.key === 'BCIN-9416')
+    expect(f).toMatchObject({ aiFoundReal: 0, leaked: 0 })
+  })
+
+  it('the feature lane is never counted as a defect', () => {
+    expect(at('/api/ai-defects').newFeature.map((d) => d.key)).not.toContain('BCIN-9416')
   })
 })

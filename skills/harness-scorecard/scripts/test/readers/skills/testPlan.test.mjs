@@ -94,12 +94,47 @@ describe('buildPlanRows', () => {
     expect(missing.facts).toMatchObject({ inDraft: false, inApproved: true, planApproved: true, matchUnclear: true, title: 'Menus' })
   })
 
+  it('a frozen draft matches TC ids by id only: no title pairs, nothing unclear (decision 1)', () => {
+    const draft = { ref: 'qa-test-plan/BCIN-1140-web/draft.frozen.md', dir: '.', frozen: true, cases: [{ id: 'TC-01', title: 'Smoke' }, { id: 'TC-05', title: 'menus' }, { id: 'TC-06', title: 'Dropped' }] }
+    const scen = buildPlanRows({ ...basePlan, draft }, READ_AT).rows.filter((r) => r.facts.kind === 'scenario')
+      .map((r) => [r.facts.caseId, r.facts.inDraft, r.facts.inApproved, r.facts.matchedBy, r.facts.matchUnclear])
+    expect(scen).toEqual([
+      ['TC-01', true, true, 'id', false],
+      ['TC-02', false, true, null, false],
+      ['TC-05', true, false, null, false],
+      ['TC-06', true, false, null, false],
+    ])
+  })
+
+  it('a frozen draft keeps the title fallback for T-numbered cases', () => {
+    const draft = { ref: 'qa-test-plan/BCIN-1140-web/draft.frozen.md', dir: '.', frozen: true, cases: [{ id: 'T01', title: 'Smoke' }, { id: 'T02', title: 'Gone' }] }
+    const scen = buildPlanRows({ ...basePlan, draft }, READ_AT).rows.filter((r) => r.facts.kind === 'scenario')
+      .map((r) => [r.facts.caseId, r.facts.matchedBy, r.facts.matchUnclear])
+    expect(scen).toEqual([['T01', 'title', false], ['T02', null, true], ['TC-02', null, true]])
+  })
+
+  it('titles an id-only draft case from its approved match', () => {
+    const draft = { ref: 'qa-test-plan/BCIN-1140-web/draft.frozen.json', dir: '.', cases: [{ id: 'TC-01', title: null }, { id: 'TC-07', title: null }] }
+    const rows = buildPlanRows({ ...basePlan, draft }, READ_AT).rows
+    expect(rows.find((r) => r.id.endsWith(':scenario:TC-01')).facts.title).toBe('Smoke')
+    expect(rows.find((r) => r.id.endsWith(':scenario:TC-07')).facts.title).toBeNull()
+  })
+
   it('keeps inApproved unknown when the folder has a draft but no approved plan', () => {
     const draft = { ref: 'qa-test-plan/blind-BCIN-9-20261020/detailed-drafts/core.md', dir: 'detailed-drafts', cases: [{ id: 'TC-01', title: 'Smoke' }] }
     const out = buildPlanRows({ ...basePlan, folder: 'blind-BCIN-9-20261020', plan: null, approvedCases: null, skeletonApproval: { recordedAt: '2026-10-23 13:28 +08:00' }, draft }, READ_AT)
     expect(out.rows.map((r) => [r.facts.kind, r.facts.status ?? null, r.facts.inApproved ?? null, r.facts.planApproved ?? null])).toEqual([['plan', 'active', null, null], ['scenario', null, null, false]])
     expect(out.rows[0].source.ref).toBe('qa-test-plan/blind-BCIN-9-20261020')
     expect(out.rows.every((r) => validateRow(r).ok)).toBe(true)
+  })
+
+  it('puts a valid freeze provenance kind on the plan row and null otherwise', () => {
+    const draft = { ref: 'qa-test-plan/BCIN-1140-web/draft.frozen.md', dir: '.', cases: [{ id: 'TC-01', title: 'Smoke' }] }
+    const kindOf = (freezeProvenance) => buildPlanRows({ ...basePlan, draft, freezeProvenance }, READ_AT).rows[0].facts.freezeProvenance
+    expect(kindOf('rebuilt-from-transcript')).toBe('rebuilt-from-transcript')
+    expect(buildPlanRows(basePlan, READ_AT).rows[0].facts.freezeProvenance).toBeNull()
+    for (const bad of [undefined, null, '', 'Rebuilt', 'rebuilt from transcript', 'x'.repeat(41), 7, { kind: 'rebuilt' }, ['rebuilt']]) expect(kindOf(bad)).toBeNull()
+    expect(buildPlanRows({ ...basePlan, draft, freezeProvenance: 'rebuilt-from-transcript' }, READ_AT).rows.every((r) => validateRow(r).ok)).toBe(true)
   })
 
   it('quarantines a folder with no plan status anywhere', () => {

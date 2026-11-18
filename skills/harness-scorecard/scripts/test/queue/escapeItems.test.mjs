@@ -36,7 +36,7 @@ describe('reviewQueue: escape candidates (SPEC-stage-3 §3)', () => {
   const [item] = reviewQueue(rows)
 
   it('asks whether the AI missed each candidate, after the existing kinds', () => {
-    const mixed = [row('defect', 'BCIN-1', { labels: ['ai-filed'], resolution: 'Done', mergedPrs: 0 }), ...rows]
+    const mixed = [row('defect', 'BCIN-1', { labels: ['ai-filed'], resolution: 'Will Not Fix', mergedPrs: 1 }), ...rows]
     expect(reviewQueue(mixed).map((i) => [i.kind, i.rowId])).toEqual([['defect-verdict', 'defect:BCIN-1'], ['escape-candidate', 'defect:BCIN-7']])
     expect(item).toMatchObject({
       id: 'escape-candidate:defect:BCIN-7', title: 'BCIN-7', question: 'Did the AI miss this defect?',

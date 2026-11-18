@@ -3,12 +3,12 @@
 import { breakdown, computeAll, computeOne } from '../metrics/compute.mjs'
 import { applyInvariants } from '../metrics/invariants.mjs'
 import { COST_METRICS, COST_SKILLS, costMetricId } from '../metrics/costSkills.mjs'
-import { featuresOf, pipelineOf } from '../metrics/dims.mjs'
-import { rowPredicate } from '../metrics/filters.mjs'
+import { pipelineOf } from '../metrics/dims.mjs'
 import { FUNCTIONS } from '../metrics/functions.mjs'
 import { pipelineDrill } from './pipelineDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
+import { featureTable } from './featureTable.mjs'
 import { functionCounts } from './functionCounts.mjs'
 
 const reply = (status, body) => ({ status, body })
@@ -61,27 +61,8 @@ const untaggedRoute = ({ ledger, options }) => reply(200, { defects: untaggedDef
 
 const aiDefectsRoute = ({ ledger, options }) => reply(200, aiDefects(ledger.rows, options))
 
-// New feature test → by feature: one row per feature key on the new-feature lanes (spec §6).
-const FEATURE_LANES = new Set(['plan-scenario', 'run-finding', 'author-pr', 'escape'])
-const FEATURE_METRICS = [
-  'plan.coverage.recall', 'run.detection.precision', 'author.merged', 'author.contract-coverage', 'escape.rate',
-  'cost.total:new-feature-test', 'time.active-total:new-feature-test',
-]
-
-const featureRow = (key, rows, options) => {
-  const inFeature = (r) => featuresOf(r).includes(key)
-  const metrics = Object.fromEntries(FEATURE_METRICS.map((id) => [id, computeOne(id, rows, { ...options, extraPredicate: inFeature })]))
-  const models = [...new Set(rows.filter((r) => FEATURE_LANES.has(r.lane) && inFeature(r) && r.model).map((r) => r.model))].sort()
-  const units = FEATURE_METRICS.slice(0, 5).reduce((sum, id) => sum + (metrics[id].unitCount ?? 0), 0)
-  return { key, metrics, models, units }
-}
-
-const featuresRoute = ({ ledger, options }) => {
-  const keep = rowPredicate(options.filter)
-  const keys = [...new Set(ledger.rows.filter((r) => FEATURE_LANES.has(r.lane) && keep(r)).flatMap(featuresOf))]
-  const features = keys.map((key) => featureRow(key, ledger.rows, options)).sort((a, b) => b.units - a.units || a.key.localeCompare(b.key))
-  return reply(200, { features })
-}
+// New feature test → by feature (featureTable.mjs).
+const featuresRoute = ({ ledger, options }) => reply(200, { features: featureTable(ledger.rows, options) })
 
 export const FUNCTION_ROUTES = Object.freeze({
   '/api/functions': functionsRoute, '/api/pipelines': pipelinesRoute, '/api/verified': verifiedRoute,

@@ -22,7 +22,7 @@ describe('Needs your input: GET /api/queue and POST /api/corrections', () => {
     paths = dataPaths(main)
     const store = openStore(paths.store)
     const receipt = (sourceId) => ({ sourceId, status: 'ok', startedAt: '2026-11-14T00:00:00Z', finishedAt: '2026-11-14T00:00:01Z', itemsRead: 2, itemsExpected: null, quarantined: [], warnings: [], error: null })
-    store.appendRows([defect('BCIN-1', {}), defect('BCIN-2', { mergedPrs: 1 })], '2026-11-14T00:00:00Z', { receipts: [receipt('jira'), receipt('github')] })
+    store.appendRows([defect('BCIN-1', { resolution: 'Will Not Fix', labels: ['ai-discovered', 'ai-verify-pass'] }), defect('BCIN-2', { mergedPrs: 1 })], '2026-11-14T00:00:00Z', { receipts: [receipt('jira'), receipt('github')] })
     store.close()
     server = await startServer({ paths, port: 0, asOf: () => '2026-11-14', collect: async () => ({ exitCode: 0 }) })
     base = `http://127.0.0.1:${server.port}`

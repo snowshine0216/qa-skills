@@ -5,7 +5,8 @@ import { countStrip } from './fnCounts.js';
 import { aiDefectList } from './fnDefects.js';
 import { escapeSection } from './fnEscapes.js';
 import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
-import { featureSection, pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
+import { featureSection } from './fnFeatures.js';
+import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell } from './result.js';
 
 const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
@@ -20,35 +21,36 @@ const tile = (r) => `<article class="tile">
   </article>`;
 
 // A list under a section: escapes come with /api/functions; the rest once the tab's own lists load.
-const sectionList = (fn, list, extras) => {
-  if (list === 'escapes') return escapeSection(fn.escapes);
-  if (list === 'untagged') return extras.untagged ? untaggedList(extras.untagged) : '';
-  return extras.aiDefects ? aiDefectList(list, extras.aiDefects) : '';
+const sectionList = (fn, list, extras, tables) => {
+  if (list === 'escapes') return escapeSection(fn.escapes, tables);
+  if (list === 'untagged') return extras.untagged ? untaggedList(extras.untagged, tables) : '';
+  return extras.aiDefects ? aiDefectList(list, extras.aiDefects, tables) : '';
 };
 
-const section = (fn, byId, extras) => (s, i) => `
+const section = (fn, byId, extras, tables) => (s, i) => `
   <section class="section" aria-labelledby="h-${fn.id}-${i}">
     <div class="section-head"><h2 id="h-${fn.id}-${i}">${esc(s.title)}</h2><p>${esc(s.who)}</p></div>
     <div class="tile-grid">${s.ids.map((id) => byId.get(id)).filter(Boolean).map(tile).join('')}</div>
-    ${(s.lists ?? []).map((list) => sectionList(fn, list, extras)).join('')}
+    ${(s.lists ?? []).map((list) => sectionList(fn, list, extras, tables)).join('')}
   </section>`;
 
 const BREAKDOWN = {
   'automation-review': (extras) => (extras.pipelines ? pipelineSection(extras.pipelines) : ''),
-  'rtt-verify': (extras) => (extras.verified ? verifiedSection(extras.verified) : ''),
-  'new-feature-test': (extras) => (extras.features ? featureSection(extras.features) : ''),
+  'rtt-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
+  'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),
 };
 
 // extras: the tab's own lists (pipelines + untagged | verified | features), loaded per tab.
-export const functionPanel = (fn, extras = {}) => {
+// tables: { filters, sorts } per table id (SPEC-nft-authentic §4.8), from the page URL.
+export const functionPanel = (fn, extras = {}, tables = {}) => {
   const byId = new Map(fn.metrics.map((r) => [r.metricId, r]))
   return `
   <section class="section intro"><p class="lead">${esc(INTRO[fn.id] ?? '')}</p>
     <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
     ${countStrip(fn)}</section>
-  ${SECTIONS[fn.id].map(section(fn, byId, extras)).join('')}
+  ${SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join('')}
   ${costBlock(fn)}
-  ${BREAKDOWN[fn.id](extras)}`;
+  ${BREAKDOWN[fn.id](extras, tables)}`;
 };
 
 // A card line: the rate and its k/n only; any other state keeps the full cell's wording.

@@ -12,13 +12,17 @@ const row = (lane, id, facts, date = '2026-10-01') =>
 describe('defect.*', () => {
   const rows = [
     defect('BCIN-1', { resolution: 'Done', mergedPrs: 1 }),
-    defect('BCIN-2', { resolution: 'Done', labels: ['ai-discovered', 'ai-filed'] }),    // both labels, unconfirmed
-    defect('BCIN-3', { resolution: 'Duplicate', labels: ['ai-filed'] }),
-    defect('BCIN-4', { resolution: null }),
+    defect('BCIN-2', { resolution: 'Done', labels: ['ai-discovered', 'ai-filed'] }),    // both labels, real
+    defect('BCIN-3', { resolution: 'Duplicate', labels: ['ai-filed'] }),                 // real (SPEC-nft-authentic §4.5)
+    defect('BCIN-4', { resolution: null }),                                                // open is real, not pending
     defect('BCIN-5', { resolution: 'Done', mergedPrs: 1, labels: ['ai-assisted'] }),     // not an AI claim
   ]
-  it('defect.precision over ai-discovered ∪ ai-filed, counted once; unconfirmed and unresolved are pending', () => {
-    expect(DEFECT_METRICS['defect.precision'](rows, ctx)).toMatchObject({ k: 1, n: 2, pending: 2 })
+  it('defect.precision over ai-discovered ∪ ai-filed, counted once; open, Done and Duplicate are real', () => {
+    expect(DEFECT_METRICS['defect.precision'](rows, ctx)).toMatchObject({ k: 4, n: 4, pending: 0 })
+  })
+  it("defect.precision: Won't Fix is a miss; Won't Fix with evidence is pending (review queue)", () => {
+    const wontFix = [defect('BCIN-6', { resolution: 'Will Not Fix' }), defect('BCIN-7', { resolution: 'Will Not Fix', mergedPrs: 1 })]
+    expect(DEFECT_METRICS['defect.precision']([...rows, ...wontFix], ctx)).toMatchObject({ k: 4, n: 5, pending: 1 })
   })
   it('defect.count counts AI-claimed defects straight from the labels', () => {
     expect(DEFECT_METRICS['defect.count'](rows, ctx)).toMatchObject({ state: 'ok', count: 4 })
@@ -102,15 +106,15 @@ describe('run.detection.*', () => {
     row('run-finding', 'R1:b', { kind: 'finding', verdict: 'duplicate' }),
     row('run-finding', 'R1:c', { kind: 'finding', verdict: 'false-alarm' }),
     row('run-finding', 'R1:d', { kind: 'finding', verdict: null }),
-    row('run-finding', 'R1:x', { kind: 'expected-defect', outcome: 'found' }),
-    row('run-finding', 'R1:y', { kind: 'expected-defect', outcome: 'missed' }),
-    row('run-finding', 'R1:z', { kind: 'expected-defect', outcome: 'misclassified' }),
-    row('run-finding', 'R1:w', { kind: 'expected-defect', outcome: null }),
+    defect('BCIN-11', { escapeFeature: 'BCIN-1140', escapeState: 'ai-found', resolution: 'Done' }),
+    defect('BCIN-12', { escapeFeature: 'BCIN-1140', escapeState: 'confirmed', missedAt: 'run' }),
+    defect('BCIN-13', { escapeFeature: 'BCIN-1140', escapeState: 'confirmed', missedAt: 'misclassified' }),
+    defect('BCIN-14', { escapeFeature: 'BCIN-1140', escapeState: 'ai-found', resolution: "Won't Fix", mergedPrs: 1 }),
   ]
   it('precision = real or duplicate ÷ findings with a verdict', () => {
     expect(SKILL_METRICS['run.detection.precision'](rows, ctx)).toMatchObject({ k: 2, n: 3, pending: 1 })
   })
-  it('observed recall = found ÷ expected defects; missed and misclassified are misses', () => {
+  it('observed recall = found ÷ (found + missed + misclassified) per (feature, defect) (SPEC-nft-authentic §4.4)', () => {
     expect(SKILL_METRICS['run.detection.recall-observed'](rows, ctx)).toMatchObject({ k: 1, n: 3, pending: 1 })
   })
 })

@@ -1,6 +1,7 @@
 // Headline counts per function (owner 2026-11-17): plain volumes shown on the Overview cards and at
 // the top of each tab, beside the rates. Pure. Every count follows the page's span and filters.
 import { NO_FEATURE, featuresOf, pipelineOf } from '../metrics/dims.mjs'
+import { escapeRows, isConfirmed, stepOf } from '../metrics/escape.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 
 const AI_DISCOVERED = 'ai-discovered'
@@ -47,10 +48,20 @@ const keyCount = (id, rows) => {
   return { id, value: keys.length, keys }
 }
 
+// New-feature defects leaked (SPEC-nft-authentic §4.7): confirmed escapes, by the step they slipped
+// through; 'other' is every step but plan and run (misclassified, filing, out of reach, not given).
+const leaked = (rows) => {
+  const steps = escapeRows(rows).filter(isConfirmed).map(stepOf)
+  const plan = steps.filter((s) => s === 'plan').length
+  const run = steps.filter((s) => s === 'run').length
+  return { id: 'new-feature-leaked', value: steps.length, parts: { plan, run, other: steps.length - plan - run } }
+}
+
 const newFeatureTest = (rows) => [
   keyCount('features-plan-approved', lane(rows, 'plan-scenario').filter((r) => r.facts.kind === 'plan' && r.facts.status === 'approved')),
   keyCount('features-tested', lane(rows, 'run-finding').filter((r) => r.facts.kind === 'run')),
   { id: 'new-feature-defects', value: rows.filter((r) => isAiDiscovered(r, 'new-feature')).length },
+  leaked(rows),
 ]
 
 const BY_FUNCTION = Object.freeze({ 'automation-review': automationReview, 'rtt-verify': rttVerify, 'new-feature-test': newFeatureTest })

@@ -12,16 +12,24 @@ const showTab = (active) => {
   $('fn-panel').setAttribute('aria-labelledby', `tab-${active}`);
 };
 
-// → the loaded functions body, reused when only the tab changes.
-export const renderFunctionView = async (filter, functionsBody = null) => {
+// loaded: the previous { body } (reused when only the tab changes); tables: per-table filters and sorts.
+// → { body, tab, extras }: what was loaded, so a filter or sort change repaints without a fetch.
+export const renderFunctionView = async (filter, loaded = null, tables = {}) => {
   const active = tabFromHash(location.hash);
   showTab(active);
-  const body = functionsBody ?? await loadFunctions(filter);
+  const body = loaded?.body ?? await loadFunctions(filter);
   $('fn-cards').innerHTML = overviewCards(body.functions);
-  if (active === 'overview') return body;
+  if (active === 'overview') return { body, tab: active, extras: {} };
   const fn = body.functions.find((f) => f.id === active);
-  $('fn-panel').innerHTML = functionPanel(fn);
+  $('fn-panel').innerHTML = functionPanel(fn, {}, tables);
   const extras = await loadFunctionExtras(active, filter);
-  if (tabFromHash(location.hash) === active) $('fn-panel').innerHTML = functionPanel(fn, extras); // still the open tab
-  return body;
+  if (tabFromHash(location.hash) === active) $('fn-panel').innerHTML = functionPanel(fn, extras, tables); // still the open tab
+  return { body, tab: active, extras };
+};
+
+// A table filter or sort changed: repaint the open tab from what is loaded (no network).
+export const repaintFunctionPanel = (loaded, tables) => {
+  if (!loaded || loaded.tab === 'overview' || loaded.tab !== tabFromHash(location.hash)) return;
+  const fn = loaded.body.functions.find((f) => f.id === loaded.tab);
+  $('fn-panel').innerHTML = functionPanel(fn, loaded.extras, tables);
 };

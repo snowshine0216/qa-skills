@@ -1,0 +1,57 @@
+/* Filterable, sortable defect and feature tables (SPEC-nft-authentic §4.8). */
+.table-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s2) var(--s3);
+  margin: var(--s2) 0 var(--s3);
+}
+
+.table-filter { display: grid; gap: 2px; font-size: 11px; color: var(--mute); min-width: 0; }
+
+.table-filter select {
+  min-width: 8rem;
+  max-width: 14rem;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.table-filter select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.sort-button {
+  all: unset;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sort-button:hover { color: var(--accent-ink); }
+.sort-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button { color: var(--ink); font-weight: 600; }
+
+.data-table .cell-summary {
+  min-width: 14rem;
+  max-width: 28rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-table .cell-labels { min-width: 10rem; max-width: 22rem; white-space: normal; }
+.data-table .cell-labels .chip { margin: 1px 0; font-size: 11px; }
+
+.tone-text-fail { color: var(--fail); font-weight: 600; }
+
+.table-scroll .ai-defect-table, .table-scroll .untagged-table, .table-scroll .verified-table { min-width: 72rem; }
+.table-scroll .escape-table { min-width: 90rem; }
+.table-scroll .feature-table { min-width: 110rem; }
+
+@media (max-width: 640px) {
+  .table-filter { flex: 1 1 45%; }
+  .table-filter select { min-width: 0; width: 100%; max-width: none; }
+  .data-table .cell-summary { min-width: 10rem; max-width: 16rem; }
+}

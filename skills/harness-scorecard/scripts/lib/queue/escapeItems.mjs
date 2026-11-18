@@ -1,9 +1,10 @@
 // Escape cards for "Needs your input" (SPEC-stage-3 §3). Pure: defect rows marked by settle
 // (facts.escapeState) → owner questions, and the answer → corrections. An answer overrides
 // facts.escapeState / facts.missedAt on read, so the card drops out at once and a rejected
-// candidate never returns (settle still says 'candidate'; the correction wins). Only rows in the
-// escape population (metrics/escape.mjs) get a card.
-import { escapeReason, inEscapePopulation } from '../metrics/escape.mjs'
+// candidate never returns (settle still says 'candidate'; the correction wins), nor does a rejected
+// one Jira now labels as AI-found (effectiveEscapeState, SPEC-nft-authentic §4.6). Only rows in
+// the escape population (metrics/escape.mjs) get a card.
+import { effectiveEscapeState, escapeReason, inEscapePopulation, isConfirmed } from '../metrics/escape.mjs'
 import { RETRY_ANSWER, RETRY_KIND } from './labelWrite.mjs'
 
 // The step a confirmed escape slipped through; `answer` is the queue answer id. Shared with the
@@ -37,13 +38,13 @@ const escapeCard = (r, reported, card) => ({
   feature: r.facts.escapeFeature ?? null, customer: Boolean(r.facts.escapeCustomer), ...card,
 })
 
-const isCandidate = (r) => r.facts.escapeState === 'candidate'
-const needsStep = (r) => r.facts.escapeState === 'confirmed' && !r.facts.missedAt
+const isCandidate = (r) => effectiveEscapeState(r) === 'candidate'
+const needsStep = (r) => isConfirmed(r) && !r.facts.missedAt
 
 // The label write failed (or was held back on a preview root) and Jira does not show it yet.
 // Only the latest jira-writes record per key counts; no record → no card.
 const latestWrites = (jiraWrites) => new Map(jiraWrites.map((w) => [w.key, w]))
-const failedWrite = (r, latest) => r.facts.escapeState === 'confirmed' && r.facts.escapeLabelInJira !== true && latest.get(keyOf(r))?.ok === false
+const failedWrite = (r, latest) => isConfirmed(r) && r.facts.escapeLabelInJira !== true && latest.get(keyOf(r))?.ok === false
 const writeWords = (code) => (code === 'PREVIEW_ROOT' ? 'not written (preview)' : `last write failed (${code})`)
 
 const retryCard = (r, reported, write) => escapeCard(r, reported, {
@@ -54,7 +55,7 @@ const retryCard = (r, reported, write) => escapeCard(r, reported, {
 // Once a signed codebook exists: each confirmed escape with no code, or a retired one.
 export const CODE_KIND = 'escape-code'
 const hasCurrentCode = (codebook, r) => codebook.codes.some((c) => c.code === r.facts.escapeCode)
-const needsCode = (codebook) => (r) => r.facts.escapeState === 'confirmed' && !hasCurrentCode(codebook, r)
+const needsCode = (codebook) => (r) => isConfirmed(r) && !hasCurrentCode(codebook, r)
 const codeDetail = (r, reported) => [
   escapeDetail(r, reported), `missed at ${r.facts.missedAt ?? 'not given'}`, ...(escapeReason(r) ? [`reason: ${escapeReason(r)}`] : []),
 ].join(' · ')

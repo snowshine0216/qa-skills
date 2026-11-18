@@ -50,7 +50,7 @@ const STAGE_1 = [
   entry('plan.coverage.precision', 'qa-test-plan: generated ÷ generated + noise', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
   entry('plan.coverage.recall', 'qa-test-plan: generated ÷ expected', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
   entry('run.detection.precision', 'qa-test-run: found ÷ reported', 'rate', 'higher', ['qa-test-run'], [], { dims: LANE_DIMS }),
-  entry('run.detection.recall-observed', 'qa-test-run: found ÷ expected defects (observed)', 'rate', 'higher', ['qa-test-run', 'jira'], [], { dims: LANE_DIMS }),
+  entry('run.detection.recall-observed', 'qa-test-run: defects the run caught ÷ (caught + missed at run + misclassified)', 'rate', 'higher', ['qa-test-run', 'jira'], [], { dims: LANE_DIMS }),
   entry('author.merged', 'qa-wdio-author: PRs merged', 'rate', 'higher', ['github'], [], { dims: LANE_DIMS }),
   entry('author.first-ci-green', 'qa-wdio-author: first CI run green', 'rate', 'higher', ['github'], [], { dims: LANE_DIMS }),
   entry('author.contract-coverage', 'qa-wdio-author: contract TCs covered', 'rate', 'higher', ['github', 'qa-wdio-author'], [], { dims: LANE_DIMS }),

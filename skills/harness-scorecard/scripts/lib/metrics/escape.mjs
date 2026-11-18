@@ -1,7 +1,8 @@
 // Escape metrics for New feature test (SPEC-stage-3 §2). Pure.
 // Defect rows carry flat facts from settle (collector/settle/escapes.mjs); owner corrections
 // override them on read: escapeState ('ai-found' | 'candidate' | 'confirmed' | 'rejected'),
-// missedAt (the step), escapeCode. A unit's date is the defect's created day (row.date).
+// missedAt (the step), escapeCode. Read escape state through effectiveEscapeState, never
+// facts.escapeState directly (SPEC-nft-authentic §4.6). A unit's date is the defect's created day.
 import { catalogEntry } from './catalog.mjs'
 import { buildResult, buildUnavailable } from './result.mjs'
 import { genuineness } from './genuineness.mjs'
@@ -24,6 +25,14 @@ export const inEscapePopulation = (row) => row.lane === 'defect' && Boolean(row.
 const REASON_FIELDS = Object.freeze(['facts.escapeState', 'facts.missedAt'])
 export const escapeReason = (row) => (row.corrections ?? []).filter((c) => REASON_FIELDS.includes(c.field)).at(-1)?.reason ?? null
 
+// SPEC-nft-authentic §4.6: an AI claim label settle found in Jira (escapeSettledState 'ai-found',
+// which no correction touches) beats an older 'rejected' answer. 'confirmed' is never overridden;
+// the answer and its reason stay in row.corrections.
+export const effectiveEscapeState = (row) => {
+  const state = row.facts?.escapeState
+  return state === 'rejected' && row.facts?.escapeSettledState === 'ai-found' ? 'ai-found' : state
+}
+
 // Hit per escape state: true / false, null = pending, OUTSIDE = not in n at all.
 const aiFoundHit = (row) => {
   const verdict = genuineness(row)
@@ -32,11 +41,11 @@ const aiFoundHit = (row) => {
 }
 const RECALL_HIT = Object.freeze({ 'ai-found': aiFoundHit, confirmed: () => false, candidate: () => null })
 
-export const escapeRows = (rows) => rows.filter((r) => inEscapePopulation(r) && r.facts.escapeState)
-export const isConfirmed = (row) => row.facts.escapeState === 'confirmed'
+export const escapeRows = (rows) => rows.filter((r) => inEscapePopulation(r) && effectiveEscapeState(r))
+export const isConfirmed = (row) => effectiveEscapeState(row) === 'confirmed'
 
 const recallUnits = (rows) => escapeRows(rows).flatMap((row) => {
-  const hit = RECALL_HIT[row.facts.escapeState]?.(row)
+  const hit = RECALL_HIT[effectiveEscapeState(row)]?.(row)
   return hit === OUTSIDE ? [] : [unit(row, hit)]
 })
 

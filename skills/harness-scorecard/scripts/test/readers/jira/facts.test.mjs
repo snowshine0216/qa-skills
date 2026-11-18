@@ -13,6 +13,7 @@ describe('storedFields (the only Jira fields the ledger keeps)', () => {
         resolution: 'Will Not Fix', resolutiondate: '2026-10-24T01:47:07.207-0400', created: '2026-10-24T01:29:04.814-0400',
         labels: ['ai-discovered'], fixVersions: ['Never'], parent: 'BCIN-9416',
         links: ['BCIN-10468', 'BCIN-9416'], qaOwnerSet: false, affectedCustomersSet: false, regression: null,
+        summary: null, assignee: null,
       },
     })
   })
@@ -42,9 +43,27 @@ describe('storedFields (the only Jira fields the ledger keeps)', () => {
     expect(JSON.stringify(stored)).not.toMatch(/redacted|CUSTOMER-/)
   })
 
-  it('never keeps a summary or description, even when the issue carries them', () => {
-    const issue = withFields(aiIssue('BCIN-10445'), { summary: 'Grid breaks (private wording)', description: 'Secret repro steps' })
-    expect(JSON.stringify(storedFields(issue, IDS).stored)).not.toMatch(/Secret|private|Grid breaks/)
+  it('keeps the summary (trimmed) but never the description (spec §4.8)', () => {
+    const issue = withFields(aiIssue('BCIN-10445'), { summary: '  Grid breaks on resize \n', description: 'Secret repro steps' })
+    const { stored } = storedFields(issue, IDS)
+    expect(stored.summary).toBe('Grid breaks on resize')
+    expect(JSON.stringify(stored)).not.toContain('Secret')
+  })
+
+  it('caps the summary at 200 characters; a blank or non-string summary is null', () => {
+    const long = 'x'.repeat(250)
+    expect(storedFields(withFields(aiIssue('BCIN-10445'), { summary: long }), IDS).stored.summary).toBe('x'.repeat(200))
+    expect(storedFields(withFields(aiIssue('BCIN-10445'), { summary: '   ' }), IDS).stored.summary).toBe(null)
+    expect(storedFields(withFields(aiIssue('BCIN-10445'), { summary: { text: 'rich' } }), IDS).stored.summary).toBe(null)
+  })
+
+  it('keeps the assignee display name only: no account id, no email', () => {
+    const assignee = { accountId: 'acc-redacted', emailAddress: 'someone@example.invalid', displayName: 'Ada Lovelace', avatarUrls: {} }
+    const { stored } = storedFields(withFields(aiIssue('BCIN-10445'), { assignee }), IDS)
+    expect(stored.assignee).toBe('Ada Lovelace')
+    expect(JSON.stringify(stored)).not.toMatch(/acc-redacted|example\.invalid/)
+    expect(storedFields(withFields(aiIssue('BCIN-10445'), { assignee: null }), IDS).stored.assignee).toBe(null)
+    expect(storedFields(withFields(aiIssue('BCIN-10445'), { assignee: { displayName: '' } }), IDS).stored.assignee).toBe(null)
   })
 
   it('a field that was not discovered gives a null fact', () => {

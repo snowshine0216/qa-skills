@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { expectedDefects, linkAuthorPrs, linkDefects } from '../../../lib/collector/settle/links.mjs'
+import { linkAuthorPrs, linkDefects } from '../../../lib/collector/settle/links.mjs'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
 
 const source = { kind: 'test', ref: 't', hash: null, readAt: '2026-11-14T00:00:00Z' }
@@ -114,26 +114,10 @@ describe('linkDefects: the Jira Regression field (owner 2026-11-17)', () => {
   })
 })
 
-describe('expectedDefects (run.detection recall)', () => {
-  const finding = (id, jiraKey, verdict, date = '2026-10-01') => base('run-finding', `BCIN-1140-web:r1:${id}`, date, { kind: 'finding', jiraKey, verdict })
-  const real = (key, extra = {}) => base('defect', key, '2026-10-10', { labels: ['ai-discovered'], resolution: 'Done', mergedPrs: 1, links: ['BCIN-1140'], ...extra })
-
-  it('real defects on the run\'s feature within 30 days: found, misclassified or missed', () => {
-    const rows = [finding('I-01', 'BCIN-5', 'real'), finding('I-02', 'BCIN-6', 'false-alarm'), real('BCIN-5'), real('BCIN-6'), real('BCIN-7')]
-    const out = expectedDefects(rows, '2026-11-30')
-    expect(out.map((r) => [r.id, r.facts.kind, r.facts.outcome])).toEqual([
-      ['run-finding:BCIN-1140-web:r1:expected:BCIN-5', 'expected-defect', 'found'],
-      ['run-finding:BCIN-1140-web:r1:expected:BCIN-6', 'expected-defect', 'misclassified'],
-      ['run-finding:BCIN-1140-web:r1:expected:BCIN-7', 'expected-defect', 'missed'],
-    ])
-    out.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
-  })
-
-  it('missed is pending until 30 days after the run; not-real, unlinked or late defects are not expected', () => {
-    const rows = [finding('I-01', null, 'real', '2026-11-20'), real('BCIN-7', { created: '2026-11-21' }), real('BCIN-8', { links: [] }), real('BCIN-9', { mergedPrs: 0, resolution: 'Duplicate' })]
-    const later = { ...real('BCIN-10'), date: '2027-01-15' }
-    expect(expectedDefects([...rows, later], '2026-11-30').map((r) => [r.id, r.facts.outcome])).toEqual([])
-    const recent = [finding('I-01', null, 'real', '2026-11-20'), { ...real('BCIN-7'), date: '2026-11-21' }]
-    expect(expectedDefects(recent, '2026-11-30').map((r) => r.facts.outcome)).toEqual(['pending'])
+describe('expected defects are no longer settled per run (SPEC-nft-authentic §4.4)', () => {
+  it('links exports no expectedDefects: run.detection reads corrected defect rows in the metric', async () => {
+    const links = await import('../../../lib/collector/settle/links.mjs')
+    expect(links.expectedDefects).toBeUndefined()
   })
 })
+

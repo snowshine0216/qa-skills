@@ -49,13 +49,31 @@ const casesFrom = (text, dirs) =>
   })]
 const unique = (cases) => cases.filter((c, i) => cases.findIndex((o) => o.id === c.id) === i)
 
-// The frozen AI draft: qa-test-plan's write-once `draft.frozen.md` (2026-11-14), else the earliest
-// `detailed-*/main-draft.md`, else a `detailed-drafts/` folder.
-const findDraft = (dir, folderRef) => {
-  if (existsSync(join(dir, 'draft.frozen.md'))) {
-    const frozen = tryRead(join(dir, 'draft.frozen.md'), `${folderRef}/draft.frozen.md`)
-    if (frozen.text) return { ref: `${folderRef}/draft.frozen.md`, dir: '.', hash: frozen.hash, cases: unique(casesFrom(frozen.text, [dir])) }
-  }
+// `draft.frozen.json` (schema qa-test-plan-frozen-draft/v1), read once: id-only cases (matched by
+// id) and the raw `provenance.kind`, which buildPlanRows validates.
+const readFrozenJson = (dir, folderRef) => {
+  const ref = `${folderRef}/draft.frozen.json`
+  const json = tryJson(join(dir, 'draft.frozen.json'), ref)
+  const ids = Array.isArray(json.value?.caseIds) ? json.value.caseIds.filter((id) => typeof id === 'string' && id) : []
+  return { ref, hash: json.hash ?? null, cases: unique(ids.map((id) => ({ id, title: null }))), provenance: json.value?.provenance?.kind ?? null, quarantine: quarantined(json) }
+}
+
+// The write-once freeze is authoritative: its markdown cases, else its JSON ids, else FROZEN_DRAFT_EMPTY.
+// `frozen: true` tells buildPlanRows to match its TC ids by id only (decision 1).
+const findFrozenDraft = (dir, folderRef) => {
+  const ref = `${folderRef}/draft.frozen.md`
+  const frozen = tryRead(join(dir, 'draft.frozen.md'), ref)
+  const json = readFrozenJson(dir, folderRef)
+  const cases = frozen.text ? unique(casesFrom(frozen.text, [dir])) : []
+  const seen = [...quarantined(frozen), ...json.quarantine]
+  const found = { quarantine: seen, freezeProvenance: json.provenance }
+  if (cases.length) return { ...found, draft: { ref, dir: '.', hash: frozen.hash, cases, frozen: true } }
+  if (json.cases.length) return { ...found, draft: { ref: json.ref, dir: '.', hash: json.hash, cases: json.cases, frozen: true } }
+  return { ...found, draft: null, quarantine: [...seen, { ref: folderRef, reason: 'FROZEN_DRAFT_EMPTY', detail: null }] }
+}
+
+// Before the freeze existed: the earliest `detailed-*/main-draft.md`, else a `detailed-drafts/` folder.
+const findLegacyDraft = (dir, folderRef) => {
   const main = subdirs(dir).find((d) => /^detailed-\d/.test(d) && existsSync(join(dir, d, 'main-draft.md')))
   if (main) {
     const read = tryRead(join(dir, main, 'main-draft.md'), `${folderRef}/${main}/main-draft.md`)
@@ -67,20 +85,26 @@ const findDraft = (dir, folderRef) => {
   return { ref: `${folderRef}/detailed-drafts`, dir: 'detailed-drafts', hash: null, cases: unique(cases) }
 }
 
+// The frozen AI draft: qa-test-plan's write-once `draft.frozen.md` (2026-11-14) when present, else
+// the legacy draft. → { draft | null, quarantine }.
+const findDraft = (dir, folderRef) =>
+  existsSync(join(dir, 'draft.frozen.md')) ? findFrozenDraft(dir, folderRef) : { draft: findLegacyDraft(dir, folderRef), quarantine: [] }
+
 const readPlanFolder = (root, folder, readAt) => {
   const dir = join(root, folder)
   const ref = `qa-test-plan/${folder}`
   const plan = tryRead(join(dir, 'test-plan.md'), `${ref}/test-plan.md`)
   const revision = tryJson(join(dir, 'CURRENT-REVISION.json'), `${ref}/CURRENT-REVISION.json`)
   const skeleton = tryJson(join(dir, 'skeleton-approval.json'), `${ref}/skeleton-approval.json`)
-  const draft = findDraft(dir, ref)
+  const { draft, quarantine: draftQuarantine, freezeProvenance = null } = findDraft(dir, ref)
   const built = buildPlanRows({
+    freezeProvenance,
     folder, plan: plan.text ? { ref: `${ref}/test-plan.md`, hash: plan.hash, text: plan.text } : null,
     currentRevision: revision.value ?? null, skeletonApproval: skeleton.value ?? null,
     approvedCases: plan.text ? unique(casesFrom(plan.text, [dir])) : null,
     draft: draft?.cases.length ? draft : null, fallbackDate: dayOf(plan.text ? join(dir, 'test-plan.md') : dir),
   }, readAt)
-  return { ...built, quarantine: [...quarantined(plan, revision, skeleton), ...built.quarantine] }
+  return { ...built, quarantine: [...quarantined(plan, revision, skeleton), ...draftQuarantine, ...built.quarantine] }
 }
 
 const readPlans = (root, readAt) => {

@@ -34,9 +34,11 @@ describe('reviewQueue: possible-prod calls nobody settled for 7 days (owner 2026
 
 describe('reviewQueue: what needs the owner (METRICS-CATALOG §7)', () => {
   const rows = [
-    row('defect', 'BCIN-1', { labels: ['ai-discovered'], resolution: 'Done', mergedPrs: 0 }),                       // unconfirmed
-    row('defect', 'BCIN-2', { labels: ['ai-filed'], resolution: 'Will Not Fix', mergedPrs: 1 }),                    // conflict
+    row('defect', 'BCIN-1', { labels: ['ai-discovered', 'ai-verify-pass'], resolution: "Won't Fix", mergedPrs: 0 }), // conflict (verified)
+    row('defect', 'BCIN-2', { labels: ['ai-filed'], resolution: 'Will Not Fix', mergedPrs: 1 }),                    // conflict (merged PR)
     row('defect', 'BCIN-3', { labels: ['ai-filed'], resolution: 'Done', mergedPrs: 1 }),                            // real: not asked
+    row('defect', 'BCIN-5', { labels: ['ai-discovered'], resolution: 'Done', mergedPrs: 0 }),                       // real (SPEC-nft-authentic §4.5): not asked
+    row('defect', 'BCIN-6', { labels: ['ai-discovered'], resolution: null, mergedPrs: 0 }),                         // open is real: not asked
     row('defect', 'BCIN-4', { labels: ['ai-filed'], resolution: 'Done', mergedPrs: 0 }, { verdictOverride: 'real' }), // answered
     row('fix', 'grok:TC1:2026-10-01', { origin: 'grok', tc: 'TC1', pr: 'mstr-kiai/web-dossier#7', risky: [{ flag: 'timeout_increased', approved: null }, { flag: 'retry_added', approved: true }] }),
     row('fix', 'grok:TC2:2026-10-01', { origin: 'grok', tc: 'TC2', pr: null, risky: [{ flag: 'retry_added', approved: true }] }),
@@ -44,7 +46,7 @@ describe('reviewQueue: what needs the owner (METRICS-CATALOG §7)', () => {
   ]
   const items = reviewQueue(rows)
 
-  it('asks about unconfirmed and conflicting defects, risky changes with unknown approval and unclear plan matches', () => {
+  it('asks about conflicting (Won\'t Fix with evidence) defects, risky changes with unknown approval and unclear plan matches', () => {
     expect(items.map((i) => [i.kind, i.rowId])).toEqual([
       ['defect-verdict', 'defect:BCIN-1'],
       ['defect-verdict', 'defect:BCIN-2'],

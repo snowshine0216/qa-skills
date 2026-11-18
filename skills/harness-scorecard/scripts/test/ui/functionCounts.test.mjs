@@ -65,6 +65,23 @@ describe('headline counts per function (/api/functions → counts)', () => {
     expect(counts['new-feature-defects'].value).toBe(1)
   })
 
+  it('New feature test: leaked = confirmed escapes, split plan · run · other, right after the AI-found count (SPEC-nft-authentic §4.7)', () => {
+    const escape = (key, date, state, missedAt) => defect(key, date, [], 'new-feature', { escapeFeature: 'BCIN-1140', escapeState: state, missedAt, featureKeys: ['BCIN-1140'] })
+    const settled = (key, date) => ({ ...escape(key, date, 'rejected'), facts: { ...escape(key, date, 'rejected').facts, escapeSettledState: 'ai-found' } })
+    const extra = [
+      escape('BCIN-40', '2026-11-12', 'confirmed', 'plan'), escape('BCIN-41', '2026-11-12', 'confirmed', 'run'),
+      escape('BCIN-42', '2026-11-12', 'confirmed', 'filing'), escape('BCIN-43', '2026-11-12', 'confirmed', undefined),
+      escape('BCIN-44', '2026-11-03', 'confirmed', 'run'), escape('BCIN-45', '2026-11-12', 'candidate'),
+      settled('BCIN-46', '2026-11-12'), { ...escape('BCIN-47', '2026-11-12', 'confirmed', 'plan'), facts: { ...escape('BCIN-47', '2026-11-12', 'confirmed', 'plan').facts, escapeFeature: undefined } },
+    ]
+    const at = (query = '') => Object.fromEntries(apiResponse('/api/functions', new URLSearchParams(query), { rows: [...rows, ...extra], receipts }, AS_OF)
+      .body.functions.find((f) => f.id === 'new-feature-test').counts.map((c) => [c.id, c]))
+    expect(at()['new-feature-leaked']).toEqual({ id: 'new-feature-leaked', value: 5, parts: { plan: 1, run: 2, other: 2 } })
+    expect(at('from=2026-11-10')['new-feature-leaked']).toMatchObject({ value: 4, parts: { plan: 1, run: 1, other: 2 } })
+    const ids = Object.keys(at())
+    expect(ids.indexOf('new-feature-leaked')).toBe(ids.indexOf('new-feature-defects') + 1)
+  })
+
   it('counts follow the span', () => {
     expect(countsOf('automation-review', 'from=2026-11-11')['pipelines-reviewed'].value).toBe(1)
     expect(countsOf('new-feature-test', 'to=2026-11-05')['features-tested'].value).toBe(1)
@@ -77,9 +94,14 @@ describe('/api/ai-defects (AI-discovered defects by the Jira Regression field)',
   it('regression: ai-discovered with Regression = Yes, newest first, with how each was linked', () => {
     expect(status).toBe(200)
     expect(body.regression).toEqual([
-      { key: 'BCIN-2', created: '2026-11-11', status: 'Done', resolution: 'Done', linkedBy: 'ticket-tc', tcIds: ['A_01'], featureKeys: [] },
-      { key: 'BCIN-1', created: '2026-11-10', status: 'To Do', resolution: null, linkedBy: 'regression-field', tcIds: [], featureKeys: [] },
+      expect.objectContaining({ key: 'BCIN-2', created: '2026-11-11', status: 'Done', resolution: 'Done', linkedBy: 'ticket-tc', tcIds: ['A_01'], featureKeys: [] }),
+      expect.objectContaining({ key: 'BCIN-1', created: '2026-11-10', status: 'To Do', resolution: null, linkedBy: 'regression-field', tcIds: [], featureKeys: [] }),
     ])
+  })
+
+  it('each regression row carries exactly the list columns, so no other Jira field leaks', () => {
+    const KEYS = ['assignee', 'created', 'featureKeys', 'key', 'labels', 'linkedBy', 'project', 'release', 'resolution', 'status', 'summary', 'tcIds']
+    body.regression.forEach((row) => expect(Object.keys(row).sort()).toEqual(KEYS))
   })
 
   it('new feature: ai-discovered with Regression = Found by new feature testing', () => {

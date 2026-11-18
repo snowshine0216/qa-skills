@@ -1,9 +1,10 @@
-// Function-tab lists (SPEC-by-function §2, §6): pipeline drill, AI-verified defects, the
-// "no TC in the ticket" to-do, and the by-feature table. Pure HTML from /api/* bodies.
+// Function-tab lists (SPEC-by-function §2, §6): pipeline drill, AI-verified defects and the
+// "no TC in the ticket" to-do (by feature: fnFeatures.js). Pure HTML from /api/* bodies.
 import { esc } from '../format.js';
 import { jiraLink } from './jira.js';
 import { chip } from './primitives.js';
-import { resultCell } from './result.js';
+import { dataTable, tableView } from './dataTable.js';
+import { DEFECT_FILTERS, JIRA_COLUMNS, defectStatus, jiraCells, withFeature } from './tableCells.js';
 
 // ── Automation review: pipeline → job → TC ────────────────────────────────────
 const DRILL = [['review.coverage', 'Triaged'], ['review.prod-precision', 'Prod precision'], ['hand.conclusive', 'Hand conclusive'], ['fallback', 'Fallback']];
@@ -38,51 +39,42 @@ const OUTCOMES = {
   'still-reproduces': ['Still reproduces', 'fail'], 'fell-back': ['Fell back to a person', 'block'],
 };
 const RESULTS = { pass: ['AI verify pass', 'ok'], fail: ['AI verify failed', 'fail'], block: ['AI verify blocked', 'block'] };
+const wordsOf = (table, id) => (table[id] ?? [id])[0];
+const featureCell = (d) => `<td class="mono">${esc(d.featureKeys.join(', ') || '—')}</td>`;
+
 const verifiedRow = (d) => {
   const [text, tone] = OUTCOMES[d.outcome] ?? [d.outcome, 'pending'];
   const [result, resultTone] = RESULTS[d.result] ?? [d.result, 'pending'];
-  return `<tr><th scope="row">${jiraLink(d.key)}</th><td class="mono">${esc(d.resolved ?? '—')}</td><td class="mono">${esc(d.verified ?? '—')}</td>
-    <td>${chip(result, resultTone)}</td><td>${chip(text, tone)}</td></tr>`;
+  return `<tr><th scope="row">${jiraLink(d.key)}</th>${jiraCells(d)}<td class="mono">${esc(d.resolved ?? '—')}</td><td class="mono">${esc(d.verified ?? '—')}</td>
+    <td>${chip(result, resultTone)}</td><td>${chip(text, tone)}</td>${featureCell(d)}</tr>`;
 };
 
-export const verifiedSection = (body) => `
+const VERIFIED_COLUMNS = [
+  { key: 'key', label: 'Defect' }, ...JIRA_COLUMNS, { key: 'resolved', label: 'Resolved' }, { key: 'verified', label: 'AI verified' },
+  { key: 'result', label: 'AI result', sort: (d) => wordsOf(RESULTS, d.result) }, { key: 'outcome', label: 'Outcome', sort: (d) => wordsOf(OUTCOMES, d.outcome) },
+  { key: 'feature', label: 'Feature' },
+];
+
+export const verifiedSection = (body, tables) => `
   <section class="section" aria-labelledby="h-rtt-verified">
     <div class="section-head"><h2 id="h-rtt-verified">AI-verified defects <span class="muted">(${body.defects.length})</span></h2>
       <p>Every defect the AI verified in this span. A pass counts toward precision once it is 30 days old; a block is a fallback.</p></div>
-    ${body.defects.length ? `<div class="table-scroll"><table class="verified-table">
-      <thead><tr><th scope="col">Defect</th><th scope="col">Resolved</th><th scope="col">AI verified</th><th scope="col">AI result</th><th scope="col">Outcome</th></tr></thead>
-      <tbody>${body.defects.map(verifiedRow).join('')}</tbody></table></div>` : '<p class="empty">No AI-verified defect in this span.</p>'}
+    ${dataTable({ id: 'verified', labelledBy: 'h-rtt-verified', tableClass: 'verified-table', columns: VERIFIED_COLUMNS, filterColumns: DEFECT_FILTERS, rows: body.defects.map(withFeature('featureKeys')), view: tableView(tables, 'verified'), rowHtml: verifiedRow, empty: 'No AI-verified defect in this span.' })}
   </section>`;
 
 // ── Automation review → Defect filing: tickets that name no pipeline TC ──────
-const untaggedRow = (d) => `<tr><th scope="row">${jiraLink(d.key)}</th><td class="mono">${esc(d.created)}</td>
-    <td>${esc(d.status ?? '')}${d.resolution ? ` <span class="note">· ${esc(d.resolution)}</span>` : ''}</td>
-    <td>${d.tcNotFound.length ? chip(`TC not found: ${d.tcNotFound.join(', ')}`, 'pending') : chip('No TC named', 'block')}</td></tr>`;
+const tcLinkText = (d) => (d.tcNotFound.length ? `TC not found: ${d.tcNotFound.join(', ')}` : 'No TC named');
+const untaggedRow = (d) => `<tr><th scope="row">${jiraLink(d.key)}</th>${jiraCells(d, defectStatus(d))}<td class="mono">${esc(d.created)}</td>
+    <td>${chip(tcLinkText(d), d.tcNotFound.length ? 'pending' : 'block')}</td>${featureCell(d)}</tr>`;
 
-export const untaggedList = (body) => `
+const UNTAGGED_COLUMNS = [
+  { key: 'key', label: 'Defect' }, ...JIRA_COLUMNS, { key: 'created', label: 'Created' }, { key: 'tcLink', label: 'TC link', sort: tcLinkText },
+  { key: 'feature', label: 'Feature' },
+];
+
+export const untaggedList = (body, tables) => `
   <div class="untagged">
     <h3 id="h-untagged">AI defects with no TC in the ticket <span class="muted">(${body.defects.length})</span></h3>
     <p class="note">Write the TC id (e.g. <span class="mono">BCIN-9416_12</span> or <span class="mono">TC85100_3</span>) in the ticket's summary or description; the next collect links it. Only TC ids are read from the ticket, never its text.</p>
-    ${body.defects.length ? `<div class="table-scroll"><table class="untagged-table" aria-labelledby="h-untagged">
-      <thead><tr><th scope="col">Defect</th><th scope="col">Created</th><th scope="col">Status</th><th scope="col">TC link</th></tr></thead>
-      <tbody>${body.defects.map(untaggedRow).join('')}</tbody></table></div>` : '<p class="empty">Every AI defect in this span is linked.</p>'}
+    ${dataTable({ id: 'untagged', labelledBy: 'h-untagged', tableClass: 'untagged-table', columns: UNTAGGED_COLUMNS, filterColumns: DEFECT_FILTERS, rows: body.defects.map(withFeature('featureKeys')), view: tableView(tables, 'untagged'), rowHtml: untaggedRow, empty: 'Every AI defect in this span is linked.' })}
   </div>`;
-
-// ── New feature test: by feature ─────────────────────────────────────────────
-const FEATURE_COLS = [
-  ['plan.coverage.recall', 'Plan recall'], ['run.detection.precision', 'Run precision'], ['author.merged', 'Author merged'],
-  ['author.contract-coverage', 'Contract coverage'], ['escape.rate', 'Escapes'], ['cost.total:new-feature-test', 'Spend'], ['time.active-total:new-feature-test', 'Active time'],
-];
-const featureRow = (f) => `<tr class="${f.key.startsWith('(') ? 'no-key' : ''}">
-    <th scope="row" class="mono">${esc(f.key)}${f.key.startsWith('(') ? '' : `<br><button type="button" class="link-button" data-filter-dim="feature" data-filter-value="${esc(f.key)}">Filter to this</button>`}</th>
-    ${FEATURE_COLS.map(([id]) => `<td>${resultCell(f.metrics[id])}</td>`).join('')}
-    <td>${f.models.length ? f.models.map((m) => `<span class="chip chip-model">${esc(m)}</span>`).join(' ') : '<span class="note">—</span>'}</td></tr>`;
-
-export const featureSection = (body) => `
-  <section class="section" aria-labelledby="h-by-feature">
-    <div class="section-head"><h2 id="h-by-feature">By feature</h2>
-      <p>Feature = the Jira key (plan, run and author key; defect feature links). “Filter to this” applies it to every tab.</p></div>
-    ${body.features.length ? `<div class="table-scroll"><table class="feature-table">
-      <thead><tr><th scope="col">Feature</th>${FEATURE_COLS.map(([, label]) => `<th scope="col">${esc(label)}</th>`).join('')}<th scope="col">Models</th></tr></thead>
-      <tbody>${body.features.map(featureRow).join('')}</tbody></table></div>` : '<p class="empty">No new-feature work in this span.</p>'}
-  </section>`;

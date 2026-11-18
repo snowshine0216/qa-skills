@@ -61,12 +61,12 @@ export const LABELS = Object.freeze({
   'plan.coverage.precision': 'Draft scenarios kept (not noise)',
   'plan.coverage.recall': 'Expected scenarios the AI drafted',
   'run.detection.precision': 'Reported findings confirmed real',
-  'run.detection.recall-observed': 'Expected defects the run found (observed)',
+  'run.detection.recall-observed': 'Defects the run caught (of those it could catch)',
   'defect.discovery-coverage': 'Defects on your features discovered by AI',
   'author.merged': 'Authored PRs merged',
   'author.first-ci-green': 'Merged PRs green on first CI run',
   'author.contract-coverage': 'Approved contract TCs automated in the merged PR',
-  'escape.rate': 'Defects that escaped to customers',
+  'escape.rate': 'Customer escapes',
   'escape.recall': 'Defects the AI found before people did',
 });
 

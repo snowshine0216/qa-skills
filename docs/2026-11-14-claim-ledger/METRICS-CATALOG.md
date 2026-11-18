@@ -95,18 +95,18 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
 |---|---|---|---|---|---|---|
 | `plan.approved` | Do plans get to approval? | plan run | plans started | reached the approved stage | run still active | qa-test-plan runs |
-| `plan.coverage` | Of the expected scenarios, how many did AI generate, miss, or add as noise? | scenario | **expected** = cases in the approved plan; **claimed** = cases in the frozen AI draft. Matched by case id, then by title; unmatched pairs go to the review queue | **generated** = in the draft and kept or edited; **missing** = added by the human; **noise** = in the draft and deleted. Precision = generated ÷ (generated + noise); recall = generated ÷ (generated + missing) | plan not approved yet | frozen AI draft + approved plan (§7: qa-test-plan must freeze the raw draft) |
-| `run.detection` | Of the defects the run should catch, how many did it find, miss or misclassify? | defect (expected) or finding (reported) | **expected defects** = real defects on the feature for TCs in the run's plan: the run's own confirmed findings, plus Jira defects on the same feature or TC found by anyone within 30 days of the run | **found** = reported as a fail with verdict real or duplicate; **misclassified** = the run reported pass, blocked or false-alarm on a TC whose defect proved real; **missed** = an expected defect on a TC the run never flagged. Precision = found ÷ (found + false alarms); observed recall = found ÷ expected | run in progress, or less than 30 days since the run (for missed / misclassified) | qa-test-run results, Jira (feature / TC links) |
+| `plan.coverage` | Of the expected scenarios, how many did AI generate, miss, or add as noise? | scenario | **expected** = cases in the approved plan; **claimed** = cases in the frozen AI draft. Matched by case id, then by title; unmatched pairs go to the review queue. Draft cases are read from headings or bullets, else from `draft.frozen.json` ids; an empty frozen draft is quarantined `FROZEN_DRAFT_EMPTY`. qa-test-plan never reuses a TC id (owner 2026-11-17, SPEC-nft-authentic §4.1–4.3) | **generated** = in the draft and kept or edited; **missing** = added by the human; **noise** = in the draft and deleted. Precision = generated ÷ (generated + noise); recall = generated ÷ (generated + missing) | plan not approved yet | frozen AI draft + approved plan (§7: qa-test-plan must freeze the raw draft) |
+| `run.detection` | Of the defects the run could catch, how many did it catch? (SPEC-nft-authentic §4.4, owner 2026-11-17) | finding (reported), or (feature, defect) for recall | **reported** = the run's findings; a finding's verdict is the run's own, else the genuineness of the Jira defect it names. **expected** = one unit per (feature, defect) in the escape population of a feature `qa-test-run` tested: `ai-found` real defects plus confirmed escapes missed at `run` or `misclassified` (escapes missed at plan, filing or out of reach are not the run's misses) | **found** = `ai-found` and real; **missed** = confirmed escape at `run`; **misclassified** = confirmed escape at `misclassified`. Precision = confirmed findings ÷ findings with a verdict; observed recall = found ÷ (found + missed + misclassified) | finding without a verdict (a finished run's finding with no Jira key becomes a question after 7 days); `ai-found` defect whose genuineness is unconfirmed. Unanswered escape candidates are outside until answered. No 30-day timer | qa-test-run results, Jira, corrections |
 | `author.merged` | Do authored PRs land? | PR | authoring PRs opened | merged | open | GitHub |
 | `author.first-ci-green` | Do they pass CI first time? | PR | merged authoring PRs | first CI run green: the checks on the PR's oldest commit that has any (CI runs on each push's head; 2026-11-16, was the final commit) | first run still pending | GitHub checks |
 | `author.contract-coverage` | Did authoring cover the contract? | contract TC | TCs in the approved automation contract | authored in the merged PR | PR open | qa-wdio-author run, GitHub |
 | `verify.decided` | Could the verifier reach a verdict? | verification | every verify label (pass, fail, block) | pass or fail (a verdict) | — | Jira |
 | `verify.precision` | Do AI passes hold? | `ai-verify-pass` defect | passes ≥ 30 days old | not reopened within 30 days | < 30 days | Jira (status history) |
 | `verify.coverage` | Did AI verify what needed verifying? | eligible defect | defects needing verification (**rule needed**, §5) | carries a verify label | — | Jira |
-| `escape.recall` | Of the defects on features `qa-test-run` tested, how many did the AI find before people did? (Stage 3) | defect on a qa-test-run feature (`facts.escapeState`, SPEC-stage-3 §1) | `ai-found` (claim label, Regression = new feature) whose genuineness is `real`, plus `confirmed` escapes (`ai-missed`, or confirmed in the review queue); rejected candidates and `not-real` AI defects are outside n | `ai-found` | AI defect genuineness not settled; candidate not answered | Jira, qa-test-run runs, corrections |
+| `escape.recall` | Of the defects on features `qa-test-run` tested, how many did the AI find before people did? (Stage 3) | defect on a qa-test-run feature (`facts.escapeState`, SPEC-stage-3 §1) | `ai-found` (claim label, Regression = new feature) whose genuineness is `real`, plus `confirmed` escapes (`ai-missed`, or confirmed in the review queue); rejected candidates and `not-real` AI defects are outside n; an AI claim label found later beats an earlier "rejected" answer (SPEC-nft-authentic §4.6) | `ai-found` | AI defect genuineness not settled; candidate not answered | Jira, qa-test-run runs, corrections |
 | `escape.by-step` | Where did confirmed escapes slip through? *(count)* | confirmed escape | — | count per *missed at*: plan, run, misclassified, filing, out of reach, not given; weekly by created day | — | corrections |
 | `escape.by-code` | Which kinds of miss repeat? *(count)* | confirmed escape | — | count per code of the signed `escape-codebook.md`, plus *code retired* and *not coded* | no signed codebook → `unavailable` (`NO_CODEBOOK`) | corrections, codebook |
-| `escape.rate` | How many defects escaped to customers? | defect | defects on features that went through qa-test-plan or qa-test-run | customer escape (`ai-escaped` or Affected Customers set) | — | Jira, plan/run joins |
+| `escape.rate` | Customer escapes: how many defects escaped to customers? (shown as "Customer escapes") | defect | defects on features that went through qa-test-plan or qa-test-run | customer escape (`ai-escaped` or Affected Customers set) | — | Jira, plan/run joins |
 
 ### Cost per success (Stage 2, [SPEC-stage-2-receipts.md](SPEC-stage-2-receipts.md) §5)
 
@@ -280,6 +280,7 @@ existing joins apply first.
 | `author.contract-coverage` | Stage 1 where the contract is on disk, otherwise `unavailable` |
 | `plan.coverage` with the human-approved plan as "expected" | **Stage 1** (needs the frozen AI draft, §7) |
 | `plan.coverage` / `run.detection` against independent golden expected sets | **Deferred** (SPEC-stage-3: escapes give independent truth at no up-front cost) |
+| `run.detection` scored against confirmed escapes, per feature | **Built** (SPEC-nft-authentic §4.4, 2026-11-17) |
 | Review queue and corrections (§7) | **Stage 1** |
 
 ## 6. Is an AI-claimed defect real? (truth for `defect.precision`)
@@ -292,15 +293,19 @@ in this order; the first rule that matches wins:
 *Positive evidence* = a merged PR in `mstr-kiai/*` whose title names the key, **or** the
 `ai-verify-pass` / legacy `ai-fix-confirmation` label.
 
+**Rules since 2026-11-17 (owner; SPEC-nft-authentic §4.5): a defect is real unless it is archived or
+resolved Won't Fix.**
+
 | # | Condition | Verdict |
 |---|---|---|
 | 1 | Your correction in the review queue (§7) | as you set it |
 | 2 | The issue is **archived** (§6a) | `real` with positive evidence, otherwise `not-real` (you confirmed that false ones get archived) |
-| 3 | Unresolved | pending |
-| 4 | Resolution Duplicate, Not Reproducible or Will Not Fix **and** positive evidence (a conflict) | `unconfirmed` → review queue, never auto-resolved |
-| 5 | Positive evidence | `real` |
-| 6 | Resolution Duplicate or Not Reproducible | `not-real` |
-| 7 | Anything else (Done or Will Not Fix with no evidence) | `unconfirmed` → review queue, pending until answered |
+| 3 | Resolution Will Not Fix **and** positive evidence (a conflict) | `unconfirmed` → review queue, never auto-resolved |
+| 4 | Resolution Will Not Fix | `not-real` |
+| 5 | Anything else: open, Done, Duplicate, Not Reproducible | `real` |
+
+*Superseded rules (2026-11-14 to 2026-11-17): unresolved = pending; Duplicate or Not Reproducible =
+not real; Done or Will Not Fix without evidence = unconfirmed.*
 
 *Order fixed 2026-11-14 while writing the tests: the first draft put "positive evidence" before
 "unresolved" and before conflicts, which contradicted both "pending while unresolved" and

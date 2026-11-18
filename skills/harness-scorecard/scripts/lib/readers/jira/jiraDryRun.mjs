@@ -3,6 +3,7 @@
 // beyond keys, labels and counts.
 import { parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
+import { displayFieldCounts } from './features.mjs'
 import { readJira } from './index.mjs'
 
 const countBy = (items, keyOf) => items.reduce((acc, item) => ({ ...acc, [keyOf(item)]: (acc[keyOf(item)] ?? 0) + 1 }), {})
@@ -37,6 +38,7 @@ export const dryRunSummary = (out, { ms }) => {
     archiveFetches: out.notes.archiveFetches ?? [],
     escapes: lane(out.rows, 'escape').filter((r) => r.facts.escape).map((r) => r.id),
     escapeRows: lane(out.rows, 'escape').length,
+    displayFields: displayFieldCounts(out.rows),
     quarantine: out.quarantine,
     seenObservations: countBy(out.seenKeys, (s) => s.observation.result ?? s.observation.kind),
     runtimeMs: ms,

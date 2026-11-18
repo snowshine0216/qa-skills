@@ -55,3 +55,16 @@ export function alreadyFrozenNote({ frozen, currentSha256, source, revision, at 
     changedSinceFreeze: currentSha256 !== frozen.sha256,
   };
 }
+
+export const REBUILT_SOURCE = 'rebuilt';
+export const REBUILT_KIND = 'rebuilt-from-transcript';
+
+// A freeze rebuilt after the fact: the normal v1 record, but frozenAt is when the draft was really
+// written, revision is unknown (today's revision would be a lie), and provenance says so. kind and
+// rebuiltAt come last so caller-supplied provenance can never relabel the record.
+export function buildRebuiltRecord({ text, frozenAt, filePath, caseFiles = {}, provenance, rebuiltAt }) {
+  return {
+    ...buildFrozenRecord({ text, source: REBUILT_SOURCE, revision: null, frozenAt, filePath, caseFiles }),
+    provenance: { ...provenance, kind: REBUILT_KIND, rebuiltAt },
+  };
+}

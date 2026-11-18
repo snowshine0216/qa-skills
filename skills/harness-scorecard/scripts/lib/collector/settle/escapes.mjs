@@ -1,7 +1,9 @@
 // Settle: mark escapes on defect rows (SPEC-stage-3 §1). Pure.
 // A defect on a feature qa-test-run tested gets flat facts (corrections override facts.<name>):
-// escapeState ('ai-found' | 'candidate' | 'confirmed'), escapeFeature (lowest key),
-// escapeCustomer, escapeLabelInJira, and escapeConflict when a claim label meets ai-missed.
+// escapeState ('ai-found' | 'candidate' | 'confirmed'), escapeSettledState (the same value, which
+// no correction overrides, so a later AI label can beat an old 'rejected' answer: metrics/escape.mjs
+// effectiveEscapeState), escapeFeature (lowest key), escapeCustomer, escapeLabelInJira, and
+// escapeConflict when a claim label meets ai-missed.
 // Off a qa-test-run feature, a Duplicate, or no escape signal → the row is unchanged.
 // 'ai-assisted' plays no part.
 import { featureKeyOf, runsFromFindings } from './links.mjs'
@@ -35,7 +37,7 @@ const escapeFactsOf = (facts, feature) => {
   const state = stateOf({ claimed, missed, newFeature: facts.regression === 'new-feature', customer })
   if (!state) return null
   const conflict = claimed && missed ? { escapeConflict: true } : {}
-  return { escapeState: state, escapeFeature: feature, escapeCustomer: customer, escapeLabelInJira: missed, ...conflict }
+  return { escapeState: state, escapeSettledState: state, escapeFeature: feature, escapeCustomer: customer, escapeLabelInJira: missed, ...conflict }
 }
 
 const markDefect = (row, tested) => {
@@ -46,7 +48,7 @@ const markDefect = (row, tested) => {
 }
 
 // runs: [{ feature, run, date }] from the run reader (a run with no findings counts), or null
-// for the runs seen in finding rows (as expectedDefects does).
+// for the runs seen in finding rows.
 export const markEscapes = (rows, runs = null) => {
   const tested = runFeatureKeys(rows, runs)
   return rows.map((r) => (r.lane === 'defect' ? markDefect(r, tested) : r))

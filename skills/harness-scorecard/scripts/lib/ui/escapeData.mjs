@@ -5,15 +5,16 @@
 // and the codebook count, which tracks every confirmed escape toward a first codebook.
 import { CODE_RETIRED, codeBucket, codebookStatus } from '../metrics/codebook.mjs'
 import { computeOne } from '../metrics/compute.mjs'
-import { ZERO_STEPS, countCodes, escapeReason, escapeRows, escapesByStepWeekly, isConfirmed, stepOf } from '../metrics/escape.mjs'
+import { ZERO_STEPS, countCodes, effectiveEscapeState, escapeReason, escapeRows, escapesByStepWeekly, isConfirmed, stepOf } from '../metrics/escape.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { weekStart } from '../metrics/week.mjs'
+import { defectColumns } from './jiraColumns.mjs'
 
 const COUNTED_STATES = new Set(['ai-found', 'candidate', 'confirmed'])
 
 const day = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null)
 const keyOf = (row) => row.id.slice('defect:'.length)
-const stateIs = (state) => (row) => row.facts.escapeState === state
+const stateIs = (state) => (row) => effectiveEscapeState(row) === state
 
 const countsOf = (escapes, all) => ({
   candidates: all.filter(stateIs('candidate')).length,
@@ -28,7 +29,7 @@ const recallFor = (week, rows, options) => {
 }
 
 // Weeks with any recall unit or confirmed escape, oldest first.
-const weeksOf = (escapes) => [...new Set(escapes.filter((r) => COUNTED_STATES.has(r.facts.escapeState)).map((r) => weekStart(r.date)))].sort()
+const weeksOf = (escapes) => [...new Set(escapes.filter((r) => COUNTED_STATES.has(effectiveEscapeState(r))).map((r) => weekStart(r.date)))].sort()
 
 const weeklyOf = (escapes, weeks, rows, options) => {
   const byStep = new Map(escapesByStepWeekly(escapes).map((w) => [w.week, w.counts]))
@@ -48,6 +49,7 @@ const listRow = (codebook) => (row) => ({
   key: keyOf(row), feature: row.facts.escapeFeature ?? null, created: day(row.facts.created) ?? row.date,
   missedAt: stepOf(row), code: row.facts.escapeCode ?? null, codeRetired: isRetired(codebook, row.facts.escapeCode),
   customer: row.facts.escapeCustomer === true, labelInJira: row.facts.escapeLabelInJira === true, reason: escapeReason(row),
+  status: row.facts.status ?? null, ...defectColumns(row),
 })
 const newestFirst = (a, b) => b.created.localeCompare(a.created) || a.key.localeCompare(b.key)
 

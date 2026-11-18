@@ -1,4 +1,6 @@
 // readJira: Jira (GET only, through jira-read.sh) → { rows, quarantine, receipts, notes, seenKeys }.
+// `features` ({ keys, stored }) names the features of the plan, run and author lanes; each is
+// fetched by key into a display-only feature row (featureRead.mjs, spec §4.8).
 // I/O edge; everything after each read is pure. Never throws for auth/network failures: the
 // receipt says `error` with the code only. Seen keys are returned as observations; the caller
 // (collector) persists them.
@@ -6,6 +8,8 @@ import { detectArchived } from './archivedRead.mjs'
 import { normalizeSeenKeys } from './archived.mjs'
 import { createInvoker } from './client.mjs'
 import { storedFields } from './facts.mjs'
+import { readFeatures } from './featureRead.mjs'
+import { displayFieldCounts } from './features.mjs'
 import { discoverFields } from './fields.mjs'
 import { doneStatusNames, readHistories } from './history.mjs'
 import { isDefectType } from './ownership.mjs'
@@ -55,7 +59,7 @@ const listedKeysOf = (issues) => new Set(issues.map((i) => i?.key).filter((key) 
 
 const countBy = (items, keyOf) => items.reduce((acc, item) => [keyOf(item)].flat().reduce((a, k) => ({ ...a, [k]: (a[k] ?? 0) + 1 }), acc), {})
 
-const summaryNotes = ({ fieldNotes, searches, stored, aiKeys, ownership, archived, rows }) => ({
+const summaryNotes = ({ fieldNotes, searches, stored, aiKeys, ownership, archived, rows, features }) => ({
   fields: fieldNotes,
   searches: searches.map((s) => ({ name: s.name, status: s.status, issues: s.issues.length })),
   aiIssues: aiKeys.length,
@@ -65,9 +69,11 @@ const summaryNotes = ({ fieldNotes, searches, stored, aiKeys, ownership, archive
   defectsOnOwnedFeatures: rows.filter((r) => r.lane === 'defect' && r.facts.onOwnedFeature).length,
   archived: archived.notes,
   archiveFetches: archived.fetchedNotes,
+  features: features.notes,
+  displayFields: displayFieldCounts([...rows, ...features.rows]),
 })
 
-export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '2026-10-01', seenKeys = [], scriptPath, run, timeoutMs } = {}) => {
+export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '2026-10-01', seenKeys = [], features: featureInput = {}, scriptPath, run, timeoutMs } = {}) => {
   const startedAt = new Date().toISOString()
   const client = createInvoker({ scriptPath, run, timeoutMs })
   const seen = normalizeSeenKeys(seenKeys)
@@ -86,15 +92,16 @@ export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '20
 
   const listed = listedKeysOf(ai.issues)
   const archived = await detectArchived(client.invoke, { seenKeys: seen, listedKeys: listed, searchStatus: ai.status, readAt })
+  const features = await readFeatures(client.invoke, { keys: featureInput.keys ?? [], stored: featureInput.stored ?? [], readAt })
   const searches = [ai, ...owned.searches]
   const quarantine = [...fieldQuarantine, ...searches.flatMap((s) => s.quarantine), ...issueQuarantine, ...histories.quarantine]
   const warnings = [...fieldNotes, ...searchWarnings(searches), ...text.warnings, ...histories.warnings, ...archived.warnings]
-  const allRows = [...rows, ...archived.rows]
+  const allRows = [...rows, ...archived.rows, ...features.rows]
   return {
     rows: allRows,
     quarantine,
     receipts: [jiraReceipt({ startedAt, finishedAt: new Date().toISOString(), itemsRead: stored.length, quarantine, warnings, calls: client.calls() })],
-    notes: summaryNotes({ fieldNotes, searches, stored, aiKeys, ownership: owned.ownership, archived, rows }),
+    notes: summaryNotes({ fieldNotes, searches, stored, aiKeys, ownership: owned.ownership, archived, rows, features }),
     seenKeys: [...[...listed].sort().map((key) => ({ key, observation: { kind: 'listed' } })), ...archived.observations],
   }
 }

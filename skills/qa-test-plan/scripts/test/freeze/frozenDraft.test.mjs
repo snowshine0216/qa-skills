@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  FROZEN_DRAFT_SCHEMA, alreadyFrozenNote, buildFrozenRecord, extractCaseIds,
+  FROZEN_DRAFT_SCHEMA, REBUILT_KIND, alreadyFrozenNote, buildFrozenRecord, buildRebuiltRecord, extractCaseIds,
 } from '../../lib/freeze/frozenDraft.mjs';
 
 const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -67,5 +67,16 @@ describe('alreadyFrozenNote', () => {
       currentSource: 'test-plan.md', currentSha256: 'bbb', currentRevision: 'r2',
       changedSinceFreeze: true,
     });
+  });
+});
+
+describe('buildRebuiltRecord', () => {
+  it('keeps its own kind and rebuiltAt over the caller-supplied provenance', () => {
+    const record = buildRebuiltRecord({
+      text: '- TC-01 Smoke\n', frozenAt: '2026-11-13T00:00:00.000Z', filePath: 'first.md',
+      provenance: { kind: 'normal', rebuiltAt: 'forged', line: 3 }, rebuiltAt: '2026-11-17T00:00:00.000Z',
+    });
+    expect(record.provenance).toEqual({ kind: REBUILT_KIND, line: 3, rebuiltAt: '2026-11-17T00:00:00.000Z' });
+    expect(REBUILT_KIND).toBe('rebuilt-from-transcript');
   });
 });

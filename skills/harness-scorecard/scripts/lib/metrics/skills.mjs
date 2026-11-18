@@ -2,6 +2,7 @@
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { byLane, unit } from './joins.mjs'
+import { RUN_DETECTION_METRICS } from './runDetection.mjs'
 
 const VERIFY_WINDOW_DAYS = 30
 const ageDays = (date, asOf) => (Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000
@@ -11,7 +12,6 @@ const metric = (id, lane, toUnits) => (rows, ctx) => buildResult(catalogEntry(id
 const kind = (rows, k) => rows.filter((r) => r.facts.kind === k)
 
 const PLAN_STATUS = { approved: true, abandoned: false }
-const RUN_OUTCOME = { found: true, missed: false, misclassified: false }
 
 export const SKILL_METRICS = Object.freeze({
   // A verdict is a pass or a fail; a block fell back to a person (SPEC-verify-labels).
@@ -32,10 +32,7 @@ export const SKILL_METRICS = Object.freeze({
   'plan.coverage.recall': metric('plan.coverage.recall', 'plan-scenario', (rows) =>
     kind(rows, 'scenario').filter((r) => r.facts.planApproved && r.facts.inApproved).map((r) => unit(r, Boolean(r.facts.inDraft)))),
 
-  'run.detection.precision': metric('run.detection.precision', 'run-finding', (rows) =>
-    kind(rows, 'finding').map((r) => unit(r, r.facts.verdict ? ['real', 'duplicate'].includes(r.facts.verdict) : null))),
-  'run.detection.recall-observed': metric('run.detection.recall-observed', 'run-finding', (rows) =>
-    kind(rows, 'expected-defect').map((r) => unit(r, RUN_OUTCOME[r.facts.outcome] ?? null))),
+  ...RUN_DETECTION_METRICS,
 
   'author.merged': metric('author.merged', 'author-pr', (rows) => rows.map((r) => unit(r, tri(r.facts.merged)))),
   'author.first-ci-green': metric('author.first-ci-green', 'author-pr', (rows) =>

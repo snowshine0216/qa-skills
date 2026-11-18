@@ -178,8 +178,7 @@ Command: `npx vitest run skills/harness-scorecard lib/tests/noBridgeSelector.tes
 - Alerts or notifications on escape trends: the tab is the monitor for now.
 - Escape recall for Automation review: its observed recall metrics already exist.
 - Removing a label in Jira when an answer is changed: rare; the owner edits Jira by hand.
-- Re-scoring `run.detection.recall-observed` with confirmed escapes: kept as is to avoid two
-  definitions moving at once.
+- ~~Re-scoring `run.detection.recall-observed` with confirmed escapes~~: done in SPEC-nft-authentic §4.4 (owner 2026-11-17).
 
 ## Resolved questions (owner approval, 2026-11-17)
 

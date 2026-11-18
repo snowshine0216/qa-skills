@@ -260,7 +260,7 @@ describe('attachUsage: the features a session paid for (SPEC-by-function §6)', 
     const src = (ref, kind = 't') => ({ kind, ref, hash: null, readAt: 'x' })
     const rows = [
       { id: 'author-pr:mstr-kiai/web-dossier#5', lane: 'author-pr', date: '2026-11-16', project: null, view: null, job: null, model: null, source: src('qa-wdio-author/BCIN-9/runs/r1/result.md'), facts: { key: 'BCIN-9' } },
-      { id: 'run-finding:BCIN-1140-web:r1:expected:BCIN-10815', lane: 'run-finding', date: '2026-11-16', project: null, view: null, job: null, model: null, source: src('qa-test-run/BCIN-1140-web/runs/r1/test-results.md', 'qa-test-run'), facts: { kind: 'expected-defect', feature: 'BCIN-1140', jiraKey: 'BCIN-10815' } },
+      { id: 'run-finding:BCIN-1140-web:r1:DC-01', lane: 'run-finding', date: '2026-11-16', project: null, view: null, job: null, model: null, source: src('qa-test-run/BCIN-1140-web/runs/r1/test-results.md', 'qa-test-run'), facts: { kind: 'finding', feature: 'BCIN-1140', jiraKey: 'BCIN-10815' } },
       { id: 'session-usage:claude:s1', lane: 'session-usage', date: '2026-11-16', project: null, view: null, job: null, model: null, source: src('c'),
         facts: { status: 'reported', costUsd: 1, runs: [{ skill: 'qa-wdio-author', runDir: 'qa-wdio-author/BCIN-9/runs/r1' }, { skill: 'qa-test-run', runDir: 'qa-test-run/BCIN-1140-web/runs/r1' }] } },
     ]

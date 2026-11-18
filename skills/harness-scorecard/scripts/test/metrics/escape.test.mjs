@@ -20,8 +20,8 @@ const esc = (key, escapeState, facts = {}, date = '2026-11-05') =>
   defect(key, { labels: [], escapeState, escapeFeature: 'BCIN-100', escapeCustomer: false, escapeLabelInJira: false, ...facts }, { date })
 const aiFound = (key, facts = {}, date) => esc(key, 'ai-found', { labels: ['ai-discovered'], ...facts }, date)
 
-// The pinned fixture: 2 ai-found real, 1 ai-found not-real, 1 ai-found unconfirmed,
-// 2 confirmed, 1 candidate, 1 rejected, plus a defect with no escape state.
+// The pinned fixture: 4 ai-found real (Not Reproducible and Done without evidence are real since
+// SPEC-nft-authentic §4.5), 2 confirmed, 1 candidate, 1 rejected, plus a defect with no escape state.
 const FIXTURE = [
   aiFound('BCIN-1', { resolution: 'Done', mergedPrs: 1 }),
   aiFound('BCIN-2', { resolution: 'Fixed', labels: ['ai-filed', 'ai-verify-pass'] }),
@@ -35,15 +35,18 @@ const FIXTURE = [
 ]
 
 describe('escape.recall = ai-found real ÷ (ai-found real + confirmed)', () => {
-  it('the pinned fixture: 2 / 4 = 50%, pending 2 (unconfirmed AI defect, candidate)', () => {
-    expect(recall(FIXTURE)).toMatchObject({ state: 'ok', k: 2, n: 4, pending: 2, value: 0.5 })
+  it('the pinned fixture: 4 / 6, pending 1 (candidate)', () => {
+    expect(recall(FIXTURE)).toMatchObject({ state: 'ok', k: 4, n: 6, pending: 1, value: 4 / 6 })
   })
-  it('an ai-found defect proven not-real is outside n, not a miss', () => {
-    expect(recall([aiFound('BCIN-3', { resolution: 'Duplicate' })])).toMatchObject({ state: 'unavailable', n: 0, pending: 0 })
+  it('an ai-found defect proven not-real (Will Not Fix, no evidence) is outside n, not a miss', () => {
+    expect(recall([aiFound('BCIN-3', { resolution: 'Will Not Fix' })])).toMatchObject({ state: 'unavailable', n: 0, pending: 0 })
   })
-  it('an ai-found defect not yet settled (pending or unconfirmed) is pending', () => {
-    const rows = [aiFound('BCIN-10', { resolution: null }), aiFound('BCIN-11', { resolution: 'Done' })]
+  it('an ai-found defect in the review queue (Will Not Fix with evidence) is pending', () => {
+    const rows = [aiFound('BCIN-10', { resolution: 'Will Not Fix', mergedPrs: 1 }), aiFound('BCIN-11', { resolution: "Won't Fix", labels: ['ai-discovered', 'ai-verify-pass'] })]
     expect(recall(rows)).toMatchObject({ state: 'unavailable', n: 0, pending: 2, value: null })
+  })
+  it('an open ai-found defect is real, not pending', () => {
+    expect(recall([aiFound('BCIN-12', { resolution: null })])).toMatchObject({ state: 'ok', k: 1, n: 1, pending: 0 })
   })
   it('a confirmed escape is a miss; a candidate is pending; a rejected one is outside n', () => {
     expect(recall([esc('A-1', 'confirmed')])).toMatchObject({ k: 0, n: 1, value: 0 })

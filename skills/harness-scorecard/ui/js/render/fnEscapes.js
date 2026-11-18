@@ -5,6 +5,8 @@ import { esc, whole } from '../format.js';
 import { STEP_WORDS, weeklyByCodeTable, weeklyTable } from './fnEscapeWeeks.js';
 import { jiraLink } from './jira.js';
 import { chip } from './primitives.js';
+import { dataTable, tableView } from './dataTable.js';
+import { DEFECT_FILTERS, JIRA_COLUMNS, jiraCells } from './tableCells.js';
 
 export { STEP_WORDS } from './fnEscapeWeeks.js';
 
@@ -24,17 +26,24 @@ const codebookLine = (cb) => (cb.signed
 const codeText = (e) => (e.code && e.codeRetired ? `${e.code} (retired)` : e.code ?? '—');
 const labelCell = (e) => (e.labelInJira ? chip('yes', 'ok') : chip('not yet', 'pending'));
 
-const escapeRow = (e) => `<tr><th scope="row">${jiraLink(e.key)}</th><td class="mono">${esc(e.feature ?? '—')}</td>
+const escapeRow = (e) => `<tr><th scope="row">${jiraLink(e.key)}</th>${jiraCells(e)}<td class="mono">${esc(e.feature ?? '—')}</td>
     <td class="mono">${esc(e.created)}</td><td>${esc(STEP_WORDS[e.missedAt] ?? e.missedAt)}</td><td class="mono">${esc(codeText(e))}</td>
     <td>${e.customer ? chip('customer', 'fail') : ''}</td><td>${labelCell(e)}</td><td class="escape-reason">${esc(e.reason ?? '—')}</td></tr>`;
 
-const escapeList = (list) => (list.length ? `<div class="table-scroll"><table class="escape-table" aria-labelledby="h-escape-list">
-    <thead><tr><th scope="col">Defect</th><th scope="col">Feature</th><th scope="col">Created</th><th scope="col">Missed at</th>
-      <th scope="col">Code</th><th scope="col">Customer</th><th scope="col">Label in Jira</th><th scope="col">Reason</th></tr></thead>
-    <tbody>${list.map(escapeRow).join('')}</tbody></table></div>` : '<p class="empty">No confirmed escapes yet.</p>');
+const COLUMNS = [
+  { key: 'key', label: 'Defect' }, ...JIRA_COLUMNS, { key: 'feature', label: 'Feature' }, { key: 'created', label: 'Created' },
+  { key: 'missedAt', label: 'Missed at', sort: (e) => STEP_WORDS[e.missedAt] ?? e.missedAt }, { key: 'code', label: 'Code' },
+  { key: 'customer', label: 'Customer', sort: (e) => (e.customer ? 'customer' : null) },
+  { key: 'labelInJira', label: 'Label in Jira', sort: (e) => (e.labelInJira ? 'yes' : 'not yet') }, { key: 'reason', label: 'Reason' },
+];
+
+const escapeList = (list, tables) => dataTable({
+  id: 'escapes', labelledBy: 'h-escape-list', tableClass: 'escape-table', columns: COLUMNS, filterColumns: DEFECT_FILTERS,
+  rows: list, view: tableView(tables, 'escapes'), rowHtml: escapeRow, empty: 'No confirmed escapes yet.',
+});
 
 // escapes: the New feature test block from /api/functions; nothing before it exists.
-export const escapeSection = (escapes) => {
+export const escapeSection = (escapes, tables) => {
   if (!escapes) return '';
   return `<div class="escapes">
     ${countStrip(escapes.counts)}
@@ -44,6 +53,6 @@ export const escapeSection = (escapes) => {
     ${weeklyTable(escapes.weekly)}
     ${weeklyByCodeTable(escapes.weeklyByCode, escapes.codebook.codes)}
     <h3 class="sub-head" id="h-escape-list">Confirmed escapes <span class="muted">(${escapes.list.length})</span></h3>
-    ${escapeList(escapes.list)}
+    ${escapeList(escapes.list, tables)}
   </div>`;
 };

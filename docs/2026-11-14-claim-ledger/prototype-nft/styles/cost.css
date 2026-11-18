@@ -1,0 +1,35 @@
+/* Stage 2: scorecard cost columns, the By model table and shared-session notes. */
+th.cost-col { white-space: nowrap; }
+td.cost-col { min-width: 6.5rem; max-width: 9rem; }
+.cost-value b { font-variant-numeric: tabular-nums; }
+/* Seven columns: the skill's role note wraps so the table fits a desktop width. */
+.scorecard th[scope="row"] { white-space: normal; max-width: 13rem; }
+
+/* Phone width: the cost columns collapse into a secondary line under the skill name. */
+.cost-inline { display: none; }
+
+/* Models with fewer than 5 settled runs: shown, but muted. */
+.too-few th, .too-few td, .too-few b, td.muted, td.muted b { color: var(--mute); }
+.too-few td, td.muted { font-style: italic; }
+
+.table-scroll table.models { min-width: 0; }
+.models th[scope="row"] { white-space: normal; }
+
+.shared-sessions {
+  margin-top: var(--s3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--s3) var(--s4);
+  font-size: 12px;
+}
+.shared-sessions p { margin: 0 0 var(--s1); }
+.shared-sessions ul { margin: var(--s1) 0 0; padding-left: var(--s4); }
+
+@media (max-width: 560px) {
+  .scorecard .cost-col { display: none; }
+  .cost-inline { display: grid; gap: 2px; margin-top: var(--s2); white-space: normal; color: var(--ink); }
+  .cost-inline > span { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: baseline; }
+  .models th, .models td { padding: 6px; }
+  .models thead th { white-space: normal; }
+}

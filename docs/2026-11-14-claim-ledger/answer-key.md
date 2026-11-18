@@ -338,3 +338,39 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the hand counts above, and they are right.
   - Corrections needed (if any): none
   - Signed: owner (stated in the build session, 2026-11-17)  Date: 2026-11-17
+
+- **2026-11-17, trustworthy New feature test metrics (SPEC-nft-authentic). Awaiting the owner's
+  signature.** No number in the pinned answer-key tables above moves (`answerKey.test.mjs` green
+  unchanged). Three rules change, and one Stage 3 fixture result moves with them:
+
+  1. **Genuineness (§4.5):** a defect is real unless archived (without positive evidence) or
+     resolved Won't Fix. Open, Done, Duplicate and Not Reproducible defects are real; Won't Fix with
+     positive evidence goes to the review queue.
+  2. **An AI label beats an old "rejected" escape answer (§4.6):** settle records the Jira-derived
+     state as `escapeSettledState`; a row settled `ai-found` whose latest answer is `rejected`
+     reads `ai-found`. A `confirmed` answer is never overridden.
+  3. **Run detection per feature (§4.4):** one unit per (feature, defect); found = `ai-found` and
+     real, missed = confirmed escape at `run`, misclassified = confirmed escape at
+     `misclassified`; no 30-day timer. A finding's verdict is the run's own, else the named
+     defect's genuineness. Settle no longer writes `expected-defect` rows. Run metrics stay errors
+     on the answer-key fixtures.
+
+  | Metric | Fixture (Stage 3 amendment above) | Old result | New result | Why |
+  |---|---|---|---|---|
+  | `escape.recall` | same 9 rows | 50% (2 / 4), pending 2 | 66.7% (4 / 6), pending 1 | BCIN-3 (Not Reproducible) and BCIN-4 (Done, no evidence) are now real hits; only the candidate BCIN-7 is pending |
+
+  Rule 1 applies wherever genuineness is used, including Automation review: an open or Duplicate
+  defect named by a possible-prod TC now counts as product evidence (`review.prod-precision`,
+  `review.prod-recall-observed`, `misclassified`, `hand.product-*`). On the live ledger of
+  2026-11-17 none of those moves (old and new code give the same k / n / pending); only
+  `defect.precision` moves, from 31 / 31 with 4 pending to 35 / 35 with 0 pending.
+
+  Live check on a scratch copy of the primary data (collect of 2026-11-17 10:15 UTC):
+  `escape.recall` 16 / 22, `run.detection.recall-observed` 16 / 17, `plan.coverage` recall
+  112 / 139 and precision 112 / 116 (BCIN-6386 and the rebuilt BCVE-11350 freeze now counted),
+  `defect.precision` 35 / 35 with 0 pending.
+
+  Sign-off for this amendment:
+  - [x] I checked the rule changes and the moved fixture result above, and they are right.
+  - Corrections needed (if any):
+  - Signed:  Date:

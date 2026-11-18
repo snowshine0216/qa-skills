@@ -84,7 +84,7 @@ describe('misclassified and review.prod-recall-observed (product issues found)',
     tc('F1', { triage: 'script', hand: 'product' }),               // hand flip
     tc('B1', { triage: 'script' }), fix('B1', { bounced: true }),  // Fix Bot bounce
     tc('L1', { triage: 'env' }), defect('BCIN-9', { tcs: ['L1'], resolution: 'Done', mergedPrs: 1 }), // late real defect
-    tc('L2', { triage: 'script' }), defect('BCIN-8', { tcs: ['L2'], resolution: 'Duplicate' }),       // late defect not real
+    tc('L2', { triage: 'script' }), defect('BCIN-8', { tcs: ['L2'], resolution: 'Will Not Fix' }),    // late defect not real
     tc('K1', { triage: 'known', hand: 'product' }),                // known issues are excluded
     tc('S1', { triage: 'script', hand: 'hand-pass' }),             // not a product issue
   ]
@@ -114,7 +114,7 @@ describe('hand.*', () => {
     const rows = [tc('A', { hand: 'product' }), tc('B', { hand: 'hand-pass' }), tc('C', { hand: 'fallback' }), tc('D', { hand: null })]
     expect(run('hand.conclusive', rows)).toMatchObject({ k: 2, n: 3 })
   })
-  it('hand.product-precision joins the defect by Jira key or TC; unresolved and unconfirmed are pending', () => {
+  it('hand.product-precision joins the defect by Jira key or TC; open, Done and Duplicate are real; no defect is pending', () => {
     const rows = [
       tc('A', { hand: 'product', jiraKeys: ['BCIN-1'] }), defect('BCIN-1', { resolution: 'Done', mergedPrs: 1 }),
       tc('B', { hand: 'product' }), defect('BCIN-2', { tcs: ['B'], resolution: 'Duplicate' }),
@@ -122,7 +122,14 @@ describe('hand.*', () => {
       tc('D', { hand: 'product', jiraKeys: ['BCIN-4'] }), defect('BCIN-4', { resolution: 'Done' }),
       tc('E', { hand: 'product' }),
     ]
-    expect(run('hand.product-precision', rows)).toMatchObject({ k: 1, n: 2, pending: 3 })
+    expect(run('hand.product-precision', rows)).toMatchObject({ k: 4, n: 4, pending: 1 })
+  })
+  it("hand.product-precision: a Won't Fix defect is a miss; Won't Fix with evidence is pending", () => {
+    const rows = [
+      tc('F', { hand: 'product', jiraKeys: ['BCIN-5'] }), defect('BCIN-5', { resolution: 'Will Not Fix' }),
+      tc('G', { hand: 'product', jiraKeys: ['BCIN-6'] }), defect('BCIN-6', { resolution: 'Will Not Fix', mergedPrs: 1 }),
+    ]
+    expect(run('hand.product-precision', rows)).toMatchObject({ k: 0, n: 1, pending: 1 })
   })
   it('hand.product-precision is an error without Jira (required source)', () => {
     expect(run('hand.product-precision', [tc('A', { hand: 'product' })], { sources: allSources(...GROK_SOURCES) })).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:jira' })

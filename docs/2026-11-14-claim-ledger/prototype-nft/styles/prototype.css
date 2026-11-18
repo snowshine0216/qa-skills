@@ -1,0 +1,69 @@
+/* Prototype-only pieces for SPEC-nft-authentic: change badges, filter bar, summary column. */
+.proto-badge {
+  display: inline-block;
+  margin-left: var(--s1);
+  padding: 0 var(--s2);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.proto-new { outline: 1px dashed var(--accent); outline-offset: 4px; border-radius: var(--radius); }
+
+.proto-change { margin: var(--s2) 0 0; font-size: 0.8rem; color: var(--mute); }
+
+.tone-text-fail { color: var(--fail); }
+
+.proto-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s2) var(--s3);
+  margin: var(--s3) 0;
+}
+
+.proto-filter { display: grid; gap: 2px; font-size: 0.75rem; color: var(--mute); }
+
+.proto-filter select {
+  min-width: 8rem;
+  max-width: 14rem;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.proto-filter select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.proto-table .proto-summary {
+  max-width: 28rem;
+  min-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .proto-filter { flex: 1 1 45%; }
+  .proto-filter select { min-width: 0; width: 100%; max-width: none; }
+  .proto-table .proto-summary { min-width: 10rem; max-width: 16rem; }
+}
+
+.proto-sort {
+  all: unset;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.proto-sort:hover { color: var(--accent-ink); }
+.proto-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.proto-table .proto-labels { min-width: 12rem; max-width: 22rem; white-space: normal; }
+.proto-table .proto-labels .chip { margin: 1px 0; font-size: 0.7rem; }

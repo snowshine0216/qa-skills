@@ -29,7 +29,12 @@ describe('JQL builders', () => {
   it('search fields add the discovered custom fields only when found', () => {
     expect(searchFields({ qaOwner: 'customfield_10520', affectedCustomers: null })).toContain('customfield_10520')
     expect(searchFields({ qaOwner: null, affectedCustomers: null })).not.toContain(null)
-    expect(searchFields({ qaOwner: null, affectedCustomers: null })).not.toContain('summary')
+  })
+
+  it('search fields bring the summary and assignee (spec §4.8) but never the description', () => {
+    const fields = searchFields({ qaOwner: null, affectedCustomers: null })
+    expect(fields).toEqual(expect.arrayContaining(['summary', 'assignee', 'fixVersions']))
+    expect(fields).not.toContain('description')
   })
 
   it('the TC-id text search covers the claim labels only, asks for summary and description only, in small pages', () => {

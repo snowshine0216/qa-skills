@@ -3,12 +3,11 @@
 // - defects get the merged-PR evidence count and the workflow that claimed them, with its basis:
 //   a pipeline TC join, a run join, a pipeline TC named in the ticket, else the Jira Regression
 //   field (Yes = pipeline, Found by new feature testing = qa-test-run; owner 2026-11-17);
-// - each qa-test-run run gets its expected defects (catalog: run.detection).
+// - the qa-test-run run list, for the escape marks.
+// Expected defects are not settled here: run.detection reads corrected defect rows in the metric
+// (metrics/runDetection.mjs, SPEC-nft-authentic §4.4), since owner answers apply on read.
 import { rowId } from '../../ledger/rowId.mjs'
-import { genuineness } from '../../metrics/genuineness.mjs'
 
-const EXPECTED_WINDOW_DAYS = 30
-const FOUND = ['real', 'duplicate']
 const day = (iso) => (iso ? String(iso).slice(0, 10) : null)
 const after = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
 
@@ -65,37 +64,10 @@ export const linkDefects = (rows, evidence = {}) => {
   })
 }
 
-// ── expected defects per run ───────────────────────────────────────────────────
+// ── qa-test-run runs ───────────────────────────────────────────────────────────
 export const featureKeyOf = (feature) => feature.match(/^[A-Z][A-Z0-9]+-\d+/)?.[0] ?? null
 
 export const runsFromFindings = (findings) => [...findings.reduce((m, r) => {
   const [, feature, run] = r.id.split(':')
   return m.has(`${feature}:${run}`) ? m : new Map(m).set(`${feature}:${run}`, { feature, run, date: r.date })
 }, new Map()).values()]
-
-const outcomeFor = (run, defectKey, findings, asOf) => {
-  const mine = findings.filter((f) => f.id.startsWith(`run-finding:${run.feature}:${run.run}:`) && f.facts.jiraKey === defectKey)
-  if (mine.some((f) => FOUND.includes(f.facts.verdict))) return 'found'
-  if (mine.length) return 'misclassified'
-  return after(run.date, asOf) >= EXPECTED_WINDOW_DAYS ? 'missed' : 'pending'
-}
-
-const expectedFor = (run, realDefects, findings, asOf) => {
-  const feature = featureKeyOf(run.feature)
-  const ownKeys = new Set(findings.filter((f) => f.id.startsWith(`run-finding:${run.feature}:${run.run}:`)).map((f) => f.facts.jiraKey).filter(Boolean))
-  const expected = realDefects.filter((d) => ownKeys.has(d.id.slice(7)) || ((d.facts.links ?? []).includes(feature) && after(run.date, d.date) >= 0 && after(run.date, d.date) <= EXPECTED_WINDOW_DAYS))
-  return expected.map((d) => ({
-    id: rowId('run-finding', run.feature, run.run, 'expected', d.id.slice(7)), lane: 'run-finding', date: run.date,
-    project: d.project, view: null, job: null, model: null,
-    facts: { kind: 'expected-defect', jiraKey: d.id.slice(7), feature, outcome: outcomeFor(run, d.id.slice(7), findings, asOf) },
-    source: d.source,
-  }))
-}
-
-// runs: [{ feature, run, date }] from the run reader (includes runs with no findings);
-// defaults to the runs seen in finding rows.
-export const expectedDefects = (rows, asOf, runs = null) => {
-  const findings = rows.filter((r) => r.lane === 'run-finding' && r.facts.kind === 'finding')
-  const realDefects = rows.filter((r) => r.lane === 'defect' && genuineness(r) === 'real')
-  return (runs ?? runsFromFindings(findings)).flatMap((run) => expectedFor(run, realDefects, findings, asOf))
-}

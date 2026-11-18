@@ -22,7 +22,13 @@ describe('validateRow', () => {
   })
 
   it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane', () => {
-    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage'])
+    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature'])
+  })
+
+  it('accepts a feature row (spec §4.8) and checks its id prefix', () => {
+    const feature = validRow({ id: 'feature:BCIN-9416', lane: 'feature', facts: { key: 'BCIN-9416' }, source: { kind: 'jira-feature', ref: 'jira:BCIN-9416', hash: null, readAt: '2026-11-14T10:30:00Z' } })
+    expect(validateRow(feature)).toEqual({ ok: true, errors: [] })
+    expect(codes({ ...feature, id: 'defect:BCIN-9416' })).toContain('id:LANE_PREFIX_MISMATCH')
   })
 
   it.each([

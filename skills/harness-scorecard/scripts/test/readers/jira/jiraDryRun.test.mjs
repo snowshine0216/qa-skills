@@ -22,7 +22,14 @@ describe('dryRunSummary', () => {
       defectsOnOwnedFeatures: { total: 7, ai: 3, nonAi: 4 },
       escapes: [],
       escapeRows: 7,
+      displayFields: { defectsWithSummary: 0, defectsWithAssignee: 0, featureRows: 0 },
       runtimeMs: 5,
     })
   }, 3 * BASH_TIMEOUT_MS)
+
+  it('counts the defects with a summary or assignee and the feature rows (spec §4.8)', () => {
+    const defect = (summary, assignee) => ({ lane: 'defect', facts: { summary, assignee } })
+    const out = { rows: [defect('A', 'Ada'), defect('B', null), defect(null, null), { lane: 'feature', facts: {} }], receipts: [{ status: 'ok' }], notes: {}, quarantine: [], seenKeys: [] }
+    expect(dryRunSummary(out, { ms: 1 }).displayFields).toEqual({ defectsWithSummary: 2, defectsWithAssignee: 1, featureRows: 1 })
+  })
 })

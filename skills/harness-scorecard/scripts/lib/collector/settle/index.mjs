@@ -1,13 +1,13 @@
 // settle: join the readers' rows into the rows the ledger stores. Pure; runs in memory before
 // the write, so a reader's raw row (e.g. a fix-jobs task) is never counted by mistake.
-// Order matters: fix-jobs tasks are placed first, defects get their evidence before expected
-// defects are judged real, fix outcomes see every settled fix row, escapes are marked once the
-// run list is known (after expected defects), and session usage is joined last, to the final
-// run rows.
+// Order matters: fix-jobs tasks are placed first, defects get their evidence, fix outcomes see
+// every settled fix row, escapes are marked once the run list is known, and session usage is
+// joined last, to the final run rows. Expected defects are not rows: run.detection computes them
+// from corrected defect rows (metrics/runDetection.mjs, SPEC-nft-authentic §4.4).
 import { joinFixJobs, normalizePr } from './fixJoin.mjs'
 import { settleFixOutcomes } from './fixOutcome.mjs'
 import { markEscapes } from './escapes.mjs'
-import { expectedDefects, linkAuthorPrs, linkDefects } from './links.mjs'
+import { linkAuthorPrs, linkDefects } from './links.mjs'
 import { attachUsage } from './usage.mjs'
 
 const prMapOf = (prs) => new Map((prs ?? []).map((p) => [normalizePr(`${p.repo}#${p.number}`), p]))
@@ -21,7 +21,7 @@ export const settle = ({ rows, prs = [], defectEvidence = {}, runs = null, asOf,
   const defects = linkDefects(joined, defectEvidence)
   const fixes = settleFixOutcomes(defects, prMap, asOf)
   const authored = linkAuthorPrs(fixes, prMap)
-  const settled = markEscapes([...authored, ...expectedDefects(authored, asOf, runs)], runs)
+  const settled = markEscapes(authored, runs)
   const fresh = new Set(settled.map((r) => r.id))
   return attachUsage([...settled, ...carried.filter((r) => !fresh.has(r.id))])
 }

@@ -46,7 +46,7 @@ describe('escapes block: weekly series', () => {
   it('one entry per created week (Monday), oldest first, with recall k/n/pending and confirmed escapes by step', () => {
     expect(tab().weekly).toEqual([
       { week: '2026-11-02', recall: { k: 1, n: 3, pending: 0 }, byStep: { ...ZERO, plan: 1, 'not-given': 1 } },
-      { week: '2026-11-09', recall: { k: 0, n: 1, pending: 2 }, byStep: { ...ZERO, run: 1 } },
+      { week: '2026-11-09', recall: { k: 1, n: 2, pending: 1 }, byStep: { ...ZERO, run: 1 } }, // open BCIN-10 is real (SPEC-nft-authentic §4.5)
     ])
   })
 })
@@ -54,10 +54,14 @@ describe('escapes block: weekly series', () => {
 describe('escapes block: confirmed escape list', () => {
   it('newest first, with the latest owner reason that confirmed it or set missed at', () => {
     expect(tab().list).toEqual([
-      { key: 'BCIN-9', feature: 'BCIN-100', created: '2026-11-10', missedAt: 'run', code: 'E1', codeRetired: false, customer: true, labelInJira: false, reason: 'The run skipped the step' },
-      { key: 'BCIN-6', feature: 'BCIN-200', created: '2026-11-04', missedAt: 'not-given', code: null, codeRetired: false, customer: true, labelInJira: false, reason: null },
-      { key: 'BCIN-5', feature: 'BCIN-100', created: '2026-11-02', missedAt: 'plan', code: null, codeRetired: false, customer: false, labelInJira: true, reason: 'The plan had no export scenario' },
+      expect.objectContaining({ key: 'BCIN-9', feature: 'BCIN-100', created: '2026-11-10', missedAt: 'run', code: 'E1', codeRetired: false, customer: true, labelInJira: false, reason: 'The run skipped the step' }),
+      expect.objectContaining({ key: 'BCIN-6', feature: 'BCIN-200', created: '2026-11-04', missedAt: 'not-given', code: null, codeRetired: false, customer: true, labelInJira: false, reason: null }),
+      expect.objectContaining({ key: 'BCIN-5', feature: 'BCIN-100', created: '2026-11-02', missedAt: 'plan', code: null, codeRetired: false, customer: false, labelInJira: true, reason: 'The plan had no export scenario' }),
     ])
+  })
+  it('each row carries exactly the list columns, so no other Jira field (accountId, email, description) leaks', () => {
+    const KEYS = ['assignee', 'code', 'codeRetired', 'created', 'customer', 'feature', 'key', 'labelInJira', 'labels', 'missedAt', 'project', 'reason', 'release', 'status', 'summary']
+    tab().list.forEach((row) => expect(Object.keys(row).sort()).toEqual(KEYS))
   })
 })
 

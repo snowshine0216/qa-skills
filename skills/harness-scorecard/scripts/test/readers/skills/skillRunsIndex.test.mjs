@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
 import { readSkillRuns } from '../../../lib/readers/skills/skillRunsIndex.mjs'
+import { rebuildFreeze } from '../../../../../qa-test-plan/scripts/lib/freeze/rebuildFreeze.mjs'
 
 const READ_AT = '2026-11-14T10:00:00Z'
 const fixture = (rel) => readFileSync(new URL(`../../fixtures/skill-runs/${rel}`, import.meta.url), 'utf8')
@@ -57,6 +58,99 @@ describe('readSkillRuns (real temp folders)', () => {
       const scen = out.rows.filter((r) => r.facts.kind === 'scenario' && r.id.includes('BCIN-1-web')).map((r) => [r.facts.caseId, r.facts.inDraft, r.facts.inApproved])
       expect(scen).toEqual([['TC-01', true, true], ['TC-02', false, true], ['TC-05', true, false]])
       expect(out.notes.noFrozenDraft).toBe(1)
+    })
+
+    const scenariosOf = (out, folder) => out.rows.filter((r) => r.facts.kind === 'scenario' && r.id.includes(`:${folder}:`)).map((r) => [r.facts.caseId, r.facts.inDraft, r.facts.inApproved])
+
+    it('a frozen draft never pairs by title or asks about a match; a legacy draft still does', async () => {
+      write('qa-test-plan/BCIN-1-web/draft.frozen.md', plan('skeleton', '##### TC-01 [P0] Smoke\n##### TC-07 [P1] Menus'))
+      write('qa-test-plan/BCIN-2/cases/e2e.md', '##### TC-01 [P0] Smoke\n##### TC-08 [P1] Added later')
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      const facts = (folder) => out.rows.filter((r) => r.facts.kind === 'scenario' && r.id.includes(`:${folder}:`))
+        .map((r) => [r.facts.caseId, r.facts.inDraft, r.facts.inApproved, r.facts.matchedBy, r.facts.matchUnclear])
+      expect(facts('BCIN-1-web')).toEqual([['TC-01', true, true, 'id', false], ['TC-02', false, true, null, false], ['TC-07', true, false, null, false]])
+      expect(facts('BCIN-2')).toEqual([['TC-01', true, true, 'id', false], ['TC-08', true, true, 'title', false]])
+    })
+
+    it('reads bullet cases from a frozen draft', async () => {
+      write('qa-test-plan/BCIN-1-web/draft.frozen.md', plan('skeleton', '- TC-01 [P0] ★ Smoke (Library / consumption; automate: no)\n- TC-05 [P2] Cut in review'))
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      expect(scenariosOf(out, 'BCIN-1-web')).toEqual([['TC-01', true, true], ['TC-02', false, true], ['TC-05', true, false]])
+      expect(out.rows.find((r) => r.id === 'plan-scenario:BCIN-1-web:scenario:TC-01').facts.title).toBe('Smoke')
+    })
+
+    it('falls back to draft.frozen.json caseIds when the frozen markdown yields no cases', async () => {
+      write('qa-test-plan/BCIN-1-web/draft.frozen.md', plan('skeleton', 'TC-01 and TC-05 in prose only'))
+      write('qa-test-plan/BCIN-1-web/draft.frozen.json', JSON.stringify({ schema: 'qa-test-plan-frozen-draft/v1', caseIds: ['TC-01', 'TC-05'] }))
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      expect(scenariosOf(out, 'BCIN-1-web')).toEqual([['TC-01', true, true], ['TC-02', false, true], ['TC-05', true, false]])
+      const tc01 = out.rows.find((r) => r.id === 'plan-scenario:BCIN-1-web:scenario:TC-01')
+      expect(tc01.facts).toMatchObject({ matchedBy: 'id', title: 'Smoke' })
+      expect(tc01.source.ref).toBe('qa-test-plan/BCIN-1-web/draft.frozen.json')
+      expect(out.quarantine).not.toContainEqual(expect.objectContaining({ reason: 'FROZEN_DRAFT_EMPTY' }))
+    })
+
+    it('quarantines a frozen draft with no cases in either source as FROZEN_DRAFT_EMPTY', async () => {
+      write('qa-test-plan/BCIN-1-web/draft.frozen.md', plan('skeleton', 'no cases here'))
+      write('qa-test-plan/BCIN-1-web/draft.frozen.json', JSON.stringify({ schema: 'qa-test-plan-frozen-draft/v1', caseIds: [] }))
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      expect(scenariosOf(out, 'BCIN-1-web')).toEqual([])
+      expect(out.quarantine).toContainEqual({ ref: 'qa-test-plan/BCIN-1-web', reason: 'FROZEN_DRAFT_EMPTY', detail: null })
+      expect(byId(out)['qa-test-plan'].status).toBe('partial')
+    })
+
+    it('quarantines an empty frozen draft with no JSON beside it', async () => {
+      write('qa-test-plan/BCIN-1-web/draft.frozen.md', '')
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      expect(out.quarantine).toContainEqual({ ref: 'qa-test-plan/BCIN-1-web', reason: 'FROZEN_DRAFT_EMPTY', detail: null })
+    })
+
+    const planFacts = (out, folder) => out.rows.find((r) => r.id === `plan-scenario:${folder}:plan`).facts
+    const frozenJson = (extra) => JSON.stringify({ schema: 'qa-test-plan-frozen-draft/v1', caseIds: ['TC-01'], ...extra })
+
+    it('surfaces draft.frozen.json provenance.kind on the plan row when the markdown has the cases', async () => {
+      write('qa-test-plan/BCIN-1-web/draft.frozen.md', plan('skeleton', '- TC-01 [P0] ★ Smoke (Library / consumption; automate: no)'))
+      write('qa-test-plan/BCIN-1-web/draft.frozen.json', frozenJson({ provenance: { kind: 'rebuilt-from-transcript', session: 's', line: 199 } }))
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      expect(planFacts(out, 'BCIN-1-web').freezeProvenance).toBe('rebuilt-from-transcript')
+      expect(planFacts(out, 'BCIN-2').freezeProvenance).toBeNull()
+      expect(out.rows.every((r) => validateRow(r).ok)).toBe(true)
+    })
+
+    it('reads a freeze written by qa-test-plan rebuildFreeze: rebuilt provenance, scenarios matched by id', async () => {
+      write('qa-test-plan/BCVE-11350/test-plan.md', plan('approved', '##### TC-01 [P0] Smoke\n##### TC-02 [P1] Menus renamed\n##### TC-05 [P1] Added in review'))
+      write('transcript/first-draft.md', '# Draft\n\n## Cases\n- TC-01 [P0] Smoke\n- TC-02 [P1] Menus\n- TC-04 [P2] Menus renamed\n')
+      const { record } = await rebuildFreeze({
+        featureDir: join(root, 'qa-test-plan/BCVE-11350'), rebuiltFrom: join(root, 'transcript/first-draft.md'),
+        frozenAt: '2026-11-13T08:39:36.227Z', provenance: { session: 's', line: 199 }, now: () => new Date('2026-11-17T00:00:00Z'),
+      })
+      expect(record.provenance.kind).toBe('rebuilt-from-transcript')
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      expect(planFacts(out, 'BCVE-11350')).toMatchObject({ freezeProvenance: 'rebuilt-from-transcript', hasFrozenDraft: true, status: 'approved' })
+      const scen = out.rows.filter((r) => r.facts.kind === 'scenario' && r.id.includes(':BCVE-11350:'))
+        .map((r) => [r.facts.caseId, r.facts.inDraft, r.facts.inApproved, r.facts.matchedBy, r.facts.matchUnclear])
+      expect(scen).toEqual([
+        ['TC-01', true, true, 'id', false], ['TC-02', true, true, 'id', false],
+        ['TC-04', true, false, null, false], ['TC-05', false, true, null, false],
+      ])
+      expect(out.rows.every((r) => validateRow(r).ok)).toBe(true)
+    })
+
+    it('turns an invalid provenance kind, or a normal freeze with none, into null', async () => {
+      write('qa-test-plan/BCIN-1-web/draft.frozen.md', plan('skeleton', '##### TC-01 [P0] Smoke'))
+      for (const provenance of [{ kind: 'Rebuilt <b>' }, { kind: 42 }, 'rebuilt', undefined]) {
+        write('qa-test-plan/BCIN-1-web/draft.frozen.json', frozenJson({ provenance }))
+        expect(planFacts(await readSkillRuns({ outputRoot: root, readAt: READ_AT }), 'BCIN-1-web').freezeProvenance).toBeNull()
+      }
+    })
+
+    it('quarantines an unparseable draft.frozen.json even when the markdown has the cases', async () => {
+      write('qa-test-plan/BCIN-1-web/draft.frozen.md', plan('skeleton', '##### TC-01 [P0] Smoke'))
+      write('qa-test-plan/BCIN-1-web/draft.frozen.json', '{ broken')
+      const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+      expect(scenariosOf(out, 'BCIN-1-web')).toEqual([['TC-01', true, true], ['TC-02', false, true]])
+      expect(planFacts(out, 'BCIN-1-web').freezeProvenance).toBeNull()
+      expect(out.quarantine).toContainEqual({ ref: 'qa-test-plan/BCIN-1-web/draft.frozen.json', reason: 'JSON_UNPARSEABLE', detail: expect.any(String) })
     })
 
     it('quarantines an unparseable file and marks the receipt partial', async () => {

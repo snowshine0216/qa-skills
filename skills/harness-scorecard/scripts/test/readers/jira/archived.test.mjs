@@ -37,7 +37,7 @@ describe('archived detection (catalog §6a)', () => {
 
   it('an archived row is a valid defect row with archived true and unknown facts null', () => {
     const row = archivedRow('BCIN-2', { kind: 'fetched', result: 'unreadable', projectReadable: true }, '2026-11-14T10:00:00.000Z')
-    expect(row).toMatchObject({ id: 'defect:BCIN-2', project: 'BCIN', date: '2026-11-14', facts: { archived: true, labels: null, resolution: null, mergedPrs: 0, factsComplete: false } })
+    expect(row).toMatchObject({ id: 'defect:BCIN-2', project: 'BCIN', date: '2026-11-14', facts: { archived: true, labels: null, resolution: null, summary: null, assignee: null, mergedPrs: 0, factsComplete: false } })
     expect(row.source.kind).toBe('jira-issue')
     expect(validateRow(row)).toEqual({ ok: true, errors: [] })
   })

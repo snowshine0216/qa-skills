@@ -65,7 +65,7 @@ const collectOnce = async (paths, { qaRuns, sources, claudeProjectsRoot, codexSe
   const githubCache = sources.has('github') ? loadGithubCache(cachePath) : null
   const seenKeys = [...state.seen].filter(([, p]) => TRACKED.includes(p)).map(([k]) => k)
   const storedDefectKeys = state.defects.map((r) => r.id.slice('defect:'.length))
-  const out = await runReaders({ paths, qaRuns, readAt, asOf, sources, seenKeys, storedDefectKeys, githubCache, claudeProjectsRoot, codexSessionsRoot })
+  const out = await runReaders({ paths, qaRuns, readAt, asOf, sources, seenKeys, storedDefectKeys, storedRows: state.latest, githubCache, claudeProjectsRoot, codexSessionsRoot })
   const fresh = githubComplete(out.receipts)
   const prs = fresh ? mergePrs(githubCache?.prs, out.prs) : githubCache?.prs ?? []
   const evidence = { ...(githubCache?.defectEvidence ?? {}), ...out.defectEvidence }

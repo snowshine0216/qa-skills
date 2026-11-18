@@ -37,7 +37,7 @@ export const isArchived = (observation) =>
 const UNKNOWN_FACTS = {
   issuetype: null, status: null, statusCategory: null, resolution: null, resolutiondate: null, created: null,
   labels: null, fixVersions: null, parent: null, links: [], featureKeys: [], qaOwnerSet: null, affectedCustomersSet: null,
-  reopenedAt: null, workflow: null, aiClaimed: null, onOwnedFeature: null,
+  reopenedAt: null, workflow: null, aiClaimed: null, onOwnedFeature: null, summary: null, assignee: null,
 }
 
 // The issue can no longer be read, so only `archived` is known; the coordinator merges this onto

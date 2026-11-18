@@ -1,8 +1,13 @@
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 import { parseStamp, readStamps } from '../../../lib/readers/usage/stamps.mjs'
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..', '..')
 
 const REL = 'qa-wdio-fix-jobs/LibraryHome_X-20261027/receipts/session-claude-abc.json'
 const stamp = (overrides = {}) => ({
@@ -94,4 +99,28 @@ describe('readStamps (real temp output root)', () => {
   it('a missing output root reads nothing', () => {
     expect(readStamps(join(root, 'nope'))).toEqual({ stamps: [], quarantine: [] })
   })
+})
+
+describe('an RTT verify run stamped by the real stamp CLI (strategy-test rtt-verify-receipt topic)', () => {
+  let primary
+  beforeEach(() => { primary = mkdtempSync(join(tmpdir(), 'hs-rtt-stamp-')) })
+  afterEach(() => { rmSync(primary, { recursive: true, force: true }) })
+
+  // Only the Claude Code session variable, so no other runtime variable leaks in from the host.
+  const stampCli = (runDir, phase) => spawnSync(process.execPath, [
+    'lib/run-receipt/stamp.mjs', '--skill', 'rtt-verify', '--run-dir', runDir, '--phase', phase,
+  ], { cwd: REPO_ROOT, env: { PATH: process.env.PATH, CLAUDE_CODE_SESSION_ID: 'rtt-sess-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
+
+  it('readStamps returns the stamp as skill rtt-verify with its run dir', () => {
+    const runDir = join(primary, 'output', 'rtt-verify', 'BCIN-1', '20261117T0900Z-claude')
+    mkdirSync(runDir, { recursive: true })
+    expect(stampCli(runDir, 'start').status).toBe(0)
+    expect(stampCli(runDir, 'end').status).toBe(0)
+    const out = readStamps(join(primary, 'output'))
+    expect(out.quarantine).toEqual([])
+    expect(out.stamps).toEqual([expect.objectContaining({
+      skill: 'rtt-verify', runtime: 'claude', sessionId: 'rtt-sess-1', runDir: 'rtt-verify/BCIN-1/20261117T0900Z-claude',
+      startedAt: expect.stringMatching(/Z$/), endedAt: expect.stringMatching(/Z$/),
+    })])
+  }, NODE_TIMEOUT_MS * 2 + 5000)
 })

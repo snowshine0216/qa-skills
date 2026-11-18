@@ -13,12 +13,13 @@ import { filterTcs, renderCoverage, renderDrilldown } from './render/drilldown.j
 import { renderChips, renderFreshness } from './render/controls.js';
 import { renderQueue } from './render/queue.js';
 import { initTheme } from './theme.js';
-import { renderFunctionView } from './fnView.js';
+import { renderFunctionView, repaintFunctionPanel } from './fnView.js';
+import { clearPatch, filterPatch, sortPatch, tablesOf } from './tableState.js';
 
 const $ = (id) => document.getElementById(id);
 let current = stateFromSearch(location.search); // the single mutable reference, owned here
 let cache = null;
-let functionsBody = null;
+let functionsView = null; // the loaded function tab: { body, tab, extras }
 
 const setStatus = (text, isError = false) => {
   $('load-status').textContent = text;
@@ -78,7 +79,7 @@ const reload = async () => {
     ]);
     cache = { ...all, byModel };
     renderAll(filter);
-    functionsBody = await renderFunctionView(filter);
+    functionsView = await renderFunctionView(filter, null, tablesOf(current));
     setStatus('');
   } catch (e) {
     setStatus(`Could not load data: ${e.message}`, true);
@@ -105,6 +106,26 @@ const onByModelChange = async (skill, { scroll = false } = {}) => {
   try {
     renderByModelSection(await loadByModel(filterFromState(current).filter, modelMetricIds(current.bmSkill)));
   } catch (e) { setStatus(`Could not load the model comparison: ${e.message}`, true); }
+};
+
+// A table filter, sort or clear (SPEC-nft-authentic §4.8): URL state, repaint, focus back on the control.
+const onTableChange = (patch, focusSelector) => {
+  update(patch, { refetch: false });
+  repaintFunctionPanel(functionsView, tablesOf(current));
+  document.querySelector(focusSelector)?.focus();
+};
+
+const tableClick = (target) => {
+  const sort = target.closest('[data-sort-table]');
+  if (sort) {
+    const { sortTable, sortColumn } = sort.dataset;
+    onTableChange(sortPatch(current, sortTable, sortColumn), `[data-sort-table="${CSS.escape(sortTable)}"][data-sort-column="${CSS.escape(sortColumn)}"]`);
+    return true;
+  }
+  const clear = target.closest('[data-clear-table]');
+  if (!clear) return false;
+  onTableChange(clearPatch(current, clear.dataset.clearTable), `[data-clear-table="${CSS.escape(clear.dataset.clearTable)}"]`);
+  return true;
 };
 
 const onRefresh = async () => {
@@ -157,11 +178,18 @@ const bindEvents = () => {
   $('refresh').addEventListener('click', onRefresh);
   window.addEventListener('hashchange', async () => {
     try {
-      functionsBody = await renderFunctionView(filterFromState(current).filter, functionsBody);
+      functionsView = await renderFunctionView(filterFromState(current).filter, functionsView, tablesOf(current));
       window.scrollTo({ top: 0 });
     } catch (e) { setStatus(`Could not load the tab: ${e.message}`, true); }
   });
+  document.body.addEventListener('change', (e) => {
+    const select = e.target.closest('select[data-table]');
+    if (!select) return;
+    const { table, column } = select.dataset;
+    onTableChange(filterPatch(current, table, column, select.value), `select[data-table="${CSS.escape(table)}"][data-column="${CSS.escape(column)}"]`);
+  });
   document.body.addEventListener('click', (e) => {
+    if (tableClick(e.target)) return;
     const answerButton = e.target.closest('[data-answer]');
     if (answerButton) { onAnswer(answerButton); return; }
     const bulkButton = e.target.closest('[data-bulk-answer]');

@@ -16,13 +16,13 @@ describe('settle (collector, in memory before the write)', () => {
   const prs = [{ repo: 'mstr-kiai/web-dossier', number: 1, state: 'MERGED', createdAt: '2026-10-02T00:00:00Z', mergedAt: '2026-10-03T00:00:00Z', firstCiGreen: true, reverted: false, keys: [], tcs: [] }]
   const out = settle({ rows, prs, defectEvidence: { 'BCIN-5': 1 }, runs: null, asOf: '2026-11-30' })
 
-  it('joins, settles and adds expected defects; no fix-jobs task row survives', () => {
+  it('joins and settles; no fix-jobs task row survives and no expected-defect row is added (§4.4)', () => {
     expect(out.filter((r) => r.lane === 'fix').map((r) => [r.id, r.facts.outcome])).toEqual([
       ['fix:direct:TC2:2026-10-02', 'abandoned'],
       ['fix:grok:TC1:2026-10-01', 'green'],
     ])
     expect(out.find((r) => r.id === 'defect:BCIN-5').facts).toMatchObject({ mergedPrs: 1, workflow: 'qa-test-run' })
-    expect(out.find((r) => r.id === 'run-finding:BCIN-1140-web:r1:expected:BCIN-5').facts.outcome).toBe('found')
+    expect(out.filter((r) => r.facts.kind === 'expected-defect')).toEqual([])
   })
 
   it('every settled row is a valid ledger row', () => {

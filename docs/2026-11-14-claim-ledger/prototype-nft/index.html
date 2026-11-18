@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" translate="no" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google" content="notranslate">
+  <title>Scorecard NFT Prototype</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/cost.css">
+  <link rel="stylesheet" href="styles/function.css">
+  <link rel="stylesheet" href="styles/prototype.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">QA harness scorecard · New feature test metrics you can trust (prototype)</p>
+      <h1>How well the QA harness performs</h1>
+      <p class="address">Only the changed parts are shown. Orange dashed outlines and badges mark what is new or changed.
+        Spec: <code>docs/2026-11-14-claim-ledger/SPEC-nft-authentic.md</code></p>
+    </div>
+    <div class="header-actions">
+      <span class="sample-badge">PROTOTYPE · LIVE NUMBERS AFTER THE FIX</span>
+      <button type="button" class="ghost-button" id="theme-toggle" aria-pressed="false">Light theme</button>
+    </div>
+  </header>
+
+  <nav class="control-bar" aria-label="Dashboard controls">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Functions"></div>
+  </nav>
+
+  <main id="panel" role="tabpanel"></main>
+
+  <footer class="page-footer">
+    Numbers computed on 2026-11-17 from the live ledger, the plan folders and Jira (read-only), as they will read after the
+    spec's changes. Assignee names are placeholders here.
+  </footer>
+</body>
+</html>

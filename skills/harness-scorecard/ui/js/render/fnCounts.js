@@ -15,6 +15,7 @@ export const COUNTS = Object.freeze({
   'features-plan-approved': { label: 'Features with an approved plan', sub: keysText },
   'features-tested': { label: 'Features tested with qa-test-run', sub: keysText },
   'new-feature-defects': { label: 'New-feature defects found by AI', sub: () => 'ai-discovered · Regression = Found by new feature testing' },
+  'new-feature-leaked': { label: 'New-feature defects leaked', sub: (c) => `confirmed escapes · plan ${whole(c.parts.plan)} · run ${whole(c.parts.run)} · other ${whole(c.parts.other)}` },
 });
 
 const countItem = (c) => {

@@ -21,13 +21,13 @@ const row = (out, id) => out.rows.find((r) => r.id === id)
 describe('readJira: TC ids from the ticket text (owner 2026-11-16)', () => {
   const claimPage = (key, fields) => page([{ key, fields }])
 
-  it('only the claim-label text search asks for summary and description; only the ids are kept', async () => {
+  it('only the claim-label text search asks for the description; only the ids are kept', async () => {
     const out = await read({ 'search-claim-p0.json': claimPage('BCIN-10445', { summary: 'Private title naming BCIN-9416_12', description: 'Private steps; TC85100_3' }) })
     const searches = scenario.calls().filter((c) => c.startsWith('search'))
     const text = searches.filter((c) => c.includes('labels in (ai-discovered, ai-filed)'))
     expect(text).toHaveLength(1)
     expect(text[0]).toContain(' summary,description 25')
-    expect(searches.filter((c) => !text.includes(c)).some((c) => c.includes('summary'))).toBe(false)
+    expect(searches.filter((c) => !text.includes(c)).some((c) => c.includes('description'))).toBe(false)
     expect(row(out, 'defect:BCIN-10445').facts.tcIds).toEqual(['BCIN-9416_12', 'TC85100_3'])
     expect(row(out, 'defect:BCIN-10478').facts.tcIds).toEqual([])
     expect(JSON.stringify(out)).not.toContain('Private')
@@ -38,6 +38,36 @@ describe('readJira: TC ids from the ticket text (owner 2026-11-16)', () => {
     expect(out.receipts[0].error).toBe(null)
     expect(out.receipts[0].warnings).toContainEqual(expect.objectContaining({ code: 'TC_TEXT_SEARCH_INCOMPLETE', status: 'error' }))
     expect(row(out, 'defect:BCIN-10445').facts.tcIds).toEqual([])
+  }, BUDGET)
+})
+
+describe('readJira: feature rows (spec §4.8)', () => {
+  const feature = (key) => ({ key, fields: { summary: `Feature ${key}`, assignee: { displayName: 'Ada Lovelace', accountId: 'acc-redacted' }, status: { name: 'Done' }, labels: ['web'], fixVersions: [{ name: '26.12' }], created: '2026-10-02T03:04:05.000-0400' } })
+
+  it('defect rows carry summary and assignee from the same searches (no extra call)', async () => {
+    const issues = fixture('search-ai-p0').issues.map((i) => (i.key === 'BCIN-10445' ? withFields(i, { summary: ' Grid breaks ', assignee: { displayName: 'Ada Lovelace', accountId: 'acc-redacted' } }) : i))
+    const out = await read({ 'search-ai-p0.json': page(issues) })
+    expect(row(out, 'defect:BCIN-10445').facts).toMatchObject({ summary: 'Grid breaks', assignee: 'Ada Lovelace' })
+    expect(row(out, 'defect:BCIN-10478').facts).toMatchObject({ summary: null, assignee: null })
+    expect(out.receipts[0].calls).toBe(9)
+    expect(JSON.stringify(out.rows)).not.toContain('acc-redacted')
+  }, BUDGET)
+
+  it('fetches each given feature key by GET and adds feature rows; a failed fetch is a note only', async () => {
+    const out = await read({ 'issue-BCIN-9416.json': feature('BCIN-9416') }, { features: { keys: ['BCIN-9416', 'BCVE-404'], stored: [] } })
+    expect(ids(out, 'feature')).toEqual(['BCIN-9416'])
+    expect(row(out, 'feature:BCIN-9416').facts).toEqual({ key: 'BCIN-9416', summary: 'Feature BCIN-9416', assignee: 'Ada Lovelace', fixVersions: ['26.12'], status: 'Done', labels: ['web'], project: 'BCIN' })
+    expect(scenario.calls()).toEqual(expect.arrayContaining(['issue BCIN-9416 summary,assignee,fixVersions,status,labels,created', 'issue BCVE-404 summary,assignee,fixVersions,status,labels,created']))
+    expect(out.notes.features).toEqual({ requested: 2, fetched: 1, carried: 0, failed: [{ key: 'BCVE-404', error: 'NOT_FOUND' }] })
+    expect(out.receipts[0]).toMatchObject({ status: 'ok', calls: 11 })
+    expect(out.quarantine).toEqual([])
+    out.rows.forEach((r) => expect(validateRow(r), r.id).toEqual({ ok: true, errors: [] }))
+  }, BUDGET)
+
+  it('no feature keys: no feature calls and no feature rows', async () => {
+    const out = await read()
+    expect(ids(out, 'feature')).toEqual([])
+    expect(out.notes.features).toEqual({ requested: 0, fetched: 0, carried: 0, failed: [] })
   }, BUDGET)
 })
 

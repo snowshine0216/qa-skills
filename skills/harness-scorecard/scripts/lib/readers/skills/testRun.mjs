@@ -1,5 +1,5 @@
 // qa-test-run run (as read by lib/qa-plans/run-reader) → `run-finding` rows plus one run note.
-// Pure. Expected-defect rows and their outcomes come from the collector's settle step, not here.
+// Pure. Run recall reads defect rows (metrics/runDetection.mjs, SPEC-nft-authentic §4.4), not these rows.
 import { featureFolderKey } from '../../../../../../lib/qa-plans/featureFolder.mjs'
 import { rowId } from '../../ledger/rowId.mjs'
 
@@ -45,7 +45,7 @@ const findingRow = (run, ctx, candidate, { readAt, hash }) => ({
 })
 
 // One row per run, findings or not, so a tested feature always counts (owner 2026-11-17). It is
-// never a metric unit (run.detection reads findings and expected defects) nor a cost unit.
+// never a metric unit (run.detection reads findings and defect rows) nor a cost unit.
 const runRow = (run, ctx, { readAt, hash }) => ({
   id: rowId('run-finding', run.feature, run.name, 'run'),
   lane: 'run-finding', date: ctx.date,

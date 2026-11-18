@@ -3,10 +3,42 @@
 Start here in a new session. Read this file, then `SPEC-stage-3.md`, `METRICS-CATALOG.md` and
 `SPEC-by-function.md` (all in `docs/2026-11-14-claim-ledger/`), then run `git status`.
 
-**State (2026-11-17):** Stage 3 (escape recall for New feature test) is merged to `main` (PR from
-branch `harness-scorecard-stage3`); the owner signed the answer-key amendment. Next for the owner:
-pull `main` in the primary checkout, run a collect, and answer the escape candidates (§ Next 1).
-The Stage 2 live check still waits until 2026-11-18 or later (§ Next 2).
+**State (2026-11-17, evening):** Stage 3 (escape recall for New feature test) is merged to `main`
+as #1216 (`a5642ec67`). The owner pulled `main`, collected and answered all 13 escape candidates
+(6 confirmed, 7 rejected; § Next 1). Open owner item: add `ai-discovered` to the 5 rejected defects
+the AI did find. The Stage 2 live check waits until 2026-11-18 or later (§ Next 2).
+
+## Current: New feature test metrics you can trust (built 2026-11-17, signed 2026-11-18, merged to main)
+
+- **Branch:** `harness-scorecard-nft-authentic`, merged to `main`.
+  Spec `SPEC-nft-authentic.md`, plan `tasks/plan-nft-authentic.md`, todo `tasks/todo-nft-authentic.md`.
+- **Built:** T1–T12 are all committed.
+  Gate: `npx vitest run skills/harness-scorecard skills/qa-test-plan lib/tests/noBridgeSelector.test.mjs lib/run-receipt lib/qa-plans`
+  → 2,321 pass, 1 fail. The failure is `lib/qa-plans/tests/skillBudget.test.mjs` (qa-test-run SKILL.md
+  reference count). It was already failing on `main` and this branch does not touch it.
+- **Review:** code-reviewer, security-auditor and test-engineer ran; every finding is fixed. Two items
+  are still open and are the owner's call:
+  1. Duplicates count as real (§4.5), but settle still leaves Duplicate defects out of the escape
+     population.
+  2. The Release filter has no "—" option for defects with no fix version (it behaves like Labels).
+- **Real check on a scratch copy:**
+  - Second collect, 2026-11-17 ~11:00 UTC: `escape.recall` 23 / 29, run recall 23 / 24, plan recall
+    112 / 139, plan precision 112 / 116, `defect.precision` 42 / 42 with 0 pending.
+  - The 7 new AI-found defects since the first collect are BCIN-10864 to BCIN-10870, on BCIN-6386.
+  - Needs your input: the 31 plan-match questions are gone, and 1 run-finding question is left.
+  - Screenshots: `output/playwright/harness-scorecard/nft-final-*.png` and `nft-real-*.png` in this
+    worktree.
+- **BCVE-11350 rebuilt freeze:** written to the primary checkout's `output/qa-test-plan/BCVE-11350/`.
+  - 34 cases, `frozenAt 2026-11-13T08:39:36.227Z`, sha256
+    `14ac0e84a1c20ecc132357dbd0404b82154b7e1994ca21b1537a03f686a3f5a6`.
+  - Provenance: session 83338639, line 199.
+  - `check-briefing` reports reused ids there: TC-31 and TC-32 swapped, and TC-14 is borderline. The
+    owner decides whether to renumber.
+- **Next:**
+  1. Done: the owner signed the amendment in `answer-key.md` on 2026-11-18.
+  2. Done: pushed and merged to `main` on 2026-11-18.
+  3. After merge: the owner pulls `main` in the primary checkout and runs a collect. Defect rows get
+     summary and assignee, and feature rows appear.
 
 ## Active work
 
@@ -73,13 +105,22 @@ The Stage 2 live check still waits until 2026-11-18 or later (§ Next 2).
 
 **Built (commits on the branch, tasks 1–8 of `tasks/plan-stage-3.md`; checklist `tasks/todo-stage-3.md`).**
 
-**Owner next steps:**
-1. Done: answer-key amendment signed; merged to `main`.
-2. Pull `main` in the primary checkout and run a collect.
-3. Answer the escape candidates in Needs your input (13 on the scratch collect of 2026-11-17:
-   11 on BCIN-9416 created 10-22 … 10-27, BCIN-10665 and BCIN-10666 on BCIN-10482). Each confirm
-   labels the Jira defect `ai-missed`. Check the first `jira-writes.jsonl` line: if it says `AUTH`,
-   the Jira token lacks edit permission; the answer still counts and the card offers Retry.
+**Owner steps:**
+1. Done: answer-key amendment signed; merged to `main` (#1216).
+2. Done: pulled `main` in the primary checkout and collected.
+3. Done (2026-11-17 07:19–07:26 UTC): answered the 13 escape candidates.
+   - Confirmed 6, each labelled `ai-missed` in Jira (all 6 `jira-writes.jsonl` lines `ok: true`):
+     BCFR-6572, BCGM-10178, BCGM-10180, BCGM-10201, BCGM-10273, BCIN-10464.
+     "Missed at": plan 5, run 1 (BCIN-10464, "the plan is so huge").
+   - Rejected 7: BCGM-10181 (requirement change), BCSA-6023 (scope-filter plan not included), and
+     5 the AI did find but that lack the label: BCIN-10421, BCIN-10425, BCIN-10665, BCIN-10666,
+     BCSA-5982.
+   - Live metrics after the answers: `escape.recall` = 11 / 17 (65%), `escape.rate` = 0 / 72,
+     `escape.by-code` unavailable (`NO_CODEBOOK`; codes start from about 10 confirmed escapes).
+4. **Open:** the owner adds `ai-discovered` to the 5 AI-found defects in Jira. The scorecard never
+   writes that label (its only write is `ai-missed`). After the next collect they count as AI-found
+   real, and recall should read 16 / 22 (73%). Check that after the collect.
+5. Later: at about 10 confirmed escapes, run `run.sh escape-codes` (§ Stage 3 above).
 
 **Known, accepted (security review 2026-11-17, Low):** the preview guard trusts a git checkout used
 as both the working directory and the data root; `HARNESS_JIRA_REST_LIB` can swap the REST library

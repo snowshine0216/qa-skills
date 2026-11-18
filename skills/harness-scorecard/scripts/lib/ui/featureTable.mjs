@@ -1,0 +1,57 @@
+// New feature test → by feature (SPEC-by-function §6, SPEC-nft-authentic §4.7-4.8). Pure:
+// ledger rows → one row per feature key on the new-feature lanes or named as an escape's feature,
+// with its metrics, the escape columns and the Jira display columns from the `feature` lane.
+import { computeOne } from '../metrics/compute.mjs'
+import { featuresOf } from '../metrics/dims.mjs'
+import { escapeRows, isConfirmed } from '../metrics/escape.mjs'
+import { rowPredicate } from '../metrics/filters.mjs'
+import { featureColumns } from './jiraColumns.mjs'
+
+const FEATURE_LANES = new Set(['plan-scenario', 'run-finding', 'author-pr', 'escape'])
+export const FEATURE_METRICS = Object.freeze([
+  'plan.coverage.recall', 'run.detection.precision', 'author.merged', 'author.contract-coverage', 'escape.recall', 'escape.rate',
+  'cost.total:new-feature-test', 'time.active-total:new-feature-test',
+])
+const UNIT_METRICS = FEATURE_METRICS.slice(0, 6)
+
+const byEscapeFeature = (key) => (row) => row.facts?.escapeFeature === key
+
+// Escape recall restricted to the feature (escapeFeature), so the cells add up to escape.recall.
+const escapeColumns = (key, rows, options, metrics) => {
+  const keep = rowPredicate(options.filter)
+  const leaked = escapeRows(rows).filter((r) => keep(r) && isConfirmed(r) && byEscapeFeature(key)(r)).length
+  return { aiFoundReal: metrics['escape.recall'].k ?? null, leaked }
+}
+
+const metricOptions = (id, key, options) => {
+  const extraPredicate = id === 'escape.recall' ? byEscapeFeature(key) : (r) => featuresOf(r).includes(key)
+  return { ...options, extraPredicate }
+}
+
+// A rebuilt freeze (SPEC-nft-authentic §4.2) is marked on the plan recall cell.
+const provenanceOf = (key, rows) =>
+  rows.find((r) => r.lane === 'plan-scenario' && r.facts?.kind === 'plan' && r.facts.freezeProvenance && featuresOf(r).includes(key))?.facts.freezeProvenance ?? null
+
+const featureRow = (key, rows, options, featureRows) => {
+  const metrics = Object.fromEntries(FEATURE_METRICS.map((id) => [id, computeOne(id, rows, metricOptions(id, key, options))]))
+  const inFeature = (r) => featuresOf(r).includes(key)
+  const models = [...new Set(rows.filter((r) => FEATURE_LANES.has(r.lane) && inFeature(r) && r.model).map((r) => r.model))].sort()
+  const units = UNIT_METRICS.reduce((sum, id) => sum + (metrics[id].unitCount ?? 0), 0)
+  return {
+    key, ...featureColumns(key, featureRows.get(key)), metrics, models, units,
+    ...escapeColumns(key, rows, options, metrics), freezeProvenance: provenanceOf(key, rows),
+  }
+}
+
+const keysOf = (rows, keep) => {
+  const laneKeys = rows.filter((r) => FEATURE_LANES.has(r.lane) && keep(r)).flatMap(featuresOf)
+  const escapeKeys = escapeRows(rows).filter(keep).map((r) => r.facts.escapeFeature)
+  return [...new Set([...laneKeys, ...escapeKeys])]
+}
+
+export const featureTable = (rows, options) => {
+  const featureRows = new Map(rows.filter((r) => r.lane === 'feature' && r.facts?.key).map((r) => [r.facts.key, r]))
+  return keysOf(rows, rowPredicate(options.filter))
+    .map((key) => featureRow(key, rows, options, featureRows))
+    .sort((a, b) => b.units - a.units || a.key.localeCompare(b.key))
+}

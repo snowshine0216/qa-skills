@@ -11,6 +11,8 @@ export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model', 'fe
 export const DEFAULT_STATE = Object.freeze({
   range: 'all', from: '', to: '', project: '', view: '', job: '', model: '', feature: '',
   bdMetric: 'review.coverage', bdDim: 'view', bmSkill: 'review', ddQuery: '',
+  // Per-table filters and sorts (SPEC-nft-authentic §4.8): render/tableFilters.js and tableSort.js.
+  tf: '', ts: '',
 });
 
 export const todayShanghai = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());

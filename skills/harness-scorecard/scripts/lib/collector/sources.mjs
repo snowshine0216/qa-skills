@@ -6,6 +6,7 @@ import { readGrok } from '../readers/grok/index.mjs'
 import { readFixJobs } from '../readers/skills/fixJobsIndex.mjs'
 import { readSkillRuns } from '../readers/skills/skillRunsIndex.mjs'
 import { readJira } from '../readers/jira/index.mjs'
+import { featureInputs } from '../readers/jira/features.mjs'
 import { readGitHub } from '../readers/github/index.mjs'
 import { readUsage } from '../readers/usage/index.mjs'
 import { githubInputs } from './githubCache.mjs'
@@ -35,14 +36,17 @@ const usageInputs = (ctx, output) => ({
   qaRunsRoot: ctx.qaRuns, extractRoot: ctx.paths.extracted, // Grok bot receipts (§4.4)
 })
 
-// ctx: { paths, qaRuns, readAt, asOf, sources: Set, seenKeys: [key], storedDefectKeys: [key], githubCache, claudeProjectsRoot?, codexSessionsRoot? }
+// ctx: { paths, qaRuns, readAt, asOf, sources: Set, seenKeys: [key], storedDefectKeys: [key], storedRows: [row], githubCache, claudeProjectsRoot?, codexSessionsRoot? }
+// Jira runs after the skill readers so it can fetch the features their rows name (spec §4.8);
+// the stored rows cover a collect that does not read `skills`.
 export const runReaders = async (ctx) => {
   const on = (s) => ctx.sources.has(s)
   const output = join(ctx.paths.root, 'output')
   const grok = on('grok') ? await guarded('grok', () => readGrok({ root: ctx.qaRuns, extractRoot: ctx.paths.extracted, readAt: ctx.readAt }), ctx.readAt) : EMPTY
   const fixjobs = on('fixjobs') ? await guarded('fixjobs', () => readFixJobs({ root: join(output, 'qa-wdio-fix-jobs'), readAt: ctx.readAt }), ctx.readAt) : EMPTY
   const skills = on('skills') ? await guarded('skills', () => readSkillRuns({ outputRoot: output, readAt: ctx.readAt }), ctx.readAt) : EMPTY
-  const jira = on('jira') ? await guarded('jira', () => readJira({ readAt: ctx.readAt, seenKeys: ctx.seenKeys }), ctx.readAt) : EMPTY
+  const features = featureInputs(skills.rows, ctx.storedRows)
+  const jira = on('jira') ? await guarded('jira', () => readJira({ readAt: ctx.readAt, seenKeys: ctx.seenKeys, features }), ctx.readAt) : EMPTY
   const defectKeys = [...new Set([...defectKeysOf(jira.rows), ...ctx.storedDefectKeys])].sort()
   const github = on('github') ? await guarded('github', () => readGitHub({ readAt: ctx.readAt, defectKeys, ...githubInputs(ctx.githubCache, ctx.asOf) }), ctx.readAt) : EMPTY
   const usage = on('usage') ? await guarded('usage', () => readUsage(usageInputs(ctx, output)), ctx.readAt) : EMPTY

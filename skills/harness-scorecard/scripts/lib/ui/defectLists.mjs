@@ -6,6 +6,7 @@
 //   Automation review, Found by new feature testing on New feature test.
 import { rowPredicate } from '../metrics/filters.mjs'
 import { isAiDiscovered } from './functionCounts.mjs'
+import { defectColumns } from './jiraColumns.mjs'
 
 const VERIFY_WINDOW_DAYS = 30
 const CLAIM_LABELS = ['ai-discovered', 'ai-filed']
@@ -25,12 +26,14 @@ const outcomeOf = (facts, verified, asOf) => {
 
 export const verifiedDefects = (rows, { filter, asOf }) => {
   const keep = rowPredicate(filter)
-  const resolved = new Map(rows.filter((r) => r.lane === 'defect').map((d) => [keyOf(d, 'defect'), day(d.facts.resolutiondate)]))
+  const defects = new Map(rows.filter((r) => r.lane === 'defect').map((d) => [keyOf(d, 'defect'), d]))
   return rows.filter((r) => r.lane === 'verify' && r.facts.label && keep(r)).map((r) => {
     // Only a changelog label date is shown as the verify date; a stand-in shows as unknown.
     const verified = r.facts.labelDateBasis === 'changelog' ? day(r.facts.labelAt) : null
+    const defect = defects.get(keyOf(r, 'verify'))
     return {
-      key: keyOf(r, 'verify'), resolved: resolved.get(keyOf(r, 'verify')) ?? null, verified, result: r.facts.label,
+      ...defectColumns(defect), project: defect?.project ?? r.project ?? null, status: defect?.facts.status ?? null,
+      key: keyOf(r, 'verify'), resolved: day(defect?.facts.resolutiondate) ?? null, verified, result: r.facts.label,
       labelName: r.facts.labelName ?? null, outcome: outcomeOf(r.facts, verified ?? r.date, asOf), featureKeys: r.facts.featureKeys ?? [],
     }
   }).sort(newestFirst('verified'))
@@ -50,13 +53,16 @@ const needsTc = (facts) => {
 export const untaggedDefects = (rows, { filter }) => {
   const keep = rowPredicate(filter)
   return rows.filter((r) => r.lane === 'defect' && isAiClaim(r) && needsTc(r.facts) && keep(r))
-    .map((r) => ({ key: keyOf(r, 'defect'), created: day(r.facts.created) ?? r.date, status: r.facts.status ?? null, resolution: r.facts.resolution ?? null, regression: r.facts.regression ?? null, tcNotFound: r.facts.tcIds ?? [] }))
+    .map((r) => ({
+      key: keyOf(r, 'defect'), created: day(r.facts.created) ?? r.date, status: r.facts.status ?? null, resolution: r.facts.resolution ?? null,
+      regression: r.facts.regression ?? null, tcNotFound: r.facts.tcIds ?? [], featureKeys: r.facts.featureKeys ?? [], ...defectColumns(r),
+    }))
     .sort(newestFirst('created'))
 }
 
 const aiRow = (r) => ({
   key: keyOf(r, 'defect'), created: day(r.facts.created) ?? r.date, status: r.facts.status ?? null, resolution: r.facts.resolution ?? null,
-  linkedBy: r.facts.workflowBasis ?? null, tcIds: r.facts.tcIds ?? [], featureKeys: r.facts.featureKeys ?? [],
+  linkedBy: r.facts.workflowBasis ?? null, tcIds: r.facts.tcIds ?? [], featureKeys: r.facts.featureKeys ?? [], ...defectColumns(r),
 })
 const REGRESSION_VALUES = ['yes', 'new-feature', 'no', 'other']
 const regressionBucket = (value) => (REGRESSION_VALUES.includes(value) ? value : 'unset')

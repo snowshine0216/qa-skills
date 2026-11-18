@@ -1,17 +1,27 @@
-// Plan cases: read case headings from plan markdown and match a frozen AI draft to the approved
-// plan, by case id first, then by normalized title (METRICS-CATALOG §3 plan.coverage). Pure.
+// Plan cases: read cases from plan markdown and match a frozen AI draft to the approved plan, by
+// case id first, then (legacy drafts and T-numbered cases only) by normalized title
+// (METRICS-CATALOG §3 plan.coverage; SPEC-nft-authentic decision 1). Pure.
+// A case is a heading (`##### TC-01 [P0] ★ Title (surface…)`) or a bullet whose first token is a TC id
+// (`- TC-01 [P0] ★ Title (surface…)`); a bullet or table cell that only mentions an id is not a case.
 const HEADING = /^#{3,6}\s+(TC-[\w-]+|T\d+)\b\s*(?:\[P\d\])?\s*(?:[—–-]\s*)?(.*)$/
+const BULLET = /^\s*[-*]\s+(TC-[\w-]+)(?=[\s:]|$):?\s*(?:\[P\d\])?\s*(?:[—–-]\s*)?(.*)$/
 const SURFACE_SUFFIX = /\s*\([^()]*(?:\/|automate:)[^()]*\)\s*$/
+const STAR = /^[★☆]\s*/
 
-const cleanTitle = (raw) => raw.replace(SURFACE_SUFFIX, '').trim()
+const cleanTitle = (raw) => raw.replace(STAR, '').replace(SURFACE_SUFFIX, '').trim()
+const caseLine = (line) => HEADING.exec(line) ?? BULLET.exec(line)
 
-// A heading repeating the previous heading's title (`### T01 — X` then `##### TC-941601 [P1] X`) is
-// an alias of the same case: the first id is kept. Repeated ids keep their first occurrence.
-const dropAliases = (cases) => cases.filter((c, i) => i === 0 || !c.title || normalizeTitle(c.title) !== normalizeTitle(cases[i - 1].title))
+// A TC- case right after a T-numbered case with the same title (`### T01 — X` then
+// `##### TC-941601 [P1] X`) is an alias of that case: the T id is kept. Two TC ids are always two
+// cases, whatever their titles (TC ids are never reused). Repeated ids keep their first occurrence.
+const TASK_ID = /^T\d+$/
+const isAlias = (c, prev) =>
+  Boolean(prev && c.title) && TASK_ID.test(prev.id) && c.id.startsWith('TC-') && normalizeTitle(c.title) === normalizeTitle(prev.title)
+const dropAliases = (cases) => cases.filter((c, i) => !isAlias(c, cases[i - 1]))
 
 export const parseCaseHeadings = (text) =>
   dropAliases(text.replace(/\r\n?/g, '\n').split('\n')
-    .map((line) => HEADING.exec(line))
+    .map(caseLine)
     .filter(Boolean)
     .map((m) => ({ id: m[1], title: cleanTitle(m[2]) })))
     .filter((c, index, all) => all.findIndex((other) => other.id === c.id) === index)
@@ -39,11 +49,13 @@ const pairByTitle = (draft, approved) =>
     return hit ? [...pairs, { draft: d, approved: hit, by: 'title' }] : pairs
   }, [])
 
-export const matchCases = (draft, approved) => {
+// `idOnly(draftCase)` marks draft cases that match by id alone (a frozen draft's TC ids: TC ids are
+// never reused, so nothing compares content). Every other draft case may fall back to its title.
+export const matchCases = (draft, approved, { idOnly = () => false } = {}) => {
   const byId = pairById(draft, approved)
   const idDraft = new Set(byId.map((p) => p.draft.id))
   const idApproved = new Set(byId.map((p) => p.approved.id))
-  const byTitle = pairByTitle(draft.filter((d) => !idDraft.has(d.id)), approved.filter((a) => !idApproved.has(a.id)))
+  const byTitle = pairByTitle(draft.filter((d) => !idDraft.has(d.id) && !idOnly(d)), approved.filter((a) => !idApproved.has(a.id)))
   const pairs = [...byId, ...byTitle]
   const matchedDraft = new Set(pairs.map((p) => p.draft.id))
   const matchedApproved = new Set(pairs.map((p) => p.approved.id))
