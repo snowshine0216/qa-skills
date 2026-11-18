@@ -102,7 +102,14 @@ verification recorded here when done. Base test command:
   - Deps: T4.
 
 ### Checkpoint A
-- [ ] Full suite green (`npm test`). Live page per profile lists every failed TC; distinct failed jobs = the view's red and yellow jobs. Output recorded here. Report to owner.
+- [x] Full suite green (`npm test`). Live page per profile lists every failed TC; distinct failed jobs = the view's red and yellow jobs. Output recorded here. Report to owner.
+  - `npm test`: bats ✅, cleanup-strays ✅, vitest 15721/15724. The 3 failures were the CSS-override
+    RED tests written while the suite ran (`styles`, `shell`, `summaryTable` render tests); re-run on
+    the committed code `c788161f0`: 323/323 (render + `lib/qa-review` + noBridgeSelector).
+  - Live: reporteditor `-5` 122 cases / 99 cards, counts 36 = 23 + 10 + 3; afternoon `-4` 31 cases /
+    26 cards, 61 = 41 + 12 + 8; 0 invalid, 0 placeholders, no `<script>`. Matches Grok on shared builds.
+  - Screenshots desktop + mobile: `output/playwright/automation-review/`. Owner approved the two CSS
+    overrides (phone width, long paths) and the redaction issue (#1225).
 
 ## Phase 1: Rules and evidence
 
