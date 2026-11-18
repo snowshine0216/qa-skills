@@ -1,0 +1,191 @@
+# Tasks: `automation-review` V1
+
+Plan: [`plan.md`](plan.md). Specs are referenced by section. Each task: TDD, one commit or more,
+verification recorded here when done. Base test command:
+`npx vitest run lib/qa-review skills/automation-review skills/jenkins`.
+
+## Phase 0: Tracer bullet
+
+- [ ] **T1 Contract core** (S–M) — SPEC-review-contract
+  - Acceptance: `classes`, `field`, `ids`, `redact`/`toPublic`, `validateCase`, `validateDecision`
+    (incl. `versions`), `validateRunSummary` with invariants; every rule has a failing-example test;
+    the example run fixture validates.
+  - Verify: `npx vitest run lib/qa-review`.
+  - Files: `lib/qa-review/{classes,field,ids,redact,case,decision,summary,index}.mjs`, tests + `tests/fixtures/example-run/`.
+  - Deps: none.
+
+- [ ] **T2 `view-snapshot` verb + JobSnapshot mapping** (S) — SPEC-wdio-jenkins-adapter L0.1
+  - Acceptance: `jenkins.mjs --ci <l> view-snapshot --view <v>` returns lastBuild + lastCompletedBuild
+    + building; `snapshotFromJenkins` maps running / notbuilt / disabled / failed / unstable / aborted.
+  - Verify: jenkins skill CLI test with `fakeJenkins.mjs`; **live:** ReportEditor via proxy.
+  - Files: `skills/jenkins/scripts/lib/view-snapshot/viewSnapshot.mjs`, `jenkins.mjs` (verb), tests;
+    `skills/automation-review/scripts/lib/adapters/wdio-jenkins/snapshot.mjs` + test.
+  - Deps: T1.
+
+- [ ] **T3 Console parsers** (M) — SPEC-wdio-jenkins-adapter L1 table
+  - Acceptance: `failedSpecs`, `failedSpecFiles`, `failedDetail` (attempts + stack frames),
+    `envLine` (password marked secret), `checkout` (test repo by `--branch`), `versions`; sanitized
+    fixtures from 11-16 and 11-18 consoles.
+  - Verify: parser table tests; DerivedElements #23 yields BCIN-152_01…06, _10, _11 with 3 attempts each.
+  - Files: `…/wdio-jenkins/parse/*.mjs` (6), tests + fixtures.
+  - Deps: T1.
+
+- [ ] **T4 Run skeleton + gather consoles + extract tracer** (M) — SPEC-review-run, adapter L0.2
+  - Acceptance: `run.sh run --profile <p> [--dry-run]`; profiles `afternoon`, `reporteditor`
+    validated; run folder + `run.json` states up to `extracted`; `jenkinsIo` exports the proxy to
+    child processes only; Cases with tcId, title, attempts, build links; job-level NOT ASSESSED case
+    when the console is unreadable.
+  - Verify: integration test with fake `io` + temp data root; subprocess smoke `--dry-run`.
+  - Files: `skills/automation-review/{SKILL.md (stub),scripts/run.sh,scripts/run.mjs}`, `profiles/*.json`,
+    `scripts/lib/{run/state.mjs,io/jenkinsIo.mjs,adapters/wdio-jenkins/{index,gather,extract}.mjs}`.
+  - Deps: T2, T3.
+
+- [ ] **T5 Minimal render + summary JSON** (M) — SPEC-report-render (shell, counts, table, cards w/o steps/shots, escape, self-check)
+  - Acceptance: undecided cases render as `NOT ASSESSED` "pending judgment"; ref CSS verbatim;
+    summary validates; self-check (placeholders, coverage) enforced; version rename + sha256.
+  - Verify: section snapshots; escaping test; the scorecard's review-page parser reads the table;
+    **live:** `run` on both profiles.
+  - Files: `scripts/lib/render/{styles.css,escape,badge,shell,counts,summaryTable,card,selfCheck,summaryJson,write}.mjs`, tests.
+  - Deps: T4.
+
+### Checkpoint A
+- [ ] Full suite green (`npm test`). Live page per profile lists every failed TC; distinct failed jobs = the view's red and yellow jobs. Output recorded here. Report to owner.
+
+## Phase 1: Rules and evidence
+
+- [ ] **T6 Signals + rule pack + decide (families 1, 5, 6)** (M) — SPEC-rule-engine, adapter signals
+  - Acceptance: signals with console-line evidence; retry consistency; pack loader with closed vocabulary; `decide` order; notes templating; invalid pack → exit 1.
+  - Verify: table tests per rule and predicate; determinism property.
+  - Files: `…/wdio-jenkins/signals.mjs`, `scripts/lib/rules/{pack,predicates,decide,notes}.mjs`, `rules/wdio-jenkins.json`, tests.
+  - Deps: T5.
+
+- [ ] **T7 Known registry + `known` CLI** (S–M) — SPEC-rule-engine registry
+  - Acceptance: match needs TC + failure; expiry; `proposed` doesn't match; `known seed --from <grok summary>` / `list` / `activate` / `retire`; expired entries listed in the report.
+  - Verify: table tests; seed from the sanitized 11-16 summary proposes BCIN-7840_10 and BCIN-6585_02.
+  - Files: `scripts/lib/rules/known.mjs`, `scripts/lib/cli/known.mjs`, render block, tests.
+  - Deps: T6.
+
+- [ ] **T8 History + hand + carry-forward** (M) — SPEC-review-run History, rule-engine families 3–4
+  - Acceptance: `buildHistory` (last 5 calls, hand, outcomes, `specChangedSince` via git, product versions; missing = null); R-HAND and R-CARRY per spec.
+  - Verify: pure tests; integration with a temp git repo.
+  - Files: `scripts/lib/run/history.mjs`, `scripts/lib/io/gitIo.mjs`, `scripts/lib/rules/{hand,carry}.mjs`, tests.
+  - Deps: T6.
+
+- [ ] **T9 Spec sources + resolution** (M) — adapter L0.4 + resolve/*
+  - Acceptance: `git show` at the commit (fetch once if missing; never checkout); helpers from stack frames + imports (depth 2); account, project, object, open URL, actions resolved or unresolved with the constant named.
+  - Verify: resolver tests on fixture specs; **live:** field-completeness numbers recorded.
+  - Files: `…/wdio-jenkins/resolve/{account,objects,openUrl,actions,imports}.mjs`, gather addition, tests.
+  - Deps: T5 (gitIo shared with T8: coordinate, gitIo lands in whichever finishes first).
+
+- [ ] **T10 Spectre evidence + steps/shots rendering** (M) — adapter L0.5, render steps + shots
+  - Acceptance: run page → first three `/media/` hrefs; image signature + size cap; evidence sha256; Manual-verification block and `.shots` with CSS lightbox; size-cap drop order.
+  - Verify: fixture run-page tests; render snapshots; **live:** one IMAGE-candidate case shows three thumbs.
+  - Files: `scripts/lib/io/spectreIo.mjs`, `…/parse/spectreLinks.mjs`, `scripts/lib/render/{steps,shots}.mjs`, tests.
+  - Deps: T5.
+
+### Checkpoint B
+- [ ] Suite green. Answer-key slice (11-16 ReportEditor): KNOWN and NOT ASSESSED rows decided by rule, matching the Grok page. Live field-completeness recorded. Report to owner.
+
+## Phase 2: Judgment (first usable manual run)
+
+- [ ] **T11 Agents + clusters + frozen input + manifest** (M) — SPEC-judgment
+  - Acceptance: `automation-review-judge` / `-synth` agent files with mirrors; clusters and splits; `judgment/in/*.json` public only; manifest via `buildDispatchRequest`; state `awaiting-judgment`; `SPAWN_MANIFEST:` + `RESUME:` printed.
+  - Verify: pure tests; no-secret property; agent mirror parity test.
+  - Files: `.github/agents/…`, `.claude/agents/…`, `.codex/agents/…`, `scripts/lib/judgment/{cluster,judgeInput,manifest,io}.mjs`, tests.
+  - Deps: T6–T10.
+
+- [ ] **T12 Resume: validate, repair, guard** (M) — SPEC-judgment validation, rule-engine L4
+  - Acceptance: output validation; one repair round; G1–G5; `Decision.versions`; materialized pipeline test run → resume → decisions.
+  - Verify: tests per validation rule and guardrail; `TEST_SPAWN_OUTPUT_MODE=materialize` pipeline test.
+  - Files: `scripts/lib/judgment/{validate,repair}.mjs`, `scripts/lib/rules/guard.mjs`, resume in `run.mjs`, tests.
+  - Deps: T11.
+
+- [ ] **T13 Synthesis + prose rendering + publish** (M) — SPEC-judgment L5, render prose/patterns/publish
+  - Acceptance: synth manifest + validation (non-blocking); pattern notes; `{{login}}` substitution; publish copy with sha check and `.prior` kept.
+  - Verify: tests; publish checksum mismatch → exit 2.
+  - Files: `scripts/lib/judgment/synth.mjs`, `scripts/lib/render/{patterns,publish}.mjs`, tests.
+  - Deps: T12.
+
+- [ ] **T14 SKILL.md, stamps, trace, lock, self-test, live runs** (M) — SPEC-review-run Measurement + SKILL.md
+  - Acceptance: SKILL.md with per-runtime dispatch instructions + telemetry; start/end stamps; run-trace stage records; per-profile lock; `--self-test`; crash-at-each-state resume test.
+  - Verify: tests; **live:** one full manual run per profile (run → dispatch → resume); answer-key day worksheet written.
+  - Files: `skills/automation-review/SKILL.md`, `scripts/lib/run/{measure,lock}.mjs`, `run.mjs`, tests, `../answer-key.md`.
+  - Deps: T13.
+
+### Checkpoint C
+- [ ] Suite green; CAPABILITY-MAP success 1–3 on live runs; `code-reviewer` review of Phases 0–2; answer-key worksheet sent to owner to sign. Report to owner.
+
+## Phase 3: Handoff, outcomes, hand checks
+
+- [ ] **T15 Handoff gates + packets + approve** (M) — SPEC-handoff
+  - Acceptance: `gateFor` table; permission classifier from the pack; packet JSON + markdown per target; `QUEUE.md`; `approve` CLI (incl. `--cluster`).
+  - Verify: gate table tests; property: no ENV/unresolved in fix, no unconfirmed in jira.
+  - Files: `scripts/lib/handoff/{gate,permissions,packets,queue}.mjs`, `scripts/lib/cli/approve.mjs`, tests.
+  - Deps: T14.
+
+- [ ] **T16 Outcomes + clearance** (M) — SPEC-outcomes
+  - Acceptance: pass detection (spec ran); consoles fetched for jobs with open calls; attribution; one event per open call; Grok open calls read-only from the ledger with fallback; `outcome add`, `known add --from-case`; `historyFor`.
+  - Verify: pure tests; two-run integration test (run-1 hashes unchanged).
+  - Files: `scripts/lib/outcomes/{passes,clearance,events,history}.mjs`, `scripts/lib/cli/outcome.mjs`, tests.
+  - Deps: T14.
+
+- [ ] **T17 Hand check: selection, secrets, manifest, agent** (M) — SPEC-hand-check
+  - Acceptance: selection + cap + immediate BLOCKED for unresolved; `hand/secrets` 0600; manifest without passwords; `automation-review-hand` agent with mirrors.
+  - Verify: pure tests; no-password test on the manifest.
+  - Files: `scripts/lib/hand/{select,secrets,manifest}.mjs`, agent files, tests.
+  - Deps: T15.
+
+- [ ] **T18 Hand resume: validate, audit, report, re-render, live check** (M) — SPEC-hand-check Validation/Output
+  - Acceptance: verdict schema; scope audit voids violations + red notice; secrets deleted even on failure; `HAND-REPORT.md` (parsed by the scorecard hand parser); outcome events; re-render keeps pre-hand version.
+  - Verify: tests; **live:** Library reachability check, then one real hand check with screenshots.
+  - Files: `scripts/lib/hand/{validate,audit,report}.mjs`, `run.mjs` (hand-resume), tests.
+  - Deps: T16, T17.
+
+### Checkpoint D
+- [ ] Suite green; `code-reviewer` + `security-auditor` on Phase 3 (secrets, scope guard); live hand check recorded. Report to owner.
+
+## Phase 4: Scorecard
+
+- [ ] **T19 areview reader + Grok skip + origin families** (M) — SPEC-scorecard-areview §1, §3
+  - Acceptance: reader validates with `lib/qa-review`; rows `pipeline-tc:areview:…`; Grok reader skips `areview-*`; `review.*`/`areview.*` and `hand.*`/`areviewhand.*` families by origin.
+  - Verify: `npx vitest run skills/harness-scorecard`; **signed Grok answer-key reconciliation unchanged**.
+  - Files: `skills/harness-scorecard/scripts/lib/readers/areview/*.mjs`, `readers/grok/files.mjs`, `metrics/pipeline.mjs`, collector wiring, tests.
+  - Deps: T14 (example run), T18 for hand facts.
+
+- [ ] **T20 Clearance settlement + catalog** (M) — §2, §4 rows 1–3
+  - Acceptance: clearance in settlement for both origins with trace; METRICS-CATALOG updated; `areview.script-precision`, `image-precision`.
+  - Verify: clearance fixture settles a Grok and an areview call; answer key still exact.
+  - Files: `collector/settle/*.mjs`, `metrics/pipeline.mjs`, `metrics/catalog.mjs`, `METRICS-CATALOG.md`, tests.
+  - Deps: T19.
+
+- [ ] **T21 New metrics + breakdowns + cost skills** (M) — §4 remaining
+  - Acceptance: `field-completeness`, `rule-share`, `on-schedule`, `areviewhand.blocked-by-scope`, `duration.per-run` (new kind); breakdowns `layer`, `rule`; cost skills `areview`, `areviewhand`.
+  - Verify: tests for ok / pending / unavailable per metric.
+  - Files: `metrics/{areview,duration,dims,costSkills}.mjs`, catalog, tests.
+  - Deps: T20.
+
+- [ ] **T22 UI rows + evidence allowlist** (M) — §5
+  - Acceptance: two scorecard rows; evidence viewer opens case + `report.html#cN`; allowlist excludes `cases/` and `hand/secrets/`.
+  - Verify: tests; Playwright desktop + mobile evidence under `output/playwright/`.
+  - Files: `ui/js/render/{scorecard,evidenceViewer}.js`, server allowlist, tests.
+  - Deps: T21.
+
+### Checkpoint E
+- [ ] Suite green; both rows show live values; Grok numbers unchanged apart from traced clearances. Report to owner.
+
+## Phase 5: Scheduler
+
+- [ ] **T23 Plist move + gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install
+  - Acceptance: `lib/schedule/plist.mjs` (scorecard imports it; its tests pass); `due` gate + slots; `run.sh schedule install|status|uninstall`; logs in the data root.
+  - Verify: gate table tests; plist snapshot; scorecard schedule tests.
+  - Files: `lib/schedule/plist.mjs` (+ test move), scorecard import, `scripts/lib/schedule/{due,slots}.mjs`, `scripts/lib/cli/schedule.mjs`.
+  - Deps: T18.
+
+- [ ] **T24 `scheduled.sh` + headless sessions + live forced run** (M) — SPEC-scheduler Headless, ADR 0054
+  - Acceptance: CLI flags confirmed from current Claude Code docs first; sessions A and B with pinned model and tools; lock; schedule-log; launcher pin test; ADR 0054 → Accepted.
+  - Verify: bats test with fake `claude`; `npm test`; **live:** install one profile, force one run, stamps A and B + report + two log lines.
+  - Files: `scripts/scheduled.sh`, `tests/automation-review-scheduled.sh`, `lib/tests/agentLauncherPin.test.mjs`, ADR.
+  - Deps: T23.
+
+### Checkpoint F (V1 complete)
+- [ ] All CAPABILITY-MAP success criteria checked with evidence; `code-reviewer` on Phases 4–5; docs (SKILL.md, scorecard SKILL.md) updated; telemetry run. Report to owner with artifact paths.

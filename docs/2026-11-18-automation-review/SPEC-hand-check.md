@@ -1,6 +1,6 @@
 # Spec: `hand-check` (automation-review, V1)
 
-Status: **draft for approval, 2026-11-18**. Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
+Status: **approved 2026-11-18**. Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
 Depends on `handoff`. Owner decision 3 (2026-11-18): the local executor is in V1.
 
 ## Objective

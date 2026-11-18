@@ -1,6 +1,6 @@
 # Spec: `scheduler` (automation-review, V1)
 
-Status: **draft for approval, 2026-11-18**. Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
+Status: **approved 2026-11-18**. Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
 Depends on `review-run`, `hand-check`. Implements ADR 0054 (accepted when this spec is approved).
 
 ## Objective

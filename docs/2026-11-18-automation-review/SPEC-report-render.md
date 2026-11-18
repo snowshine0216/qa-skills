@@ -1,6 +1,6 @@
 # Spec: `report-render` (automation-review, V1)
 
-Status: **draft for approval, 2026-11-18**. Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
+Status: **approved 2026-11-18**. Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
 Depends on `review-contract`.
 
 ## Objective
