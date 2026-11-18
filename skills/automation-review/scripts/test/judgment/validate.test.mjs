@@ -165,6 +165,16 @@ describe('validateOutput: prose rules', () => {
     expect(errorsOf(judgeOutput([judgeResult(A, { prose: prose({ steps }) }), judgeResult(B)]), input)).toEqual([])
   })
 
+  // Live ReportEditor run (2nd look): the GUID was in the saved console the input references, not in the
+  // input JSON. Resume passes GUIDs from those evidence files; the validator stays pure.
+  it('accepts a GUID passed as known evidence (from the referenced console files)', () => {
+    const attr = '947276CE4E72B24AEEA99EBA9A95C450'
+    const steps = [judgeResult(A).prose.steps[0], `1. Browse attribute ${attr} elements`, '2. Expect the element list']
+    const output = judgeOutput([judgeResult(A, { prose: prose({ steps }) }), judgeResult(B)])
+    expect(validateOutput(output, INPUT).errors).toEqual([`results[0] (TC1001_01).prose.steps[1]: GUID ${attr} is not in the judge input`])
+    expect(validateOutput(output, INPUT, { evidenceGuids: new Set([attr]) }).errors).toEqual([])
+  })
+
   it('only the login token may use double braces', () => {
     expect(one({ prose: prose({ actual: 'Shows {{value}}' }) }))
       .toEqual(['results[0] (TC1001_01).prose.actual: unknown token "{ {value} }"; only the login token is allowed'])

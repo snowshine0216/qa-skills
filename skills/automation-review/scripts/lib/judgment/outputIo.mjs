@@ -16,6 +16,17 @@ const jsonText = (value) => `${JSON.stringify(value, null, 2)}\n`
 
 const missing = (request) => ({ ok: false, errors: [`output: missing (${request.output})`], cases: {} })
 
+const GUID_IN_TEXT = /\b[0-9A-F]{32}\b/gi
+const isRunRel = (p) => typeof p === 'string' && !isAbsolute(p) && !p.split('/').includes('..')
+const consolePaths = (input) => [...new Set((input?.cases ?? [])
+  .flatMap((k) => k.evidence ?? []).filter((e) => e?.kind === 'console-excerpt' && isRunRel(e.path)).map((e) => e.path))]
+
+/** GUIDs in the console evidence files the input references (inside the run folder only), upper-cased. */
+export const evidenceGuidsOf = async (runDir, input) => {
+  const texts = await Promise.all(consolePaths(input).map((p) => readTextOrNull(join(runDir, p)).catch(() => null)))
+  return new Set(texts.filter(Boolean).flatMap((t) => t.match(GUID_IN_TEXT) ?? []).map((g) => g.toUpperCase()))
+}
+
 const checkOne = async (runDir, request) => {
   if (!isJudgmentRel(request?.input) || !isJudgmentRel(request?.output)) return { error: `request ${request?.cluster}: input/output must be paths under judgment/` }
   const inputText = await readTextOrNull(join(runDir, request.input))
@@ -25,7 +36,8 @@ const checkOne = async (runDir, request) => {
   if (text === null) return { request, input: input.value, output: null, present: false, validation: missing(request) }
   const parsed = parseOutput(text)
   if (!parsed.ok) return { request, input: input.value, output: null, present: true, validation: { ok: false, errors: parsed.errors, cases: {} } }
-  return { request, input: input.value, output: parsed.value, present: true, validation: validateOutput(parsed.value, input.value) }
+  const evidenceGuids = await evidenceGuidsOf(runDir, input.value)
+  return { request, input: input.value, output: parsed.value, present: true, validation: validateOutput(parsed.value, input.value, { evidenceGuids }) }
 }
 
 /**

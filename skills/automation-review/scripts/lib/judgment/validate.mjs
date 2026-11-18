@@ -18,22 +18,22 @@ export const parseOutput = (text) => {
 
 const rolesOf = (input, caseId) => (input.images ?? []).filter((i) => i.caseId === caseId).map((i) => i.role)
 
-const resultErrors = (r, kase, input) => {
+const resultErrors = (r, kase, input, known) => {
   if (!isObject(r)) return ['must be an object']
   const imageRoles = rolesOf(input, kase.caseId)
   const fields = fieldErrors(r, input.allowedClasses, { hasImages: imageRoles.length > 0 })
   if (!input.allowedClasses.includes(r.class) || !isObject(r.prose)) return fields
-  return [...fields, ...proseErrors(r, { kase, prior: input.priors?.[kase.caseId]?.prior ?? null, imageRoles, knownGuids: inputGuids(input) })]
+  return [...fields, ...proseErrors(r, { kase, prior: input.priors?.[kase.caseId]?.prior ?? null, imageRoles, knownGuids: known })]
 }
 
 const label = (kase) => `${kase.caseId} (${kase.tcId})`
 
-const perCase = (results, input) => {
+const perCase = (results, input, known) => {
   const byId = new Map(input.cases.map((k) => [k.caseId, k]))
   const checked = results.map((r, i) => {
     const kase = byId.get(r?.caseId)
     if (!kase) return { i, caseId: null, errors: [`results[${i}].caseId: ${safeText(r?.caseId)} is not in this request`], own: [] }
-    const own = resultErrors(r, kase, input)
+    const own = resultErrors(r, kase, input, known)
     return { i, caseId: kase.caseId, own, errors: own.map((e) => `results[${i}] (${kase.tcId}).${e}`) }
   })
   return { byId, checked }
@@ -54,12 +54,15 @@ const casesOf = (input, own) => Object.fromEntries(input.cases.map((k) => {
 /**
  * @param output the parsed output file
  * @param input the frozen JudgeInput of the request ({ cluster, cases, priors, images, allowedClasses })
+ * @param options.evidenceGuids GUIDs found in the evidence files the input references (the resume I/O
+ *   edge reads them); a step may quote a GUID from the input or from that evidence, never an invented one
  */
-export const validateOutput = (output, input) => {
+export const validateOutput = (output, input, { evidenceGuids = new Set() } = {}) => {
+  const known = new Set([...inputGuids(input), ...evidenceGuids])
   if (!isObject(output)) return { ok: false, errors: ['output: must be a JSON object'], cases: casesOf(input, () => ['no result']) }
   if (!Array.isArray(output.results)) return { ok: false, errors: ['results: must be an array'], cases: casesOf(input, () => ['no result']) }
   const cluster = output.cluster === input.cluster ? [] : [`cluster: must be "${safeText(input.cluster)}", got "${safeText(output.cluster)}"`]
-  const { checked } = perCase(output.results, input)
+  const { checked } = perCase(output.results, input, known)
   const covered = coverage(input, checked)
   const errors = [
     ...cluster,
