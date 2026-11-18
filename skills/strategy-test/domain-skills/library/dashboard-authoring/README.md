@@ -55,6 +55,7 @@ Evidence: Library 26.07 Home, Tile/Grid multi-select with 2 items (BaseReport re
 - [panel-grid-bind.md](./panel-grid-bind.md) — populate an in-panel Grid with an attribute + metric; select → re-activate DATASETS dock (async swap) → double-click; persists across Save+reload.
 - [information-window.md](./information-window.md) — Information Window + Selector Window: dedicated `authoring-toolbar-info-window` button, the 2 kinds, inserted PanelStackBox-overlay shape, and the MenuButton-not-Menu-item gotcha.
 - [pages-and-chapters.md](./pages-and-chapters.md) — `Add Chapter` / `Add Page`; new-page **free-form layout reset**; sidebar swap to TOC (workaround); per-page DOM ephemerality; view-mode TOC dropdown.
+- [contents-panel.md](./contents-panel.md) — Contents Panel / TOC menus, cross-chapter multi-selection and drag moves, load-free requests, and mixed undo/redo checks.
 - [default-grid.md](./default-grid.md) — every page seeds one empty `Visualization 1` Grid; deletion gated by "≥ 1 other widget on page"; in-place kebab `Change Visualization…` preserves data binding.
 - [verification.md](./verification.md) — two-pass in-DOM vs visible counts; canonical user-group count; per-widget membership via `contains()`; filter has-targets indicator; vis-as-filter LAYERS icon `ut521`; toolbar disabled-control contract; Invalid-URL probe for stale object IDs.
 
