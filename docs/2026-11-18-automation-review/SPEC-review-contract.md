@@ -192,7 +192,10 @@ Invariants (validator):
   ASSESSED job-level cases) = `counts.failed + counts.unstable`.
 - Every `cases[].caseId` starts with `runId`. Every failed or unstable job has at least one case.
   A job whose console yields no TC gets one job-level case with `tcId: '<job>#job'` and class
-  `NOT ASSESSED` (reason in prose).
+  `NOT ASSESSED` (reason in prose), or `ENV` when the failure is the pipeline's own, e.g. a MultiJob
+  that cannot trigger a child (`JOB_LEVEL_CLASSES`, clarified 2026-11-18 during T6). An ENV job-level
+  case counts as a failed job, because its failure was understood. A NOT ASSESSED one counts as not
+  assessed.
 - **Counts semantics** (clarified 2026-11-18 during T1): `counts.failed` / `counts.unstable` count jobs
   whose failure was read, meaning they have at least one TC-level case. A failed job whose failure
   couldn't be read (only a job-level NOT ASSESSED case) counts in `counts.notAssessed`, together
