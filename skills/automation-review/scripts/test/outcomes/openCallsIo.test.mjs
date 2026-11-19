@@ -1,9 +1,10 @@
 // loadOpenCalls over a temp data root: earlier run folders of the profile (summary + case files),
 // outcomes.jsonl, and the scorecard ledger (missing here, or a real one written by its store).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { dataPaths } from '../../../../harness-scorecard/scripts/lib/cli/paths.mjs'
 import { openStore } from '../../../../harness-scorecard/scripts/lib/ledger/store.mjs'
 import { loadOpenCalls } from '../../lib/outcomes/openCallsIo.mjs'
@@ -66,5 +67,42 @@ describe('loadOpenCalls', () => {
     const out = await load()
     expect(out.calls).toEqual([expect.objectContaining({ id: kase.caseId, spec: null, paths: null, commit: null, libraryVersion: null })])
     expect(out.warnings).toEqual([expect.stringMatching(/^open calls: skipped reporteditor:2026-11-17: review-summary\.json invalid/)])
+  })
+})
+
+describe('loadOpenCalls: reads (Checkpoint D 13)', () => {
+  const caseFile = (kase) => join(root, 'output', 'automation-review', PROFILE.id, '2026-11-18', 'cases', `${slug(kase.caseId)}.json`)
+
+  it('an unreadable case file (not ENOENT) is a warning; the call stays with unknown facts', async () => {
+    const a = earlier('2026-11-18', 'BCIN-1_01', 'POSSIBLE PROD')
+    writeFileSync(caseFile(a), '{ broken')
+    const out = await load()
+    expect(out.calls).toEqual([expect.objectContaining({ id: a.caseId, commit: null })])
+    expect(out.warnings).toEqual([expect.stringMatching(new RegExp(`^open calls: case file of ${a.caseId} unreadable`))])
+  })
+
+  it('a missing case file is no warning', async () => {
+    const a = earlier('2026-11-18', 'BCIN-1_01', 'POSSIBLE PROD')
+    rmSync(caseFile(a))
+    expect((await load()).warnings).toEqual([])
+  })
+
+  it('reads with at most 8 files in flight', async () => {
+    const runId = 'reporteditor:2026-11-18'
+    const kases = Array.from({ length: 20 }, (_, i) => caseAt({ runId, tcId: `BCIN-1_${i + 10}`, commit: SHA }))
+    writeRun(root, '2026-11-18', { summary: summaryOf(runId, kases.map((kase) => ({ kase, cls: 'SCRIPT', decidedBy: 'rule:R-X' }))), cases: kases })
+    const flight = { now: 0, max: 0, reads: 0 }
+    const readText = async (path) => {
+      flight.now += 1
+      flight.reads += 1
+      flight.max = Math.max(flight.max, flight.now)
+      await new Promise((r) => setTimeout(r, 2))
+      flight.now -= 1
+      return readFileSync(path, 'utf8')
+    }
+    const out = await loadOpenCalls({ dataRoot: root, profile: PROFILE, runId: CURRENT, io: { readText } })
+    expect(out.calls).toHaveLength(20)
+    expect(flight.reads).toBe(21)
+    expect(flight.max).toBeLessThanOrEqual(8)
   })
 })

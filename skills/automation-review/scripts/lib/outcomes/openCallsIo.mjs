@@ -2,7 +2,8 @@
 // checks for passes. Reads, never writes:
 //   - this profile's earlier runs at most 30 days old (review-summary.json, validated; each call's
 //     case file for its spec, saved helpers, test-repo commit and Library version — missing or
-//     invalid case file → those facts null);
+//     invalid case file → those facts null; a read error other than ENOENT is also a warning);
+//     at most READ_LIMIT files are read at once;
 //   - outcomes.jsonl (a call it already settles is not open);
 //   - the scorecard ledger and corrections.jsonl, read-only (grokLedger.mjs). Missing, unreadable
 //     or locked → this skill's calls only, note GROK_OPEN_CALLS_UNAVAILABLE.
@@ -10,6 +11,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isResolved, isValidTcId, parseRunId, slug, validateCase, validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
+import { mapLimit } from '../adapters/wdio-jenkins/mapLimit.mjs'
 import { daysBetween } from '../rules/dates.mjs'
 import { earlierRuns, specPathsOf } from '../runstate/historyAssemble.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
@@ -19,9 +21,14 @@ import { OPEN_CALL_CLASSES, OPEN_CALL_MAX_DAYS, openCallsFrom } from './openCall
 
 const valueOf = (field) => (isResolved(field) ? field.value : null)
 
-const readJson = async (path) => {
+// Bounded reads (Checkpoint D 13): at most READ_LIMIT files in flight across every run.
+export const READ_LIMIT = 8
+
+const defaultReadText = (path) => readFile(path, 'utf8')
+
+const readJsonWith = (readText) => async (path) => {
   try {
-    return { value: JSON.parse(await readFile(path, 'utf8')) }
+    return { value: JSON.parse(await readText(path)) }
   } catch (error) {
     return error.code === 'ENOENT' ? { missing: true } : { error: error.message }
   }
@@ -39,33 +46,38 @@ const callOf = (run, entry, kase) => ({
 
 const isCandidate = (entry) => OPEN_CALL_CLASSES.includes(entry.class) && isValidTcId(entry.tcId)
 
-const readRunCalls = async (dir, run, warnings) => {
+const runEntries = async (readJson, dir, run, warnings) => {
   const summary = await readJson(join(dir, 'review-summary.json'))
   if (summary.missing) return [] // never rendered: no calls
   const check = summary.error ? { ok: false, errors: [summary.error] } : validateRunSummary(summary.value)
   if (!check.ok) { warnings.push(`open calls: skipped ${run.runId}: review-summary.json invalid (${check.errors[0]})`); return [] }
-  const entries = summary.value.cases.filter(isCandidate)
-  const kases = await Promise.all(entries.map((e) => readJson(join(dir, 'cases', `${slug(e.caseId)}.json`))))
-  return entries.map((e, i) => callOf(run, e, kases[i].value ?? null))
+  return summary.value.cases.filter(isCandidate).map((entry) => ({ run, dir, entry }))
 }
 
-const areviewCalls = async (dataRoot, profile, runId, asOf, warnings) => {
+const callFrom = (readJson, warnings) => async ({ run, dir, entry }) => {
+  const kase = await readJson(join(dir, 'cases', `${slug(entry.caseId)}.json`))
+  if (kase.error) warnings.push(`open calls: case file of ${entry.caseId} unreadable (${kase.error}); its facts are unknown`)
+  return callOf(run, entry, kase.value ?? null)
+}
+
+const areviewCalls = async ({ dataRoot, profile, runId, asOf, readJson, warnings }) => {
   const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
   const runs = earlierRuns(await listNames(profileDir), profile.id, runId).filter((r) => daysBetween(r.reviewDate, asOf) <= OPEN_CALL_MAX_DAYS)
-  const perRun = await Promise.all(runs.map((r) => readRunCalls(join(profileDir, r.folder), r, warnings)))
-  return perRun.flat()
+  const entries = (await mapLimit(runs, READ_LIMIT, (r) => runEntries(readJson, join(profileDir, r.folder), r, warnings))).flat()
+  return mapLimit(entries, READ_LIMIT, callFrom(readJson, warnings))
 }
 
 const sinceOf = (asOf) => new Date(Date.parse(`${asOf}T00:00:00Z`) - OPEN_CALL_MAX_DAYS * 86_400_000).toISOString().slice(0, 10)
 
 /**
- * @param {{ dataRoot, profile: { id }, runId }} input
+ * @param {{ dataRoot, profile: { id }, runId, io?: { readText? } }} input (io: the file-read boundary, for tests)
  * @returns {Promise<{ calls, grok: { available, reason, calls }, notes: string[], warnings: string[] }>}
  */
-export const loadOpenCalls = async ({ dataRoot, profile, runId }) => {
+export const loadOpenCalls = async ({ dataRoot, profile, runId, io = {} }) => {
   const warnings = []
   const asOf = parseRunId(runId).reviewDate
-  const mine = await areviewCalls(dataRoot, profile, runId, asOf, warnings)
+  const readJson = readJsonWith(io.readText ?? defaultReadText)
+  const mine = await areviewCalls({ dataRoot, profile, runId, asOf, readJson, warnings })
   const ledger = readGrokLedger(dataRoot, { since: sinceOf(asOf) })
   const outcomes = await readOutcomes(dataRoot)
   if (!outcomes.ok) warnings.push(`open calls: outcomes.jsonl invalid (${outcomes.errors[0]}); settlement by outcomes not applied`)
