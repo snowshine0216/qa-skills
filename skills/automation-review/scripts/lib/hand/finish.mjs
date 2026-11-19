@@ -20,6 +20,7 @@ import { stampEnd } from '../runstate/stamps.mjs'
 import { addPhase, transition, withFields } from '../runstate/state.mjs'
 import { handVerdictEvents } from './events.mjs'
 import { HAND_REPORT_FILE, handReportMarkdown } from './report.mjs'
+import { blockedResult } from './results.mjs'
 
 export const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -50,6 +51,17 @@ export const finishHand = async (ctx, run, { results, deferred }) => {
 
 /** Move to awaiting-hand (saved) with the run's `hand` record. */
 export const awaitHand = (ctx, run, hand) => saveRun(ctx, move(run, 'awaiting-hand', { hand }, isoNow(ctx.clock)))
+
+/**
+ * Close a hand check with nothing dispatched (an awaiting-hand run whose hand.manifest is null):
+ * the BLOCKED results of run.hand.selection, dated run.hand.when, then the re-render. `hand` uses it
+ * at once; hand-resume and hand use it to finish a run that crashed right after awaiting-hand.
+ */
+export const finishFromSelection = async (ctx, run) => {
+  const results = run.hand.selection.blocked.map((entry) => blockedResult(entry, run.hand.when))
+  const done = await finishHand(ctx, run, { results, deferred: run.hand.selection.deferred })
+  return done.error ? { ...done.error, state: run.state } : reRender(ctx, done.run)
+}
 
 const handSummary = (run) => ({
   results: run.hand.results.length,

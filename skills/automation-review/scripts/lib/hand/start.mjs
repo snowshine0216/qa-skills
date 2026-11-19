@@ -1,5 +1,6 @@
 // `hand` (SPEC-hand-check "Selection", "Dispatch", "Credentials"), I/O edge, under the profile lock,
-// for a handed-off run: stamp the hand session start (automation-review-hand), read the inputs,
+// for a handed-off run: check outcomes.jsonl first (invalid → exit 1 INVALID_OUTCOMES, nothing
+// changed, so a run never sticks at awaiting-hand with nothing dispatched), stamp the hand session start (automation-review-hand), read the inputs,
 // select (pure), open the traced `hand` phase, then
 //   - checks to dispatch: hand/secrets/<slug>.json (0600) per selected check and hand/manifest.json
 //     (no password; its sha256 kept as run.json hand.manifestSha256 for hand-resume to verify),
@@ -9,14 +10,14 @@
 //     → re-rendered in this one call, so the report shows the BLOCKED reasons at once.
 import { join } from 'node:path'
 import { HAND_SKILL } from '../io/stampIo.mjs'
+import { readOutcomes } from '../outcomes/events.mjs'
 import { phaseTracer } from '../runstate/measure.mjs'
 import { reviewDateIn } from '../runstate/runId.mjs'
 import { writeTextAtomic } from '../runstate/runFolder.mjs'
 import { stampStart } from '../runstate/stamps.mjs'
-import { awaitHand, finishHand, isoNow, reRender } from './finish.mjs'
+import { awaitHand, finishFromSelection, isoNow } from './finish.mjs'
 import { loadHandInputs } from './inputs.mjs'
 import { HAND_MANIFEST_FILE, buildHandManifest, handResumeLine } from './manifest.mjs'
-import { blockedResult } from './results.mjs'
 import { removeHandSecrets, writeHandSecrets } from './secrets.mjs'
 import { publicSelection, selectHandChecks } from './select.mjs'
 import { manifestSha } from './verify.mjs'
@@ -44,18 +45,15 @@ const dispatch = async (ctx, run, { selection, inputs, hand }) => {
   }
 }
 
-const closeAtOnce = async (ctx, run, hand) => {
-  const waiting = await awaitHand(ctx, run, hand)
-  const results = hand.selection.blocked.map((entry) => blockedResult(entry, hand.when))
-  const done = await finishHand(ctx, waiting, { results, deferred: hand.selection.deferred })
-  return done.error ? { ...done.error, state: waiting.state } : reRender(ctx, done.run)
-}
+const closeAtOnce = async (ctx, run, hand) => finishFromSelection(ctx, await awaitHand(ctx, run, hand))
 
 /**
  * @param {{ runDir, run, dataRoot, profile, patterns, clock, env, home, stampIo, renderRun?, afterStateSaved? }} ctx
  * @returns {Promise<object>} the command body fields
  */
 export const startHand = async (ctx, run) => {
+  const outcomes = await readOutcomes(ctx.dataRoot)
+  if (!outcomes.ok) return { exitCode: 1, error: 'INVALID_OUTCOMES', path: outcomes.path, errors: outcomes.errors }
   const warnings = await stampStart(ctx.stampIo, ctx.runDir, HAND_SKILL)
   const startedAt = isoNow(ctx.clock)
   const inputs = await loadHandInputs({ runDir: ctx.runDir, run, dataRoot: ctx.dataRoot, profile: ctx.profile, patterns: ctx.patterns, createdAt: startedAt })

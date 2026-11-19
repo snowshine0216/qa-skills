@@ -31,9 +31,12 @@ const HAND_REFUSED = Object.freeze({
   'hand-done': () => ({ error: 'HAND_PENDING', message: 'the hand check is recorded but not re-rendered: run hand-resume' }),
 })
 
+// An awaiting-hand run with nothing dispatched (hand crashed right after saving it): hand finishes it.
+const isUndispatched = (run) => run.state === 'awaiting-hand' && run.hand?.manifest === null
+
 const refusal = (command, runDir, run) => {
   if (command === 'hand') {
-    if (run.state === 'handed-off') return null
+    if (run.state === 'handed-off' || isUndispatched(run)) return null
     const known = HAND_REFUSED[run.state]?.(runDir)
     return { exitCode: 1, ...(known ?? { error: 'NOT_HANDED_OFF', message: `run is at ${run.state}; hand needs a handed-off run (run resume first; a re-rendered run was hand-checked already)` }) }
   }
@@ -69,6 +72,7 @@ const locked = async (command, d, args, step, extra = {}) => {
 }
 
 const withPatterns = async (ctx, run) => {
+  if (isUndispatched(run)) return resumeHand(ctx, run)
   const pack = await permissionPatterns(ctx)
   return pack.ok ? startHand({ ...ctx, patterns: pack.patterns }, run) : pack.body
 }

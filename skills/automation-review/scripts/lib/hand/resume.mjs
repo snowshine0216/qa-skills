@@ -6,6 +6,8 @@
 //                  final hand/<slug>.json, then finishHand (HAND-REPORT.md, outcomes, hand-done)
 //                  and reRender. hand/secrets is removed in a finally: after success, after a
 //                  validation or outcomes failure, and after a throw. No repair round.
+//                  With hand.manifest null (a `hand` with nothing to dispatch that crashed after
+//                  awaiting-hand) it finishes from run.hand.selection (finish.mjs finishFromSelection).
 //   hand-done      reRender only (a re-render that failed before).
 // The session start is stamped when this session has none in the run (automation-review-hand).
 import { readFile } from 'node:fs/promises'
@@ -13,7 +15,7 @@ import { join } from 'node:path'
 import { scrubStrings } from '../judgment/scrub.mjs'
 import { HAND_SKILL } from '../io/stampIo.mjs'
 import { stampStartIfNewSession } from '../runstate/stamps.mjs'
-import { finishHand, reRender } from './finish.mjs'
+import { finishFromSelection, finishHand, reRender } from './finish.mjs'
 import { HAND_MANIFEST_FILE } from './manifest.mjs'
 import { handSecretValues, readHandOutputs, writeHandRecords } from './outputs.mjs'
 import { blockedResult, handResult } from './results.mjs'
@@ -87,13 +89,18 @@ const fromAwaiting = async (ctx, run) => {
   }
 }
 
+const bodyFor = (ctx, run) => {
+  if (run.state === 'hand-done') return reRender(ctx, run)
+  return run.hand?.manifest === null ? finishFromSelection(ctx, run) : fromAwaiting(ctx, run)
+}
+
 /**
  * @param {{ runDir, dataRoot, profile, clock, env, home, finalize, stampIo, renderRun?, afterStateSaved? }} ctx
  * @returns {Promise<object>} the command body fields
  */
 export const resumeHand = async (ctx, run) => {
   const warnings = await stampStartIfNewSession(ctx.stampIo, ctx.runDir, HAND_SKILL)
-  const body = run.state === 'hand-done' ? await reRender(ctx, run) : await fromAwaiting(ctx, run)
+  const body = await bodyFor(ctx, run)
   const all = [...warnings, ...(body.warnings ?? [])]
   return { ...body, ...(all.length > 0 ? { warnings: all } : {}) }
 }
