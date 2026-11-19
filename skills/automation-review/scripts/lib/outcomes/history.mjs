@@ -1,14 +1,15 @@
 // History API (SPEC-outcomes "History API"), pure: historyFor(caseKey, { runs, outcomes, asOf })
-// → { calls, ownerDecision, openCalls }:
+// → { calls, ownerDecision, openCalls, suspendedCalls }:
 //   calls          the last 5 calls on the TC (latest first, runs on or before asOf), each with its
 //                  class, the hand verdict that settles it (an Outcome naming it, or naming none
 //                  and dated on/after it when it is the latest call on or before the verdict) and
 //                  its clearance (with what the clearance settles: clearanceSettles)
 //   ownerDecision  the latest call carried forward from an owner answer (decidedBy 'owner'), or null
 //   openCalls      caseIds of the TC's calls that are still open (openCalls.openCallsFrom)
+//   suspendedCalls caseIds of the TC's suspended calls (openCalls.suspendedCallsFrom, owner 2026-11-19)
 // runs = [{ runId, reviewDate, calls: [{ caseId, class, knownRef, decidedBy, … }] }], any order.
 import { clearanceSettles } from '../../../../../lib/qa-review/index.mjs'
-import { openCallsFrom } from './openCalls.mjs'
+import { openCallsFrom, suspendedCallsFrom } from './openCalls.mjs'
 
 export const HISTORY_CALLS = 5
 
@@ -51,6 +52,7 @@ export const historyFor = (caseKey, { runs = [], outcomes = [], asOf }) => {
     caseId: call.caseId, runId: call.runId, reviewDate: call.reviewDate, class: call.class, knownRef: call.knownRef ?? null, decidedBy: call.decidedBy ?? null,
     hand: handFor(call, calls, hands), clearance: clearanceFor(call, clearances),
   }))
-  const open = openCallsFrom({ areview: calls.map(asOpenCall(caseKey)), outcomes: mine, asOf })
-  return { calls: shown, ownerDecision: ownerDecisionOf(calls), openCalls: open.map((c) => c.id) }
+  const input = { areview: calls.map(asOpenCall(caseKey)), outcomes: mine, asOf }
+  const ids = (list) => list.map((c) => c.id)
+  return { calls: shown, ownerDecision: ownerDecisionOf(calls), openCalls: ids(openCallsFrom(input)), suspendedCalls: ids(suspendedCallsFrom(input)) }
 }

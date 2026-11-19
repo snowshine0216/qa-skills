@@ -1,6 +1,6 @@
 // Archived detection from seen keys (METRICS-CATALOG §6a). Pure.
 // Only a COMPLETE AI-label search produces fetch candidates; the by-key fetch decides.
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { AI_LABELS, KEY_RE } from './query.mjs'
 
 export const ARCHIVE_FETCH_FIELDS = 'labels,created,status,archiveddate'

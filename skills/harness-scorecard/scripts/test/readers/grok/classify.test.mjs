@@ -34,6 +34,9 @@ describe('classifyFile', () => {
     ['review-html/afternoon-review-2026-10-26-ref.html', 'review-html'],
     ['20261030-reporteditor/reporteditor-review-2026-10-30.html', 'review-html'],
     ['review-html/reporteditor-review-2026-10-30.prior.html', 'superseded'],
+    // automation-review's publish copies (SPEC-scorecard-areview §1): read from its own run folders instead.
+    ['review-html/areview-reporteditor-2026-11-19.html', 'areview-publish-copy'],
+    ['review-html/areview-afternoon-2026-11-18-1a2b3c4d.prior.html', 'areview-publish-copy'],
     ['20261110-bcin7840-firstopen-rca/spectre-144.html', 'ignore'],
     ['20261110-afternoon/evidence/TC1/01.png', 'ignore'],
     ['20261110-afternoon/specs/a.spec.js', 'ignore'],

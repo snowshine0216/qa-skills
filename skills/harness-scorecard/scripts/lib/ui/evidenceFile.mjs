@@ -6,19 +6,23 @@
 // never served; no dotfile or dot-folder is. checkEvidencePath is the pure lexical check;
 // readEvidenceFile is the I/O boundary that re-checks the real path (symlinks resolved) against
 // the real root. The root itself may be a symlink out of output/ (a relocated output folder): it is
-// served, and containment is measured against its real path.
+// served, and containment is measured against its real path. output/automation-review/ follows
+// evidenceAreview.mjs: its excluded folders are refused first (EXCLUDED_PATH), and its report.html,
+// the only HTML served anywhere, is marked localOnly for the route.
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
 import { join, posix, relative, sep } from 'node:path'
+import { AREVIEW_ROOT, areviewExcluded, areviewJsonAllowed, isAreviewReport } from './evidenceAreview.mjs'
 
-const ROOTS = new Set(['qa-test-run', 'qa-test-plan', 'rtt-verify', 'qa-wdio-author'])
+const ROOTS = new Set(['qa-test-run', 'qa-test-plan', 'rtt-verify', 'qa-wdio-author', AREVIEW_ROOT])
 // qa-wdio-author/ serves only what the author evidence lists (SPEC-unit-details §2.7): a run's
 // HANDOFF.md, reports/*.md and halt_*.md. Its context, work folders, JSON, logs and diffs never are.
 const AUTHOR_FILE = /^qa-wdio-author\/[A-Z][A-Z0-9_]*-\d+\/runs\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/(?:HANDOFF\.md|reports\/[^/]+\.md|halt_[A-Za-z0-9_-]+\.md)$/
 const authorFileAllowed = (relPath) => relPath.split('/')[0] !== 'qa-wdio-author' || AUTHOR_FILE.test(relPath)
 const TEXT_TYPE = 'text/plain; charset=utf-8'
+const HTML_TYPE = 'text/html; charset=utf-8'
 const TYPES = Object.freeze({
-  '.md': TEXT_TYPE, '.json': TEXT_TYPE,
+  '.md': TEXT_TYPE, '.json': TEXT_TYPE, '.html': HTML_TYPE,
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
 })
 // The only JSON files the panel links to (exact lowercase `.json`).
@@ -26,10 +30,11 @@ const ALLOWED_JSON = Object.freeze([
   /^(?:qa-test-(?:run|plan)|rtt-verify)\/(?:[^/]+\/)*receipts\/session-[^/]+\.json$/,
   /^qa-test-plan\/[A-Z][A-Z0-9_]*-\d+\/draft\.frozen\.json$/,
 ])
-const jsonAllowed = (relPath) => ALLOWED_JSON.some((re) => re.test(relPath))
+const jsonAllowed = (relPath) => ALLOWED_JSON.some((re) => re.test(relPath)) || areviewJsonAllowed(relPath)
 const MAX_PATH_CHARS = 512
 const TEXT_CAP_BYTES = 2 * 1024 * 1024
 const IMAGE_CAP_BYTES = 10 * 1024 * 1024
+const HTML_CAP_BYTES = 64 * 1024 * 1024 // a report embeds its screenshots as data: URIs (26 MB seen)
 // O_NOFOLLOW refuses a last-component symlink swapped in after realpath; O_NONBLOCK keeps a FIFO
 // from hanging the open (it is then refused as not a regular file).
 const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
@@ -37,7 +42,8 @@ const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants
 const fail = (status, code) => ({ ok: false, status, code })
 const extOf = (relPath) => posix.extname(relPath).toLowerCase()
 const typeOf = (relPath) => (Object.hasOwn(TYPES, extOf(relPath)) ? TYPES[extOf(relPath)] : null)
-const capOf = (contentType) => (contentType === TEXT_TYPE ? TEXT_CAP_BYTES : IMAGE_CAP_BYTES)
+const CAPS = Object.freeze({ [TEXT_TYPE]: TEXT_CAP_BYTES, [HTML_TYPE]: HTML_CAP_BYTES })
+const capOf = (contentType) => CAPS[contentType] ?? IMAGE_CAP_BYTES
 
 const CONTROL_CHAR = /[\u0000-\u001f\u007f]/
 const ENCODED = /%[0-9a-f]{2}/i // anything still percent-encoded after the route's single decode
@@ -66,10 +72,13 @@ const lexicalFailure = (relPath) => {
 export const checkEvidencePath = (relPath) => {
   const failure = lexicalFailure(relPath) ?? segmentFailure(relPath.split('/'))
   if (failure) return failure
+  if (areviewExcluded(relPath)) return fail(403, 'EXCLUDED_PATH')
   if (!typeOf(relPath)) return fail(403, 'EXTENSION_NOT_ALLOWED')
+  const report = extOf(relPath) === '.html'
+  if (report && !isAreviewReport(relPath)) return fail(403, 'EXTENSION_NOT_ALLOWED')
   if (extOf(relPath) === '.json' && !jsonAllowed(relPath)) return fail(403, 'FILE_NOT_ALLOWED')
   if (!authorFileAllowed(relPath)) return fail(403, extOf(relPath) === '.md' ? 'FILE_NOT_ALLOWED' : 'EXTENSION_NOT_ALLOWED')
-  return { ok: true, root: relPath.split('/')[0], rel: relPath }
+  return { ok: true, root: relPath.split('/')[0], rel: relPath, ...(report ? { localOnly: true } : {}) }
 }
 
 const MISSING = new Set(['ENOENT', 'ENOTDIR'])

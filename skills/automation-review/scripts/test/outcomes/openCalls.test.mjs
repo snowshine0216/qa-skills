@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { areviewRowId, grokCallOf, openCallsFrom, settledBy } from '../../lib/outcomes/openCalls.mjs'
+import { areviewRowId, callStatus, grokCallOf, openCallsFrom, settledBy, suspendedBy, suspendedCallsFrom } from '../../lib/outcomes/openCalls.mjs'
 
 const KEY = 'wdio-jenkins:Menubar:TC85654'
 const SPEC = 'tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js'
@@ -58,6 +58,9 @@ describe('settledBy (pure, documented)', () => {
     ['nothing yet', a2, [], [], null],
     ['a test-changed-only clearance on it', a2, [clearance(a2.id, 'test-changed-only')], [], 'clearance'],
     ['a clearance with another attribution does not settle', a2, [clearance(a2.id, 'both')], [], null],
+    ['a test-changed-only clearance on an IMAGE call does not settle (it suspends)', { ...a2, class: 'IMAGE' }, [clearance(a2.id, 'test-changed-only')], [], null],
+    ['… nor on an ENV call', { ...a2, class: 'ENV' }, [clearance(a2.id, 'test-changed-only')], [], null],
+    ['a test-changed-only clearance on a SCRIPT call settles it', { ...a2, class: 'SCRIPT' }, [clearance(a2.id, 'test-changed-only')], [], 'clearance'],
     ['a conclusive hand verdict naming it', a1, [handVerdict('PASS', '2026-11-11', a1.id)], [], 'hand'],
     ['a hand verdict that is not conclusive', a1, [handVerdict('BLOCKED (login)', '2026-11-11', a1.id)], [], null],
     ['an unnamed hand verdict settles the latest call on or before it', a1, [handVerdict('FAIL PRODUCT', '2026-11-11')], [], 'hand'],
@@ -97,5 +100,51 @@ describe('openCallsFrom: earlier, unsettled, at most 30 days old, any origin (pu
 
   it('never keeps a call dated after asOf', () => {
     expect(openCallsFrom({ areview: [areview('reporteditor:2026-11-20', '2026-11-20')], grok: [], outcomes: [], corrections: [], asOf })).toEqual([])
+  })
+})
+
+describe('suspended calls (owner, 2026-11-19; pure)', () => {
+  const asOf = '2026-11-19'
+  const img = areview('reporteditor:2026-11-12', '2026-11-12', { class: 'IMAGE' })
+  const env = areview('reporteditor:2026-11-13', '2026-11-13', { class: 'ENV' })
+  const pp = areview('reporteditor:2026-11-14', '2026-11-14')
+  const calls = [img, env, pp]
+  const ctx = (outcomes, corrections = []) => ({ calls, outcomes, corrections })
+
+  it.each([
+    ['IMAGE + test-changed-only', img, 'test-changed-only', 'clearance'],
+    ['ENV + test-changed-only', env, 'test-changed-only', 'clearance'],
+    ['IMAGE + product-changed-only stays open', img, 'product-changed-only', null],
+    ['IMAGE + an unknown attribution stays open', img, null, null],
+    ['POSSIBLE PROD + test-changed-only settles instead', pp, 'test-changed-only', null],
+  ])('suspendedBy: %s', (_, call, attribution, expected) => {
+    expect(suspendedBy(call, [clearance(call.id, attribution)])).toBe(expected)
+  })
+
+  it('callStatus: open → suspended → settled by a conclusive hand verdict or an owner answer', () => {
+    expect(callStatus(img, ctx([]))).toBe('open')
+    const suspended = [clearance(img.id, 'test-changed-only')]
+    expect(callStatus(img, ctx(suspended))).toBe('suspended')
+    expect(callStatus(img, ctx([...suspended, handVerdict('PASS', '2026-11-15', img.id)]))).toBe('settled')
+    expect(callStatus(img, ctx([...suspended, handVerdict('BLOCKED (login)', '2026-11-15', img.id)]))).toBe('suspended')
+    expect(callStatus(img, ctx(suspended, [{ rowId: areviewRowId(img), field: 'verdict', to: 'not-real' }]))).toBe('settled')
+  })
+
+  it('a Grok IMAGE call is suspended by a clearance on its ledger row id', () => {
+    const g = grokCallOf(row({}, { triage: 'image' }))
+    expect(callStatus(g, { calls: [g], outcomes: [clearance(g.id, 'test-changed-only')], corrections: [] })).toBe('suspended')
+  })
+
+  it('openCallsFrom leaves suspended calls out; suspendedCallsFrom lists them with suspendedBy, in the window, sorted by id', () => {
+    const old = areview('reporteditor:2026-10-10', '2026-10-10', { class: 'ENV' })
+    const outcomes = [clearance(img.id, 'test-changed-only'), clearance(env.id, 'test-changed-only'), clearance(old.id, 'test-changed-only')]
+    const input = { areview: [old, ...calls], grok: [], outcomes, corrections: [], asOf }
+    expect(openCallsFrom(input).map((c) => c.id)).toEqual([pp.id])
+    expect(suspendedCallsFrom(input)).toEqual([{ ...img, suspendedBy: 'clearance' }, { ...env, suspendedBy: 'clearance' }])
+  })
+
+  it('a settled call is never listed as suspended', () => {
+    const outcomes = [clearance(img.id, 'test-changed-only'), handVerdict('FAIL PRODUCT', '2026-11-15', img.id)]
+    expect(suspendedCallsFrom({ areview: [img], grok: [], outcomes, corrections: [], asOf })).toEqual([])
   })
 })

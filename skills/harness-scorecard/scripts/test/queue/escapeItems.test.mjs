@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { ESCAPE_STEPS } from '../../lib/queue/escapeItems.mjs'
 import { correctionsForAnswer, reviewQueue } from '../../lib/queue/reviewQueue.mjs'
 import { codebookOrNull } from '../../lib/metrics/codebook.mjs'

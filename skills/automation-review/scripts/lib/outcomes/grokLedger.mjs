@@ -7,8 +7,8 @@
 // this skill's calls only and notes GROK_OPEN_CALLS_UNAVAILABLE. Never throws.
 import { existsSync } from 'node:fs'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
-import { dataPaths } from '../../../../harness-scorecard/scripts/lib/cli/paths.mjs'
-import { readCorrections } from '../../../../harness-scorecard/scripts/lib/ledger/correctionsFile.mjs'
+import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
+import { readCorrections } from '../../../../../lib/scorecard-ledger/correctionsFile.mjs'
 import { grokCallOf } from './openCalls.mjs'
 
 export const GROK_UNAVAILABLE = 'GROK_OPEN_CALLS_UNAVAILABLE'

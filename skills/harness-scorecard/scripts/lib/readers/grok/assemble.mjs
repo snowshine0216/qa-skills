@@ -1,7 +1,7 @@
 // Parsed ~/Work/qa-runs files → ledger rows, quarantine, warnings and day counts. Pure.
 // Triage is the Review Bot first call (summary JSON, else the review page); finalTriage is the page class.
 // Input files: [{ ref, kind, hash, date (resolved), parsed }], already de-duplicated by hash.
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { buildFixRows } from './fixRows.mjs'
 import { familyOfRef, mergeDayCounts, mergeReviewPages } from './reviewMerge.mjs'
 

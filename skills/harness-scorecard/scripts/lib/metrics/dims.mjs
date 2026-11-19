@@ -2,6 +2,7 @@
 // A row has one value per dimension, except `feature`: a defect on two features is in both.
 import { familyOfRef } from '../readers/grok/reviewMerge.mjs'
 import { weekStart } from './week.mjs'
+import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 export const NO_FEATURE = '(no feature key)'
 
@@ -31,8 +32,15 @@ export const featuresOf = (row) => {
 // The daily report family of a pipeline TC (Afternoon, ReportEditor); '—' on other lanes.
 export const pipelineOf = (row) => (row.lane === 'pipeline-tc' ? familyOfRef(row.source?.ref ?? '') : '—')
 
+// automation-review decision dimensions (SPEC-scorecard-areview §4): the first call's decidedBy
+// family (rule / llm / guardrail / owner) and its rule id; '—' on every other row.
+const AREVIEW_FACT_DIMS = Object.freeze({ layer: 'decidedBy', rule: 'rule' })
+const areviewFact = (row, dim) =>
+  (row.lane === 'pipeline-tc' && originOf(row) === AREVIEW_ORIGIN ? row.facts?.[AREVIEW_FACT_DIMS[dim]] ?? '—' : '—')
+
 export const dimValues = (row, dim) => {
   if (dim === 'week') return [weekStart(row.date)]
+  if (Object.hasOwn(AREVIEW_FACT_DIMS, dim)) return [areviewFact(row, dim)]
   if (dim === 'feature') return featuresOf(row)
   if (dim === 'pipeline') return [pipelineOf(row)]
   return [row[dim] ?? '—']

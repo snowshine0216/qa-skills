@@ -16,13 +16,15 @@ describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () =
     expect(RECEIPTS_SINCE).toBe('2026-11-16')
   })
 
-  it('registers six cost and time metrics for each of the eight skills (spec §5.1 plus RTT verify), with the success metric it reuses', () => {
+  it('registers six cost and time metrics for each of the ten skills (spec §5.1, RTT verify, automation-review T21), with the success metric it reuses', () => {
     expect(COST_SKILLS.map((s) => [s.key, s.success])).toEqual([
       ['fix', 'fix.success'], ['fixdirect', 'fixdirect.success'], ['plan', 'plan.approved'], ['author', 'author.merged'],
       ['run', 'run.detection.precision'], ['review', 'review.coverage'], ['hand', 'hand.conclusive'], ['verify', 'verify.decided'],
+      ['areview', 'areview.coverage'], ['areviewhand', 'areviewhand.conclusive'],
     ])
-    const ids = CATALOG.filter((e) => e.id.includes(':') && !e.id.startsWith('cost.total') && !e.id.startsWith('time.active-total') && !e.id.startsWith('turnaround')).map((e) => e.id)
-    expect(ids).toHaveLength(48)
+    expect(COST_SKILLS.slice(-2).map((s) => s.runSkill)).toEqual(['automation-review', 'automation-review-hand'])
+    const ids = CATALOG.filter((e) => e.id.includes(':') && !e.id.startsWith('cost.total') && !e.id.startsWith('time.active-total') && !e.id.startsWith('turnaround') && !e.id.startsWith('duration.')).map((e) => e.id)
+    expect(ids).toHaveLength(60)
     expect(ids).toContain('cost.per-success:fixdirect')
     expect(ids).toContain('tokens.per-success:hand')
   })
@@ -234,5 +236,44 @@ describe('trace: every cost number drills down to its sessions and run rows', ()
     const result = run('cost.per-success:fixdirect', [a, sessionRow('s1', [a.id])])
     expect(result.units).toBeUndefined()
     expect(result.sessionUnits).toBeUndefined()
+  })
+})
+
+// automation-review (SPEC-scorecard-areview §4 cost, T21): rows shaped as settle leaves them.
+describe('automation-review cost per success: computed values', () => {
+  const arCtx = { sources: new Map([...COST_SOURCES, ...['areview-summary', 'areview-hand', 'areview-outcomes'].map((id) => [id, { status: 'ok' }])]) }
+  const arRow = (tc, facts = {}) => ({
+    ...pipelineRow(tc), id: `pipeline-tc:areview:afternoon:2026-11-17:JOB_A:${tc}`,
+    source: { kind: 'areview-case', ref: `output/automation-review/afternoon/2026-11-17/cases/${tc}.json#c1`, hash: null, readAt: '2026-11-17T00:00:00Z' },
+    facts: { tc, origin: 'areview', runId: 'afternoon:2026-11-17', triage: 'script', hand: null, inSummary: true, ...facts },
+  })
+  const RUN_DIR = 'automation-review/afternoon/2026-11-17'
+
+  it('areview: one review session (3.00 USD) over 3 summary calls, 2 assessed → 1.50 per success, 3.00 per run, full coverage', () => {
+    const calls = [arRow('TC1_01', { usage: covered([S('a1')]) }), arRow('TC2_01', { usage: covered([S('a1')]) }), arRow('TC3_01', { triage: 'not-assessed', usage: covered([S('a1')]) })]
+    const rows = [...calls, sessionRow('a1', calls.map((r) => r.id), { costUsd: 3, runs: run1('automation-review', RUN_DIR), date: '2026-11-17' })]
+    expect(run('cost.per-success:areview', rows, arCtx)).toMatchObject({ state: 'ok', value: 1.5, spendUsd: 3, successes: 2, runs: 1, sessions: 1, coverage: 1 })
+    expect(run('cost.per-run:areview', rows, arCtx)).toMatchObject({ value: 3, runs: 1 })
+    expect(run('cost.coverage:areview', rows, arCtx)).toMatchObject({ k: 3, n: 3 })
+  })
+
+  it('areviewhand: one hand session (4.00 USD) over 2 executor verdicts, 1 conclusive → 4.00; a person-only verdict is no unit', () => {
+    const checked = [arRow('TC1_01', { hand: 'hand-pass', handBy: 'hand-check', usage: covered([S('h1')]) }), arRow('TC2_01', { hand: 'fallback', handBy: 'hand-check', usage: covered([S('h1')]) })]
+    const personOnly = arRow('TC3_01', { hand: 'product', handBy: 'person', executorHand: null })
+    const rows = [...checked, personOnly, sessionRow('h1', checked.map((r) => r.id), { costUsd: 4, runs: run1('automation-review-hand', RUN_DIR), date: '2026-11-17' })]
+    expect(run('cost.per-success:areviewhand', rows, arCtx)).toMatchObject({ state: 'ok', value: 4, successes: 1, runs: 1, sessions: 1 })
+    expect(run('cost.coverage:areviewhand', rows, arCtx)).toMatchObject({ k: 2, n: 2 })
+  })
+
+  it('a session that stamped both stages is shared-cross-skill: never spend for either, listed in the notes', () => {
+    const calls = [arRow('TC1_01', { hand: 'hand-pass', handBy: 'hand-check', usage: notCovered([S('b1')]) })]
+    const both = sessionRow('b1', calls.map((r) => r.id), { cls: 'shared-cross-skill', costUsd: 7, runs: [{ skill: 'automation-review', runDir: RUN_DIR }, { skill: 'automation-review-hand', runDir: RUN_DIR }], date: '2026-11-17' })
+    const out = run('cost.per-success:areview', [...calls, both], arCtx)
+    expect(out).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', notes: { sharedCrossSkill: { sessions: 1, costUsd: 7 } } })
+  })
+
+  it('catalog: the cost ids need the success metric\'s sources plus usage', () => {
+    expect(catalogEntry('cost.coverage:areview')).toMatchObject({ kind: 'rate', stage: 2, requiredSources: ['areview-summary', 'usage'] })
+    expect(catalogEntry('cost.per-success:areviewhand')).toMatchObject({ kind: 'ratio', requiredSources: ['areview-hand', 'usage'] })
   })
 })

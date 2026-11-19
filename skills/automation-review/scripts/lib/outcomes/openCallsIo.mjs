@@ -4,7 +4,11 @@
 //     case file for its spec, saved helpers, test-repo commit and Library version — missing or
 //     invalid case file → those facts null; a read error other than ENOENT is also a warning);
 //     at most READ_LIMIT files are read at once;
-//   - outcomes.jsonl (a call it already settles is not open);
+//   - for an IMAGE call, the saved Spectre run page of each shot (T22b, SPEC-outcomes "Baseline
+//     updated"): the call carries shots [{ url, facts }] (facts: the row's name, browser and size, or
+//     null when the page is missing or the row unreadable); each page is read once per load;
+//   - outcomes.jsonl (a call it already settles is not open; a call it suspends is listed apart as
+//     `suspended`, owner 2026-11-19);
 //   - the scorecard ledger and corrections.jsonl, read-only (grokLedger.mjs). Missing, unreadable
 //     or locked → this skill's calls only, note GROK_OPEN_CALLS_UNAVAILABLE.
 // Never throws for a data problem: a bad earlier run is skipped with a warning.
@@ -16,8 +20,9 @@ import { daysBetween } from '../rules/dates.mjs'
 import { earlierRuns, specPathsOf } from '../runstate/historyAssemble.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
 import { readOutcomes } from './events.mjs'
+import { shotEntriesOf, shotRefOf, shotRowFacts } from './spectreBaseline.mjs'
 import { GROK_UNAVAILABLE, readGrokLedger } from './grokLedger.mjs'
-import { OPEN_CALL_CLASSES, OPEN_CALL_MAX_DAYS, openCallsFrom } from './openCalls.mjs'
+import { OPEN_CALL_CLASSES, OPEN_CALL_MAX_DAYS, openCallsFrom, suspendedCallsFrom } from './openCalls.mjs'
 
 const valueOf = (field) => (isResolved(field) ? field.value : null)
 
@@ -54,36 +59,60 @@ const runEntries = async (readJson, dir, run, warnings) => {
   return summary.value.cases.filter(isCandidate).map((entry) => ({ run, dir, entry }))
 }
 
-const callFrom = (readJson, warnings) => async ({ run, dir, entry }) => {
-  const kase = await readJson(join(dir, 'cases', `${slug(entry.caseId)}.json`))
-  if (kase.error) warnings.push(`open calls: case file of ${entry.caseId} unreadable (${kase.error}); its facts are unknown`)
-  return callOf(run, entry, kase.value ?? null)
+// One read per saved page per load (the cache lives only for this load: I/O edge state).
+const pageReaderWith = (readText) => {
+  const pages = new Map()
+  return (path) => {
+    if (!pages.has(path)) pages.set(path, readText(path).catch(() => null))
+    return pages.get(path)
+  }
 }
 
-const areviewCalls = async ({ dataRoot, profile, runId, asOf, readJson, warnings }) => {
+const shotOf = (readPage, dir) => async ({ url, path }) => {
+  const ref = shotRefOf(url)
+  const html = ref && path ? await readPage(join(dir, path)) : null
+  return { url, facts: ref ? shotRowFacts(html, ref.testId) : null }
+}
+
+const shotsOf = async (kase, dir, readPage) => {
+  const entries = kase && validateCase(kase).ok ? shotEntriesOf(kase) : []
+  return Promise.all(entries.map(shotOf(readPage, dir)))
+}
+
+const callFrom = (readJson, readPage, warnings) => async ({ run, dir, entry }) => {
+  const kase = await readJson(join(dir, 'cases', `${slug(entry.caseId)}.json`))
+  if (kase.error) warnings.push(`open calls: case file of ${entry.caseId} unreadable (${kase.error}); its facts are unknown`)
+  const call = callOf(run, entry, kase.value ?? null)
+  return entry.class === 'IMAGE' ? { ...call, shots: await shotsOf(kase.value ?? null, dir, readPage) } : call
+}
+
+const areviewCalls = async ({ dataRoot, profile, runId, asOf, readJson, readPage, warnings }) => {
   const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
   const runs = earlierRuns(await listNames(profileDir), profile.id, runId).filter((r) => daysBetween(r.reviewDate, asOf) <= OPEN_CALL_MAX_DAYS)
   const entries = (await mapLimit(runs, READ_LIMIT, (r) => runEntries(readJson, join(profileDir, r.folder), r, warnings))).flat()
-  return mapLimit(entries, READ_LIMIT, callFrom(readJson, warnings))
+  return mapLimit(entries, READ_LIMIT, callFrom(readJson, readPage, warnings))
 }
 
 const sinceOf = (asOf) => new Date(Date.parse(`${asOf}T00:00:00Z`) - OPEN_CALL_MAX_DAYS * 86_400_000).toISOString().slice(0, 10)
 
 /**
  * @param {{ dataRoot, profile: { id }, runId, io?: { readText? } }} input (io: the file-read boundary, for tests)
- * @returns {Promise<{ calls, grok: { available, reason, calls }, notes: string[], warnings: string[] }>}
+ * @returns {Promise<{ calls, suspended, grok: { available, reason, calls }, notes: string[], warnings: string[] }>}
  */
 export const loadOpenCalls = async ({ dataRoot, profile, runId, io = {} }) => {
   const warnings = []
   const asOf = parseRunId(runId).reviewDate
-  const readJson = readJsonWith(io.readText ?? defaultReadText)
-  const mine = await areviewCalls({ dataRoot, profile, runId, asOf, readJson, warnings })
+  const readText = io.readText ?? defaultReadText
+  const readJson = readJsonWith(readText)
+  const mine = await areviewCalls({ dataRoot, profile, runId, asOf, readJson, readPage: pageReaderWith(readText), warnings })
   const ledger = readGrokLedger(dataRoot, { since: sinceOf(asOf) })
   const outcomes = await readOutcomes(dataRoot)
   if (!outcomes.ok) warnings.push(`open calls: outcomes.jsonl invalid (${outcomes.errors[0]}); settlement by outcomes not applied`)
-  const calls = openCallsFrom({ areview: mine, grok: ledger.calls, outcomes: outcomes.ok ? outcomes.outcomes : [], corrections: ledger.corrections, asOf })
+  const input = { areview: mine, grok: ledger.calls, outcomes: outcomes.ok ? outcomes.outcomes : [], corrections: ledger.corrections, asOf }
+  const calls = openCallsFrom(input)
   return {
     calls,
+    suspended: suspendedCallsFrom(input),
     grok: { available: ledger.ok, reason: ledger.ok ? null : ledger.reason, calls: calls.filter((c) => c.origin === 'grok').length },
     notes: ledger.ok ? [] : [GROK_UNAVAILABLE],
     warnings,

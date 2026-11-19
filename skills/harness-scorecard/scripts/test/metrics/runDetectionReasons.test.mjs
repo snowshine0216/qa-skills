@@ -2,7 +2,7 @@
 // (SPEC-data-accuracy §4.5). Pure.
 import { describe, expect, it } from 'vitest'
 import { RUN_DETECTION_METRICS, expectedOutcome } from '../../lib/metrics/runDetection.mjs'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { allSources, defect } from './fixtures.mjs'
 import { answerToCorrections } from '../../lib/queue/answer.mjs'
 import { reviewQueue } from '../../lib/queue/reviewQueue.mjs'

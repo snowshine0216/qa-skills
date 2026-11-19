@@ -1,7 +1,7 @@
 // qa-wdio-author run → one `author-pr` row (SPEC-skill-run-reader, owner decisions 1 and 4). Pure.
 // `merged` / `firstCiGreen` stay null here; the collector's settle step fills them from GitHub.
 import { isIsoDate } from '../../ledger/schema.mjs'
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 
 export const parsePrUrl = (url) => {
   const m = /github\.com\/([^/\s]+\/[^/\s]+)\/pull\/(\d+)/.exec(String(url ?? ''))

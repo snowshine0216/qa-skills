@@ -55,6 +55,63 @@ plist. The plist builder `skills/harness-scorecard/scripts/lib/schedule/plist.mj
 tests move with it). Logs go to `<data root>/automation-review/logs/<profile>.{out,err}.log`, not
 `/tmp`.
 
+### Clarified in T21 (2026-11-19): `schedule-log.jsonl` line shape
+
+The scorecard's `areview.on-schedule` reads this log before `scheduled.sh` exists (T24), so the
+minimal line shape is fixed here and validated by `lib/qa-review/scheduleLog.mjs`
+(`validateScheduleLine`), which `scheduled.sh` must write by. One JSON object per line, appended to
+`<data root>/output/automation-review/registry/schedule-log.jsonl` (`scheduleLogPath`):
+
+```
+{ slot, profile, runId, session, startedAt, endedAt, state, exitCode, reason? }
+```
+
+- `slot`: ISO-8601 UTC instant of the slot the invocation serves, the latest slot at or before
+  `startedAt` (slots every 48 h from the install anchor at the profile's time).
+- `profile`: the profile name. `runId`: the run the session worked on (a run of that profile), or
+  `null` for a gate skip or a failure before a run existed.
+- `session`: `A`, `B`, or `null` for a gate skip.
+- `startedAt`, `endedAt`: ISO-8601 UTC; a line is appended after the session ends, so both are set.
+- `state`: the run state the session left the run at (a run.json state), or `skipped` (gate not due,
+  lock held, no binary); `reason` gives the words for a skip (`not-due`, `lock-held`, …) and is
+  non-empty when present.
+- `exitCode`: the session's exit code, or `null` (timed out or killed).
+
+Scoring (`areview.on-schedule`): the due slots of a profile run every 48 h from its earliest logged
+slot up to the end of the as-of day (Asia/Shanghai). A slot is met when a line with that profile and
+`slot` reaches `rendered` or a later state (`SLOT_MET_STATES`) with `endedAt` within 24 h of the slot.
+An unmet slot is pending while its 24 h window can still be open on the as-of day, else missed; a slot
+with no line at all (the Mac was off) is missed. A slot before the first logged line is not seen (the
+first trigger after install always logs one). No log at all: the metric is unavailable
+(`NO_SCHEDULE_LOG`), never 0.
+
+## Owner change 2026-11-19: weekday cadence, adjustable and switchable from the scorecard
+
+Supersedes the 48 h cadence above (the owner's request after T22b; "Ask first: changing the cadence"
+is answered). Everything else in this spec (headless sessions A and B, lock, launcher pin, logs,
+`schedule-log.jsonl` shape) stands.
+
+- **Settings, per profile:** `{ enabled, days, at }`. Default `enabled: true`, `days: [mon, wed, fri]`,
+  `at` = `profile.schedule.at` (afternoon 13:30, reporteditor 10:00), in the profile's time zone.
+- **Stored** append-only in `<data root>/output/automation-review/registry/schedule-settings.jsonl`:
+  `{ profile, enabled, days, at, changedAt, by }` (`by`: `cli` | `scorecard`). The latest line per profile
+  is in effect; no line = the default. One writer module, `lib/schedule/settings.mjs` (shared by both
+  skills: validate, read latest, append), used by the automation-review CLI and the scorecard server.
+- **Trigger:** the LaunchAgent still fires daily at `at` (and on wake). A change of `at` rewrites and
+  reloads the plist through the same install code; a change of `days` or `enabled` needs no reinstall.
+- **Gate (pure):** `due({ settings, lastRendered, now })` → run when enabled, and the latest slot at or
+  before `now` (slots = the enabled weekdays at `at`) has no rendered run at or after it and is less
+  than 24 h old (sleep catch-up). Skips log `reason`: `disabled`, `not-due`. `--force` overrides.
+- **Slots for `areview.on-schedule`:** rebuilt from the settings history: the weekday slots each
+  settings line puts in effect from its `changedAt`; disabled periods have no slots. No settings file =
+  the default from the profile's earliest logged slot (the rule above, with weekdays in place of 48 h).
+- **CLI:** `run.sh schedule install|status|uninstall|set --profile <p> [--days mon,wed,fri] [--at HH:MM]
+  [--enable|--disable]`. `status` shows the settings, LaunchAgent state, next slot and the last log lines.
+- **Scorecard:** a Schedule panel on the Automation review tab, one row per profile: an on/off toggle,
+  weekday checkboxes, time, next run, last result. Save goes to a server endpoint that only answers on
+  127.0.0.1 (as Refresh and answers do under `serve --public`) and calls `lib/schedule/settings.mjs` (and
+  install for an `at` change). The scorecard never starts a review run itself.
+
 ## Testing strategy
 
 - Pure: the `due` gate table (fresh, 40 h boundary, sleep catch-up, force), slot computation, and

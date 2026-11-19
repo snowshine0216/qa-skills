@@ -4,11 +4,11 @@
 // with exit 1); any other read failure throws (an environment error). Writes are
 // validated first, then atomic (temp file + rename, 0600).
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { knownIssuesPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { emptyRegistry, loadRegistry, validateRegistry } from '../rules/knownRegistry.mjs'
 import { writeTextAtomic } from '../runstate/runFolder.mjs'
 
-export const registryPath = (dataRoot) => join(dataRoot, 'output', 'automation-review', 'registry', 'known-issues.json')
+export const registryPath = knownIssuesPath
 
 const EMPTY_LOADED = Object.freeze({ ok: true, errors: [], registry: Object.freeze(emptyRegistry()), compiled: Object.freeze({}) })
 

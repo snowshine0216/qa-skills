@@ -9,7 +9,7 @@
 // 2026-11-18, "count such PRs"), even when a run of the feature joined a later PR (25313 before its
 // record-pr backfill); later PRs naming the key are follow-up fixes and are not units.
 // Last, each contract TC is marked covered by the merged PR of its feature that changed its spec file.
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 
 const day = (iso) => (iso ? String(iso).slice(0, 10) : null)
 const after = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000

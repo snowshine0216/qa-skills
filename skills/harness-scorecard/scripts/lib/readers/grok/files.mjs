@@ -9,7 +9,7 @@ import { extractArchive } from './archives.mjs'
 
 const SKIP_DIRS = new Set(['node_modules', '.git', '.playwright-cli'])
 const MAX_DEPTH = 4
-const NOT_REVIEW = new Set(['ignore', 'archive', 'verification-report', 'helper'])
+const NOT_REVIEW = new Set(['ignore', 'archive', 'verification-report', 'helper', 'areview-publish-copy'])
 
 export const walkFiles = (root, dir = root, depth = 0) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

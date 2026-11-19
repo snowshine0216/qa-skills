@@ -1,4 +1,4 @@
-// `collect [--root <qa-runs>] [--sources grok,fixjobs,skills,jira,github,usage]` — read every source,
+// `collect [--root <qa-runs>] [--sources grok,fixjobs,skills,jira,github,usage,areview]` — read every source,
 // settle the rows in memory, then write them to the ledger in one transaction.
 // Single-flight: a second concurrent collect is refused with COLLECT_RUNNING (never waits).
 import { existsSync } from 'node:fs'

@@ -53,7 +53,8 @@ clearance, the latest owner-confirmed decision (if any), and the open calls.
   nothing a pass can test; job-level ids never), 0–30 days before the review date, from this
   profile's earlier runs and from the scorecard ledger's latest `pipeline-tc` revisions (Grok rows:
   no `origin`, or `grok`). Other profiles' runs are not read.
-- **Settled** (pure, `outcomes/openCalls.mjs`): a `test-changed-only` clearance on the call; a
+- **Settled** (pure, `outcomes/openCalls.mjs`): a `test-changed-only` clearance on a POSSIBLE PROD or SCRIPT
+  call (an IMAGE or ENV call is *suspended*, see below); a
   conclusive hand verdict (PASS, FAIL PRODUCT, FAIL SCRIPT) naming it, or naming none and dated on or
   after it when it is the TC's latest call on or before the verdict; an owner `verdict` correction in
   the scorecard's `corrections.jsonl` on the call's row id (areview ids per SPEC-scorecard-areview §1);
@@ -105,6 +106,82 @@ clearance, the latest owner-confirmed decision (if any), and the open calls.
   hand files of a run still at `awaiting-hand` (they are the agent's own outputs).
 - **Hand-verdict dates:** an undated hand result (BLOCKED, no output, invalid output) takes the stored
   `run.hand.when`, so the per-day dedupe key cannot split across midnight.
+
+## Suspended calls (owner, 2026-11-19)
+
+A call has one of three statuses: **open**, **suspended** or **settled**. Pure, `outcomes/openCalls.mjs`
+(`callStatus`, `suspendedBy`).
+
+- **What suspends:** only a `test-changed-only` clearance on an IMAGE or ENV call (`clearanceSettles` gives
+  null for those classes). Before this, such a clearance closed the call without settling it. Every other
+  non-settling clearance (`product-changed-only`, `both`, `neither`, unknown) works as before: the event
+  is shown, and the call stays open for hand verdicts and owner answers.
+- **What it means:** neither open nor settled. A suspended call gets no more clearance events (there is
+  still one per call, ever). It is never in "open calls": not in hand selection, not in the earlier-call
+  hand-action approvals, and not in `history.json` `openCalls`. R-CARRY does not change: a clearance is
+  not a carry settlement.
+- **Leaving suspended:** only a conclusive hand verdict or an owner `verdict` correction, which settle
+  it (suspended → settled, through the same `settledBy` rules as an open call). A later failure on the TC
+  is a new call of its own. The suspended call is never reopened, and after 30 days it ages out of the
+  window like an open call.
+- **Recorded:** derived, never stored. No new Outcome event kind, attribution value or field: the status
+  comes from the existing clearance event and the call's class. One fact, one writer.
+- **Exposed:** `settledBy` no longer returns `'clearance'` for IMAGE or ENV. `suspendedCallsFrom` lists the
+  suspended calls in the window, each with `suspendedBy: 'clearance'`. `loadOpenCalls` returns them as
+  `suspended`, next to `calls`, and `historyFor` / `history.json` add `suspendedCalls` (caseIds) next to
+  `openCalls`.
+- **Scorecard** (SPEC-scorecard-areview §2): suspended calls are left out of the precision numerator and
+  denominator, and shown as their own `suspended` count, with a trace, next to the pending count.
+
+## Baseline updated (T22b, owner answer 3 to Checkpoint E)
+
+Status: **approved 2026-11-19** (owner agreed with the design; built in T22b). Source for the
+`areview.image-precision` hit "baseline updated and green" (SPEC-scorecard-areview §4).
+
+**Where the evidence lives (found 2026-11-19, read-only checks).**
+- WDIO screenshot baselines live only on the Spectre server (`tests/wdio/wdioServices/spectre`, project
+  `WDIO_CI`). The test repo holds none; its `*-snapshots/*.png` files belong to the Playwright
+  integration tests. So "a test-repo baseline commit" does not exist for WDIO.
+- A passing console prints no Spectre link (only "doesn't match the baseline" lines carry one).
+- Spectre keeps about the latest 10 runs per suite: the busy `reset` suite's oldest run was 6 hours
+  old, and run pages read on 2026-11-18 answered 404 on 2026-11-19. Re-reading the call's own run page
+  (where "Set as baseline" flips the row from Fail to Pass) is therefore not reliable.
+- `GET /baselines/<key>.json` returns the current baseline record
+  (`{ id, key, name, browser, size, suite_id, screenshot_uid, test_id, created_at, updated_at }`) and
+  does not depend on runs being kept. The deployed Spectre changes this record only on "Set as
+  baseline": a test that passed on 2026-11-19 still had its baseline from 2025-07-15 (upstream Spectre
+  would move it on every pass; this build does not).
+- The key is `parameterize("<project> <suite> <name> <browser> <size>")`, checked live:
+  `wdio_ci-reset-tc84218-toc-panel-linux-chrome-headless-shell-1000-800px`. The suite slug comes from
+  the shot URL, and name, browser and size come from the run page we already save at review time
+  (`evidence/_spectre/run-<id>.html`, the `test_<id>` row), so purging does not matter.
+- Spectre test ids only increase, so `baseline.test_id >= the failing shot's test id` means the
+  baseline was set at or after the failure. No clock comparison is needed. `test_id` equal to the
+  failing id means the very screenshot of the failure was accepted.
+
+**Recorded (one fact, one writer: the clearance writer).**
+- When the clearance phase writes the clearance event for an **areview IMAGE** call (its pass is seen;
+  still one event per call, ever), it reads `/baselines/<key>.json` for each Spectre shot of the call
+  (the case's `spectre-run` evidence, at most 3) and adds an optional `value.baseline`:
+  `{ updated: true | false | null, shots: [{ key, failTestId, baselineTestId, baselineUpdatedAt }] }`.
+  `updated` is true when every shot's `baselineTestId >= failTestId`, false when any shot's baseline is
+  older, null when a shot's key or record cannot be read (unknown is never guessed) or the case has no
+  Spectre shot. Read-only GETs on the profile's Spectre host through `io.spectre` (profile proxy, no
+  redirects); no new credentials. A read failure is a run warning, never a run failure.
+- Other classes and Grok calls carry no `baseline`. `validateOutcome` accepts the field only on a
+  clearance and checks its shape. Calls cleared before this change simply have none.
+- The event's `attribution` is unchanged and still decides suspension; `baseline` settles nothing in
+  automation-review (no gate, hand selection or R-CARRY reads it). Only the scorecard scores it.
+
+**Suspended stays suspended (owner, 2026-11-19).** A `test-changed-only` clearance suspends an IMAGE
+call even when the same event says `baseline.updated: true`.
+
+**Built (T22b).** `lib/qa-review` `baselineUpdatedOf` and the `value.baseline` checks in `validateOutcome`;
+`outcomes/spectreBaseline.mjs` (shot URL, saved row facts, key, record → shot; pure);
+`outcomes/openCallsIo.mjs` gives an IMAGE call its `shots: [{ url, facts }]` from the saved run pages (each read
+once per load); `runstate/baselineLookup.mjs` does the GETs; `clearancePhase` adds the value and counts
+`byBaseline` in run.json `clearance`. Live read-only check 2026-11-19 (scratch data root, 95 open IMAGE calls,
+140 shots): every key derived and every record read, no warnings.
 
 ## Testing strategy
 

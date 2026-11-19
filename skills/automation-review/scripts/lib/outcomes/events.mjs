@@ -7,14 +7,14 @@
 // then written with ONE O_APPEND write of whole lines (atomic per line), mode 0600; the read,
 // dedupe and append run under the data-root registry lock (two profiles never double-write).
 import { chmod, mkdir, open, readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { validateOutcome } from '../../../../../lib/qa-review/index.mjs'
-import { registryPath } from '../io/registryIo.mjs'
+import { outcomesPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { withRegistryLock } from '../io/registryLock.mjs'
 
 export const OUTCOMES_FILE = 'outcomes.jsonl'
 
-export const outcomesPath = (dataRoot) => join(dirname(registryPath(dataRoot)), OUTCOMES_FILE)
+export { outcomesPath }
 
 const KEYS = Object.freeze({
   clearance: (o) => [o.value?.call],

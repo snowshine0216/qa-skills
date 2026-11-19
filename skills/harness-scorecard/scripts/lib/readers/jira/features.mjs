@@ -1,7 +1,7 @@
 // Feature rows (spec §4.8): the features the plan, run and author lanes name, with display facts
 // only (summary, assignee, releases, status, labels). Pure. Features are not defects: the
 // `feature` lane is for tables and filters, and no metric reads it.
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
 import { assigneeName, fieldName, summaryText, versionNames } from './facts.mjs'
 import { KEY_RE } from './query.mjs'

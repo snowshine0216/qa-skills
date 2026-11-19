@@ -10,7 +10,7 @@ describe('metric catalog registry', () => {
       expect(['rate', 'count', 'ratio', 'total', 'duration']).toContain(entry.kind)
       expect([1, 2, 3]).toContain(entry.stage)
       ;[...entry.requiredSources, ...entry.optionalSources].forEach((s) => expect(SOURCES).toContain(s))
-      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']).toContain(d))
+      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule']).toContain(d))
       if (entry.kind !== 'count') expect(['higher', 'lower']).toContain(entry.better)
     })
   })
@@ -28,12 +28,21 @@ describe('metric catalog registry', () => {
       'verify.decided', 'verify.fallback', 'verify.precision', 'verify.coverage', 'escape.rate',
       // Stage 3 (SPEC-stage-3 §2): escapes on New feature test; defect.recall is removed.
       'escape.recall', 'escape.by-step', 'escape.by-code',
+      // automation-review families by origin (SPEC-scorecard-areview §3, §4 rows 1 and 7).
+      'areview.coverage', 'areview.prod-precision', 'areview.unchecked-prod', 'areview.prod-recall-observed', 'areview.misclassified',
+      // SPEC-scorecard-areview §4 rows 2 and 3 (T20).
+      'areview.script-precision', 'areview.image-precision',
+      'areviewhand.conclusive', 'areviewhand.product-precision',
+      // SPEC-scorecard-areview §4 rows 4, 5, 6 and 8 (T21).
+      'areview.field-completeness', 'areview.rule-share', 'areview.on-schedule', 'areviewhand.blocked-by-scope',
+      // Owner answer 5 to Checkpoint E (T22c).
+      'areviewhand.product-recall-observed',
     ]
-    const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify']
+    const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify', 'areview', 'areviewhand']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
     // By function (SPEC-by-function): totals per function and the turnarounds.
     const byFunction = ['automation-review', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
-    const turnaround = ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'turnaround.verify', 'turnaround.author-merge']
+    const turnaround = ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
     expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost, ...byFunction, ...turnaround].sort())
   })
 
@@ -48,6 +57,16 @@ describe('metric catalog registry', () => {
     expect(catalogEntry('escape.recall')).toMatchObject({ kind: 'rate', better: 'higher', title: 'Escape recall (against escapes)' })
     expect(catalogEntry('escape.by-step')).toMatchObject({ kind: 'count', title: 'Confirmed escapes by step' })
     expect(catalogEntry('escape.by-code')).toMatchObject({ kind: 'count', title: 'Confirmed escapes by code' })
+  })
+
+  it('script- and image-precision read the areview receipts including outcomes (clearance), fix and Jira evidence optional', () => {
+    ;['areview.script-precision', 'areview.image-precision'].forEach((id) => expect(catalogEntry(id)).toMatchObject({
+      kind: 'rate', better: 'higher', stage: 1, requiredSources: ['areview-summary', 'areview-hand', 'areview-outcomes'], optionalSources: ['grok-fix-artifacts', 'jira'],
+    }))
+  })
+
+  it('every areview.* rate breaks down by layer and rule (SPEC-scorecard-areview §4), and so do the areview cost ids that reuse areview.coverage; no other entry does', () => {
+    CATALOG.forEach((e) => expect(e.dims.includes('layer') && e.dims.includes('rule')).toBe(e.id.startsWith('areview.') || /^(cost|tokens|time)\.[a-z-]+:areview$/.test(e.id)))
   })
 
   it('catalogEntry throws on an unknown id', () => {

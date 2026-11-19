@@ -1,11 +1,21 @@
-# Handoff: automation-review V1 (after Checkpoint D, before Phase 4)
+# Handoff: automation-review V1 (after Checkpoint E, before Phase 5)
 
-Written 2026-11-19 for a clean session; updated 2026-11-19 after Checkpoint D. Read this, then `tasks/todo.md` (done-notes per task) and
+Written 2026-11-19 for a clean session; updated 2026-11-19 after Checkpoint E. Read this, then `tasks/todo.md` (done-notes per task) and
 `git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
 task in `tasks/plan.md`; checkpoints need a short report to the owner before the next phase.
 
 ## Active work
 
+- **Owner requests 2026-11-19 (after T22b):**
+  1. Ship this branch as a PR and merge it to main (done in this session; PR link in the "Branch / commit" line).
+  2. **Schedule exposed in the scorecard, adjustable, default Mon / Wed / Fri, switchable off** — SPEC-scheduler "Owner
+     change 2026-11-19"; todo T23 (re-scoped) and T23b.
+  3. **Pilot run shown to the owner after T23–T24** (the forced scheduled run: report, stamps A and B, log lines,
+     the scorecard Schedule panel).
+  4. **Open question (asked 2026-11-19):** the owner expected automation-review to run investigation, hand reproduction
+     *and automation fix*. V1 runs the first two; for SCRIPT calls it only writes Fix packets (`fix.mode: plan-only`)
+     and dispatches no fix (CAPABILITY-MAP §4.7, §9). Adding fix dispatch (e.g. through `qa-wdio-fix-jobs`) is a scope
+     decision waiting for the owner's answer; not planned yet.
 - **Goal and accepted scope:** the `automation-review` skill that replaces the Grok Review Bot's WDIO
   review: Jenkins view → per-case extraction → layered classification (rules, then LLM judge where
   needed, then guardrails) → self-contained HTML page + summary JSON → gated bot handoffs → outcomes →
@@ -15,17 +25,18 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   handoff, outcomes, hand check, scorecard, scheduler). Judge policy: `reference/review-policy.md`.
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
-  the latest commit is the run-17 answer-key commit (see `git log --oneline -5`).
-- **Tasks:** Phases 0–3 (T1–T18, T14a) done; Checkpoint D done 2026-11-19 (reviews fixed, live hand check recorded
-  under T18 in `tasks/todo.md`). **Next: Phase 4, T19 → T20 → T21 → T22, then Checkpoint E**, after the owner has read
-  the Checkpoint D report. Then Phase 5 (T23–T24).
+  Phase 4 ran `f5baeebc6`..`011226209` (see `git log --oneline f3c32bff1..HEAD`).
+- **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19. **T22a (`1a6db5414`),
+  T22c (`57a7df6d0`) and T22b (owner approved the design 2026-11-19, suspended stays suspended; built after `aad7c3c10`)
+  done.** Next: Phase 5 **T23 (re-scoped: settings + weekday gate + CLI) → T23b (scorecard Schedule panel) → T24**
+  (scheduled.sh, headless sessions, live forced pilot run shown to the owner), then Checkpoint F.
 - **Worktrees:** only this one. No subagent holds a checkout.
 
 ## Evidence and decisions
 
-- **Verification at handoff:** `npx vitest run skills/automation-review lib/qa-review lib/tests` →
-  170 files, 2152 tests pass; `bash skills/automation-review/scripts/run.sh --self-test` → ok (9
-  checks incl. no-secrets). Tree clean after the last commit.
+- **Verification at handoff (2026-11-19, after Checkpoint E):** automation-review + lib 221 files / 2820 tests; harness-scorecard
+  199 / 2487; both self-tests ok; answer key unchanged; Grok review.* / hand.* identical between `f3c32bff1` and HEAD on
+  `~/Work/qa-runs` (todo Checkpoint E).
 - **Live runs** (scratch data root, see Resume): reporteditor `2026-11-19` (122 cases; counts =
   Jenkins), afternoon `2026-11-18-15` (strict policy), `-16` (relaxed), `-17` (relaxed + stated
   intent, the answer-key run). Numbers per run: `tasks/todo.md` Checkpoint C.
@@ -65,7 +76,8 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
     warning (the agent follows the spec's own route; account still BLOCKED); the three judge-policy refinements are
     applied; responsive summary-table CSS override approved and applied; the possible product bug is in
     `product-observations.md`.
-  - **Must be designed and settled BEFORE Phase 4 starts — a third open-call status `suspended`:** today a
+  - **DONE 2026-11-19 (`f5baeebc6`) — a third open-call status `suspended`** (owner took the recommended option on all four
+    questions; see SPEC-outcomes "Suspended calls", SPEC-scorecard-areview §2, todo Checkpoint D). Original note: today a
     `test-changed-only` clearance on an IMAGE or ENV open call closes it while settling nothing. Owner direction: such
     calls move **open → suspended** (neither open nor settled). To work out with the owner, folded into handoff: what
     `suspended` means for clearance (no further events?), for history/R-CARRY, for the qa-test/fix gates and the
@@ -84,8 +96,27 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
     session's scratch folder may be gone; a new `run` re-gathers.
   - Git in this worktree: plain single commands from the worktree root (compound git commands are
     refused by the worktree guard); never bare `git stash`.
-- **Exact next action:** read this file, `tasks/todo.md` (Checkpoint D and Phase 4) and `SPEC-scorecard-areview.md`;
-  run the verification commands (`npx vitest run skills/automation-review lib/qa-review lib/tests` → 210 files / 2716;
-  `npx vitest run skills/harness-scorecard` → 2157; `run.sh --self-test` ok); apply any owner answers; start T19.
+- **State after T22a–T22c (2026-11-19):** automation-review + lib 222 / 2852; harness-scorecard 199 / 2498; both
+  self-tests ok. Playwright evidence `output/playwright/harness-scorecard/t22c-*.png`. Scratch data root of that session:
+  `<this session's scratchpad>/data-root` (copy of the previous one, collected grok + areview + usage).
+- **Exact next action (superseded below where it differs):** read this file and `tasks/todo.md` (T19–T22, Checkpoint E done-notes); `git status`; run
+  `npx vitest run skills/automation-review lib/qa-review lib/tests lib/scorecard-ledger` → 221 files / 2820,
+  `npx vitest run skills/harness-scorecard` → 199 / 2487, both `run.sh --self-test` ok; do T22a–T22c (owner answers to
+  Checkpoint E, below) test-first, with Playwright evidence for the UI cell; then start T23 (SPEC-scheduler; T24 must write schedule-log lines through `lib/qa-review/scheduleLog.mjs`
+  `validateScheduleLine`, shape in SPEC-scheduler "Clarified in T21").
+- **Owner answers to the Checkpoint E report (2026-11-19)** — work items T22a–T22c in `tasks/todo.md`, all on this branch,
+  test-first, **before T23**:
+  1. A hand `FAIL SCRIPT` on an IMAGE call is a **miss**. IMAGE keeps its own metric with its own verdict reading: `areview.image-precision`
+     reads the raw hand verdict instead of the shared normalizer that folds FAIL SCRIPT into hand-pass (PASS = hit; FAIL SCRIPT and
+     FAIL PRODUCT = miss). Grok `hand.*` and the shared normalizer stay unchanged. → T22a.
+  2. The new ledger lane `clearance` is **confirmed** (no work).
+  3. **Build the "baseline updated and green" source** for `areview.image-precision` in this branch. Not designed yet: first find
+     where the evidence lives (Spectre baseline accept/update for the case's screenshot, and/or a test-repo baseline commit,
+     followed by a green run of the TC), then spec it (SPEC-scorecard-areview §4, and SPEC-outcomes if it becomes an Outcome event:
+     one fact, one writer), then build it. If the evidence needs network access or credentials that aren't there, stop and ask.
+     → T22b.
+  4. Cost per success staying unavailable until review and hand run in separate sessions (T24 does that) is **accepted** (no work).
+  5. **Add `areviewhand.product-recall-observed`** to the catalog (catalog.mjs + METRICS-CATALOG.md, same definition as
+     `hand.product-recall-observed` over local hand rows), and fill the hand-check row's recall cell in the UI. → T22c.
 - **Live scratch data (this session, may be cleared):** `/private/tmp/claude-975594374/-Users-xuyin-Documents-Repository-qa-skills--claude-worktrees-goofy-shimmying-wigderson/18bbabd7-d99a-4dba-bf51-84f1f0f05cf1/scratchpad/data-root`
   (afternoon `-17` handed-off; reporteditor `2026-11-19` re-rendered with the live hand check).

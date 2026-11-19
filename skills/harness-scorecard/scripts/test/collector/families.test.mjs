@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { receiptOfKind, retireFamilies } from '../../lib/collector/families.mjs'
+import { receiptOfKind, retireFamilies, sourceOfKind } from '../../lib/collector/families.mjs'
 import { githubInputs, mergePrs, recordedPrTargets } from '../../lib/collector/githubCache.mjs'
 
 const r = (sourceId, status) => ({ sourceId, status })
@@ -15,6 +15,23 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
   it('session-usage rows map to the usage receipt but are never retired (a deleted log must not drop a session)', () => {
     expect(['usage-claude', 'usage-codex'].map(receiptOfKind)).toEqual(['usage', 'usage'])
     expect(retireFamilies([r('usage', 'ok')])).toEqual([])
+  })
+  it('the areview family (automation-review rows) retires only when all three areview receipts completed', () => {
+    const areview = (hand) => [r('areview-summary', 'ok'), r('areview-hand', hand), r('areview-outcomes', 'partial')]
+    expect(retireFamilies(areview('ok'))).toEqual(['areview-'])
+    expect(retireFamilies(areview('error'))).toEqual([])
+    expect(receiptOfKind('areview-case')).toBe('areview-summary')
+  })
+  it('clearance rows (T20) belong to the areview-outcomes receipt and retire with the areview family', () => {
+    expect(receiptOfKind('areview-outcome')).toBe('areview-outcomes')
+    expect(sourceOfKind('areview-outcome')).toBe('areview')
+  })
+  it('schedule-log rows (T21) belong to the areview-outcomes receipt (the registry read) and retire with the areview family', () => {
+    expect(receiptOfKind('areview-schedule')).toBe('areview-outcomes')
+    expect(sourceOfKind('areview-schedule')).toBe('areview')
+  })
+  it('run.json rows (T21) belong to the areview-summary receipt (the run folders) and retire with the areview family', () => {
+    expect(receiptOfKind('areview-run')).toBe('areview-summary')
   })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
     expect(['grok-review-html', 'fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['grok-summary-json', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])

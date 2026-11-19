@@ -11,7 +11,9 @@ import { parseRunId, slug, validateCase, validateOutcome, validateRunSummary } f
 import { isSafeRepoPath } from '../io/gitIo.mjs'
 import { historyFor } from '../outcomes/history.mjs'
 import { listNames } from './runFolder.mjs'
-import { assembleEntries, callOf, callsByKey, earlierRuns, handFromFile, handFromOutcome, specQueries } from './historyAssemble.mjs'
+import { assembleEntries, callOf, callsByKey, earlierRuns, handFromOutcome, specQueries } from './historyAssemble.mjs'
+import { handFromFile } from '../../../../../lib/qa-review/handResult.mjs'
+import { outcomesPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 
 const SHA = /^[0-9a-f]{7,40}$/i
 // hand/manifest.json is the hand-check spawn manifest, not a hand result (T17).
@@ -83,7 +85,7 @@ const outcomeLine = (line, n, warnings) => {
 }
 
 const readOutcomes = async (io, dataRoot, warnings) => {
-  const text = await io.readText(join(dataRoot, 'output', 'automation-review', 'registry', 'outcomes.jsonl'))
+  const text = await io.readText(outcomesPath(dataRoot))
   if (text === null) return { hands: [], events: [] }
   const lines = text.split('\n').map((line, i) => ({ line, n: i + 1 })).filter((l) => l.line.trim() !== '')
   const read = lines.map((l) => outcomeLine(l.line, l.n, warnings))

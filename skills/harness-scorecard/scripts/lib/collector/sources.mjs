@@ -9,10 +9,11 @@ import { readJira } from '../readers/jira/index.mjs'
 import { featureInputs } from '../readers/jira/features.mjs'
 import { readGitHub } from '../readers/github/index.mjs'
 import { readUsage } from '../readers/usage/index.mjs'
+import { readAreview } from '../readers/areview/index.mjs'
 import { githubInputs, recordedPrTargets } from './githubCache.mjs'
 import { RECEIPT_IDS } from './families.mjs'
 
-export const ALL_SOURCES = Object.freeze(['grok', 'fixjobs', 'skills', 'jira', 'github', 'usage'])
+export const ALL_SOURCES = Object.freeze(['grok', 'fixjobs', 'skills', 'jira', 'github', 'usage', 'areview'])
 const EMPTY = { rows: [], quarantine: [], receipts: [], notes: {} }
 
 const guarded = async (source, fn, readAt) => {
@@ -50,12 +51,14 @@ export const runReaders = async (ctx) => {
   const defectKeys = [...new Set([...defectKeysOf(jira.rows), ...ctx.storedDefectKeys])].sort()
   const github = on('github') ? await guarded('github', () => readGitHub({ readAt: ctx.readAt, defectKeys, ...githubInputs(ctx.githubCache, ctx.asOf, recordedPrTargets([...(skills.rows ?? []), ...ctx.storedRows])) }), ctx.readAt) : EMPTY
   const usage = on('usage') ? await guarded('usage', () => readUsage(usageInputs(ctx, output)), ctx.readAt) : EMPTY
-  const parts = [grok, fixjobs, skills, jira, github, usage]
+  // automation-review runs live under the primary checkout's output/ (the scorecard's own data root).
+  const areview = on('areview') ? await guarded('areview', () => readAreview({ dataRoot: ctx.paths.root, readAt: ctx.readAt }), ctx.readAt) : EMPTY
+  const parts = [grok, fixjobs, skills, jira, github, usage, areview]
   return {
     rows: parts.flatMap((p) => p.rows ?? []),
     quarantine: parts.flatMap((p) => p.quarantine ?? []),
     receipts: parts.flatMap((p) => p.receipts ?? []),
-    notes: { grok: grok.notes, fixjobs: fixjobs.notes, skills: skills.notes, jira: jira.notes, github: github.notes, usage: usage.notes },
+    notes: { grok: grok.notes, fixjobs: fixjobs.notes, skills: skills.notes, jira: jira.notes, github: github.notes, usage: usage.notes, areview: areview.notes },
     jiraKeyCandidates: grok.jiraKeyCandidates ?? [],
     runs: skills.notes?.runs ?? null,
     seenObservations: jira.seenKeys ?? [],

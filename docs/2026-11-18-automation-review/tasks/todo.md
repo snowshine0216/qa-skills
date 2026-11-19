@@ -437,39 +437,148 @@ verification recorded here when done. Base test command:
     hand check (no owner stop; data-changing ones flagged as information); prose steps are context only; the scope
     audit still voids an off-list action; qa-test packets label `needsPermission` as information (`0c236c7bc`,
     `8395bab3f`, agent `217478f1f`).
+  - **Suspended open-call status (owner, 2026-11-19, before Phase 4):** owner picked the recommended option on all four
+    questions: exit only through a conclusive hand verdict or an owner answer (no reopen, ages out at 30 days); only a
+    `test-changed-only` clearance on IMAGE/ENV suspends; scorecard leaves suspended calls out of precision and shows a
+    separate `suspended` count; derived, no new event. Specced in SPEC-outcomes "Suspended calls" and
+    SPEC-scorecard-areview §2; test-first in `outcomes/openCalls.mjs` (`callStatus`, `suspendedBy`, `suspendedCallsFrom`),
+    `loadOpenCalls` `suspended`, `history.json` `suspendedCalls`. Verify: 212 files / 2769 green; self-test ok.
 
 ## Phase 4: Scorecard
 
-- [ ] **T19 areview reader + Grok skip + origin families** (M) — SPEC-scorecard-areview §1, §3
+- [x] **T19 areview reader + Grok skip + origin families** (M) — SPEC-scorecard-areview §1, §3
+  - Done 2026-11-19 (implementer; coordinator re-verified): `8c7c78a3f` helpers → `lib/scorecard-ledger/` (paths, rowId +
+    lanes, corrections); `e16b6f077` reader `readers/areview/` (validated, quarantine, toPublic, final HandResult only,
+    siblings `inherited`, `read areview --dry-run`, collector source); `1f672f6a9` Grok reader skips `areview-*.html`
+    (`areview-publish-copy`); `78c8bdf3f` families by origin (`review.*`/`areview.*`, `hand.*`/`areviewhand.*`).
+    Live dry run (scratch root): afternoon 31 rows, reporteditor 122 rows, 0 quarantine, no secret value in rows.
+    Verify: scorecard 182 / 2313; automation-review + lib 217 / 2803; answer key unchanged; self-tests ok.
   - Acceptance: reader validates with `lib/qa-review`; rows `pipeline-tc:areview:…`; Grok reader skips `areview-*`; `review.*`/`areview.*` and `hand.*`/`areviewhand.*` families by origin.
   - Verify: `npx vitest run skills/harness-scorecard`; **signed Grok answer-key reconciliation unchanged**.
   - Files: `skills/harness-scorecard/scripts/lib/readers/areview/*.mjs`, `readers/grok/files.mjs`, `metrics/pipeline.mjs`, collector wiring, tests.
   - Deps: T14 (example run), T18 for hand facts.
 
-- [ ] **T20 Clearance settlement + catalog** (M) — §2, §4 rows 1–3
+- [x] **T20 Clearance settlement + catalog** (M) — §2, §4 rows 1–3
+  - Done 2026-11-19 (implementer; coordinator re-verified): `63e50816f` data-root layout + final-HandResult check →
+    `lib/qa-review/{dataRoot,handResult}.mjs` (guard test: neither skill imports the other's lib); `b173cc945` ledger lane
+    `clearance` (one row per event, keyed by the call's row id); `f21df70e3` clearance settles both origins beside "fix green
+    14 days", traced; `6a89154c6` `areview.script-precision`, `areview.image-precision` with the `suspended` count;
+    `75ae84127` areview rows count as pipeline evidence (defect basis, fix re-fail); `249cff1a4` end-to-end clearance fixture.
+    Open for Checkpoint E: new lane `clearance` (ledger contract); IMAGE hand FAIL SCRIPT counts as a hit (normalizer folds it
+    into hand-pass); no "baseline updated" source yet; no ENV metric shows suspensions.
+    Verify: scorecard 186 / 2356; automation-review + lib 220 / 2806; answer key unchanged; self-tests ok.
   - Acceptance: clearance in settlement for both origins with trace; METRICS-CATALOG updated; `areview.script-precision`, `image-precision`.
   - Verify: clearance fixture settles a Grok and an areview call; answer key still exact.
   - Files: `collector/settle/*.mjs`, `metrics/pipeline.mjs`, `metrics/catalog.mjs`, `METRICS-CATALOG.md`, tests.
   - Deps: T19.
 
-- [ ] **T21 New metrics + breakdowns + cost skills** (M) — §4 remaining
+- [x] **T21 New metrics + breakdowns + cost skills** (M) — §4 remaining
+  - Done 2026-11-19 (implementer; coordinator re-verified): `e365a8ece` person-recorded hand verdicts settle areview rows;
+    `39582b983` `layer` / `rule` breakdowns; `2c8fa07f3` field-completeness, rule-share, blocked-by-scope (counts
+    `INCONCLUSIVE (scope violation)` and `BLOCKED (owner stop)`, spec "Clarified in T21"); `cf633b1dc` on-schedule +
+    `lib/qa-review/scheduleLog.mjs` (line shape fixed in SPEC-scheduler "Clarified in T21"; T24 writes through
+    `validateScheduleLine`); `a3f844a43` `duration.per-run:areview` (ms, p50/p90, per phase); `1ef8c79bd` cost skills + usage
+    join; `d72cf2c8a` hand-check events count where no hand file covers the call (BLOCKED results).
+    Live (scratch root): field-completeness 17/47, rule-share 4/148, on-schedule unavailable (no log yet), areviewhand.conclusive
+    1/19, blocked-by-scope 0/19, duration n 1 (≈ 5.7 h), cost per success unavailable: one session ran both stages, so it is
+    cross-skill under Stage 2 (scheduled runs use separate sessions A and B). T22 must show duration unit `ms`.
+    Verify: 2434 scorecard tests, 2820 automation-review + lib tests green.
   - Acceptance: `field-completeness`, `rule-share`, `on-schedule`, `areviewhand.blocked-by-scope`, `duration.per-run` (new kind); breakdowns `layer`, `rule`; cost skills `areview`, `areviewhand`.
   - Verify: tests for ok / pending / unavailable per metric.
   - Files: `metrics/{areview,duration,dims,costSkills}.mjs`, catalog, tests.
   - Deps: T20.
 
-- [ ] **T22 UI rows + evidence allowlist** (M) — §5
+- [x] **T22 UI rows + evidence allowlist** (M) — §5
+  - Done 2026-11-19 (implementer; coordinator re-verified + viewed screenshots): `a9a23e98c` function scope adds
+    `areview`/`areviewhand` (+ run wall time in turnaround); `a7b78e286` ms durations (p50 · p90 · n · pending) and
+    `· N suspended`; `d81d21544` two scorecard rows; `54c574367` allowlist `output/automation-review/` (refuses `cases/`,
+    `hand/secrets/`, `handoff/qa-test/*.md` in any case, symlinks judged by target; serves report.html, md, images,
+    review-summary.json, run.json, stamps only; report.html LOCAL_ONLY under `serve --public`, sandboxed, no scripts);
+    `8b283c06f` evidence viewer (case in public form only); `d1f26e291` pre-existing 8 px overflow at 390 px fixed;
+    `b8990b827` areview sections on the Automation review tab. Evidence (gitignored):
+    `output/playwright/harness-scorecard/areview-*.png` (scorecard 1440/390, evidence 1440/390, refused cases/, duration).
+    Verify: scorecard 199 / 2487; automation-review + lib 221 / 2820; self-tests ok; answer key unchanged.
   - Acceptance: two scorecard rows; evidence viewer opens case + `report.html#cN`; allowlist excludes `cases/` and `hand/secrets/`.
   - Verify: tests; Playwright desktop + mobile evidence under `output/playwright/`.
   - Files: `ui/js/render/{scorecard,evidenceViewer}.js`, server allowlist, tests.
   - Deps: T21.
 
 ### Checkpoint E
-- [ ] Suite green; both rows show live values; Grok numbers unchanged apart from traced clearances. Report to owner.
+- [x] Suite green; both rows show live values; Grok numbers unchanged apart from traced clearances. Report to owner.
+  - 2026-11-19: suites green (above). Live rows (scratch copy, sources grok + areview + usage): automation-review success 148/153,
+    prod-precision 0/1 · 28 pending, cost coverage 103/153; hand check conclusive 1/19 (13 BLOCKED unresolved openUrl).
+    **Grok regression proof on real data:** `f3c32bff1` (pre-Phase 4, `git archive`) vs HEAD, both collecting `~/Work/qa-runs`
+    (HEAD also areview): review.coverage 1101/1111, prod-precision 13/53 · 145 pending, prod-recall-observed 8/12,
+    unchecked-prod 128/181 · 17, hand.conclusive 49/63, hand.product-recall-observed 12/12 — identical in both.
+    `status --metric areview.prod-precision --breakdown layer` works (live: llm only). METRICS-CATALOG function table updated.
+    Report sent to owner; Phase 5 waits for the owner's read.
+  - Owner answers (2026-11-19): (1) hand FAIL SCRIPT on an IMAGE call = miss; image-precision reads the raw verdict; (2) lane
+    `clearance` confirmed; (3) build the "baseline updated and green" source in this branch; (4) cost per success waiting for
+    separate sessions accepted; (5) add `areviewhand.product-recall-observed`. Work items below, before T23.
+
+- [x] **T22a IMAGE precision reads the raw hand verdict** (S) — owner answer 1
+  - Done 2026-11-19: `classPrecision.mjs` reads each row with its own hand reading (SCRIPT: normalized; IMAGE: raw
+    `facts.handVerdict`, PASS hit, FAIL SCRIPT / FAIL PRODUCT miss, no raw verdict = undecided) for the own, inherited and
+    7-day verdicts (`joins.mjs` `nearbyHandRow`). RED: 2 new tests failed (FAIL SCRIPT counted as a hit); GREEN: scorecard
+    199 files / 2489 tests (answer key included), both self-tests ok. SPEC §4 row + "Owner answers to Checkpoint E", METRICS-CATALOG row.
+  - Acceptance: `areview.image-precision`: PASS = hit, FAIL SCRIPT = miss, FAIL PRODUCT = miss (own mapping, not the shared
+    normalizer); `hand.*`, `review.*` and the shared normalizer unchanged; SPEC-scorecard-areview §4 row and METRICS-CATALOG updated.
+  - Verify: metric tests (a FAIL SCRIPT IMAGE call is a miss); answer key unchanged; scorecard suite green.
+  - Files: `skills/harness-scorecard/scripts/lib/metrics/classPrecision.mjs` (+ the areview row facts if the raw verdict is not kept), tests.
+
+- [x] **T22b "Baseline updated and green" source for image-precision** (M) — owner answer 3
+  - First: find where the evidence lives (Spectre baseline accept/update for the case's screenshot; test-repo baseline commits;
+    then a green run of the TC). Spec before code: SPEC-scorecard-areview §4 (and SPEC-outcomes if it becomes an Outcome event;
+    one writer per fact). Stop and ask if it needs credentials or network access that isn't available.
+  - Acceptance: an IMAGE call whose baseline was updated and whose TC then ran green settles as a hit, shown in `--trace`;
+    a later product evidence still counts as a miss; suspended handling unchanged.
+  - Verify: tests over a fixture; a live read-only check on the scratch data root if the source is reachable.
+  - Deps: T22a.
+  - 2026-11-19 discovery done, spec **proposed** (SPEC-outcomes "Baseline updated", SPEC-scorecard-areview "Owner answers to
+    Checkpoint E"): Spectre `/baselines/<key>.json` (`test_id` monotonic vs the failing shot's test id) recorded on the
+    IMAGE call's clearance event as `value.baseline`; run pages roll off (~10 runs per suite), so not used. Waiting for the
+    owner's read and the suspended-vs-accepted question before code.
+  - Done 2026-11-19 (owner agreed with the design; suspended stays suspended): lib/qa-review `baselineUpdatedOf` + `value.baseline`
+    validation; automation-review `outcomes/spectreBaseline.mjs`, IMAGE open calls carry `shots` (openCallsIo),
+    `runstate/baselineLookup.mjs`, clearancePhase writes `value.baseline` and `byBaseline`; scorecard clearance rows keep
+    `baseline`, image-precision hit after product evidence, traced `by: 'baseline'`. RED → GREEN per layer (validator 12,
+    pure module 13, open calls + phase 5, scorecard 3). Live read-only check: 95 open IMAGE calls, 140 shots, every key and
+    record resolved, no warnings; reporteditor 85/86 have their failing screenshot accepted as baseline (2026-11-18 ~09:40).
+
+- [x] **T22c `areviewhand.product-recall-observed`** (S) — owner answer 5
+  - Done 2026-11-19: catalog.mjs entry (`areview-hand` required; `grok-fix-artifacts`, `jira` optional), the `hand.*` units
+    over areview rows through `executorView` (pipeline.mjs `AREVIEW_HAND_NAMES`), functions.mjs + fnConfig section/label,
+    scorecard.js recall cell. RED: 8 tests failed (unknown metric); GREEN: scorecard 199 / 2492 (catalog counts 121 → 122),
+    automation-review + lib 221 / 2820, both self-tests ok, answer key unchanged. The metric yields ok / unavailable / error
+    like its Grok twin (no pending state: a hand-checked TC proven product is always decided). Live (scratch data root,
+    grok + areview + usage): `unavailable NOTHING_TO_MEASURE` (no hand-checked call proven product yet). Evidence (gitignored):
+    `output/playwright/harness-scorecard/t22c-scorecard-desktop-1440.png`, `t22c-scorecard-mobile-390.png`,
+    `t22c-scorecard-mobile-390-recall.png`, `t22c-hand-row-mobile-390.png`; no page overflow at 390 px.
+  - Acceptance: catalog.mjs + METRICS-CATALOG.md entry, same definition as `hand.product-recall-observed` over local hand rows;
+    the hand-check row's Recall cell shows it in place of "no catalog metric yet".
+  - Verify: ok / pending / unavailable tests; Playwright desktop 1440 + mobile 390 evidence under
+    `output/playwright/harness-scorecard/`; answer key unchanged.
 
 ## Phase 5: Scheduler
 
-- [ ] **T23 Plist move + gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install
+> **Owner change 2026-11-19** (SPEC-scheduler "Owner change"): weekday cadence, default Mon/Wed/Fri, adjustable and
+> switchable from the scorecard. T23 is re-scoped to settings + weekday gate + slots + CLI; T23b adds the scorecard panel;
+> `areview.on-schedule` reads the settings history. The pilot run (T24 live) is shown to the owner after T23–T24.
+
+- [ ] **T23 Plist move + settings + weekday gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install + "Owner change"
+  - Acceptance (re-scoped): `lib/schedule/plist.mjs` (moved) and `lib/schedule/settings.mjs` (validate / latest / append,
+    default `enabled, [mon, wed, fri], profile.schedule.at`); pure `due` and weekday slots; `run.sh schedule
+    install|status|uninstall|set`; `areview.on-schedule` slots from the settings history (METRICS-CATALOG row updated).
+  - Verify: gate table (disabled, not-due, 24 h catch-up, force), slots across a settings change, settings validation, CLI tests.
+
+- [ ] **T23b Scorecard Schedule panel** (M) — SPEC-scheduler "Owner change"
+  - Acceptance: Automation review tab panel per profile (toggle, weekdays, time, next run, last result); Save → local-only
+    endpoint → `lib/schedule/settings.mjs` (+ install on an `at` change); refused for non-loopback under `--public`.
+  - Verify: server endpoint tests (loopback only, validation), render tests, Playwright 1440 + 390 under
+    `output/playwright/harness-scorecard/` (toggle off/on, change days, saved line in schedule-settings.jsonl).
+  - Deps: T23.
+
+- [ ] **T23-old (superseded) Plist move + gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install
   - Acceptance: `lib/schedule/plist.mjs` (scorecard imports it; its tests pass); `due` gate + slots; `run.sh schedule install|status|uninstall`; logs in the data root.
   - Verify: gate table tests; plist snapshot; scorecard schedule tests.
   - Files: `lib/schedule/plist.mjs` (+ test move), scorecard import, `scripts/lib/schedule/{due,slots}.mjs`, `scripts/lib/cli/schedule.mjs`.

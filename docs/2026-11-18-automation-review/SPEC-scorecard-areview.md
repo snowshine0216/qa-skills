@@ -39,6 +39,12 @@ numbers unchanged except for the approved clearance rule.
   a SCRIPT call was correct. `--trace` lists the event, commit range and product versions.
 - A local hand verdict settles like a Grok hand verdict, including the 7-day cross-day match.
   Inherited sibling verdicts settle as well, flagged `inherited` in the trace.
+- **Suspended** (owner, 2026-11-19; SPEC-outcomes "Suspended calls"): a `test-changed-only` clearance on an
+  IMAGE or ENV call settles nothing and suspends the call. Suspended calls are left out of the precision
+  numerator and denominator (they are not settled), and are shown as their own `suspended` count next to
+  the pending count. `--trace` lists the suspending clearance. A later conclusive hand verdict or owner
+  answer settles a suspended call as usual. Nothing is stored for it: the scorecard works the status out
+  from the event and the call's class.
 - Everything else (owner answers, Jira genuineness, fix outcomes, the queue) is reused as-is.
 
 ## 3. Metric families by origin
@@ -53,12 +59,12 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
 |---|---|---|---|---|---|
 | `areview.coverage` / `.prod-precision` / `.prod-recall-observed` / `.misclassified` / `.unchecked-prod` | as `review.*` | as `review.*` | as `review.*` | as `review.*` | as `review.*` |
 | `areview.script-precision` | When it says SCRIPT, is it script? | SCRIPT first call | settled SCRIPT calls | fix green 14 days, `test-changed-only` clearance, or hand `FAIL SCRIPT` / `PASS`; a miss is any later product evidence | none yet |
-| `areview.image-precision` | When it says IMAGE, is it only a baseline change? | IMAGE first call | settled IMAGE calls | baseline updated and green, or your answer; a miss is later product evidence | none yet |
+| `areview.image-precision` | When it says IMAGE, is it only a baseline change? | IMAGE first call | settled IMAGE calls | baseline updated and green, your answer, or a hand `PASS`; a miss is a hand `FAIL SCRIPT` or `FAIL PRODUCT` (raw verdict, below) or later product evidence | none yet |
 | `areview.field-completeness` | Are possible-prod cards complete enough to reproduce? | POSSIBLE PROD first call | all | every STR field resolved | — |
 | `areview.rule-share` | How much is decided without the LLM? (efficiency) | assessed TC | assessed TCs | `decidedBy` family `rule` | — |
 | `areview.on-schedule` | Did each due slot produce a report? | due slot (`schedule-log.jsonl`) | due slots | state `rendered` or later within the slot | slot still open |
-| `areviewhand.conclusive` / `.product-precision` | as `hand.*` | | | | |
-| `areviewhand.blocked-by-scope` | How often does the scope guard stop a check? | hand check | hand checks | `BLOCKED (owner stop)` | — |
+| `areviewhand.conclusive` / `.product-precision` / `.product-recall-observed` | as `hand.*` (`.product-recall-observed` added by owner answer 5 to Checkpoint E) | | | | |
+| `areviewhand.blocked-by-scope` | How often does the scope guard stop a check? | hand check | hand checks | `INCONCLUSIVE (scope violation)` or `BLOCKED (owner stop)` (clarified in T21, below) | — |
 | `duration.per-run:areview` | Wall time per run (median), per phase | run | completed runs | — (`kind: duration`, shows p50 / p90 and n) | run not complete |
 
 - Breakdown dimensions `layer` (rule / llm / guardrail / owner) and `rule` (rule id), available on
@@ -67,6 +73,41 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
   'automation-review', success: 'areview.coverage' }` and `{ key: 'areviewhand', runSkill:
   'automation-review-hand', success: 'areviewhand.conclusive' }`. `RECEIPTS_SINCE` already precedes
   the first run.
+
+### Owner answers to Checkpoint E (2026-11-19)
+
+- **IMAGE reads the raw hand verdict** (T22a). `areview.image-precision` maps the Test Bot verdict
+  itself, not the shared normalizer that folds `FAIL SCRIPT` into hand-pass: `PASS` = hit,
+  `FAIL SCRIPT` = miss, `FAIL PRODUCT` = miss. This holds for the call's own verdict, an inherited
+  sibling verdict and a verdict on the same TC within 7 days. A row without a raw verdict settles
+  nothing for this metric. `review.*`, `hand.*`, `areview.script-precision` and the shared
+  normalizer are unchanged.
+- **"Baseline updated and green"** (T22b, approved and built 2026-11-19, see SPEC-outcomes "Baseline updated"). An IMAGE call
+  whose clearance event carries `baseline.updated: true` (every Spectre shot's baseline was set at or
+  after the failure, and the TC then passed) is a **hit**, traced in `--trace` with the outcomes line,
+  the baseline keys, test ids and `updated_at`. Order for IMAGE: your answer, hand verdicts (raw), a
+  suspending clearance (unchanged: left out), later product evidence or a known issue (**miss**, it
+  outranks the baseline), then baseline updated and green (**hit**), else pending. `baseline.updated`
+  false or null settles nothing.
+- **`areviewhand.product-recall-observed`** (T22c). The `hand.product-recall-observed` definition over
+  local hand rows, scored on the executor's own verdict like the rest of `areviewhand.*` (a
+  person-recorded verdict does not stand in for the hand check). The hand-check row's Recall cell shows it.
+
+### Clarified in T21 (2026-11-19)
+
+- **`areviewhand.blocked-by-scope` vocabulary.** The row was written when a step needing permission
+  stopped with `BLOCKED (owner stop)`. Owner decision C (SPEC-hand-check, 2026-11-19) removed that
+  stop for scripted actions; the scope guard now acts in two ways, and both count as a stop: the
+  scope audit voids an action outside the script's Actions list to `INCONCLUSIVE (scope violation)`,
+  and an agent told the spec action list is UNRESOLVED (hand/manifest.mjs) still stops with
+  `BLOCKED (owner stop)`. `BLOCKED (unresolved account)` is not the scope guard and does not count.
+  The population is the hand checks of `areviewhand.conclusive`.
+- **Person-recorded hand verdicts** (`outcome add`) settle calls for `areview.*` (§2), but
+  `areviewhand.*` score only the executor's own verdict.
+- **Executor verdicts without a hand file.** The reader's hand source is the final `hand/<slug>.json`
+  plus, for calls no hand file covers, the `hand-check` hand-verdict events in `outcomes.jsonl`
+  (BLOCKED at once, no output, invalid output never get a file). A file and its duplicate event count
+  once; inherited sibling events follow the same precedence as files.
 
 ## 5. UI
 

@@ -58,3 +58,23 @@ describe('dimValues, filter and breakdown', () => {
     expect(groups.map((g) => [g.key, g.result.count])).toEqual([['BCIN-1', 2], ['BCIN-2', 1]])
   })
 })
+
+describe('the `layer` and `rule` dimensions (SPEC-scorecard-areview §4, T21)', () => {
+  const ar = (facts) => row('pipeline-tc', `areview:afternoon:2026-11-10:JOB:${facts.tc ?? 'TC1_01'}`, { origin: 'areview', ...facts })
+
+  it.each([
+    [{ decidedBy: 'rule', rule: 'R-SERVER-ERR' }, ['rule'], ['R-SERVER-ERR']],
+    [{ decidedBy: 'llm', rule: null }, ['llm'], ['—']],
+    [{ decidedBy: 'guardrail', rule: null }, ['guardrail'], ['—']],
+    [{ decidedBy: 'owner', rule: 'R-CARRY' }, ['owner'], ['R-CARRY']],
+    [{ decidedBy: null, rule: null }, ['—'], ['—']],
+  ])('an areview call %j → layer %j, rule %j', (facts, layer, rule) => {
+    expect(dimValues(ar(facts), 'layer')).toEqual(layer)
+    expect(dimValues(ar(facts), 'rule')).toEqual(rule)
+  })
+
+  it('a Grok row and other lanes have no layer or rule (—), even when a fact by that name exists', () => {
+    expect(dimValues(row('pipeline-tc', 'g', { tc: 'TC1_01', decidedBy: 'rule', rule: 'R-X' }), 'layer')).toEqual(['—'])
+    expect(dimValues(row('fix', 'grok:TC1_01', { tc: 'TC1_01' }), 'rule')).toEqual(['—'])
+  })
+})

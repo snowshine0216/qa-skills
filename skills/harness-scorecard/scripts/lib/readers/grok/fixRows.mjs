@@ -1,7 +1,7 @@
 // Fix Bot evidence → one `fix` row per TC (Grok origin). Pure. A TC counts as handed only with
 // evidence: summary `handTo: Fix` or a mention in a Fix Bot artifact. Merge state and the
 // outcome come from GitHub in Milestone 2, so outcome stays 'open' here.
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 
 const STEP_ORDER = ['handed', 'plan', 'approved', 'implemented', 'local-green', 'pr']
 const rank = (step) => STEP_ORDER.indexOf(step)

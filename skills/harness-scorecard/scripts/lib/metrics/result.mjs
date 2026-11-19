@@ -39,6 +39,7 @@ const answerView = ({ field, to, reason, at }) => ({ field, to, reason, at })
 const unitView = (u) => ({
   rowId: u.row?.id ?? null, hit: u.hit, corrected: u.corrected, reason: u.reason ?? null,
   answers: (u.row?.corrections ?? []).map(answerView), notes: u.row?.notes ?? [], source: u.row?.source ?? null, row: u.row ?? null, detail: u.detail ?? null,
+  ...(u.settlement ? { settlement: u.settlement } : {}),
 })
 
 const narrowed = (units, ctx) => (ctx.unitFilter ? units.filter((u) => ctx.unitFilter(u.row)) : units)

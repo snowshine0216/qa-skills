@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
-import { dataPaths } from '../../../../harness-scorecard/scripts/lib/cli/paths.mjs'
+import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { openStore } from '../../../../harness-scorecard/scripts/lib/ledger/store.mjs'
 import { readGrokLedger } from '../../lib/outcomes/grokLedger.mjs'
 

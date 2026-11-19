@@ -2,7 +2,7 @@
 // CLI boundary for harness-scorecard: parse argv, call the core, print one JSON object.
 // Exit codes: 0 ok · 1 usage / validation · 2 environment.
 import { isMainModule } from '../../../lib/isMainModule.mjs'
-import { resolveDataPaths } from './lib/cli/paths.mjs'
+import { resolveDataPaths } from '../../../lib/scorecard-ledger/paths.mjs'
 import { correctionsCommand } from './lib/cli/correctionsCommand.mjs'
 import { statusCommand } from './lib/cli/statusCommand.mjs'
 import { readCommand } from './lib/cli/readCommand.mjs'

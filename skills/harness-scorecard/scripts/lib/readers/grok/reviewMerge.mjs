@@ -2,7 +2,7 @@
 // facts.triage = the Review Bot's first call: summary JSON when it lists the TC, else the page.
 // facts.finalTriage = the page's class (it may include hand-check flips), else the JSON class.
 // A summary-JSON row keeps its id, job, build and spec; a TC only on the page gets its own row.
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 
 const keyOf = (date, tc) => `${date}|${tc}`
 

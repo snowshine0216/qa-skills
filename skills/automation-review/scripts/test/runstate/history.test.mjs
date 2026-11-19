@@ -8,7 +8,6 @@ import { join } from 'node:path'
 import { validateCase, validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
 import { createGitIo } from '../../lib/io/gitIo.mjs'
 import { buildHistory, historyRecord } from '../../lib/runstate/history.mjs'
-import { handFromFile } from '../../lib/runstate/historyAssemble.mjs'
 import { HELPER, PROFILE, SPEC, caseAt, handFile, summaryOf, writeOutcomes, writeRun } from './historyFixtures.mjs'
 import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
@@ -124,6 +123,7 @@ describe('buildHistory (temp data root + temp git repo)', () => {
     expect(a.clearance).toEqual({ attribution: 'test-changed-only', passRun: 'reporteditor:2026-11-12', observedAt: '2026-11-12T05:00:00Z', settles: 'correct-call' })
     expect(e.calls.find((c) => c.runId === RUN_B).clearance).toBeNull()
     expect(e.openCalls).toEqual([])
+    expect(e.suspendedCalls).toEqual([])
     expect(e.ownerDecision).toBeNull()
     expect(h.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/^history: outcomes\.jsonl line 2 skipped: /)]))
   })
@@ -187,18 +187,6 @@ describe('historyRecord (history.json)', () => {
 })
 
 describe('hand files written by hand-resume (T18)', () => {
-  it('handFromFile accepts an earlier run\'s caseId of the same profile (an earlier open call checked in this run)', () => {
-    const earlier = 'reporteditor:2026-11-15:wdio-jenkins:Menubar:TC85654'
-    const out = handFromFile('reporteditor:2026-11-18', { kind: 'HandResult', caseId: earlier, verdict: 'PASS', when: '2026-11-19' })
-    expect(out).toEqual({ caseKey: 'wdio-jenkins:Menubar:TC85654', hand: expect.objectContaining({ verdict: 'PASS', caseId: earlier, runId: 'reporteditor:2026-11-18', source: 'hand-file' }) })
-    expect(handFromFile('reporteditor:2026-11-18', { kind: 'HandResult', caseId: 'afternoon:2026-11-15:wdio-jenkins:Menubar:TC85654', verdict: 'PASS', when: '2026-11-19' })).toEqual({ error: 'caseId is not of this profile' })
-  })
-
-  it('handFromFile accepts only a final record (kind HandResult), never the agent\'s own output', () => {
-    const earlier = 'reporteditor:2026-11-15:wdio-jenkins:Menubar:TC85654'
-    expect(handFromFile('reporteditor:2026-11-18', { caseId: earlier, verdict: 'PASS', when: '2026-11-19' })).toEqual({ error: 'not a final HandResult record' })
-  })
-
   it('buildHistory skips the hand files of a run still at awaiting-hand (agent outputs, not final records)', async () => {
     const dataRoot = mkdtempSync(join(tmpdir(), 'ar-history-awaiting-'))
     try {

@@ -1,6 +1,6 @@
 // The escape-codes spawn manifest (SPEC-stage-3 §5). Pure: corrected rows → escapes → manifest.
 import { describe, expect, it } from 'vitest'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { buildEscapeCodesManifest, confirmedEscapes } from '../../lib/cli/escapeCodesManifest.mjs'
 
 const source = { kind: 'test', ref: 't', hash: null, readAt: '2026-11-17T00:00:00Z' }

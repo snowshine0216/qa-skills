@@ -21,8 +21,14 @@ describe('validateRow', () => {
     expect(validateRow(validRow())).toEqual({ ok: true, errors: [] })
   })
 
-  it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane', () => {
-    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature'])
+  it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane and the automation-review clearance (T20), schedule and run (T21) lanes', () => {
+    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature', 'clearance', 'areview-schedule', 'areview-run'])
+  })
+
+  it('accepts a clearance row (SPEC-scorecard-areview §2) and checks its id prefix', () => {
+    const row = validRow({ id: 'clearance:pipeline-tc%3A2026-11-18%3AJOB%3ATC1', lane: 'clearance', facts: { callRowId: 'pipeline-tc:2026-11-18:JOB:TC1' }, source: { kind: 'areview-outcome', ref: 'output/automation-review/registry/outcomes.jsonl#L1', hash: null, readAt: '2026-11-23T00:00:00Z' } })
+    expect(validateRow(row)).toEqual({ ok: true, errors: [] })
+    expect(validateRow({ ...row, id: 'pipeline-tc:x' }).errors).toContainEqual({ field: 'id', code: 'LANE_PREFIX_MISMATCH' })
   })
 
   it('accepts a feature row (spec §4.8) and checks its id prefix', () => {

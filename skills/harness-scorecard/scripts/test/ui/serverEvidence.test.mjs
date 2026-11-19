@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { request as httpRequest } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { dataPaths } from '../../lib/cli/paths.mjs'
+import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { startServer } from '../../lib/ui/server.mjs'
 
 const FILE_CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"

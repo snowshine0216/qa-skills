@@ -6,11 +6,17 @@ import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
 export const SOURCES = Object.freeze([
   'grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts',
   'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
+  'areview-summary', 'areview-hand', 'areview-outcomes',
 ])
 
 const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
 const LANE_DIMS = ['project', 'model', 'week', 'feature']
 const GROK = ['grok-summary-json', 'grok-hand-report']
+const AREVIEW = ['areview-summary', 'areview-hand']
+// Every areview.* rate also breaks down by decision layer and rule id (SPEC-scorecard-areview §4).
+const AREVIEW_DIMS = [...TC_DIMS, 'layer', 'rule']
+const ar = (id, title, kind, better, requiredSources, optionalSources = []) =>
+  entry(id, title, kind, better, requiredSources, optionalSources, { dims: AREVIEW_DIMS })
 
 const entry = (id, title, kind, better, requiredSources, optionalSources = [], { stage = 1, dims = TC_DIMS } = {}) =>
   Object.freeze({ id, title, kind, better, stage, requiredSources, optionalSources, dims })
@@ -41,6 +47,22 @@ const STAGE_1 = [
   entry('hand.product-precision', 'Test Bot: product verdicts confirmed real', 'rate', 'higher', ['grok-hand-report', 'jira']),
   entry('hand.product-recall-observed', 'Test Bot: product issues caught (observed)', 'rate', 'higher', ['grok-hand-report'], ['grok-fix-artifacts', 'jira']),
   entry('fallback', 'Pipeline fallback rate', 'rate', 'lower', GROK),
+  // automation-review (SPEC-scorecard-areview §3-4): the review.* / hand.* definitions over origin areview.
+  ar('areview.coverage', 'automation-review triage coverage', 'rate', 'higher', ['areview-summary']),
+  ar('areview.prod-precision', 'automation-review: possible-prod confirmed', 'rate', 'higher', AREVIEW),
+  ar('areview.unchecked-prod', 'automation-review: possible-prod calls left unchecked after 2 days', 'rate', 'lower', AREVIEW),
+  ar('areview.prod-recall-observed', 'automation-review: product issues called product (observed)', 'rate', 'higher', AREVIEW, ['grok-fix-artifacts', 'jira']),
+  ar('areview.misclassified', 'automation-review: misclassified product issues', 'rate', 'lower', AREVIEW, ['grok-fix-artifacts', 'jira']),
+  ar('areview.script-precision', 'automation-review: SCRIPT calls that were script', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
+  ar('areview.image-precision', 'automation-review: IMAGE calls that were only a baseline change', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
+  ar('areview.field-completeness', 'automation-review: possible-prod cards with every STR field resolved', 'rate', 'higher', ['areview-summary']),
+  ar('areview.on-schedule', 'automation-review: due schedule slots that produced a report', 'rate', 'higher', ['areview-outcomes']),
+  ar('areview.rule-share', 'automation-review: assessed TCs decided by a rule (no LLM)', 'rate', 'higher', ['areview-summary']),
+  entry('areviewhand.conclusive', 'automation-review hand check: conclusive verdicts', 'rate', 'higher', ['areview-hand']),
+  entry('areviewhand.product-precision', 'automation-review hand check: product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
+  // Owner answer 5 to Checkpoint E (T22c): hand.product-recall-observed over local hand rows.
+  entry('areviewhand.product-recall-observed', 'automation-review hand check: product issues caught (observed)', 'rate', 'higher', ['areview-hand'], ['grok-fix-artifacts', 'jira']),
+  entry('areviewhand.blocked-by-scope', 'automation-review hand check: checks stopped by the scope guard', 'rate', 'lower', ['areview-hand']),
   entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),
   entry('defect.count', 'AI-claimed defects', 'count', null, ['jira'], [], { dims: LANE_DIMS }),
   entry('defect.discovery-coverage', 'Defects on your features discovered by AI', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
@@ -80,6 +102,8 @@ const turnaroundEntries = () => [
   entry('turnaround.fix-merge:fixdirect', 'qa-wdio-fix-jobs: first attempt → PR merged (days)', 'duration', 'lower', ['qa-wdio-fix-jobs', 'github']),
   entry('turnaround.verify', 'Defect resolved → AI verify label (days)', 'duration', 'lower', ['jira'], [], { dims: LANE_DIMS }),
   entry('turnaround.author-merge', 'qa-wdio-author: run → PR merged (days)', 'duration', 'lower', ['github'], [], { dims: LANE_DIMS }),
+  // SPEC-scorecard-areview §4 (T21): wall time per completed automation-review run, p50 / p90, per phase.
+  entry('duration.per-run:areview', 'automation-review: wall time per run (p50 / p90), per phase', 'duration', 'lower', ['areview-summary'], [], { dims: LANE_DIMS }),
 ]
 
 export const CATALOG = Object.freeze([...STAGE_1, ...STAGE_3, ...costEntries(), ...totalEntries(), ...turnaroundEntries()])

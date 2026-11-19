@@ -41,6 +41,12 @@ describe('settleFixOutcomes', () => {
     expect(outcome([fix('A', '2026-10-01', { pr: `${WD}#1` }), fail('A', '2026-10-20')], prs)).toEqual(['green'])
   })
 
+  it('a failure automation-review saw (an areview pipeline row) re-fails a fix like a Grok one (T20)', () => {
+    const prs = prMap(pr(1))
+    const areviewFail = { id: 'pipeline-tc:areview:afternoon:2026-10-06:J:A', lane: 'pipeline-tc', date: '2026-10-06', facts: { origin: 'areview', tc: 'A' } }
+    expect(outcome([fix('A', '2026-10-01', { pr: `${WD}#1` }), areviewFail], prs)).toEqual(['refailed'])
+  })
+
   it('a reverted PR is refailed', () => {
     expect(outcome([fix('A', '2026-10-01', { pr: `${WD}#1` })], prMap(pr(1, { reverted: true })))).toEqual(['refailed'])
   })

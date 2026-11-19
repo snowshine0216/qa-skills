@@ -1,5 +1,6 @@
 // Pure joins between lanes, keyed by TC id and Jira key, plus the shared unit builder.
 import { genuineness } from './genuineness.mjs'
+import { clearanceIndex } from './clearance.mjs'
 
 const LATE_DEFECT_WINDOW_DAYS = 30
 const NEARBY_HAND_DAYS = 7
@@ -16,12 +17,20 @@ export const unit = (row, hit, hitOf, reason = null, detail = null) => ({
   row, hit, corrected: answered(row) && outcomeChanged(row, hit, hitOf), reason, ...(detail ? { detail } : {}),
 })
 
+// settlement (SPEC-scorecard-areview §2): what settled the unit, shown by --trace (a clearance, an
+// inherited hand verdict, a suspending clearance). Units without one keep their shape.
+export const withSettlement = (u, settlement) => (settlement ? { ...u, settlement } : u)
+
+// An automation-review hand verdict copied from the sibling representative settles like the call's
+// own; --trace flags it. null for the call's own verdict (and every Grok row).
+export const inheritedHand = (row) => (row.facts.inherited === true ? { by: 'hand', inherited: true, verdict: row.facts.handVerdict ?? null } : null)
+
 export const byLane = (rows, lane) => rows.filter((r) => r.lane === lane)
 
 export const daysAfter = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS
 
 // One index built per metric call: tc → fix rows, tc → conclusive hand rows, tc → defect rows,
-// key → defect row.
+// key → defect row, call row id → clearance row.
 export const indexRows = (rows) => {
   const defects = byLane(rows, 'defect')
   return {
@@ -29,6 +38,7 @@ export const indexRows = (rows) => {
     handsByTc: groupBy(byLane(rows, 'pipeline-tc').filter((r) => CONCLUSIVE_HANDS.includes(r.facts.hand)), (r) => [r.facts.tc]),
     defectsByTc: groupBy(defects, (r) => r.facts.tcs ?? []),
     defectByKey: new Map(defects.map((d) => [d.facts.key, d])),
+    clearanceByCall: clearanceIndex(rows),
   }
 }
 
@@ -55,15 +65,18 @@ export const revisedFromProd = (row) =>
 // the review page was later revised to KNOWN. Counts as a correct prod call (owner 2026-11-16).
 export const knownIssue = (row) => row.facts.known === true || row.facts.finalTriage === 'known'
 
-// A conclusive hand verdict ('product' | 'hand-pass') for the same TC from another review day at
-// most 7 days before or after the call, nearest first, the later one on a tie; else null
+// The row with a conclusive hand verdict ('product' | 'hand-pass') for the same TC from another review
+// day at most 7 days before or after the call, nearest first, the later one on a tie; else null
 // (owner 2026-11-16).
-export const nearbyHandVerdict = (row, index) => {
+export const nearbyHandRow = (row, index) => {
   const distance = (other) => Math.abs(daysAfter(row.date, other.date))
   const near = (index.handsByTc.get(row.facts.tc) ?? []).filter((other) => other.id !== row.id && distance(other) <= NEARBY_HAND_DAYS)
   const [nearest] = [...near].sort((a, b) => distance(a) - distance(b) || b.date.localeCompare(a.date))
-  return nearest?.facts.hand ?? null
+  return nearest ?? null
 }
+
+// That row's normalized verdict, or null.
+export const nearbyHandVerdict = (row, index) => nearbyHandRow(row, index)?.facts.hand ?? null
 
 // Why a pipeline TC counts as a proven product issue, or null. Owner corrections win.
 export const productEvidence = (row, index) => {

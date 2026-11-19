@@ -13,8 +13,8 @@ const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const timed = (session, activeMs) => ({ ...session, facts: { ...session.facts, activeMs, timeSkipReason: activeMs === null ? 'TIME_NOT_REPORTED' : null } })
 
 describe('catalog', () => {
-  it('has 95 ids: 33 Stage 1 rates and counts, 3 Stage 3 escape metrics, 48 per-skill cost and time ids (8 skills), 6 function totals, 5 turnarounds', () => {
-    expect(CATALOG).toHaveLength(95)
+  it('has 122 ids: 47 Stage 1 rates and counts (14 of them the automation-review families), 3 Stage 3 escape metrics, 60 per-skill cost and time ids (10 skills), 6 function totals, 5 turnarounds, 1 run duration', () => {
+    expect(CATALOG).toHaveLength(122)
     expect(CATALOG.filter((e) => e.id.endsWith(':verify')).map((e) => e.id).sort()).toEqual([
       'cost.coverage:verify', 'cost.per-run:verify', 'cost.per-success:verify', 'time.active-per-run:verify', 'time.active-per-success:verify', 'tokens.per-success:verify',
     ])
@@ -118,6 +118,22 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
   it('active time totals follow the same membership, with their own coverage', () => {
     expect(run('time.active-total:automation-review', rows)).toMatchObject({ value: null, state: 'unavailable', reason: 'TIME_NOT_REPORTED', n: 1 })
     expect(run('time.active-total:new-feature-test', rows)).toMatchObject({ value: 1000, k: 1, n: 2, reasons: ['TIME_COVERAGE:1/2'] })
+  })
+
+  // T22: the automation-review function counts the automation-review skills beside the Grok bots.
+  it('automation-review lists areview and areviewhand after the Grok review and hand bots', () => {
+    expect(FUNCTIONS.find((f) => f.id === 'automation-review').skills).toEqual(['review', 'hand', 'areview', 'areviewhand', 'fix', 'fixdirect'])
+  })
+
+  it('automation-review shows the run wall time after the Grok turnarounds (the headline turnaround stays first)', () => {
+    expect(FUNCTIONS.find((f) => f.id === 'automation-review').turnaround).toEqual(['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'])
+  })
+
+  it('a session that ran both automation-review stages (or one with a Grok bot) counts for cost.total:automation-review', () => {
+    const both = timed(sessionRow('s7', [], { cls: 'shared-cross-skill', costUsd: 3, runs: [{ skill: 'automation-review', runDir: 'a' }, { skill: 'automation-review-hand', runDir: 'a' }] }), 500)
+    const mixed = timed(sessionRow('s8', [], { cls: 'shared-cross-skill', costUsd: 1.5, runs: [{ skill: 'automation-review', runDir: 'b' }, { skill: 'qa-wdio-fix-jobs', runDir: 'g' }] }), 700)
+    expect(run('cost.total:automation-review', [...rows, both, mixed])).toMatchObject({ value: 6.5, n: 3, sharedAcross: { sessions: 1, costUsd: 6.2 } })
+    expect(run('time.active-total:automation-review', [both])).toMatchObject({ value: 500, n: 1, state: 'ok' })
   })
 
   it('no session in the span: NO_SESSIONS', () => {

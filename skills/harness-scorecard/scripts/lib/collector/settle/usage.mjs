@@ -5,6 +5,7 @@
 // bot's units instead: see GROK_UNITS.
 
 import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
+import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../../ledger/origin.mjs'
 
 const COVERED = 'reported'
 const TOKEN_STATUSES = ['reported', 'tokens-only']
@@ -36,10 +37,12 @@ const inFolder = (row, folder) => typeof row.source?.ref === 'string' && row.sou
 const inReportRun = (row, run, reportDay) =>
   inFolder(row, run.runDir) || (reportDay !== null && row.date === reportDay && familiesAgree(familyOf(row.source?.ref ?? ''), familyOf(run.runDir)))
 
-// bot skill → is this row one of its units: review.coverage, hand.conclusive and fix units.
+// bot skill → is this row one of its units: review.coverage, hand.conclusive and fix units. A
+// pipeline row of another origin (automation-review) is never a Grok bot's unit.
+const grokTc = (row) => row.lane === 'pipeline-tc' && originOf(row) === GROK_ORIGIN
 const GROK_UNITS = Object.freeze({
-  'grok-review-bot': (row, run, day) => row.lane === 'pipeline-tc' && row.facts?.inSummary !== false && inReportRun(row, run, day),
-  'grok-test-bot': (row, run, day) => row.lane === 'pipeline-tc' && row.facts?.hand != null && inReportRun(row, run, day),
+  'grok-review-bot': (row, run, day) => grokTc(row) && row.facts?.inSummary !== false && inReportRun(row, run, day),
+  'grok-test-bot': (row, run, day) => grokTc(row) && row.facts?.hand != null && inReportRun(row, run, day),
   'grok-fix-bot': (row, run) => row.lane === 'fix' && row.source?.kind === 'grok-fix-artifacts' && inFolder(row, run.runDir),
 })
 
@@ -52,14 +55,31 @@ const verifyUnits = (rows, runs) => {
   return keys.size ? rows.filter((row) => row.lane === 'verify' && keys.has(row.id.slice('verify:'.length))) : []
 }
 
+// ── automation-review runs (SPEC-scorecard-areview §4, T21) ─────────────────────
+// A run folder automation-review/<profile>/<folder> is run `<profile>:<folder>`. The review stage pays
+// for every summary call of its run; the hand stage for the rows its run's hand check decided (the
+// executor verdict's run, siblings of earlier runs included). A person-recorded verdict has no session.
+const AREVIEW_DIR = /^automation-review\/([^/]+)\/([^/]+)$/
+const areviewRunIdOf = (runDir) => {
+  const m = AREVIEW_DIR.exec(runDir ?? '')
+  return m ? `${m[1]}:${m[2]}` : null
+}
+const areviewTc = (row) => row.lane === 'pipeline-tc' && originOf(row) === AREVIEW_ORIGIN
+const AREVIEW_UNITS = Object.freeze({
+  'automation-review': (row, runId) => areviewTc(row) && row.facts?.inSummary !== false && row.facts?.runId === runId,
+  'automation-review-hand': (row, runId) => areviewTc(row) && row.facts?.executorHand?.runId === runId,
+})
+const areviewUnits = (rows, runs) => runs.filter((r) => Object.hasOwn(AREVIEW_UNITS, r.skill) && areviewRunIdOf(r.runDir))
+  .flatMap((run) => rows.filter((row) => AREVIEW_UNITS[run.skill](row, areviewRunIdOf(run.runDir))))
+
 const matchedRowIds = (session, runRows, rows) => {
   const runs = session.facts.runs ?? []
-  const localDirs = runs.filter((r) => !isGrokRun(r) && r.skill !== RTT_SKILL).map((r) => r.runDir)
+  const localDirs = runs.filter((r) => !isGrokRun(r) && r.skill !== RTT_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
   const grokRuns = runs.filter(isGrokRun)
   const day = session.facts.reportDay ?? null
   const local = runRows.filter((row) => underAny(row, localDirs))
   const grok = grokRuns.length ? rows.filter((row) => grokRuns.some((run) => GROK_UNITS[run.skill](row, run, day))) : []
-  return [...new Set([...local, ...grok, ...verifyUnits(rows, runs)].map((row) => row.id))].sort()
+  return [...new Set([...local, ...grok, ...verifyUnits(rows, runs), ...areviewUnits(rows, runs)].map((row) => row.id))].sort()
 }
 
 // §4.3 counts runs (stamped run folders), not rows: one plan folder with many scenarios is one run.

@@ -1,7 +1,7 @@
 // The owner's note on a unit (SPEC-unit-details §2.1): a corrections.jsonl line with field `note`.
 // It is kept apart from the answers, so it never changes a fact, a verdict, `corrected` or a number.
 import { describe, expect, it } from 'vitest'
-import { applyCorrections, validateCorrection } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections, validateCorrection } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { SKILL_METRICS } from '../../lib/metrics/skills.mjs'
 
 const note = (over = {}) => ({ id: 'n-1', rowId: 'verify:BCIN-1', field: 'note', note: 'Blocked by the VPN, not the product', actor: 'owner', at: '2026-11-18T10:00:00.000Z', ...over })

@@ -1,7 +1,8 @@
 // Pure half of buildHistory (SPEC-review-run "History"): earlier-run ordering, call and
 // hand-result records, settlement, git queries, and the per-caseKey entries. Missing data
 // stays null; an empty list only ever means "looked, found nothing".
-import { isResolved, parseRunId, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
+import { isResolved, parseRunId } from '../../../../../lib/qa-review/index.mjs'
+import { handRecord } from '../../../../../lib/qa-review/handResult.mjs'
 import { isConclusive, isHandVerdict } from '../rules/hand.mjs'
 import { isDate } from '../rules/dates.mjs'
 
@@ -31,31 +32,6 @@ export const callOf = (run, entry, kase) => ({
   signature: kase?.signature ?? null, build: entry.build ?? null,
   commit: valueOf(kase?.testRepo?.commit), libraryVersion: valueOf(kase?.server?.libraryVersion), iServerVersion: valueOf(kase?.server?.iServerVersion),
 })
-
-const handRecord = (h, extra) => ({
-  verdict: h.verdict, when: extra.when, class: h.class ?? null, jira: h.jira ?? null, knownRef: h.knownRef ?? null,
-  caseId: extra.caseId, runId: extra.runId, source: extra.source,
-})
-
-// A hand check of `runId` may also cover an earlier open call of the same profile (T18): its
-// hand/<slug>.json then names that earlier caseId.
-const callRunOf = (runId, caseId) => {
-  const callRun = runIdOfCaseId(caseId)
-  return callRun !== null && parseRunId(callRun)?.profile === parseRunId(runId)?.profile ? callRun : null
-}
-
-/**
- * A hand/<slug>.json of `runId` → { caseKey, hand } or { error }. Only the final record
- * hand-resume writes (kind HandResult) counts: the agent's own output never reaches history.
- */
-export const handFromFile = (runId, h) => {
-  if (h?.kind !== 'HandResult') return { error: 'not a final HandResult record' }
-  const callRun = typeof h?.caseId === 'string' ? callRunOf(runId, h.caseId) : null
-  if (callRun === null) return { error: 'caseId is not of this profile' }
-  if (!isHandVerdict(h.verdict)) return { error: `invalid verdict ${JSON.stringify(h.verdict)}` }
-  if (!isDate(h.when)) return { error: 'when is not YYYY-MM-DD' }
-  return { caseKey: h.caseId.slice(callRun.length + 1), hand: handRecord(h, { when: h.when, caseId: h.caseId, runId, source: 'hand-file' }) }
-}
 
 /** An outcomes.jsonl event → { caseKey, hand, settles } for hand-verdict, { skip } for other kinds, or { error }. */
 export const handFromOutcome = (o) => {
@@ -129,7 +105,7 @@ const clearanceOf = (view, call) => view?.calls.find((c) => c.caseId === call.ca
 /**
  * @param input { cases, calls: Map caseKey→calls, hands: Map caseKey→hand records, owner: [], answers: Map queryKey→paths|null,
  *   views?: { [caseKey]: historyFor result } (outcomes/history.mjs: clearance per call, open calls, owner decision) }
- * @returns {{ [caseKey]: { calls, hand, owner, specChangedSince, productVersionSince, openCalls, ownerDecision } }}
+ * @returns {{ [caseKey]: { calls, hand, owner, specChangedSince, productVersionSince, openCalls, suspendedCalls, ownerDecision } }}
  */
 export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {} }) =>
   Object.fromEntries(cases.map((kase) => {
@@ -148,6 +124,6 @@ export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {
       calls: full, hand: hand.map(({ settles, ...h }) => h), owner: own,
       specChangedSince: latest ? latest.specChangedSince : null,
       productVersionSince: latest ? latest.productVersionSince : null,
-      openCalls: views[kase.caseKey]?.openCalls ?? [], ownerDecision: views[kase.caseKey]?.ownerDecision ?? null,
+      openCalls: views[kase.caseKey]?.openCalls ?? [], suspendedCalls: views[kase.caseKey]?.suspendedCalls ?? [], ownerDecision: views[kase.caseKey]?.ownerDecision ?? null,
     }]
   }))

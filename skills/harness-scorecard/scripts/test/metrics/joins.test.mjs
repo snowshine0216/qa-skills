@@ -2,7 +2,7 @@
 // (SPEC-data-accuracy §4.4, decision 5). Pure.
 import { describe, expect, it } from 'vitest'
 import { unit } from '../../lib/metrics/joins.mjs'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 
 const row = (facts = {}) => ({ id: 'x:1', lane: 'defect', facts: { step: 'plan', ...facts }, corrections: [], verdictOverride: null })
 const answer = (to) => ({ id: 'c1', rowId: 'x:1', field: 'facts.step', from: null, to, reason: 'r', actor: 'owner', at: '2026-11-18T00:00:00Z' })

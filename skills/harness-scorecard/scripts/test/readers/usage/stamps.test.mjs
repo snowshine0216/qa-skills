@@ -96,6 +96,20 @@ describe('readStamps (real temp output root)', () => {
     expect(readStamps(root).stamps.map((s) => s.sessionId)).toEqual(['deep6'])
   })
 
+  it('automation-review run folders stamp automation-review and automation-review-hand (T21); another skill there is a mismatch', () => {
+    put('automation-review/afternoon/2026-11-20/receipts/session-claude-a1.json', stamp({ skill: 'automation-review', sessionId: 'a1' }))
+    put('automation-review/afternoon/2026-11-20/receipts/session-claude-h1.json', stamp({ skill: 'automation-review-hand', sessionId: 'h1' }))
+    put('automation-review/afternoon/2026-11-20/receipts/session-claude-x1.json', stamp({ skill: 'qa-test-run', sessionId: 'x1' }))
+    put('automation-review/registry/outcomes.jsonl', '{}')
+    put('qa-test-run/BCIN-3/runs/r1/receipts/session-claude-y1.json', stamp({ skill: 'automation-review', sessionId: 'y1' }))
+    const out = readStamps(root)
+    expect(out.stamps.map((s) => [s.skill, s.sessionId, s.runDir])).toEqual([
+      ['automation-review', 'a1', 'automation-review/afternoon/2026-11-20'],
+      ['automation-review-hand', 'h1', 'automation-review/afternoon/2026-11-20'],
+    ])
+    expect(out.quarantine.map((q) => [q.ref.split('/').at(-1), q.detail])).toEqual([['session-claude-x1.json', 'SKILL_FOLDER_MISMATCH'], ['session-claude-y1.json', 'SKILL_FOLDER_MISMATCH']])
+  })
+
   it('a missing output root reads nothing', () => {
     expect(readStamps(join(root, 'nope'))).toEqual({ stamps: [], quarantine: [] })
   })

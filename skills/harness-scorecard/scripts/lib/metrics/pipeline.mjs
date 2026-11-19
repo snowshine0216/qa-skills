@@ -1,45 +1,68 @@
-// Grok pipeline metrics (METRICS-CATALOG §3 "Grok pipeline"). Pure: (rows, ctx) → Result.
-// Review Bot and fallback metrics count failed TCs from the daily summaries only; hand-only rows
-// (a hand verdict with no summary row, facts.inSummary === false) count for the Test Bot metrics.
+// Pipeline metrics (METRICS-CATALOG §3 "Grok pipeline"), in families by origin (SPEC-scorecard-areview
+// §3): review.* / misclassified / fallback / hand.* score Grok rows (no facts.origin = grok);
+// areview.* / areviewhand.* score automation-review rows with identical definitions. A family sees
+// only its own pipeline-tc rows, so a call settles only by hand verdicts of its own origin; the
+// evidence lanes (fix, defect, clearance) are shared. areview.script-precision and
+// areview.image-precision (classPrecision.mjs), areview.field-completeness and areview.rule-share
+// (areview.mjs) and areviewhand.blocked-by-scope (areviewHand.mjs) have no Grok twin. Pure: (rows, ctx) → Result.
+// Review metrics count failed TCs from the daily summaries only; hand-only rows (a hand verdict
+// with no summary row, facts.inSummary === false) count for the hand metrics.
 // facts.triage is the first call; a later hand revision on the review page (facts.finalTriage) proves
 // that first call false: to possible-prod = a missed product issue, away from it = a false prod call.
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { genuineness } from './genuineness.mjs'
-import { byLane, daysAfter, defectForTc, indexRows, knownIssue, nearbyHandVerdict, productEvidence, revisedFromProd, scriptFixHeld, unit } from './joins.mjs'
+import { byLane, daysAfter, defectForTc, indexRows, knownIssue, nearbyHandVerdict, productEvidence, revisedFromProd, scriptFixHeld, unit, inheritedHand, withSettlement } from './joins.mjs'
+import { clearanceTrace, testOnlyClearance } from './clearance.mjs'
+import { CLASS_UNITS } from './classPrecision.mjs'
+import { AREVIEW_UNITS } from './areview.mjs'
+import { SCOPE_UNITS, executorView } from './areviewHand.mjs'
+import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 const CONCLUSIVE = ['product', 'hand-pass']
 const JUDGED_TRIAGE = ['possible-prod', 'script', 'image', 'env'] // catalog: "first classed script, false alarm or env"
 
-const metric = (id, toUnits) => (rows, ctx) => buildResult(catalogEntry(id), toUnits(byLane(rows, 'pipeline-tc'), indexRows(rows)), ctx)
 const inSummary = (tcs) => tcs.filter((r) => r.facts.inSummary !== false)
+
+// The rows one origin's family sees: its own pipeline-tc rows plus every other lane.
+const scoped = (rows, origin) => {
+  const own = rows.filter((r) => r.lane !== 'pipeline-tc' || originOf(r) === origin)
+  return { tcs: byLane(own, 'pipeline-tc'), index: indexRows(own) }
+}
 
 // Owner correction, then the call's own conclusive hand verdict, then a conclusive hand verdict on
 // the same TC within 7 days, then a known product issue (correct; a KNOWN skip only cites an
 // earlier verdict, so a real check nearby outranks it) (both owner 2026-11-16), then a later page
 // revision away from prod (false), then later evidence (owner 2026-11-15): a Fix Bot bounce or a
-// real defect naming the TC within 30 days proves product; a script fix that stayed green proves
-// a false prod call.
+// real defect naming the TC within 30 days proves product; a script fix that stayed green, or beside
+// it a test-changed-only clearance on the call (SPEC-scorecard-areview §2), proves a false prod call.
+// An inherited sibling hand verdict (automation-review) settles like the call's own, flagged in --trace.
 const precisionUnit = (row, index) => {
   if (row.verdictOverride) return unit(row, row.verdictOverride === 'real')
-  if (CONCLUSIVE.includes(row.facts.hand)) return unit(row, row.facts.hand === 'product')
+  if (CONCLUSIVE.includes(row.facts.hand)) return withSettlement(unit(row, row.facts.hand === 'product'), inheritedHand(row))
   const nearby = nearbyHandVerdict(row, index)
   if (nearby !== null) return unit(row, nearby === 'product')
   if (knownIssue(row)) return unit(row, true)
   if (revisedFromProd(row)) return unit(row, false)
   if (productEvidence(row, index) !== null) return unit(row, true)
-  return unit(row, scriptFixHeld(row, index) ? false : null)
+  if (scriptFixHeld(row, index)) return unit(row, false)
+  const cleared = testOnlyClearance(row, index)
+  return cleared ? withSettlement(unit(row, false), clearanceTrace(cleared)) : unit(row, null)
 }
 
 const prodCalls = (tcs) =>
   inSummary(tcs).filter((r) => r.facts.triage === 'possible-prod' && (r.facts.hand !== 'fallback' || revisedFromProd(r)))
 
-// Every possible-prod first call with its settlement (hit null = nobody settled it yet). Shared by
-// review.prod-precision, the review.unchecked-prod guardrail and the review queue.
-export const prodCallUnits = (rows) => {
-  const index = indexRows(rows)
-  return prodCalls(byLane(rows, 'pipeline-tc')).map((r) => precisionUnit(r, index))
+const originUnits = (rows, origin) => {
+  const { tcs, index } = scoped(rows, origin)
+  return prodCalls(tcs).map((r) => precisionUnit(r, index))
 }
+
+// Every possible-prod first call of `origin` with its settlement (hit null = nobody settled it yet);
+// with no origin, the calls of both origins (each settled within its own). Shared by the
+// *.prod-precision metrics, the *.unchecked-prod guardrails and the review queue.
+export const prodCallUnits = (rows, origin) =>
+  (origin ? originUnits(rows, origin) : [GROK_ORIGIN, AREVIEW_ORIGIN].flatMap((o) => originUnits(rows, o)))
 
 // Guardrail (owner 2026-11-15): calls at least 2 days old that are still unsettled; younger calls
 // are pending (the Test Bot gets two days).
@@ -57,22 +80,57 @@ const defectHit = (row, index) => {
   return verdict === 'real' ? true : verdict === 'not-real' ? false : null
 }
 
-export const PIPELINE_METRICS = Object.freeze({
-  'review.coverage': metric('review.coverage', (tcs) => inSummary(tcs).map((r) => unit(r, r.facts.triage !== 'not-assessed'))),
-  'review.prod-precision': metric('review.prod-precision', (tcs, index) =>
-    prodCalls(tcs).map((r) => precisionUnit(r, index))),
-  'review.unchecked-prod': (rows, ctx) =>
-    buildResult(catalogEntry('review.unchecked-prod'), prodCallUnits(rows).map((u) => uncheckedUnit(u, ctx.asOf)), ctx),
-  'review.prod-recall-observed': metric('review.prod-recall-observed', (tcs, index) =>
-    productIssues(tcs, index).map((r) => unit(r, r.facts.triage === 'possible-prod'))),
-  misclassified: metric('misclassified', (tcs, index) =>
-    productIssues(tcs, index).map((r) => unit(r, r.facts.triage !== 'possible-prod'))),
-  'hand.conclusive': metric('hand.conclusive', (tcs) =>
-    tcs.filter((r) => r.facts.hand !== null).map((r) => unit(r, CONCLUSIVE.includes(r.facts.hand)))),
-  'hand.product-precision': metric('hand.product-precision', (tcs, index) =>
-    tcs.filter((r) => r.facts.hand === 'product').map((r) => unit(r, defectHit(r, index)))),
+// name → (tcs, index, ctx) → units, for one origin.
+const REVIEW_UNITS = Object.freeze({
+  coverage: (tcs) => inSummary(tcs).map((r) => unit(r, r.facts.triage !== 'not-assessed')),
+  'prod-precision': (tcs, index) => prodCalls(tcs).map((r) => precisionUnit(r, index)),
+  'unchecked-prod': (tcs, index, ctx) => prodCalls(tcs).map((r) => uncheckedUnit(precisionUnit(r, index), ctx.asOf)),
+  'prod-recall-observed': (tcs, index) => productIssues(tcs, index).map((r) => unit(r, r.facts.triage === 'possible-prod')),
+  misclassified: (tcs, index) => productIssues(tcs, index).map((r) => unit(r, r.facts.triage !== 'possible-prod')),
+})
+
+const HAND_UNITS = Object.freeze({
+  conclusive: (tcs) => tcs.filter((r) => r.facts.hand !== null).map((r) => unit(r, CONCLUSIVE.includes(r.facts.hand))),
+  'product-precision': (tcs, index) => tcs.filter((r) => r.facts.hand === 'product').map((r) => unit(r, defectHit(r, index))),
   // Population: hand-checked TCs later proven product (an override decides membership only).
-  'hand.product-recall-observed': metric('hand.product-recall-observed', (tcs, index) =>
-    tcs.filter((r) => r.facts.hand !== null && productEvidence(r, index) !== null).map((r) => unit(r, r.facts.hand === 'product'))),
-  fallback: metric('fallback', (tcs) => inSummary(tcs).map((r) => unit(r, r.facts.hand === 'fallback' || r.facts.triage === 'not-assessed'))),
+  'product-recall-observed': (tcs, index) =>
+    tcs.filter((r) => r.facts.hand !== null && productEvidence(r, index) !== null).map((r) => unit(r, r.facts.hand === 'product')),
+})
+
+const FALLBACK_UNITS = Object.freeze({
+  fallback: (tcs) => inSummary(tcs).map((r) => unit(r, r.facts.hand === 'fallback' || r.facts.triage === 'not-assessed')),
+})
+
+// A units function returns units, or { units, leftOut } when it leaves calls out (image-precision's
+// suspended calls); the result then also counts the suspended ones that pass the filters.
+const counted = (out) => (Array.isArray(out) ? { units: out, leftOut: null } : out)
+const suspendedCount = (leftOut, ctx) =>
+  leftOut.filter((u) => u.reason?.code === 'SUSPENDED' && (!ctx.unitFilter || ctx.unitFilter(u.row))).length
+
+// One metric per name, id `<prefix>.<name>` unless `ids` names it (Grok's `misclassified`, `fallback`).
+// `view` maps each pipeline row before the units see it (areviewhand.*: the executor's verdict).
+const family = (units, prefix, origin, names, ids = {}, view = null) => Object.fromEntries(names.map((name) => {
+  const id = ids[name] ?? `${prefix}.${name}`
+  const metric = (rows, ctx) => {
+    const { tcs, index } = scoped(rows, origin)
+    const { units: own, leftOut } = counted(units[name](view ? tcs.map(view) : tcs, index, ctx))
+    if (!leftOut) return buildResult(catalogEntry(id), own, ctx)
+    return { ...buildResult(catalogEntry(id), own, ctx, leftOut), suspended: suspendedCount(leftOut, ctx) }
+  }
+  return [id, metric]
+}))
+
+const REVIEW_NAMES = Object.keys(REVIEW_UNITS)
+// SPEC-scorecard-areview §4 (approved); product-recall-observed: owner answer 5 to Checkpoint E (T22c).
+const AREVIEW_HAND_NAMES = ['conclusive', 'product-precision', 'product-recall-observed']
+
+export const PIPELINE_METRICS = Object.freeze({
+  ...family(REVIEW_UNITS, 'review', GROK_ORIGIN, REVIEW_NAMES, { misclassified: 'misclassified' }),
+  ...family(HAND_UNITS, 'hand', GROK_ORIGIN, Object.keys(HAND_UNITS)),
+  ...family(FALLBACK_UNITS, 'fallback', GROK_ORIGIN, ['fallback'], { fallback: 'fallback' }),
+  ...family(REVIEW_UNITS, 'areview', AREVIEW_ORIGIN, REVIEW_NAMES),
+  ...family(CLASS_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(CLASS_UNITS)),
+  ...family(AREVIEW_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(AREVIEW_UNITS)),
+  ...family(HAND_UNITS, 'areviewhand', AREVIEW_ORIGIN, AREVIEW_HAND_NAMES, {}, executorView),
+  ...family(SCOPE_UNITS, 'areviewhand', AREVIEW_ORIGIN, Object.keys(SCOPE_UNITS), {}, executorView),
 })

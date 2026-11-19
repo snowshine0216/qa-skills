@@ -13,7 +13,9 @@ const SOURCES = {
 }
 
 const baseRef = (ref) => ref.replace(/#L\d+$/, '')
-const HANDLED_NOTES = new Set(['TRIAGE_REVISED_ON_PAGE', 'WILDCARD_TC_ID', 'NO_HAND_VERDICTS'])
+// areview-publish-copy: an automation-review page in review-html/, skipped (readers/areview reads the run).
+const PUBLISH_COPY = 'areview-publish-copy'
+const HANDLED_NOTES = new Set(['TRIAGE_REVISED_ON_PAGE', 'WILDCARD_TC_ID', 'NO_HAND_VERDICTS', PUBLISH_COPY])
 const HAND_NOTES = new Set(['NO_HAND_VERDICTS'])
 const notesFor = (sourceId, warnings) => {
   if (sourceId === 'grok-hand-report') return warnings.filter((w) => HAND_NOTES.has(w.reason))
@@ -30,12 +32,14 @@ const countsOnlySummaries = (files) => {
     .map((f) => ({ ref: f.ref, reason: 'COUNTS_ONLY' }))
 }
 
-export const buildReceipts = ({ parsed, quarantine, warnings, dayCounts, startedAt, finishedAt }) =>
+const publishNotes = (refs) => refs.map((ref) => ({ ref, reason: PUBLISH_COPY }))
+
+export const buildReceipts = ({ parsed, quarantine, warnings, dayCounts, publishCopies = [], startedAt, finishedAt }) =>
   Object.entries(SOURCES).map(([sourceId, kinds]) => {
     const files = parsed.filter((f) => kinds.includes(f.kind))
     const refs = new Set(files.map((f) => f.ref))
     const own = quarantine.filter((q) => refs.has(baseRef(q.ref)) || kinds.includes(q.kind) || (sourceId === 'grok-summary-json' && /\.(tgz|tar\.gz)$/.test(q.ref)))
-    const notes = [...(sourceId === 'grok-summary-json' ? countsOnlySummaries(files) : []), ...notesFor(sourceId, warnings)]
+    const notes = [...(sourceId === 'grok-summary-json' ? [...countsOnlySummaries(files), ...publishNotes(publishCopies)] : []), ...notesFor(sourceId, warnings)]
     return {
       sourceId, startedAt, finishedAt,
       status: own.length || notes.some(degrades) ? 'partial' : 'ok',

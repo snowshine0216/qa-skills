@@ -50,7 +50,7 @@ describe('resultCell never shows a number for missing data', () => {
 describe('renderScorecard', () => {
   it('renders one row per skill with three cells, missing results as a dash', () => {
     const html = renderScorecard([{ metricId: 'review.coverage', state: 'ok', kind: 'rate', value: 0.97, k: 308, n: 318, pending: 0, corrected: 0, ci: { lower: 0.94, upper: 0.98 } }])
-    expect((html.match(/<tr>/g) ?? []).length).toBe(10)
+    expect((html.match(/<tr>/g) ?? []).length).toBe(12)
     expect(html).toContain('97%')
     expect(html).toContain('filing is the claim')
   })
@@ -107,6 +107,12 @@ describe('mobile layout', () => {
   it('table scrollers are positioned, so visually-hidden labels inside cannot widen the page', () => {
     const css = readFileSync(fileURLToPath(new URL('../../../ui/styles/components.css', import.meta.url)), 'utf8')
     expect(css).toMatch(/\.table-scroll \{[^}]*position: relative/)
+  })
+  // T22 live check at 390 px: a "Not collected yet: GitHub" chip in an overview card's narrow fact
+  // column widened the page by 8 px; chips there wrap inside their column.
+  it('chips in an overview card fact wrap, so a long source name cannot widen the page', () => {
+    const css = readFileSync(fileURLToPath(new URL('../../../ui/styles/function.css', import.meta.url)), 'utf8')
+    expect(css).toMatch(/\.fn-facts dd \.chip \{[^}]*white-space: normal/)
   })
 })
 

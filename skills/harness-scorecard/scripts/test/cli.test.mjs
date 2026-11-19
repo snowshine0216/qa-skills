@@ -60,7 +60,7 @@ describe('harness-scorecard CLI', () => {
 
   it('status on an empty store: every metric is an error (source not collected), never a number', () => {
     const body = JSON.parse(run(['status'], { QA_SKILLS_MAIN_ROOT: root }).stdout)
-    expect(body.results).toHaveLength(95) // 33 Stage 1 + 3 Stage 3 escapes + 48 cost/time + 6 function totals + 5 turnarounds
+    expect(body.results).toHaveLength(122) // 47 Stage 1 (14 automation-review) + 3 Stage 3 escapes + 60 cost/time + 6 function totals + 5 turnarounds + 1 run duration
     body.results.filter((r) => r.state !== 'later-stage').forEach((r) => {
       expect(r.state).toBe('error')
       expect(r.reason).toMatch(/^SOURCE_NOT_COLLECTED:/)
@@ -146,6 +146,15 @@ describe('harness-scorecard CLI', () => {
     expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'skills', rows: {} })
     expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['qa-wdio-fix-jobs', 'unavailable'], ['qa-test-plan', 'unavailable'], ['qa-test-run', 'unavailable'], ['qa-wdio-author', 'unavailable']])
     expect(existsSync(join(realpathSync(root), 'output', 'harness-scorecard', 'ledger.sqlite'))).toBe(false)
+  }, 2 * BASH_TIMEOUT_MS)
+
+  it('read areview --dry-run reads automation-review runs under the primary output and writes nothing', () => {
+    const result = run(['read', 'areview', '--dry-run'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(result.status).toBe(0)
+    const body = JSON.parse(result.stdout)
+    expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'areview', rows: {}, triage: {} })
+    expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['areview-summary', 'unavailable'], ['areview-hand', 'unavailable'], ['areview-outcomes', 'unavailable']])
+    expect(existsSync(join(realpathSync(root), 'output'))).toBe(false)
   }, 2 * BASH_TIMEOUT_MS)
 
   it('read with an unknown source is a usage error listing the sources', () => {

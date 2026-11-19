@@ -26,8 +26,10 @@ const keyOf = (row) => row.id.slice(DEFECT_PREFIX.length)
 
 // Whether the server builds an evidence bundle for this row; the units panel shows the Evidence
 // button only then (SPEC-unit-details §1 N1).
+// An automation-review call (origin areview) opens areviewEvidence.mjs; a Grok pipeline row has none.
 const OWN_LANES = new Set(['defect', 'verify', 'author-pr'])
-export const hasEvidence = (row) => OWN_LANES.has(row.lane) || isFinding(row) || isScenario(row) || isPlan(row)
+export const isAreview = (row) => row.lane === 'pipeline-tc' && row.facts?.origin === 'areview'
+export const hasEvidence = (row) => OWN_LANES.has(row.lane) || isFinding(row) || isScenario(row) || isPlan(row) || isAreview(row)
 
 // → { ok: true, row } | { ok: false, status, code }
 export const evidenceTarget = (rows, id) => {
