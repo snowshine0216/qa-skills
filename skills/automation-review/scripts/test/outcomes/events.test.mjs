@@ -109,3 +109,11 @@ describe('appendOutcomes (append-only, 0600, deduplicated)', () => {
     expect(() => statSync(outcomesPath(root))).toThrow()
   })
 })
+
+describe('appendOutcomes under the data-root registry lock', () => {
+  it('concurrent appends of the same event write it once', async () => {
+    const outs = await Promise.all(Array.from({ length: 6 }, () => appendOutcomes(root, [hand()])))
+    expect(lines()).toHaveLength(1)
+    expect(outs.map((o) => o.appended).reduce((a, b) => a + b, 0)).toBe(1)
+  })
+})

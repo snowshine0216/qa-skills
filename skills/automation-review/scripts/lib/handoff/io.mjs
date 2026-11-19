@@ -2,7 +2,8 @@
 //   approvals.jsonl  <dataRoot>/output/automation-review/registry/approvals.jsonl, one Approval per
 //                    line, next to known-issues.json. A missing file is no approvals; an invalid
 //                    line is an error (the caller stops with exit 1 before writing anything).
-//                    Appends are validated first, then written atomically (whole file, 0600).
+//                    Appends are validated first, then written atomically (whole file, 0600)
+//                    under the data-root registry lock (io/registryLock.mjs).
 //   handoff/         <runDir>/handoff/<target>/<slug>.json + .md and QUEUE.md. Built in a fresh
 //                    folder, then swapped in, so a regenerated queue never keeps a stale packet.
 //                    Every file is 0600 (writeTextAtomic); the qa-test markdown needs it (password).
@@ -11,6 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { validateApproval } from '../../../../../lib/qa-review/index.mjs'
 import { registryPath } from '../io/registryIo.mjs'
+import { withRegistryLock } from '../io/registryLock.mjs'
 import { writeJsonAtomic, writeTextAtomic } from '../runstate/runFolder.mjs'
 import { QUEUE_FILE } from './queue.mjs'
 
@@ -54,15 +56,17 @@ export const readApprovals = async (dataRoot) => {
   return parsed.ok ? { ok: true, exists: true, path, approvals: parsed.approvals } : { ok: false, path, errors: parsed.errors }
 }
 
-/** Validate every record, then rewrite the file with them appended (atomic, 0600). */
+/** Validate every record, then rewrite the file with them appended (atomic, 0600), under the registry lock. */
 export const appendApprovals = async (dataRoot, records) => {
   const path = approvalsPath(dataRoot)
   const errors = records.flatMap((r, i) => validateApproval(r).errors.map((e) => `approval[${i}]: ${e}`))
   if (errors.length > 0) return { ok: false, path, errors }
-  const current = (await readText(path)) ?? ''
-  const base = current === '' || current.endsWith('\n') ? current : `${current}\n`
-  await writeTextAtomic(path, `${base}${records.map((r) => JSON.stringify(r)).join('\n')}\n`)
-  return { ok: true, path, appended: records.length }
+  return withRegistryLock(dataRoot, async () => {
+    const current = (await readText(path)) ?? ''
+    const base = current === '' || current.endsWith('\n') ? current : `${current}\n`
+    await writeTextAtomic(path, `${base}${records.map((r) => JSON.stringify(r)).join('\n')}\n`)
+    return { ok: true, path, appended: records.length }
+  })
 }
 
 const writeInto = (dir, entries, queue) => Promise.all([

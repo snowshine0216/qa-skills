@@ -57,6 +57,14 @@ describe('approvals registry', () => {
     expect(statSync(approvalsPath(root)).mode & 0o777).toBe(0o600)
   })
 
+  it('concurrent appends never lose an approval (data-root registry lock)', async () => {
+    const root = fresh()
+    const kinds = ['diagnose', 'jira', 'hand-action', 'diagnose', 'jira', 'hand-action']
+    await Promise.all(kinds.map((k, i) => appendApprovals(root, [approval(CASE, k, { note: `n${i}` })])))
+    const notes = readFileSync(approvalsPath(root), 'utf8').trim().split('\n').map((l) => JSON.parse(l).note).toSorted()
+    expect(notes).toEqual(kinds.map((_, i) => `n${i}`))
+  })
+
   it('refuses an invalid record and writes nothing', async () => {
     const root = fresh()
     const out = await appendApprovals(root, [approval(CASE, 'diagnose', { note: '' })])

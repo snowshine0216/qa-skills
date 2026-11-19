@@ -4,11 +4,13 @@
 // file is no outcomes; an invalid line is an error (the caller stops with exit 1, writing nothing).
 // Appends are validated first, deduplicated against the file and the batch (eventKey: one
 // clearance per call, one promotion per TC and ref, one hand verdict per call, verdict and day),
-// then written with ONE O_APPEND write of whole lines (atomic per line), mode 0600.
+// then written with ONE O_APPEND write of whole lines (atomic per line), mode 0600; the read,
+// dedupe and append run under the data-root registry lock (two profiles never double-write).
 import { chmod, mkdir, open, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { validateOutcome } from '../../../../../lib/qa-review/index.mjs'
 import { registryPath } from '../io/registryIo.mjs'
+import { withRegistryLock } from '../io/registryLock.mjs'
 
 export const OUTCOMES_FILE = 'outcomes.jsonl'
 
@@ -75,11 +77,7 @@ const appendLines = async (path, text) => {
   await chmod(path, 0o600)
 }
 
-/** @returns {Promise<{ ok: true, path, appended, skipped } | { ok: false, path, errors }>} */
-export const appendOutcomes = async (dataRoot, records) => {
-  const path = outcomesPath(dataRoot)
-  const errors = records.flatMap((r, i) => validateOutcome(r).errors.map((e) => `outcome[${i}]: ${e}`))
-  if (errors.length > 0) return { ok: false, path, errors }
+const dedupeAndAppend = async (path, records) => {
   const text = await readText(path)
   const current = text === null ? { ok: true, outcomes: [] } : parseOutcomes(text)
   if (!current.ok) return { ok: false, path, errors: current.errors }
@@ -89,4 +87,12 @@ export const appendOutcomes = async (dataRoot, records) => {
     await appendLines(path, `${lead}${fresh.map((r) => JSON.stringify(r)).join('\n')}\n`)
   }
   return { ok: true, path, appended: fresh.length, skipped: records.length - fresh.length }
+}
+
+/** Validate, then read + dedupe + append under the data-root registry lock (io/registryLock.mjs). */
+export const appendOutcomes = async (dataRoot, records) => {
+  const path = outcomesPath(dataRoot)
+  const errors = records.flatMap((r, i) => validateOutcome(r).errors.map((e) => `outcome[${i}]: ${e}`))
+  if (errors.length > 0) return { ok: false, path, errors }
+  return withRegistryLock(dataRoot, () => dedupeAndAppend(path, records))
 }
