@@ -1,7 +1,8 @@
 // Hand-check credentials (SPEC-hand-check "Credentials"), I/O edge. The password of each selected
 // check is written to <runDir>/hand/secrets/<slug>.json (folder 0700, file 0600, atomic) when the
 // manifest is created; the agent reads it there. hand-resume removes the whole folder (also when it
-// fails), so the password lives only in the case file and, for the dispatch, here.
+// fails), so outside the case file the password lives only here (for the dispatch) and in the
+// run's qa-test packet markdown (handoff/qa-test/<slug>.md, also 0600), which a person reads.
 import { chmod, mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'

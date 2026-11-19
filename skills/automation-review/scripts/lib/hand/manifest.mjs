@@ -23,6 +23,8 @@ const shellQuote = (s) => (SAFE_WORD.test(s) ? s : `'${s.replaceAll("'", "'\\''"
 /** Run-relative paths of one check: the agent output, the secrets file and the screenshot folder. */
 export const handPaths = (slug) => ({ output: `hand/${slug}.json`, secrets: `hand/secrets/${slug}.json`, shots: `hand/${slug}` })
 
+export const handLine = (runDir) => `${RUN_SH} hand --run ${shellQuote(runDir)}`
+
 export const handResumeLine = (runDir) => `${RUN_SH} hand-resume --run ${shellQuote(runDir)}`
 
 /** The steps needing permission that a covering hand-action `Approval` (approvals.mjs) allows (all or none). */

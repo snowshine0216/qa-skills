@@ -133,9 +133,9 @@ describe('nextStep (pure)', () => {
     expect(nextStep('/r', 'awaiting-repair', { synthRepair: false }).spawnManifest).toBe('/r/judgment/repair/manifest.json')
   })
 
-  it('a rendered run stopped before its handoff: run the resume command; a handed-off run has no next step (T15)', () => {
+  it('a rendered run stopped before its handoff: run the resume command; a handed-off run suggests the hand check', () => {
     expect(nextStep('/r', 'rendered')).toEqual({ next: 'the run stopped between steps: run the resume command', resume: 'bash skills/automation-review/scripts/run.sh resume --run /r' })
-    expect(nextStep('/r', 'handed-off')).toEqual({ next: null })
+    expect(nextStep('/r', 'handed-off')).toEqual({ next: 'handed off: run the hand check (hand) when the qa-test packets should be checked', hand: 'bash skills/automation-review/scripts/run.sh hand --run /r' })
   })
 
   it('a run awaiting its hand check points at hand/manifest.json (sequential) and hand-resume; hand-done needs hand-resume (T18)', () => {

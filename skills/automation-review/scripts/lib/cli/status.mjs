@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { MANIFEST_FILE, resumeCommand } from '../judgment/manifest.mjs'
-import { HAND_MANIFEST_FILE, handResumeLine } from '../hand/manifest.mjs'
+import { HAND_MANIFEST_FILE, handLine, handResumeLine } from '../hand/manifest.mjs'
 import { REPAIR_MANIFEST_FILE } from '../judgment/repair.mjs'
 import { SYNTH_MANIFEST_FILE } from '../judgment/synth.mjs'
 import { SYNTH_REPAIR_MANIFEST_FILE } from '../judgment/synthRepair.mjs'
@@ -39,6 +39,7 @@ export const nextStep = (runDir, state, { synthRepair = false } = {}) => {
     const spawnManifest = join(runDir, HAND_MANIFEST_FILE)
     return { next: `dispatch ${spawnManifest} (one request at a time, sequentially), then run the resume command`, spawnManifest, resume: handResumeLine(runDir) }
   }
+  if (state === 'handed-off') return { next: 'handed off: run the hand check (hand) when the qa-test packets should be checked', hand: handLine(runDir) }
   if (state === 'hand-done') return { next: 'the hand check is recorded but not re-rendered: run the resume command', resume: handResumeLine(runDir) }
   if (state === 'created') return { next: 'gather never finished: start a new run' }
   return { next: null }
