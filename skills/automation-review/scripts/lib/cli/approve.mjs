@@ -4,13 +4,16 @@
 //     the approvals registry is read first (invalid → exit 1, nothing written), one Approval per
 //     caseId is appended (--cluster: every caseId of the case's cluster in that run, each naming
 //     the cluster), then the run's packets and QUEUE.md are regenerated (the state stays
-//     handed-off). A run that is not handed off yet is refused (exit 1). Nothing is sent, filed or fixed.
+//     handed-off). A run that is not handed off yet is refused (exit 1), also when it changed
+//     while waiting for the lock (run.json is re-read inside it and saved from that copy).
+//     --for hand-action also takes an open POSSIBLE PROD call of an earlier run of the profile
+//     (approveScope.mjs); hand on this run then approves that TC's steps. Nothing is sent, filed or fixed.
 //   handoff status --run <dir>
 //     Read-only: QUEUE.md in the JSON line.
 // Exit 0 ok · 1 usage / validation / state · 2 environment (lock held).
 import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { API_VERSION, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
+import { API_VERSION } from '../../../../../lib/qa-review/index.mjs'
 import { HANDOFF_DIR, appendApprovals, readApprovals } from '../handoff/io.mjs'
 import { QUEUE_FILE } from '../handoff/queue.mjs'
 import { dataRootOfRun, refreshHandoff } from '../runstate/handoffPhase.mjs'
@@ -18,6 +21,7 @@ import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
 import { saveRun } from '../runstate/runFolder.mjs'
+import { caseScope, casesDirFor } from './approveScope.mjs'
 import { APPROVE_USAGE, HANDOFF_USAGE, parseApproveArgs, parseHandoffArgs } from './approveArgs.mjs'
 import { permissionPatterns } from './handoffStep.mjs'
 import { runDefaults } from './runDeps.mjs'
@@ -56,26 +60,41 @@ const missingWarnings = (entries, ids, kind) => ids
   .filter((id) => !entries.some((e) => e.caseIds[0] === id && e.target === TARGET_OF[kind]))
   .map((id) => `no ${TARGET_OF[kind]} packet for ${id} yet (${NEEDS[kind]}); the approval is recorded`)
 
-const approveLocked = (d, ctx, args) => async () => {
+const caseNotInRun = (caseId, run) => ({ exitCode: 1, error: 'CASE_NOT_IN_RUN', message: `${caseId} is not a caseId of run ${run.runId} (hand-action also takes an open call of an earlier run of the profile)` })
+
+const notHandedOff = (run) => ({ exitCode: 1, error: 'NOT_HANDED_OFF', state: run.state, message: `run is at ${run.state}; approve needs a handed-off run (run resume first)` })
+
+const packetReport = (r, ids, kind, scope) => (scope === 'earlier'
+  ? { packets: [], notes: [`hand-action approval for an open call of an earlier run: hand on ${r.run.runId} uses it for that TC`] }
+  : { packets: packetLines(r.entries, ids), warnings: missingWarnings(r.entries, ids, kind) })
+
+/** Under the profile lock: re-read run.json, check it again, append, regenerate, save from the re-read run. */
+export const approveLocked = (d, ctx, args) => async () => {
+  const run = (await readJsonOrNull(join(ctx.runDir, 'run.json'))) ?? ctx.run
+  if (run.state !== 'handed-off') return notHandedOff(run)
   const dataRoot = dataRootOfRun(ctx.runDir)
   const current = await readApprovals(dataRoot)
   if (!current.ok) return { exitCode: 1, error: 'INVALID_APPROVALS', path: current.path, errors: current.errors }
-  const cases = await readCases(ctx.runDir)
+  const scope = caseScope(args.case, run, args.for)
+  if (scope === null) return caseNotInRun(args.case, run)
+  const where = await casesDirFor({ scope, caseId: args.case, runDir: ctx.runDir, run, dataRoot, profile: ctx.profile })
+  if (where.error) return where.error
+  const cases = await readCases(where.casesDir)
   const kase = cases.find((c) => c.caseId === args.case)
-  if (!kase) return { exitCode: 1, error: 'CASE_NOT_FOUND', message: `no case ${args.case} in ${ctx.runDir}` }
+  if (!kase) return { exitCode: 1, error: 'CASE_NOT_FOUND', message: `no case ${args.case} in ${where.casesDir}` }
   const pack = await permissionPatterns(ctx)
   if (!pack.ok) return pack.body
   const records = approvalRecords({ cases, kase, args, approvedAt: isoNow(d.now) })
   const appended = await appendApprovals(dataRoot, records)
   if (!appended.ok) return { exitCode: 1, error: 'INVALID_APPROVAL', path: appended.path, errors: appended.errors }
-  const r = await refreshHandoff(ctx, ctx.run, { patterns: pack.patterns })
+  const r = await refreshHandoff({ ...ctx, run }, run, { patterns: pack.patterns })
   if (r.error) return { ...r.error, path: appended.path, approved: records.map((a) => a.caseId) }
-  await saveRun(ctx, r.run)
+  const saved = await saveRun(ctx, r.run)
   const ids = records.map((a) => a.caseId)
-  const warnings = missingWarnings(r.entries, ids, args.for)
+  const { packets, warnings = [], notes } = packetReport(r, ids, args.for, scope)
   return {
-    exitCode: 0, approved: ids, for: args.for, ...(args.cluster ? { cluster: kase.cluster } : {}), path: appended.path,
-    packets: packetLines(r.entries, ids), handoff: r.report, ...(warnings.length > 0 ? { warnings } : {}),
+    exitCode: 0, state: saved.state, approved: ids, for: args.for, ...(args.cluster ? { cluster: kase.cluster } : {}), path: appended.path,
+    packets, handoff: r.report, ...(notes ? { notes } : {}), ...(warnings.length > 0 ? { warnings } : {}),
   }
 }
 
@@ -87,8 +106,8 @@ export const approveCommand = async (argv, deps = {}) => {
   if (opened.error) return opened.error
   const { runDir, run } = opened
   const at = where('approve', runDir, run)
-  if (run.state !== 'handed-off') return { exitCode: 1, ...at, error: 'NOT_HANDED_OFF', message: `run is at ${run.state}; approve needs a handed-off run (run resume first)` }
-  if (runIdOfCaseId(parsed.args.case) !== run.runId) return { exitCode: 1, ...at, error: 'CASE_NOT_IN_RUN', message: `${parsed.args.case} is not a caseId of run ${run.runId}` }
+  if (run.state !== 'handed-off') return { ...at, ...notHandedOff(run) }
+  if (caseScope(parsed.args.case, run, parsed.args.for) === null) return { ...at, ...caseNotInRun(parsed.args.case, run) }
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
   const ctx = { runDir, run, profile: loaded.profile, clock: d.now, deps: d, afterStateSaved: d.afterStateSaved }

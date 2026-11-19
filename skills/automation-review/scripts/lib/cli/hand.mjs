@@ -45,6 +45,14 @@ const refusal = (command, runDir, run) => {
   return { exitCode: 1, error: 'NOT_AWAITING_HAND', message: `run is at ${run.state}; hand-resume continues a run at awaiting-hand or hand-done (run hand first)` }
 }
 
+/** Under the lock: re-read run.json and repeat the state check before the step (another command may have moved it). */
+export const recheckedStep = (command, runDir, step) => async (ctx) => {
+  const run = (await readJsonOrNull(join(runDir, 'run.json'))) ?? ctx.run
+  const refused = refusal(command, runDir, run)
+  if (refused) return { ...refused, state: run.state }
+  return step({ ...ctx, run }, run)
+}
+
 const contextOf = async (d, runDir, run, extra) => {
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { error: { exitCode: 1, error: loaded.error, errors: loaded.errors } }
@@ -66,7 +74,7 @@ const locked = async (command, d, args, step, extra = {}) => {
   if (refused) return { ...at, ...refused }
   const c = await contextOf(d, runDir, run, extra)
   if (c.error) return { ...at, ...c.error }
-  const out = await withProfileLock(dirname(runDir), run.profile, async () => step(c.ctx, (await readJsonOrNull(join(runDir, 'run.json'))) ?? run))
+  const out = await withProfileLock(dirname(runDir), run.profile, () => recheckedStep(command, runDir, step)(c.ctx))
   if (out.held) return { exitCode: 2, ...at, error: 'LOCK_HELD', message: `profile ${run.profile} is locked by another run`, holder: out.holder }
   return { ...at, ...out.value }
 }

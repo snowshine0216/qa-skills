@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
-import { approveCommand, handoffCommand } from '../../lib/cli/approve.mjs'
+import { approveCommand, approveLocked, handoffCommand } from '../../lib/cli/approve.mjs'
+import { handCommand } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { approvalsPath } from '../../lib/handoff/io.mjs'
 import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
@@ -114,6 +115,53 @@ describe('approve: refusals (nothing written)', () => {
     await held
     expect(out).toMatchObject({ exitCode: 2, error: 'LOCK_HELD' })
     expect(approvals()).toEqual([])
+  })
+})
+
+describe('approve --for hand-action: an open call of an earlier run (Checkpoint D 7)', () => {
+  const laterRun = async () => {
+    const later = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(root, 'pack.json') })
+    expect(later.state).toBe('handed-off')
+    return later.runDir
+  }
+  const approveIn = (runDir, caseId, kind) => approveCommand(['--run', runDir, '--case', caseId, '--for', kind, '--note', 'owner: go ahead'], deps())
+
+  it('accepts the open POSSIBLE PROD call of an earlier run, and hand on the later run approves its steps', async () => {
+    const later = await laterRun()
+    const out = await approveIn(later, PROD, 'hand-action')
+    expect(out).toMatchObject({ exitCode: 0, approved: [PROD], for: 'hand-action', state: 'handed-off' })
+    expect(approvals().map((a) => [a.caseId, a.for])).toEqual([[PROD, 'hand-action']])
+    const stamped = { ...deps(), now: () => new Date('2026-11-19T06:00:00Z'), stampIo: { stamp: async () => ({ ok: true }), hasSessionStamp: () => false } }
+    expect((await handCommand(['--run', later], stamped)).state).toBe('awaiting-hand')
+    const [request] = readJson(join(later, 'hand', 'manifest.json')).requests
+    expect(request.caseId).toBe('reporteditor:2026-11-19:wdio-jenkins:Menubar:TC85654')
+    expect(request.audit.approvedSteps).toEqual(request.audit.needsPermission.map((n) => n.step))
+  })
+
+  it('refuses an earlier caseId that is not an open call, and any earlier caseId for diagnose or jira', async () => {
+    const later = await laterRun()
+    expect(await approveIn(later, idOf('BCIN-152_02'), 'hand-action')).toMatchObject({ exitCode: 1, error: 'NOT_AN_OPEN_CALL' })
+    expect(await approveIn(later, PROD, 'diagnose')).toMatchObject({ exitCode: 1, error: 'CASE_NOT_IN_RUN' })
+    expect(approvals()).toEqual([])
+  })
+})
+
+describe('approve under the lock (Checkpoint D 8)', () => {
+  const ctxOf = (run) => ({ runDir: dir, run, profile: { id: 'reporteditor' }, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps() })
+  const args = { run: dir, case: A, for: 'diagnose', note: 'owner: go', cluster: false }
+
+  it('repeats the state check on the run.json read inside the lock', async () => {
+    const stale = readJson(join(dir, 'run.json'))
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...stale, state: 'awaiting-hand' }))
+    expect(await approveLocked(deps(), ctxOf(stale), args)()).toMatchObject({ exitCode: 1, error: 'NOT_HANDED_OFF' })
+    expect(approvals()).toEqual([])
+  })
+
+  it('saves from the run re-read inside the lock, never the stale copy', async () => {
+    const stale = readJson(join(dir, 'run.json'))
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...stale, marker: 'written meanwhile' }))
+    expect((await approveLocked(deps(), ctxOf(stale), args)()).exitCode).toBe(0)
+    expect(readJson(join(dir, 'run.json')).marker).toBe('written meanwhile')
   })
 })
 

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug, validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
 import { parseHandReport } from '../../../../harness-scorecard/scripts/lib/readers/grok/handReport.mjs'
-import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
+import { handCommand, handResumeCli, recheckedStep } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
 import { stageRecordsOf, traceFile } from '../../lib/runstate/measure.mjs'
@@ -227,5 +227,16 @@ describe('hand over two runs: an earlier open call on the same TC', () => {
     const settled = handEvents().filter((e) => e.caseKey === 'wdio-jenkins:Menubar:TC85654').map((e) => [e.settles, e.value.verdict, e.value.inherited ?? false])
     expect(settled).toEqual([[prod2, 'FAIL PRODUCT', false], [PROD, 'FAIL PRODUCT', true]])
     expect(folderHash(first)).toBe(before)
+  })
+})
+
+describe('under the profile lock (Checkpoint D 8)', () => {
+  it('repeats the state check on the run.json read inside the lock before the step runs', async () => {
+    await hand()
+    const calls = []
+    const step = async () => { calls.push('step'); return {} }
+    expect(await recheckedStep('hand', dir, step)({ run: { state: 'handed-off' } })).toMatchObject({ exitCode: 1, error: 'HAND_PENDING', state: 'awaiting-hand' })
+    expect(await recheckedStep('hand-resume', dir, step)({ run: { state: 'handed-off' } })).toEqual({})
+    expect(calls).toEqual(['step'])
   })
 })
