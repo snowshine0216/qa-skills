@@ -6,12 +6,19 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Active work
 
+- **State 2026-11-19 evening (after the pilot):** T23, T23b, T24 done on this branch (not yet in a PR); live pilot done
+  (todo T24 notes). **Open, in order:** (1) owner rotates the `web.customapp` test password (pilot security finding,
+  fixed in code); (2) owner answers the fix-dispatch question (item 4 below); (3) hand checks stay INCONCLUSIVE for custom
+  apps opened by id until the open-URL template is resolved (console shows `/MicroStrategyLibrary/app/config/<GUID>`;
+  candidate follow-up already listed under Known gaps); (4) clearance consoles of 5 green jobs failed to fetch in the pilot
+  (`jenkins console … failed (exit 10)`), investigate; (5) Phase 5 PR, then reinstall the LaunchAgent from the primary
+  checkout (the installed one runs this worktree's code; reporteditor is not installed) — Friday 13:30 would fire it;
+  (6) Checkpoint F (code-reviewer on Phases 4–5, docs, telemetry).
 - **Owner requests 2026-11-19 (after T22b):**
   1. Ship this branch as a PR and merge it to main — **done: #1232**.
-  2. **Schedule exposed in the scorecard, adjustable, default Mon / Wed / Fri, switchable off** — SPEC-scheduler "Owner
-     change 2026-11-19"; todo T23 (re-scoped) and T23b.
-  3. **Pilot run shown to the owner after T23–T24** (the forced scheduled run: report, stamps A and B, log lines,
-     the scorecard Schedule panel).
+  2. **Schedule exposed in the scorecard, adjustable, default Mon / Wed / Fri, switchable off** — **done** (T23, T23b;
+     SPEC-scheduler "Owner change 2026-11-19").
+  3. **Pilot run shown to the owner after T23–T24** — **done 2026-11-19** (three rounds; results and fixes in todo T24).
   4. **Open question (asked 2026-11-19):** the owner expected automation-review to run investigation, hand reproduction
      *and automation fix*. V1 runs the first two; for SCRIPT calls it only writes Fix packets (`fix.mode: plan-only`)
      and dispatches no fix (CAPABILITY-MAP §4.7, §9). Adding fix dispatch (e.g. through `qa-wdio-fix-jobs`) is a scope

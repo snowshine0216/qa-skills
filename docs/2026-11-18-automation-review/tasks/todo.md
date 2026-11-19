@@ -610,7 +610,24 @@ verification recorded here when done. Base test command:
   - Files: `lib/schedule/plist.mjs` (+ test move), scorecard import, `scripts/lib/schedule/{due,slots}.mjs`, `scripts/lib/cli/schedule.mjs`.
   - Deps: T18.
 
-- [ ] **T24 `scheduled.sh` + headless sessions + live forced run** (M) — SPEC-scheduler Headless, ADR 0054
+- [x] **T24 `scheduled.sh` + headless sessions + live forced run** (M) — SPEC-scheduler Headless, ADR 0054
+  - **Live pilot 2026-11-19 (coordinator), afternoon profile, real data root:**
+    - Round 1 (Terminal, `scheduled.sh --force`): launchd's first try failed: TCC "Operation not permitted" on scheduled.sh
+      under ~/Documents (exit 126). A probe LaunchAgent showed node exec'd by the wrapper may spawn /bin/bash on it →
+      wrapper now execs node on `scheduledEntry.mjs` (`f`ix commit). Session A 09:57–10:01Z handed-off (27 cases, 20 subagents,
+      $3.16); session B stopped on a denied `run.sh hand …; echo` → prompts now require exact commands (test-pinned).
+    - Round 2 (launchd kickstart): gate `hand-pending` → session B only on the same run (new: a re-trigger finishes a pending
+      hand check, `schedule due` open.phase); re-rendered, but every check BLOCKED: playwright-cli not on the LaunchAgent PATH
+      (my reinstall dropped ~/.nvm/versions/node/v25.8.1/bin) → `scheduled.sh` preflight `no-playwright-cli` (skip, exit 2).
+    - Round 3 (launchd, full chain): A 10:17:31–10:21:03Z handed-off (run afternoon:2026-11-19-2, 27 cases: 11 POSSIBLE PROD,
+      13 IMAGE, 1 ENV, 2 NOT ASSESSED; $3.17, 20/20 subagents), B 10:21:03–10:28:50Z re-rendered (6 hand agents logged in;
+      6 INCONCLUSIVE unresolved openUrl — custom apps opened by id, 1 BLOCKED unresolved account; $1.88). Schedule-log lines
+      4–5; report + published copy re-rendered. Schedule restored to Mon/Wed/Fri 13:30; LaunchAgent left installed (program
+      = this worktree; reinstall from the primary checkout after the Phase 5 merge). Evidence:
+      `output/playwright/harness-scorecard/pilot-schedule-panel-{1440,390}.png`.
+    - **Security finding:** in round 3 a hand agent snapshotted between hand-login's fill and its own submit; the snapshot
+      printed the `web.customapp` password into that agent's local transcript (no output file). Fixed: hand-login fills and
+      presses Enter in one step; hand agent mirrors forbid snapshots while a password field holds a value. **Owner: rotate it.**
   - Acceptance: CLI flags confirmed from current Claude Code docs first; sessions A and B with pinned model and tools; lock; schedule-log; launcher pin test; ADR 0054 → Accepted.
   - Verify: bats test with fake `claude`; `npm test`; **live:** install one profile, force one run, stamps A and B + report + two log lines.
   - Files: `scripts/scheduled.sh`, `tests/automation-review-scheduled.sh`, `lib/tests/agentLauncherPin.test.mjs`, ADR.
