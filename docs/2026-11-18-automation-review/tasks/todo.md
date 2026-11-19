@@ -615,6 +615,25 @@ verification recorded here when done. Base test command:
   - Verify: bats test with fake `claude`; `npm test`; **live:** install one profile, force one run, stamps A and B + report + two log lines.
   - Files: `scripts/scheduled.sh`, `tests/automation-review-scheduled.sh`, `lib/tests/agentLauncherPin.test.mjs`, ADR.
   - Deps: T23.
+  - [x] **Code** — Done 2026-11-19: flags confirmed by the coordinator from the Claude Code 2.1.328 CLI reference and
+    headless docs; permission-rule syntax from the docs (Edit rules cover Write, `//` absolute paths; `Agent(name)` is
+    documented for the agent `tools` field: the live pilot confirms it as an `--allowedTools` rule).
+    `scripts/scheduled.sh <profile> [--force]` (bash 3.2): refuse inside an agent session (exit 2) → mkdir lock with pid +
+    stale detection → `run.sh schedule due` (new read-only gate verb: due / reason / slot / logSlot / lastRendered / open
+    run of the slot / latest) → `claude` on PATH or exit 2 → session A `claude -p <session-a.md> --model <schedule.model>
+    --permission-mode dontAsk --output-format json --strict-mcp-config --mcp-config scheduled/mcp-none.json --allowedTools
+    <schedule.tools.review>` (90 min) → session B with `schedule.tools.hand` only after `handed-off` (120 min); timeout
+    kills the session's process group (exit 124). Helper `scripts/scheduled.mjs session|log|field` (not a run.sh verb):
+    filled prompts, tools with `{dataRoot}` expanded, one validated `schedule-log.jsonl` line per session or skip. Profiles:
+    `schedule.model` (`claude-opus-5-5`) + `schedule.tools { review, hand }` (validated: no unrestricted Bash, no Bash rule
+    that starts an agent CLI). Proxy not exported (runs scope it to their Jenkins/Spectre children). Tests:
+    `tests/automation_review_scheduled.sh` (underscore, like `automation_review_hand_login.sh`; fake `claude`, `env -i`,
+    `/bin/bash`: 37 checks), `lib/tests/agentLauncherPin.test.mjs`, unit tests for `schedule due`, the helper, gate runs
+    and session plan; `noBridgeSelector.test.mjs` unchanged and green. ADR 0054 Accepted (flags in "Implementation");
+    SPEC-scheduler "Built in T24"; SKILL.md and `--help`. Counts: automation-review + lib suites 231 / 2963 → 237 / 3066;
+    harness-scorecard 203 / 2555 unchanged; both self-tests ok.
+  - [ ] **Live pilot** (coordinator): install one profile, force one run from launchd or a terminal (not from inside an
+    agent session: scheduled.sh refuses), confirm stamps A and B + report + two log lines.
 
 ### Checkpoint F (V1 complete)
 - [ ] All CAPABILITY-MAP success criteria checked with evidence; `code-reviewer` on Phases 4–5; docs (SKILL.md, scorecard SKILL.md) updated; telemetry run. Report to owner with artifact paths.

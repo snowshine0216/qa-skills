@@ -47,6 +47,26 @@ scheduled.sh <profile>
 - `claude` may appear only in `scripts/scheduled.sh`. A test pins that, next to
   `noBridgeSelector.test.mjs`.
 
+*Built in T24 (2026-11-19):* `scripts/scheduled.sh <profile> [--force]` (bash 3.2, as launchd runs it):
+refuse inside an agent session (exit 2, logged `inside-agent-session`) → per-profile mkdir lock
+`<data root>/output/automation-review/logs/scheduled-<profile>.lock` with the holder pid (a dead pid, or no
+pid after 5 min, is stale; held → `lock-held`, exit 0) → gate `run.sh schedule due --profile <p> [--force]`
+(read-only JSON: `due`, `reason`, `slot`, `logSlot`, `lastRendered`, `open` = the newest unfinished run created
+at or after the slot, `latest`) → `claude` on PATH or `no-binary`, exit 2. Session A resumes `open` when there
+is one, else starts a run. Profiles carry `schedule.model` (pinned `claude-opus-5-5`) and `schedule.tools
+{ review, hand }` (permission rules; `{dataRoot}` expands to the absolute data root). Prompts are versioned in
+`skills/automation-review/scheduled/prompts/session-{a,b}.md`. The proxy is **not** exported: runs already
+give the profile proxy to their Jenkins and Spectre children only (`jenkinsIo.childEnv`, `curl -x`), and the
+session's own traffic keeps the owner's environment (the plist passes `HTTP(S)_PROXY` from install time).
+Session JSON goes to `<data root>/output/automation-review/logs/sessions/<profile>-<stamp>-<A|B>.json`
+(+ `.err.log`, 0600). Lines: a skip has `session: null, runId: null, state: skipped, reason`; a session line
+has the run it worked on (a run newer than the latest before it, or the run it resumed) or, when it made
+none, `runId: null, state: skipped, reason: no-run`; a timeout has `exitCode: null, reason: timeout`. Exit 0
+chain done or normal skip, 1 a session failed or stopped short of its state (`handed-off` for A,
+`re-rendered` for B) or a gate error, 2 environment, 124 timeout. Timeouts override:
+`AUTOMATION_REVIEW_SESSION_A_TIMEOUT_S`, `AUTOMATION_REVIEW_SESSION_B_TIMEOUT_S`. The flags are in ADR 0054
+"Implementation".
+
 ### Install
 
 `run.sh schedule install|status|uninstall [--profile <p>]` writes, loads, reports or removes the
