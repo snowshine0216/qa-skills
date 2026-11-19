@@ -1,6 +1,6 @@
-# Handoff: automation-review V1 (after Checkpoint E, before Phase 5)
+# Handoff: automation-review V1 (Phases 0–5 merged; follow-ups F1/F2 and Checkpoint F open)
 
-Written 2026-11-19 for a clean session; updated 2026-11-19 after Checkpoint E. Read this, then `tasks/todo.md` (done-notes per task) and
+Written 2026-11-19 for a clean session; last updated 2026-11-19 late, after #1233 merged. Read this, then `tasks/todo.md` (done-notes per task) and
 `git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
 task in `tasks/plan.md`; checkpoints need a short report to the owner before the next phase.
 
@@ -89,7 +89,19 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Resume
 
-- **Remaining work (dependency order):** T19 areview reader + Grok skip + origin families (also move the three
+- **Exact next action (2026-11-19 late; supersedes the older "Exact next action" and "Remaining work" bullets below):**
+  1. Read this file and `tasks/todo.md` ("Follow-ups (owner, 2026-11-19 after the pilot)", Checkpoint F, T24 pilot notes).
+  2. Start from `origin/main` (everything through #1233 is there) on a new branch. This worktree's branch is fully merged.
+  3. Re-run the recorded checks:
+     - `npx vitest run skills/automation-review lib/qa-review lib/tests lib/scorecard-ledger` → about 239 files / 3076 tests
+     - `npx vitest run skills/harness-scorecard` → about 203 / 2555
+     - `bash tests/automation_review_scheduled.sh` → 41 passed
+     - `bash tests/automation_review_hand_login.sh` → 15 passed
+     - both `run.sh --self-test` ok
+  4. Then take the open items in the order of "Active work": F1 spec (SPEC-handcheck) → owner check-in → build test-first;
+     F2 spec (SPEC-scheduler, ADR 0054 superseded in part) → owner check-in; Checkpoint F.
+  5. Do not reinstall any LaunchAgent (F2). Dev runs use a scratch data root.
+- **Remaining work (historical, all done through T24):** T19 areview reader + Grok skip + origin families (also move the three
   harness-scorecard helpers that automation-review imports — `dataPaths`, `rowId`, `readCorrections` — into `lib/`)
   → T20 clearance settlement + catalog → T21 new metrics → T22 UI rows + evidence allowlist (exclude `cases/`,
   `hand/secrets/`, `handoff/qa-test/*.md`) → Checkpoint E → T23–T24 scheduler (verify Claude CLI flags first) →
@@ -122,7 +134,7 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 - **State after T22a–T22c (2026-11-19):** automation-review + lib 222 / 2852; harness-scorecard 199 / 2498; both
   self-tests ok. Playwright evidence `output/playwright/harness-scorecard/t22c-*.png`. Scratch data root of that session:
   `<this session's scratchpad>/data-root` (copy of the previous one, collected grok + areview + usage).
-- **Exact next action (superseded below where it differs):** read this file and `tasks/todo.md` (T19–T22, Checkpoint E done-notes); `git status`; run
+- **Exact next action (historical, before T22a; superseded by the one at the top of Resume):** read this file and `tasks/todo.md` (T19–T22, Checkpoint E done-notes); `git status`; run
   `npx vitest run skills/automation-review lib/qa-review lib/tests lib/scorecard-ledger` → 221 files / 2820,
   `npx vitest run skills/harness-scorecard` → 199 / 2487, both `run.sh --self-test` ok; do T22a–T22c (owner answers to
   Checkpoint E, below) test-first, with Playwright evidence for the UI cell; then start T23 (SPEC-scheduler; T24 must write schedule-log lines through `lib/qa-review/scheduleLog.mjs`
