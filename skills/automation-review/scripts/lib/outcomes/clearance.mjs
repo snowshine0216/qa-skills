@@ -31,20 +31,21 @@ export const specChangedOf = (query, answer) => {
   return Array.isArray(answer) ? answer : null
 }
 
-const valueOf = ({ call, pass, specChanged, runId }) => {
+const valueOf = ({ call, pass, specChanged, runId, baseline }) => {
   const productVersion = { from: call.libraryVersion ?? null, to: pass.libraryVersion ?? null }
   return {
     call: call.id, callClass: call.class, failRun: call.runId ?? `grok:${call.reviewDate}`, passRun: runId,
     failBuild: { job: call.job, number: call.build ?? null }, passBuild: { job: pass.job, number: pass.build },
     failCommit: isSha(call.commit) ? call.commit : null, passCommit: isSha(pass.commit) ? pass.commit : null,
     specChanged, productVersion, attribution: attributionOf(specChanged, productVersion),
+    ...(baseline ? { baseline } : {}),
   }
 }
 
-/** The clearance Outcome for one (open call, pass). A Grok call has no caseId: settles is null. */
-export const clearanceEvent = ({ call, pass, specChanged, runId, observedAt }) => ({
+/** The clearance Outcome for one (open call, pass); baseline (T22b) only for an areview IMAGE call. A Grok call has no caseId: settles is null. */
+export const clearanceEvent = ({ call, pass, specChanged, runId, observedAt, baseline }) => ({
   apiVersion: API_VERSION, kind: 'Outcome', caseKey: call.caseKey, settles: call.origin === 'areview' ? call.id : null,
-  event: 'clearance', value: valueOf({ call, pass, specChanged, runId }), observedAt, source: { kind: 'review-run', ref: runId },
+  event: 'clearance', value: valueOf({ call, pass, specChanged, runId, baseline }), observedAt, source: { kind: 'review-run', ref: runId },
 })
 
 const clearedCalls = (outcomes) => new Set(outcomes.filter((o) => o.event === 'clearance').map((o) => o.value?.call))

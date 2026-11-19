@@ -1,9 +1,9 @@
 // loadOpenCalls over a temp data root: earlier run folders of the profile (summary + case files),
 // outcomes.jsonl, and the scorecard ledger (missing here, or a real one written by its store).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { openStore } from '../../../../harness-scorecard/scripts/lib/ledger/store.mjs'
@@ -112,5 +112,42 @@ describe('loadOpenCalls: reads (Checkpoint D 13)', () => {
     expect(out.calls).toHaveLength(20)
     expect(flight.reads).toBe(21)
     expect(flight.max).toBeLessThanOrEqual(8)
+  })
+})
+
+// T22b (SPEC-outcomes "Baseline updated"): an IMAGE call carries its Spectre shots, each with the row
+// facts of the saved run page (the run itself may be gone from Spectre by the time its pass is seen).
+describe('loadOpenCalls: Spectre shots of IMAGE calls (T22b)', () => {
+  const PAGE = 'evidence/_spectre/run-11473.html'
+  const shotUrl = (id) => `http://10.23.33.4:3000/projects/wdio_ci/suites/reset/runs/11473#test_${id}`
+  const row = (id, name) => `<tr id="test_${id}" class="test test--fail"><th><span class="test__name">${name}</span><p><small class="text-muted">Browser: linux chrome</small></p><p><small class="text-muted">Size: 1000*800px</small></p></th></tr>`
+  const withShots = (kase, ids) => ({ ...kase, evidence: [...kase.evidence, ...ids.map((id) => ({ kind: 'spectre-run', path: PAGE, url: shotUrl(id), sha256: 'c'.repeat(64) }))] })
+  const imageRun = (cls, ids, page) => {
+    const runId = 'reporteditor:2026-11-18'
+    const kase = withShots(caseAt({ runId, tcId: 'BCIN-1_01', commit: SHA }), ids)
+    writeRun(root, '2026-11-18', { summary: summaryOf(runId, [{ kase, cls, decidedBy: 'rule:R-X' }]), cases: [kase] })
+    const pagePath = join(root, 'output', 'automation-review', PROFILE.id, '2026-11-18', PAGE)
+    if (page) { mkdirSync(dirname(pagePath), { recursive: true }); writeFileSync(pagePath, page) }
+    return kase
+  }
+
+  it('each shot: its URL and the saved row facts; one page read for shots on the same run', async () => {
+    imageRun('IMAGE', [11, 12], `<table>${row(11, 'TC1 - Grid')}${row(12, 'TC1 - Chart')}</table>`)
+    const reads = []
+    const readText = async (path) => { reads.push(path); return readFileSync(path, 'utf8') }
+    const out = await loadOpenCalls({ dataRoot: root, profile: PROFILE, runId: CURRENT, io: { readText } })
+    expect(out.calls[0].shots).toEqual([
+      { url: shotUrl(11), facts: { name: 'TC1 - Grid', browser: 'linux chrome', size: '1000*800px' } },
+      { url: shotUrl(12), facts: { name: 'TC1 - Chart', browser: 'linux chrome', size: '1000*800px' } },
+    ])
+    expect(reads.filter((p) => p.endsWith('run-11473.html'))).toHaveLength(1)
+  })
+
+  it('a missing saved page leaves the facts null; other classes carry no shots', async () => {
+    imageRun('IMAGE', [11], null)
+    expect((await load()).calls[0].shots).toEqual([{ url: shotUrl(11), facts: null }])
+    rmSync(join(root, 'output'), { recursive: true, force: true })
+    imageRun('SCRIPT', [11], `<table>${row(11, 'TC1 - Grid')}</table>`)
+    expect((await load()).calls[0]).not.toHaveProperty('shots')
   })
 })

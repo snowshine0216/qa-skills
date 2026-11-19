@@ -13,7 +13,8 @@
 // settles nothing; the call is neither open nor settled until a hand verdict or owner answer settles it.
 // callStatus: 'open' | 'suspended' | 'settled'. Derived only; nothing is stored for it.
 // Call shape: { origin, id, runId, caseKey, job, tcId, reviewDate, class, build, spec, paths,
-//   commit, libraryVersion } (unknown = null); a Grok call also carries ledgerSettled.
+//   commit, libraryVersion } (unknown = null); a Grok call also carries ledgerSettled, an areview
+//   IMAGE call its Spectre shots [{ url, facts }] (openCallsIo, T22b).
 import { caseKey, clearanceSettles, isValidTcId, parseRunId } from '../../../../../lib/qa-review/index.mjs'
 import { isConclusive } from '../rules/hand.mjs'
 import { rowId } from '../../../../../lib/scorecard-ledger/rowId.mjs'

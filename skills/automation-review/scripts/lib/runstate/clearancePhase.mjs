@@ -3,12 +3,14 @@
 // spec-change question with READ-ONLY git (hasCommit / log; one `fetch` of the profile branch at
 // most when a commit is missing locally, as the spec-source gather does; never checkout), build
 // the clearance Outcomes and append them to outcomes.jsonl (deduplicated: re-running or resuming
-// adds nothing). run.json gets `clearance` with the counts. Never fails the run: an invalid
+// adds nothing). For an areview IMAGE call the event also carries value.baseline, the Spectre
+// baseline records of its shots (baselineLookup, T22b). run.json gets `clearance` with the counts. Never fails the run: an invalid
 // outcomes.jsonl (normally stopped before the run) writes nothing and is a warning.
 import { join } from 'node:path'
 import { clearanceEvent, planClearance, specChangedOf } from '../outcomes/clearance.mjs'
 import { appendOutcomes, readOutcomes } from '../outcomes/events.mjs'
 import { passesFor } from '../outcomes/passes.mjs'
+import { lookupBaseline, wantsBaseline } from './baselineLookup.mjs'
 import { addErrors, withFields } from './state.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -36,14 +38,20 @@ export const clearanceRecord = ({ input, passesSeen, events, appended, thisRun, 
   grokUnavailable: input.grok?.available === false, grokReason: input.grok?.reason ?? null,
   passesSeen, planned: events.length, eventsWritten: appended, eventsThisRun: thisRun,
   byAttribution: tally(events.map((e) => e.value.attribution ?? 'unknown')),
+  byBaseline: tally(events.filter((e) => e.value.baseline).map((e) => String(e.value.baseline.updated))),
   consolesFetched: input.consoles?.length ?? 0, notes: input.notes ?? [], ...(error ? { error } : {}),
 })
 
+const NO_BASELINE = Object.freeze({ baseline: undefined, warnings: [] })
+
 const appendPlanned = async (ctx, runId, plan) => {
   const answers = await mapSeries(plan, (p) => askGit(ctx.io?.git, p.query, ctx.profile.testRepo.branch))
+  const baselines = await mapSeries(plan, (p) => (wantsBaseline(p.call) ? lookupBaseline(p.call, ctx.io?.spectre) : NO_BASELINE))
   const observedAt = isoNow(ctx.clock)
-  const events = plan.map((p, i) => clearanceEvent({ call: p.call, pass: p.pass, specChanged: specChangedOf(p.query, answers[i]), runId, observedAt }))
-  return { events, appended: await appendOutcomes(dataRootOf(ctx), events) }
+  const events = plan.map((p, i) => clearanceEvent({
+    call: p.call, pass: p.pass, specChanged: specChangedOf(p.query, answers[i]), runId, observedAt, baseline: baselines[i].baseline,
+  }))
+  return { events, appended: await appendOutcomes(dataRootOf(ctx), events), warnings: baselines.flatMap((b) => b.warnings) }
 }
 
 const countThisRun = async (dataRoot, runId) => {
@@ -62,8 +70,8 @@ export const clearancePhase = async (ctx, run, input) => {
     return { run: addErrors(withFields(run, { clearance: record }), [`clearance: outcomes.jsonl invalid (${current.errors[0]}); nothing written`]), report: record }
   }
   const plan = planClearance({ openCalls: input.openCalls, observations: input.observations, outcomes: current.outcomes })
-  const { events, appended } = await appendPlanned(ctx, runId, plan)
+  const { events, appended, warnings: lookups } = await appendPlanned(ctx, runId, plan)
   const record = clearanceRecord({ input, passesSeen, events, appended: appended.ok ? appended.appended : 0, thisRun: await countThisRun(dataRootOf(ctx), runId) })
-  const warnings = [...(input.warnings ?? []), ...(appended.ok ? [] : [`clearance: append failed (${appended.errors[0]})`])]
+  const warnings = [...(input.warnings ?? []), ...lookups, ...(appended.ok ? [] : [`clearance: append failed (${appended.errors[0]})`])]
   return { run: addErrors(withFields(run, { clearance: record }), warnings), report: record }
 }

@@ -133,9 +133,9 @@ A call has one of three statuses: **open**, **suspended** or **settled**. Pure, 
 - **Scorecard** (SPEC-scorecard-areview §2): suspended calls are left out of the precision numerator and
   denominator, and shown as their own `suspended` count, with a trace, next to the pending count.
 
-## Baseline updated (T22b, owner answer 3 to Checkpoint E) — Proposed 2026-11-19
+## Baseline updated (T22b, owner answer 3 to Checkpoint E)
 
-Status: **proposed**, awaiting the owner's read before any code. Source for the
+Status: **approved 2026-11-19** (owner agreed with the design; built in T22b). Source for the
 `areview.image-precision` hit "baseline updated and green" (SPEC-scorecard-areview §4).
 
 **Where the evidence lives (found 2026-11-19, read-only checks).**
@@ -173,11 +173,15 @@ Status: **proposed**, awaiting the owner's read before any code. Source for the
 - The event's `attribution` is unchanged and still decides suspension; `baseline` settles nothing in
   automation-review (no gate, hand selection or R-CARRY reads it). Only the scorecard scores it.
 
-**Open question for the owner.** A `test-changed-only` clearance suspends an IMAGE call. When the same
-event also says `baseline.updated: true` (the spec changed and the baseline was accepted), this
-proposal keeps the call **suspended** (todo T22b: "suspended handling unchanged"). The alternative: an
-accepted baseline settles it as a hit, because the screenshot is still checked and its new look was
-accepted.
+**Suspended stays suspended (owner, 2026-11-19).** A `test-changed-only` clearance suspends an IMAGE
+call even when the same event says `baseline.updated: true`.
+
+**Built (T22b).** `lib/qa-review` `baselineUpdatedOf` and the `value.baseline` checks in `validateOutcome`;
+`outcomes/spectreBaseline.mjs` (shot URL, saved row facts, key, record → shot; pure);
+`outcomes/openCallsIo.mjs` gives an IMAGE call its `shots: [{ url, facts }]` from the saved run pages (each read
+once per load); `runstate/baselineLookup.mjs` does the GETs; `clearancePhase` adds the value and counts
+`byBaseline` in run.json `clearance`. Live read-only check 2026-11-19 (scratch data root, 95 open IMAGE calls,
+140 shots): every key derived and every record read, no warnings.
 
 ## Testing strategy
 

@@ -72,3 +72,62 @@ describe('clearancePhase', () => {
     expect(out.report).toMatchObject({ passesSeen: 0, eventsWritten: 0 })
   })
 })
+
+// T22b (SPEC-outcomes "Baseline updated"): when an areview IMAGE call's pass is seen, the phase reads
+// GET /baselines/<key>.json for each shot (read-only, through io.spectre) and records value.baseline.
+describe('clearancePhase: baseline of an IMAGE call (T22b)', () => {
+  const shotUrl = (id) => `http://10.23.33.4:3000/projects/wdio_ci/suites/reset/runs/11473#test_${id}`
+  const facts = { name: 'TC1 - Grid', browser: 'linux chrome', size: '1000*800px' }
+  const KEY = 'wdio_ci-reset-tc1-grid-linux-chrome-1000-800px'
+  const image = (shots) => ({ ...call, class: 'IMAGE', shots })
+  const spectre = (records) => {
+    const asked = []
+    return { asked, fetchPage: async (url) => { asked.push(url); if (!(url in records)) throw new Error('spectre page: HTTP 404'); return JSON.stringify(records[url]) } }
+  }
+  const withSpectre = (io) => ({ ...ctx(null), io: { spectre: io } })
+  const baselineUrl = `http://10.23.33.4:3000/baselines/${KEY}.json`
+
+  it('a baseline set after the failure → updated true, in the event and the run.json counts', async () => {
+    const io = spectre({ [baselineUrl]: { id: 1, key: KEY, test_id: 8130000, updated_at: '2026-11-18T10:00:00.123Z' } })
+    const out = await clearancePhase(withSpectre(io), run(), input({ openCalls: [image([{ url: shotUrl(8129783), facts }])] }))
+    expect(io.asked).toEqual([baselineUrl])
+    expect(lines()[0].value.baseline).toEqual({ updated: true, shots: [{ key: KEY, failTestId: 8129783, baselineTestId: 8130000, baselineUpdatedAt: '2026-11-18T10:00:00Z' }] })
+    expect(out.report.byBaseline).toEqual({ true: 1 })
+  })
+
+  it('an older baseline → false; an unreadable record → null and a run warning', async () => {
+    const old = spectre({ [baselineUrl]: { test_id: 4018327, updated_at: '2025-07-15T07:34:07Z' } })
+    await clearancePhase(withSpectre(old), run(), input({ openCalls: [image([{ url: shotUrl(8129783), facts }])] }))
+    expect(lines()[0].value.baseline.updated).toBe(false)
+    rmSync(outcomesPath(root))
+    const out = await clearancePhase(withSpectre(spectre({})), run(), input({ openCalls: [image([{ url: shotUrl(8129783), facts }])] }))
+    expect(lines()[0].value.baseline).toEqual({ updated: null, shots: [{ key: KEY, failTestId: 8129783, baselineTestId: null, baselineUpdatedAt: null }] })
+    expect(out.run.errors).toEqual([expect.stringMatching(/^clearance: baseline of .*TC85654 shot 8129783 not read \(spectre page: HTTP 404\)/)])
+  })
+
+  it('no row facts or no Spectre io → nothing fetched, the baseline unknown; no shots or a bad URL → empty and unknown', async () => {
+    const io = spectre({})
+    await clearancePhase(withSpectre(io), run(), input({ openCalls: [image([{ url: shotUrl(8129783), facts: null }])] }))
+    expect(lines()[0].value.baseline).toEqual({ updated: null, shots: [{ key: null, failTestId: 8129783, baselineTestId: null, baselineUpdatedAt: null }] })
+    expect(io.asked).toEqual([])
+    const variants = [[{ url: shotUrl(8129783), facts }], [], [{ url: 'http://elsewhere/x', facts }]]
+    const results = []
+    for (const shots of variants) {
+      rmSync(outcomesPath(root))
+      await clearancePhase(ctx(null), run(), input({ openCalls: [image(shots)] }))
+      results.push(lines()[0].value.baseline)
+    }
+    expect(results).toEqual([
+      { updated: null, shots: [{ key: KEY, failTestId: 8129783, baselineTestId: null, baselineUpdatedAt: null }] },
+      { updated: null, shots: [] },
+      { updated: null, shots: [] },
+    ])
+  })
+
+  it('other classes and Grok calls carry no baseline and fetch nothing', async () => {
+    const io = spectre({})
+    await clearancePhase(withSpectre(io), run(), input({ openCalls: [{ ...call, shots: [{ url: shotUrl(1), facts }] }] }))
+    expect(lines()[0].value).not.toHaveProperty('baseline')
+    expect(io.asked).toEqual([])
+  })
+})
