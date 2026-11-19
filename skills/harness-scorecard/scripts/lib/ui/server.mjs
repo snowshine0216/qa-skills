@@ -15,7 +15,7 @@ import { jiraWriteAllowed } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { createLabelWriter } from '../readers/jira/labelClient.mjs'
 import { writeLabels } from './labelWrites.mjs'
 import { readCodebook } from '../cli/codebookFile.mjs'
-import { readEvidenceFile } from './evidenceFile.mjs'
+import { checkEvidencePath, readEvidenceFile } from './evidenceFile.mjs'
 import { bundleScope, evidenceBundle, evidenceTarget } from './evidenceBundle.mjs'
 import { listEvidence } from './evidenceListing.mjs'
 import { listVerifyRuns, verifyBundle } from './verifyEvidence.mjs'
@@ -73,16 +73,21 @@ const readJson = (req) => new Promise((resolveBody) => {
 
 const nowIso = () => new Date().toISOString()
 
-// Evidence files (§4.7) come from output/qa-test-run/, qa-test-plan/, rtt-verify/ and qa-wdio-author/ beside the ledger.
-// The file CSP forbids scripts outright; CORP stops another site embedding them as images.
+// Evidence files (§4.7) come from output/qa-test-run/, qa-test-plan/, rtt-verify/, qa-wdio-author/ and
+// automation-review/ beside the ledger. The file CSP forbids scripts outright; CORP stops another site
+// embedding them as images. An automation-review report.html (the only HTML) is sandboxed with no
+// script and only its own data: images, and goes to this machine only (it shows the spec password).
 const FILE_HEADERS = { 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'", 'cross-origin-resource-policy': 'same-origin' }
-const handleEvidenceFile = async (req, res, url, paths) => {
+const REPORT_HEADERS = { ...FILE_HEADERS, 'content-security-policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; sandbox" }
+const handleEvidenceFile = async (req, res, url, { paths, port }) => {
   if (req.method !== 'GET') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
   const given = url.searchParams.getAll('path') // URLSearchParams decodes exactly once
   if (given.length > 1) return send(res, 400, { error: 'MULTIPLE_PATHS' })
+  const localOnly = checkEvidencePath(given[0] ?? '').localOnly === true
+  if (localOnly && !isLocalViewer(viewOf(req), port())) return send(res, 403, { error: 'LOCAL_ONLY' })
   const file = await readEvidenceFile({ outputDir: dirname(paths.dir), relPath: given[0] ?? '' })
   if (file.status !== 200) return send(res, file.status, { error: file.code })
-  return send(res, 200, file.body, file.contentType, FILE_HEADERS)
+  return send(res, 200, file.body, file.contentType, localOnly ? REPORT_HEADERS : FILE_HEADERS)
 }
 
 // The evidence bundle of one defect, run finding, plan case, plan, authored PR or verify (rtt-verify run folders): ledger rows plus a listing of that
@@ -147,7 +152,7 @@ const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel
     return send(res, result.error === 'COLLECT_RUNNING' ? 409 : result.exitCode === 0 ? 200 : 500, result)
   }
   if (url.pathname === '/api/corrections') return handleAnswer(req, res, { paths, port, asOf, writeLabel, labelAllowed, loadCodebook })
-  if (url.pathname === '/api/evidence-file') return handleEvidenceFile(req, res, url, paths)
+  if (url.pathname === '/api/evidence-file') return handleEvidenceFile(req, res, url, { paths, port })
   if (url.pathname === '/api/evidence-bundle') return handleEvidenceBundle(req, res, url, paths)
   if (req.method !== 'GET') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
   const { status, body } = apiResponse(url.pathname, url.searchParams, ledgerWithWrites(paths, loadCodebook), asOf())
