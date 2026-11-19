@@ -39,6 +39,12 @@ numbers unchanged except for the approved clearance rule.
   a SCRIPT call was correct. `--trace` lists the event, commit range and product versions.
 - A local hand verdict settles like a Grok hand verdict, including the 7-day cross-day match.
   Inherited sibling verdicts settle as well, flagged `inherited` in the trace.
+- **Suspended** (owner, 2026-11-19; SPEC-outcomes "Suspended calls"): a `test-changed-only` clearance on an
+  IMAGE or ENV call settles nothing and suspends the call. Suspended calls are left out of the precision
+  numerator and denominator (they are not settled), and are shown as their own `suspended` count next to
+  the pending count. `--trace` lists the suspending clearance. A later conclusive hand verdict or owner
+  answer settles a suspended call as usual. Nothing is stored for it: the scorecard works the status out
+  from the event and the call's class.
 - Everything else (owner answers, Jira genuineness, fix outcomes, the queue) is reused as-is.
 
 ## 3. Metric families by origin

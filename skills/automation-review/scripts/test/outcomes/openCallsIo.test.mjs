@@ -45,6 +45,14 @@ describe('loadOpenCalls', () => {
     expect((await load()).calls).toEqual([])
   })
 
+  it('lists a suspended call (IMAGE + test-changed-only clearance) apart from the open calls (owner, 2026-11-19)', async () => {
+    const a = earlier('2026-11-18', 'BCIN-1_01', 'IMAGE')
+    writeOutcomes(root, [{ apiVersion: 'qa-review/v1', kind: 'Outcome', caseKey: a.caseKey, settles: a.caseId, event: 'clearance', value: { call: a.caseId, callClass: 'IMAGE', failRun: 'reporteditor:2026-11-18', passRun: CURRENT, failCommit: SHA, passCommit: SHA, specChanged: [SPEC], productVersion: { from: '11.6.1200.01281', to: '11.6.1200.01281' }, attribution: 'test-changed-only' }, observedAt: '2026-11-19T05:00:00Z', source: { kind: 'review-run', ref: CURRENT } }])
+    const out = await load()
+    expect(out.calls).toEqual([])
+    expect(out.suspended.map((c) => [c.id, c.class, c.suspendedBy])).toEqual([[a.caseId, 'IMAGE', 'clearance']])
+  })
+
   it('adds Grok open calls from the ledger (read-only), with no note', async () => {
     const store = openStore(dataPaths(root).store)
     store.appendRows([{

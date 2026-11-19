@@ -129,7 +129,7 @@ const clearanceOf = (view, call) => view?.calls.find((c) => c.caseId === call.ca
 /**
  * @param input { cases, calls: Map caseKey→calls, hands: Map caseKey→hand records, owner: [], answers: Map queryKey→paths|null,
  *   views?: { [caseKey]: historyFor result } (outcomes/history.mjs: clearance per call, open calls, owner decision) }
- * @returns {{ [caseKey]: { calls, hand, owner, specChangedSince, productVersionSince, openCalls, ownerDecision } }}
+ * @returns {{ [caseKey]: { calls, hand, owner, specChangedSince, productVersionSince, openCalls, suspendedCalls, ownerDecision } }}
  */
 export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {} }) =>
   Object.fromEntries(cases.map((kase) => {
@@ -148,6 +148,6 @@ export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {
       calls: full, hand: hand.map(({ settles, ...h }) => h), owner: own,
       specChangedSince: latest ? latest.specChangedSince : null,
       productVersionSince: latest ? latest.productVersionSince : null,
-      openCalls: views[kase.caseKey]?.openCalls ?? [], ownerDecision: views[kase.caseKey]?.ownerDecision ?? null,
+      openCalls: views[kase.caseKey]?.openCalls ?? [], suspendedCalls: views[kase.caseKey]?.suspendedCalls ?? [], ownerDecision: views[kase.caseKey]?.ownerDecision ?? null,
     }]
   }))

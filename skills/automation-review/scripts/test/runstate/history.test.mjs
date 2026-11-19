@@ -124,6 +124,7 @@ describe('buildHistory (temp data root + temp git repo)', () => {
     expect(a.clearance).toEqual({ attribution: 'test-changed-only', passRun: 'reporteditor:2026-11-12', observedAt: '2026-11-12T05:00:00Z', settles: 'correct-call' })
     expect(e.calls.find((c) => c.runId === RUN_B).clearance).toBeNull()
     expect(e.openCalls).toEqual([])
+    expect(e.suspendedCalls).toEqual([])
     expect(e.ownerDecision).toBeNull()
     expect(h.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/^history: outcomes\.jsonl line 2 skipped: /)]))
   })

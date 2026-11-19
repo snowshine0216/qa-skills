@@ -53,7 +53,8 @@ clearance, the latest owner-confirmed decision (if any), and the open calls.
   nothing a pass can test; job-level ids never), 0–30 days before the review date, from this
   profile's earlier runs and from the scorecard ledger's latest `pipeline-tc` revisions (Grok rows:
   no `origin`, or `grok`). Other profiles' runs are not read.
-- **Settled** (pure, `outcomes/openCalls.mjs`): a `test-changed-only` clearance on the call; a
+- **Settled** (pure, `outcomes/openCalls.mjs`): a `test-changed-only` clearance on a POSSIBLE PROD or SCRIPT
+  call (an IMAGE or ENV call is *suspended*, see below); a
   conclusive hand verdict (PASS, FAIL PRODUCT, FAIL SCRIPT) naming it, or naming none and dated on or
   after it when it is the TC's latest call on or before the verdict; an owner `verdict` correction in
   the scorecard's `corrections.jsonl` on the call's row id (areview ids per SPEC-scorecard-areview §1);
@@ -105,6 +106,32 @@ clearance, the latest owner-confirmed decision (if any), and the open calls.
   hand files of a run still at `awaiting-hand` (they are the agent's own outputs).
 - **Hand-verdict dates:** an undated hand result (BLOCKED, no output, invalid output) takes the stored
   `run.hand.when`, so the per-day dedupe key cannot split across midnight.
+
+## Suspended calls (owner, 2026-11-19)
+
+A call has one of three statuses: **open**, **suspended** or **settled**. Pure, `outcomes/openCalls.mjs`
+(`callStatus`, `suspendedBy`).
+
+- **What suspends:** only a `test-changed-only` clearance on an IMAGE or ENV call (`clearanceSettles` gives
+  null for those classes). Before this, such a clearance closed the call without settling it. Every other
+  non-settling clearance (`product-changed-only`, `both`, `neither`, unknown) works as before: the event
+  is shown, and the call stays open for hand verdicts and owner answers.
+- **What it means:** neither open nor settled. A suspended call gets no more clearance events (there is
+  still one per call, ever). It is never in "open calls": not in hand selection, not in the earlier-call
+  hand-action approvals, and not in `history.json` `openCalls`. R-CARRY does not change: a clearance is
+  not a carry settlement.
+- **Leaving suspended:** only a conclusive hand verdict or an owner `verdict` correction, which settle
+  it (suspended → settled, through the same `settledBy` rules as an open call). A later failure on the TC
+  is a new call of its own. The suspended call is never reopened, and after 30 days it ages out of the
+  window like an open call.
+- **Recorded:** derived, never stored. No new Outcome event kind, attribution value or field: the status
+  comes from the existing clearance event and the call's class. One fact, one writer.
+- **Exposed:** `settledBy` no longer returns `'clearance'` for IMAGE or ENV. `suspendedCallsFrom` lists the
+  suspended calls in the window, each with `suspendedBy: 'clearance'`. `loadOpenCalls` returns them as
+  `suspended`, next to `calls`, and `historyFor` / `history.json` add `suspendedCalls` (caseIds) next to
+  `openCalls`.
+- **Scorecard** (SPEC-scorecard-areview §2): suspended calls are left out of the precision numerator and
+  denominator, and shown as their own `suspended` count, with a trace, next to the pending count.
 
 ## Testing strategy
 

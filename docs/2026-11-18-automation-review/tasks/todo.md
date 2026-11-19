@@ -437,6 +437,12 @@ verification recorded here when done. Base test command:
     hand check (no owner stop; data-changing ones flagged as information); prose steps are context only; the scope
     audit still voids an off-list action; qa-test packets label `needsPermission` as information (`0c236c7bc`,
     `8395bab3f`, agent `217478f1f`).
+  - **Suspended open-call status (owner, 2026-11-19, before Phase 4):** owner picked the recommended option on all four
+    questions: exit only through a conclusive hand verdict or an owner answer (no reopen, ages out at 30 days); only a
+    `test-changed-only` clearance on IMAGE/ENV suspends; scorecard leaves suspended calls out of precision and shows a
+    separate `suspended` count; derived, no new event. Specced in SPEC-outcomes "Suspended calls" and
+    SPEC-scorecard-areview §2; test-first in `outcomes/openCalls.mjs` (`callStatus`, `suspendedBy`, `suspendedCallsFrom`),
+    `loadOpenCalls` `suspended`, `history.json` `suspendedCalls`. Verify: 212 files / 2769 green; self-test ok.
 
 ## Phase 4: Scorecard
 

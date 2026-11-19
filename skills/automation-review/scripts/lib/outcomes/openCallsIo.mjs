@@ -4,7 +4,8 @@
 //     case file for its spec, saved helpers, test-repo commit and Library version — missing or
 //     invalid case file → those facts null; a read error other than ENOENT is also a warning);
 //     at most READ_LIMIT files are read at once;
-//   - outcomes.jsonl (a call it already settles is not open);
+//   - outcomes.jsonl (a call it already settles is not open; a call it suspends is listed apart as
+//     `suspended`, owner 2026-11-19);
 //   - the scorecard ledger and corrections.jsonl, read-only (grokLedger.mjs). Missing, unreadable
 //     or locked → this skill's calls only, note GROK_OPEN_CALLS_UNAVAILABLE.
 // Never throws for a data problem: a bad earlier run is skipped with a warning.
@@ -17,7 +18,7 @@ import { earlierRuns, specPathsOf } from '../runstate/historyAssemble.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
 import { readOutcomes } from './events.mjs'
 import { GROK_UNAVAILABLE, readGrokLedger } from './grokLedger.mjs'
-import { OPEN_CALL_CLASSES, OPEN_CALL_MAX_DAYS, openCallsFrom } from './openCalls.mjs'
+import { OPEN_CALL_CLASSES, OPEN_CALL_MAX_DAYS, openCallsFrom, suspendedCallsFrom } from './openCalls.mjs'
 
 const valueOf = (field) => (isResolved(field) ? field.value : null)
 
@@ -71,7 +72,7 @@ const sinceOf = (asOf) => new Date(Date.parse(`${asOf}T00:00:00Z`) - OPEN_CALL_M
 
 /**
  * @param {{ dataRoot, profile: { id }, runId, io?: { readText? } }} input (io: the file-read boundary, for tests)
- * @returns {Promise<{ calls, grok: { available, reason, calls }, notes: string[], warnings: string[] }>}
+ * @returns {Promise<{ calls, suspended, grok: { available, reason, calls }, notes: string[], warnings: string[] }>}
  */
 export const loadOpenCalls = async ({ dataRoot, profile, runId, io = {} }) => {
   const warnings = []
@@ -81,9 +82,11 @@ export const loadOpenCalls = async ({ dataRoot, profile, runId, io = {} }) => {
   const ledger = readGrokLedger(dataRoot, { since: sinceOf(asOf) })
   const outcomes = await readOutcomes(dataRoot)
   if (!outcomes.ok) warnings.push(`open calls: outcomes.jsonl invalid (${outcomes.errors[0]}); settlement by outcomes not applied`)
-  const calls = openCallsFrom({ areview: mine, grok: ledger.calls, outcomes: outcomes.ok ? outcomes.outcomes : [], corrections: ledger.corrections, asOf })
+  const input = { areview: mine, grok: ledger.calls, outcomes: outcomes.ok ? outcomes.outcomes : [], corrections: ledger.corrections, asOf }
+  const calls = openCallsFrom(input)
   return {
     calls,
+    suspended: suspendedCallsFrom(input),
     grok: { available: ledger.ok, reason: ledger.ok ? null : ledger.reason, calls: calls.filter((c) => c.origin === 'grok').length },
     notes: ledger.ok ? [] : [GROK_UNAVAILABLE],
     warnings,
