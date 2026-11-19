@@ -5,7 +5,7 @@
 import {
   CASE_FIELD_PATHS, isResolved, toPublic, validateApproval, validateCase, validateOutcome, validateRunSummary,
 } from '../../../../../../lib/qa-review/index.mjs'
-import { handFromFile } from '../../../../../automation-review/scripts/lib/runstate/historyAssemble.mjs'
+import { handFromFile } from '../../../../../../lib/qa-review/handResult.mjs'
 import { isIsoUtc, isSafeSessionId } from '../usage/values.mjs'
 
 const first = (check) => (check.ok ? null : check.errors[0] ?? 'invalid')

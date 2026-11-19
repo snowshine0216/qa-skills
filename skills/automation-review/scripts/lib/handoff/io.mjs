@@ -9,9 +9,9 @@
 //                    Every file is 0600 (writeTextAtomic); the qa-test markdown needs it (password).
 import { readFile, rename, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { validateApproval } from '../../../../../lib/qa-review/index.mjs'
-import { registryPath } from '../io/registryIo.mjs'
+import { approvalsPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { withRegistryLock } from '../io/registryLock.mjs'
 import { writeJsonAtomic, writeTextAtomic } from '../runstate/runFolder.mjs'
 import { QUEUE_FILE } from './queue.mjs'
@@ -19,7 +19,7 @@ import { QUEUE_FILE } from './queue.mjs'
 export const HANDOFF_DIR = 'handoff'
 export const APPROVALS_FILE = 'approvals.jsonl'
 
-export const approvalsPath = (dataRoot) => join(dirname(registryPath(dataRoot)), APPROVALS_FILE)
+export { approvalsPath }
 
 const readText = async (path) => {
   try {

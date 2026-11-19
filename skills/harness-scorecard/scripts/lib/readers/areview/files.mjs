@@ -6,11 +6,12 @@
 import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { parseRunId, slug } from '../../../../../../lib/qa-review/index.mjs'
+import { AREVIEW_OUTPUT_DIR, REGISTRY_DIR_NAME } from '../../../../../../lib/qa-review/dataRoot.mjs'
 import { readCandidate } from '../grok/files.mjs'
 import { checkHand, checkLine, checkStamp, checkSummary, publicCase } from './validate.mjs'
 
-export const AREVIEW_DIR = join('output', 'automation-review')
-const REGISTRY = 'registry'
+export const AREVIEW_DIR = AREVIEW_OUTPUT_DIR
+const REGISTRY = REGISTRY_DIR_NAME
 const HAND_MANIFEST = 'manifest.json' // the hand-check spawn manifest, not a result
 const STAMP = /^session-.+\.json$/
 
