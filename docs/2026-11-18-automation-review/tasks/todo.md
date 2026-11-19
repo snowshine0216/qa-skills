@@ -340,7 +340,23 @@ verification recorded here when done. Base test command:
   - Files: `scripts/lib/handoff/{gate,permissions,packets,queue}.mjs`, `scripts/lib/cli/approve.mjs`, tests.
   - Deps: T14.
 
-- [ ] **T16 Outcomes + clearance** (M) — SPEC-outcomes
+- [x] **T16 Outcomes + clearance** (M) — SPEC-outcomes
+  - Done: 2538 tests green (skill + contract + `lib/tests`, 195 files), self-test ok (10 checks).
+    `validateOutcome` in `lib/qa-review` (5 kinds, `jira-linked` / `fix-green` reserved; attribution
+    checked against its inputs, null when an input is unknown; the Test Bot verdict vocabulary moved
+    here, `rules/hand.mjs` re-exports it). `outcomes/{passes,openCalls,clearance,events,history,
+    grokLedger,openCallsIo}.mjs`, `parse/specRuns.mjs`, `passGather.mjs`, `runstate/clearance{Gather,
+    Phase}.mjs`, `cli/outcome{,Args}.mjs`. Every run: open calls (profile runs + Grok ledger read-only,
+    ≤ 30 days, unsettled) → green consoles only for jobs with open calls → pass detection → read-only
+    git attribution → one clearance per open call in `outcomes.jsonl` (after extract, before the rules;
+    `run.json` `clearance`). `outcome add` / `outcome list`; `known add --from-case` records
+    `known-promoted`; `historyFor` feeds `history.json`. Two-run integration test: run 1 TC85654
+    POSSIBLE PROD, run 2 sees it pass with only the spec changed → exactly one `test-changed-only`
+    event settling it; a rerun and crash/resume (at extracted, at decided-by-rules) add none; run-1
+    folder hashes unchanged. Decisions in SPEC-outcomes "Clarified in T16" and the contract note.
+  - Notes: `automation-review` now imports three read-only helpers from `skills/harness-scorecard`
+    (`dataPaths`, `rowId`, `readCorrections`); a move to `lib/` is a candidate for T19. No live run
+    yet: the first scheduled run with the real ledger shows the Grok open-call count.
   - Acceptance: pass detection (spec ran); consoles fetched for jobs with open calls; attribution; one event per open call; Grok open calls read-only from the ledger with fallback; `outcome add`, `known add --from-case`; `historyFor`.
   - Verify: pure tests; two-run integration test (run-1 hashes unchanged).
   - Files: `scripts/lib/outcomes/{passes,clearance,events,history}.mjs`, `scripts/lib/cli/outcome.mjs`, tests.

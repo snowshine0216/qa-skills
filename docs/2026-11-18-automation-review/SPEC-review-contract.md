@@ -223,6 +223,15 @@ Invariants (validator):
 `attribution` is computed by a pure function from `specChanged` and `productVersion` and is
 validated against them: a stored attribution that disagrees with its inputs is invalid.
 
+Clarified in T16 (2026-11-19): a clearance names its call in `value.call` (the caseId, equal to
+`settles`; or a scorecard ledger row id for a Grok call, `settles: null`) and may carry `callClass`,
+`failBuild` and `passBuild`. An unknown commit, Library build or spec change is `null`, and then the
+attribution is `null` (never guessed); `clearanceSettles(attribution, callClass)` gives
+`false-prod-call` / `correct-call` for `test-changed-only` on POSSIBLE PROD / SCRIPT, else null.
+`hand-verdict` value: `{ verdict /* Test Bot vocabulary, isHandVerdict */, when?, jira?, note? }`;
+`known-promoted`: `{ ref, reason?, jira? }`; the reserved `jira-linked` / `fix-green` validate by
+shape only. An outcome holds no `secret: true` field.
+
 ### `HandoffPacket` and `Approval`
 
 ```js

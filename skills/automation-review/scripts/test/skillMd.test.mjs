@@ -64,6 +64,16 @@ describe('SKILL.md body', () => {
     expect(TEXT).not.toMatch(/end at `?rendered/)
   })
 
+  it('documents outcomes: outcome add only when the owner or the checker reports it, outcome list, clearance (T16)', () => {
+    expect(TEXT).toContain('outcome add --case')
+    expect(TEXT).toContain('outcome list')
+    expect(TEXT).toMatch(/`outcome add`[^\n]*only when the owner \(or the person who did the check\) reports it/i)
+    expect(TEXT).toContain('outcomes.jsonl')
+    expect(TEXT).toContain('GROK_OPEN_CALLS_UNAVAILABLE')
+    expect(TEXT).toMatch(/clearance/i)
+    expect(TEXT).toMatch(/known-promoted/)
+  })
+
   it('states the owner gates and where outputs live', () => {
     expect(TEXT).toMatch(/owner/i)
     expect(TEXT).toMatch(/never file/i)

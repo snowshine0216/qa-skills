@@ -25,6 +25,8 @@ bash skills/automation-review/scripts/run.sh show --case <caseId>      # one cas
 bash skills/automation-review/scripts/run.sh known list                # registry; other known verbs: owner only (below)
 bash skills/automation-review/scripts/run.sh handoff status --run <run folder>   # handoff/QUEUE.md, read-only
 bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]   # owner only (below)
+bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"]   # gated (below)
+bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]   # outcomes.jsonl, read-only
 bash skills/automation-review/scripts/run.sh --self-test               # materialized run on fixtures in a temp root
 ```
 
@@ -34,8 +36,9 @@ bash skills/automation-review/scripts/run.sh --self-test               # materia
   dispatch. Missing judge repair outputs become NOT ASSESSED (G4). Missing synthesis renders "Pattern notes unavailable".
 - `resume` continues a run from any stored state. After a crash at `gathered`, `extracted` or
   `decided-by-rules` it works from the saved files. A changed file or rule pack is exit 1, never redone silently.
-  A run stopped at `rendered` is handed off (the publish copy first when it is missing or failed).
-  A `handed-off` run is a no-op.
+  A run stopped at `rendered` is handed off (the publish copy first when it is missing or failed). A `handed-off` run is a no-op.
+- Clearance (every run): open calls = earlier unsettled calls ≤ 30 days (this profile's, and Grok's from the scorecard ledger, read-only;
+  missing or locked: `GROK_OPEN_CALLS_UNAVAILABLE`). A TC seen passing (its spec ran, not failed) gets one clearance event per open call in `outcomes.jsonl`.
 - Output: one JSON line (`apiVersion: automation-review/v1`). Exit 0 ok (also "stopped for
   dispatch"), 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 
@@ -83,6 +86,8 @@ Nothing changes. `resume` on a handed-off run does nothing. If the session must 
 - Run `approve` only when the owner asks, with the owner's own words as `--note` (`--for hand-action`
   allows the steps needing permission). `--cluster` covers every case of that cluster in the run;
   otherwise each sibling needs its own. It regenerates the packets and `handoff/QUEUE.md`.
+- Run `outcome add` only when the owner (or the person who did the check) reports it, in their words (`--note`).
+  `known add` also records `known-promoted`. Never write the scorecard ledger or `corrections.jsonl`.
 
 ## Where outputs live
 
@@ -99,9 +104,8 @@ overrides; a managed clone is never the data root):
 - `trace/`: run-trace phase records.
 
 Publish copy: `areview-<profile>-<reviewDate>.html` in `AUTOMATION_REVIEW_PUBLISH_DIR`, else the
-profile's `publish.dir`, else `~/Work/qa-runs/review-html`. Registries: `output/automation-review/registry/known-issues.json` and `approvals.jsonl` (one owner
-Approval per line; an invalid file stops `run`, the handoff and `approve` with exit 1).
-Set `AUTOMATION_REVIEW_QE` to show a QE name in the header.
+profile's `publish.dir`, else `~/Work/qa-runs/review-html`. Registries: `output/automation-review/registry/known-issues.json`,
+`approvals.jsonl` and `outcomes.jsonl` (append-only; an invalid file stops `run` with exit 1). Set `AUTOMATION_REVIEW_QE` for a QE name.
 
 ## Telemetry
 

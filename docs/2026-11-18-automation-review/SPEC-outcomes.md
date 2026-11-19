@@ -47,6 +47,52 @@ because the scorecard derives both from its own sources and one fact must not ha
 `historyFor(caseKey, { runs, outcomes, asOf })` → the last 5 calls with class, hand verdict and
 clearance, the latest owner-confirmed decision (if any), and the open calls.
 
+## Clarified in T16 (2026-11-19)
+
+- **Open calls:** classes POSSIBLE PROD, SCRIPT, IMAGE and ENV only (KNOWN and NOT ASSESSED claim
+  nothing a pass can test; job-level ids never), 0–30 days before the review date, from this
+  profile's earlier runs and from the scorecard ledger's latest `pipeline-tc` revisions (Grok rows:
+  no `origin`, or `grok`). Other profiles' runs are not read.
+- **Settled** (pure, `outcomes/openCalls.mjs`): a `test-changed-only` clearance on the call; a
+  conclusive hand verdict (PASS, FAIL PRODUCT, FAIL SCRIPT) naming it, or naming none and dated on or
+  after it when it is the TC's latest call on or before the verdict; an owner `verdict` correction in
+  the scorecard's `corrections.jsonl` on the call's row id (areview ids per SPEC-scorecard-areview §1);
+  a Grok row whose hand verdict is product / hand-pass or that is marked known.
+- **One event per open call, ever** (dedupe key `value.call`): the first passing run writes it, with
+  whatever is known; a later pass with better facts adds nothing. A non-settling clearance closes the
+  call for clearance only (it stays open for hand verdicts and owner answers).
+- **Seeing a pass:** the build is completed (SUCCESS, UNSTABLE or FAILURE, and the suite printed its
+  `Run <n> test cases` summary), later than the failing build, and certain (every failed-list token
+  expands to TC ids). The spec ran when a WDIO reporter line (`RUNNING|RETRYING|PASSED|FAILED in …
+  file:///specs/…`) names it; it counts only when its last status is PASSED, or FAILED with other TCs
+  listed for that spec (a crashed spec lists none: no evidence). Specs match by whole path segments
+  (a Grok row may name only the file). Green MultiJob children are not fetched.
+- **Consoles:** only view jobs whose assessed build is SUCCESS and that have open calls, once per job;
+  saved under `evidence/_consoles/`, listed (path, sha256) in `gathered.json` `clearance.consoles`,
+  never turned into cases. For a call seen passing whose commit or Library build is unknown (every
+  Grok call), the failing build's console (ledger `facts.build`) is fetched once to read them.
+- **Grok calls:** `settles` is null, `value.call` is the ledger row id, `failRun` is `grok:<date>`,
+  helpers are unknown (git paths = the spec that ran).
+- **Unknown inputs** (a commit, a Library build, a failed git log) stay null and the attribution is
+  null (additive in the contract); the event is still written and shown, never settles.
+- **Git:** read-only `log`; when a commit is missing locally, the run's one `fetch origin <branch>
+  --depth 200` (the existing gitIo rule) happens first. Never checkout.
+- **Where in the run:** gather stores the open calls and observations in `gathered.json`; the
+  clearance step runs after extract and before the rules (also on `resume` from gathered or
+  extracted), so `history.json` sees the events. No new state or phase name: `run.json` `clearance`
+  holds the counts (open calls, Grok open calls, passes seen, events written, events of this run,
+  attribution tally, consoles fetched) and `notes: ['GROK_OPEN_CALLS_UNAVAILABLE']` when the ledger
+  is missing, unreadable or locked (a note, not a run warning).
+- **outcomes.jsonl I/O:** one O_APPEND write of whole lines, 0600; deduplicated against the file;
+  readers tolerate nothing invalid: `run` and `resume` stop with exit 1 `INVALID_OUTCOMES`.
+- **Writers:** `outcome add` (only `hand-verdict`; settles the given caseId; `source: { kind: 'person',
+  ref: 'outcome add' }`, no name; one per call, verdict and day; under the profile lock) and `known add
+  --from-case` (`known-promoted` after the registry write: `{ ref, reason, jira? }`; an invalid
+  outcomes.jsonl stops it before the registry is written).
+- **History:** `historyFor` feeds `history.json` (`calls[].clearance` with what it settles,
+  `openCalls`, `ownerDecision`). R-HAND reads hand verdicts as before; R-CARRY's settlement is
+  unchanged (a clearance is not a carry settlement), and owner answers still do not feed carry.
+
 ## Testing strategy
 
 Pure tests: pass detection (spec didn't run → no evidence); each attribution case; one event per
