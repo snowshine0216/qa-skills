@@ -1,11 +1,14 @@
 // buildHistory (SPEC-review-run "History"): the I/O edge that reads earlier run folders of
 // the profile (review-summary.json, case files, hand/*.json), the registry's outcomes.jsonl
-// hand-verdict events, and git log for spec changes; the assembly is pure (historyAssemble).
-// An earlier run whose summary or case files fail the contract is skipped with a warning.
+// (hand-verdict events feed R-HAND; every valid Outcome feeds historyFor: clearance per call,
+// open calls, the owner decision — T16), and git log for spec changes; the assembly is pure
+// (historyAssemble, outcomes/history). An earlier run whose summary or case files fail the
+// contract is skipped with a warning; so is an outcomes.jsonl line that fails validateOutcome.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { slug, validateCase, validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
+import { parseRunId, slug, validateCase, validateOutcome, validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
 import { isSafeRepoPath } from '../io/gitIo.mjs'
+import { historyFor } from '../outcomes/history.mjs'
 import { listNames } from './runFolder.mjs'
 import { assembleEntries, callOf, callsByKey, earlierRuns, handFromFile, handFromOutcome, specQueries } from './historyAssemble.mjs'
 
@@ -56,16 +59,25 @@ const readRun = async (io, profileDir, run, keys, warnings) => {
   return { ...run, calls: files.pairs.map((p) => callOf(run, p.entry, p.kase)), hand: await readHandFiles(io, dir, run.runId, warnings) }
 }
 
+const outcomeLine = (line, n, warnings) => {
+  const parsed = parseJson(line)
+  if (parsed.error) { warnings.push(`history: outcomes.jsonl line ${n} skipped: not JSON`); return {} }
+  const out = handFromOutcome(parsed.value)
+  if (out.error) { warnings.push(`history: outcomes.jsonl line ${n} skipped: ${out.error}`); return {} }
+  const check = validateOutcome(parsed.value)
+  if (!check.ok && out.skip) warnings.push(`history: outcomes.jsonl line ${n} skipped: ${check.errors[0]}`)
+  return {
+    hand: out.skip ? null : { caseKey: out.caseKey, hand: { ...out.hand, settles: out.settles } },
+    event: check.ok ? parsed.value : null,
+  }
+}
+
 const readOutcomes = async (io, dataRoot, warnings) => {
   const text = await io.readText(join(dataRoot, 'output', 'automation-review', 'registry', 'outcomes.jsonl'))
-  if (text === null) return []
-  return text.split('\n').flatMap((line, i) => {
-    if (line.trim() === '') return []
-    const parsed = parseJson(line)
-    const out = parsed.error ? { error: 'not JSON' } : handFromOutcome(parsed.value)
-    if (out.error) { warnings.push(`history: outcomes.jsonl line ${i + 1} skipped: ${out.error}`); return [] }
-    return out.skip ? [] : [{ caseKey: out.caseKey, hand: { ...out.hand, settles: out.settles } }]
-  })
+  if (text === null) return { hands: [], events: [] }
+  const lines = text.split('\n').map((line, i) => ({ line, n: i + 1 })).filter((l) => l.line.trim() !== '')
+  const read = lines.map((l) => outcomeLine(l.line, l.n, warnings))
+  return { hands: read.map((r) => r.hand).filter(Boolean), events: read.map((r) => r.event).filter(Boolean) }
 }
 
 // One git log per distinct (from, to, paths); null when git, a commit or the log is missing.
@@ -99,8 +111,10 @@ export const buildHistory = async ({ cases, dataRoot, profile, runId, io = {}, o
   const outcomes = await readOutcomes(fsIo, dataRoot, warnings)
   const calls = callsByKey(runs)
   const answers = await answerQueries(io.git ?? null, specQueries(cases, calls))
-  const hands = groupHands([...runs.flatMap((r) => r.hand), ...outcomes].filter((r) => keys.has(r.caseKey)))
-  return { entries: assembleEntries({ cases, calls, hands, owner, answers }), runsRead: runs.map((r) => r.runId), warnings }
+  const hands = groupHands([...runs.flatMap((r) => r.hand), ...outcomes.hands].filter((r) => keys.has(r.caseKey)))
+  const asOf = parseRunId(runId)?.reviewDate ?? null
+  const views = Object.fromEntries([...keys].map((key) => [key, historyFor(key, { runs, outcomes: outcomes.events, asOf })]))
+  return { entries: assembleEntries({ cases, calls, hands, owner, answers, views }), runsRead: runs.map((r) => r.runId), warnings }
 }
 
 const specStat = (entries) => ({

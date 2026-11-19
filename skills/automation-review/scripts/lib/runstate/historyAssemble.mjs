@@ -113,11 +113,14 @@ export const callsByKey = (runs) =>
     return list.length >= MAX_CALLS ? m : new Map([...m, [key, [...list, call]]])
   }, new Map())
 
+const clearanceOf = (view, call) => view?.calls.find((c) => c.caseId === call.caseId)?.clearance ?? null
+
 /**
- * @param input { cases, calls: Map caseKey→calls, hands: Map caseKey→hand records, owner: [], answers: Map queryKey→paths|null }
- * @returns {{ [caseKey]: { calls, hand, owner, specChangedSince, productVersionSince } }}
+ * @param input { cases, calls: Map caseKey→calls, hands: Map caseKey→hand records, owner: [], answers: Map queryKey→paths|null,
+ *   views?: { [caseKey]: historyFor result } (outcomes/history.mjs: clearance per call, open calls, owner decision) }
+ * @returns {{ [caseKey]: { calls, hand, owner, specChangedSince, productVersionSince, openCalls, ownerDecision } }}
  */
-export const assembleEntries = ({ cases, calls, hands, owner, answers }) =>
+export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {} }) =>
   Object.fromEntries(cases.map((kase) => {
     const raw = calls.get(kase.caseKey) ?? []
     const hand = (hands.get(kase.caseKey) ?? []).toSorted(handOrder)
@@ -127,11 +130,13 @@ export const assembleEntries = ({ cases, calls, hands, owner, answers }) =>
       specChangedSince: specChangedFor(kase, call, answers),
       productVersionSince: productSince(kase, call),
       settlement: settlementOf(call, raw, hand, own),
+      clearance: clearanceOf(views[kase.caseKey], call),
     }))
     const latest = full[0]
     return [kase.caseKey, {
       calls: full, hand: hand.map(({ settles, ...h }) => h), owner: own,
       specChangedSince: latest ? latest.specChangedSince : null,
       productVersionSince: latest ? latest.productVersionSince : null,
+      openCalls: views[kase.caseKey]?.openCalls ?? [], ownerDecision: views[kase.caseKey]?.ownerDecision ?? null,
     }]
   }))

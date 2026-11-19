@@ -58,6 +58,10 @@ beforeAll(() => {
       value: { verdict: 'FAIL PRODUCT', jira: 'BCIN-9' }, observedAt: '2026-11-17T08:00:00Z', source: { kind: 'person', ref: 'qe' } },
     { apiVersion: 'qa-review/v1', kind: 'Outcome', caseKey: 'wdio-jenkins:Cluster_WDIO:BCIN-1_02', settles: null, event: 'clearance', value: {}, observedAt: '2026-11-17T08:00:00Z', source: {} },
     'not json',
+    { apiVersion: 'qa-review/v1', kind: 'Outcome', caseKey: 'wdio-jenkins:Cluster_WDIO:BCIN-1_01', settles: a1.caseId, event: 'clearance',
+      value: { call: a1.caseId, callClass: 'SCRIPT', failRun: RUN_A, passRun: 'reporteditor:2026-11-12', failCommit: c1, passCommit: c2, specChanged: [HELPER],
+        productVersion: { from: '11.6.1200.01281', to: '11.6.1200.01281' }, attribution: 'test-changed-only' },
+      observedAt: '2026-11-12T05:00:00Z', source: { kind: 'review-run', ref: 'reporteditor:2026-11-12' } },
   ])
 }, SETUP_BUDGET_MS)
 
@@ -110,6 +114,17 @@ describe('buildHistory (temp data root + temp git repo)', () => {
     expect(h.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_02'].hand).toEqual([
       { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: null, jira: 'BCIN-9', knownRef: null, caseId: null, runId: null, source: 'outcome' },
     ])
+  })
+
+  it('clearance events reach the history: on the call they name, with what they settle; the call is no longer open (T16)', async () => {
+    const h = await build({})
+    const e = h.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_01']
+    const a = e.calls.find((c) => c.runId === RUN_A)
+    expect(a.clearance).toEqual({ attribution: 'test-changed-only', passRun: 'reporteditor:2026-11-12', observedAt: '2026-11-12T05:00:00Z', settles: 'correct-call' })
+    expect(e.calls.find((c) => c.runId === RUN_B).clearance).toBeNull()
+    expect(e.openCalls).toEqual([])
+    expect(e.ownerDecision).toBeNull()
+    expect(h.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/^history: outcomes\.jsonl line 2 skipped: /)]))
   })
 
   it('missing data is null: no git → specChangedSince null; no earlier call → null facts; owner answers empty', async () => {
