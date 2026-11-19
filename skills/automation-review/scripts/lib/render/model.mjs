@@ -1,6 +1,6 @@
 // Render input → the page/summary model: jobs, counts, cards, view links, environment.
 // Pure. input = { profile, run (run.json), snapshots (snapshot.json), cases, pending (rules.json),
-// expiredKnown (rules.json known.expired), qe, times, synthesis? (run.json synthesis) }. Prose {{login}} is filled here (login.mjs).
+// expiredKnown (rules.json known.expired), qe, times, synthesis? (run.json synthesis), handNotices? (re-render after hand-resume) }. Prose {{login}} is filled here (login.mjs).
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { buildCards } from './cards.mjs'
 import { withLoginFilled } from './login.mjs'
@@ -55,6 +55,7 @@ export const buildModel = (input) => {
     cards,
     notAssessedJobs: notAssessedJobs(jobs, cards, cases),
     expiredKnown: input.expiredKnown ?? [],
+    handNotices: input.handNotices ?? [],
     children: run.gather?.children ?? [],
     cases,
     environment: environmentOf(cases),

@@ -35,14 +35,16 @@ const classTd = (cls, knownRef, span) => {
 }
 
 const handText = (hand) => `${hand.when} ${hand.verdict}`
+// This run's hand check (handCheck, re-render after hand-resume) wins over the decide-time result.
+const handOf = (kase) => [kase.handCheck, kase.hand].find((h) => h?.verdict && h?.when) ?? null
 
 // `YYYY-MM-DD <verdict>` of the attached hand result (R-HAND window or this run's hand check);
 // a multi-TC card names the TC before each result. Empty when no case has one.
 export const handCell = (card) => {
-  const withHand = card.cases.filter((c) => c.hand?.verdict && c.hand?.when)
+  const withHand = card.cases.filter(handOf)
   if (withHand.length === 0) return ''
-  if (card.cases.length === 1) return handText(withHand[0].hand)
-  return withHand.map((c) => `${c.tcId}: ${handText(c.hand)}`).join('; ')
+  if (card.cases.length === 1) return handText(handOf(withHand[0]))
+  return withHand.map((c) => `${c.tcId}: ${handText(handOf(c))}`).join('; ')
 }
 
 const cardRowHtml = (card, span) => {

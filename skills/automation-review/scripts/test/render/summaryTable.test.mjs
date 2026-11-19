@@ -42,6 +42,12 @@ describe('summary table', () => {
     expect(rowsOf(none)[1]).toContain('<td>TC1001_02</td><td></td>')
   })
 
+  it('this run\'s hand check (handCheck, T18) wins over an earlier hand result in the Hand check column', () => {
+    const [, a] = syntheticCases()
+    const kase = { ...a, hand: { verdict: 'INCONCLUSIVE (fixture)', when: '2026-11-16' }, handCheck: { verdict: 'FAIL PRODUCT', when: '2026-11-19' } }
+    expect(rowsOf(renderSummaryTable(buildCards([kase], ['ViewA'])))[1]).toContain('<td>TC1001_01</td><td>2026-11-19 FAIL PRODUCT</td>')
+  })
+
   it('escapes the hand verdict text', () => {
     const [, a] = syntheticCases()
     const html = renderSummaryTable(buildCards([{ ...a, hand: { verdict: 'BLOCKED (<owner> & stop)', when: '2026-11-17' } }], ['ViewA']))

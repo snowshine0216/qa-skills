@@ -18,4 +18,16 @@ describe('renderPhase (I/O edge)', () => {
     expect(Object.keys(seen[0].images)).toEqual(['evidence/TC3001/spectre/baseline.png'])
     expect(seen[0].images['evidence/TC3001/spectre/baseline.png']).toEqual(PNG_1X1)
   })
+
+  it('re-render (T18): passes the hand notices on and moves hand-done → re-rendered', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'render-phase-'))
+    const seen = []
+    const renderRun = (input) => { seen.push(input); return { ok: true, html: '<html></html>\n', summary: { counts: {}, quality: {} }, cards: [] } }
+    const ctx = { profile: {}, runDir, clock: () => new Date('2026-11-19T05:00:00Z'), renderRun }
+    const run = { runId: 'synth:2026-11-18', state: 'hand-done', history: [], phases: [], errors: [] }
+    const out = await renderPhase(ctx, run, { snapshots: [], cases: [], handNotices: ['n'], to: 're-rendered' })
+    expect(seen[0].handNotices).toEqual(['n'])
+    expect(out.run.state).toBe('re-rendered')
+    expect(out.run.phases.at(-1).name).toBe('render')
+  })
 })
