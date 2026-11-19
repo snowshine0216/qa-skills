@@ -31,8 +31,16 @@ describe('committed profiles', () => {
     expect(p.handoff.fix.mode).toBe('plan-only')
   })
 
-  it.each(['afternoon', 'reporteditor'])('%s schedule is the weekday-cadence block { at } (the 48 h fields are gone)', (id) => {
-    expect(Object.keys(load(id).schedule)).toEqual(['at'])
+  it.each(['afternoon', 'reporteditor'])('%s schedule is { at, model, tools } (the 48 h fields are gone)', (id) => {
+    expect(Object.keys(load(id).schedule)).toEqual(['at', 'model', 'tools'])
+  })
+
+  it.each(['afternoon', 'reporteditor'])('%s pins the session model and scopes each session to its own tools (T24, ADR 0054)', (id) => {
+    const { model, tools } = load(id).schedule
+    expect(model).toBe('claude-opus-5-5')
+    expect(tools.review).toEqual(expect.arrayContaining(['Read', 'Agent(automation-review-judge)', 'Agent(automation-review-synth)', 'Bash(bash skills/automation-review/scripts/run.sh run *)', 'Bash(bash skills/automation-review/scripts/run.sh resume *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/judgment/**)`]))
+    expect(tools.hand).toEqual(expect.arrayContaining(['Agent(automation-review-hand)', 'Bash(bash skills/automation-review/scripts/run.sh hand *)', 'Bash(bash skills/automation-review/scripts/run.sh hand-resume *)', 'Bash(playwright-cli *)', 'Bash(bash skills/automation-review/scripts/hand-login.sh *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/hand/**)`]))
+    expect(tools.review.some((t) => /hand/.test(t))).toBe(false)
   })
 })
 
@@ -55,6 +63,17 @@ describe('validateProfile rejects', () => {
     ['an unknown schedule day', set(base, 'schedule.days', ['monday']), 'reporteditor', 'schedule.days'],
     ['the retired 48 h everyHours', set(base, 'schedule.everyHours', 48), 'reporteditor', 'schedule.everyHours'],
     ['the retired catchUpAfterHours', set(base, 'schedule.catchUpAfterHours', 40), 'reporteditor', 'schedule.catchUpAfterHours'],
+    ['no session model', set(base, 'schedule.model', undefined), 'reporteditor', 'schedule.model'],
+    ['a model with spaces', set(base, 'schedule.model', 'opus 5'), 'reporteditor', 'schedule.model'],
+    ['no session tools', set(base, 'schedule.tools', undefined), 'reporteditor', 'schedule.tools'],
+    ['no review tools', set(base, 'schedule.tools.review', []), 'reporteditor', 'schedule.tools.review'],
+    ['no hand tools', set(base, 'schedule.tools.hand', undefined), 'reporteditor', 'schedule.tools.hand'],
+    ['an unknown session key', set(base, 'schedule.tools.extra', ['Read']), 'reporteditor', 'schedule.tools.extra'],
+    ['an unrestricted Bash', set(base, 'schedule.tools.review', ['Read', 'Bash']), 'reporteditor', 'schedule.tools.review[1]'],
+    ['a Bash rule starting an agent CLI', set(base, 'schedule.tools.hand', ['Bash(claude -p *)']), 'reporteditor', 'schedule.tools.hand[0]'],
+    ['a Bash rule starting codex', set(base, 'schedule.tools.hand', ['Bash(codex exec *)']), 'reporteditor', 'schedule.tools.hand[0]'],
+    ['a malformed rule', set(base, 'schedule.tools.review', ['read files']), 'reporteditor', 'schedule.tools.review[0]'],
+    ['a repeated rule', set(base, 'schedule.tools.review', ['Read', 'Read']), 'reporteditor', 'schedule.tools.review'],
     ['zero hand repeats', set(base, 'handCheck.repeats', 0), 'reporteditor', 'handCheck.repeats'],
     ['a non-boolean publish.copy', set(base, 'publish.copy', 'yes'), 'reporteditor', 'publish.copy'],
     ['an empty publish.dir', set(base, 'publish.dir', ' '), 'reporteditor', 'publish.dir'],

@@ -1,5 +1,5 @@
-// `schedule install|status|uninstall|set --profile <p>` (SPEC-scheduler "Install", "Owner change
-// 2026-11-19"). One LaunchAgent per profile fires daily at the settings time and runs scheduled.sh
+// `schedule install|status|uninstall|set|due --profile <p>` (SPEC-scheduler "Install", "Owner change
+// 2026-11-19"; `due` is the gate scheduled.sh asks, T24, scheduleDue.mjs). One LaunchAgent per profile fires daily at the settings time and runs scheduled.sh
 // <profile> (T24); weekdays and on/off live in schedule-settings.jsonl, so only a new time rewrites
 // and reloads the plist. I/O edge: the settings file, the schedule log, the plist (agent.mjs).
 // launchctl, home, uid, the clock and the scheduled.sh path are injected for tests.
@@ -16,6 +16,7 @@ import { loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
 import { agentState, installAgent, isInstalled, realLaunchctl, uninstallAgent } from '../schedule/agent.mjs'
 import { nextSettings, profileDefaults, programNote, tailScheduleLog } from '../schedule/scheduleView.mjs'
 import { parseScheduleArgs, SCHEDULE_USAGE } from './scheduleArgs.mjs'
+import { scheduleDue } from './scheduleDue.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const SCHEDULED_SH = join(HERE, '..', '..', 'scheduled.sh')
@@ -91,7 +92,7 @@ const set = async (c, d, args) => {
   return { exitCode: 0, command: 'schedule set', profile: c.profile.id, settings, line, path: written.path, ...reload(c, d, settings) }
 }
 
-const ACTIONS = Object.freeze({ install: (c, d) => install(c, d, 'schedule install'), uninstall, status, set })
+const ACTIONS = Object.freeze({ install: (c, d) => install(c, d, 'schedule install'), uninstall, status, set, due: scheduleDue })
 
 export const scheduleCommand = async (argv, deps = {}) => {
   const parsed = parseScheduleArgs(argv)

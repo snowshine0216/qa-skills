@@ -2,7 +2,10 @@
 // Returns { ok, errors } with `path: message` entries; never throws.
 // schedule: { at, days? } (SPEC-scheduler "Owner change 2026-11-19"): the default trigger time and,
 // optionally, the default weekdays; the settings file overrides both. The 48 h fields are retired.
+// schedule.model and schedule.tools (T24, ADR 0054): the scheduled sessions' pinned model and tool
+// allow-lists, validated in ../schedule/sessionTools.mjs.
 import { WEEKDAYS } from '../../../../../lib/schedule/settings.mjs'
+import { sessionConfigErrors } from '../schedule/sessionTools.mjs'
 
 export const PROFILE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 export const ADAPTERS = Object.freeze(['wdio-jenkins'])
@@ -28,7 +31,7 @@ const isTimeZone = (tz) => {
 const isHttpUrl = (v) => isText(v) && /^https?:\/\/[^\s/]+/.test(v)
 const isRelativeInside = (p) => isText(p) && !p.startsWith('/') && !p.split('/').includes('..')
 const isHomeOrAbsolute = (p) => isText(p) && (p.startsWith('/') || p.startsWith('~/'))
-const isClock =(v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+const isClock = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 
 const sourceErrors = (sources) => {
   if (!Array.isArray(sources) || sources.length === 0) return ['sources: must be a non-empty array']
@@ -64,6 +67,7 @@ const scheduleErrors = (schedule) => [
   ...check(isClock(schedule?.at), 'schedule.at', 'must be HH:MM'),
   ...check(schedule?.days === undefined || isWeekdayList(schedule.days), 'schedule.days', `must be distinct weekdays of ${WEEKDAYS.join(', ')} (optional)`),
   ...RETIRED_SCHEDULE_FIELDS.flatMap((f) => check(schedule?.[f] === undefined, `schedule.${f}`, 'is retired: the cadence is weekday slots (schedule-settings.jsonl)')),
+  ...sessionConfigErrors(schedule),
 ]
 
 const policyErrors = (p) => [
