@@ -13,10 +13,12 @@ import { selfTestCommand } from './lib/cli/selfTest.mjs'
 import { listCommand, statusCommand } from './lib/cli/status.mjs'
 import { showCommand } from './lib/cli/show.mjs'
 import { VIEW_USAGE } from './lib/cli/viewArgs.mjs'
+import { approveCommand, handoffCommand } from './lib/cli/approve.mjs'
+import { APPROVE_USAGE, HANDOFF_USAGE } from './lib/cli/approveArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | run.sh --self-test | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | run.sh --self-test | run.sh --help`
 
 /** Pure: the stdout lines for a command result. */
 export const outputLines = (body) => [
@@ -39,6 +41,8 @@ const COMMANDS = Object.freeze({
   status: (args, deps) => statusCommand(args, deps),
   list: (args, deps) => listCommand(args, deps),
   show: (args, deps) => showCommand(args, deps),
+  approve: (args, deps) => approveCommand(args, deps),
+  handoff: (args, deps) => handoffCommand(args, deps),
 })
 
 export const main = async (argv, deps = {}, write = (s) => process.stdout.write(s)) => {

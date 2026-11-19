@@ -29,7 +29,7 @@ const recordOf = (packets, generatedAt) => {
 /**
  * Build and write handoff/ for a run. I/O edge.
  * @param {{ runDir, clock, profile, dataRoot? }} ctx
- * @returns {Promise<{ record, queuePath, queue } | { error }>}
+ * @returns {Promise<{ record, queuePath, queue, entries } | { error }>}
  */
 export const writeHandoff = async (ctx, run, { patterns }) => {
   const approvals = await readApprovals(ctx.dataRoot ?? dataRootOfRun(ctx.runDir))
@@ -40,7 +40,8 @@ export const writeHandoff = async (ctx, run, { patterns }) => {
   if (out.errors.length > 0) return { error: { exitCode: 1, error: 'HANDOFF_FAILED', errors: out.errors } }
   const queue = queueMarkdown(run.runId, out.packets)
   const written = await writeHandoffFiles(ctx.runDir, out.packets, queue)
-  return { record: recordOf(out.packets, createdAt), queuePath: written.queuePath, queue }
+  const entries = out.packets.map(({ target, slug, caseIds, ready, waitingFor }) => ({ target, slug, caseIds, ready, waitingFor }))
+  return { record: recordOf(out.packets, createdAt), queuePath: written.queuePath, queue, entries }
 }
 
 const reportOf = (w) => ({ packets: w.record.packets, ready: w.record.ready, waiting: w.record.waiting, byTarget: w.record.byTarget, queue: w.queuePath })
@@ -66,5 +67,5 @@ export const handoffPhase = async (ctx, run, { patterns }) => {
 export const refreshHandoff = async (ctx, run, { patterns }) => {
   const w = await writeHandoff(ctx, run, { patterns })
   if (w.error) return { run, error: w.error }
-  return { run: withFields(run, { handoff: w.record }), report: reportOf(w), queue: w.queue }
+  return { run: withFields(run, { handoff: w.record }), report: reportOf(w), queue: w.queue, entries: w.entries }
 }

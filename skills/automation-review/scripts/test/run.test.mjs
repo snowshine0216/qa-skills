@@ -49,6 +49,19 @@ describe('run.sh smoke', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
+  it('approve without arguments exits 1 USAGE; handoff status on a folder that is no run exits 1, writing nothing (T15)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ar-smoke-approve-'))
+    const approve = sh(['approve'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(approve.status).toBe(1)
+    expect(approve.stdout.trim().split('\n')).toHaveLength(1)
+    expect(jsonLine(approve.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 1, command: 'approve', error: 'USAGE' })
+    const status = sh(['handoff', 'status', '--run', root], { QA_SKILLS_MAIN_ROOT: root })
+    expect(status.status).toBe(1)
+    expect(jsonLine(status.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 1, command: 'handoff status', error: 'NOT_A_RUN' })
+    expect(existsSync(join(root, 'output'))).toBe(false)
+    rmSync(root, { recursive: true, force: true })
+  }, TWO_SPAWNS_BUDGET_MS)
+
   it('run --dry-run with a bad date exits 1 before any I/O', () => {
     const out = sh(['run', '--profile', 'reporteditor', '--dry-run', '--date', '2026-02-30'])
     expect(out.status).toBe(1)
@@ -68,6 +81,7 @@ describe('run.mjs main guard', () => {
     expect(out.status).toBe(0)
     expect(jsonLine(out.stdout).usage).toMatch(/run --profile/)
     expect(jsonLine(out.stdout).usage).toMatch(/run\.sh known list \| seed --from/)
+    expect(jsonLine(out.stdout).usage).toMatch(/run\.sh approve --run .* \| run\.sh handoff status --run/)
   })
 
   it('known list on an empty data root exits 0 with one JSON line and writes nothing', () => {

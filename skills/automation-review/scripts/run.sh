@@ -18,6 +18,9 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh status [--profile <id>]     # latest run per profile + next step
   bash skills/automation-review/scripts/run.sh list [--profile <id>]       # runs per profile, newest first
   bash skills/automation-review/scripts/run.sh show --case <caseId>        # one case, public view (no secrets)
+  bash skills/automation-review/scripts/run.sh handoff status --run <run folder>   # handoff/QUEUE.md (read-only)
+  bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action \
+      --note "<owner words>" [--cluster]                                   # owner only, in the owner's words
   bash skills/automation-review/scripts/run.sh --self-test                 # materialized run on fixtures, temp root
   bash skills/automation-review/scripts/run.sh --help
 
@@ -32,7 +35,13 @@ and resume again to render. A missing or invalid synth output gets one repair ro
 --no-judge renders at once, pending cases as NOT ASSESSED, with no synthesis.
 resume also continues a run that stopped (crash) at gathered, extracted or decided-by-rules from
 its saved files (checked first; a changed file or rule pack is exit 1, never silently redone).
-Session stamps: <run folder>/receipts/ (start at run, end at rendered); phase trace: <run folder>/trace/.
+After the render and the publish copy every run hands off (state handed-off): handoff/<target>/<slug>.json + .md
+per eligible case (qa-test: POSSIBLE PROD not hand-checked; fix: SCRIPT with spec, build and error, plan-only unless
+the profile says implement; diagnose / jira: hand FAIL PRODUCT, each waiting for its own owner approval) and
+handoff/QUEUE.md. Only qa-test markdown holds the password (files 0600). Nothing is sent, filed or fixed.
+approve appends to <primary checkout>/output/automation-review/registry/approvals.jsonl (--cluster: every case of
+the case's cluster) and regenerates the run's packets; resume on a rendered run hands it off.
+Session stamps: <run folder>/receipts/ (start at run, end at handed-off); phase trace: <run folder>/trace/.
 --self-test: one materialized run of the reporteditor profile on committed fixtures (fake Jenkins,
 no network) in a temp data root; prints { ok, checks }, exit 0 / 1.
 Publish copy (profile publish.copy: true): areview-<profile>-<reviewDate>.html in
