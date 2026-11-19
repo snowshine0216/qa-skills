@@ -33,12 +33,25 @@ describe('PAGE_STYLES', () => {
   // T10 review: long job names and spec paths in card fields still widened a 390px page to 678px.
   // Checkpoint B: `anywhere` shrank table min-content so desktop columns broke mid-word ("Han d chec k").
   // Card field tables are fixed-layout and may break anywhere; the summary table only breaks on overflow.
-  it('lets long values in card and summary cells wrap without collapsing desktop columns', () => {
+  it('lets long values in card cells wrap', () => {
     const extra = PAGE_STYLES.slice(STYLES.length)
     expect(extra).toMatch(/\.kv\{table-layout:fixed\}/)
     expect(extra).toMatch(/\.kv td\{overflow-wrap:anywhere\}/)
-    expect(extra).toMatch(/\.sum td\{overflow-wrap:break-word\}/)
-    expect(extra).not.toMatch(/\.sum td[^{]*\{overflow-wrap:anywhere/)
+  })
+
+  // Owner 2026-11-19 (after Checkpoint D): long hand verdicts widened the summary table past its
+  // 1100px wrapper. The table must follow the screen width and wrap text instead of growing. Fixed
+  // layout with set column widths keeps desktop columns whole (`anywhere` alone collapsed them at
+  // Checkpoint B); at phone width each row stacks as a block (the class badge heads its group, the header row hides).
+  it('keeps the summary table within the screen: fixed columns on desktop, wrapping on phones', () => {
+    const extra = PAGE_STYLES.slice(STYLES.length)
+    expect(extra).toMatch(/\.sum\{table-layout:fixed\}/)
+    expect(extra).toMatch(/\.sum th:nth-child\(1\)\{width:\d+%\}/)
+    expect(extra).toMatch(/\.sum th:nth-child\(4\)\{width:\d+%\}/)
+    expect(extra).toMatch(/\.sum td\{overflow-wrap:anywhere\}/)
+    expect(extra).toMatch(/@media \(max-width:640px\)\{.*\.sum,\.sum tbody,\.sum tr,\.sum td\{display:block;width:auto\}/)
+    expect(extra).toMatch(/\.sum tr:first-child\{display:none\}/)
+    expect(extra).not.toMatch(/\.sum td\{overflow-wrap:break-word\}/)
   })
 
   // Probe at 390px (afternoon -13): long view URLs, card titles with unbroken job names, and the
