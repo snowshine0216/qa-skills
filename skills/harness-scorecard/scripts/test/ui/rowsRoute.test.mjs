@@ -2,7 +2,7 @@
 // (SPEC-data-accuracy §4.5). Pure.
 import { describe, expect, it } from 'vitest'
 import { apiResponse } from '../../lib/ui/api.mjs'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 
 const source = { kind: 'test', ref: 't', hash: null, readAt: '2026-11-17T00:00:00Z' }
 const receipt = (sourceId) => ({ sourceId, status: 'ok', startedAt: '2026-11-17T00:00:00Z', finishedAt: '2026-11-17T00:00:01Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null })

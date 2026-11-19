@@ -2,7 +2,7 @@
 // { itemId | itemIds, answer, reason }; the corrections are derived here from the live queue, so a
 // page can never write an arbitrary correction. A bulk answer (itemIds) is all or nothing.
 // An item may cover several rows (a prod-call question covers every call of its TC).
-import { validateCorrection } from '../ledger/corrections.mjs'
+import { validateCorrection } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { isBadTypedKey, MATCH_KIND } from './matchItems.mjs'
 import { correctionsForAnswer, reviewQueue } from './reviewQueue.mjs'
 

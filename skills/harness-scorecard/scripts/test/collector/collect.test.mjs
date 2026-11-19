@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { collectCommand, foldRejected } from '../../lib/collector/collect.mjs'
-import { dataPaths } from '../../lib/cli/paths.mjs'
+import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { statusCommand } from '../../lib/cli/statusCommand.mjs'
 import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
 

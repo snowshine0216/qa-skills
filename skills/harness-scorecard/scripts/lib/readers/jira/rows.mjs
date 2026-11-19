@@ -1,6 +1,6 @@
 // Stored Jira fields → claim rows: defect:<KEY>, verify:<KEY>, escape:<KEY>. Pure.
 import { createHash } from 'node:crypto'
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { featureKeysOf } from './ownership.mjs'
 import { isEligible, labelDate, reopenedAfterLabel, verifyLabel } from './verify.mjs'
 

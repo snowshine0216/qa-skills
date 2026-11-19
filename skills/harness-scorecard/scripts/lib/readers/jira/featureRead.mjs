@@ -4,7 +4,7 @@
 // not mark the Jira metrics partial. The stored row of a feature that failed is re-emitted
 // unchanged, so the complete Jira read does not retire it (an unchanged digest writes nothing).
 import { mapLimit } from './client.mjs'
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { FEATURE_FETCH_FIELDS, FEATURE_LANE, featureRow } from './features.mjs'
 import { KEY_RE } from './query.mjs'
 

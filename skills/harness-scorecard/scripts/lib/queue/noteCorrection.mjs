@@ -1,7 +1,7 @@
 // A note from a units panel → one corrections.jsonl line (SPEC-unit-details §2.1). Pure. The note is
 // the owner's free text for later error analysis: field `note`, never a fact or a verdict, so
 // applyCorrections keeps it apart and no number moves. The row must be in the ledger.
-import { NOTE_MAX_CHARS } from '../ledger/corrections.mjs'
+import { NOTE_MAX_CHARS } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 
 const fail = (status, error) => ({ ok: false, status, error })
 // The part of the row a note is about (a contract TC id), so it shows under that unit only.

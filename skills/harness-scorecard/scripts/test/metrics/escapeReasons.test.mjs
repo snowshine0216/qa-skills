@@ -2,7 +2,7 @@
 // (SPEC-data-accuracy §4.5). Pure.
 import { describe, expect, it } from 'vitest'
 import { ESCAPE_METRICS } from '../../lib/metrics/escape.mjs'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { allSources, defect } from './fixtures.mjs'
 
 const ctx = { sources: allSources('jira', 'qa-test-run'), asOf: '2026-11-18', includeUnits: true }

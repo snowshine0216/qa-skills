@@ -2,7 +2,7 @@
 // (answer-key.md, Amendments 2026-11-17 "Stage 3 escape recall").
 import { describe, expect, it } from 'vitest'
 import { ESCAPE_METRICS, NOT_GIVEN, ZERO_STEPS, escapeReason, escapesByStep, escapesByStepWeekly, inEscapePopulation } from '../../lib/metrics/escape.mjs'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { reviewQueue } from '../../lib/queue/reviewQueue.mjs'
 import { keysToLabel } from '../../lib/queue/labelWrite.mjs'
 import { escapeTab } from '../../lib/ui/escapeData.mjs'

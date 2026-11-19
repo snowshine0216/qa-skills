@@ -1,6 +1,6 @@
 // Re-step cards: a run reported a confirmed escape recorded as missed at plan or run (SPEC-data-accuracy §4.3).
 import { describe, expect, it } from 'vitest'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { answerToCorrections } from '../../lib/queue/answer.mjs'
 import { correctionsForAnswer, reviewQueue } from '../../lib/queue/reviewQueue.mjs'
 import { restepLive } from '../../lib/queue/restepItems.mjs'

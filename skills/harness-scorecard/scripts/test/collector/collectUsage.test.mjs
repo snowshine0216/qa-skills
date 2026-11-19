@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { collectCommand } from '../../lib/collector/collect.mjs'
-import { dataPaths } from '../../lib/cli/paths.mjs'
+import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { openStore } from '../../lib/ledger/store.mjs'
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '../fixtures/skill-runs/fix-jobs/LibraryWeb_Report_Sort-20261027')

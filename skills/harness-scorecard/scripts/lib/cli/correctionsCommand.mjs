@@ -2,8 +2,8 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
-import { exportDocument, parseExport, validateCorrection } from '../ledger/corrections.mjs'
-import { appendCorrection, importCorrections, readCorrections } from '../ledger/correctionsFile.mjs'
+import { exportDocument, parseExport, validateCorrection } from '../../../../../lib/scorecard-ledger/corrections.mjs'
+import { appendCorrection, importCorrections, readCorrections } from '../../../../../lib/scorecard-ledger/correctionsFile.mjs'
 
 const usage = (message) => ({ exitCode: 1, error: 'USAGE', message })
 

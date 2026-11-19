@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { ESCAPE_METRICS, effectiveEscapeState, escapeReason, labelConflicts } from '../../lib/metrics/escape.mjs'
 import { markEscapes } from '../../lib/collector/settle/escapes.mjs'
-import { applyCorrections } from '../../lib/ledger/corrections.mjs'
+import { applyCorrections } from '../../../../../lib/scorecard-ledger/corrections.mjs'
 import { reviewQueue } from '../../lib/queue/reviewQueue.mjs'
 import { escapeTab } from '../../lib/ui/escapeData.mjs'
 import { allSources, defect } from './fixtures.mjs'

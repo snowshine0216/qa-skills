@@ -1,7 +1,7 @@
 // Settle: fix-jobs tasks → the Grok Fix Bot's episode or a direct call, never both. Pure.
 // Owner decision 2026-11-14: an explicit Fix Bot signal (approval note, bot actor) or a Grok
 // episode of the same TC within 14 days makes a task the Fix Bot's.
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 
 const JOIN_WINDOW_DAYS = 14
 const DEFAULT_REPO = 'mstr-kiai/web-dossier'

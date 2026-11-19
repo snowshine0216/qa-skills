@@ -2,7 +2,7 @@
 // the files it read. One plan row per folder; scenario rows only where a frozen AI draft exists.
 import { featureFolderKey } from '../../../../../../lib/qa-plans/featureFolder.mjs'
 import { isIsoDate } from '../../ledger/schema.mjs'
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { matchCases } from './planMatch.mjs'
 
 const STATUS = {

@@ -2,7 +2,7 @@
 // Records come from fixJobsIndex: { ref, hash, kind, folder, pathDate, mtimeDate, folderJob, data }.
 // This reader reports the explicit Fix Bot signal only; deciding Grok vs direct, and the outcome,
 // belongs to the collector's settle step, so `outcome` stays 'open' here.
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { isIsoDate } from '../../ledger/schema.mjs'
 import { episodesOf } from './episodes.mjs'
 

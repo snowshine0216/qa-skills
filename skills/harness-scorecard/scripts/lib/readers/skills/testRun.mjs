@@ -7,7 +7,7 @@
 // RUN_ISSUE_KEY_CONFLICT. Two files with one I-xx id give one row; the other is quarantined.
 import { posix } from 'node:path'
 import { featureFolderKey } from '../../../../../../lib/qa-plans/featureFolder.mjs'
-import { rowId } from '../../ledger/rowId.mjs'
+import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { firstJiraKey } from '../../jiraKey.mjs'
 import { issueLinks, parseIssue, splitDuplicateIssues } from './runIssues.mjs'
 

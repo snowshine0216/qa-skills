@@ -16,7 +16,7 @@
 //   commit, libraryVersion } (unknown = null); a Grok call also carries ledgerSettled.
 import { caseKey, clearanceSettles, isValidTcId, parseRunId } from '../../../../../lib/qa-review/index.mjs'
 import { isConclusive } from '../rules/hand.mjs'
-import { rowId } from '../../../../harness-scorecard/scripts/lib/ledger/rowId.mjs'
+import { rowId } from '../../../../../lib/scorecard-ledger/rowId.mjs'
 import { daysBetween } from '../rules/dates.mjs'
 
 export const OPEN_CALL_MAX_DAYS = 30
