@@ -2,16 +2,30 @@
 // scheduled.sh asks before it starts a scheduled session. Read-only: the settings in effect, the
 // profile's newest run.json files and the clock. Output: the gate verdict (due.mjs), the slot a log
 // line serves (logSlot), when a run last reached rendered, the unfinished run of the current slot
-// to resume (open) and the newest run (latest).
+// to resume (open, with phase 'review' for session A or 'hand' for session B only) and the newest run
+// (latest). A run of the slot waiting for its hand check makes the gate due ('hand-pending') while the
+// schedule is enabled and the slot's 24 h window is open (pilot 2026-11-19).
 import { join } from 'node:path'
 import { AREVIEW_OUTPUT_DIR } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
 import { due } from '../schedule/due.mjs'
-import { lastRenderedAt, logSlot, openRun, runFacts } from '../schedule/gateRuns.mjs'
+import { handPendingRun, lastRenderedAt, logSlot, openRun, runFacts } from '../schedule/gateRuns.mjs'
 import { runFoldersNewestFirst } from './knownCandidates.mjs'
 
 const RUN_LIMIT = 20
+const WINDOW_MS = 24 * 60 * 60 * 1000
+
+/** The run a due session continues: an unfinished review (phase review) or a pending hand check (phase hand). */
+const openOf = (facts, slot) => {
+  const review = openRun(facts, slot)
+  if (review) return { ...review, phase: 'review' }
+  const hand = handPendingRun(facts, slot)
+  return hand ? { ...hand, phase: 'hand' } : null
+}
+
+const handRetry = (gate, settings, facts, slot, nowMs) =>
+  !gate.due && gate.reason === 'not-due' && settings.enabled && slot !== null && nowMs - Date.parse(slot) < WINDOW_MS && handPendingRun(facts, slot) !== null
 
 /** The newest runs of a profile as runFacts, newest first (folders without a readable run.json skipped). */
 export const profileRunFacts = async (dataRoot, profile) => {
@@ -28,9 +42,11 @@ export const scheduleDue = async (c, d, args) => {
   const lastRendered = lastRenderedAt(facts)
   const gate = due({ settings: c.settings, timeZone: c.profile.timeZone, lastRendered, now: now.getTime(), force: args.force })
   const slotForLog = logSlot(c.settings, c.profile.timeZone, now.getTime())
+  const retry = handRetry(gate, c.settings, facts, slotForLog, now.getTime())
+  const isDue = gate.due || retry
   return {
     exitCode: 0, command: 'schedule due', profile: c.profile.id, timeZone: c.profile.timeZone, settings: c.settings,
-    due: gate.due, reason: gate.reason, slot: gate.slot, logSlot: slotForLog, lastRendered,
-    open: gate.due ? openRun(facts, gate.slot ?? slotForLog) : null, latest: facts[0] ?? null,
+    due: isDue, reason: retry ? 'hand-pending' : gate.reason, slot: gate.slot, logSlot: slotForLog, lastRendered,
+    open: isDue ? openOf(facts, gate.slot ?? slotForLog) : null, latest: facts[0] ?? null,
   }
 }

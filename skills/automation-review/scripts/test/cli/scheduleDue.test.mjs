@@ -44,13 +44,29 @@ describe('schedule due', () => {
     plantRun('2026-11-16', [['created', '2026-11-16T05:31:00Z'], ['gathered', '2026-11-16T05:35:00Z'], ['awaiting-judgment', '2026-11-16T05:50:00Z']])
     const out = await due()
     expect(out).toMatchObject({ due: true, reason: 'due', lastRendered: '2026-11-13T06:00:00Z' })
-    expect(out.open).toEqual({ runId: 'afternoon:2026-11-16', runDir: runDir('2026-11-16'), state: 'awaiting-judgment', createdAt: '2026-11-16T05:31:00Z', renderedAt: null })
-    expect(out.latest).toEqual(out.open)
+    expect(out.open).toEqual({ runId: 'afternoon:2026-11-16', runDir: runDir('2026-11-16'), state: 'awaiting-judgment', createdAt: '2026-11-16T05:31:00Z', renderedAt: null, phase: 'review' })
+    expect(out.latest).toEqual({ ...out.open, phase: undefined })
   })
 
-  it('rendered after the slot: not due', async () => {
+  it('re-rendered after the slot: not due', async () => {
+    plantRun('2026-11-16', [['created', '2026-11-16T05:31:00Z'], ['rendered', '2026-11-16T05:55:00Z'], ['re-rendered', '2026-11-16T06:30:00Z']])
+    expect(await due()).toMatchObject({ due: false, reason: 'not-due', lastRendered: '2026-11-16T05:55:00Z', open: null, latest: { runId: 'afternoon:2026-11-16', state: 're-rendered' } })
+  })
+
+  // Pilot 2026-11-19: a run left at handed-off (session B failed) is finished by the next trigger: only its hand check.
+  it('a run of this slot waiting for its hand check: due (hand-pending), resumed in the hand phase', async () => {
     plantRun('2026-11-16', [['created', '2026-11-16T05:31:00Z'], ['rendered', '2026-11-16T05:55:00Z'], ['handed-off', '2026-11-16T05:56:00Z']])
-    expect(await due()).toMatchObject({ due: false, reason: 'not-due', lastRendered: '2026-11-16T05:55:00Z', open: null, latest: { runId: 'afternoon:2026-11-16', state: 'handed-off' } })
+    expect(await due()).toMatchObject({ due: true, reason: 'hand-pending', open: { runId: 'afternoon:2026-11-16', state: 'handed-off', phase: 'hand' } })
+    expect(await due('--force')).toMatchObject({ due: true, reason: 'forced', open: { runId: 'afternoon:2026-11-16', phase: 'hand' } })
+  })
+
+  it('hand-pending only while enabled and inside the 24 h window of the slot', async () => {
+    plantRun('2026-11-16', [['created', '2026-11-16T05:31:00Z'], ['rendered', '2026-11-16T05:55:00Z'], ['handed-off', '2026-11-16T05:56:00Z']])
+    now = '2026-11-17T06:00:00.000Z' // Tue, 24 h 30 min after the Monday slot
+    expect(await due()).toMatchObject({ due: false, reason: 'not-due', open: null })
+    now = '2026-11-16T06:00:00.000Z'
+    writeSettings({ profile: 'afternoon', enabled: false, days: ['mon', 'wed', 'fri'], at: '13:30', changedAt: '2026-11-15T00:00:00Z', by: 'cli' })
+    expect(await due()).toMatchObject({ due: false, reason: 'disabled', open: null })
   })
 
   it('--force overrides not-due; a rendered run is not resumed', async () => {

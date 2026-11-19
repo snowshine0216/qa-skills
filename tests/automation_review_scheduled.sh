@@ -104,8 +104,8 @@ plant_rendered_now() {
   day="$(date -u +%Y-%m-%d)"; now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   dir="${DATA}/output/automation-review/afternoon/${day}"
   mkdir -p "${dir}"
-  printf '{"apiVersion":"automation-review/v1","runId":"afternoon:%s","state":"handed-off","history":[{"state":"created","at":"%s"},{"state":"rendered","at":"%s"},{"state":"handed-off","at":"%s"}]}\n' \
-    "${day}" "${now}" "${now}" "${now}" > "${dir}/run.json"
+  printf '{"apiVersion":"automation-review/v1","runId":"afternoon:%s","state":"%s","history":[{"state":"created","at":"%s"},{"state":"rendered","at":"%s"},{"state":"%s","at":"%s"}]}\n' \
+    "${day}" "${1:-re-rendered}" "${now}" "${now}" "${1:-re-rendered}" "${now}" > "${dir}/run.json"
 }
 
 echo "1. usage: no profile / an unknown profile is exit 1, nothing logged, the fake never called"
@@ -204,6 +204,13 @@ fresh bfail
 plant_rendered_now
 sched FAKE_B=fail -- afternoon --force; rc=$?
 check "forced past not-due: A and B ran on the new run; exit 1 after B failed" "[ ${rc} -eq 1 ] && [ $(calls) -eq 2 ] && [ \"$(log_field 1 runId)\" = \"afternoon:$(date -u +%Y-%m-%d)-2\" ] && [ \"$(log_field 2 session)\" = B ] && [ \"$(log_field 2 exitCode)\" = 3 ] && logs_valid"
+
+echo "11. a run of this slot left at handed-off (B failed earlier): the next trigger runs only B on it (pilot 2026-11-19)"
+fresh handpending
+plant_rendered_now handed-off
+sched -- afternoon; rc=$?
+check "exit 0, one call and it is session B" "[ ${rc} -eq 0 ] && [ $(calls) -eq 1 ] && [ \"$(cat "${T}/fake/calls/1.session")\" = B ]"
+check "one line: B, on the existing run, re-rendered" "[ $(log_count) -eq 1 ] && [ \"$(log_field 1 session)\" = B ] && [ \"$(log_field 1 runId)\" = \"afternoon:$(date -u +%Y-%m-%d)\" ] && [ \"$(log_field 1 state)\" = re-rendered ] && logs_valid"
 
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]

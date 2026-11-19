@@ -13,7 +13,8 @@
 #
 # Steps: refuse inside an agent session → per-profile lock → gate (run.sh schedule due) → binary check
 # → session A (review: run → judge/synth → resume → handed-off; 90 min) → session B (hand check, only
-# when A left the run at handed-off; 120 min) → one schedule-log line per session or skip.
+# when A left the run at handed-off; 120 min) → one schedule-log line per session or skip. A run of the
+# slot already at handed-off (an earlier B failed; gate phase 'hand') gets session B only.
 # Every computed value (prompt, model, tools, log line) comes from scripts/scheduled.mjs.
 #
 # Exit: 0 chain finished or a normal skip (not-due, disabled, lock held); 1 usage, gate error, or a
@@ -128,8 +129,8 @@ if ! bash "${RUN_SH}" schedule due --profile "${PROFILE}" ${FORCE} > "${TMP}/due
   cat "${TMP}/due.json" >&2
   skip gate-error 1
 fi
-fields "${TMP}/due.json" due reason open.runDir open.runId latest.runId || skip gate-error 1
-DUE="${F[0]}"; REASON="${F[1]}"; OPEN_DIR="${F[2]}"; OPEN_ID="${F[3]}"; BEFORE_ID="${F[4]}"
+fields "${TMP}/due.json" due reason open.runDir open.runId latest.runId open.phase || skip gate-error 1
+DUE="${F[0]}"; REASON="${F[1]}"; OPEN_DIR="${F[2]}"; OPEN_ID="${F[3]}"; BEFORE_ID="${F[4]}"; OPEN_PHASE="${F[5]}"
 [ "${DUE}" = true ] || skip "${REASON}" 0
 
 command -v claude > /dev/null 2>&1 || skip no-binary 2
@@ -190,6 +191,16 @@ session_exit() {
   if [ "${S_RC}" != 0 ] || [ "${S_STATE}" != "$1" ]; then return 1; fi
   return 0
 }
+
+# A run of this slot that already handed off (an earlier session B failed): only its hand check runs.
+if [ "${OPEN_PHASE}" = hand ]; then
+  echo "scheduled.sh: ${PROFILE} run ${OPEN_ID} waits for its hand check: session B only"
+  run_session B "${TIMEOUT_B}" "${OPEN_DIR}" "${OPEN_ID}" "${OPEN_ID}" || exit 1
+  session_exit re-rendered
+  CODE=$?
+  if [ "${CODE}" = 0 ] && [ "${LOG_FAILED}" = 1 ]; then CODE=1; fi
+  exit "${CODE}"
+fi
 
 run_session A "${TIMEOUT_A}" "${OPEN_DIR:-none}" "${BEFORE_ID}" "${OPEN_ID}" || exit 1
 session_exit handed-off

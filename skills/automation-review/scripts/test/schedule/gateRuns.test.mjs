@@ -2,7 +2,7 @@
 // run of the current slot the scheduled session resumes, and the slot a log line serves. Pure.
 // 2026-11-16 is a Monday; 13:30 Asia/Shanghai = 05:30Z.
 import { describe, expect, it } from 'vitest'
-import { lastRenderedAt, logSlot, openRun, runFacts } from '../../lib/schedule/gateRuns.mjs'
+import { handPendingRun, lastRenderedAt, logSlot, openRun, runFacts } from '../../lib/schedule/gateRuns.mjs'
 
 const TZ = 'Asia/Shanghai'
 const on = { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' }
@@ -62,5 +62,29 @@ describe('logSlot', () => {
 
   it('ignores enabled: a skip while disabled still names the slot it would have served', () => {
     expect(logSlot({ ...on, enabled: false }, TZ, '2026-11-16T06:00:00Z')).toBe('2026-11-16T05:30:00Z')
+  })
+})
+
+// Pilot 2026-11-19: session B was denied and the run stayed at handed-off; the next trigger must finish the
+// hand check of that run, not start a new review.
+describe('handPendingRun', () => {
+  const slot = '2026-11-16T05:30:00Z'
+  const handedOff = facts('2026-11-16', [['created', '2026-11-16T05:31:00Z'], ['rendered', '2026-11-16T05:55:00Z'], ['handed-off', '2026-11-16T05:56:00Z']])
+
+  it('is the newest run of the slot when it waits for its hand check (handed-off, awaiting-hand, hand-done)', () => {
+    expect(handPendingRun([handedOff], slot)).toEqual(handedOff)
+    ;['awaiting-hand', 'hand-done'].forEach((state) => {
+      const f = facts('2026-11-16', [['created', '2026-11-16T05:31:00Z'], [state, '2026-11-16T06:30:00Z']])
+      expect(handPendingRun([f], slot)?.state).toBe(state)
+    })
+  })
+
+  it('not a re-rendered run, a run of an earlier slot, an older run behind a newer one, or no slot', () => {
+    const done = facts('2026-11-16-2', [['created', '2026-11-16T07:00:00Z'], ['re-rendered', '2026-11-16T08:00:00Z']])
+    const earlier = facts('2026-11-13', [['created', '2026-11-13T05:31:00Z'], ['handed-off', '2026-11-13T06:00:00Z']])
+    expect(handPendingRun([done], slot)).toBeNull()
+    expect(handPendingRun([earlier], slot)).toBeNull()
+    expect(handPendingRun([done, handedOff], slot)).toBeNull()
+    expect(handPendingRun([handedOff], null)).toBeNull()
   })
 })
