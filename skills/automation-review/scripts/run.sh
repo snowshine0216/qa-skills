@@ -9,6 +9,8 @@ automation-review: review a Jenkins view's failed WDIO jobs.
 
   bash skills/automation-review/scripts/run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]
   bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
+  bash skills/automation-review/scripts/run.sh hand --run <run folder>     # hand check of a handed-off run
+  bash skills/automation-review/scripts/run.sh hand-resume --run <run folder> [--finalize]
   bash skills/automation-review/scripts/run.sh known list
   bash skills/automation-review/scripts/run.sh known seed --from <grok summary.json>
   bash skills/automation-review/scripts/run.sh known activate <K-dddd> [--from-case <caseId> | --any-failure]
@@ -49,7 +51,18 @@ scorecard ledger; ≤ 30 days, unsettled), fetches green consoles only for jobs 
 clearance event per (open call, first passing run) to outcomes.jsonl (attribution test-changed-only |
 product-changed-only | both | neither; run.json clearance). Ledger missing or locked: GROK_OPEN_CALLS_UNAVAILABLE.
 known add also appends a known-promoted event. An invalid outcomes.jsonl stops run and resume (exit 1).
-Session stamps: <run folder>/receipts/ (start at run, end at handed-off); phase trace: <run folder>/trace/.
+Hand check: hand selects one check per cluster (this run's qa-test packets, then the oldest open POSSIBLE PROD call
+of an earlier run; up to profile handCheck.maxCases, the rest deferred "cap"); an unresolved open URL or account is
+BLOCKED (unresolved <field>) at once. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json
+(no password; "sequential": true) and stops at awaiting-hand with SPAWN_MANIFEST: + RESUME:. Dispatch the
+automation-review-hand requests one request at a time, then run hand-resume: it validates and audits each output
+(an action outside allowedActions or a hand-action approval voids the verdict: INCONCLUSIVE (scope violation), red
+notice), writes hand/<slug>.json, hand/HAND-REPORT.md and one hand-verdict outcome per TC, deletes hand/secrets
+(also on failure), and re-renders (state re-rendered; the earlier report.html kept in versions/). A missing output:
+hand-resume exits 1 OUTPUTS_MISSING (secrets kept); --finalize records INCONCLUSIVE (no output). Nothing to dispatch:
+hand goes to re-rendered at once. approve --for hand-action must be recorded before hand.
+Session stamps: <run folder>/receipts/ (start at run, end at handed-off; the hand stage as automation-review-hand);
+phase trace: <run folder>/trace/.
 --self-test: one materialized run of the reporteditor profile on committed fixtures (fake Jenkins,
 no network) in a temp data root; prints { ok, checks }, exit 0 / 1.
 Publish copy (profile publish.copy: true): areview-<profile>-<reviewDate>.html in

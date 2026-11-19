@@ -72,6 +72,72 @@ and `hand-resume` deletes it. It never appears in a manifest, task text, output 
 inherited). One `hand-verdict` outcome per checked TC (siblings carry `inherited: true`). Then the
 re-render (SPEC-report-render).
 
+## Clarified in T17/T18 (2026-11-19)
+
+- **Commands and states:** `run.sh hand --run <dir>` takes a `handed-off` run (anything else is exit 1;
+  `awaiting-hand` / `hand-done` say `HAND_PENDING`) under the profile lock, writes `hand/secrets/` and
+  `hand/manifest.json` and stops at `awaiting-hand` with `SPAWN_MANIFEST:` + `RESUME:` (`hand-resume`).
+  With nothing to dispatch (every cluster BLOCKED, or no packet) the same call goes `handed-off →
+  awaiting-hand → hand-done → re-rendered`, so the report shows the BLOCKED reasons at once.
+  `run.sh hand-resume --run <dir> [--finalize]` continues `awaiting-hand` (or `hand-done`, a re-render
+  that failed); a `re-rendered` run is a no-op. A missing output: plain `hand-resume` is exit 1
+  `OUTPUTS_MISSING`, nothing changes and the secrets are kept so the dispatch can still run;
+  `--finalize` records it as `INCONCLUSIVE (no output)`.
+- **Dispatch is sequential:** the manifest says `"sequential": true` (and a `dispatch` sentence); SKILL.md
+  tells every runtime to dispatch one request at a time.
+- **Selection:** this run's ready `qa-test` packets (with their case files) and the open POSSIBLE PROD
+  calls of this profile's earlier runs (T16 `loadOpenCalls`: ≤ 30 days, not settled, so no conclusive
+  hand verdict; Grok calls have no case file and are not selected). For an earlier call the request is
+  built from that run's case file and its `qa-test` packet, or, for a run handed off before packets
+  existed, a packet built from that case with the current pack's patterns. The representative of a
+  cluster is its first caseId (sorted) with the open URL and the account (user and password) resolved;
+  a cluster with none is `BLOCKED (unresolved openUrl|account)` and never dispatched (outside the cap).
+  An earlier open call on a TC this run checks is a **sibling** of this run's check (one browser check
+  per TC; it inherits the verdict). Earlier calls of other TCs group by that run's cluster, oldest first.
+- **Approvals:** an `Approval` with `for: hand-action` on the representative's caseId approves all its
+  steps needing permission (an Approval names no step). It must exist when `hand` runs (`approve` takes a
+  `handed-off` run); the task lists the approved steps and marks the others as stops.
+- **Agent output and the final record:** the agent writes `hand/<slug>.json`; `hand-resume` keeps that
+  output (scrubbed) as `hand/<slug>/output.json` and replaces `hand/<slug>.json` with the final record
+  (`kind: HandResult`: the verdict after validation and audit, `agentVerdict`, `status`, `errors`,
+  `violations`), so run history and R-HAND never read a voided verdict as the agent's. A re-run after a
+  crash reads the kept output. History skips `hand/manifest.json` and accepts a final record naming an
+  earlier call of the same profile.
+- **Validation:** the spec's vocabulary (PASS, FAIL PRODUCT, FAIL SCRIPT, BLOCKED (…), INCONCLUSIVE (…);
+  SKIPPED_KNOWN is not a hand-check result); a reason is plain words (no angle brackets, braces, pipes,
+  line breaks: it lands in the page and the HAND-REPORT table). FAIL PRODUCT needs class PRODUCT, FAIL
+  SCRIPT class SCRIPT or ENV. PASS / FAIL need `handCheck.repeats` attempts (PASS all `expected`, FAIL at
+  least one `not-expected`); BLOCKED / INCONCLUSIVE at most that many. Attempts are numbered from 1; a
+  screenshot is required except on a `blocked` attempt and must name an existing file directly in
+  `hand/<slug>/`. `jira` must be present (a Jira key or null). **No repair round for hand checks:** an
+  invalid output is `INCONCLUSIVE (invalid output: <first error, plain words>)`.
+- **Audit:** an `actionsPerformed` entry is in scope only when its action text (trimmed) is one of the
+  packet's `allowedActions` or an approved step's action; the claimed step number proves nothing. Opening
+  the URL, logging in, looking and screenshots are not logged. An unresolved action list allows no UI
+  action. A violation voids the verdict (`INCONCLUSIVE (scope violation)`, class and jira dropped) and
+  puts one red notice per violation under the page title (the `.pat` box in the POSSIBLE PROD colours;
+  no agent text in it).
+- **Outcomes:** one `hand-verdict` per TC the check covers, written through `appendOutcomes` (the one
+  writer): the representative settles its call; each sibling settles its own with `inherited: true` and
+  `representative`. Every verdict is recorded, BLOCKED and INCONCLUSIVE included (they settle nothing;
+  they are the "reason" of success criterion 1). `jira` only when the agent named one. Deferred checks
+  get no event.
+- **HAND-REPORT.md:** rows are lettered A, B…; IDs = the representative TC, then cluster siblings marked
+  `(inherited)`; an earlier open call it settles is named in Notes. Deferred checks are listed under the
+  table (`Deferred (cap): …`), not as verdict rows. `**When:**` is the latest verdict date.
+- **Re-render:** the verdicts attach to the run's cases of the same TC as `handCheck` (the Hand check
+  column prefers it); decisions, the decide-time `hand` and the summary's `handoff` lists are unchanged,
+  and no case file is rewritten. The earlier `report.html` goes to `versions/`, the summary is rewritten
+  (phases gain `hand`), and the publish copy is refreshed. A failed re-render stays at `hand-done`.
+- **Secrets:** `hand/secrets/` (0700) holds `{ caseId, user, password }` per selected check (0600); every
+  file `hand-resume` writes (kept output, final record, HAND-REPORT, outcomes, run.json) is scrubbed of
+  the case's secret values. The folder is removed in a `finally` (success, validation or outcomes
+  failure, or a throw), except while waiting for a missing output.
+- **Measurement:** the `hand` phase opens at `hand` and closes when the results are recorded (traced, in
+  run.json phases and the summary); the re-render is another `render` record. `hand` stamps the session
+  start as `automation-review-hand`; `hand-resume` stamps a start for a new session and the end at
+  `re-rendered`.
+
 ## Testing strategy
 
 - Pure: selection order and cap; immediate BLOCKED for unresolved packets; permission matching;

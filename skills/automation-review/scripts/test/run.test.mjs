@@ -131,6 +131,16 @@ describe('run.mjs main guard', () => {
     expect(help).toMatch(/--no-judge/)
   })
 
+  it('--help lists hand and hand-resume (node usage and run.sh help; T17/T18)', () => {
+    const usage = jsonLine(node(['--help']).stdout).usage
+    const help = sh(['--help']).stdout
+    for (const text of [usage, help]) {
+      expect(text).toMatch(/run\.sh hand --run <run folder>/)
+      expect(text).toMatch(/run\.sh hand-resume --run <run folder> \[--finalize\]/)
+    }
+    expect(help).toMatch(/one request at a time/)
+  }, TWO_SPAWNS_BUDGET_MS)
+
   it('resume on a folder that is not a run exits 1 with one JSON line', () => {
     const root = mkdtempSync(join(tmpdir(), 'ar-smoke-resume-'))
     const out = sh(['resume', '--run', root])

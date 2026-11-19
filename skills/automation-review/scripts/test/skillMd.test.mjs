@@ -74,6 +74,19 @@ describe('SKILL.md body', () => {
     expect(TEXT).toMatch(/known-promoted/)
   })
 
+  it('documents the hand check: hand / hand-resume, sequential dispatch, owner gates, hand/ outputs (T17/T18)', () => {
+    expect(TEXT).toContain('hand --run')
+    expect(TEXT).toContain('hand-resume --run')
+    expect(TEXT).toContain('hand/manifest.json')
+    expect(TEXT).toMatch(/hand\/manifest\.json[^\n]*one (request )?at a time/i)
+    expect(TEXT).toContain('automation-review-hand')
+    expect(TEXT).toMatch(/hand-action[^\n]*before `hand`/)
+    expect(TEXT).toContain('hand/secrets/')
+    expect(TEXT).toContain('hand/HAND-REPORT.md')
+    expect(TEXT).toContain('re-rendered')
+    expect(TEXT).toContain('versions/')
+  })
+
   it('states the owner gates and where outputs live', () => {
     expect(TEXT).toMatch(/owner/i)
     expect(TEXT).toMatch(/never file/i)

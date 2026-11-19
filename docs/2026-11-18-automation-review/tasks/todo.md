@@ -362,13 +362,39 @@ verification recorded here when done. Base test command:
   - Files: `scripts/lib/outcomes/{passes,clearance,events,history}.mjs`, `scripts/lib/cli/outcome.mjs`, tests.
   - Deps: T14.
 
-- [ ] **T17 Hand check: selection, secrets, manifest, agent** (M) — SPEC-hand-check
+- [x] **T17 Hand check: selection, secrets, manifest, agent** (M) — SPEC-hand-check
+  - Done: 2668 tests green (skill + contract + `lib/tests`, 205 files), self-test ok (10 checks).
+    `hand/{select,secrets,manifest,inputs,start}.mjs`, `cli/hand{,Args}.mjs`; `run.sh hand --run <dir>`
+    (handed-off → awaiting-hand, profile lock, `automation-review-hand` start stamp, traced `hand` phase).
+    Pure selection: one per cluster (first resolved caseId; siblings inherit), this run's packets first,
+    then the oldest open POSSIBLE PROD call of an earlier run (T16 `loadOpenCalls`; an open call on a TC
+    this run checks is a sibling), cap `handCheck.maxCases` (rest deferred `cap`), unresolved open URL or
+    account → `BLOCKED (unresolved <field>)` at once. `hand/secrets/<slug>.json` 0600 in a 0700 folder;
+    `hand/manifest.json` `sequential: true`, no password (tests plant one in the case and the task);
+    hand-action approvals → approved steps in the task and the request's `audit`. Agent
+    `automation-review-hand` (sonnet; Read, Write, `Bash(playwright-cli:*)`, Skill) mirrored to
+    `.claude/agents` and `.codex/agents` (medium, no model); agents.test parity extended. Nothing to
+    dispatch → re-rendered in the same call. Decisions in SPEC-hand-check "Clarified in T17/T18".
   - Acceptance: selection + cap + immediate BLOCKED for unresolved; `hand/secrets` 0600; manifest without passwords; `automation-review-hand` agent with mirrors.
   - Verify: pure tests; no-password test on the manifest.
   - Files: `scripts/lib/hand/{select,secrets,manifest}.mjs`, agent files, tests.
   - Deps: T15.
 
-- [ ] **T18 Hand resume: validate, audit, report, re-render, live check** (M) — SPEC-hand-check Validation/Output
+- [x] **T18 Hand resume: validate, audit, report, re-render, live check** (M) — SPEC-hand-check Validation/Output
+  - Done (code): 2668 tests green, self-test ok, `npx vitest run skills/harness-scorecard` green.
+    `hand/{validate,audit,results,events,report,outputs,finish,resume}.mjs`, `render/handCheck.mjs`;
+    `run.sh hand-resume --run <dir> [--finalize]`: missing output → exit 1 OUTPUTS_MISSING (secrets kept)
+    or, with `--finalize`, `INCONCLUSIVE (no output)`; schema + Test Bot vocabulary (no repair round:
+    `INCONCLUSIVE (invalid output: …)`); scope audit voids to `INCONCLUSIVE (scope violation)` with a red
+    notice under the title; agent output kept as `hand/<slug>/output.json`, final record in
+    `hand/<slug>.json` (what history / R-HAND read; history skips `hand/manifest.json` and accepts an
+    earlier call's caseId); `hand/HAND-REPORT.md` parsed by the scorecard's `parseHandReport` with zero
+    quarantine (round-trip test); one `hand-verdict` per TC via `appendOutcomes` (siblings
+    `inherited: true`); hand-done → re-rendered (handCheck in the Hand check column, decisions and summary
+    handoff lists unchanged, pre-hand page in `versions/`, summary valid with the `hand` phase, publish copy
+    refreshed, end stamp). `hand/secrets` removed in a finally, also after a mid-way throw (test). Two-run
+    test: the run-1 open call on the same TC is settled as an inherited sibling; run-1 hashes unchanged.
+  - [ ] **Live check pending (coordinator):** Library reachability, then one real hand check with screenshots.
   - Acceptance: verdict schema; scope audit voids violations + red notice; secrets deleted even on failure; `HAND-REPORT.md` (parsed by the scorecard hand parser); outcome events; re-render keeps pre-hand version.
   - Verify: tests; **live:** Library reachability check, then one real hand check with screenshots.
   - Files: `scripts/lib/hand/{validate,audit,report}.mjs`, `run.mjs` (hand-resume), tests.
