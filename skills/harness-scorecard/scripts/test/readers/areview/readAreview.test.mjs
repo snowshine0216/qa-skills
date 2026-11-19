@@ -234,6 +234,34 @@ describe('readAreview: registry files and receipts', () => {
     expect(out.notes.registry.scheduleLog).toBe(2)
   })
 
+  it('each run.json becomes an areview-run row with its state, wall-clock bounds and phases (T21)', () => {
+    writeJson(join(runDir(root), 'run.json'), {
+      apiVersion: 'automation-review/v1', runId: RUN, state: 're-rendered',
+      history: [{ state: 'created', at: '2026-11-20T01:00:00Z' }, { state: 'rendered', at: '2026-11-20T01:20:00Z' }, { state: 're-rendered', at: '2026-11-20T03:00:00Z' }],
+      phases: [{ name: 'gather', startedAt: '2026-11-20T01:00:00Z', endedAt: '2026-11-20T01:05:00Z' }, { name: 'render', startedAt: '2026-11-20T01:19:00Z', endedAt: '2026-11-20T01:20:00Z' }, { name: 'Bad Name', startedAt: 'x', endedAt: null }],
+      errors: ['free text that never reaches the ledger'],
+    })
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    const rows = out.rows.filter((r) => r.lane === 'areview-run')
+    expect(rows).toEqual([{
+      id: 'areview-run:afternoon:2026-11-20', lane: 'areview-run', date: '2026-11-20', project: null, view: null, job: null, model: null,
+      facts: {
+        runId: RUN, profile: 'afternoon', state: 're-rendered', complete: true, startedAt: '2026-11-20T01:00:00Z', endedAt: '2026-11-20T03:00:00Z',
+        phases: [{ name: 'gather', startedAt: '2026-11-20T01:00:00Z', endedAt: '2026-11-20T01:05:00Z' }, { name: 'render', startedAt: '2026-11-20T01:19:00Z', endedAt: '2026-11-20T01:20:00Z' }],
+      },
+      source: { kind: 'areview-run', ref: 'output/automation-review/afternoon/2026-11-20/run.json', hash: expect.stringMatching(/^sha256:/), readAt: READ_AT },
+    }])
+    rows.forEach((row) => expect(validateRow(row)).toEqual({ ok: true, errors: [] }))
+    expect(JSON.stringify(out)).not.toContain('free text that never reaches the ledger')
+  })
+
+  it('a run that is not complete has no end; a run.json without a created instant has no row (nothing to time, no guess)', () => {
+    const out = readAreview({ dataRoot: root, readAt: READ_AT }) // the fixture run.json: state only
+    expect(out.rows.filter((r) => r.lane === 'areview-run')).toEqual([])
+    writeJson(join(runDir(root), 'run.json'), { runId: RUN, state: 'handed-off', history: [{ state: 'created', at: '2026-11-20T01:00:00Z' }, { state: 'handed-off', at: '2026-11-20T02:00:00Z' }] })
+    expect(readAreview({ dataRoot: root, readAt: READ_AT }).rows.find((r) => r.lane === 'areview-run').facts).toMatchObject({ complete: false, startedAt: '2026-11-20T01:00:00Z', endedAt: null })
+  })
+
   it('session stamps under receipts/ are listed per run; an invalid stamp is quarantined', () => {
     writeJson(join(runDir(root), 'receipts', 'session-claude-a.json'), stamp('automation-review', 'a'))
     writeJson(join(runDir(root), 'receipts', 'session-claude-b.json'), stamp('automation-review-hand', 'b'))

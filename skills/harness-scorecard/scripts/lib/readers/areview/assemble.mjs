@@ -2,12 +2,13 @@
 // Every file that fails a check is a quarantine entry { ref, reason, detail, kind }; nothing is
 // dropped silently. Three receipts: areview-summary (summaries, cases, session stamps),
 // areview-hand (final hand records) and areview-outcomes (outcomes, approvals, schedule log). Rows:
-// pipeline-tc calls, clearance rows (T20) and areview-schedule rows (T21).
+// pipeline-tc calls, clearance rows (T20), areview-run and areview-schedule rows (T21).
 import { callsOf, handIndex, rowIdOfCaseId } from './hands.mjs'
 import { combineHands, personHands } from './personHands.mjs'
 import { buildRows } from './rows.mjs'
 import { clearanceRows } from './clearances.mjs'
 import { scheduleRows } from './scheduleRows.mjs'
+import { runRows } from './runRows.mjs'
 
 const entry = (ref, problem, kind) => ({ ref, reason: problem.reason, detail: problem.detail ?? null, kind })
 
@@ -70,7 +71,7 @@ export const assembleAreview = ({ runs, registry, rootMissing = false, readAt, s
   const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id))), ...people.warnings, ...cleared.warnings]
   const quarantine = [...runs.flatMap(runQuarantine), ...registryQuarantine(registry)]
   return {
-    rows: [...built.rows, ...cleared.rows, ...scheduleRows(validNumbered(registry.scheduleLog), registry.scheduleLog?.ref ?? null, readAt)],
+    rows: [...built.rows, ...cleared.rows, ...runRows(runs, readAt), ...scheduleRows(validNumbered(registry.scheduleLog), registry.scheduleLog?.ref ?? null, readAt)],
     quarantine,
     warnings,
     receipts: buildReceipts({ runs, registry, quarantine, warnings, rootMissing }, { startedAt, finishedAt }),

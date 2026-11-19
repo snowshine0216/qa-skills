@@ -9,6 +9,7 @@ import { parseRunId, slug } from '../../../../../../lib/qa-review/index.mjs'
 import { AREVIEW_OUTPUT_DIR, REGISTRY_DIR_NAME } from '../../../../../../lib/qa-review/dataRoot.mjs'
 import { readCandidate } from '../grok/files.mjs'
 import { checkHand, checkLine, checkStamp, checkSummary, publicCase } from './validate.mjs'
+import { runFacts } from './runRows.mjs'
 
 export const AREVIEW_DIR = AREVIEW_OUTPUT_DIR
 const REGISTRY = REGISTRY_DIR_NAME
@@ -67,9 +68,10 @@ const readHands = (dir, ref, runId) => listFiles(join(dir, 'hand')).filter((n) =
 const readStamps = (dir, ref) => listFiles(join(dir, 'receipts')).filter((n) => STAMP.test(n))
   .map((name) => ({ ref: `${ref}/receipts/${name}`, ...readChecked(join(dir, 'receipts', name), checkStamp, 'STAMP_INVALID') }))
 
-const stateOf = (dir) => {
-  const run = readChecked(join(dir, 'run.json'), (value) => ({ value }), 'INVALID_RUN')
-  return typeof run?.value?.state === 'string' ? run.value.state : null
+// run.json → { ref, hash, facts } with plain values only (runFacts), or null when missing / unreadable.
+const readRunFile = (dir, ref) => {
+  const run = readChecked(join(dir, 'run.json'), (value) => ({ facts: runFacts(value) }), 'INVALID_RUN')
+  return run?.facts ? { ref: `${ref}/run.json`, hash: run.hash, facts: run.facts } : null
 }
 
 // hands: null while the run awaits the hand check (hand/ then holds agent outputs, not results).
@@ -78,9 +80,10 @@ const readRun = (dataRoot, profile, folder) => {
   const ref = relative(dataRoot, dir)
   const runId = `${profile}:${folder}`
   const summary = readChecked(join(dir, 'review-summary.json'), (v) => checkSummary(v, runId), 'INVALID_SUMMARY')
-  const state = stateOf(dir)
+  const runFile = readRunFile(dir, ref)
+  const state = runFile?.facts.state ?? null
   return {
-    runId, profile, run: parseRunId(runId), ref, state, summary: summary ? { ref: `${ref}/review-summary.json`, ...summary } : null,
+    runId, profile, run: parseRunId(runId), ref, state, runFile, summary: summary ? { ref: `${ref}/review-summary.json`, ...summary } : null,
     cases: summary?.summary ? summary.summary.cases.map((entry) => readCase(dir, ref, entry)) : [],
     hands: state === 'awaiting-hand' ? null : readHands(dir, ref, runId),
     stamps: readStamps(dir, ref),

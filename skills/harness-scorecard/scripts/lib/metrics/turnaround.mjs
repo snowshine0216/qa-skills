@@ -50,7 +50,8 @@ const stats = (units) => {
   return { median: quantile(sorted, 0.5), p75: quantile(sorted, 0.75), n: sorted.length }
 }
 
-const stateOf = (entry, units, ctx) => {
+// State of a duration result (shared with duration.mjs): error, unavailable with no unit, partial, ok.
+export const durationState = (entry, units, ctx) => {
   const error = requiredError(entry, units, ctx.sources)
   if (error) return { state: 'error', reason: error, reasons: [] }
   if (units.length === 0) return { state: 'unavailable', reason: 'NOTHING_TO_MEASURE', reasons: [] }
@@ -63,7 +64,7 @@ const durationMetric = (id) => (rows, ctx) => {
   const candidates = UNITS[id](rows).filter((u) => !ctx.unitFilter || ctx.unitFilter(u.row))
   const units = candidates.filter((u) => u.dropped === undefined)
   const dropped = { missingDate: candidates.filter((u) => u.dropped === 'missingDate').length, reversed: candidates.filter((u) => u.dropped === 'reversed').length }
-  const state = stateOf(entry, units, ctx)
+  const state = durationState(entry, units, ctx)
   const shown = state.state === 'error' ? { median: null, p75: null, n: units.length } : stats(units)
   return {
     metricId: id, kind: entry.kind, ...state, value: shown.median, ...shown, unit: 'd', tooFew: units.length < TOO_FEW_UNITS,

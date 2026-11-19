@@ -21,7 +21,7 @@ describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () =
       ['fix', 'fix.success'], ['fixdirect', 'fixdirect.success'], ['plan', 'plan.approved'], ['author', 'author.merged'],
       ['run', 'run.detection.precision'], ['review', 'review.coverage'], ['hand', 'hand.conclusive'], ['verify', 'verify.decided'],
     ])
-    const ids = CATALOG.filter((e) => e.id.includes(':') && !e.id.startsWith('cost.total') && !e.id.startsWith('time.active-total') && !e.id.startsWith('turnaround')).map((e) => e.id)
+    const ids = CATALOG.filter((e) => e.id.includes(':') && !e.id.startsWith('cost.total') && !e.id.startsWith('time.active-total') && !e.id.startsWith('turnaround') && !e.id.startsWith('duration.')).map((e) => e.id)
     expect(ids).toHaveLength(48)
     expect(ids).toContain('cost.per-success:fixdirect')
     expect(ids).toContain('tokens.per-success:hand')

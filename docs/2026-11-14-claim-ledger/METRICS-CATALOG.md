@@ -272,6 +272,7 @@ per-skill columns below like every skill key.
 | `turnaround.fix-merge:fix` / `:fixdirect` | First fix attempt → PR merged | fix episodes with a merged PR | same | same |
 | `turnaround.verify` | Defect resolved → AI verify label | verify-labelled defects with both dates | same | same |
 | `turnaround.author-merge` | Author run → PR merged | merged authoring PRs | same | same |
+| `duration.per-run:areview` | Wall time per automation-review run, and per phase | completed runs (run.json state `re-rendered`): created → re-rendered from run.json history; per phase the run.json `phases` spans, a phase recorded twice (the re-render) summed within its run | p50 (= value) and p90 in milliseconds, with n (`kind: duration`, unit `ms`); `phases.<name>` = { p50, p90, n }; `pending` = runs not complete yet, never timed (SPEC-scorecard-areview §4, T21) | `unavailable` `NOTHING_TO_MEASURE` with no completed run; a complete run missing an instant is left out (`notes.dropped.missingTime`) |
 
 **Active time** is reported only: Claude Code `totalAPIDuration + totalToolDuration` from the same
 `cost-state` record as the cost; Grok `apiDurationMs` from the usage receipt when present; Codex

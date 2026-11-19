@@ -100,6 +100,8 @@ const turnaroundEntries = () => [
   entry('turnaround.fix-merge:fixdirect', 'qa-wdio-fix-jobs: first attempt → PR merged (days)', 'duration', 'lower', ['qa-wdio-fix-jobs', 'github']),
   entry('turnaround.verify', 'Defect resolved → AI verify label (days)', 'duration', 'lower', ['jira'], [], { dims: LANE_DIMS }),
   entry('turnaround.author-merge', 'qa-wdio-author: run → PR merged (days)', 'duration', 'lower', ['github'], [], { dims: LANE_DIMS }),
+  // SPEC-scorecard-areview §4 (T21): wall time per completed automation-review run, p50 / p90, per phase.
+  entry('duration.per-run:areview', 'automation-review: wall time per run (p50 / p90), per phase', 'duration', 'lower', ['areview-summary'], [], { dims: LANE_DIMS }),
 ]
 
 export const CATALOG = Object.freeze([...STAGE_1, ...STAGE_3, ...costEntries(), ...totalEntries(), ...turnaroundEntries()])

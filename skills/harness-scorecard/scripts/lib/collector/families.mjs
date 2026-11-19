@@ -26,6 +26,7 @@ const KIND_TO_RECEIPT = [
   [/^jira-/, 'jira'],
   [/^usage-/, 'usage'],
   [/^areview-case$/, 'areview-summary'],
+  [/^areview-run$/, 'areview-summary'],
   [/^areview-outcome$/, 'areview-outcomes'],
   [/^areview-schedule$/, 'areview-outcomes'],
 ]

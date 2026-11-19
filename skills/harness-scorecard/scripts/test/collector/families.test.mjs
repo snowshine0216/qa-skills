@@ -30,6 +30,9 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(receiptOfKind('areview-schedule')).toBe('areview-outcomes')
     expect(sourceOfKind('areview-schedule')).toBe('areview')
   })
+  it('run.json rows (T21) belong to the areview-summary receipt (the run folders) and retire with the areview family', () => {
+    expect(receiptOfKind('areview-run')).toBe('areview-summary')
+  })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
     expect(['grok-review-html', 'fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['grok-summary-json', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
   })
