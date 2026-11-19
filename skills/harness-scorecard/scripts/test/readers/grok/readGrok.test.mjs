@@ -81,6 +81,23 @@ describe('readGrok (real temp folders and a real archive)', () => {
     expect(receipt.dayCounts).toContainEqual(expect.objectContaining({ date: '2026-11-10', group: 'Afternoon', failed: 1 }))
   })
 
+  it('skips automation-review publish copies (review-html/areview-*.html) and counts them in the receipt notes', () => {
+    const page = `<html><body><div>Overall 2 jobs Passed 1 Failed 1 Unstable 0 Not assessed 0</div><h2>Summary by classification</h2>
+      <table><tr><th>Class</th><th>View</th><th>Job</th><th>Failure</th><th>IDs</th></tr><tr><td>POSSIBLE PROD</td><td>ReportEditor</td><td>JOB_C #4</td><td>x</td><td>TC5005_01</td></tr></table></body></html>`
+    write('review-html/areview-reporteditor-2026-11-19.html', page)
+    write('review-html/areview-reporteditor-2026-11-18-1a2b3c4d.prior.html', page)
+    const out = readGrok({ root, extractRoot, readAt: '2026-11-14T00:00:00Z' })
+    expect(out.rows.map((r) => r.facts.tc)).not.toContain('TC5005_01')
+    expect(out.quarantine).toEqual([])
+    expect(out.notes.areviewPublishCopies).toBe(2)
+    const receipt = out.receipts.find((r) => r.sourceId === 'grok-summary-json')
+    expect(receipt.status).toBe('ok')
+    expect(receipt.warnings.filter((w) => w.reason === 'areview-publish-copy')).toEqual([
+      { ref: 'review-html/areview-reporteditor-2026-11-18-1a2b3c4d.prior.html', reason: 'areview-publish-copy' },
+      { ref: 'review-html/areview-reporteditor-2026-11-19.html', reason: 'areview-publish-copy' },
+    ])
+  })
+
   it('a counts-only summary does not mark its source partial when the same day has a review page', () => {
     write('20261110-afternoon/afternoon-review-2026-11-10-summary.json', JSON.stringify({ date: '2026-11-10', overall: { jobs: 59, passed: 58, failed: 1, notAssessed: 0 } }))
     const before = readGrok({ root, extractRoot, readAt: '2026-11-14T00:00:00Z' }).receipts.find((r) => r.sourceId === 'grok-summary-json')

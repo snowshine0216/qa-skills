@@ -8,7 +8,7 @@ import { assembleRows } from './assemble.mjs'
 import { buildReceipts } from './receipts.mjs'
 import { extractJiraKeys } from './jiraKeys.mjs'
 
-const SKIPPED = new Set(['ignore', 'archive', 'verification-report', 'helper', 'superseded'])
+const SKIPPED = new Set(['ignore', 'archive', 'verification-report', 'helper', 'superseded', 'areview-publish-copy'])
 
 const expandArchives = (root, archiveRels, extractRoot) => {
   const results = archiveRels.map((rel) => ({ rel, ...expandArchive(root, rel, extractRoot) }))
@@ -50,15 +50,16 @@ export const readGrok = ({ root, extractRoot, readAt = new Date().toISOString() 
   const assembled = assembleRows(parsed, readAt)
   const refused = reads.filter((r) => r.refused).map((r) => ({ ref: r.ref, reason: r.refused, detail: null, kind: r.kind }))
   const quarantine = [...archives.quarantine, ...refused, ...assembled.quarantine]
+  const publishCopies = located.filter((f) => f.kind === 'areview-publish-copy').map((f) => f.ref).sort()
   return {
     ...assembled,
     quarantine,
-    receipts: buildReceipts({ parsed, quarantine, warnings: assembled.warnings, dayCounts: assembled.dayCounts, startedAt, finishedAt: new Date().toISOString() }),
+    receipts: buildReceipts({ parsed, quarantine, warnings: assembled.warnings, dayCounts: assembled.dayCounts, publishCopies, startedAt, finishedAt: new Date().toISOString() }),
     notes: {
       files: parsed.reduce((acc, f) => ({ ...acc, [f.kind]: (acc[f.kind] ?? 0) + 1 }), {}),
       duplicates, verificationReports: located.filter((f) => f.kind === 'verification-report').length,
       helperFiles: located.filter((f) => f.kind === 'helper').length, archives: archives.notes,
-      superseded: located.filter((f) => f.kind === 'superseded').length,
+      superseded: located.filter((f) => f.kind === 'superseded').length, areviewPublishCopies: publishCopies.length,
     },
     jiraKeyCandidates: [...new Set(files.flatMap((f) => extractJiraKeys(f.text)))].sort(),
   }

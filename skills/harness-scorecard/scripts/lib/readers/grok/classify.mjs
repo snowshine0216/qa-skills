@@ -11,6 +11,9 @@ export const classifyFile = (path) => {
   if (/\.(tgz|tar\.gz)$/.test(name)) return 'archive'
   if (IGNORED_DIRS.test(path)) return 'ignore'
   if (/^(HAND-VALIDATE|VALIDATION-RESULTS)/.test(name)) return 'verification-report'
+  // automation-review's publish copies (areview-<profile>-<date>[-<sha8>.prior].html): its runs are
+  // read from their own folders (readers/areview), so the copy is skipped and counted, never parsed.
+  if (/^areview-.+\.html$/.test(name)) return 'areview-publish-copy'
   // Consolidated Review Bot pages. "*.prior.html" is an older version the bot replaced that day.
   if (/-review-\d{4}-\d{2}-\d{2}\.prior\.html$/.test(name)) return 'superseded'
   if (/^(afternoon|reporteditor)-review-\d{4}-\d{2}-\d{2}(-ref)?\.html$/.test(name)) return 'review-html'
