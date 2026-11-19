@@ -29,6 +29,13 @@ anyway; the script gives a missing or invalid output one repair round. Only when
 `OUTPUTS_MISSING` after a round you could not dispatch, run that resume command once more with
 `--finalize` appended.
 
+## Commands
+
+Run every command exactly as written above, as one plain command: nothing appended or prepended (no `;`,
+`&&`, `||`, pipes, redirections, `echo`, `cd` or environment assignments). The tool allow-list accepts only
+those exact forms; the tool result already shows the exit code and the output. A denied call is a stop,
+so a wrapped command ends the session.
+
 ## Stop
 
 Stop at once, without retrying with other arguments, when:

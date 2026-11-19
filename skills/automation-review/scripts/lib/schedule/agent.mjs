@@ -17,7 +17,7 @@ const target = (deps, profile) => `gui/${deps.uid}/${agentLabel(profile)}`
 
 /** Write + (re)load the agent of `profile` firing daily at `at`. */
 export const installAgent = ({ profile, at, dataRoot, program }, deps) => {
-  const docs = agentDocuments({ profile, at, home: deps.home, dataRoot, env: deps.env, program })
+  const docs = agentDocuments({ profile, at, home: deps.home, dataRoot, env: deps.env, program, node: deps.node ?? process.execPath })
   mkdirSync(dirname(docs.files.plist), { recursive: true })
   mkdirSync(dirname(docs.files.wrapper), { recursive: true })
   mkdirSync(dirname(docs.logs.out), { recursive: true })

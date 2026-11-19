@@ -28,6 +28,13 @@ A hand agent that failed or wrote nothing is not a reason to stop. When `hand-re
 `OUTPUTS_MISSING`, run that command once more with `--finalize` appended (a missing output becomes
 `INCONCLUSIVE (no output)`).
 
+## Commands
+
+Run every command exactly as written above, as one plain command: nothing appended or prepended (no `;`,
+`&&`, `||`, pipes, redirections, `echo`, `cd` or environment assignments). The tool allow-list accepts only
+those exact forms; the tool result already shows the exit code and the output. A denied call is a stop,
+so a wrapped command ends the session.
+
 ## Stop
 
 Stop at once, without retrying with other arguments, when:

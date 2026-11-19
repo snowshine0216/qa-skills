@@ -41,7 +41,7 @@ describe('schedule install / uninstall', () => {
     })
     expect(out.program).toMatch(/skills\/automation-review\/scripts\/scheduled\.sh$/)
     expect(readFileSync(plist(), 'utf8')).toMatch(/<integer>13<\/integer>\s*<key>Minute<\/key>\s*<integer>30<\/integer>/)
-    expect(readFileSync(wrapper(), 'utf8')).toContain(`'${out.program}' afternoon`)
+    expect(readFileSync(wrapper(), 'utf8')).toContain(`'${out.program.replace(/scheduled\.sh$/, 'scheduledEntry.mjs')}' afternoon`) // node entry (TCC, pilot 2026-11-19)
     expect(existsSync(join(root, 'output', 'automation-review', 'logs'))).toBe(true)
     expect(calls).toEqual([['bootout', `gui/501/${LABEL}`], ['bootstrap', 'gui/501', plist()]])
   })

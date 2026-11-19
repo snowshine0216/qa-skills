@@ -1,0 +1,21 @@
+// The scheduled session prompts (T24). Pilot 2026-11-19: session B appended an echo of the exit code to its
+// first run.sh call, the narrow --allowedTools rule denied the compound command, and the session stopped.
+// Both prompts must tell the orchestrator to run each command exactly as written, nothing appended.
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'scheduled', 'prompts')
+const prompt = (name) => readFileSync(join(PROMPTS, name), 'utf8')
+
+describe('scheduled session prompts', () => {
+  it.each(['session-a.md', 'session-b.md'])('%s: every command runs exactly as written, as one plain command', (name) => {
+    const text = prompt(name)
+    expect(text).toContain('## Commands')
+    expect(text).toContain('exactly as written')
+    expect(text).toContain('nothing appended or prepended')
+    expect(text).toContain('pipes, redirections')
+    expect(text).toContain('the tool result already shows the exit code')
+  })
+})
