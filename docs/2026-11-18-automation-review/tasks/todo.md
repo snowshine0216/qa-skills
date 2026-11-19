@@ -516,7 +516,11 @@ verification recorded here when done. Base test command:
     `clearance` confirmed; (3) build the "baseline updated and green" source in this branch; (4) cost per success waiting for
     separate sessions accepted; (5) add `areviewhand.product-recall-observed`. Work items below, before T23.
 
-- [ ] **T22a IMAGE precision reads the raw hand verdict** (S) — owner answer 1
+- [x] **T22a IMAGE precision reads the raw hand verdict** (S) — owner answer 1
+  - Done 2026-11-19: `classPrecision.mjs` reads each row with its own hand reading (SCRIPT: normalized; IMAGE: raw
+    `facts.handVerdict`, PASS hit, FAIL SCRIPT / FAIL PRODUCT miss, no raw verdict = undecided) for the own, inherited and
+    7-day verdicts (`joins.mjs` `nearbyHandRow`). RED: 2 new tests failed (FAIL SCRIPT counted as a hit); GREEN: scorecard
+    199 files / 2489 tests (answer key included), both self-tests ok. SPEC §4 row + "Owner answers to Checkpoint E", METRICS-CATALOG row.
   - Acceptance: `areview.image-precision`: PASS = hit, FAIL SCRIPT = miss, FAIL PRODUCT = miss (own mapping, not the shared
     normalizer); `hand.*`, `review.*` and the shared normalizer unchanged; SPEC-scorecard-areview §4 row and METRICS-CATALOG updated.
   - Verify: metric tests (a FAIL SCRIPT IMAGE call is a miss); answer key unchanged; scorecard suite green.

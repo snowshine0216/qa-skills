@@ -59,7 +59,7 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
 |---|---|---|---|---|---|
 | `areview.coverage` / `.prod-precision` / `.prod-recall-observed` / `.misclassified` / `.unchecked-prod` | as `review.*` | as `review.*` | as `review.*` | as `review.*` | as `review.*` |
 | `areview.script-precision` | When it says SCRIPT, is it script? | SCRIPT first call | settled SCRIPT calls | fix green 14 days, `test-changed-only` clearance, or hand `FAIL SCRIPT` / `PASS`; a miss is any later product evidence | none yet |
-| `areview.image-precision` | When it says IMAGE, is it only a baseline change? | IMAGE first call | settled IMAGE calls | baseline updated and green, or your answer; a miss is later product evidence | none yet |
+| `areview.image-precision` | When it says IMAGE, is it only a baseline change? | IMAGE first call | settled IMAGE calls | baseline updated and green, your answer, or a hand `PASS`; a miss is a hand `FAIL SCRIPT` or `FAIL PRODUCT` (raw verdict, below) or later product evidence | none yet |
 | `areview.field-completeness` | Are possible-prod cards complete enough to reproduce? | POSSIBLE PROD first call | all | every STR field resolved | — |
 | `areview.rule-share` | How much is decided without the LLM? (efficiency) | assessed TC | assessed TCs | `decidedBy` family `rule` | — |
 | `areview.on-schedule` | Did each due slot produce a report? | due slot (`schedule-log.jsonl`) | due slots | state `rendered` or later within the slot | slot still open |
@@ -73,6 +73,15 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
   'automation-review', success: 'areview.coverage' }` and `{ key: 'areviewhand', runSkill:
   'automation-review-hand', success: 'areviewhand.conclusive' }`. `RECEIPTS_SINCE` already precedes
   the first run.
+
+### Owner answers to Checkpoint E (2026-11-19)
+
+- **IMAGE reads the raw hand verdict** (T22a). `areview.image-precision` maps the Test Bot verdict
+  itself, not the shared normalizer that folds `FAIL SCRIPT` into hand-pass: `PASS` = hit,
+  `FAIL SCRIPT` = miss, `FAIL PRODUCT` = miss. This holds for the call's own verdict, an inherited
+  sibling verdict and a verdict on the same TC within 7 days. A row without a raw verdict settles
+  nothing for this metric. `review.*`, `hand.*`, `areview.script-precision` and the shared
+  normalizer are unchanged.
 
 ### Clarified in T21 (2026-11-19)
 

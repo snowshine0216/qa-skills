@@ -1,8 +1,8 @@
-// areview.script-precision and areview.image-precision (SPEC-scorecard-areview §4 rows 2-3, T20).
+// areview.script-precision and areview.image-precision (SPEC-scorecard-areview §4 rows 2-3, T20, T22a).
 // SCRIPT: hit = fix green 14 days, a test-changed-only clearance, or a hand verdict that is not
 // product (FAIL SCRIPT / PASS); a miss is later product evidence. IMAGE: hit = your answer (the
-// "baseline updated and green" source does not exist in the ledger yet) or a non-product hand verdict;
-// a miss is later product evidence. A test-changed-only clearance suspends an IMAGE call: out of k, n
+// "baseline updated and green" source does not exist in the ledger yet) or a raw hand PASS; a miss is
+// a raw hand FAIL SCRIPT or FAIL PRODUCT, or later product evidence. A test-changed-only clearance suspends an IMAGE call: out of k, n
 // and pending, counted as `suspended`, traced, until a hand verdict or your answer settles it. Pure.
 import { describe, expect, it } from 'vitest'
 import { PIPELINE_METRICS } from '../../lib/metrics/pipeline.mjs'
@@ -22,7 +22,7 @@ describe('areview.script-precision: when it says SCRIPT, is it script?', () => {
 
   it('hits: a non-product hand verdict, a script fix green 14 days, a test-changed-only clearance', () => {
     const rows = [
-      script('S1', { hand: 'hand-pass' }),
+      script('S1', { hand: 'hand-pass', handVerdict: 'FAIL SCRIPT' }),
       script('S2'), fix('S2', { outcome: 'green' }, { date: '2026-11-02' }),
       script('S3'), clearanceRow(script('S3').id, { callClass: 'SCRIPT' }),
     ]
@@ -72,15 +72,15 @@ describe('areview.image-precision: when it says IMAGE, is it only a baseline cha
 
   it('your answer and non-product hand verdicts hit; product evidence misses; the rest is pending', () => {
     const rows = [
-      owner(image('I1'), 'not-real'), image('I2', { hand: 'hand-pass' }),
-      image('I3', { hand: 'product' }), image('I4', { jiraKeys: ['BCIN-4'] }), realDefect('BCIN-4', 'I4'),
+      owner(image('I1'), 'not-real'), image('I2', { hand: 'hand-pass', handVerdict: 'PASS' }),
+      image('I3', { hand: 'product', handVerdict: 'FAIL PRODUCT' }), image('I4', { jiraKeys: ['BCIN-4'] }), realDefect('BCIN-4', 'I4'),
       image('I5'),
     ]
     expect(numbers(run('areview.image-precision', rows))).toEqual({ state: 'ok', k: 2, n: 4, pending: 1, suspended: 0 })
   })
 
   it('a test-changed-only clearance suspends the call: out of k, n and pending, counted and traced', () => {
-    const rows = [image('I6', { hand: 'hand-pass' }), image('I7'), clearanceRow(image('I7').id, { callClass: 'IMAGE', n: 9 })]
+    const rows = [image('I6', { hand: 'hand-pass', handVerdict: 'PASS' }), image('I7'), clearanceRow(image('I7').id, { callClass: 'IMAGE', n: 9 })]
     const result = run('areview.image-precision', rows, { includeUnits: true })
     expect(numbers(result)).toEqual({ state: 'ok', k: 1, n: 1, pending: 0, suspended: 1 })
     expect(traceOf(result).suspended).toEqual([{
@@ -93,9 +93,9 @@ describe('areview.image-precision: when it says IMAGE, is it only a baseline cha
   it('later product evidence does not end a suspension; a hand verdict or your answer settles it', () => {
     const cleared = (row) => [row, clearanceRow(row.id, { callClass: 'IMAGE' })]
     expect(numbers(run('areview.image-precision', [...cleared(image('I8', { jiraKeys: ['BCIN-8'] })), realDefect('BCIN-8', 'I8')]))).toMatchObject({ n: 0, suspended: 1 })
-    expect(numbers(run('areview.image-precision', cleared(image('I9', { hand: 'hand-pass' }))))).toEqual({ state: 'ok', k: 1, n: 1, pending: 0, suspended: 0 })
+    expect(numbers(run('areview.image-precision', cleared(image('I9', { hand: 'hand-pass', handVerdict: 'PASS' }))))).toEqual({ state: 'ok', k: 1, n: 1, pending: 0, suspended: 0 })
     expect(numbers(run('areview.image-precision', cleared(owner(image('I10'), 'real'))))).toEqual({ state: 'ok', k: 0, n: 1, pending: 0, suspended: 0 })
-    const nearby = [...cleared(image('I11')), ar('I11', { triage: 'image', hand: 'product' }, '2026-11-03')]
+    const nearby = [...cleared(image('I11')), ar('I11', { triage: 'image', hand: 'product', handVerdict: 'FAIL PRODUCT' }, '2026-11-03')]
     expect(numbers(run('areview.image-precision', nearby))).toEqual({ state: 'ok', k: 0, n: 2, pending: 0, suspended: 0 })
   })
 
@@ -109,6 +109,24 @@ describe('areview.image-precision: when it says IMAGE, is it only a baseline cha
   it('the suspended count follows the filters (a filtered-out call is not counted)', () => {
     const rows = [image('I14'), clearanceRow(image('I14').id, { callClass: 'IMAGE' })]
     expect(run('areview.image-precision', rows, { unitFilter: () => false }).suspended).toBe(0)
+  })
+
+  // Owner answer 1 to Checkpoint E (2026-11-19): IMAGE reads the raw hand verdict, not the shared normalizer
+  // that folds FAIL SCRIPT into hand-pass. PASS = hit; FAIL SCRIPT and FAIL PRODUCT = miss.
+  it('a hand FAIL SCRIPT on an IMAGE call is a miss: the call\'s own, an inherited one, one within 7 days', () => {
+    const failScript = { hand: 'hand-pass', handVerdict: 'FAIL SCRIPT' }
+    expect(numbers(run('areview.image-precision', [image('I15', failScript)]))).toEqual({ state: 'ok', k: 0, n: 1, pending: 0, suspended: 0 })
+    expect(numbers(run('areview.image-precision', [image('I16', { ...failScript, inherited: true })]))).toEqual({ state: 'ok', k: 0, n: 1, pending: 0, suspended: 0 })
+    const nearby = [image('I17'), ar('I17', { triage: 'possible-prod', ...failScript }, '2026-11-04')]
+    expect(numbers(run('areview.image-precision', nearby))).toMatchObject({ k: 0, n: 1, pending: 0 })
+    const passNearby = [image('I18'), ar('I18', { triage: 'possible-prod', hand: 'hand-pass', handVerdict: 'PASS' }, '2026-11-04')]
+    expect(numbers(run('areview.image-precision', passNearby))).toMatchObject({ k: 1, n: 1, pending: 0 })
+  })
+
+  it('a FAIL SCRIPT ends a suspension as a miss; a normalized hand-pass without a raw verdict settles nothing', () => {
+    const rows = [image('I19', { hand: 'hand-pass', handVerdict: 'FAIL SCRIPT' }), clearanceRow(image('I19').id, { callClass: 'IMAGE' })]
+    expect(numbers(run('areview.image-precision', rows))).toEqual({ state: 'ok', k: 0, n: 1, pending: 0, suspended: 0 })
+    expect(numbers(run('areview.image-precision', [image('I20', { hand: 'hand-pass' })]))).toMatchObject({ n: 0, pending: 1 })
   })
 
   it('Grok IMAGE rows are not in the areview metric', () => {

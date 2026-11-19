@@ -65,15 +65,18 @@ export const revisedFromProd = (row) =>
 // the review page was later revised to KNOWN. Counts as a correct prod call (owner 2026-11-16).
 export const knownIssue = (row) => row.facts.known === true || row.facts.finalTriage === 'known'
 
-// A conclusive hand verdict ('product' | 'hand-pass') for the same TC from another review day at
-// most 7 days before or after the call, nearest first, the later one on a tie; else null
+// The row with a conclusive hand verdict ('product' | 'hand-pass') for the same TC from another review
+// day at most 7 days before or after the call, nearest first, the later one on a tie; else null
 // (owner 2026-11-16).
-export const nearbyHandVerdict = (row, index) => {
+export const nearbyHandRow = (row, index) => {
   const distance = (other) => Math.abs(daysAfter(row.date, other.date))
   const near = (index.handsByTc.get(row.facts.tc) ?? []).filter((other) => other.id !== row.id && distance(other) <= NEARBY_HAND_DAYS)
   const [nearest] = [...near].sort((a, b) => distance(a) - distance(b) || b.date.localeCompare(a.date))
-  return nearest?.facts.hand ?? null
+  return nearest ?? null
 }
+
+// That row's normalized verdict, or null.
+export const nearbyHandVerdict = (row, index) => nearbyHandRow(row, index)?.facts.hand ?? null
 
 // Why a pipeline TC counts as a proven product issue, or null. Owner corrections win.
 export const productEvidence = (row, index) => {
