@@ -1,0 +1,70 @@
+// loadOpenCalls over a temp data root: earlier run folders of the profile (summary + case files),
+// outcomes.jsonl, and the scorecard ledger (missing here, or a real one written by its store).
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { dataPaths } from '../../../../harness-scorecard/scripts/lib/cli/paths.mjs'
+import { openStore } from '../../../../harness-scorecard/scripts/lib/ledger/store.mjs'
+import { loadOpenCalls } from '../../lib/outcomes/openCallsIo.mjs'
+import { HELPER, JOB, PROFILE, SPEC, caseAt, summaryOf, writeOutcomes, writeRun } from '../runstate/historyFixtures.mjs'
+
+const CURRENT = 'reporteditor:2026-11-19'
+const SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
+let root
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'ar-opencalls-')) })
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+const earlier = (date, tcId, cls) => {
+  const runId = `reporteditor:${date}`
+  const kase = caseAt({ runId, tcId, commit: SHA })
+  writeRun(root, date, { summary: summaryOf(runId, [{ kase, cls, decidedBy: 'rule:R-X' }]), cases: [kase] })
+  return kase
+}
+
+const load = () => loadOpenCalls({ dataRoot: root, profile: PROFILE, runId: CURRENT })
+
+describe('loadOpenCalls', () => {
+  it("this skill's earlier calls (≤ 30 days, judged classes) with commit, Library, spec and helpers; Grok unavailable when the ledger is missing", async () => {
+    const a = earlier('2026-11-18', 'BCIN-1_01', 'POSSIBLE PROD')
+    earlier('2026-11-17', 'BCIN-1_02', 'KNOWN')
+    earlier('2026-10-01', 'BCIN-1_03', 'SCRIPT')
+    const out = await load()
+    expect(out.calls).toEqual([{
+      origin: 'areview', id: a.caseId, runId: 'reporteditor:2026-11-18', caseKey: a.caseKey, job: JOB, tcId: 'BCIN-1_01', reviewDate: '2026-11-18',
+      class: 'POSSIBLE PROD', build: 12, spec: SPEC, paths: [HELPER, SPEC], commit: SHA, libraryVersion: '11.6.1200.01281',
+    }])
+    expect(out.grok).toEqual({ available: false, reason: 'ledger missing', calls: 0 })
+    expect(out.notes).toEqual(['GROK_OPEN_CALLS_UNAVAILABLE'])
+  })
+
+  it('drops calls already settled by outcomes.jsonl', async () => {
+    const a = earlier('2026-11-18', 'BCIN-1_01', 'SCRIPT')
+    writeOutcomes(root, [{ apiVersion: 'qa-review/v1', kind: 'Outcome', caseKey: a.caseKey, settles: a.caseId, event: 'hand-verdict', value: { verdict: 'PASS', when: '2026-11-18' }, observedAt: '2026-11-18T08:00:00Z', source: { kind: 'person', ref: 'qe' } }])
+    expect((await load()).calls).toEqual([])
+  })
+
+  it('adds Grok open calls from the ledger (read-only), with no note', async () => {
+    const store = openStore(dataPaths(root).store)
+    store.appendRows([{
+      id: 'pipeline-tc:2026-11-17:Menubar:TC85654', lane: 'pipeline-tc', date: '2026-11-17', project: null, view: null, job: 'Menubar', model: null,
+      facts: { tc: 'TC85654', triage: 'script', hand: null, known: false, build: 1030, spec: null, inSummary: true },
+      source: { kind: 'grok-summary-json', ref: 'r', hash: null, readAt: '2026-11-17T09:00:00Z' },
+    }], '2026-11-18T00:00:00Z')
+    store.close()
+    const out = await load()
+    expect(out.calls.map((c) => [c.origin, c.id])).toEqual([['grok', 'pipeline-tc:2026-11-17:Menubar:TC85654']])
+    expect(out.grok).toEqual({ available: true, reason: null, calls: 1 })
+    expect(out.notes).toEqual([])
+  })
+
+  it('an earlier run with an invalid summary is skipped with a warning; a missing case file leaves the facts null', async () => {
+    writeRun(root, '2026-11-17', { summary: { kind: 'RunSummary' } })
+    const runId = 'reporteditor:2026-11-18'
+    const kase = caseAt({ runId, tcId: 'BCIN-1_01', commit: SHA })
+    writeRun(root, '2026-11-18', { summary: summaryOf(runId, [{ kase, cls: 'SCRIPT', decidedBy: 'rule:R-X' }]) })
+    const out = await load()
+    expect(out.calls).toEqual([expect.objectContaining({ id: kase.caseId, spec: null, paths: null, commit: null, libraryVersion: null })])
+    expect(out.warnings).toEqual([expect.stringMatching(/^open calls: skipped reporteditor:2026-11-17: review-summary\.json invalid/)])
+  })
+})
