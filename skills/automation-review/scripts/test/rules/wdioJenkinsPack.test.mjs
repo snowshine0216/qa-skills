@@ -32,6 +32,14 @@ describe('rules/wdio-jenkins.json', () => {
   })
 })
 
+describe('handoff.permissionPatterns (SPEC-handoff "Allowed actions")', () => {
+  it('lists the reviewed permission words', () => {
+    expect(LOADED.pack.handoff.permissionPatterns).toEqual([
+      'save', 'subscri', 'share', 'delete', 'remove', 'send', 'publish', 'create', 'schedule', 'export', 'email', 'certif',
+    ])
+  })
+})
+
 describe('terminal rules: fires / does not fire', () => {
   it('R-NA-JOB fires on a not-built job, not on a failed one', () => {
     expect(one(jobCase('ContextualLinking', 'no completed build'), { ContextualLinking: 'not-built' }).d.prose.notes)

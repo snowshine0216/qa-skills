@@ -18,6 +18,33 @@ const headerErrors = (p, opts) => [
   ...check(Array.isArray(p.rules), 'rules: must be an array'),
 ]
 
+// Optional `handoff: { permissionPatterns }` (SPEC-handoff "Allowed actions"): closed keys,
+// each pattern a regex that compiles case-insensitively, at most REGEX_MAX characters.
+const HANDOFF_KEYS = Object.freeze(['permissionPatterns'])
+
+const compilesCaseInsensitive = (source) => {
+  try {
+    return new RegExp(source, 'i') instanceof RegExp
+  } catch {
+    return false
+  }
+}
+
+const patternErrors = (source, path) => {
+  if (typeof source !== 'string' || source === '') return [`${path}: must be a non-empty regex string`]
+  if (source.length > REGEX_MAX) return [`${path}: regex is ${source.length} characters; at most ${REGEX_MAX}`]
+  return check(compilesCaseInsensitive(source), `${path}: invalid regex`)
+}
+
+const handoffErrors = (h) => {
+  if (h === undefined) return []
+  if (!isObject(h)) return ['handoff: must be an object']
+  const unknown = Object.keys(h).filter((k) => !HANDOFF_KEYS.includes(k)).map((k) => `handoff.${k}: unknown key`)
+  const list = h.permissionPatterns
+  if (!Array.isArray(list) || list.length === 0) return [...unknown, 'handoff.permissionPatterns: must be a non-empty array of regex strings']
+  return [...unknown, ...list.flatMap((source, i) => patternErrors(source, `handoff.permissionPatterns[${i}]`))]
+}
+
 const rulesErrors = (rules, opts) =>
   Array.isArray(rules) ? rules.flatMap((r, i) => ruleErrors(r, i, rules.slice(0, i).map((x) => x?.id), opts)) : []
 
@@ -28,7 +55,7 @@ const rulesErrors = (rules, opts) =>
  */
 export const validatePack = (p, opts = {}) => {
   if (!isObject(p)) return { ok: false, errors: ['pack: must be an object'] }
-  const errors = [...headerErrors(p, opts), ...rulesErrors(p.rules, opts)]
+  const errors = [...headerErrors(p, opts), ...handoffErrors(p.handoff), ...rulesErrors(p.rules, opts)]
   return { ok: errors.length === 0, errors }
 }
 

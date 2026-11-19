@@ -75,3 +75,25 @@ describe('loadPack', () => {
     expect(bad.pack).toBeNull()
   })
 })
+
+describe('validatePack: optional handoff.permissionPatterns (T15)', () => {
+  const base = [envRule('R-ENV', { signalsAny: ['network'] })]
+
+  it('accepts a pack with or without handoff patterns', () => {
+    expect(errorsOf(pack(base))).toEqual([])
+    expect(errorsOf(pack(base, { handoff: { permissionPatterns: ['save', 'subscri'] } }))).toEqual([])
+  })
+
+  it.each([
+    ['not an object', { handoff: [] }, /^handoff: must be an object/],
+    ['unknown key', { handoff: { permissionPatterns: ['save'], extra: 1 } }, /^handoff\.extra: unknown key/],
+    ['missing list', { handoff: {} }, /^handoff\.permissionPatterns: must be a non-empty array of regex strings/],
+    ['empty list', { handoff: { permissionPatterns: [] } }, /^handoff\.permissionPatterns: must be a non-empty array/],
+    ['empty pattern', { handoff: { permissionPatterns: [''] } }, /^handoff\.permissionPatterns\[0\]: must be a non-empty regex string/],
+    ['too long', { handoff: { permissionPatterns: ['a'.repeat(201)] } }, /^handoff\.permissionPatterns\[0\]: regex is 201 characters; at most 200/],
+    ['does not compile', { handoff: { permissionPatterns: ['save', '('] } }, /^handoff\.permissionPatterns\[1\]: invalid regex/],
+  ])('rejects %s', (_, extra, message) => {
+    const errors = errorsOf(pack(base, extra))
+    expect(errors.some((e) => message.test(e)), errors.join('\n')).toBe(true)
+  })
+})

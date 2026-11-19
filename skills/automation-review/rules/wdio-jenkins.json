@@ -2,6 +2,9 @@
   "apiVersion": "qa-review-rules/v1",
   "adapter": "wdio-jenkins",
   "params": { "handWindowDays": 3, "carryForwardMaxDays": 14 },
+  "handoff": {
+    "permissionPatterns": ["save", "subscri", "share", "delete", "remove", "send", "publish", "create", "schedule", "export", "email", "certif"]
+  },
   "rules": [
     {
       "id": "R-NA-JOB",
