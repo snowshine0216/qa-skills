@@ -24,7 +24,7 @@ const session = (id, extra = {}) => pipelineDeps(root, { CLAUDE_CODE_SESSION_ID:
 describe('phase trace records', () => {
   it('a judged run has one open and one close per phase, at the summary phase times, plus publish', async () => {
     const out = await runCommand(['--profile', 'reporteditor'], session('A', { TEST_SPAWN_OUTPUT_MODE: 'materialize' }))
-    expect(out.state).toBe('rendered')
+    expect(out.state).toBe('handed-off')
     const summary = readJson(join(dir(), 'review-summary.json'))
     expect(summary.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge', 'synth', 'render'])
     const records = stages()
@@ -34,14 +34,19 @@ describe('phase trace records', () => {
     }
     expect(records.filter((r) => r.stage === 'publish').map((r) => r.lifecycle)).toEqual(['open', 'close'])
     expect(records.every((r) => r.run_id === 'reporteditor:2026-11-18')).toBe(true)
-    expect(readJson(join(dir(), 'run.json')).phases).toEqual(summary.phases)
+    // handoff runs after the summary is written: recorded in run.json and the trace only (T15).
+    const runPhases = readJson(join(dir(), 'run.json')).phases
+    expect(runPhases.slice(0, -1)).toEqual(summary.phases)
+    const handoff = runPhases.at(-1)
+    expect(handoff.name).toBe('handoff')
+    expect(records.filter((r) => r.stage === 'handoff').map((r) => [r.lifecycle, r.ts])).toEqual([['open', handoff.startedAt], ['close', handoff.endedAt]])
   })
 
   it('a dry run records publish as skipped with the reason', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--dry-run', '--no-judge'], session('A'))
     const records = stageRecordsOf(readFileSync(traceFile(out.runDir), 'utf8'))
     expect(records.filter((r) => r.stage === 'publish')).toEqual([expect.objectContaining({ lifecycle: 'skip', reason: 'dry-run' })])
-    expect(records.filter((r) => r.lifecycle === 'open').map((r) => r.stage)).toEqual(['gather', 'extract', 'rules', 'render'])
+    expect(records.filter((r) => r.lifecycle === 'open').map((r) => r.stage)).toEqual(['gather', 'extract', 'rules', 'render', 'handoff'])
     rmSync(out.dataRoot, { recursive: true, force: true })
   })
 
@@ -55,9 +60,9 @@ describe('phase trace records', () => {
 })
 
 describe('session stamps', () => {
-  it('run stamps start as soon as the folder exists; reaching rendered stamps end (same session)', async () => {
+  it('run stamps start as soon as the folder exists; reaching handed-off stamps end (same session)', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], session('A'))
-    expect(out.state).toBe('rendered')
+    expect(out.state).toBe('handed-off')
     expect(stamp('A')).toMatchObject({ skill: 'automation-review', runtime: 'claude', sessionId: 'A', startedAt: expect.any(String) })
     expect(stamp('A').endedAt).toEqual(expect.any(String))
   })
@@ -69,15 +74,15 @@ describe('session stamps', () => {
     expect((await resumeCommand(['--run', dir()], session('B'))).state).toBe('awaiting-synthesis')
     expect(stamp('B')).toMatchObject({ sessionId: 'B', startedAt: expect.any(String), endedAt: null })
     await writeMaterializedSynth(dir())
-    expect((await resumeCommand(['--run', dir()], session('B'))).state).toBe('rendered')
+    expect((await resumeCommand(['--run', dir()], session('B'))).state).toBe('handed-off')
     expect(stamp('B').endedAt).toEqual(expect.any(String))
     expect(stamp('A').endedAt).toBeNull()
   })
 
-  it('a stamp failure is a run warning: the run still renders, run.json and the line carry the warning', async () => {
+  it('a stamp failure is a run warning: the run still hands off, run.json and the line carry the warning', async () => {
     const stampIo = { stamp: async ({ phase }) => ({ ok: false, warning: `stamp ${phase}: timed out after 10000 ms` }), hasSessionStamp: () => false }
     const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], { ...session('A'), stampIo })
-    expect(out).toMatchObject({ exitCode: 0, state: 'rendered' })
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off' })
     expect(out.warnings).toEqual(['stamp start: timed out after 10000 ms', 'stamp end: timed out after 10000 ms'])
     const errors = readJson(join(dir(), 'run.json')).errors
     expect(errors).toEqual(expect.arrayContaining(['stamp start: timed out after 10000 ms', 'stamp end: timed out after 10000 ms']))
@@ -87,7 +92,7 @@ describe('session stamps', () => {
   it('a stamp that throws is a warning too', async () => {
     const stampIo = { stamp: async () => { throw new Error('boom') }, hasSessionStamp: () => { throw new Error('boom') } }
     const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], { ...session('A'), stampIo })
-    expect(out).toMatchObject({ exitCode: 0, state: 'rendered' })
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off' })
     expect(out.warnings).toEqual(['stamp start: boom', 'stamp end: boom'])
   })
 })

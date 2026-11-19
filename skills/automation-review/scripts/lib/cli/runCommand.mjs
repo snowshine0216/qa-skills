@@ -1,17 +1,18 @@
 // `run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]`: validate (profile, rule pack;
 // an invalid pack exits 1 before any run I/O), resolve the data root and read its
-// known-issue registry (missing = empty; invalid = exit 1 before any run I/O), take the
+// known-issue and approvals registries (missing = empty; invalid = exit 1 before any run I/O), take the
 // per-profile lock, allocate the run folder, stamp the session start (a stamp failure is a run
 // warning), run to `awaiting-judgment` when cases are pending (the body carries `spawnManifest`
 // and `resume`; run.mjs prints them as SPAWN_MANIFEST: / RESUME: lines) or to `rendered`
 // (`--no-judge`, or nothing pending; no synthesis then; QE name from AUTOMATION_REVIEW_QE,
 // omitted when unset), followed by the publish copy (never for --dry-run, which run.json
-// records as dryRun) and the session end stamp. Returns the one-line result body; exit 0 ok,
+// records as dryRun), the handoff (rendered → handed-off: handoff/ packets + QUEUE.md) and the
+// session end stamp. Returns the one-line result body; exit 0 ok,
 // 1 usage/validation, 2 environment (network, lock, publish checksum mismatch).
 // TEST SEAM: with TEST_SPAWN_OUTPUT_MODE exactly 'materialize', a run that stops for a dispatch
 // writes stub outputs in-process (judge: judgment/materialize.mjs; synth: its stub) and continues
 // through `resume` after the lock is released, round by round (judge, then synth), so a pipeline
-// test reaches `rendered` without an agent.
+// test reaches `handed-off` without an agent.
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -23,7 +24,8 @@ import { loadOtherProfiles, loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { allocateRun, reviewDateIn } from '../runstate/runId.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
-import { stampEndIfRendered, stampStart, withWarnings } from '../runstate/stamps.mjs'
+import { stampEndIfHandedOff, stampStart, withWarnings } from '../runstate/stamps.mjs'
+import { readApprovals } from '../handoff/io.mjs'
 import { isMaterializeMode } from '../judgment/materialize.mjs'
 import { writeMaterializedOutputs } from '../judgment/outputIo.mjs'
 import { writeMaterializedSynth } from '../judgment/synthIo.mjs'
@@ -60,7 +62,7 @@ const runLocked = (d, plan) => async ({ holder, setRunId }) => {
   const result = await executeRun(ctx)
   const where = { command: 'run', dryRun: plan.dryRun, dataRoot: plan.dataRoot, runId: alloc.runId, runDir, state: result.run.state }
   const body = await resultBody(ctx, result, where)
-  return withWarnings(body, [...started, ...(await stampEndIfRendered(d.stampIo, runDir, body))])
+  return withWarnings(body, [...started, ...(await stampEndIfHandedOff(d.stampIo, runDir, body))])
 }
 
 export const runCommand = async (argv, deps = {}) => {
@@ -76,6 +78,8 @@ export const runCommand = async (argv, deps = {}) => {
   const dataRoot = await dataRootFor(parsed.args.dryRun, d.env)
   const registry = await readRegistryFile(dataRoot)
   if (!registry.ok) return { exitCode: 1, error: 'INVALID_REGISTRY', path: registry.path, errors: registry.errors }
+  const approvals = await readApprovals(dataRoot)
+  if (!approvals.ok) return { exitCode: 1, error: 'INVALID_APPROVALS', path: approvals.path, errors: approvals.errors }
   const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
   const plan = { profile, reviewDate, dataRoot, profileDir, dryRun: parsed.args.dryRun, noJudge: parsed.args.noJudge, rules, registry: registry.loaded }
   const locked = await withProfileLock(profileDir, profile.id, runLocked(d, plan))

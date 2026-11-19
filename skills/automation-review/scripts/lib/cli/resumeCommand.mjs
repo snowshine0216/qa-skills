@@ -10,10 +10,11 @@
 //     round (SPAWN_MANIFEST + RESUME, exit 0); a repair output not written yet → exit 1
 //     OUTPUTS_MISSING (nothing changed); otherwise synthesized (still invalid renders "Pattern notes
 //     unavailable (…)") → render → publish
-//   synthesized: render → publish (a run stopped between the two)
-//   rendered: a no-op, exit 0 (idempotent)
+//   synthesized: render → publish → handoff (a run stopped between the two)
+//   rendered: publish (when missing or failed) → handoff (a run stopped between; T15)
+//   handed-off: a no-op, exit 0 (idempotent)
 //   created: exit 1 (gather never finished: start a new run).
-// Reaching rendered stamps the session end. A stamp failure is a warning, never a failure.
+// Reaching handed-off stamps the session end. A stamp failure is a warning, never a failure.
 // Judge outputs not dispatched at all → exit 1 OUTPUTS_MISSING, nothing changed.
 // --finalize (what the scheduler calls when a session ends): in awaiting-repair every repair
 // request still missing or invalid gets G4, then judged → synthesis closed without dispatch
@@ -25,10 +26,10 @@ import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { addErrors } from '../runstate/state.mjs'
-import { stampEndIfRendered, stampStartIfNewSession, withWarnings } from '../runstate/stamps.mjs'
+import { stampEndIfHandedOff, stampStartIfNewSession, withWarnings } from '../runstate/stamps.mjs'
 import { parseResumeArgs, RESUME_USAGE } from './args.mjs'
 import { runDefaults, withHome } from './runDeps.mjs'
-import { judging, render, synthesize, synthesized, where } from './resumeSteps.mjs'
+import { handOffStored, judging, render, synthesize, synthesized, where } from './resumeSteps.mjs'
 import { resumeStored } from './resumeStored.mjs'
 
 const stored = (ctx, run) => resumeStored(ctx.deps, ctx, run)
@@ -42,12 +43,13 @@ const STEPS = Object.freeze({
   judged: (ctx, run) => synthesize(ctx, run),
   'awaiting-synthesis': (ctx, run) => synthesized(ctx, run),
   synthesized: (ctx, run) => render(ctx, run),
+  rendered: (ctx, run) => handOffStored(ctx, run),
 })
 const RESUMABLE = Object.freeze(Object.keys(STEPS))
 
 const readRun = (runDir) => readJsonOrNull(join(runDir, 'run.json'))
 
-const noop = (runDir, run) => ({ exitCode: 0, ...where(runDir, run), noop: true, message: 'run already rendered; nothing to do' })
+const noop = (runDir, run) => ({ exitCode: 0, ...where(runDir, run), noop: true, message: 'run already handed off; nothing to do' })
 
 const finalizeRefused = (runDir, run) => ({
   exitCode: 1, error: 'FINALIZE_NOT_ALLOWED', ...where(runDir, run),
@@ -56,7 +58,7 @@ const finalizeRefused = (runDir, run) => ({
 
 const notResumable = (runDir, run) => ({
   exitCode: 1, error: 'NOT_RESUMABLE', ...where(runDir, run),
-  message: `run is at ${run.state}; resume continues a run from ${RESUMABLE.join(', ')} (a rendered run is a no-op; a run at created never finished its gather: start a new run)`,
+  message: `run is at ${run.state}; resume continues a run from ${RESUMABLE.join(', ')} (a handed-off run is a no-op; a run at created never finished its gather: start a new run)`,
 })
 
 const resumeLocked = (d, runDir, profile, finalize) => async () => {
@@ -65,13 +67,13 @@ const resumeLocked = (d, runDir, profile, finalize) => async () => {
     runDir, profile, clock: d.now, env: d.env, home: d.home, qe: d.env.AUTOMATION_REVIEW_QE || undefined,
     renderRun: d.renderRun, synthAgentPath: d.synthAgentPath, finalize, afterStateSaved: d.afterStateSaved, deps: d,
   }
-  if (run.state === 'rendered') return noop(runDir, run)
+  if (run.state === 'handed-off') return noop(runDir, run)
   if (finalize && run.state === 'awaiting-judgment') return finalizeRefused(runDir, run)
   const step = STEPS[run.state]
   if (!step) return notResumable(runDir, run)
   const started = await stampStartIfNewSession(d.stampIo, runDir)
   const body = await step(ctx, started.length > 0 ? addErrors(run, started) : run)
-  return withWarnings(body, [...started, ...(await stampEndIfRendered(d.stampIo, runDir, body))])
+  return withWarnings(body, [...started, ...(await stampEndIfHandedOff(d.stampIo, runDir, body))])
 }
 
 export const resumeCommand = async (argv, deps = {}) => {
@@ -81,7 +83,7 @@ export const resumeCommand = async (argv, deps = {}) => {
   const runDir = resolve(parsed.args.run)
   const run = await readRun(runDir)
   if (run?.apiVersion !== 'automation-review/v1') return { exitCode: 1, error: 'NOT_A_RUN', message: `no readable automation-review run.json in ${runDir}`, runDir }
-  if (run.state === 'rendered') return noop(runDir, run)
+  if (run.state === 'handed-off') return noop(runDir, run)
   if (!RESUMABLE.includes(run.state)) return notResumable(runDir, run)
   if (parsed.args.finalize && run.state === 'awaiting-judgment') return finalizeRefused(runDir, run)
   const loaded = await loadProfile(run.profile, d.profilesDir)

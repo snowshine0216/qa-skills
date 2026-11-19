@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -61,13 +61,13 @@ beforeEach(() => { root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-run-'))); 
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('run --profile reporteditor (fake io, temp data root)', () => {
-  it('--no-judge runs to rendered and writes run.json, snapshot.json, consoles and valid cases', async () => {
+  it('--no-judge runs to handed-off and writes run.json, snapshot.json, consoles and valid cases', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
-    expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'rendered', runDir: RUN_DIR(), jobs: 5, selectedJobs: 3, failedOrUnstableJobs: 2, invalidCases: 0 })
+    expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'handed-off', runDir: RUN_DIR(), jobs: 5, selectedJobs: 3, failedOrUnstableJobs: 2, invalidCases: 0 })
 
     const run = readJson(join(RUN_DIR(), 'run.json'))
-    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'rendered'])
-    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'render'])
+    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'rendered', 'handed-off'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'render', 'handoff'])
     expect(run.errors).toEqual([])
     expect(run.gather.consoleErrors).toEqual([{ job: 'Unreadable', build: 5, error: 'jenkins console Unreadable#5 failed (exit 10)' }])
 
@@ -142,6 +142,17 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     const out = await runCommand(['--profile', 'reporteditor'], deps())
     expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_REGISTRY', path })
     expect(out.errors[0]).toMatch(/^registry: entries\[0\] \(K-1\)\.id: must match K-dddd/)
+    expect(existsSync(join(root, 'output/automation-review/reporteditor'))).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('an invalid approvals registry exits 1 before any run I/O (T15)', async () => {
+    const path = join(root, 'output/automation-review/registry/approvals.jsonl')
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, '{"kind":"Approval"}\n')
+    const out = await runCommand(['--profile', 'reporteditor'], deps())
+    expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_APPROVALS', path })
+    expect(out.errors[0]).toMatch(/^approvals\.jsonl:L1: /)
     expect(existsSync(join(root, 'output/automation-review/reporteditor'))).toBe(false)
     expect(calls).toEqual([])
   })
@@ -335,7 +346,7 @@ describe('run hands pending cases to the judge (T11)', () => {
   it('renders as before when nothing is pending', async () => {
     const view = { view: 'ReportEditor', jobs: VIEW.jobs.filter((j) => ['Unreadable', 'Green'].includes(j.name)) }
     const out = await runCommand(['--profile', 'reporteditor'], deps({ makeJenkinsIo: () => ({ ...fakeJenkins(calls), viewSnapshot: async () => view }) }))
-    expect(out).toMatchObject({ exitCode: 0, state: 'rendered' })
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off' })
     expect(out.spawnManifest).toBeUndefined()
     expect(existsSync(join(RUN_DIR(), 'report.html'))).toBe(true)
     expect(existsSync(join(RUN_DIR(), 'judgment'))).toBe(false)
@@ -343,13 +354,13 @@ describe('run hands pending cases to the judge (T11)', () => {
 
   it('--no-judge renders the pending cases as NOT ASSESSED and writes no judgment folder', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
-    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', noJudge: true })
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off', noJudge: true })
     expect(existsSync(join(RUN_DIR(), 'judgment'))).toBe(false)
     expect(readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')).toContain('pending judgment')
   })
 })
 
-describe('TEST_SPAWN_OUTPUT_MODE=materialize: run → stub outputs → resume → rendered, in one process (T12)', () => {
+describe('TEST_SPAWN_OUTPUT_MODE=materialize: run → stub outputs → resume → handed-off, in one process (T12)', () => {
   const PIPELINE_PACK = join(dirname(fileURLToPath(import.meta.url)), '../../../rules/wdio-jenkins.json')
   // The default pack plus two test-only priors, so the stub judge sees SCRIPT and POSSIBLE PROD priors,
   // the latter on a case whose open URL and account the spec sources resolve (TC85654).
@@ -366,12 +377,12 @@ describe('TEST_SPAWN_OUTPUT_MODE=materialize: run → stub outputs → resume �
 
   it('decides every pending case by the judge (llm/guardrail) with versions; the POSSIBLE PROD card opens the URL as user / password', async () => {
     const out = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors() })
-    expect(out).toMatchObject({ exitCode: 0, command: 'run', state: 'rendered', materialized: { requests: out.judgment.requests, synth: 1 } })
+    expect(out).toMatchObject({ exitCode: 0, command: 'run', state: 'handed-off', materialized: { requests: out.judgment.requests, synth: 1 } })
     expect(out.spawnManifest).toBeUndefined()
 
     const run = readJson(join(RUN_DIR(), 'run.json'))
-    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'judged', 'awaiting-synthesis', 'synthesized', 'rendered'])
-    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge', 'synth', 'render'])
+    expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'judged', 'awaiting-synthesis', 'synthesized', 'rendered', 'handed-off'])
+    expect(run.phases.map((p) => p.name)).toEqual(['gather', 'extract', 'rules', 'judge', 'synth', 'render', 'handoff'])
     expect(run.synthesis).toMatchObject({ status: 'ok', headline: expect.stringMatching(/^Materialized test stub/) })
 
     const rules = readJson(join(RUN_DIR(), 'rules.json'))
@@ -413,9 +424,25 @@ describe('TEST_SPAWN_OUTPUT_MODE=materialize: run → stub outputs → resume �
     expect(out.publish).toMatchObject({ action: 'written', path: join(root, 'publish', 'areview-reporteditor-2026-11-18.html') })
   })
 
+  it('writes handoff packets that agree with the summary; the qa-test markdown opens the URL as user / password (T15)', async () => {
+    const out = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors() })
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off', handoff: { queue: join(RUN_DIR(), 'handoff', 'QUEUE.md') } })
+    const cases = readdirSync(join(RUN_DIR(), 'cases')).map((f) => readJson(join(RUN_DIR(), 'cases', f)))
+    const prod = cases.find((c) => c.tcId === 'TC85654')
+    const summary = readJson(join(RUN_DIR(), 'review-summary.json'))
+    const files = (target) => (existsSync(join(RUN_DIR(), 'handoff', target)) ? readdirSync(join(RUN_DIR(), 'handoff', target)) : [])
+    const packets = (target) => files(target).filter((f) => f.endsWith('.json')).map((f) => readJson(join(RUN_DIR(), 'handoff', target, f)))
+    const keys = { 'qa-test': 'qaTest', fix: 'fix', diagnose: 'diagnose', jira: 'jira' }
+    for (const [target, key] of Object.entries(keys)) expect(packets(target).flatMap((p) => p.caseIds).toSorted(), target).toEqual(summary.handoff[key])
+    expect(summary.handoff.qaTest).toContain(prod.caseId)
+    const qaMd = readFileSync(join(RUN_DIR(), 'handoff', 'qa-test', `${slug(prod.caseId)}.md`), 'utf8')
+    expect(qaMd).toContain(`Open ${prod.openUrl.value} as ${loginText(prod.account)}`)
+    expect(statSync(join(RUN_DIR(), 'handoff', 'qa-test', `${slug(prod.caseId)}.md`)).mode & 0o777).toBe(0o600)
+  })
+
   it('--dry-run never publishes, even when it renders', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--dry-run'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors() })
-    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', dryRun: true, publish: { action: 'skipped', reason: 'dry-run' } })
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off', dryRun: true, publish: { action: 'skipped', reason: 'dry-run' } })
     expect(existsSync(join(root, 'publish'))).toBe(false)
     rmSync(out.dataRoot, { recursive: true, force: true })
   })

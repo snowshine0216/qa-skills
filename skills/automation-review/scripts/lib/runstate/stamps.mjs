@@ -1,7 +1,7 @@
 // When a run is stamped (SPEC-review-run "Measurement"; the stamp CLI keeps one file per session):
 //   start            `run`, as soon as the run folder exists
 //   start if new     `resume` in a session that has no stamp in this run yet
-//   end              whenever a command leaves the run at `rendered` (`run` or `resume`)
+//   end              whenever a command leaves the run at `handed-off` (`run` or `resume`)
 // Every helper returns run warnings (strings), never throws: a stamp never fails a run.
 import { join } from 'node:path'
 import { SKILL } from '../io/stampIo.mjs'
@@ -38,9 +38,9 @@ export const saveWarnings = async (runDir, warnings) => {
   if (run) await writeJsonAtomic(join(runDir, 'run.json'), addErrors(run, warnings))
 }
 
-/** End stamp for a command that left the run at `rendered` (a no-op resume is not stamped); warnings saved. */
-export const stampEndIfRendered = async (stampIo, runDir, body) => {
-  if (body.state !== 'rendered' || body.noop) return []
+/** End stamp for a command that left the run at `handed-off` (a no-op resume is not stamped); warnings saved. */
+export const stampEndIfHandedOff = async (stampIo, runDir, body) => {
+  if (body.state !== 'handed-off' || body.noop) return []
   const warnings = await stampEnd(stampIo, runDir)
   await saveWarnings(runDir, warnings)
   return warnings

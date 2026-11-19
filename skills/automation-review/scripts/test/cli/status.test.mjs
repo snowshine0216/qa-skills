@@ -18,11 +18,11 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const allCases = (dir) => readdirSync(join(dir, 'cases')).map((f) => readJson(join(dir, 'cases', f)))
 const mtimes = (dir) => readdirSync(dir, { recursive: true }).map((f) => `${f}:${statSync(join(dir, f)).mtimeMs}`).sort()
 
-// Two runs: -1 rendered (materialized judge), -2 stopped at awaiting-judgment.
+// Two runs: -1 handed-off (materialized judge), -2 stopped at awaiting-judgment.
 beforeAll(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-status-')))
   const first = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors(root) })
-  expect(first.state).toBe('rendered')
+  expect(first.state).toBe('handed-off')
   const second = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root), packPath: packWithPriors(root) })
   expect(second.state).toBe('awaiting-judgment')
   plantSecret()
@@ -83,7 +83,7 @@ describe('list', () => {
     const out = await listCommand([], deps())
     expect(out).toMatchObject({ exitCode: 0, command: 'list' })
     const re = out.profiles.find((p) => p.profile === 'reporteditor')
-    expect(re.runs.map((r) => [r.runId, r.state])).toEqual([['reporteditor:2026-11-18-2', 'awaiting-judgment'], ['reporteditor:2026-11-18', 'rendered']])
+    expect(re.runs.map((r) => [r.runId, r.state])).toEqual([['reporteditor:2026-11-18-2', 'awaiting-judgment'], ['reporteditor:2026-11-18', 'handed-off']])
     const rendered = re.runs[1]
     expect(rendered.counts).toEqual(readJson(join(profileDir(), '2026-11-18', 'review-summary.json')).counts)
     expect(rendered.page).toEqual({ report: join(profileDir(), '2026-11-18', 'report.html'), published: join(root, 'publish', 'areview-reporteditor-2026-11-18.html') })
@@ -131,5 +131,10 @@ describe('nextStep (pure)', () => {
     expect(nextStep('/r', 'awaiting-synthesis').spawnManifest).toBe('/r/judgment/synth-manifest.json')
     expect(nextStep('/r', 'awaiting-synthesis', { synthRepair: true }).spawnManifest).toBe('/r/judgment/repair/synth-manifest.json')
     expect(nextStep('/r', 'awaiting-repair', { synthRepair: false }).spawnManifest).toBe('/r/judgment/repair/manifest.json')
+  })
+
+  it('a rendered run stopped before its handoff: run the resume command; a handed-off run has no next step (T15)', () => {
+    expect(nextStep('/r', 'rendered')).toEqual({ next: 'the run stopped between steps: run the resume command', resume: 'bash skills/automation-review/scripts/run.sh resume --run /r' })
+    expect(nextStep('/r', 'handed-off')).toEqual({ next: null })
   })
 })

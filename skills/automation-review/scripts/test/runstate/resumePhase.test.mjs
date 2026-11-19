@@ -87,6 +87,6 @@ describe('partial repair outputs', () => {
   it('--finalize turns only the missing repair output into G4', async () => {
     await twoFailing()
     const out = await resumeCommand(['--run', dir, '--finalize'], pipelineDeps(root))
-    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', judgment: { invalid: 1, repaired: 2, finalized: true } })
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off', judgment: { invalid: 1, repaired: 2, finalized: true } })
   })
 })

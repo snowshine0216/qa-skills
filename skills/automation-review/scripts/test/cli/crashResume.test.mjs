@@ -4,7 +4,7 @@
 // state (so the next phase never starts, as when the process dies there). Dispatches are the
 // materialized stubs (TEST_SPAWN_OUTPUT_MODE=materialize). A ticking clock makes every time differ.
 import { describe, it, expect, afterAll } from 'vitest'
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resumeCommand } from '../../lib/cli/resumeCommand.mjs'
@@ -44,10 +44,10 @@ const crashAt = (state) => {
 // Time fields only: when the summary was generated and when each phase ran.
 const normalized = (summary) => ({ ...summary, generatedAt: null, phases: summary.phases.map((p) => ({ ...p, startedAt: null, endedAt: null })) })
 
-// Resume (later: a different process and a later clock) until rendered; dispatches materialized.
+// Resume (later: a different process and a later clock) until handed-off; dispatches materialized.
 const drive = async (root, dir, rounds = 0) => {
   const run = readJson(join(dir, 'run.json'))
-  if (run.state === 'rendered' || rounds > 6) return run
+  if (run.state === 'handed-off' || rounds > 6) return run
   if (run.state === 'awaiting-judgment') await writeMaterializedOutputs(dir, readJson(join(dir, 'judgment/manifest.json')))
   if (run.state === 'awaiting-synthesis') await writeMaterializedSynth(dir)
   const later = { ...pipelineDeps(root), now: tickingClock(BASE + 3_600_000 * (rounds + 1)), packPath: join(root, 'pack.json') }
@@ -59,11 +59,11 @@ const drive = async (root, dir, rounds = 0) => {
 const reference = async () => {
   const root = freshRoot()
   const out = await runCommand(['--profile', 'reporteditor'], deps(root))
-  expect(out.state).toBe('rendered')
+  expect(out.state).toBe('handed-off')
   return readFileSync(join(runDirOf(root), 'review-summary.json'), 'utf8')
 }
 
-const CRASH_STATES = ['gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'judged', 'awaiting-synthesis']
+const CRASH_STATES = ['gathered', 'extracted', 'decided-by-rules', 'awaiting-judgment', 'judged', 'awaiting-synthesis', 'rendered']
 
 describe('crash at each state, then resume', () => {
   let uninterrupted
@@ -74,14 +74,16 @@ describe('crash at each state, then resume', () => {
     await expect(runCommand(['--profile', 'reporteditor'], deps(root, { afterStateSaved: crashAt(state) }))).rejects.toThrow(SimulatedCrash)
     expect(readJson(join(dir, 'run.json')).state).toBe(state)
     const run = await drive(root, dir)
-    expect(run.state).toBe('rendered')
+    expect(run.state).toBe('handed-off')
+    expect(existsSync(join(dir, 'handoff', 'QUEUE.md'))).toBe(true)
     const text = readFileSync(join(dir, 'review-summary.json'), 'utf8')
     expect(normalized(JSON.parse(text))).toEqual(normalized(JSON.parse(uninterrupted)))
     expect(JSON.stringify(normalized(JSON.parse(text)))).toBe(JSON.stringify(normalized(JSON.parse(uninterrupted))))
-    expect(JSON.parse(text).generatedAt).not.toBe(JSON.parse(uninterrupted).generatedAt)
+    // A crash after rendered keeps its summary (written before the crash); every earlier crash re-renders it.
+    if (state !== 'rendered') expect(JSON.parse(text).generatedAt).not.toBe(JSON.parse(uninterrupted).generatedAt)
     // Every phase still has exactly one open and one close in the trace.
     const records = stageRecordsOf(readFileSync(traceFile(dir), 'utf8'))
-    for (const phase of ['gather', 'extract', 'rules', 'judge', 'synth', 'render']) {
+    for (const phase of ['gather', 'extract', 'rules', 'judge', 'synth', 'render', 'handoff']) {
       expect(records.filter((r) => r.stage === phase).map((r) => r.lifecycle), `${state}: ${phase}`).toEqual(['open', 'close'])
     }
   })

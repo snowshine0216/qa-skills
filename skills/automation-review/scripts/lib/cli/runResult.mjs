@@ -1,8 +1,8 @@
 // The one-line body for a run result (executeRun / continueFrom*), shared by `run` and by
-// `resume` from gathered, extracted or decided-by-rules. A rendered run gets its publish copy
-// here (runstate/publishPhase.mjs; exit 2 on a checksum mismatch).
-import { publishBody, publishRun } from '../runstate/publishPhase.mjs'
-import { saveRun } from '../runstate/runFolder.mjs'
+// `resume` from gathered, extracted or decided-by-rules. A rendered run gets its publish copy and
+// its handoff here (handoffStep.mjs: exit 2 on a checksum mismatch, the run then stays rendered;
+// otherwise rendered → handed-off).
+import { publishAndHandOff } from './handoffStep.mjs'
 
 /**
  * @param {{ runDir, profile, env, home, clock, afterStateSaved? }} ctx
@@ -17,7 +17,6 @@ export const resultBody = async (ctx, result, where) => {
   if (result.spawnManifest) {
     return { exitCode: 0, ...at, ...result.report, judgment: result.judgment, spawnManifest: result.spawnManifest, resume: result.resume }
   }
-  const p = await publishRun(ctx, result.run)
-  await saveRun(ctx, p.run)
-  return { exitCode: 0, ...at, ...result.report, ...publishBody(p) }
+  const h = await publishAndHandOff(ctx, result.run)
+  return { exitCode: 0, ...at, state: h.run.state, ...result.report, ...h.body }
 }

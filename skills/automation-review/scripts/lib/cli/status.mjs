@@ -23,7 +23,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const LIST_LIMIT = 20
 
 const WAITING = Object.freeze({ 'awaiting-judgment': MANIFEST_FILE, 'awaiting-repair': REPAIR_MANIFEST_FILE, 'awaiting-synthesis': SYNTH_MANIFEST_FILE })
-const STOPPED = Object.freeze(['gathered', 'extracted', 'decided-by-rules', 'judged', 'synthesized'])
+const STOPPED = Object.freeze(['gathered', 'extracted', 'decided-by-rules', 'judged', 'synthesized', 'rendered'])
 
 const waitingManifest = (state, synthRepair) => (state === 'awaiting-synthesis' && synthRepair ? SYNTH_REPAIR_MANIFEST_FILE : WAITING[state])
 

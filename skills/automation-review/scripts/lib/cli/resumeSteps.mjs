@@ -5,10 +5,13 @@
 //   synthesized  awaiting-synthesis → the one synth repair round (SPAWN_MANIFEST + RESUME, stop), a
 //                missing repair output (exit 1 OUTPUTS_MISSING, nothing changed), or synthesized
 //                (valid notes or the fallback) → render
-//   render       synthesized → rendered, then the publish copy (exit 2 on a checksum mismatch)
+//   render       synthesized → rendered, then the publish copy (exit 2 on a checksum mismatch) and the
+//                handoff (rendered → handed-off; handoffStep.mjs)
+//   handOffStored rendered → handed-off for a run stopped between (the publish copy first when it
+//                is missing or failed)
 // Each state is saved to run.json before the next step starts.
 import { resumeCommand as resumeLine } from '../judgment/manifest.mjs'
-import { publishBody, publishRun } from '../runstate/publishPhase.mjs'
+import { publishAndHandOff, resumeRendered } from './handoffStep.mjs'
 import { renderStored } from '../runstate/renderPhase.mjs'
 import { resumeJudgment } from '../runstate/resumePhase.mjs'
 import { prepareSynthPhase, resumeSynthPhase } from '../runstate/synthPhase.mjs'
@@ -22,10 +25,15 @@ export const render = async (ctx, run, extra = {}) => {
   const r = await renderStored(ctx, run)
   const saved = await save(ctx, r.run)
   if (r.renderErrors) return { exitCode: 1, error: 'RENDER_FAILED', errors: r.renderErrors, ...where(ctx.runDir, saved) }
-  const p = await publishRun(ctx, saved)
-  const published = await save(ctx, p.run)
-  const body = { exitCode: 0, ...where(ctx.runDir, published), judgment: extra.judgment ?? published.judgment?.stats ?? null, ...(extra.synthesis ? { synthesis: extra.synthesis } : {}), render: r.render }
-  return { ...body, ...publishBody(p) }
+  const h = await publishAndHandOff(ctx, saved)
+  const body = { exitCode: 0, ...where(ctx.runDir, h.run), judgment: extra.judgment ?? h.run.judgment?.stats ?? null, ...(extra.synthesis ? { synthesis: extra.synthesis } : {}), render: r.render }
+  return { ...body, ...h.body }
+}
+
+/** rendered → handed-off: a run stopped between the render and the handoff. */
+export const handOffStored = async (ctx, run) => {
+  const h = await resumeRendered(ctx, run)
+  return { exitCode: 0, ...where(ctx.runDir, h.run), ...h.body }
 }
 
 export const synthesized = async (ctx, run, judgment) => {

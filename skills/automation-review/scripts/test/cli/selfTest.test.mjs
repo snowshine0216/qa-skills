@@ -12,13 +12,14 @@ import { SELF_TEST_CHECKS, selfTestChecks } from '../../lib/cli/selfTest.mjs'
 const RUN_SH = join(dirname(fileURLToPath(import.meta.url)), '../../run.sh')
 
 const goodFacts = () => ({
-  body: { exitCode: 0, state: 'rendered', materialized: { requests: 3, synth: 1 }, publish: { action: 'written', path: '/t/root/publish/a.html' } },
+  body: { exitCode: 0, state: 'handed-off', materialized: { requests: 3, synth: 1 }, publish: { action: 'written', path: '/t/root/publish/a.html' } },
   root: '/t/root',
   summaryErrors: [],
   undecided: 0,
   reportSha: 'a'.repeat(64),
   summarySha: 'a'.repeat(64),
-  phases: { gather: ['open', 'close'], extract: ['open', 'close'], rules: ['open', 'close'], judge: ['open', 'close'], synth: ['open', 'close'], render: ['open', 'close'] },
+  phases: { gather: ['open', 'close'], extract: ['open', 'close'], rules: ['open', 'close'], judge: ['open', 'close'], synth: ['open', 'close'], render: ['open', 'close'], handoff: ['open', 'close'] },
+  queue: true,
   stamps: [{ startedAt: '2026-11-18T05:00:00Z', endedAt: '2026-11-18T05:00:09Z' }],
   summarySecrets: 0,
 })
@@ -30,22 +31,27 @@ describe('selfTestChecks (pure)', () => {
     expect(checks.every((c) => c.ok)).toBe(true)
   })
 
-  it('names what failed: not rendered, invalid summary, a phase without close, no end stamp, a publish outside the temp root', () => {
+  it('names the checks: handed-off first, the handoff queue before no-secrets (T15)', () => {
+    expect(SELF_TEST_CHECKS).toEqual(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue', 'no-secrets'])
+  })
+
+  it('names what failed: not handed off, invalid summary, a phase without close, no end stamp, a publish outside the temp root, no queue', () => {
     const facts = {
       ...goodFacts(),
       body: { exitCode: 1, state: 'awaiting-judgment', publish: { action: 'written', path: '/Users/u/Work/x.html' } },
       summaryErrors: ['counts: bad'],
       phases: { ...goodFacts().phases, render: ['open'] },
       stamps: [{ startedAt: '2026-11-18T05:00:00Z', endedAt: null }],
+      queue: false,
     }
     const failed = selfTestChecks(facts).filter((c) => !c.ok).map((c) => c.name)
-    expect(failed).toEqual(expect.arrayContaining(['rendered', 'summary-valid', 'trace', 'stamps', 'publish-in-temp']))
+    expect(failed).toEqual(expect.arrayContaining(['handed-off', 'summary-valid', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue']))
     expect(selfTestChecks(facts).find((c) => c.name === 'summary-valid').detail).toContain('counts: bad')
   })
 })
 
 describe('run.sh --self-test (subprocess)', () => {
-  it('reaches rendered with a valid summary, prints one JSON line ok:true, exits 0, and leaves the real data root and home alone', () => {
+  it('reaches handed-off with a valid summary, prints one JSON line ok:true, exits 0, and leaves the real data root and home alone', () => {
     const sentinel = mkdtempSync(join(tmpdir(), 'ar-selftest-root-'))
     const home = mkdtempSync(join(tmpdir(), 'ar-selftest-home-'))
     const out = spawnSync('bash', [RUN_SH, '--self-test'], {
