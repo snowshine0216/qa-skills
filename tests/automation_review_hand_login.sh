@@ -19,7 +19,7 @@ PW='Pw-Secret-991 x'
 mkdir -p "${T}/bin" "${T}/run/hand/secrets" "${T}/other"
 cat > "${T}/bin/playwright-cli" <<'FAKE'
 #!/usr/bin/env bash
-printf '%s\n' "$@" > "${FAKE_ARGS}"
+printf '%s\n' "$@" >> "${FAKE_ARGS}"
 printf 'await page.fill(%s)\n' "$*"
 printf 'warn %s\n' "$*" >&2
 FAKE
@@ -39,7 +39,7 @@ echo "1. logs in: the password reaches playwright-cli as an argument, never stdo
 secret_file "${T}/run/hand/secrets/c.json" 600
 run_login "${T}/run/hand/secrets/c.json" e12 --session s1; rc=$?
 check "exit 0" '[ "${rc}" -eq 0 ]'
-check "fake got -s=s1 fill e12 <password>" '[ "$(cat "${FAKE_ARGS}" 2>/dev/null)" = "$(printf "%s\n" -s=s1 fill e12 "${PW}")" ]'
+check "fake got -s=s1 fill e12 <password>, then -s=s1 press Enter (submitted in the same step)" '[ "$(cat "${FAKE_ARGS}" 2>/dev/null)" = "$(printf "%s\n" -s=s1 fill e12 "${PW}" -s=s1 press Enter)" ]'
 check "stdout has no password" '! grep -qF "${PW}" "${T}/out"'
 check "stderr has no password" '! grep -qF "${PW}" "${T}/err"'
 check "stdout still carries playwright-cli output (redacted)" 'grep -qF "fill e12" "${T}/out"'
