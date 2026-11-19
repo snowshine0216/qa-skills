@@ -60,6 +60,8 @@ const STAGE_1 = [
   ar('areview.rule-share', 'automation-review: assessed TCs decided by a rule (no LLM)', 'rate', 'higher', ['areview-summary']),
   entry('areviewhand.conclusive', 'automation-review hand check: conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'automation-review hand check: product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
+  // Owner answer 5 to Checkpoint E (T22c): hand.product-recall-observed over local hand rows.
+  entry('areviewhand.product-recall-observed', 'automation-review hand check: product issues caught (observed)', 'rate', 'higher', ['areview-hand'], ['grok-fix-artifacts', 'jira']),
   entry('areviewhand.blocked-by-scope', 'automation-review hand check: checks stopped by the scope guard', 'rate', 'lower', ['areview-hand']),
   entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),
   entry('defect.count', 'AI-claimed defects', 'count', null, ['jira'], [], { dims: LANE_DIMS }),

@@ -121,7 +121,8 @@ const family = (units, prefix, origin, names, ids = {}, view = null) => Object.f
 }))
 
 const REVIEW_NAMES = Object.keys(REVIEW_UNITS)
-const AREVIEW_HAND_NAMES = ['conclusive', 'product-precision'] // SPEC-scorecard-areview §4 (approved)
+// SPEC-scorecard-areview §4 (approved); product-recall-observed: owner answer 5 to Checkpoint E (T22c).
+const AREVIEW_HAND_NAMES = ['conclusive', 'product-precision', 'product-recall-observed']
 
 export const PIPELINE_METRICS = Object.freeze({
   ...family(REVIEW_UNITS, 'review', GROK_ORIGIN, REVIEW_NAMES, { misclassified: 'misclassified' }),

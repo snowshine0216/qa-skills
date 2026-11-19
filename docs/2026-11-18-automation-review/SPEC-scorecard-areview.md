@@ -63,7 +63,7 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
 | `areview.field-completeness` | Are possible-prod cards complete enough to reproduce? | POSSIBLE PROD first call | all | every STR field resolved | — |
 | `areview.rule-share` | How much is decided without the LLM? (efficiency) | assessed TC | assessed TCs | `decidedBy` family `rule` | — |
 | `areview.on-schedule` | Did each due slot produce a report? | due slot (`schedule-log.jsonl`) | due slots | state `rendered` or later within the slot | slot still open |
-| `areviewhand.conclusive` / `.product-precision` | as `hand.*` | | | | |
+| `areviewhand.conclusive` / `.product-precision` / `.product-recall-observed` | as `hand.*` (`.product-recall-observed` added by owner answer 5 to Checkpoint E) | | | | |
 | `areviewhand.blocked-by-scope` | How often does the scope guard stop a check? | hand check | hand checks | `INCONCLUSIVE (scope violation)` or `BLOCKED (owner stop)` (clarified in T21, below) | — |
 | `duration.per-run:areview` | Wall time per run (median), per phase | run | completed runs | — (`kind: duration`, shows p50 / p90 and n) | run not complete |
 
@@ -82,6 +82,9 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
   sibling verdict and a verdict on the same TC within 7 days. A row without a raw verdict settles
   nothing for this metric. `review.*`, `hand.*`, `areview.script-precision` and the shared
   normalizer are unchanged.
+- **`areviewhand.product-recall-observed`** (T22c). The `hand.product-recall-observed` definition over
+  local hand rows, scored on the executor's own verdict like the rest of `areviewhand.*` (a
+  person-recorded verdict does not stand in for the hand check). The hand-check row's Recall cell shows it.
 
 ### Clarified in T21 (2026-11-19)
 

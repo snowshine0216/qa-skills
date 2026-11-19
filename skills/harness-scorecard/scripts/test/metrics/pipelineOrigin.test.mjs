@@ -39,9 +39,9 @@ describe('the catalog names both families (catalog rule: a metric not in the cat
     expect(ids).toEqual(expect.arrayContaining([
       'areview.coverage', 'areview.prod-precision', 'areview.unchecked-prod', 'areview.prod-recall-observed', 'areview.misclassified',
       'areview.script-precision', 'areview.image-precision',
-      'areviewhand.conclusive', 'areviewhand.product-precision',
+      'areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed',
     ]))
-    expect(ids.filter((id) => id.startsWith('areview'))).toHaveLength(13) // + field-completeness, rule-share, on-schedule, blocked-by-scope (T21)
+    expect(ids.filter((id) => id.startsWith('areview'))).toHaveLength(14) // + field-completeness, rule-share, on-schedule, blocked-by-scope (T21), hand recall (T22c)
   })
 
   it('the areview entries read the areview receipts, with the review.* kinds and directions', () => {
@@ -51,6 +51,9 @@ describe('the catalog names both families (catalog rule: a metric not in the cat
     expect(catalogEntry('areview.misclassified')).toMatchObject({ better: 'lower', optionalSources: ['grok-fix-artifacts', 'jira'] })
     expect(catalogEntry('areviewhand.conclusive')).toMatchObject({ requiredSources: ['areview-hand'] })
     expect(catalogEntry('areviewhand.product-precision')).toMatchObject({ requiredSources: ['areview-hand', 'jira'] })
+    expect(catalogEntry('areviewhand.product-recall-observed')).toMatchObject({
+      kind: 'rate', better: 'higher', requiredSources: ['areview-hand'], optionalSources: ['grok-fix-artifacts', 'jira'],
+    })
   })
 })
 
@@ -98,6 +101,7 @@ describe('areview.* and areviewhand.*: the same definitions over areview rows', 
       ['areview.coverage', 'review.coverage'], ['areview.prod-precision', 'review.prod-precision'], ['areview.unchecked-prod', 'review.unchecked-prod'],
       ['areview.prod-recall-observed', 'review.prod-recall-observed'], ['areview.misclassified', 'misclassified'],
       ['areviewhand.conclusive', 'hand.conclusive'], ['areviewhand.product-precision', 'hand.product-precision'],
+      ['areviewhand.product-recall-observed', 'hand.product-recall-observed'],
     ]
     const numbers = ({ state, k, n, pending, value }) => ({ state, k, n, pending, value })
     twins.forEach(([areview, grok]) => expect([areview, numbers(run(areview, asAreview))]).toEqual([areview, numbers(run(grok, asGrok))]))

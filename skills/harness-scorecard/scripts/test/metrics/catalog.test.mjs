@@ -35,6 +35,8 @@ describe('metric catalog registry', () => {
       'areviewhand.conclusive', 'areviewhand.product-precision',
       // SPEC-scorecard-areview §4 rows 4, 5, 6 and 8 (T21).
       'areview.field-completeness', 'areview.rule-share', 'areview.on-schedule', 'areviewhand.blocked-by-scope',
+      // Owner answer 5 to Checkpoint E (T22c).
+      'areviewhand.product-recall-observed',
     ]
     const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify', 'areview', 'areviewhand']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))

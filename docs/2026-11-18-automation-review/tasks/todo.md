@@ -535,7 +535,15 @@ verification recorded here when done. Base test command:
   - Verify: tests over a fixture; a live read-only check on the scratch data root if the source is reachable.
   - Deps: T22a.
 
-- [ ] **T22c `areviewhand.product-recall-observed`** (S) — owner answer 5
+- [x] **T22c `areviewhand.product-recall-observed`** (S) — owner answer 5
+  - Done 2026-11-19: catalog.mjs entry (`areview-hand` required; `grok-fix-artifacts`, `jira` optional), the `hand.*` units
+    over areview rows through `executorView` (pipeline.mjs `AREVIEW_HAND_NAMES`), functions.mjs + fnConfig section/label,
+    scorecard.js recall cell. RED: 8 tests failed (unknown metric); GREEN: scorecard 199 / 2492 (catalog counts 121 → 122),
+    automation-review + lib 221 / 2820, both self-tests ok, answer key unchanged. The metric yields ok / unavailable / error
+    like its Grok twin (no pending state: a hand-checked TC proven product is always decided). Live (scratch data root,
+    grok + areview + usage): `unavailable NOTHING_TO_MEASURE` (no hand-checked call proven product yet). Evidence (gitignored):
+    `output/playwright/harness-scorecard/t22c-scorecard-desktop-1440.png`, `t22c-scorecard-mobile-390.png`,
+    `t22c-scorecard-mobile-390-recall.png`, `t22c-hand-row-mobile-390.png`; no page overflow at 390 px.
   - Acceptance: catalog.mjs + METRICS-CATALOG.md entry, same definition as `hand.product-recall-observed` over local hand rows;
     the hand-check row's Recall cell shows it in place of "no catalog metric yet".
   - Verify: ok / pending / unavailable tests; Playwright desktop 1440 + mobile 390 evidence under

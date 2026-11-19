@@ -79,8 +79,9 @@ Grok). `areview.coverage`, `areview.prod-precision`, `areview.unchecked-prod`,
 `areview.prod-recall-observed` and `areview.misclassified` are the same definitions as
 `review.coverage`, `review.prod-precision`, `review.unchecked-prod`, `review.prod-recall-observed` and
 `misclassified`, over rows with `facts.origin: 'areview'` (automation-review run folders, sources
-`areview-summary` and `areview-hand`); `areviewhand.conclusive` and `areviewhand.product-precision`
-mirror `hand.conclusive` and `hand.product-precision`. Each family sees only its own pipeline rows,
+`areview-summary` and `areview-hand`); `areviewhand.conclusive`, `areviewhand.product-precision` and
+`areviewhand.product-recall-observed` (owner answer 5 to Checkpoint E, 2026-11-19) mirror `hand.conclusive`,
+`hand.product-precision` and `hand.product-recall-observed`. Each family sees only its own pipeline rows,
 so a hand verdict settles calls of its own origin (an automation-review hand verdict, own or inherited
 from the sibling representative, settles like a Test Bot verdict, 7-day match included); the fix,
 defect and clearance evidence is shared.

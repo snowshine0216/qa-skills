@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { PIPELINE_METRICS } from '../../lib/metrics/pipeline.mjs'
 import { catalogEntry } from '../../lib/metrics/catalog.mjs'
-import { allSources, tc } from './fixtures.mjs'
+import { allSources, defect, tc } from './fixtures.mjs'
 import { ar } from './clearanceFixtures.mjs'
 
 const ctx = { sources: allSources('areview-summary', 'areview-hand', 'areview-outcomes', 'grok-summary-json', 'grok-hand-report'), asOf: '2026-11-14' }
@@ -63,5 +63,34 @@ describe('areviewhand.blocked-by-scope: how often does the scope guard stop a ch
 
   it('unavailable: no hand check', () => {
     expect(run('areviewhand.blocked-by-scope', [ar('A1', { triage: 'possible-prod' })])).toMatchObject({ state: 'unavailable', reason: 'NOTHING_TO_MEASURE' })
+  })
+})
+
+// Owner answer 5 to Checkpoint E (T22c): the hand.product-recall-observed definition over local hand rows,
+// scored on the executor's own verdict like the rest of areviewhand.*.
+describe('areviewhand.product-recall-observed: did the hand check miss product issues?', () => {
+  const realDefect = (key, tcId) => defect(key, { tcs: [tcId], resolution: 'Done', mergedPrs: 1 }, { date: '2026-11-03' })
+  const runAll = (id, rows) => PIPELINE_METRICS[id](rows, { ...ctx, sources: allSources('areview-summary', 'areview-hand', 'areview-outcomes', 'grok-summary-json', 'grok-hand-report', 'jira', 'grok-fix-artifacts') })
+
+  it('ok: k = the hand check said product; n = hand-checked TCs later proven product', () => {
+    const rows = [
+      checked('R1', 'FAIL PRODUCT', 'product'),
+      checked('R2', 'PASS', 'hand-pass', { jiraKeys: ['BCIN-2'] }), realDefect('BCIN-2', 'R2'),
+      checked('R3', 'PASS', 'hand-pass'),
+      ar('R4', { triage: 'possible-prod', jiraKeys: ['BCIN-4'] }), realDefect('BCIN-4', 'R4'),
+    ]
+    expect(runAll('areviewhand.product-recall-observed', rows)).toMatchObject({ state: 'ok', k: 1, n: 2, pending: 0 })
+  })
+
+  it('a person-recorded product verdict does not stand in for the executor', () => {
+    const executor = { hand: 'hand-pass', fallbackReason: null, handAt: '2026-11-02', handVerdict: 'PASS', inherited: false, known: false, jiraKeys: [], runId: 'afternoon:2026-11-01' }
+    const rows = [ar('R5', { triage: 'possible-prod', hand: 'product', handVerdict: 'FAIL PRODUCT', handBy: 'person', executorHand: executor, jiraKeys: ['BCIN-5'] }), realDefect('BCIN-5', 'R5')]
+    expect(runAll('areviewhand.product-recall-observed', rows)).toMatchObject({ state: 'ok', k: 0, n: 1 })
+  })
+
+  it('unavailable with nothing proven product; an error without the hand receipt; Grok rows not counted', () => {
+    expect(runAll('areviewhand.product-recall-observed', [checked('R6', 'PASS', 'hand-pass')])).toMatchObject({ state: 'unavailable', reason: 'NOTHING_TO_MEASURE' })
+    expect(PIPELINE_METRICS['areviewhand.product-recall-observed']([], { ...ctx, sources: allSources('areview-summary') })).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:areview-hand' })
+    expect(runAll('areviewhand.product-recall-observed', [tc('G1', { triage: 'possible-prod', hand: 'product' })])).toMatchObject({ state: 'unavailable', n: 0 })
   })
 })

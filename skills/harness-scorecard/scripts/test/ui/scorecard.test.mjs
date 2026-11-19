@@ -18,6 +18,7 @@ const live = [
   rate('areview.script-precision', 9, 10, { pending: 1 }),
   rate('areview.image-precision', 4, 5, { suspended: 2 }),
   rate('areviewhand.conclusive', 1, 19),
+  rate('areviewhand.product-recall-observed', 2, 3),
   { metricId: 'areviewhand.product-precision', state: 'error', kind: 'rate', value: null, reason: 'SOURCE_NOT_COLLECTED:jira' },
   ratio('cost.per-success:areview', 4.5),
   { metricId: 'cost.per-success:areviewhand', state: 'unavailable', kind: 'ratio', value: null, reason: 'NO_ELIGIBLE_SESSIONS', settled: 0, notes: { pendingRuns: 0, beforeReceipts: 0 } },
@@ -46,11 +47,12 @@ describe('renderScorecard: automation-review rows', () => {
     expect(tr).toMatch(/IMAGE calls<\/span> <b>80%<\/b> <span class="note">4 \/ 5 · 2 suspended<\/span>/)
   })
 
-  it('the hand check mirrors the Test Bot cells; recall has no catalog metric and says so', () => {
+  it('the hand check mirrors the Test Bot cells, recall from areviewhand.product-recall-observed (T22c)', () => {
     const tr = rowOf(html, 'automation-review hand check')
     expect(tr).toContain('1 / 19')
     expect(tr).toContain('Not collected yet: Jira')
-    expect(tr).toContain('— no catalog metric yet')
+    expect(tr).toContain('2 / 3')
+    expect(tr).not.toContain('no catalog metric yet')
   })
 
   it('cost cells come from the areview / areviewhand cost ids and render empty states as the other rows do', () => {

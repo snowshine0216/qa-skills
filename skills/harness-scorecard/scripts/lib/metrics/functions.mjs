@@ -7,7 +7,7 @@ import { COST_SKILLS } from './costSkills.mjs'
 const AREVIEW_METRICS = Object.freeze([
   'areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod',
   'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share', 'areview.on-schedule',
-  'areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.blocked-by-scope',
+  'areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope',
 ])
 
 export const FUNCTIONS = Object.freeze([

@@ -13,7 +13,7 @@ const ROWS = Object.freeze([
     skill: 'automation-review', role: 'triage', success: 'areview.coverage', recall: 'areview.prod-recall-observed', cost: 'areview',
     precision: { id: 'areview.prod-precision', lines: [['SCRIPT calls', 'areview.script-precision'], ['IMAGE calls', 'areview.image-precision']] },
   },
-  { skill: 'automation-review hand check', role: 'hand repro', success: 'areviewhand.conclusive', precision: 'areviewhand.product-precision', recall: { note: '— no catalog metric yet' }, cost: 'areviewhand' },
+  { skill: 'automation-review hand check', role: 'hand repro', success: 'areviewhand.conclusive', precision: 'areviewhand.product-precision', recall: 'areviewhand.product-recall-observed', cost: 'areviewhand' },
   { skill: 'Defect filing', role: 'any workflow', success: { note: 'filing is the claim' }, precision: 'defect.precision', recall: { note: '— covered by New feature test and Automation review recall' } },
   { skill: 'Grok Fix Bot', role: 'script fixes', success: 'fix.success', precision: 'fix.precision', recall: { note: 'success covers it' }, cost: 'fix' },
   { skill: 'qa-wdio-fix-jobs', role: 'direct calls', success: 'fixdirect.success', precision: 'fixdirect.precision', recall: { note: 'success covers it' }, cost: 'fixdirect' },
