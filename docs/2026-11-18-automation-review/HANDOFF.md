@@ -60,9 +60,18 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   → T20 clearance settlement + catalog → T21 new metrics → T22 UI rows + evidence allowlist (exclude `cases/`,
   `hand/secrets/`, `handoff/qa-test/*.md`) → Checkpoint E → T23–T24 scheduler (verify Claude CLI flags first) →
   Checkpoint F.
-- **Open owner questions (Checkpoint D report):** IMAGE/ENV open calls closed by a non-settling clearance; Expect lines
-  classified as permission stops (fails closed); the three judge-policy refinements in `answer-key.md`; `.sumwrap`
-  width with long hand verdicts (needs a CSS override); hand selection with UNRESOLVED step GUIDs.
+- **Owner answers to the Checkpoint D report (2026-11-19):**
+  - Expect lines are recorded only, never permission stops; unresolved open URLs / object GUIDs are dispatched with a
+    warning (the agent follows the spec's own route; account still BLOCKED); the three judge-policy refinements are
+    applied; responsive summary-table CSS override approved and applied; the possible product bug is in
+    `product-observations.md`.
+  - **Must be designed and settled BEFORE Phase 4 starts — a third open-call status `suspended`:** today a
+    `test-changed-only` clearance on an IMAGE or ENV open call closes it while settling nothing. Owner direction: such
+    calls move **open → suspended** (neither open nor settled). To work out with the owner, folded into handoff: what
+    `suspended` means for clearance (no further events?), for history/R-CARRY, for the qa-test/fix gates and the
+    hand-check selection (excluded from "open POSSIBLE PROD calls"?), what moves a call out of `suspended` (a later
+    failure with the same signature → open again? an owner answer → settled?), how the contract's Outcome/attribution
+    enum records it, and how the scorecard (T19–T20) reads it. Then spec it (SPEC-outcomes), test-first, before T19.
 - **Environment facts (names only, never values):**
   - Node: `export PATH=~/.nvm/versions/node/v25.8.2/bin:$PATH`.
   - Jenkins is reachable only through the lab proxy: `NODE_USE_ENV_PROXY=1 HTTP_PROXY=…` (the

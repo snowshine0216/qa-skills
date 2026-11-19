@@ -71,7 +71,8 @@ Scored against the owner (21 agreements count as right for both):
 
 Our three misses all lean towards POSSIBLE PROD, the direction the policy accepts ("unsure → POSSIBLE
 PROD, hand check"): no owner POSSIBLE PROD was missed. Candidate judge-policy refinements from the three
-misses, **for the owner to accept or reject** (not applied; `reference/review-policy.md` is unchanged):
+misses. **Accepted by the owner (2026-11-19) and applied** to `reference/review-policy.md`, the judge agent file and
+SPEC-judgment, for judges dispatched from the next run on:
 
 1. TC83617: a panel or toolbar that was rearranged as a whole (several icons added, a label renamed)
    where one baseline icon is gone reads as a stale baseline (IMAGE), not as a missing control.
