@@ -652,5 +652,25 @@ verification recorded here when done. Base test command:
   - [ ] **Live pilot** (coordinator): install one profile, force one run from launchd or a terminal (not from inside an
     agent session: scheduled.sh refuses), confirm stamps A and B + report + two log lines.
 
+## Follow-ups (owner, 2026-11-19 after the pilot) — not planned yet, spec first
+
+- [ ] **F1 — hand check reproduces by following the script when the open URL is unresolved.** Evidence: pilot run
+  `afternoon:2026-11-19-2`, `hand/HAND-REPORT.md` rows A–F (all `INCONCLUSIVE (unresolved openUrl)`). Two shapes:
+  (a) the id is a const in the test repo (`config.libraryAsHomeiOS`, `config.libraryAsHomePalette`, the PPT add-in app):
+  resolve it when the packet is built (read the const from `web-dossier` `m2021` with `git show`) and give the agent the
+  URL `openCustomAppById` opens (the console shows `/MicroStrategyLibrary/app/config/<GUID>`); (b) the script creates the
+  app over REST first (`createCustomApp` / `customApp.getCustomAppBody`; TC76714, TC78888, TC90192_04) and opens it by the
+  returned id: the check needs a sanctioned way to do that setup step (UI equivalent in Library admin, or a narrow,
+  test-pinned helper script like `hand-login.sh` that runs the script's own REST body with the case's account and prints
+  only the id), plus cleanup the script does. Decide (a)/(b) in SPEC-handcheck, keep "never guess a GUID" for anything not
+  resolved this way, then test-first. Done when a rerun of those 6 cases ends in PASS / FAIL, not INCONCLUSIVE (unresolved
+  openUrl).
+- [ ] **F2 — scheduled runs triggered by the Grok bot, no local LaunchAgent.** Done so far: afternoon LaunchAgent uninstalled
+  2026-11-19. Open: find how the Grok bot is triggered and what it can run (session A/B prompts, `scheduled.sh`, `schedule due`
+  gate, budgets), spec the hand-over in SPEC-scheduler (and supersede the launchd part of ADR 0054), then decide whether
+  `lib/schedule/plist.mjs`, `scripts/lib/schedule/{agent,agentSpec}.mjs`, `scheduledEntry.mjs`, `schedule install|uninstall`
+  and the panel's "LaunchAgent installed" field are removed. The weekday settings, `schedule set`, the `due` gate, the scorecard
+  Schedule panel and `areview.on-schedule` stay (they do not depend on launchd).
+
 ### Checkpoint F (V1 complete)
 - [ ] All CAPABILITY-MAP success criteria checked with evidence; `code-reviewer` on Phases 4–5; docs (SKILL.md, scorecard SKILL.md) updated; telemetry run. Report to owner with artifact paths.

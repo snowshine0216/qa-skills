@@ -6,14 +6,25 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Active work
 
-- **State 2026-11-19 evening (after the pilot):** T23, T23b, T24 done on this branch (not yet in a PR); live pilot done
-  (todo T24 notes). **Open, in order:** (1) owner rotates the `web.customapp` test password (pilot security finding,
-  fixed in code); (2) owner answers the fix-dispatch question (item 4 below); (3) hand checks stay INCONCLUSIVE for custom
-  apps opened by id until the open-URL template is resolved (console shows `/MicroStrategyLibrary/app/config/<GUID>`;
-  candidate follow-up already listed under Known gaps); (4) clearance consoles of 5 green jobs failed to fetch in the pilot
-  (`jenkins console … failed (exit 10)`), investigate; (5) Phase 5 PR, then reinstall the LaunchAgent from the primary
-  checkout (the installed one runs this worktree's code; reporteditor is not installed) — Friday 13:30 would fire it;
+- **State 2026-11-19 late (after the pilot; Phase 5 shipped as its own PR, see Branch / commit):** T23, T23b, T24 done; live
+  pilot done (todo T24 notes). **The afternoon LaunchAgent was uninstalled 2026-11-19** (`run.sh schedule uninstall --profile
+  afternoon`; plist and wrapper gone, `launchctl list` clean); nothing local fires on schedule now. **Open, in order:**
+  (1) owner rotates the `web.customapp` test password (pilot security finding, fixed in code);
+  (2) **F1 — unresolved open URL: the hand check must try to reproduce by following the script** (owner request below; todo
+  "Follow-ups F1"); spec first;
+  (3) **F2 — scheduling moves into the Grok bot; no local LaunchAgent** (owner request below; todo "Follow-ups F2"); spec first;
+  (4) owner answers the fix-dispatch question (item 4 of the earlier requests);
+  (5) clearance consoles of 5 green jobs failed to fetch in the pilot (`jenkins console … failed (exit 10)`), investigate;
   (6) Checkpoint F (code-reviewer on Phases 4–5, docs, telemetry).
+- **Owner requests 2026-11-19 (after the pilot report):**
+  1. **Unresolved openUrl → reproduce by following the script.** In the pilot all 6 custom-app hand checks stopped at
+     `INCONCLUSIVE (unresolved openUrl)`: the agent may not build a URL or GUID or make REST calls, and the scripts open the app
+     with `openCustomAppById(<id>)` where the id is either a config const (`config.libraryAsHomeiOS`, `libraryAsHomePalette`,
+     PPT add-in) or returned by a REST helper the script runs first (`createCustomApp` / `customApp.getCustomAppBody`;
+     TC76714, TC78888, TC90192_04). The owner wants the check to do what the script does instead of stopping. → todo F1.
+  2. **Remove the LaunchAgent; fold scheduling into the Grok bot.** Uninstalled from this machine (done). The trigger for
+     scheduled runs is to live in the Grok bot, not in launchd. → todo F2.
+  3. **Merge and ship with a PR** — Phase 5 + pilot fixes + this handoff (see Branch / commit).
 - **Owner requests 2026-11-19 (after T22b):**
   1. Ship this branch as a PR and merge it to main — **done: #1232**.
   2. **Schedule exposed in the scorecard, adjustable, default Mon / Wed / Fri, switchable off** — **done** (T23, T23b;
