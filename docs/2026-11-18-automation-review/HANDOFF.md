@@ -16,10 +16,9 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
   Phase 4 ran `f5baeebc6`..`011226209` (see `git log --oneline f3c32bff1..HEAD`).
-- **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19. **T22a done
-  (`1a6db5414`), T22c done (`57a7df6d0`); T22b discovery done and spec proposed (`aad7c3c10`, SPEC-outcomes "Baseline
-  updated"), waiting for the owner's read and the suspended-vs-accepted question.** Then build T22b test-first, then
-  Phase 5 T23 → T24, then Checkpoint F.
+- **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19. **T22a (`1a6db5414`),
+  T22c (`57a7df6d0`) and T22b (owner approved the design 2026-11-19, suspended stays suspended; built after `aad7c3c10`)
+  done.** Next: Phase 5 T23 → T24, then Checkpoint F.
 - **Worktrees:** only this one. No subagent holds a checkout.
 
 ## Evidence and decisions
@@ -86,7 +85,7 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
     session's scratch folder may be gone; a new `run` re-gathers.
   - Git in this worktree: plain single commands from the worktree root (compound git commands are
     refused by the worktree guard); never bare `git stash`.
-- **State after T22a/T22c (2026-11-19):** automation-review + lib 221 / 2820; harness-scorecard 199 / 2492; both
+- **State after T22a–T22c (2026-11-19):** automation-review + lib 222 / 2852; harness-scorecard 199 / 2498; both
   self-tests ok. Playwright evidence `output/playwright/harness-scorecard/t22c-*.png`. Scratch data root of that session:
   `<this session's scratchpad>/data-root` (copy of the previous one, collected grok + areview + usage).
 - **Exact next action (superseded below where it differs):** read this file and `tasks/todo.md` (T19–T22, Checkpoint E done-notes); `git status`; run
