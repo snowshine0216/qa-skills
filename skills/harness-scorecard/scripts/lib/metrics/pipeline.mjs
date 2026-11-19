@@ -3,7 +3,8 @@
 // areview.* / areviewhand.* score automation-review rows with identical definitions. A family sees
 // only its own pipeline-tc rows, so a call settles only by hand verdicts of its own origin; the
 // evidence lanes (fix, defect, clearance) are shared. areview.script-precision and
-// areview.image-precision (classPrecision.mjs) have no Grok twin. Pure: (rows, ctx) → Result.
+// areview.image-precision (classPrecision.mjs), areview.field-completeness and areview.rule-share
+// (areview.mjs) and areviewhand.blocked-by-scope (areviewHand.mjs) have no Grok twin. Pure: (rows, ctx) → Result.
 // Review metrics count failed TCs from the daily summaries only; hand-only rows (a hand verdict
 // with no summary row, facts.inSummary === false) count for the hand metrics.
 // facts.triage is the first call; a later hand revision on the review page (facts.finalTriage) proves
@@ -14,6 +15,8 @@ import { genuineness } from './genuineness.mjs'
 import { byLane, daysAfter, defectForTc, indexRows, knownIssue, nearbyHandVerdict, productEvidence, revisedFromProd, scriptFixHeld, unit, inheritedHand, withSettlement } from './joins.mjs'
 import { clearanceTrace, testOnlyClearance } from './clearance.mjs'
 import { CLASS_UNITS } from './classPrecision.mjs'
+import { AREVIEW_UNITS } from './areview.mjs'
+import { SCOPE_UNITS, executorView } from './areviewHand.mjs'
 import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 const CONCLUSIVE = ['product', 'hand-pass']
@@ -105,11 +108,12 @@ const suspendedCount = (leftOut, ctx) =>
   leftOut.filter((u) => u.reason?.code === 'SUSPENDED' && (!ctx.unitFilter || ctx.unitFilter(u.row))).length
 
 // One metric per name, id `<prefix>.<name>` unless `ids` names it (Grok's `misclassified`, `fallback`).
-const family = (units, prefix, origin, names, ids = {}) => Object.fromEntries(names.map((name) => {
+// `view` maps each pipeline row before the units see it (areviewhand.*: the executor's verdict).
+const family = (units, prefix, origin, names, ids = {}, view = null) => Object.fromEntries(names.map((name) => {
   const id = ids[name] ?? `${prefix}.${name}`
   const metric = (rows, ctx) => {
     const { tcs, index } = scoped(rows, origin)
-    const { units: own, leftOut } = counted(units[name](tcs, index, ctx))
+    const { units: own, leftOut } = counted(units[name](view ? tcs.map(view) : tcs, index, ctx))
     if (!leftOut) return buildResult(catalogEntry(id), own, ctx)
     return { ...buildResult(catalogEntry(id), own, ctx, leftOut), suspended: suspendedCount(leftOut, ctx) }
   }
@@ -125,5 +129,7 @@ export const PIPELINE_METRICS = Object.freeze({
   ...family(FALLBACK_UNITS, 'fallback', GROK_ORIGIN, ['fallback'], { fallback: 'fallback' }),
   ...family(REVIEW_UNITS, 'areview', AREVIEW_ORIGIN, REVIEW_NAMES),
   ...family(CLASS_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(CLASS_UNITS)),
-  ...family(HAND_UNITS, 'areviewhand', AREVIEW_ORIGIN, AREVIEW_HAND_NAMES),
+  ...family(AREVIEW_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(AREVIEW_UNITS)),
+  ...family(HAND_UNITS, 'areviewhand', AREVIEW_ORIGIN, AREVIEW_HAND_NAMES, {}, executorView),
+  ...family(SCOPE_UNITS, 'areviewhand', AREVIEW_ORIGIN, Object.keys(SCOPE_UNITS), {}, executorView),
 })

@@ -53,7 +53,7 @@ describe('computeOne / computeAll', () => {
     const { results } = computeAll(rows, { receipts, asOf: '2026-11-14' })
     expect(results.find((r) => r.metricId === 'review.coverage')).toMatchObject({ state: 'ok', k: 2, n: 3 })
     expect(results.find((r) => r.metricId === 'defect.precision')).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:jira', value: null })
-    expect(results).toHaveLength(104) // 42 Stage 1 (9 automation-review) + 3 Stage 3 escapes + 48 cost/time (8 skills × 6) + 6 function totals + 5 turnarounds
+    expect(results).toHaveLength(107) // 45 Stage 1 (12 automation-review) + 3 Stage 3 escapes + 48 cost/time (8 skills × 6) + 6 function totals + 5 turnarounds
   })
 })
 

@@ -446,13 +446,27 @@ verification recorded here when done. Base test command:
 
 ## Phase 4: Scorecard
 
-- [ ] **T19 areview reader + Grok skip + origin families** (M) — SPEC-scorecard-areview §1, §3
+- [x] **T19 areview reader + Grok skip + origin families** (M) — SPEC-scorecard-areview §1, §3
+  - Done 2026-11-19 (implementer; coordinator re-verified): `8c7c78a3f` helpers → `lib/scorecard-ledger/` (paths, rowId +
+    lanes, corrections); `e16b6f077` reader `readers/areview/` (validated, quarantine, toPublic, final HandResult only,
+    siblings `inherited`, `read areview --dry-run`, collector source); `1f672f6a9` Grok reader skips `areview-*.html`
+    (`areview-publish-copy`); `78c8bdf3f` families by origin (`review.*`/`areview.*`, `hand.*`/`areviewhand.*`).
+    Live dry run (scratch root): afternoon 31 rows, reporteditor 122 rows, 0 quarantine, no secret value in rows.
+    Verify: scorecard 182 / 2313; automation-review + lib 217 / 2803; answer key unchanged; self-tests ok.
   - Acceptance: reader validates with `lib/qa-review`; rows `pipeline-tc:areview:…`; Grok reader skips `areview-*`; `review.*`/`areview.*` and `hand.*`/`areviewhand.*` families by origin.
   - Verify: `npx vitest run skills/harness-scorecard`; **signed Grok answer-key reconciliation unchanged**.
   - Files: `skills/harness-scorecard/scripts/lib/readers/areview/*.mjs`, `readers/grok/files.mjs`, `metrics/pipeline.mjs`, collector wiring, tests.
   - Deps: T14 (example run), T18 for hand facts.
 
-- [ ] **T20 Clearance settlement + catalog** (M) — §2, §4 rows 1–3
+- [x] **T20 Clearance settlement + catalog** (M) — §2, §4 rows 1–3
+  - Done 2026-11-19 (implementer; coordinator re-verified): `63e50816f` data-root layout + final-HandResult check →
+    `lib/qa-review/{dataRoot,handResult}.mjs` (guard test: neither skill imports the other's lib); `b173cc945` ledger lane
+    `clearance` (one row per event, keyed by the call's row id); `f21df70e3` clearance settles both origins beside "fix green
+    14 days", traced; `6a89154c6` `areview.script-precision`, `areview.image-precision` with the `suspended` count;
+    `75ae84127` areview rows count as pipeline evidence (defect basis, fix re-fail); `249cff1a4` end-to-end clearance fixture.
+    Open for Checkpoint E: new lane `clearance` (ledger contract); IMAGE hand FAIL SCRIPT counts as a hit (normalizer folds it
+    into hand-pass); no "baseline updated" source yet; no ENV metric shows suspensions.
+    Verify: scorecard 186 / 2356; automation-review + lib 220 / 2806; answer key unchanged; self-tests ok.
   - Acceptance: clearance in settlement for both origins with trace; METRICS-CATALOG updated; `areview.script-precision`, `image-precision`.
   - Verify: clearance fixture settles a Grok and an areview call; answer key still exact.
   - Files: `collector/settle/*.mjs`, `metrics/pipeline.mjs`, `metrics/catalog.mjs`, `METRICS-CATALOG.md`, tests.

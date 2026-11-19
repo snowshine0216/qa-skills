@@ -64,7 +64,7 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
 | `areview.rule-share` | How much is decided without the LLM? (efficiency) | assessed TC | assessed TCs | `decidedBy` family `rule` | — |
 | `areview.on-schedule` | Did each due slot produce a report? | due slot (`schedule-log.jsonl`) | due slots | state `rendered` or later within the slot | slot still open |
 | `areviewhand.conclusive` / `.product-precision` | as `hand.*` | | | | |
-| `areviewhand.blocked-by-scope` | How often does the scope guard stop a check? | hand check | hand checks | `BLOCKED (owner stop)` | — |
+| `areviewhand.blocked-by-scope` | How often does the scope guard stop a check? | hand check | hand checks | `INCONCLUSIVE (scope violation)` or `BLOCKED (owner stop)` (clarified in T21, below) | — |
 | `duration.per-run:areview` | Wall time per run (median), per phase | run | completed runs | — (`kind: duration`, shows p50 / p90 and n) | run not complete |
 
 - Breakdown dimensions `layer` (rule / llm / guardrail / owner) and `rule` (rule id), available on
@@ -73,6 +73,18 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
   'automation-review', success: 'areview.coverage' }` and `{ key: 'areviewhand', runSkill:
   'automation-review-hand', success: 'areviewhand.conclusive' }`. `RECEIPTS_SINCE` already precedes
   the first run.
+
+### Clarified in T21 (2026-11-19)
+
+- **`areviewhand.blocked-by-scope` vocabulary.** The row was written when a step needing permission
+  stopped with `BLOCKED (owner stop)`. Owner decision C (SPEC-hand-check, 2026-11-19) removed that
+  stop for scripted actions; the scope guard now acts in two ways, and both count as a stop: the
+  scope audit voids an action outside the script's Actions list to `INCONCLUSIVE (scope violation)`,
+  and an agent told the spec action list is UNRESOLVED (hand/manifest.mjs) still stops with
+  `BLOCKED (owner stop)`. `BLOCKED (unresolved account)` is not the scope guard and does not count.
+  The population is the hand checks of `areviewhand.conclusive`.
+- **Person-recorded hand verdicts** (`outcome add`) settle calls for `areview.*` (§2), but
+  `areviewhand.*` score only the executor's own verdict (its hand file).
 
 ## 5. UI
 

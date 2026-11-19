@@ -104,6 +104,19 @@ each unit it settled or suspended: the `outcomes.jsonl` line, attribution, commi
 |---|---|---|---|---|---|---|
 | `areview.script-precision` | When it says SCRIPT, is it script? | SCRIPT first call (automation-review) | settled SCRIPT calls, by, in order: your answer (`not-real` = the call was right), the call's own hand verdict, a conclusive hand verdict on the same TC within 7 days, a known product issue or later product evidence (a miss), a script fix of the TC started on or after the call that stayed green 14 days, a `test-changed-only` clearance | fix green 14 days, `test-changed-only` clearance, or a hand verdict that is not product (`FAIL SCRIPT`, `PASS`); a miss is any later product evidence | none of those yet | automation-review runs, hand results, outcomes; fix runs and Jira optional |
 | `areview.image-precision` | When it says IMAGE, is it only a baseline change? | IMAGE first call (automation-review) | settled IMAGE calls, by, in order: your answer, the call's own hand verdict, a conclusive hand verdict on the same TC within 7 days, then (unless suspended) a known product issue or later product evidence (a miss). "Baseline updated and green" is not a ledger source yet | your answer that it was right, or a hand verdict that is not product; a miss is later product evidence | none of those yet; a suspended call is counted apart | automation-review runs, hand results, outcomes; fix runs and Jira optional |
+| `areview.field-completeness` | Are possible-prod cards complete enough to reproduce? | POSSIBLE PROD first call (automation-review) | every POSSIBLE PROD first call | every STR field of its case resolved (`facts.fieldsComplete`) | the case file was quarantined (fields unknown, never a miss) | automation-review runs (summary and cases) |
+| `areview.rule-share` | How much is decided without the LLM? (efficiency, not accuracy) | assessed TC (automation-review) | first calls other than NOT ASSESSED | `decidedBy` family `rule` | — | automation-review runs (summary) |
+| `areviewhand.blocked-by-scope` | How often does the scope guard stop a check? Lower is better | hand check (automation-review) | TCs with an executor hand verdict (as `areviewhand.conclusive`, inherited sibling verdicts included) | verdict `INCONCLUSIVE (scope violation)` (the scope audit voided an action outside the script's Actions list) or `BLOCKED (owner stop)` (the agent was told the spec action list is UNRESOLVED and stopped) | — | automation-review hand results |
+
+**Person-recorded hand verdicts** (T21). `run.sh outcome add … --event hand-verdict` appends a
+hand-verdict Outcome with `source.kind: 'person'`. The `areview` source reads it into the row it
+names (or, with `settles: null`, the TC's latest call reviewed on or before the verdict date, as
+automation-review's open calls attach it). It settles the call for `areview.*` like a hand file does:
+the call's own verdict beats an inherited one, then the later `when`, and on the same day the person's
+verdict wins. The `hand-check` events hand-resume writes duplicate the hand files and are not read.
+`areviewhand.*` score the executor's own verdict (its hand file, `facts.executorHand`), never a
+person-recorded one: a call checked only by a person is not a hand check there.
+
 
 ### Defects (all workflows)
 
