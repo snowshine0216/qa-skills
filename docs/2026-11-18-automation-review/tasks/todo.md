@@ -1,0 +1,485 @@
+# Tasks: `automation-review` V1
+
+Plan: [`plan.md`](plan.md). Specs are referenced by section. Each task: TDD, one commit or more,
+verification recorded here when done. Base test command:
+`npx vitest run lib/qa-review skills/automation-review skills/jenkins`.
+
+## Phase 0: Tracer bullet
+
+- [x] **T1 Contract core** (S–M) — SPEC-review-contract
+  - Done: 250 tests green (`lib/qa-review`), 558 `lib/tests` unaffected. Clarified in the spec:
+    the placeholder rule covers produced values only (raw console frames are exempt); a failed job
+    whose failure couldn't be read counts in `notAssessed`. Job-level tcId `<job>#job` accepted.
+  - Acceptance: `classes`, `field`, `ids`, `redact`/`toPublic`, `validateCase`, `validateDecision`
+    (incl. `versions`), `validateRunSummary` with invariants; every rule has a failing-example test;
+    the example run fixture validates.
+  - Verify: `npx vitest run lib/qa-review`.
+  - Files: `lib/qa-review/{classes,field,ids,redact,case,decision,summary,index}.mjs`, tests + `tests/fixtures/example-run/`.
+  - Deps: none.
+
+- [x] **T2 `view-snapshot` verb + JobSnapshot mapping** (S) — SPEC-wdio-jenkins-adapter L0.1
+  - Done `a999e6eb3`: 223 tests green (`skills/jenkins` + snapshot). Live ReportEditor: 36 jobs = 23
+    passed, 11 failed, 1 not-built (ContextualLinking), 1 disabled (Formatting), 0 running, matching
+    the 11-16 Grok summary. `running` path covered by unit + fake-Jenkins CLI tests only.
+  - Note for T4: choose jobs to gather by `assessedBuild.result` (FAILURE/UNSTABLE/ABORTED), not by
+    `state`, so a running job whose last completed build failed is still reviewed (`olderCompleted`).
+  - Acceptance: `jenkins.mjs --ci <l> view-snapshot --view <v>` returns lastBuild + lastCompletedBuild
+    + building; `snapshotFromJenkins` maps running / notbuilt / disabled / failed / unstable / aborted.
+  - Verify: jenkins skill CLI test with `fakeJenkins.mjs`; **live:** ReportEditor via proxy.
+  - Files: `skills/jenkins/scripts/lib/view-snapshot/viewSnapshot.mjs`, `jenkins.mjs` (verb), tests;
+    `skills/automation-review/scripts/lib/adapters/wdio-jenkins/snapshot.mjs` + test.
+  - Deps: T1.
+
+- [x] **T3 Console parsers** (M) — SPEC-wdio-jenkins-adapter L1 table
+  - Done `631971ac5`: 77 tests green. DerivedElements #23 → BCIN-152_01…06, _10, _11, 3 attempts
+    each, frames into `tests/wdio/specs` and `pageObjects`; m2021 commit picked; product build
+    `11.6.1200.0104`. Coordinator fix (RED→GREEN): Library build (`01281`, its own line) and
+    product/iServer build (`0104`) are kept apart; the product build is an iServer fallback only.
+  - Carry into T4: (a) the npm script varies (`regression-CI`, `regression-ABA`, `regression-CI-HQ`);
+    (b) a `FAILED in chrome` spec with no TC list (worker out of heap, ReportFilter_Transitions #24)
+    → spec-level NOT ASSESSED case; (c) spec paths differ by block (`reportDerivedElements/…` vs
+    `specs/regression/…`): normalize in extract; (d) env lines can hold a DB URL with a password
+    (`postgresql://user:pw@…`): any excerpt shown or stored in a Case must be redacted; (e) the CI
+    password is usually empty, only the web-server password is set.
+  - Acceptance: `failedSpecs`, `failedSpecFiles`, `failedDetail` (attempts + stack frames),
+    `envLine` (password marked secret), `checkout` (test repo by `--branch`), `versions`; sanitized
+    fixtures from 11-16 and 11-18 consoles.
+  - Verify: parser table tests; DerivedElements #23 yields BCIN-152_01…06, _10, _11 with 3 attempts each.
+  - Files: `…/wdio-jenkins/parse/*.mjs` (6), tests + fixtures.
+  - Deps: T1.
+
+- [x] **T4 Run skeleton + gather consoles + extract tracer** (M) — SPEC-review-run, adapter L0.2
+  - Done: 452 tests green. Live (scratch data root): reporteditor 36 jobs → 11 selected → 121 cases
+    (119 TC), 0 invalid, 0 console errors; afternoon 60 jobs → 15 selected → 31 cases (27 TC), 0
+    invalid. Coordinator changes: `lib/run/` renamed `lib/runstate/` (`.gitignore` `**/run` hid it);
+    **MultiJob children reviewed by another committed profile are listed, not re-reviewed** (owner
+    practice, 10-26 afternoon page). This removed 108 duplicate ReportEditor cases from afternoon.
+  - Carry into T5: (a) add gathered children to the summary's `jobs` (source = parent) so the counts
+    invariant holds; (b) a MultiJob parent card lists its children with their state ("reviewed in
+    profile reporteditor" / card link); (c) a scratch `QA_SKILLS_MAIN_ROOT` also moves the `.env`
+    lookup: live dev runs export `JENKINS_WEB_DOSSIER_CI_*` from the primary `.env`.
+  - Found, not fixed here: shared `lib/redaction.mjs` misses camel-case keys
+    (`webServerPassword=`). T4 uses its own pure redactor. To raise with the owner.
+  - Acceptance: `run.sh run --profile <p> [--dry-run]`; profiles `afternoon`, `reporteditor`
+    validated; run folder + `run.json` states up to `extracted`; `jenkinsIo` exports the proxy to
+    child processes only; Cases with tcId, title, attempts, build links; job-level NOT ASSESSED case
+    when the console is unreadable.
+  - Verify: integration test with fake `io` + temp data root; subprocess smoke `--dry-run`.
+  - Files: `skills/automation-review/{SKILL.md (stub),scripts/run.sh,scripts/run.mjs}`, `profiles/*.json`,
+    `scripts/lib/{run/state.mjs,io/jenkinsIo.mjs,adapters/wdio-jenkins/{index,gather,extract}.mjs}`.
+  - Deps: T2, T3.
+
+- [x] **T5 Minimal render + summary JSON** (M) — SPEC-report-render (shell, counts, table, cards w/o steps/shots, escape, self-check)
+  - Done: 529 tests green (plus the scorecard suite and noBridgeSelector: 2690). Live: reporteditor
+    121 cases → 98 cards, counts 36 = 23 passed + 9 failed + 4 not assessed (MultiJob parent;
+    ReportFilter_Transitions #24 heap crash; ContextualLinking notbuilt; Formatting disabled);
+    afternoon 31 cases → 26 cards; self-check 0 placeholders; sha256 verified.
+  - Versus the Grok 11-18 ReportEditor summary: identical TC sets on the builds both reviewed
+    (DerivedElements #23, UndoRedo #1238, SeamlessEditing #55). Grok ran at 10:22 while 6 jobs were
+    building and used their older passing builds, so our larger set is newer builds, not noise.
+  - Gap found → T5a: a spec that crashes (heap) before the summary hides its failed TCs. The live
+    reporter still marks them (`👉❌ [BCIN-9416_06] …`, `Error in "… [BCIN-9416_06] …"`).
+  - Scorecard parser note: `tcIds.mjs` reads a bare Jira key (`BCIN-5296`) as a defect, so the HTML
+    round-trip drops such ids. Not a blocker: areview rows come from `review-summary.json`
+    (SPEC-scorecard-areview §1), never from the HTML. Recorded for T19.
+
+- [x] **T5a Recover failed TCs of crashed specs from live reporter lines** (S)
+  - Done: 570 tests green. Live reporteditor `-5`: ReportFilter_Transitions #24 → BCIN-9416_06 (❌ ×3,
+    `Can't call $ … wasn't found`) and BCIN-9416_13 (cut by the heap crash on all 3 attempts, message
+    `worker crashed during this test: FATAL ERROR …`); BCIN-9416_08 (failed once, passed on retry) not
+    a case. Counts 36 = 23 + 10 failed + 3 not assessed. Recovery applies in mixed consoles too; a TC
+    still running when its worker's spec ends (FATAL, FAILED or RETRYING line) counts as interrupted.
+  - Acceptance: parser for `👉❌ [<TC>] <title>` and `Error in "… [<TC>] …"` plus the error line
+    that follows; for a spec in the crashed list, those TCs become TC cases (attempts = occurrences),
+    and the job is no longer job-level-only. ReportFilter_Transitions #24 yields BCIN-9416_06 (and
+    any other ❌ TC), with its `Can't call $ … wasn't found` message.
+  - Verify: parser tests on a sanitized excerpt; live reporteditor rerun.
+  - Acceptance: undecided cases render as `NOT ASSESSED` "pending judgment"; ref CSS verbatim;
+    summary validates; self-check (placeholders, coverage) enforced; version rename + sha256.
+  - Verify: section snapshots; escaping test; the scorecard's review-page parser reads the table;
+    **live:** `run` on both profiles.
+  - Files: `scripts/lib/render/{styles.css,escape,badge,shell,counts,summaryTable,card,selfCheck,summaryJson,write}.mjs`, tests.
+  - Deps: T4.
+
+### Checkpoint A
+- [x] Full suite green (`npm test`). Live page per profile lists every failed TC; distinct failed jobs = the view's red and yellow jobs. Output recorded here. Report to owner.
+  - `npm test`: bats ✅, cleanup-strays ✅, vitest 15721/15724. The 3 failures were the CSS-override
+    RED tests written while the suite ran (`styles`, `shell`, `summaryTable` render tests); re-run on
+    the committed code `c788161f0`: 323/323 (render + `lib/qa-review` + noBridgeSelector).
+  - Live: reporteditor `-5` 122 cases / 99 cards, counts 36 = 23 + 10 + 3; afternoon `-4` 31 cases /
+    26 cards, 61 = 41 + 12 + 8; 0 invalid, 0 placeholders, no `<script>`. Matches Grok on shared builds.
+  - Screenshots desktop + mobile: `output/playwright/automation-review/`. Owner approved the two CSS
+    overrides (phone width, long paths) and the redaction issue (#1225).
+
+## Phase 1: Rules and evidence
+
+- [x] **T6 Signals + rule pack + decide (families 1, 5, 6)** (M) — SPEC-rule-engine, adapter signals
+  - Done: signals with console-line evidence + retry consistency; closed-vocabulary pack (sha8 in
+    `versions.pack`); decide order with injected known/hand/carry built-ins (T7/T8). Live: reporteditor
+    R-ENV-TRIGGER ×1 (MultiJob cannot trigger disabled Formatting), afternoon R-NA-MULTIJOB ×3 +
+    R-ENV-TRIGGER ×1; the rest pending with priors. Coordinator: job-level ENV allowed by the contract
+    (`0cb5e9618`) and counted as failed (ReportEditor counts now = Jenkins: 23/11/2); `network` counts
+    codes on the case lines whatever the host (real consoles name an IP or none). `npm-install-failed`
+    is unverified on real data (no real install failure in history).
+  - Acceptance: signals with console-line evidence; retry consistency; pack loader with closed vocabulary; `decide` order; notes templating; invalid pack → exit 1.
+  - Verify: table tests per rule and predicate; determinism property.
+  - Files: `…/wdio-jenkins/signals.mjs`, `scripts/lib/rules/{pack,predicates,decide,notes}.mjs`, `rules/wdio-jenkins.json`, tests.
+  - Deps: T5.
+
+- [x] **T7 Known registry + `known` CLI** (S–M) — SPEC-rule-engine registry
+  - Done: registry in the data root (atomic, 0600; invalid file stops the run before any I/O); match =
+    TC + failure (signature | messageMatches | explicit anyFailure); expiry by reviewBy; R-KNOWN before
+    hand/carry/env. `known list|seed|activate [--from-case|--any-failure]|add --from-case|retire`.
+    Not-built/disabled jobs listed as NOT ASSESSED rows; expired-entries block. Live (scratch registry):
+    seed from the 11-16 ReportEditor summary proposed 6 entries; `activate K-0001 --from-case` bound
+    BCIN-7840_10's current signature → decided `KNOWN (K-0001)` by rule with the Grok note.
+  - Added from T6 review: the page lists not-built / disabled jobs as NOT ASSESSED rows (job + reason, no card), as the Grok pages did.
+  - Acceptance: match needs TC + failure; expiry; `proposed` doesn't match; `known seed --from <grok summary>` / `list` / `activate` / `retire`; expired entries listed in the report.
+  - Verify: table tests; seed from the sanitized 11-16 summary proposes BCIN-7840_10 and BCIN-6585_02.
+  - Files: `scripts/lib/rules/known.mjs`, `scripts/lib/cli/known.mjs`, render block, tests.
+  - Deps: T6.
+
+- [x] **T8 History + hand + carry-forward** (M) — SPEC-review-run History, rule-engine families 3–4
+  - Done: 899 tests green. `runstate/history.mjs` (+ pure `historyAssemble.mjs`), `rules/{hand,carry}.mjs`,
+    `history.json` per run, Hand check column. Live reporteditor `-12`: history for 122/122 caseKeys
+    (5 earlier calls each, all same-day dev runs, none settled) → R-HAND / R-CARRY fired 0 times, as
+    expected with no hand check or owner answer yet. Carry needs the hand verdict to agree with the
+    earlier class; a Jira key comes only from an explicit hand field.
+  - Carry into T17/T18: the hand result must carry an explicit `jira` field (R-HAND reads only that,
+    never notes). Carry into T16/T19: owner answers live in the scorecard's `corrections.jsonl`; carry
+    by owner answer stays inert until a reader feeds history.
+  - Acceptance: `buildHistory` (last 5 calls, hand, outcomes, `specChangedSince` via git, product versions; missing = null); R-HAND and R-CARRY per spec.
+  - Verify: pure tests; integration with a temp git repo.
+  - Files: `scripts/lib/run/history.mjs`, `scripts/lib/io/gitIo.mjs`, `scripts/lib/rules/{hand,carry}.mjs`, tests.
+  - Deps: T6.
+
+- [x] **T9 Spec sources + resolution** (M) — adapter L0.4 + resolve/*
+  - Done: specs + helpers read at the build commit (acorn parse, never executed), saved under
+    `evidence/_spec/`. Live completeness, reporteditor (121 TC): open URL / object / project 93, account 121,
+    actions 121, expected 121; afternoon (27 TC): object 0 (14 `openCustomAppById` builds an
+    `app/config` URL with no project; 8 have no helper call), user 18, expected 18. Coordinator: the
+    "first referenced constant" object fallback was a guess; it is now an unresolved reason naming the
+    candidate (1 reporteditor + 5 afternoon cases). CI-password fallback is `derived:account.ciPassword`.
+  - Acceptance: `git show` at the commit (fetch once if missing; never checkout); helpers from stack frames + imports (depth 2); account, project, object, open URL, actions resolved or unresolved with the constant named.
+  - Verify: resolver tests on fixture specs; **live:** field-completeness numbers recorded.
+  - Files: `…/wdio-jenkins/resolve/{account,objects,openUrl,actions,imports}.mjs`, gather addition, tests.
+  - Deps: T5 (gitIo shared with T8: coordinate, gitIo lands in whichever finishes first).
+
+- [x] **T10 Spectre evidence + steps/shots rendering** (M) — adapter L0.5, render steps + shots
+  - Done: 936 tests green. Spectre through the proxy (`curl` argument array, Spectre host only, PNG/JPEG
+    signature, 15 MB cap, atomic writes in the run folder). Live: afternoon 19/19 and reporteditor
+    101/101 screenshot cases with all three images from their own `<tr id="test_…">` row. Manual
+    verification block on every card; CSS-only lightbox.
+  - Gap → T10a: reporteditor (453 PNG, 46.9 MB) hits the 25 MB page cap: all lightbox copies and 299
+    thumbs dropped. Afternoon (90 PNG, 4.9 MB) keeps everything.
+
+- [x] **T10a Downscaled image embedding** (S)
+  - Done: `/usr/bin/sips` (argument array, absolute path, 30 s timeout, JPEG signature checked) makes a
+    480 px q60 thumbnail and a 1000 px q60 larger view per image; the page embeds the smaller of copy
+    and original; full-size PNGs stay as evidence (sha256 unchanged). Drop order: baseline views →
+    test → diff → thumbnails. Live reporteditor `-16`: 24.9 MB, thumbnails 453/453, larger views
+    baseline 10/151, test 151/151, diff 151/151; conversion ≈25 s for 453 images; 0 failures.
+  - Acceptance: at gather, make a small JPEG thumbnail and a medium lightbox JPEG per Spectre image with
+    macOS `sips` (built-in, no new dependency; execFile argument array). Embed those; keep the
+    full-size PNGs on disk as evidence (sha256 unchanged). Reporteditor fits the 25 MB cap with every
+    thumbnail kept; drops, if any, are lightbox copies only. Without `sips` (non-macOS), fall back to
+    today's behaviour with a run warning.
+  - Verify: unit tests with a fake converter; live reporteditor size and drop counts.
+  - Acceptance: run page → first three `/media/` hrefs; image signature + size cap; evidence sha256; Manual-verification block and `.shots` with CSS lightbox; size-cap drop order.
+  - Verify: fixture run-page tests; render snapshots; **live:** one IMAGE-candidate case shows three thumbs.
+  - Files: `scripts/lib/io/spectreIo.mjs`, `…/parse/spectreLinks.mjs`, `scripts/lib/render/{steps,shots}.mjs`, tests.
+  - Deps: T5.
+
+### Checkpoint B
+- [x] Suite green. Answer-key slice (11-16 ReportEditor): KNOWN and NOT ASSESSED rows decided by rule, matching the Grok page. Live field-completeness recorded. Report to owner.
+  - `skills/automation-review` + `lib/qa-review` + noBridgeSelector: 1148/1148 (render 123/123 after the
+    CSS fix). Live reporteditor `-17`: counts 23/11/2 = Jenkins; R-KNOWN ×2 (K-0001 = Grok's 11-16
+    BCIN-7840_10 won't-fix, seeded + bound; K-0007 demo), R-ENV-TRIGGER ×1; ContextualLinking and
+    Formatting listed NOT ASSESSED as on the Grok page; 119 pending for judgment with priors.
+    The 11-16 builds themselves are no longer the latest, so the slice is checked on today's builds.
+  - Visual 101/101 with shots; open URL resolved 93/121 (reporteditor), 0/27 (afternoon, custom apps).
+  - Screenshots `output/playwright/automation-review/checkpointB-*`; no page scroll at 390 or 1280 px.
+    Fixed here: `anywhere` collapsed desktop table columns → `.kv` fixed layout + `break-word` elsewhere.
+  - Found → T10b: `casesFullyResolved` is 0 because `testRepo.repo` (122) and `actual` (122) are never
+    resolved. The spec of BCIN-152_01 calls `newCase('BCIN-9416_01')` (copied id in the spec itself:
+    the resolver is right; a script smell the judge should see).
+
+- [x] **T10b Resolve `testRepo.repo` and `actual` at extract** (XS)
+  - Done: live reporteditor `-18` `casesFullyResolved` 0 → 93/122 (remaining: 29 without a confirmed
+    object; 1 MultiJob parent). Coordinator: console-sourced Fields are exempt from the placeholder rule
+    (contract), so `actual` quotes `UserContext.<anonymous>` faithfully instead of rewriting it.
+  - Acceptance: `testRepo.repo` from the console's git remote line for the test-repo checkout
+    (`Fetching upstream changes from <url>` / `git config remote.origin.url <url>`; credentials in the
+    URL redacted); `actual` = the last attempt's first failure message (source `console:L<n>`), so a
+    judge-written Actual can replace it later. Live `casesFullyResolved` > 0 on reporteditor.
+  - Verify: extract tests on the committed fixtures; live reporteditor run.
+
+## Phase 2: Judgment (first usable manual run)
+
+- [x] **T11 Agents + clusters + frozen input + manifest** (M) — SPEC-judgment
+  - Done: judge + synth agents (Claude/Copilot mirrors, Codex roles via the generator); judge-group key
+    (job, build, signals, message shape); frozen public inputs (secrets removed and scrubbed from text);
+    manifest via `buildDispatchRequest`; state `awaiting-judgment`; `--no-judge`; read-only `resume`
+    stub. Live reporteditor `-20`: 119 pending → 64 requests (median 9 images, max 12; inputs median
+    40.7 KB, max 144 KB); 0 password matches under `judgment/`. `lib/tests` 1843 green (exec timeouts
+    added to three earlier test files; setup budgets declared).
+  - Acceptance: `automation-review-judge` / `-synth` agent files with mirrors; clusters and splits; `judgment/in/*.json` public only; manifest via `buildDispatchRequest`; state `awaiting-judgment`; `SPAWN_MANIFEST:` + `RESUME:` printed.
+  - Verify: pure tests; no-secret property; agent mirror parity test.
+  - Files: `.github/agents/…`, `.claude/agents/…`, `.codex/agents/…`, `scripts/lib/judgment/{cluster,judgeInput,manifest,io}.mjs`, tests.
+  - Deps: T6–T10.
+
+- [x] **T12 Resume: validate, repair, guard** (M) — SPEC-judgment validation, rule-engine L4
+  - Done: 1419 tests green (incl. noBridgeSelector, unbounded-exec, spawn-timeout-budget). Output
+    validation (incl. `visual` required for any case with images), one repair round (`awaiting-repair`),
+    G1–G5 (property test: never away from POSSIBLE PROD), decisions with `versions`, `{{login}}` filled
+    only in the HTML, `resume --finalize` for a stuck repair round, materialize stub for end-to-end
+    tests. Live: resume on the undispatched `-20` run exits 1 `OUTPUTS_MISSING` and changes nothing.
+  - Acceptance: output validation; one repair round; G1–G5; `Decision.versions`; materialized pipeline test run → resume → decisions.
+  - Verify: tests per validation rule and guardrail; `TEST_SPAWN_OUTPUT_MODE=materialize` pipeline test.
+  - Files: `scripts/lib/judgment/{validate,repair}.mjs`, `scripts/lib/rules/guard.mjs`, resume in `run.mjs`, tests.
+  - Deps: T11.
+
+- [x] **T13 Synthesis + prose rendering + publish** (M) — SPEC-judgment L5, render prose/patterns/publish
+  - Done: 1501 tests green. judged → awaiting-synthesis → synthesized → rendered; synthesis never blocks
+    (fallback text); pattern notes + `.pat` letters on cards; publish copy with `.prior` kept and sha256
+    re-check (exit 2 on mismatch). `versions.synth` recorded in run.json (RunSummary has no versions
+    field). Live materialized afternoon run passed every state and published a verified copy (scratch dir).
+  - Coordinator fix (RED→GREEN): the credential rule flagged `…/app/<guid>/` in every Library URL when
+    the account is `app`; a username preceded by `/`, `.`, `-` or a word character is no longer a credential.
+  - Acceptance: synth manifest + validation (non-blocking); pattern notes; `{{login}}` substitution; publish copy with sha check and `.prior` kept.
+  - Verify: tests; publish checksum mismatch → exit 2.
+  - Files: `scripts/lib/judgment/synth.mjs`, `scripts/lib/render/{patterns,publish}.mjs`, tests.
+  - Deps: T12.
+
+- [x] **T14 SKILL.md, stamps, trace, lock, self-test, live runs** (M) — SPEC-review-run Measurement + SKILL.md
+  - Done: 2107 tests green (skill + contract + `lib/tests`). Session stamps (start on run, end at
+    rendered; failures are warnings), trace open/close per phase (agrees with run.json and summary),
+    `--self-test` (offline materialized run, 9 checks, ~0.2 s), resume from every saved state with
+    byte-identical summaries (crash matrix; `PACK_CHANGED` / `INVALID_RUN_FILES` guards), SKILL.md with
+    per-runtime dispatch, `status` / `list` / `show` (secrets redacted). End stamp moves to `handed-off`
+    in T15. Live judged runs: see Checkpoint C.
+  - Acceptance: SKILL.md with per-runtime dispatch instructions + telemetry; start/end stamps; run-trace stage records; per-profile lock; `--self-test`; crash-at-each-state resume test.
+  - Verify: tests; **live:** one full manual run per profile (run → dispatch → resume); answer-key day worksheet written.
+  - Files: `skills/automation-review/SKILL.md`, `scripts/lib/run/{measure,lock}.mjs`, `run.mjs`, tests, `../answer-key.md`.
+  - Deps: T13.
+
+### Checkpoint C
+- [x] Suite green; CAPABILITY-MAP success 1–3 on live runs; `code-reviewer` review of Phases 0–2; answer-key worksheet sent to owner to sign. Report to owner.
+  - Live judged runs (real judge + synth agents, scratch data root):
+    - afternoon `2026-11-18-15`: 19 judge requests (+1 repair), 31 cases → 26 POSSIBLE PROD, 1 SCRIPT,
+      1 ENV, 3 NOT ASSESSED (MultiJob parents); judged under the strict policy (before 2026-11-19).
+    - reporteditor `2026-11-19`: 64 judge requests (+10 re-judged, +2 repairs), 122 cases → 30 POSSIBLE
+      PROD, 86 IMAGE, 2 ENV, 2 KNOWN, 2 NOT ASSESSED (G4); counts 23/11/2 = Jenkins; 101/101 visual cases
+      with images; 93 fully resolved; 0 placeholders; page 26.2 MB; 8 pattern notes.
+  - Answer key (`../answer-key.md`, draft): afternoon vs Grok on the same builds, 14/31 agree; 13/14 Grok
+    POSSIBLE PROD also ours; 11 screenshot differences predate the relaxed policy.
+  - Owner decision 2026-11-19: relaxed screenshot policy (added UI with everything working → IMAGE).
+  - Fixes from the live runs (all RED→GREEN, committed): G1 high-confidence (added, then removed by the
+    owner's decision); judge text (read the whole input, always name the alternative); credential rule
+    keyed on login phrasing (account `app`); GUIDs may be quoted from the input or its referenced console
+    evidence.
+  - Code review (`code-reviewer`): no Critical; 3 Important + 6 suggestions fixed RED→GREEN (per-case G4
+    keeping doubt; judges see only a redacted console copy; quoted/`&` password redaction and two more
+    secret fields; G5 reachable; repair crash-safe; partial repair waits; all spec-context credentials
+    scrubbed; no curl redirects; Spectre 4-way concurrency). 1601 tests, self-test ok incl. no-secrets.
+  - Answer key: owner chose to re-judge afternoon first. Run `afternoon:2026-11-18-16` (same gathered
+    builds rolled back to `gathered`, re-extracted with current code, 19 judge calls + 1 repair): 15
+    POSSIBLE PROD, 11 IMAGE, 1 SCRIPT, 1 ENV, 3 NOT ASSESSED; 19/19 visual cases with images; page 2.9 MB,
+    no horizontal scroll at 390 px (`output/playwright/automation-review/afternoon-relaxed-*.png`).
+    Agreement with Grok 14 → 21 of 31; Grok POSSIBLE PROD kept 11 of 14 (TC78888, TC89557_11 moved to
+    IMAGE: owner to rule; possible judge rule "stated test intent beats added-UI").
+  - Owner decision 2026-11-19: stated test intent beats "added = IMAGE" (commit with judge text,
+    policy, SPEC-judgment). Run `afternoon:2026-11-18-17` judged under both decisions (19 judge calls
+    + 2 placeholder repairs): 17 POSSIBLE PROD, 9 IMAGE, 1 SCRIPT, 1 ENV, 3 NOT ASSESSED; agreement
+    with Grok 21/31 (POSSIBLE PROD kept 12/14, IMAGE 8/11). TC78888 back to POSSIBLE PROD; TC83617
+    POSSIBLE PROD (low) because the judge saw the baseline download icon missing. `answer-key.md`
+    now compares `-17`. Screenshots `output/playwright/automation-review/afternoon-intent-*.png`.
+  - Finding (fix first in Phase 3 session): synthesis has no repair round, so the `-17` synth output
+    (8 valid notes) was discarded for a 205-character headline (max 200) and the page shows "Pattern
+    notes unavailable". Add one synth repair round (same pattern as the judge repair) before falling
+    back.
+  - Answer key signed by the owner (2026-11-19): automation-review `-17` 28/31 correct, Grok 23/30;
+    our POSSIBLE PROD recall 14/14, precision 14/17. Our 3 misses (TC83617 stale baseline, ColorThemeRed
+    TC84221 leftover data, TC23913 ENV) all over-call POSSIBLE PROD; 3 candidate policy refinements in
+    `answer-key.md` await the owner (not applied).
+  - Afternoon open URLs resolve 0/31 (specs open custom apps / dossiers through helpers
+    with no URL template, e.g. openCustomAppById); same in the first run, honestly unresolved. Candidate
+    follow-up: resolve custom-app ids from consts files. ReportEditor resolves 93/122.
+  - Findings: (1) Claude Code does not reload an agent definition changed mid-session; scheduled
+    sessions start fresh, this session used an "instructions file wins" note in the task. (2) One judge
+    wrote its output under a misspelled file name (renamed by the operator); T24 should make the
+    scheduled flow detect a stray output name. (3) Judge prose sometimes writes `<placeholder>` tokens;
+    the repair round fixes them. (4) Judge cost: afternoon ≈ 0.8 M subagent tokens for 19 requests;
+    reporteditor ≈ 4 M for 76 requests incl. re-judging.
+
+## Phase 3: Handoff, outcomes, hand checks
+
+- [x] **T14a Synth repair round** (S) — finding from Checkpoint C
+  - Done: 2170 tests green, self-test ok. A missing or invalid first synth output gets one repair round
+    (`judgment/repair/synth-manifest.json` with every error, `run.synthesis.repair` saved, invalid
+    output kept as `judgment/repair/_synth.previous.json`); still invalid → fallback; repair output
+    missing → OUTPUTS_MISSING unless `--finalize`; `status` points at the repair manifest. RED→GREEN:
+    `synthRepair.test` (pure), `synthPhase.test` (incl. crash before the move), `resumeCommand.test`
+    (run `-17` 205-character headline → repaired notes render).
+
+- [x] **T15 Handoff gates + packets + approve** (M) — SPEC-handoff
+  - Done: 2359 tests green (skill + contract + `lib/tests`, 181 files), self-test ok (10 checks, now
+    `handed-off` and `handoff-queue`; `no-secrets` also covers packet JSON, QUEUE.md and non-qa-test
+    markdown). `validatePacket` / `validateApproval` in `lib/qa-review` (packet `runId`, approval
+    `cluster`: clarified in the contract); pack `handoff.permissionPatterns` (closed, size-capped);
+    pure `gateFor` (table per row + property over 2304 generated decisions: no ENV / unresolved /
+    non-SCRIPT case in fix, no unconfirmed case in jira, never ready without its gate), classifier,
+    packets + markdown per target, `QUEUE.md`. Every run ends `rendered → handed-off` (traced, in
+    run.phases; end stamp moved; resume from rendered hands off and retries a missing or failed
+    publish; crash matrix + crash at rendered byte-identical). Summary `handoff` lists = the packets'
+    eligible caseIds. `approve [--cluster]` + `handoff status`; integration test: approving moves the
+    diagnose packet from waiting to ready in QUEUE.md, the sibling and jira keep waiting. Decisions
+    recorded in SPEC-handoff "Clarified in T15". report.html unchanged.
+  - Acceptance: `gateFor` table; permission classifier from the pack; packet JSON + markdown per target; `QUEUE.md`; `approve` CLI (incl. `--cluster`).
+  - Verify: gate table tests; property: no ENV/unresolved in fix, no unconfirmed in jira.
+  - Files: `scripts/lib/handoff/{gate,permissions,packets,queue}.mjs`, `scripts/lib/cli/approve.mjs`, tests.
+  - Deps: T14.
+
+- [x] **T16 Outcomes + clearance** (M) — SPEC-outcomes
+  - Done: 2539 tests green (skill + contract + `lib/tests`, 195 files), self-test ok (10 checks).
+    `validateOutcome` in `lib/qa-review` (5 kinds, `jira-linked` / `fix-green` reserved; attribution
+    checked against its inputs, null when an input is unknown; the Test Bot verdict vocabulary moved
+    here, `rules/hand.mjs` re-exports it). `outcomes/{passes,openCalls,clearance,events,history,
+    grokLedger,openCallsIo}.mjs`, `parse/specRuns.mjs`, `passGather.mjs`, `runstate/clearance{Gather,
+    Phase}.mjs`, `cli/outcome{,Args}.mjs`. Every run: open calls (profile runs + Grok ledger read-only,
+    ≤ 30 days, unsettled) → green consoles only for jobs with open calls → pass detection → read-only
+    git attribution → one clearance per open call in `outcomes.jsonl` (after extract, before the rules;
+    `run.json` `clearance`). `outcome add` / `outcome list`; `known add --from-case` records
+    `known-promoted`; `historyFor` feeds `history.json`. Two-run integration test: run 1 TC85654
+    POSSIBLE PROD, run 2 sees it pass with only the spec changed → exactly one `test-changed-only`
+    event settling it; a rerun and crash/resume (at extracted, at decided-by-rules) add none; run-1
+    folder hashes unchanged. Decisions in SPEC-outcomes "Clarified in T16" and the contract note.
+  - Notes: `automation-review` now imports three read-only helpers from `skills/harness-scorecard`
+    (`dataPaths`, `rowId`, `readCorrections`); a move to `lib/` is a candidate for T19. No live run
+    yet: the first scheduled run with the real ledger shows the Grok open-call count.
+  - Acceptance: pass detection (spec ran); consoles fetched for jobs with open calls; attribution; one event per open call; Grok open calls read-only from the ledger with fallback; `outcome add`, `known add --from-case`; `historyFor`.
+  - Verify: pure tests; two-run integration test (run-1 hashes unchanged).
+  - Files: `scripts/lib/outcomes/{passes,clearance,events,history}.mjs`, `scripts/lib/cli/outcome.mjs`, tests.
+  - Deps: T14.
+
+- [x] **T17 Hand check: selection, secrets, manifest, agent** (M) — SPEC-hand-check
+  - Done: 2668 tests green (skill + contract + `lib/tests`, 205 files), self-test ok (10 checks).
+    `hand/{select,secrets,manifest,inputs,start}.mjs`, `cli/hand{,Args}.mjs`; `run.sh hand --run <dir>`
+    (handed-off → awaiting-hand, profile lock, `automation-review-hand` start stamp, traced `hand` phase).
+    Pure selection: one per cluster (first resolved caseId; siblings inherit), this run's packets first,
+    then the oldest open POSSIBLE PROD call of an earlier run (T16 `loadOpenCalls`; an open call on a TC
+    this run checks is a sibling), cap `handCheck.maxCases` (rest deferred `cap`), unresolved open URL or
+    account → `BLOCKED (unresolved <field>)` at once. `hand/secrets/<slug>.json` 0600 in a 0700 folder;
+    `hand/manifest.json` `sequential: true`, no password (tests plant one in the case and the task);
+    hand-action approvals → approved steps in the task and the request's `audit`. Agent
+    `automation-review-hand` (sonnet; Read, Write, `Bash(playwright-cli:*)`, Skill) mirrored to
+    `.claude/agents` and `.codex/agents` (medium, no model); agents.test parity extended. Nothing to
+    dispatch → re-rendered in the same call. Decisions in SPEC-hand-check "Clarified in T17/T18".
+  - Acceptance: selection + cap + immediate BLOCKED for unresolved; `hand/secrets` 0600; manifest without passwords; `automation-review-hand` agent with mirrors.
+  - Verify: pure tests; no-password test on the manifest.
+  - Files: `scripts/lib/hand/{select,secrets,manifest}.mjs`, agent files, tests.
+  - Deps: T15.
+
+- [x] **T18 Hand resume: validate, audit, report, re-render, live check** (M) — SPEC-hand-check Validation/Output
+  - Done (code): 2668 tests green, self-test ok, `npx vitest run skills/harness-scorecard` green.
+    `hand/{validate,audit,results,events,report,outputs,finish,resume}.mjs`, `render/handCheck.mjs`;
+    `run.sh hand-resume --run <dir> [--finalize]`: missing output → exit 1 OUTPUTS_MISSING (secrets kept)
+    or, with `--finalize`, `INCONCLUSIVE (no output)`; schema + Test Bot vocabulary (no repair round:
+    `INCONCLUSIVE (invalid output: …)`); scope audit voids to `INCONCLUSIVE (scope violation)` with a red
+    notice under the title; agent output kept as `hand/<slug>/output.json`, final record in
+    `hand/<slug>.json` (what history / R-HAND read; history skips `hand/manifest.json` and accepts an
+    earlier call's caseId); `hand/HAND-REPORT.md` parsed by the scorecard's `parseHandReport` with zero
+    quarantine (round-trip test); one `hand-verdict` per TC via `appendOutcomes` (siblings
+    `inherited: true`); hand-done → re-rendered (handCheck in the Hand check column, decisions and summary
+    handoff lists unchanged, pre-hand page in `versions/`, summary valid with the `hand` phase, publish copy
+    refreshed, end stamp). `hand/secrets` removed in a finally, also after a mid-way throw (test). Two-run
+    test: the run-1 open call on the same TC is settled as an inherited sibling; run-1 hashes unchanged.
+  - [x] **Live check (coordinator, 2026-11-19):** Library `mci-u6btx-dev` reachable direct and via proxy (303).
+    Scratch copy of judged run `reporteditor:2026-11-19` → resume → handed-off (30 qa-test packets) → `hand`: 6 selected
+    (cap), 9 BLOCKED (unresolved openUrl, 4 siblings inherited), 11 deferred. Dispatched one: BCIN-6490_10 (Theme, apply
+    t07 then Undo; all 21 actions allowed) → **PASS** 3/3 fresh sessions, screenshots `hand/<slug>/attempt-1..3.png`;
+    agent noted a possible minor bug (This Report theme card still shows t07 after Undo). `hand-resume --finalize` →
+    re-rendered; 5 undispatched → INCONCLUSIVE (no output); secrets folder removed; pre-hand page kept as
+    `versions/report-5e90aa28.html`; 19 hand-verdict events; HAND-REPORT parsed by the scorecard `parseHandReport`: 19 rows,
+    0 quarantine (BCIN-6490_10 → hand-pass); no case password (whole-token scan) in hand/, run.json, summary, QUEUE.md.
+    Page evidence `output/playwright/automation-review/reporteditor-hand-{desktop,column-desktop,column-mobile}.png`,
+    `reporteditor-prehand-desktop.png`; no page-level horizontal scroll at 390 px.
+    Findings: (1) selection blocks only an unresolved open URL / account; a step with an UNRESOLVED object GUID is still
+    dispatched (BCIN-6422_01) — candidate: block or warn. (2) Long hand verdicts widen the summary table 1100 → 1140 px
+    (inner scroll in `.sumwrap` at desktop); a CSS override needs owner approval. (3) HAND-REPORT notes cap (300) cut the
+    agent's side note. (4) The live dispatch used a general-purpose agent told to follow the agent file (this session
+    predates `automation-review-hand`); scheduled sessions load it natively.
+  - Acceptance: verdict schema; scope audit voids violations + red notice; secrets deleted even on failure; `HAND-REPORT.md` (parsed by the scorecard hand parser); outcome events; re-render keeps pre-hand version.
+  - Verify: tests; **live:** Library reachability check, then one real hand check with screenshots.
+  - Files: `scripts/lib/hand/{validate,audit,report}.mjs`, `run.mjs` (hand-resume), tests.
+  - Deps: T16, T17.
+
+### Checkpoint D
+- [x] Suite green; `code-reviewer` + `security-auditor` on Phase 3 (secrets, scope guard); live hand check recorded. Report to owner.
+  - Review findings fixed (code-reviewer 3 Important + 7 suggestions, security-auditor 4 Important + 5 suggestions), each
+    test-first (SPEC-hand-check / SPEC-handoff / SPEC-outcomes "Checkpoint D fixes"): secrets removed on every exit but the
+    wait; manifest sha256 verified and paths rebuilt from the caseId; prose steps classified; `scripts/hand-login.sh`
+    (agent logs in without the password in its transcript; agent hardened); no stuck `awaiting-hand`; history reads only
+    final `HandResult` records; hand-action approvals for earlier open calls (caseKey, 30 days); lock re-checks; stored hand
+    date; data-root registry lock; short-secret scrub + HAND-REPORT notes cleaned; `logPaths` null = unknown; bounded
+    open-call reads; status / trace / comment fixes. Verify: `npx vitest run skills/automation-review lib/qa-review lib/tests`
+    210 files / 2716 green; `npx vitest run skills/harness-scorecard` 2157 green; `bash tests/automation_review_hand_login.sh`
+    15/15; `run.sh --self-test` ok; `node scripts/generate-codex-agents.mjs --check` ok.
+  - Live hand check recorded under T18. Re-verified by the coordinator after the fixes: same counts. Report sent to owner
+    2026-11-19; owner questions open: IMAGE/ENV calls closed by a non-settling clearance; Expect lines classified as
+    permission stops (fails closed); the three answer-key policy refinements; the `.sumwrap` width.
+  - Owner answers (2026-11-19), applied test-first: Expect lines never permission stops (`332d54b85`); unresolved open
+    URL / step objects dispatched with a warning, account still BLOCKED (`308206f78`, agent `6339adcbc`); judge policy
+    refinements (`4a5c89ed4`); responsive summary table (`2a8025c8e`, evidence
+    `output/playwright/automation-review/summary-responsive-{1440,1024,390}.png`); product observation recorded
+    (`product-observations.md`). Open before Phase 4: the `suspended` open-call status (HANDOFF.md).
+  - Owner decision C (2026-11-19, after PR #1231 opened), applied test-first: every scripted action is allowed for the
+    hand check (no owner stop; data-changing ones flagged as information); prose steps are context only; the scope
+    audit still voids an off-list action; qa-test packets label `needsPermission` as information (`0c236c7bc`,
+    `8395bab3f`, agent `217478f1f`).
+
+## Phase 4: Scorecard
+
+- [ ] **T19 areview reader + Grok skip + origin families** (M) — SPEC-scorecard-areview §1, §3
+  - Acceptance: reader validates with `lib/qa-review`; rows `pipeline-tc:areview:…`; Grok reader skips `areview-*`; `review.*`/`areview.*` and `hand.*`/`areviewhand.*` families by origin.
+  - Verify: `npx vitest run skills/harness-scorecard`; **signed Grok answer-key reconciliation unchanged**.
+  - Files: `skills/harness-scorecard/scripts/lib/readers/areview/*.mjs`, `readers/grok/files.mjs`, `metrics/pipeline.mjs`, collector wiring, tests.
+  - Deps: T14 (example run), T18 for hand facts.
+
+- [ ] **T20 Clearance settlement + catalog** (M) — §2, §4 rows 1–3
+  - Acceptance: clearance in settlement for both origins with trace; METRICS-CATALOG updated; `areview.script-precision`, `image-precision`.
+  - Verify: clearance fixture settles a Grok and an areview call; answer key still exact.
+  - Files: `collector/settle/*.mjs`, `metrics/pipeline.mjs`, `metrics/catalog.mjs`, `METRICS-CATALOG.md`, tests.
+  - Deps: T19.
+
+- [ ] **T21 New metrics + breakdowns + cost skills** (M) — §4 remaining
+  - Acceptance: `field-completeness`, `rule-share`, `on-schedule`, `areviewhand.blocked-by-scope`, `duration.per-run` (new kind); breakdowns `layer`, `rule`; cost skills `areview`, `areviewhand`.
+  - Verify: tests for ok / pending / unavailable per metric.
+  - Files: `metrics/{areview,duration,dims,costSkills}.mjs`, catalog, tests.
+  - Deps: T20.
+
+- [ ] **T22 UI rows + evidence allowlist** (M) — §5
+  - Acceptance: two scorecard rows; evidence viewer opens case + `report.html#cN`; allowlist excludes `cases/` and `hand/secrets/`.
+  - Verify: tests; Playwright desktop + mobile evidence under `output/playwright/`.
+  - Files: `ui/js/render/{scorecard,evidenceViewer}.js`, server allowlist, tests.
+  - Deps: T21.
+
+### Checkpoint E
+- [ ] Suite green; both rows show live values; Grok numbers unchanged apart from traced clearances. Report to owner.
+
+## Phase 5: Scheduler
+
+- [ ] **T23 Plist move + gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install
+  - Acceptance: `lib/schedule/plist.mjs` (scorecard imports it; its tests pass); `due` gate + slots; `run.sh schedule install|status|uninstall`; logs in the data root.
+  - Verify: gate table tests; plist snapshot; scorecard schedule tests.
+  - Files: `lib/schedule/plist.mjs` (+ test move), scorecard import, `scripts/lib/schedule/{due,slots}.mjs`, `scripts/lib/cli/schedule.mjs`.
+  - Deps: T18.
+
+- [ ] **T24 `scheduled.sh` + headless sessions + live forced run** (M) — SPEC-scheduler Headless, ADR 0054
+  - Acceptance: CLI flags confirmed from current Claude Code docs first; sessions A and B with pinned model and tools; lock; schedule-log; launcher pin test; ADR 0054 → Accepted.
+  - Verify: bats test with fake `claude`; `npm test`; **live:** install one profile, force one run, stamps A and B + report + two log lines.
+  - Files: `scripts/scheduled.sh`, `tests/automation-review-scheduled.sh`, `lib/tests/agentLauncherPin.test.mjs`, ADR.
+  - Deps: T23.
+
+### Checkpoint F (V1 complete)
+- [ ] All CAPABILITY-MAP success criteria checked with evidence; `code-reviewer` on Phases 4–5; docs (SKILL.md, scorecard SKILL.md) updated; telemetry run. Report to owner with artifact paths.

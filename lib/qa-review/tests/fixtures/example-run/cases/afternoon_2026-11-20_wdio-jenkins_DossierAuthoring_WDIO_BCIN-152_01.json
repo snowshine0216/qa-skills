@@ -1,0 +1,99 @@
+{
+  "apiVersion": "qa-review/v1",
+  "kind": "Case",
+  "caseId": "afternoon:2026-11-20:wdio-jenkins:DossierAuthoring_WDIO:BCIN-152_01",
+  "caseKey": "wdio-jenkins:DossierAuthoring_WDIO:BCIN-152_01",
+  "tcId": "BCIN-152_01",
+  "job": "DossierAuthoring_WDIO",
+  "source": "LibraryHome",
+  "build": {
+    "number": 455,
+    "url": "https://ci.example.test/job/DossierAuthoring_WDIO/455/",
+    "consoleUrl": "https://ci.example.test/job/DossierAuthoring_WDIO/455/console",
+    "consoleTextUrl": "https://ci.example.test/job/DossierAuthoring_WDIO/455/consoleText",
+    "timestamp": "2026-11-20T00:58:44Z"
+  },
+  "title": { "value": "Derived element group renames in the editor", "source": "console:L2210" },
+  "spec": { "value": "tests/wdio/specs/authoring/derivedElements.spec.js", "source": "console:L2195" },
+  "account": {
+    "user": { "value": "author-user", "source": "console:L44" },
+    "password": { "value": "dummy-pass", "source": "console:L44", "secret": true },
+    "ciUser": { "value": "ci-user", "source": "console:L39" },
+    "webServerUser": { "value": "web-admin", "source": "console:L40" }
+  },
+  "baseUrl": { "value": "https://library.example.test/MicroStrategyLibrary", "source": "console:L38" },
+  "project": {
+    "name": { "value": "Tutorial Project", "source": "constant:projectConstants.tutorial" },
+    "guid": { "value": "B7CA92F04B9FAE8D941C3E9B7E0CD754", "source": "constant:projectConstants.tutorial" }
+  },
+  "object": {
+    "name": { "value": "Derived Elements Sample", "source": "spec:tests/wdio/specs/authoring/derivedElements.spec.js@7c8d9e0f:L18" },
+    "guid": { "unresolved": "need dossierConstants.derivedElementsSample GUID" }
+  },
+  "openUrl": { "unresolved": "need object.guid" },
+  "server": {
+    "libraryVersion": { "value": "11.6.1200.00940", "source": "jenkins-api" },
+    "iServerVersion": { "value": "11.6.1200.00940", "source": "jenkins-api" }
+  },
+  "testRepo": {
+    "repo": { "value": "example-org/web-dossier-tests", "source": "console:L12" },
+    "commit": { "value": "7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f809", "source": "console:L14" }
+  },
+  "actions": {
+    "value": ["Open the derived element editor", "Rename the group", "Save"],
+    "source": "spec:tests/wdio/specs/authoring/derivedElements.spec.js@7c8d9e0f:L52"
+  },
+  "expected": { "value": "The renamed group shows in the grid", "source": "spec:tests/wdio/specs/authoring/derivedElements.spec.js@7c8d9e0f:L60" },
+  "actual": { "value": "invalid selector: the rename input locator matched nothing", "source": "console:L2241" },
+  "excerpt": "[0-1] invalid selector: An invalid or illegal selector was specified\n[0-1]     at DerivedElementEditor.rename (derivedElementEditor.js:88)",
+  "attempts": [
+    { "n": 1, "outcome": "failed", "message": "invalid selector: An invalid or illegal selector was specified" },
+    { "n": 2, "outcome": "failed", "message": "invalid selector: An invalid or illegal selector was specified" },
+    { "n": 3, "outcome": "failed", "message": "invalid selector: An invalid or illegal selector was specified" }
+  ],
+  "signals": [{ "id": "invalid-selector", "evidence": "console:L2241" }],
+  "signature": "2d4e6f80",
+  "cluster": "DossierAuthoring_WDIO#455:2d4e6f80",
+  "evidence": [
+    {
+      "kind": "console-excerpt",
+      "path": "evidence/DossierAuthoring_WDIO-455-console.txt",
+      "url": "https://ci.example.test/job/DossierAuthoring_WDIO/455/consoleText",
+      "sha256": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+    },
+    {
+      "kind": "spec-source",
+      "path": "evidence/derivedElements.spec.js",
+      "url": null,
+      "sha256": "f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a5968778695a4b3c2d1e0f"
+    }
+  ],
+  "decision": {
+    "class": "SCRIPT",
+    "knownRef": null,
+    "decidedBy": "llm:DossierAuthoring_WDIO#455:2d4e6f80",
+    "prior": "SCRIPT",
+    "rulesFired": ["R-SEL-INVALID"],
+    "llm": {
+      "class": "SCRIPT",
+      "confidence": "medium",
+      "rationale": "The rename input locator is invalid on every attempt; the editor markup changed in the last product build.",
+      "productCorrect": null,
+      "scriptReason": "selector-changed"
+    },
+    "guardrails": [],
+    "handTo": "fix",
+    "couldBeProduct": false,
+    "doubt": "The object GUID is unresolved, so the open URL could not be checked by hand.",
+    "versions": { "pack": "1a2b3c4d", "judge": "5e6f7a8b", "synth": "9c0d1e2f", "model": "claude-opus" },
+    "decidedAt": "2026-11-20T02:06:30Z"
+  },
+  "prose": {
+    "notes": "The rename locator no longer matches the editor; update the page object.",
+    "steps": ["Open UNRESOLVED — need object.guid as author-user (password in account.password)"],
+    "expect": "The renamed group shows in the grid.",
+    "actual": "The locator matched nothing.",
+    "authoredBy": "llm:DossierAuthoring_WDIO#455:2d4e6f80"
+  },
+  "hand": null
+}

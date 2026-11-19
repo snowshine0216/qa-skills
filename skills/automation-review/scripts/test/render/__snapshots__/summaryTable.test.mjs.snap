@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`summary table > orders rows by contract class order and links each Notes cell to its card 1`] = `
+"<div class="sumwrap"><table class="sum">
+<tr><th>Class</th><th>Job</th><th>Test IDs</th><th>Hand check</th><th>Notes</th></tr>
+<tr><td><span class="badge" style="color:#b3261e;background:#fdecea;border-color:#b3261e">POSSIBLE PROD</span></td><td><a href="https://ci.example.test/job/LibraryHomePage_WDIO/812/" target="_blank">LibraryHomePage_WDIO #812</a></td><td>TC99187_04</td><td></td><td>Favoriting fails with a server error on both attempts; the spec is unchanged since the last green run. <a href="#c3">c3</a></td></tr>
+<tr><td><span class="badge" style="color:#1f5fbf;background:#e8f0fe;border-color:#1f5fbf">SCRIPT</span></td><td><a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/" target="_blank">DossierAuthoring_WDIO #455</a></td><td>BCIN-152_01</td><td></td><td>The rename locator no longer matches the editor; update the page object. <a href="#c1">c1</a></td></tr>
+<tr><td><span class="badge" style="color:#2e7d32;background:#e8f5e9;border-color:#2e7d32">KNOWN (BCIN-10526)</span></td><td><a href="https://ci.example.test/job/DossierAuthoring_WDIO/455/" target="_blank">DossierAuthoring_WDIO #455</a></td><td>BCIN-7840_10</td><td></td><td>Matches known issue BCIN-10526 (error presentation difference; confirmed, won&#39;t fix). <a href="#c2">c2</a></td></tr>
+<tr><td><span class="badge" style="color:#777;background:#f3f3f3;border-color:#777">NOT ASSESSED</span></td><td><a href="https://ci.example.test/job/ReportEditor_WDIO/77/" target="_blank">ReportEditor_WDIO #77</a></td><td>—</td><td></td><td>Console unreadable: the consoleText request returned an empty body, so no TC could be extracted. <a href="#c4">c4</a></td></tr>
+</table></div>"
+`;

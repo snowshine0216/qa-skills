@@ -1,0 +1,55 @@
+// Account: the spec's loginPage.login(...) call (it block first, then its before hooks),
+// followed to its constant and value. Password is secret. Pure.
+import { isResolved, resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
+import { collect, propName } from './ast.mjs'
+import { evaluate, exprText, memberValue, sourceOf } from './evaluate.mjs'
+
+const CI_CREDENTIALS = 'browsers.params.credentials'
+const NO_LOGIN = 'need a loginPage.login call in the it block or its before hooks'
+
+const isLoginCall = (n) =>
+  n.type === 'CallExpression' && propName(n.callee) === 'login' && /loginPage$/i.test(propName(n.callee.object) ?? n.callee.object?.name ?? '')
+
+const firstLogin = (ctx) => {
+  const sites = [{ body: ctx.it.body, scope: ctx.scope }, ...ctx.hooks]
+  return sites.map((s) => ({ call: collect(s.body, isLoginCall)[0], scope: s.scope })).find((s) => s.call) ?? null
+}
+
+const stringField = (program, val, expr, opts) => {
+  if (val.kind === 'lit' && typeof val.value === 'string') return resolved(val.value, sourceOf(program, val), opts)
+  if (val.kind === 'unknown') return unresolved(`need ${expr} (${val.reason})`, opts)
+  return unresolved(`need ${expr}: not a string constant`, opts)
+}
+
+const credentialsOf = (program, scope, val, expr) => {
+  const user = memberValue(program, scope, val, 'username')
+  if (user.kind !== 'unknown' || !user.missing) {
+    return { user: stringField(program, user, `${expr}.username`), password: stringField(program, memberValue(program, scope, val, 'password'), `${expr}.password`, { secret: true }) }
+  }
+  const nested = memberValue(program, scope, val, 'credentials')
+  if (nested.kind === 'obj') return credentialsOf(program, scope, nested, `${expr}.credentials`)
+  return { user: unresolved(`need ${expr}: no username or credentials property`), password: null }
+}
+
+const ciAccount = (ciUser) => ({
+  user: isResolved(ciUser) ? resolved(ciUser.value, 'derived:account.ciUser') : unresolved(`need the CI user (login uses ${CI_CREDENTIALS}): ${ciUser.unresolved}`),
+  password: null,
+})
+
+/** @returns {{ user: Field, password: Field|null }} password null = keep the console's CI password. */
+export const resolveAccount = (ctx, { ciUser }) => {
+  if (ctx.reason) return { user: unresolved(ctx.reason), password: null }
+  const site = firstLogin(ctx)
+  if (!site) return { user: unresolved(NO_LOGIN), password: null }
+  const { program } = ctx
+  const [arg0, arg1] = site.call.arguments
+  const expr = arg0 ? exprText(program, site.scope, arg0) : ''
+  if (expr === CI_CREDENTIALS) return ciAccount(ciUser)
+  const val = evaluate(program, site.scope, arg0)
+  if (arg1 && val.kind === 'lit') {
+    return { user: stringField(program, val, expr), password: stringField(program, evaluate(program, site.scope, arg1), exprText(program, site.scope, arg1), { secret: true }) }
+  }
+  if (val.kind === 'obj') return credentialsOf(program, site.scope, val, expr)
+  if (val.kind === 'unknown') return { user: unresolved(`need ${expr} (login argument): ${val.reason}`), password: null }
+  return { user: unresolved(`need ${expr} (login argument): not a credentials constant`), password: null }
+}

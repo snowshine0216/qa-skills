@@ -1,0 +1,51 @@
+import setWindowSize from '../../../config/setWindowSize.js';
+import * as reportConstants from '../../../constants/report.js';
+import { takeScreenshotByElement } from '../../../utils/TakeScreenshot.js';
+import logoutFromCurrentBrowser from '../../../api/logoutFromCurrentBrowser.js';
+import { browserWindow } from '../../../constants/index.js';
+
+describe('Report Editor Menubar', () => {
+    let {
+        loginPage,
+        reportPage,
+        reportMenubar,
+        reportEditorPanel,
+        reportDatasetPanel,
+        reportFilterPanel,
+        reportFormatPanel,
+        libraryPage,
+        dossierPage,
+    } = browsers.pageObj1;
+
+    beforeEach(async () => {
+        if (!(await loginPage.isLoginPageDisplayed())) {
+            await browser.url(new URL('auth/ui/loginPage', browser.options.baseUrl).toString(), 100000);
+        }
+        await loginPage.login(reportConstants.reportUser);
+        await setWindowSize(browserWindow);
+    });
+
+    afterEach(async () => {
+        await dossierPage.goToLibrary();
+    });
+
+    afterAll(async () => {
+        await logoutFromCurrentBrowser();
+    });
+
+    it('[TC85654] Test report menubar', async () => {
+        // Step 1: Create a new report
+        await libraryPage.createNewReportByUrl({});
+
+        // Step 2: Open "File" in menubar
+        await reportMenubar.clickMenuItem('File');
+
+        await since('The File menu should list Close, instead we have #{actual}')
+            .expect(await reportMenubar.getSubMenuItem('Close').isDisplayed())
+            .toBe(true);
+        await reportMenubar.clickMenuItem('File');
+
+        // Step 4: Select folder "Schema Objects", "Attributes", "Time" in object list in Report Editor
+        await reportDatasetPanel.selectMultipleItemsInObjectList(['Schema Objects', 'Attributes', 'Time']);
+    });
+});

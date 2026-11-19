@@ -1,0 +1,15 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renderSteps (Manual verification block) > resolved: environment kv with name (GUID), the open URL as a link, judge steps and actual 1`] = `
+"<div class="steps"><b>Manual verification — environment</b>
+<table class="kv"><tr><th>baseUrl</th><td>https://library.example.test/MicroStrategyLibrary</td></tr><tr><th>project</th><td>Tutorial Project (B7CA92F04B9FAE8D941C3E9B7E0CD754)</td></tr><tr><th>object</th><td>Sales Overview (3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C)</td></tr><tr><th>exact open URL</th><td><a href="https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C" target="_blank">https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C</a></td></tr><tr><th>Library/server</th><td>Library 11.6.1200.00940 / iServer 11.6.1200.00940</td></tr></table>
+<b>Steps (from spec)</b><ol><li>Open https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A6C1E2F4B8D4C9A9E7F0D1B2C3A4B5C as report-user (password in account.password)</li><li>Click the favorite star in the dossier header.</li><li>Return to Library home.</li><li>Expect the dossier to appear in the Favorites section.</li></ol>
+<p><b>Actual:</b> A server error dialog appears and the dossier is not favorited.</p></div>"
+`;
+
+exports[`renderSteps (Manual verification block) > unresolved: UNRESOLVED — need … values, spec actions fallback, first attempt message as actual 1`] = `
+"<div class="steps"><b>Manual verification — environment</b>
+<table class="kv"><tr><th>baseUrl</th><td>https://lib.test/MicroStrategyLibrary/</td></tr><tr><th>project</th><td>UNRESOLVED — need spec source (not read yet)</td></tr><tr><th>object</th><td>UNRESOLVED — need spec source (not read yet)</td></tr><tr><th>exact open URL</th><td>UNRESOLVED — need project.guid, object.guid</td></tr><tr><th>Library/server</th><td>Library 11.6.1200.01281 / iServer 11.6.1200.0104</td></tr></table>
+<b>Steps (from spec)</b><ol><li>UNRESOLVED — need spec source (not read yet)</li></ol>
+<p><b>Actual:</b> Error: boom</p></div>"
+`;

@@ -7,6 +7,7 @@ import { queueUrlFromLocation } from './lib/queue-url/queueUrl.mjs'
 import { JOB_API_TREE, summarizeJob } from './lib/job/summarizeJob.mjs'
 import { scriptPathFromConfigXml } from './lib/job/scriptPathFromConfigXml.mjs'
 import { pollConfig, pollQueueItem } from './lib/queue-item/queueItem.mjs'
+import { viewSnapshotPath, normalizeViewSnapshot } from './lib/view-snapshot/viewSnapshot.mjs'
 
 // Pure: build Basic auth header from user + token
 export function buildAuthHeader(user, token) {
@@ -123,11 +124,12 @@ export async function requestBinary(baseUrl, authHeader, path, destPath) {
   return destPath
 }
 
-const COMMANDS = ['jobs', 'build', 'job', 'queue-item', 'status', 'console', 'stop', 'queue', 'nodes', 'artifacts', 'groovy']
+const COMMANDS = ['jobs', 'view-snapshot', 'build', 'job', 'queue-item', 'status', 'console', 'stop', 'queue', 'nodes', 'artifacts', 'groovy']
 
 function usage() {
   return `Usage:
   jenkins.mjs --ci <label> jobs [--pattern <glob>] [--view <name>] [--fail-on-failures]
+  jenkins.mjs --ci <label> view-snapshot --view <name>
   jenkins.mjs --ci <label> build --job <jobName> [--params '<json>']
   jenkins.mjs --ci <label> job --job <jobName>
   jenkins.mjs --ci <label> queue-item --url <queueUrl>
@@ -269,6 +271,13 @@ async function main() {
     if (opts.failOnFailures && summarizeJobs(filtered).failing > 0) {
       process.exit(3)
     }
+    return
+  }
+
+  if (opts.command === 'view-snapshot') {
+    if (!opts.view) { console.error(usage()); process.exit(1) }
+    const data = await requestJson(url, auth, viewSnapshotPath(opts.view))
+    console.log(JSON.stringify(normalizeViewSnapshot(opts.view, data), null, 2))
     return
   }
 

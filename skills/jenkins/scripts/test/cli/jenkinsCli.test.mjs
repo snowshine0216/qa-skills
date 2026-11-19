@@ -173,6 +173,52 @@ describe('jenkins.mjs CLI against a local fake Jenkins', () => {
     expect(result.status, describeSpawn(result)).toBe(1)
   })
 
+  it('view-snapshot GETs the view tree and prints { view, jobs }', { timeout: 45000 }, async () => {
+    const result = runJenkins(fake, ['view-snapshot', '--view', 'Report Editor'])
+    expect(result.status, describeSpawn(result)).toBe(0)
+    expect(parseStdout(result)).toEqual({
+      view: 'Report Editor',
+      jobs: [
+        {
+          name: 'Running_Job',
+          url: `${fake.baseUrl}/job/Running_Job/`,
+          color: 'red_anime',
+          buildable: true,
+          lastBuild: { number: 12, url: `${fake.baseUrl}/job/Running_Job/12/`, result: null, timestamp: 1700, building: true },
+          lastCompletedBuild: { number: 11, url: `${fake.baseUrl}/job/Running_Job/11/`, result: 'FAILURE', timestamp: 1600 },
+        },
+        {
+          name: 'New_Job',
+          url: `${fake.baseUrl}/job/New_Job/`,
+          color: 'notbuilt',
+          buildable: true,
+          lastBuild: null,
+          lastCompletedBuild: null,
+        },
+      ],
+    })
+    const gets = await fetch(`${fake.baseUrl}/__test/view-gets`).then((res) => res.json())
+    expect(gets).toEqual([{
+      method: 'GET',
+      view: 'Report Editor',
+      tree: 'jobs[name,url,color,buildable,lastBuild[number,url,result,timestamp,building],lastCompletedBuild[number,url,result,timestamp]]',
+    }])
+    const posts = await fetch(`${fake.baseUrl}/__test/posts`).then((res) => res.json())
+    expect(posts).toEqual([])
+  })
+
+  it('view-snapshot without --view is usage exit 1', { timeout: 45000 }, () => {
+    const result = runJenkins(fake, ['view-snapshot'])
+    expect(result.status, describeSpawn(result)).toBe(1)
+    expect(result.stderr).toMatch(/view-snapshot --view <name>/)
+  })
+
+  it('view-snapshot on an unknown view exits 10', { timeout: 45000 }, () => {
+    const result = runJenkins(fake, ['view-snapshot', '--view', 'Nope'])
+    expect(result.status, describeSpawn(result)).toBe(10)
+    expect(JSON.parse(result.stderr)).toMatchObject({ ok: false, status: 404 })
+  })
+
   it('parameterized build POST failure exits 10', { timeout: 45000 }, () => {
     const result = runJenkins(fake, [
       'build',

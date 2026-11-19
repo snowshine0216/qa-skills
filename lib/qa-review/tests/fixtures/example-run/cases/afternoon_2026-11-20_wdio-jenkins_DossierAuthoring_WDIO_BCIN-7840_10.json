@@ -1,0 +1,82 @@
+{
+  "apiVersion": "qa-review/v1",
+  "kind": "Case",
+  "caseId": "afternoon:2026-11-20:wdio-jenkins:DossierAuthoring_WDIO:BCIN-7840_10",
+  "caseKey": "wdio-jenkins:DossierAuthoring_WDIO:BCIN-7840_10",
+  "tcId": "BCIN-7840_10",
+  "job": "DossierAuthoring_WDIO",
+  "source": "LibraryHome",
+  "build": {
+    "number": 455,
+    "url": "https://ci.example.test/job/DossierAuthoring_WDIO/455/",
+    "consoleUrl": "https://ci.example.test/job/DossierAuthoring_WDIO/455/console",
+    "consoleTextUrl": "https://ci.example.test/job/DossierAuthoring_WDIO/455/consoleText",
+    "timestamp": "2026-11-20T00:58:44Z"
+  },
+  "title": { "value": "Threshold error shows a notification", "source": "console:L3102" },
+  "spec": { "value": "tests/wdio/specs/authoring/thresholds.spec.js", "source": "console:L3090" },
+  "account": {
+    "user": { "value": "author-user", "source": "console:L44" },
+    "password": { "value": "dummy-pass", "source": "console:L44", "secret": true },
+    "ciUser": { "value": "ci-user", "source": "console:L39" },
+    "webServerUser": { "value": "web-admin", "source": "console:L40" }
+  },
+  "baseUrl": { "value": "https://library.example.test/MicroStrategyLibrary", "source": "console:L38" },
+  "project": {
+    "name": { "value": "Tutorial Project", "source": "constant:projectConstants.tutorial" },
+    "guid": { "value": "B7CA92F04B9FAE8D941C3E9B7E0CD754", "source": "constant:projectConstants.tutorial" }
+  },
+  "object": {
+    "name": { "value": "Threshold Report", "source": "constant:reportConstants.thresholdReport" },
+    "guid": { "value": "C0FFEE00C0FFEE00C0FFEE00C0FFEE00", "source": "constant:reportConstants.thresholdReport" }
+  },
+  "openUrl": {
+    "value": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/C0FFEE00C0FFEE00C0FFEE00C0FFEE00",
+    "source": "derived:baseUrl,project.guid,object.guid"
+  },
+  "server": {
+    "libraryVersion": { "value": "11.6.1200.00940", "source": "jenkins-api" },
+    "iServerVersion": { "value": "11.6.1200.00940", "source": "jenkins-api" }
+  },
+  "testRepo": {
+    "repo": { "value": "example-org/web-dossier-tests", "source": "console:L12" },
+    "commit": { "value": "7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f809", "source": "console:L14" }
+  },
+  "actions": {
+    "value": ["Open the threshold report", "Apply an invalid threshold"],
+    "source": "spec:tests/wdio/specs/authoring/thresholds.spec.js@7c8d9e0f:L40"
+  },
+  "expected": { "value": "A notification explains the invalid threshold", "source": "spec:tests/wdio/specs/authoring/thresholds.spec.js@7c8d9e0f:L47" },
+  "actual": { "value": "A Server Error dialog appears instead of a notification", "source": "console:L3120" },
+  "excerpt": "[0-2] Expected notification but found Server Error dialog",
+  "attempts": [
+    { "n": 1, "outcome": "failed", "message": "Expected notification but found Server Error dialog" },
+    { "n": 2, "outcome": "failed", "message": "Expected notification but found Server Error dialog" }
+  ],
+  "signals": [{ "id": "error-dialog", "evidence": "console:L3120" }],
+  "signature": "77aa0c3e",
+  "cluster": "DossierAuthoring_WDIO#455:77aa0c3e",
+  "evidence": [],
+  "decision": {
+    "class": "KNOWN",
+    "knownRef": "BCIN-10526",
+    "decidedBy": "rule:R-KNOWN",
+    "prior": null,
+    "rulesFired": ["R-KNOWN"],
+    "llm": null,
+    "guardrails": [],
+    "handTo": null,
+    "couldBeProduct": false,
+    "doubt": null,
+    "versions": { "pack": "1a2b3c4d", "judge": null, "synth": null, "model": null },
+    "decidedAt": "2026-11-20T02:01:12Z"
+  },
+  "prose": {
+    "notes": "Matches known issue BCIN-10526 (error presentation difference; confirmed, won't fix).",
+    "steps": [],
+    "expect": "",
+    "actual": "",
+    "authoredBy": "rule:R-KNOWN"
+  },
+  "hand": null
+}

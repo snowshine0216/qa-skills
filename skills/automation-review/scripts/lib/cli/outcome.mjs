@@ -1,0 +1,67 @@
+// `outcome` verbs (SPEC-outcomes "Who records what"; owner gate in SKILL.md):
+//   outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"]
+//     A hand check done by a person. Run only when the owner (or the person who did the check)
+//     reports it, in their words. The case file must exist; under the profile lock (held → exit 2)
+//     outcomes.jsonl is read (invalid → exit 1, nothing written) and one hand-verdict Outcome
+//     settling that call is appended (the same verdict on the same day again adds nothing).
+//     R-HAND reads it through the run history on the next run.
+//   outcome list [--tc <tcId>]
+//     Read-only: the events of outcomes.jsonl (one TC's with --tc).
+// Exit 0 ok · 1 usage / validation · 2 environment (lock held).
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { API_VERSION, parseCaseKey } from '../../../../../lib/qa-review/index.mjs'
+import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
+import { appendOutcomes, readOutcomes } from '../outcomes/events.mjs'
+import { withProfileLock } from '../runstate/lock.mjs'
+import { caseRef, readCaseFile } from './knownCase.mjs'
+import { OUTCOME_USAGE, parseOutcomeArgs } from './outcomeArgs.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const isoNow = (now) => now().toISOString().replace(/\.\d{3}Z$/, 'Z')
+
+/** Pure: the hand-verdict Outcome a person reports for one call. */
+export const handVerdictEvent = ({ caseId, caseKey, args, observedAt }) => ({
+  apiVersion: API_VERSION, kind: 'Outcome', caseKey, settles: caseId, event: 'hand-verdict',
+  value: { verdict: args.verdict, when: args.when, ...(args.jira ? { jira: args.jira } : {}), ...(args.note ? { note: args.note } : {}) },
+  observedAt, source: { kind: 'person', ref: 'outcome add' },
+})
+
+const invalid = (command, r) => ({ exitCode: 1, command, error: 'INVALID_OUTCOMES', path: r.path, errors: r.errors })
+
+const addLocked = (d, dataRoot, kase, args) => async () => {
+  const current = await readOutcomes(dataRoot)
+  if (!current.ok) return invalid('outcome add', current)
+  const event = handVerdictEvent({ caseId: kase.caseId, caseKey: kase.caseKey, args, observedAt: isoNow(d.now) })
+  const appended = await appendOutcomes(dataRoot, [event])
+  if (!appended.ok) return invalid('outcome add', appended)
+  return {
+    exitCode: 0, command: 'outcome add', path: appended.path, caseId: kase.caseId, event: 'hand-verdict', verdict: args.verdict,
+    appended: appended.appended, ...(appended.appended === 0 ? { unchanged: true } : {}),
+  }
+}
+
+const add = async (d, dataRoot, args) => {
+  const found = await readCaseFile(dataRoot, args.case)
+  if (!found.ok) return { exitCode: 1, command: 'outcome add', error: found.error, message: found.message }
+  const ref = caseRef(args.case)
+  const profileDir = join(dataRoot, 'output', 'automation-review', ref.profile)
+  const locked = await withProfileLock(profileDir, ref.profile, addLocked(d, dataRoot, found.kase, args))
+  if (locked.held) return { exitCode: 2, command: 'outcome add', error: 'LOCK_HELD', message: `profile ${ref.profile} is locked by another run`, holder: locked.holder }
+  return locked.value
+}
+
+const list = async (dataRoot, args) => {
+  const current = await readOutcomes(dataRoot)
+  if (!current.ok) return invalid('outcome list', current)
+  const events = args.tc ? current.outcomes.filter((o) => parseCaseKey(o.caseKey)?.tcId === args.tc) : current.outcomes
+  return { exitCode: 0, command: 'outcome list', path: current.path, exists: current.exists, ...(args.tc ? { tc: args.tc } : {}), count: events.length, events }
+}
+
+export const outcomeCommand = async (argv, deps = {}) => {
+  const d = { env: process.env, now: () => new Date(), ...deps }
+  const parsed = parseOutcomeArgs(argv)
+  if (!parsed.ok) return { exitCode: 1, command: 'outcome', error: 'USAGE', errors: parsed.errors, usage: OUTCOME_USAGE }
+  const dataRoot = resolveMainRepoRoot({ cwd: HERE, env: d.env })
+  return parsed.verb === 'add' ? add(d, dataRoot, parsed.args) : list(dataRoot, parsed.args)
+}

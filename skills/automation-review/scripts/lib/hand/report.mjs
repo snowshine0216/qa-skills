@@ -1,0 +1,75 @@
+// hand/HAND-REPORT.md in the Test Bot contract format (docs/2026-11-14-claim-ledger/
+// grok-bot-changes.md; SPEC-hand-check "Output"), pure: `**When:** YYYY-MM-DD` and one table
+// `| Case | IDs | Verdict | Class | Notes |`, one row per check (letters A, B, …). IDs = the
+// representative TC, then the cluster siblings marked `(inherited)`; an earlier open call on the
+// same TC is named in Notes. Class = the class on a FAIL, `—` otherwise. Cells never hold a pipe or
+// a line break. Deferred checks (cap) are listed under the table, not as verdict rows (they were
+// not checked). The agent's notes lose <>[]()! and backticks and are capped at MAX_NOTES characters.
+// The caller scrubs secret values first.
+import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
+
+export const HAND_REPORT_FILE = 'hand/HAND-REPORT.md'
+
+const cell = (text) => String(text ?? '').replace(/\|/g, '/').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
+export const MAX_NOTES = 300
+// The agent's notes are page-derived text: no markdown link / image / HTML characters, capped.
+const cleanNotes = (text) => String(text ?? '').replace(/[<>[\]()!`]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NOTES)
+const letter = (i) => (i < 26 ? String.fromCharCode(65 + i) : `Z${i - 25}`)
+const isFail = (verdict) => verdict.startsWith('FAIL ')
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+const splitSiblings = (r) => {
+  const run = runIdOfCaseId(r.caseId)
+  return { cluster: r.siblings.filter((s) => runIdOfCaseId(s.caseId) === run), calls: r.siblings.filter((s) => runIdOfCaseId(s.caseId) !== run) }
+}
+
+const idsCell = (r) => {
+  const { cluster } = splitSiblings(r)
+  const inherited = [...new Set(cluster.map((s) => s.tcId))].filter((tc) => tc !== r.tcId)
+  return [r.tcId, ...inherited.map((tc) => `${tc} (inherited)`)].join(', ')
+}
+
+const inheritText = (r) => {
+  const { cluster, calls } = splitSiblings(r)
+  const tcs = [...new Set(cluster.map((s) => s.tcId))].filter((tc) => tc !== r.tcId)
+  const parts = [
+    ...(tcs.length > 0 ? [`${tcs.join(', ')} ${tcs.length === 1 ? 'inherits' : 'inherit'} this verdict`] : []),
+    ...(calls.length > 0 ? [`also settles the open call ${calls.map((s) => s.caseId).join(', ')}`] : []),
+  ]
+  return parts.length > 0 ? `${parts.join('; ')}.` : ''
+}
+
+const STATUS_TEXT = Object.freeze({
+  'scope-violation': (r) => `Voided by the scope audit: ${plural(r.violations.length, 'action')} outside the allowed list (the agent said ${r.agentVerdict}).`,
+  'invalid-output': () => 'The agent output failed validation (no repair round for hand checks).',
+  'no-output': () => 'The agent wrote no output.',
+  unresolved: () => 'Not dispatched.',
+})
+
+// Owner decision B: a check dispatched without an input says so (a BLOCKED one was not dispatched).
+const unresolvedText = (r) => (r.status !== 'unresolved' && r.unresolved?.length > 0 ? `Dispatched with unresolved ${r.unresolved.join(', ')}.` : '')
+
+const notesCell = (r) => cell([
+  cleanNotes(r.notes), r.jira ? `${r.jira}.` : '', inheritText(r), unresolvedText(r), STATUS_TEXT[r.status]?.(r) ?? '',
+].filter(Boolean).join(' '))
+
+const row = (r, i) => `| ${letter(i)} | ${idsCell(r)} | ${cell(r.verdict)} | ${isFail(r.verdict) ? r.class : '—'} | ${notesCell(r)} |`
+
+const deferredLines = (deferred) => (deferred.length === 0
+  ? []
+  : ['', ...deferred.map((d) => `Deferred (${d.reason}): ${d.tcId} (${d.caseId})`)])
+
+/**
+ * @param {{ title, runId, when: 'YYYY-MM-DD', results: object[], deferred: { caseId, tcId, reason }[] }} input
+ */
+export const handReportMarkdown = ({ title, runId, when, results, deferred }) => [
+  `# HAND-REPORT — ${cell(title)} hand check, run ${runId}`,
+  '',
+  `**When:** ${when}`,
+  '',
+  '| Case | IDs | Verdict | Class | Notes |',
+  '|---|---|---|---|---|',
+  ...results.map(row),
+  ...deferredLines(deferred),
+  '',
+].join('\n')

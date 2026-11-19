@@ -1,0 +1,16 @@
+
+/* automation-review overrides (owner, 2026-11-18): the ref overflows at phone width and on long console paths */
+.sumwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+pre{overflow-wrap:anywhere}
+.kv{table-layout:fixed}
+.kv td{overflow-wrap:anywhere}
+/* owner 2026-11-19 (after Checkpoint D): the summary table follows the screen width and wraps, never grows past it */
+.sum{table-layout:fixed}
+.sum th:nth-child(1){width:13%}
+.sum th:nth-child(2){width:21%}
+.sum th:nth-child(3){width:14%}
+.sum th:nth-child(4){width:13%}
+.sum td{overflow-wrap:anywhere}
+@media (max-width:640px){.sum{table-layout:auto}.sum,.sum tbody,.sum tr,.sum td{display:block;width:auto}.sum tr:first-child{display:none}.sum tr{border-top:1px solid var(--bd);padding:4px 0}.sum td{border:0;padding:2px 8px}.sum td:empty{display:none}}
+.wrap{overflow-wrap:break-word}
+.ch h3{min-width:0}

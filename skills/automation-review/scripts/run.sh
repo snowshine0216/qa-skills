@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# --help is answered by bash alone (no node runtime needed).
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  cat <<'USAGE'
+automation-review: review a Jenkins view's failed WDIO jobs.
+
+  bash skills/automation-review/scripts/run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]
+  bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
+  bash skills/automation-review/scripts/run.sh hand --run <run folder>     # hand check of a handed-off run
+  bash skills/automation-review/scripts/run.sh hand-resume --run <run folder> [--finalize]
+  bash skills/automation-review/scripts/run.sh known list
+  bash skills/automation-review/scripts/run.sh known seed --from <grok summary.json>
+  bash skills/automation-review/scripts/run.sh known activate <K-dddd> [--from-case <caseId> | --any-failure]
+  bash skills/automation-review/scripts/run.sh known retire <K-dddd>
+  bash skills/automation-review/scripts/run.sh known add --from-case <caseId> --reason jira|wont-fix|acceptable|baseline-refresh-suite \
+      [--jira KEY] [--review-by YYYY-MM-DD] [--note "<text>"]
+  bash skills/automation-review/scripts/run.sh status [--profile <id>]     # latest run per profile + next step
+  bash skills/automation-review/scripts/run.sh list [--profile <id>]       # runs per profile, newest first
+  bash skills/automation-review/scripts/run.sh show --case <caseId>        # one case, public view (no secrets)
+  bash skills/automation-review/scripts/run.sh handoff status --run <run folder>   # handoff/QUEUE.md (read-only)
+  bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action \
+      --note "<owner words>" [--cluster]                                   # owner only, in the owner's words
+  bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" \
+      --when YYYY-MM-DD [--jira KEY] [--note "<words>"]                    # a hand check done by a person, as reported
+  bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]  # outcomes.jsonl (read-only)
+  bash skills/automation-review/scripts/run.sh --self-test                 # materialized run on fixtures, temp root
+  bash skills/automation-review/scripts/run.sh --help
+
+Profiles: skills/automation-review/profiles/<id>.json (afternoon, reporteditor).
+With cases pending after the rules, `run` writes judgment/manifest.json, stops at awaiting-judgment
+and prints SPAWN_MANIFEST: <path> and RESUME: <command> after the JSON line; dispatch the manifest,
+then run the RESUME command. resume validates the outputs: a missing or invalid one gets one repair
+round (SPAWN_MANIFEST: + RESUME: again), then guardrails and decisions. resume then writes
+judgment/synth-manifest.json (one synthesizer request) and stops at awaiting-synthesis; dispatch it
+and resume again to render. A missing or invalid synth output gets one repair round
+(judgment/repair/synth-manifest.json); still invalid renders "Pattern notes unavailable". --finalize closes an unfinished repair or synthesis round without dispatch.
+--no-judge renders at once, pending cases as NOT ASSESSED, with no synthesis.
+resume also continues a run that stopped (crash) at gathered, extracted or decided-by-rules from
+its saved files (checked first; a changed file or rule pack is exit 1, never silently redone).
+After the render and the publish copy every run hands off (state handed-off): handoff/<target>/<slug>.json + .md
+per eligible case (qa-test: POSSIBLE PROD not hand-checked; fix: SCRIPT with spec, build and error, plan-only unless
+the profile says implement; diagnose / jira: hand FAIL PRODUCT, each waiting for its own owner approval) and
+handoff/QUEUE.md. Only qa-test markdown holds the password (files 0600). Nothing is sent, filed or fixed.
+approve appends to <primary checkout>/output/automation-review/registry/approvals.jsonl (--cluster: every case of
+the case's cluster) and regenerates the run's packets; resume on a rendered run hands it off.
+Clearance: every run reads the open calls (this profile's earlier calls and, read-only, Grok's from the
+scorecard ledger; ≤ 30 days, unsettled), fetches green consoles only for jobs with open calls, and appends one
+clearance event per (open call, first passing run) to outcomes.jsonl (attribution test-changed-only |
+product-changed-only | both | neither; run.json clearance). Ledger missing or locked: GROK_OPEN_CALLS_UNAVAILABLE.
+known add also appends a known-promoted event. An invalid outcomes.jsonl stops run and resume (exit 1).
+Hand check: hand selects one check per cluster (this run's qa-test packets, then the oldest open POSSIBLE PROD call
+of an earlier run; up to profile handCheck.maxCases, the rest deferred "cap"); an unresolved account is
+BLOCKED (unresolved account) at once; an unresolved open URL is dispatched with a warning. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json
+(no password; "sequential": true) and stops at awaiting-hand with SPAWN_MANIFEST: + RESUME:. Dispatch the
+automation-review-hand requests one request at a time, then run hand-resume: it validates and audits each output
+(an action outside the script's Actions list voids the verdict: INCONCLUSIVE (scope violation), red
+notice), writes hand/<slug>.json, hand/HAND-REPORT.md and one hand-verdict outcome per TC, deletes hand/secrets
+(also on failure), and re-renders (state re-rendered; the earlier report.html kept in versions/). A missing output:
+hand-resume exits 1 OUTPUTS_MISSING (secrets kept); --finalize records INCONCLUSIVE (no output). Nothing to dispatch:
+hand goes to re-rendered at once. Every scripted action (save, share, delete… included) is allowed for the hand check:
+approve --for hand-action (recorded before hand) unlocks nothing for scripted actions (owner decision C); it takes
+this run's caseId or an open POSSIBLE PROD call of an earlier run (it then covers that TC's check for 30 days). The hand agent logs in
+only through skills/automation-review/scripts/hand-login.sh <secrets file> <ref>, which types the password.
+Session stamps: <run folder>/receipts/ (start at run, end at handed-off; the hand stage as automation-review-hand);
+phase trace: <run folder>/trace/.
+--self-test: one materialized run of the reporteditor profile on committed fixtures (fake Jenkins,
+no network) in a temp data root; prints { ok, checks }, exit 0 / 1.
+Publish copy (profile publish.copy: true): areview-<profile>-<reviewDate>.html in
+AUTOMATION_REVIEW_PUBLISH_DIR, else profile publish.dir, else ~/Work/qa-runs/review-html
+(a differing earlier file kept as …-<sha8>.prior.html; --dry-run never publishes).
+Output: one JSON line (apiVersion automation-review/v1). Run folder:
+  <primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/  (QA_SKILLS_MAIN_ROOT overrides)
+Registries: <primary checkout>/output/automation-review/registry/{known-issues.json,approvals.jsonl,outcomes.jsonl}
+Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
+USAGE
+  exit 0
+fi
+
+source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
+if ! load_node_runtime; then
+  printf '%s\n' '{"apiVersion":"automation-review/v1","exitCode":2,"error":"NODE_DEPENDENCY_MISSING"}'
+  exit 2
+fi
+exec node "$SCRIPT_DIR/run.mjs" "$@"

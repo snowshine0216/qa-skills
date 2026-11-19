@@ -60,6 +60,30 @@ function scriptPathOnlyConfigXml() {
   ].join('\n')
 }
 
+function reportEditorView(origin) {
+  const job = (name) => `${origin}/job/${name}/`
+  return {
+    _class: 'hudson.model.ListView',
+    jobs: [
+      {
+        _class: 'hudson.model.FreeStyleProject',
+        name: 'Running_Job',
+        url: job('Running_Job'),
+        color: 'red_anime',
+        buildable: true,
+        lastBuild: { _class: 'b', number: 12, url: `${job('Running_Job')}12/`, result: null, timestamp: 1700, building: true },
+        lastCompletedBuild: { _class: 'b', number: 11, url: `${job('Running_Job')}11/`, result: 'FAILURE', timestamp: 1600 },
+      },
+      { _class: 'hudson.model.FreeStyleProject', name: 'New_Job', url: job('New_Job'), color: 'notbuilt', buildable: true, lastBuild: null, lastCompletedBuild: null },
+    ],
+  }
+}
+
+function viewNameFromPath(pathname) {
+  const parts = pathname.split('/')
+  return parts[1] === 'view' ? decodeURIComponent(parts[2] ?? '') : ''
+}
+
 function jobNameFromPath(pathname) {
   const parts = pathname.split('/')
   return parts[1] === 'job' ? decodeURIComponent(parts[2] ?? '') : ''
@@ -67,6 +91,7 @@ function jobNameFromPath(pathname) {
 
 export function startFakeJenkins() {
   const posts = []
+  const viewGets = []
   let queueItemHits = 0
 
   const server = createServer((req, res) => {
@@ -81,6 +106,22 @@ export function startFakeJenkins() {
 
     if (req.method === 'GET' && pathname === '/__test/posts') {
       sendJson(res, 200, posts)
+      return
+    }
+
+    if (req.method === 'GET' && pathname === '/__test/view-gets') {
+      sendJson(res, 200, viewGets)
+      return
+    }
+
+    if (pathname.startsWith('/view/') && pathname.endsWith('/api/json')) {
+      const view = viewNameFromPath(pathname)
+      viewGets.push({ method: req.method, view, tree: url.searchParams.get('tree') })
+      if (req.method !== 'GET' || view !== 'Report Editor') {
+        sendJson(res, 404, { error: 'no such view' })
+        return
+      }
+      sendJson(res, 200, reportEditorView(origin))
       return
     }
 

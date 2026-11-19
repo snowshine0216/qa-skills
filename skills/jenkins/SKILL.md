@@ -100,6 +100,19 @@ Flat views only — nested folder views are not recursed.
 bash skills/jenkins/scripts/run.sh --ci android_ci jobs --view SNOW_JOBS --fail-on-failures || alert
 ```
 
+### View snapshot (read-only)
+
+```bash
+jenkins.mjs --ci <label> view-snapshot --view <viewName>
+```
+
+One GET of the view's `api/json` that returns, per job, `lastBuild` (with `building`) and
+`lastCompletedBuild`, so a caller can tell a running build from the last finished one.
+Output: `{ view, jobs: [{ name, url, color, buildable, lastBuild, lastCompletedBuild }] }`;
+`lastBuild` is `{ number, url, result, timestamp, building }` and `lastCompletedBuild` is
+`{ number, url, result, timestamp }`, each `null` when the job has none. Timestamps are epoch ms.
+`--view` is required (missing = usage, exit 1); an unknown view exits 10. Pass the raw view name.
+
 ### Trigger build
 
 ```bash

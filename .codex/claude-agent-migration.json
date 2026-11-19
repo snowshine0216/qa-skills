@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "generated_profiles": [
+    "automation-review-hand.toml",
+    "automation-review-judge.toml",
+    "automation-review-synth.toml",
     "explain-defect-writer.toml",
     "image-comparison-reviewer.toml",
     "implementer.toml",

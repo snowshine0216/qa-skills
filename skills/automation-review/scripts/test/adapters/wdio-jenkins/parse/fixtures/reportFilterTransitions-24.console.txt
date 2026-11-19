@@ -1,0 +1,373 @@
+... (fixture: lines trimmed) ...
+ > git --version # timeout=10
+ > git --version # 'git version 2.39.3'
+ > git fetch --tags --force --progress -- git@github.com:mstr-kiai/web-dossier.git +refs/heads/*:refs/remotes/origin/* # timeout=10
+Checking out Revision a5d9b4d4ae277c5d7945c012545f98cc5a6f95e8 (refs/remotes/origin/m2021)
+ > git rev-parse refs/remotes/origin/m2021^{commit} # timeout=10
+ > git config core.sparsecheckout # timeout=10
+ > git checkout -f a5d9b4d4ae277c5d7945c012545f98cc5a6f95e8 # timeout=10
+Commit message: "update artifacts_info.json file. label: monitor_ontology_studio. ontology-studio: from 11.6.1200.00045 to 11.6.1200.00047 ontology-studio: from 11.6.1200.00045 to 11.6.1200.00047 . Jenkins job: web-dossier-.-m2021-.-monitor-ontology-studio, build id: 92"
+ > git branch -a -v --no-abbrev # timeout=10
+... (fixture: lines trimmed) ...
++ npm run regression-CI -- --xml=specs/regression/config/reportEditor/ReportEditor_filterTransitions.config.xml --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tqmsuser --params.credentials.password= --params.credentials.webServerUsername=mstr --params.credentials.webServerPassword=*** --spectre.tolerance=0.1 --branch=m2021 --save2DB.postExecutionResults=newman1# --save2DB.testSuite=ReportEditor_filterTransitions.config.xml --save2DB.buildNumber=11.6.1200.0104 --save2DB.team=CT-Applications-CTC '--save2DB.owner=QA Owner' '--save2DB.product=Library Web - Part2' --tcList= --addsIn= --save2DB.enableTeamsMessage=true --save2DB.buildUrl=http://tec-l-1081462.labs.microstrategy.com:8080/job/LibraryWeb_Report_ReportFilter_Transitions/24/
+... (fixture: lines trimmed) ...
+
+Execution of 3 workers started at 2026-11-17T22:52:05.143Z
+
+[0-1] RUNNING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js
+[0-0] RUNNING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js
+[0-1] Library version is: 11.6.1200.01281
+[0-1] The inner height is 661
+[0-1] add 139 pixels to the height
+[0-1] Resize window size
+[0-1]   Setting browser window size to 1200 by 800...
+[0-1]   The window size has been set to 1200 by 800
+[0-0] Library version is: 11.6.1200.01281
+[0-0] The inner height is 661
+[0-0] add 139 pixels to the height
+[0-0] Resize window size
+[0-0]   Setting browser window size to 1200 by 800...
+[0-0]   The window size has been set to 1200 by 800
+[0-1] 👉 BCIN-9416 prompted report-filter transitions
+[0-0] 👉 BCIN-9416 report-filter transitions
+[0-1] The inner height is 800
+[0-1] add 139 pixels to the height
+[0-0] The inner height is 800
+[0-0] add 139 pixels to the height
+[0-1] Resize window size
+[0-1]   Setting browser window size to 1600 by 1200...
+[0-0] Resize window size
+[0-0]   Setting browser window size to 1600 by 1200...
+[0-1]   The window size has been set to 1600 by 1200
+[0-0]   The window size has been set to 1600 by 1200
+[0-1] 👉👇 [BCIN-9416_02] adds the Call Center prompt filter as embedded while the report is running, answers the prompt, and the filter survives Save and reopen
+[0-0] 👉👇 [BCIN-9416_01] adds the RegionFilteredByCost filter as embedded while the report is running, and the filter survives Save and reopen
+[0-0] REST login as tqmsuser for owned-object lifecycle
+[0-1] REST login as tqmsuser for owned-object lifecycle
+[0-0] BCIN9416_CLEANUP complete: 1 owned, 0 survivors, 0 unresolved creates
+[0-0] 👉✅ [BCIN-9416_01] adds the RegionFilteredByCost filter as embedded while the report is running, and the filter survives Save and reopen
+[0-0] 👉👇 [BCIN-9416_03] replaces a local Year 2015 qualification with a linked shortcut to a copied Region filter that survives Save and reopen
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_CLEANUP complete: 2 owned, 0 survivors, 0 unresolved creates
+[0-1] 👉✅ [BCIN-9416_02] adds the Call Center prompt filter as embedded while the report is running, answers the prompt, and the filter survives Save and reopen
+[0-1] 👉👇 [BCIN-9416_04] replaces a local Year 2015 qualification with a linked copy of the embedded-prompt filter and keeps the link after a prompted Save
+[0-0] BCIN9416_CLEANUP complete: 2 owned, 0 survivors, 0 unresolved creates
+[0-0] 👉✅ [BCIN-9416_03] replaces a local Year 2015 qualification with a linked shortcut to a copied Region filter that survives Save and reopen
+[0-0] 👉👇 [BCIN-9416_07] replaces a local Year 2015 qualification with a report-local (unlinked) copy of the Region filter that survives Save and reopen
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_CLEANUP complete: 3 owned, 0 survivors, 0 unresolved creates
+[0-1] 👉✅ [BCIN-9416_04] replaces a local Year 2015 qualification with a linked copy of the embedded-prompt filter and keeps the link after a prompted Save
+[0-1] 👉👇 [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title
+[0-0] BCIN9416_CLEANUP complete: 1 owned, 0 survivors, 0 unresolved creates
+[0-0] 👉✅ [BCIN-9416_07] replaces a local Year 2015 qualification with a report-local (unlinked) copy of the Region filter that survives Save and reopen
+[0-0] 👉👇 [BCIN-9416_09] Remove Shortcut in the filter panel is enabled only while the report is paused, and clears the report filter of one linked report only
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_PRIMARY_FAILURE BCIN-9416_06 Error: Can't call $ on element with selector "#mstrdossierPromptEditor, .mstrPromptEditor" because element wasn't found
+[0-1]     at implicitWait (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/webdriverio/build/utils/implicitWait.js:29:19)
+[0-1]     at async Element.elementErrorHandlerCallbackFn (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/webdriverio/build/middlewares.js:15:29)
+[0-1]     at async Element.wrapCommandFn (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:90:29)
+[0-1]     at async PromptEditor.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+[0-1]     at async PromptEditor.waitForEditor (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:350:9)
+[0-1]     at async ReportToolbar.switchToDesignMode (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js:278:13)
+[0-1]     at async ensureRunning (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:28:47)
+[0-1]     at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:35:9)
+[0-1]     at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1022:13)
+[0-1]     at async UserContext.executeAsync (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:286:24)
+[0-1]     at async UserContext.testFrameworkFnWrapper (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/test-framework/testFnWrapper.js:51:18)
+[0-1] BCIN9416_CLEANUP complete: 6 owned, 0 survivors, 0 unresolved creates
+[0-1] [DiagTrace] Failed requests:
+... (fixture: lines trimmed) ...
+[0-1] [DiagTrace] signal=element-absent confidence=low-medium
+[0-1] Error in "BCIN-9416 prompted report-filter transitions [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title"
+    at async PromptEditor.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+    at async PromptEditor.waitForEditor (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:350:9)
+    at async ReportToolbar.switchToDesignMode (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js:278:13)
+    at async ensureRunning (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:28:47)
+    at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:35:9)
+    at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1022:13)
+[0-1] 👉❌ [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title
+[0-1] 👉👇 [BCIN-9416_08] replaces a local Year 2015 qualification with a report-local copy of the numeric Cost prompt filter that still prompts after Save
+[0-0] BCIN9416_CLEANUP complete: 3 owned, 0 survivors, 0 unresolved creates
+[0-0] 👉✅ [BCIN-9416_09] Remove Shortcut in the filter panel is enabled only while the report is paused, and clears the report filter of one linked report only
+[0-0] Logout current browser session by api
+[0-0]   Logout with api is successful.
+[0-0] PASSED in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js
+[0-2] RUNNING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPersistence.spec.js
+[0-2] Library version is: 11.6.1200.01281
+[0-2] The inner height is 661
+[0-2] add 139 pixels to the height
+[0-2] Resize window size
+[0-2]   Setting browser window size to 1200 by 800...
+[0-2]   The window size has been set to 1200 by 800
+[0-2] 👉 BCIN-9416 report-filter persistence
+[0-2] The inner height is 800
+[0-2] add 139 pixels to the height
+[0-2] Resize window size
+[0-2]   Setting browser window size to 1600 by 1200...
+[0-2]   The window size has been set to 1600 by 1200
+[0-2] 👉👇 [BCIN-9416_05] saves the applied Month filter edit (Year 2014 only) as a new standalone filter that the report stays linked to
+[0-2] REST login as tqmsuser for owned-object lifecycle
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_PRIMARY_FAILURE BCIN-9416_08 Error: Prompt Value (Number) lacks a confirmed containing identity edge
+[0-1]     at PromptEditor.captureFreshPromptDefaults (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:648:45)
+[0-1]     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[0-1]     at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1274:30)
+[0-1]     at async UserContext.executeAsync (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:286:24)
+[0-1]     at async UserContext.testFrameworkFnWrapper (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/test-framework/testFnWrapper.js:51:18)
+[0-1] BCIN9416_CLEANUP complete: 1 owned, 0 survivors, 0 unresolved creates
+[0-1] [DiagTrace] Failed requests:
+... (fixture: lines trimmed) ...
+[0-1] [DiagTrace] signal=element-absent confidence=low-medium
+[0-1] Error in "BCIN-9416 prompted report-filter transitions [BCIN-9416_08] replaces a local Year 2015 qualification with a report-local copy of the numeric Cost prompt filter that still prompts after Save"
+    at PromptEditor.captureFreshPromptDefaults (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:648:45)
+    at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1274:30)
+[0-1] 👉❌ [BCIN-9416_08] replaces a local Year 2015 qualification with a report-local copy of the numeric Cost prompt filter that still prompts after Save
+[0-1] 👉👇 [BCIN-9416_13] prompted Save with "Keep filter linked" unchecked keeps Year 2014 plus the live embedded prompt locally; the second linked report keeps the shared filter
+[0-2] BCIN9416_CLEANUP complete: 3 owned, 0 survivors, 0 unresolved creates
+[0-2] 👉✅ [BCIN-9416_05] saves the applied Month filter edit (Year 2014 only) as a new standalone filter that the report stays linked to
+[0-2] 👉👇 [BCIN-9416_10] Save with "Keep filter linked" checked writes the Year 2014 edit to the shared Month filter, so both linked reports show it
+... (fixture: lines trimmed) ...
+[0-2] ERROR: Unexpected error dialogue has been triggered: Your session has timed out, please log in.
+... (fixture: lines trimmed) ...
+[0-2] BCIN9416_PRIMARY_FAILURE BCIN-9416_10 Error: waitUntil condition timed out after 30000ms
+[0-2]     at file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/webdriverio/build/commands/browser/waitUntil.js:41:19
+[0-2]     at async Browser.wrapCommandFn (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:90:29)
+[0-2]     at async file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:272:34
+[0-2]     at async LibraryPage.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+[0-2]     at async LibraryPage.dismissError (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:541:9)
+[0-2]     at async LibraryPage.openDossierByUrl (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:887:13)
+[0-2]     at async LibraryPage.editReportByUrl (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:1049:9)
+[0-2]     at async LibraryPage.editReportByUrlRetryingTransientError (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:1059:13)
+[0-2]     at async openOwnedReport (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:15:9)
+[0-2]     at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:34:9)
+[0-2]     at async LibraryPage.runInScratchTab (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2736:20)
+[0-2]     at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPersistence.spec.js:473:13)
+[0-2]     at async UserContext.executeAsync (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:286:24)
+[0-2]     at async UserContext.testFrameworkFnWrapper (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/test-framework/testFnWrapper.js:51:18)
+[0-2] BCIN9416_CLEANUP complete: 3 owned, 0 survivors, 0 unresolved creates
+[0-2] [DiagTrace] Failed requests:
+... (fixture: lines trimmed) ...
+[0-2] [DiagTrace] signal=inconclusive confidence=inconclusive
+[0-2] Error in "BCIN-9416 report-filter persistence [BCIN-9416_10] Save with "Keep filter linked" checked writes the Year 2014 edit to the shared Month filter, so both linked reports show it"
+    at async file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:272:34
+    at async LibraryPage.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+    at async LibraryPage.dismissError (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:541:9)
+    at async LibraryPage.openDossierByUrl (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:887:13)
+    at async LibraryPage.editReportByUrl (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:1049:9)
+    at async LibraryPage.editReportByUrlRetryingTransientError (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:1059:13)
+    at async openOwnedReport (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:15:9)
+    at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:34:9)
+    at async LibraryPage.runInScratchTab (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2736:20)
+    at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPersistence.spec.js:473:13)
+[0-2] 👉❌ [BCIN-9416_10] Save with "Keep filter linked" checked writes the Year 2014 edit to the shared Month filter, so both linked reports show it
+[0-2] 👉👇 [BCIN-9416_11] Save As with "Keep filter linked" unchecked creates a new paused report holding the Year 2014 edit as a local filter; originals keep the shared filter
+[0-2] [DiagTrace] Failed requests:
+... (fixture: lines trimmed) ...
+[0-2] [DiagTrace] signal=session-redirect confidence=medium
+[0-2] Error in "BCIN-9416 report-filter persistence [BCIN-9416_11] Save As with "Keep filter linked" unchecked creates a new paused report holding the Year 2014 edit as a local filter; originals keep the shared filter"
+    at LibraryPage.resetToCleanLibraryHome (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2318:19)
+[0-2] 👉❌ [BCIN-9416_11] Save As with "Keep filter linked" unchecked creates a new paused report holding the Year 2014 edit as a local filter; originals keep the shared filter
+[0-2] 👉👇 [BCIN-9416_12] Save with "Keep filter linked" unchecked keeps the Year 2014 edit locally on the same report; the second linked report keeps the shared filter
+[0-2] [DiagTrace] Failed requests:
+... (fixture: lines trimmed) ...
+[0-2] [DiagTrace] signal=session-redirect confidence=medium
+[0-2] Error in "BCIN-9416 report-filter persistence [BCIN-9416_12] Save with "Keep filter linked" unchecked keeps the Year 2014 edit locally on the same report; the second linked report keeps the shared filter"
+    at LibraryPage.resetToCleanLibraryHome (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2318:19)
+[0-2] 👉❌ [BCIN-9416_12] Save with "Keep filter linked" unchecked keeps the Year 2014 edit locally on the same report; the second linked report keeps the shared filter
+[0-2] Logout current browser session by api
+[0-2]   Logout with api is successful.
+[0-2] Error in ""after all" hook"
+    at LibraryPage.resetToCleanLibraryHome (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2318:19)
+[0-2] [DiagTrace] Failed requests:
+... (fixture: lines trimmed) ...
+[0-2] [DiagTrace] signal=session-redirect confidence=medium
+[0-2] RETRYING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPersistence.spec.js
+[0-2] RUNNING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPersistence.spec.js
+[0-2] Library version is: 11.6.1200.01281
+[0-2] The inner height is 661
+[0-2] add 139 pixels to the height
+[0-2] Resize window size
+[0-2]   Setting browser window size to 1200 by 800...
+[0-2]   The window size has been set to 1200 by 800
+[0-2] 👉 BCIN-9416 report-filter persistence
+... (fixture: lines trimmed) ...
+[0-2] The inner height is 800
+[0-2] add 139 pixels to the height
+[0-2] Resize window size
+[0-2]   Setting browser window size to 1600 by 1200...
+... (fixture: lines trimmed) ...
+[0-2]   The window size has been set to 1600 by 1200
+... (fixture: lines trimmed) ...
+[0-2] 👉👇 [BCIN-9416_05] saves the applied Month filter edit (Year 2014 only) as a new standalone filter that the report stays linked to
+[0-2] 👉🚫 [BCIN-9416_05] saves the applied Month filter edit (Year 2014 only) as a new standalone filter that the report stays linked to
+[0-2] 👉👇 [BCIN-9416_10] Save with "Keep filter linked" checked writes the Year 2014 edit to the shared Month filter, so both linked reports show it
+... (fixture: lines trimmed) ...
+[0-2] REST login as tqmsuser for owned-object lifecycle
+... (fixture: lines trimmed) ...
+[0-1] 
+[0-1] <--- Last few GCs --->
+[0-1] 
+... (fixture: lines trimmed) ...
+[0-1] 
+[0-1] FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+[0-1] ----- Native stack trace -----
+[0-1] 
+... (fixture: lines trimmed) ...
+[0-1] RETRYING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js
+[0-1] RUNNING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js
+[0-1] Library version is: 11.6.1200.01281
+[0-1] The inner height is 661
+[0-1] add 139 pixels to the height
+[0-1] Resize window size
+[0-1]   Setting browser window size to 1200 by 800...
+[0-1]   The window size has been set to 1200 by 800
+[0-1] 👉 BCIN-9416 prompted report-filter transitions
+[0-1] The inner height is 800
+[0-1] add 139 pixels to the height
+[0-1] Resize window size
+[0-1]   Setting browser window size to 1600 by 1200...
+[0-1]   The window size has been set to 1600 by 1200
+[0-1] 👉👇 [BCIN-9416_02] adds the Call Center prompt filter as embedded while the report is running, answers the prompt, and the filter survives Save and reopen
+[0-1] REST login as tqmsuser for owned-object lifecycle
+[0-2] BCIN9416_CLEANUP complete: 3 owned, 0 survivors, 0 unresolved creates
+[0-2] 👉✅ [BCIN-9416_10] Save with "Keep filter linked" checked writes the Year 2014 edit to the shared Month filter, so both linked reports show it
+[0-2] 👉👇 [BCIN-9416_11] Save As with "Keep filter linked" unchecked creates a new paused report holding the Year 2014 edit as a local filter; originals keep the shared filter
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_CLEANUP complete: 2 owned, 0 survivors, 0 unresolved creates
+[0-1] 👉✅ [BCIN-9416_02] adds the Call Center prompt filter as embedded while the report is running, answers the prompt, and the filter survives Save and reopen
+[0-1] 👉👇 [BCIN-9416_04] replaces a local Year 2015 qualification with a linked copy of the embedded-prompt filter and keeps the link after a prompted Save
+[0-2] BCIN9416_CLEANUP complete: 4 owned, 0 survivors, 0 unresolved creates
+[0-2] 👉✅ [BCIN-9416_11] Save As with "Keep filter linked" unchecked creates a new paused report holding the Year 2014 edit as a local filter; originals keep the shared filter
+[0-2] 👉👇 [BCIN-9416_12] Save with "Keep filter linked" unchecked keeps the Year 2014 edit locally on the same report; the second linked report keeps the shared filter
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_CLEANUP complete: 3 owned, 0 survivors, 0 unresolved creates
+[0-1] 👉✅ [BCIN-9416_04] replaces a local Year 2015 qualification with a linked copy of the embedded-prompt filter and keeps the link after a prompted Save
+[0-1] 👉👇 [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title
+[0-2] BCIN9416_CLEANUP complete: 3 owned, 0 survivors, 0 unresolved creates
+[0-2] 👉✅ [BCIN-9416_12] Save with "Keep filter linked" unchecked keeps the Year 2014 edit locally on the same report; the second linked report keeps the shared filter
+[0-2] Logout current browser session by api
+[0-2]   Logout with api is successful.
+[0-2] PASSED in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPersistence.spec.js (1 retries)
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_PRIMARY_FAILURE BCIN-9416_06 Error: Can't call $ on element with selector "#mstrdossierPromptEditor, .mstrPromptEditor" because element wasn't found
+[0-1]     at implicitWait (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/webdriverio/build/utils/implicitWait.js:29:19)
+[0-1]     at async Element.elementErrorHandlerCallbackFn (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/webdriverio/build/middlewares.js:15:29)
+[0-1]     at async Element.wrapCommandFn (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:90:29)
+[0-1]     at async PromptEditor.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+[0-1]     at async PromptEditor.waitForEditor (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:350:9)
+[0-1]     at async ReportToolbar.switchToDesignMode (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js:278:13)
+[0-1]     at async ensureRunning (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:28:47)
+[0-1]     at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:35:9)
+[0-1]     at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1022:13)
+[0-1]     at async UserContext.executeAsync (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:286:24)
+[0-1]     at async UserContext.testFrameworkFnWrapper (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/test-framework/testFnWrapper.js:51:18)
+[0-1] BCIN9416_CLEANUP complete: 6 owned, 0 survivors, 0 unresolved creates
+[0-1] [DiagTrace] Failed requests:
+... (fixture: lines trimmed) ...
+[0-1] [DiagTrace] signal=element-absent confidence=low-medium
+[0-1] Error in "BCIN-9416 prompted report-filter transitions [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title"
+    at async PromptEditor.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+    at async PromptEditor.waitForEditor (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:350:9)
+    at async ReportToolbar.switchToDesignMode (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js:278:13)
+    at async ensureRunning (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:28:47)
+    at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:35:9)
+    at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1022:13)
+[0-1] 👉❌ [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title
+[0-1] 👉👇 [BCIN-9416_08] replaces a local Year 2015 qualification with a report-local copy of the numeric Cost prompt filter that still prompts after Save
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_CLEANUP complete: 1 owned, 0 survivors, 0 unresolved creates
+[0-1] 👉✅ [BCIN-9416_08] replaces a local Year 2015 qualification with a report-local copy of the numeric Cost prompt filter that still prompts after Save
+[0-1] 👉👇 [BCIN-9416_13] prompted Save with "Keep filter linked" unchecked keeps Year 2014 plus the live embedded prompt locally; the second linked report keeps the shared filter
+... (fixture: lines trimmed) ...
+[0-1] 
+[0-1] <--- Last few GCs --->
+[0-1] 
+[0-1] [1879440:0x7372000]  3626601 ms: Scavenge (interleaved) 4056.5 (4105.9) -> 4056.5 (4109.9) MB, pooled: 0 MB, 6.76 / 0.00 ms  (average mu = 0.264, current mu = 0.248) allocation failure; 
+... (fixture: lines trimmed) ...
+[0-1] 
+[0-1] FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+[0-1] ----- Native stack trace -----
+[0-1] 
+... (fixture: lines trimmed) ...
+[0-1] RETRYING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js (1 retries)
+[0-1] RUNNING in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js
+[0-1] Library version is: 11.6.1200.01281
+[0-1] The inner height is 661
+[0-1] add 139 pixels to the height
+[0-1] Resize window size
+[0-1]   Setting browser window size to 1200 by 800...
+[0-1]   The window size has been set to 1200 by 800
+[0-1] 👉 BCIN-9416 prompted report-filter transitions
+[0-1] The inner height is 800
+[0-1] add 139 pixels to the height
+[0-1] Resize window size
+[0-1]   Setting browser window size to 1600 by 1200...
+[0-1]   The window size has been set to 1600 by 1200
+[0-1] 👉👇 [BCIN-9416_02] adds the Call Center prompt filter as embedded while the report is running, answers the prompt, and the filter survives Save and reopen
+[0-1] REST login as tqmsuser for owned-object lifecycle
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_CLEANUP complete: 2 owned, 0 survivors, 0 unresolved creates
+[0-1] 👉✅ [BCIN-9416_02] adds the Call Center prompt filter as embedded while the report is running, answers the prompt, and the filter survives Save and reopen
+[0-1] 👉👇 [BCIN-9416_04] replaces a local Year 2015 qualification with a linked copy of the embedded-prompt filter and keeps the link after a prompted Save
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_CLEANUP complete: 3 owned, 0 survivors, 0 unresolved creates
+[0-1] 👉✅ [BCIN-9416_04] replaces a local Year 2015 qualification with a linked copy of the embedded-prompt filter and keeps the link after a prompted Save
+[0-1] 👉👇 [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_PRIMARY_FAILURE BCIN-9416_06 Error: Can't call $ on element with selector "#mstrdossierPromptEditor, .mstrPromptEditor" because element wasn't found
+[0-1]     at implicitWait (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/webdriverio/build/utils/implicitWait.js:29:19)
+[0-1]     at async Element.elementErrorHandlerCallbackFn (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/webdriverio/build/middlewares.js:15:29)
+[0-1]     at async Element.wrapCommandFn (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:90:29)
+[0-1]     at async PromptEditor.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+[0-1]     at async PromptEditor.waitForEditor (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:350:9)
+[0-1]     at async ReportToolbar.switchToDesignMode (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js:278:13)
+[0-1]     at async ensureRunning (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:28:47)
+[0-1]     at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:35:9)
+[0-1]     at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1022:13)
+[0-1]     at async UserContext.executeAsync (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/shim.js:286:24)
+[0-1]     at async UserContext.testFrameworkFnWrapper (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/node_modules/@wdio/utils/build/test-framework/testFnWrapper.js:51:18)
+[0-1] BCIN9416_CLEANUP complete: 6 owned, 0 survivors, 0 unresolved creates
+[0-1] [DiagTrace] Failed requests:
+... (fixture: lines trimmed) ...
+[0-1] [DiagTrace] signal=element-absent confidence=low-medium
+[0-1] Error in "BCIN-9416 prompted report-filter transitions [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title"
+    at async PromptEditor.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+    at async PromptEditor.waitForEditor (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:350:9)
+    at async ReportToolbar.switchToDesignMode (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js:278:13)
+    at async ensureRunning (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:28:47)
+    at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:35:9)
+    at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1022:13)
+[0-1] 👉❌ [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title
+[0-1] 👉👇 [BCIN-9416_08] replaces a local Year 2015 qualification with a report-local copy of the numeric Cost prompt filter that still prompts after Save
+... (fixture: lines trimmed) ...
+[0-1] BCIN9416_CLEANUP complete: 1 owned, 0 survivors, 0 unresolved creates
+[0-1] 👉✅ [BCIN-9416_08] replaces a local Year 2015 qualification with a report-local copy of the numeric Cost prompt filter that still prompts after Save
+[0-1] 👉👇 [BCIN-9416_13] prompted Save with "Keep filter linked" unchecked keeps Year 2014 plus the live embedded prompt locally; the second linked report keeps the shared filter
+... (fixture: lines trimmed) ...
+[0-1] 
+[0-1] <--- Last few GCs --->
+[0-1] 
+... (fixture: lines trimmed) ...
+[0-1] 
+[0-1] FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+[0-1] ----- Native stack trace -----
+[0-1] 
+... (fixture: lines trimmed) ...
+[0-1] FAILED in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js (2 retries)
+REST login as tqmsuser for owned-object lifecycle
+BCIN9416_ORPHAN_SWEEP BCIN-9416_13: 12 unfinished, 12 deleted, 0 already absent, 0 failed, 0 unresolved creates
+
+
+ Visit Spectre Server: http://10.23.33.4:3000/projects?project=WDIO_CI for more
+
+
+
+****************************** Test Result Summary ******************************
+Run 3 Spec Files, 3 passed, 0 failed.
+Run 8 test cases, 8 passed, 0 failed, 0 blocked, 0 skipped.
+
+[allure-cleaner] Started to scan ./reports/allure-raw folder...
+[allure-cleaner] Found 5 skipped or superseded test result files, removing...
+[allure-cleaner] Skipped or superseded files, removed
+... (fixture: lines trimmed) ...
+Spec Files:	 2 passed, 3 retries, 1 failed, 3 total (100% completed) in 03:15:51  

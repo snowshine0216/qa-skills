@@ -1,0 +1,109 @@
+// SKILL.md lint (CLAUDE.md "Skill Structure", SPEC-review-run "SKILL.md"): frontmatter, the
+// commands, what to do at SPAWN_MANIFEST for each runtime, the manifests in order, owner gates,
+// outputs and the telemetry epilogue.
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const TEXT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../SKILL.md'), 'utf8')
+
+const frontmatter = () => {
+  const m = /^---\n([\s\S]*?)\n---\n/.exec(TEXT)
+  return m ? Object.fromEntries(m[1].split('\n').map((l) => /^([a-z-]+):\s*(.*)$/.exec(l)).filter(Boolean).map((x) => [x[1], x[2]])) : null
+}
+
+describe('SKILL.md frontmatter', () => {
+  it('has name, a one-line description and the command', () => {
+    const fm = frontmatter()
+    expect(fm).not.toBeNull()
+    expect(fm.name).toBe('automation-review')
+    expect(fm.description.length).toBeGreaterThan(20)
+    expect(fm.description).not.toMatch(/stub|in progress/i)
+    expect(fm.command).toBe('bash skills/automation-review/scripts/run.sh')
+  })
+})
+
+describe('SKILL.md body', () => {
+  it('lists the commands', () => {
+    for (const cmd of ['run --profile', 'resume --run', '--finalize', '--no-judge', '--dry-run', 'status', 'list', 'show --case', '--self-test', 'known list']) {
+      expect(TEXT, cmd).toContain(cmd)
+    }
+  })
+
+  it('says what to do at SPAWN_MANIFEST for Claude Code, Copilot, Codex and Grok, then RESUME', () => {
+    expect(TEXT).toContain('SPAWN_MANIFEST:')
+    expect(TEXT).toContain('RESUME:')
+    expect(TEXT).toMatch(/Claude Code[\s\S]*subagent_type[\s\S]*agentName/)
+    expect(TEXT).toMatch(/verbatim/)
+    expect(TEXT).toMatch(/in parallel/)
+    expect(TEXT).toContain('runSubagent({ agentName')
+    expect(TEXT).toMatch(/Codex[\s\S]*\.codex\/agents\//)
+    expect(TEXT).toContain('spawn_subagent(')
+    expect(TEXT).toContain('docs/reference/grok-subagent-dispatch.md')
+  })
+
+  it('names the three manifests in order: judge, optional repair, synth', () => {
+    const judge = TEXT.indexOf('judgment/manifest.json')
+    const repair = TEXT.indexOf('judgment/repair/manifest.json')
+    const synth = TEXT.indexOf('judgment/synth-manifest.json')
+    expect(judge).toBeGreaterThan(-1)
+    expect(repair).toBeGreaterThan(judge)
+    expect(synth).toBeGreaterThan(repair)
+  })
+
+  it('documents the handoff: approve only when the owner asks (own words as --note), handoff status, handoff/ (T15)', () => {
+    expect(TEXT).toContain('approve --run')
+    expect(TEXT).toContain('--cluster')
+    expect(TEXT).toContain('handoff status --run')
+    expect(TEXT).toMatch(/approve[^\n]*only when the owner asks/i)
+    expect(TEXT).toMatch(/owner's (own )?words[^\n]*--note/i)
+    expect(TEXT).toContain('handoff/QUEUE.md')
+    expect(TEXT).toContain('approvals.jsonl')
+    expect(TEXT).toContain('handed-off')
+    expect(TEXT).not.toMatch(/end at `?rendered/)
+  })
+
+  it('documents outcomes: outcome add only when the owner or the checker reports it, outcome list, clearance (T16)', () => {
+    expect(TEXT).toContain('outcome add --case')
+    expect(TEXT).toContain('outcome list')
+    expect(TEXT).toMatch(/`outcome add`[^\n]*only when the owner \(or the person who did the check\) reports it/i)
+    expect(TEXT).toContain('outcomes.jsonl')
+    expect(TEXT).toContain('GROK_OPEN_CALLS_UNAVAILABLE')
+    expect(TEXT).toMatch(/clearance/i)
+    expect(TEXT).toMatch(/known-promoted/)
+  })
+
+  it('documents the hand check: hand / hand-resume, sequential dispatch, owner gates, hand/ outputs (T17/T18)', () => {
+    expect(TEXT).toContain('hand --run')
+    expect(TEXT).toContain('hand-resume --run')
+    expect(TEXT).toContain('hand/manifest.json')
+    expect(TEXT).toMatch(/hand\/manifest\.json[^\n]*one (request )?at a time/i)
+    expect(TEXT).toContain('automation-review-hand')
+    expect(TEXT).toMatch(/hand-action[^\n]*before `hand`/)
+    expect(TEXT).toMatch(/hand-action[^\n]*unlocks nothing for scripted actions/)
+    expect(TEXT).toMatch(/every action in the script's Actions list/)
+    expect(TEXT).not.toMatch(/stops at an unapproved one/)
+    expect(TEXT).toContain('hand/secrets/')
+    expect(TEXT).toContain('hand/HAND-REPORT.md')
+    expect(TEXT).toContain('re-rendered')
+    expect(TEXT).toContain('versions/')
+  })
+
+  it('states the owner gates and where outputs live', () => {
+    expect(TEXT).toMatch(/owner/i)
+    expect(TEXT).toMatch(/never file/i)
+    expect(TEXT).toContain('output/automation-review/')
+    expect(TEXT).toContain('review-summary.json')
+    expect(TEXT).toContain('receipts/')
+    expect(TEXT).toContain('trace/')
+  })
+
+  it('ends with the telemetry epilogue for this skill', () => {
+    expect(TEXT).toContain('"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "automation-review"')
+  })
+
+  it('stays tight', () => {
+    expect(TEXT.split('\n').length).toBeLessThan(120)
+  })
+})

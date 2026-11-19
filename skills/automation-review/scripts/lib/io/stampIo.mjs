@@ -1,0 +1,61 @@
+// Session stamp boundary (docs/2026-11-14-claim-ledger/SPEC-stage-2-receipts.md §4.1): runs
+// `node lib/run-receipt/stamp.mjs --skill <name> --run-dir <dir> --phase start|end` through
+// execFile with an argument array and a timeout, never a shell. The CLI writes
+// <runDir>/receipts/session-<runtime>-<id>.json (one file per session; the scorecard sums them).
+// A failure is returned as a warning and never thrown: a stamp never fails a run.
+import { execFile as execFileCb } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { runtimeOf, stampFileName } from '../../../../../lib/run-receipt/session.mjs'
+
+/** The review run (run → resume). */
+export const SKILL = 'automation-review'
+/** The hand-check stage (SPEC-hand-check, T17) stamps under its own name. */
+export const HAND_SKILL = 'automation-review-hand'
+
+export const STAMP_CLI = join(dirname(fileURLToPath(import.meta.url)), '../../../../../lib/run-receipt/stamp.mjs')
+export const STAMP_TIMEOUT_MS = 10_000
+const MAX_BUFFER = 64 * 1024
+
+/** Pure: the argv after the node binary. */
+export const stampArgs = ({ cliPath, skill, runDir, phase }) => [cliPath, '--skill', skill, '--run-dir', runDir, '--phase', phase]
+
+const cliError = (stderr) => {
+  try {
+    return JSON.parse(String(stderr).trim().split('\n')[0]).error ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Pure: one short reason for a failed stamp call. */
+export const failureReason = (error, timeoutMs) => {
+  if (error?.killed || error?.signal === 'SIGTERM') return `timed out after ${timeoutMs} ms`
+  return cliError(error?.stderr ?? '') ?? String(error?.code ?? error?.message ?? 'failed').slice(0, 200)
+}
+
+/**
+ * @param {{ env?: object, execFile?: Function, nodePath?: string, cliPath?: string, timeoutMs?: number }} options
+ * @returns {{ stamp: ({ skill, runDir, phase }) => Promise<{ ok: true, path } | { ok: false, warning }>,
+ *   hasSessionStamp: (runDir) => boolean }}
+ */
+export const createStampIo = ({
+  env = process.env, execFile = promisify(execFileCb), nodePath = process.execPath, cliPath = STAMP_CLI, timeoutMs = STAMP_TIMEOUT_MS,
+} = {}) => {
+  const stamp = async ({ skill, runDir, phase }) => {
+    try {
+      const { stdout } = await execFile(nodePath, stampArgs({ cliPath, skill, runDir, phase }), { env, timeout: timeoutMs, encoding: 'utf8', maxBuffer: MAX_BUFFER })
+      return { ok: true, path: String(stdout).trim() }
+    } catch (error) {
+      return { ok: false, warning: `stamp ${phase}: ${failureReason(error, timeoutMs)}` }
+    }
+  }
+  // This session's stamp file already in receipts/? (The CLI names it from the same env.)
+  const hasSessionStamp = (runDir) => {
+    const name = stampFileName(runtimeOf(env))
+    return name !== null && existsSync(join(runDir, 'receipts', name))
+  }
+  return Object.freeze({ stamp, hasSessionStamp })
+}

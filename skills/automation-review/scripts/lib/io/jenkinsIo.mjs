@@ -1,0 +1,67 @@
+// Jenkins I/O boundary: spawns `node skills/jenkins/scripts/jenkins.mjs --ci <ci> <verb> …`.
+// The profile proxy goes into the CHILD env only (process.env is never touched).
+// Read-only verbs: view-snapshot, console, status. Never curl.
+import { execFile } from 'node:child_process'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { redactConsoleText } from '../adapters/wdio-jenkins/excerpt.mjs'
+
+export const CONSOLE_CAP_BYTES = 20 * 1024 * 1024
+export const CONSOLE_TAIL_BYTES = 5 * 1024 * 1024
+const MAX_BUFFER = 512 * 1024 * 1024
+const TIMEOUTS = Object.freeze({ 'view-snapshot': 60_000, console: 180_000, status: 60_000 })
+const JENKINS_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '../../../../jenkins/scripts/jenkins.mjs')
+
+/** New env for a child process: parent env plus the proxy variables Node's env-proxy reads. */
+export const childEnv = (parentEnv, proxy) => ({
+  ...parentEnv,
+  NODE_USE_ENV_PROXY: '1',
+  HTTP_PROXY: proxy,
+  HTTPS_PROXY: proxy,
+  http_proxy: proxy,
+  https_proxy: proxy,
+})
+
+const byteLength = (s) => Buffer.byteLength(s, 'utf8')
+
+/** Over `cap` bytes: the head (cap − tail) and the last `tail` bytes, on whole lines, with a marker line. */
+export const capConsole = (text, { cap = CONSOLE_CAP_BYTES, tail = CONSOLE_TAIL_BYTES } = {}) => {
+  const buf = Buffer.from(text, 'utf8')
+  if (buf.length <= cap) return text
+  const headRaw = buf.subarray(0, cap - tail).toString('utf8')
+  const head = headRaw.slice(0, Math.max(0, headRaw.lastIndexOf('\n')))
+  const tailRaw = buf.subarray(buf.length - tail).toString('utf8')
+  const end = tailRaw.slice(tailRaw.indexOf('\n') + 1)
+  const omitted = buf.length - byteLength(head) - byteLength(end)
+  return `${head}\n----- automation-review: console truncated, ${omitted} bytes omitted -----\n${end}`
+}
+
+const defaultRun = (args, options) => promisify(execFile)(process.execPath, [JENKINS_SCRIPT, ...args], options)
+
+const failureMessage = (label, error) => {
+  const exit = error.killed || error.signal ? 'timeout' : `exit ${error.code ?? '?'}`
+  const detail = redactConsoleText(String(error.stderr ?? '').trim().split('\n')[0] ?? '').slice(0, 200)
+  return `jenkins ${label} failed (${exit})${detail ? `: ${detail}` : ''}`
+}
+
+/** @param {{ ci: string, proxy: string, env?: object, run?: Function }} options */
+export const createJenkinsIo = ({ ci, proxy, env = process.env, run = defaultRun }) => {
+  const childOptions = (verb) => ({ env: childEnv(env, proxy), timeout: TIMEOUTS[verb], maxBuffer: MAX_BUFFER })
+  const call = async (verb, args, label) => {
+    try {
+      const { stdout } = await run(['--ci', ci, verb, ...args], childOptions(verb))
+      return JSON.parse(stdout)
+    } catch (error) {
+      throw new Error(failureMessage(label, error))
+    }
+  }
+  return Object.freeze({
+    viewSnapshot: (view) => call('view-snapshot', ['--view', view], `view-snapshot ${view}`),
+    console: async (job, n) => capConsole(String((await call('console', ['--job', job, '--build', String(n)], `console ${job}#${n}`)).console ?? '')),
+    build: async (job, n) => {
+      const b = await call('status', ['--job', job, '--build', String(n)], `status ${job}#${n}`)
+      return { number: b.number, url: b.url, result: b.result, timestamp: b.timestamp }
+    },
+  })
+}

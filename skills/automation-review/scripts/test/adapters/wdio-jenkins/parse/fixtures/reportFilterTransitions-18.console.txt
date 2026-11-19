@@ -1,0 +1,148 @@
+ > git checkout -f 377465ff64485a7a3eaac810ac99c5a7f6ec0633 # timeout=10
+ > git rev-parse --resolve-git-dir /home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/.git # timeout=10
+ > git config remote.origin.url git@github.com:mstr-kiai/web-dossier.git # timeout=10
+Fetching upstream changes from git@github.com:mstr-kiai/web-dossier.git
+ > git --version # timeout=10
+ > git --version # 'git version 2.39.3'
+ > git fetch --tags --force --progress -- git@github.com:mstr-kiai/web-dossier.git +refs/heads/*:refs/remotes/origin/* # timeout=10
+Checking out Revision dd83f51311cf68823da357fffe4cf55d0398f7e3 (refs/remotes/origin/m2021)
+ > git rev-parse refs/remotes/origin/m2021^{commit} # timeout=10
+... (fixture: lines trimmed) ...
++ npm run regression-CI -- --xml=specs/regression/config/reportEditor/ReportEditor_filterTransitions.config.xml --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tqmsuser --params.credentials.password= --params.credentials.webServerUsername=mstr --params.credentials.webServerPassword=*** --spectre.tolerance=0.1 --branch=m2021 --save2DB.postExecutionResults=newman1# --save2DB.testSuite=ReportEditor_filterTransitions.config.xml --save2DB.buildNumber=11.6.1200.0079 --save2DB.team=CT-Applications-CTC '--save2DB.owner=QA Owner' '--save2DB.product=Library Web - Part2' --tcList= --addsIn= --save2DB.enableTeamsMessage=true --save2DB.buildUrl=http://tec-l-1081462.labs.microstrategy.com:8080/job/LibraryWeb_Report_ReportFilter_Transitions/18/
+... (fixture: lines trimmed) ...
+[0-1] Library version is: 11.6.1200.00940
+... (fixture: lines trimmed) ...
+[0-0] FAILED in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js (2 retries)
+... (fixture: lines trimmed) ...
+[0-1] FAILED in chrome - file:///specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js (2 retries)
+
+
+ Visit Spectre Server: http://10.23.33.4:3000/projects?project=WDIO_CI for more
+
+
+
+****************************** Test Result Summary ******************************
+Run 3 Spec Files, 1 passed, 2 failed.
+Run 13 test cases, 6 passed, 7 failed, 0 blocked, 0 skipped.
+
+============================== Failed Summary ==============================
+Failed Spec Files:
+reportFilterTransitions/ReportEditor_filterPrompts.spec.js(5 failed)
+- BCIN-9416_02
+- BCIN-9416_04
+- BCIN-9416_06
+- BCIN-9416_08
+- BCIN-9416_13
+reportFilterTransitions/ReportEditor_filterTransitions.spec.js(2 failed)
+- BCIN-9416_01
+- BCIN-9416_07
+
+Failed test cases:
+BCIN-9416_02,BCIN-9416_04,BCIN-9416_06,BCIN-9416_08,BCIN-9416_13,BCIN-9416_01,BCIN-9416_07
+
+------------------------------ Failed Detail ------------------------------
+specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js(5 failed)
+  [BCIN-9416_02] adds the Call Center prompt filter as embedded while the report is running, answers the prompt, and the filter survives Save and reopen:
+    ✗ run_1
+      - Failed:Error: element (".//div[@role='row'][.//*[@aria-label='Filter, ElementsOfRegionDefaultAnswer.']]//span[contains(@class,'object-item-text')]/*[text()='ElementsOfRegionDefaultAnswer']") still not displayed after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async ReportDatasetPanel.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:9)
+        at async ReportDatasetPanel.assertObjectBrowserIdentity (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1155:9)
+        at async ReportDatasetPanel.addFilterAsEmbedded (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1307:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:574:13)
+  [BCIN-9416_04] replaces a local Year 2015 qualification with a linked copy of the embedded-prompt filter and keeps the link after a prompted Save:
+    ✗ run_1
+      - Failed:Error: Can't call getElementRect on element with selector "//*[@role='menuitem'][normalize-space(.)='Properties']" because element wasn't found
+        at async WebstationProperties.waitForNativePropertiesAction (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/webstation/editors/WebstationProperties.js:230:43)
+        at async WebstationProperties.openComponentPropertiesByName (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/webstation/editors/WebstationProperties.js:321:32)
+        at async WebstationProperties.readComponentObjectReceipt (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/webstation/editors/WebstationProperties.js:452:9)
+        at async read (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2653:28)
+        at async runInOwnedNativeTab (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/webstation/editors/WebstationProperties.js:32:17)
+        at async LibraryPage.readSourceYearReceipt (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2521:22)
+        at async addElementQualification (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:264:15)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:722:33)
+  [BCIN-9416_06] saves Month filter plus a standalone Region prompt as a new filter, then edits the prompt title and both reports pick up the new title:
+    ✗ run_1
+      - Failed:Error: Can't call $ on element with selector "#mstrdossierPromptEditor, .mstrPromptEditor" because element wasn't found
+        at async PromptEditor.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:16)
+        at async PromptEditor.waitForEditor (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/common/PromptEditor.js:350:9)
+        at async ReportToolbar.switchToDesignMode (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportToolbar.js:278:13)
+        at async ensureRunning (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:28:47)
+        at async expectGridBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/reportSession.js:35:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1022:13)
+  [BCIN-9416_08] replaces a local Year 2015 qualification with a report-local copy of the numeric Cost prompt filter that still prompts after Save:
+    ✗ run_1
+      - Failed:Error: element (".//div[@role='row'][.//*[@aria-label='Filter, CostPrompt-noanswer.']]//span[contains(@class,'object-item-text')]/*[text()='CostPrompt-noanswer']") still not displayed after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async ReportDatasetPanel.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:9)
+        at async ReportDatasetPanel.assertObjectBrowserIdentity (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1155:9)
+        at async ReportDatasetPanel.replaceReportFilter (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1225:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1265:28)
+  [BCIN-9416_13] prompted Save with "Keep filter linked" unchecked keeps Year 2014 plus the live embedded prompt locally; the second linked report keeps the shared filter:
+    ✗ run_1
+      - Failed:Error: element (".//div[@role='row'][.//*[@aria-label='Filter, BCIN-9416_13_filter_1794788473064.']]//span[contains(@class,'object-item-text')]/*[text()='BCIN-9416_13_filter_1794788473064']") still not displayed after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async ReportDatasetPanel.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:9)
+        at async ReportDatasetPanel.assertObjectBrowserIdentity (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1155:9)
+        at async ReportDatasetPanel.replaceReportFilter (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1225:9)
+        at async installShortcut (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/helpers/ownedObjects.js:96:23)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterPrompts.spec.js:1384:35)
+specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js(2 failed)
+  [BCIN-9416_01] adds the RegionFilteredByCost filter as embedded while the report is running, and the filter survives Save and reopen:
+    ✗ run_1
+      - Failed:Error: element (".//div[@role='row'][.//*[@aria-label='Filter, RegionFilteredByCost.']]//span[contains(@class,'object-item-text')]/*[text()='RegionFilteredByCost']") still not displayed after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async ReportDatasetPanel.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:9)
+        at async ReportDatasetPanel.assertObjectBrowserIdentity (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1155:9)
+        at async ReportDatasetPanel.addFilterAsEmbedded (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1307:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js:279:30)
+    ✗ run_2
+      - Failed:Error: element (".//div[@role='row'][.//*[@aria-label='Filter, RegionFilteredByCost.']]//span[contains(@class,'object-item-text')]/*[text()='RegionFilteredByCost']") still not displayed after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async ReportDatasetPanel.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:9)
+        at async ReportDatasetPanel.assertObjectBrowserIdentity (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1155:9)
+        at async ReportDatasetPanel.addFilterAsEmbedded (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1307:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js:279:30)
+    ✗ run_3
+      - Failed:Error: element (".//div[@role='row'][.//*[@aria-label='Filter, RegionFilteredByCost.']]//span[contains(@class,'object-item-text')]/*[text()='RegionFilteredByCost']") still not displayed after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async ReportDatasetPanel.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:9)
+        at async ReportDatasetPanel.assertObjectBrowserIdentity (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1155:9)
+        at async ReportDatasetPanel.addFilterAsEmbedded (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1307:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js:279:30)
+  [BCIN-9416_07] replaces a local Year 2015 qualification with a report-local (unlinked) copy of the Region filter that survives Save and reopen:
+    ✗ run_1
+      - Failed:Error: element (".//div[@role='row'][.//*[@aria-label='Filter, RegionFilteredByCost.']]//span[contains(@class,'object-item-text')]/*[text()='RegionFilteredByCost']") still not displayed after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async ReportDatasetPanel.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:9)
+        at async ReportDatasetPanel.assertObjectBrowserIdentity (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1155:9)
+        at async ReportDatasetPanel.replaceReportFilter (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1225:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js:733:31)
+    ✗ run_2
+      - Failed:Error: Can't call getElementRect on element with selector "//*[@role='menuitem'][normalize-space(.)='Properties']" because element wasn't found
+        at async WebstationProperties.waitForNativePropertiesAction (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/webstation/editors/WebstationProperties.js:230:43)
+        at async WebstationProperties.openComponentPropertiesByName (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/webstation/editors/WebstationProperties.js:321:32)
+        at async WebstationProperties.readComponentObjectReceipt (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/webstation/editors/WebstationProperties.js:452:9)
+        at async readEvidence (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2566:23)
+        at async read (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2653:28)
+        at async runInOwnedNativeTab (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/webstation/editors/WebstationProperties.js:32:17)
+        at async LibraryPage.readStoredYearBinding (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/library/LibraryPage.js:2561:23)
+        at async ReportFilterPanel.readOwnedDirectYearBaseline (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportFilterPanel.js:675:28)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js:697:30)
+    ✗ run_3
+      - Failed:Error: element (".//div[@role='row'][.//*[@aria-label='Filter, RegionFilteredByCost.']]//span[contains(@class,'object-item-text')]/*[text()='RegionFilteredByCost']") still not displayed after 60000ms
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async Proxy.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/utils/patched-selector.js:143:20)
+        at async ReportDatasetPanel.waitForElementVisible (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/base/BasePage.js:1982:9)
+        at async ReportDatasetPanel.assertObjectBrowserIdentity (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1155:9)
+        at async ReportDatasetPanel.replaceReportFilter (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/pageObjects/report/reportEditor/ReportDatasetPanel.js:1225:9)
+        at async UserContext.<anonymous> (file:///home/admin/jenkins/workspace/LibraryWeb_Report_ReportFilter_Transitions/tests/wdio/specs/regression/reportEditor/reportFilterTransitions/ReportEditor_filterTransitions.spec.js:733:31)
+[allure-cleaner] Started to scan ./reports/allure-raw folder...
+[allure-cleaner] Found 14 skipped or superseded test result files, removing...
