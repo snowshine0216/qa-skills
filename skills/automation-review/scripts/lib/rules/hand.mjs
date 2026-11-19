@@ -2,15 +2,13 @@
 // `handWindowDays` of the review date. FAIL PRODUCT with a Jira key or registry ref →
 // KNOWN (<ref>); FAIL PRODUCT without either → POSSIBLE PROD (already checked, handTo null);
 // any other verdict → no decision (the result is still shown in the Hand check column).
-// Verdict vocabulary: the Test Bot contract (docs/2026-11-14-claim-ledger/grok-bot-changes.md).
-import { isKnownRef } from '../../../../../lib/qa-review/index.mjs'
+// Verdict vocabulary: the Test Bot contract, kept in lib/qa-review/outcome.mjs (one source, T16).
+import { CONCLUSIVE_HAND_VERDICTS, isHandVerdict, isKnownRef } from '../../../../../lib/qa-review/index.mjs'
 import { daysBetween } from './dates.mjs'
 
+export { isHandVerdict }
 export const RULE_ID = 'R-HAND'
-export const CONCLUSIVE_VERDICTS = Object.freeze(['PASS', 'FAIL PRODUCT', 'FAIL SCRIPT'])
-const QUALIFIED = /^(?:BLOCKED|INCONCLUSIVE|SKIPPED_KNOWN) \(.+\)$/
-
-export const isHandVerdict = (v) => typeof v === 'string' && (CONCLUSIVE_VERDICTS.includes(v) || QUALIFIED.test(v))
+export const CONCLUSIVE_VERDICTS = CONCLUSIVE_HAND_VERDICTS
 export const isConclusive = (v) => CONCLUSIVE_VERDICTS.includes(v)
 
 const inWindow = (asOf, windowDays) => (h) => {
