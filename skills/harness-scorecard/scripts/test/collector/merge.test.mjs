@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriedRows, evidenceCounts, mergeArchived, seenUpdates } from '../../lib/collector/merge.mjs'
+import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from '../../lib/collector/merge.mjs'
 
 const source = { kind: 'jira-issue', ref: 'jira:BCIN-1', hash: null, readAt: '2026-11-14T00:00:00Z' }
 const defect = (key, facts) => ({ id: `defect:${key}`, lane: 'defect', date: '2026-10-05', project: 'BCIN', view: null, job: null, model: null, source, facts })
@@ -27,13 +27,21 @@ describe('carriedRows: the stored side of the usage join a partial collect did n
     stored('pipeline-tc', 'd:J:TC2', 'grok-summary-json'),
     stored('plan-scenario', 'BCIN-2:plan', 'qa-test-plan'),
     stored('defect', 'BCIN-5', 'jira-issue'),
+    stored('verify', 'BCED-8036', 'jira-issue', { label: 'pass', usage: { covered: false } }),
   ]
   const ids = (read) => carriedRows(rows, new Set(read)).map((r) => r.id)
 
   it('session rows when usage was not read; run rows when their own source was not read; never other lanes', () => {
-    expect(ids(['fixjobs', 'grok', 'skills'])).toEqual(['session-usage:claude:s1'])
-    expect(ids(['usage'])).toEqual(['fix:direct:TC1', 'pipeline-tc:d:J:TC2', 'plan-scenario:BCIN-2:plan'])
+    expect(ids(['fixjobs', 'grok', 'skills', 'jira'])).toEqual(['session-usage:claude:s1'])
+    expect(ids(['usage', 'jira'])).toEqual(['fix:direct:TC1', 'pipeline-tc:d:J:TC2', 'plan-scenario:BCIN-2:plan'])
     expect(ids(['usage', 'fixjobs', 'grok', 'skills', 'jira'])).toEqual([])
+  })
+
+  // An rtt-verify session pays for verify rows (Jira). A collect whose Jira read failed or was
+  // skipped must still join it, or the session reads "unmatched" and RTT verify loses its spend.
+  it('verify rows when Jira was not read, without their old usage facts', () => {
+    expect(ids(['usage', 'fixjobs', 'grok', 'skills'])).toEqual(['verify:BCED-8036'])
+    expect(carriedRows(rows, new Set(['usage'])).find((r) => r.lane === 'verify').facts).toEqual({ label: 'pass' })
   })
 
   it('drops the stored revision and the run row\'s old usage facts (the join recomputes them); session rows keep theirs', () => {
@@ -43,6 +51,15 @@ describe('carriedRows: the stored side of the usage join a partial collect did n
     expect(fix).not.toHaveProperty('revision')
     expect(fix.facts).toEqual({ outcome: 'green' })
     expect(rows[1].facts.usage).toEqual({ covered: true })
+  })
+})
+
+describe('readSources: a source whose every receipt errored was not read', () => {
+  const ids = { jira: ['jira'], usage: ['usage'], skills: ['qa-test-plan', 'qa-test-run'] }
+  const r = (sourceId, status) => ({ sourceId, status })
+  it('drops a source whose receipts are all errors, keeps partial and mixed ones', () => {
+    const read = readSources(new Set(['jira', 'usage', 'skills']), [r('jira', 'error'), r('usage', 'ok'), r('qa-test-plan', 'error'), r('qa-test-run', 'partial')], ids)
+    expect([...read].sort()).toEqual(['skills', 'usage'])
   })
 })
 

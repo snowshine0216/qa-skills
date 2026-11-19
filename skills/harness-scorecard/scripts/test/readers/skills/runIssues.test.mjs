@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { lintIssueReport } from '../../../../../../lib/qa-plans/results/issueReport.mjs'
 import { issueIdOf, issueLinks, parseIssue, splitDuplicateIssues } from '../../../lib/readers/skills/runIssues.mjs'
 
 const issue = (bullets, heading = '# I-03: [Library Report Editor] Opening a report by its edit URL removes objects from the grid only') =>
@@ -101,5 +103,23 @@ describe('splitDuplicateIssues', () => {
       kept: [files[0], files[2], files[4]],
       duplicates: [files[1], files[3]],
     })
+  })
+})
+
+// The qa-test-run reader issue template prescribes the "- Jira:" bullet; the run linter
+// (lib/qa-plans) and the scorecard parser must read the same key from that exact text.
+describe('reader issue template Jira bullet', () => {
+  const template = readFileSync(new URL('../../../../../qa-test-run/references/finding-template.md', import.meta.url), 'utf8')
+  const readerIssue = /## Reader issue[\s\S]*?```markdown\n([\s\S]*?)```/.exec(template)[1]
+  const filed = readerIssue.replaceAll('<KEY>', 'BCIN-1234').replace(/^- Kind: .*$/m, '- Kind: product (confirmed)')
+
+  it('prescribes the Jira bullet right after the Audit bullet', () => {
+    expect(readerIssue).toMatch(/^- Audit: .*\n- Jira: \[<KEY>\]\(https:\/\/strategyagile\.atlassian\.net\/browse\/<KEY>\)$/m)
+  })
+
+  it('is read as the same key by lintIssueReport and parseIssue', () => {
+    const linted = lintIssueReport({ text: filed, filePath: 'findings/issues/I-01.md' }).jiraKey
+    expect(linted).toBe('BCIN-1234')
+    expect(parseIssue(filed).issue.jiraKey).toBe(linted)
   })
 })

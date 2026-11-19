@@ -1576,7 +1576,8 @@
           "ffsql-definition",
           "ffsql-objects",
           "freeform-sql",
-          "custom_sql_free_form"
+          "custom_sql_free_form",
+          "empty-template"
         ],
         "open_url": null,
         "source": "created",
@@ -1585,7 +1586,7 @@
           "BCIN-9123"
         ],
         "captured_at": "2026-09-08T07:28:30.985Z",
-        "last_seen_at": "2026-09-08T07:28:30.985Z",
+        "last_seen_at": "2026-11-18T02:19:09.229Z",
         "deep": true
       }
     },
@@ -4284,82 +4285,6 @@
     {
       "position": 366,
       "object": {
-        "name": "RPT_BCIN6386_Standard",
-        "object_type": "report",
-        "object_id": "16DD31EC8F4B6E5AB27CBD9F79C3DA42",
-        "folder_path": "Shared Reports/BCIN_6386",
-        "owner": null,
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "normal",
-          "attribute",
-          "metric",
-          "derived-metric",
-          "page-by",
-          "metric-sort"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/16DD31EC8F4B6E5AB27CBD9F79C3DA42",
-        "source": "created",
-        "created_by_run": "BCIN-6386",
-        "feature_tags": [
-          "BCIN-6386"
-        ],
-        "deep": true,
-        "last_seen_at": "2026-11-17T06:18:07.548Z"
-      }
-    },
-    {
-      "position": 367,
-      "object": {
-        "name": "RPT_BCIN6386_Special",
-        "object_type": "report",
-        "object_id": "4D9CCA0963426EBA7C4D26B421CBB543",
-        "folder_path": "Shared Reports/BCIN_6386",
-        "owner": null,
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "normal",
-          "consolidation",
-          "hierarchy",
-          "derived-metric",
-          "page-by"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/4D9CCA0963426EBA7C4D26B421CBB543",
-        "source": "created",
-        "created_by_run": "BCIN-6386",
-        "feature_tags": [
-          "BCIN-6386"
-        ],
-        "deep": true,
-        "last_seen_at": "2026-11-17T06:18:07.667Z"
-      }
-    },
-    {
-      "position": 368,
-      "object": {
-        "name": "RPT_CustomSortRegion",
-        "object_type": "report",
-        "object_id": "13A7237BE94ADF60FC1D3E9488FA1A85",
-        "folder_path": "Shared Reports/BCIN_6386",
-        "owner": null,
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "normal",
-          "custom-sort"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/13A7237BE94ADF60FC1D3E9488FA1A85",
-        "source": "created",
-        "created_by_run": "BCIN-6386",
-        "feature_tags": [
-          "BCIN-6386"
-        ],
-        "deep": true,
-        "last_seen_at": "2026-11-17T06:18:07.791Z"
-      }
-    },
-    {
-      "position": 370,
-      "object": {
         "name": "Smart attribute report",
         "object_type": "report",
         "object_id": "56CA308FF34C1134136EFD8EFDC5C113",
@@ -4381,7 +4306,7 @@
       }
     },
     {
-      "position": 371,
+      "position": 367,
       "object": {
         "name": "object prompt in report objects",
         "object_type": "report",
@@ -4403,6 +4328,115 @@
         ],
         "deep": true,
         "last_seen_at": "2026-11-17T06:18:08.204Z"
+      }
+    },
+    {
+      "position": 368,
+      "object": {
+        "name": "RPT_BCIN6386_Standard",
+        "object_type": "report",
+        "object_id": "16DD31EC8F4B6E5AB27CBD9F79C3DA42",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "owner": null,
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "attribute",
+          "metric",
+          "derived-metric",
+          "page-by",
+          "metric-sort",
+          "view-filter-category",
+          "derived-metric-dependents"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/16DD31EC8F4B6E5AB27CBD9F79C3DA42",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-18T02:19:07.652Z",
+        "notes": "Re-recorded by BCIN-6386 round 2 with the real folder name; the old Shared Reports/BCIN_6386 row remains for removal in the inventory PR."
+      }
+    },
+    {
+      "position": 369,
+      "object": {
+        "name": "RPT_BCIN6386_Special",
+        "object_type": "report",
+        "object_id": "4D9CCA0963426EBA7C4D26B421CBB543",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "owner": null,
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "consolidation",
+          "hierarchy",
+          "derived-metric",
+          "page-by"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/4D9CCA0963426EBA7C4D26B421CBB543",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-18T02:19:08.066Z",
+        "notes": "Re-recorded by BCIN-6386 round 2 with the real folder name; the old Shared Reports/BCIN_6386 row remains for removal in the inventory PR."
+      }
+    },
+    {
+      "position": 370,
+      "object": {
+        "name": "RPT_CustomSortRegion",
+        "object_type": "report",
+        "object_id": "13A7237BE94ADF60FC1D3E9488FA1A85",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "owner": null,
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "custom-sort"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/13A7237BE94ADF60FC1D3E9488FA1A85",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-18T02:19:08.444Z",
+        "notes": "Re-recorded by BCIN-6386 round 2 with the real folder name; the old Shared Reports/BCIN_6386 row remains for removal in the inventory PR."
+      }
+    },
+    {
+      "position": 372,
+      "object": {
+        "name": "RPT_BCIN6386_NoDeps",
+        "object_type": "report",
+        "object_id": "DFA6E008E642F33F8DFDBF87B15E0243",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "owner": "ai-admin-1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal",
+          "standard-report",
+          "no-dependents",
+          "attribute",
+          "metric",
+          "page-by"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/DFA6E008E642F33F8DFDBF87B15E0243",
+        "source": "created",
+        "created_by_run": "BCIN-6386",
+        "feature_tags": [
+          "BCIN-6386"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-11-18T02:19:09.496Z",
+        "notes": "Owner-built 2026-11-18. Page-by Year; Rows Region, Category; Columns Metric Names; Metrics Revenue, Cost, Profit; no filter, sort or derived metric. Profit added by the round-2 coordinator on owner instruction (G1, 2026-11-18 10:16 +08:00); verified on reopen; context-menu removal of all six objects accepted on scratch copies."
       }
     }
   ]

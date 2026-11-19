@@ -16,6 +16,13 @@ describe('unitsLink', () => {
     expect(unitsLink(rate({ metricId: undefined }))).toBe('')
     expect(unitsLink(rate({ metricId: 'defect.precision', workflow: 'qa-test-run' }))).toBe('')
   })
+  // SPEC-unit-details §2.2: the panel lists only the hits, so the link counts them, 0 included.
+  it('a hits-only rate counts its hits and shows 0 when there are none', () => {
+    expect(unitsLink(rate({ metricId: 'verify.fallback', k: 0, n: 43, pending: 0 }))).toContain('Show the 0 behind this')
+    expect(unitsLink(rate({ metricId: 'verify.fallback', k: 2, n: 43, pending: 1 }))).toContain('Show the 2 behind this')
+    expect(unitsLink(rate({ metricId: 'verify.fallback', k: 0, n: 0, pending: 0 }))).toBe('')
+    expect(unitsLink(rate({ metricId: 'escape.rate', k: 0, n: 82, pending: 0 }))).toContain('Show the 0 behind this')
+  })
   it('the metric id is escaped', () => {
     expect(unitsLink(rate({ metricId: 'a"b' }))).toContain('data-units="a&quot;b"')
   })

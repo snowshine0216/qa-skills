@@ -1,5 +1,5 @@
 // Evidence bundle for one escape-population defect or one run finding (SPEC-data-accuracy §4.7); a
-// plan case goes to planEvidence.mjs (§4.9).
+// plan case goes to planEvidence.mjs (§4.9), a plan row to planRowEvidence.mjs (SPEC-unit-details §2.7).
 // Pure: ledger rows + a folder listing (evidenceListing.mjs) → header, plan, runs (each with its
 // session). Every path is relative to the output folder, ready for GET /api/evidence-file. A title
 // match is a hint and says "not confirmed"; a missing folder gives an empty section, never an error.
@@ -9,6 +9,7 @@ import { countedEscape, effectiveEscapeState } from '../metrics/escape.mjs'
 import { restepLive } from '../queue/restepItems.mjs'
 import { list, receiptView, shotOf } from './evidenceParts.mjs'
 import { planScenarioBundle } from './planEvidence.mjs'
+import { planRowBundle } from './planRowEvidence.mjs'
 import { closestByTitle } from './titleOverlap.mjs'
 
 const CLOSEST = 'closest by title, not confirmed'
@@ -20,29 +21,37 @@ const DEFECT_PREFIX = 'defect:'
 const isFinding = (row) => row.lane === 'run-finding' && row.facts?.kind === 'finding'
 const isRun = (row) => row.lane === 'run-finding' && row.facts?.kind === 'run'
 const isScenario = (row) => row.lane === 'plan-scenario' && row.facts?.kind === 'scenario'
+const isPlan = (row) => row.lane === 'plan-scenario' && row.facts?.kind === 'plan'
 const keyOf = (row) => row.id.slice(DEFECT_PREFIX.length)
+
+// Whether the server builds an evidence bundle for this row; the units panel shows the Evidence
+// button only then (SPEC-unit-details §1 N1).
+const OWN_LANES = new Set(['defect', 'verify', 'author-pr'])
+export const hasEvidence = (row) => OWN_LANES.has(row.lane) || isFinding(row) || isScenario(row) || isPlan(row)
 
 // → { ok: true, row } | { ok: false, status, code }
 export const evidenceTarget = (rows, id) => {
   if (typeof id !== 'string' || id === '') return { ok: false, status: 400, code: 'MISSING_ID' }
   const row = rows.find((r) => r.id === id)
   if (!row) return { ok: false, status: 404, code: 'UNKNOWN_ROW' }
-  return row.lane === 'defect' || isFinding(row) || isScenario(row) ? { ok: true, row } : { ok: false, status: 400, code: 'NOT_EVIDENCE_TARGET' }
+  return hasEvidence(row) ? { ok: true, row } : { ok: false, status: 400, code: 'NOT_EVIDENCE_TARGET' }
 }
 
 const featureKeyOf = (target) => {
   if (target.lane === 'defect') return target.facts?.escapeFeature ?? target.facts?.featureKeys?.[0] ?? null
-  if (isScenario(target)) return target.facts?.key ?? featureFolderKey(target.facts?.folder) ?? null
+  if (target.lane === 'plan-scenario') return target.facts?.key ?? featureFolderKey(target.facts?.folder) ?? null
   return target.facts?.planKey ?? featureFolderKey(target.facts?.feature) ?? null
 }
 
-// The feature, the run folders the ledger knows for it (the listing adds folders on disk) and, for a
-// plan case, its case id (the listing then reads that case's text).
+// The feature, the plan folder of a plan row or plan case (else null: the feature key's folder), the
+// run folders the ledger knows for it (the listing adds folders on disk) and, for a plan case, its
+// case id (the listing then reads that case's text).
 export const bundleScope = (target, rows) => {
   const featureKey = featureKeyOf(target)
   const folders = rows.filter((r) => r.lane === 'run-finding' && featureKey && r.facts?.planKey === featureKey).map((r) => r.facts.feature)
   const runFolders = [...new Set([...folders, ...(isFinding(target) ? [target.facts.feature] : [])])].filter(Boolean).sort()
-  return { featureKey, runFolders, caseId: isScenario(target) ? target.facts.caseId ?? null : null }
+  const planFolder = target.lane === 'plan-scenario' ? target.facts?.folder ?? null : null
+  return { featureKey, planFolder, runFolders, caseId: isScenario(target) ? target.facts.caseId ?? null : null }
 }
 
 const answersOf = (row) => list(row?.corrections).map((c) => ({ field: String(c.field).replace(/^facts\./, ''), to: c.to, reason: c.reason ?? null, at: c.at ?? null }))
@@ -139,6 +148,7 @@ const linkRowsOf = (target, key, rows) => rows.filter((r) => isFinding(r) && (r.
 
 export const evidenceBundle = (target, rows, listing) => {
   if (isScenario(target)) return planScenarioBundle(target, rows, listing)
+  if (isPlan(target)) return planRowBundle(target, rows, listing)
   const { featureKey } = bundleScope(target, rows)
   const defect = target.lane === 'defect' ? target : rows.find((r) => r.lane === 'defect' && target.facts.jiraKey && keyOf(r) === target.facts.jiraKey)
   const head = header(target, defect, featureKey, rows)

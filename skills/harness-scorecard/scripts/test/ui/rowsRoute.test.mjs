@@ -61,15 +61,25 @@ describe('/api/rows for run precision', () => {
 })
 
 describe('/api/rows for a metric without reasons', () => {
-  it('still answers, with reason null and an empty leftOut', () => {
+  it('still answers, with the plan status as the reason and an empty leftOut', () => {
     const plan = {
       id: 'plan-scenario:BCIN-1:plan', lane: 'plan-scenario', date: '2026-11-01', project: 'BCIN', view: null, job: null, model: null, source,
       facts: { kind: 'plan', status: 'approved' }, corrections: [], verdictOverride: null,
     }
     const body = get('/api/rows', 'plan.approved', [plan])
     expect(body.hits).toHaveLength(1)
-    expect(body.hits[0]).toMatchObject({ rowId: 'plan-scenario:BCIN-1:plan', reason: null, evidenceId: 'plan-scenario:BCIN-1:plan' })
+    expect(body.hits[0]).toMatchObject({ rowId: 'plan-scenario:BCIN-1:plan', reason: { code: 'approved', text: 'plan status approved' }, evidenceId: 'plan-scenario:BCIN-1:plan' })
     expect(body.leftOut).toEqual([])
+  })
+  // SPEC-unit-details §1 N1: the Evidence button is offered only where the server builds a bundle.
+  it('a unit whose row has no evidence bundle (an escape with no defect row) gets evidenceId null', () => {
+    const escape = {
+      id: 'escape:BCIN-1', lane: 'escape', date: '2026-11-01', project: 'BCIN', view: null, job: null, model: null, source,
+      facts: { escape: true, escapeBasis: 'label', feature: 'BCIN-100', aiClaimed: false }, corrections: [], verdictOverride: null,
+    }
+    const plan = { ...escape, id: 'plan-scenario:BCIN-100:plan', lane: 'plan-scenario', facts: { kind: 'plan', key: 'BCIN-100', folder: 'BCIN-100' } }
+    const body = apiResponse('/api/rows', new URLSearchParams('metric=escape.rate'), ledgerOf([escape, plan]), '2026-11-18').body
+    expect([...body.hits, ...body.misses, ...body.pending].map((u) => u.evidenceId)).toEqual([null])
   })
   it('an unknown metric is a 400', () => {
     expect(apiResponse('/api/rows', new URLSearchParams('metric=nope'), ledgerOf([]), '2026-11-18').status).toBe(400)
@@ -118,5 +128,112 @@ describe.each([['all rows', ''], ['feature=BCIN-100', 'feature=BCIN-100']])('/ap
     expect(result.n + result.pending).toBeGreaterThan(0)
     const counted = new Set([...body.hits, ...body.misses, ...body.pending].map((u) => u.rowId))
     expect(body.leftOut.filter((u) => counted.has(u.rowId))).toEqual([])
+  })
+})
+
+// Every verify unit is named like a defect: its key, the defect's summary and its features
+// (SPEC-unit-details §1 R3b), and says why (metrics/verify.mjs).
+describe('/api/rows for verify units', () => {
+  const verify = (key, facts) => ({
+    id: `verify:${key}`, lane: 'verify', date: '2026-11-12', project: 'BCIN', view: null, job: null, model: null, source,
+    facts: { label: 'pass', labelName: 'ai-verify-pass', labelAt: '2026-11-12T01:00:00.000Z', labelDateBasis: 'changelog', reopened: false, eligible: true, featureKeys: ['BCIN-100', 'BCIN-200'], ...facts },
+    corrections: [], verdictOverride: null,
+  })
+  const rows = [verify('BCIN-1'), verify('BCIN-2', { featureKeys: [] }), defect('BCIN-1', {})]
+  it('names the defect, its features and the reason; a verify without a defect row has no title', () => {
+    const body = get('/api/rows', 'verify.coverage', rows)
+    expect(body.hits.map((u) => [u.key, u.title, u.feature, u.reason.code, u.evidenceId])).toEqual([
+      ['BCIN-1', 'summary BCIN-1', 'BCIN-100, BCIN-200', 'eligible-verified', 'verify:BCIN-1'],
+      ['BCIN-2', null, null, 'eligible-verified', 'verify:BCIN-2'],
+    ])
+  })
+})
+
+// Plan, customer-escape, author and discovery-coverage units are named too (SPEC-unit-details §1 N2,
+// N3b): key, title (the defect's or feature's summary) and feature.
+describe('/api/rows names plan, escape, author and defect units', () => {
+  const base = (id, lane, facts) => ({ id, lane, date: '2026-11-01', project: 'BCIN', view: null, job: null, model: null, source, facts, corrections: [], verdictOverride: null })
+  const feature = base('feature:BCIN-100', 'feature', { summary: 'Feature one hundred' })
+  const units = (metric, rows) => { const b = get('/api/rows', metric, rows); return [...b.hits, ...b.misses, ...b.pending, ...b.leftOut] }
+  const names = (list) => list.map((u) => [u.key, u.title, u.feature, u.run ?? null])
+
+  it('a plan: the feature key, the feature title and the plan folder', () => {
+    const plan = base('plan-scenario:BCIN-100-web:plan', 'plan-scenario', { kind: 'plan', key: 'BCIN-100', folder: 'BCIN-100-web', status: 'approved', statusRaw: 'approved', caseCount: 3 })
+    expect(names(units('plan.approved', [plan, feature]))).toEqual([['BCIN-100', 'Feature one hundred', 'BCIN-100-web', null]])
+  })
+  it('a customer-escape unit: the defect key, its summary and its feature', () => {
+    const escape = base('escape:BCIN-1', 'escape', { escape: true, escapeBasis: 'label', feature: 'BCIN-100', aiClaimed: false })
+    const plan = base('plan-scenario:BCIN-100:plan', 'plan-scenario', { kind: 'plan', key: 'BCIN-100', folder: 'BCIN-100' })
+    expect(names(units('escape.rate', [escape, defect('BCIN-1', {}), plan]))).toEqual([['BCIN-1', 'summary BCIN-1', 'BCIN-100', null]])
+  })
+  it('an author unit: the PR, the feature title and the feature, with the run', () => {
+    const author = base('author-pr:org/repo#25557', 'author-pr', { key: 'BCIN-100', runId: 'r2', repo: 'org/repo', pr: 25557, merged: true, contract: [] })
+    expect(names(units('author.first-ci-green', [author, feature]))).toEqual([['org/repo#25557', 'Feature one hundred', 'BCIN-100', 'r2']])
+  })
+  it('a contract unit is named by its TC and purpose (SPEC-unit-details §2.6)', () => {
+    const author = base('author-pr:org/repo#25557', 'author-pr', { key: 'BCIN-100', runId: 'r2', repo: 'org/repo', pr: 25557, merged: true,
+      contract: [{ tc: 'BCIN-100_03', purpose: 'Rename a setting', specPath: 'tests/a.spec.js', covered: true, coveredBy: 'org/repo#25557' }] })
+    expect(names(units('author.contract-coverage', [author, feature]))).toEqual([['BCIN-100_03', 'Rename a setting', 'BCIN-100', 'r2']])
+  })
+  it('a note on one contract TC shows only under that TC; a row note only on units that are the whole row', () => {
+    const author = base('author-pr:org/repo#25557', 'author-pr', { key: 'BCIN-100', runId: 'r2', repo: 'org/repo', pr: 25557, merged: true,
+      contract: ['BCIN-100_01', 'BCIN-100_02'].map((tc) => ({ tc, purpose: tc, specPath: 'a', covered: true, coveredBy: 'org/repo#25557' })) })
+    const noted = applyCorrections([author], [
+      { id: 'n-1', rowId: author.id, field: 'note', note: 'about TC 2', detail: 'BCIN-100_02', actor: 'owner', at: '2026-11-18T10:00:00.000Z' },
+      { id: 'n-2', rowId: author.id, field: 'note', note: 'about the PR', actor: 'owner', at: '2026-11-18T10:01:00.000Z' },
+    ])
+    const tcs = units('author.contract-coverage', noted)
+    expect(tcs.map((u) => [u.key, u.noteDetail, u.notes.map((n) => n.note)])).toEqual([['BCIN-100_01', 'BCIN-100_01', []], ['BCIN-100_02', 'BCIN-100_02', ['about TC 2']]])
+    expect(units('author.merged', noted).map((u) => u.notes.map((n) => n.note))).toEqual([['about the PR']])
+  })
+  it('a defect with no escape feature falls back to its feature keys', () => {
+    const owned = defect('BCIN-9', { escapeFeature: null, featureKeys: ['BCIN-100', 'BCIN-200'], onOwnedFeature: true, aiClaimed: false })
+    expect(names(units('defect.discovery-coverage', [owned]))).toEqual([['BCIN-9', 'summary BCIN-9', 'BCIN-100, BCIN-200', null]])
+  })
+})
+
+// Customer escapes list only the escapes, each opening its defect's evidence, with the population as
+// a Jira filter (SPEC-unit-details §1 N4, §2.2).
+describe('/api/rows for escape.rate: hits only with a JQL', () => {
+  const base = (id, lane, facts) => ({ id, lane, date: '2026-11-01', project: 'BCIN', view: null, job: null, model: null, source, facts, corrections: [], verdictOverride: null })
+  const escape = (key, hit) => base(`escape:${key}`, 'escape', { escape: hit, escapeBasis: hit ? 'label' : null, feature: 'BCIN-100', aiClaimed: false })
+  const rows = [escape('BCIN-1', true), escape('BCIN-2', false), escape('BCIN-3', false), defect('BCIN-1', {}),
+    base('plan-scenario:BCIN-100:plan', 'plan-scenario', { kind: 'plan', key: 'BCIN-100', folder: 'BCIN-100', status: 'approved' })]
+  it('returns the escapes with their defect evidence, a not-listed line and the population JQL', () => {
+    const body = get('/api/rows', 'escape.rate', rows)
+    expect(body.hits.map((u) => [u.key, u.title, u.evidenceId])).toEqual([['BCIN-1', 'summary BCIN-1', 'defect:BCIN-1']])
+    expect([body.misses, body.pending]).toEqual([[], []])
+    expect(body.display).toMatchObject({ hitsLabel: 'Customer escapes', notListed: { count: 2, text: 'defects with no customer escape, not listed' } })
+    expect(body.display.population.jql).toBe('issuetype = Defect AND created >= "2026-10-01" AND (parent in (BCIN-100) OR issue in linkedIssues("BCIN-100")) ORDER BY created DESC')
+    expect(body.display.population.note).toMatch(/Jira’s count may differ/)
+  })
+  it('with a feature filter, the JQL names that feature only (code review 2026-11-18)', () => {
+    const more = [...rows, base('plan-scenario:BCIN-200:plan', 'plan-scenario', { kind: 'plan', key: 'BCIN-200', folder: 'BCIN-200', status: 'approved' })]
+    const body = apiResponse('/api/rows', new URLSearchParams('metric=escape.rate&feature=BCIN-200'), ledgerOf(more), '2026-11-18').body
+    expect(body.display.population.jql).toContain('parent in (BCIN-200)')
+  })
+})
+
+// "AI fell back to a person" lists only the blocks; the decided ones are one count line
+// (SPEC-unit-details §2.2, R3).
+describe('/api/rows for verify.fallback: hits only', () => {
+  const verify = (key, label) => ({
+    id: `verify:${key}`, lane: 'verify', date: '2026-11-12', project: 'BCIN', view: null, job: null, model: null, source,
+    facts: { label, labelName: null, labelAt: '2026-11-12T01:00:00.000Z', labelDateBasis: 'changelog', reopened: false, eligible: false, featureKeys: [] },
+    corrections: [], verdictOverride: null,
+  })
+  it('returns the blocks, no misses, and a not-listed line for the rest', () => {
+    const body = get('/api/rows', 'verify.fallback', [verify('BCIN-1', 'block'), verify('BCIN-2', 'pass'), verify('BCIN-3', 'fail')])
+    expect(body.hits.map((u) => u.key)).toEqual(['BCIN-1'])
+    expect([body.misses, body.pending]).toEqual([[], []])
+    expect(body.display).toEqual({ hitsLabel: 'Handed to a person (block)', notListed: { count: 2, text: 'decided by the AI (pass or fail), not listed' } })
+  })
+  it('with no block, the hit group is empty and the line still counts the rest', () => {
+    const body = get('/api/rows', 'verify.fallback', [verify('BCIN-2', 'pass')])
+    expect(body.hits).toEqual([])
+    expect(body.display.notListed.count).toBe(1)
+  })
+  it('other metrics carry no display block', () => {
+    expect(get('/api/rows', 'verify.coverage', [verify('BCIN-2', 'pass')])).not.toHaveProperty('display')
   })
 })

@@ -71,6 +71,8 @@ const postAnswer = async (payload) => {
 export const answer = (itemId, answerId, reason) => postAnswer({ itemId, answer: answerId, reason });
 // One answer for every question in a day group (all or nothing on the server).
 export const answerAll = (itemIds, answerId, reason) => postAnswer({ itemIds, answer: answerId, reason });
+// The owner's note on a unit (SPEC-unit-details §2.1), through the same loopback-only route.
+export const postNote = (rowId, text, detail) => postAnswer({ note: { rowId, text, ...(detail ? { detail } : {}) } });
 
 // Evidence (SPEC-data-accuracy §4.7): one defect's or run finding's bundle, and one file's text.
 export const fetchEvidenceBundle = (id) => getJson(`/api/evidence-bundle?id=${encodeURIComponent(id)}`);

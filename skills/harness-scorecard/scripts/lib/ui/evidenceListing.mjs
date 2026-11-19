@@ -10,17 +10,17 @@ import { join, sep } from 'node:path'
 import { featureFolderKey } from '../../../../../lib/qa-plans/featureFolder.mjs'
 import { isSafeSessionId } from '../readers/usage/values.mjs'
 
-const KEY = /^[A-Z][A-Z0-9_]*-\d+$/
+export const KEY = /^[A-Z][A-Z0-9_]*-\d+$/
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._ -]*$/
-const IMAGE = /\.(png|jpe?g|webp)$/i
+export const IMAGE = /\.(png|jpe?g|webp)$/i
 // Same rule as ISSUE_FILE in readers/skills/runIssueFiles.mjs (not exported there): I-<n>.md and
 // I-<n>-<slug>.md. The id is the I-<n> prefix.
 const ISSUE_FILE = /^I-\d+(?:[-.][^/]*)?\.md$/
-const HEAD_BYTES = 8 * 1024
+export const HEAD_BYTES = 8 * 1024
 const JSON_BYTES = 64 * 1024
 const TEXT_BYTES = 2 * 1024 * 1024
 const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
-const EMPTY_PLAN = Object.freeze({ folder: null, frozen: null, caseFiles: [], cases: [], receipts: [], briefing: null, caseText: null })
+const EMPTY_PLAN = Object.freeze({ folder: null, planFile: null, frozen: null, caseFiles: [], cases: [], receipts: [], briefing: null, caseText: null })
 const CASE_ID = /^(?:TC-[\w-]+|T\d+)$/
 const BLOCK_CHARS = 4000
 const CUT = '… (cut; open the file for the rest)'
@@ -79,9 +79,9 @@ const byName = (a, b) => a.localeCompare(b, 'en', { numeric: true })
 // Dirents never follow symlinks: a symlinked file or folder is neither isFile() nor isDirectory().
 const direntsOf = (abs) => { try { return readdirSync(abs, { withFileTypes: true }).filter((e) => SAFE_NAME.test(e.name)) } catch { return [] } }
 
-// The folder reader for one root (output/qa-test-run or output/qa-test-plan): a folder whose real
+// The folder reader for one root (output/qa-test-run, output/qa-test-plan or output/rtt-verify): a folder whose real
 // path is outside the root's real path reads as empty, so a symlinked folder is never followed out.
-const folderReader = (rootAbs) => {
+export const folderReader = (rootAbs) => {
   const rootReal = realOr(rootAbs)
   const entries = (abs) => {
     const real = rootReal && realOr(abs)
@@ -95,7 +95,7 @@ const folderReader = (rootAbs) => {
 }
 
 // Allocates no more than the file's size (fstat), up to the cap.
-const readCapped = (abs, cap) => {
+export const readCapped = (abs, cap) => {
   try {
     const fd = openSync(abs, OPEN_FLAGS)
     try {
@@ -110,7 +110,7 @@ const readCapped = (abs, cap) => {
 const readJson = (abs) => { try { return JSON.parse(readCapped(abs, JSON_BYTES)) } catch { return null } }
 
 // --- sections ------------------------------------------------------------------------------
-const receiptsIn = (r, abs, rel) => r.filesIn(join(abs, 'receipts'), /^session-.+\.json$/).map((name) => {
+export const receiptsIn = (r, abs, rel) => r.filesIn(join(abs, 'receipts'), /^session-.+\.json$/).map((name) => {
   const json = readJson(join(abs, 'receipts', name))
   return {
     file: `${rel}/receipts/${name}`, runtime: plain(json?.runtime), sessionId: isSafeSessionId(json?.sessionId) ? json.sessionId : null,
@@ -174,25 +174,31 @@ const caseTextOf = (r, abs, rel, frozen, caseNames, caseId) => {
   return { draft: frozen ? firstBlock(abs, rel, [frozen.path], caseId) : null, approved: firstBlock(abs, rel, approvedFiles, caseId) }
 }
 
-const planOf = (outputDir, featureKey, caseId) => {
+const planOf = (outputDir, folder, caseId) => {
   const root = join(outputDir, 'qa-test-plan')
   const r = folderReader(root)
-  if (!r.dirsIn(root).includes(featureKey)) return EMPTY_PLAN
-  const rel = `qa-test-plan/${featureKey}`
+  if (!r.dirsIn(root).includes(folder)) return EMPTY_PLAN
+  const rel = `qa-test-plan/${folder}`
   const abs = join(outputDir, rel)
   const frozen = r.hasFile(abs, 'draft.frozen.md') ? { path: `${rel}/draft.frozen.md`, provenance: provenanceOf(abs) } : null
   const caseNames = r.filesIn(join(abs, 'cases'), /\.md$/).map((n) => `${rel}/cases/${n}`)
   const caseFiles = caseNames.length ? caseNames : (r.hasFile(abs, 'test-plan.md') ? [`${rel}/test-plan.md`] : [])
   return {
-    folder: rel, frozen, caseFiles, cases: casesFrom(abs, rel, frozen ? [frozen.path] : caseFiles), receipts: receiptsIn(r, abs, rel),
+    folder: rel, planFile: r.hasFile(abs, 'test-plan.md') ? `${rel}/test-plan.md` : null, frozen, caseFiles, cases: casesFrom(abs, rel, frozen ? [frozen.path] : caseFiles), receipts: receiptsIn(r, abs, rel),
     briefing: r.hasFile(abs, 'briefing.md') ? `${rel}/briefing.md` : null, caseText: caseTextOf(r, abs, rel, frozen, caseNames, caseId),
   }
 }
 
+const safeFolder = (n) => typeof n === 'string' && SAFE_NAME.test(n) && !n.includes('..')
+
 // → { featureKey, plan, runs } for evidenceBundle; runFolders: folder names from the ledger rows;
-// caseId (a plan scenario's case): adds plan.caseText, that case's text in the draft and the plan.
-export const listEvidence = ({ outputDir, featureKey, runFolders = [], caseId = null }) => {
+// caseId (a plan scenario's case): adds plan.caseText, that case's text in the draft and the plan;
+// planFolder (a plan row's or plan case's own folder, e.g. BCIN-1140-web): the plan folder to list
+// instead of the feature key's (SPEC-unit-details §2.7). An unsafe name lists no plan.
+export const listEvidence = ({ outputDir, featureKey, runFolders = [], caseId = null, planFolder = null }) => {
   if (typeof featureKey !== 'string' || !KEY.test(featureKey)) return { featureKey: null, plan: EMPTY_PLAN, runs: [] }
-  const named = runFolders.filter((n) => typeof n === 'string' && SAFE_NAME.test(n) && !n.includes('..'))
-  return { featureKey, plan: planOf(outputDir, featureKey, caseId), runs: runsOf(outputDir, featureKey, named) }
+  const named = runFolders.filter(safeFolder)
+  const folder = planFolder === null ? featureKey : planFolder
+  const plan = safeFolder(folder) ? planOf(outputDir, folder, caseId) : EMPTY_PLAN
+  return { featureKey, plan, runs: runsOf(outputDir, featureKey, named) }
 }

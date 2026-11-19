@@ -64,6 +64,10 @@ describe('evidenceTarget', () => {
     expect(evidenceTarget(rows, 'defect:BCIN-9')).toEqual({ ok: true, row: rows[0] })
     expect(evidenceTarget(rows, finding().id).ok).toBe(true)
   })
+  it('a verify row is a target (SPEC-unit-details §2.7)', () => {
+    const verify = { id: 'verify:BCIN-1', lane: 'verify', facts: {} }
+    expect(evidenceTarget([verify], 'verify:BCIN-1')).toEqual({ ok: true, row: verify })
+  })
   it('404 for an unknown id, 400 for a run row, another lane or no id', () => {
     expect(evidenceTarget(rows, 'defect:NOPE-1')).toEqual({ ok: false, status: 404, code: 'UNKNOWN_ROW' })
     expect(evidenceTarget(rows, runRow.id)).toEqual({ ok: false, status: 400, code: 'NOT_EVIDENCE_TARGET' })
@@ -75,7 +79,7 @@ describe('evidenceTarget', () => {
 describe('bundleScope', () => {
   it('a defect scopes to its escape feature and the run folders whose plan key is that feature', () => {
     const rows = [defect(), runRow, { ...runRow, id: 'x', facts: { ...runRow.facts, feature: 'BCIN-1-web', run: 'r' } }, { ...runRow, id: 'y', facts: { ...runRow.facts, feature: 'BCIN-2', planKey: 'BCIN-2' } }]
-    expect(bundleScope(defect(), rows)).toEqual({ featureKey: 'BCIN-1', runFolders: ['BCIN-1', 'BCIN-1-web'], caseId: null })
+    expect(bundleScope(defect(), rows)).toEqual({ featureKey: 'BCIN-1', planFolder: null, runFolders: ['BCIN-1', 'BCIN-1-web'], caseId: null })
   })
   it('a finding scopes to its plan key, falling back to its folder key', () => {
     expect(bundleScope(finding(), [runRow]).featureKey).toBe('BCIN-1')

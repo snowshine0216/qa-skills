@@ -32,11 +32,18 @@ const keptEvidence = (evidence, asOf) =>
 const knownFirstCi = (prs) => prs.filter((p) => p.firstCiFrom === 'first-run' && typeof p.firstCiGreen === 'boolean' && p.firstCommit)
   .map((p) => ({ repo: p.repo, number: p.number, firstCommit: p.firstCommit, firstCiGreen: p.firstCiGreen }))
 
-export const githubInputs = (cache, asOf) => {
-  if (!cache) return { since: null, openOrRecent: [], evidenceCache: {}, knownFirstCi: [] }
+// The PRs author runs recorded (pr.json / task.pr_url / record-pr): fetched even when the author
+// listing misses them (code review 2026-11-18; SPEC-unit-details §2.5 "the scorecard fetches that PR").
+export const recordedPrTargets = (rows) => rows
+  .filter((r) => r.lane === 'author-pr' && typeof r.facts?.repo === 'string' && r.facts.repo && Number.isInteger(r.facts.prNumber))
+  .map((r) => ({ repo: r.facts.repo, number: r.facts.prNumber }))
+const uniqueTargets = (targets) => [...new Map(targets.map((t) => [key(t), t])).values()]
+
+export const githubInputs = (cache, asOf, recorded = []) => {
+  if (!cache) return { since: null, openOrRecent: uniqueTargets(recorded), evidenceCache: {}, knownFirstCi: [] }
   return {
     since: cache.lastSuccessAt ? minusDays(cache.lastSuccessAt, OVERLAP_DAYS) : null,
-    openOrRecent: (cache.prs ?? []).filter((p) => stillMoving(p, asOf) || needsFirstCi(p)).map((p) => ({ repo: p.repo, number: p.number })),
+    openOrRecent: uniqueTargets([...(cache.prs ?? []).filter((p) => stillMoving(p, asOf) || needsFirstCi(p)).map((p) => ({ repo: p.repo, number: p.number })), ...recorded]),
     evidenceCache: keptEvidence(cache.defectEvidence, asOf),
     knownFirstCi: knownFirstCi(cache.prs ?? []),
   }

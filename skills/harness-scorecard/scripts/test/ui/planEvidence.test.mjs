@@ -59,12 +59,12 @@ const LISTING = Object.freeze({
 const bundleOf = (caseId, listing = LISTING) => planScenarioBundle(SCENARIOS.find((s) => s.facts.caseId === caseId), ROWS, listing)
 
 describe('evidence target and scope for a plan case', () => {
-  it('a plan scenario is an evidence target; the plan row is not', () => {
+  it('a plan scenario is an evidence target, and so is its plan row (SPEC-unit-details §2.7)', () => {
     expect(evidenceTarget(ROWS, SCENARIOS[0].id)).toEqual({ ok: true, row: SCENARIOS[0] })
-    expect(evidenceTarget(ROWS, planRow.id)).toEqual({ ok: false, status: 400, code: 'NOT_EVIDENCE_TARGET' })
+    expect(evidenceTarget(ROWS, planRow.id)).toEqual({ ok: true, row: planRow })
   })
   it('scope: the plan key, the ledger run folders and the case id', () => {
-    expect(bundleScope(SCENARIOS[0], ROWS)).toEqual({ featureKey: 'BCIN-1', runFolders: ['BCIN-1'], caseId: 'TC-01' })
+    expect(bundleScope(SCENARIOS[0], ROWS)).toEqual({ featureKey: 'BCIN-1', planFolder: 'BCIN-1', runFolders: ['BCIN-1'], caseId: 'TC-01' })
     expect(bundleScope(issue, ROWS).caseId).toBeNull()
   })
   it('evidenceBundle hands a plan scenario to the plan bundle', () => {

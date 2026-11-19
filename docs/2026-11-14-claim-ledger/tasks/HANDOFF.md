@@ -1,15 +1,110 @@
-# Handoff: harness-scorecard, data accuracy merged (2026-11-18)
+# Handoff: harness-scorecard, unit details Phase 1 and 2 done (2026-11-18)
 
-Start here in a new session. Read this file, then `SPEC-data-accuracy.md`, `METRICS-CATALOG.md`,
-`SPEC-stage-2-receipts.md` and `SPEC-by-function.md` (all in `docs/2026-11-14-claim-ledger/`), then
-run `git status`.
+Start here in a new session. Read this file, then `SPEC-unit-details.md`,
+`tasks/plan-unit-details.md` and `tasks/todo-unit-details.md` (all in `docs/2026-11-14-claim-ledger/`),
+then run `git status` and `git log --oneline main..HEAD`. For background: `SPEC-data-accuracy.md`
+§4.5–4.9 (units panel, evidence) and `METRICS-CATALOG.md`.
 
-**State (2026-11-18):** "Every number correct and explainable" (areas 2 and 3: metrics and UI) is
-merged to `main` as #1222, with the owner's signed answer-key amendment. **Next session: area 1,
-verify cost and time (§ Next 0), before the Stage 4 knowledge center.** The owner pulls `main` in the
-primary checkout, collects and restarts the server (with `serve --public` to share it on the LAN).
+**State (2026-11-19):** unit details Phase 1 and 2 are merged to `main` as #1228 (`144b77cc2`,
+2026-11-18); the owner signed the answer-key amendment. Follow-up on branch
+`harness-scorecard-escape-population` (from `main` 6702c60a7): `escape.rate` counts only defects on
+features qa-test-plan or qa-test-run worked on (owner 2026-11-19; scratch copy 0 / 90 → 0 / 74).
+Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
 
-## Current: Every number correct and explainable (signed and merged 2026-11-18, #1222)
+## Current: unit details, verify and author evidence, cost per feature
+
+- **Branch:** `harness-scorecard-enhancements` in the worktree `.claude/worktrees/sprightly-jumping-barto`.
+- **Phase 1 commits:** 979f3589a T0, 139b8d6cf spec/plan, 9e93a7743 T1, 653d8f571 T2, f93379e76 T3,
+  69ce2a51d T4, be22a3810 T5, 27239ccb8 Checkpoint A, e6f3e67ba handoff.
+- **Phase 2 commits (oldest first):**
+  - 6171288f8 T6: plan evidence (`ui/planRowEvidence.mjs`, `ui/js/render/planRowEvidencePanel.js`); the
+    listing reads a plan row's own folder (`listEvidence({ planFolder })`, e.g. BCIN-1140-web; also
+    fixes plan cases of suffixed folders); Evidence button only where the server sets `evidenceId`.
+  - 687c1a71e T7: reasons for discovery coverage, plan approved, escape rate; names for plan, escape
+    and author units; defect feature falls back to `featureKeys`.
+  - 9d9da4747 T8: `collector/settle/authorPrs.mjs` replaces `linkAuthor` (see § Author PR rules).
+  - fd9d217ac T9: `metrics/author.mjs` (parked draft wired, `tasks/parked-t9/` removed).
+  - 954167695 T10: contract coverage from merged PRs' changed files; reader keeps TC purpose and spec path.
+  - 94cd1cd4a T11: qa-wdio-author `record-pr` verb (`scripts/lib/pr/recordPr.mjs`,
+    `references/record-pr.md`, one mandatory line in SKILL.md, which is at its 199-line limit).
+  - 906622632 T12: author evidence (`ui/authorEvidence.mjs`, `ui/js/render/authorEvidencePanel.js`),
+    served root `qa-wdio-author/` (a run's HANDOFF.md, reports/*.md, halt_*.md only).
+  - 3aee8c2ca T13: customer escapes hits-only with a filter JQL (`ui/escapeJql.mjs`); 5d8e6fc9f the
+    JQL names only features Jira knows (PILOT-1106 is not in Jira and broke the query).
+  - 8855ec49c T14: `ui/featureCost.mjs`, per-skill cost per feature, shared marker, All features row.
+  - ea270ea3b T15: owner note per unit (`queue/noteCorrection.mjs`, field `note` in corrections.jsonl,
+    kept on `row.notes` apart from answers; Note button hidden for LAN viewers).
+  - Review fixes: 463b34ffb security (Medium: the author root served any .md; Low: symlink target
+    re-checked on every root, record-pr re-reads task.json, notes drop C1/bidi marks); 6e59d000e test
+    review (latest run keeps a shared recorded PR, a recorded PR missing from the cache is never
+    swapped, unread PR files leave a TC pending, record-pr refuses an unreadable pr.json or another
+    task.pr_url, no double note save); 2987d23aa code review (see § Author PR rules; recorded PRs are
+    fetched; a note on a contract TC stays with that TC; the JQL follows the feature filter).
+- **Gate:** `npx vitest run skills/harness-scorecard skills/qa-test-plan skills/qa-test-run
+  skills/qa-wdio-author lib/tests/noBridgeSelector.test.mjs lib/run-receipt lib/qa-plans` → 3,977 pass,
+  0 fail at 2987d23aa (after every review fix).
+- **Checkpoint B real check (scratch copy, collect 2026-11-18 10:44 UTC, Jira read):** author.merged
+  5 / 5 with 5 runs left out (25162 BCED-7586, 25313 BCIN-9416 until backfill, 25357 BCIN-9416 by spec
+  files, 25444 BCIN-10482, 25557 BCIN-1140); contract 15 / 15; plan evidence BCIN-6386 29 / 54
+  covered with sessions $8.45 (wrote the frozen draft), $10.85, $11.38; escape.rate 0 hits, 90 not
+  listed, JQL of 6 features; discovery coverage 30 / 61 with reasons; By feature All features $286.29
+  = Spend; a note saved and shown, numbers unchanged. Screenshots
+  `output/playwright/harness-scorecard/ud-nft-*.png` (desktop + 390 px), 0 console errors, no
+  sideways scroll. A second scratch collect after the review fixes gave the same numbers. A scratch server may still run on http://127.0.0.1:8132/ (the Phase 1 one on 8131).
+
+### Author PR rules (settle/authorPrs.mjs, after the reviews)
+
+1. A run joins the PR it recorded (pr.json / task.pr_url / record-pr), even when the GitHub read lacks
+   it (then it reads "open, or not in the GitHub read"; recorded PRs are now added to the re-read list).
+2. Else, only if the run wrote tests (author stage completed) and no later run of its feature has a
+   PR: the earliest PR opened on or after the run that changed its spec files, then names the key, a
+   TC id `<KEY>_nn`, or the key in its branch. Latest run first; each PR claimed once; an empty run
+   repo no longer blocks.
+3. A feature's earliest PR naming its key, opened on or after the feature's first plan/run/author
+   activity and changing a `tests/` file, when no run claimed it, is a no-run unit ("no qa-wdio-author
+   run found", or "not recorded by any qa-wdio-author run of KEY" when the feature has runs).
+4. Two runs on one PR give one row, the latest run's. Contract coverage: a TC is authored when a
+   merged PR of its feature changed its `spec_path`; unread PR files leave it pending.
+
+### Owner steps
+
+1. Look at the New feature test tab (and the RTT verify tab from Phase 1) on a scratch server or
+   after the merge.
+2. Done: signed the answer-key amendment of 2026-11-18 "unit details: authored PRs and contract
+   coverage" (`answer-key.md`; METRICS-CATALOG rows for `author.merged` and `author.contract-coverage`).
+3. Run the three backfills from the primary checkout (they write into `output/qa-wdio-author/`):
+   ```
+   bash skills/qa-wdio-author/scripts/run.sh record-pr BCIN-152 --run 20261021T012244Z-976894ef --url https://github.com/mstr-kiai/web-dossier/pull/25313
+   bash skills/qa-wdio-author/scripts/run.sh record-pr BCIN-9416 --run 20261028T041420Z-400844eb --url https://github.com/mstr-kiai/web-dossier/pull/25357
+   bash skills/qa-wdio-author/scripts/run.sh record-pr BCED-7586 --run 20261017T021319Z-7f6d04a0 --url https://github.com/mstr-kiai/web-dossier/pull/25162
+   ```
+   After the next collect, 25313 joins BCIN-152 and all five PRs read "merged" by the run's record.
+4. Decided 2026-11-19:
+   - `escape.rate` counts only defects parented by or linked to a feature qa-test-plan or qa-test-run
+     worked on (`metrics/escapeRate.mjs`), the same population as the panel's JQL. Was every defect
+     read: 0 / 90 → 0 / 74 on the scratch copy.
+   - Notes stay visible to LAN viewers; only writing them is local.
+   - Still a default: a no-run PR must change a `tests/` file (from the code review); all five real
+     PRs do.
+
+### Working tips for this worktree (learned 2026-11-18)
+
+- The sandbox rejects heredocs mixed with other commands, `source`/`.` and the word `eval` in a
+  command line, and `cd` into the primary checkout. Write edit scripts as `.py` files in the
+  scratchpad and run `python3 <file>`; wrap nvm in a script (`export NVM_DIR=…; source …/nvm.sh;
+  npx vitest run …`) and run it with `bash <script>`.
+- `playwright-cli run-code --filename=` only reads files under the worktree: put scripts in
+  `.playwright-cli/`. After `goto` to the same URL with a new hash, call `page.reload()` or open
+  dialogs stay open.
+- Scratch real-data check: copy the live outputs' text files (`.md/.json/.jsonl/.txt/.html` under
+  `qa-test-plan qa-test-run qa-wdio-author qa-wdio-fix-jobs rtt-verify strategy-test`, plus
+  `harness-scorecard/` without `.collect.mutex.sqlite` and `logs`) into `<scratch>/root/output/`,
+  copy `rtt-verify/**/*.png` for evidence screenshots, then
+  `QA_SKILLS_MAIN_ROOT=<scratch>/root bash skills/harness-scorecard/scripts/run.sh collect` and
+  `… serve --port 8131`. A collect takes about 6 min (GitHub PR files, Jira timeout).
+- Read-only checks of the live ledger: `sqlite3 -readonly <primary>/output/harness-scorecard/ledger.sqlite`.
+
+## Previous: Every number correct and explainable (signed and merged 2026-11-18, #1222)
 
 - **Branch:** `harness-scorecard-data-accuracy`, merged to `main` as #1222 (squash). Spec
   `SPEC-data-accuracy.md`, plan `tasks/plan-data-accuracy.md`, todo `tasks/todo-data-accuracy.md`,
@@ -127,7 +222,10 @@ primary checkout, collects and restarts the server (with `serve --public` to sha
 
 ## Next
 
-### 0. Area 1: verify cost and time (next session, before the Stage 4 knowledge center)
+### 0. Area 1: verify cost and time (after unit-details Phase 2, before the Stage 4 knowledge center)
+
+Partly started by unit-details: T5 lists the sessions behind every function's Spend with the reason
+a cost is missing, and T14 adds per-skill cost per feature. The rest below still applies.
 
 The owner split data accuracy into three areas on 2026-11-18. Areas 2 (metric calculations) and 3
 (UI) are done (#1222). Area 1 is the same treatment for cost and time: every spend, active-time and

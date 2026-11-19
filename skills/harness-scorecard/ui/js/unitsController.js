@@ -4,15 +4,15 @@
 // and page controls are handled on the dialog and stopped there, so main.js's page-table handlers
 // never see them. Evidence buttons bubble on to the evidence controller, whose dialog opens on top.
 // Closing (Esc, Close or the backdrop) returns focus to the link that opened the dialog.
-import { fetchRows } from './api.js';
+import { fetchRows, postNote } from './api.js';
 import { onBackdrop } from './dialogs.js';
-import { metricText, nextUnitsTables, unitsDialog, unitsStatus } from './render/unitsPanel.js';
+import { metricText, nextUnitsTables, noteForm, unitsDialog, unitsStatus } from './render/unitsPanel.js';
 
 const EMPTY_TABLES = Object.freeze({ filters: {}, sorts: {}, pages: {} });
 const dialogEl = () => document.getElementById('units-dialog');
 const sel = (value) => CSS.escape(value);
 
-// The one mutable reference, owned here: { metricId, meta, rows, status, tables, opener } or null.
+// The one mutable reference, owned here: { metricId, meta, rows, status, tables, opener, filter } or null.
 let shown = null;
 
 // focus: selectors tried in order; the first match gets focus, else the Close button.
@@ -25,13 +25,13 @@ const paint = (focus = []) => {
 
 const openUnits = async (link, filterOf) => {
   const metricId = link.dataset.units;
-  const request = { metricId, meta: metricText(metricId), rows: null, status: 'Loading…', tables: EMPTY_TABLES, opener: link };
+  const request = { metricId, meta: metricText(metricId), rows: null, status: 'Loading…', tables: EMPTY_TABLES, opener: link, filter: filterOf() };
   shown = request;
   paint();
   if (!dialogEl().open) dialogEl().showModal();
   dialogEl().querySelector('[data-units-close]')?.focus();
   try {
-    const rows = await fetchRows(metricId, filterOf());
+    const rows = await fetchRows(metricId, request.filter);
     if (shown !== request) return; // another rate was opened meanwhile
     shown = { ...request, rows };
   } catch (e) {
@@ -81,9 +81,48 @@ const applyAction = (e, { action, focus }) => {
   paint(focus);
 };
 
+// Notes (SPEC-unit-details §2.1): Note opens one form under its row, Save posts it and reloads the
+// rows (the table state is kept), Cancel removes the form. A refused save keeps the form and says why.
+const openNoteForm = (button) => {
+  const cell = button.closest('td');
+  if (cell.querySelector('[data-note-form]')) return;
+  button.insertAdjacentHTML('afterend', noteForm(button.dataset.noteRow, button.dataset.noteDetail ?? ''));
+  cell.querySelector('[data-note-form] textarea')?.focus();
+};
+
+const saveNote = async (form) => {
+  const status = form.querySelector('[data-note-status]');
+  const save = form.querySelector('[data-note-save]');
+  const text = form.querySelector('textarea').value.trim();
+  if (save.disabled) return;
+  if (!text) { status.textContent = 'Write a note first.'; return; }
+  status.textContent = 'Saving…';
+  save.disabled = true;
+  const request = shown;
+  const args = [form.dataset.noteForm, text, ...(form.dataset.noteDetail ? [form.dataset.noteDetail] : [])];
+  const result = await postNote(...args).catch((e) => ({ status: 0, body: { error: e.message } }));
+  if (result.status !== 200) { save.disabled = false; status.textContent = `Not saved: ${result.body?.error ?? result.status}`; return; }
+  const rows = await fetchRows(request.metricId, request.filter).catch(() => null);
+  // Same panel still open: keep its table state (a sort or filter changed meanwhile) and show the note.
+  const samePanel = shown && shown.metricId === request.metricId && shown.opener === request.opener;
+  if (!samePanel || !rows) { status.textContent = 'Saved. Reopen the panel to see it.'; return; }
+  shown = { ...shown, rows };
+  paint();
+};
+
+const noteAction = (e) => {
+  const open = e.target.closest('[data-note-row]');
+  if (open) { openNoteForm(open); return true; }
+  const form = e.target.closest('[data-note-form]');
+  if (form && e.target.closest('[data-note-save]')) { saveNote(form); return true; }
+  if (form && e.target.closest('[data-note-cancel]')) { form.remove(); return true; }
+  return false;
+};
+
 const onDialogClick = (e) => {
   const dialog = dialogEl();
   if (onBackdrop(dialog, e) || e.target.closest('[data-units-close]')) { dialog.close(); return; }
+  if (noteAction(e)) return;
   const found = tableAction(e.target);
   if (found) applyAction(e, found);
 };

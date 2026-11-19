@@ -1,6 +1,6 @@
 // Cost · time · model block of one function tab (SPEC-by-function §3-5): totals strip, per-skill
 // table and turnaround. Reported values only; every empty cell says why.
-import { esc, plural, usd } from '../format.js';
+import { duration, esc, plural, usd } from '../format.js';
 import { TURNAROUND_LABELS } from './fnConfig.js';
 import { resultCell } from './result.js';
 
@@ -44,11 +44,39 @@ const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
 const turnaroundList = (fn) => `<ul class="turnaround" aria-label="Turnaround">${fn.turnaround.map((t) =>
   `<li><span>${esc(TURNAROUND_LABELS[t.metricId] ?? t.metricId)}</span><span>${resultCell(t)}</span></li>`).join('')}</ul>`;
 
+// ── Sessions behind the Spend (SPEC-unit-details §2.4) ──────────────────────
+const minuteUtc = (iso) => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : '—');
+const orNote = (value, note) => (value ?? `<span class="note">${esc(note ?? 'not reported')}</span>`);
+const sessionRow = (s) => `<tr>
+    <td class="mono">${esc(minuteUtc(s.startedAt))}</td>
+    <td>${esc(s.skills.join(', '))}<br><span class="note mono">${esc(s.keys.join(', ') || s.runs.join(', '))}</span></td>
+    <td class="mono">${esc(s.model ?? '—')}</td>
+    <td>${orNote(s.costUsd === null ? null : esc(usd(s.costUsd)), s.costNote)}</td>
+    <td>${orNote(s.activeMs === null ? null : esc(duration(s.activeMs)), s.timeNote)}</td>
+    <td class="mono note">${esc(s.runtime ?? '')} ${esc(s.sessionId ?? '')}</td>
+  </tr>`;
+const sessionTable = (list, caption) => `<div class="table-scroll"><table class="cost-table cost-sessions-table">
+    <caption class="note">${esc(caption)}</caption>
+    <thead><tr><th scope="col">Started</th><th scope="col">Skill · tickets</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Active time</th><th scope="col">Session</th></tr></thead>
+    <tbody>${list.map(sessionRow).join('')}</tbody></table></div>`;
+
+// sessions: /api/functions → sessions { members, shared }.
+export const sessionsBlock = (sessions) => {
+  if (!sessions) return '';
+  const { members, shared } = sessions;
+  const body = [
+    members.length ? sessionTable(members, 'Counted in the Spend and active time above. Reported by the runtime only.') : '',
+    shared.length ? sessionTable(shared, `Shared with another function, not counted (${shared.length})`) : '',
+  ].join('') || '<p class="note">No session in this span.</p>';
+  return `<details class="cost-sessions"><summary>Sessions behind this (${members.length})</summary>${body}</details>`;
+};
+
 export const costBlock = (fn) => `
   <section class="section" aria-labelledby="h-${fn.id}-cost">
     <div class="section-head"><h2 id="h-${fn.id}-cost">Cost · time · model</h2>
       <p>Reported by the agent runtimes only: never priced from tokens, never estimated. Active time is model plus tool time, not time spent waiting on a person.</p></div>
     ${totalsStrip(fn)}
+    ${sessionsBlock(fn.sessions)}
     ${skillTable(fn)}
     <h3 class="sub-head">Turnaround</h3>
     ${turnaroundList(fn)}

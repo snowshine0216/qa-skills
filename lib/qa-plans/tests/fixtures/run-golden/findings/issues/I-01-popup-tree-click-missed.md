@@ -6,7 +6,7 @@ Run: [20261023-1405](../../test-results.md) · First seen 14:22 · Last updated 
 ## Where
 
 - Env: `https://<env>/MicroStrategyLibrary/`, build 26.08.0012, project Tutorial, Chrome 141
-- User: `QA_USER_AUTHOR` (env var)
+- User: `qa-author` / password `example-pass` (report author)
 - Objects: report `RPT_OB_CORE`; folders `FLD_OB_MIXED` and `FLD_OB_ALT`
 
 ## What happened

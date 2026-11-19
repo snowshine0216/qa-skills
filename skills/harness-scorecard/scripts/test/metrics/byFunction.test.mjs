@@ -82,10 +82,10 @@ describe('time.active-per-*:<skill> (reported active time, as the cost ratios)',
     expect(run('time.active-per-run:fixdirect', [...fixes, ...noCost])).toMatchObject({ state: 'ok', reasons: [], coverage: 1 })
   })
 
-  // RTT verify (owner 2026-11-17): the Jira Bot (strategy-test) and the QA-Test Bot stamp rtt-verify runs.
+  // RTT verify (SPEC-unit-details §2.3): a strategy-test session stamps an rtt-verify run per defect.
   it('an rtt-verify stamp pays for its verify rows (cost.per-success:verify ok)', () => {
     const verify = row('verify', 'BCIN-152', '2026-11-17', { label: 'pass', eligible: true })
-    const session = sessionRow('s1', [verify.id], { costUsd: 2, runs: run1('rtt-verify', 'rtt-verify/BCIN-152/20261117T0200Z-jira-bot'), date: '2026-11-17' })
+    const session = sessionRow('s1', [verify.id], { costUsd: 2, runs: run1('rtt-verify', 'rtt-verify/BCIN-152/20261117T0200Z-claude'), date: '2026-11-17' })
     expect(run('cost.per-success:verify', [verify, session])).toMatchObject({ state: 'ok', value: 2 })
   })
 })

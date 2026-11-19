@@ -7,7 +7,9 @@ import { rowPredicate, validateFilter } from '../metrics/filters.mjs'
 import { latestReceipts } from '../metrics/sources.mjs'
 import { labelConflicts } from '../metrics/escape.mjs'
 import { FUNCTION_ROUTES } from './functionsApi.mjs'
-import { tcSummary, unitSummary } from './tcRows.mjs'
+import { tcSummary, unitNames, unitSummary } from './tcRows.mjs'
+import { shapeGroups } from './unitsDisplay.mjs'
+import { ESCAPE_JQL_NOTE, escapeJql, testedFeatures } from './escapeJql.mjs'
 
 const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature']
 const DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
@@ -37,8 +39,13 @@ const rowsRoute = ({ ledger, options, params }) => {
   if (!knownMetric(metric)) return reply(400, { error: 'UNKNOWN_METRIC', metric })
   const result = computeOne(metric, ledger.rows, { ...options, includeUnits: true })
   const units = result.units ?? []
-  const pick = (hit) => units.filter((u) => u.hit === hit).map(unitSummary)
-  return reply(200, { metric, hits: pick(true), misses: pick(false), pending: pick(null), leftOut: (result.leftOut ?? []).map(unitSummary) })
+  const names = unitNames(ledger.rows)
+  const summary = (u) => unitSummary(u, names)
+  const pick = (hit) => units.filter((u) => u.hit === hit).map(summary)
+  const groups = { hits: pick(true), misses: pick(false), pending: pick(null), leftOut: (result.leftOut ?? []).map(summary) }
+  const features = testedFeatures(ledger.rows).filter((k) => !options.filter.feature || k === options.filter.feature)
+  const population = metric === 'escape.rate' ? { jql: escapeJql(features), note: ESCAPE_JQL_NOTE } : null
+  return reply(200, { metric, ...shapeGroups(metric, groups, population) })
 }
 
 const tcsRoute = ({ ledger, options }) => {

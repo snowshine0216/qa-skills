@@ -43,7 +43,7 @@ const executed = (c) => (c.runsRead
   ? `${b(c.executed)} of ${b(c.approved)} approved cases have a case audit in ${esc(c.runsRead)} read run${c.runsRead === 1 ? '' : 's'}${c.notExecuted.length ? `; not executed: ${ids(c.notExecuted)}` : ''}`
   : 'No run of this feature was read, so execution is unknown.');
 
-const coverageSection = (c) => `<section class="evidence-section" aria-label="Coverage"><h3>Coverage of the ${esc(c.feature ?? '')} plan</h3>
+export const coverageSection = (c) => `<section class="evidence-section" aria-label="Coverage"><h3>Coverage of the ${esc(c.feature ?? '')} plan</h3>
     ${list([
       `<li>${b(c.covered)} of ${b(c.approved)} approved cases were in the frozen AI draft; ${notCovered(c)}</li>`,
       `<li>${dropped(c)}</li>`,

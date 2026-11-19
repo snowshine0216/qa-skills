@@ -4,10 +4,9 @@ import { buildResult } from './result.mjs'
 import { byLane, unit } from './joins.mjs'
 import { RUN_DETECTION_METRICS } from './runDetection.mjs'
 import { reasonFrom } from './unitReasons.mjs'
-
-const VERIFY_WINDOW_DAYS = 30
-const ageDays = (date, asOf) => (Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000
-const tri = (value) => (value === null || value === undefined ? null : Boolean(value))
+import { VERIFY_METRICS } from './verify.mjs'
+import { AUTHOR_METRICS } from './author.mjs'
+import { ESCAPE_RATE_METRICS } from './escapeRate.mjs'
 
 const metric = (id, lane, toUnits) => (rows, ctx) => buildResult(catalogEntry(id), toUnits(byLane(rows, lane), ctx), ctx)
 const kind = (rows, k) => rows.filter((r) => r.facts.kind === k)
@@ -40,20 +39,24 @@ export const planScenarioStanding = (r) => ({
   recall: inRecall(r) ? standingOf(approvedUnit(r)) : null,
 })
 
+// plan.approved: why each plan counts (SPEC-unit-details §2.1).
+const cases = (f) => (typeof f.caseCount === 'number' ? ` · ${f.caseCount} cases` : '')
+const APPROVAL_REASONS = Object.freeze({
+  approved: (f) => `plan status ${f.statusRaw ?? 'approved'}${cases(f)}`,
+  active: (f) => `plan status ${f.statusRaw ?? 'unknown'}: still in progress, not approved yet`,
+  abandoned: (f) => `plan status ${f.statusRaw ?? 'abandoned'}: abandoned before approval`,
+})
+const approvalUnit = (r) => {
+  const hit = PLAN_STATUS[r.facts.status] ?? null
+  const code = hit === true ? 'approved' : hit === false ? 'abandoned' : 'active'
+  return unit(r, hit, undefined, reasonFrom(APPROVAL_REASONS, code, r.facts))
+}
+
 export const SKILL_METRICS = Object.freeze({
-  // A verdict is a pass or a fail; a block fell back to a person (SPEC-verify-labels).
-  'verify.decided': metric('verify.decided', 'verify', (rows) =>
-    rows.filter((r) => r.facts.label).map((r) => unit(r, r.facts.label !== 'block'))),
-  // The owner's word for the complement of verify.decided (SPEC-by-function §2).
-  'verify.fallback': metric('verify.fallback', 'verify', (rows) =>
-    rows.filter((r) => r.facts.label).map((r) => unit(r, r.facts.label === 'block'))),
-  'verify.precision': metric('verify.precision', 'verify', (rows, ctx) =>
-    rows.filter((r) => r.facts.label === 'pass').map((r) => unit(r, ageDays(r.date, ctx.asOf) < VERIFY_WINDOW_DAYS ? null : !r.facts.reopened))),
-  'verify.coverage': metric('verify.coverage', 'verify', (rows) =>
-    rows.filter((r) => r.facts.eligible).map((r) => unit(r, Boolean(r.facts.label)))),
+  ...VERIFY_METRICS,
 
   'plan.approved': metric('plan.approved', 'plan-scenario', (rows) =>
-    kind(rows, 'plan').map((r) => unit(r, PLAN_STATUS[r.facts.status] ?? null))),
+    kind(rows, 'plan').map(approvalUnit)),
   'plan.coverage.precision': metric('plan.coverage.precision', 'plan-scenario', (rows) =>
     kind(rows, 'scenario').filter(inPrecision).map(draftUnit)),
   'plan.coverage.recall': metric('plan.coverage.recall', 'plan-scenario', (rows) =>
@@ -61,11 +64,7 @@ export const SKILL_METRICS = Object.freeze({
 
   ...RUN_DETECTION_METRICS,
 
-  'author.merged': metric('author.merged', 'author-pr', (rows) => rows.map((r) => unit(r, tri(r.facts.merged)))),
-  'author.first-ci-green': metric('author.first-ci-green', 'author-pr', (rows) =>
-    rows.filter((r) => r.facts.merged === true).map((r) => unit(r, tri(r.facts.firstCiGreen)))),
-  'author.contract-coverage': metric('author.contract-coverage', 'author-pr', (rows) =>
-    rows.flatMap((r) => (r.facts.contract ?? []).map((c) => unit(r, Boolean(c.covered))))),
+  ...AUTHOR_METRICS,
 
-  'escape.rate': metric('escape.rate', 'escape', (rows) => rows.map((r) => unit(r, Boolean(r.facts.escape)))),
+  ...ESCAPE_RATE_METRICS,
 })

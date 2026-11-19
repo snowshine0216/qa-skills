@@ -103,7 +103,7 @@ playwright-cli goto 'https://<host>/MicroStrategyLibrary/app/<projId>/<reportId>
 ```
 
 Evidence: Library 26.10 (11.6.1000.00549) on tec-l-1183620. After consumption of 3F1269F1174613C42C4853BE491D0F98 at .../K53--K46, playwright-cli goto the same URL with /edit appended opened title 'normal report, object prompt (Editing)' with span.single-icon-library-resume and visible text 'Grid View (Data Retrieval Paused)'. Report viz-grid *kKFDA44F8A46D3E8CDC0DA87ADEADC8265* had 0 headers/0 rows while paused. No Server Error dialog. One click of the enclosing .btn-wrapper then raised .mstrPromptEditor with Selected:(none).
-## File>Save in the Library report editor is a TWO-CLICK commit: the 'User Comments' dialog must be committed via .mstrmojo-Button.okBtn or the save silently never fires (empty network log, no error) - a classic false-FAIL generator for persistence tests.
+## File>Save in the Library report editor is a TWO-CLICK commit wherever the 'User Comments' dialog appears (setting/build-dependent: absent on 11.6.1200.00452, see report-authoring/save-commit-oracle.md): the dialog must be committed via .mstrmojo-Button.okBtn or the save silently never fires (empty network log, no error) - a classic false-FAIL generator for persistence tests.
 
 ```text
 playwright-cli network --clear; playwright-cli click 'div.menu-item-name:text-is("File")'; playwright-cli click '.mstrd-MenuItem.mnu-dSave'; playwright-cli click '.mstrmojo-Button.okBtn'; playwright-cli network | grep 'instances/save'  # MUST show [POST] .../instances/save => [201]. NOTE: querySelectorAll('button') filtered on text returns [] - okBtn is an mstrmojo widget, not a native <button>.

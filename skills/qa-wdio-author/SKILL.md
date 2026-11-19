@@ -127,20 +127,20 @@ author completion. An old receipt cannot replace a fresh source check.
 
 ### Local, PR, CI, finalize
 
-Done when local-green, the authored-repo PR, CI-green, and finalize each close
-as in [references/local-green.md](references/local-green.md) and
-[references/ci-green.md](references/ci-green.md). Halt `ci-job-unconfirmed`
-until `--ci-job` names a matching leaf. Local-red / CI-red are exit **3**
-(no `HALT_REASON:`). Password env is a name on `task.role_env`.
+Done when local-green, the authored-repo PR, CI-green, and finalize each close as in [references/local-green.md](references/local-green.md)
+and [references/ci-green.md](references/ci-green.md). Halt `ci-job-unconfirmed` until `--ci-job` names a matching leaf.
+Local-red / CI-red are exit **3** (no `HALT_REASON:`). Password env is a name on `task.role_env`.
 
 Author completion, local execution, and PR creation each repeat hook status,
 the direct repository checker, approved reuse identity, and actual changed-path
 validation. Local execution and `addCommitPush` stop before side effects on any
 failure.
 
-Inputs halt `inputs-unconfirmed` until one input mode and `--automation-user`
-(and `--ineligible-user` when the plan requires it) are confirmed, and the supplied plan text is readable. Zero automatable cases produce an explicit
-analysis planning gap; no empty executable contract is promoted.
+**A feature PR opened outside the `pr` stage must be recorded (mandatory):**
+`bash skills/qa-wdio-author/scripts/run.sh record-pr <FEATURE> --run <run-id> --url <PR url>`; see [references/record-pr.md](references/record-pr.md).
+
+Inputs halt `inputs-unconfirmed` until one input mode and `--automation-user` (and `--ineligible-user` when the plan requires it) are confirmed,
+and the supplied plan text is readable. Zero automatable cases produce an explicit analysis planning gap; no empty executable contract is promoted.
 
 ## Halt / resume
 

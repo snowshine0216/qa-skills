@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { loadLedger } from '../cli/statusCommand.mjs'
 import { apiResponse } from './api.mjs'
 import { answerToCorrections } from '../queue/answer.mjs'
+import { noteToCorrection } from '../queue/noteCorrection.mjs'
 import { appendCorrection } from '../ledger/correctionsFile.mjs'
 import { appendJiraWrite, readJiraWrites } from '../ledger/jiraWritesFile.mjs'
 import { labelKeys } from '../queue/labelWrite.mjs'
@@ -17,6 +18,8 @@ import { readCodebook } from '../cli/codebookFile.mjs'
 import { readEvidenceFile } from './evidenceFile.mjs'
 import { bundleScope, evidenceBundle, evidenceTarget } from './evidenceBundle.mjs'
 import { listEvidence } from './evidenceListing.mjs'
+import { listVerifyRuns, verifyBundle } from './verifyEvidence.mjs'
+import { authorBundle, listAuthorRun } from './authorEvidence.mjs'
 import { randomUUID } from 'node:crypto'
 import { hostServed, isLocalViewer, viewOf, writeAllowed } from './access.mjs'
 
@@ -70,7 +73,7 @@ const readJson = (req) => new Promise((resolveBody) => {
 
 const nowIso = () => new Date().toISOString()
 
-// Evidence files (§4.7) come from output/qa-test-run/ and output/qa-test-plan/ beside the ledger.
+// Evidence files (§4.7) come from output/qa-test-run/, qa-test-plan/, rtt-verify/ and qa-wdio-author/ beside the ledger.
 // The file CSP forbids scripts outright; CORP stops another site embedding them as images.
 const FILE_HEADERS = { 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'", 'cross-origin-resource-policy': 'same-origin' }
 const handleEvidenceFile = async (req, res, url, paths) => {
@@ -82,7 +85,7 @@ const handleEvidenceFile = async (req, res, url, paths) => {
   return send(res, 200, file.body, file.contentType, FILE_HEADERS)
 }
 
-// The evidence bundle of one defect, run finding or plan case: ledger rows plus a listing of that
+// The evidence bundle of one defect, run finding, plan case, plan, authored PR or verify (rtt-verify run folders): ledger rows plus a listing of that
 // feature's plan and run folders (and, for a plan case, its text). Paths in it are relative to
 // output/, for the evidence-file route.
 const handleEvidenceBundle = (req, res, url, paths) => {
@@ -92,9 +95,21 @@ const handleEvidenceBundle = (req, res, url, paths) => {
   const { rows } = loadLedger(paths)
   const target = evidenceTarget(rows, ids[0] ?? '')
   if (!target.ok) return send(res, target.status, { error: target.code })
-  const { featureKey, runFolders, caseId } = bundleScope(target.row, rows)
-  const listing = listEvidence({ outputDir: dirname(paths.dir), featureKey, runFolders, caseId })
+  const outputDir = dirname(paths.dir)
+  if (target.row.lane === 'verify') return send(res, 200, verifyBundle(target.row, rows, listVerifyRuns({ outputDir, key: target.row.id.slice('verify:'.length) })))
+  if (target.row.lane === 'author-pr') return send(res, 200, authorBundle(target.row, rows, listAuthorRun({ outputDir, key: target.row.facts.key, runId: target.row.facts.runId })))
+  const { featureKey, planFolder, runFolders, caseId } = bundleScope(target.row, rows)
+  const listing = listEvidence({ outputDir, featureKey, planFolder, runFolders, caseId })
   return send(res, 200, evidenceBundle(target.row, rows, listing))
+}
+
+// The owner's note on a unit (SPEC-unit-details §2.1): one corrections line with field note, after
+// the same guard as an answer; it never writes a Jira label.
+const saveNote = (res, { rows, body, paths }) => {
+  const result = noteToCorrection({ rows, body, now: nowIso, newId: () => `n-${randomUUID()}` })
+  if (!result.ok) return send(res, result.status, { error: result.error })
+  appendCorrection(paths.corrections, result.correction)
+  return send(res, 200, { written: 1, labels: [] })
 }
 
 // "Needs your input" answers: same guard as refresh; corrections derived server-side. The
@@ -107,6 +122,7 @@ const handleAnswer = async (req, res, { paths, port, asOf, writeLabel, labelAllo
   const body = await readJson(req)
   if (!body) return send(res, 400, { error: 'INVALID_JSON' })
   const { rows } = loadLedger(paths)
+  if (body.note !== undefined) return saveNote(res, { rows, body, paths })
   const result = answerToCorrections({
     rows, body, asOf: asOf(), jiraWrites: readJiraWrites(paths.jiraWrites), codebook: loadCodebook(), now: nowIso, newId: () => `c-${randomUUID()}`,
   })

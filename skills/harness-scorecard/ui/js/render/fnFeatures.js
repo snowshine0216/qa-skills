@@ -1,7 +1,8 @@
 // New feature test → by feature (SPEC-by-function §6, SPEC-nft-authentic §4.7-4.8). Pure HTML from
 // /api/features: the Jira columns, the per-feature metrics, AI-found real, Leaked and Escape recall,
-// Customer escapes (escape.rate), with filters and sortable headers.
-import { esc } from '../format.js';
+// Customer escapes (escape.rate), per-skill cost with an All features row, with filters and sortable
+// headers.
+import { esc, usd } from '../format.js';
 import { dataTable, tableView } from './dataTable.js';
 import { chip } from './primitives.js';
 import { evidenceButton } from './evidencePanel.js';
@@ -16,14 +17,18 @@ const METRICS = [
   ['authorMerged', 'Author merged', 'author.merged'], ['contractCoverage', 'Contract coverage', 'author.contract-coverage'],
 ];
 const ESCAPE_METRICS = [['escapeRecall', 'Escape recall', 'escape.recall'], ['customerEscapes', 'Customer escapes', 'escape.rate']];
-const COST_METRICS = [['spend', 'Spend', 'cost.total:new-feature-test'], ['activeTime', 'Active time', 'time.active-total:new-feature-test']];
+const COST_METRICS = [['activeTime', 'Active time', 'time.active-total:new-feature-test']];
+// [column key, header, cost field] (SPEC-unit-details §2.8): per-skill cost and the total.
+const COST_CELLS = [['planCost', 'Plan cost', 'qa-test-plan'], ['runCost', 'Run cost', 'qa-test-run'], ['authorCost', 'Author cost', 'qa-wdio-author'], ['totalCost', 'Total cost', 'total']];
+const costOf = (f, field) => (field === 'total' ? f.cost?.total : f.cost?.skills?.[field]) ?? null;
+const costColumn = ([key, label, field]) => ({ key, label, cls: 'num', sort: (f) => costOf(f, field)?.usd ?? null });
 
 const metricColumn = ([key, label, id]) => ({ key, label, sort: (f) => metricValue(f.metrics[id]) });
 
 const COLUMNS = [
   { key: 'key', label: 'Feature' }, ...JIRA_COLUMNS, ...METRICS.map(metricColumn),
   { key: 'aiFoundReal', label: 'AI-found real', cls: 'num' }, { key: 'leaked', label: 'Leaked', cls: 'num' },
-  ...ESCAPE_METRICS.map(metricColumn), ...COST_METRICS.map(metricColumn), { key: 'models', label: 'Models' },
+  ...ESCAPE_METRICS.map(metricColumn), ...COST_CELLS.map(costColumn), ...COST_METRICS.map(metricColumn), { key: 'models', label: 'Models' },
 ];
 
 const isKey = (f) => !f.key.startsWith('(');
@@ -39,13 +44,30 @@ const leakedCell = (f) => (f.leakedKeys?.length
   : count(f.leaked, 'tone-text-fail'));
 const models = (f) => `<td>${f.models.length ? f.models.map((m) => `<span class="chip chip-model">${esc(m)}</span>`).join(' ') : '<span class="note">—</span>'}</td>`;
 
+// A cost cell: reported USD, the session coverage when not every session reported, and "shared"
+// when a session also paid for another feature (its full cost is shown in each).
+const SHARED_TITLE = 'A session here also paid for another feature; its full cost is shown in each feature, and once in All features.';
+const costCell = (c) => {
+  if (!c || !c.n) return '<td class="num"><span class="muted">—</span></td>';
+  const amount = c.usd === null ? '<span class="note">not reported</span>' : esc(usd(c.usd));
+  const coverage = c.k < c.n ? `<br><span class="note">${esc(c.k)} / ${esc(c.n)} sessions</span>` : '';
+  const shared = c.shared ? ` <span class="stage-tag" title="${esc(SHARED_TITLE)}">shared</span>` : '';
+  return `<td class="num">${amount}${shared}${coverage}</td>`;
+};
+const costCells = (f) => COST_CELLS.map(([, , field]) => costCell(costOf(f, field))).join('');
+
 const featureRow = (f) => `<tr class="${isKey(f) ? '' : 'no-key'}">${keyCell(f)}${jiraCells(f)}
     ${planCell(f)}${METRICS.slice(1).map(metricCell(f)).join('')}${count(f.aiFoundReal)}${leakedCell(f)}
-    ${ESCAPE_METRICS.map(metricCell(f)).join('')}${COST_METRICS.map(metricCell(f)).join('')}${models(f)}</tr>`;
+    ${ESCAPE_METRICS.map(metricCell(f)).join('')}${costCells(f)}${COST_METRICS.map(metricCell(f)).join('')}${models(f)}</tr>`;
+
+// The All features row: cost only, each session once (equals the tab's Spend).
+const LEADING_CELLS = 1 + JIRA_COLUMNS.length + METRICS.length + 2 + ESCAPE_METRICS.length;
+const allRow = (all) => (all?.cost ? `<tfoot><tr class="feature-all"><th scope="row">All features</th>${'<td></td>'.repeat(LEADING_CELLS - 1)}${costCells(all)}${'<td></td>'.repeat(COST_METRICS.length + 1)}</tr></tfoot>` : '');
+const withAllRow = (table, all) => table.replace('</table>', `${allRow(all)}</table>`);
 
 export const featureSection = (body, tables) => `
   <section class="section" aria-labelledby="h-by-feature">
     <div class="section-head"><h2 id="h-by-feature">By feature</h2>
       <p>Feature = the Jira key (plan, run and author key; defect feature links). AI-found real, Leaked and Escape recall count the defects whose escape feature it is; Customer escapes are confirmed escapes a customer reported. “Filter to this” applies it to every tab.</p></div>
-    ${dataTable({ id: 'features', labelledBy: 'h-by-feature', tableClass: 'feature-table', columns: COLUMNS, filterColumns: JIRA_FILTERS, rows: body.features, view: tableView(tables, 'features'), rowHtml: featureRow, empty: 'No new-feature work in this span.' })}
+    ${withAllRow(dataTable({ id: 'features', labelledBy: 'h-by-feature', tableClass: 'feature-table', columns: COLUMNS, filterColumns: JIRA_FILTERS, rows: body.features, view: tableView(tables, 'features'), rowHtml: featureRow, empty: 'No new-feature work in this span.' }), body.all)}
   </section>`;

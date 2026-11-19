@@ -35,3 +35,17 @@ playwright-cli --raw eval 'async () => { const r=await fetch("/MicroStrategyLibr
 ```
 
 Evidence: BCIN-8194 Stage-5 object creation (SUB_MultiContent), Library 26.08 on tec-l-1183620
+
+## Prove Snapshot delivery on an event schedule with grid Run Now and a new sidebar Snapshots row, without firing the event
+
+For a Snapshot-type subscription on an event schedule, firing the event is env-wide. Run Now on the subscription's grid row (hover first) sends `POST api/v2/subscriptions/<id>/send` → 202, and within about 20 s a row named after the subscription appears in sidebar Snapshots with Status Ready; opening it shows the "Snapshot with data from <ts>" banner ([snapshot-and-create.md](snapshot-and-create.md)). A subscription wrongly saved as Email produces an email instead and no Snapshots row. The cheaper oracle is the Create request body (`formatType` null + `sendContentAs` `library_snapshot`; full encoding in [rest-api.md](rest-api.md)).
+
+```bash
+playwright-cli network --clear
+playwright-cli hover "[role=row]:has-text('<name>')"; playwright-cli click "[role=row]:has-text('<name>') [role=button][aria-label='Run Now']"
+playwright-cli network --filter 'subscriptions/'   # => POST …/api/v2/subscriptions/<id>/send => 202
+playwright-cli click '[data-feature-id="library-sidebar-snapshots"]'; sleep 20
+# oracle: a row whose Name equals the subscription name, Status "Ready"
+```
+
+Evidence: BCED-8036 / BCVE-11686 fix confirmation, u6btx, container 11.6.1200.0104, 2026-11-18 (TC-11, subscription "BCVE-11686 verify TC08-1": Snapshot, event schedule Books Closed).

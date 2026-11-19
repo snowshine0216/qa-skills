@@ -38,7 +38,7 @@ describe('every defect and feature table gets the Jira columns, filters and sort
   it.each([
     ['ai-new-feature', () => nft, ['created', 'updated', 'linkedBy', 'feature']],
     ['escapes', () => nft, ['feature', 'created', 'updated', 'missedAt', 'code', 'customer', 'labelInJira', 'reason']],
-    ['features', () => nft, ['planRecall', 'runPrecision', 'authorMerged', 'contractCoverage', 'aiFoundReal', 'leaked', 'escapeRecall', 'customerEscapes', 'spend', 'activeTime', 'models']],
+    ['features', () => nft, ['planRecall', 'runPrecision', 'authorMerged', 'contractCoverage', 'aiFoundReal', 'leaked', 'escapeRecall', 'customerEscapes', 'planCost', 'runCost', 'authorCost', 'totalCost', 'activeTime', 'models']],
     ['untagged', () => automation, ['created', 'updated', 'tcLink', 'feature']],
     ['verified', () => rtt, ['resolved', 'verified', 'updated', 'result', 'outcome', 'feature']],
   ])('%s: key, the six Jira columns, then its own columns', (table, html, own) => {

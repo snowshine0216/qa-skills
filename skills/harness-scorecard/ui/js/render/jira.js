@@ -3,6 +3,7 @@
 import { esc } from '../format.js';
 
 export const JIRA_BROWSE = 'https://strategyagile.atlassian.net/browse/';
+export const jiraSearchUrl = (jql) => `https://strategyagile.atlassian.net/issues/?jql=${encodeURIComponent(jql)}`;
 const KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 
 export const jiraLink = (key) => (KEY.test(String(key ?? ''))

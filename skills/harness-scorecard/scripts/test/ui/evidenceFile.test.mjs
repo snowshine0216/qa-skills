@@ -39,6 +39,30 @@ describe('checkEvidencePath (pure)', () => {
       .forEach((p) => expect(rejected(p)).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' }))
   })
 
+  // SPEC-unit-details §2.7: an RTT verify run's results, screenshots and session receipt. Its network
+  // logs (*.txt) and any other JSON are never served.
+  it('rtt-verify/: markdown, images and session receipts only', () => {
+    ;['rtt-verify/BCED-8036/20261118T0604Z-claude/results.md', 'rtt-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png',
+      'rtt-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json']
+      .forEach((p) => expect(checkEvidencePath(p)).toEqual({ ok: true, root: 'rtt-verify', rel: p }))
+    expect(rejected('rtt-verify/BCED-8036/20261118T0604Z-claude/tc01-network.txt')).toEqual({ status: 403, code: 'EXTENSION_NOT_ALLOWED' })
+    expect(rejected('rtt-verify/BCED-8036/20261118T0604Z-claude/receipts/evidence.json')).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
+    expect(rejected('rtt-verify/BCED-8036/state.json')).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
+  })
+
+  // SPEC-unit-details §2.7: an author run's HANDOFF.md, reports and halt notes; never its JSON or logs.
+  it('qa-wdio-author/: only a run\'s HANDOFF.md, reports/*.md and halt_*.md (security review 2026-11-18)', () => {
+    ;['qa-wdio-author/BCIN-9416/runs/r1/HANDOFF.md', 'qa-wdio-author/BCIN-9416/runs/r1/reports/local-run.md', 'qa-wdio-author/BCIN-9416/runs/r1/halt_plan.md']
+      .forEach((p) => expect(checkEvidencePath(p)).toEqual({ ok: true, root: 'qa-wdio-author', rel: p }))
+    ;['qa-wdio-author/BCIN-9416/runs/r1/context/user-decisions.md', 'qa-wdio-author/BCIN-9416/runs/r1/work/a/README.md',
+      'qa-wdio-author/BCIN-9416/operator-requests/x.md', 'qa-wdio-author/BCIN-9416/runs/r1/reports/deep/x.md', 'qa-wdio-author/HANDOFF.md']
+      .forEach((p) => expect(rejected(p)).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' }))
+    expect(rejected('qa-wdio-author/BCIN-9416/runs/r1/task.json')).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
+    expect(rejected('qa-wdio-author/BCIN-9416/runs/r1/receipts/session-claude-x.json')).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
+    expect(rejected('qa-wdio-author/BCIN-9416/runs/r1/shot.png')).toEqual({ status: 403, code: 'EXTENSION_NOT_ALLOWED' })
+    expect(rejected('qa-wdio-author/BCIN-9416/runs/r1/local-run-command.txt')).toEqual({ status: 403, code: 'EXTENSION_NOT_ALLOWED' })
+  })
+
   it('refuses YAML and plain text', () => {
     ;['qa-test-plan/BCIN-1/draft.yaml', 'qa-test-plan/BCIN-1/notes.yml', 'qa-test-run/BCIN-1/notes.txt']
       .forEach((p) => expect(rejected(p)).toEqual({ status: 403, code: 'EXTENSION_NOT_ALLOWED' }))
@@ -160,6 +184,20 @@ describe('readEvidenceFile (real temp output folder)', () => {
     symlinkSync(outside, join(outputDir, 'qa-test-run', 'dir-out'))
     symlinkSync(join(outputDir, 'harness-scorecard'), join(outputDir, 'qa-test-plan', 'dir-hs'))
     mkdirSync(join(outputDir, 'qa-test-run', 'folder.md'))
+    writeFileSync(join(outputDir, 'qa-test-run', 'BCIN-1', 'runs', 'r1', 'task.json'), '{"token":"SECRET-X"}')
+    symlinkSync(join(outputDir, 'qa-test-run', 'BCIN-1', 'runs', 'r1', 'task.json'), join(outputDir, 'qa-test-run', 'BCIN-1', 'link-json.md'))
+    mkdirSync(join(outputDir, 'qa-wdio-author', 'BCIN-9', 'runs', 'r1'), { recursive: true })
+    symlinkSync(join(outputDir, 'qa-test-run', 'BCIN-1', 'audit', 'I-01.md'), join(outputDir, 'qa-wdio-author', 'BCIN-9', 'runs', 'r1', 'HANDOFF.md'))
+  })
+
+  it('a qa-wdio-author HANDOFF.md that links into another root is 403', async () => {
+    expect(await read('qa-wdio-author/BCIN-9/runs/r1/HANDOFF.md')).toEqual({ status: 403, code: 'OUTSIDE_ROOTS' })
+  })
+
+  // Security review 2026-11-18: the rules apply to the file a link resolves to, not only its name.
+  it('a .md symlink to a file the rules refuse (a run JSON) is 403; a .md link to a .md stays served', async () => {
+    expect(await read('qa-test-run/BCIN-1/link-json.md')).toEqual({ status: 403, code: 'LINK_TARGET_NOT_ALLOWED' })
+    expect(await read('qa-test-run/BCIN-1/link-in.md')).toMatchObject({ status: 200 })
   })
   afterAll(() => rmSync(tmp, { recursive: true, force: true }))
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { receiptOfKind, retireFamilies } from '../../lib/collector/families.mjs'
-import { githubInputs, mergePrs } from '../../lib/collector/githubCache.mjs'
+import { githubInputs, mergePrs, recordedPrTargets } from '../../lib/collector/githubCache.mjs'
 
 const r = (sourceId, status) => ({ sourceId, status })
 
@@ -36,6 +36,18 @@ describe('GitHub cache: incremental reads keep every PR settle needs', () => {
       evidenceCache: { 'BCIN-1': evidence['BCIN-1'], 'BCIN-3': evidence['BCIN-3'] }, // a zero result older than a day is re-checked
       knownFirstCi: [],
     })
+  })
+  // Code review 2026-11-18 (M2): a PR an author run recorded is fetched even when the listing misses it.
+  it('githubInputs adds the PRs author runs recorded to the re-read list, once each', () => {
+    const recorded = [{ repo: 'mstr-kiai/web-dossier', number: 3 }, { repo: 'other/repo', number: 9 }]
+    const cache = { prs: [pr(3, { state: 'OPEN', mergedAt: null })] }
+    expect(githubInputs(cache, '2026-11-14', recorded).openOrRecent).toEqual([{ repo: 'mstr-kiai/web-dossier', number: 3 }, { repo: 'other/repo', number: 9 }])
+    expect(githubInputs(null, '2026-11-14', recorded).openOrRecent).toEqual(recorded)
+  })
+  it('recordedPrTargets: the repo and number of every author row that recorded a PR', () => {
+    const author = (facts) => ({ id: 'author-pr:x', lane: 'author-pr', facts })
+    expect(recordedPrTargets([author({ repo: 'mstr-kiai/web-dossier', prNumber: 25313 }), author({ repo: null, prNumber: 5 }), author({ repo: 'o/r', prNumber: null }), { lane: 'defect', facts: {} }]))
+      .toEqual([{ repo: 'mstr-kiai/web-dossier', number: 25313 }])
   })
   it('backfill: a cached PR with no first-run verdict yet (head value from before, or commits unreadable) is re-read once', () => {
     const done = { firstCiFrom: 'first-run', firstCommit: 'a', firstCiGreen: true }

@@ -19,9 +19,9 @@ describe('page wiring', () => {
   it('index.html has a hidden read-only note in the control bar', () => {
     expect(read('../../../ui/index.html')).toContain('<p id="read-only-note" class="read-only-note" role="note" hidden></p>')
   })
-  it('read-only hides Refresh, the answer buttons, reasons, typed keys and the local start hint', () => {
+  it('read-only hides Refresh, the answer buttons, reasons, typed keys, the local start hint and the note controls', () => {
     const css = read('../../../ui/styles/components.css')
-    expect(css).toMatch(/body\[data-read-only\] #refresh,\s*body\[data-read-only\] \.queue-answers,\s*body\[data-read-only\] \.queue-bulk,\s*body\[data-read-only\] \.queue-reason,\s*body\[data-read-only\] \.address \{ display: none; \}/)
+    expect(css).toMatch(/body\[data-read-only\] #refresh,\s*body\[data-read-only\] \.queue-answers,\s*body\[data-read-only\] \.queue-bulk,\s*body\[data-read-only\] \.queue-reason,\s*body\[data-read-only\] \.address,\s*body\[data-read-only\] \.units-note-button,\s*body\[data-read-only\] \.units-note-form \{ display: none; \}/)
   })
   it('main.js asks the server for access and applies it', () => {
     const main = read('../../../ui/js/main.js')

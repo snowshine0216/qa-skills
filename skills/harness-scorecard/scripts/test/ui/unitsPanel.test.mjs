@@ -85,8 +85,9 @@ describe('unitsDialog: a unit row', () => {
     expect(html).toContain('TC-7')
     expect(html).toContain('data-evidence="plan-scenario:TC-7" aria-label="Evidence for TC-7"')
   })
-  it('a unit of another lane still has no Evidence button', () => {
-    expect(dialog({ hits: [{ ...scenario('X'), rowId: 'verify:BCIN-1', evidenceId: 'verify:BCIN-1' }] })).not.toContain('data-evidence')
+  it('a unit the server gives no evidence id has no Evidence button (SPEC-unit-details §1 N1)', () => {
+    expect(dialog({ hits: [{ ...scenario('X'), rowId: 'escape:BCIN-1', evidenceId: null }] })).not.toContain('data-evidence')
+    expect(dialog({ hits: [{ ...scenario('X'), rowId: 'plan-scenario:BCIN-1:plan', evidenceId: 'plan-scenario:BCIN-1:plan' }] })).toContain('data-evidence="plan-scenario:BCIN-1:plan"')
   })
   it('"corrected" only when the answer changed the outcome, with the answers in its tooltip', () => {
     const answers = [{ field: 'facts.escapeState', to: 'rejected', reason: 'a "requirement" change', at: '2026-11-17T07:21:21Z' }]
@@ -197,5 +198,50 @@ describe('page wiring', () => {
   it('the link is placed by the function tile, so the stylesheet never hides it', () => {
     const css = read('../../../ui/styles/units.css')
     expect(css).not.toMatch(/units-link \{ display: none;/)
+  })
+})
+
+// A hits-only rate (SPEC-unit-details §2.2): one group with the server's label, then a line for
+// the units not listed; no miss, pending or left-out groups.
+describe('unitsDialog: customer escapes with the population as a Jira filter (SPEC-unit-details §2.2)', () => {
+  const jql = 'issuetype = Defect AND created >= "2026-10-01" AND (parent in (BCIN-1) OR issue in linkedIssues("BCIN-1")) ORDER BY created DESC'
+  const display = { hitsLabel: 'Customer escapes', notListed: { count: 82, text: 'defects with no customer escape, not listed' }, population: { jql, note: 'Jira’s count may differ.' } }
+  it('the JQL as text with a copy button and an encoded Jira search link, and the note', () => {
+    const html = dialog({ hits: [], display })
+    expect(html).toContain('Customer escapes')
+    expect(html).toContain('issuetype = Defect AND created &gt;= &quot;2026-10-01&quot;')
+    expect(html).toContain(`data-copy="${jql.replace(/"/g, '&quot;').replace(/>/g, '&gt;')}"`)
+    expect(html).toContain(`href="https://strategyagile.atlassian.net/issues/?jql=${encodeURIComponent(jql)}"`)
+    expect(html).toContain('Jira’s count may differ.')
+  })
+  it('no population block without a JQL', () => {
+    expect(dialog({ hits: [], display: { ...display, population: null } })).not.toContain('jql=')
+  })
+})
+
+// The owner's note per unit (SPEC-unit-details §2.1): shown under the Why, a Note button on every row.
+describe('unitsDialog: notes', () => {
+  it('every unit has a Note button for its row; a saved note shows escaped under the Why with its day', () => {
+    const html = dialog({ hits: [defect('BCIN-1', { notes: [{ id: 'n-1', note: 'VPN <down>\nretry', at: '2026-11-18T10:00:00.000Z' }] })] })
+    expect(html).toContain('data-note-row="defect:BCIN-1"')
+    expect(html).toContain('aria-label="Add a note on BCIN-1"')
+    expect(html).toContain('<p class="units-note"><span class="note">Your note, 2026-11-18:</span> VPN &lt;down&gt;<br>retry</p>')
+  })
+  it('a contract TC unit’s Note button names its TC', () => {
+    expect(dialog({ hits: [defect('BCIN-1', { noteDetail: 'BCIN-1_03' })] })).toContain('data-note-detail="BCIN-1_03"')
+  })
+  it('a unit with no note shows only the button', () => {
+    expect(dialog({ hits: [defect('BCIN-2')] })).not.toContain('units-note"')
+  })
+})
+
+describe('unitsDialog: hits only', () => {
+  const display = { hitsLabel: 'Handed to a person (block)', notListed: { count: 43, text: 'decided by the AI (pass or fail), not listed' } }
+  it('shows the hit group under its own label and the count line', () => {
+    const html = dialog({ hits: [], display })
+    expect(html).toMatch(/chip-ok">0<\/span> Handed to a person \(block\)/)
+    expect(html).toContain('<p class="note units-not-listed">43 decided by the AI (pass or fail), not listed</p>')
+    expect(html).not.toContain('Counted as a miss')
+    expect(html).not.toContain('id="units-pending-h"')
   })
 })

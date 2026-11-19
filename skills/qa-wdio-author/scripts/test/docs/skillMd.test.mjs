@@ -53,6 +53,13 @@ describe('qa-wdio-author SKILL.md generic contract', () => {
     expect(skill).toContain(COMMAND)
   })
 
+  // harness-scorecard SPEC-unit-details §2.5: every PR the skill creates is on file.
+  it('makes record-pr mandatory for a PR opened outside the pr stage and points to its reference', () => {
+    expect(skill).toContain(`${COMMAND} record-pr <FEATURE> --run <run-id> --url <PR url>`)
+    expect(skill).toMatch(/outside the `pr` stage[^\n]*mandatory|mandatory[^\n]*outside the `pr` stage/i)
+    expect(skill).toContain('references/record-pr.md')
+  })
+
   it('stays concise and does not duplicate the stage-legend table', () => {
     expect(skill.split('\n').length).toBeLessThan(200)
     expect(skill).not.toMatch(/\| Stage \| Label \|/)

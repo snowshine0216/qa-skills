@@ -14,9 +14,9 @@ export const COST_SKILLS = Object.freeze([
   { key: 'run', runSkill: 'qa-test-run', label: 'qa-test-run', success: 'run.detection.precision' }, // hit = confirmed finding
   { key: 'review', runSkill: 'grok-review-bot', label: 'Grok Review Bot', success: 'review.coverage' },
   { key: 'hand', runSkill: 'grok-test-bot', label: 'Grok Test Bot', success: 'hand.conclusive' },
-  // RTT verify (owner 2026-11-17): the Jira Bot (strategy-test) applies the ai-verify label and the
-  // QA-Test Bot tests; each stamps an rtt-verify run that pays for the defect's verify row.
-  { key: 'verify', runSkill: 'rtt-verify', label: 'RTT verify (Jira Bot · QA-Test Bot)', success: 'verify.decided' },
+  // RTT verify (SPEC-unit-details §2.3): a strategy-test session stamps an rtt-verify run per
+  // defect (strategy-test/interaction-skills/rtt-verify-receipt.md); it pays for that verify row.
+  { key: 'verify', runSkill: 'rtt-verify', label: 'RTT verify (strategy-test)', success: 'verify.decided' },
 ].map(Object.freeze))
 
 // metric → { title suffix, kind, better }. cost.coverage is a k/n rate; the rest are ratios of sums.

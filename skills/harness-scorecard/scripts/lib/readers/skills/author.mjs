@@ -27,12 +27,18 @@ const modelOf = (...receipts) => {
 
 const stage = (task, name) => task?.stages?.[name]?.status ?? null
 
-// TCs of an approved contract; covered once the run authored them and opened its PR.
+// TCs of an approved contract, each with its purpose (cut) and spec file. Whether a TC was authored
+// comes from the merged PRs' files in settle (settle/authorPrs.mjs, SPEC-unit-details §2.6).
+const PURPOSE_CHARS = 200
+const text = (value) => (typeof value === 'string' && value.trim() !== '' ? value : null)
+const cut = (value) => (value && value.length > PURPOSE_CHARS ? `${value.slice(0, PURPOSE_CHARS - 1)}…` : value)
 const contractOf = (task, contract) => {
   if (task?.plan_approval?.approved !== true) return []
-  const covered = stage(task, 'author') === 'completed' && stage(task, 'pr') === 'completed'
-  return (contract?.selected_cases ?? []).filter((c) => c?.id).map((c) => ({ tc: c.id, covered }))
+  return (contract?.selected_cases ?? []).filter((c) => c?.id).map((c) => ({ tc: c.id, purpose: cut(text(c.purpose)), specPath: text(c.spec_path) }))
 }
+
+// Distinct spec files the run's contract names, approved or not (the PR join reads them).
+const specPathsOf = (contract) => [...new Set((contract?.selected_cases ?? []).map((c) => c?.spec_path).filter((s) => typeof s === 'string' && s !== ''))]
 
 const prOf = (input) => {
   const parsed = parsePrUrl(input.pr?.url) ?? parsePrUrl(input.task?.pr_url)
@@ -43,7 +49,7 @@ const prOf = (input) => {
 const factsOf = (input, pr) => ({
   key: input.key, runId: input.runId, repo: pr.repo,
   pr: pr.number ? `${pr.repo}#${pr.number}` : null, prNumber: pr.number,
-  prStatus: stage(input.task, 'pr'), runStatus: input.task?.status ?? null,
+  prStatus: stage(input.task, 'pr'), runStatus: input.task?.status ?? null, authorStage: stage(input.task, 'author'), specPaths: specPathsOf(input.contract),
   merged: null, firstCiGreen: null,
   contractApproved: input.task?.plan_approval?.approved === true, contract: contractOf(input.task, input.contract),
 })
