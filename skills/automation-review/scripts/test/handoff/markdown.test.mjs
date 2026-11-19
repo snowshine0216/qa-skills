@@ -40,19 +40,20 @@ describe('qa-test markdown', () => {
     expect(md(decidedCase(), 'qa-test', { profile: { ...PROFILE, handCheck: { repeats: 5 } } })).toContain('Repeat the steps 5 times')
   })
 
-  it('lists allowed actions, steps needing permission and evidence links', () => {
+  it('lists allowed actions, the data-changing scripted actions as information (owner decision C) and evidence links', () => {
     expect(text).toContain('## Allowed actions')
     expect(text).toContain("- `libraryPage.openDossier('Sales')`")
-    expect(text).toContain('## Steps needing permission')
-    expect(text).toContain("- action 3: `toolbar.clickButton('Save')`")
-    expect(text).toContain('No Approval for hand-action: stop with BLOCKED (owner stop) before any of these steps.')
+    expect(text).toContain('## Scripted actions that change data (information, not a gate)')
+    expect(text).toContain("- action 3: `toolbar.clickButton('Save')` — changes data — scripted, allowed for the hand check")
+    expect(text).toContain('The script does these, so they need no approval. Perform no action outside the script\'s actions.')
+    expect(text).not.toMatch(/Steps needing permission|owner stop|No Approval for hand-action/)
     expect(text).toContain('http://jenkins.test:8080/job/Cluster_WDIO/12/console')
   })
 
-  it('names an existing hand-action approval in the owner words', () => {
+  it('names an existing hand-action approval in the owner words, as not needed for scripted actions', () => {
     const kase = decidedCase()
     const text2 = md(kase, 'qa-test', { approvals: [approval(kase.caseId, 'hand-action', { note: 'saving is fine' })] })
-    expect(text2).toContain('Approved for hand-action 2026-11-18T06:00:00Z: "saving is fine"')
+    expect(text2).toContain('Hand-action approval recorded 2026-11-18T06:00:00Z: "saving is fine" (not needed for scripted actions)')
   })
 })
 

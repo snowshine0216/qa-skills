@@ -1,6 +1,7 @@
 // Handoff markdown per target (SPEC-handoff "Packets"), pure: what a person or bot reads.
 //   qa-test   Jira STR shape (exact URL as user / password, numbered steps, Expect), evidence,
-//             the ask (repeats, screenshots, Test Bot verdict), allowed actions, steps needing permission
+//             the ask (repeats, screenshots, Test Bot verdict), allowed actions, the scripted actions that
+//             change data (information, not a gate: owner decision C, 2026-11-19)
 //   diagnose  confirmed steps, hand evidence, builds and commits, uncertainties; authorizes nothing else
 //   fix       TC ids, spec, build, error, attempts, mode; the product doubt printed at the top
 //   jira      confirmed STR, evidence, diagnosis limits; never file without the owner's own words
@@ -19,16 +20,17 @@ export const VERDICTS = 'PASS, FAIL PRODUCT, FAIL SCRIPT, BLOCKED (reason), INCO
 const DEFAULT_REPEATS = 3
 const ENV_SIGNALS = Object.freeze(['network', 'worker-crash', 'trigger-failed', 'npm-install-failed'])
 
-const handActionLine = (kase, approvals) => {
+export const CHANGES_DATA = 'changes data — scripted, allowed for the hand check'
+export const SCRIPTED_NOTE = 'The script does these, so they need no approval. Perform no action outside the script\'s actions.'
+
+const handActionLines = (kase, approvals) => {
   const approved = (approvals ?? []).filter((a) => a.caseId === kase.caseId && a.for === 'hand-action').at(-1)
-  return approved
-    ? `Approved for hand-action ${approved.approvedAt}: "${approved.note}"`
-    : 'No Approval for hand-action: stop with BLOCKED (owner stop) before any of these steps.'
+  return approved ? [`Hand-action approval recorded ${approved.approvedAt}: "${approved.note}" (not needed for scripted actions)`] : []
 }
 
-const permissionLines = (kase, packet, approvals) => {
+const changesDataLines = (kase, packet, approvals) => {
   if (!isResolved(kase.actions)) return [`Spec actions ${display(kase.actions)}: ask the owner before anything that saves, shares, deletes or sends.`]
-  return [...bullets(packet.needsPermission.map((n) => `action ${n.step}: \`${n.action}\``)), '', handActionLine(kase, approvals)]
+  return [...bullets(packet.needsPermission.map((n) => `action ${n.step}: \`${n.action}\` — ${CHANGES_DATA}`)), '', SCRIPTED_NOTE, ...handActionLines(kase, approvals)]
 }
 
 const qaTest = ({ kase, packet, gate, profile, approvals }) => {
@@ -45,7 +47,7 @@ const qaTest = ({ kase, packet, gate, profile, approvals }) => {
       `Give the verdict in the Test Bot format: one of ${VERDICTS}; Class PRODUCT, SCRIPT or ENV on every FAIL.`,
     ])),
     ...section('Allowed actions', bullets(packet.allowedActions.map((a) => `\`${a}\``))),
-    ...section('Steps needing permission', permissionLines(kase, packet, approvals)),
+    ...section('Scripted actions that change data (information, not a gate)', changesDataLines(kase, packet, approvals)),
   ]
 }
 
