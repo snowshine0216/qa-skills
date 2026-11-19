@@ -1,7 +1,7 @@
 // Pure half of buildHistory (SPEC-review-run "History"): earlier-run ordering, call and
 // hand-result records, settlement, git queries, and the per-caseKey entries. Missing data
 // stays null; an empty list only ever means "looked, found nothing".
-import { isResolved, parseRunId } from '../../../../../lib/qa-review/index.mjs'
+import { isResolved, parseRunId, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { isConclusive, isHandVerdict } from '../rules/hand.mjs'
 import { isDate } from '../rules/dates.mjs'
 
@@ -37,13 +37,20 @@ const handRecord = (h, extra) => ({
   caseId: extra.caseId, runId: extra.runId, source: extra.source,
 })
 
+// A hand check of `runId` may also cover an earlier open call of the same profile (T18): its
+// hand/<slug>.json then names that earlier caseId.
+const callRunOf = (runId, caseId) => {
+  const callRun = runIdOfCaseId(caseId)
+  return callRun !== null && parseRunId(callRun)?.profile === parseRunId(runId)?.profile ? callRun : null
+}
+
 /** A hand/<slug>.json of `runId` → { caseKey, hand } or { error }. */
 export const handFromFile = (runId, h) => {
-  const prefix = `${runId}:`
-  if (typeof h?.caseId !== 'string' || !h.caseId.startsWith(prefix)) return { error: 'caseId is not of this run' }
+  const callRun = typeof h?.caseId === 'string' ? callRunOf(runId, h.caseId) : null
+  if (callRun === null) return { error: 'caseId is not of this profile' }
   if (!isHandVerdict(h.verdict)) return { error: `invalid verdict ${JSON.stringify(h.verdict)}` }
   if (!isDate(h.when)) return { error: 'when is not YYYY-MM-DD' }
-  return { caseKey: h.caseId.slice(prefix.length), hand: handRecord(h, { when: h.when, caseId: h.caseId, runId, source: 'hand-file' }) }
+  return { caseKey: h.caseId.slice(callRun.length + 1), hand: handRecord(h, { when: h.when, caseId: h.caseId, runId, source: 'hand-file' }) }
 }
 
 /** An outcomes.jsonl event → { caseKey, hand, settles } for hand-verdict, { skip } for other kinds, or { error }. */

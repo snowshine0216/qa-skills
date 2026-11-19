@@ -13,6 +13,8 @@ import { listNames } from './runFolder.mjs'
 import { assembleEntries, callOf, callsByKey, earlierRuns, handFromFile, handFromOutcome, specQueries } from './historyAssemble.mjs'
 
 const SHA = /^[0-9a-f]{7,40}$/i
+// hand/manifest.json is the hand-check spawn manifest, not a hand result (T17).
+const HAND_MANIFEST_NAME = 'manifest.json'
 
 const defaultReadText = (path) =>
   readFile(path, 'utf8').catch((error) => (error.code === 'ENOENT' ? null : Promise.reject(error)))
@@ -35,7 +37,7 @@ const readCaseFiles = async (read, dir, entries) => {
 }
 
 const readHandFiles = async (io, dir, runId, warnings) => {
-  const names = (await io.listNames(join(dir, 'hand'))).filter((n) => n.endsWith('.json')).sort()
+  const names = (await io.listNames(join(dir, 'hand'))).filter((n) => n.endsWith('.json') && n !== HAND_MANIFEST_NAME).sort()
   const found = []
   for (const name of names) {
     const parsed = parseJson((await io.readText(join(dir, 'hand', name))) ?? '')

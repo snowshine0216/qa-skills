@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { validateCase, validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
 import { createGitIo } from '../../lib/io/gitIo.mjs'
 import { buildHistory, historyRecord } from '../../lib/runstate/history.mjs'
+import { handFromFile } from '../../lib/runstate/historyAssemble.mjs'
 import { HELPER, PROFILE, SPEC, caseAt, handFile, summaryOf, writeOutcomes, writeRun } from './historyFixtures.mjs'
 import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
@@ -182,5 +183,28 @@ describe('historyRecord (history.json)', () => {
       hand: [{ verdict: 'FAIL SCRIPT', when: '2026-11-11' }], specChangedSince: [], productVersionSince: { library: { from: '11.6.1200.01281' } },
     })
     expect(record.stats).toEqual({ caseKeys: 2, withCalls: 1, withHand: 2, specChanged: { empty: 1, changed: 0, unknown: 1 } })
+  })
+})
+
+describe('hand files written by hand-resume (T18)', () => {
+  it('handFromFile accepts an earlier run\'s caseId of the same profile (an earlier open call checked in this run)', () => {
+    const earlier = 'reporteditor:2026-11-15:wdio-jenkins:Menubar:TC85654'
+    const out = handFromFile('reporteditor:2026-11-18', { caseId: earlier, verdict: 'PASS', when: '2026-11-19' })
+    expect(out).toEqual({ caseKey: 'wdio-jenkins:Menubar:TC85654', hand: expect.objectContaining({ verdict: 'PASS', caseId: earlier, runId: 'reporteditor:2026-11-18', source: 'hand-file' }) })
+    expect(handFromFile('reporteditor:2026-11-18', { caseId: 'afternoon:2026-11-15:wdio-jenkins:Menubar:TC85654', verdict: 'PASS', when: '2026-11-19' })).toEqual({ error: 'caseId is not of this profile' })
+  })
+
+  it('buildHistory reads no hand/manifest.json as a hand result (no warning)', async () => {
+    const dataRoot = mkdtempSync(join(tmpdir(), 'ar-history-manifest-'))
+    try {
+      const kase = caseAt({ runId: RUN_A, tcId: 'BCIN-1_01', commit: 'a'.repeat(40), decision: decidedBy('SCRIPT') })
+      const dir = writeRun(dataRoot, '2026-11-10', { summary: summaryOf(RUN_A, [{ kase, cls: 'SCRIPT', decidedBy: 'rule:R-X' }]), cases: [kase] })
+      mkdirSync(join(dir, 'hand'), { recursive: true })
+      writeFileSync(join(dir, 'hand', 'manifest.json'), JSON.stringify({ kind: 'HandManifest', requests: [] }))
+      const h = await buildHistory({ cases: [caseAt({ runId: CURRENT, tcId: 'BCIN-1_01', commit: 'b'.repeat(40) })], dataRoot, profile: PROFILE, runId: CURRENT })
+      expect(h.warnings).toEqual([])
+    } finally {
+      rmSync(dataRoot, { recursive: true, force: true })
+    }
   })
 })
