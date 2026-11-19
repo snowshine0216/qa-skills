@@ -1,10 +1,11 @@
 // The three functions the page is organised by (SPEC-by-function §2, METRICS-CATALOG "By
 // function"): their skill keys (for cost, time and model) and the metrics each tab shows. Pure data.
+// automation-review counts the automation-review skills (areview, areviewhand) beside the Grok bots (T22).
 import { COST_SKILLS } from './costSkills.mjs'
 
 export const FUNCTIONS = Object.freeze([
   {
-    id: 'automation-review', name: 'Automation review', skills: ['review', 'hand', 'fix', 'fixdirect'],
+    id: 'automation-review', name: 'Automation review', skills: ['review', 'hand', 'areview', 'areviewhand', 'fix', 'fixdirect'],
     metrics: [
       'review.coverage', 'review.prod-precision', 'review.prod-recall-observed', 'misclassified', 'review.unchecked-prod', 'fallback',
       'hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed',
@@ -12,7 +13,8 @@ export const FUNCTIONS = Object.freeze([
       'defect.precision', 'defect.count',
     ],
     workflow: 'pipeline',
-    turnaround: ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect'],
+    // duration.per-run:areview is a wall time, not a turnaround; it is listed here so the tab shows it.
+    turnaround: ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'],
   },
   {
     id: 'rtt-verify', name: 'RTT verify', skills: ['verify'],

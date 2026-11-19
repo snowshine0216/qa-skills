@@ -37,7 +37,7 @@ describe('/api/functions', () => {
     expect(fn('rtt-verify').skills.map((s) => s.key)).toEqual(['verify'])
     expect(Object.keys(fn('rtt-verify').skills[0].results)).toEqual(['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'])
     expect(fn('new-feature-test').totals.cost.metricId).toBe('cost.total:new-feature-test')
-    expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect'])
+    expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'])
   })
 
   // SPEC-unit-details §2.4: the sessions behind each Spend, members and shared ones.
