@@ -89,6 +89,10 @@ After validation, `guard` (rule-engine L4) turns each result into the final `Dec
 - Judge policy (owner, 2026-11-19): "added UI = IMAGE" yields to stated test intent. An added element
   that contradicts what the spec, an assertion or the screenshot name says must (not) appear is
   POSSIBLE PROD (`reference/review-policy.md`).
+- Judge policy (owner, 2026-11-19, signed answer key): a panel or toolbar redesigned as a whole with one
+  baseline icon gone is a stale baseline (IMAGE); extra list entries that look like leftover test data,
+  with the feature working, are IMAGE; a load that times out on every attempt with no selector,
+  assertion or server error is ENV. Applies to judges dispatched from the next run on.
 
 ### Synthesis (L5)
 

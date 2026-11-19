@@ -27,6 +27,8 @@ Script failure → SCRIPT, Image baseline needs update → IMAGE, Infra / pipeli
   retries, element visible in the screenshot, or a hand check passed). Otherwise it may be product.
 - Wrong data that is the same on every retry, a server error dialog, or an API 5xx: **POSSIBLE PROD**.
 - Trigger or pipeline errors: **ENV**.
+- A page or object load that times out on every attempt, with no selector or assertion problem and no
+  server error: **ENV** *(owner, 2026-11-19, answer key TC23913)*; POSSIBLE PROD as the alternative.
 - Screenshot / Spectre mismatch — **never auto-classify as IMAGE**. Decide from baseline vs test (and
   the console), after looking at the images. *(Relaxed by the owner, 2026-11-19, after the first live
   judged run, where strict "unsure → POSSIBLE PROD" made 26 of 31 afternoon cases POSSIBLE PROD.)*
@@ -40,6 +42,12 @@ Script failure → SCRIPT, Image baseline needs update → IMAGE, Infra / pipeli
     TC78888)*: when the spec, its comments, an assertion or the screenshot name states what must or must
     not appear ("Only show all 7 icons", an element asserted hidden), an added element that contradicts
     it is **POSSIBLE PROD**.
+  - **A redesigned panel or toolbar is a stale baseline** *(owner, 2026-11-19, answer key TC83617)*:
+    when the area was rearranged as a whole (several icons added or moved, a label renamed) and one
+    baseline icon is gone, the call is **IMAGE** (refresh the baseline), not a missing control.
+  - **Leftover test data is IMAGE** *(owner, 2026-11-19, answer key ColorThemeRed TC84221)*: extra list
+    entries that look like data left by earlier tests (extra bookmarks) while the feature works →
+    **IMAGE** (leftover test data). A server error or a missing expected entry stays POSSIBLE PROD.
   - **POSSIBLE PROD** when something expected is **missing, wrong or broken**: missing threshold or
     conditional-formatting colors, a wrong threshold image, missing chrome or controls, blank or wrong
     grid values, an error, or a functional assertion that also fails.

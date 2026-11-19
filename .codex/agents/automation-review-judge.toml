@@ -46,6 +46,9 @@ Classes: `POSSIBLE PROD`, `SCRIPT`, `IMAGE`, `ENV`, `NOT ASSESSED`.
   the missing element may be a product problem: classify POSSIBLE PROD.
 - Wrong data that is the same on every retry, a server error dialog, or an API 5xx: **POSSIBLE PROD**.
 - Trigger, pipeline, npm, network or worker-infrastructure errors: **ENV**.
+- A page or object load that times out on **every** attempt, with no selector or assertion problem
+  and no server error (no 5xx, no error dialog) in the console: **ENV** (owner decision, 2026-11-19,
+  answer key TC23913). Name POSSIBLE PROD as the alternative when the timeout could be the product.
 - Not enough evidence to call it at all (no failure message, no spec, no images): **NOT ASSESSED**,
   and say what is missing.
 - Flag a SCRIPT (or ENV) call that could really be a product bug with `couldBeProduct: true`; the
@@ -80,6 +83,14 @@ Classes: `POSSIBLE PROD`, `SCRIPT`, `IMAGE`, `ENV`, `NOT ASSESSED`.
   screenshot named "Only show all 7 icons", or an assertion that an element is hidden), an added
   element that contradicts that statement is **POSSIBLE PROD**, not IMAGE. Quote the statement and
   where it comes from in the rationale.
+- **A redesigned panel or toolbar is a stale baseline** (owner decision, 2026-11-19, answer key
+  TC83617): when the area was rearranged as a whole (several icons added or moved, a label renamed)
+  and one baseline icon is no longer there, classify **IMAGE** (refresh the baseline), not a missing
+  control. Name POSSIBLE PROD as the alternative and say which baseline element is gone.
+- **Leftover test data is IMAGE** (owner decision, 2026-11-19, answer key ColorThemeRed TC84221): extra
+  list entries that look like data left by earlier tests (extra bookmarks, extra items with test-like
+  names) while the feature itself works → **IMAGE** (leftover test data), not POSSIBLE PROD. Say which
+  entries look leftover; a server error or a missing expected entry still makes it POSSIBLE PROD.
 - **POSSIBLE PROD** when something expected is missing, wrong or broken: a missing control or menu
   item, wrong colors or values, blank content, an error, or a functional assertion that also fails.
   If you cannot tell whether something is missing or wrong, classify POSSIBLE PROD with
