@@ -16,7 +16,7 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
   the latest commit is the run-17 answer-key commit (see `git log --oneline -5`).
-- **Tasks:** Phases 0–3 (T1–T18, T14a) done; Checkpoint D done 2026-11-19 (reviews fixed, live hand check recorded
+- **Tasks:** Phases 0–3 (T1–T18, T14a) done; `suspended` status done (2026-11-19); T19 dispatched to an implementer subagent; Checkpoint D done 2026-11-19 (reviews fixed, live hand check recorded
   under T18 in `tasks/todo.md`). **Next: Phase 4, T19 → T20 → T21 → T22, then Checkpoint E**, after the owner has read
   the Checkpoint D report. Then Phase 5 (T23–T24).
 - **Worktrees:** only this one. No subagent holds a checkout.
@@ -65,7 +65,8 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
     warning (the agent follows the spec's own route; account still BLOCKED); the three judge-policy refinements are
     applied; responsive summary-table CSS override approved and applied; the possible product bug is in
     `product-observations.md`.
-  - **Must be designed and settled BEFORE Phase 4 starts — a third open-call status `suspended`:** today a
+  - **DONE 2026-11-19 (`f5baeebc6`) — a third open-call status `suspended`** (owner took the recommended option on all four
+    questions; see SPEC-outcomes "Suspended calls", SPEC-scorecard-areview §2, todo Checkpoint D). Original note: today a
     `test-changed-only` clearance on an IMAGE or ENV open call closes it while settling nothing. Owner direction: such
     calls move **open → suspended** (neither open nor settled). To work out with the owner, folded into handoff: what
     `suspended` means for clearance (no further events?), for history/R-CARRY, for the qa-test/fix gates and the
