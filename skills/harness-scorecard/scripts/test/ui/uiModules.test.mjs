@@ -108,6 +108,12 @@ describe('mobile layout', () => {
     const css = readFileSync(fileURLToPath(new URL('../../../ui/styles/components.css', import.meta.url)), 'utf8')
     expect(css).toMatch(/\.table-scroll \{[^}]*position: relative/)
   })
+  // T22 live check at 390 px: a "Not collected yet: GitHub" chip in an overview card's narrow fact
+  // column widened the page by 8 px; chips there wrap inside their column.
+  it('chips in an overview card fact wrap, so a long source name cannot widen the page', () => {
+    const css = readFileSync(fileURLToPath(new URL('../../../ui/styles/function.css', import.meta.url)), 'utf8')
+    expect(css).toMatch(/\.fn-facts dd \.chip \{[^}]*white-space: normal/)
+  })
 })
 
 describe('guardrail tiles', () => {
