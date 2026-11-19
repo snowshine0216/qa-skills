@@ -1,0 +1,59 @@
+// HAND-REPORT.md in the Test Bot contract format, read back by the scorecard's existing hand-report
+// parser (imported read-only) with zero quarantine.
+import { describe, expect, it } from 'vitest'
+import { parseHandReport } from '../../../../harness-scorecard/scripts/lib/readers/grok/handReport.mjs'
+import { HAND_REPORT_FILE, handReportMarkdown } from '../../lib/hand/report.mjs'
+
+const RUN = 'synth:2026-11-18'
+const id = (tc, run = RUN) => `${run}:wdio-jenkins:Cluster_WDIO:${tc}`
+const result = (tc, over = {}) => ({
+  caseId: id(tc), tcId: tc, slug: `s_${tc}`, origin: 'run', siblings: [], status: 'checked',
+  verdict: 'PASS', class: null, when: '2026-11-19', jira: null, notes: 'Passed 3/3 by hand.', errors: [], violations: [], ...over,
+})
+const RESULTS = [
+  result('TC1001_01', { verdict: 'FAIL PRODUCT', class: 'PRODUCT', jira: 'BCIN-10526', notes: 'Total | wrong\non every attempt.', siblings: [{ caseId: id('TC1001_02'), tcId: 'TC1001_02' }, { caseId: id('TC1001_01', 'synth:2026-11-15'), tcId: 'TC1001_01' }] }),
+  result('TC2002'),
+  result('TC3003', { verdict: 'FAIL SCRIPT', class: 'SCRIPT', notes: 'Selector is stale.' }),
+  result('TC4004', { status: 'unresolved', verdict: 'BLOCKED (unresolved openUrl)', notes: '' }),
+  result('TC5005', { status: 'scope-violation', verdict: 'INCONCLUSIVE (scope violation)', agentVerdict: 'PASS', violations: [{ step: 3, action: "save('x')" }] }),
+  result('TC6006', { status: 'invalid-output', verdict: 'INCONCLUSIVE (invalid output: when: must be YYYY-MM-DD)', notes: '' }),
+  result('BCIN-7_04', { status: 'no-output', verdict: 'INCONCLUSIVE (no output)', notes: '' }),
+]
+const DEFERRED = [{ caseId: id('TC7007'), tcId: 'TC7007', reason: 'cap' }]
+const md = () => handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: RESULTS, deferred: DEFERRED })
+
+describe('handReportMarkdown', () => {
+  it('has the When line and the contract table header', () => {
+    expect(HAND_REPORT_FILE).toBe('hand/HAND-REPORT.md')
+    expect(md()).toContain('**When:** 2026-11-19')
+    expect(md()).toContain('| Case | IDs | Verdict | Class | Notes |')
+  })
+
+  it('one row per check, siblings listed with the representative and marked inherited', () => {
+    const row = md().split('\n').find((l) => l.startsWith('| A |'))
+    expect(row).toBe('| A | TC1001_01, TC1001_02 (inherited) | FAIL PRODUCT | PRODUCT | Total / wrong on every attempt. BCIN-10526. TC1001_02 inherits this verdict; also settles the open call ' + `${id('TC1001_01', 'synth:2026-11-15')}. |`)
+  })
+
+  it('Class is the class on a FAIL and an em dash otherwise; voided checks say why', () => {
+    const rows = md().split('\n').filter((l) => /^\| [A-Z] \|/.test(l))
+    expect(rows.map((r) => r.split(' | ')[3])).toEqual(['PRODUCT', '—', 'SCRIPT', '—', '—', '—', '—'])
+    expect(rows[4]).toContain('Voided by the scope audit: 1 action outside the allowed list (the agent said PASS)')
+  })
+
+  it('lists deferred checks outside the table', () => {
+    expect(md()).toContain(`Deferred (cap): TC7007 (${id('TC7007')})`)
+  })
+})
+
+describe('scorecard hand parser round trip', () => {
+  it('reads every row with zero quarantine, with the date and the normalized verdicts', () => {
+    const parsed = parseHandReport(md())
+    expect(parsed.quarantine).toEqual([])
+    expect(parsed.date).toBe('2026-11-19')
+    expect(parsed.rows).toBe(7)
+    expect(parsed.verdicts.map((v) => [v.tc, v.verdict])).toEqual([
+      ['TC1001_01', 'product'], ['TC1001_02', 'product'], ['TC2002', 'hand-pass'], ['TC3003', 'hand-pass'],
+      ['TC4004', 'fallback'], ['TC5005', 'fallback'], ['TC6006', 'fallback'], ['BCIN-7_04', 'fallback'],
+    ])
+  })
+})
