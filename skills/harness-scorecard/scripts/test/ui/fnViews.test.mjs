@@ -52,6 +52,16 @@ describe('function panels', () => {
     expect(html).not.toContain('<span>duration.per-run:areview</span>')
   })
 
+  // T22: the areview tiles are the page's way to the units behind them (and each unit's Evidence).
+  it('Automation review has automation-review triage and hand check sections with labelled tiles', () => {
+    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
+    ;['automation-review triage', 'automation-review hand check'].forEach((h) => expect(html).toContain(`>${h}</h2>`))
+    ;['areview.coverage', 'areview.prod-precision', 'areview.script-precision', 'areview.image-precision', 'areview.rule-share', 'areviewhand.conclusive', 'areviewhand.blocked-by-scope']
+      .forEach((id) => expect(html).toContain(`<span>${id}</span>`))
+    expect(html).toContain('Possible-prod calls that were product (automation-review)')
+    expect(html).not.toMatch(/<h3>areview/)
+  })
+
   it('RTT verify lists the AI-verified defects; New feature test has the by-feature table with a filter button', () => {
     expect(functionPanel(fn('rtt-verify'), { verified: get('/api/verified') })).toContain('Held 30 days')
     const nf = functionPanel(fn('new-feature-test'), { features: get('/api/features') })
