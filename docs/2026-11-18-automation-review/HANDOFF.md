@@ -1,6 +1,6 @@
 # Handoff: automation-review V1 (after Checkpoint E, before Phase 5)
 
-Written 2026-11-19 for a clean session; updated 2026-11-19 after Checkpoint D. Read this, then `tasks/todo.md` (done-notes per task) and
+Written 2026-11-19 for a clean session; updated 2026-11-19 after Checkpoint E. Read this, then `tasks/todo.md` (done-notes per task) and
 `git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
 task in `tasks/plan.md`; checkpoints need a short report to the owner before the next phase.
 
@@ -15,7 +15,7 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   handoff, outcomes, hand check, scorecard, scheduler). Judge policy: `reference/review-policy.md`.
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
-  the latest commit is the run-17 answer-key commit (see `git log --oneline -5`).
+  Phase 4 ran `f5baeebc6`..`011226209` (see `git log --oneline f3c32bff1..HEAD`).
 - **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19 (report sent to
   the owner). **Next: Phase 5, T23 → T24, then Checkpoint F**, after the owner has read the Checkpoint E report and answered its
   questions (below).
