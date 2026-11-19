@@ -394,14 +394,28 @@ verification recorded here when done. Base test command:
     handoff lists unchanged, pre-hand page in `versions/`, summary valid with the `hand` phase, publish copy
     refreshed, end stamp). `hand/secrets` removed in a finally, also after a mid-way throw (test). Two-run
     test: the run-1 open call on the same TC is settled as an inherited sibling; run-1 hashes unchanged.
-  - [ ] **Live check pending (coordinator):** Library reachability, then one real hand check with screenshots.
+  - [x] **Live check (coordinator, 2026-11-19):** Library `mci-u6btx-dev` reachable direct and via proxy (303).
+    Scratch copy of judged run `reporteditor:2026-11-19` → resume → handed-off (30 qa-test packets) → `hand`: 6 selected
+    (cap), 9 BLOCKED (unresolved openUrl, 4 siblings inherited), 11 deferred. Dispatched one: BCIN-6490_10 (Theme, apply
+    t07 then Undo; all 21 actions allowed) → **PASS** 3/3 fresh sessions, screenshots `hand/<slug>/attempt-1..3.png`;
+    agent noted a possible minor bug (This Report theme card still shows t07 after Undo). `hand-resume --finalize` →
+    re-rendered; 5 undispatched → INCONCLUSIVE (no output); secrets folder removed; pre-hand page kept as
+    `versions/report-5e90aa28.html`; 19 hand-verdict events; HAND-REPORT parsed by the scorecard `parseHandReport`: 19 rows,
+    0 quarantine (BCIN-6490_10 → hand-pass); no case password (whole-token scan) in hand/, run.json, summary, QUEUE.md.
+    Page evidence `output/playwright/automation-review/reporteditor-hand-{desktop,column-desktop,column-mobile}.png`,
+    `reporteditor-prehand-desktop.png`; no page-level horizontal scroll at 390 px.
+    Findings: (1) selection blocks only an unresolved open URL / account; a step with an UNRESOLVED object GUID is still
+    dispatched (BCIN-6422_01) — candidate: block or warn. (2) Long hand verdicts widen the summary table 1100 → 1140 px
+    (inner scroll in `.sumwrap` at desktop); a CSS override needs owner approval. (3) HAND-REPORT notes cap (300) cut the
+    agent's side note. (4) The live dispatch used a general-purpose agent told to follow the agent file (this session
+    predates `automation-review-hand`); scheduled sessions load it natively.
   - Acceptance: verdict schema; scope audit voids violations + red notice; secrets deleted even on failure; `HAND-REPORT.md` (parsed by the scorecard hand parser); outcome events; re-render keeps pre-hand version.
   - Verify: tests; **live:** Library reachability check, then one real hand check with screenshots.
   - Files: `scripts/lib/hand/{validate,audit,report}.mjs`, `run.mjs` (hand-resume), tests.
   - Deps: T16, T17.
 
 ### Checkpoint D
-- [ ] Suite green; `code-reviewer` + `security-auditor` on Phase 3 (secrets, scope guard); live hand check recorded. Report to owner.
+- [x] Suite green; `code-reviewer` + `security-auditor` on Phase 3 (secrets, scope guard); live hand check recorded. Report to owner.
   - Review findings fixed (code-reviewer 3 Important + 7 suggestions, security-auditor 4 Important + 5 suggestions), each
     test-first (SPEC-hand-check / SPEC-handoff / SPEC-outcomes "Checkpoint D fixes"): secrets removed on every exit but the
     wait; manifest sha256 verified and paths rebuilt from the caseId; prose steps classified; `scripts/hand-login.sh`
@@ -411,6 +425,9 @@ verification recorded here when done. Base test command:
     open-call reads; status / trace / comment fixes. Verify: `npx vitest run skills/automation-review lib/qa-review lib/tests`
     210 files / 2716 green; `npx vitest run skills/harness-scorecard` 2157 green; `bash tests/automation_review_hand_login.sh`
     15/15; `run.sh --self-test` ok; `node scripts/generate-codex-agents.mjs --check` ok.
+  - Live hand check recorded under T18. Re-verified by the coordinator after the fixes: same counts. Report sent to owner
+    2026-11-19; owner questions open: IMAGE/ENV calls closed by a non-settling clearance; Expect lines classified as
+    permission stops (fails closed); the three answer-key policy refinements; the `.sumwrap` width.
 
 ## Phase 4: Scorecard
 

@@ -1,6 +1,6 @@
-# Handoff: automation-review V1 (after Checkpoint C, before Phase 3)
+# Handoff: automation-review V1 (after Checkpoint D, before Phase 4)
 
-Written 2026-11-19 for a clean session. Read this, then `tasks/todo.md` (done-notes per task) and
+Written 2026-11-19 for a clean session; updated 2026-11-19 after Checkpoint D. Read this, then `tasks/todo.md` (done-notes per task) and
 `git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
 task in `tasks/plan.md`; checkpoints need a short report to the owner before the next phase.
 
@@ -16,8 +16,9 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
   the latest commit is the run-17 answer-key commit (see `git log --oneline -5`).
-- **Tasks:** Phases 0–2 (T1–T14) done; Checkpoint C done (answer key signed 2026-11-19). **Next: Phase 3, T15 → T16 → T17 → T18, then Checkpoint D.** Then Phase 4
-  (T19–T22) and Phase 5 (T23–T24).
+- **Tasks:** Phases 0–3 (T1–T18, T14a) done; Checkpoint D done 2026-11-19 (reviews fixed, live hand check recorded
+  under T18 in `tasks/todo.md`). **Next: Phase 4, T19 → T20 → T21 → T22, then Checkpoint E**, after the owner has read
+  the Checkpoint D report. Then Phase 5 (T23–T24).
 - **Worktrees:** only this one. No subagent holds a checkout.
 
 ## Evidence and decisions
@@ -54,11 +55,14 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Resume
 
-- **Remaining work (dependency order):** synth repair round (finding above, small) → T15 handoff gates + packets + approve (SPEC-handoff) → T16
-  outcomes + clearance (SPEC-outcomes) → T17 hand check: selection, secrets, manifest, agent → T18
-  hand resume: validate, audit, report, re-render, live check (SPEC-hand-check) → Checkpoint D
-  (`code-reviewer` + `security-auditor`, live hand check) → T19–T22 scorecard → Checkpoint E →
-  T23–T24 scheduler (verify Claude CLI flags first) → Checkpoint F.
+- **Remaining work (dependency order):** T19 areview reader + Grok skip + origin families (also move the three
+  harness-scorecard helpers that automation-review imports — `dataPaths`, `rowId`, `readCorrections` — into `lib/`)
+  → T20 clearance settlement + catalog → T21 new metrics → T22 UI rows + evidence allowlist (exclude `cases/`,
+  `hand/secrets/`, `handoff/qa-test/*.md`) → Checkpoint E → T23–T24 scheduler (verify Claude CLI flags first) →
+  Checkpoint F.
+- **Open owner questions (Checkpoint D report):** IMAGE/ENV open calls closed by a non-settling clearance; Expect lines
+  classified as permission stops (fails closed); the three judge-policy refinements in `answer-key.md`; `.sumwrap`
+  width with long hand verdicts (needs a CSS override); hand selection with UNRESOLVED step GUIDs.
 - **Environment facts (names only, never values):**
   - Node: `export PATH=~/.nvm/versions/node/v25.8.2/bin:$PATH`.
   - Jenkins is reachable only through the lab proxy: `NODE_USE_ENV_PROXY=1 HTTP_PROXY=…` (the
@@ -71,6 +75,8 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
     session's scratch folder may be gone; a new `run` re-gathers.
   - Git in this worktree: plain single commands from the worktree root (compound git commands are
     refused by the worktree guard); never bare `git stash`.
-- **Exact next action:** in the clean session, read this file, `tasks/todo.md` (Phase 3 section) and
-  `SPEC-handoff.md`; run the verification command above to confirm green; fix the synth repair
-  round first, then start T15 with `incremental-implementation` + `test-driven-development`.
+- **Exact next action:** read this file, `tasks/todo.md` (Checkpoint D and Phase 4) and `SPEC-scorecard-areview.md`;
+  run the verification commands (`npx vitest run skills/automation-review lib/qa-review lib/tests` → 210 files / 2716;
+  `npx vitest run skills/harness-scorecard` → 2157; `run.sh --self-test` ok); apply any owner answers; start T19.
+- **Live scratch data (this session, may be cleared):** `/private/tmp/claude-975594374/-Users-xuyin-Documents-Repository-qa-skills--claude-worktrees-goofy-shimmying-wigderson/18bbabd7-d99a-4dba-bf51-84f1f0f05cf1/scratchpad/data-root`
+  (afternoon `-17` handed-off; reporteditor `2026-11-19` re-rendered with the live hand check).
