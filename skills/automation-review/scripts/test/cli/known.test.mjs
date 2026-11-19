@@ -154,6 +154,25 @@ describe('known add --from-case', () => {
     })])
   })
 
+  it('also appends one known-promoted Outcome naming the new entry (T16: one writer per truth)', async () => {
+    putCase()
+    await known('add', '--from-case', CASE_ID, '--reason', 'jira', '--jira', 'BCIN-10526')
+    const lines = readFileSync(join(root, 'output/automation-review/registry/outcomes.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
+    expect(lines).toEqual([{
+      apiVersion: 'qa-review/v1', kind: 'Outcome', caseKey: KEY, settles: CASE_ID, event: 'known-promoted',
+      value: { ref: 'K-0001', reason: 'jira', jira: 'BCIN-10526' }, observedAt: '2026-11-18T05:00:00Z', source: { kind: 'known-add', ref: 'K-0001' },
+    }])
+  })
+
+  it('an invalid outcomes.jsonl stops known add before the registry is written (exit 1)', async () => {
+    putCase()
+    const path = join(root, 'output/automation-review/registry/outcomes.jsonl')
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, 'garbage\n')
+    expect(await known('add', '--from-case', CASE_ID, '--reason', 'acceptable')).toMatchObject({ exitCode: 1, error: 'INVALID_OUTCOMES', path })
+    expect(() => readRegistry()).toThrow()
+  })
+
   it('refuses a duplicate (same caseKey and signature already active)', async () => {
     putCase()
     await known('add', '--from-case', CASE_ID, '--reason', 'acceptable')

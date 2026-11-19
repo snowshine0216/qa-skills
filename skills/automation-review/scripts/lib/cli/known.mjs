@@ -1,12 +1,16 @@
 // `known` verbs (SPEC-review-run "Commands"): list, seed, activate, add --from-case,
-// retire over the data-root registry. Reads and writes happen here; every edit is a pure
+// retire over the data-root registry. `add --from-case` also appends a known-promoted Outcome to
+// outcomes.jsonl (T16; an invalid outcomes.jsonl stops it before the registry is written).
+// Reads and writes happen here; every edit is a pure
 // function of the registry (rules/knownEdit, rules/knownSeed) and every write is
 // validated and atomic. An invalid registry file is never rewritten: every verb stops
 // with exit 1. Returns the one-line result body; exit 0 ok, 1 usage / validation.
 import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { API_VERSION } from '../../../../../lib/qa-review/index.mjs'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
+import { appendOutcomes, readOutcomes } from '../outcomes/events.mjs'
 import { readRegistryFile, writeRegistryFile } from '../io/registryIo.mjs'
 import { expiredEntries, isExpired } from '../rules/known.mjs'
 import { activateAnyFailure, activateEntry, activateFromCase, addEntries, entryFromCase, findDuplicate, retireEntry } from '../rules/knownEdit.mjs'
@@ -126,8 +130,23 @@ const add = async (args, ctx) => {
   if (!drafted.ok) return { exitCode: 1, command: 'known add', error: 'INVALID_ENTRY', errors: drafted.errors }
   const duplicate = findDuplicate(ctx.registry, found.kase.caseKey, found.kase.signature)
   if (duplicate) return { exitCode: 1, command: 'known add', error: 'DUPLICATE', id: duplicate.id, message: `${duplicate.id} already matches this TC and signature` }
+  const outcomes = await readOutcomes(ctx.dataRoot)
+  if (!outcomes.ok) return { exitCode: 1, command: 'known add', error: 'INVALID_OUTCOMES', path: outcomes.path, errors: outcomes.errors }
   const { registry, added } = addEntries(ctx.registry, [drafted.draft])
-  return write(ctx, registry, { command: 'known add', id: added[0].id, entry: added[0] })
+  const written = await write(ctx, registry, { command: 'known add', id: added[0].id, entry: added[0] })
+  return written.exitCode === 0 ? withPromotion(ctx, written, promotedEvent(found.kase, added[0], args, ctx.observedAt)) : written
+}
+
+/** Pure: the known-promoted Outcome for a registry entry added from a case. */
+export const promotedEvent = (kase, entry, args, observedAt) => ({
+  apiVersion: API_VERSION, kind: 'Outcome', caseKey: kase.caseKey, settles: kase.caseId, event: 'known-promoted',
+  value: { ref: entry.id, reason: args.reason, ...(args.jira ? { jira: args.jira } : {}) }, observedAt, source: { kind: 'known-add', ref: entry.id },
+})
+
+const withPromotion = async (ctx, body, event) => {
+  const appended = await appendOutcomes(ctx.dataRoot, [event])
+  if (!appended.ok) return { ...body, warnings: [`outcomes.jsonl: known-promoted not recorded (${appended.errors[0]})`] }
+  return { ...body, outcomes: { path: appended.path, appended: appended.appended } }
 }
 
 const HANDLERS = Object.freeze({
@@ -142,6 +161,9 @@ export const knownCommand = async (argv, deps = {}) => {
   const dataRoot = resolveMainRepoRoot({ cwd: HERE, env: d.env })
   const current = await readRegistryFile(dataRoot)
   if (!current.ok) return { exitCode: 1, command: `known ${parsed.verb}`, error: 'INVALID_REGISTRY', path: current.path, errors: current.errors }
-  const ctx = { dataRoot, path: current.path, exists: current.exists, registry: current.loaded.registry, today: reviewDateIn(d.now(), d.timeZone) }
+  const ctx = {
+    dataRoot, path: current.path, exists: current.exists, registry: current.loaded.registry, today: reviewDateIn(d.now(), d.timeZone),
+    observedAt: d.now().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+  }
   return HANDLERS[parsed.verb](parsed.args, ctx)
 }
