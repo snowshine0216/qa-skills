@@ -234,6 +234,12 @@ validated against them: a stored attribution that disagrees with its inputs is i
   approvedAt, by: 'owner' }
 ```
 
+Clarified in T15 (2026-11-19): a packet may also carry `runId` (then every `caseIds` entry must
+belong to that run), and an approval may carry an optional `cluster` string (an explicit
+`--cluster` approval writes one Approval per caseId it covers, each naming the cluster). Gate
+tokens are `hand-product` and `owner-approval`; `mode` is required for `fix` and `null` for every
+other target; a packet is the public form (no `secret: true` field anywhere).
+
 ### Adapter interface (`assertAdapter`)
 
 ```js
