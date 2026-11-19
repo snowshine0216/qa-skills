@@ -34,7 +34,7 @@ const handRecord = ({ startedAt, when, profile, selection, inputs }) => ({
 const dispatch = async (ctx, run, { selection, inputs, hand }) => {
   try {
     await writeHandSecrets(ctx.runDir, selection.selected)
-    const manifest = buildHandManifest({ runId: run.runId, runDir: ctx.runDir, groups: selection.selected, repeats: hand.repeats, when: hand.when, approvals: inputs.approvals })
+    const manifest = buildHandManifest({ runId: run.runId, runDir: ctx.runDir, groups: selection.selected, repeats: hand.repeats, when: hand.when, approvals: inputs.approvals, patterns: ctx.patterns })
     const text = `${JSON.stringify(manifest, null, 2)}\n`
     await writeTextAtomic(join(ctx.runDir, HAND_MANIFEST_FILE), text)
     const saved = await awaitHand(ctx, run, { ...hand, manifestSha256: manifestSha(text) })

@@ -4,10 +4,14 @@
 // agent reads the password from; it never holds the password (the task text is scrubbed of every
 // secret value of the case as well). Each request keeps what hand-resume audits against
 // (`audit`: the packet's allowed actions, the steps needing permission and the approved ones).
+// The judge-written prose steps are classified with the same pack patterns as the actions: a
+// matching step is a stop unless a hand-action approval covers the case (approvals.mjs).
 import { join } from 'node:path'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { scrubStrings, secretValues } from '../judgment/scrub.mjs'
+import { textNeedsPermission } from '../handoff/permissions.mjs'
+import { handActionApproved } from './approvals.mjs'
 
 export const HAND_AGENT = 'automation-review-hand'
 export const HAND_DIR = 'hand'
@@ -21,9 +25,9 @@ export const handPaths = (slug) => ({ output: `hand/${slug}.json`, secrets: `han
 
 export const handResumeLine = (runDir) => `${RUN_SH} hand-resume --run ${shellQuote(runDir)}`
 
-/** The steps needing permission that an `Approval` with for: hand-action on this case allows (all or none). */
-export const approvedSteps = (packet, approvals, caseId) =>
-  (approvals.some((a) => a.for === 'hand-action' && a.caseId === caseId) ? packet.needsPermission.map((n) => n.step) : [])
+/** The steps needing permission that a covering hand-action `Approval` (approvals.mjs) allows (all or none). */
+export const approvedSteps = (packet, approvals, group, when) =>
+  (handActionApproved(approvals, group, when) ? packet.needsPermission.map((n) => n.step) : [])
 
 /** The spec actions numbered as the packet's steps, each allowed / approved / stop; null when unresolved. */
 export const actionList = (kase, packet, approved) => {
@@ -45,7 +49,11 @@ const actionLines = (list) => (list === null
   ? ['The spec action list is UNRESOLVED: perform no UI action beyond opening the URL, logging in and looking. If a step needs more, stop with BLOCKED (owner stop) naming it.']
   : list.map((a) => `${a.step}. ${a.action} — ${PERMISSION_TEXT[a.permission]}`))
 
-const stepsOf = (packet) => packet.body.steps.slice(1)
+const STEP_STOP = Object.freeze({ true: PERMISSION_TEXT.approved, false: 'NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)' })
+
+/** The judge-written steps (after the open line), each classified with the pack patterns. */
+const stepsOf = (packet, patterns, covered) => packet.body.steps.slice(1)
+  .map((step) => (textNeedsPermission(step, patterns) ? `${step} — ${STEP_STOP[covered]}` : step))
 
 const shotLines = (runDir, slug, repeats) =>
   Array.from({ length: repeats }, (_, i) => `  attempt ${i + 1}: ${join(runDir, handPaths(slug).shots, `attempt-${i + 1}.png`)}`)
@@ -53,7 +61,7 @@ const shotLines = (runDir, slug, repeats) =>
 const siblingLines = (group) => (group.siblings.length === 0 ? [] : [`Inherited by (do not check separately): ${group.siblings.map((s) => s.caseId).join(', ')}`])
 
 /** The task text for one check (the rules live in the agent file). */
-export const handTask = ({ group, runDir, repeats, when, approved }) => {
+export const handTask = ({ group, runDir, repeats, when, approved, covered, patterns }) => {
   const { kase, packet, slug } = group
   const paths = handPaths(slug)
   const lines = [
@@ -62,7 +70,7 @@ export const handTask = ({ group, runDir, repeats, when, approved }) => {
     ...siblingLines(group),
     `Open: ${kase.openUrl.value}`,
     `Account: ${display(kase.account.user)}. Read the password from ${join(runDir, paths.secrets)} (field "password"; an empty string means an empty password). Never copy it anywhere.`,
-    'Steps:', ...stepsOf(packet),
+    'Steps (they describe the check: perform only the Actions below, plus opening the URL, logging in, reading the page and screenshots):', ...stepsOf(packet, patterns, covered),
     `Expect: ${packet.body.expect}`,
     'Actions from the spec (log each one you perform in actionsPerformed with this exact action text):', ...actionLines(actionList(kase, packet, approved)),
     `Approved hand-action steps: ${approved.length === 0 ? 'none' : approved.join(', ')}`,
@@ -73,12 +81,13 @@ export const handTask = ({ group, runDir, repeats, when, approved }) => {
   return scrubStrings(lines.join('\n'), secretValues(kase))
 }
 
-const requestFor = ({ runDir, repeats, when, approvals }) => (group) => {
-  const approved = approvedSteps(group.packet, approvals, group.caseId)
+const requestFor = ({ runDir, repeats, when, approvals, patterns }) => (group) => {
+  const covered = handActionApproved(approvals, group, when)
+  const approved = approvedSteps(group.packet, approvals, group, when)
   const paths = handPaths(group.slug)
   const request = buildDispatchRequest({
     agentName: HAND_AGENT,
-    args: { label: `hand:${group.slug}`, task: handTask({ group, runDir, repeats, when, approved }), output_file: join(runDir, paths.output) },
+    args: { label: `hand:${group.slug}`, task: handTask({ group, runDir, repeats, when, approved, covered, patterns }), output_file: join(runDir, paths.output) },
   })
   return {
     ...request, caseId: group.caseId, tcId: group.tcId, slug: group.slug, origin: group.origin, output: paths.output, secrets: paths.secrets,
@@ -88,9 +97,9 @@ const requestFor = ({ runDir, repeats, when, approvals }) => (group) => {
 }
 
 /**
- * @param {{ runId, runDir (absolute), groups: object[] (select.mjs), repeats, when: 'YYYY-MM-DD', approvals: object[] }} args
+ * @param {{ runId, runDir (absolute), groups: object[] (select.mjs), repeats, when: 'YYYY-MM-DD', approvals: object[], patterns: string[] }} args
  */
-export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approvals }) => Object.freeze({
+export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approvals, patterns }) => Object.freeze({
   apiVersion: 'automation-review/v1',
   kind: 'HandManifest',
   stage: 'hand',
@@ -101,5 +110,5 @@ export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approv
   repeats,
   when,
   resume: handResumeLine(runDir),
-  requests: groups.map(requestFor({ runDir, repeats, when, approvals })),
+  requests: groups.map(requestFor({ runDir, repeats, when, approvals, patterns })),
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolved, unresolved } from '../../../../../lib/qa-review/index.mjs'
-import { actionTokens, classifyActions } from '../../lib/handoff/permissions.mjs'
+import { actionTokens, classifyActions, textNeedsPermission } from '../../lib/handoff/permissions.mjs'
 
 const PATTERNS = ['save', 'subscri', 'share', 'delete', 'remove', 'send', 'publish', 'create', 'schedule', 'export', 'email', 'certif']
 const field = (list) => resolved(list, 'spec:tests/wdio/specs/a.spec.js@0123abcd:L12')
@@ -55,5 +55,17 @@ describe('classifyActions', () => {
   it('does not mutate its input', () => {
     const actions = Object.freeze(field(Object.freeze(['a.save()'])))
     expect(() => classifyActions(actions, PATTERNS)).not.toThrow()
+  })
+})
+
+describe('textNeedsPermission (prose steps)', () => {
+  it('matches a pattern anywhere in the text, case-insensitive', () => {
+    expect(textNeedsPermission('2. Click Share and pick a user', PATTERNS)).toBe(true)
+    expect(textNeedsPermission('1. Open the grid', PATTERNS)).toBe(false)
+  })
+
+  it('fails closed without patterns', () => {
+    expect(textNeedsPermission('1. Open the grid', [])).toBe(true)
+    expect(textNeedsPermission('1. Open the grid', undefined)).toBe(true)
   })
 })

@@ -22,6 +22,15 @@ const compile = (patterns) => (Array.isArray(patterns) && patterns.length > 0 ? 
 const needsPermission = (regexes) => (text) => regexes === null || actionTokens(text).some((t) => regexes.some((r) => r.test(t)))
 
 /**
+ * A prose step (judge-written text, Checkpoint D): needs permission when any pattern matches
+ * anywhere in the text (case-insensitive); without patterns every step does (fail closed).
+ */
+export const textNeedsPermission = (text, patterns) => {
+  const regexes = compile(patterns)
+  return regexes === null || regexes.some((r) => r.test(String(text)))
+}
+
+/**
  * @param {object} actions the case's `actions` Field<string[]>
  * @param {string[]|undefined} patterns the pack's handoff.permissionPatterns
  * @returns {{ allowedActions: string[], needsPermission: { step, action }[], unresolved: string|null }}

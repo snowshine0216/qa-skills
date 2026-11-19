@@ -2,19 +2,30 @@ import { describe, expect, it } from 'vitest'
 import { HAND_AGENT, HAND_MANIFEST_FILE, actionList, approvedSteps, buildHandManifest, handPaths, handResumeLine, handTask } from '../../lib/hand/manifest.mjs'
 import { selectHandChecks } from '../../lib/hand/select.mjs'
 import { approval } from '../handoff/fixtures.mjs'
-import { PASSWORD, qaItem } from './fixtures.mjs'
+import { prose } from '../handoff/fixtures.mjs'
+import { PASSWORD, PATTERNS, qaItem } from './fixtures.mjs'
 
 const RUN_DIR = '/data/output/automation-review/synth/2026-11-18'
 const groupOf = (item) => selectHandChecks({ current: [item], earlier: [], maxCases: 6 }).selected[0]
 const group = () => groupOf(qaItem({ tcId: 'TC1001_01' }))
+const WHEN = '2026-11-19'
 
 describe('approvedSteps / actionList', () => {
   it('a hand-action approval on the case approves every step that needs permission', () => {
     const g = group()
-    expect(approvedSteps(g.packet, [], g.caseId)).toEqual([])
-    expect(approvedSteps(g.packet, [approval(g.caseId, 'diagnose')], g.caseId)).toEqual([])
-    expect(approvedSteps(g.packet, [approval('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC9', 'hand-action')], g.caseId)).toEqual([])
-    expect(approvedSteps(g.packet, [approval(g.caseId, 'hand-action')], g.caseId)).toEqual([3])
+    expect(approvedSteps(g.packet, [], g, WHEN)).toEqual([])
+    expect(approvedSteps(g.packet, [approval(g.caseId, 'diagnose')], g, WHEN)).toEqual([])
+    expect(approvedSteps(g.packet, [approval('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC9', 'hand-action')], g, WHEN)).toEqual([])
+    expect(approvedSteps(g.packet, [approval(g.caseId, 'hand-action')], g, WHEN)).toEqual([3])
+  })
+
+  it('an approval on an earlier call of the same TC (caseKey) counts within the 30-day open-call window (same profile only)', () => {
+    const g = group()
+    const earlier = (date) => approval(`synth:${date}:wdio-jenkins:Cluster_WDIO:TC1001_01`, 'hand-action')
+    expect(approvedSteps(g.packet, [earlier('2026-11-10')], g, WHEN)).toEqual([3])
+    expect(approvedSteps(g.packet, [earlier('2026-10-20')], g, WHEN)).toEqual([3])
+    expect(approvedSteps(g.packet, [earlier('2026-10-19')], g, WHEN)).toEqual([])
+    expect(approvedSteps(g.packet, [approval('other:2026-11-10:wdio-jenkins:Cluster_WDIO:TC1001_01', 'hand-action')], g, WHEN)).toEqual([])
   })
 
   it('numbers the spec actions and marks each allowed, approved or stop', () => {
@@ -35,7 +46,7 @@ describe('approvedSteps / actionList', () => {
 })
 
 describe('handTask', () => {
-  const task = (approved = []) => handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: '2026-11-19', approved })
+  const task = (approved = []) => handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: '2026-11-19', approved, covered: approved.length > 0, patterns: PATTERNS })
 
   it('names the case, the exact URL, the account and the secrets file, never the password', () => {
     const t = task()
@@ -68,12 +79,32 @@ describe('handTask', () => {
 
   it('names the siblings that inherit the verdict', () => {
     const g = selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC1001_02' })], earlier: [], maxCases: 6 }).selected[0]
-    expect(handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: '2026-11-19', approved: [] })).toContain('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC1001_02')
+    expect(handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: '2026-11-19', approved: [], covered: false, patterns: PATTERNS })).toContain('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC1001_02')
+  })
+})
+
+describe('handTask: prose steps are classified with the pack patterns', () => {
+  const proseGroup = () => groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps: ['Open x as {{login}}', '1. Open the grid', '2. Click Share and send it to bob', '3. Expect total 42'] }) }))
+  const lines = (covered, patterns = PATTERNS) => handTask({ group: proseGroup(), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered, patterns }).split('\n')
+
+  it('a step matching a pattern is a stop unless a hand-action approval covers the case; the others stay as written', () => {
+    expect(lines(false)).toContain('1. Open the grid')
+    expect(lines(false)).toContain('2. Click Share and send it to bob — NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)')
+    expect(lines(false)).toContain('3. Expect total 42')
+    expect(lines(true)).toContain('2. Click Share and send it to bob — needs permission, APPROVED')
+  })
+
+  it('without pack patterns every step needs permission (fail closed)', () => {
+    expect(lines(false, [])).toContain('1. Open the grid — NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)')
+  })
+
+  it('says the steps describe the check and only the listed actions are performed', () => {
+    expect(lines(false).join('\n')).toMatch(/Steps \(they describe the check: perform only the Actions below/)
   })
 })
 
 describe('buildHandManifest', () => {
-  const manifest = () => buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: '2026-11-19', approvals: [] })
+  const manifest = () => buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: '2026-11-19', approvals: [], patterns: PATTERNS })
 
   it('one automation-review-hand request per selected check, dispatched sequentially', () => {
     const m = manifest()
