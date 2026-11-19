@@ -86,11 +86,16 @@ export const unitsLink = (r) => {
   return `<button type="button" class="link-button units-link" data-units="${esc(r.metricId)}">Show the ${whole(shown)} behind this</button>`;
 };
 
-const rateCell = (r) => {
+// "k / n · 2 pending · 1 suspended · 3 corrected" for a rate.
+export const rateNote = (r) => {
   const pending = r.pending ? ` · ${r.pending} pending` : '';
   const suspended = r.suspended ? ` · ${r.suspended} suspended` : '';
   const corrected = r.corrected ? ` · ${r.corrected} corrected` : '';
-  return `<b>${pct(r.value)}</b> <span class="note">${r.k} / ${r.n}${pending}${suspended}${corrected}</span> ${partialBadge(r)}
+  return `${r.k} / ${r.n}${pending}${suspended}${corrected}`;
+};
+
+const rateCell = (r) => {
+  return `<b>${pct(r.value)}</b> <span class="note">${rateNote(r)}</span> ${partialBadge(r)}
     ${ciStrip(r.ci && { value: r.value, lower: r.ci.lower, upper: r.ci.upper })}<span class="note">${ciLabel(r.ci)}</span>`;
 };
 

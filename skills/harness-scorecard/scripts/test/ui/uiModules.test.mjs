@@ -50,7 +50,7 @@ describe('resultCell never shows a number for missing data', () => {
 describe('renderScorecard', () => {
   it('renders one row per skill with three cells, missing results as a dash', () => {
     const html = renderScorecard([{ metricId: 'review.coverage', state: 'ok', kind: 'rate', value: 0.97, k: 308, n: 318, pending: 0, corrected: 0, ci: { lower: 0.94, upper: 0.98 } }])
-    expect((html.match(/<tr>/g) ?? []).length).toBe(10)
+    expect((html.match(/<tr>/g) ?? []).length).toBe(12)
     expect(html).toContain('97%')
     expect(html).toContain('filing is the claim')
   })

@@ -138,6 +138,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 /* Scorecard */
 .scorecard th[scope="row"] { min-width: 10rem; }
+.scorecard .sub-rate { margin-top: var(--s1); font-size: 12px; }
 .tile-value { margin-top: var(--s3); }
 code { font-family: var(--font-mono); font-size: 12px; }
 details summary { cursor: pointer; color: var(--accent-ink); }
