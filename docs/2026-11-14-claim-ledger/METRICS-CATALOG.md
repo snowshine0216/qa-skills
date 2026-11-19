@@ -73,6 +73,16 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 | `hand.product-recall-observed` | Did the hand repro miss product issues? | product issue | hand-checked TCs later proven product | hand said product | 30 days | hand reports, fix runs, Jira |
 | `fallback` | How often did the pipeline give up? | failed TC | failed TCs | not assessed, BLOCKED, INCONCLUSIVE or ENV HOLD | — | summary JSON, hand reports |
 
+**automation-review families by origin** ([SPEC-scorecard-areview](../2026-11-18-automation-review/SPEC-scorecard-areview.md)
+§3, approved 2026-11-18). The rows above score Grok rows (a pipeline row without `facts.origin` is
+Grok). `areview.coverage`, `areview.prod-precision`, `areview.unchecked-prod`,
+`areview.prod-recall-observed` and `areview.misclassified` are the same definitions as
+`review.coverage`, `review.prod-precision`, `review.unchecked-prod`, `review.prod-recall-observed` and
+`misclassified`, over rows with `facts.origin: 'areview'` (automation-review run folders, sources
+`areview-summary` and `areview-hand`); `areviewhand.conclusive` and `areviewhand.product-precision`
+mirror `hand.conclusive` and `hand.product-precision`. Each family sees only its own pipeline rows,
+so a hand verdict settles calls of its own origin; the fix and defect evidence is shared.
+
 ### Defects (all workflows)
 
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |

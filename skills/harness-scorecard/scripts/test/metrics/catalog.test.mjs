@@ -28,6 +28,9 @@ describe('metric catalog registry', () => {
       'verify.decided', 'verify.fallback', 'verify.precision', 'verify.coverage', 'escape.rate',
       // Stage 3 (SPEC-stage-3 §2): escapes on New feature test; defect.recall is removed.
       'escape.recall', 'escape.by-step', 'escape.by-code',
+      // automation-review families by origin (SPEC-scorecard-areview §3, §4 rows 1 and 7).
+      'areview.coverage', 'areview.prod-precision', 'areview.unchecked-prod', 'areview.prod-recall-observed', 'areview.misclassified',
+      'areviewhand.conclusive', 'areviewhand.product-precision',
     ]
     const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))

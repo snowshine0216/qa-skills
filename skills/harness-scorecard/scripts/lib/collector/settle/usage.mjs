@@ -5,6 +5,7 @@
 // bot's units instead: see GROK_UNITS.
 
 import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
+import { GROK_ORIGIN, originOf } from '../../ledger/origin.mjs'
 
 const COVERED = 'reported'
 const TOKEN_STATUSES = ['reported', 'tokens-only']
@@ -36,10 +37,12 @@ const inFolder = (row, folder) => typeof row.source?.ref === 'string' && row.sou
 const inReportRun = (row, run, reportDay) =>
   inFolder(row, run.runDir) || (reportDay !== null && row.date === reportDay && familiesAgree(familyOf(row.source?.ref ?? ''), familyOf(run.runDir)))
 
-// bot skill → is this row one of its units: review.coverage, hand.conclusive and fix units.
+// bot skill → is this row one of its units: review.coverage, hand.conclusive and fix units. A
+// pipeline row of another origin (automation-review) is never a Grok bot's unit.
+const grokTc = (row) => row.lane === 'pipeline-tc' && originOf(row) === GROK_ORIGIN
 const GROK_UNITS = Object.freeze({
-  'grok-review-bot': (row, run, day) => row.lane === 'pipeline-tc' && row.facts?.inSummary !== false && inReportRun(row, run, day),
-  'grok-test-bot': (row, run, day) => row.lane === 'pipeline-tc' && row.facts?.hand != null && inReportRun(row, run, day),
+  'grok-review-bot': (row, run, day) => grokTc(row) && row.facts?.inSummary !== false && inReportRun(row, run, day),
+  'grok-test-bot': (row, run, day) => grokTc(row) && row.facts?.hand != null && inReportRun(row, run, day),
   'grok-fix-bot': (row, run) => row.lane === 'fix' && row.source?.kind === 'grok-fix-artifacts' && inFolder(row, run.runDir),
 })
 

@@ -194,6 +194,16 @@ describe('attachUsage: Grok Review Bot sessions → the review rows of their rep
     const { byId } = settle([grokSess('g1', 'review', 'misc', null), ...rows])
     expect(byId['session-usage:grok:g1'].facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
   })
+
+  it('automation-review rows of the same day and family are never a Grok bot\'s units (SPEC-scorecard-areview §3)', () => {
+    const areview = (key, facts = {}) => ({
+      ...ptc(key, '2026-11-17', `output/automation-review/afternoon/2026-11-17/cases/${key}.json#c1`, { origin: 'areview', ...facts }),
+      id: `pipeline-tc:areview:afternoon:2026-11-17:J:${key}`, source: { kind: 'areview-case', ref: `output/automation-review/afternoon/2026-11-17/cases/${key}.json#c1`, hash: null, readAt: READ_AT },
+    })
+    const { byId } = settle([grokSess('g1', 'review', '20261117-afternoon', '2026-11-17'), grokSess('t1', 'test', '20261117-afternoon', '2026-11-17'), ...rows, areview('X'), areview('Y', { hand: 'product' })])
+    expect(byId['session-usage:grok:g1'].facts.attribution.rowIds).toEqual(['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B'])
+    expect(byId['session-usage:grok:t1'].facts.attribution.rowIds).toEqual(['pipeline-tc:2026-11-17:E'])
+  })
 })
 
 describe('attachUsage: Grok Test Bot sessions → the hand-checked rows of their report day', () => {

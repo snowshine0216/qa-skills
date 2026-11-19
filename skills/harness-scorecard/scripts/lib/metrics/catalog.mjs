@@ -6,11 +6,13 @@ import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
 export const SOURCES = Object.freeze([
   'grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts',
   'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
+  'areview-summary', 'areview-hand', 'areview-outcomes',
 ])
 
 const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
 const LANE_DIMS = ['project', 'model', 'week', 'feature']
 const GROK = ['grok-summary-json', 'grok-hand-report']
+const AREVIEW = ['areview-summary', 'areview-hand']
 
 const entry = (id, title, kind, better, requiredSources, optionalSources = [], { stage = 1, dims = TC_DIMS } = {}) =>
   Object.freeze({ id, title, kind, better, stage, requiredSources, optionalSources, dims })
@@ -41,6 +43,14 @@ const STAGE_1 = [
   entry('hand.product-precision', 'Test Bot: product verdicts confirmed real', 'rate', 'higher', ['grok-hand-report', 'jira']),
   entry('hand.product-recall-observed', 'Test Bot: product issues caught (observed)', 'rate', 'higher', ['grok-hand-report'], ['grok-fix-artifacts', 'jira']),
   entry('fallback', 'Pipeline fallback rate', 'rate', 'lower', GROK),
+  // automation-review (SPEC-scorecard-areview §3-4): the review.* / hand.* definitions over origin areview.
+  entry('areview.coverage', 'automation-review triage coverage', 'rate', 'higher', ['areview-summary']),
+  entry('areview.prod-precision', 'automation-review: possible-prod confirmed', 'rate', 'higher', AREVIEW),
+  entry('areview.unchecked-prod', 'automation-review: possible-prod calls left unchecked after 2 days', 'rate', 'lower', AREVIEW),
+  entry('areview.prod-recall-observed', 'automation-review: product issues called product (observed)', 'rate', 'higher', AREVIEW, ['grok-fix-artifacts', 'jira']),
+  entry('areview.misclassified', 'automation-review: misclassified product issues', 'rate', 'lower', AREVIEW, ['grok-fix-artifacts', 'jira']),
+  entry('areviewhand.conclusive', 'automation-review hand check: conclusive verdicts', 'rate', 'higher', ['areview-hand']),
+  entry('areviewhand.product-precision', 'automation-review hand check: product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
   entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),
   entry('defect.count', 'AI-claimed defects', 'count', null, ['jira'], [], { dims: LANE_DIMS }),
   entry('defect.discovery-coverage', 'Defects on your features discovered by AI', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
