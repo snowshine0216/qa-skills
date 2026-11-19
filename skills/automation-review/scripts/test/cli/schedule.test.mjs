@@ -83,6 +83,11 @@ describe('schedule set', () => {
     expect(calls).toEqual([])
   })
 
+  it('--by scorecard records the scorecard as the changer', async () => {
+    expect(await run('set', '--profile', 'afternoon', '--disable', '--by', 'scorecard')).toMatchObject({ exitCode: 0, line: { by: 'scorecard', enabled: false } })
+    expect(settingsLines()).toEqual([{ profile: 'afternoon', enabled: false, days: ['mon', 'wed', 'fri'], at: '13:30', changedAt: '2026-11-17T04:00:00Z', by: 'scorecard' }])
+  })
+
   it('a new time with the agent installed rewrites and reloads the plist; days or enable alone do not', async () => {
     await run('install', '--profile', 'afternoon')
     calls.length = 0

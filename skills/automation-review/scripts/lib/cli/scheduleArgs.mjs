@@ -1,12 +1,13 @@
 // Pure argv parsing for `schedule` (SPEC-scheduler "Owner change 2026-11-19"):
 //   schedule install|status|uninstall --profile <id>
-//   schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable]
+//   schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard]
+// --by names who changed the settings (default cli; the scorecard server passes --by scorecard).
 import { parseClock } from '../../../../../lib/schedule/plist.mjs'
-import { WEEKDAYS, sortDays } from '../../../../../lib/schedule/settings.mjs'
+import { SETTINGS_BY, WEEKDAYS, sortDays } from '../../../../../lib/schedule/settings.mjs'
 
-export const SCHEDULE_USAGE = 'run.sh schedule install|status|uninstall --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable]'
+export const SCHEDULE_USAGE = 'run.sh schedule install|status|uninstall --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard]'
 const ACTIONS = Object.freeze(['install', 'status', 'uninstall', 'set'])
-const VALUES = Object.freeze({ '--profile': 'profile', '--days': 'days', '--at': 'at' })
+const VALUES = Object.freeze({ '--profile': 'profile', '--days': 'days', '--at': 'at', '--by': 'by' })
 const FLAGS = Object.freeze({ '--enable': true, '--disable': false })
 
 const addError = (state, message) => ({ ...state, errors: [...state.errors, message] })
@@ -40,11 +41,13 @@ const setErrors = (values, flags) => [
   ...(new Set(flags).size > 1 ? ['--enable and --disable cannot both be given'] : []),
   ...(values.days !== undefined && daysOf(values.days).error ? [daysOf(values.days).error] : []),
   ...(values.at !== undefined && parseClock(values.at) === null ? ['--at must be HH:MM'] : []),
+  ...(values.by !== undefined && !SETTINGS_BY.includes(values.by) ? [`--by must be ${SETTINGS_BY.join(' or ')}`] : []),
 ]
 
 const otherErrors = (action, values, flags) => [
   ...(values.days !== undefined ? ['--days is only for set'] : []),
   ...(values.at !== undefined ? ['--at is only for set'] : []),
+  ...(values.by !== undefined ? ['--by is only for set'] : []),
   ...(flags.length > 0 ? ['--enable / --disable are only for set'] : []),
 ].map((e) => `${e} (not ${action})`)
 
@@ -55,7 +58,7 @@ const actionErrors = (action, s) => {
   return [...missing, ...(action === 'set' ? setErrors(s.values, s.flags) : otherErrors(action, s.values, s.flags))]
 }
 
-/** @returns {{ ok: true, args: { action, profile, days, at, enabled } } | { ok: false, errors: string[] }} */
+/** @returns {{ ok: true, args: { action, profile, days, at, enabled, by } } | { ok: false, errors: string[] }} */
 export const parseScheduleArgs = (argv) => {
   const [action, ...rest] = argv
   const s = ACTIONS.includes(action) ? walk(rest, { values: {}, flags: [], errors: [] }) : { values: {}, flags: [], errors: [] }
@@ -65,7 +68,7 @@ export const parseScheduleArgs = (argv) => {
     ok: true,
     args: {
       action, profile: s.values.profile, days: s.values.days === undefined ? null : daysOf(s.values.days).days,
-      at: s.values.at ?? null, enabled: s.flags.length > 0 ? FLAGS[s.flags[0]] : null,
+      at: s.values.at ?? null, enabled: s.flags.length > 0 ? FLAGS[s.flags[0]] : null, by: s.values.by ?? 'cli',
     },
   }
 }

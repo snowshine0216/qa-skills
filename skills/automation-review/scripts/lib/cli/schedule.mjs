@@ -85,7 +85,7 @@ const set = async (c, d, args) => {
   const settings = nextSettings(c.settings, args)
   const checked = validateSettings(settings)
   if (!checked.ok) return { exitCode: 1, command: 'schedule set', profile: c.profile.id, error: 'INVALID_SETTINGS', errors: [...checked.errors] }
-  const line = { profile: c.profile.id, ...settings, changedAt: isoSeconds(d.now()), by: 'cli' }
+  const line = { profile: c.profile.id, ...settings, changedAt: isoSeconds(d.now()), by: args.by ?? 'cli' }
   const written = await appendSettingsLine(c.dataRoot, line)
   if (!written.ok) return { exitCode: 1, command: 'schedule set', profile: c.profile.id, error: 'INVALID_SETTINGS', errors: written.errors }
   return { exitCode: 0, command: 'schedule set', profile: c.profile.id, settings, line, path: written.path, ...reload(c, d, settings) }
