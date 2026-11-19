@@ -17,8 +17,7 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
   Phase 4 ran `f5baeebc6`..`011226209` (see `git log --oneline f3c32bff1..HEAD`).
 - **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19 (report sent to
-  the owner). **Next: Phase 5, T23 → T24, then Checkpoint F**, after the owner has read the Checkpoint E report and answered its
-  questions (below).
+  the owner). **Next: T22a → T22b → T22c (owner answers to Checkpoint E, below), then Phase 5 T23 → T24, then Checkpoint F.**
 - **Worktrees:** only this one. No subagent holds a checkout.
 
 ## Evidence and decisions
@@ -87,18 +86,22 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
     refused by the worktree guard); never bare `git stash`.
 - **Exact next action:** read this file and `tasks/todo.md` (T19–T22, Checkpoint E done-notes); `git status`; run
   `npx vitest run skills/automation-review lib/qa-review lib/tests lib/scorecard-ledger` → 221 files / 2820,
-  `npx vitest run skills/harness-scorecard` → 199 / 2487, both `run.sh --self-test` ok; apply the owner's Checkpoint E answers
-  test-first; start T23 (SPEC-scheduler; T24 must write schedule-log lines through `lib/qa-review/scheduleLog.mjs`
+  `npx vitest run skills/harness-scorecard` → 199 / 2487, both `run.sh --self-test` ok; do T22a–T22c (owner answers to
+  Checkpoint E, below) test-first, with Playwright evidence for the UI cell; then start T23 (SPEC-scheduler; T24 must write schedule-log lines through `lib/qa-review/scheduleLog.mjs`
   `validateScheduleLine`, shape in SPEC-scheduler "Clarified in T21").
-- **Checkpoint E open questions for the owner (2026-11-19):**
-  1. IMAGE precision: a hand `FAIL SCRIPT` on an IMAGE call counts as a hit (the shared normalizer folds it into hand-pass).
-     Keep, or count it as a miss (read the raw verdict)?
-  2. New scorecard ledger lane `clearance` (one row per clearance event, keyed by the call's row id). Confirm the ledger
-     contract change.
-  3. No "baseline updated and green" source exists for `areview.image-precision`; it settles through owner answers, hand
-     verdicts and product evidence only. Build a baseline source later, or accept?
-  4. Cost per success stays unavailable until review and hand run in separate sessions (Stage 2 cross-skill rule); scheduled
-     runs (T24) do that. OK?
-  5. `areviewhand.product-recall-observed` is not in the catalog (the UI cell reads "no catalog metric yet"). Add it?
+- **Owner answers to the Checkpoint E report (2026-11-19)** — work items T22a–T22c in `tasks/todo.md`, all on this branch,
+  test-first, **before T23**:
+  1. A hand `FAIL SCRIPT` on an IMAGE call is a **miss**. IMAGE keeps its own metric with its own verdict reading: `areview.image-precision`
+     reads the raw hand verdict instead of the shared normalizer that folds FAIL SCRIPT into hand-pass (PASS = hit; FAIL SCRIPT and
+     FAIL PRODUCT = miss). Grok `hand.*` and the shared normalizer stay unchanged. → T22a.
+  2. The new ledger lane `clearance` is **confirmed** (no work).
+  3. **Build the "baseline updated and green" source** for `areview.image-precision` in this branch. Not designed yet: first find
+     where the evidence lives (Spectre baseline accept/update for the case's screenshot, and/or a test-repo baseline commit,
+     followed by a green run of the TC), then spec it (SPEC-scorecard-areview §4, and SPEC-outcomes if it becomes an Outcome event:
+     one fact, one writer), then build it. If the evidence needs network access or credentials that aren't there, stop and ask.
+     → T22b.
+  4. Cost per success staying unavailable until review and hand run in separate sessions (T24 does that) is **accepted** (no work).
+  5. **Add `areviewhand.product-recall-observed`** to the catalog (catalog.mjs + METRICS-CATALOG.md, same definition as
+     `hand.product-recall-observed` over local hand rows), and fill the hand-check row's recall cell in the UI. → T22c.
 - **Live scratch data (this session, may be cleared):** `/private/tmp/claude-975594374/-Users-xuyin-Documents-Repository-qa-skills--claude-worktrees-goofy-shimmying-wigderson/18bbabd7-d99a-4dba-bf51-84f1f0f05cf1/scratchpad/data-root`
   (afternoon `-17` handed-off; reporteditor `2026-11-19` re-rendered with the live hand check).

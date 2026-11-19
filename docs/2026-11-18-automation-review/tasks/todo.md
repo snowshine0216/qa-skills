@@ -512,6 +512,30 @@ verification recorded here when done. Base test command:
     unchecked-prod 128/181 · 17, hand.conclusive 49/63, hand.product-recall-observed 12/12 — identical in both.
     `status --metric areview.prod-precision --breakdown layer` works (live: llm only). METRICS-CATALOG function table updated.
     Report sent to owner; Phase 5 waits for the owner's read.
+  - Owner answers (2026-11-19): (1) hand FAIL SCRIPT on an IMAGE call = miss; image-precision reads the raw verdict; (2) lane
+    `clearance` confirmed; (3) build the "baseline updated and green" source in this branch; (4) cost per success waiting for
+    separate sessions accepted; (5) add `areviewhand.product-recall-observed`. Work items below, before T23.
+
+- [ ] **T22a IMAGE precision reads the raw hand verdict** (S) — owner answer 1
+  - Acceptance: `areview.image-precision`: PASS = hit, FAIL SCRIPT = miss, FAIL PRODUCT = miss (own mapping, not the shared
+    normalizer); `hand.*`, `review.*` and the shared normalizer unchanged; SPEC-scorecard-areview §4 row and METRICS-CATALOG updated.
+  - Verify: metric tests (a FAIL SCRIPT IMAGE call is a miss); answer key unchanged; scorecard suite green.
+  - Files: `skills/harness-scorecard/scripts/lib/metrics/classPrecision.mjs` (+ the areview row facts if the raw verdict is not kept), tests.
+
+- [ ] **T22b "Baseline updated and green" source for image-precision** (M) — owner answer 3
+  - First: find where the evidence lives (Spectre baseline accept/update for the case's screenshot; test-repo baseline commits;
+    then a green run of the TC). Spec before code: SPEC-scorecard-areview §4 (and SPEC-outcomes if it becomes an Outcome event;
+    one writer per fact). Stop and ask if it needs credentials or network access that isn't available.
+  - Acceptance: an IMAGE call whose baseline was updated and whose TC then ran green settles as a hit, shown in `--trace`;
+    a later product evidence still counts as a miss; suspended handling unchanged.
+  - Verify: tests over a fixture; a live read-only check on the scratch data root if the source is reachable.
+  - Deps: T22a.
+
+- [ ] **T22c `areviewhand.product-recall-observed`** (S) — owner answer 5
+  - Acceptance: catalog.mjs + METRICS-CATALOG.md entry, same definition as `hand.product-recall-observed` over local hand rows;
+    the hand-check row's Recall cell shows it in place of "no catalog metric yet".
+  - Verify: ok / pending / unavailable tests; Playwright desktop 1440 + mobile 390 evidence under
+    `output/playwright/harness-scorecard/`; answer key unchanged.
 
 ## Phase 5: Scheduler
 
