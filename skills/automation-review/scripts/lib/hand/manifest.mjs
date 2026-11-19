@@ -1,8 +1,8 @@
 // The hand-check spawn manifest `hand/manifest.json` (SPEC-hand-check "Dispatch"). Pure.
 // One `automation-review-hand` request per selected check, dispatched SEQUENTIALLY (one browser
-// session at a time). The task names the exact URL, the account user and the secrets file the
-// agent reads the password from; it never holds the password (the task text is scrubbed of every
-// secret value of the case as well). Each request keeps what hand-resume audits against
+// session at a time). The task names the exact URL, the account user and the secrets file that
+// hand-login.sh types the password from (the agent never reads it); it never holds the password
+// (the task text is scrubbed of every secret value of the case as well). Each request keeps what hand-resume audits against
 // (`audit`: the packet's allowed actions, the steps needing permission and the approved ones).
 // The judge-written prose steps are classified with the same pack patterns as the actions: a
 // matching step is a stop unless a hand-action approval covers the case (approvals.mjs).
@@ -17,6 +17,7 @@ export const HAND_AGENT = 'automation-review-hand'
 export const HAND_DIR = 'hand'
 export const HAND_MANIFEST_FILE = 'hand/manifest.json'
 const RUN_SH = 'bash skills/automation-review/scripts/run.sh'
+const LOGIN_SH = 'bash skills/automation-review/scripts/hand-login.sh'
 const SAFE_WORD = /^[A-Za-z0-9_./:@%+=,-]+$/
 const shellQuote = (s) => (SAFE_WORD.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`)
 
@@ -71,7 +72,7 @@ export const handTask = ({ group, runDir, repeats, when, approved, covered, patt
     `Case: ${group.caseId} (TC ${group.tcId}, job ${kase.job} #${kase.build?.number ?? '?'})`,
     ...siblingLines(group),
     `Open: ${kase.openUrl.value}`,
-    `Account: ${display(kase.account.user)}. Read the password from ${join(runDir, paths.secrets)} (field "password"; an empty string means an empty password). Never copy it anywhere.`,
+    `Account: ${display(kase.account.user)}. Type the user yourself; type the password only with: ${LOGIN_SH} ${join(runDir, paths.secrets)} <ref of the password field> [--session <name>]. It types the password for you: never Read the secrets file and never type the password yourself.`,
     'Steps (they describe the check: perform only the Actions below, plus opening the URL, logging in, reading the page and screenshots):', ...stepsOf(packet, patterns, covered),
     `Expect: ${packet.body.expect}`,
     'Actions from the spec (log each one you perform in actionsPerformed with this exact action text):', ...actionLines(actionList(kase, packet, approved)),
