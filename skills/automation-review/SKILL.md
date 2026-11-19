@@ -30,6 +30,7 @@ bash skills/automation-review/scripts/run.sh handoff status --run <run folder>  
 bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]   # owner only (below)
 bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"]   # gated (below)
 bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]   # outcomes.jsonl, read-only
+bash skills/automation-review/scripts/run.sh schedule install|status|uninstall --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard] | schedule due --profile <id> [--force]   # per-profile LaunchAgent, daily at the settings time; runs on the enabled weekdays (default Mon / Wed / Fri); `due` = the gate (read-only JSON)
 bash skills/automation-review/scripts/run.sh --self-test               # materialized run on fixtures in a temp root
 ```
 
@@ -42,7 +43,7 @@ bash skills/automation-review/scripts/run.sh --self-test               # materia
   missing or locked: `GROK_OPEN_CALLS_UNAVAILABLE`). A TC seen passing (its spec ran, not failed) gets one clearance event per open call in `outcomes.jsonl`.
 - Hand check: one check per cluster, this run's QA-Test packets first, then the oldest open POSSIBLE PROD call, up to `handCheck.maxCases`
   (the rest deferred: `cap`). An unresolved account is `BLOCKED (unresolved account)` at once; an unresolved open URL is dispatched with a warning (agent: INCONCLUSIVE if unreachable); nothing to dispatch → `re-rendered` at once.
-- Output: one JSON line (`apiVersion: automation-review/v1`). Exit 0 ok (also "stopped for dispatch"), 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
+- Output: one JSON line (`apiVersion: automation-review/v1`). Exit 0 ok (also "stopped for dispatch"), 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch). Scheduled runs: `bash skills/automation-review/scripts/scheduled.sh <profile> [--force]` (the LaunchAgent's program, ADR 0054) is the only place that starts the agent CLI, as the top-level orchestrator only (`lib/tests/agentLauncherPin.test.mjs`): inside an agent session exit 2; per-profile lock (held: skip); `schedule due` (not due / disabled: skip; `--force` overrides); no `claude` on PATH exit 2, never a fallback. Session A: `claude -p` with `schedule.model`, the `schedule.tools.review` rules as `--allowedTools`, `--permission-mode dontAsk`, `--output-format json`, an empty strict MCP config, 90 min: `run` (or the slot's open run) → dispatch → `resume` until `handed-off`. Only then session B (`schedule.tools.hand`, 120 min): `hand` → dispatch one at a time → `hand-resume` → `re-rendered`. Prompts: `scheduled/prompts/session-{a,b}.md`. One validated `schedule-log.jsonl` line per session or skip; session JSON in `logs/sessions/`. Exit 0 done or a normal skip, 1 a session failed or stopped short, 2 environment, 124 timed out (process group killed, run left at its last state); `AUTOMATION_REVIEW_SESSION_A_TIMEOUT_S` / `_B_TIMEOUT_S`.
 
 ## At `SPAWN_MANIFEST:`
 
@@ -90,8 +91,7 @@ dispatch). If the session must end mid-round, run `resume --finalize` (or `hand-
 
 ## Where outputs live
 
-`<primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/` (`QA_SKILLS_MAIN_ROOT`
-overrides; a managed clone is never the data root):
+`<primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/` (`QA_SKILLS_MAIN_ROOT` overrides; a managed clone is never the data root):
 
 - `run.json`: state, phases, warnings. `report.html` and `review-summary.json` (the public RunSummary); a re-rendered page keeps the earlier one in `versions/`.
 - `cases/*.json`: full form with secrets. Never share it; use `show --case`.
@@ -105,7 +105,7 @@ overrides; a managed clone is never the data root):
 
 Publish copy: `areview-<profile>-<reviewDate>.html` in `AUTOMATION_REVIEW_PUBLISH_DIR`, else the
 profile's `publish.dir`, else `~/Work/qa-runs/review-html`. Registries: `output/automation-review/registry/known-issues.json`,
-`approvals.jsonl` and `outcomes.jsonl` (append-only; an invalid file stops `run` with exit 1). Set `AUTOMATION_REVIEW_QE` for a QE name.
+`approvals.jsonl` and `outcomes.jsonl` (append-only; an invalid file stops `run` with exit 1), `schedule-settings.jsonl` (`schedule set` appends `by: cli`, or `by: scorecard` from the scorecard Schedule panel; a new `--at` reloads an installed agent; scheduler logs in `output/automation-review/logs/<profile>.{out,err}.log`), `schedule-log.jsonl` (`scheduled.sh` only: one line per session or skip; session JSON in `output/automation-review/logs/sessions/`). Set `AUTOMATION_REVIEW_QE` for a QE name.
 
 ## Telemetry
 

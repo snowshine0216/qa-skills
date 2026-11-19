@@ -47,6 +47,26 @@ scheduled.sh <profile>
 - `claude` may appear only in `scripts/scheduled.sh`. A test pins that, next to
   `noBridgeSelector.test.mjs`.
 
+*Built in T24 (2026-11-19):* `scripts/scheduled.sh <profile> [--force]` (bash 3.2, as launchd runs it):
+refuse inside an agent session (exit 2, logged `inside-agent-session`) → per-profile mkdir lock
+`<data root>/output/automation-review/logs/scheduled-<profile>.lock` with the holder pid (a dead pid, or no
+pid after 5 min, is stale; held → `lock-held`, exit 0) → gate `run.sh schedule due --profile <p> [--force]`
+(read-only JSON: `due`, `reason`, `slot`, `logSlot`, `lastRendered`, `open` = the newest unfinished run created
+at or after the slot, `latest`) → `claude` on PATH or `no-binary`, exit 2. Session A resumes `open` when there
+is one, else starts a run. Profiles carry `schedule.model` (pinned `claude-opus-5-5`) and `schedule.tools
+{ review, hand }` (permission rules; `{dataRoot}` expands to the absolute data root). Prompts are versioned in
+`skills/automation-review/scheduled/prompts/session-{a,b}.md`. The proxy is **not** exported: runs already
+give the profile proxy to their Jenkins and Spectre children only (`jenkinsIo.childEnv`, `curl -x`), and the
+session's own traffic keeps the owner's environment (the plist passes `HTTP(S)_PROXY` from install time).
+Session JSON goes to `<data root>/output/automation-review/logs/sessions/<profile>-<stamp>-<A|B>.json`
+(+ `.err.log`, 0600). Lines: a skip has `session: null, runId: null, state: skipped, reason`; a session line
+has the run it worked on (a run newer than the latest before it, or the run it resumed) or, when it made
+none, `runId: null, state: skipped, reason: no-run`; a timeout has `exitCode: null, reason: timeout`. Exit 0
+chain done or normal skip, 1 a session failed or stopped short of its state (`handed-off` for A,
+`re-rendered` for B) or a gate error, 2 environment, 124 timeout. Timeouts override:
+`AUTOMATION_REVIEW_SESSION_A_TIMEOUT_S`, `AUTOMATION_REVIEW_SESSION_B_TIMEOUT_S`. The flags are in ADR 0054
+"Implementation".
+
 ### Install
 
 `run.sh schedule install|status|uninstall [--profile <p>]` writes, loads, reports or removes the
@@ -67,7 +87,8 @@ minimal line shape is fixed here and validated by `lib/qa-review/scheduleLog.mjs
 ```
 
 - `slot`: ISO-8601 UTC instant of the slot the invocation serves, the latest slot at or before
-  `startedAt` (slots every 48 h from the install anchor at the profile's time).
+  `startedAt` (since T23: the latest weekday slot of the settings in effect, see "Owner change
+  2026-11-19"; before T23 this read "slots every 48 h from the install anchor").
 - `profile`: the profile name. `runId`: the run the session worked on (a run of that profile), or
   `null` for a gate skip or a failure before a run existed.
 - `session`: `A`, `B`, or `null` for a gate skip.
@@ -77,8 +98,10 @@ minimal line shape is fixed here and validated by `lib/qa-review/scheduleLog.mjs
   non-empty when present.
 - `exitCode`: the session's exit code, or `null` (timed out or killed).
 
-Scoring (`areview.on-schedule`): the due slots of a profile run every 48 h from its earliest logged
-slot up to the end of the as-of day (Asia/Shanghai). A slot is met when a line with that profile and
+Scoring (`areview.on-schedule`): the due slots of a profile are its weekday slots rebuilt from the
+settings history (T23, "Owner change 2026-11-19"; this replaced "every 48 h"), from its earliest logged
+slot up to the end of the as-of day (Asia/Shanghai). Before the first settings line, or with no
+settings file, the default Mon / Wed / Fri applies at the time of day of that earliest logged slot. A slot is met when a line with that profile and
 `slot` reaches `rendered` or a later state (`SLOT_MET_STATES`) with `endedAt` within 24 h of the slot.
 An unmet slot is pending while its 24 h window can still be open on the as-of day, else missed; a slot
 with no line at all (the Mac was off) is missed. A slot before the first logged line is not seen (the
@@ -111,6 +134,16 @@ is answered). Everything else in this spec (headless sessions A and B, lock, lau
   weekday checkboxes, time, next run, last result. Save goes to a server endpoint that only answers on
   127.0.0.1 (as Refresh and answers do under `serve --public`) and calls `lib/schedule/settings.mjs` (and
   install for an `at` change). The scorecard never starts a review run itself.
+  *Clarified in T23b:* one writer. The scorecard server runs the automation-review CLI (`node
+  skills/automation-review/scripts/run.mjs schedule status|set`, execFile with an argument array, no shell,
+  20 s timeout, `QA_SKILLS_MAIN_ROOT` = the scorecard data root), so `lib/schedule/settings.mjs` and the
+  install code are reached only through it; `set` gets `--by scorecard` (`--by` defaults to `cli`). Routes:
+  `GET /api/schedule` → `[{ profile, timeZone, settings, settingsFrom, installed, loaded, scheduledShPresent,
+  nextSlot, lastLines }]` (no local paths: LAN viewers read it); `POST /api/schedule { profile, enabled, days, at }`
+  → 400 `INVALID_SETTINGS` with the validator errors, 404 `UNKNOWN_PROFILE`, 403 under the Refresh guard,
+  502 when the CLI fails, else 200 `{ status, line, reloaded }`. Profiles = the names of
+  `skills/automation-review/profiles/*.json`. Off with no weekday checked keeps the earlier days (the CLI takes
+  no empty `--days`; days do nothing while off).
 
 ## Testing strategy
 

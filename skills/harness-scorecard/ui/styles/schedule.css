@@ -1,0 +1,51 @@
+/* Schedule panel on the Automation review tab (T23b). Reuses .section, .ghost-button and .note. */
+.schedule-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.schedule-row {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: var(--s4); display: grid; gap: var(--s3); min-width: 0;
+}
+.schedule-row h3 { margin: 0; font-size: 15px; font-family: var(--font-mono); }
+.schedule-controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s4); }
+
+.schedule-toggle { display: flex; align-items: center; gap: var(--s2); font-size: 13px; }
+.schedule-toggle input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.schedule-state { font-weight: 600; }
+
+.schedule-days { border: 0; margin: 0; padding: 0; min-width: 0; }
+.schedule-days legend, .schedule-time label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); padding: 0; margin-bottom: var(--s1);
+}
+.schedule-day-list { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.schedule-day {
+  display: inline-flex; align-items: center; gap: var(--s1); min-height: 32px; padding: 0 var(--s2);
+  border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; cursor: pointer;
+}
+.schedule-day:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.schedule-day input { accent-color: var(--accent); margin: 0; }
+
+.schedule-time { display: grid; gap: 0; }
+.schedule-time label { display: block; }
+.schedule-time input {
+  min-height: 32px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface-alt); color: var(--ink); padding: 0 var(--s2); font: inherit; font-size: 13px;
+}
+
+.schedule-facts {
+  margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3);
+  border-top: 1px solid var(--line); padding-top: var(--s3);
+}
+.schedule-facts dt { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); }
+.schedule-facts dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.schedule-facts code { font-size: 11px; }
+
+.schedule-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.schedule-save:disabled { opacity: 0.55; cursor: not-allowed; }
+.schedule-feedback { margin: 0; font-size: 12px; }
+.schedule-feedback.ok { color: var(--ok); }
+.schedule-feedback.fail { color: var(--fail); }
+
+@media (max-width: 640px) {
+  .schedule-row { padding: var(--s3); }
+  .schedule-controls { gap: var(--s3); }
+  .schedule-facts { grid-template-columns: minmax(0, 1fr); }
+}

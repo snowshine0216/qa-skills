@@ -565,18 +565,44 @@ verification recorded here when done. Base test command:
 > switchable from the scorecard. T23 is re-scoped to settings + weekday gate + slots + CLI; T23b adds the scorecard panel;
 > `areview.on-schedule` reads the settings history. The pilot run (T24 live) is shown to the owner after T23–T24.
 
-- [ ] **T23 Plist move + settings + weekday gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install + "Owner change"
+- [x] **T23 Plist move + settings + weekday gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install + "Owner change"
   - Acceptance (re-scoped): `lib/schedule/plist.mjs` (moved) and `lib/schedule/settings.mjs` (validate / latest / append,
     default `enabled, [mon, wed, fri], profile.schedule.at`); pure `due` and weekday slots; `run.sh schedule
     install|status|uninstall|set`; `areview.on-schedule` slots from the settings history (METRICS-CATALOG row updated).
   - Verify: gate table (disabled, not-due, 24 h catch-up, force), slots across a settings change, settings validation, CLI tests.
+  - Done 2026-11-19: plist builder moved to `lib/schedule/plist.mjs` (label, stderr file, wrapper argv as parameters; the
+    scorecard plist pinned byte for byte by a snapshot); `lib/schedule/settings.mjs` + `settingsIo.mjs` (validate, latest,
+    append to `registry/schedule-settings.jsonl`, `scheduleSettingsPath` in `lib/qa-review/dataRoot.mjs`); `lib/schedule/slots.mjs`
+    (weekday slots from the settings history, time-zone aware); `scripts/lib/schedule/due.mjs` (gate table: disabled, before the
+    first slot, on a slot, 23 h 59 due, 24 h not-due, rendered after the slot, weekday not in days, tz boundary, force); profile
+    `schedule: { at, days? }` (48 h fields retired and rejected); `run.sh schedule install|status|uninstall|set` (fake launchctl,
+    temp HOME + data root); `areview.on-schedule` reads `areview-schedule-settings` rows (new lane; invalid lines quarantined;
+    no settings = Mon / Wed / Fri at the earliest logged slot's time); `SLOT_EVERY_HOURS` retired; METRICS-CATALOG row and
+    SPEC-scheduler "Clarified in T21" updated. RED → GREEN per slice (missing module / failing assertions first). Counts:
+    automation-review + lib suites 222 / 2852 → 231 / 2959; harness-scorecard 199 / 2498 → 198 / 2498 (plist test moved to
+    lib); both self-tests ok; answer key unchanged. `scheduled.sh` itself is T24 (`status` / `install` say it is missing).
 
-- [ ] **T23b Scorecard Schedule panel** (M) — SPEC-scheduler "Owner change"
+- [x] **T23b Scorecard Schedule panel** (M) — SPEC-scheduler "Owner change"
   - Acceptance: Automation review tab panel per profile (toggle, weekdays, time, next run, last result); Save → local-only
     endpoint → `lib/schedule/settings.mjs` (+ install on an `at` change); refused for non-loopback under `--public`.
   - Verify: server endpoint tests (loopback only, validation), render tests, Playwright 1440 + 390 under
     `output/playwright/harness-scorecard/` (toggle off/on, change days, saved line in schedule-settings.jsonl).
   - Deps: T23.
+  - Done 2026-11-19: one writer. `schedule set --by cli|scorecard` (default cli) in the automation-review CLI; the scorecard
+    server reaches settings and install only through that CLI (`scripts/lib/ui/scheduleCli.mjs`: execFile, argv array, no shell,
+    20 s timeout, `QA_SKILLS_MAIN_ROOT` = the scorecard data root; injectable runner). `GET /api/schedule` (rows without local
+    paths) and `POST /api/schedule` (`scheduleRoute.mjs` + pure `scheduleApi.mjs`: settings validators → 400, unknown profile →
+    404, CLI failure → 502, the Refresh guard `writeRefusal`, moved to `access.mjs`; `send`/`readJson` moved to `http.mjs`).
+    Profiles = names of `profiles/*.json` (no `status --all`). UI: `render/schedulePanel.js` (under the tab intro; switch,
+    Mon..Sun boxes, time, next run in the profile tz, last log line or "no runs yet", LaunchAgent installed / not + install
+    command, scheduled.sh-missing note, Save disabled until changed, read-only rows disabled with a note),
+    `scheduleController.js` (Save follows the diff, POST, row repaint with Saved / Could not save feedback), `styles/schedule.css`.
+    SPEC-scheduler "Clarified in T23b" added. RED → GREEN per slice (failing argv/`by` assertions; missing modules; 404/405
+    routes; missing panel; group label; stable switch name). Counts: automation-review + lib suites 231 / 2959 → 231 / 2963;
+    harness-scorecard 198 / 2498 → 203 / 2555; both self-tests ok; answer key 20 / 20 unchanged. Real app (scratch root,
+    `serve --port 8139`): `t23b-schedule-desktop-1440.png`, `t23b-schedule-toggled-off-saved-1440.png`,
+    `t23b-schedule-days-tue-thu-saved-1440.png`, `t23b-schedule-mobile-390.png` under `output/playwright/harness-scorecard/`;
+    two `by: "scorecard"` lines appended (afternoon off; reporteditor tue,thu); scrollWidth at 390 = 390; console clean.
 
 - [ ] **T23-old (superseded) Plist move + gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install
   - Acceptance: `lib/schedule/plist.mjs` (scorecard imports it; its tests pass); `due` gate + slots; `run.sh schedule install|status|uninstall`; logs in the data root.
@@ -584,11 +610,67 @@ verification recorded here when done. Base test command:
   - Files: `lib/schedule/plist.mjs` (+ test move), scorecard import, `scripts/lib/schedule/{due,slots}.mjs`, `scripts/lib/cli/schedule.mjs`.
   - Deps: T18.
 
-- [ ] **T24 `scheduled.sh` + headless sessions + live forced run** (M) — SPEC-scheduler Headless, ADR 0054
+- [x] **T24 `scheduled.sh` + headless sessions + live forced run** (M) — SPEC-scheduler Headless, ADR 0054
+  - **Live pilot 2026-11-19 (coordinator), afternoon profile, real data root:**
+    - Round 1 (Terminal, `scheduled.sh --force`): launchd's first try failed: TCC "Operation not permitted" on scheduled.sh
+      under ~/Documents (exit 126). A probe LaunchAgent showed node exec'd by the wrapper may spawn /bin/bash on it →
+      wrapper now execs node on `scheduledEntry.mjs` (`f`ix commit). Session A 09:57–10:01Z handed-off (27 cases, 20 subagents,
+      $3.16); session B stopped on a denied `run.sh hand …; echo` → prompts now require exact commands (test-pinned).
+    - Round 2 (launchd kickstart): gate `hand-pending` → session B only on the same run (new: a re-trigger finishes a pending
+      hand check, `schedule due` open.phase); re-rendered, but every check BLOCKED: playwright-cli not on the LaunchAgent PATH
+      (my reinstall dropped ~/.nvm/versions/node/v25.8.1/bin) → `scheduled.sh` preflight `no-playwright-cli` (skip, exit 2).
+    - Round 3 (launchd, full chain): A 10:17:31–10:21:03Z handed-off (run afternoon:2026-11-19-2, 27 cases: 11 POSSIBLE PROD,
+      13 IMAGE, 1 ENV, 2 NOT ASSESSED; $3.17, 20/20 subagents), B 10:21:03–10:28:50Z re-rendered (6 hand agents logged in;
+      6 INCONCLUSIVE unresolved openUrl — custom apps opened by id, 1 BLOCKED unresolved account; $1.88). Schedule-log lines
+      4–5; report + published copy re-rendered. Schedule restored to Mon/Wed/Fri 13:30; LaunchAgent left installed (program
+      = this worktree; reinstall from the primary checkout after the Phase 5 merge). Evidence:
+      `output/playwright/harness-scorecard/pilot-schedule-panel-{1440,390}.png`.
+    - **Security finding:** in round 3 a hand agent snapshotted between hand-login's fill and its own submit; the snapshot
+      printed the `web.customapp` password into that agent's local transcript (no output file). Fixed: hand-login fills and
+      presses Enter in one step; hand agent mirrors forbid snapshots while a password field holds a value. **Owner: rotate it.**
   - Acceptance: CLI flags confirmed from current Claude Code docs first; sessions A and B with pinned model and tools; lock; schedule-log; launcher pin test; ADR 0054 → Accepted.
   - Verify: bats test with fake `claude`; `npm test`; **live:** install one profile, force one run, stamps A and B + report + two log lines.
   - Files: `scripts/scheduled.sh`, `tests/automation-review-scheduled.sh`, `lib/tests/agentLauncherPin.test.mjs`, ADR.
   - Deps: T23.
+  - [x] **Code** — Done 2026-11-19: flags confirmed by the coordinator from the Claude Code 2.1.328 CLI reference and
+    headless docs; permission-rule syntax from the docs (Edit rules cover Write, `//` absolute paths; `Agent(name)` is
+    documented for the agent `tools` field: the live pilot confirms it as an `--allowedTools` rule).
+    `scripts/scheduled.sh <profile> [--force]` (bash 3.2): refuse inside an agent session (exit 2) → mkdir lock with pid +
+    stale detection → `run.sh schedule due` (new read-only gate verb: due / reason / slot / logSlot / lastRendered / open
+    run of the slot / latest) → `claude` on PATH or exit 2 → session A `claude -p <session-a.md> --model <schedule.model>
+    --permission-mode dontAsk --output-format json --strict-mcp-config --mcp-config scheduled/mcp-none.json --allowedTools
+    <schedule.tools.review>` (90 min) → session B with `schedule.tools.hand` only after `handed-off` (120 min); timeout
+    kills the session's process group (exit 124). Helper `scripts/scheduled.mjs session|log|field` (not a run.sh verb):
+    filled prompts, tools with `{dataRoot}` expanded, one validated `schedule-log.jsonl` line per session or skip. Profiles:
+    `schedule.model` (`claude-opus-5-5`) + `schedule.tools { review, hand }` (validated: no unrestricted Bash, no Bash rule
+    that starts an agent CLI). Proxy not exported (runs scope it to their Jenkins/Spectre children). Tests:
+    `tests/automation_review_scheduled.sh` (underscore, like `automation_review_hand_login.sh`; fake `claude`, `env -i`,
+    `/bin/bash`: 37 checks), `lib/tests/agentLauncherPin.test.mjs`, unit tests for `schedule due`, the helper, gate runs
+    and session plan; `noBridgeSelector.test.mjs` unchanged and green. ADR 0054 Accepted (flags in "Implementation");
+    SPEC-scheduler "Built in T24"; SKILL.md and `--help`. Counts: automation-review + lib suites 231 / 2963 → 237 / 3066;
+    harness-scorecard 203 / 2555 unchanged; both self-tests ok.
+  - [ ] **Live pilot** (coordinator): install one profile, force one run from launchd or a terminal (not from inside an
+    agent session: scheduled.sh refuses), confirm stamps A and B + report + two log lines.
+
+## Follow-ups (owner, 2026-11-19 after the pilot) — not planned yet, spec first
+
+- [ ] **F1 — hand check reproduces by following the script when the open URL is unresolved.** Evidence: pilot run
+  `afternoon:2026-11-19-2`, `hand/HAND-REPORT.md` rows A–F (all `INCONCLUSIVE (unresolved openUrl)`). Two shapes:
+  (a) the id is a const in the test repo (`config.libraryAsHomeiOS`, `config.libraryAsHomePalette`, the PPT add-in app):
+  resolve it when the packet is built (read the const from `web-dossier` `m2021` with `git show`) and give the agent the
+  URL `openCustomAppById` opens (the console shows `/MicroStrategyLibrary/app/config/<GUID>`); (b) the script creates the
+  app over REST first (`createCustomApp` / `customApp.getCustomAppBody`; TC76714, TC78888, TC90192_04) and opens it by the
+  returned id: the check needs a sanctioned way to do that setup step (UI equivalent in Library admin, or a narrow,
+  test-pinned helper script like `hand-login.sh` that runs the script's own REST body with the case's account and prints
+  only the id), plus cleanup the script does. Decide (a)/(b) in SPEC-handcheck, keep "never guess a GUID" for anything not
+  resolved this way, then test-first. Done when a rerun of those 6 cases ends in PASS / FAIL, not INCONCLUSIVE (unresolved
+  openUrl).
+- [ ] **F2 — scheduled runs triggered by the Grok bot, no local LaunchAgent.** Done so far: afternoon LaunchAgent uninstalled
+  2026-11-19. Open: find how the Grok bot is triggered and what it can run (session A/B prompts, `scheduled.sh`, `schedule due`
+  gate, budgets), spec the hand-over in SPEC-scheduler (and supersede the launchd part of ADR 0054), then decide whether
+  `lib/schedule/plist.mjs`, `scripts/lib/schedule/{agent,agentSpec}.mjs`, `scheduledEntry.mjs`, `schedule install|uninstall`
+  and the panel's "LaunchAgent installed" field are removed. The weekday settings, `schedule set`, the `due` gate, the scorecard
+  Schedule panel and `areview.on-schedule` stay (they do not depend on launchd).
 
 ### Checkpoint F (V1 complete)
 - [ ] All CAPABILITY-MAP success criteria checked with evidence; `code-reviewer` on Phases 4–5; docs (SKILL.md, scorecard SKILL.md) updated; telemetry run. Report to owner with artifact paths.

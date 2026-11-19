@@ -1,11 +1,16 @@
-// areview.on-schedule (SPEC-scorecard-areview §4; slots per SPEC-scheduler, clarified in T21). Pure.
-// Due slots per profile: every SLOT_EVERY_HOURS from the profile's earliest logged slot (the first
-// trigger after install always logs a line), up to the end of the as-of day (Asia/Shanghai). A slot
-// is met (hit) when a line of that profile and slot reached rendered or later with endedAt within
-// SLOT_WINDOW_HOURS of the slot. Unmet: pending while its window can still be open on the as-of day
-// (it ends after the day starts), else a miss; a slot with no line at all (the Mac was off) is a miss.
-// No areview-schedule row at all = no schedule log yet: unavailable NO_SCHEDULE_LOG, never 0.
-import { SLOT_EVERY_HOURS, SLOT_MET_STATES, SLOT_WINDOW_HOURS } from '../../../../../lib/qa-review/scheduleLog.mjs'
+// areview.on-schedule (SPEC-scorecard-areview §4; slots per SPEC-scheduler "Owner change 2026-11-19",
+// T23). Pure. Due slots per profile: the weekday slots rebuilt from its settings history
+// (areview-schedule-settings rows: each line's weekdays at its time from its changedAt; disabled =
+// none), before the first line (or with no settings file) the default Mon / Wed / Fri at the time of
+// day of the profile's earliest logged slot; from that earliest logged slot (the first trigger after
+// install always logs a line) up to the end of the as-of day, in Asia/Shanghai (the profiles' zone).
+// A slot is met (hit) when a line of that profile and slot reached rendered or later with endedAt
+// within SLOT_WINDOW_HOURS of the slot. Unmet: pending while its window can still be open on the as-of
+// day (it ends after the day starts), else a miss; a slot with no line at all (the Mac was off) is a
+// miss. No areview-schedule row at all = no schedule log yet: unavailable NO_SCHEDULE_LOG, never 0.
+import { SLOT_MET_STATES, SLOT_WINDOW_HOURS } from '../../../../../lib/qa-review/scheduleLog.mjs'
+import { DEFAULT_DAYS } from '../../../../../lib/schedule/settings.mjs'
+import { slotsBetween } from '../../../../../lib/schedule/slots.mjs'
 import { rowId } from '../../../../../lib/scorecard-ledger/rowId.mjs'
 import { catalogEntry } from './catalog.mjs'
 import { byLane, unit } from './joins.mjs'
@@ -13,7 +18,7 @@ import { buildResult, buildUnavailable } from './result.mjs'
 
 const ID = 'areview.on-schedule'
 const HOUR_MS = 3600000
-const EVERY_MS = SLOT_EVERY_HOURS * HOUR_MS
+const TIME_ZONE = 'Asia/Shanghai'
 const WINDOW_MS = SLOT_WINDOW_HOURS * HOUR_MS
 const LOG_REF = 'output/automation-review/registry/schedule-log.jsonl'
 
@@ -21,7 +26,16 @@ const dayStartMs = (day) => Date.parse(`${day}T00:00:00+08:00`)
 const shanghaiDay = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(ms))
 const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z')
 
-const slotsFrom = (anchorMs, endMs) => Array.from({ length: Math.max(0, Math.ceil((endMs - anchorMs) / EVERY_MS)) }, (_, i) => anchorMs + i * EVERY_MS)
+const shanghaiClock = (ms) => new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms))
+
+// The profile's settings lines oldest first; a tie in changedAt goes to the later file line.
+const historyOf = (settingsRows) => settingsRows.map((r) => r.facts)
+  .toSorted((a, b) => Date.parse(a.changedAt) - Date.parse(b.changedAt) || a.line - b.line)
+
+const dueSlots = (anchorMs, endMs, settingsRows) => {
+  const defaults = { enabled: true, days: [...DEFAULT_DAYS], at: shanghaiClock(anchorMs) }
+  return slotsBetween(historyOf(settingsRows), TIME_ZONE, anchorMs, endMs - 1, defaults).map(Date.parse)
+}
 
 const metBy = (line, slotMs) =>
   Date.parse(line.facts.slot) === slotMs && SLOT_MET_STATES.includes(line.facts.state) && Date.parse(line.facts.endedAt) <= slotMs + WINDOW_MS
@@ -43,16 +57,17 @@ const hitOf = (slotMs, lines, asOfStartMs) => {
   return slotMs + WINDOW_MS > asOfStartMs ? null : false
 }
 
-const profileUnits = (profile, lines, asOf) => {
+const profileUnits = (profile, lines, settingsRows, asOf) => {
   const anchor = Math.min(...lines.map((l) => Date.parse(l.facts.slot)))
   const start = dayStartMs(asOf)
-  return slotsFrom(anchor, start + 24 * HOUR_MS).map((slotMs) => unit(slotRow(profile, slotMs, lines), hitOf(slotMs, lines, start)))
+  return dueSlots(anchor, start + 24 * HOUR_MS, settingsRows).map((slotMs) => unit(slotRow(profile, slotMs, lines), hitOf(slotMs, lines, start)))
 }
 
 /** Every due slot of every profile as a unit (hit true / false / null = window open), by profile then slot. */
 export const slotUnits = (rows, asOf) => {
   const byProfile = Map.groupBy(byLane(rows, 'areview-schedule'), (r) => r.facts.profile)
-  return [...byProfile.keys()].sort().flatMap((profile) => profileUnits(profile, byProfile.get(profile), asOf))
+  const settings = Map.groupBy(byLane(rows, 'areview-schedule-settings'), (r) => r.facts.profile)
+  return [...byProfile.keys()].sort().flatMap((profile) => profileUnits(profile, byProfile.get(profile), settings.get(profile) ?? [], asOf))
 }
 
 const onSchedule = (rows, ctx) => {

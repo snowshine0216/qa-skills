@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# automation-review scheduled launcher (T24, ADR 0054; SPEC-scheduler "Headless sessions").
+#
+#   scheduled.sh <profile> [--force]
+#
+# The LaunchAgent of <profile> runs this script daily (run.sh schedule install). It is the ONLY place in
+# the repository that starts the agent CLI (lib/tests/agentLauncherPin.test.mjs pins that), and it
+# starts it only as the TOP-LEVEL orchestrator session, never as a stand-in for a subagent: the
+# session dispatches subagents itself through the Agent tool, and the skill's scripts still only write
+# manifests and stop. Explicit, never detected: the binary is `claude` on PATH or the run is a logged
+# skip (exit 2, never a fallback to anything else); the model and the tool allow-list come from the
+# profile (schedule.model, schedule.tools) and are passed as flags.
+#
+# Steps: refuse inside an agent session → per-profile lock → gate (run.sh schedule due) → binary check
+# → session A (review: run → judge/synth → resume → handed-off; 90 min) → session B (hand check, only
+# when A left the run at handed-off; 120 min) → one schedule-log line per session or skip. A run of the
+# slot already at handed-off (an earlier B failed; gate phase 'hand') gets session B only.
+# Every computed value (prompt, model, tools, log line) comes from scripts/scheduled.mjs.
+#
+# Exit: 0 chain finished or a normal skip (not-due, disabled, lock held); 1 usage, gate error, or a
+# session that failed or stopped short; 2 environment (no node, no claude binary, inside an agent
+# session); 124 a session timed out (its process group is killed; the run stays at its last state).
+# Bash 3.2 compatible: launchd runs it with /bin/bash.
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+CODE_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd -P)"
+HELPER="${SCRIPT_DIR}/scheduled.mjs"
+RUN_SH="${SCRIPT_DIR}/run.sh"
+MCP_CONFIG="${CODE_ROOT}/skills/automation-review/scheduled/mcp-none.json"
+TIMEOUT_A="${AUTOMATION_REVIEW_SESSION_A_TIMEOUT_S:-5400}"
+TIMEOUT_B="${AUTOMATION_REVIEW_SESSION_B_TIMEOUT_S:-7200}"
+KILL_GRACE_S=10
+# The session variables of the agent runtimes (lib/run-receipt/session.mjs, plus CLAUDECODE): set means
+# this script was started from inside an agent session, which would make the CLI a nested agent.
+AGENT_SESSION_VARS="CLAUDECODE CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID CODEX_SESSION_ID GROK_SESSION_ID"
+
+usage() {
+  printf 'usage: scheduled.sh <profile> [--force]\n%s\n' "$1" >&2
+  exit 1
+}
+
+PROFILE="${1:-}"
+[ -n "${PROFILE}" ] || usage "a profile is required"
+shift
+FORCE=""
+for arg in "$@"; do
+  case "${arg}" in
+    --force) FORCE="--force" ;;
+    *) usage "unknown argument ${arg}" ;;
+  esac
+done
+case "${PROFILE}" in -* | *[!a-z0-9-]*) usage "not a profile id: ${PROFILE}" ;; esac
+[ -f "${CODE_ROOT}/skills/automation-review/profiles/${PROFILE}.json" ] || usage "unknown profile ${PROFILE}"
+
+# shellcheck disable=SC1091
+source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
+if ! load_node_runtime; then
+  echo "scheduled.sh: node is not available (NODE_DEPENDENCY_MISSING)" >&2
+  exit 2
+fi
+REPO_ROOT="${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${SCRIPT_DIR}")}"
+export QA_SKILLS_MAIN_ROOT="${REPO_ROOT}"
+LOG_DIR="${REPO_ROOT}/output/automation-review/logs"
+SESSIONS_DIR="${LOG_DIR}/sessions"
+LOCK="${LOG_DIR}/scheduled-${PROFILE}.lock"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/areview-scheduled.XXXXXX")"
+OWN_LOCK=0
+CHILD=""
+LOG_FAILED=0
+STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+cd "${CODE_ROOT}" || exit 2
+
+cleanup() {
+  if [ -n "${CHILD}" ]; then kill -TERM -- "-${CHILD}" 2> /dev/null; fi
+  if [ "${OWN_LOCK}" = 1 ]; then rm -rf "${LOCK}"; fi
+  rm -rf "${TMP}"
+}
+trap cleanup EXIT
+trap 'exit 143' TERM INT HUP
+
+now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# fields <json file> <dot path>... → the array F (NUL-separated values from scheduled.mjs field)
+fields() {
+  local file="$1" v
+  shift
+  F=()
+  node "${HELPER}" field "$@" < "${file}" > "${TMP}/fields" || return 1
+  while IFS= read -r -d '' v; do F[${#F[@]}]="${v}"; done < "${TMP}/fields"
+}
+
+# log_line <scheduled.mjs log args...>: append one validated line; its JSON goes to stdout (out.log).
+log_line() {
+  if ! node "${HELPER}" log --profile "${PROFILE}" "$@" > "${TMP}/log.json"; then LOG_FAILED=1; fi
+  cat "${TMP}/log.json"
+}
+
+skip() { # reason exit-code
+  log_line --session none --started-at "${STARTED}" --ended-at "$(now_iso)" --exit-code "$2" --skip --reason "$1"
+  echo "scheduled.sh: ${PROFILE} skipped (${1})"
+  exit "$2"
+}
+
+for name in ${AGENT_SESSION_VARS}; do
+  if [ -n "${!name:-}" ]; then
+    echo "scheduled.sh: started from inside an agent session (${name} is set); the scheduler must be the top of the tree (ADR 0054)" >&2
+    skip inside-agent-session 2
+  fi
+done
+
+# Single flight per profile: mkdir is atomic; the holder's pid decides whether a lock is stale.
+take_lock() {
+  mkdir -p "${LOG_DIR}"
+  if mkdir "${LOCK}" 2> /dev/null; then echo $$ > "${LOCK}/pid"; OWN_LOCK=1; return 0; fi
+  local holder
+  holder="$(cat "${LOCK}/pid" 2> /dev/null || true)"
+  if [ -n "${holder}" ] && kill -0 "${holder}" 2> /dev/null; then return 1; fi
+  # No pid yet and young: another launcher is between mkdir and writing its pid.
+  if [ -z "${holder}" ] && [ -z "$(find "${LOCK}" -maxdepth 0 -mmin +5 2> /dev/null)" ]; then return 1; fi
+  rm -rf "${LOCK}"
+  mkdir "${LOCK}" 2> /dev/null || return 1
+  echo $$ > "${LOCK}/pid"
+  OWN_LOCK=1
+}
+take_lock || skip lock-held 0
+
+if ! bash "${RUN_SH}" schedule due --profile "${PROFILE}" ${FORCE} > "${TMP}/due.json"; then
+  cat "${TMP}/due.json" >&2
+  skip gate-error 1
+fi
+fields "${TMP}/due.json" due reason open.runDir open.runId latest.runId open.phase || skip gate-error 1
+DUE="${F[0]}"; REASON="${F[1]}"; OPEN_DIR="${F[2]}"; OPEN_ID="${F[3]}"; BEFORE_ID="${F[4]}"; OPEN_PHASE="${F[5]}"
+[ "${DUE}" = true ] || skip "${REASON}" 0
+
+command -v claude > /dev/null 2>&1 || skip no-binary 2
+
+# Session B's hand agents drive the browser with playwright-cli (pilot 2026-11-19: the LaunchAgent PATH
+# lacked it and every check came back BLOCKED). Missing → a logged skip before B; the run stays handed-off
+# and the next trigger retries its hand check (schedule due: hand-pending).
+need_browser() { command -v playwright-cli > /dev/null 2>&1 || skip no-playwright-cli 2; }
+
+# run_session <A|B> <timeout s> <open run folder|none (A) or run folder (B)> <before run id> <open run id>
+# Sets S_RC (exit code, or "null" when timed out), S_STATE, S_RUN_ID, S_RUN_DIR.
+run_session() {
+  local s="$1" limit="$2" target="$3" before="$4" open="$5" target_flag="--open-run" stamp out err model prompt began
+  [ "${s}" = B ] && target_flag="--run-dir"
+  node "${HELPER}" session --profile "${PROFILE}" --session "${s}" "${target_flag}" "${target}" > "${TMP}/session" || return 1
+  local args=() v
+  while IFS= read -r -d '' v; do args[${#args[@]}]="${v}"; done < "${TMP}/session"
+  model="${args[0]}"; prompt="${args[1]}"
+  local tools=("${args[@]:2}")
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  mkdir -p "${SESSIONS_DIR}"
+  out="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.json"
+  err="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.err.log"
+  (umask 077 && : > "${out}" && : > "${err}")
+  local session_started timed_out=0
+  session_started="$(now_iso)"
+  set -m # the session gets its own process group, so a timeout kills its children too
+  claude -p "${prompt}" --model "${model}" --permission-mode dontAsk --output-format json \
+    --strict-mcp-config --mcp-config "${MCP_CONFIG}" --allowedTools "${tools[@]}" < /dev/null > "${out}" 2> "${err}" &
+  CHILD=$!
+  set +m
+  began=${SECONDS}
+  while kill -0 "${CHILD}" 2> /dev/null; do
+    if [ $((SECONDS - began)) -ge "${limit}" ]; then
+      timed_out=1
+      kill -TERM -- "-${CHILD}" 2> /dev/null
+      local grace=0
+      while kill -0 "${CHILD}" 2> /dev/null && [ "${grace}" -lt "${KILL_GRACE_S}" ]; do sleep 1; grace=$((grace + 1)); done
+      kill -KILL -- "-${CHILD}" 2> /dev/null
+      break
+    fi
+    sleep 1
+  done
+  wait "${CHILD}" 2> /dev/null
+  local rc=$?
+  CHILD=""
+  local result=(--exit-code "${rc}")
+  [ "${timed_out}" = 1 ] && result=(--exit-code null --reason timeout)
+  local ids=()
+  [ -n "${before}" ] && ids=(--before-run-id "${before}")
+  [ -n "${open}" ] && ids=(${ids[@]+"${ids[@]}"} --open-run-id "${open}")
+  log_line --session "${s}" --started-at "${session_started}" --ended-at "$(now_iso)" "${result[@]}" ${ids[@]+"${ids[@]}"}
+  S_RC="${rc}"
+  [ "${timed_out}" = 1 ] && S_RC=null
+  fields "${TMP}/log.json" line.state line.runId runDir || return 1
+  S_STATE="${F[0]}"; S_RUN_ID="${F[1]}"; S_RUN_DIR="${F[2]}"
+  echo "scheduled.sh: ${PROFILE} session ${s} exit ${S_RC} state ${S_STATE} run ${S_RUN_ID:-none} (output ${out})"
+}
+
+# finish <expected state>: the exit code after a session.
+session_exit() {
+  if [ "${S_RC}" = null ]; then return 124; fi
+  if [ "${S_RC}" != 0 ] || [ "${S_STATE}" != "$1" ]; then return 1; fi
+  return 0
+}
+
+# A run of this slot that already handed off (an earlier session B failed): only its hand check runs.
+if [ "${OPEN_PHASE}" = hand ]; then
+  echo "scheduled.sh: ${PROFILE} run ${OPEN_ID} waits for its hand check: session B only"
+  need_browser
+  run_session B "${TIMEOUT_B}" "${OPEN_DIR}" "${OPEN_ID}" "${OPEN_ID}" || exit 1
+  session_exit re-rendered
+  CODE=$?
+  if [ "${CODE}" = 0 ] && [ "${LOG_FAILED}" = 1 ]; then CODE=1; fi
+  exit "${CODE}"
+fi
+
+run_session A "${TIMEOUT_A}" "${OPEN_DIR:-none}" "${BEFORE_ID}" "${OPEN_ID}" || exit 1
+session_exit handed-off
+CODE=$?
+if [ "${CODE}" != 0 ]; then
+  echo "scheduled.sh: ${PROFILE} session B skipped (session A left the run at ${S_STATE})"
+  exit "${CODE}"
+fi
+
+need_browser
+run_session B "${TIMEOUT_B}" "${S_RUN_DIR}" "${S_RUN_ID}" "${S_RUN_ID}" || exit 1
+session_exit re-rendered
+CODE=$?
+if [ "${CODE}" = 0 ] && [ "${LOG_FAILED}" = 1 ]; then CODE=1; fi
+exit "${CODE}"

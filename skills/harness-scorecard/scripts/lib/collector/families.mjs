@@ -29,6 +29,7 @@ const KIND_TO_RECEIPT = [
   [/^areview-run$/, 'areview-summary'],
   [/^areview-outcome$/, 'areview-outcomes'],
   [/^areview-schedule$/, 'areview-outcomes'],
+  [/^areview-schedule-settings$/, 'areview-outcomes'],
 ]
 
 export const receiptOfKind = (kind) => KIND_TO_RECEIPT.find(([re]) => re.test(kind ?? ''))?.[1] ?? null

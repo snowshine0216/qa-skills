@@ -26,3 +26,11 @@ export const viewOf = (req) => ({
 // os.networkInterfaces() → the URLs a colleague can open: one per external IPv4 address.
 export const lanUrls = (interfaces, port) => Object.values(interfaces ?? {}).flat()
   .filter((i) => i?.family === 'IPv4' && !i.internal).map((i) => `http://${i.address}:${port}/`)
+
+// A state change: READ_ONLY for anyone but this machine through a loopback Host (public mode),
+// else the page marker and origin checks (code names the refused route). → null when allowed.
+export const writeRefusal = (req, port, code) => {
+  const view = viewOf(req)
+  if (!isLocalViewer(view, port)) return { status: 403, error: 'READ_ONLY' }
+  return writeAllowed(view, port) ? null : { status: 403, error: code }
+}

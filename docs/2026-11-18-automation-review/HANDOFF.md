@@ -6,12 +6,30 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Active work
 
+- **State 2026-11-19 late (after the pilot; Phase 5 shipped as its own PR, see Branch / commit):** T23, T23b, T24 done; live
+  pilot done (todo T24 notes). **The afternoon LaunchAgent was uninstalled 2026-11-19** (`run.sh schedule uninstall --profile
+  afternoon`; plist and wrapper gone, `launchctl list` clean); nothing local fires on schedule now. **Open, in order:**
+  (1) owner rotates the `web.customapp` test password (pilot security finding, fixed in code);
+  (2) **F1 — unresolved open URL: the hand check must try to reproduce by following the script** (owner request below; todo
+  "Follow-ups F1"); spec first;
+  (3) **F2 — scheduling moves into the Grok bot; no local LaunchAgent** (owner request below; todo "Follow-ups F2"); spec first;
+  (4) owner answers the fix-dispatch question (item 4 of the earlier requests);
+  (5) clearance consoles of 5 green jobs failed to fetch in the pilot (`jenkins console … failed (exit 10)`), investigate;
+  (6) Checkpoint F (code-reviewer on Phases 4–5, docs, telemetry).
+- **Owner requests 2026-11-19 (after the pilot report):**
+  1. **Unresolved openUrl → reproduce by following the script.** In the pilot all 6 custom-app hand checks stopped at
+     `INCONCLUSIVE (unresolved openUrl)`: the agent may not build a URL or GUID or make REST calls, and the scripts open the app
+     with `openCustomAppById(<id>)` where the id is either a config const (`config.libraryAsHomeiOS`, `libraryAsHomePalette`,
+     PPT add-in) or returned by a REST helper the script runs first (`createCustomApp` / `customApp.getCustomAppBody`;
+     TC76714, TC78888, TC90192_04). The owner wants the check to do what the script does instead of stopping. → todo F1.
+  2. **Remove the LaunchAgent; fold scheduling into the Grok bot.** Uninstalled from this machine (done). The trigger for
+     scheduled runs is to live in the Grok bot, not in launchd. → todo F2.
+  3. **Merge and ship with a PR** — Phase 5 + pilot fixes + this handoff (see Branch / commit).
 - **Owner requests 2026-11-19 (after T22b):**
-  1. Ship this branch as a PR and merge it to main (done in this session; PR link in the "Branch / commit" line).
-  2. **Schedule exposed in the scorecard, adjustable, default Mon / Wed / Fri, switchable off** — SPEC-scheduler "Owner
-     change 2026-11-19"; todo T23 (re-scoped) and T23b.
-  3. **Pilot run shown to the owner after T23–T24** (the forced scheduled run: report, stamps A and B, log lines,
-     the scorecard Schedule panel).
+  1. Ship this branch as a PR and merge it to main — **done: #1232**.
+  2. **Schedule exposed in the scorecard, adjustable, default Mon / Wed / Fri, switchable off** — **done** (T23, T23b;
+     SPEC-scheduler "Owner change 2026-11-19").
+  3. **Pilot run shown to the owner after T23–T24** — **done 2026-11-19** (three rounds; results and fixes in todo T24).
   4. **Open question (asked 2026-11-19):** the owner expected automation-review to run investigation, hand reproduction
      *and automation fix*. V1 runs the first two; for SCRIPT calls it only writes Fix packets (`fix.mode: plan-only`)
      and dispatches no fix (CAPABILITY-MAP §4.7, §9). Adding fix dispatch (e.g. through `qa-wdio-fix-jobs`) is a scope
@@ -24,8 +42,13 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 - **Specs:** `SPEC-*.md` in this folder (contract, adapter, rule engine, judgment, render, run,
   handoff, outcomes, hand check, scorecard, scheduler). Judge policy: `reference/review-policy.md`.
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
-- **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
-  Phase 4 ran `f5baeebc6`..`011226209` (see `git log --oneline f3c32bff1..HEAD`).
+- **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson`, pushed. Phases 0–3 merged as #1231
+  (squash, 2026-11-19 05:15Z); **Phase 4 + T22a–T22c merged as #1232** (merge commit `796e0e794`, 2026-11-19 08:46Z;
+  https://github.com/xuyin_mstr/qa-skills/pull/1232). Main was merged into the branch first with `-X ours` (main = #1231's
+  tree + #1194), verified to add only `skills/qa-wdio-author/references/api-specs.md`. **Phase 5 (T23, T23b, T24), the
+  pilot fixes and the F1/F2 follow-ups merged as #1233** (merge commit, 2026-11-19; https://github.com/xuyin_mstr/qa-skills/pull/1233;
+  full `npm test` green before merge). F1/F2 start from main on a new branch. Verification before merge: full `npm test` 1633 files / 17870 tests green; pre-push gate
+  139 / 2275 green. (GitHub Actions is disabled by enterprise policy; `.githooks/pre-push` is the gate.)
 - **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19. **T22a (`1a6db5414`),
   T22c (`57a7df6d0`) and T22b (owner approved the design 2026-11-19, suspended stays suspended; built after `aad7c3c10`)
   done.** Next: Phase 5 **T23 (re-scoped: settings + weekday gate + CLI) → T23b (scorecard Schedule panel) → T24**

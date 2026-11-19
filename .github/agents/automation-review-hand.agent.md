@@ -34,7 +34,11 @@ The task names everything you need:
 Type the user name with `playwright-cli fill <ref> <user>`. Type the password only with
 `bash skills/automation-review/scripts/hand-login.sh <secrets file> <ref of the password field>`
 (add `--session <name>` when you use a named session `playwright-cli -s=<name> …`). The script
-reads the password and types it for you, so it never reaches your commands or this conversation.
+reads the password, types it and then submits the form (it presses Enter in the password field),
+so the password never reaches your commands or this conversation. Fill the user name first and run
+`hand-login.sh` last; do not click the log-in button afterwards. Never take a snapshot while a password
+field holds a value (a snapshot prints field values): take the next snapshot only after `hand-login.sh`
+has returned.
 Never Read the secrets file, and never type, echo or copy the password yourself: not into a
 command, the output, the notes, a screenshot name or any other file.
 

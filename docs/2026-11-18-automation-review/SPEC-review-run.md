@@ -43,8 +43,11 @@ dispatch"), 1 usage or validation, 2 environment (network, git, lock held).
   "handoff": { "fix": { "mode": "plan-only" } },
   "handCheck": { "maxCases": 6, "repeats": 3 },
   "publish": { "copy": true },
-  "schedule": { "everyHours": 48, "at": "13:30", "catchUpAfterHours": 40 } }
+  "schedule": { "at": "13:30" } }
 ```
+
+(`schedule` changed in T23: `{ at, days? }`, the weekday cadence of SPEC-scheduler "Owner change
+2026-11-19"; the 48 h fields are retired.)
 
 `reporteditor` is the same with the ReportEditor view, `fix.mode: plan-only` (the current STOP) and
 `at: "10:00"`. A profile is validated before any I/O. The QE display name comes from

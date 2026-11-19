@@ -1,14 +1,15 @@
 // Read run folders and registry lines → { rows, quarantine, warnings, receipts, notes }. Pure.
 // Every file that fails a check is a quarantine entry { ref, reason, detail, kind }; nothing is
 // dropped silently. Three receipts: areview-summary (summaries, cases, session stamps),
-// areview-hand (final hand records) and areview-outcomes (outcomes, approvals, schedule log). Rows:
-// pipeline-tc calls, clearance rows (T20), areview-run and areview-schedule rows (T21).
+// areview-hand (final hand records) and areview-outcomes (outcomes, approvals, schedule log and
+// settings). Rows: pipeline-tc calls, clearance rows (T20), areview-run and areview-schedule rows
+// (T21), areview-schedule-settings rows (T23).
 import { callsOf, handIndex, rowIdOfCaseId } from './hands.mjs'
 import { combineHands, personHands } from './personHands.mjs'
 import { checkEventHands } from './checkEvents.mjs'
 import { buildRows } from './rows.mjs'
 import { clearanceRows } from './clearances.mjs'
-import { scheduleRows } from './scheduleRows.mjs'
+import { scheduleRows, scheduleSettingsRows } from './scheduleRows.mjs'
 import { runRows } from './runRows.mjs'
 
 const entry = (ref, problem, kind) => ({ ref, reason: problem.reason, detail: problem.detail ?? null, kind })
@@ -20,7 +21,7 @@ const runQuarantine = (run) => [
   ...run.stamps.filter((s) => s.problem).map((s) => entry(s.ref, s.problem, 'stamp')),
 ]
 
-const REGISTRY_KINDS = Object.freeze({ outcomes: 'outcome', approvals: 'approval', scheduleLog: 'schedule' })
+const REGISTRY_KINDS = Object.freeze({ outcomes: 'outcome', approvals: 'approval', scheduleLog: 'schedule', scheduleSettings: 'settings' })
 
 const lineRef = (file, n) => (n === null ? file.ref : `${file.ref}#L${n}`)
 const registryQuarantine = (registry) => Object.entries(REGISTRY_KINDS).flatMap(([name, kind]) =>
@@ -63,7 +64,7 @@ const runNotes = (runs, perRun) => runs.map((run) => ({
   sessions: run.stamps.filter((s) => s.session).map((s) => s.session),
 }))
 
-/** { runs, registry: { outcomes, approvals, scheduleLog }, rootMissing, readAt, startedAt, finishedAt } → reader output. */
+/** { runs, registry: { outcomes, approvals, scheduleLog, scheduleSettings }, rootMissing, readAt, startedAt, finishedAt } → reader output. */
 export const assembleAreview = ({ runs, registry, rootMissing = false, readAt, startedAt, finishedAt }) => {
   const outcomeLines = validNumbered(registry.outcomes)
   const calls = callsOf(runs)
@@ -76,7 +77,8 @@ export const assembleAreview = ({ runs, registry, rootMissing = false, readAt, s
   const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id))), ...events.warnings, ...people.warnings, ...cleared.warnings]
   const quarantine = [...runs.flatMap(runQuarantine), ...registryQuarantine(registry)]
   return {
-    rows: [...built.rows, ...cleared.rows, ...runRows(runs, readAt), ...scheduleRows(validNumbered(registry.scheduleLog), registry.scheduleLog?.ref ?? null, readAt)],
+    rows: [...built.rows, ...cleared.rows, ...runRows(runs, readAt), ...scheduleRows(validNumbered(registry.scheduleLog), registry.scheduleLog?.ref ?? null, readAt),
+      ...scheduleSettingsRows(validNumbered(registry.scheduleSettings), registry.scheduleSettings?.ref ?? null, readAt)],
     quarantine,
     warnings,
     receipts: buildReceipts({ runs, registry, quarantine, warnings, rootMissing }, { startedAt, finishedAt }),
@@ -85,7 +87,7 @@ export const assembleAreview = ({ runs, registry, rootMissing = false, readAt, s
       runs: runNotes(runs, built.perRun),
       notRendered: runs.filter((r) => r.summary === null).length,
       awaitingHand: runs.filter((r) => r.hands === null).length,
-      registry: { outcomes: lineCount(registry.outcomes), approvals: lineCount(registry.approvals), scheduleLog: lineCount(registry.scheduleLog) },
+      registry: { outcomes: lineCount(registry.outcomes), approvals: lineCount(registry.approvals), scheduleLog: lineCount(registry.scheduleLog), scheduleSettings: lineCount(registry.scheduleSettings) },
     },
   }
 }

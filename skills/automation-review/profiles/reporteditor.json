@@ -14,5 +14,30 @@
   "handoff": { "fix": { "mode": "plan-only" } },
   "handCheck": { "maxCases": 6, "repeats": 3 },
   "publish": { "copy": true },
-  "schedule": { "everyHours": 48, "at": "10:00", "catchUpAfterHours": 40 }
+  "schedule": {
+    "at": "10:00",
+    "model": "claude-opus-5-5",
+    "tools": {
+      "review": [
+        "Read",
+        "Edit(/{dataRoot}/output/automation-review/reporteditor/*/judgment/**)",
+        "Agent(automation-review-judge)",
+        "Agent(automation-review-synth)",
+        "Bash(bash skills/automation-review/scripts/run.sh run *)",
+        "Bash(bash skills/automation-review/scripts/run.sh resume *)",
+        "Bash(bash skills/automation-review/scripts/run.sh status *)"
+      ],
+      "hand": [
+        "Read",
+        "Edit(/{dataRoot}/output/automation-review/reporteditor/*/hand/**)",
+        "Agent(automation-review-hand)",
+        "Skill",
+        "Bash(bash skills/automation-review/scripts/run.sh hand *)",
+        "Bash(bash skills/automation-review/scripts/run.sh hand-resume *)",
+        "Bash(bash skills/automation-review/scripts/run.sh status *)",
+        "Bash(playwright-cli *)",
+        "Bash(bash skills/automation-review/scripts/hand-login.sh *)"
+      ]
+    }
+  }
 }

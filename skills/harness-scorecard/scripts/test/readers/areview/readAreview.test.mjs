@@ -244,7 +244,7 @@ describe('readAreview: registry files and receipts', () => {
   it('approvals.jsonl and schedule-log.jsonl are read only when present and only counted', () => {
     writeLines(registryFile(root, 'approvals.jsonl'), [{ apiVersion: 'qa-review/v1', kind: 'Approval', caseId: CASE.prod, for: 'diagnose', note: 'yes', approvedAt: '2026-11-21T06:00:00Z', by: 'owner' }])
     const out = readAreview({ dataRoot: root, readAt: READ_AT })
-    expect(out.notes.registry).toEqual({ outcomes: null, approvals: 1, scheduleLog: null })
+    expect(out.notes.registry).toEqual({ outcomes: null, approvals: 1, scheduleLog: null, scheduleSettings: null })
   })
 
   it('schedule-log.jsonl lines become areview-schedule rows (SPEC-scheduler, clarified in T21); an invalid line is quarantined', () => {
@@ -261,6 +261,24 @@ describe('readAreview: registry files and receipts', () => {
     })
     expect(out.quarantine).toEqual([{ ref: 'output/automation-review/registry/schedule-log.jsonl#L3', reason: 'INVALID_SCHEDULE_LINE', detail: expect.stringMatching(/^state:/), kind: 'schedule' }])
     expect(out.notes.registry.scheduleLog).toBe(2)
+  })
+
+  it('schedule-settings.jsonl lines become areview-schedule-settings rows (T23, SPEC-scheduler "Owner change"); an invalid line is quarantined', () => {
+    const line = { profile: 'afternoon', enabled: true, days: ['tue', 'thu'], at: '10:00', changedAt: '2026-11-19T08:00:00Z', by: 'cli' }
+    writeLines(registryFile(root, 'schedule-settings.jsonl'), [line, { ...line, enabled: false, days: [], by: 'scorecard' }, { ...line, days: ['mon', 'mon'] }])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    const rows = out.rows.filter((r) => r.lane === 'areview-schedule-settings')
+    expect(rows).toHaveLength(2)
+    rows.forEach((row) => expect(validateRow(row)).toEqual({ ok: true, errors: [] }))
+    expect(rows[0]).toMatchObject({
+      id: 'areview-schedule-settings:afternoon:2026-11-19T08%3A00%3A00Z:1', date: '2026-11-19', project: null, view: null, job: null, model: null,
+      facts: { profile: 'afternoon', enabled: true, days: ['tue', 'thu'], at: '10:00', changedAt: '2026-11-19T08:00:00Z', by: 'cli', line: 1 },
+      source: { kind: 'areview-schedule-settings', ref: 'output/automation-review/registry/schedule-settings.jsonl#L1', hash: null, readAt: READ_AT },
+    })
+    expect(rows[1].facts).toMatchObject({ enabled: false, days: [], by: 'scorecard', line: 2 })
+    expect(out.quarantine).toEqual([{ ref: 'output/automation-review/registry/schedule-settings.jsonl#L3', reason: 'INVALID_SCHEDULE_SETTINGS_LINE', detail: expect.stringMatching(/^days:/), kind: 'settings' }])
+    expect(out.notes.registry.scheduleSettings).toBe(2)
+    expect(out.receipts.find((r) => r.sourceId === 'areview-outcomes')).toMatchObject({ status: 'partial', itemsRead: 3 })
   })
 
   it('each run.json becomes an areview-run row with its state, wall-clock bounds and phases (T21)', () => {

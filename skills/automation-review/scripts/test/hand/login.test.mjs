@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { fillArgs, isSecretsPath, parseLoginArgs, redact, runLogin } from '../../lib/hand/login.mjs'
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fillArgs, isSecretsPath, parseLoginArgs, redact, runLogin, submitArgs } from '../../lib/hand/login.mjs'
 
 const sink = () => {
   const chunks = []
@@ -35,5 +38,45 @@ describe('hand-login pure parts', () => {
     expect(runLogin(['/f'], { spawn: (...a) => calls.push(a), out: sink(), err })).toBe(1)
     expect(calls).toEqual([])
     expect(err.text()).toContain('usage:')
+  })
+})
+
+// Pilot 2026-11-19: a hand agent took a page snapshot between hand-login.sh filling the password and its own
+// click on "Log in", and the snapshot printed the field's value into its transcript. hand-login now fills and
+// submits in one step (Enter in the password field), so no snapshot can see a filled password field.
+describe('hand-login fills and submits in one step', () => {
+  const PW = 'Pw-Secret-991 x'
+  const secrets = () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'ar-login-')), 'run', 'hand', 'secrets')
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, 'c.json')
+    writeFileSync(file, JSON.stringify({ caseId: 'c', user: 'u', password: PW }))
+    chmodSync(file, 0o600)
+    return file
+  }
+  const fakeSpawn = (statuses) => {
+    const calls = []
+    const spawn = (cmd, args) => { calls.push([cmd, args]); return { status: statuses[calls.length - 1] ?? 0, stdout: `ran ${args.join(' ')}\n`, stderr: '' } }
+    return { calls, spawn }
+  }
+
+  it('runs fill, then press Enter in the same session; the password is redacted from both outputs', () => {
+    const { calls, spawn } = fakeSpawn([0, 0])
+    const out = sink()
+    expect(runLogin([secrets(), 'e12', '--session', 's1'], { spawn, out, err: sink() })).toBe(0)
+    expect(calls).toEqual([['playwright-cli', ['-s=s1', 'fill', 'e12', PW]], ['playwright-cli', ['-s=s1', 'press', 'Enter']]])
+    expect(out.text()).not.toContain(PW)
+    expect(out.text()).toContain('press Enter')
+  })
+
+  it('a failed fill is not submitted; its exit code is returned', () => {
+    const { calls, spawn } = fakeSpawn([3])
+    expect(runLogin([secrets(), 'e12'], { spawn, out: sink(), err: sink() })).toBe(3)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('submitArgs is the Enter key press', () => {
+    expect(submitArgs({ session: 's' })).toEqual(['-s=s', 'press', 'Enter'])
+    expect(submitArgs({ session: null })).toEqual(['press', 'Enter'])
   })
 })

@@ -2,8 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { scheduleCommand } from '../../lib/cli/scheduleCommand.mjs'
-import { LABEL } from '../../lib/schedule/plist.mjs'
+import { LABEL, scheduleCommand } from '../../lib/cli/scheduleCommand.mjs'
 
 describe('schedule install | status | uninstall (fake launchctl, temp HOME)', () => {
   let home, calls, deps, paths
@@ -22,6 +21,7 @@ describe('schedule install | status | uninstall (fake launchctl, temp HOME)', ()
     expect(out).toMatchObject({ exitCode: 0, installed: true, plist: plistPath(), wrapper: wrapperPath(), times: ['09:00', '15:00'] })
     expect(readFileSync(plistPath(), 'utf8')).toContain(`<string>${wrapperPath()}</string>`)
     expect(readFileSync(wrapperPath(), 'utf8')).toMatch(/exec '.+node' '.+run\.mjs' collect/)
+    expect(readFileSync(wrapperPath(), 'utf8').split('\n')[1]).toBe('# harness-scorecard twice-daily collect (written by run.sh schedule install)')
     expect(calls).toEqual([['bootout', `gui/501/${LABEL}`], ['bootstrap', 'gui/501', plistPath()]])
   })
 
