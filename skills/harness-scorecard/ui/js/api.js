@@ -42,10 +42,28 @@ export const loadByModel = async (filter, ids) => {
 // Function tabs (SPEC-by-function): every number is computed by the server.
 export const loadFunctions = (filter) => getJson(`/api/functions${query(filter)}`);
 
+// The automation-review Schedule panel (T23b): its rows and whether this viewer may change them.
+// A failure becomes { error } so the rest of the tab still loads.
+export const loadSchedule = async () => {
+  try {
+    const [rows, access] = await Promise.all([getJson('/api/schedule'), getJson('/api/access')]);
+    return { rows, readOnly: access.readOnly };
+  } catch (e) {
+    return { error: e.message };
+  }
+};
+
+// A schedule change { profile, enabled, days, at } → { status, body } (body.status: the new row).
+export const saveSchedule = async (payload) => {
+  const res = await fetch('/api/schedule', { method: 'POST', headers: { 'x-scorecard': '1', 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+  return { status: res.status, body: await res.json() };
+};
+
 const EXTRAS = {
   'automation-review': async (filter) => {
-    const [pipelines, untagged, aiDefects] = await Promise.all(['pipelines', 'untagged', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)));
-    return { pipelines, untagged, aiDefects };
+    const lists = Promise.all(['pipelines', 'untagged', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)));
+    const [[pipelines, untagged, aiDefects], schedule] = await Promise.all([lists, loadSchedule()]);
+    return { pipelines, untagged, aiDefects, schedule };
   },
   'rtt-verify': async (filter) => ({ verified: await getJson(`/api/verified${query(filter)}`) }),
   'new-feature-test': async (filter) => {

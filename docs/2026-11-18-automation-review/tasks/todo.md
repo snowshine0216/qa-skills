@@ -582,12 +582,27 @@ verification recorded here when done. Base test command:
     automation-review + lib suites 222 / 2852 → 231 / 2959; harness-scorecard 199 / 2498 → 198 / 2498 (plist test moved to
     lib); both self-tests ok; answer key unchanged. `scheduled.sh` itself is T24 (`status` / `install` say it is missing).
 
-- [ ] **T23b Scorecard Schedule panel** (M) — SPEC-scheduler "Owner change"
+- [x] **T23b Scorecard Schedule panel** (M) — SPEC-scheduler "Owner change"
   - Acceptance: Automation review tab panel per profile (toggle, weekdays, time, next run, last result); Save → local-only
     endpoint → `lib/schedule/settings.mjs` (+ install on an `at` change); refused for non-loopback under `--public`.
   - Verify: server endpoint tests (loopback only, validation), render tests, Playwright 1440 + 390 under
     `output/playwright/harness-scorecard/` (toggle off/on, change days, saved line in schedule-settings.jsonl).
   - Deps: T23.
+  - Done 2026-11-19: one writer. `schedule set --by cli|scorecard` (default cli) in the automation-review CLI; the scorecard
+    server reaches settings and install only through that CLI (`scripts/lib/ui/scheduleCli.mjs`: execFile, argv array, no shell,
+    20 s timeout, `QA_SKILLS_MAIN_ROOT` = the scorecard data root; injectable runner). `GET /api/schedule` (rows without local
+    paths) and `POST /api/schedule` (`scheduleRoute.mjs` + pure `scheduleApi.mjs`: settings validators → 400, unknown profile →
+    404, CLI failure → 502, the Refresh guard `writeRefusal`, moved to `access.mjs`; `send`/`readJson` moved to `http.mjs`).
+    Profiles = names of `profiles/*.json` (no `status --all`). UI: `render/schedulePanel.js` (under the tab intro; switch,
+    Mon..Sun boxes, time, next run in the profile tz, last log line or "no runs yet", LaunchAgent installed / not + install
+    command, scheduled.sh-missing note, Save disabled until changed, read-only rows disabled with a note),
+    `scheduleController.js` (Save follows the diff, POST, row repaint with Saved / Could not save feedback), `styles/schedule.css`.
+    SPEC-scheduler "Clarified in T23b" added. RED → GREEN per slice (failing argv/`by` assertions; missing modules; 404/405
+    routes; missing panel; group label; stable switch name). Counts: automation-review + lib suites 231 / 2959 → 231 / 2963;
+    harness-scorecard 198 / 2498 → 203 / 2555; both self-tests ok; answer key 20 / 20 unchanged. Real app (scratch root,
+    `serve --port 8139`): `t23b-schedule-desktop-1440.png`, `t23b-schedule-toggled-off-saved-1440.png`,
+    `t23b-schedule-days-tue-thu-saved-1440.png`, `t23b-schedule-mobile-390.png` under `output/playwright/harness-scorecard/`;
+    two `by: "scorecard"` lines appended (afternoon off; reporteditor tue,thu); scrollWidth at 390 = 390; console clean.
 
 - [ ] **T23-old (superseded) Plist move + gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install
   - Acceptance: `lib/schedule/plist.mjs` (scorecard imports it; its tests pass); `due` gate + slots; `run.sh schedule install|status|uninstall`; logs in the data root.

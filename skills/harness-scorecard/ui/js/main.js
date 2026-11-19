@@ -18,6 +18,8 @@ import { renderFunctionView, repaintFunctionPanel } from './fnView.js';
 import { clearPatch, filterPatch, pagePatch, sortPatch, tablesOf } from './tableState.js';
 import { bindEvidence } from './evidenceController.js';
 import { bindUnits } from './unitsController.js';
+import { bindSchedule } from './scheduleController.js';
+import { withScheduleRow } from './render/schedulePanel.js';
 
 const $ = (id) => document.getElementById(id);
 let current = stateFromSearch(location.search); // the single mutable reference, owned here
@@ -236,5 +238,9 @@ $('dd-query').value = current.ddQuery;
 bindEvents();
 bindEvidence();
 bindUnits(() => filterFromState(current).filter);
+// A saved schedule row replaces the loaded one, so a repaint (filter, sort) shows the new settings.
+bindSchedule({ onSaved: (row) => {
+  if (functionsView?.extras?.schedule?.rows) functionsView = { ...functionsView, extras: { ...functionsView.extras, schedule: withScheduleRow(functionsView.extras.schedule, row) } };
+} });
 applyAccess();
 reload();

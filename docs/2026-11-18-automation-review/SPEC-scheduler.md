@@ -114,6 +114,16 @@ is answered). Everything else in this spec (headless sessions A and B, lock, lau
   weekday checkboxes, time, next run, last result. Save goes to a server endpoint that only answers on
   127.0.0.1 (as Refresh and answers do under `serve --public`) and calls `lib/schedule/settings.mjs` (and
   install for an `at` change). The scorecard never starts a review run itself.
+  *Clarified in T23b:* one writer. The scorecard server runs the automation-review CLI (`node
+  skills/automation-review/scripts/run.mjs schedule status|set`, execFile with an argument array, no shell,
+  20 s timeout, `QA_SKILLS_MAIN_ROOT` = the scorecard data root), so `lib/schedule/settings.mjs` and the
+  install code are reached only through it; `set` gets `--by scorecard` (`--by` defaults to `cli`). Routes:
+  `GET /api/schedule` → `[{ profile, timeZone, settings, settingsFrom, installed, loaded, scheduledShPresent,
+  nextSlot, lastLines }]` (no local paths: LAN viewers read it); `POST /api/schedule { profile, enabled, days, at }`
+  → 400 `INVALID_SETTINGS` with the validator errors, 404 `UNKNOWN_PROFILE`, 403 under the Refresh guard,
+  502 when the CLI fails, else 200 `{ status, line, reloaded }`. Profiles = the names of
+  `skills/automation-review/profiles/*.json`. Off with no weekday checked keeps the earlier days (the CLI takes
+  no empty `--days`; days do nothing while off).
 
 ## Testing strategy
 

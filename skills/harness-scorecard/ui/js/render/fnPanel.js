@@ -8,6 +8,7 @@ import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_L
 import { featureSection } from './fnFeatures.js';
 import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell, unitsLink } from './result.js';
+import { scheduleSection } from './schedulePanel.js';
 
 const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
 const LOWER_IS_BETTER = new Set(['misclassified', 'review.unchecked-prod', 'fallback', 'fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
@@ -42,6 +43,11 @@ const BREAKDOWN = {
   'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),
 };
 
+// Controls under the intro: the automation-review Schedule panel (T23b) once its rows load.
+const CONTROLS = {
+  'automation-review': (extras) => (extras.schedule ? scheduleSection(extras.schedule) : ''),
+};
+
 // extras: the tab's own lists (pipelines + untagged | verified | features), loaded per tab.
 // tables: { filters, sorts } per table id (SPEC-nft-authentic §4.8), from the page URL.
 export const functionPanel = (fn, extras = {}, tables = {}) => {
@@ -50,6 +56,7 @@ export const functionPanel = (fn, extras = {}, tables = {}) => {
   <section class="section intro"><p class="lead">${esc(INTRO[fn.id] ?? '')}</p>
     <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
     ${countStrip(fn)}</section>
+  ${CONTROLS[fn.id]?.(extras) ?? ''}
   ${SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join('')}
   ${costBlock(fn)}
   ${BREAKDOWN[fn.id](extras, tables)}`;
