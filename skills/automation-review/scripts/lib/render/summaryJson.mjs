@@ -1,6 +1,8 @@
 // review-summary.json: the public (toPublic) qa-review/v1 RunSummary of a rendered run. Pure.
-// Undecided cases are listed as NOT ASSESSED with decidedBy null.
+// Undecided cases are listed as NOT ASSESSED with decidedBy null. `handoff` lists the eligible
+// caseIds per target from the handoff gates (handoff/gate.mjs), the same the packets are written for.
 import { API_VERSION, toPublic } from '../../../../../lib/qa-review/index.mjs'
+import { eligibleLists } from '../handoff/gate.mjs'
 
 export const REPORT_FILE = 'report.html'
 
@@ -17,18 +19,10 @@ const caseEntry = (card) => (kase) => ({
   handTo: kase.decision?.handTo ?? null,
 })
 
-const HANDOFF = Object.freeze({ qaTest: 'qa-test', fix: 'fix' })
-
-const handoffOf = (entries) => ({
-  qaTest: entries.filter((e) => e.handTo === HANDOFF.qaTest).map((e) => e.caseId),
-  fix: entries.filter((e) => e.handTo === HANDOFF.fix).map((e) => e.caseId),
-  diagnose: [],
-  jira: [],
-})
-
 /** @param {{ model, quality, times: { startedAt, endedAt }, sha256 }} input */
 export const buildSummary = ({ model, quality, times, sha256 }) => {
   const { profile, run } = model
+  const cardCases = model.cards.flatMap((card) => card.cases)
   const cases = model.cards.flatMap((card) => card.cases.map(caseEntry(card)))
   return toPublic({
     apiVersion: API_VERSION,
@@ -47,7 +41,7 @@ export const buildSummary = ({ model, quality, times, sha256 }) => {
     patternNotes: model.patternNotes,
     quality,
     phases: [...run.phases, { name: 'render', startedAt: times.startedAt, endedAt: times.endedAt }],
-    handoff: handoffOf(cases),
+    handoff: eligibleLists(cardCases, profile),
     rendered: { html: REPORT_FILE, sha256 },
   })
 }

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { validateRunSummary, hasSecret } from '../../../../../lib/qa-review/index.mjs'
 import { buildModel } from '../../lib/render/model.mjs'
 import { buildSummary } from '../../lib/render/summaryJson.mjs'
+import { buildPackets } from '../../lib/handoff/packets.mjs'
 import { exampleInput } from './fixtures/exampleInput.mjs'
 import { syntheticInput } from './fixtures/synthetic.mjs'
 import { ruleDecided } from './fixtures/ruleDecided.mjs'
@@ -51,6 +52,23 @@ describe('buildSummary', () => {
     const s = summaryOf({ ...input, cases })
     expect(validateRunSummary(s).errors).toEqual([])
     expect(s.cases.find((c) => c.tcId === 'BCIN-5_01')).toMatchObject({ class: 'ENV', decidedBy: 'rule:R-ENV-NETWORK', handTo: null })
+  })
+
+  it('handoff lists = the eligible caseIds per target from gateFor, as the packets have them (T15)', () => {
+    const input = exampleInput()
+    const s = summaryOf(input)
+    const out = buildPackets(input.cases, { runId: input.run.runId, profile: input.profile, patterns: ['save'], params: {}, approvals: [], createdAt: '2026-11-20T02:10:00Z' })
+    expect(s.handoff).toEqual(out.lists)
+  })
+
+  it('lists a hand-confirmed FAIL PRODUCT case under diagnose and jira (T15)', () => {
+    const input = exampleInput()
+    const target = input.cases.find((c) => c.decision?.class === 'POSSIBLE PROD')
+    const hand = { verdict: 'FAIL PRODUCT', when: '2026-11-19', source: 'hand', runId: 'afternoon:2026-11-19' }
+    const cases = input.cases.map((c) => (c.caseId === target.caseId ? { ...c, hand } : c))
+    const s = summaryOf({ ...input, cases })
+    expect(validateRunSummary(s).errors).toEqual([])
+    expect(s.handoff).toMatchObject({ qaTest: [], diagnose: [target.caseId], jira: [target.caseId] })
   })
 
   it('without the gathered child in jobs the MultiJob invariant would break', () => {

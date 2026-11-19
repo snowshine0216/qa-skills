@@ -89,8 +89,17 @@ export const gateFor = (kase, hand, approvals, profile, params) => {
 
 const SUMMARY_KEYS = Object.freeze({ 'qa-test': 'qaTest', diagnose: 'diagnose', fix: 'fix', jira: 'jira' })
 
-/** RunSummary `handoff`: the eligible caseIds per target, from [{ caseId, gates }]. */
+/** RunSummary `handoff`: the eligible caseIds per target (sorted), from [{ caseId, gates }]. */
 export const handoffLists = (caseGates) => Object.fromEntries(['qa-test', 'fix', 'diagnose', 'jira'].map((target) => [
   SUMMARY_KEYS[target],
-  caseGates.filter((c) => c.gates.some((g) => g.target === target && g.eligible)).map((c) => c.caseId),
+  caseGates.filter((c) => c.gates.some((g) => g.target === target && g.eligible)).map((c) => c.caseId).toSorted(),
 ]))
+
+// The run's hand result on a case is the recent one: attached at decide time with the pack's
+// handWindowDays as of the review date (rules/hand.mjs attachRecentHand). The summary and the
+// packets both use it as it is (no asOf), so they always agree. Eligibility never depends on approvals.
+export const RUN_GATE_PARAMS = Object.freeze({})
+
+/** The eligible caseIds per target of a run's cases (review-summary.json `handoff`). */
+export const eligibleLists = (cases, profile) =>
+  handoffLists(cases.map((k) => ({ caseId: k.caseId, gates: gateFor(k, k.hand ?? null, [], profile, RUN_GATE_PARAMS) })))
