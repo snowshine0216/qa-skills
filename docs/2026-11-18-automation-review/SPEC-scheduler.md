@@ -67,7 +67,8 @@ minimal line shape is fixed here and validated by `lib/qa-review/scheduleLog.mjs
 ```
 
 - `slot`: ISO-8601 UTC instant of the slot the invocation serves, the latest slot at or before
-  `startedAt` (slots every 48 h from the install anchor at the profile's time).
+  `startedAt` (since T23: the latest weekday slot of the settings in effect, see "Owner change
+  2026-11-19"; before T23 this read "slots every 48 h from the install anchor").
 - `profile`: the profile name. `runId`: the run the session worked on (a run of that profile), or
   `null` for a gate skip or a failure before a run existed.
 - `session`: `A`, `B`, or `null` for a gate skip.
@@ -77,8 +78,10 @@ minimal line shape is fixed here and validated by `lib/qa-review/scheduleLog.mjs
   non-empty when present.
 - `exitCode`: the session's exit code, or `null` (timed out or killed).
 
-Scoring (`areview.on-schedule`): the due slots of a profile run every 48 h from its earliest logged
-slot up to the end of the as-of day (Asia/Shanghai). A slot is met when a line with that profile and
+Scoring (`areview.on-schedule`): the due slots of a profile are its weekday slots rebuilt from the
+settings history (T23, "Owner change 2026-11-19"; this replaced "every 48 h"), from its earliest logged
+slot up to the end of the as-of day (Asia/Shanghai). Before the first settings line, or with no
+settings file, the default Mon / Wed / Fri applies at the time of day of that earliest logged slot. A slot is met when a line with that profile and
 `slot` reaches `rendered` or a later state (`SLOT_MET_STATES`) with `endedAt` within 24 h of the slot.
 An unmet slot is pending while its 24 h window can still be open on the as-of day, else missed; a slot
 with no line at all (the Mac was off) is missed. A slot before the first logged line is not seen (the

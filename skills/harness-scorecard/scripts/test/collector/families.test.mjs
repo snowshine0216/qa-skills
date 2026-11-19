@@ -30,6 +30,10 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(receiptOfKind('areview-schedule')).toBe('areview-outcomes')
     expect(sourceOfKind('areview-schedule')).toBe('areview')
   })
+  it('schedule-settings rows (T23) belong to the areview-outcomes receipt too', () => {
+    expect(receiptOfKind('areview-schedule-settings')).toBe('areview-outcomes')
+    expect(sourceOfKind('areview-schedule-settings')).toBe('areview')
+  })
   it('run.json rows (T21) belong to the areview-summary receipt (the run folders) and retire with the areview family', () => {
     expect(receiptOfKind('areview-run')).toBe('areview-summary')
   })

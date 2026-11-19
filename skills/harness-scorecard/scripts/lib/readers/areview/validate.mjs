@@ -7,6 +7,7 @@ import {
 } from '../../../../../../lib/qa-review/index.mjs'
 import { handFromFile } from '../../../../../../lib/qa-review/handResult.mjs'
 import { validateScheduleLine } from '../../../../../../lib/qa-review/scheduleLog.mjs'
+import { validateSettingsLine } from '../../../../../../lib/schedule/settings.mjs'
 import { isIsoUtc, isSafeSessionId } from '../usage/values.mjs'
 
 const first = (check) => (check.ok ? null : check.errors[0] ?? 'invalid')
@@ -59,9 +60,9 @@ export const checkStamp = (value) => {
   return { session: { skill, runtime, sessionId, startedAt: value.startedAt ?? null, endedAt: value.endedAt ?? null } }
 }
 
-const LINE_VALIDATORS = Object.freeze({ outcome: validateOutcome, approval: validateApproval, schedule: validateScheduleLine })
+const LINE_VALIDATORS = Object.freeze({ outcome: validateOutcome, approval: validateApproval, schedule: validateScheduleLine, settings: validateSettingsLine })
 
-/** One registry line → { value } | { error }: outcomes, approvals and schedule-log lines (SPEC-scheduler, T21). */
+/** One registry line → { value } | { error }: outcomes, approvals, schedule-log (T21) and schedule-settings (T23) lines. */
 export const checkLine = (kind, value) => {
   const validate = LINE_VALIDATORS[kind]
   const error = validate ? first(validate(value)) : null
