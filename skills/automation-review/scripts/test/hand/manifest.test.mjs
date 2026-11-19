@@ -99,6 +99,16 @@ describe('handTask: prose steps are classified with the pack patterns', () => {
     expect(lines(false, [])).toContain('1. Open the grid — NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)')
   })
 
+  it('an Expect step is never a permission stop (owner decision A); a non-Expect step naming the same word still is', () => {
+    const steps = ['Open x as {{login}}', '1. Share the dashboard', '2. Expect the Share dialog opens', 'Expect the Share dialog lists bob', '3.Expected: shared']
+    const t = handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps }) })), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: PATTERNS }).split('\n')
+    expect(t).toContain('1. Share the dashboard — NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)')
+    expect(t).toContain('2. Expect the Share dialog opens')
+    expect(t).toContain('Expect the Share dialog lists bob')
+    expect(t).toContain('3.Expected: shared')
+    expect(handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps }) })), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: [] }).split('\n')).toContain('2. Expect the Share dialog opens')
+  })
+
   it('says the steps describe the check and only the listed actions are performed', () => {
     expect(lines(false).join('\n')).toMatch(/Steps \(they describe the check: perform only the Actions below/)
   })

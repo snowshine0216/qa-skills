@@ -4,8 +4,8 @@
 // hand-login.sh types the password from (the agent never reads it); it never holds the password
 // (the task text is scrubbed of every secret value of the case as well). Each request keeps what hand-resume audits against
 // (`audit`: the packet's allowed actions, the steps needing permission and the approved ones).
-// The judge-written prose steps are classified with the same pack patterns as the actions: a
-// matching step is a stop unless a hand-action approval covers the case (approvals.mjs).
+// The judge-written prose steps (Expect lines excepted) are classified with the same pack patterns
+// as the actions: a matching step is a stop unless a hand-action approval covers the case (approvals.mjs).
 import { join } from 'node:path'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
@@ -54,9 +54,13 @@ const actionLines = (list) => (list === null
 
 const STEP_STOP = Object.freeze({ true: PERMISSION_TEXT.approved, false: 'NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)' })
 
-/** The judge-written steps (after the open line), each classified with the pack patterns. */
+// An Expect line ("Expect …", "2. Expect …", "3. Expected: …") records what to look for: it is never
+// a permission stop (owner decision A, 2026-11-19), so it is passed through as written.
+const EXPECT_LINE = /^\s*(?:\d+[.)]?\s*)?expect(?:ed|s)?\b/i
+
+/** The judge-written steps (after the open line); every non-Expect step is classified with the pack patterns. */
 const stepsOf = (packet, patterns, covered) => packet.body.steps.slice(1)
-  .map((step) => (textNeedsPermission(step, patterns) ? `${step} — ${STEP_STOP[covered]}` : step))
+  .map((step) => (!EXPECT_LINE.test(step) && textNeedsPermission(step, patterns) ? `${step} — ${STEP_STOP[covered]}` : step))
 
 const shotLines = (runDir, slug, repeats) =>
   Array.from({ length: repeats }, (_, i) => `  attempt ${i + 1}: ${join(runDir, handPaths(slug).shots, `attempt-${i + 1}.png`)}`)
