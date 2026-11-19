@@ -1,6 +1,7 @@
 // Session stamps under the primary checkout's output/ (SPEC-stage-2-receipts §4.1).
 // `parseStamp` is pure; `readStamps` walks the skill folders (the four skills, plus rtt-verify:
-// strategy-test sessions stamp output/rtt-verify/<KEY>/<run>/receipts/, SPEC-unit-details §2.3)
+// strategy-test sessions stamp output/rtt-verify/<KEY>/<run>/receipts/, SPEC-unit-details §2.3, plus
+// automation-review/<profile>/<run>/receipts/ with skill automation-review or automation-review-hand)
 // (bounded depth, no symlinks) and reads each `receipts/session-*.json` (and a bot's
 // `receipts/evidence.json`, evidence.mjs, except under rtt-verify where the bots are retired)
 // through the size-capped candidate reader.
@@ -15,6 +16,11 @@ import { EVIDENCE_FILE, evidenceDetail, evidenceStamp } from './evidence.mjs'
 import { isIsoUtc, isSafeSessionId } from './values.mjs'
 
 export const STAMP_SKILLS = Object.freeze(['qa-wdio-fix-jobs', 'qa-wdio-author', 'qa-test-plan', 'qa-test-run', 'rtt-verify'])
+// Output folders whose stamps carry another skill name too: an automation-review run folder is
+// stamped by its review stage and by its hand stage (T21).
+const FOLDER_SKILLS = Object.freeze({ 'automation-review': Object.freeze(['automation-review', 'automation-review-hand']) })
+const STAMP_FOLDERS = Object.freeze([...STAMP_SKILLS, ...Object.keys(FOLDER_SKILLS)])
+const skillsOfFolder = (folder) => FOLDER_SKILLS[folder] ?? [folder]
 const SCHEMA = 1
 const MAX_DEPTH = 6
 const MAX_BYTES = 64 * 1024
@@ -30,8 +36,8 @@ const validSessionId = ({ runtime, sessionId }) => (runtime === 'unknown' ? sess
 const commonDetail = (value, topFolder) => {
   if (!isPlainObject(value)) return 'NOT_OBJECT'
   if (value.schema !== SCHEMA) return 'SCHEMA'
-  if (!STAMP_SKILLS.includes(value.skill)) return 'SKILL'
-  return value.skill !== topFolder ? 'SKILL_FOLDER_MISMATCH' : null
+  if (!STAMP_SKILLS.includes(value.skill) && !Object.values(FOLDER_SKILLS).flat().includes(value.skill)) return 'SKILL'
+  return skillsOfFolder(topFolder).includes(value.skill) ? null : 'SKILL_FOLDER_MISMATCH'
 }
 
 // First failed check → its detail code; null when the stamp is valid.
@@ -105,7 +111,7 @@ const readOne = (outputRoot, rel) => {
 }
 
 const skillRoots = (outputRoot) =>
-  entriesOf(outputRoot).filter((e) => e.isDirectory() && !e.isSymbolicLink() && STAMP_SKILLS.includes(e.name)).map((e) => e.name).sort()
+  entriesOf(outputRoot).filter((e) => e.isDirectory() && !e.isSymbolicLink() && STAMP_FOLDERS.includes(e.name)).map((e) => e.name).sort()
 
 export const readStamps = (outputRoot) => {
   const reads = skillRoots(outputRoot).flatMap((skill) => walkStamps(outputRoot, [skill], 0)).map((rel) => readOne(outputRoot, rel))

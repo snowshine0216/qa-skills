@@ -17,6 +17,10 @@ export const COST_SKILLS = Object.freeze([
   // RTT verify (SPEC-unit-details §2.3): a strategy-test session stamps an rtt-verify run per
   // defect (strategy-test/interaction-skills/rtt-verify-receipt.md); it pays for that verify row.
   { key: 'verify', runSkill: 'rtt-verify', label: 'RTT verify (strategy-test)', success: 'verify.decided' },
+  // automation-review (SPEC-scorecard-areview §4, T21): its run folders' receipts/ stamps, one skill
+  // per stage; the hand session pays for the rows its hand check decided (settle/usage.mjs).
+  { key: 'areview', runSkill: 'automation-review', label: 'automation-review', success: 'areview.coverage' },
+  { key: 'areviewhand', runSkill: 'automation-review-hand', label: 'automation-review hand check', success: 'areviewhand.conclusive' },
 ].map(Object.freeze))
 
 // metric → { title suffix, kind, better }. cost.coverage is a k/n rate; the rest are ratios of sums.

@@ -206,6 +206,48 @@ describe('attachUsage: Grok Review Bot sessions → the review rows of their rep
   })
 })
 
+describe('attachUsage: automation-review sessions → the rows of their stamped run (T21)', () => {
+  const RUN_DIR = 'automation-review/afternoon/2026-11-20'
+  const arSess = (sessionId, runs, opts = {}) => ({ ...sess(sessionId, [], opts), facts: { ...sess(sessionId, [], opts).facts, runs: runs.map(([skill, runDir]) => ({ skill, runDir })) } })
+  const call = (tc, facts = {}, runId = 'afternoon:2026-11-20') => ({
+    id: `pipeline-tc:areview:${runId.replace(':', ':')}:J:${tc}`, lane: 'pipeline-tc', date: '2026-11-20', project: null, view: null, job: 'J', model: null,
+    facts: { origin: 'areview', tc, runId, inSummary: true, hand: null, executorHand: null, ...facts },
+    source: { kind: 'areview-case', ref: `output/automation-review/afternoon/2026-11-20/cases/${tc}.json#c1`, hash: null, readAt: READ_AT },
+  })
+  const checkedBy = (runId) => ({ hand: 'hand-pass', executorHand: { hand: 'hand-pass', runId } })
+  const rows = [
+    call('TC1_01'), call('TC1_02', checkedBy('afternoon:2026-11-20')),
+    call('TC1_03', checkedBy('afternoon:2026-11-22')), // an earlier call checked (inherited) by a later run's hand check
+    call('TC9_01', {}, 'afternoon:2026-11-22'),
+    call('TC1_04', { hand: 'product', executorHand: null, handBy: 'person' }), // a person's verdict: no session pays
+    ptc('G1', '2026-11-20', 'summary-2026-11-20.json'),
+  ]
+
+  it('an automation-review session pays for every summary call of its run; never a Grok row', () => {
+    const { byId } = settle([arSess('a1', [['automation-review', RUN_DIR]]), ...rows])
+    expect(byId['session-usage:claude:a1'].facts.attribution).toMatchObject({
+      class: 'single', rowIds: ['pipeline-tc:areview:afternoon:2026-11-20:J:TC1_01', 'pipeline-tc:areview:afternoon:2026-11-20:J:TC1_02', 'pipeline-tc:areview:afternoon:2026-11-20:J:TC1_03', 'pipeline-tc:areview:afternoon:2026-11-20:J:TC1_04'],
+    })
+  })
+
+  it('a hand session pays for the rows its run\'s hand check decided (executorHand.runId), siblings in earlier runs included', () => {
+    const { byId } = settle([arSess('h1', [['automation-review-hand', 'automation-review/afternoon/2026-11-22']]), arSess('h2', [['automation-review-hand', RUN_DIR]]), ...rows])
+    expect(byId['session-usage:claude:h1'].facts.attribution.rowIds).toEqual(['pipeline-tc:areview:afternoon:2026-11-20:J:TC1_03'])
+    expect(byId['session-usage:claude:h2'].facts.attribution.rowIds).toEqual(['pipeline-tc:areview:afternoon:2026-11-20:J:TC1_02'])
+  })
+
+  it('one session stamping both skills is shared-cross-skill (Stage 2 rule): never spend', () => {
+    const { byId } = settle([arSess('b1', [['automation-review', RUN_DIR], ['automation-review-hand', RUN_DIR]]), ...rows])
+    expect(byId['session-usage:claude:b1'].facts.attribution.class).toBe('shared-cross-skill')
+  })
+
+  it('two runs of the review stage in one session are shared-skill', () => {
+    const { byId } = settle([arSess('a2', [['automation-review', RUN_DIR], ['automation-review', 'automation-review/afternoon/2026-11-22']]), ...rows])
+    expect(byId['session-usage:claude:a2'].facts.attribution).toMatchObject({ class: 'shared-skill' })
+    expect(byId['session-usage:claude:a2'].facts.attribution.rowIds).toContain('pipeline-tc:areview:afternoon:2026-11-22:J:TC9_01')
+  })
+})
+
 describe('attachUsage: Grok Test Bot sessions → the hand-checked rows of their report day', () => {
   it('rows with a hand verdict (hand.conclusive units) of that day and family, plus hand-only rows in its folder', () => {
     const rows = [

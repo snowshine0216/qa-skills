@@ -36,7 +36,7 @@ describe('metric catalog registry', () => {
       // SPEC-scorecard-areview §4 rows 4, 5, 6 and 8 (T21).
       'areview.field-completeness', 'areview.rule-share', 'areview.on-schedule', 'areviewhand.blocked-by-scope',
     ]
-    const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify']
+    const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify', 'areview', 'areviewhand']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
     // By function (SPEC-by-function): totals per function and the turnarounds.
     const byFunction = ['automation-review', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
@@ -63,8 +63,8 @@ describe('metric catalog registry', () => {
     }))
   })
 
-  it('every areview.* rate breaks down by layer and rule (SPEC-scorecard-areview §4); no other entry does', () => {
-    CATALOG.forEach((e) => expect(e.dims.includes('layer') && e.dims.includes('rule')).toBe(e.id.startsWith('areview.')))
+  it('every areview.* rate breaks down by layer and rule (SPEC-scorecard-areview §4), and so do the areview cost ids that reuse areview.coverage; no other entry does', () => {
+    CATALOG.forEach((e) => expect(e.dims.includes('layer') && e.dims.includes('rule')).toBe(e.id.startsWith('areview.') || /^(cost|tokens|time)\.[a-z-]+:areview$/.test(e.id)))
   })
 
   it('catalogEntry throws on an unknown id', () => {

@@ -169,6 +169,18 @@ own hit / miss / pending for each unit (success is never worked out a second tim
 | `run` | qa-test-run | `run.detection.precision` (a confirmed finding: verdict real or duplicate) |
 | `review` | Grok Review Bot | `review.coverage` (TCs triaged) |
 | `hand` | Grok Test Bot | `hand.conclusive` |
+| `areview` | automation-review (stamp skill `automation-review`) | `areview.coverage` |
+| `areviewhand` | automation-review hand check (stamp skill `automation-review-hand`) | `areviewhand.conclusive` |
+
+**automation-review sessions** (SPEC-scorecard-areview §4, T21). The skill stamps
+`output/automation-review/<profile>/<run>/receipts/session-*.json`: skill `automation-review` from `run`
+to `handed-off`, `automation-review-hand` for the hand stage. The usage reader walks that folder too
+(both skill names are valid there), and the cost comes from the stamped session's own log as for every
+Claude Code skill (the parent `cost-state`; there are no separate subagent token stamps). A review
+session pays for every summary call of its run (`facts.runId`); a hand session pays for the rows its
+run's hand check decided (`facts.executorHand.runId`, sibling calls of earlier runs included); a
+person-recorded verdict has no session. A session that stamped both stages spans two skills and is
+`shared-cross-skill` (never spend for either, listed in the notes), as the Stage 2 rules say.
 
 **`RECEIPTS_SINCE` = 2026-11-16**, the day the session stamps shipped
 (`scripts/lib/metrics/costSkills.mjs`). A success-metric unit dated before it is counted as
