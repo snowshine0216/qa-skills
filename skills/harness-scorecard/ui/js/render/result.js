@@ -48,9 +48,12 @@ export const unavailableText = (r) => UNAVAILABLE_TEXT[r.reason] ?? 'nothing to 
 
 export const isTokens = (r) => String(r.metricId ?? '').startsWith('tokens.');
 export const isTime = (r) => String(r.metricId ?? '').startsWith('time.');
+// A duration in milliseconds (duration.per-run:areview) shows p50 / p90; a turnaround in days, median / p75.
+const isMs = (r) => r.kind === 'duration' && r.unit === 'ms';
 
 // The headline number of an ok/partial result: %, USD or compact tokens.
 export const valueText = (r) => {
+  if (isMs(r)) return duration(r.value);
   if (r.kind === 'duration') return days(r.value);
   if (r.kind !== 'ratio' && r.kind !== 'total') return pct(r.value);
   if (isTime(r)) return duration(r.value);
@@ -85,10 +88,18 @@ export const unitsLink = (r) => {
 
 const rateCell = (r) => {
   const pending = r.pending ? ` · ${r.pending} pending` : '';
+  const suspended = r.suspended ? ` · ${r.suspended} suspended` : '';
   const corrected = r.corrected ? ` · ${r.corrected} corrected` : '';
-  return `<b>${pct(r.value)}</b> <span class="note">${r.k} / ${r.n}${pending}${corrected}</span> ${partialBadge(r)}
+  return `<b>${pct(r.value)}</b> <span class="note">${r.k} / ${r.n}${pending}${suspended}${corrected}</span> ${partialBadge(r)}
     ${ciStrip(r.ci && { value: r.value, lower: r.ci.lower, upper: r.ci.upper })}<span class="note">${ciLabel(r.ci)}</span>`;
 };
+
+const tooFew = (r) => (r.tooFew ? ' · too few to compare' : '');
+const msDurationCell = (r) => {
+  const pending = r.pending ? ` · ${r.pending} pending` : '';
+  return `<b>${esc(duration(r.p50))}</b> <span class="note">p50 · p90 ${esc(duration(r.p90))} · n ${r.n}${pending}${tooFew(r)}</span> ${partialBadge(r)}`;
+};
+const dayDurationCell = (r) => `<b>${esc(days(r.median))}</b> <span class="note">median · p75 ${esc(days(r.p75))} · n ${r.n}${tooFew(r)}</span> ${partialBadge(r)}`;
 
 // Compact form for tables: value, k/n, CI strip and badges.
 export const resultCell = (r) => {
@@ -99,7 +110,7 @@ export const resultCell = (r) => {
   if (r.kind === 'count') return `<b>${r.count}</b> ${partialBadge(r)}`;
   if (r.kind === 'ratio') return `<b>${esc(valueText(r))}</b> <span class="note">${esc(ratioFacts(r))}</span> ${partialBadge(r)}`;
   if (r.kind === 'total') return `<b>${esc(valueText(r))}</b> <span class="note">${r.k} of ${plural(r.n, 'session')} reported</span> ${partialBadge(r)}`;
-  if (r.kind === 'duration') return `<b>${esc(days(r.median))}</b> <span class="note">median · p75 ${esc(days(r.p75))} · n ${r.n}${r.tooFew ? ' · too few to compare' : ''}</span> ${partialBadge(r)}`;
+  if (r.kind === 'duration') return isMs(r) ? msDurationCell(r) : dayDurationCell(r);
   return rateCell(r);
 };
 

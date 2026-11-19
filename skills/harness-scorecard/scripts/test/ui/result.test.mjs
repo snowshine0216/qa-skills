@@ -1,6 +1,6 @@
 // The "Show the N behind this" link on a rate (SPEC-data-accuracy §4.5).
 import { describe, expect, it } from 'vitest'
-import { resultCell, unitsLink } from '../../../ui/js/render/result.js'
+import { resultCell, unitsLink, valueText } from '../../../ui/js/render/result.js'
 
 const rate = (patch = {}) => ({ metricId: 'escape.recall', kind: 'rate', state: 'ok', value: 19 / 24, k: 19, n: 24, pending: 0, corrected: 3, ci: { lower: 0.6, upper: 0.9 }, ...patch })
 
@@ -37,5 +37,41 @@ describe('resultCell on a rate', () => {
   it('a count, ratio or unavailable result gets no link', () => {
     expect(resultCell({ metricId: 'escape.by-step', kind: 'count', state: 'ok', count: 6 })).not.toContain('data-units')
     expect(resultCell(rate({ state: 'unavailable', value: null, k: 0, n: 0 }))).not.toContain('data-units')
+  })
+})
+
+// T22: duration.per-run:areview is kind duration in milliseconds with p50 / p90 (not days with p75).
+describe('resultCell on a millisecond duration (duration.per-run:areview)', () => {
+  const run = (patch = {}) => ({
+    metricId: 'duration.per-run:areview', kind: 'duration', unit: 'ms', state: 'ok', value: 20_520_000, median: 20_520_000,
+    p50: 20_520_000, p90: 21_600_000, n: 3, pending: 0, tooFew: true, reasons: [], ...patch,
+  })
+  it('shows p50 as hours or minutes, then p90 and n; never days or p75', () => {
+    const html = resultCell(run())
+    expect(html).toContain('<b>5.7 h</b>')
+    expect(html).toContain('p50 · p90 6.0 h · n 3 · too few to compare')
+    expect(html).not.toContain(' d<')
+    expect(html).not.toContain('p75')
+    expect(valueText(run({ value: 2_400_000 }))).toBe('40 min')
+  })
+  it('counts runs not yet complete as pending beside n', () => {
+    expect(resultCell(run({ n: 1, pending: 2, tooFew: false }))).toContain('n 1 · 2 pending')
+  })
+  it('unavailable or error states render as every other result does', () => {
+    expect(resultCell(run({ state: 'unavailable', reason: 'NO_UNITS', value: null, p50: null, p90: null, n: 0 }))).toBe('<span class="note">— nothing to measure</span>')
+    expect(resultCell(run({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:areview-summary', value: null }))).toContain('chip-pending')
+  })
+  it('a day turnaround keeps median days with p75', () => {
+    const html = resultCell({ metricId: 'turnaround.hand-verdict', kind: 'duration', state: 'ok', value: 1.5, median: 1.5, p75: 2, n: 8 })
+    expect(html).toContain('<b>1.5 d</b>')
+    expect(html).toContain('median · p75 2 d · n 8')
+  })
+})
+
+// SPEC-scorecard-areview §2: suspended calls are their own count next to the pending count.
+describe('resultCell on a rate with suspended calls', () => {
+  it('shows the suspended count after pending, and nothing when there are none', () => {
+    expect(resultCell(rate({ pending: 2, suspended: 3, corrected: 0 }))).toContain('19 / 24 · 2 pending · 3 suspended')
+    expect(resultCell(rate({ pending: 0, suspended: 0, corrected: 0 }))).not.toContain('suspended')
   })
 })

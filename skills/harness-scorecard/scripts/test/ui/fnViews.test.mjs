@@ -44,6 +44,14 @@ describe('function panels', () => {
     expect(html).toContain('4.1 h')
   })
 
+  // T22: the automation-review skills sit in the cost table, and the run wall time in the turnaround list.
+  it('Automation review lists the automation-review skills and their run wall time', () => {
+    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
+    expect(html).toContain('automation-review hand check')
+    expect(html).toContain('<span>automation-review: wall time per run</span>')
+    expect(html).not.toContain('<span>duration.per-run:areview</span>')
+  })
+
   it('RTT verify lists the AI-verified defects; New feature test has the by-feature table with a filter button', () => {
     expect(functionPanel(fn('rtt-verify'), { verified: get('/api/verified') })).toContain('Held 30 days')
     const nf = functionPanel(fn('new-feature-test'), { features: get('/api/features') })

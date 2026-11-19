@@ -94,4 +94,5 @@ export const TURNAROUND_LABELS = Object.freeze({
   'turnaround.fix-merge:fixdirect': 'qa-wdio-fix-jobs: first attempt → PR merged',
   'turnaround.verify': 'Defect resolved → AI verify label',
   'turnaround.author-merge': 'Author run → PR merged',
+  'duration.per-run:areview': 'automation-review: wall time per run',
 });
