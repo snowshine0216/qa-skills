@@ -341,7 +341,7 @@ verification recorded here when done. Base test command:
   - Deps: T14.
 
 - [x] **T16 Outcomes + clearance** (M) — SPEC-outcomes
-  - Done: 2538 tests green (skill + contract + `lib/tests`, 195 files), self-test ok (10 checks).
+  - Done: 2539 tests green (skill + contract + `lib/tests`, 195 files), self-test ok (10 checks).
     `validateOutcome` in `lib/qa-review` (5 kinds, `jira-linked` / `fix-green` reserved; attribution
     checked against its inputs, null when an input is unknown; the Test Bot verdict vocabulary moved
     here, `rules/hand.mjs` re-exports it). `outcomes/{passes,openCalls,clearance,events,history,
