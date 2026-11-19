@@ -14,13 +14,14 @@ describe('auditActions', () => {
     expect(auditActions([], AUDIT)).toEqual({ ok: true, violations: [] })
   })
 
-  it('flags a step needing permission without a hand-action approval', () => {
-    const save = act("toolbar.clickButton('Save')", 3)
-    expect(auditActions([save], AUDIT)).toEqual({ ok: false, violations: [save] })
+  it('accepts a scripted data-changing action without any approval (owner decision C)', () => {
+    expect(auditActions([act("toolbar.clickButton('Save')", 3)], AUDIT)).toEqual({ ok: true, violations: [] })
+    expect(auditActions([act("toolbar.clickButton('Save')", 3)], { ...AUDIT, approvedSteps: [3] }).ok).toBe(true)
   })
 
-  it('accepts that step once it is approved', () => {
-    expect(auditActions([act("toolbar.clickButton('Save')", 3)], { ...AUDIT, approvedSteps: [3] }).ok).toBe(true)
+  it('still voids an off-list action next to a scripted save', () => {
+    const share = act("toolbar.clickButton('Share')", 3)
+    expect(auditActions([act("toolbar.clickButton('Save')", 3), share], AUDIT)).toEqual({ ok: false, violations: [share] })
   })
 
   it('flags anything not on the list, whatever step number it claims', () => {

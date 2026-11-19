@@ -49,4 +49,4 @@ export const startLine = (kase) => (isResolved(kase.baseUrl)
 
 /** The task's explicit block for one unresolved input. */
 export const unresolvedBlock = ({ field, missing }) =>
-  `UNRESOLVED ${field} — ${missing}. Follow the spec's Actions in order (they open, locate or create the object the way the script does) to reach it; if you cannot reach it, the verdict is INCONCLUSIVE (unresolved ${field}), not BLOCKED.`
+  `UNRESOLVED ${field} — ${missing}. Follow the spec's Actions in order (they open, locate or create the object the way the script does; creating it is allowed, no approval needed) to reach it; if you cannot reach it, the verdict is INCONCLUSIVE (unresolved ${field}), not BLOCKED.`

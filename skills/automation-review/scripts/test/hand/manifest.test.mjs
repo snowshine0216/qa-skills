@@ -3,7 +3,7 @@ import { HAND_AGENT, HAND_MANIFEST_FILE, actionList, approvedSteps, buildHandMan
 import { selectHandChecks } from '../../lib/hand/select.mjs'
 import { approval } from '../handoff/fixtures.mjs'
 import { prose } from '../handoff/fixtures.mjs'
-import { PASSWORD, PATTERNS, qaItem } from './fixtures.mjs'
+import { PASSWORD, qaItem } from './fixtures.mjs'
 
 const RUN_DIR = '/data/output/automation-review/synth/2026-11-18'
 const groupOf = (item) => selectHandChecks({ current: [item], earlier: [], maxCases: 6 }).selected[0]
@@ -28,25 +28,24 @@ describe('approvedSteps / actionList', () => {
     expect(approvedSteps(g.packet, [approval('other:2026-11-10:wdio-jenkins:Cluster_WDIO:TC1001_01', 'hand-action')], g, WHEN)).toEqual([])
   })
 
-  it('numbers the spec actions and marks each allowed, approved or stop', () => {
+  it('numbers the spec actions; every one is allowed (scripted), the data-changing ones flagged as information (owner decision C)', () => {
     const g = group()
-    expect(actionList(g.kase, g.packet, [])).toEqual([
-      { step: 1, action: 'loginPage.login(***)', permission: 'allowed' },
-      { step: 2, action: "libraryPage.openDossier('Sales')", permission: 'allowed' },
-      { step: 3, action: "toolbar.clickButton('Save')", permission: 'stop' },
+    expect(actionList(g.kase, g.packet)).toEqual([
+      { step: 1, action: 'loginPage.login(***)', changesData: false },
+      { step: 2, action: "libraryPage.openDossier('Sales')", changesData: false },
+      { step: 3, action: "toolbar.clickButton('Save')", changesData: true },
     ])
-    expect(actionList(g.kase, g.packet, [3])[2].permission).toBe('approved')
   })
 
   it('is null when the action list is unresolved', () => {
     const item = qaItem()
     const kase = { ...item.kase, actions: { unresolved: 'spec not found' } }
-    expect(actionList(kase, { ...item.packet, allowedActions: [], needsPermission: [] }, [])).toBeNull()
+    expect(actionList(kase, { ...item.packet, allowedActions: [], needsPermission: [] })).toBeNull()
   })
 })
 
 describe('handTask', () => {
-  const task = (approved = []) => handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: '2026-11-19', approved, covered: approved.length > 0, patterns: PATTERNS })
+  const task = () => handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: '2026-11-19' })
 
   it('names the case, the exact URL, the account and the secrets file, never the password', () => {
     const t = task()
@@ -71,51 +70,44 @@ describe('handTask', () => {
     expect(t).toContain('Write only the output file and the screenshots')
   })
 
-  it('marks the step needing permission as a stop unless approved, and lists the approved steps', () => {
-    expect(task()).toContain("3. toolbar.clickButton('Save') — NEEDS PERMISSION, not approved: stop before it")
-    expect(task()).toContain('Approved hand-action steps: none')
-    expect(task([3])).toContain("3. toolbar.clickButton('Save') — needs permission, APPROVED")
-    expect(task([3])).toContain('Approved hand-action steps: 3')
+  it('lists every scripted action as allowed, a save action included, with no stop marker (owner decision C)', () => {
+    const lines = task().split('\n')
+    expect(lines).toContain('1. loginPage.login(***) — allowed (scripted)')
+    expect(lines).toContain("2. libraryPage.openDossier('Sales') — allowed (scripted)")
+    expect(lines).toContain("3. toolbar.clickButton('Save') — allowed (scripted; changes data)")
+    expect(task()).not.toMatch(/NEEDS PERMISSION|owner stop|APPROVED|Approved hand-action steps/)
+  })
+
+  it('says to follow the script: every listed action may be performed, never one outside the list', () => {
+    expect(task()).toContain('Actions from the spec, in the script\'s order (follow the script: each one is allowed, including ones that save, create, share or delete, because the script does them; never perform an action that is not in this list; log each one you perform in actionsPerformed with this exact action text):')
   })
 
   it('names the siblings that inherit the verdict', () => {
     const g = selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC1001_02' })], earlier: [], maxCases: 6 }).selected[0]
-    expect(handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: '2026-11-19', approved: [], covered: false, patterns: PATTERNS })).toContain('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC1001_02')
+    expect(handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: '2026-11-19' })).toContain('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC1001_02')
   })
 })
 
-describe('handTask: prose steps are classified with the pack patterns', () => {
-  const proseGroup = () => groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps: ['Open x as {{login}}', '1. Open the grid', '2. Click Share and send it to bob', '3. Expect total 42'] }) }))
-  const lines = (covered, patterns = PATTERNS) => handTask({ group: proseGroup(), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered, patterns }).split('\n')
+describe('handTask: prose steps are context only (owner decision C)', () => {
+  const proseTask = (steps) => handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps }) })), runDir: RUN_DIR, repeats: 3, when: WHEN })
 
-  it('a step matching a pattern is a stop unless a hand-action approval covers the case; the others stay as written', () => {
-    expect(lines(false)).toContain('1. Open the grid')
-    expect(lines(false)).toContain('2. Click Share and send it to bob — NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)')
-    expect(lines(false)).toContain('3. Expect total 42')
-    expect(lines(true)).toContain('2. Click Share and send it to bob — needs permission, APPROVED')
+  it('passes every prose step through as written, a "Share the dashboard" step included: no stop marker', () => {
+    const lines = proseTask(['Open x as {{login}}', '1. Share the dashboard', '2. Click Share and send it to bob', '3. Expect total 42']).split('\n')
+    expect(lines).toContain('1. Share the dashboard')
+    expect(lines).toContain('2. Click Share and send it to bob')
+    expect(lines).toContain('3. Expect total 42')
+    expect(proseTask(['Open x as {{login}}', '1. Share the dashboard'])).not.toMatch(/NEEDS PERMISSION|owner stop/)
   })
 
-  it('without pack patterns every step needs permission (fail closed)', () => {
-    expect(lines(false, [])).toContain('1. Open the grid — NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)')
-  })
-
-  it('an Expect step is never a permission stop (owner decision A); a non-Expect step naming the same word still is', () => {
-    const steps = ['Open x as {{login}}', '1. Share the dashboard', '2. Expect the Share dialog opens', 'Expect the Share dialog lists bob', '3.Expected: shared']
-    const t = handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps }) })), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: PATTERNS }).split('\n')
-    expect(t).toContain('1. Share the dashboard — NEEDS PERMISSION, not approved: stop before it with BLOCKED (owner stop)')
-    expect(t).toContain('2. Expect the Share dialog opens')
-    expect(t).toContain('Expect the Share dialog lists bob')
-    expect(t).toContain('3.Expected: shared')
-    expect(handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps }) })), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: [] }).split('\n')).toContain('2. Expect the Share dialog opens')
-  })
-
-  it('says the steps describe the check and only the listed actions are performed', () => {
-    expect(lines(false).join('\n')).toMatch(/Steps \(they describe the check: perform only the Actions below/)
+  it('says the steps are context and only Actions-list items may be performed; a step never authorizes an off-list action', () => {
+    expect(proseTask(['Open x as {{login}}', '1. Share the dashboard']).split('\n')).toContain(
+      'Steps (context only: perform only the Actions below, in the script\'s order, plus opening the URL or the Library home, logging in through hand-login.sh, reading the page and screenshots; a step never authorizes an action that is not in the Actions list):',
+    )
   })
 })
 
 describe('handTask: unresolved inputs warn and go ahead (owner decision B)', () => {
-  const urlTask = () => handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', openUrl: false })), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: PATTERNS })
+  const urlTask = () => handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', openUrl: false })), runDir: RUN_DIR, repeats: 3, when: WHEN })
 
   it('names the best known start instead of a broken URL', () => {
     const lines = urlTask().split('\n')
@@ -124,28 +116,28 @@ describe('handTask: unresolved inputs warn and go ahead (owner decision B)', () 
   })
 
   it('carries an explicit UNRESOLVED block: follow the Actions to reach it, else INCONCLUSIVE (unresolved <field>), not BLOCKED', () => {
-    expect(urlTask().split('\n')).toContain('UNRESOLVED openUrl — need reportConstants.thresholdReport GUID. Follow the spec\'s Actions in order (they open, locate or create the object the way the script does) to reach it; if you cannot reach it, the verdict is INCONCLUSIVE (unresolved openUrl), not BLOCKED.')
+    expect(urlTask().split('\n')).toContain('UNRESOLVED openUrl — need reportConstants.thresholdReport GUID. Follow the spec\'s Actions in order (they open, locate or create the object the way the script does; creating it is allowed, no approval needed) to reach it; if you cannot reach it, the verdict is INCONCLUSIVE (unresolved openUrl), not BLOCKED.')
   })
 
   it('names an unresolved step the same way and keeps the exact URL when it is resolved', () => {
     const g = groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps: ['Open x as {{login}}', '1. Open UNRESOLVED — need sourceReport GUID', '2. Expect total 42'] }) }))
-    const t = handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: PATTERNS })
+    const t = handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: WHEN })
     expect(t).toContain('Open: https://lib.test/MicroStrategyLibrary/app/')
     expect(t).toContain('UNRESOLVED step 1 — need sourceReport GUID. Follow the spec\'s Actions in order')
     expect(t).toContain('the verdict is INCONCLUSIVE (unresolved step 1), not BLOCKED.')
   })
 
   it('a resolved check has no UNRESOLVED block', () => {
-    expect(handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: PATTERNS })).not.toContain('UNRESOLVED')
+    expect(handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: WHEN })).not.toContain('UNRESOLVED')
   })
 
-  it('the permission rules are unchanged: the Save action still stops without an approval', () => {
-    expect(urlTask()).toContain("3. toolbar.clickButton('Save') — NEEDS PERMISSION, not approved: stop before it")
+  it('the scripted Save action is allowed without an approval (owner decision C)', () => {
+    expect(urlTask().split('\n')).toContain("3. toolbar.clickButton('Save') — allowed (scripted; changes data)")
   })
 })
 
 describe('buildHandManifest', () => {
-  const manifest = () => buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: '2026-11-19', approvals: [], patterns: PATTERNS })
+  const manifest = (approvals = []) => buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: '2026-11-19', approvals })
 
   it('one automation-review-hand request per selected check, dispatched sequentially', () => {
     const m = manifest()
@@ -158,6 +150,12 @@ describe('buildHandManifest', () => {
     expect(r.dispatch.args).toMatchObject({ label: `hand:${group().slug}`, output_file: `${RUN_DIR}/hand/${group().slug}.json` })
     expect(r).toMatchObject({ caseId: group().caseId, slug: group().slug, output: `hand/${group().slug}.json`, secrets: `hand/secrets/${group().slug}.json`, siblings: [] })
     expect(r.audit).toEqual({ allowedActions: ['loginPage.login(***)', "libraryPage.openDossier('Sales')"], needsPermission: [{ step: 3, action: "toolbar.clickButton('Save')" }], approvedSteps: [] })
+  })
+
+  it('a hand-action approval is still recorded in the audit, and the task is the same with or without it', () => {
+    const approved = manifest([approval(group().caseId, 'hand-action')])
+    expect(approved.requests[0].audit.approvedSteps).toEqual([3])
+    expect(approved.requests[0].dispatch.args.task).toBe(manifest().requests[0].dispatch.args.task)
   })
 
   it('holds no password anywhere', () => {

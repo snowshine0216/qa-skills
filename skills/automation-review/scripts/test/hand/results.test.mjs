@@ -31,9 +31,9 @@ describe('handResult', () => {
   })
 
   it('voids a scope violation: INCONCLUSIVE (scope violation), no class, no jira', () => {
-    const save = { step: 2, action: "save('x')", target: 'Save' }
-    const r = handResult({ request, output: output({ actionsPerformed: [save] }), validation: VALID, today: '2026-11-20' })
-    expect(r).toMatchObject({ status: 'scope-violation', verdict: 'INCONCLUSIVE (scope violation)', class: null, jira: null, agentVerdict: 'FAIL PRODUCT', violations: [save], when: '2026-11-19' })
+    const share = { step: 2, action: "share('x')", target: 'Share' }
+    const r = handResult({ request, output: output({ actionsPerformed: [share] }), validation: VALID, today: '2026-11-20' })
+    expect(r).toMatchObject({ status: 'scope-violation', verdict: 'INCONCLUSIVE (scope violation)', class: null, jira: null, agentVerdict: 'FAIL PRODUCT', violations: [share], when: '2026-11-19' })
   })
 
   it('an invalid output is INCONCLUSIVE (invalid output: <first error>), dated today, plain words only', () => {
@@ -60,7 +60,7 @@ describe('blockedResult', () => {
 
 describe('finalRecord', () => {
   it('is what hand/<slug>.json holds after resume: the final verdict history reads, plus the agent fields', () => {
-    const r = handResult({ request, output: output({ actionsPerformed: [{ step: 2, action: "save('x')", target: 'Save' }] }), validation: VALID, today: '2026-11-20' })
+    const r = handResult({ request, output: output({ actionsPerformed: [{ step: 2, action: "share('x')", target: 'Share' }] }), validation: VALID, today: '2026-11-20' })
     const rec = finalRecord(r, output())
     expect(rec).toMatchObject({ caseId: ID, verdict: 'INCONCLUSIVE (scope violation)', class: null, when: '2026-11-19', jira: null, agentVerdict: 'FAIL PRODUCT', status: 'scope-violation', attempts: [], notes: 'Total wrong.' })
     expect(rec.siblings).toEqual([SIB])

@@ -168,9 +168,9 @@ describe('hand-resume', () => {
     expect(texts.filter((t) => t.includes(PLANTED))).toEqual([])
   })
 
-  it('voids a scope violation and shows the red notice at the top of the page', async () => {
+  it('voids a scope violation (an action outside the script) and shows the red notice at the top of the page', async () => {
     await hand()
-    writeOutput({ actionsPerformed: [{ step: 1, action: 'libraryPage.createNewReportByUrl({})', target: 'new report' }] })
+    writeOutput({ actionsPerformed: [{ step: 1, action: 'libraryPage.deleteReport({})', target: 'the report' }] })
     const out = await resume()
     expect(out.state).toBe('re-rendered')
     expect(handEvents()[0].value.verdict).toBe('INCONCLUSIVE (scope violation)')
@@ -178,7 +178,15 @@ describe('hand-resume', () => {
     expect(html.indexOf('<b>Hand check.</b> Hand check scope violation: TC85654')).toBeGreaterThan(html.indexOf('</h1>'))
   })
 
-  it('accepts that step after a hand-action approval made before hand', async () => {
+  it('accepts a scripted data-changing action without any approval (owner decision C)', async () => {
+    await hand()
+    expect(readJson(join(dir, 'hand', 'manifest.json')).requests[0].audit.approvedSteps).toEqual([])
+    writeOutput({ actionsPerformed: [{ step: 1, action: 'libraryPage.createNewReportByUrl({})', target: 'new report' }] })
+    await resume()
+    expect(handEvents()[0].value.verdict).toBe('PASS')
+  })
+
+  it('still records a hand-action approval made before hand in the audit', async () => {
     const approvals = join(root, 'output', 'automation-review', 'registry', 'approvals.jsonl')
     mkdirSync(join(approvals, '..'), { recursive: true })
     writeFileSync(approvals, `${JSON.stringify({ apiVersion: 'qa-review/v1', kind: 'Approval', caseId: PROD, for: 'hand-action', note: 'owner: go ahead', approvedAt: '2026-11-19T05:00:00Z', by: 'owner' })}\n`)

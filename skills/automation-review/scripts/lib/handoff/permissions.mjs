@@ -1,9 +1,10 @@
 // Allowed actions (SPEC-handoff "Packets"), pure: classify a case's spec action list (the it
 // block's calls, adapters/wdio-jenkins/resolve/actions.mjs) with the rule pack's reviewed
 // `handoff.permissionPatterns`. A call whose page-object method name or a literal label matches
-// a pattern (case-insensitive) needs the owner's permission; every other call is allowed.
-// Steps are 1-based positions in the action list. Without patterns the classifier fails closed:
-// every action needs permission. An unresolved action list stays explicit.
+// a pattern (case-insensitive) is recorded in `needsPermission` (it changes data); every other call
+// is in `allowedActions`. Owner decision C (2026-11-19): the split is information, not a gate —
+// the hand check may perform every scripted action. Steps are 1-based positions in the action
+// list. Without patterns every action is flagged (fail closed). An unresolved action list stays explicit.
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 
 const METHOD = /([A-Za-z_$][\w$]*)\s*\(/g
@@ -20,15 +21,6 @@ export const actionTokens = (text) => {
 const compile = (patterns) => (Array.isArray(patterns) && patterns.length > 0 ? patterns.map((p) => new RegExp(p, 'i')) : null)
 
 const needsPermission = (regexes) => (text) => regexes === null || actionTokens(text).some((t) => regexes.some((r) => r.test(t)))
-
-/**
- * A prose step (judge-written text, Checkpoint D): needs permission when any pattern matches
- * anywhere in the text (case-insensitive); without patterns every step does (fail closed).
- */
-export const textNeedsPermission = (text, patterns) => {
-  const regexes = compile(patterns)
-  return regexes === null || regexes.some((r) => r.test(String(text)))
-}
 
 /**
  * @param {object} actions the case's `actions` Field<string[]>

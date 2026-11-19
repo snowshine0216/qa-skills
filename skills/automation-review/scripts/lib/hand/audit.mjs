@@ -1,15 +1,16 @@
 // Scope audit (SPEC-hand-check "Validation"), pure: every entry of the agent's own action log must
-// be one of the packet's allowedActions or a step needing permission that an `Approval` with
-// for: hand-action covers (`approvedSteps`, computed when the manifest was written). The action
-// text is matched exactly (blanks around it ignored); the step number the agent claims proves
-// nothing. Honest limit: this audits a log, it cannot stop a click — a violation voids the verdict.
+// be an action of the script's Actions list. Owner decision C (2026-11-19): every scripted action
+// is in scope, the data-changing ones (`needsPermission`) included, with or without a hand-action
+// approval (`approvedSteps` is still accepted and recorded, it widens nothing). The action text is
+// matched exactly (blanks around it ignored); the step number the agent claims proves nothing.
+// Honest limit: this audits a log, it cannot stop a click — a violation voids the verdict.
 
 const norm = (s) => String(s ?? '').trim()
 
-/** The action texts the check may perform. */
-export const permittedActions = ({ allowedActions, needsPermission, approvedSteps }) => new Set([
+/** The action texts the check may perform: every action of the script. */
+export const permittedActions = ({ allowedActions, needsPermission }) => new Set([
   ...allowedActions.map(norm),
-  ...needsPermission.filter((n) => approvedSteps.includes(n.step)).map((n) => norm(n.action)),
+  ...needsPermission.map((n) => norm(n.action)),
 ])
 
 /**
