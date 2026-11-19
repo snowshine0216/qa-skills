@@ -26,6 +26,8 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" \
       --when YYYY-MM-DD [--jira KEY] [--note "<words>"]                    # a hand check done by a person, as reported
   bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]  # outcomes.jsonl (read-only)
+  bash skills/automation-review/scripts/run.sh schedule install|status|uninstall --profile <id>   # per-profile LaunchAgent
+  bash skills/automation-review/scripts/run.sh schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable]
   bash skills/automation-review/scripts/run.sh --self-test                 # materialized run on fixtures, temp root
   bash skills/automation-review/scripts/run.sh --help
 

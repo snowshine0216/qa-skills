@@ -30,6 +30,7 @@ bash skills/automation-review/scripts/run.sh handoff status --run <run folder>  
 bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]   # owner only (below)
 bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"]   # gated (below)
 bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]   # outcomes.jsonl, read-only
+bash skills/automation-review/scripts/run.sh schedule install|status|uninstall --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable]   # per-profile LaunchAgent, daily at the settings time; runs on the enabled weekdays (default Mon / Wed / Fri)
 bash skills/automation-review/scripts/run.sh --self-test               # materialized run on fixtures in a temp root
 ```
 
@@ -90,8 +91,7 @@ dispatch). If the session must end mid-round, run `resume --finalize` (or `hand-
 
 ## Where outputs live
 
-`<primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/` (`QA_SKILLS_MAIN_ROOT`
-overrides; a managed clone is never the data root):
+`<primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/` (`QA_SKILLS_MAIN_ROOT` overrides; a managed clone is never the data root):
 
 - `run.json`: state, phases, warnings. `report.html` and `review-summary.json` (the public RunSummary); a re-rendered page keeps the earlier one in `versions/`.
 - `cases/*.json`: full form with secrets. Never share it; use `show --case`.
@@ -105,7 +105,7 @@ overrides; a managed clone is never the data root):
 
 Publish copy: `areview-<profile>-<reviewDate>.html` in `AUTOMATION_REVIEW_PUBLISH_DIR`, else the
 profile's `publish.dir`, else `~/Work/qa-runs/review-html`. Registries: `output/automation-review/registry/known-issues.json`,
-`approvals.jsonl` and `outcomes.jsonl` (append-only; an invalid file stops `run` with exit 1). Set `AUTOMATION_REVIEW_QE` for a QE name.
+`approvals.jsonl` and `outcomes.jsonl` (append-only; an invalid file stops `run` with exit 1), `schedule-settings.jsonl` (`schedule set` appends `by: cli`; a new `--at` reloads an installed agent; scheduler logs in `output/automation-review/logs/<profile>.{out,err}.log`). Set `AUTOMATION_REVIEW_QE` for a QE name.
 
 ## Telemetry
 

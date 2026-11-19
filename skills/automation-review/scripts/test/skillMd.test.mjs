@@ -31,6 +31,12 @@ describe('SKILL.md body', () => {
     }
   })
 
+  it('lists the schedule commands (T23): install, status, uninstall and set with weekdays, time and on/off', () => {
+    expect(TEXT).toContain('schedule install|status|uninstall --profile <id>')
+    expect(TEXT).toMatch(/schedule set --profile <id> \[--days mon,wed,fri\] \[--at HH:MM\] \[--enable\|--disable\]/)
+    expect(TEXT).toContain('schedule-settings.jsonl')
+  })
+
   it('says what to do at SPAWN_MANIFEST for Claude Code, Copilot, Codex and Grok, then RESUME', () => {
     expect(TEXT).toContain('SPAWN_MANIFEST:')
     expect(TEXT).toContain('RESUME:')
