@@ -6,6 +6,7 @@ import { RUN_DETECTION_METRICS } from './runDetection.mjs'
 import { reasonFrom } from './unitReasons.mjs'
 import { VERIFY_METRICS } from './verify.mjs'
 import { AUTHOR_METRICS } from './author.mjs'
+import { ESCAPE_RATE_METRICS } from './escapeRate.mjs'
 
 const metric = (id, lane, toUnits) => (rows, ctx) => buildResult(catalogEntry(id), toUnits(byLane(rows, lane), ctx), ctx)
 const kind = (rows, k) => rows.filter((r) => r.facts.kind === k)
@@ -38,7 +39,7 @@ export const planScenarioStanding = (r) => ({
   recall: inRecall(r) ? standingOf(approvedUnit(r)) : null,
 })
 
-// plan.approved and escape.rate: why each plan or defect counts (SPEC-unit-details §2.1).
+// plan.approved: why each plan counts (SPEC-unit-details §2.1).
 const cases = (f) => (typeof f.caseCount === 'number' ? ` · ${f.caseCount} cases` : '')
 const APPROVAL_REASONS = Object.freeze({
   approved: (f) => `plan status ${f.statusRaw ?? 'approved'}${cases(f)}`,
@@ -49,16 +50,6 @@ const approvalUnit = (r) => {
   const hit = PLAN_STATUS[r.facts.status] ?? null
   const code = hit === true ? 'approved' : hit === false ? 'abandoned' : 'active'
   return unit(r, hit, undefined, reasonFrom(APPROVAL_REASONS, code, r.facts))
-}
-const ESCAPE_RATE_REASONS = Object.freeze({
-  label: () => 'customer escape: ai-escaped label',
-  'affected-customers': () => 'customer escape: Affected Customers is set',
-  none: () => 'no ai-escaped label and no Affected Customers: not a customer escape',
-})
-const escapeRateUnit = (r) => {
-  const hit = Boolean(r.facts.escape)
-  const code = hit && Object.hasOwn(ESCAPE_RATE_REASONS, r.facts.escapeBasis) ? r.facts.escapeBasis : hit ? 'affected-customers' : 'none'
-  return unit(r, hit, undefined, reasonFrom(ESCAPE_RATE_REASONS, code))
 }
 
 export const SKILL_METRICS = Object.freeze({
@@ -75,5 +66,5 @@ export const SKILL_METRICS = Object.freeze({
 
   ...AUTHOR_METRICS,
 
-  'escape.rate': metric('escape.rate', 'escape', (rows) => rows.map(escapeRateUnit)),
+  ...ESCAPE_RATE_METRICS,
 })

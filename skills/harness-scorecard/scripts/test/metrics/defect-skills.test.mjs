@@ -131,8 +131,9 @@ describe('author.* and escape.rate', () => {
     expect(SKILL_METRICS['author.first-ci-green'](rows, ctx)).toMatchObject({ k: 1, n: 2 })
     expect(SKILL_METRICS['author.contract-coverage'](rows, ctx)).toMatchObject({ k: 1, n: 2 })
   })
-  it('escape.rate = customer escapes ÷ defects on AI-QA features (lower is better)', () => {
-    const rows = [row('escape', 'a', { escape: true }), row('escape', 'b', { escape: false }), row('escape', 'c', { escape: false })]
+  it('escape.rate = customer escapes ÷ defects on features qa-test-plan or qa-test-run worked on (lower is better)', () => {
+    const rows = [row('escape', 'a', { escape: true, feature: 'BCIN-1140' }), row('escape', 'b', { escape: false, feature: 'BCIN-1140' }), row('escape', 'c', { escape: false, feature: 'BCIN-1140' }),
+      row('escape', 'd', { escape: true, feature: 'BCIN-9' }), row('plan-scenario', 'BCIN-1140:plan', { kind: 'plan', key: 'BCIN-1140' })]
     expect(SKILL_METRICS['escape.rate'](rows, ctx)).toMatchObject({ k: 1, n: 3 })
   })
 })

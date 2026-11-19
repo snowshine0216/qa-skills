@@ -75,9 +75,10 @@ describe('/api/rows for a metric without reasons', () => {
   it('a unit whose row has no evidence bundle (an escape with no defect row) gets evidenceId null', () => {
     const escape = {
       id: 'escape:BCIN-1', lane: 'escape', date: '2026-11-01', project: 'BCIN', view: null, job: null, model: null, source,
-      facts: { escape: true, escapeBasis: 'label', feature: null, aiClaimed: false }, corrections: [], verdictOverride: null,
+      facts: { escape: true, escapeBasis: 'label', feature: 'BCIN-100', aiClaimed: false }, corrections: [], verdictOverride: null,
     }
-    const body = apiResponse('/api/rows', new URLSearchParams('metric=escape.rate'), ledgerOf([escape]), '2026-11-18').body
+    const plan = { ...escape, id: 'plan-scenario:BCIN-100:plan', lane: 'plan-scenario', facts: { kind: 'plan', key: 'BCIN-100', folder: 'BCIN-100' } }
+    const body = apiResponse('/api/rows', new URLSearchParams('metric=escape.rate'), ledgerOf([escape, plan]), '2026-11-18').body
     expect([...body.hits, ...body.misses, ...body.pending].map((u) => u.evidenceId)).toEqual([null])
   })
   it('an unknown metric is a 400', () => {
@@ -162,7 +163,8 @@ describe('/api/rows names plan, escape, author and defect units', () => {
   })
   it('a customer-escape unit: the defect key, its summary and its feature', () => {
     const escape = base('escape:BCIN-1', 'escape', { escape: true, escapeBasis: 'label', feature: 'BCIN-100', aiClaimed: false })
-    expect(names(units('escape.rate', [escape, defect('BCIN-1', {})]))).toEqual([['BCIN-1', 'summary BCIN-1', 'BCIN-100', null]])
+    const plan = base('plan-scenario:BCIN-100:plan', 'plan-scenario', { kind: 'plan', key: 'BCIN-100', folder: 'BCIN-100' })
+    expect(names(units('escape.rate', [escape, defect('BCIN-1', {}), plan]))).toEqual([['BCIN-1', 'summary BCIN-1', 'BCIN-100', null]])
   })
   it('an author unit: the PR, the feature title and the feature, with the run', () => {
     const author = base('author-pr:org/repo#25557', 'author-pr', { key: 'BCIN-100', runId: 'r2', repo: 'org/repo', pr: 25557, merged: true, contract: [] })

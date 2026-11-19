@@ -5,11 +5,11 @@ Start here in a new session. Read this file, then `SPEC-unit-details.md`,
 then run `git status` and `git log --oneline main..HEAD`. For background: `SPEC-data-accuracy.md`
 §4.5–4.9 (units panel, evidence) and `METRICS-CATALOG.md`.
 
-**State (2026-11-18, evening):** the owner's feedback of 2026-11-18 on the RTT verify and New feature
-test tabs is built: Phase 1 (RTT verify, T0–T5) and Phase 2 (New feature test, T6–T15), Checkpoint B
-done with three review personas and their fixes. Branch `harness-scorecard-enhancements` (from `main`
-3ae969407), **local only, not pushed**. Next: the owner looks at both tabs, signs the answer-key
-amendment, runs the three `record-pr` backfills, then push and PR when the owner asks.
+**State (2026-11-19):** unit details Phase 1 and 2 are merged to `main` as #1228 (`144b77cc2`,
+2026-11-18); the owner signed the answer-key amendment. Follow-up on branch
+`harness-scorecard-escape-population` (from `main` 6702c60a7): `escape.rate` counts only defects on
+features qa-test-plan or qa-test-run worked on (owner 2026-11-19; scratch copy 0 / 90 → 0 / 74).
+Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
 
 ## Current: unit details, verify and author evidence, cost per feature
 
@@ -79,12 +79,13 @@ amendment, runs the three `record-pr` backfills, then push and PR when the owner
    bash skills/qa-wdio-author/scripts/run.sh record-pr BCED-7586 --run 20261017T021319Z-7f6d04a0 --url https://github.com/mstr-kiai/web-dossier/pull/25162
    ```
    After the next collect, 25313 joins BCIN-152 and all five PRs read "merged" by the run's record.
-4. Decide (open questions, defaults taken):
-   - `escape.rate`'s population is every defect the scorecard reads (90 today), not only defects on
-     features qa-test-plan or qa-test-run worked on, as the catalog says. The panel's JQL shows the
-     catalog's population; the number was left alone. Narrow it?
-   - Notes are visible to LAN viewers (only writing is local). Keep, or hide them on the LAN?
-   - A no-run PR must change a `tests/` file (default from the code review); all five real PRs do.
+4. Decided 2026-11-19:
+   - `escape.rate` counts only defects parented by or linked to a feature qa-test-plan or qa-test-run
+     worked on (`metrics/escapeRate.mjs`), the same population as the panel's JQL. Was every defect
+     read: 0 / 90 → 0 / 74 on the scratch copy.
+   - Notes stay visible to LAN viewers; only writing them is local.
+   - Still a default: a no-run PR must change a `tests/` file (from the code review); all five real
+     PRs do.
 
 ### Working tips for this worktree (learned 2026-11-18)
 

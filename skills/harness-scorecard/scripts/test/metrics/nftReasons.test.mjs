@@ -48,12 +48,13 @@ describe('escape.rate reasons', () => {
     escape('BCIN-1', { escape: true, escapeBasis: 'label' }),
     escape('BCIN-2', { escape: true, escapeBasis: 'affected-customers' }),
     escape('BCIN-3', {}),
+    row('plan-scenario:BCIN-100:plan', 'plan-scenario', { kind: 'plan', key: 'BCIN-100', folder: 'BCIN-100' }),
   ]
   it('a customer escape names its evidence; the rest did not reach a customer', () => {
     expect(reasons(SKILL_METRICS['escape.rate'](rows, ctx))).toEqual({
-      'escape:BCIN-1': [true, 'customer escape: ai-escaped label'],
-      'escape:BCIN-2': [true, 'customer escape: Affected Customers is set'],
-      'escape:BCIN-3': [false, 'no ai-escaped label and no Affected Customers: not a customer escape'],
+      'escape:BCIN-1': [true, 'customer escape: ai-escaped label · on BCIN-100'],
+      'escape:BCIN-2': [true, 'customer escape: Affected Customers is set · on BCIN-100'],
+      'escape:BCIN-3': [false, 'no ai-escaped label and no Affected Customers: not a customer escape · on BCIN-100'],
     })
   })
 })
