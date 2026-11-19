@@ -428,6 +428,11 @@ verification recorded here when done. Base test command:
   - Live hand check recorded under T18. Re-verified by the coordinator after the fixes: same counts. Report sent to owner
     2026-11-19; owner questions open: IMAGE/ENV calls closed by a non-settling clearance; Expect lines classified as
     permission stops (fails closed); the three answer-key policy refinements; the `.sumwrap` width.
+  - Owner answers (2026-11-19), applied test-first: Expect lines never permission stops (`332d54b85`); unresolved open
+    URL / step objects dispatched with a warning, account still BLOCKED (`308206f78`, agent `6339adcbc`); judge policy
+    refinements (`4a5c89ed4`); responsive summary table (`2a8025c8e`, evidence
+    `output/playwright/automation-review/summary-responsive-{1440,1024,390}.png`); product observation recorded
+    (`product-observations.md`). Open before Phase 4: the `suspended` open-call status (HANDOFF.md).
 
 ## Phase 4: Scorecard
 
