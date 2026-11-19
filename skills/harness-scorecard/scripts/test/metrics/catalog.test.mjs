@@ -10,7 +10,7 @@ describe('metric catalog registry', () => {
       expect(['rate', 'count', 'ratio', 'total', 'duration']).toContain(entry.kind)
       expect([1, 2, 3]).toContain(entry.stage)
       ;[...entry.requiredSources, ...entry.optionalSources].forEach((s) => expect(SOURCES).toContain(s))
-      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']).toContain(d))
+      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule']).toContain(d))
       if (entry.kind !== 'count') expect(['higher', 'lower']).toContain(entry.better)
     })
   })
@@ -59,6 +59,10 @@ describe('metric catalog registry', () => {
     ;['areview.script-precision', 'areview.image-precision'].forEach((id) => expect(catalogEntry(id)).toMatchObject({
       kind: 'rate', better: 'higher', stage: 1, requiredSources: ['areview-summary', 'areview-hand', 'areview-outcomes'], optionalSources: ['grok-fix-artifacts', 'jira'],
     }))
+  })
+
+  it('every areview.* rate breaks down by layer and rule (SPEC-scorecard-areview §4); no other entry does', () => {
+    CATALOG.forEach((e) => expect(e.dims.includes('layer') && e.dims.includes('rule')).toBe(e.id.startsWith('areview.')))
   })
 
   it('catalogEntry throws on an unknown id', () => {

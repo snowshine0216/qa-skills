@@ -277,6 +277,12 @@ each of `facts.featureKeys` (a row with two features is in both groups). A row w
 **Dimension `pipeline`** (Automation review drill-down): the daily report family of a
 `pipeline-tc` row's source (`afternoon`, `reporteditor`, …), then `job`, then the TC.
 
+**Dimensions `layer` and `rule`** (SPEC-scorecard-areview §4, T21): every `areview.*` rate breaks
+down by the first call's decision layer, the `decidedBy` family (`rule`, `llm`, `guardrail`, `owner`),
+and by its rule id (`facts.rule`: the deciding rule, or the carried-forward rule of an owner call).
+A call without one, and every row that is not an automation-review pipeline row, is `—`.
+`status --metric areview.prod-precision --breakdown layer` separates rule, LLM and guardrail calls.
+
 **Defect workflow.** A defect is `pipeline` when a pipeline TC's hand verdict names it, or (owner
 2026-11-16) when one of the TC ids named in its summary or description (`facts.tcIds`; the text is
 never stored) is a pipeline TC; `qa-test-run` when a run finding names it; otherwise `other`. The
