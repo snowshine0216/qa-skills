@@ -472,7 +472,17 @@ verification recorded here when done. Base test command:
   - Files: `collector/settle/*.mjs`, `metrics/pipeline.mjs`, `metrics/catalog.mjs`, `METRICS-CATALOG.md`, tests.
   - Deps: T19.
 
-- [ ] **T21 New metrics + breakdowns + cost skills** (M) — §4 remaining
+- [x] **T21 New metrics + breakdowns + cost skills** (M) — §4 remaining
+  - Done 2026-11-19 (implementer; coordinator re-verified): `e365a8ece` person-recorded hand verdicts settle areview rows;
+    `39582b983` `layer` / `rule` breakdowns; `2c8fa07f3` field-completeness, rule-share, blocked-by-scope (counts
+    `INCONCLUSIVE (scope violation)` and `BLOCKED (owner stop)`, spec "Clarified in T21"); `cf633b1dc` on-schedule +
+    `lib/qa-review/scheduleLog.mjs` (line shape fixed in SPEC-scheduler "Clarified in T21"; T24 writes through
+    `validateScheduleLine`); `a3f844a43` `duration.per-run:areview` (ms, p50/p90, per phase); `1ef8c79bd` cost skills + usage
+    join; `d72cf2c8a` hand-check events count where no hand file covers the call (BLOCKED results).
+    Live (scratch root): field-completeness 17/47, rule-share 4/148, on-schedule unavailable (no log yet), areviewhand.conclusive
+    1/19, blocked-by-scope 0/19, duration n 1 (≈ 5.7 h), cost per success unavailable: one session ran both stages, so it is
+    cross-skill under Stage 2 (scheduled runs use separate sessions A and B). T22 must show duration unit `ms`.
+    Verify: 2434 scorecard tests, 2820 automation-review + lib tests green.
   - Acceptance: `field-completeness`, `rule-share`, `on-schedule`, `areviewhand.blocked-by-scope`, `duration.per-run` (new kind); breakdowns `layer`, `rule`; cost skills `areview`, `areviewhand`.
   - Verify: tests for ok / pending / unavailable per metric.
   - Files: `metrics/{areview,duration,dims,costSkills}.mjs`, catalog, tests.
