@@ -16,7 +16,8 @@ import { createLabelWriter } from '../readers/jira/labelClient.mjs'
 import { writeLabels } from './labelWrites.mjs'
 import { readCodebook } from '../cli/codebookFile.mjs'
 import { checkEvidencePath, readEvidenceFile } from './evidenceFile.mjs'
-import { bundleScope, evidenceBundle, evidenceTarget } from './evidenceBundle.mjs'
+import { bundleScope, evidenceBundle, evidenceTarget, isAreview } from './evidenceBundle.mjs'
+import { areviewBundle, readAreviewCase } from './areviewEvidence.mjs'
 import { listEvidence } from './evidenceListing.mjs'
 import { listVerifyRuns, verifyBundle } from './verifyEvidence.mjs'
 import { authorBundle, listAuthorRun } from './authorEvidence.mjs'
@@ -90,7 +91,7 @@ const handleEvidenceFile = async (req, res, url, { paths, port }) => {
   return send(res, 200, file.body, file.contentType, localOnly ? REPORT_HEADERS : FILE_HEADERS)
 }
 
-// The evidence bundle of one defect, run finding, plan case, plan, authored PR or verify (rtt-verify run folders): ledger rows plus a listing of that
+// The evidence bundle of one defect, run finding, plan case, plan, authored PR, verify (rtt-verify run folders) or automation-review call (its public case): ledger rows plus a listing of that
 // feature's plan and run folders (and, for a plan case, its text). Paths in it are relative to
 // output/, for the evidence-file route.
 const handleEvidenceBundle = (req, res, url, paths) => {
@@ -102,6 +103,7 @@ const handleEvidenceBundle = (req, res, url, paths) => {
   if (!target.ok) return send(res, target.status, { error: target.code })
   const outputDir = dirname(paths.dir)
   if (target.row.lane === 'verify') return send(res, 200, verifyBundle(target.row, rows, listVerifyRuns({ outputDir, key: target.row.id.slice('verify:'.length) })))
+  if (isAreview(target.row)) return send(res, 200, areviewBundle(target.row, readAreviewCase({ outputDir, row: target.row })))
   if (target.row.lane === 'author-pr') return send(res, 200, authorBundle(target.row, rows, listAuthorRun({ outputDir, key: target.row.facts.key, runId: target.row.facts.runId })))
   const { featureKey, planFolder, runFolders, caseId } = bundleScope(target.row, rows)
   const listing = listEvidence({ outputDir, featureKey, planFolder, runFolders, caseId })
