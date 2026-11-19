@@ -6,6 +6,16 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Active work
 
+- **Owner requests 2026-11-19 (after T22b):**
+  1. Ship this branch as a PR and merge it to main (done in this session; PR link in the "Branch / commit" line).
+  2. **Schedule exposed in the scorecard, adjustable, default Mon / Wed / Fri, switchable off** — SPEC-scheduler "Owner
+     change 2026-11-19"; todo T23 (re-scoped) and T23b.
+  3. **Pilot run shown to the owner after T23–T24** (the forced scheduled run: report, stamps A and B, log lines,
+     the scorecard Schedule panel).
+  4. **Open question (asked 2026-11-19):** the owner expected automation-review to run investigation, hand reproduction
+     *and automation fix*. V1 runs the first two; for SCRIPT calls it only writes Fix packets (`fix.mode: plan-only`)
+     and dispatches no fix (CAPABILITY-MAP §4.7, §9). Adding fix dispatch (e.g. through `qa-wdio-fix-jobs`) is a scope
+     decision waiting for the owner's answer; not planned yet.
 - **Goal and accepted scope:** the `automation-review` skill that replaces the Grok Review Bot's WDIO
   review: Jenkins view → per-case extraction → layered classification (rules, then LLM judge where
   needed, then guardrails) → self-contained HTML page + summary JSON → gated bot handoffs → outcomes →
@@ -18,7 +28,8 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   Phase 4 ran `f5baeebc6`..`011226209` (see `git log --oneline f3c32bff1..HEAD`).
 - **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19. **T22a (`1a6db5414`),
   T22c (`57a7df6d0`) and T22b (owner approved the design 2026-11-19, suspended stays suspended; built after `aad7c3c10`)
-  done.** Next: Phase 5 T23 → T24, then Checkpoint F.
+  done.** Next: Phase 5 **T23 (re-scoped: settings + weekday gate + CLI) → T23b (scorecard Schedule panel) → T24**
+  (scheduled.sh, headless sessions, live forced pilot run shown to the owner), then Checkpoint F.
 - **Worktrees:** only this one. No subagent holds a checkout.
 
 ## Evidence and decisions

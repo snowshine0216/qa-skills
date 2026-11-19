@@ -85,6 +85,33 @@ with no line at all (the Mac was off) is missed. A slot before the first logged 
 first trigger after install always logs one). No log at all: the metric is unavailable
 (`NO_SCHEDULE_LOG`), never 0.
 
+## Owner change 2026-11-19: weekday cadence, adjustable and switchable from the scorecard
+
+Supersedes the 48 h cadence above (the owner's request after T22b; "Ask first: changing the cadence"
+is answered). Everything else in this spec (headless sessions A and B, lock, launcher pin, logs,
+`schedule-log.jsonl` shape) stands.
+
+- **Settings, per profile:** `{ enabled, days, at }`. Default `enabled: true`, `days: [mon, wed, fri]`,
+  `at` = `profile.schedule.at` (afternoon 13:30, reporteditor 10:00), in the profile's time zone.
+- **Stored** append-only in `<data root>/output/automation-review/registry/schedule-settings.jsonl`:
+  `{ profile, enabled, days, at, changedAt, by }` (`by`: `cli` | `scorecard`). The latest line per profile
+  is in effect; no line = the default. One writer module, `lib/schedule/settings.mjs` (shared by both
+  skills: validate, read latest, append), used by the automation-review CLI and the scorecard server.
+- **Trigger:** the LaunchAgent still fires daily at `at` (and on wake). A change of `at` rewrites and
+  reloads the plist through the same install code; a change of `days` or `enabled` needs no reinstall.
+- **Gate (pure):** `due({ settings, lastRendered, now })` → run when enabled, and the latest slot at or
+  before `now` (slots = the enabled weekdays at `at`) has no rendered run at or after it and is less
+  than 24 h old (sleep catch-up). Skips log `reason`: `disabled`, `not-due`. `--force` overrides.
+- **Slots for `areview.on-schedule`:** rebuilt from the settings history: the weekday slots each
+  settings line puts in effect from its `changedAt`; disabled periods have no slots. No settings file =
+  the default from the profile's earliest logged slot (the rule above, with weekdays in place of 48 h).
+- **CLI:** `run.sh schedule install|status|uninstall|set --profile <p> [--days mon,wed,fri] [--at HH:MM]
+  [--enable|--disable]`. `status` shows the settings, LaunchAgent state, next slot and the last log lines.
+- **Scorecard:** a Schedule panel on the Automation review tab, one row per profile: an on/off toggle,
+  weekday checkboxes, time, next run, last result. Save goes to a server endpoint that only answers on
+  127.0.0.1 (as Refresh and answers do under `serve --public`) and calls `lib/schedule/settings.mjs` (and
+  install for an `at` change). The scorecard never starts a review run itself.
+
 ## Testing strategy
 
 - Pure: the `due` gate table (fresh, 40 h boundary, sleep catch-up, force), slot computation, and

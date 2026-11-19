@@ -561,7 +561,24 @@ verification recorded here when done. Base test command:
 
 ## Phase 5: Scheduler
 
-- [ ] **T23 Plist move + gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install
+> **Owner change 2026-11-19** (SPEC-scheduler "Owner change"): weekday cadence, default Mon/Wed/Fri, adjustable and
+> switchable from the scorecard. T23 is re-scoped to settings + weekday gate + slots + CLI; T23b adds the scorecard panel;
+> `areview.on-schedule` reads the settings history. The pilot run (T24 live) is shown to the owner after T23–T24.
+
+- [ ] **T23 Plist move + settings + weekday gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install + "Owner change"
+  - Acceptance (re-scoped): `lib/schedule/plist.mjs` (moved) and `lib/schedule/settings.mjs` (validate / latest / append,
+    default `enabled, [mon, wed, fri], profile.schedule.at`); pure `due` and weekday slots; `run.sh schedule
+    install|status|uninstall|set`; `areview.on-schedule` slots from the settings history (METRICS-CATALOG row updated).
+  - Verify: gate table (disabled, not-due, 24 h catch-up, force), slots across a settings change, settings validation, CLI tests.
+
+- [ ] **T23b Scorecard Schedule panel** (M) — SPEC-scheduler "Owner change"
+  - Acceptance: Automation review tab panel per profile (toggle, weekdays, time, next run, last result); Save → local-only
+    endpoint → `lib/schedule/settings.mjs` (+ install on an `at` change); refused for non-loopback under `--public`.
+  - Verify: server endpoint tests (loopback only, validation), render tests, Playwright 1440 + 390 under
+    `output/playwright/harness-scorecard/` (toggle off/on, change days, saved line in schedule-settings.jsonl).
+  - Deps: T23.
+
+- [ ] **T23-old (superseded) Plist move + gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install
   - Acceptance: `lib/schedule/plist.mjs` (scorecard imports it; its tests pass); `due` gate + slots; `run.sh schedule install|status|uninstall`; logs in the data root.
   - Verify: gate table tests; plist snapshot; scorecard schedule tests.
   - Files: `lib/schedule/plist.mjs` (+ test move), scorecard import, `scripts/lib/schedule/{due,slots}.mjs`, `scripts/lib/cli/schedule.mjs`.
