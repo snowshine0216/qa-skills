@@ -1,5 +1,6 @@
 // The rows behind a Result (requires includeUnits), plus the sessions behind a cost number. Pure.
-const entry = (u) => ({ rowId: u.rowId, corrected: u.corrected, source: u.source })
+// settlement (SPEC-scorecard-areview §2): what settled the unit, when the metric names it.
+const entry = (u) => ({ rowId: u.rowId, corrected: u.corrected, source: u.source, ...(u.settlement ? { settlement: u.settlement } : {}) })
 
 export const traceOf = (result) => {
   const units = result.units ?? []

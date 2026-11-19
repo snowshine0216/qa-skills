@@ -10,7 +10,8 @@
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { genuineness } from './genuineness.mjs'
-import { byLane, daysAfter, defectForTc, indexRows, knownIssue, nearbyHandVerdict, productEvidence, revisedFromProd, scriptFixHeld, unit } from './joins.mjs'
+import { byLane, daysAfter, defectForTc, indexRows, knownIssue, nearbyHandVerdict, productEvidence, revisedFromProd, scriptFixHeld, unit, withSettlement } from './joins.mjs'
+import { clearanceTrace, testOnlyClearance } from './clearance.mjs'
 import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 const CONCLUSIVE = ['product', 'hand-pass']
@@ -28,17 +29,22 @@ const scoped = (rows, origin) => {
 // the same TC within 7 days, then a known product issue (correct; a KNOWN skip only cites an
 // earlier verdict, so a real check nearby outranks it) (both owner 2026-11-16), then a later page
 // revision away from prod (false), then later evidence (owner 2026-11-15): a Fix Bot bounce or a
-// real defect naming the TC within 30 days proves product; a script fix that stayed green proves
-// a false prod call.
+// real defect naming the TC within 30 days proves product; a script fix that stayed green, or beside
+// it a test-changed-only clearance on the call (SPEC-scorecard-areview §2), proves a false prod call.
+// An inherited sibling hand verdict (automation-review) settles like the call's own, flagged in --trace.
+export const ownHandSettlement = (row) => (row.facts.inherited === true ? { by: 'hand', inherited: true, verdict: row.facts.handVerdict ?? null } : null)
+
 const precisionUnit = (row, index) => {
   if (row.verdictOverride) return unit(row, row.verdictOverride === 'real')
-  if (CONCLUSIVE.includes(row.facts.hand)) return unit(row, row.facts.hand === 'product')
+  if (CONCLUSIVE.includes(row.facts.hand)) return withSettlement(unit(row, row.facts.hand === 'product'), ownHandSettlement(row))
   const nearby = nearbyHandVerdict(row, index)
   if (nearby !== null) return unit(row, nearby === 'product')
   if (knownIssue(row)) return unit(row, true)
   if (revisedFromProd(row)) return unit(row, false)
   if (productEvidence(row, index) !== null) return unit(row, true)
-  return unit(row, scriptFixHeld(row, index) ? false : null)
+  if (scriptFixHeld(row, index)) return unit(row, false)
+  const cleared = testOnlyClearance(row, index)
+  return cleared ? withSettlement(unit(row, false), clearanceTrace(cleared)) : unit(row, null)
 }
 
 const prodCalls = (tcs) =>

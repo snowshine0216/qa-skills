@@ -1,5 +1,6 @@
 // Pure joins between lanes, keyed by TC id and Jira key, plus the shared unit builder.
 import { genuineness } from './genuineness.mjs'
+import { clearanceIndex } from './clearance.mjs'
 
 const LATE_DEFECT_WINDOW_DAYS = 30
 const NEARBY_HAND_DAYS = 7
@@ -16,12 +17,16 @@ export const unit = (row, hit, hitOf, reason = null, detail = null) => ({
   row, hit, corrected: answered(row) && outcomeChanged(row, hit, hitOf), reason, ...(detail ? { detail } : {}),
 })
 
+// settlement (SPEC-scorecard-areview §2): what settled the unit, shown by --trace (a clearance, an
+// inherited hand verdict, a suspending clearance). Units without one keep their shape.
+export const withSettlement = (u, settlement) => (settlement ? { ...u, settlement } : u)
+
 export const byLane = (rows, lane) => rows.filter((r) => r.lane === lane)
 
 export const daysAfter = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS
 
 // One index built per metric call: tc → fix rows, tc → conclusive hand rows, tc → defect rows,
-// key → defect row.
+// key → defect row, call row id → clearance row.
 export const indexRows = (rows) => {
   const defects = byLane(rows, 'defect')
   return {
@@ -29,6 +34,7 @@ export const indexRows = (rows) => {
     handsByTc: groupBy(byLane(rows, 'pipeline-tc').filter((r) => CONCLUSIVE_HANDS.includes(r.facts.hand)), (r) => [r.facts.tc]),
     defectsByTc: groupBy(defects, (r) => r.facts.tcs ?? []),
     defectByKey: new Map(defects.map((d) => [d.facts.key, d])),
+    clearanceByCall: clearanceIndex(rows),
   }
 }
 
