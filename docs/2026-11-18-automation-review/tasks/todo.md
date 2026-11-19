@@ -652,25 +652,88 @@ verification recorded here when done. Base test command:
   - [ ] **Live pilot** (coordinator): install one profile, force one run from launchd or a terminal (not from inside an
     agent session: scheduled.sh refuses), confirm stamps A and B + report + two log lines.
 
-## Follow-ups (owner, 2026-11-19 after the pilot) — not planned yet, spec first
+## Phase 6: Unattended review → hand repro → ticket / fix (owner, 2026-11-20)
 
-- [ ] **F1 — hand check reproduces by following the script when the open URL is unresolved.** Evidence: pilot run
-  `afternoon:2026-11-19-2`, `hand/HAND-REPORT.md` rows A–F (all `INCONCLUSIVE (unresolved openUrl)`). Two shapes:
-  (a) the id is a const in the test repo (`config.libraryAsHomeiOS`, `config.libraryAsHomePalette`, the PPT add-in app):
-  resolve it when the packet is built (read the const from `web-dossier` `m2021` with `git show`) and give the agent the
-  URL `openCustomAppById` opens (the console shows `/MicroStrategyLibrary/app/config/<GUID>`); (b) the script creates the
-  app over REST first (`createCustomApp` / `customApp.getCustomAppBody`; TC76714, TC78888, TC90192_04) and opens it by the
-  returned id: the check needs a sanctioned way to do that setup step (UI equivalent in Library admin, or a narrow,
-  test-pinned helper script like `hand-login.sh` that runs the script's own REST body with the case's account and prints
-  only the id), plus cleanup the script does. Decide (a)/(b) in SPEC-handcheck, keep "never guess a GUID" for anything not
-  resolved this way, then test-first. Done when a rerun of those 6 cases ends in PASS / FAIL, not INCONCLUSIVE (unresolved
-  openUrl).
-- [ ] **F2 — scheduled runs triggered by the Grok bot, no local LaunchAgent.** Done so far: afternoon LaunchAgent uninstalled
-  2026-11-19. Open: find how the Grok bot is triggered and what it can run (session A/B prompts, `scheduled.sh`, `schedule due`
-  gate, budgets), spec the hand-over in SPEC-scheduler (and supersede the launchd part of ADR 0054), then decide whether
-  `lib/schedule/plist.mjs`, `scripts/lib/schedule/{agent,agentSpec}.mjs`, `scheduledEntry.mjs`, `schedule install|uninstall`
-  and the panel's "LaunchAgent installed" field are removed. The weekday settings, `schedule set`, the `due` gate, the scorecard
-  Schedule panel and `areview.on-schedule` stay (they do not depend on launchd).
+Owner intent (2026-11-20): the Grok automation-review bot fires on schedule and starts `claude` sessions (through
+`scheduled.sh`, the only launcher) that run the review and the hand repro; a finding that needs a ticket is filed after the
+owner approves it, and a finding that needs a script fix goes to qa-wdio-fix; the report carries per-finding **needs
+ticket / needs fix** indicators, and the filed ticket or the fix PR is tied back to that finding in the run folder so the
+scorecard can show it later. No launchd. Hand repro must end conclusive with evidence on disk.
 
-### Checkpoint F (V1 complete)
-- [ ] All CAPABILITY-MAP success criteria checked with evidence; `code-reviewer` on Phases 4–5; docs (SKILL.md, scorecard SKILL.md) updated; telemetry run. Report to owner with artifact paths.
+Owner decisions 2026-11-20: (1) **Jira: approve, then file** (an `approve --for jira` record, then the session files);
+(2) **unattended fix = locator / interaction-step fixes only, opened as a draft PR**; assertion, timeout, retry and skip
+changes stay proposals in the fix packet until the owner approves each (qa-wdio-fix-jobs hard rule); (3) **"hand repro
+always succeeds"** = every dispatched check ends PASS / FAIL PRODUCT / FAIL SCRIPT, with steps, screenshots and a log under
+`hand/<slug>/`; INCONCLUSIVE only for an unreachable environment, with evidence. The earlier open question "fix dispatch"
+(handoff item 4) is answered by (2). CAPABILITY-MAP §9 "dispatching Fix or Jira" moves into scope.
+
+**Order:** F0 → F1 ∥ F2 (separate files) → F3 → F4 → F5 → Checkpoint F. `SPEC-actions.md` (F3–F5) is drafted while F1/F2
+are built. Each spec gets an owner check-in before its build; one plan approval then covers its slices.
+
+- [ ] **F0 Clearance console fetch fails (exit 10)** (S) — bug: debug → test → fix, no spec
+  - Evidence: T24 pilot, consoles of 5 green jobs `jenkins console … failed (exit 10)` during clearance.
+  - Acceptance: root cause named; a failing test reproduces it; the fix makes clearance read those consoles (or records an
+    explicit, reasoned unavailability, never a silent skip).
+  - Verify: unit test RED → GREEN; one live clearance pass on a scratch data root.
+  - Deps: none.
+
+- [ ] **F1 Hand repro always conclusive, evidence on disk** (L) — SPEC-hand-check "F1" (**draft, owner check-in first**)
+  - Evidence: pilot run `afternoon:2026-11-19-2`, HAND-REPORT rows A–F all `INCONCLUSIVE (unresolved openUrl)`.
+  - [ ] F1a Open path from the script, shape (a): concatenation URL templates (`new URL('app/config/' + id, baseUrl)`,
+    `BasePage.openCustomAppById`) and ids from a const object in the spec (`config.libraryAsHomeiOS`) resolve at packet build.
+  - [ ] F1b Shape (b): REST-created objects. Packet `setup` / `cleanup` steps from the script's own calls; pinned helper
+    `scripts/hand-setup.sh` runs a recipe from a closed registry (V1: `custom-app.create` / `custom-app.delete`, body from
+    web-dossier's own `getCustomAppBody`), prints only `{ id, openUrl }`, logs status codes (no tokens).
+  - [ ] F1c Evidence and verdict rules: per attempt `attempt-<n>.png` + `attempt-<n>.json` step log; `setup.log.json`;
+    agent-written `REPRO.md` (the steps as performed, Jira STR shape); a conclusive verdict without them is invalid; closed
+    INCONCLUSIVE reason list; one automatic re-dispatch for transient failures.
+  - [ ] F1d Live: rerun the 6 pilot cases → PASS / FAIL with evidence, none `INCONCLUSIVE (unresolved openUrl)`.
+  - Verify: unit tests per slice (RED first); `bash tests/automation_review_hand_login.sh` + a new `hand_setup` bash test;
+    self-tests; live F1d recorded here.
+  - Deps: none (F0 independent).
+
+- [ ] **F2 Grok bot triggers scheduled runs; no LaunchAgent** (M) — SPEC-scheduler "F2" + ADR 0054 amendment (**draft,
+  owner check-in first**). Done so far: afternoon LaunchAgent uninstalled 2026-11-19.
+  - [ ] F2a `scheduled.sh --trigger grok-bot`: allows exactly `GROK_SESSION_ID` (still refuses Claude / Codex session
+    variables), scrubs `GROK_*` from the `claude` child env, records `trigger` in the schedule-log line (additive field);
+    hourly `not-due` fires are not appended to `schedule-log.jsonl`.
+  - [ ] F2b Remove the launchd path for automation-review (`scripts/lib/schedule/{agent,agentSpec}.mjs`, `scheduledEntry.mjs`,
+    `schedule install|uninstall`, the panel's "LaunchAgent installed" field → "Trigger: Grok bot, last fire"); `lib/schedule/plist.mjs`
+    stays (scorecard).
+  - [ ] F2c Versioned bot instructions `skills/automation-review/scheduled/grok-bot.md` (hourly durable `scheduler_create`,
+    exact command per profile, renewal before the 7-day expiry); live: the bot fires, one forced chain, log lines.
+  - Verify: `bash tests/automation_review_scheduled.sh` (+ new cases); launcher pin test; scorecard tests; Playwright for the
+    panel change (1440 + 390); live F2c recorded here.
+  - Deps: none for F2a/F2b; F2c after F1d is preferable (a scheduled run then shows conclusive checks).
+
+- [ ] **F3 Per-finding action indicators + write-back** (M) — new `SPEC-actions.md` (**to write**)
+  - Acceptance: every finding carries derived `actions.ticket` (`not-needed | needed | awaiting-approval | filed <key> |
+    linked <key> | failed`) and `actions.fix` (`not-needed | needed | proposal-only | draft-pr <url> | merged | failed`) in
+    `review-summary.json` and an Action column in the report; derived from Decision + hand verdict + approvals + Outcome
+    events (Decisions stay immutable); the filed key / PR arrives as Outcome events (`jira-linked` activated; a fix event
+    kind) written by one writer each; re-render shows them.
+  - Verify: pure derivation table tests; contract validation; render tests; example-run fixture updated.
+  - Deps: F1c (REPRO.md and evidence paths are what "needed" points at).
+
+- [ ] **F4 Defect session (C): approve, then file** (M) — SPEC-actions + SPEC-handoff gate change
+  - Acceptance: `approve --for jira` → session C (pinned model, tool allow-list: `jira-cli` verbs only) files one ticket per
+    approved, hand-confirmed FAIL PRODUCT finding with REPRO.md + screenshots; searches Jira for the TC id first and links an
+    existing ticket instead of filing a duplicate; never rewrites an existing ticket; records `jira-linked`; the report shows
+    the key.
+  - Verify: bash test with fake `claude` / fake jira-cli; gate tests; live: one approved finding filed in a sandbox project
+    (or the owner's chosen project) and shown in the re-rendered report.
+  - Deps: F3, F2a.
+
+- [ ] **F5 Fix session (D): unattended qa-wdio-fix, draft PR** (L) — SPEC-actions + ADR (qa-wdio-fix-jobs unattended mode)
+  - Acceptance: SCRIPT findings with `actions.fix = needed` go to session D, which runs qa-wdio-fix-jobs in an unattended mode
+    in a web-dossier worktree: locator / interaction-step changes only, safety-scan flags and assertion changes left as
+    proposals, a **draft** PR; records the fix event with the PR URL; the report shows it.
+  - Verify: qa-wdio-fix-jobs tests for the mode gate; bash test with fake `claude`; live: one SCRIPT finding → draft PR.
+  - Deps: F3; owner check-in on the ADR (it changes `disable-model-invocation` / "human-invoked only" for that mode).
+
+- [ ] **Later: scorecard shows the indicators and links** — SPEC-scorecard-areview (owner: later).
+
+### Checkpoint F (V1 + Phase 6 complete)
+- [ ] All CAPABILITY-MAP success criteria checked with evidence; `code-reviewer` on Phases 4–6 and `security-auditor` on F1b
+  (REST setup), F4 (Jira) and F5 (PRs); docs (SKILL.md, scorecard SKILL.md) updated; telemetry run. Report to owner with
+  artifact paths. Owner: rotate the `web.customapp` test password (pilot security finding).

@@ -1,4 +1,4 @@
-# Handoff: automation-review V1 (Phases 0–5 merged; follow-ups F1/F2 and Checkpoint F open)
+# Handoff: automation-review V1 (Phases 0–5 merged; Phase 6 F0–F5 planned, F1/F2 specs drafted; Checkpoint F open)
 
 Written 2026-11-19 for a clean session; last updated 2026-11-19 late, after #1233 merged. Read this, then `tasks/todo.md` (done-notes per task) and
 `git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
@@ -6,6 +6,16 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Active work
 
+- **State 2026-11-20 (supersedes the 2026-11-19 state below):** branch `areview-followups-f1-f5` from `origin/main`
+  (`cf270b7df`, after #1234). Owner intent: the Grok bot fires on schedule → `scheduled.sh` starts `claude` sessions → review
+  + hand repro → per-finding **needs ticket / needs fix** indicators → approved defects filed, script fixes as draft PRs →
+  ticket key / PR tied back to the finding (scorecard later). Owner decisions 2026-11-20: Jira **approve, then file**;
+  unattended fix = **locator / step fixes only, draft PR** (assertion, timeout, retry, skip stay proposals); "hand repro
+  always succeeds" = PASS / FAIL with evidence under `hand/<slug>/`, INCONCLUSIVE only for an unusable environment.
+  The work is **Phase 6** in `tasks/todo.md`, in order **F0 (clearance console bug) → F1 ∥ F2 → F3 → F4 → F5 → Checkpoint F**.
+  Specs: **F1 drafted** (SPEC-hand-check "F1"), **F2 drafted** (SPEC-scheduler "F2" + ADR 0054 "Amendment"), both waiting for
+  the owner check-in; `SPEC-actions.md` (F3–F5) still to write. Old open items: (1) password rotation → Checkpoint F;
+  (2) F1 and (3) F2 → specs drafted; (4) fix-dispatch question → answered (F5); (5) clearance consoles → F0.
 - **State 2026-11-19 late (after the pilot; Phase 5 shipped as its own PR, see Branch / commit):** T23, T23b, T24 done; live
   pilot done (todo T24 notes). **The afternoon LaunchAgent was uninstalled 2026-11-19** (`run.sh schedule uninstall --profile
   afternoon`; plist and wrapper gone, `launchctl list` clean); nothing local fires on schedule now. **Open, in order:**
@@ -89,7 +99,10 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Resume
 
-- **Exact next action (2026-11-19 late; supersedes the older "Exact next action" and "Remaining work" bullets below):**
+- **Exact next action (2026-11-20; supersedes every older "Exact next action"):** owner check-in on the F1 and F2 drafts →
+  build F0, then F1 and F2 test-first (separate files; can go to two implementers in separate checkouts) → write
+  `SPEC-actions.md` meanwhile → F3 → F4 → F5 → Checkpoint F. Re-run the recorded checks listed below first.
+- **Exact next action (2026-11-19 late, historical; supersedes the older "Exact next action" and "Remaining work" bullets below):**
   1. Read this file and `tasks/todo.md` ("Follow-ups (owner, 2026-11-19 after the pilot)", Checkpoint F, T24 pilot notes).
   2. Start from `origin/main` (everything through #1233 is there) on a new branch. This worktree's branch is fully merged.
   3. Re-run the recorded checks:
