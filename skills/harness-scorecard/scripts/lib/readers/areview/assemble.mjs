@@ -2,7 +2,8 @@
 // Every file that fails a check is a quarantine entry { ref, reason, detail, kind }; nothing is
 // dropped silently. Three receipts: areview-summary (summaries, cases, session stamps),
 // areview-hand (final hand records) and areview-outcomes (outcomes, approvals, schedule log).
-import { handIndex, rowIdOfCaseId } from './hands.mjs'
+import { callsOf, handIndex, rowIdOfCaseId } from './hands.mjs'
+import { combineHands, personHands } from './personHands.mjs'
 import { buildRows } from './rows.mjs'
 import { clearanceRows } from './clearances.mjs'
 
@@ -59,9 +60,11 @@ const runNotes = (runs, perRun) => runs.map((run) => ({
 
 /** { runs, registry: { outcomes, approvals, scheduleLog }, rootMissing, readAt, startedAt, finishedAt } → reader output. */
 export const assembleAreview = ({ runs, registry, rootMissing = false, readAt, startedAt, finishedAt }) => {
-  const built = buildRows(runs, handIndex(runs), validLines(registry.outcomes), readAt)
-  const cleared = clearanceRows((registry.outcomes?.lines ?? []).filter((l) => !l.problem), registry.outcomes?.ref ?? null, readAt)
-  const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id))), ...cleared.warnings]
+  const outcomeLines = (registry.outcomes?.lines ?? []).filter((l) => !l.problem)
+  const people = personHands(outcomeLines, registry.outcomes?.ref ?? null, callsOf(runs))
+  const built = buildRows(runs, combineHands(handIndex(runs), people.index), validLines(registry.outcomes), readAt)
+  const cleared = clearanceRows(outcomeLines, registry.outcomes?.ref ?? null, readAt)
+  const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id))), ...people.warnings, ...cleared.warnings]
   const quarantine = [...runs.flatMap(runQuarantine), ...registryQuarantine(registry)]
   return {
     rows: [...built.rows, ...cleared.rows],

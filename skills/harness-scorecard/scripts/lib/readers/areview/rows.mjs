@@ -1,7 +1,9 @@
 // Rendered automation-review runs → pipeline-tc ledger rows with origin 'areview'. Pure.
 // One row per summary case: the summary entry is the first call (the scored triage); the public
 // case file adds the decision facts and completeness; local hand results and clearance outcomes
-// add what happened later. Two runs on one review date share row ids: the earlier run is the call
+// add what happened later. The hand facts are the settling verdict (the executor's hand file or a
+// person-recorded one, handBy says which); executorHand keeps the executor's own verdict and run
+// (null without a hand file), which the areviewhand.* metrics and the hand session's cost read. Two runs on one review date share row ids: the earlier run is the call
 // (first occurrence wins), and a later run that calls the TC differently is a warning.
 import { areviewRowIdOf } from './hands.mjs'
 import { clearanceFacts, decisionFacts, handFacts, triageOf, visualComplete } from './facts.mjs'
@@ -26,7 +28,9 @@ const rowOf = ({ run, entry, read, hand, outcomes, readAt, id }) => ({
     build: entry.build ?? null, inSummary: true,
     ...caseFacts(read),
     ...decisionFacts(entry.decidedBy, read?.kase?.decision ?? null),
-    ...handFacts(hand?.record ?? null, hand ? hand.inherited : null),
+    ...handFacts(hand?.settling?.record ?? null, hand?.settling ? hand.settling.inherited : null),
+    handBy: hand?.settling?.by ?? null,
+    executorHand: hand?.executor ? { ...handFacts(hand.executor.record, hand.executor.inherited), runId: hand.executor.runId } : null,
     clearance: clearanceFacts(entry.caseId, outcomes),
   },
   source: { kind: 'areview-case', ref: `${read.ref}#${entry.card}`, hash: read.hash ?? null, readAt },
@@ -45,7 +49,7 @@ const runRows = (run, hands, outcomes, readAt) => {
 
 const countBy = (items, keyOf) => items.reduce((acc, item) => ({ ...acc, [keyOf(item)]: (acc[keyOf(item)] ?? 0) + 1 }), {})
 
-/** runs, Map rowId → hand, valid outcomes → { rows, warnings, perRun: { runId: row count } } */
+/** runs, Map rowId → { settling, executor }, valid outcomes → { rows, warnings, perRun: { runId: row count } } */
 export const buildRows = (runs, hands, outcomes, readAt) => {
   const candidates = runs.filter((r) => r.summary?.summary).toSorted(runOrder).flatMap((run) => runRows(run, hands, outcomes, readAt))
   const groups = [...Map.groupBy(candidates, (row) => row.id).values()]

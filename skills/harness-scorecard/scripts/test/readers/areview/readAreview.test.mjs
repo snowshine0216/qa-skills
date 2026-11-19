@@ -130,6 +130,53 @@ describe('readAreview: hand results', () => {
   })
 })
 
+describe('readAreview: person-recorded hand verdicts (outcome add, T21 step 0)', () => {
+  let root
+  const person = (caseId, verdict, when, over = {}) => ({
+    apiVersion: 'qa-review/v1', kind: 'Outcome', caseKey: caseId.slice(RUN.length + 1), settles: caseId, event: 'hand-verdict',
+    value: { verdict, when }, observedAt: `${when}T09:00:00Z`, source: { kind: 'person', ref: 'outcome add' }, ...over,
+  })
+  const executorEvent = (caseId, verdict) => ({ ...person(caseId, verdict, '2026-11-21'), source: { kind: 'hand-check', ref: `${RUN} hand/x.json` } })
+
+  beforeEach(() => { root = withExampleRun(makeRoot()) })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('a person verdict on a call with no hand file settles the row; there is no executor verdict', () => {
+    writeLines(registryFile(root, 'outcomes.jsonl'), [person(CASE.prod, 'FAIL PRODUCT', '2026-11-21')])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({
+      hand: 'product', handVerdict: 'FAIL PRODUCT', handAt: '2026-11-21', inherited: false, handBy: 'person', executorHand: null,
+    })
+    expect(rowOf(out, CASE.script).facts).toMatchObject({ hand: null, handBy: null, executorHand: null })
+    expect(out.warnings).toEqual([])
+  })
+
+  it('the executor\'s hand file stays its own record next to a later person verdict that settles the row', () => {
+    writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'INCONCLUSIVE (no output)', { when: '2026-11-21' }))
+    writeLines(registryFile(root, 'outcomes.jsonl'), [executorEvent(CASE.prod, 'INCONCLUSIVE (no output)'), person(CASE.prod, 'PASS', '2026-11-22')])
+    const facts = rowOf(readAreview({ dataRoot: root, readAt: READ_AT }), CASE.prod).facts
+    expect(facts).toMatchObject({ hand: 'hand-pass', handVerdict: 'PASS', handBy: 'person' })
+    expect(facts.executorHand).toMatchObject({ hand: 'fallback', handVerdict: 'INCONCLUSIVE (no output)', fallbackReason: 'inconclusive', runId: RUN })
+  })
+
+  it('hand-check events never stand in for hand files: a hand file is the executor record and settles', () => {
+    writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'PASS'))
+    writeLines(registryFile(root, 'outcomes.jsonl'), [executorEvent(CASE.prod, 'FAIL PRODUCT'), executorEvent(CASE.script, 'FAIL PRODUCT')])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({ hand: 'hand-pass', handBy: 'hand-check', executorHand: { hand: 'hand-pass', runId: RUN } })
+    expect(rowOf(out, CASE.script).facts).toMatchObject({ hand: null, handBy: null })
+  })
+
+  it('a person verdict naming no call is a HAND_WITHOUT_CALL warning of the areview-hand receipt', () => {
+    const ghost = 'afternoon:2026-11-25:wdio-jenkins:LibraryHomePage_WDIO:TC99187_04'
+    writeLines(registryFile(root, 'outcomes.jsonl'), [person(ghost, 'PASS', '2026-11-25')])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.receipts.find((r) => r.sourceId === 'areview-hand').warnings).toEqual([
+      { ref: 'output/automation-review/registry/outcomes.jsonl#L1', reason: 'HAND_WITHOUT_CALL', detail: ghost },
+    ])
+  })
+})
+
 describe('readAreview: registry files and receipts', () => {
   let root
 

@@ -27,15 +27,21 @@ const better = (a, b) => {
   return a.ref >= b.ref ? a : b
 }
 
-const targetsOf = (hand) => [
+// by: who recorded it ('hand-check' = the executor's hand file); runId: the run whose hand check it is.
+const targetsOf = (hand, runId) => [
   { caseId: hand.record.caseId, inherited: false },
   ...hand.record.siblings.map((caseId) => ({ caseId, inherited: true })),
-].map((t) => ({ ...t, record: hand.record, ref: hand.ref, rowId: rowIdOfCaseId(t.caseId) }))
+].map((t) => ({ ...t, record: hand.record, ref: hand.ref, rowId: rowIdOfCaseId(t.caseId), by: 'hand-check', runId }))
 
-/** runs (with hands read) → Map rowId → { record, inherited, ref, caseId } */
+/** runs (with hands read) → Map rowId → { record, inherited, ref, caseId, by, runId } */
 export const handIndex = (runs) =>
-  runs.flatMap((run) => (run.hands ?? []).filter((h) => h.record)).flatMap(targetsOf).filter((t) => t.rowId !== null)
+  runs.flatMap((run) => (run.hands ?? []).filter((h) => h.record).flatMap((h) => targetsOf(h, run.runId))).filter((t) => t.rowId !== null)
     .reduce((map, t) => {
       const held = map.get(t.rowId)
       return new Map(map).set(t.rowId, held ? better(held, t) : t)
     }, new Map())
+
+/** Every summary call of the rendered runs → [{ rowId, caseKey, reviewDate }] (the calls a verdict can name). */
+export const callsOf = (runs) => runs.filter((run) => run.summary?.summary).flatMap((run) => run.summary.summary.cases
+  .map((e) => ({ rowId: areviewRowIdOf(run.profile, run.run.reviewDate, e.job, e.tcId), caseKey: e.caseId.slice(run.runId.length + 1), reviewDate: run.run.reviewDate })))
+  .filter((c) => c.rowId !== null)
