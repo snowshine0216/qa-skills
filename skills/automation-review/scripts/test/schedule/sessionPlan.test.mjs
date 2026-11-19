@@ -1,0 +1,70 @@
+// The pure parts of a scheduled session (T24, ADR 0054): its tools, its prompt, what it left the run
+// at, and the schedule-log line it appends.
+import { describe, expect, it } from 'vitest'
+import { validateScheduleLine } from '../../../../../lib/qa-review/scheduleLog.mjs'
+import { pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../../lib/schedule/sessionPlan.mjs'
+import { sessionTools } from '../../lib/schedule/sessionTools.mjs'
+
+const profile = { schedule: { tools: { review: ['Read', 'Edit(/{dataRoot}/output/automation-review/afternoon/*/judgment/**)'], hand: ['Agent(automation-review-hand)'] } } }
+
+describe('sessionTools', () => {
+  it('session A gets the review rules, B the hand rules, {dataRoot} expanded to an absolute-path rule', () => {
+    expect(sessionTools(profile, 'A', '/Users/u/repo')).toEqual(['Read', 'Edit(//Users/u/repo/output/automation-review/afternoon/*/judgment/**)'])
+    expect(sessionTools(profile, 'B', '/Users/u/repo')).toEqual(['Agent(automation-review-hand)'])
+  })
+})
+
+describe('renderPrompt', () => {
+  it('fills every {{KEY}}', () => {
+    expect(renderPrompt('Run {{PROFILE}} at {{RUN_DIR}}; again {{PROFILE}}.', { PROFILE: 'afternoon', RUN_DIR: '/d/r & s' })).toBe('Run afternoon at /d/r & s; again afternoon.')
+  })
+
+  it('a placeholder without a value is an error, never sent as is', () => {
+    expect(() => renderPrompt('Run {{PROFILE}} {{MISSING}}', { PROFILE: 'a' })).toThrow(/MISSING/)
+  })
+})
+
+describe('sessionOutcome', () => {
+  const after = { runId: 'afternoon:2026-11-16', state: 'handed-off' }
+
+  it('a new run since the session started is the run it worked on', () => {
+    expect(sessionOutcome({ beforeRunId: 'afternoon:2026-11-13', openRunId: null, after })).toEqual({ runId: 'afternoon:2026-11-16', state: 'handed-off' })
+    expect(sessionOutcome({ beforeRunId: null, openRunId: null, after })).toEqual({ runId: 'afternoon:2026-11-16', state: 'handed-off' })
+  })
+
+  it('the run it was told to resume counts even when no new run appeared', () => {
+    expect(sessionOutcome({ beforeRunId: 'afternoon:2026-11-16', openRunId: 'afternoon:2026-11-16', after })).toEqual({ runId: 'afternoon:2026-11-16', state: 'handed-off' })
+  })
+
+  it('no new run and nothing resumed: no run (the latest run is an older one)', () => {
+    expect(sessionOutcome({ beforeRunId: 'afternoon:2026-11-16', openRunId: null, after })).toEqual({ runId: null, state: 'skipped', reason: 'no-run' })
+    expect(sessionOutcome({ beforeRunId: null, openRunId: null, after: null })).toEqual({ runId: null, state: 'skipped', reason: 'no-run' })
+  })
+})
+
+describe('scheduleLine', () => {
+  const base = { slot: '2026-11-16T05:30:00Z', profile: 'afternoon', startedAt: '2026-11-16T05:30:05Z', endedAt: '2026-11-16T06:20:00Z' }
+
+  it('a session line validates', () => {
+    const line = scheduleLine({ ...base, session: 'A', runId: 'afternoon:2026-11-16', state: 'handed-off', exitCode: 0 })
+    expect(line).toEqual({ ...base, runId: 'afternoon:2026-11-16', session: 'A', state: 'handed-off', exitCode: 0 })
+    expect(validateScheduleLine(line)).toEqual({ ok: true, errors: [] })
+  })
+
+  it('a gate skip has no session and no run, and says why', () => {
+    const line = scheduleLine({ ...base, session: null, runId: null, state: 'skipped', exitCode: 0, reason: 'not-due' })
+    expect(line).toMatchObject({ session: null, runId: null, reason: 'not-due' })
+    expect(validateScheduleLine(line).ok).toBe(true)
+  })
+
+  it('an empty or missing reason is left out', () => {
+    expect('reason' in scheduleLine({ ...base, session: 'A', runId: null, state: 'skipped', exitCode: null, reason: '' })).toBe(false)
+  })
+})
+
+describe('pickFields', () => {
+  it('reads dot paths (array indexes too); null and missing are empty, objects are JSON', () => {
+    const v = { due: true, open: null, profiles: [{ latest: { runId: 'r', state: 's' } }], n: 0 }
+    expect(pickFields(v, ['due', 'open.runDir', 'profiles.0.latest.runId', 'n', 'nope.x', 'profiles.0.latest'])).toEqual(['true', '', 'r', '0', '', '{"runId":"r","state":"s"}'])
+  })
+})

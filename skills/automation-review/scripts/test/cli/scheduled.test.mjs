@@ -1,0 +1,131 @@
+// The scheduled.sh helper (T24): `session` builds a session's model, prompt and tools; `log` appends
+// one validated schedule-log line; `field` reads JSON fields for bash. Temp data root, fixed clock.
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { scheduleLogPath } from '../../../../../lib/qa-review/dataRoot.mjs'
+import { validateScheduleLine } from '../../../../../lib/qa-review/scheduleLog.mjs'
+import { scheduledMain } from '../../lib/cli/scheduled.mjs'
+
+const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+let root, out
+beforeEach(() => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-scheduled-')))
+  out = []
+})
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+const deps = (stdin = '') => ({ env: { QA_SKILLS_MAIN_ROOT: root }, readStdin: async () => stdin, write: (s) => out.push(s), writeErr: () => {} })
+const call = (argv, stdin) => scheduledMain(argv, deps(stdin))
+const nulFields = () => out.join('').split('\0').slice(0, -1)
+const logLines = () => readFileSync(scheduleLogPath(root), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
+const plantRun = (folder, state) => {
+  const dir = join(root, 'output', 'automation-review', 'afternoon', folder)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: `afternoon:${folder}`, state, history: [{ state: 'created', at: '2026-11-16T05:31:00Z' }, { state, at: '2026-11-16T06:00:00Z' }] }))
+  return dir
+}
+
+describe('scheduled session', () => {
+  it('A: the pinned model, the prompt filled for a new run, the review tools with the data root', async () => {
+    expect(await call(['session', '--profile', 'afternoon', '--session', 'A', '--open-run', 'none'])).toBe(0)
+    const [model, prompt, ...tools] = nulFields()
+    expect(model).toBe('claude-opus-5-5')
+    expect(prompt).toContain('profile `afternoon`')
+    expect(prompt).toContain('resume: `none`')
+    expect(prompt).toContain('bash skills/automation-review/scripts/run.sh run --profile afternoon')
+    expect(prompt).toContain(`The data root is \`${root}\``)
+    expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}/)
+    expect(tools).toContain(`Edit(/${root}/output/automation-review/afternoon/*/judgment/**)`)
+    expect(tools).toContain('Agent(automation-review-judge)')
+    expect(tools.some((t) => t.includes('hand'))).toBe(false)
+  })
+
+  it('A with an open run names it; B names the handed-off run and gets the hand tools', async () => {
+    await call(['session', '--profile', 'afternoon', '--session', 'A', '--open-run', '/d/run 1'])
+    expect(nulFields()[1]).toContain('resume: `/d/run 1`')
+    out = []
+    expect(await call(['session', '--profile', 'afternoon', '--session', 'B', '--run-dir', '/d/run1'])).toBe(0)
+    const [, prompt, ...tools] = nulFields()
+    expect(prompt).toContain('bash skills/automation-review/scripts/run.sh hand --run /d/run1')
+    expect(tools).toEqual(expect.arrayContaining(['Agent(automation-review-hand)', 'Bash(playwright-cli *)']))
+  })
+
+  it.each([
+    [['session', '--profile', 'afternoon', '--session', 'C', '--open-run', 'none']],
+    [['session', '--profile', 'afternoon', '--session', 'A']],
+    [['session', '--profile', 'afternoon', '--session', 'B']],
+    [['session', '--profile', 'nope', '--session', 'A', '--open-run', 'none']],
+    [['bogus']],
+  ])('%j is exit 1 and prints nothing on stdout', async (argv) => {
+    expect(await call(argv)).toBe(1)
+    expect(out).toEqual([])
+  })
+})
+
+describe('scheduled log', () => {
+  const times = ['--started-at', '2026-11-16T05:30:05Z', '--ended-at', '2026-11-16T06:20:00Z']
+
+  it('a skip: no session, no run, the slot at or before startedAt and the reason', async () => {
+    expect(await call(['log', '--profile', 'afternoon', '--session', 'none', ...times, '--exit-code', '0', '--skip', '--reason', 'lock-held'])).toBe(0)
+    const expected = { slot: '2026-11-16T05:30:00Z', profile: 'afternoon', runId: null, session: null, startedAt: '2026-11-16T05:30:05Z', endedAt: '2026-11-16T06:20:00Z', state: 'skipped', exitCode: 0, reason: 'lock-held' }
+    expect(logLines()).toEqual([expected])
+    expect(JSON.parse(out.join(''))).toMatchObject({ exitCode: 0, line: expected, path: scheduleLogPath(root) })
+  })
+
+  it('session A that created a run: its run id and the state it left it at', async () => {
+    plantRun('2026-11-13', 're-rendered')
+    plantRun('2026-11-16', 'handed-off')
+    await call(['log', '--profile', 'afternoon', '--session', 'A', ...times, '--exit-code', '0', '--before-run-id', 'afternoon:2026-11-13'])
+    expect(logLines()[0]).toMatchObject({ session: 'A', runId: 'afternoon:2026-11-16', state: 'handed-off', exitCode: 0 })
+    expect(JSON.parse(out.join('')).line.state).toBe('handed-off')
+  })
+
+  it('a timed-out session: exitCode null, reason timeout, the run left at its last state', async () => {
+    plantRun('2026-11-16', 'awaiting-judgment')
+    await call(['log', '--profile', 'afternoon', '--session', 'A', ...times, '--exit-code', 'null', '--reason', 'timeout', '--open-run-id', 'afternoon:2026-11-16', '--before-run-id', 'afternoon:2026-11-16'])
+    expect(logLines()[0]).toMatchObject({ runId: 'afternoon:2026-11-16', state: 'awaiting-judgment', exitCode: null, reason: 'timeout' })
+  })
+
+  it('a session that made no run: skipped, no-run', async () => {
+    plantRun('2026-11-13', 're-rendered')
+    await call(['log', '--profile', 'afternoon', '--session', 'A', ...times, '--exit-code', '1', '--before-run-id', 'afternoon:2026-11-13'])
+    expect(logLines()[0]).toMatchObject({ session: 'A', runId: null, state: 'skipped', reason: 'no-run', exitCode: 1 })
+    expect(validateScheduleLine(logLines()[0]).ok).toBe(true)
+  })
+
+  it('a line that does not validate is refused and nothing is appended', async () => {
+    expect(await call(['log', '--profile', 'afternoon', '--session', 'none', '--started-at', 'yesterday', '--ended-at', '2026-11-16T06:20:00Z', '--exit-code', '0', '--skip', '--reason', 'x'])).toBe(1)
+    expect(existsSync(scheduleLogPath(root))).toBe(false)
+    expect(JSON.parse(out.join(''))).toMatchObject({ exitCode: 1, error: 'INVALID_SCHEDULE_LINE' })
+  })
+
+  it.each([
+    [['log', '--profile', 'afternoon', '--session', 'A', ...times]],
+    [['log', '--profile', 'afternoon', '--session', 'X', ...times, '--exit-code', '0']],
+    [['log', '--profile', 'afternoon', '--session', 'A', ...times, '--exit-code', 'two']],
+  ])('%j is a usage error', async (argv) => {
+    expect(await call(argv)).toBe(1)
+    expect(existsSync(scheduleLogPath(root))).toBe(false)
+  })
+})
+
+describe('scheduled field', () => {
+  it('prints the requested dot paths of the JSON on stdin, NUL-terminated', async () => {
+    expect(await call(['field', 'due', 'open.runDir', 'reason'], '{"apiVersion":"automation-review/v1","due":false,"open":null,"reason":"not-due"}\n')).toBe(0)
+    expect(nulFields()).toEqual(['false', '', 'not-due'])
+  })
+
+  it('stdin that is not JSON is exit 1', async () => {
+    expect(await call(['field', 'due'], 'oops')).toBe(1)
+  })
+
+  it('the entry point runs as a subprocess (main guard)', () => {
+    const r = spawnSync(process.execPath, [join(SCRIPTS, 'scheduled.mjs'), 'field', 'a.b'], { input: '{"a":{"b":7}}', encoding: 'utf8' })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toBe('7\0')
+  })
+})
