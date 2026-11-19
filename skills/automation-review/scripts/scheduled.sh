@@ -135,6 +135,11 @@ DUE="${F[0]}"; REASON="${F[1]}"; OPEN_DIR="${F[2]}"; OPEN_ID="${F[3]}"; BEFORE_I
 
 command -v claude > /dev/null 2>&1 || skip no-binary 2
 
+# Session B's hand agents drive the browser with playwright-cli (pilot 2026-11-19: the LaunchAgent PATH
+# lacked it and every check came back BLOCKED). Missing → a logged skip before B; the run stays handed-off
+# and the next trigger retries its hand check (schedule due: hand-pending).
+need_browser() { command -v playwright-cli > /dev/null 2>&1 || skip no-playwright-cli 2; }
+
 # run_session <A|B> <timeout s> <open run folder|none (A) or run folder (B)> <before run id> <open run id>
 # Sets S_RC (exit code, or "null" when timed out), S_STATE, S_RUN_ID, S_RUN_DIR.
 run_session() {
@@ -195,6 +200,7 @@ session_exit() {
 # A run of this slot that already handed off (an earlier session B failed): only its hand check runs.
 if [ "${OPEN_PHASE}" = hand ]; then
   echo "scheduled.sh: ${PROFILE} run ${OPEN_ID} waits for its hand check: session B only"
+  need_browser
   run_session B "${TIMEOUT_B}" "${OPEN_DIR}" "${OPEN_ID}" "${OPEN_ID}" || exit 1
   session_exit re-rendered
   CODE=$?
@@ -210,6 +216,7 @@ if [ "${CODE}" != 0 ]; then
   exit "${CODE}"
 fi
 
+need_browser
 run_session B "${TIMEOUT_B}" "${S_RUN_DIR}" "${S_RUN_ID}" "${S_RUN_ID}" || exit 1
 session_exit re-rendered
 CODE=$?

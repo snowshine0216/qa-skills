@@ -64,6 +64,13 @@ case "${mode}" in
 esac
 FAKE
 chmod +x "${T}/fake/bin/claude"
+# Session B's hand agents drive the browser with playwright-cli: a fake one sits next to the fake claude, and
+# a second fake PATH has claude only (the preflight case).
+printf '#!/bin/bash\nexit 0\n' > "${T}/fake/bin/playwright-cli"
+chmod +x "${T}/fake/bin/playwright-cli"
+mkdir -p "${T}/fake-nopw/bin"
+ln -s "${T}/fake/bin/claude" "${T}/fake-nopw/bin/claude"
+NOPW_PATH="${T}/fake-nopw/bin:${SAFE_PATH}"
 
 DATA=""
 fresh() { # a new data root; every day at 00:00 local is a slot (always open), or the given settings
@@ -211,6 +218,12 @@ plant_rendered_now handed-off
 sched -- afternoon; rc=$?
 check "exit 0, one call and it is session B" "[ ${rc} -eq 0 ] && [ $(calls) -eq 1 ] && [ \"$(cat "${T}/fake/calls/1.session")\" = B ]"
 check "one line: B, on the existing run, re-rendered" "[ $(log_count) -eq 1 ] && [ \"$(log_field 1 session)\" = B ] && [ \"$(log_field 1 runId)\" = \"afternoon:$(date -u +%Y-%m-%d)\" ] && [ \"$(log_field 1 state)\" = re-rendered ] && logs_valid"
+
+echo "12. no playwright-cli on PATH: A runs, B is a logged skip (no-playwright-cli), exit 2; the run stays handed-off (pilot 2026-11-19)"
+fresh nopw
+sched PATH="${NOPW_PATH}" -- afternoon; rc=$?
+check "exit 2, only session A called" "[ ${rc} -eq 2 ] && [ $(calls) -eq 1 ] && [ \"$(cat "${T}/fake/calls/1.session")\" = A ]"
+check "two lines: A handed-off, then a skip with reason no-playwright-cli" "[ $(log_count) -eq 2 ] && [ \"$(log_field 1 state)\" = handed-off ] && [ \"$(log_field 2 state)\" = skipped ] && [ \"$(log_field 2 reason)\" = no-playwright-cli ] && logs_valid"
 
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]
