@@ -14,7 +14,7 @@ export const nextSettings = (current, { days, at, enabled }) => ({
 })
 
 export const programNote = (program, exists) =>
-  (exists ? {} : { note: `scheduled.sh not found at ${program}: the LaunchAgent fires but cannot run until it exists (T24)` })
+  (exists ? {} : { note: `scheduled.sh not found at ${program}: the LaunchAgent fires but cannot run until it exists` })
 
 const parse = (text) => {
   try {

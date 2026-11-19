@@ -46,9 +46,12 @@ describe('schedule install / uninstall', () => {
     expect(calls).toEqual([['bootout', `gui/501/${LABEL}`], ['bootstrap', 'gui/501', plist()]])
   })
 
-  it('install says when scheduled.sh does not exist yet (T24 writes it)', async () => {
-    expect(await run('install', '--profile', 'afternoon')).toMatchObject({ programExists: false, note: expect.stringMatching(/scheduled\.sh/) })
+  it('install points at the committed scheduled.sh (T24); a missing program gets a note', async () => {
+    const committed = await run('install', '--profile', 'afternoon')
+    expect(committed).toMatchObject({ programExists: true })
+    expect(committed.note).toBeUndefined()
     const program = join(home, 'scheduled.sh')
+    expect(await scheduleCommand(['install', '--profile', 'afternoon'], { ...deps, program })).toMatchObject({ program, programExists: false, note: expect.stringMatching(/scheduled\.sh/) })
     writeFileSync(program, '#!/bin/bash\n')
     const out = await scheduleCommand(['install', '--profile', 'afternoon'], { ...deps, program })
     expect(out).toMatchObject({ program, programExists: true })
@@ -113,11 +116,11 @@ describe('schedule status', () => {
     expect(out).toMatchObject({
       exitCode: 0, command: 'schedule status', profile: 'afternoon', timeZone: 'Asia/Shanghai',
       settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' }, settingsFrom: 'default',
-      agent: { label: LABEL, installed: false, loaded: false, plist: plist(), programExists: false },
+      agent: { label: LABEL, installed: false, loaded: false, plist: plist(), programExists: true },
       latestSlot: '2026-11-16T05:30:00Z', nextSlot: '2026-11-18T05:30:00Z',
       scheduleLog: { path: scheduleLogPath(root), lines: [], invalid: 0 },
     })
-    expect(out.note).toMatch(/scheduled\.sh/)
+    expect(out.note).toBeUndefined()
   })
 
   it('shows the latest settings line, the agent state and the last 3 log lines of the profile', async () => {

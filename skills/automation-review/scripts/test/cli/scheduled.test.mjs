@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { scheduleLogPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { validateScheduleLine } from '../../../../../lib/qa-review/scheduleLog.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { scheduledMain } from '../../lib/cli/scheduled.mjs'
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -125,7 +126,7 @@ describe('scheduled field', () => {
   })
 
   it('the entry point runs as a subprocess (main guard)', () => {
-    const r = spawnSync(process.execPath, [join(SCRIPTS, 'scheduled.mjs'), 'field', 'a.b'], { input: '{"a":{"b":7}}', encoding: 'utf8' })
+    const r = spawnSync(process.execPath, [join(SCRIPTS, 'scheduled.mjs'), 'field', 'a.b'], { input: '{"a":{"b":7}}', encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(r.stdout).toBe('7\0')
   })
