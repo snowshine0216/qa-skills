@@ -55,6 +55,36 @@ plist. The plist builder `skills/harness-scorecard/scripts/lib/schedule/plist.mj
 tests move with it). Logs go to `<data root>/automation-review/logs/<profile>.{out,err}.log`, not
 `/tmp`.
 
+### Clarified in T21 (2026-11-19): `schedule-log.jsonl` line shape
+
+The scorecard's `areview.on-schedule` reads this log before `scheduled.sh` exists (T24), so the
+minimal line shape is fixed here and validated by `lib/qa-review/scheduleLog.mjs`
+(`validateScheduleLine`), which `scheduled.sh` must write by. One JSON object per line, appended to
+`<data root>/output/automation-review/registry/schedule-log.jsonl` (`scheduleLogPath`):
+
+```
+{ slot, profile, runId, session, startedAt, endedAt, state, exitCode, reason? }
+```
+
+- `slot`: ISO-8601 UTC instant of the slot the invocation serves, the latest slot at or before
+  `startedAt` (slots every 48 h from the install anchor at the profile's time).
+- `profile`: the profile name. `runId`: the run the session worked on (a run of that profile), or
+  `null` for a gate skip or a failure before a run existed.
+- `session`: `A`, `B`, or `null` for a gate skip.
+- `startedAt`, `endedAt`: ISO-8601 UTC; a line is appended after the session ends, so both are set.
+- `state`: the run state the session left the run at (a run.json state), or `skipped` (gate not due,
+  lock held, no binary); `reason` gives the words for a skip (`not-due`, `lock-held`, …) and is
+  non-empty when present.
+- `exitCode`: the session's exit code, or `null` (timed out or killed).
+
+Scoring (`areview.on-schedule`): the due slots of a profile run every 48 h from its earliest logged
+slot up to the end of the as-of day (Asia/Shanghai). A slot is met when a line with that profile and
+`slot` reaches `rendered` or a later state (`SLOT_MET_STATES`) with `endedAt` within 24 h of the slot.
+An unmet slot is pending while its 24 h window can still be open on the as-of day, else missed; a slot
+with no line at all (the Mac was off) is missed. A slot before the first logged line is not seen (the
+first trigger after install always logs one). No log at all: the metric is unavailable
+(`NO_SCHEDULE_LOG`), never 0.
+
 ## Testing strategy
 
 - Pure: the `due` gate table (fresh, 40 h boundary, sleep catch-up, force), slot computation, and

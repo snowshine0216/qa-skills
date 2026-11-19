@@ -6,6 +6,7 @@ import {
   CASE_FIELD_PATHS, isResolved, toPublic, validateApproval, validateCase, validateOutcome, validateRunSummary,
 } from '../../../../../../lib/qa-review/index.mjs'
 import { handFromFile } from '../../../../../../lib/qa-review/handResult.mjs'
+import { validateScheduleLine } from '../../../../../../lib/qa-review/scheduleLog.mjs'
 import { isIsoUtc, isSafeSessionId } from '../usage/values.mjs'
 
 const first = (check) => (check.ok ? null : check.errors[0] ?? 'invalid')
@@ -58,9 +59,9 @@ export const checkStamp = (value) => {
   return { session: { skill, runtime, sessionId, startedAt: value.startedAt ?? null, endedAt: value.endedAt ?? null } }
 }
 
-const LINE_VALIDATORS = Object.freeze({ outcome: validateOutcome, approval: validateApproval })
+const LINE_VALIDATORS = Object.freeze({ outcome: validateOutcome, approval: validateApproval, schedule: validateScheduleLine })
 
-/** One registry line → { value } | { error }. Outcomes and approvals validate; the schedule log is JSON only for now. */
+/** One registry line → { value } | { error }: outcomes, approvals and schedule-log lines (SPEC-scheduler, T21). */
 export const checkLine = (kind, value) => {
   const validate = LINE_VALIDATORS[kind]
   const error = validate ? first(validate(value)) : null

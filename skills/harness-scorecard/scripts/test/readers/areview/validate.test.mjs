@@ -47,9 +47,11 @@ describe('checkStamp and checkLine', () => {
     expect(checkStamp({ ...stamp('automation-review', 'abc'), sessionId: 'a b' })).toEqual({ error: 'SESSION_ID' })
   })
 
-  it('outcome and approval lines validate; schedule lines are JSON only', () => {
+  it('outcome, approval and (since T21) schedule-log lines validate', () => {
     expect(checkLine('outcome', { kind: 'Outcome' }).error).toEqual(expect.any(String))
     expect(checkLine('approval', { kind: 'Approval' }).error).toEqual(expect.any(String))
-    expect(checkLine('schedule', { slot: 'x' })).toEqual({ value: { slot: 'x' } })
+    expect(checkLine('schedule', { slot: 'x' }).error).toMatch(/^slot:/)
+    const line = { slot: '2026-11-20T05:30:00Z', profile: 'afternoon', runId: null, session: null, startedAt: '2026-11-20T05:30:01Z', endedAt: '2026-11-20T05:30:01Z', state: 'skipped', exitCode: 0, reason: 'not-due' }
+    expect(checkLine('schedule', line)).toEqual({ value: line })
   })
 })

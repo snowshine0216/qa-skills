@@ -21,8 +21,8 @@ describe('validateRow', () => {
     expect(validateRow(validRow())).toEqual({ ok: true, errors: [] })
   })
 
-  it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane and the automation-review clearance lane (T20)', () => {
-    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature', 'clearance'])
+  it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane and the automation-review clearance (T20) and schedule (T21) lanes', () => {
+    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature', 'clearance', 'areview-schedule'])
   })
 
   it('accepts a clearance row (SPEC-scorecard-areview §2) and checks its id prefix', () => {

@@ -56,6 +56,7 @@ const STAGE_1 = [
   ar('areview.script-precision', 'automation-review: SCRIPT calls that were script', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
   ar('areview.image-precision', 'automation-review: IMAGE calls that were only a baseline change', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
   ar('areview.field-completeness', 'automation-review: possible-prod cards with every STR field resolved', 'rate', 'higher', ['areview-summary']),
+  ar('areview.on-schedule', 'automation-review: due schedule slots that produced a report', 'rate', 'higher', ['areview-outcomes']),
   ar('areview.rule-share', 'automation-review: assessed TCs decided by a rule (no LLM)', 'rate', 'higher', ['areview-summary']),
   entry('areviewhand.conclusive', 'automation-review hand check: conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'automation-review hand check: product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),

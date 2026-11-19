@@ -218,6 +218,22 @@ describe('readAreview: registry files and receipts', () => {
     expect(out.notes.registry).toEqual({ outcomes: null, approvals: 1, scheduleLog: null })
   })
 
+  it('schedule-log.jsonl lines become areview-schedule rows (SPEC-scheduler, clarified in T21); an invalid line is quarantined', () => {
+    const line = { slot: '2026-11-20T05:30:00Z', profile: 'afternoon', runId: RUN, session: 'A', startedAt: '2026-11-20T05:30:04Z', endedAt: '2026-11-20T06:10:00Z', state: 'handed-off', exitCode: 0 }
+    writeLines(registryFile(root, 'schedule-log.jsonl'), [line, { ...line, session: 'B', state: 're-rendered', startedAt: '2026-11-20T06:10:05Z', endedAt: '2026-11-20T07:00:00Z' }, { ...line, state: 'rendering' }])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    const rows = out.rows.filter((r) => r.lane === 'areview-schedule')
+    expect(rows).toHaveLength(2)
+    rows.forEach((row) => expect(validateRow(row)).toEqual({ ok: true, errors: [] }))
+    expect(rows[0]).toMatchObject({
+      id: 'areview-schedule:afternoon:2026-11-20T05%3A30%3A00Z:A:2026-11-20T05%3A30%3A04Z', date: '2026-11-20', project: null, job: null,
+      facts: { profile: 'afternoon', slot: '2026-11-20T05:30:00Z', session: 'A', runId: RUN, state: 'handed-off', startedAt: '2026-11-20T05:30:04Z', endedAt: '2026-11-20T06:10:00Z', exitCode: 0, reason: null },
+      source: { kind: 'areview-schedule', ref: 'output/automation-review/registry/schedule-log.jsonl#L1', hash: null, readAt: READ_AT },
+    })
+    expect(out.quarantine).toEqual([{ ref: 'output/automation-review/registry/schedule-log.jsonl#L3', reason: 'INVALID_SCHEDULE_LINE', detail: expect.stringMatching(/^state:/), kind: 'schedule' }])
+    expect(out.notes.registry.scheduleLog).toBe(2)
+  })
+
   it('session stamps under receipts/ are listed per run; an invalid stamp is quarantined', () => {
     writeJson(join(runDir(root), 'receipts', 'session-claude-a.json'), stamp('automation-review', 'a'))
     writeJson(join(runDir(root), 'receipts', 'session-claude-b.json'), stamp('automation-review-hand', 'b'))
