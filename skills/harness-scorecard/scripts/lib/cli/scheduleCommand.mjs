@@ -5,7 +5,11 @@ import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs
 import { homedir, userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildPlist, buildWrapper, DEFAULT_TIMES, formatTime, LABEL } from '../schedule/plist.mjs'
+import { buildPlist, buildWrapper, formatTime } from '../../../../../lib/schedule/plist.mjs'
+
+export const LABEL = 'com.qa-skills.harness-scorecard.collect'
+export const DEFAULT_TIMES = Object.freeze([{ hour: 9, minute: 0 }, { hour: 15, minute: 0 }])
+const WRAPPER_COMMENT = 'harness-scorecard twice-daily collect (written by run.sh schedule install)'
 
 const RUN_MJS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'run.mjs')
 const LAUNCHCTL_TIMEOUT_MS = 30 * 1000
@@ -29,9 +33,9 @@ const install = (paths, deps) => {
   mkdirSync(dirname(plist), { recursive: true })
   mkdirSync(dirname(wrapper), { recursive: true })
   mkdirSync(join(paths.dir, 'logs'), { recursive: true })
-  writeFileSync(wrapper, buildWrapper({ node: deps.node, runMjs: RUN_MJS }))
+  writeFileSync(wrapper, buildWrapper({ comment: WRAPPER_COMMENT, argv: [deps.node, RUN_MJS, 'collect'] }))
   chmodSync(wrapper, 0o755)
-  writeFileSync(plist, buildPlist({ wrapper, logFile: join(paths.dir, 'logs', 'collect.log'), env }))
+  writeFileSync(plist, buildPlist({ label: LABEL, wrapper, logFile: join(paths.dir, 'logs', 'collect.log'), env, times: DEFAULT_TIMES }))
   deps.launchctl(['bootout', `gui/${deps.uid}/${LABEL}`]) // not loaded yet is fine
   const boot = deps.launchctl(['bootstrap', `gui/${deps.uid}`, plist])
   if (boot.status !== 0) return { exitCode: 2, error: 'LAUNCHCTL_BOOTSTRAP_FAILED', detail: (boot.stderr ?? '').trim().slice(0, 200), plist }
