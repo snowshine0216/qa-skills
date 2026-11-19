@@ -565,11 +565,22 @@ verification recorded here when done. Base test command:
 > switchable from the scorecard. T23 is re-scoped to settings + weekday gate + slots + CLI; T23b adds the scorecard panel;
 > `areview.on-schedule` reads the settings history. The pilot run (T24 live) is shown to the owner after T23–T24.
 
-- [ ] **T23 Plist move + settings + weekday gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install + "Owner change"
+- [x] **T23 Plist move + settings + weekday gate + schedule CLI** (M) — SPEC-scheduler Trigger/Install + "Owner change"
   - Acceptance (re-scoped): `lib/schedule/plist.mjs` (moved) and `lib/schedule/settings.mjs` (validate / latest / append,
     default `enabled, [mon, wed, fri], profile.schedule.at`); pure `due` and weekday slots; `run.sh schedule
     install|status|uninstall|set`; `areview.on-schedule` slots from the settings history (METRICS-CATALOG row updated).
   - Verify: gate table (disabled, not-due, 24 h catch-up, force), slots across a settings change, settings validation, CLI tests.
+  - Done 2026-11-19: plist builder moved to `lib/schedule/plist.mjs` (label, stderr file, wrapper argv as parameters; the
+    scorecard plist pinned byte for byte by a snapshot); `lib/schedule/settings.mjs` + `settingsIo.mjs` (validate, latest,
+    append to `registry/schedule-settings.jsonl`, `scheduleSettingsPath` in `lib/qa-review/dataRoot.mjs`); `lib/schedule/slots.mjs`
+    (weekday slots from the settings history, time-zone aware); `scripts/lib/schedule/due.mjs` (gate table: disabled, before the
+    first slot, on a slot, 23 h 59 due, 24 h not-due, rendered after the slot, weekday not in days, tz boundary, force); profile
+    `schedule: { at, days? }` (48 h fields retired and rejected); `run.sh schedule install|status|uninstall|set` (fake launchctl,
+    temp HOME + data root); `areview.on-schedule` reads `areview-schedule-settings` rows (new lane; invalid lines quarantined;
+    no settings = Mon / Wed / Fri at the earliest logged slot's time); `SLOT_EVERY_HOURS` retired; METRICS-CATALOG row and
+    SPEC-scheduler "Clarified in T21" updated. RED → GREEN per slice (missing module / failing assertions first). Counts:
+    automation-review + lib suites 222 / 2852 → 231 / 2959; harness-scorecard 199 / 2498 → 198 / 2498 (plist test moved to
+    lib); both self-tests ok; answer key unchanged. `scheduled.sh` itself is T24 (`status` / `install` say it is missing).
 
 - [ ] **T23b Scorecard Schedule panel** (M) — SPEC-scheduler "Owner change"
   - Acceptance: Automation review tab panel per profile (toggle, weekdays, time, next run, last result); Save → local-only
