@@ -1,7 +1,8 @@
 // `resume` of a run that stopped at gathered, extracted or decided-by-rules (a crash, a closed
 // laptop): read that state's inputs back from the run folder and check them first (a missing or
 // invalid file is exit 1 INVALID_RUN_FILES, never silently redone), rebuild the run context
-// (rule pack, refused when its sha differs from run.json versions.pack; registry; test-repo git
+// (rule pack, refused when its sha differs from run.json versions.pack; registry; outcomes.jsonl
+// (invalid = exit 1: a resume from gathered or extracted appends clearance events); test-repo git
 // io; --no-judge and --dry-run from run.json), then continue
 // with the steps `run` uses (runstate/execute.mjs continueFrom*). Nothing is fetched again:
 //   gathered          gathered.json + its console and spec files (sha256-checked), snapshot.json
@@ -10,6 +11,7 @@
 import { join } from 'node:path'
 import { validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { readRegistryFile } from '../io/registryIo.mjs'
+import { readOutcomes } from '../outcomes/events.mjs'
 import { continueFromDecided, continueFromExtracted, continueFromGathered } from '../runstate/execute.mjs'
 import { GATHERED_FILE, readGathered } from '../runstate/gatherStore.mjs'
 import { rulesReport } from '../runstate/report.mjs'
@@ -71,6 +73,8 @@ const storedContext = async (d, base, run) => {
   const dataRoot = dataRootOf(base.runDir)
   const registry = await readRegistryFile(dataRoot)
   if (!registry.ok) return { error: { exitCode: 1, error: 'INVALID_REGISTRY', path: registry.path, errors: registry.errors } }
+  const outcomes = await readOutcomes(dataRoot)
+  if (!outcomes.ok) return { error: { exitCode: 1, error: 'INVALID_OUTCOMES', path: outcomes.path, errors: outcomes.errors } }
   const git = d.makeGitIo(base.profile, d.env)
   return {
     ctx: {

@@ -3,6 +3,7 @@
 // The console and spec-source texts are already saved under evidence/; the stored form keeps
 // their run-relative paths and sha256 instead of the text. Reading it back checks every file
 // against its sha256: a missing or changed file is reported, never silently re-fetched.
+// `clearance` (T16: open calls, observations, fetched pass/fail consoles) is pure data, kept as is.
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
@@ -28,6 +29,7 @@ export const storedGather = (gathered) => ({
   raws: gathered.raws.map(storedRaw),
   children: gathered.children,
   triggerFailures: gathered.triggerFailures,
+  ...(gathered.clearance ? { clearance: gathered.clearance } : {}),
 })
 
 /** Pure: a run-relative path that stays inside the run folder. */
@@ -63,5 +65,5 @@ export const readGathered = async (runDir) => {
   const loaded = await Promise.all(stored.raws.map((raw) => loadRaw(runDir, raw)))
   const errors = loaded.flatMap((l) => l.errors)
   if (errors.length > 0) return { ok: false, errors }
-  return { ok: true, gathered: { raws: loaded.map((l) => l.raw), children: stored.children ?? [], triggerFailures: stored.triggerFailures ?? [] } }
+  return { ok: true, gathered: { raws: loaded.map((l) => l.raw), children: stored.children ?? [], triggerFailures: stored.triggerFailures ?? [], clearance: stored.clearance ?? null } }
 }

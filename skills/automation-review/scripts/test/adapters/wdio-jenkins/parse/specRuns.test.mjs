@@ -12,7 +12,7 @@ const FT = `${RE}/reportFilterTransitions`
 
 describe('parseSpecRuns: which specs ran, their last reporter status, the test-case summary', () => {
   it.each([
-    ['menubar-1040.console.txt (green)', 'menubar-1040.console.txt',
+    ['menubar-1040.green.txt (green)', 'menubar-1040.green.txt',
       [{ spec: `${RE}/ReportEditor_menubar.spec.js`, status: 'PASSED', line: 12 }],
       { total: 1, passed: 1, failed: 0, line: 17 }],
     ['menubar-1031.console.txt (FAILED line only, no RUNNING line kept)', 'menubar-1031.console.txt',

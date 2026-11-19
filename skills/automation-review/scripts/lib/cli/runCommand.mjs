@@ -1,6 +1,6 @@
 // `run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]`: validate (profile, rule pack;
 // an invalid pack exits 1 before any run I/O), resolve the data root and read its
-// known-issue and approvals registries (missing = empty; invalid = exit 1 before any run I/O), take the
+// known-issue, approvals and outcomes registries (missing = empty; invalid = exit 1 before any run I/O), take the
 // per-profile lock, allocate the run folder, stamp the session start (a stamp failure is a run
 // warning), run to `awaiting-judgment` when cases are pending (the body carries `spawnManifest`
 // and `resume`; run.mjs prints them as SPAWN_MANIFEST: / RESUME: lines) or to `rendered`
@@ -26,6 +26,7 @@ import { allocateRun, reviewDateIn } from '../runstate/runId.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
 import { stampEndIfHandedOff, stampStart, withWarnings } from '../runstate/stamps.mjs'
 import { readApprovals } from '../handoff/io.mjs'
+import { readOutcomes } from '../outcomes/events.mjs'
 import { isMaterializeMode } from '../judgment/materialize.mjs'
 import { writeMaterializedOutputs } from '../judgment/outputIo.mjs'
 import { writeMaterializedSynth } from '../judgment/synthIo.mjs'
@@ -80,6 +81,8 @@ export const runCommand = async (argv, deps = {}) => {
   if (!registry.ok) return { exitCode: 1, error: 'INVALID_REGISTRY', path: registry.path, errors: registry.errors }
   const approvals = await readApprovals(dataRoot)
   if (!approvals.ok) return { exitCode: 1, error: 'INVALID_APPROVALS', path: approvals.path, errors: approvals.errors }
+  const outcomes = await readOutcomes(dataRoot)
+  if (!outcomes.ok) return { exitCode: 1, error: 'INVALID_OUTCOMES', path: outcomes.path, errors: outcomes.errors }
   const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
   const plan = { profile, reviewDate, dataRoot, profileDir, dryRun: parsed.args.dryRun, noJudge: parsed.args.noJudge, rules, registry: registry.loaded }
   const locked = await withProfileLock(profileDir, profile.id, runLocked(d, plan))

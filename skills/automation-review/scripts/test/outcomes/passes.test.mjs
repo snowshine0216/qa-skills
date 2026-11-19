@@ -12,7 +12,7 @@ const MENUBAR = `${ROOT}/specs/regression/reportEditor/ReportEditor_menubar.spec
 const DE = `${ROOT}/specs/regression/reportEditor/reportDerivedElements`
 const raw = (job, number, file, result = 'SUCCESS') => ({ job, build: { number, result }, consoleText: fixture(file) })
 
-const green = observationOf(raw('Menubar', 1040, 'menubar-1040.console.txt'), ROOT)
+const green = observationOf(raw('Menubar', 1040, 'menubar-1040.green.txt'), ROOT)
 const failed = observationOf(raw('Menubar', 1031, 'menubar-1031.console.txt', 'FAILURE'), ROOT)
 const de = observationOf(raw('LibraryWeb_Report_DerivedElements', 23, 'derivedElements-23.console.txt', 'FAILURE'), ROOT)
 
@@ -34,14 +34,14 @@ describe('observationOf: what one completed build says (pure)', () => {
   })
 
   it('an aborted build or one without the suite summary is not completed; no console → null', () => {
-    expect(observationOf(raw('Menubar', 1040, 'menubar-1040.console.txt', 'ABORTED'), ROOT).completed).toBe(false)
-    const cut = { job: 'Menubar', build: { number: 1040, result: 'SUCCESS' }, consoleText: fixture('menubar-1040.console.txt').split('*****')[0] }
+    expect(observationOf(raw('Menubar', 1040, 'menubar-1040.green.txt', 'ABORTED'), ROOT).completed).toBe(false)
+    const cut = { job: 'Menubar', build: { number: 1040, result: 'SUCCESS' }, consoleText: fixture('menubar-1040.green.txt').split('*****')[0] }
     expect(observationOf(cut, ROOT).completed).toBe(false)
     expect(observationOf({ job: 'X', build: { number: 1, result: 'SUCCESS' }, consoleText: null }, ROOT)).toBeNull()
   })
 
   it('an unexpandable failed-list token makes the build uncertain', () => {
-    const text = `${fixture('menubar-1040.console.txt')}\nFailed test cases:\nTC1_*\n`
+    const text = `${fixture('menubar-1040.green.txt')}\nFailed test cases:\nTC1_*\n`
     expect(observationOf({ job: 'Menubar', build: { number: 1040, result: 'SUCCESS' }, consoleText: text }, ROOT).uncertain).toBe(true)
   })
 })

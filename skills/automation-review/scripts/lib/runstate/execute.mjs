@@ -5,10 +5,14 @@
 // each phase is traced (measure.mjs). The continueFrom* steps are also what `resume` runs
 // for a run that stopped at gathered, extracted or decided-by-rules (resumeStored.mjs reads
 // their inputs back from the run folder). I/O goes through the adapter `io` and the
-// run-folder writers.
+// run-folder writers. Clearance (T16): gather also collects the open calls and the consoles a pass
+// needs (clearanceGather, stored in gathered.json); after extract and before the rules the
+// clearance events are appended to outcomes.jsonl (clearancePhase), so history sees them.
 import { join } from 'node:path'
 import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { coveredByOthers, extractWithConsole, gatherRun, snapshotViews, withSignals } from '../adapters/wdio-jenkins/index.mjs'
+import { clearancePhase } from './clearancePhase.mjs'
+import { gatherClearance } from './clearanceGather.mjs'
 import { decidePhase } from './decidePhase.mjs'
 import { GATHERED_FILE, storedGather } from './gatherStore.mjs'
 import { judgePhase, shouldJudge } from './judgePhase.mjs'
@@ -38,7 +42,8 @@ const gatherPhase = async (ctx, run) => {
   await writeJsonAtomic(join(ctx.runDir, 'snapshot.json'), snapshots)
   const others = ctx.others ?? { profiles: [], warnings: [] }
   const { covered, warnings } = await coveredByOthers(ctx.profile, others.profiles, ctx.io)
-  const gathered = await gatherRun(snapshots, ctx.profile, ctx.io, ctx.runDir, covered, { runId: ctx.runId })
+  const raw = await gatherRun(snapshots, ctx.profile, ctx.io, ctx.runDir, covered, { runId: ctx.runId })
+  const gathered = { ...raw, clearance: await (ctx.gatherClearance ?? gatherClearance)(ctx, { snapshots, gathered: raw }) }
   await writeJsonAtomic(join(ctx.runDir, GATHERED_FILE), storedGather(gathered))
   const base = gatherRecord(gathered)
   const record = { ...base, warnings: [...others.warnings, ...warnings, ...spectreWarnings(base.spectre)] }
@@ -82,10 +87,14 @@ export const continueFromDecided = async (ctx, run, { snapshots, cases, pending,
 
 /** extracted → decided-by-rules → …; `gathered` (live or the stored form) only feeds the counts. */
 export const continueFromExtracted = async (ctx, run, { snapshots, gathered, cases, invalid }) => {
-  const d = await decidePhase(ctx, run, { snapshots, cases })
+  const c = await clearancePhase(ctx, run, gathered?.clearance ?? null)
+  const d = await decidePhase(ctx, c.run, { snapshots, cases })
   const decided = await saveRun(ctx, d.run)
   const counts = gathered ? runReport({ snapshots, gathered, cases: d.cases, invalid }) : {}
-  const report = { ...counts, rules: rulesReport(d.cases, d.pending), history: d.history, known: d.known, ...(ctx.noJudge ? { noJudge: true } : {}) }
+  const report = {
+    ...counts, ...(c.report ? { clearance: c.report } : {}), rules: rulesReport(d.cases, d.pending), history: d.history, known: d.known,
+    ...(ctx.noJudge ? { noJudge: true } : {}),
+  }
   return continueFromDecided(ctx, decided, { snapshots, cases: d.cases, pending: d.pending, expiredKnown: d.known.expired, report })
 }
 

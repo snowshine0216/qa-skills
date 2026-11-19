@@ -52,7 +52,15 @@ describe('readGathered', () => {
     save(g)
     const out = await readGathered(dir)
     expect(out.ok).toBe(true)
-    expect(out.gathered).toEqual(JSON.parse(JSON.stringify(g)))
+    expect(out.gathered).toEqual({ ...JSON.parse(JSON.stringify(g)), clearance: null })
+  })
+
+  it('keeps the clearance facts (open calls, observations, fetched consoles) as stored (T16)', async () => {
+    const clearance = { openCalls: [{ id: 'x' }], observations: [{ job: 'A', build: 4 }], grok: { available: false }, notes: ['GROK_OPEN_CALLS_UNAVAILABLE'], warnings: [], consoles: [] }
+    const g = { ...gathered(), clearance }
+    g.raws[0].specSources.files['tests/a.js'].sha256 = (await import('node:crypto')).createHash('sha256').update('spec a').digest('hex')
+    expect(save(g).clearance).toEqual(clearance)
+    expect((await readGathered(dir)).gathered.clearance).toEqual(clearance)
   })
 
   it('a changed or missing file is an error naming it', async () => {
