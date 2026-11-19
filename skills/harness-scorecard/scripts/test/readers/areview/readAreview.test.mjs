@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readAreview } from '../../../lib/readers/areview/index.mjs'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
+import { METRIC_FUNCTIONS } from '../../../lib/metrics/index.mjs'
 import { areviewRowId } from '../../../../../automation-review/scripts/lib/outcomes/openCalls.mjs'
 import { CASE, RUN, clearance, handRecord, makeRoot, registryFile, runDir, stamp, withExampleRun, writeJson, writeLines } from './fixtureRoot.mjs'
 
@@ -159,12 +160,40 @@ describe('readAreview: person-recorded hand verdicts (outcome add, T21 step 0)',
     expect(facts.executorHand).toMatchObject({ hand: 'fallback', handVerdict: 'INCONCLUSIVE (no output)', fallbackReason: 'inconclusive', runId: RUN })
   })
 
-  it('hand-check events never stand in for hand files: a hand file is the executor record and settles', () => {
+  it('a hand-check event duplicating a hand file is counted once; a BLOCKED event without a file is an executor verdict', () => {
     writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'PASS'))
-    writeLines(registryFile(root, 'outcomes.jsonl'), [executorEvent(CASE.prod, 'FAIL PRODUCT'), executorEvent(CASE.script, 'FAIL PRODUCT')])
+    writeLines(registryFile(root, 'outcomes.jsonl'), [executorEvent(CASE.prod, 'PASS'), executorEvent(CASE.script, 'BLOCKED (unresolved account)')])
     const out = readAreview({ dataRoot: root, readAt: READ_AT })
-    expect(rowOf(out, CASE.prod).facts).toMatchObject({ hand: 'hand-pass', handBy: 'hand-check', executorHand: { hand: 'hand-pass', runId: RUN } })
-    expect(rowOf(out, CASE.script).facts).toMatchObject({ hand: null, handBy: null })
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({ hand: 'hand-pass', handVerdict: 'PASS', handBy: 'hand-check', executorHand: { hand: 'hand-pass', runId: RUN } })
+    expect(rowOf(out, CASE.script).facts).toMatchObject({
+      hand: 'fallback', handVerdict: 'BLOCKED (unresolved account)', handBy: 'hand-check',
+      executorHand: { hand: 'fallback', handVerdict: 'BLOCKED (unresolved account)', runId: RUN },
+    })
+    const ctx = { sources: new Map(out.receipts.map((r) => [r.sourceId, { status: r.status }])), asOf: '2026-11-23' }
+    expect(METRIC_FUNCTIONS['areviewhand.conclusive'](out.rows, ctx)).toMatchObject({ k: 1, n: 2, pending: 0 })
+    expect(METRIC_FUNCTIONS['areviewhand.blocked-by-scope'](out.rows, ctx)).toMatchObject({ k: 0, n: 2 })
+  })
+
+  it('a hand file wins over a differing event on its call, and a file\'s inherited sibling is covered too', () => {
+    writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'PASS', { siblings: [CASE.script] }))
+    writeLines(registryFile(root, 'outcomes.jsonl'), [executorEvent(CASE.prod, 'INCONCLUSIVE (no output)'), executorEvent(CASE.script, 'INCONCLUSIVE (no output)')])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({ handVerdict: 'PASS', inherited: false })
+    expect(rowOf(out, CASE.script).facts).toMatchObject({ handVerdict: 'PASS', inherited: true })
+  })
+
+  it('an inherited BLOCKED event (no file) follows the precedence: the call\'s own event beats it', () => {
+    const inherited = (caseId, verdict) => ({ ...executorEvent(caseId, verdict), value: { verdict, when: '2026-11-21', inherited: true, representative: CASE.known } })
+    writeLines(registryFile(root, 'outcomes.jsonl'), [inherited(CASE.script, 'BLOCKED (unresolved openUrl)'), executorEvent(CASE.script, 'INCONCLUSIVE (scope violation)'), inherited(CASE.prod, 'BLOCKED (unresolved openUrl)')])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(rowOf(out, CASE.script).facts).toMatchObject({ handVerdict: 'INCONCLUSIVE (scope violation)', inherited: false, handBy: 'hand-check' })
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({ handVerdict: 'BLOCKED (unresolved openUrl)', inherited: true, executorHand: { runId: RUN } })
+  })
+
+  it('a person verdict still settles over an older event-only executor verdict, which stays the executor record', () => {
+    writeLines(registryFile(root, 'outcomes.jsonl'), [executorEvent(CASE.script, 'BLOCKED (unresolved account)'), person(CASE.script, 'FAIL PRODUCT', '2026-11-22')])
+    const facts = rowOf(readAreview({ dataRoot: root, readAt: READ_AT }), CASE.script).facts
+    expect(facts).toMatchObject({ hand: 'product', handBy: 'person', executorHand: { handVerdict: 'BLOCKED (unresolved account)' } })
   })
 
   it('a person verdict naming no call is a HAND_WITHOUT_CALL warning of the areview-hand receipt', () => {

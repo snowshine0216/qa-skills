@@ -114,7 +114,11 @@ hand-verdict Outcome with `source.kind: 'person'`. The `areview` source reads it
 names (or, with `settles: null`, the TC's latest call reviewed on or before the verdict date, as
 automation-review's open calls attach it). It settles the call for `areview.*` like a hand file does:
 the call's own verdict beats an inherited one, then the later `when`, and on the same day the person's
-verdict wins. The `hand-check` events hand-resume writes duplicate the hand files and are not read.
+verdict wins. The `hand-check` events hand-resume writes are the executor's verdicts: one becomes an
+executor hand fact only for a call no final `hand/<slug>.json` covers (own or as an inherited sibling),
+so a hand file and its duplicate event count once, while results that never get a hand file
+(`BLOCKED (unresolved account / openUrl)`, `INCONCLUSIVE (no output)`, invalid output) still count as
+hand checks. Among events on one call, the call's own beats an inherited one, then the later `when`.
 `areviewhand.*` score the executor's own verdict (its hand file, `facts.executorHand`), never a
 person-recorded one: a call checked only by a person is not a hand check there.
 

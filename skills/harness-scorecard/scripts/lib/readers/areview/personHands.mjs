@@ -1,18 +1,19 @@
 // Person-recorded hand verdicts (T21 step 0). Pure. `run.sh outcome add … --event hand-verdict`
 // appends a hand-verdict Outcome with source.kind 'person' to outcomes.jsonl; it settles a call like
 // a hand file does. hand-resume also writes one hand-verdict event per check (source.kind
-// 'hand-check'); those duplicate the hand files and are NOT read here: the hand files stay the
-// executor's source. A named call (settles) maps to its row; settles null attaches as
+// 'hand-check'); those are executor records, read by checkEvents.mjs only where no hand file covers
+// the call. A named call (settles) maps to its row; settles null attaches as
 // automation-review's openCalls does: the TC's latest call reviewed on or before the verdict date.
 import { rowIdOfCaseId } from './hands.mjs'
 
-const dayOf = (o) => o.value.when ?? String(o.observedAt ?? '').slice(0, 10)
+export const dayOf = (o) => o.value.when ?? String(o.observedAt ?? '').slice(0, 10)
 
 // The TC's latest call reviewed on or before `when` (calls: [{ rowId, caseKey, reviewDate }]).
 const latestBefore = (calls, caseKey, when) =>
   calls.filter((c) => c.caseKey === caseKey && c.reviewDate <= when).toSorted((a, b) => b.reviewDate.localeCompare(a.reviewDate))[0] ?? null
 
-const targetOf = (o, calls, rowIds) => {
+/** The row an Outcome settles: its named call's row (when read), else the TC's latest call on or before it; or null. */
+export const eventTarget = (o, calls, rowIds) => {
   if (o.settles) {
     const id = rowIdOfCaseId(o.settles)
     return id !== null && rowIds.has(id) ? id : null
@@ -32,7 +33,7 @@ const isPersonVerdict = (o) => o?.event === 'hand-verdict' && o.source?.kind ===
 /** Valid outcome lines [{ n, value }] of file `ref`, the areview calls → { index: Map rowId → hand, warnings }. */
 export const personHands = (lines, ref, calls) => {
   const rowIds = new Set(calls.map((c) => c.rowId))
-  const read = lines.filter((l) => isPersonVerdict(l.value)).map((l) => ({ l, rowId: targetOf(l.value, calls, rowIds) }))
+  const read = lines.filter((l) => isPersonVerdict(l.value)).map((l) => ({ l, rowId: eventTarget(l.value, calls, rowIds) }))
   const warnings = read.filter((r) => r.rowId === null)
     .map(({ l }) => ({ ref: `${ref}#L${l.n}`, reason: 'HAND_WITHOUT_CALL', detail: l.value.settles ?? l.value.caseKey }))
   const index = read.filter((r) => r.rowId !== null).reduce((map, { l, rowId }) => {

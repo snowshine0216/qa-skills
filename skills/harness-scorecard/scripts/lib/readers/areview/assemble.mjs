@@ -5,6 +5,7 @@
 // pipeline-tc calls, clearance rows (T20), areview-run and areview-schedule rows (T21).
 import { callsOf, handIndex, rowIdOfCaseId } from './hands.mjs'
 import { combineHands, personHands } from './personHands.mjs'
+import { checkEventHands } from './checkEvents.mjs'
 import { buildRows } from './rows.mjs'
 import { clearanceRows } from './clearances.mjs'
 import { scheduleRows } from './scheduleRows.mjs'
@@ -65,10 +66,14 @@ const runNotes = (runs, perRun) => runs.map((run) => ({
 /** { runs, registry: { outcomes, approvals, scheduleLog }, rootMissing, readAt, startedAt, finishedAt } → reader output. */
 export const assembleAreview = ({ runs, registry, rootMissing = false, readAt, startedAt, finishedAt }) => {
   const outcomeLines = validNumbered(registry.outcomes)
-  const people = personHands(outcomeLines, registry.outcomes?.ref ?? null, callsOf(runs))
-  const built = buildRows(runs, combineHands(handIndex(runs), people.index), validLines(registry.outcomes), readAt)
+  const calls = callsOf(runs)
+  const files = handIndex(runs)
+  const events = checkEventHands(outcomeLines, registry.outcomes?.ref ?? null, calls, new Set(files.keys()))
+  const people = personHands(outcomeLines, registry.outcomes?.ref ?? null, calls)
+  const executor = new Map([...files, ...events.index])
+  const built = buildRows(runs, combineHands(executor, people.index), validLines(registry.outcomes), readAt)
   const cleared = clearanceRows(outcomeLines, registry.outcomes?.ref ?? null, readAt)
-  const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id))), ...people.warnings, ...cleared.warnings]
+  const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id))), ...events.warnings, ...people.warnings, ...cleared.warnings]
   const quarantine = [...runs.flatMap(runQuarantine), ...registryQuarantine(registry)]
   return {
     rows: [...built.rows, ...cleared.rows, ...runRows(runs, readAt), ...scheduleRows(validNumbered(registry.scheduleLog), registry.scheduleLog?.ref ?? null, readAt)],

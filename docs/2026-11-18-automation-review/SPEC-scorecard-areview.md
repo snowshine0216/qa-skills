@@ -84,7 +84,11 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
   `BLOCKED (owner stop)`. `BLOCKED (unresolved account)` is not the scope guard and does not count.
   The population is the hand checks of `areviewhand.conclusive`.
 - **Person-recorded hand verdicts** (`outcome add`) settle calls for `areview.*` (§2), but
-  `areviewhand.*` score only the executor's own verdict (its hand file).
+  `areviewhand.*` score only the executor's own verdict.
+- **Executor verdicts without a hand file.** The reader's hand source is the final `hand/<slug>.json`
+  plus, for calls no hand file covers, the `hand-check` hand-verdict events in `outcomes.jsonl`
+  (BLOCKED at once, no output, invalid output never get a file). A file and its duplicate event count
+  once; inherited sibling events follow the same precedence as files.
 
 ## 5. UI
 
