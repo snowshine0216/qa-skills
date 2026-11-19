@@ -29,7 +29,7 @@ packets). Diagnose, Fix and Jira packets wait in a queue for you.
 - JSON = the contract's `HandoffPacket`. Markdown = what a person or bot reads:
   - **qa-test:** the Jira STR shape (`Open <exact URL> as <user> / <password>`, numbered steps,
     `Expect …`), evidence links, ask (repeat 3 times, screenshots, verdict in the Test Bot format),
-    allowed actions, and steps needing permission.
+    allowed actions, and the scripted actions that change data (information, not a gate: owner decision C).
   - **diagnose:** the confirmed steps, the hand evidence, the last-good and first-bad builds known
     from history, the commit range, and the uncertainties. "Diagnosis does not authorize filing or
     fixing."
@@ -84,7 +84,19 @@ packets). Diagnose, Fix and Jira packets wait in a queue for you.
   (`registry/.automation-review-registry.mutex.sqlite`, lib/processMutex), so two profiles cannot lose an
   approval or write an event twice.
 - **Prose steps** of a qa-test packet are classified with the same `permissionPatterns` when the hand check
-  task is built (SPEC-hand-check "Checkpoint D fixes"); the packet itself is unchanged.
+  task is built (SPEC-hand-check "Checkpoint D fixes"); the packet itself is unchanged. (Superseded by
+  owner decision C: prose steps are context only and are not classified.)
+
+## Owner decision C (2026-11-19, after PR #1231 opened)
+
+"As long as the agent is following the scripts, no permission is required." The packet contract fields
+stay: the permission classifier still runs, `allowedActions` and `needsPermission` are written as
+before, and `needsPermission` still records the data-changing actions, now as information rather than a
+gate. The qa-test markdown section is "Scripted actions that change data (information, not a gate)",
+each line `action <n>: \`<action>\` — changes data — scripted, allowed for the hand check`, followed by
+"The script does these, so they need no approval. Perform no action outside the script's actions." A
+recorded hand-action approval is named as "not needed for scripted actions". No gate, readiness or
+`QUEUE.md` change; `approve --for hand-action` still records an approval.
 
 ## Testing strategy
 

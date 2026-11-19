@@ -56,12 +56,13 @@ of an earlier run; up to profile handCheck.maxCases, the rest deferred "cap"); a
 BLOCKED (unresolved account) at once; an unresolved open URL is dispatched with a warning. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json
 (no password; "sequential": true) and stops at awaiting-hand with SPAWN_MANIFEST: + RESUME:. Dispatch the
 automation-review-hand requests one request at a time, then run hand-resume: it validates and audits each output
-(an action outside allowedActions or a hand-action approval voids the verdict: INCONCLUSIVE (scope violation), red
+(an action outside the script's Actions list voids the verdict: INCONCLUSIVE (scope violation), red
 notice), writes hand/<slug>.json, hand/HAND-REPORT.md and one hand-verdict outcome per TC, deletes hand/secrets
 (also on failure), and re-renders (state re-rendered; the earlier report.html kept in versions/). A missing output:
 hand-resume exits 1 OUTPUTS_MISSING (secrets kept); --finalize records INCONCLUSIVE (no output). Nothing to dispatch:
-hand goes to re-rendered at once. approve --for hand-action must be recorded before hand; it takes this run's caseId
-or an open POSSIBLE PROD call of an earlier run (it then covers that TC's check for 30 days). The hand agent logs in
+hand goes to re-rendered at once. Every scripted action (save, share, delete… included) is allowed for the hand check:
+approve --for hand-action (recorded before hand) unlocks nothing for scripted actions (owner decision C); it takes
+this run's caseId or an open POSSIBLE PROD call of an earlier run (it then covers that TC's check for 30 days). The hand agent logs in
 only through skills/automation-review/scripts/hand-login.sh <secrets file> <ref>, which types the password.
 Session stamps: <run folder>/receipts/ (start at run, end at handed-off; the hand stage as automation-review-hand);
 phase trace: <run folder>/trace/.

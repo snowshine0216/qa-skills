@@ -83,8 +83,8 @@ dispatch). If the session must end mid-round, run `resume --finalize` (or `hand-
   wait for their own owner Approval; fix says "queue / plan only" unless the owner set `implement`.
 - Run `approve` only when the owner asks, with the owner's own words as `--note`. `--cluster` covers every case of that cluster
   in the run; otherwise each sibling needs its own. It regenerates the packets and `handoff/QUEUE.md`.
-- `--for hand-action` allows a hand check's steps needing permission (save, share, delete…); record it before `hand` runs. It takes this run's caseId
-  or an open POSSIBLE PROD call of an earlier run (covering that TC's check for 30 days). The hand agent stops at an unapproved one (`BLOCKED (owner stop)`); an action outside the list voids the verdict (red notice).
+- `--for hand-action` (recorded before `hand` runs) unlocks nothing for scripted actions (owner decision C): the hand agent may perform every action in the script's Actions list,
+  save, share, delete… included, and never one outside it (that voids the verdict, red notice). It takes this run's caseId or an open POSSIBLE PROD call of an earlier run.
 - Run `outcome add` only when the owner (or the person who did the check) reports it, in their words (`--note`).
   `known add` also records `known-promoted`. Never write the scorecard ledger or `corrections.jsonl`.
 

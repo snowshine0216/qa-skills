@@ -433,6 +433,10 @@ verification recorded here when done. Base test command:
     refinements (`4a5c89ed4`); responsive summary table (`2a8025c8e`, evidence
     `output/playwright/automation-review/summary-responsive-{1440,1024,390}.png`); product observation recorded
     (`product-observations.md`). Open before Phase 4: the `suspended` open-call status (HANDOFF.md).
+  - Owner decision C (2026-11-19, after PR #1231 opened), applied test-first: every scripted action is allowed for the
+    hand check (no owner stop; data-changing ones flagged as information); prose steps are context only; the scope
+    audit still voids an off-list action; qa-test packets label `needsPermission` as information (`0c236c7bc`,
+    `8395bab3f`, agent `217478f1f`).
 
 ## Phase 4: Scorecard
 

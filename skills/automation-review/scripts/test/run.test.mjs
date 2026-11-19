@@ -139,6 +139,9 @@ describe('run.mjs main guard', () => {
       expect(text).toMatch(/run\.sh hand-resume --run <run folder> \[--finalize\]/)
     }
     expect(help).toMatch(/one request at a time/)
+    expect(help).toMatch(/an action outside the script's Actions list voids the verdict/)
+    expect(help).toMatch(/approve --for hand-action[^\n]*unlocks nothing for scripted actions/)
+    expect(help).not.toMatch(/or a hand-action approval voids/)
   }, TWO_SPAWNS_BUDGET_MS)
 
   it('resume on a folder that is not a run exits 1 with one JSON line', () => {
