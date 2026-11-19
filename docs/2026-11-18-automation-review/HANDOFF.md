@@ -7,7 +7,7 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 ## Active work
 
 - **Owner requests 2026-11-19 (after T22b):**
-  1. Ship this branch as a PR and merge it to main (done in this session; PR link in the "Branch / commit" line).
+  1. Ship this branch as a PR and merge it to main — **done: #1232**.
   2. **Schedule exposed in the scorecard, adjustable, default Mon / Wed / Fri, switchable off** — SPEC-scheduler "Owner
      change 2026-11-19"; todo T23 (re-scoped) and T23b.
   3. **Pilot run shown to the owner after T23–T24** (the forced scheduled run: report, stamps A and B, log lines,
@@ -24,8 +24,12 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 - **Specs:** `SPEC-*.md` in this folder (contract, adapter, rule engine, judgment, render, run,
   handoff, outcomes, hand check, scorecard, scheduler). Judge policy: `reference/review-policy.md`.
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
-- **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
-  Phase 4 ran `f5baeebc6`..`011226209` (see `git log --oneline f3c32bff1..HEAD`).
+- **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson`, pushed. Phases 0–3 merged as #1231
+  (squash, 2026-11-19 05:15Z); **Phase 4 + T22a–T22c merged as #1232** (merge commit `796e0e794`, 2026-11-19 08:46Z;
+  https://github.com/xuyin_mstr/qa-skills/pull/1232). Main was merged into the branch first with `-X ours` (main = #1231's
+  tree + #1194), verified to add only `skills/qa-wdio-author/references/api-specs.md`. Phase 5 continues on this branch
+  and ships as its own PR. Verification before merge: full `npm test` 1633 files / 17870 tests green; pre-push gate
+  139 / 2275 green. (GitHub Actions is disabled by enterprise policy; `.githooks/pre-push` is the gate.)
 - **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19. **T22a (`1a6db5414`),
   T22c (`57a7df6d0`) and T22b (owner approved the design 2026-11-19, suspended stays suspended; built after `aad7c3c10`)
   done.** Next: Phase 5 **T23 (re-scoped: settings + weekday gate + CLI) → T23b (scorecard Schedule panel) → T24**
