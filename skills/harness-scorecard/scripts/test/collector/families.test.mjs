@@ -16,6 +16,12 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(['usage-claude', 'usage-codex'].map(receiptOfKind)).toEqual(['usage', 'usage'])
     expect(retireFamilies([r('usage', 'ok')])).toEqual([])
   })
+  it('the areview family (automation-review rows) retires only when all three areview receipts completed', () => {
+    const areview = (hand) => [r('areview-summary', 'ok'), r('areview-hand', hand), r('areview-outcomes', 'partial')]
+    expect(retireFamilies(areview('ok'))).toEqual(['areview-'])
+    expect(retireFamilies(areview('error'))).toEqual([])
+    expect(receiptOfKind('areview-case')).toBe('areview-summary')
+  })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
     expect(['grok-review-html', 'fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['grok-summary-json', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
   })

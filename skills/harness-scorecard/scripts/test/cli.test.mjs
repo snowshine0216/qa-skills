@@ -148,6 +148,15 @@ describe('harness-scorecard CLI', () => {
     expect(existsSync(join(realpathSync(root), 'output', 'harness-scorecard', 'ledger.sqlite'))).toBe(false)
   }, 2 * BASH_TIMEOUT_MS)
 
+  it('read areview --dry-run reads automation-review runs under the primary output and writes nothing', () => {
+    const result = run(['read', 'areview', '--dry-run'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(result.status).toBe(0)
+    const body = JSON.parse(result.stdout)
+    expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'areview', rows: {}, triage: {} })
+    expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['areview-summary', 'unavailable'], ['areview-hand', 'unavailable'], ['areview-outcomes', 'unavailable']])
+    expect(existsSync(join(realpathSync(root), 'output'))).toBe(false)
+  }, 2 * BASH_TIMEOUT_MS)
+
   it('read with an unknown source is a usage error listing the sources', () => {
     expect(JSON.parse(run(['read', 'nope', '--dry-run'], { QA_SKILLS_MAIN_ROOT: root }).stdout)).toMatchObject({ exitCode: 1, error: 'USAGE' })
   }, 2 * BASH_TIMEOUT_MS)

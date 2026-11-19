@@ -1,0 +1,212 @@
+// readAreview (SPEC-scorecard-areview §1): automation-review run folders + registry → pipeline-tc
+// rows with origin 'areview'. Real temp data roots built from the qa-review golden example run.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { readAreview } from '../../../lib/readers/areview/index.mjs'
+import { validateRow } from '../../../lib/ledger/schema.mjs'
+import { areviewRowId } from '../../../../../automation-review/scripts/lib/outcomes/openCalls.mjs'
+import { CASE, RUN, clearance, handRecord, makeRoot, registryFile, runDir, stamp, withExampleRun, writeJson, writeLines } from './fixtureRoot.mjs'
+
+const READ_AT = '2026-11-23T00:00:00Z'
+const handFile = (root, caseId) => join(runDir(root), 'hand', `${caseId.replace(/[^A-Za-z0-9_.-]/g, '_')}.json`)
+const rowOf = (out, caseId) => out.rows.find((r) => r.facts.caseId === caseId)
+
+describe('readAreview over the example run', () => {
+  let root
+
+  beforeEach(() => { root = withExampleRun(makeRoot()) })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('one valid pipeline-tc row per summary case, id as automation-review computes it', () => {
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.quarantine).toEqual([])
+    expect(out.rows).toHaveLength(4)
+    out.rows.forEach((row) => expect(validateRow(row)).toEqual({ ok: true, errors: [] }))
+    expect(out.rows.map((r) => r.id)).toContain('pipeline-tc:areview:afternoon:2026-11-20:LibraryHomePage_WDIO:TC99187_04')
+    out.rows.forEach((row) => expect(row.id).toBe(areviewRowId({ runId: RUN, job: row.job, tcId: row.facts.tc })))
+  })
+
+  it('facts: triage, origin, the Grok keys with the same meaning, decision facts and completeness', () => {
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    const prod = rowOf(out, CASE.prod)
+    expect(prod).toMatchObject({
+      lane: 'pipeline-tc', date: '2026-11-20', job: 'LibraryHomePage_WDIO', project: null, model: null,
+      source: { kind: 'areview-case', ref: 'output/automation-review/afternoon/2026-11-20/cases/afternoon_2026-11-20_wdio-jenkins_LibraryHomePage_WDIO_TC99187_04.json#c1', readAt: READ_AT },
+    })
+    expect(prod.source.hash).toMatch(/^sha256:/)
+    expect(prod.facts).toMatchObject({
+      origin: 'areview', tc: 'TC99187_04', triage: 'possible-prod', hand: null, fallbackReason: null, handTo: 'qa-test', build: 812,
+      jiraKeys: [], known: false, inSummary: true, runId: RUN, card: 'c1', knownRef: null,
+      decidedBy: 'llm', rule: null, versions: { pack: '1a2b3c4d', judge: '5e6f7a8b', synth: '9c0d1e2f', model: 'claude-opus' },
+      visualComplete: null, clearance: null,
+    })
+    expect(typeof prod.facts.fieldsComplete).toBe('boolean')
+    expect(rowOf(out, CASE.known).facts).toMatchObject({ triage: 'known', knownRef: 'BCIN-10526', decidedBy: 'rule', rule: 'R-KNOWN' })
+    expect(rowOf(out, CASE.job).facts).toMatchObject({ triage: 'not-assessed', fieldsComplete: false })
+  })
+
+  it('no secret value or secret field reaches a row (the example cases carry a password)', () => {
+    const raw = readFileSync(join(runDir(root), 'cases', 'afternoon_2026-11-20_wdio-jenkins_LibraryHomePage_WDIO_TC99187_04.json'), 'utf8')
+    expect(raw).toContain('dummy-pass')
+    const text = JSON.stringify(readAreview({ dataRoot: root, readAt: READ_AT }))
+    expect(text).not.toContain('dummy-pass')
+    expect(text).not.toMatch(/"(password|ciPassword|webServerPassword|secret)"/)
+  })
+
+  it('a case whose password is not marked secret is quarantined, never published', () => {
+    const path = join(runDir(root), 'cases', 'afternoon_2026-11-20_wdio-jenkins_LibraryHomePage_WDIO_TC99187_04.json')
+    const kase = JSON.parse(readFileSync(path, 'utf8'))
+    writeJson(path, { ...kase, account: { ...kase.account, password: { value: 'leaky-pass', source: 'console:L41' } } })
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(JSON.stringify(out)).not.toContain('leaky-pass')
+    expect(out.quarantine).toEqual([expect.objectContaining({ reason: 'INVALID_CASE', detail: expect.stringContaining('account.password') })])
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({ triage: 'possible-prod', fieldsComplete: null, decidedBy: 'llm', versions: null })
+  })
+
+  it('an invalid summary quarantines the run with the validator\'s first error and yields no rows', () => {
+    const path = join(runDir(root), 'review-summary.json')
+    writeJson(path, { ...JSON.parse(readFileSync(path, 'utf8')), counts: { overall: 99, passed: 0, failed: 0, unstable: 0, notAssessed: 0, running: 0 } })
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.rows).toEqual([])
+    expect(out.quarantine).toEqual([{ ref: 'output/automation-review/afternoon/2026-11-20/review-summary.json', reason: 'INVALID_SUMMARY', detail: expect.any(String), kind: 'summary' }])
+    expect(out.receipts.find((r) => r.sourceId === 'areview-summary')).toMatchObject({ status: 'partial', quarantined: [expect.objectContaining({ reason: 'INVALID_SUMMARY' })] })
+  })
+
+  it('a summary that is not JSON is quarantined too', () => {
+    writeJson(join(runDir(root), 'review-summary.json'), '{ nope')
+    expect(readAreview({ dataRoot: root, readAt: READ_AT }).quarantine).toEqual([expect.objectContaining({ reason: 'NOT_JSON', kind: 'summary' })])
+  })
+
+  it('a run folder without a summary is not rendered yet: no rows, no quarantine, counted in notes', () => {
+    rmSync(join(runDir(root), 'review-summary.json'))
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out).toMatchObject({ rows: [], quarantine: [] })
+    expect(out.notes.notRendered).toBe(1)
+  })
+})
+
+describe('readAreview: hand results', () => {
+  let root
+
+  beforeEach(() => { root = withExampleRun(makeRoot()) })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('own verdicts normalized like Grok, siblings inherited, manifest / agent folders / secrets skipped', () => {
+    writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'FAIL PRODUCT', { class: 'PRODUCT', jira: 'BCIN-9999', siblings: [CASE.script] }))
+    writeJson(join(runDir(root), 'hand', 'manifest.json'), { kind: 'SpawnManifest' })
+    writeJson(join(runDir(root), 'hand', 'afternoon_2026-11-20_x', 'output.json'), { verdict: 'PASS' })
+    writeJson(join(runDir(root), 'hand', 'secrets', 'login.json'), { password: 'hand-secret-pass' })
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.quarantine).toEqual([])
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({ hand: 'product', handVerdict: 'FAIL PRODUCT', handAt: '2026-11-21', inherited: false, jiraKeys: ['BCIN-9999'] })
+    expect(rowOf(out, CASE.script).facts).toMatchObject({ hand: 'product', inherited: true })
+    expect(JSON.stringify(out)).not.toContain('hand-secret-pass')
+  })
+
+  it('an own verdict beats an inherited one; BLOCKED and INCONCLUSIVE are fallbacks with a reason', () => {
+    writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'BLOCKED (owner stop)', { siblings: [CASE.script] }))
+    writeJson(handFile(root, CASE.script), handRecord(CASE.script, 'INCONCLUSIVE (no output)', { when: '2026-11-20' }))
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({ hand: 'fallback', fallbackReason: 'owner-stop' })
+    expect(rowOf(out, CASE.script).facts).toMatchObject({ hand: 'fallback', fallbackReason: 'inconclusive', inherited: false })
+  })
+
+  it('a hand file that is not a final HandResult is quarantined with the first error', () => {
+    writeJson(handFile(root, CASE.prod), { ...handRecord(CASE.prod, 'PASS'), kind: 'HandOutput' })
+    writeJson(handFile(root, CASE.script), handRecord(CASE.script, 'MAYBE'))
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.quarantine.map((q) => [q.reason, q.kind])).toEqual([['INVALID_HAND_RESULT', 'hand'], ['INVALID_HAND_RESULT', 'hand']])
+    expect(out.quarantine[0].detail).toMatch(/HandResult|verdict/)
+    expect(out.receipts.find((r) => r.sourceId === 'areview-hand')).toMatchObject({ status: 'partial', itemsRead: 2 })
+  })
+
+  it('a run still awaiting the hand check holds agent outputs, not results: its hand files are skipped', () => {
+    writeJson(join(runDir(root), 'run.json'), { apiVersion: 'automation-review/v1', runId: RUN, state: 'awaiting-hand' })
+    writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'PASS'))
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(rowOf(out, CASE.prod).facts.hand).toBeNull()
+    expect(out.notes.awaitingHand).toBe(1)
+  })
+})
+
+describe('readAreview: registry files and receipts', () => {
+  let root
+
+  beforeEach(() => { root = withExampleRun(makeRoot()) })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('clearance facts come from outcomes.jsonl; an invalid line is quarantined with its line number', () => {
+    writeLines(registryFile(root, 'outcomes.jsonl'), [clearance(CASE.prod), { ...clearance(CASE.script), apiVersion: 'v0' }, 'not json'])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(rowOf(out, CASE.prod).facts.clearance).toMatchObject({ attribution: 'test-changed-only', observedAt: '2026-11-22T05:00:00Z', specChanged: ['tests/wdio/specs/a.spec.js'] })
+    expect(rowOf(out, CASE.script).facts.clearance).toBeNull()
+    expect(out.quarantine).toEqual([
+      { ref: 'output/automation-review/registry/outcomes.jsonl#L2', reason: 'INVALID_OUTCOME', detail: expect.stringContaining('apiVersion'), kind: 'outcome' },
+      { ref: 'output/automation-review/registry/outcomes.jsonl#L3', reason: 'NOT_JSON', detail: null, kind: 'outcome' },
+    ])
+    expect(out.receipts.find((r) => r.sourceId === 'areview-outcomes')).toMatchObject({ status: 'partial', itemsRead: 3 })
+  })
+
+  it('approvals.jsonl and schedule-log.jsonl are read only when present and only counted', () => {
+    writeLines(registryFile(root, 'approvals.jsonl'), [{ apiVersion: 'qa-review/v1', kind: 'Approval', caseId: CASE.prod, for: 'diagnose', note: 'yes', approvedAt: '2026-11-21T06:00:00Z', by: 'owner' }])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.notes.registry).toEqual({ outcomes: null, approvals: 1, scheduleLog: null })
+  })
+
+  it('session stamps under receipts/ are listed per run; an invalid stamp is quarantined', () => {
+    writeJson(join(runDir(root), 'receipts', 'session-claude-a.json'), stamp('automation-review', 'a'))
+    writeJson(join(runDir(root), 'receipts', 'session-claude-b.json'), stamp('automation-review-hand', 'b'))
+    writeJson(join(runDir(root), 'receipts', 'session-claude-c.json'), stamp('qa-test-run', 'c'))
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.notes.runs).toEqual([{ runId: RUN, state: 're-rendered', rows: 4, sessions: [
+      { skill: 'automation-review', runtime: 'claude', sessionId: 'a', startedAt: '2026-11-20T01:00:00.000Z', endedAt: '2026-11-20T01:20:00.000Z' },
+      { skill: 'automation-review-hand', runtime: 'claude', sessionId: 'b', startedAt: '2026-11-20T01:00:00.000Z', endedAt: '2026-11-20T01:20:00.000Z' },
+    ] }])
+    expect(out.quarantine).toEqual([expect.objectContaining({ reason: 'STAMP_INVALID', detail: 'SKILL', kind: 'stamp' })])
+  })
+
+  it('three receipts, ok when nothing was quarantined', () => {
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.receipts.map((r) => [r.sourceId, r.status, r.itemsRead])).toEqual([['areview-summary', 'ok', 1], ['areview-hand', 'ok', 0], ['areview-outcomes', 'ok', 0]])
+  })
+})
+
+describe('readAreview: data root edge cases', () => {
+  let root
+
+  beforeEach(() => { root = makeRoot() })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('no automation-review output: no rows, unavailable receipts (ROOT_MISSING), like the skill readers', () => {
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.rows).toEqual([])
+    expect(out.receipts.map((r) => [r.sourceId, r.status, r.warnings])).toEqual([
+      ['areview-summary', 'unavailable', [{ reason: 'ROOT_MISSING' }]],
+      ['areview-hand', 'unavailable', [{ reason: 'ROOT_MISSING' }]],
+      ['areview-outcomes', 'unavailable', [{ reason: 'ROOT_MISSING' }]],
+    ])
+    expect(out.notes.rootMissing).toBe(true)
+  })
+
+  it('the registry folder and folders that are not run ids are not runs', () => {
+    withExampleRun(root)
+    mkdirSync(join(runDir(root, 'afternoon', 'scratch')), { recursive: true })
+    writeFileSync(join(root, 'output', 'automation-review', 'afternoon', 'notes.txt'), 'x')
+    mkdirSync(join(root, 'output', 'automation-review', 'registry'), { recursive: true })
+    expect(readAreview({ dataRoot: root, readAt: READ_AT }).rows).toHaveLength(4)
+  })
+
+  it('two runs on one review date: the earlier run is the call; a differing later call is a warning', () => {
+    withExampleRun(root)
+    const later = runDir(root, 'afternoon', '2026-11-20-2')
+    mkdirSync(later, { recursive: true })
+    const summary = JSON.parse(readFileSync(join(runDir(root), 'review-summary.json'), 'utf8'))
+    const rerun = JSON.parse(JSON.stringify(summary).replaceAll('afternoon:2026-11-20:', 'afternoon:2026-11-20-2:').replace('"afternoon:2026-11-20"', '"afternoon:2026-11-20-2"'))
+    writeJson(join(later, 'review-summary.json'), { ...rerun, cases: rerun.cases.map((c) => (c.tcId === 'BCIN-152_01' ? { ...c, class: 'ENV', handTo: null, decidedBy: 'rule:R-ENV-TRIGGER' } : c)) })
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.rows).toHaveLength(4)
+    expect(rowOf(out, CASE.script).facts.triage).toBe('script')
+    expect(out.warnings).toEqual([expect.objectContaining({ reason: 'DUPLICATE_TC_CONFLICT', expected: 'script', actual: 'env' })])
+  })
+})

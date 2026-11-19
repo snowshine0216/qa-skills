@@ -1,6 +1,7 @@
-// `read <grok|skills|jira|github> --dry-run [--root <qa-runs>]` — run one reader and print a summary.
-// Writes nothing: Grok archives go to a temp folder that is removed afterwards; Jira and GitHub are
-// read-only by construction. Writing to the ledger is `collect`.
+// `read <grok|skills|jira|github|areview> --dry-run [--root <qa-runs>]` — run one reader and print a summary.
+// Writes nothing: Grok archives go to a temp folder that is removed afterwards; Jira, GitHub and the
+// automation-review runs (under the primary checkout's output/) are read-only by construction.
+// Writing to the ledger is `collect`.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +11,7 @@ import { readFixJobs } from '../readers/skills/fixJobsIndex.mjs'
 import { readSkillRuns } from '../readers/skills/skillRunsIndex.mjs'
 import { readJira } from '../readers/jira/index.mjs'
 import { readGitHub } from '../readers/github/index.mjs'
+import { readAreview } from '../readers/areview/index.mjs'
 
 const tally = (items, keyOf) => items.reduce((acc, item) => ({ ...acc, [keyOf(item)]: (acc[keyOf(item)] ?? 0) + 1 }), {})
 
@@ -56,11 +58,18 @@ const readGrokDry = (root) => {
   }
 }
 
+// The automation-review summary adds the triage split and the warnings (same-day conflicts, orphan hands).
+const readAreviewDry = (paths) => {
+  const out = readAreview({ dataRoot: paths.root })
+  return { ...summarizeRows('areview', out), triage: tally(out.rows, (r) => r.facts.triage), warnings: { total: out.warnings.length, sample: out.warnings.slice(0, 50) } }
+}
+
 const READERS = {
   grok: async (values) => readGrokDry(values.root),
   skills: async (_values, paths) => readSkills(paths),
   jira: async () => summarizeRows('jira', await readJira({})),
   github: async () => { const out = await readGitHub({}); return { source: 'github', prs: out.prs.length, receipts: receiptSummary(out.receipts), quarantine: out.quarantine.length, notes: out.notes } },
+  areview: async (_values, paths) => readAreviewDry(paths),
 }
 
 export const readCommand = async (args, paths) => {

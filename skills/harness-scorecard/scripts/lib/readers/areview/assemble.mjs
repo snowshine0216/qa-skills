@@ -1,0 +1,76 @@
+// Read run folders and registry lines → { rows, quarantine, warnings, receipts, notes }. Pure.
+// Every file that fails a check is a quarantine entry { ref, reason, detail, kind }; nothing is
+// dropped silently. Three receipts: areview-summary (summaries, cases, session stamps),
+// areview-hand (final hand records) and areview-outcomes (outcomes, approvals, schedule log).
+import { handIndex, rowIdOfCaseId } from './hands.mjs'
+import { buildRows } from './rows.mjs'
+
+const entry = (ref, problem, kind) => ({ ref, reason: problem.reason, detail: problem.detail ?? null, kind })
+
+const runQuarantine = (run) => [
+  ...(run.summary?.problem ? [entry(run.summary.ref, run.summary.problem, 'summary')] : []),
+  ...run.cases.filter((c) => c.problem).map((c) => entry(c.ref, c.problem, 'case')),
+  ...(run.hands ?? []).filter((h) => h.problem).map((h) => entry(h.ref, h.problem, 'hand')),
+  ...run.stamps.filter((s) => s.problem).map((s) => entry(s.ref, s.problem, 'stamp')),
+]
+
+const REGISTRY_KINDS = Object.freeze({ outcomes: 'outcome', approvals: 'approval', scheduleLog: 'schedule' })
+
+const lineRef = (file, n) => (n === null ? file.ref : `${file.ref}#L${n}`)
+const registryQuarantine = (registry) => Object.entries(REGISTRY_KINDS).flatMap(([name, kind]) =>
+  (registry[name]?.lines ?? []).filter((l) => l.problem).map((l) => entry(lineRef(registry[name], l.n), l.problem, kind)))
+
+const validLines = (file) => (file?.lines ?? []).filter((l) => !l.problem).map((l) => l.value)
+const lineCount = (file) => (file ? validLines(file).length : null)
+
+// A hand result whose call has no row (its run unreadable or not rendered) settles nothing yet.
+const orphanHands = (runs, rowIds) => runs.flatMap((run) => (run.hands ?? []).filter((h) => h.record))
+  .filter((h) => !rowIds.has(rowIdOfCaseId(h.record.caseId)))
+  .map((h) => ({ ref: h.ref, reason: 'HAND_WITHOUT_CALL', detail: h.record.caseId }))
+
+const receipt = (sourceId, { itemsRead, quarantined, warnings }, times) => ({
+  sourceId, ...times, status: quarantined.length > 0 ? 'partial' : 'ok',
+  itemsRead, itemsExpected: null, quarantined, warnings, error: null,
+})
+
+const RECEIPT_IDS = ['areview-summary', 'areview-hand', 'areview-outcomes']
+
+// No output/automation-review at all: the source is unavailable (as the skill readers report it).
+const unavailableReceipts = (times) => RECEIPT_IDS.map((sourceId) => ({
+  ...receipt(sourceId, { itemsRead: 0, quarantined: [], warnings: [{ reason: 'ROOT_MISSING' }] }, times), status: 'unavailable',
+}))
+
+const buildReceipts = ({ runs, registry, quarantine, warnings, rootMissing }, times) => {
+  if (rootMissing) return unavailableReceipts(times)
+  const of = (kinds) => quarantine.filter((q) => kinds.includes(q.kind))
+  return [
+    receipt('areview-summary', { itemsRead: runs.filter((r) => r.summary).length, quarantined: of(['summary', 'case', 'stamp']), warnings: warnings.filter((w) => w.reason !== 'HAND_WITHOUT_CALL') }, times),
+    receipt('areview-hand', { itemsRead: runs.flatMap((r) => r.hands ?? []).length, quarantined: of(['hand']), warnings: warnings.filter((w) => w.reason === 'HAND_WITHOUT_CALL') }, times),
+    receipt('areview-outcomes', { itemsRead: Object.keys(REGISTRY_KINDS).flatMap((k) => registry[k]?.lines ?? []).length, quarantined: of(Object.values(REGISTRY_KINDS)), warnings: [] }, times),
+  ]
+}
+
+const runNotes = (runs, perRun) => runs.map((run) => ({
+  runId: run.runId, state: run.state, rows: perRun[run.runId] ?? 0,
+  sessions: run.stamps.filter((s) => s.session).map((s) => s.session),
+}))
+
+/** { runs, registry: { outcomes, approvals, scheduleLog }, rootMissing, readAt, startedAt, finishedAt } → reader output. */
+export const assembleAreview = ({ runs, registry, rootMissing = false, readAt, startedAt, finishedAt }) => {
+  const built = buildRows(runs, handIndex(runs), validLines(registry.outcomes), readAt)
+  const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id)))]
+  const quarantine = [...runs.flatMap(runQuarantine), ...registryQuarantine(registry)]
+  return {
+    rows: built.rows,
+    quarantine,
+    warnings,
+    receipts: buildReceipts({ runs, registry, quarantine, warnings, rootMissing }, { startedAt, finishedAt }),
+    notes: {
+      rootMissing,
+      runs: runNotes(runs, built.perRun),
+      notRendered: runs.filter((r) => r.summary === null).length,
+      awaitingHand: runs.filter((r) => r.hands === null).length,
+      registry: { outcomes: lineCount(registry.outcomes), approvals: lineCount(registry.approvals), scheduleLog: lineCount(registry.scheduleLog) },
+    },
+  }
+}
