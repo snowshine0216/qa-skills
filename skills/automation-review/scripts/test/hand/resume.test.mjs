@@ -1,9 +1,10 @@
 // hand-resume hardening (Checkpoint D): secrets removed on every exit but the wait, a verified
 // manifest (sha256 recorded at hand), paths rebuilt from the caseId, and the stored hand date.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { outcomesPath } from '../../lib/outcomes/events.mjs'
 import { PROD, PROD_SLUG, createHandRun, readJson, readText } from './handRun.mjs'
 
 let t
@@ -69,5 +70,17 @@ describe('hand-resume: the stored hand date', () => {
     const out = await t.resume(['--finalize'], { now: () => new Date('2026-11-20T18:00:00Z') })
     expect(out.state).toBe('re-rendered')
     expect(t.handEvents().map((e) => e.value.when)).toEqual(['2026-11-19', '2026-11-19'])
+  })
+})
+
+describe('hand-resume: a short password (under 4 characters)', () => {
+  it('is scrubbed as a whole token from the kept output, the final record, HAND-REPORT, outcomes and run.json', async () => {
+    t.editCase(PROD, (k) => ({ ...k, account: { ...k.account, password: { ...k.account.password, value: 'q7z' } } }))
+    await t.hand()
+    t.writeOutput({ notes: 'Logged in with q7z; Close is listed every time.', attempts: t.agentOutput().attempts.map((a) => ({ ...a, observation: 'typed q7z, menu fine' })) })
+    expect(await t.resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+    const handFiles = readdirSync(join(t.dir, 'hand'), { recursive: true }).filter((n) => /\.(json|md)$/.test(n)).map((n) => join(t.dir, 'hand', n))
+    const leaks = [...handFiles, outcomesPath(t.root), join(t.dir, 'run.json')].filter((f) => /(^|[^A-Za-z0-9])q7z([^A-Za-z0-9]|$)/.test(readText(f)))
+    expect(leaks).toEqual([])
   })
 })

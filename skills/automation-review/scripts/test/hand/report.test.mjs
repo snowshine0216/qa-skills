@@ -40,6 +40,14 @@ describe('handReportMarkdown', () => {
     expect(rows[4]).toContain('Voided by the scope audit: 1 action outside the allowed list (the agent said PASS)')
   })
 
+  it('cleans the agent notes (no markdown link, image or HTML characters) and caps them at 300 characters', () => {
+    const notes = `See ![x](http://evil.test/a.png) <img src=x> [link](http://e.test) \`code\` ${'long '.repeat(100)}`
+    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: [result('TC2002', { notes })], deferred: [] })
+    const cellText = text.split('\n').find((l) => l.startsWith('| A |')).split(' | ')[4]
+    expect(cellText).not.toMatch(/[<>[\]()!`]/)
+    expect(cellText.length).toBeLessThanOrEqual(302)
+  })
+
   it('lists deferred checks outside the table', () => {
     expect(md()).toContain(`Deferred (cap): TC7007 (${id('TC7007')})`)
   })

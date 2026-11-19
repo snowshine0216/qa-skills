@@ -4,12 +4,16 @@
 // representative TC, then the cluster siblings marked `(inherited)`; an earlier open call on the
 // same TC is named in Notes. Class = the class on a FAIL, `—` otherwise. Cells never hold a pipe or
 // a line break. Deferred checks (cap) are listed under the table, not as verdict rows (they were
-// not checked). The caller scrubs secret values first.
+// not checked). The agent's notes lose <>[]()! and backticks and are capped at MAX_NOTES characters.
+// The caller scrubs secret values first.
 import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 
 export const HAND_REPORT_FILE = 'hand/HAND-REPORT.md'
 
 const cell = (text) => String(text ?? '').replace(/\|/g, '/').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
+export const MAX_NOTES = 300
+// The agent's notes are page-derived text: no markdown link / image / HTML characters, capped.
+const cleanNotes = (text) => String(text ?? '').replace(/[<>[\]()!`]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NOTES)
 const letter = (i) => (i < 26 ? String.fromCharCode(65 + i) : `Z${i - 25}`)
 const isFail = (verdict) => verdict.startsWith('FAIL ')
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -43,7 +47,7 @@ const STATUS_TEXT = Object.freeze({
 })
 
 const notesCell = (r) => cell([
-  r.notes, r.jira ? `${r.jira}.` : '', inheritText(r), STATUS_TEXT[r.status]?.(r) ?? '',
+  cleanNotes(r.notes), r.jira ? `${r.jira}.` : '', inheritText(r), STATUS_TEXT[r.status]?.(r) ?? '',
 ].filter(Boolean).join(' '))
 
 const row = (r, i) => `| ${letter(i)} | ${idsCell(r)} | ${cell(r.verdict)} | ${isFail(r.verdict) ? r.class : '—'} | ${notesCell(r)} |`

@@ -10,7 +10,8 @@
 //                     fields of each checked case's file.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { scrubStrings, secretValues } from '../judgment/scrub.mjs'
+import { secretValues } from '../judgment/scrub.mjs'
+import { scrubHand } from './scrub.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { listNames, writeJsonAtomic } from '../runstate/runFolder.mjs'
 import { caseFileOf } from './inputs.mjs'
@@ -57,8 +58,8 @@ export const handSecretValues = async (runDir, caseIds) => {
  */
 export const writeHandRecords = async (runDir, entries, secrets) => {
   for (const { read, result } of entries) {
-    const output = read.output === undefined ? null : scrubStrings(read.output, secrets)
+    const output = read.output === undefined ? null : scrubHand(read.output, secrets)
     if (output !== null) await writeJsonAtomic(keptPath(runDir, read.request.slug), output)
-    await writeJsonAtomic(join(runDir, read.request.output), scrubStrings(finalRecord(result, output), secrets))
+    await writeJsonAtomic(join(runDir, read.request.output), scrubHand(finalRecord(result, output), secrets))
   }
 }

@@ -12,7 +12,7 @@
 // The session start is stamped when this session has none in the run (automation-review-hand).
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { scrubStrings } from '../judgment/scrub.mjs'
+import { scrubHand } from './scrub.mjs'
 import { HAND_SKILL } from '../io/stampIo.mjs'
 import { stampStartIfNewSession } from '../runstate/stamps.mjs'
 import { finishFromSelection, finishHand, reRender } from './finish.mjs'
@@ -37,7 +37,7 @@ const resultsOf = (ctx, run, reads, secrets) => {
   const today = run.hand.when
   const checked = reads.map((read) => handResult({ request: read.request, output: outputOf(read), validation: validationOf(read, ctx, run.hand.repeats), today }))
   const blocked = run.hand.selection.blocked.map((entry) => blockedResult(entry, today))
-  return { checked: checked.map((r) => scrubStrings(r, secrets)), blocked }
+  return { checked: checked.map((r) => scrubHand(r, secrets)), blocked }
 }
 
 const missingBody = (missing) => ({
