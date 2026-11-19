@@ -45,8 +45,9 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson`, pushed. Phases 0–3 merged as #1231
   (squash, 2026-11-19 05:15Z); **Phase 4 + T22a–T22c merged as #1232** (merge commit `796e0e794`, 2026-11-19 08:46Z;
   https://github.com/xuyin_mstr/qa-skills/pull/1232). Main was merged into the branch first with `-X ours` (main = #1231's
-  tree + #1194), verified to add only `skills/qa-wdio-author/references/api-specs.md`. Phase 5 continues on this branch
-  and ships as its own PR. Verification before merge: full `npm test` 1633 files / 17870 tests green; pre-push gate
+  tree + #1194), verified to add only `skills/qa-wdio-author/references/api-specs.md`. **Phase 5 (T23, T23b, T24), the
+  pilot fixes and the F1/F2 follow-ups merged as #1233** (merge commit, 2026-11-19; https://github.com/xuyin_mstr/qa-skills/pull/1233;
+  full `npm test` green before merge). F1/F2 start from main on a new branch. Verification before merge: full `npm test` 1633 files / 17870 tests green; pre-push gate
   139 / 2275 green. (GitHub Actions is disabled by enterprise policy; `.githooks/pre-push` is the gate.)
 - **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19. **T22a (`1a6db5414`),
   T22c (`57a7df6d0`) and T22b (owner approved the design 2026-11-19, suspended stays suspended; built after `aad7c3c10`)
