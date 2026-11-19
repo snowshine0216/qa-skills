@@ -2,7 +2,8 @@
 // §3): review.* / misclassified / fallback / hand.* score Grok rows (no facts.origin = grok);
 // areview.* / areviewhand.* score automation-review rows with identical definitions. A family sees
 // only its own pipeline-tc rows, so a call settles only by hand verdicts of its own origin; the
-// evidence lanes (fix, defect) are shared. Pure: (rows, ctx) → Result.
+// evidence lanes (fix, defect, clearance) are shared. areview.script-precision and
+// areview.image-precision (classPrecision.mjs) have no Grok twin. Pure: (rows, ctx) → Result.
 // Review metrics count failed TCs from the daily summaries only; hand-only rows (a hand verdict
 // with no summary row, facts.inSummary === false) count for the hand metrics.
 // facts.triage is the first call; a later hand revision on the review page (facts.finalTriage) proves
@@ -10,8 +11,9 @@
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { genuineness } from './genuineness.mjs'
-import { byLane, daysAfter, defectForTc, indexRows, knownIssue, nearbyHandVerdict, productEvidence, revisedFromProd, scriptFixHeld, unit, withSettlement } from './joins.mjs'
+import { byLane, daysAfter, defectForTc, indexRows, knownIssue, nearbyHandVerdict, productEvidence, revisedFromProd, scriptFixHeld, unit, inheritedHand, withSettlement } from './joins.mjs'
 import { clearanceTrace, testOnlyClearance } from './clearance.mjs'
+import { CLASS_UNITS } from './classPrecision.mjs'
 import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 const CONCLUSIVE = ['product', 'hand-pass']
@@ -32,11 +34,9 @@ const scoped = (rows, origin) => {
 // real defect naming the TC within 30 days proves product; a script fix that stayed green, or beside
 // it a test-changed-only clearance on the call (SPEC-scorecard-areview §2), proves a false prod call.
 // An inherited sibling hand verdict (automation-review) settles like the call's own, flagged in --trace.
-export const ownHandSettlement = (row) => (row.facts.inherited === true ? { by: 'hand', inherited: true, verdict: row.facts.handVerdict ?? null } : null)
-
 const precisionUnit = (row, index) => {
   if (row.verdictOverride) return unit(row, row.verdictOverride === 'real')
-  if (CONCLUSIVE.includes(row.facts.hand)) return withSettlement(unit(row, row.facts.hand === 'product'), ownHandSettlement(row))
+  if (CONCLUSIVE.includes(row.facts.hand)) return withSettlement(unit(row, row.facts.hand === 'product'), inheritedHand(row))
   const nearby = nearbyHandVerdict(row, index)
   if (nearby !== null) return unit(row, nearby === 'product')
   if (knownIssue(row)) return unit(row, true)
@@ -98,12 +98,20 @@ const FALLBACK_UNITS = Object.freeze({
   fallback: (tcs) => inSummary(tcs).map((r) => unit(r, r.facts.hand === 'fallback' || r.facts.triage === 'not-assessed')),
 })
 
+// A units function returns units, or { units, leftOut } when it leaves calls out (image-precision's
+// suspended calls); the result then also counts the suspended ones that pass the filters.
+const counted = (out) => (Array.isArray(out) ? { units: out, leftOut: null } : out)
+const suspendedCount = (leftOut, ctx) =>
+  leftOut.filter((u) => u.reason?.code === 'SUSPENDED' && (!ctx.unitFilter || ctx.unitFilter(u.row))).length
+
 // One metric per name, id `<prefix>.<name>` unless `ids` names it (Grok's `misclassified`, `fallback`).
 const family = (units, prefix, origin, names, ids = {}) => Object.fromEntries(names.map((name) => {
   const id = ids[name] ?? `${prefix}.${name}`
   const metric = (rows, ctx) => {
     const { tcs, index } = scoped(rows, origin)
-    return buildResult(catalogEntry(id), units[name](tcs, index, ctx), ctx)
+    const { units: own, leftOut } = counted(units[name](tcs, index, ctx))
+    if (!leftOut) return buildResult(catalogEntry(id), own, ctx)
+    return { ...buildResult(catalogEntry(id), own, ctx, leftOut), suspended: suspendedCount(leftOut, ctx) }
   }
   return [id, metric]
 }))
@@ -116,5 +124,6 @@ export const PIPELINE_METRICS = Object.freeze({
   ...family(HAND_UNITS, 'hand', GROK_ORIGIN, Object.keys(HAND_UNITS)),
   ...family(FALLBACK_UNITS, 'fallback', GROK_ORIGIN, ['fallback'], { fallback: 'fallback' }),
   ...family(REVIEW_UNITS, 'areview', AREVIEW_ORIGIN, REVIEW_NAMES),
+  ...family(CLASS_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(CLASS_UNITS)),
   ...family(HAND_UNITS, 'areviewhand', AREVIEW_ORIGIN, AREVIEW_HAND_NAMES),
 })

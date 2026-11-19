@@ -21,6 +21,10 @@ export const unit = (row, hit, hitOf, reason = null, detail = null) => ({
 // inherited hand verdict, a suspending clearance). Units without one keep their shape.
 export const withSettlement = (u, settlement) => (settlement ? { ...u, settlement } : u)
 
+// An automation-review hand verdict copied from the sibling representative settles like the call's
+// own; --trace flags it. null for the call's own verdict (and every Grok row).
+export const inheritedHand = (row) => (row.facts.inherited === true ? { by: 'hand', inherited: true, verdict: row.facts.handVerdict ?? null } : null)
+
 export const byLane = (rows, lane) => rows.filter((r) => r.lane === lane)
 
 export const daysAfter = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS

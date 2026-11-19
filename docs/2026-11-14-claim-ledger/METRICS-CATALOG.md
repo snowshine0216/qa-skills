@@ -64,8 +64,8 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
 |---|---|---|---|---|---|---|
 | `review.coverage` | Did the Review Bot triage every failed TC? | failed TC | failed TCs in the daily summary | TCs with a triage class other than *not assessed* | — | summary JSON |
-| `review.prod-precision` | When it says *possible prod*, is it product? | TC | TCs whose **first call** is *possible prod*, settled by, in order: your correction, a conclusive hand verdict, a conclusive hand verdict on the same TC from another review day within 7 days before or after (nearest first, the later one on a tie; owner 2026-11-16), a known product issue on the call (the hand report skipped it as `SKIPPED_KNOWN`, or the page was revised to KNOWN: a correct call; owner 2026-11-16), a later hand revision of the review page away from *possible prod* (a false prod call), later product evidence (Fix Bot bounce, or a real Jira defect naming the TC within 30 days), or a script fix of the TC started on or after the call that stayed green 14 days (a false prod call; owner 2026-11-15) | hand verdict = product, or later product evidence | none of those yet | summary JSON, review pages, hand reports |
-| `review.unchecked-prod` | Guardrail: are possible-prod calls followed up? | possible-prod first call | calls at least 2 days old | still unsettled (no hand verdict on the call or within 7 days, known issue, page revision, later evidence or your answer); lower is better (owner 2026-11-15) | call younger than 2 days | summary JSON, review pages, hand reports, corrections |
+| `review.prod-precision` | When it says *possible prod*, is it product? | TC | TCs whose **first call** is *possible prod*, settled by, in order: your correction, a conclusive hand verdict, a conclusive hand verdict on the same TC from another review day within 7 days before or after (nearest first, the later one on a tie; owner 2026-11-16), a known product issue on the call (the hand report skipped it as `SKIPPED_KNOWN`, or the page was revised to KNOWN: a correct call; owner 2026-11-16), a later hand revision of the review page away from *possible prod* (a false prod call), later product evidence (Fix Bot bounce, or a real Jira defect naming the TC within 30 days), or a script fix of the TC started on or after the call that stayed green 14 days (a false prod call; owner 2026-11-15), or, beside it with the same strength, a `test-changed-only` clearance on the call observed on or after it (automation-review `outcomes.jsonl`; a false prod call; SPEC-scorecard-areview §2, owner 2026-11-18) | hand verdict = product, or later product evidence | none of those yet | summary JSON, review pages, hand reports; clearances when the `areview` source was collected |
+| `review.unchecked-prod` | Guardrail: are possible-prod calls followed up? | possible-prod first call | calls at least 2 days old | still unsettled (no hand verdict on the call or within 7 days, known issue, page revision, later evidence, settling clearance or your answer); lower is better (owner 2026-11-15) | call younger than 2 days | summary JSON, review pages, hand reports, corrections |
 | `review.prod-recall-observed` | Of product issues found, how many did triage call product? | product issue | product issues found = triage-prod confirmed + misclassified | first call said *possible prod* | — | summary JSON, review pages, hand reports, fix runs, Jira |
 | `misclassified` | Complement of the above, shown as a rate | product issue | same as above | first classed script, false alarm or env (proved by hand flip, a later hand revision of the review page to *possible prod*, Fix Bot bounce, or a Jira defect within 30 days naming the TC or spec) | 30 days after triage for the late-defect proof | same |
 | `hand.conclusive` | Did the hand repro reach a verdict? | hand-checked TC | TCs sent to the Test Bot | verdict product or pass (not BLOCKED, INCONCLUSIVE or ENV HOLD) | — | hand reports |
@@ -81,7 +81,29 @@ Grok). `areview.coverage`, `areview.prod-precision`, `areview.unchecked-prod`,
 `misclassified`, over rows with `facts.origin: 'areview'` (automation-review run folders, sources
 `areview-summary` and `areview-hand`); `areviewhand.conclusive` and `areviewhand.product-precision`
 mirror `hand.conclusive` and `hand.product-precision`. Each family sees only its own pipeline rows,
-so a hand verdict settles calls of its own origin; the fix and defect evidence is shared.
+so a hand verdict settles calls of its own origin (an automation-review hand verdict, own or inherited
+from the sibling representative, settles like a Test Bot verdict, 7-day match included); the fix,
+defect and clearance evidence is shared.
+
+**Clearance** (SPEC-scorecard-areview §2, T20). automation-review writes one `clearance` Outcome per
+earlier call it later sees passing (`<primary>/output/automation-review/registry/outcomes.jsonl`). The
+`areview` collect source stores each as a `clearance` ledger row keyed by the row id of the call it
+names: a Grok call by its ledger row id, an automation-review call by its caseId's row id. Only a
+`test-changed-only` clearance observed on or after the call counts; `product-changed-only`, `both`,
+`neither` and an unknown attribution never settle and never suspend. It settles a POSSIBLE PROD call as
+a false prod call (`review.prod-precision`, `areview.prod-precision`) and a SCRIPT call as correct
+(`areview.script-precision`). On an IMAGE or ENV call it settles nothing and **suspends** the call
+(owner, 2026-11-19): a suspended call is out of k, n and pending, shown as its own `suspended` count
+next to pending, until a conclusive hand verdict or your answer settles it as usual. Nothing is stored
+for the suspension; it is derived from the event and the call's class. `--trace` lists the clearance on
+each unit it settled or suspended: the `outcomes.jsonl` line, attribution, commit range
+(`failCommit..passCommit`), product versions and runs. Only `areview.image-precision` shows a
+`suspended` count; no metric scores ENV calls yet.
+
+| id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
+|---|---|---|---|---|---|---|
+| `areview.script-precision` | When it says SCRIPT, is it script? | SCRIPT first call (automation-review) | settled SCRIPT calls, by, in order: your answer (`not-real` = the call was right), the call's own hand verdict, a conclusive hand verdict on the same TC within 7 days, a known product issue or later product evidence (a miss), a script fix of the TC started on or after the call that stayed green 14 days, a `test-changed-only` clearance | fix green 14 days, `test-changed-only` clearance, or a hand verdict that is not product (`FAIL SCRIPT`, `PASS`); a miss is any later product evidence | none of those yet | automation-review runs, hand results, outcomes; fix runs and Jira optional |
+| `areview.image-precision` | When it says IMAGE, is it only a baseline change? | IMAGE first call (automation-review) | settled IMAGE calls, by, in order: your answer, the call's own hand verdict, a conclusive hand verdict on the same TC within 7 days, then (unless suspended) a known product issue or later product evidence (a miss). "Baseline updated and green" is not a ledger source yet | your answer that it was right, or a hand verdict that is not product; a miss is later product evidence | none of those yet; a suspended call is counted apart | automation-review runs, hand results, outcomes; fix runs and Jira optional |
 
 ### Defects (all workflows)
 

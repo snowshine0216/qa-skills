@@ -49,6 +49,8 @@ const STAGE_1 = [
   entry('areview.unchecked-prod', 'automation-review: possible-prod calls left unchecked after 2 days', 'rate', 'lower', AREVIEW),
   entry('areview.prod-recall-observed', 'automation-review: product issues called product (observed)', 'rate', 'higher', AREVIEW, ['grok-fix-artifacts', 'jira']),
   entry('areview.misclassified', 'automation-review: misclassified product issues', 'rate', 'lower', AREVIEW, ['grok-fix-artifacts', 'jira']),
+  entry('areview.script-precision', 'automation-review: SCRIPT calls that were script', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
+  entry('areview.image-precision', 'automation-review: IMAGE calls that were only a baseline change', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
   entry('areviewhand.conclusive', 'automation-review hand check: conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'automation-review hand check: product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
   entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),

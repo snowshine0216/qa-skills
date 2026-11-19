@@ -34,13 +34,14 @@ describe('originOf', () => {
 })
 
 describe('the catalog names both families (catalog rule: a metric not in the catalog does not exist)', () => {
-  it('areview.* mirrors review.* and misclassified; areviewhand.* has the approved hand metrics', () => {
+  it('areview.* mirrors review.* and misclassified, plus script- and image-precision (T20); areviewhand.* has the approved hand metrics', () => {
     const ids = CATALOG.map((e) => e.id)
     expect(ids).toEqual(expect.arrayContaining([
       'areview.coverage', 'areview.prod-precision', 'areview.unchecked-prod', 'areview.prod-recall-observed', 'areview.misclassified',
+      'areview.script-precision', 'areview.image-precision',
       'areviewhand.conclusive', 'areviewhand.product-precision',
     ]))
-    expect(ids.filter((id) => id.startsWith('areview'))).toHaveLength(7)
+    expect(ids.filter((id) => id.startsWith('areview'))).toHaveLength(9)
   })
 
   it('the areview entries read the areview receipts, with the review.* kinds and directions', () => {

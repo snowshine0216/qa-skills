@@ -30,6 +30,8 @@ describe('metric catalog registry', () => {
       'escape.recall', 'escape.by-step', 'escape.by-code',
       // automation-review families by origin (SPEC-scorecard-areview §3, §4 rows 1 and 7).
       'areview.coverage', 'areview.prod-precision', 'areview.unchecked-prod', 'areview.prod-recall-observed', 'areview.misclassified',
+      // SPEC-scorecard-areview §4 rows 2 and 3 (T20).
+      'areview.script-precision', 'areview.image-precision',
       'areviewhand.conclusive', 'areviewhand.product-precision',
     ]
     const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify']
@@ -51,6 +53,12 @@ describe('metric catalog registry', () => {
     expect(catalogEntry('escape.recall')).toMatchObject({ kind: 'rate', better: 'higher', title: 'Escape recall (against escapes)' })
     expect(catalogEntry('escape.by-step')).toMatchObject({ kind: 'count', title: 'Confirmed escapes by step' })
     expect(catalogEntry('escape.by-code')).toMatchObject({ kind: 'count', title: 'Confirmed escapes by code' })
+  })
+
+  it('script- and image-precision read the areview receipts including outcomes (clearance), fix and Jira evidence optional', () => {
+    ;['areview.script-precision', 'areview.image-precision'].forEach((id) => expect(catalogEntry(id)).toMatchObject({
+      kind: 'rate', better: 'higher', stage: 1, requiredSources: ['areview-summary', 'areview-hand', 'areview-outcomes'], optionalSources: ['grok-fix-artifacts', 'jira'],
+    }))
   })
 
   it('catalogEntry throws on an unknown id', () => {
