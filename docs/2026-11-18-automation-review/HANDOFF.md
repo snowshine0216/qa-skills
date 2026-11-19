@@ -1,4 +1,4 @@
-# Handoff: automation-review V1 (after Checkpoint D, before Phase 4)
+# Handoff: automation-review V1 (after Checkpoint E, before Phase 5)
 
 Written 2026-11-19 for a clean session; updated 2026-11-19 after Checkpoint D. Read this, then `tasks/todo.md` (done-notes per task) and
 `git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
@@ -16,16 +16,16 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
   the latest commit is the run-17 answer-key commit (see `git log --oneline -5`).
-- **Tasks:** Phases 0–3 (T1–T18, T14a) done; `suspended` status done (2026-11-19); T19 dispatched to an implementer subagent; Checkpoint D done 2026-11-19 (reviews fixed, live hand check recorded
-  under T18 in `tasks/todo.md`). **Next: Phase 4, T19 → T20 → T21 → T22, then Checkpoint E**, after the owner has read
-  the Checkpoint D report. Then Phase 5 (T23–T24).
+- **Tasks:** Phases 0–4 (T1–T22, T14a) done; `suspended` status done; Checkpoint E done 2026-11-19 (report sent to
+  the owner). **Next: Phase 5, T23 → T24, then Checkpoint F**, after the owner has read the Checkpoint E report and answered its
+  questions (below).
 - **Worktrees:** only this one. No subagent holds a checkout.
 
 ## Evidence and decisions
 
-- **Verification at handoff:** `npx vitest run skills/automation-review lib/qa-review lib/tests` →
-  170 files, 2152 tests pass; `bash skills/automation-review/scripts/run.sh --self-test` → ok (9
-  checks incl. no-secrets). Tree clean after the last commit.
+- **Verification at handoff (2026-11-19, after Checkpoint E):** automation-review + lib 221 files / 2820 tests; harness-scorecard
+  199 / 2487; both self-tests ok; answer key unchanged; Grok review.* / hand.* identical between `f3c32bff1` and HEAD on
+  `~/Work/qa-runs` (todo Checkpoint E).
 - **Live runs** (scratch data root, see Resume): reporteditor `2026-11-19` (122 cases; counts =
   Jenkins), afternoon `2026-11-18-15` (strict policy), `-16` (relaxed), `-17` (relaxed + stated
   intent, the answer-key run). Numbers per run: `tasks/todo.md` Checkpoint C.
@@ -85,8 +85,20 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
     session's scratch folder may be gone; a new `run` re-gathers.
   - Git in this worktree: plain single commands from the worktree root (compound git commands are
     refused by the worktree guard); never bare `git stash`.
-- **Exact next action:** read this file, `tasks/todo.md` (Checkpoint D and Phase 4) and `SPEC-scorecard-areview.md`;
-  run the verification commands (`npx vitest run skills/automation-review lib/qa-review lib/tests` → 210 files / 2716;
-  `npx vitest run skills/harness-scorecard` → 2157; `run.sh --self-test` ok); apply any owner answers; start T19.
+- **Exact next action:** read this file and `tasks/todo.md` (T19–T22, Checkpoint E done-notes); `git status`; run
+  `npx vitest run skills/automation-review lib/qa-review lib/tests lib/scorecard-ledger` → 221 files / 2820,
+  `npx vitest run skills/harness-scorecard` → 199 / 2487, both `run.sh --self-test` ok; apply the owner's Checkpoint E answers
+  test-first; start T23 (SPEC-scheduler; T24 must write schedule-log lines through `lib/qa-review/scheduleLog.mjs`
+  `validateScheduleLine`, shape in SPEC-scheduler "Clarified in T21").
+- **Checkpoint E open questions for the owner (2026-11-19):**
+  1. IMAGE precision: a hand `FAIL SCRIPT` on an IMAGE call counts as a hit (the shared normalizer folds it into hand-pass).
+     Keep, or count it as a miss (read the raw verdict)?
+  2. New scorecard ledger lane `clearance` (one row per clearance event, keyed by the call's row id). Confirm the ledger
+     contract change.
+  3. No "baseline updated and green" source exists for `areview.image-precision`; it settles through owner answers, hand
+     verdicts and product evidence only. Build a baseline source later, or accept?
+  4. Cost per success stays unavailable until review and hand run in separate sessions (Stage 2 cross-skill rule); scheduled
+     runs (T24) do that. OK?
+  5. `areviewhand.product-recall-observed` is not in the catalog (the UI cell reads "no catalog metric yet"). Add it?
 - **Live scratch data (this session, may be cleared):** `/private/tmp/claude-975594374/-Users-xuyin-Documents-Repository-qa-skills--claude-worktrees-goofy-shimmying-wigderson/18bbabd7-d99a-4dba-bf51-84f1f0f05cf1/scratchpad/data-root`
   (afternoon `-17` handed-off; reporteditor `2026-11-19` re-rendered with the live hand check).
