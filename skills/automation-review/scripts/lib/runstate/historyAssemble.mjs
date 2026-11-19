@@ -44,8 +44,12 @@ const callRunOf = (runId, caseId) => {
   return callRun !== null && parseRunId(callRun)?.profile === parseRunId(runId)?.profile ? callRun : null
 }
 
-/** A hand/<slug>.json of `runId` → { caseKey, hand } or { error }. */
+/**
+ * A hand/<slug>.json of `runId` → { caseKey, hand } or { error }. Only the final record
+ * hand-resume writes (kind HandResult) counts: the agent's own output never reaches history.
+ */
 export const handFromFile = (runId, h) => {
+  if (h?.kind !== 'HandResult') return { error: 'not a final HandResult record' }
   const callRun = typeof h?.caseId === 'string' ? callRunOf(runId, h.caseId) : null
   if (callRun === null) return { error: 'caseId is not of this profile' }
   if (!isHandVerdict(h.verdict)) return { error: `invalid verdict ${JSON.stringify(h.verdict)}` }

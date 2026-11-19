@@ -70,6 +70,7 @@ export const writeOutcomes = (dataRoot, lines) => {
   writeFileSync(path, lines.map((l) => (typeof l === 'string' ? l : JSON.stringify(l))).join('\n') + '\n')
 }
 
+/** A final hand record as hand-resume writes it (kind HandResult). */
 export const handFile = (caseId, verdict, when, extra = {}) => ({
-  caseId, verdict, class: verdict.startsWith('FAIL') ? verdict.slice(5) : null, attempts: [], actionsPerformed: [], notes: '', when, ...extra,
+  apiVersion: 'automation-review/v1', kind: 'HandResult', caseId, verdict, class: verdict.startsWith('FAIL') ? verdict.slice(5) : null, attempts: [], actionsPerformed: [], notes: '', when, ...extra,
 })

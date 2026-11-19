@@ -1,5 +1,6 @@
 // buildHistory (SPEC-review-run "History"): the I/O edge that reads earlier run folders of
-// the profile (review-summary.json, case files, hand/*.json), the registry's outcomes.jsonl
+// the profile (review-summary.json, case files, the final hand/*.json records: kind HandResult,
+// never while that run is awaiting-hand), the registry's outcomes.jsonl
 // (hand-verdict events feed R-HAND; every valid Outcome feeds historyFor: clearance per call,
 // open calls, the owner decision — T16), and git log for spec changes; the assembly is pure
 // (historyAssemble, outcomes/history). An earlier run whose summary or case files fail the
@@ -36,7 +37,14 @@ const readCaseFiles = async (read, dir, entries) => {
   return { pairs: out }
 }
 
+// A run still at awaiting-hand holds the agent's own outputs, not final records: skipped.
+const isAwaitingHand = async (io, dir) => {
+  const parsed = parseJson((await io.readText(join(dir, 'run.json'))) ?? '')
+  return parsed.value?.state === 'awaiting-hand'
+}
+
 const readHandFiles = async (io, dir, runId, warnings) => {
+  if (await isAwaitingHand(io, dir)) return []
   const names = (await io.listNames(join(dir, 'hand'))).filter((n) => n.endsWith('.json') && n !== HAND_MANIFEST_NAME).sort()
   const found = []
   for (const name of names) {

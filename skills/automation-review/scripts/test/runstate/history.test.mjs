@@ -189,9 +189,28 @@ describe('historyRecord (history.json)', () => {
 describe('hand files written by hand-resume (T18)', () => {
   it('handFromFile accepts an earlier run\'s caseId of the same profile (an earlier open call checked in this run)', () => {
     const earlier = 'reporteditor:2026-11-15:wdio-jenkins:Menubar:TC85654'
-    const out = handFromFile('reporteditor:2026-11-18', { caseId: earlier, verdict: 'PASS', when: '2026-11-19' })
+    const out = handFromFile('reporteditor:2026-11-18', { kind: 'HandResult', caseId: earlier, verdict: 'PASS', when: '2026-11-19' })
     expect(out).toEqual({ caseKey: 'wdio-jenkins:Menubar:TC85654', hand: expect.objectContaining({ verdict: 'PASS', caseId: earlier, runId: 'reporteditor:2026-11-18', source: 'hand-file' }) })
-    expect(handFromFile('reporteditor:2026-11-18', { caseId: 'afternoon:2026-11-15:wdio-jenkins:Menubar:TC85654', verdict: 'PASS', when: '2026-11-19' })).toEqual({ error: 'caseId is not of this profile' })
+    expect(handFromFile('reporteditor:2026-11-18', { kind: 'HandResult', caseId: 'afternoon:2026-11-15:wdio-jenkins:Menubar:TC85654', verdict: 'PASS', when: '2026-11-19' })).toEqual({ error: 'caseId is not of this profile' })
+  })
+
+  it('handFromFile accepts only a final record (kind HandResult), never the agent\'s own output', () => {
+    const earlier = 'reporteditor:2026-11-15:wdio-jenkins:Menubar:TC85654'
+    expect(handFromFile('reporteditor:2026-11-18', { caseId: earlier, verdict: 'PASS', when: '2026-11-19' })).toEqual({ error: 'not a final HandResult record' })
+  })
+
+  it('buildHistory skips the hand files of a run still at awaiting-hand (agent outputs, not final records)', async () => {
+    const dataRoot = mkdtempSync(join(tmpdir(), 'ar-history-awaiting-'))
+    try {
+      const kase = caseAt({ runId: RUN_A, tcId: 'BCIN-1_01', commit: 'a'.repeat(40), decision: decidedBy('SCRIPT') })
+      const dir = writeRun(dataRoot, '2026-11-10', { summary: summaryOf(RUN_A, [{ kase, cls: 'SCRIPT', decidedBy: 'rule:R-X' }]), cases: [kase], hand: [handFile(kase.caseId, 'PASS', '2026-11-11')] })
+      writeFileSync(join(dir, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: RUN_A, state: 'awaiting-hand' }))
+      const h = await buildHistory({ cases: [caseAt({ runId: CURRENT, tcId: 'BCIN-1_01', commit: 'b'.repeat(40) })], dataRoot, profile: PROFILE, runId: CURRENT })
+      expect(h.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_01'].hand).toEqual([])
+      expect(h.warnings).toEqual([])
+    } finally {
+      rmSync(dataRoot, { recursive: true, force: true })
+    }
   })
 
   it('buildHistory reads no hand/manifest.json as a hand result (no warning)', async () => {
