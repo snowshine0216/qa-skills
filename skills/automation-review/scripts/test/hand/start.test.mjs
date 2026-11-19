@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
-import { OPEN, PROD, createHandRun } from './handRun.mjs'
+import { stageRecordsOf, traceFile } from '../../lib/runstate/measure.mjs'
+import { OPEN, PROD, createHandRun, readText } from './handRun.mjs'
 
 let t
 beforeEach(async () => { t = await createHandRun() })
@@ -44,5 +45,14 @@ describe('hand: never stuck at awaiting-hand with nothing dispatched', () => {
   it('hand also finishes it instead of answering HAND_PENDING', async () => {
     await crashWithNothingToDispatch()
     expect(await t.hand()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+  })
+})
+
+describe('hand: measurement', () => {
+  it('the hand phase trace gets a fail record when hand throws', async () => {
+    await expect(t.hand(crashAt('awaiting-hand'))).rejects.toThrow()
+    const hand = stageRecordsOf(readText(traceFile(t.dir))).filter((r) => r.stage === 'hand')
+    expect(hand.map((r) => r.lifecycle)).toEqual(['open', 'fail'])
+    expect(hand[1].reason).toContain('crash at awaiting-hand')
   })
 })

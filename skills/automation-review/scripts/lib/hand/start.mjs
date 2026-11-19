@@ -47,6 +47,18 @@ const dispatch = async (ctx, run, { selection, inputs, hand }) => {
 
 const closeAtOnce = async (ctx, run, hand) => finishFromSelection(ctx, await awaitHand(ctx, run, hand))
 
+// The `hand` phase opens here; a throw records a fail (the close is finishHand's).
+const traced = async (ctx, run, startedAt, step) => {
+  const trace = phaseTracer(ctx.runDir, run.runId)
+  trace('hand', 'open', startedAt)
+  try {
+    return await step()
+  } catch (error) {
+    trace('hand', 'fail', isoNow(ctx.clock), String(error?.message ?? error).slice(0, 200))
+    throw error
+  }
+}
+
 /**
  * @param {{ runDir, run, dataRoot, profile, patterns, clock, env, home, stampIo, renderRun?, afterStateSaved? }} ctx
  * @returns {Promise<object>} the command body fields
@@ -60,8 +72,7 @@ export const startHand = async (ctx, run) => {
   if (inputs.error) return inputs.error
   const selection = selectHandChecks({ current: inputs.current, earlier: inputs.earlier, maxCases: ctx.profile.handCheck.maxCases })
   const hand = handRecord({ startedAt, when: reviewDateIn(ctx.clock(), ctx.profile.timeZone), profile: ctx.profile, selection, inputs })
-  phaseTracer(ctx.runDir, run.runId)('hand', 'open', startedAt)
-  const body = selection.selected.length > 0 ? await dispatch(ctx, run, { selection, inputs, hand }) : await closeAtOnce(ctx, run, hand)
+  const body = await traced(ctx, run, startedAt, () => (selection.selected.length > 0 ? dispatch(ctx, run, { selection, inputs, hand }) : closeAtOnce(ctx, run, hand)))
   const all = [...warnings, ...(body.warnings ?? []), ...inputs.warnings]
   return { ...body, selection: counts(selection), ...(all.length > 0 ? { warnings: all } : {}) }
 }
