@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import { validatePacket } from '../../../../../lib/qa-review/index.mjs'
+import { gateFor } from '../../lib/handoff/gate.mjs'
+import { buildPacket, buildPackets, openLine, packetBody } from '../../lib/handoff/packets.mjs'
+import { AT, PARAMS, PASSWORD, PROFILE, WEB_PASSWORD, approval, decidedCase, handResult, prose } from './fixtures.mjs'
+
+const PATTERNS = ['save', 'share']
+const RUN_ID = 'synth:2026-11-18'
+const ctx = (over = {}) => ({ runId: RUN_ID, profile: PROFILE, patterns: PATTERNS, params: PARAMS, approvals: [], createdAt: AT, ...over })
+const gateOf = (kase, target, approvals = []) => gateFor(kase, kase.hand, approvals, PROFILE, PARAMS).find((g) => g.target === target)
+
+describe('openLine / packetBody', () => {
+  it('opens the exact URL with the login token', () => {
+    expect(openLine(decidedCase())).toMatch(/^Open https:\/\/lib\.test\/MicroStrategyLibrary\/app\/0123456789ABCDEF0123456789ABCDEF\/FEDCBA9876543210FEDCBA9876543210 as \{\{login\}\}$/)
+  })
+
+  it('makes the UNRESOLVED marker the first step when the open URL is unresolved', () => {
+    const body = packetBody(decidedCase({ openUrl: false }))
+    expect(body.steps[0]).toBe('UNRESOLVED — need reportConstants.thresholdReport GUID')
+    expect(body.steps.slice(1)).toEqual(['1. Expect total 42'])
+  })
+
+  it('keeps the judge steps after the open line', () => {
+    expect(packetBody(decidedCase()).steps.slice(1)).toEqual(['1. Open the grid', '2. Expect total 42'])
+  })
+
+  it('builds the steps from the spec actions when the case has no prose', () => {
+    const body = packetBody(decidedCase({ cls: 'SCRIPT', p: null }))
+    expect(body.steps).toEqual([
+      expect.stringMatching(/^Open https:/), '1. loginPage.login(***)', "2. libraryPage.openDossier('Sales')", "3. toolbar.clickButton('Save')", '4. Expect total 42',
+    ])
+    expect(body.authoredBy).toBe('rule:handoff')
+  })
+
+  it('removes a password value copied into prose', () => {
+    const body = packetBody(decidedCase({ p: prose({ notes: `logged in with ${PASSWORD}` }) }))
+    expect(JSON.stringify(body)).not.toContain(PASSWORD)
+  })
+})
+
+describe('buildPacket', () => {
+  it('builds a valid public qa-test packet with the classified actions', () => {
+    const kase = decidedCase()
+    const out = buildPacket(kase, gateOf(kase, 'qa-test'), ctx())
+    expect(out.errors).toEqual([])
+    expect(validatePacket(out.packet)).toEqual({ ok: true, errors: [] })
+    expect(out.packet).toMatchObject({
+      runId: RUN_ID, target: 'qa-test', caseIds: [kase.caseId], representative: kase.caseId, gate: { required: [], satisfied: [] },
+      allowedActions: ['loginPage.login(***)', "libraryPage.openDossier('Sales')"], needsPermission: [{ step: 3, action: "toolbar.clickButton('Save')" }],
+      mode: null, createdAt: AT,
+    })
+  })
+
+  it('carries the fix mode from the profile', () => {
+    const kase = decidedCase({ cls: 'SCRIPT' })
+    expect(buildPacket(kase, gateOf(kase, 'fix'), ctx()).packet.mode).toBe('plan-only')
+    const implement = { handoff: { fix: { mode: 'implement' } } }
+    expect(buildPacket(kase, gateOf(kase, 'fix'), ctx({ profile: implement })).packet.mode).toBe('implement')
+  })
+
+  it('records the satisfied gates of an approved diagnose packet', () => {
+    const kase = decidedCase({ hand: handResult('FAIL PRODUCT') })
+    const gate = gateOf(kase, 'diagnose', [approval(kase.caseId, 'diagnose')])
+    expect(buildPacket(kase, gate, ctx()).packet.gate).toEqual({ required: ['hand-product', 'owner-approval'], satisfied: ['hand-product', 'owner-approval'] })
+  })
+})
+
+describe('buildPackets', () => {
+  const cases = () => [
+    decidedCase(),
+    decidedCase({ tcId: 'TC1001_02', openUrl: false }),
+    decidedCase({ tcId: 'TC1001_03', cls: 'SCRIPT', d: { couldBeProduct: true, doubt: 'grid may be broken' } }),
+    decidedCase({ tcId: 'TC1002', hand: handResult('FAIL PRODUCT') }),
+    decidedCase({ tcId: 'BCIN-5_01', cls: 'ENV' }),
+  ]
+
+  it('writes one packet per eligible case and target, nothing for ineligible ones', () => {
+    const out = buildPackets(cases(), ctx())
+    expect(out.errors).toEqual([])
+    expect(out.packets.map((p) => [p.target, p.caseIds[0].split(':').at(-1), p.ready])).toEqual([
+      ['qa-test', 'TC1001_01', true],
+      ['qa-test', 'TC1001_02', true],
+      ['fix', 'TC1001_03', true],
+      ['diagnose', 'TC1002', false],
+      ['jira', 'TC1002', false],
+    ])
+    expect(out.packets.every((p) => p.slug && p.markdown && validatePacket(p.packet).ok)).toBe(true)
+    expect(out.packets[0].waitingFor).toEqual([])
+    expect(out.packets[3].waitingFor).toEqual(['owner-approval'])
+  })
+
+  it('lists the eligible caseIds per target (the summary handoff)', () => {
+    const list = cases()
+    expect(buildPackets(list, ctx()).lists).toEqual({
+      qaTest: [list[0].caseId, list[1].caseId], fix: [list[2].caseId], diagnose: [list[3].caseId], jira: [list[3].caseId],
+    })
+  })
+
+  it('makes a packet ready once its approval exists', () => {
+    const list = cases()
+    const out = buildPackets(list, ctx({ approvals: [approval(list[3].caseId, 'jira')] }))
+    expect(out.packets.filter((p) => p.caseIds[0] === list[3].caseId).map((p) => [p.target, p.ready])).toEqual([['diagnose', false], ['jira', true]])
+  })
+
+  it('never puts a password in a packet JSON or a non-qa-test markdown; only qa-test markdown fills it', () => {
+    const out = buildPackets(cases(), ctx())
+    const secrets = [PASSWORD, WEB_PASSWORD]
+    out.packets.forEach((p) => secrets.forEach((s) => expect(JSON.stringify(p.packet)).not.toContain(s)))
+    out.packets.filter((p) => p.target !== 'qa-test').forEach((p) => secrets.forEach((s) => expect(p.markdown).not.toContain(s)))
+    expect(out.packets.filter((p) => p.target === 'qa-test').every((p) => p.markdown.includes(`qa_user / ${PASSWORD}`) && p.secret)).toBe(true)
+    expect(out.packets.filter((p) => p.target !== 'qa-test').every((p) => p.secret === false)).toBe(true)
+  })
+
+  it('scrubs a password copied into hand notes out of a non-qa-test markdown', () => {
+    const kase = decidedCase({ hand: handResult('FAIL PRODUCT', { notes: `typed ${PASSWORD} and it failed` }) })
+    const out = buildPackets([kase], ctx())
+    expect(out.packets.map((p) => p.target)).toEqual(['diagnose', 'jira'])
+    out.packets.forEach((p) => expect(p.markdown).not.toContain(PASSWORD))
+  })
+})
