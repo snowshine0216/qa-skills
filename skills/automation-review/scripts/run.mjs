@@ -15,10 +15,12 @@ import { showCommand } from './lib/cli/show.mjs'
 import { VIEW_USAGE } from './lib/cli/viewArgs.mjs'
 import { approveCommand, handoffCommand } from './lib/cli/approve.mjs'
 import { APPROVE_USAGE, HANDOFF_USAGE } from './lib/cli/approveArgs.mjs'
+import { outcomeCommand } from './lib/cli/outcome.mjs'
+import { OUTCOME_USAGE } from './lib/cli/outcomeArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | run.sh --self-test | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | run.sh --self-test | run.sh --help`
 
 /** Pure: the stdout lines for a command result. */
 export const outputLines = (body) => [
@@ -43,6 +45,7 @@ const COMMANDS = Object.freeze({
   show: (args, deps) => showCommand(args, deps),
   approve: (args, deps) => approveCommand(args, deps),
   handoff: (args, deps) => handoffCommand(args, deps),
+  outcome: (args, deps) => outcomeCommand(args, deps),
 })
 
 export const main = async (argv, deps = {}, write = (s) => process.stdout.write(s)) => {

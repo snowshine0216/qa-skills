@@ -21,6 +21,9 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh handoff status --run <run folder>   # handoff/QUEUE.md (read-only)
   bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action \
       --note "<owner words>" [--cluster]                                   # owner only, in the owner's words
+  bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" \
+      --when YYYY-MM-DD [--jira KEY] [--note "<words>"]                    # a hand check done by a person, as reported
+  bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]  # outcomes.jsonl (read-only)
   bash skills/automation-review/scripts/run.sh --self-test                 # materialized run on fixtures, temp root
   bash skills/automation-review/scripts/run.sh --help
 
@@ -41,6 +44,11 @@ the profile says implement; diagnose / jira: hand FAIL PRODUCT, each waiting for
 handoff/QUEUE.md. Only qa-test markdown holds the password (files 0600). Nothing is sent, filed or fixed.
 approve appends to <primary checkout>/output/automation-review/registry/approvals.jsonl (--cluster: every case of
 the case's cluster) and regenerates the run's packets; resume on a rendered run hands it off.
+Clearance: every run reads the open calls (this profile's earlier calls and, read-only, Grok's from the
+scorecard ledger; ≤ 30 days, unsettled), fetches green consoles only for jobs with open calls, and appends one
+clearance event per (open call, first passing run) to outcomes.jsonl (attribution test-changed-only |
+product-changed-only | both | neither; run.json clearance). Ledger missing or locked: GROK_OPEN_CALLS_UNAVAILABLE.
+known add also appends a known-promoted event. An invalid outcomes.jsonl stops run and resume (exit 1).
 Session stamps: <run folder>/receipts/ (start at run, end at handed-off); phase trace: <run folder>/trace/.
 --self-test: one materialized run of the reporteditor profile on committed fixtures (fake Jenkins,
 no network) in a temp data root; prints { ok, checks }, exit 0 / 1.
@@ -49,7 +57,7 @@ AUTOMATION_REVIEW_PUBLISH_DIR, else profile publish.dir, else ~/Work/qa-runs/rev
 (a differing earlier file kept as …-<sha8>.prior.html; --dry-run never publishes).
 Output: one JSON line (apiVersion automation-review/v1). Run folder:
   <primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/  (QA_SKILLS_MAIN_ROOT overrides)
-Known-issue registry: <primary checkout>/output/automation-review/registry/known-issues.json
+Registries: <primary checkout>/output/automation-review/registry/{known-issues.json,approvals.jsonl,outcomes.jsonl}
 Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 USAGE
   exit 0

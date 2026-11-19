@@ -6,8 +6,8 @@ import { APPROVAL_FOR } from '../../../../../lib/qa-review/index.mjs'
 export const APPROVE_USAGE = 'run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]'
 export const HANDOFF_USAGE = 'run.sh handoff status --run <run folder>'
 
-// A value may start with "--" only for --note (free text, the owner's own words).
-const walk = (spec, argv, state, i = 0) => {
+// A value may start with "--" only for --note (free text, the owner's own words). Shared with outcomeArgs.
+export const walk = (spec, argv, state, i = 0) => {
   if (i >= argv.length) return state
   const arg = argv[i]
   if (spec.flags[arg]) return walk(spec, argv, { ...state, args: { ...state.args, [spec.flags[arg]]: true } }, i + 1)
@@ -20,7 +20,7 @@ const walk = (spec, argv, state, i = 0) => {
   return walk(spec, argv, { ...state, args: { ...state.args, [key]: value } }, i + 2)
 }
 
-const requiredErrors = (spec, args) => Object.entries(spec.values)
+export const requiredErrors = (spec, args) => Object.entries(spec.values)
   .filter(([, key]) => spec.required.includes(key) && args[key] === null)
   .map(([flag]) => `${flag} is required`)
 
