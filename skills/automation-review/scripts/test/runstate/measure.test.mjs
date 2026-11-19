@@ -15,7 +15,7 @@ const lines = () => readFileSync(traceFile(dir), 'utf8').trim().split('\n').map(
 
 describe('measure constants', () => {
   it('measures every phase of a run, publish included', () => {
-    expect(MEASURED_PHASES).toEqual(['gather', 'extract', 'rules', 'judge', 'synth', 'render', 'publish', 'handoff'])
+    expect(MEASURED_PHASES).toEqual(['gather', 'extract', 'rules', 'judge', 'synth', 'render', 'publish', 'handoff', 'hand'])
     expect(traceFile('/d/run')).toBe(`/d/run/${TRACE_DIR}/trace.jsonl`)
   })
 })

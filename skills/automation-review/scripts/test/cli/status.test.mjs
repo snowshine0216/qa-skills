@@ -137,4 +137,13 @@ describe('nextStep (pure)', () => {
     expect(nextStep('/r', 'rendered')).toEqual({ next: 'the run stopped between steps: run the resume command', resume: 'bash skills/automation-review/scripts/run.sh resume --run /r' })
     expect(nextStep('/r', 'handed-off')).toEqual({ next: null })
   })
+
+  it('a run awaiting its hand check points at hand/manifest.json (sequential) and hand-resume; hand-done needs hand-resume (T18)', () => {
+    expect(nextStep('/r', 'awaiting-hand')).toEqual({
+      next: 'dispatch /r/hand/manifest.json (one request at a time, sequentially), then run the resume command',
+      spawnManifest: '/r/hand/manifest.json', resume: 'bash skills/automation-review/scripts/run.sh hand-resume --run /r',
+    })
+    expect(nextStep('/r', 'hand-done')).toEqual({ next: 'the hand check is recorded but not re-rendered: run the resume command', resume: 'bash skills/automation-review/scripts/run.sh hand-resume --run /r' })
+    expect(nextStep('/r', 're-rendered')).toEqual({ next: null })
+  })
 })

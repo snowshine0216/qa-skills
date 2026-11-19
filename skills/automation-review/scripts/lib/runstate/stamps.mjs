@@ -2,6 +2,8 @@
 //   start            `run`, as soon as the run folder exists
 //   start if new     `resume` in a session that has no stamp in this run yet
 //   end              whenever a command leaves the run at `handed-off` (`run` or `resume`)
+//   hand stage       `hand` start, `hand-resume` start if new and end at `re-rendered`, under the
+//                    skill name automation-review-hand (the `skill` argument; T17/T18)
 // Every helper returns run warnings (strings), never throws: a stamp never fails a run.
 import { join } from 'node:path'
 import { SKILL } from '../io/stampIo.mjs'
@@ -18,17 +20,17 @@ const call = async (phase, fn) => {
   }
 }
 
-export const stampStart = (stampIo, runDir) => call('start', () => stampIo.stamp({ skill: SKILL, runDir, phase: 'start' }))
+export const stampStart = (stampIo, runDir, skill = SKILL) => call('start', () => stampIo.stamp({ skill, runDir, phase: 'start' }))
 
-export const stampEnd = (stampIo, runDir) => call('end', () => stampIo.stamp({ skill: SKILL, runDir, phase: 'end' }))
+export const stampEnd = (stampIo, runDir, skill = SKILL) => call('end', () => stampIo.stamp({ skill, runDir, phase: 'end' }))
 
-export const stampStartIfNewSession = async (stampIo, runDir) => {
+export const stampStartIfNewSession = async (stampIo, runDir, skill = SKILL) => {
   try {
     if (stampIo.hasSessionStamp(runDir)) return []
   } catch (error) {
     return [`stamp start: ${error.message}`]
   }
-  return stampStart(stampIo, runDir)
+  return stampStart(stampIo, runDir, skill)
 }
 
 /** Add warnings to the saved run.json (a no-op without warnings or without a readable run.json). */

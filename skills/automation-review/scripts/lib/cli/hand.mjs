@@ -1,0 +1,88 @@
+// Hand check verbs (SPEC-hand-check; the skill's agent dispatch is the orchestrator's):
+//   hand --run <dir>                  a handed-off run → hand/manifest.json + hand/secrets (state
+//                                     awaiting-hand; SPAWN_MANIFEST + RESUME), or re-rendered at
+//                                     once when nothing can be dispatched (lib/hand/start.mjs)
+//   hand-resume --run <dir> [--finalize]  awaiting-hand or hand-done → re-rendered
+//                                     (lib/hand/resume.mjs); a re-rendered run is a no-op
+// Both take the profile lock (held → exit 2). Exit 0 ok (also "stopped for dispatch") · 1 usage /
+// state / validation (OUTPUTS_MISSING, RENDER_FAILED, INVALID_*) · 2 environment.
+import { dirname, join, resolve } from 'node:path'
+import { readJsonOrNull } from '../runstate/runFiles.mjs'
+import { dataRootOfRun } from '../runstate/handoffPhase.mjs'
+import { loadProfile } from '../runstate/loadProfile.mjs'
+import { withProfileLock } from '../runstate/lock.mjs'
+import { resumeHand } from '../hand/resume.mjs'
+import { startHand } from '../hand/start.mjs'
+import { HAND_RESUME_USAGE, HAND_USAGE, parseHandArgs, parseHandResumeArgs } from './handArgs.mjs'
+import { permissionPatterns } from './handoffStep.mjs'
+import { runDefaults, withHome } from './runDeps.mjs'
+
+const where = (command, runDir, run) => ({ command, runDir, runId: run.runId, state: run.state })
+
+const openRun = async (command, runArg) => {
+  const runDir = resolve(runArg)
+  const run = await readJsonOrNull(join(runDir, 'run.json'))
+  if (run?.apiVersion !== 'automation-review/v1') return { error: { exitCode: 1, command, error: 'NOT_A_RUN', message: `no readable automation-review run.json in ${runDir}`, runDir } }
+  return { runDir, run }
+}
+
+const HAND_REFUSED = Object.freeze({
+  'awaiting-hand': (runDir) => ({ error: 'HAND_PENDING', message: `a hand check is waiting: dispatch ${join(runDir, 'hand', 'manifest.json')} (one request at a time), then run hand-resume` }),
+  'hand-done': () => ({ error: 'HAND_PENDING', message: 'the hand check is recorded but not re-rendered: run hand-resume' }),
+})
+
+const refusal = (command, runDir, run) => {
+  if (command === 'hand') {
+    if (run.state === 'handed-off') return null
+    const known = HAND_REFUSED[run.state]?.(runDir)
+    return { exitCode: 1, ...(known ?? { error: 'NOT_HANDED_OFF', message: `run is at ${run.state}; hand needs a handed-off run (run resume first; a re-rendered run was hand-checked already)` }) }
+  }
+  if (run.state === 'awaiting-hand' || run.state === 'hand-done') return null
+  if (run.state === 're-rendered') return { exitCode: 0, noop: true, message: 'hand check already recorded and re-rendered; nothing to do' }
+  return { exitCode: 1, error: 'NOT_AWAITING_HAND', message: `run is at ${run.state}; hand-resume continues a run at awaiting-hand or hand-done (run hand first)` }
+}
+
+const contextOf = async (d, runDir, run, extra) => {
+  const loaded = await loadProfile(run.profile, d.profilesDir)
+  if (!loaded.ok) return { error: { exitCode: 1, error: loaded.error, errors: loaded.errors } }
+  const profile = withHome(loaded.profile, d.home)
+  return {
+    ctx: {
+      runDir, run, profile, dataRoot: dataRootOfRun(runDir), clock: d.now, env: d.env, home: d.home, qe: d.env.AUTOMATION_REVIEW_QE || undefined,
+      renderRun: d.renderRun, stampIo: d.stampIo, afterStateSaved: d.afterStateSaved, deps: d, ...extra,
+    },
+  }
+}
+
+const locked = async (command, d, args, step, extra = {}) => {
+  const opened = await openRun(command, args.run)
+  if (opened.error) return opened.error
+  const { runDir, run } = opened
+  const at = where(command, runDir, run)
+  const refused = refusal(command, runDir, run)
+  if (refused) return { ...at, ...refused }
+  const c = await contextOf(d, runDir, run, extra)
+  if (c.error) return { ...at, ...c.error }
+  const out = await withProfileLock(dirname(runDir), run.profile, async () => step(c.ctx, (await readJsonOrNull(join(runDir, 'run.json'))) ?? run))
+  if (out.held) return { exitCode: 2, ...at, error: 'LOCK_HELD', message: `profile ${run.profile} is locked by another run`, holder: out.holder }
+  return { ...at, ...out.value }
+}
+
+const withPatterns = async (ctx, run) => {
+  const pack = await permissionPatterns(ctx)
+  return pack.ok ? startHand({ ...ctx, patterns: pack.patterns }, run) : pack.body
+}
+
+export const handCommand = async (argv, deps = {}) => {
+  const d = runDefaults(deps)
+  const parsed = parseHandArgs(argv)
+  if (!parsed.ok) return { exitCode: 1, command: 'hand', error: 'USAGE', errors: parsed.errors, usage: HAND_USAGE }
+  return locked('hand', d, parsed.args, withPatterns)
+}
+
+export const handResumeCli = async (argv, deps = {}) => {
+  const d = runDefaults(deps)
+  const parsed = parseHandResumeArgs(argv)
+  if (!parsed.ok) return { exitCode: 1, command: 'hand-resume', error: 'USAGE', errors: parsed.errors, usage: HAND_RESUME_USAGE }
+  return locked('hand-resume', d, parsed.args, resumeHand, { finalize: parsed.args.finalize })
+}

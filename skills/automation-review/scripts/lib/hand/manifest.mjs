@@ -19,7 +19,7 @@ const shellQuote = (s) => (SAFE_WORD.test(s) ? s : `'${s.replaceAll("'", "'\\''"
 /** Run-relative paths of one check: the agent output, the secrets file and the screenshot folder. */
 export const handPaths = (slug) => ({ output: `hand/${slug}.json`, secrets: `hand/secrets/${slug}.json`, shots: `hand/${slug}` })
 
-export const handResumeCommand = (runDir) => `${RUN_SH} hand-resume --run ${shellQuote(runDir)}`
+export const handResumeLine = (runDir) => `${RUN_SH} hand-resume --run ${shellQuote(runDir)}`
 
 /** The steps needing permission that an `Approval` with for: hand-action on this case allows (all or none). */
 export const approvedSteps = (packet, approvals, caseId) =>
@@ -100,6 +100,6 @@ export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approv
   dispatch: 'sequential: one at a time; dispatch a request, wait for it to finish, then the next (one browser session at a time)',
   repeats,
   when,
-  resume: handResumeCommand(runDir),
+  resume: handResumeLine(runDir),
   requests: groups.map(requestFor({ runDir, repeats, when, approvals })),
 })

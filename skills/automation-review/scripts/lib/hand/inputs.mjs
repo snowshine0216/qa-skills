@@ -1,0 +1,60 @@
+// What `hand` selects from (SPEC-hand-check "Selection"), I/O edge. Reads, never writes:
+//   - this run's ready qa-test packets (handoff/qa-test/*.json) with their case files;
+//   - the open POSSIBLE PROD calls of this profile's earlier runs (outcomes/openCallsIo: ≤ 30 days,
+//     nothing settled them, so no conclusive hand verdict) with the earlier run's case file and its
+//     qa-test packet, or, for a run handed off before packets existed, a packet built from that
+//     case with the current pack's permission patterns. Grok calls have no case file: not selected.
+//   - approvals.jsonl (hand-action approvals; invalid → the caller stops with exit 1).
+import { dirname, join } from 'node:path'
+import { runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
+import { readApprovals } from '../handoff/io.mjs'
+import { buildPacket } from '../handoff/packets.mjs'
+import { loadOpenCalls } from '../outcomes/openCallsIo.mjs'
+import { readJsonOrNull } from '../runstate/runFiles.mjs'
+import { listNames } from '../runstate/runFolder.mjs'
+
+export const QA_TEST_GATE = Object.freeze({ target: 'qa-test', required: [], satisfied: [] })
+
+const isReady = (p) => p?.kind === 'HandoffPacket' && p.target === 'qa-test' && p.gate.required.every((g) => p.gate.satisfied.includes(g))
+
+/** The folder of a caseId's run (a sibling of `runDir` in the profile folder). */
+export const runFolderOf = (runDir, caseId) => join(dirname(runDir), runIdOfCaseId(caseId).split(':')[1])
+
+/** The case file of any caseId of this profile. */
+export const caseFileOf = (runDir, caseId) => join(runFolderOf(runDir, caseId), 'cases', `${slug(caseId)}.json`)
+
+const currentItems = async (runDir) => {
+  const dir = join(runDir, 'handoff', 'qa-test')
+  const names = (await listNames(dir)).filter((n) => n.endsWith('.json')).sort()
+  const packets = (await Promise.all(names.map((n) => readJsonOrNull(join(dir, n))))).filter(isReady)
+  const kases = await Promise.all(packets.map((p) => readJsonOrNull(caseFileOf(runDir, p.representative))))
+  return packets.map((packet, i) => ({ packet, kase: kases[i] })).filter((item) => item.kase !== null)
+}
+
+const earlierItem = (runDir, ctx) => async (call) => {
+  const kase = await readJsonOrNull(caseFileOf(runDir, call.id))
+  if (kase === null) return { warning: `hand: open call ${call.id} skipped: its case file is missing` }
+  const stored = await readJsonOrNull(join(runFolderOf(runDir, call.id), 'handoff', 'qa-test', `${slug(call.id)}.json`))
+  if (isReady(stored)) return { item: { kase, packet: stored } }
+  const built = buildPacket(kase, QA_TEST_GATE, { runId: call.runId, profile: ctx.profile, patterns: ctx.patterns, createdAt: ctx.createdAt })
+  return built.errors.length > 0 ? { warning: `hand: open call ${call.id} skipped: ${built.errors[0]}` } : { item: { kase, packet: built.packet } }
+}
+
+/**
+ * @param {{ runDir, run, dataRoot, profile, patterns, createdAt }} ctx
+ * @returns {Promise<{ current, earlier, approvals, warnings, notes } | { error }>}
+ */
+export const loadHandInputs = async (ctx) => {
+  const approvals = await readApprovals(ctx.dataRoot)
+  if (!approvals.ok) return { error: { exitCode: 1, error: 'INVALID_APPROVALS', path: approvals.path, errors: approvals.errors } }
+  const open = await loadOpenCalls({ dataRoot: ctx.dataRoot, profile: ctx.profile, runId: ctx.run.runId })
+  const calls = open.calls.filter((c) => c.origin === 'areview' && c.class === 'POSSIBLE PROD')
+  const read = await Promise.all(calls.map(earlierItem(ctx.runDir, ctx)))
+  return {
+    current: await currentItems(ctx.runDir),
+    earlier: read.filter((r) => r.item).map((r) => r.item),
+    approvals: approvals.approvals,
+    warnings: [...open.warnings, ...read.filter((r) => r.warning).map((r) => r.warning)],
+    notes: open.notes,
+  }
+}

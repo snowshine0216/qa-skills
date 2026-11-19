@@ -1,0 +1,65 @@
+// `hand` (SPEC-hand-check "Selection", "Dispatch", "Credentials"), I/O edge, under the profile lock,
+// for a handed-off run: stamp the hand session start (automation-review-hand), read the inputs,
+// select (pure), open the traced `hand` phase, then
+//   - checks to dispatch: hand/secrets/<slug>.json (0600) per selected check and hand/manifest.json
+//     (no password), handed-off → awaiting-hand; the body carries spawnManifest + resume. A failure
+//     while writing removes the secrets again.
+//   - nothing to dispatch (every cluster BLOCKED, or none): handed-off → awaiting-hand → hand-done
+//     → re-rendered in this one call, so the report shows the BLOCKED reasons at once.
+import { join } from 'node:path'
+import { HAND_SKILL } from '../io/stampIo.mjs'
+import { phaseTracer } from '../runstate/measure.mjs'
+import { reviewDateIn } from '../runstate/runId.mjs'
+import { writeJsonAtomic } from '../runstate/runFolder.mjs'
+import { stampStart } from '../runstate/stamps.mjs'
+import { awaitHand, finishHand, isoNow, reRender } from './finish.mjs'
+import { loadHandInputs } from './inputs.mjs'
+import { HAND_MANIFEST_FILE, buildHandManifest, handResumeLine } from './manifest.mjs'
+import { blockedResult } from './results.mjs'
+import { removeHandSecrets, writeHandSecrets } from './secrets.mjs'
+import { publicSelection, selectHandChecks } from './select.mjs'
+
+const counts = (s) => ({ selected: s.selected.length, blocked: s.blocked.length, deferred: s.deferred.length })
+
+const handRecord = ({ startedAt, when, profile, selection, inputs }) => ({
+  startedAt, when, repeats: profile.handCheck.repeats, maxCases: profile.handCheck.maxCases,
+  manifest: selection.selected.length > 0 ? HAND_MANIFEST_FILE : null,
+  selection: publicSelection(selection), warnings: inputs.warnings, notes: inputs.notes,
+})
+
+const dispatch = async (ctx, run, { selection, inputs, hand }) => {
+  try {
+    await writeHandSecrets(ctx.runDir, selection.selected)
+    const manifest = buildHandManifest({ runId: run.runId, runDir: ctx.runDir, groups: selection.selected, repeats: hand.repeats, when: hand.when, approvals: inputs.approvals })
+    await writeJsonAtomic(join(ctx.runDir, HAND_MANIFEST_FILE), manifest)
+  } catch (error) {
+    await removeHandSecrets(ctx.runDir)
+    throw error
+  }
+  const saved = await awaitHand(ctx, run, hand)
+  return { exitCode: 0, state: saved.state, spawnManifest: join(ctx.runDir, HAND_MANIFEST_FILE), resume: handResumeLine(ctx.runDir) }
+}
+
+const closeAtOnce = async (ctx, run, hand) => {
+  const waiting = await awaitHand(ctx, run, hand)
+  const results = hand.selection.blocked.map((entry) => blockedResult(entry, hand.when))
+  const done = await finishHand(ctx, waiting, { results, deferred: hand.selection.deferred })
+  return done.error ? { ...done.error, state: waiting.state } : reRender(ctx, done.run)
+}
+
+/**
+ * @param {{ runDir, run, dataRoot, profile, patterns, clock, env, home, stampIo, renderRun?, afterStateSaved? }} ctx
+ * @returns {Promise<object>} the command body fields
+ */
+export const startHand = async (ctx, run) => {
+  const warnings = await stampStart(ctx.stampIo, ctx.runDir, HAND_SKILL)
+  const startedAt = isoNow(ctx.clock)
+  const inputs = await loadHandInputs({ runDir: ctx.runDir, run, dataRoot: ctx.dataRoot, profile: ctx.profile, patterns: ctx.patterns, createdAt: startedAt })
+  if (inputs.error) return inputs.error
+  const selection = selectHandChecks({ current: inputs.current, earlier: inputs.earlier, maxCases: ctx.profile.handCheck.maxCases })
+  const hand = handRecord({ startedAt, when: reviewDateIn(ctx.clock(), ctx.profile.timeZone), profile: ctx.profile, selection, inputs })
+  phaseTracer(ctx.runDir, run.runId)('hand', 'open', startedAt)
+  const body = selection.selected.length > 0 ? await dispatch(ctx, run, { selection, inputs, hand }) : await closeAtOnce(ctx, run, hand)
+  const all = [...warnings, ...(body.warnings ?? []), ...inputs.warnings]
+  return { ...body, selection: counts(selection), ...(all.length > 0 ? { warnings: all } : {}) }
+}

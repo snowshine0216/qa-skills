@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // CLI boundary for automation-review: parse the verb, call the command, print one JSON line.
-// A run that stops for judgment also prints `SPAWN_MANIFEST: <abs path>` and `RESUME: <command>`
-// after the JSON line; the orchestrator dispatches the manifest, then runs the RESUME command.
+// A run that stops for judgment (or `hand`, for the hand check) also prints `SPAWN_MANIFEST: <abs path>`
+// and `RESUME: <command>` after the JSON line; the orchestrator dispatches the manifest (the hand
+// manifest one request at a time), then runs the RESUME command.
 // Exit codes: 0 ok · 1 usage / validation · 2 environment (network, lock).
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { runCommand } from './lib/cli/runCommand.mjs'
@@ -17,10 +18,12 @@ import { approveCommand, handoffCommand } from './lib/cli/approve.mjs'
 import { APPROVE_USAGE, HANDOFF_USAGE } from './lib/cli/approveArgs.mjs'
 import { outcomeCommand } from './lib/cli/outcome.mjs'
 import { OUTCOME_USAGE } from './lib/cli/outcomeArgs.mjs'
+import { handCommand, handResumeCli } from './lib/cli/hand.mjs'
+import { HAND_RESUME_USAGE, HAND_USAGE } from './lib/cli/handArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | run.sh --self-test | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${HAND_USAGE} | ${HAND_RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | run.sh --self-test | run.sh --help`
 
 /** Pure: the stdout lines for a command result. */
 export const outputLines = (body) => [
@@ -46,6 +49,8 @@ const COMMANDS = Object.freeze({
   approve: (args, deps) => approveCommand(args, deps),
   handoff: (args, deps) => handoffCommand(args, deps),
   outcome: (args, deps) => outcomeCommand(args, deps),
+  hand: (args, deps) => handCommand(args, deps),
+  'hand-resume': (args, deps) => handResumeCli(args, deps),
 })
 
 export const main = async (argv, deps = {}, write = (s) => process.stdout.write(s)) => {

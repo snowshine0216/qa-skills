@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HAND_AGENT, HAND_MANIFEST_FILE, actionList, approvedSteps, buildHandManifest, handPaths, handResumeCommand, handTask } from '../../lib/hand/manifest.mjs'
+import { HAND_AGENT, HAND_MANIFEST_FILE, actionList, approvedSteps, buildHandManifest, handPaths, handResumeLine, handTask } from '../../lib/hand/manifest.mjs'
 import { selectHandChecks } from '../../lib/hand/select.mjs'
 import { approval } from '../handoff/fixtures.mjs'
 import { PASSWORD, qaItem } from './fixtures.mjs'
@@ -78,7 +78,7 @@ describe('buildHandManifest', () => {
   it('one automation-review-hand request per selected check, dispatched sequentially', () => {
     const m = manifest()
     expect(HAND_MANIFEST_FILE).toBe('hand/manifest.json')
-    expect(m).toMatchObject({ apiVersion: 'automation-review/v1', kind: 'HandManifest', stage: 'hand', runId: 'synth:2026-11-18', sequential: true, resume: handResumeCommand(RUN_DIR) })
+    expect(m).toMatchObject({ apiVersion: 'automation-review/v1', kind: 'HandManifest', stage: 'hand', runId: 'synth:2026-11-18', sequential: true, resume: handResumeLine(RUN_DIR) })
     expect(m.dispatch).toMatch(/one at a time/)
     expect(m.requests).toHaveLength(1)
     const [r] = m.requests
@@ -93,6 +93,6 @@ describe('buildHandManifest', () => {
   })
 
   it('the resume command is hand-resume on the run folder', () => {
-    expect(handResumeCommand(RUN_DIR)).toBe(`bash skills/automation-review/scripts/run.sh hand-resume --run ${RUN_DIR}`)
+    expect(handResumeLine(RUN_DIR)).toBe(`bash skills/automation-review/scripts/run.sh hand-resume --run ${RUN_DIR}`)
   })
 })

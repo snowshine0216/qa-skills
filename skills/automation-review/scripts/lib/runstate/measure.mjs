@@ -4,7 +4,9 @@
 // review-summary.json `phases` agree. judge and synth open when their manifest is written and
 // close in the resume that reads the outputs (they span the dispatch). publish is traced only:
 // it runs after the summary is written and is not a summary phase name. handoff (T15) runs after
-// publish: it is recorded in run.json phases and the trace, not in review-summary.json.
+// publish: it is recorded in run.json phases and the trace, not in review-summary.json. hand
+// (T17/T18) opens at `hand` and closes in the `hand-resume` that records the results (it spans the
+// dispatch, like judge); the re-render after it is another `render` record.
 // The trace lives in its own folder: the writer's loss flag (a run.json beside the trace) then
 // never touches the run's own run.json. Tracing never throws and never changes the run.
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -13,7 +15,7 @@ import { buildStageRecord } from '../../../../../lib/run-trace/events.mjs'
 import { TRACE_FILENAME, appendTraceSync } from '../../../../../lib/run-trace/writer.mjs'
 
 export const TRACE_DIR = 'trace'
-export const MEASURED_PHASES = Object.freeze(['gather', 'extract', 'rules', 'judge', 'synth', 'render', 'publish', 'handoff'])
+export const MEASURED_PHASES = Object.freeze(['gather', 'extract', 'rules', 'judge', 'synth', 'render', 'publish', 'handoff', 'hand'])
 
 export const traceFile = (runDir) => join(runDir, TRACE_DIR, TRACE_FILENAME)
 

@@ -74,6 +74,19 @@ describe('run.sh smoke', () => {
     rmSync(root, { recursive: true, force: true })
   }, TWO_SPAWNS_BUDGET_MS)
 
+  it('hand without arguments exits 1 USAGE; hand-resume on a folder that is no run exits 1, writing nothing (T17/T18)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ar-smoke-hand-'))
+    const hand = sh(['hand'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(hand.status).toBe(1)
+    expect(jsonLine(hand.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 1, command: 'hand', error: 'USAGE' })
+    const resume = sh(['hand-resume', '--run', root], { QA_SKILLS_MAIN_ROOT: root })
+    expect(resume.status).toBe(1)
+    expect(resume.stdout.trim().split('\n')).toHaveLength(1)
+    expect(jsonLine(resume.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 1, command: 'hand-resume', error: 'NOT_A_RUN' })
+    expect(existsSync(join(root, 'output'))).toBe(false)
+    rmSync(root, { recursive: true, force: true })
+  }, TWO_SPAWNS_BUDGET_MS)
+
   it('run --dry-run with a bad date exits 1 before any I/O', () => {
     const out = sh(['run', '--profile', 'reporteditor', '--dry-run', '--date', '2026-02-30'])
     expect(out.status).toBe(1)
