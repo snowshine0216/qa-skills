@@ -252,8 +252,9 @@ no Diagnose, Fix or Jira work.
   one at a time.
 - **Scope guard:** before acting, the agent compares each step with the packet's allowed actions.
   A step marked `needs-permission` without a matching `hand-action` approval is not performed, and
-  the verdict is `BLOCKED (owner stop)`. A packet with an UNRESOLVED open URL or account is
-  `BLOCKED (unresolved <field>)` without a browser run.
+  the verdict is `BLOCKED (owner stop)`. A packet with an UNRESOLVED account is
+  `BLOCKED (unresolved account)` without a browser run; an UNRESOLVED open URL is dispatched with a
+  warning (SPEC-hand-check, owner decision B, 2026-11-19).
 - **Output:** `hand/HAND-REPORT.md` in the Test Bot contract format (`| Case | IDs | Verdict | Class |
   Notes |`, `**When:**`), so existing parsers read it, plus `hand/<caseId>.json` and screenshots.
   The report is then re-rendered with the Hand check column filled. The pre-hand version is kept,

@@ -2,7 +2,7 @@
 // { target, eligible, reason, required, satisfied, ready }. ready = eligible and every required
 // gate satisfied; nothing is ever ready without its gate.
 //   qa-test   POSSIBLE PROD (visual too) not hand-checked (conclusive verdict) within the window;
-//             no gate. An unresolved open URL still gets a packet (hand-check BLOCKs it).
+//             no gate. An unresolved open URL still gets a packet (hand-check dispatches it with a warning).
 //   diagnose  hand verdict FAIL PRODUCT within the window + an Approval for: 'diagnose'.
 //   fix       SCRIPT with a resolved spec, a build and an error; no approval (the profile's
 //             handoff.fix.mode says plan-only or implement). Never ENV, never POSSIBLE PROD.

@@ -18,8 +18,9 @@ hand verdict: one check per cluster (the representative TC), ordered new failure
 open call, capped at `profile.handCheck.maxCases`. The rest are listed as deferred, with the reason
 `cap`.
 
-Packets with an UNRESOLVED open URL or account are not run. They get `BLOCKED (unresolved <field>)`
-immediately.
+Packets with an UNRESOLVED account are not run. They get `BLOCKED (unresolved account)` immediately.
+An UNRESOLVED open URL (or an object GUID a step lacks) is dispatched with a warning (owner decision B
+below).
 
 ### Dispatch
 
@@ -90,8 +91,9 @@ re-render (SPEC-report-render).
   hand verdict; Grok calls have no case file and are not selected). For an earlier call the request is
   built from that run's case file and its `qa-test` packet, or, for a run handed off before packets
   existed, a packet built from that case with the current pack's patterns. The representative of a
-  cluster is its first caseId (sorted) with the open URL and the account (user and password) resolved;
-  a cluster with none is `BLOCKED (unresolved openUrl|account)` and never dispatched (outside the cap).
+  cluster is its first caseId (sorted) with every input resolved, else the first with the account (user
+  and password) resolved; a cluster with none is `BLOCKED (unresolved account)` and never dispatched
+  (outside the cap). An unresolved open URL no longer blocks (owner decision B below).
   An earlier open call on a TC this run checks is a **sibling** of this run's check (one browser check
   per TC; it inherits the verdict). Earlier calls of other TCs group by that run's cluster, oldest first.
 - **Approvals:** an `Approval` with `for: hand-action` on the representative's caseId approves all its
@@ -150,7 +152,7 @@ Review findings (code-reviewer, security-auditor) on Phase 3, each fixed test-fi
   did not select, or a selected check without a request (exit 1 `INVALID_RUN_FILES`, secrets removed), and
   rebuilds every read and write path from `handPaths(slug(caseId))`. A run written before the sha existed
   is accepted with a warning.
-- **Prose steps:** each judge-written step is classified with the pack's `permissionPatterns` (matched
+- **Prose steps:** each judge-written step (Expect lines excepted: owner decision A below) is classified with the pack's `permissionPatterns` (matched
   anywhere in the text; no patterns: every step); a match is marked `NEEDS PERMISSION, not approved: stop
   before it with BLOCKED (owner stop)` unless a hand-action approval covers the case. The task and the agent
   say: the Steps describe the check; perform only the listed actions plus opening the URL, logging in,
@@ -178,9 +180,35 @@ Review findings (code-reviewer, security-auditor) on Phase 3, each fixed test-fi
 - **Small:** `status` suggests `hand` for a handed-off run; the `hand` phase trace gets a `fail` record when
   `hand` throws.
 
+## Owner decisions 2026-11-19 (after Checkpoint D)
+
+- **A. Expect lines are never permission stops.** An Expect line (a step starting with `Expect` after any
+  number, e.g. `2. Expect the Share dialog opens`, and the separate `Expect:` line) is passed through as
+  plain text with no stop marker: recording it is enough. The other numbered prose steps and the
+  Actions list are classified with the pack patterns as before.
+- **B. Unresolved objects warn and go ahead.** Most have a workaround when the agent follows the steps
+  the script specifies (the spec's helpers open or locate the object, or create it through the same
+  route or API, even if it was deleted). So:
+  - An unresolved open URL, or a later step holding an `UNRESOLVED — …` marker (an object GUID the
+    script did not give), is **dispatched**, not blocked, and competes for the cap like any check (order
+    and cap unchanged). The selection records `unresolved` inputs and one warning each
+    (`unresolved openUrl: <what is missing>`, `unresolved step <n>: …`), shown in the `hand` command's
+    warnings (`<caseId>: …`), in run.json `hand.selection` (public form: `unresolved` field names and
+    `warnings`) and in the HAND-REPORT notes (`Dispatched with unresolved <field>.`).
+  - The task's open line names the best known start (`Open: start at the Library home <base URL>`, with
+    the project name and GUID when known; `Open: start at Library home` otherwise), never a broken URL,
+    followed by one block per input: `UNRESOLVED <field> — <what is missing>. Follow the spec's Actions
+    in order (they open, locate or create the object the way the script does) to reach it; if you
+    cannot reach it, the verdict is INCONCLUSIVE (unresolved <field>), not BLOCKED.` The agent never
+    guesses a GUID or a URL.
+  - An unresolved **account** stays `BLOCKED (unresolved account)` at once: nothing to log in with.
+  - Permission rules are unchanged: a step needing permission still stops with `BLOCKED (owner stop)`
+    unless a hand-action approval covers the case.
+
 ## Testing strategy
 
-- Pure: selection order and cap; immediate BLOCKED for unresolved packets; permission matching;
+- Pure: selection order and cap; immediate BLOCKED for an unresolved account; dispatch with a warning
+  for an unresolved open URL or step; permission matching;
   output validation; the scope-violation audit; HAND-REPORT format parsed by the scorecard's existing
   hand-report parser (round-trip test).
 - Secrets: the manifest and outputs contain no password (test); the secrets file is removed after

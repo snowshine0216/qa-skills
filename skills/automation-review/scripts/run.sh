@@ -52,8 +52,8 @@ clearance event per (open call, first passing run) to outcomes.jsonl (attributio
 product-changed-only | both | neither; run.json clearance). Ledger missing or locked: GROK_OPEN_CALLS_UNAVAILABLE.
 known add also appends a known-promoted event. An invalid outcomes.jsonl stops run and resume (exit 1).
 Hand check: hand selects one check per cluster (this run's qa-test packets, then the oldest open POSSIBLE PROD call
-of an earlier run; up to profile handCheck.maxCases, the rest deferred "cap"); an unresolved open URL or account is
-BLOCKED (unresolved <field>) at once. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json
+of an earlier run; up to profile handCheck.maxCases, the rest deferred "cap"); an unresolved account is
+BLOCKED (unresolved account) at once; an unresolved open URL is dispatched with a warning. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json
 (no password; "sequential": true) and stops at awaiting-hand with SPAWN_MANIFEST: + RESUME:. Dispatch the
 automation-review-hand requests one request at a time, then run hand-resume: it validates and audits each output
 (an action outside allowedActions or a hand-action approval voids the verdict: INCONCLUSIVE (scope violation), red

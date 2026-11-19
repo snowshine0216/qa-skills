@@ -41,7 +41,7 @@ bash skills/automation-review/scripts/run.sh --self-test               # materia
 - Clearance (every run): open calls = earlier unsettled calls ≤ 30 days (this profile's, and Grok's from the scorecard ledger, read-only;
   missing or locked: `GROK_OPEN_CALLS_UNAVAILABLE`). A TC seen passing (its spec ran, not failed) gets one clearance event per open call in `outcomes.jsonl`.
 - Hand check: one check per cluster, this run's QA-Test packets first, then the oldest open POSSIBLE PROD call, up to `handCheck.maxCases`
-  (the rest deferred: `cap`). An unresolved open URL or account is `BLOCKED (unresolved <field>)` at once; nothing to dispatch → `re-rendered` at once.
+  (the rest deferred: `cap`). An unresolved account is `BLOCKED (unresolved account)` at once; an unresolved open URL is dispatched with a warning (agent: INCONCLUSIVE if unreachable); nothing to dispatch → `re-rendered` at once.
 - Output: one JSON line (`apiVersion: automation-review/v1`). Exit 0 ok (also "stopped for dispatch"), 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 
 ## At `SPAWN_MANIFEST:`
