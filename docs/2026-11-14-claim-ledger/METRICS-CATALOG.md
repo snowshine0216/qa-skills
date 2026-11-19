@@ -270,7 +270,7 @@ an approved plan, features tested, AI new-feature defects.
 
 | Function id | Name | Skill keys (stamp skill) | Metrics shown |
 |---|---|---|---|
-| `automation-review` | Automation review | `review`, `hand`, `fix`, `fixdirect` | `review.*`, `misclassified`, `fallback`, `hand.*`, `fix.*`, `fixdirect.*`, `defect.precision` / `defect.count` with `workflow = pipeline` |
+| `automation-review` | Automation review | `review`, `hand`, `areview`, `areviewhand`, `fix`, `fixdirect` | `review.*`, `misclassified`, `fallback`, `hand.*`, `areview.*`, `areviewhand.*`, `duration.per-run:areview`, `fix.*`, `fixdirect.*`, `defect.precision` / `defect.count` with `workflow = pipeline` |
 | `rtt-verify` | RTT verify | `verify` (`rtt-verify`: strategy-test) | `verify.precision`, `verify.fallback`, `verify.coverage` |
 | `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.precision` with `workflow = qa-test-run`, `defect.discovery-coverage`, `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code` |
 

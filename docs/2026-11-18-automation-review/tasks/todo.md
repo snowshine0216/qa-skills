@@ -488,14 +488,30 @@ verification recorded here when done. Base test command:
   - Files: `metrics/{areview,duration,dims,costSkills}.mjs`, catalog, tests.
   - Deps: T20.
 
-- [ ] **T22 UI rows + evidence allowlist** (M) — §5
+- [x] **T22 UI rows + evidence allowlist** (M) — §5
+  - Done 2026-11-19 (implementer; coordinator re-verified + viewed screenshots): `a9a23e98c` function scope adds
+    `areview`/`areviewhand` (+ run wall time in turnaround); `a7b78e286` ms durations (p50 · p90 · n · pending) and
+    `· N suspended`; `d81d21544` two scorecard rows; `54c574367` allowlist `output/automation-review/` (refuses `cases/`,
+    `hand/secrets/`, `handoff/qa-test/*.md` in any case, symlinks judged by target; serves report.html, md, images,
+    review-summary.json, run.json, stamps only; report.html LOCAL_ONLY under `serve --public`, sandboxed, no scripts);
+    `8b283c06f` evidence viewer (case in public form only); `d1f26e291` pre-existing 8 px overflow at 390 px fixed;
+    `b8990b827` areview sections on the Automation review tab. Evidence (gitignored):
+    `output/playwright/harness-scorecard/areview-*.png` (scorecard 1440/390, evidence 1440/390, refused cases/, duration).
+    Verify: scorecard 199 / 2487; automation-review + lib 221 / 2820; self-tests ok; answer key unchanged.
   - Acceptance: two scorecard rows; evidence viewer opens case + `report.html#cN`; allowlist excludes `cases/` and `hand/secrets/`.
   - Verify: tests; Playwright desktop + mobile evidence under `output/playwright/`.
   - Files: `ui/js/render/{scorecard,evidenceViewer}.js`, server allowlist, tests.
   - Deps: T21.
 
 ### Checkpoint E
-- [ ] Suite green; both rows show live values; Grok numbers unchanged apart from traced clearances. Report to owner.
+- [x] Suite green; both rows show live values; Grok numbers unchanged apart from traced clearances. Report to owner.
+  - 2026-11-19: suites green (above). Live rows (scratch copy, sources grok + areview + usage): automation-review success 148/153,
+    prod-precision 0/1 · 28 pending, cost coverage 103/153; hand check conclusive 1/19 (13 BLOCKED unresolved openUrl).
+    **Grok regression proof on real data:** `f3c32bff1` (pre-Phase 4, `git archive`) vs HEAD, both collecting `~/Work/qa-runs`
+    (HEAD also areview): review.coverage 1101/1111, prod-precision 13/53 · 145 pending, prod-recall-observed 8/12,
+    unchecked-prod 128/181 · 17, hand.conclusive 49/63, hand.product-recall-observed 12/12 — identical in both.
+    `status --metric areview.prod-precision --breakdown layer` works (live: llm only). METRICS-CATALOG function table updated.
+    Report sent to owner; Phase 5 waits for the owner's read.
 
 ## Phase 5: Scheduler
 
