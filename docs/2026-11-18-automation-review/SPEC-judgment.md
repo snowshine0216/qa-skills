@@ -99,6 +99,13 @@ After validation, `guard` (rule-engine L4) turns each result into the final `Dec
 - Validation: letters A, B, C… in order, every caseId exists, text ≤ 400 characters per note. On
   failure the report renders "Pattern notes unavailable (synthesis output invalid)". The run never
   blocks on synthesis.
+- **Synth repair round (added 2026-11-19, Phase 3, after run `afternoon:2026-11-18-17` lost 8 valid
+  notes to a 205-character headline):** a missing or invalid first synth output gets one repair round,
+  mirroring the judge repair: `judgment/repair/synth-manifest.json` (every error, capped at 40), then
+  `run.synthesis.repair` saved, then the invalid output moved to `judgment/repair/_synth.previous.json`;
+  the state stays `awaiting-synthesis` and `status` points at the repair manifest. Inside the round a
+  missing output waits (OUTPUTS_MISSING, nothing changed) unless `--finalize`; a still-invalid output
+  renders the fallback. `--finalize` before the round closes at once.
 
 ### Agent definitions
 

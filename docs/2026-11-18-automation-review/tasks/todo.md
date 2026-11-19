@@ -314,6 +314,14 @@ verification recorded here when done. Base test command:
 
 ## Phase 3: Handoff, outcomes, hand checks
 
+- [x] **T14a Synth repair round** (S) — finding from Checkpoint C
+  - Done: 2170 tests green, self-test ok. A missing or invalid first synth output gets one repair round
+    (`judgment/repair/synth-manifest.json` with every error, `run.synthesis.repair` saved, invalid
+    output kept as `judgment/repair/_synth.previous.json`); still invalid → fallback; repair output
+    missing → OUTPUTS_MISSING unless `--finalize`; `status` points at the repair manifest. RED→GREEN:
+    `synthRepair.test` (pure), `synthPhase.test` (incl. crash before the move), `resumeCommand.test`
+    (run `-17` 205-character headline → repaired notes render).
+
 - [ ] **T15 Handoff gates + packets + approve** (M) — SPEC-handoff
   - Acceptance: `gateFor` table; permission classifier from the pack; packet JSON + markdown per target; `QUEUE.md`; `approve` CLI (incl. `--cluster`).
   - Verify: gate table tests; property: no ENV/unresolved in fix, no unconfirmed in jira.

@@ -1,8 +1,8 @@
 // Synth output validation (SPEC-judgment "Synthesis (L5)"). Pure. The output is
 // { patternNotes: [{ letter, text, caseIds }], headline }: letters A, B, C… in order, text at most
 // 400 characters, every caseId a case of this run, no angle-bracket placeholder or {{…}} token,
-// headline at most 200 characters. Synthesis never blocks the run: synthesisOf turns any failure
-// into status 'unavailable' with its first error (no repair round). Error text goes through
+// headline at most 200 characters. validateSynthOutput lists every error (the repair round quotes
+// them, synthRepair.mjs); synthesisOf turns any failure into status 'unavailable' with its first error. Error text goes through
 // safeText, so no raw placeholder reaches the page.
 import { PLACEHOLDER_PATTERN } from '../../../../../lib/qa-review/index.mjs'
 import { isObject, safeText } from './resultRules.mjs'

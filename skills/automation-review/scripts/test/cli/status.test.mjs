@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
-import { listCommand, statusCommand } from '../../lib/cli/status.mjs'
+import { listCommand, nextStep, statusCommand } from '../../lib/cli/status.mjs'
 import { showCommand } from '../../lib/cli/show.mjs'
 import { parseViewArgs } from '../../lib/cli/viewArgs.mjs'
 import { secretValues } from '../../lib/judgment/scrub.mjs'
@@ -125,3 +125,11 @@ describe('the views are read-only', () => {
 })
 
 const caseWithSecretOf = () => allCases(join(profileDir(), '2026-11-18')).find((c) => secretValues(c).some((v) => v.length >= 4))
+
+describe('nextStep (pure)', () => {
+  it('awaiting-synthesis points at the synth manifest, or at the synth repair manifest inside the repair round', () => {
+    expect(nextStep('/r', 'awaiting-synthesis').spawnManifest).toBe('/r/judgment/synth-manifest.json')
+    expect(nextStep('/r', 'awaiting-synthesis', { synthRepair: true }).spawnManifest).toBe('/r/judgment/repair/synth-manifest.json')
+    expect(nextStep('/r', 'awaiting-repair', { synthRepair: false }).spawnManifest).toBe('/r/judgment/repair/manifest.json')
+  })
+})

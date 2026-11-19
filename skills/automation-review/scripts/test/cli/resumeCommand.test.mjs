@@ -297,14 +297,18 @@ describe('resume: synthesis (L5)', () => {
   })
 
   it.each([
-    ['missing (dispatched, nothing written)', null, 'output: missing (judgment/out/_synth.json)'],
     ['not JSON', 'oops {', /^output: not valid JSON/],
     ['letters out of order', { patternNotes: [{ letter: 'B', text: 't', caseIds: [] }], headline: 'h' }, 'patternNotes[0].letter: must be "A"'],
     ['a placeholder', { patternNotes: [], headline: 'Fix {{this}}' }, 'headline: contains a placeholder "{ {this} }"'],
-  ])('an output %s → rendered with the fallback line (no repair round)', async (_, value, error) => {
-    if (value !== null) writeSynth(value)
+  ])('an output %s → one repair round, still invalid → rendered with the fallback line', async (_, value, error) => {
+    writeSynth(value)
+    const first = await resume()
+    expect(first).toMatchObject({ exitCode: 0, state: 'awaiting-synthesis', spawnManifest: join(dir, 'judgment/repair/synth-manifest.json'), synthesis: { repair: { missing: false } } })
+    expect(first.resume).toContain(dir)
+    expect(readJson(first.spawnManifest).requests[0].errors[0]).toEqual(typeof error === 'string' ? error : expect.stringMatching(error))
+    writeSynth(value)
     const out = await resume()
-    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', synthesis: { status: 'unavailable' } })
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', synthesis: { status: 'unavailable', repaired: true } })
     expect(out.spawnManifest).toBeUndefined()
     const run = runJson()
     expect(run.synthesis.status).toBe('unavailable')
@@ -314,6 +318,28 @@ describe('resume: synthesis (L5)', () => {
     expect(html).not.toMatch(/class="pat">[A-Z]\) /)
     expect(html).not.toContain('{{')
     expect(readJson(join(dir, 'review-summary.json')).patternNotes).toEqual([])
+  })
+
+  it('a too-long headline (run -17) → repair round → a valid repaired output renders the notes', async () => {
+    const input = readJson(join(dir, 'judgment/in/_synth.json'))
+    const notes = [{ letter: 'A', text: 'One pattern.', caseIds: [input.decisions[0].caseId] }]
+    writeSynth({ patternNotes: notes, headline: 'x'.repeat(205) })
+    const first = await resume()
+    expect(readJson(first.spawnManifest).requests[0].errors).toEqual(['headline: 205 characters, max 200'])
+    expect(existsSync(join(dir, 'judgment/repair/_synth.previous.json'))).toBe(true)
+    writeSynth({ patternNotes: notes, headline: 'One pattern today.' })
+    const out = await resume()
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', synthesis: { status: 'ok', patternNotes: 1, repaired: true } })
+    expect(readFileSync(join(dir, 'report.html'), 'utf8')).toContain('<div class="pat">A) One pattern.</div>')
+  })
+
+  it('a missing output (dispatched, nothing written) → repair round; still missing → exit 1 OUTPUTS_MISSING; --finalize → fallback', async () => {
+    const first = await resume()
+    expect(first).toMatchObject({ exitCode: 0, state: 'awaiting-synthesis', synthesis: { repair: { missing: true } } })
+    const waiting = await resume()
+    expect(waiting).toMatchObject({ exitCode: 1, error: 'OUTPUTS_MISSING', state: 'awaiting-synthesis', manifest: join(dir, 'judgment/repair/synth-manifest.json') })
+    const out = await resumeCommand(['--run', dir, '--finalize'], deps())
+    expect(out).toMatchObject({ exitCode: 0, state: 'rendered', synthesis: { status: 'unavailable', error: 'output: missing (judgment/out/_synth.json)', repaired: true } })
   })
 
   it('--finalize in awaiting-synthesis → the same fallback', async () => {

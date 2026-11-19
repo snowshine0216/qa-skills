@@ -27,7 +27,7 @@ bash skills/automation-review/scripts/run.sh --self-test               # materia
 - `--no-judge`: render at once; pending cases show as NOT ASSESSED "pending judgment"; no agents.
 - `--dry-run`: temp data root, no publish copy.
 - `--finalize` (`awaiting-repair` / `awaiting-synthesis` only): close an unfinished round without
-  dispatch. Missing repair outputs become NOT ASSESSED (G4). Missing synthesis renders "Pattern notes unavailable".
+  dispatch. Missing judge repair outputs become NOT ASSESSED (G4). Missing synthesis renders "Pattern notes unavailable".
 - `resume` continues a run from any stored state. After a crash at `gathered`, `extracted` or
   `decided-by-rules` it works from the saved files. A changed file or rule pack is exit 1, never redone silently.
 - Output: one JSON line (`apiVersion: automation-review/v1`). Exit 0 ok (also "stopped for
@@ -55,8 +55,10 @@ The manifests come in this order, one per stop:
 2. `judgment/repair/manifest.json` (only when a judge output was missing or invalid): one repair
    round for the failing clusters. Anything still invalid after it becomes NOT ASSESSED (G4).
 3. `judgment/synth-manifest.json`: one `automation-review-synth` request, for the pattern notes.
+4. `judgment/repair/synth-manifest.json` (only when the synth output was missing or invalid): its
+   one repair round. Still invalid after it renders "Pattern notes unavailable".
 
-`RESUME` after the synth round renders and publishes, and the line shows `state: rendered`.
+`RESUME` after the synth round (or its repair) renders and publishes, and the line shows `state: rendered`.
 `resume` without any judge output is exit 1 `OUTPUTS_MISSING`: dispatch first. Nothing changes.
 `resume` on a rendered run does nothing. If the session must end mid-round, run
 `resume --finalize`.

@@ -6,8 +6,10 @@
 //   awaiting-judgment / awaiting-repair: validate the judge outputs → the one repair round
 //     (SPAWN_MANIFEST + RESUME, exit 0) or guard + assemble → judged → synthesis
 //   judged: write the synth input + manifest → awaiting-synthesis (SPAWN_MANIFEST + RESUME, exit 0)
-//   awaiting-synthesis: read the synth output → synthesized (a missing or invalid output renders
-//     "Pattern notes unavailable (…)"; synthesis never blocks) → render → publish
+//   awaiting-synthesis: read the synth output; a missing or invalid first output → its one repair
+//     round (SPAWN_MANIFEST + RESUME, exit 0); a repair output not written yet → exit 1
+//     OUTPUTS_MISSING (nothing changed); otherwise synthesized (still invalid renders "Pattern notes
+//     unavailable (…)") → render → publish
 //   synthesized: render → publish (a run stopped between the two)
 //   rendered: a no-op, exit 0 (idempotent)
 //   created: exit 1 (gather never finished: start a new run).

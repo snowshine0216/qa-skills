@@ -87,14 +87,15 @@ export const runCommand = async (argv, deps = {}) => {
 // TEST SEAM only (isMaterializeMode): stub outputs for each manifest, then resume in-process,
 // until the run stops asking for a dispatch (judge, then synth; at most MAX_ROUNDS).
 const MAX_ROUNDS = 4
+const isSynthManifest = (manifest) => manifest.kind === 'SynthManifest' || manifest.kind === 'SynthRepairManifest'
 const writeStubs = (runDir, manifest) =>
-  (manifest.kind === 'SynthManifest' ? writeMaterializedSynth(runDir) : writeMaterializedOutputs(runDir, manifest))
+  (isSynthManifest(manifest) ? writeMaterializedSynth(runDir) : writeMaterializedOutputs(runDir, manifest))
 
 const materializeRounds = async (d, runDir, body, done, round) => {
   if (!body.spawnManifest || round >= MAX_ROUNDS) return { body, done }
   const manifest = JSON.parse(await readFile(body.spawnManifest, 'utf8'))
   const written = await writeStubs(runDir, manifest)
-  const key = manifest.kind === 'SynthManifest' ? 'synth' : 'requests'
+  const key = isSynthManifest(manifest) ? 'synth' : 'requests'
   const resumed = await resumeCommand(['--run', runDir], d)
   return materializeRounds(d, runDir, resumed, { ...done, [key]: (done[key] ?? 0) + written }, round + 1)
 }

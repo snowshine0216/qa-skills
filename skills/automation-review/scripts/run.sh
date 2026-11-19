@@ -27,8 +27,8 @@ and prints SPAWN_MANIFEST: <path> and RESUME: <command> after the JSON line; dis
 then run the RESUME command. resume validates the outputs: a missing or invalid one gets one repair
 round (SPAWN_MANIFEST: + RESUME: again), then guardrails and decisions. resume then writes
 judgment/synth-manifest.json (one synthesizer request) and stops at awaiting-synthesis; dispatch it
-and resume again to render. A missing or invalid synth output renders "Pattern notes unavailable"
-(no repair round). --finalize closes an unfinished repair or synthesis round without dispatch.
+and resume again to render. A missing or invalid synth output gets one repair round
+(judgment/repair/synth-manifest.json); still invalid renders "Pattern notes unavailable". --finalize closes an unfinished repair or synthesis round without dispatch.
 --no-judge renders at once, pending cases as NOT ASSESSED, with no synthesis.
 resume also continues a run that stopped (crash) at gathered, extracted or decided-by-rules from
 its saved files (checked first; a changed file or rule pack is exit 1, never silently redone).

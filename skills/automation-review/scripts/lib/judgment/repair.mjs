@@ -16,7 +16,7 @@ export const previousPath = (request) => `judgment/repair/${slugOf(request)}.pre
 /** The checked requests that need the repair round (missing or invalid output). */
 export const failingRequests = (checked) => checked.filter((c) => !c.validation.ok)
 
-const errorLines = (errors) => {
+export const errorLines = (errors) => {
   const shown = errors.slice(0, MAX_ERRORS_IN_TASK).map((e) => `- ${e}`)
   const more = errors.length - shown.length
   return more > 0 ? [...shown, `(+${more} more errors)`] : shown

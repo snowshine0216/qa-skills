@@ -11,6 +11,7 @@ import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { MANIFEST_FILE, resumeCommand } from '../judgment/manifest.mjs'
 import { REPAIR_MANIFEST_FILE } from '../judgment/repair.mjs'
 import { SYNTH_MANIFEST_FILE } from '../judgment/synth.mjs'
+import { SYNTH_REPAIR_MANIFEST_FILE } from '../judgment/synthRepair.mjs'
 import { PROFILES_DIR } from '../runstate/loadProfile.mjs'
 import { holderPath } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
@@ -24,10 +25,12 @@ const LIST_LIMIT = 20
 const WAITING = Object.freeze({ 'awaiting-judgment': MANIFEST_FILE, 'awaiting-repair': REPAIR_MANIFEST_FILE, 'awaiting-synthesis': SYNTH_MANIFEST_FILE })
 const STOPPED = Object.freeze(['gathered', 'extracted', 'decided-by-rules', 'judged', 'synthesized'])
 
-/** Pure: what to do next with a run in `state`. */
-export const nextStep = (runDir, state) => {
+const waitingManifest = (state, synthRepair) => (state === 'awaiting-synthesis' && synthRepair ? SYNTH_REPAIR_MANIFEST_FILE : WAITING[state])
+
+/** Pure: what to do next with a run in `state` (synthRepair: the run is inside the synth repair round). */
+export const nextStep = (runDir, state, { synthRepair = false } = {}) => {
   if (WAITING[state]) {
-    const spawnManifest = join(runDir, WAITING[state])
+    const spawnManifest = join(runDir, waitingManifest(state, synthRepair))
     return { next: `dispatch ${spawnManifest} (one agent per request, in parallel), then run the resume command`, spawnManifest, resume: resumeCommand(runDir) }
   }
   if (STOPPED.includes(state)) return { next: 'the run stopped between steps: run the resume command', resume: resumeCommand(runDir) }
@@ -48,7 +51,7 @@ const runView = async (profileDir, folder) => {
     counts: summary?.counts ?? null, cases: Array.isArray(summary?.cases) ? summary.cases.length : null,
     page: { report: existsSync(report) ? report : null, published: PUBLISHED.includes(run.publish?.action) ? run.publish.path : null },
     warnings: Array.isArray(run.errors) ? run.errors.length : 0,
-    ...nextStep(runDir, run.state),
+    ...nextStep(runDir, run.state, { synthRepair: Boolean(run.synthesis?.repair) }),
   }
 }
 

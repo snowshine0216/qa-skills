@@ -50,9 +50,7 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
     ≈ 3–4 M (64+ requests).
   - Answer key signed (`answer-key.md`, run `-17`): ours 28/31 correct vs Grok 23/30; 3 candidate
     judge-policy refinements listed there await the owner.
-  - **Synthesis has no repair round:** run `-17`'s synth output (8 valid notes) was discarded for a
-    205-character headline (max 200); the page shows "Pattern notes unavailable". Fix first (small,
-    TDD): one synth repair round, mirroring the judge repair, before the unavailable fallback.
+    - Synthesis repair round: fixed (T14a, 2026-11-19).
 
 ## Resume
 

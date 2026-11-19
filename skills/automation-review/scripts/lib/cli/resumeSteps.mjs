@@ -2,14 +2,16 @@
 //   judging      awaiting-judgment / awaiting-repair → repair round (stop) or judged → synthesize
 //   synthesize   judged → awaiting-synthesis: SPAWN_MANIFEST + RESUME (stop); with --finalize the
 //                synthesis is closed at once (no dispatch is possible any more)
-//   synthesized  awaiting-synthesis → synthesized (valid notes or the fallback) → render
+//   synthesized  awaiting-synthesis → the one synth repair round (SPAWN_MANIFEST + RESUME, stop), a
+//                missing repair output (exit 1 OUTPUTS_MISSING, nothing changed), or synthesized
+//                (valid notes or the fallback) → render
 //   render       synthesized → rendered, then the publish copy (exit 2 on a checksum mismatch)
 // Each state is saved to run.json before the next step starts.
 import { resumeCommand as resumeLine } from '../judgment/manifest.mjs'
 import { publishBody, publishRun } from '../runstate/publishPhase.mjs'
 import { renderStored } from '../runstate/renderPhase.mjs'
 import { resumeJudgment } from '../runstate/resumePhase.mjs'
-import { closeSynthPhase, prepareSynthPhase } from '../runstate/synthPhase.mjs'
+import { prepareSynthPhase, resumeSynthPhase } from '../runstate/synthPhase.mjs'
 import { saveRun } from '../runstate/runFolder.mjs'
 
 const save = (ctx, run) => saveRun(ctx, run)
@@ -27,7 +29,9 @@ export const render = async (ctx, run, extra = {}) => {
 }
 
 export const synthesized = async (ctx, run, judgment) => {
-  const s = await closeSynthPhase(ctx, run)
+  const s = await resumeSynthPhase(ctx, run)
+  if (s.kind === 'outputs-missing') return { exitCode: 1, error: 'OUTPUTS_MISSING', message: s.message, ...where(ctx.runDir, run), manifest: s.manifest }
+  if (s.kind === 'repair') return { exitCode: 0, ...where(ctx.runDir, s.run), synthesis: { repair: s.report }, spawnManifest: s.spawnManifest, resume: s.resume }
   return render(ctx, await save(ctx, s.run), { judgment, synthesis: s.report })
 }
 
