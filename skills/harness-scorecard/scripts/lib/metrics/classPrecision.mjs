@@ -8,10 +8,10 @@
 // issue or later product evidence (miss), a script fix green 14 days or a test-changed-only clearance
 // (hit). IMAGE: your answer, hand verdicts, then a test-changed-only clearance SUSPENDS the call (left
 // out of k, n and pending; only a hand verdict or your answer ends it), then a known product issue or
-// later product evidence (miss). "Baseline updated and green" is not a ledger source yet, so an
-// IMAGE call is otherwise pending.
+// later product evidence (miss), then "baseline updated and green" (hit, T22b: the clearance that saw
+// the pass says every Spectre shot's baseline was set at or after the failure), else pending.
 import { inheritedHand, knownIssue, nearbyHandRow, productEvidence, scriptFixHeld, unit, withSettlement } from './joins.mjs'
-import { clearanceTrace, clearanceVerdict, suspendingClearance, testOnlyClearance } from './clearance.mjs'
+import { baselineTrace, baselineUpdatedClearance, clearanceTrace, clearanceVerdict, suspendingClearance, testOnlyClearance } from './clearance.mjs'
 import { OUTSIDE, reasonFrom, splitLeftOut } from './unitReasons.mjs'
 
 // A hand reading: a row → true (hit) | false (miss) | undefined (this row's verdict decides nothing).
@@ -54,7 +54,9 @@ const imageUnit = (row, index) => {
   if (decided) return decided
   const suspending = suspendingClearance(row, index)
   if (suspending) return suspendedUnit(row, suspending)
-  return unit(row, productLater(row, index) ? false : null)
+  if (productLater(row, index)) return unit(row, false)
+  const accepted = baselineUpdatedClearance(row, index)
+  return accepted ? withSettlement(unit(row, true), baselineTrace(accepted)) : unit(row, null)
 }
 
 export const CLASS_UNITS = Object.freeze({

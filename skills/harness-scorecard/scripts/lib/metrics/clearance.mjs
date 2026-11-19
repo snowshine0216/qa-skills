@@ -30,9 +30,18 @@ export const clearanceVerdict = (row, index) =>
 export const suspendingClearance = (row, index) =>
   (SUSPENDABLE_TRIAGE.includes(row.facts.triage) ? testOnlyClearance(row, index) : null)
 
+/** The clearance on `row` observed on or after it whose value.baseline says updated (T22b), or null. */
+export const baselineUpdatedClearance = (row, index) => {
+  const c = index.clearanceByCall?.get(row.id) ?? null
+  return c && c.date >= row.date && c.facts.baseline?.updated === true ? c : null
+}
+
 /** What --trace shows for a clearance: the event, its commit range and the product versions. */
 export const clearanceTrace = (c) => ({
   by: 'clearance', ref: c.source.ref, observedAt: c.facts.observedAt, attribution: c.facts.attribution,
   commits: `${c.facts.failCommit ?? '?'}..${c.facts.passCommit ?? '?'}`, productVersion: c.facts.productVersion ?? null,
   failRun: c.facts.failRun ?? null, passRun: c.facts.passRun ?? null,
 })
+
+/** --trace for "baseline updated and green": the clearance plus the Spectre baseline shots. */
+export const baselineTrace = (c) => ({ ...clearanceTrace(c), by: 'baseline', baseline: c.facts.baseline.shots })

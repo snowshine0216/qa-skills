@@ -3,7 +3,8 @@
 // value.call is its ledger row id already (settles null); an areview call's value.call is its
 // caseId, mapped to the areview row id the reader builds (rowIdOfCaseId). The row date is the review
 // date of the run that saw the pass, so "observed after the call" is a date comparison. Every
-// attribution is kept: which ones settle or suspend a call is the metrics' business.
+// attribution is kept: which ones settle or suspend a call is the metrics' business. An IMAGE call's
+// value.baseline (T22b, SPEC-outcomes "Baseline updated") is kept as is when the event has it.
 import { parseCaseKey, parseRunId, runIdOfCaseId } from '../../../../../../lib/qa-review/index.mjs'
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { rowIdOfCaseId } from './hands.mjs'
@@ -30,6 +31,7 @@ const rowOf = (o, called, ref, readAt) => {
       ...called, call: o.value.call, caseKey: o.caseKey, tc: key?.tcId ?? null,
       callClass: o.value.callClass ?? null, attribution: o.value.attribution ?? null,
       ...Object.fromEntries(VALUE_KEYS.map((k) => [k, o.value[k] ?? null])),
+      ...(o.value.baseline ? { baseline: o.value.baseline } : {}),
       observedAt: o.observedAt,
     },
     source: { kind: 'areview-outcome', ref, hash: null, readAt },

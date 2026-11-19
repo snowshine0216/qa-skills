@@ -526,7 +526,7 @@ verification recorded here when done. Base test command:
   - Verify: metric tests (a FAIL SCRIPT IMAGE call is a miss); answer key unchanged; scorecard suite green.
   - Files: `skills/harness-scorecard/scripts/lib/metrics/classPrecision.mjs` (+ the areview row facts if the raw verdict is not kept), tests.
 
-- [ ] **T22b "Baseline updated and green" source for image-precision** (M) — owner answer 3
+- [x] **T22b "Baseline updated and green" source for image-precision** (M) — owner answer 3
   - First: find where the evidence lives (Spectre baseline accept/update for the case's screenshot; test-repo baseline commits;
     then a green run of the TC). Spec before code: SPEC-scorecard-areview §4 (and SPEC-outcomes if it becomes an Outcome event;
     one writer per fact). Stop and ask if it needs credentials or network access that isn't available.
@@ -538,6 +538,12 @@ verification recorded here when done. Base test command:
     Checkpoint E"): Spectre `/baselines/<key>.json` (`test_id` monotonic vs the failing shot's test id) recorded on the
     IMAGE call's clearance event as `value.baseline`; run pages roll off (~10 runs per suite), so not used. Waiting for the
     owner's read and the suspended-vs-accepted question before code.
+  - Done 2026-11-19 (owner agreed with the design; suspended stays suspended): lib/qa-review `baselineUpdatedOf` + `value.baseline`
+    validation; automation-review `outcomes/spectreBaseline.mjs`, IMAGE open calls carry `shots` (openCallsIo),
+    `runstate/baselineLookup.mjs`, clearancePhase writes `value.baseline` and `byBaseline`; scorecard clearance rows keep
+    `baseline`, image-precision hit after product evidence, traced `by: 'baseline'`. RED → GREEN per layer (validator 12,
+    pure module 13, open calls + phase 5, scorecard 3). Live read-only check: 95 open IMAGE calls, 140 shots, every key and
+    record resolved, no warnings; reporteditor 85/86 have their failing screenshot accepted as baseline (2026-11-18 ~09:40).
 
 - [x] **T22c `areviewhand.product-recall-observed`** (S) — owner answer 5
   - Done 2026-11-19: catalog.mjs entry (`areview-hand` required; `grok-fix-artifacts`, `jira` optional), the `hand.*` units

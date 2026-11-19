@@ -65,3 +65,16 @@ describe('clearanceRows', () => {
     expect(rows[0].facts).toMatchObject({ attribution: 'test-changed-only', observedAt: '2026-11-23T05:00:00Z' })
   })
 })
+
+// T22b: an IMAGE call's clearance carries value.baseline (SPEC-outcomes "Baseline updated"); the row keeps it
+// as is, and rows of events without it stay unchanged.
+describe('clearanceRows: value.baseline (T22b)', () => {
+  it('kept on the row when the event has it, absent otherwise', () => {
+    const baseline = { updated: true, shots: [{ key: 'k', failTestId: 5, baselineTestId: 9, baselineUpdatedAt: '2026-11-21T01:00:00Z' }] }
+    const image = { ...clearance(CASE.prod), value: { ...clearance(CASE.prod).value, callClass: 'IMAGE', baseline } }
+    const [row] = clearanceRows(lines(image), FILE, READ_AT).rows
+    expect(row.facts.baseline).toEqual(baseline)
+    expect(validateRow(row).ok).toBe(true)
+    expect(clearanceRows(lines(clearance(CASE.prod)), FILE, READ_AT).rows[0].facts).not.toHaveProperty('baseline')
+  })
+})

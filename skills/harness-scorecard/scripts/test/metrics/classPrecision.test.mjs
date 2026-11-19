@@ -133,3 +133,40 @@ describe('areview.image-precision: when it says IMAGE, is it only a baseline cha
     expect(numbers(run('areview.image-precision', [tc('G2', { triage: 'image', hand: 'hand-pass', inSummary: true })]))).toMatchObject({ n: 0, pending: 0 })
   })
 })
+
+// T22b, owner answer 3 to Checkpoint E: "baseline updated and green". An IMAGE call whose clearance (its pass seen)
+// says every Spectre shot's baseline was set at or after the failure is a hit, traced. Later product evidence still
+// misses; a suspending clearance keeps the call suspended (owner, 2026-11-19); updated false or null settles nothing.
+describe('areview.image-precision: baseline updated and green (T22b)', () => {
+  const image = (id, facts = {}) => ar(id, { triage: 'image', ...facts })
+  const baseline = (updated) => ({ updated, shots: [{ key: 'wdio_ci-reset-tc1-grid', failTestId: 100, baselineTestId: updated === null ? null : updated ? 140 : 90, baselineUpdatedAt: updated === null ? null : '2026-11-03T01:00:00Z' }] })
+  const greened = (row, updated, extra = {}) => [row, clearanceRow(row.id, { attribution: 'product-changed-only', callClass: 'IMAGE', baseline: baseline(updated), n: 7, ...extra })]
+
+  it('baseline updated and green hits, traced with the clearance line and the shots', () => {
+    const result = run('areview.image-precision', greened(image('B1'), true), { includeUnits: true })
+    expect(numbers(result)).toEqual({ state: 'ok', k: 1, n: 1, pending: 0, suspended: 0 })
+    expect(traceOf(result).hits[0].settlement).toMatchObject({
+      by: 'baseline', ref: 'output/automation-review/registry/outcomes.jsonl#L7', attribution: 'product-changed-only',
+      baseline: [{ key: 'wdio_ci-reset-tc1-grid', failTestId: 100, baselineTestId: 140 }],
+    })
+  })
+
+  it('an older baseline or an unknown one settles nothing (pending)', () => {
+    expect(numbers(run('areview.image-precision', greened(image('B2'), false)))).toMatchObject({ n: 0, pending: 1 })
+    expect(numbers(run('areview.image-precision', greened(image('B3'), null)))).toMatchObject({ n: 0, pending: 1 })
+  })
+
+  it('later product evidence outranks it (a miss); a hand verdict or your answer comes first', () => {
+    expect(numbers(run('areview.image-precision', [...greened(image('B4', { jiraKeys: ['BCIN-4'] }), true), realDefect('BCIN-4', 'B4')]))).toMatchObject({ k: 0, n: 1 })
+    expect(numbers(run('areview.image-precision', greened(image('B5', { hand: 'product', handVerdict: 'FAIL PRODUCT' }), true)))).toMatchObject({ k: 0, n: 1 })
+    expect(numbers(run('areview.image-precision', greened(owner(image('B6'), 'real'), true)))).toMatchObject({ k: 0, n: 1 })
+  })
+
+  it('a test-changed-only clearance with an updated baseline stays suspended (owner, 2026-11-19)', () => {
+    expect(numbers(run('areview.image-precision', greened(image('B7'), true, { attribution: 'test-changed-only' })))).toMatchObject({ k: 0, n: 0, pending: 0, suspended: 1 })
+  })
+
+  it('a clearance observed before the call does not count', () => {
+    expect(numbers(run('areview.image-precision', greened(image('B8'), true, { date: '2026-10-30' })))).toMatchObject({ n: 0, pending: 1 })
+  })
+})
