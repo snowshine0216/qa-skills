@@ -12,7 +12,6 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { scrubStrings } from '../judgment/scrub.mjs'
 import { HAND_SKILL } from '../io/stampIo.mjs'
-import { reviewDateIn } from '../runstate/runId.mjs'
 import { stampStartIfNewSession } from '../runstate/stamps.mjs'
 import { finishHand, reRender } from './finish.mjs'
 import { HAND_MANIFEST_FILE } from './manifest.mjs'
@@ -30,8 +29,10 @@ const validationOf = (read, ctx, repeats) => {
 
 const outputOf = (read) => (read.missing ? null : read.parseError ? {} : read.output)
 
+// The date of a result the agent did not date (blocked, no output, invalid) is the stored hand
+// date, so a resume after midnight cannot add a second hand-verdict event for the same check.
 const resultsOf = (ctx, run, reads, secrets) => {
-  const today = reviewDateIn(ctx.clock(), ctx.profile.timeZone)
+  const today = run.hand.when
   const checked = reads.map((read) => handResult({ request: read.request, output: outputOf(read), validation: validationOf(read, ctx, run.hand.repeats), today }))
   const blocked = run.hand.selection.blocked.map((entry) => blockedResult(entry, today))
   return { checked: checked.map((r) => scrubStrings(r, secrets)), blocked }

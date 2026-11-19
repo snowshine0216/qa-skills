@@ -62,3 +62,12 @@ describe('hand-resume: manifest tampering', () => {
     expect(existsSync(join(t.dir, '..', '..', 'escape.json'))).toBe(false)
   })
 })
+
+describe('hand-resume: the stored hand date', () => {
+  it('a --finalize after midnight dates the no-output verdict with run.hand.when, not today', async () => {
+    await t.hand()
+    const out = await t.resume(['--finalize'], { now: () => new Date('2026-11-20T18:00:00Z') })
+    expect(out.state).toBe('re-rendered')
+    expect(t.handEvents().map((e) => e.value.when)).toEqual(['2026-11-19', '2026-11-19'])
+  })
+})
