@@ -51,6 +51,12 @@ describe('clearancePhase', () => {
     expect(lines()[0].value).toMatchObject({ specChanged: null, attribution: null })
   })
 
+  it('a log answering null (refused or unknown) is unknown: null attribution, never "spec unchanged"', async () => {
+    const git = { hasCommit: async () => true, logPaths: async () => null }
+    await clearancePhase(ctx(git), run(), input())
+    expect(lines()[0].value).toMatchObject({ specChanged: null, attribution: null })
+  })
+
   it('an invalid outcomes.jsonl writes nothing and is a run warning', async () => {
     mkdirSync(dirname(outcomesPath(root)), { recursive: true })
     writeFileSync(outcomesPath(root), 'nope\n')

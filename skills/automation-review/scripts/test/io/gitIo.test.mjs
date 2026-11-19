@@ -82,6 +82,8 @@ describe('createGitIo (temp repo)', () => {
     expect(await io.show(first, '../outside.txt')).toBeNull()
     expect(await io.show(first, '/etc/passwd')).toBeNull()
     expect((await io.fetchBranch('--upload-pack=x')).ok).toBe(false)
+    expect(await io.logPaths(first, 'not-a-sha', ['tests/wdio/specs'])).toBeNull()
+    expect(await io.logPaths(first, third, ['../outside'])).toBeNull()
     expect(calls).toEqual([])
   })
 

@@ -19,7 +19,7 @@ const dataRootOf = (ctx) => ctx.dataRoot ?? join(ctx.runDir, '..', '..', '..', '
 
 const present = async (git, shas) => (await Promise.all(shas.map((s) => git.hasCommit(s).catch(() => false)))).every(Boolean)
 
-/** The changed paths for one query: undefined (nothing to ask), a list, or null (git unavailable or failed). */
+/** The changed paths for one query: undefined (nothing to ask), a list, or null (unknown: git unavailable, refused or failed; never read as "unchanged"). */
 const askGit = async (git, query, branch) => {
   if (!query || query.from === query.to) return undefined
   if (typeof git?.logPaths !== 'function') return null

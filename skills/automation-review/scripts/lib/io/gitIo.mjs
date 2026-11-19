@@ -50,8 +50,9 @@ export const createGitIo = ({ repoPath, env = process.env, run = defaultRun, onC
     return git(['show', `${sha}:${path}`]).catch(() => null)
   }
 
+  // null = unknown (refused input): never [] ("looked, nothing changed").
   const logPaths = async (from, to, paths) => {
-    if (!isSha(from) || !isSha(to) || !paths.every(isSafeRepoPath)) return []
+    if (!isSha(from) || !isSha(to) || !Array.isArray(paths) || !paths.every(isSafeRepoPath)) return null
     const out = await git(['log', '--format=', '--name-only', `${from}..${to}`, '--', ...paths])
     return [...new Set(out.split('\n').map((l) => l.trim()).filter(Boolean))].sort()
   }
