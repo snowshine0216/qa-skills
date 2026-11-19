@@ -298,7 +298,11 @@ verification recorded here when done. Base test command:
     (8 valid notes) was discarded for a 205-character headline (max 200) and the page shows "Pattern
     notes unavailable". Add one synth repair round (same pattern as the judge repair) before falling
     back.
- (specs open custom apps / dossiers through helpers
+  - Answer key signed by the owner (2026-11-19): automation-review `-17` 28/31 correct, Grok 23/30;
+    our POSSIBLE PROD recall 14/14, precision 14/17. Our 3 misses (TC83617 stale baseline, ColorThemeRed
+    TC84221 leftover data, TC23913 ENV) all over-call POSSIBLE PROD; 3 candidate policy refinements in
+    `answer-key.md` await the owner (not applied).
+  - Afternoon open URLs resolve 0/31 (specs open custom apps / dossiers through helpers
     with no URL template, e.g. openCustomAppById); same in the first run, honestly unresolved. Candidate
     follow-up: resolve custom-app ids from consts files. ReportEditor resolves 93/122.
   - Findings: (1) Claude Code does not reload an agent definition changed mid-session; scheduled

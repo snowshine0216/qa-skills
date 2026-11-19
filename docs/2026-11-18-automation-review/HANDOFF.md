@@ -16,8 +16,7 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   ADR `docs/adr/0054-scheduler-starts-headless-orchestrator-session.md` (Proposed).
 - **Branch / commit:** worktree branch `worktree-goofy-shimmying-wigderson` (not pushed, no PR);
   the latest commit is the run-17 answer-key commit (see `git log --oneline -5`).
-- **Tasks:** Phases 0–2 (T1–T14) done; Checkpoint C done except the owner's signature on
-  `answer-key.md`. **Next: Phase 3, T15 → T16 → T17 → T18, then Checkpoint D.** Then Phase 4
+- **Tasks:** Phases 0–2 (T1–T14) done; Checkpoint C done (answer key signed 2026-11-19). **Next: Phase 3, T15 → T16 → T17 → T18, then Checkpoint D.** Then Phase 4
   (T19–T22) and Phase 5 (T23–T24).
 - **Worktrees:** only this one. No subagent holds a checkout.
 
@@ -49,8 +48,8 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
   - Judge prose sometimes contains `<placeholder>` tokens; the repair round fixes them.
   - Cost: afternoon ≈ 0.8–0.9 M subagent tokens per full judged run (19 requests); reporteditor
     ≈ 3–4 M (64+ requests).
-  - Answer key awaits the owner's signature and per-row verdicts (`answer-key.md`, run `-17`:
-    21/31 agree with Grok; Grok POSSIBLE PROD kept 12/14).
+  - Answer key signed (`answer-key.md`, run `-17`): ours 28/31 correct vs Grok 23/30; 3 candidate
+    judge-policy refinements listed there await the owner.
   - **Synthesis has no repair round:** run `-17`'s synth output (8 valid notes) was discarded for a
     205-character headline (max 200); the page shows "Pattern notes unavailable". Fix first (small,
     TDD): one synth repair round, mirroring the judge repair, before the unavailable fallback.
