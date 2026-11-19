@@ -1,0 +1,21 @@
+Checking out Revision 1c0ffee5d18d45f38a38ee5ff9916a2ee7c43b8e (refs/remotes/origin/m2021)
+... (fixture: hand-made green build of the same job; derived from #1031, lines trimmed) ...
++ npm run regression-CI -- --xml=specs/regression/config/reportEditor/ReportEditor_menubar.config.xml --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=tqmsuser --params.credentials.password= --params.credentials.webServerUsername=mstr --params.credentials.webServerPassword=*** --spectre.tolerance=0.1 --branch=m2021 --save2DB.postExecutionResults=newman1# --save2DB.testSuite=ReportEditor_menubar.config.xml --save2DB.buildNumber=11.6.1100.0149 --save2DB.team=CT-Applications-CTC '--save2DB.owner=QA Owner' '--save2DB.product=Library Web - Part2' --tcList= --addsIn= --save2DB.enableTeamsMessage=true --save2DB.buildUrl=http://tec-l-1081462.labs.microstrategy.com:8080/job/LibraryWeb_Report_Menubar/1040/
+... (fixture: lines trimmed) ...
+[selectTC.ts]: Resolve xml to 1 specFiles: "reportEditor/ReportEditor_menubar.spec.js"
+
+Execution of 1 workers started at 2026-11-18T22:51:56.959Z
+
+[0-0] RUNNING in chrome - file:///specs/regression/reportEditor/ReportEditor_menubar.spec.js
+[0-0] Library version is: 11.6.1100.01311
+... (fixture: lines trimmed) ...
+[0-0] PASSED in chrome - file:///specs/regression/reportEditor/ReportEditor_menubar.spec.js
+
+
+****************************** Test Result Summary ******************************
+Run 1 Spec Files, 1 passed, 0 failed.
+Run 1 test cases, 1 passed, 0 failed, 0 blocked, 0 skipped.
+
+[allure-cleaner] Started to scan ./reports/allure-raw folder...
+... (fixture: lines trimmed) ...
+Spec Files:	 1 passed, 1 total (100% completed) in 00:04:12  
