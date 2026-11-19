@@ -148,6 +148,23 @@ describe('readAreview: registry files and receipts', () => {
     expect(out.receipts.find((r) => r.sourceId === 'areview-outcomes')).toMatchObject({ status: 'partial', itemsRead: 3 })
   })
 
+  it('each clearance also becomes a clearance lane row keyed by the call row id (T20), valid for the ledger', () => {
+    writeLines(registryFile(root, 'outcomes.jsonl'), [clearance(CASE.prod)])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    const rows = out.rows.filter((r) => r.lane === 'clearance')
+    expect(rows.map((r) => [r.facts.callRowId, r.source.ref])).toEqual([[rowOf(out, CASE.prod).id, 'output/automation-review/registry/outcomes.jsonl#L1']])
+    rows.forEach((row) => expect(validateRow(row)).toEqual({ ok: true, errors: [] }))
+    expect(out.rows.filter((r) => r.lane === 'pipeline-tc')).toHaveLength(4)
+  })
+
+  it('a clearance naming no row is a warning of the areview-outcomes receipt', () => {
+    writeLines(registryFile(root, 'outcomes.jsonl'), [{ ...clearance(CASE.prod), settles: null, value: { ...clearance(CASE.prod).value, call: 'nowhere' } }])
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.rows.filter((r) => r.lane === 'clearance')).toEqual([])
+    expect(out.receipts.find((r) => r.sourceId === 'areview-outcomes').warnings).toEqual([{ ref: 'output/automation-review/registry/outcomes.jsonl#L1', reason: 'CLEARANCE_WITHOUT_CALL', detail: 'nowhere' }])
+    expect(out.receipts.find((r) => r.sourceId === 'areview-summary').warnings).toEqual([])
+  })
+
   it('approvals.jsonl and schedule-log.jsonl are read only when present and only counted', () => {
     writeLines(registryFile(root, 'approvals.jsonl'), [{ apiVersion: 'qa-review/v1', kind: 'Approval', caseId: CASE.prod, for: 'diagnose', note: 'yes', approvedAt: '2026-11-21T06:00:00Z', by: 'owner' }])
     const out = readAreview({ dataRoot: root, readAt: READ_AT })

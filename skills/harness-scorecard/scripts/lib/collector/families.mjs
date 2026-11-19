@@ -26,6 +26,7 @@ const KIND_TO_RECEIPT = [
   [/^jira-/, 'jira'],
   [/^usage-/, 'usage'],
   [/^areview-case$/, 'areview-summary'],
+  [/^areview-outcome$/, 'areview-outcomes'],
 ]
 
 export const receiptOfKind = (kind) => KIND_TO_RECEIPT.find(([re]) => re.test(kind ?? ''))?.[1] ?? null

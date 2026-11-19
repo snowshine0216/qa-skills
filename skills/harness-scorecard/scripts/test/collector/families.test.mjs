@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { receiptOfKind, retireFamilies } from '../../lib/collector/families.mjs'
+import { receiptOfKind, retireFamilies, sourceOfKind } from '../../lib/collector/families.mjs'
 import { githubInputs, mergePrs, recordedPrTargets } from '../../lib/collector/githubCache.mjs'
 
 const r = (sourceId, status) => ({ sourceId, status })
@@ -21,6 +21,10 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(retireFamilies(areview('ok'))).toEqual(['areview-'])
     expect(retireFamilies(areview('error'))).toEqual([])
     expect(receiptOfKind('areview-case')).toBe('areview-summary')
+  })
+  it('clearance rows (T20) belong to the areview-outcomes receipt and retire with the areview family', () => {
+    expect(receiptOfKind('areview-outcome')).toBe('areview-outcomes')
+    expect(sourceOfKind('areview-outcome')).toBe('areview')
   })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
     expect(['grok-review-html', 'fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['grok-summary-json', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])

@@ -4,6 +4,7 @@
 // areview-hand (final hand records) and areview-outcomes (outcomes, approvals, schedule log).
 import { handIndex, rowIdOfCaseId } from './hands.mjs'
 import { buildRows } from './rows.mjs'
+import { clearanceRows } from './clearances.mjs'
 
 const entry = (ref, problem, kind) => ({ ref, reason: problem.reason, detail: problem.detail ?? null, kind })
 
@@ -34,6 +35,7 @@ const receipt = (sourceId, { itemsRead, quarantined, warnings }, times) => ({
 })
 
 const RECEIPT_IDS = ['areview-summary', 'areview-hand', 'areview-outcomes']
+const OTHER_RECEIPT_WARNINGS = ['HAND_WITHOUT_CALL', 'CLEARANCE_WITHOUT_CALL']
 
 // No output/automation-review at all: the source is unavailable (as the skill readers report it).
 const unavailableReceipts = (times) => RECEIPT_IDS.map((sourceId) => ({
@@ -44,9 +46,9 @@ const buildReceipts = ({ runs, registry, quarantine, warnings, rootMissing }, ti
   if (rootMissing) return unavailableReceipts(times)
   const of = (kinds) => quarantine.filter((q) => kinds.includes(q.kind))
   return [
-    receipt('areview-summary', { itemsRead: runs.filter((r) => r.summary).length, quarantined: of(['summary', 'case', 'stamp']), warnings: warnings.filter((w) => w.reason !== 'HAND_WITHOUT_CALL') }, times),
+    receipt('areview-summary', { itemsRead: runs.filter((r) => r.summary).length, quarantined: of(['summary', 'case', 'stamp']), warnings: warnings.filter((w) => !OTHER_RECEIPT_WARNINGS.includes(w.reason)) }, times),
     receipt('areview-hand', { itemsRead: runs.flatMap((r) => r.hands ?? []).length, quarantined: of(['hand']), warnings: warnings.filter((w) => w.reason === 'HAND_WITHOUT_CALL') }, times),
-    receipt('areview-outcomes', { itemsRead: Object.keys(REGISTRY_KINDS).flatMap((k) => registry[k]?.lines ?? []).length, quarantined: of(Object.values(REGISTRY_KINDS)), warnings: [] }, times),
+    receipt('areview-outcomes', { itemsRead: Object.keys(REGISTRY_KINDS).flatMap((k) => registry[k]?.lines ?? []).length, quarantined: of(Object.values(REGISTRY_KINDS)), warnings: warnings.filter((w) => w.reason === 'CLEARANCE_WITHOUT_CALL') }, times),
   ]
 }
 
@@ -58,10 +60,11 @@ const runNotes = (runs, perRun) => runs.map((run) => ({
 /** { runs, registry: { outcomes, approvals, scheduleLog }, rootMissing, readAt, startedAt, finishedAt } → reader output. */
 export const assembleAreview = ({ runs, registry, rootMissing = false, readAt, startedAt, finishedAt }) => {
   const built = buildRows(runs, handIndex(runs), validLines(registry.outcomes), readAt)
-  const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id)))]
+  const cleared = clearanceRows((registry.outcomes?.lines ?? []).filter((l) => !l.problem), registry.outcomes?.ref ?? null, readAt)
+  const warnings = [...built.warnings, ...orphanHands(runs, new Set(built.rows.map((r) => r.id))), ...cleared.warnings]
   const quarantine = [...runs.flatMap(runQuarantine), ...registryQuarantine(registry)]
   return {
-    rows: built.rows,
+    rows: [...built.rows, ...cleared.rows],
     quarantine,
     warnings,
     receipts: buildReceipts({ runs, registry, quarantine, warnings, rootMissing }, { startedAt, finishedAt }),
