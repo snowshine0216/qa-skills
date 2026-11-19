@@ -93,6 +93,19 @@ clearance, the latest owner-confirmed decision (if any), and the open calls.
   `openCalls`, `ownerDecision`). R-HAND reads hand verdicts as before; R-CARRY's settlement is
   unchanged (a clearance is not a carry settlement), and owner answers still do not feed carry.
 
+## Checkpoint D fixes (2026-11-19)
+
+- **outcomes.jsonl writer:** the read, dedupe and append run under the data-root registry lock (one
+  processMutex in `registry/`), so concurrent writers of two profiles write an event once.
+- **Git unknowns:** `logPaths` answers null (unknown) for refused input, never `[]`; clearance keeps null
+  as unknown (attribution null), never "spec unchanged".
+- **Open calls I/O:** reads are bounded (8 files in flight across runs); a case-file read error other than
+  ENOENT (unreadable, not JSON) is a warning and that call's facts stay null.
+- **History** reads only final hand records (`kind: HandResult`, written by `hand-resume`) and skips the
+  hand files of a run still at `awaiting-hand` (they are the agent's own outputs).
+- **Hand-verdict dates:** an undated hand result (BLOCKED, no output, invalid output) takes the stored
+  `run.hand.when`, so the per-day dedupe key cannot split across midnight.
+
 ## Testing strategy
 
 Pure tests: pass detection (spec didn't run → no evidence); each attribution case; one event per

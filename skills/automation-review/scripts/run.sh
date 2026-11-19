@@ -60,7 +60,9 @@ automation-review-hand requests one request at a time, then run hand-resume: it 
 notice), writes hand/<slug>.json, hand/HAND-REPORT.md and one hand-verdict outcome per TC, deletes hand/secrets
 (also on failure), and re-renders (state re-rendered; the earlier report.html kept in versions/). A missing output:
 hand-resume exits 1 OUTPUTS_MISSING (secrets kept); --finalize records INCONCLUSIVE (no output). Nothing to dispatch:
-hand goes to re-rendered at once. approve --for hand-action must be recorded before hand.
+hand goes to re-rendered at once. approve --for hand-action must be recorded before hand; it takes this run's caseId
+or an open POSSIBLE PROD call of an earlier run (it then covers that TC's check for 30 days). The hand agent logs in
+only through skills/automation-review/scripts/hand-login.sh <secrets file> <ref>, which types the password.
 Session stamps: <run folder>/receipts/ (start at run, end at handed-off; the hand stage as automation-review-hand);
 phase trace: <run folder>/trace/.
 --self-test: one materialized run of the reporteditor profile on committed fixtures (fake Jenkins,

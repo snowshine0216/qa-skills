@@ -402,6 +402,15 @@ verification recorded here when done. Base test command:
 
 ### Checkpoint D
 - [ ] Suite green; `code-reviewer` + `security-auditor` on Phase 3 (secrets, scope guard); live hand check recorded. Report to owner.
+  - Review findings fixed (code-reviewer 3 Important + 7 suggestions, security-auditor 4 Important + 5 suggestions), each
+    test-first (SPEC-hand-check / SPEC-handoff / SPEC-outcomes "Checkpoint D fixes"): secrets removed on every exit but the
+    wait; manifest sha256 verified and paths rebuilt from the caseId; prose steps classified; `scripts/hand-login.sh`
+    (agent logs in without the password in its transcript; agent hardened); no stuck `awaiting-hand`; history reads only
+    final `HandResult` records; hand-action approvals for earlier open calls (caseKey, 30 days); lock re-checks; stored hand
+    date; data-root registry lock; short-secret scrub + HAND-REPORT notes cleaned; `logPaths` null = unknown; bounded
+    open-call reads; status / trace / comment fixes. Verify: `npx vitest run skills/automation-review lib/qa-review lib/tests`
+    210 files / 2716 green; `npx vitest run skills/harness-scorecard` 2157 green; `bash tests/automation_review_hand_login.sh`
+    15/15; `run.sh --self-test` ok; `node scripts/generate-codex-agents.mjs --check` ok.
 
 ## Phase 4: Scorecard
 

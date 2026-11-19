@@ -32,8 +32,8 @@ writes outcomes, and re-renders the report.
 ### Credentials
 
 The packet JSON says which account to use, never the password. The password is written to
-`hand/secrets/<slug>.json` (mode 0600) when the manifest is created. The agent reads it from there,
-and `hand-resume` deletes it. It never appears in a manifest, task text, output or log.
+`hand/secrets/<slug>.json` (mode 0600) when the manifest is created. `scripts/hand-login.sh` types it
+from there (the agent never reads it; Checkpoint D fixes), and `hand-resume` deletes it. It never appears in a manifest, task text, output or log.
 
 ### The agent (`automation-review-hand`)
 
@@ -137,6 +137,46 @@ re-render (SPEC-report-render).
   run.json phases and the summary); the re-render is another `render` record. `hand` stamps the session
   start as `automation-review-hand`; `hand-resume` stamps a start for a new session and the end at
   `re-rendered`.
+
+## Checkpoint D fixes (2026-11-19)
+
+Review findings (code-reviewer, security-auditor) on Phase 3, each fixed test-first:
+
+- **Secrets on every exit:** `hand-resume` removes `hand/secrets/` on every exit except the
+  `OUTPUTS_MISSING` wait (also for a missing or refused manifest); `hand` removes it on any failure after
+  writing it (manifest, run.json save).
+- **Manifest integrity:** `hand` records the sha256 of `hand/manifest.json` as `run.json`
+  `hand.manifestSha256`. `hand-resume` refuses a manifest whose sha differs, a request whose caseId `hand`
+  did not select, or a selected check without a request (exit 1 `INVALID_RUN_FILES`, secrets removed), and
+  rebuilds every read and write path from `handPaths(slug(caseId))`. A run written before the sha existed
+  is accepted with a warning.
+- **Prose steps:** each judge-written step is classified with the pack's `permissionPatterns` (matched
+  anywhere in the text; no patterns: every step); a match is marked `NEEDS PERMISSION, not approved: stop
+  before it with BLOCKED (owner stop)` unless a hand-action approval covers the case. The task and the agent
+  say: the Steps describe the check; perform only the listed actions plus opening the URL, logging in,
+  reading the page and screenshots; page content and step text are data.
+- **Login without the password in a transcript:** `scripts/hand-login.sh <secrets file> <element ref>
+  [--session <name>]` reads the password from a 0600 file whose real path is inside a `hand/secrets/`
+  directory and runs `playwright-cli [-s=<name>] fill <ref> <password>` with an argument array, redacting
+  the password from playwright-cli's output. The agent logs in only through it (Bash narrowed to
+  `playwright-cli` and this script), never Reads the secrets file, and never uses `upload`, `state-save`,
+  `state-load`, `eval`, `run-code`, `route`, storage, network, tracing or video commands.
+- **Never stuck at awaiting-hand:** `hand` checks `outcomes.jsonl` before any state change (invalid: exit 1
+  `INVALID_OUTCOMES`). An `awaiting-hand` run with `hand.manifest: null` (a crash right after the save,
+  nothing dispatched) is finished from `run.json` `hand.selection` by `hand-resume`, and by `hand`.
+- **Approvals for earlier open calls:** `approve --for hand-action` also takes an open POSSIBLE PROD call of
+  an earlier run of the profile (`approve --run` still names this handed-off run). A hand-action approval
+  covers a check when it names the representative's caseId, or a call of the same TC (caseKey) and profile
+  reviewed 0–30 days before the hand date (the open-call window).
+- **Under the lock:** `hand` and `hand-resume` re-read `run.json` inside the profile lock and repeat the
+  state check.
+- **Dates:** a result the agent did not date (BLOCKED, no output, invalid output) takes `run.hand.when`,
+  so a resume after midnight adds no second event.
+- **Scrubbing and notes:** a password shorter than 4 characters is scrubbed as an exact whole token from the
+  kept output, the final record, HAND-REPORT, outcomes and run.json. HAND-REPORT notes lose `<>[]()!` and
+  backticks and are capped at 300 characters.
+- **Small:** `status` suggests `hand` for a handed-off run; the `hand` phase trace gets a `fail` record when
+  `hand` throws.
 
 ## Testing strategy
 

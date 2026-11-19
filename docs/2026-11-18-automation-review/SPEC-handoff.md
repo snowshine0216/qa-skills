@@ -74,6 +74,18 @@ packets). Diagnose, Fix and Jira packets wait in a queue for you.
   target with no packet yet is still recorded, with a warning. `approvals.jsonl` is read from the
   run's data root (the run folder's fourth parent), the same file the handoff phase reads.
 
+## Checkpoint D fixes (2026-11-19)
+
+- **approve** re-reads `run.json` inside the profile lock, repeats the `handed-off` check and saves from
+  that copy. `--for hand-action` also takes an open POSSIBLE PROD call of an earlier run of the profile
+  (≤ 30 days, not settled); `--cluster` then covers that call's cluster in its own run. diagnose and jira
+  still take only this run's caseIds.
+- **approvals.jsonl** appends (and `outcomes.jsonl` dedupe + append) run under one data-root registry lock
+  (`registry/.automation-review-registry.mutex.sqlite`, lib/processMutex), so two profiles cannot lose an
+  approval or write an event twice.
+- **Prose steps** of a qa-test packet are classified with the same `permissionPatterns` when the hand check
+  task is built (SPEC-hand-check "Checkpoint D fixes"); the packet itself is unchanged.
+
 ## Testing strategy
 
 Pure table tests for every gate row (eligible / not eligible / waiting for approval), the
