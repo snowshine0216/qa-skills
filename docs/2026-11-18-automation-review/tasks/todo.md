@@ -534,6 +534,10 @@ verification recorded here when done. Base test command:
     a later product evidence still counts as a miss; suspended handling unchanged.
   - Verify: tests over a fixture; a live read-only check on the scratch data root if the source is reachable.
   - Deps: T22a.
+  - 2026-11-19 discovery done, spec **proposed** (SPEC-outcomes "Baseline updated", SPEC-scorecard-areview "Owner answers to
+    Checkpoint E"): Spectre `/baselines/<key>.json` (`test_id` monotonic vs the failing shot's test id) recorded on the
+    IMAGE call's clearance event as `value.baseline`; run pages roll off (~10 runs per suite), so not used. Waiting for the
+    owner's read and the suspended-vs-accepted question before code.
 
 - [x] **T22c `areviewhand.product-recall-observed`** (S) — owner answer 5
   - Done 2026-11-19: catalog.mjs entry (`areview-hand` required; `grok-fix-artifacts`, `jira` optional), the `hand.*` units

@@ -82,6 +82,13 @@ metrics get the same split: `hand.*` grok, `areviewhand.*` local.
   sibling verdict and a verdict on the same TC within 7 days. A row without a raw verdict settles
   nothing for this metric. `review.*`, `hand.*`, `areview.script-precision` and the shared
   normalizer are unchanged.
+- **"Baseline updated and green"** (T22b, **proposed**, see SPEC-outcomes "Baseline updated"). An IMAGE call
+  whose clearance event carries `baseline.updated: true` (every Spectre shot's baseline was set at or
+  after the failure, and the TC then passed) is a **hit**, traced in `--trace` with the outcomes line,
+  the baseline keys, test ids and `updated_at`. Order for IMAGE: your answer, hand verdicts (raw), a
+  suspending clearance (unchanged: left out), later product evidence or a known issue (**miss**, it
+  outranks the baseline), then baseline updated and green (**hit**), else pending. `baseline.updated`
+  false or null settles nothing.
 - **`areviewhand.product-recall-observed`** (T22c). The `hand.product-recall-observed` definition over
   local hand rows, scored on the executor's own verdict like the rest of `areviewhand.*` (a
   person-recorded verdict does not stand in for the hand check). The hand-check row's Recall cell shows it.

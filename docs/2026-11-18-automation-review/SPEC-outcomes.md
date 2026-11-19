@@ -133,6 +133,52 @@ A call has one of three statuses: **open**, **suspended** or **settled**. Pure, 
 - **Scorecard** (SPEC-scorecard-areview §2): suspended calls are left out of the precision numerator and
   denominator, and shown as their own `suspended` count, with a trace, next to the pending count.
 
+## Baseline updated (T22b, owner answer 3 to Checkpoint E) — Proposed 2026-11-19
+
+Status: **proposed**, awaiting the owner's read before any code. Source for the
+`areview.image-precision` hit "baseline updated and green" (SPEC-scorecard-areview §4).
+
+**Where the evidence lives (found 2026-11-19, read-only checks).**
+- WDIO screenshot baselines live only on the Spectre server (`tests/wdio/wdioServices/spectre`, project
+  `WDIO_CI`). The test repo holds none; its `*-snapshots/*.png` files belong to the Playwright
+  integration tests. So "a test-repo baseline commit" does not exist for WDIO.
+- A passing console prints no Spectre link (only "doesn't match the baseline" lines carry one).
+- Spectre keeps about the latest 10 runs per suite: the busy `reset` suite's oldest run was 6 hours
+  old, and run pages read on 2026-11-18 answered 404 on 2026-11-19. Re-reading the call's own run page
+  (where "Set as baseline" flips the row from Fail to Pass) is therefore not reliable.
+- `GET /baselines/<key>.json` returns the current baseline record
+  (`{ id, key, name, browser, size, suite_id, screenshot_uid, test_id, created_at, updated_at }`) and
+  does not depend on runs being kept. The deployed Spectre changes this record only on "Set as
+  baseline": a test that passed on 2026-11-19 still had its baseline from 2025-07-15 (upstream Spectre
+  would move it on every pass; this build does not).
+- The key is `parameterize("<project> <suite> <name> <browser> <size>")`, checked live:
+  `wdio_ci-reset-tc84218-toc-panel-linux-chrome-headless-shell-1000-800px`. The suite slug comes from
+  the shot URL, and name, browser and size come from the run page we already save at review time
+  (`evidence/_spectre/run-<id>.html`, the `test_<id>` row), so purging does not matter.
+- Spectre test ids only increase, so `baseline.test_id >= the failing shot's test id` means the
+  baseline was set at or after the failure. No clock comparison is needed. `test_id` equal to the
+  failing id means the very screenshot of the failure was accepted.
+
+**Recorded (one fact, one writer: the clearance writer).**
+- When the clearance phase writes the clearance event for an **areview IMAGE** call (its pass is seen;
+  still one event per call, ever), it reads `/baselines/<key>.json` for each Spectre shot of the call
+  (the case's `spectre-run` evidence, at most 3) and adds an optional `value.baseline`:
+  `{ updated: true | false | null, shots: [{ key, failTestId, baselineTestId, baselineUpdatedAt }] }`.
+  `updated` is true when every shot's `baselineTestId >= failTestId`, false when any shot's baseline is
+  older, null when a shot's key or record cannot be read (unknown is never guessed) or the case has no
+  Spectre shot. Read-only GETs on the profile's Spectre host through `io.spectre` (profile proxy, no
+  redirects); no new credentials. A read failure is a run warning, never a run failure.
+- Other classes and Grok calls carry no `baseline`. `validateOutcome` accepts the field only on a
+  clearance and checks its shape. Calls cleared before this change simply have none.
+- The event's `attribution` is unchanged and still decides suspension; `baseline` settles nothing in
+  automation-review (no gate, hand selection or R-CARRY reads it). Only the scorecard scores it.
+
+**Open question for the owner.** A `test-changed-only` clearance suspends an IMAGE call. When the same
+event also says `baseline.updated: true` (the spec changed and the baseline was accepted), this
+proposal keeps the call **suspended** (todo T22b: "suspended handling unchanged"). The alternative: an
+accepted baseline settles it as a hit, because the screenshot is still checked and its new look was
+accepted.
+
 ## Testing strategy
 
 Pure tests: pass detection (spec didn't run → no evidence); each attribution case; one event per
