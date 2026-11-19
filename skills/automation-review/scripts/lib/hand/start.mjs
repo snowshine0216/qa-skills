@@ -2,15 +2,16 @@
 // for a handed-off run: stamp the hand session start (automation-review-hand), read the inputs,
 // select (pure), open the traced `hand` phase, then
 //   - checks to dispatch: hand/secrets/<slug>.json (0600) per selected check and hand/manifest.json
-//     (no password), handed-off → awaiting-hand; the body carries spawnManifest + resume. A failure
-//     while writing removes the secrets again.
+//     (no password; its sha256 kept as run.json hand.manifestSha256 for hand-resume to verify),
+//     handed-off → awaiting-hand; the body carries spawnManifest + resume. Any failure after the
+//     secrets were written (manifest, run.json) removes them again.
 //   - nothing to dispatch (every cluster BLOCKED, or none): handed-off → awaiting-hand → hand-done
 //     → re-rendered in this one call, so the report shows the BLOCKED reasons at once.
 import { join } from 'node:path'
 import { HAND_SKILL } from '../io/stampIo.mjs'
 import { phaseTracer } from '../runstate/measure.mjs'
 import { reviewDateIn } from '../runstate/runId.mjs'
-import { writeJsonAtomic } from '../runstate/runFolder.mjs'
+import { writeTextAtomic } from '../runstate/runFolder.mjs'
 import { stampStart } from '../runstate/stamps.mjs'
 import { awaitHand, finishHand, isoNow, reRender } from './finish.mjs'
 import { loadHandInputs } from './inputs.mjs'
@@ -18,6 +19,7 @@ import { HAND_MANIFEST_FILE, buildHandManifest, handResumeLine } from './manifes
 import { blockedResult } from './results.mjs'
 import { removeHandSecrets, writeHandSecrets } from './secrets.mjs'
 import { publicSelection, selectHandChecks } from './select.mjs'
+import { manifestSha } from './verify.mjs'
 
 const counts = (s) => ({ selected: s.selected.length, blocked: s.blocked.length, deferred: s.deferred.length })
 
@@ -27,17 +29,19 @@ const handRecord = ({ startedAt, when, profile, selection, inputs }) => ({
   selection: publicSelection(selection), warnings: inputs.warnings, notes: inputs.notes,
 })
 
+// Any failure after the secrets are written (manifest, run.json save) removes them again.
 const dispatch = async (ctx, run, { selection, inputs, hand }) => {
   try {
     await writeHandSecrets(ctx.runDir, selection.selected)
     const manifest = buildHandManifest({ runId: run.runId, runDir: ctx.runDir, groups: selection.selected, repeats: hand.repeats, when: hand.when, approvals: inputs.approvals })
-    await writeJsonAtomic(join(ctx.runDir, HAND_MANIFEST_FILE), manifest)
+    const text = `${JSON.stringify(manifest, null, 2)}\n`
+    await writeTextAtomic(join(ctx.runDir, HAND_MANIFEST_FILE), text)
+    const saved = await awaitHand(ctx, run, { ...hand, manifestSha256: manifestSha(text) })
+    return { exitCode: 0, state: saved.state, spawnManifest: join(ctx.runDir, HAND_MANIFEST_FILE), resume: handResumeLine(ctx.runDir) }
   } catch (error) {
     await removeHandSecrets(ctx.runDir)
     throw error
   }
-  const saved = await awaitHand(ctx, run, hand)
-  return { exitCode: 0, state: saved.state, spawnManifest: join(ctx.runDir, HAND_MANIFEST_FILE), resume: handResumeLine(ctx.runDir) }
 }
 
 const closeAtOnce = async (ctx, run, hand) => {

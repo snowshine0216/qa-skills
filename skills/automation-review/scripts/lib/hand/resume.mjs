@@ -8,11 +8,11 @@
 //                  validation or outcomes failure, and after a throw. No repair round.
 //   hand-done      reRender only (a re-render that failed before).
 // The session start is stamped when this session has none in the run (automation-review-hand).
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { scrubStrings } from '../judgment/scrub.mjs'
 import { HAND_SKILL } from '../io/stampIo.mjs'
 import { reviewDateIn } from '../runstate/runId.mjs'
-import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { stampStartIfNewSession } from '../runstate/stamps.mjs'
 import { finishHand, reRender } from './finish.mjs'
 import { HAND_MANIFEST_FILE } from './manifest.mjs'
@@ -20,6 +20,7 @@ import { handSecretValues, readHandOutputs, writeHandRecords } from './outputs.m
 import { blockedResult, handResult } from './results.mjs'
 import { removeHandSecrets } from './secrets.mjs'
 import { validateHandOutput } from './validate.mjs'
+import { verifyHandManifest } from './verify.mjs'
 
 const validationOf = (read, ctx, repeats) => {
   if (read.missing) return null
@@ -29,9 +30,9 @@ const validationOf = (read, ctx, repeats) => {
 
 const outputOf = (read) => (read.missing ? null : read.parseError ? {} : read.output)
 
-const resultsOf = (ctx, run, manifest, reads, secrets) => {
+const resultsOf = (ctx, run, reads, secrets) => {
   const today = reviewDateIn(ctx.clock(), ctx.profile.timeZone)
-  const checked = reads.map((read) => handResult({ request: read.request, output: outputOf(read), validation: validationOf(read, ctx, manifest.repeats), today }))
+  const checked = reads.map((read) => handResult({ request: read.request, output: outputOf(read), validation: validationOf(read, ctx, run.hand.repeats), today }))
   const blocked = run.hand.selection.blocked.map((entry) => blockedResult(entry, today))
   return { checked: checked.map((r) => scrubStrings(r, secrets)), blocked }
 }
@@ -41,25 +42,45 @@ const missingBody = (missing) => ({
   message: `no output yet for ${missing.length} hand check(s): dispatch hand/manifest.json (one request at a time), then run hand-resume again; --finalize records them as INCONCLUSIVE (no output)`,
 })
 
-const checkOutputs = async (ctx, run, manifest) => {
-  const reads = await readHandOutputs(ctx.runDir, manifest.requests)
+const checkOutputs = async (ctx, run, requests) => {
+  const reads = await readHandOutputs(ctx.runDir, requests)
   const missing = reads.filter((r) => r.missing).map((r) => r.request.caseId)
   if (missing.length > 0 && !ctx.finalize) return { wait: missingBody(missing) }
-  const secrets = await handSecretValues(ctx.runDir, manifest.requests.map((r) => r.caseId))
-  const { checked, blocked } = resultsOf(ctx, run, manifest, reads, secrets)
+  const secrets = await handSecretValues(ctx.runDir, requests.map((r) => r.caseId))
+  const { checked, blocked } = resultsOf(ctx, run, reads, secrets)
   await writeHandRecords(ctx.runDir, reads.map((read, i) => ({ read, result: checked[i] })), secrets)
   return finishHand(ctx, run, { results: [...checked, ...blocked], deferred: run.hand.selection.deferred })
 }
 
+const readManifestText = (runDir) => readFile(join(runDir, HAND_MANIFEST_FILE), 'utf8').catch((error) => (error.code === 'ENOENT' ? null : Promise.reject(error)))
+
+const parseOrNull = (text) => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+/** The verified requests (verify.mjs), or the INVALID_RUN_FILES body. */
+const loadRequests = async (ctx, run) => {
+  const text = await readManifestText(ctx.runDir)
+  const verified = verifyHandManifest({ text, manifest: text === null ? null : parseOrNull(text), hand: run.hand })
+  return verified.ok ? verified : { error: { exitCode: 1, error: 'INVALID_RUN_FILES', errors: verified.errors } }
+}
+
+const withWarnings = (body, warnings) => (warnings.length > 0 ? { ...body, warnings: [...warnings, ...(body.warnings ?? [])] } : body)
+
+// hand/secrets is removed on every exit but the wait for a missing output.
 const fromAwaiting = async (ctx, run) => {
-  const manifest = await readJsonOrNull(join(ctx.runDir, HAND_MANIFEST_FILE))
-  if (manifest?.kind !== 'HandManifest') return { exitCode: 1, error: 'INVALID_RUN_FILES', errors: [`${HAND_MANIFEST_FILE} is missing or not a HandManifest`] }
   let keep = false
   try {
-    const out = await checkOutputs(ctx, run, manifest)
+    const loaded = await loadRequests(ctx, run)
+    if (loaded.error) return loaded.error
+    const out = await checkOutputs(ctx, run, loaded.requests)
     keep = Boolean(out.wait)
     if (out.wait) return out.wait
-    return out.error ? out.error : reRender(ctx, out.run)
+    return withWarnings(out.error ? out.error : await reRender(ctx, out.run), loaded.warnings)
   } finally {
     if (!keep) await removeHandSecrets(ctx.runDir)
   }
