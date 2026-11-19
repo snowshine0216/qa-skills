@@ -1,5 +1,8 @@
 // Pure profile validation (SPEC-review-run "Profiles"). Runs before any I/O.
 // Returns { ok, errors } with `path: message` entries; never throws.
+// schedule: { at, days? } (SPEC-scheduler "Owner change 2026-11-19"): the default trigger time and,
+// optionally, the default weekdays; the settings file overrides both. The 48 h fields are retired.
+import { WEEKDAYS } from '../../../../../lib/schedule/settings.mjs'
 
 export const PROFILE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 export const ADAPTERS = Object.freeze(['wdio-jenkins'])
@@ -53,15 +56,23 @@ const environmentErrors = (p) => [
   ...check(isRelativeInside(p.rulePack), 'rulePack', 'must be a relative path'),
 ]
 
+const isWeekdayList = (days) =>
+  Array.isArray(days) && days.length > 0 && days.every((d) => WEEKDAYS.includes(d)) && new Set(days).size === days.length
+const RETIRED_SCHEDULE_FIELDS = Object.freeze(['everyHours', 'catchUpAfterHours'])
+
+const scheduleErrors = (schedule) => [
+  ...check(isClock(schedule?.at), 'schedule.at', 'must be HH:MM'),
+  ...check(schedule?.days === undefined || isWeekdayList(schedule.days), 'schedule.days', `must be distinct weekdays of ${WEEKDAYS.join(', ')} (optional)`),
+  ...RETIRED_SCHEDULE_FIELDS.flatMap((f) => check(schedule?.[f] === undefined, `schedule.${f}`, 'is retired: the cadence is weekday slots (schedule-settings.jsonl)')),
+]
+
 const policyErrors = (p) => [
   ...check(FIX_MODES.includes(p.handoff?.fix?.mode), 'handoff.fix.mode', `must be one of ${FIX_MODES.join(', ')}`),
   ...check(isPositiveInt(p.handCheck?.maxCases), 'handCheck.maxCases', 'must be a positive integer'),
   ...check(isPositiveInt(p.handCheck?.repeats), 'handCheck.repeats', 'must be a positive integer'),
   ...check(typeof p.publish?.copy === 'boolean', 'publish.copy', 'must be a boolean'),
   ...check(p.publish?.dir === undefined || isHomeOrAbsolute(p.publish.dir), 'publish.dir', 'must be an absolute path or start with ~/ (optional)'),
-  ...check(isPositiveInt(p.schedule?.everyHours), 'schedule.everyHours', 'must be a positive integer'),
-  ...check(isClock(p.schedule?.at), 'schedule.at', 'must be HH:MM'),
-  ...check(isPositiveInt(p.schedule?.catchUpAfterHours), 'schedule.catchUpAfterHours', 'must be a positive integer'),
+  ...scheduleErrors(p.schedule),
 ]
 
 export const validateProfile = (profile, expectedId) => {

@@ -16,5 +16,5 @@
   "handoff": { "fix": { "mode": "plan-only" } },
   "handCheck": { "maxCases": 6, "repeats": 3 },
   "publish": { "copy": true },
-  "schedule": { "everyHours": 48, "at": "13:30", "catchUpAfterHours": 40 }
+  "schedule": { "at": "13:30" }
 }

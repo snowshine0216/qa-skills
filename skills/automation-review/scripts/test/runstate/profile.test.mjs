@@ -30,6 +30,10 @@ describe('committed profiles', () => {
     expect(p.schedule.at).toBe('10:00')
     expect(p.handoff.fix.mode).toBe('plan-only')
   })
+
+  it.each(['afternoon', 'reporteditor'])('%s schedule is the weekday-cadence block { at } (the 48 h fields are gone)', (id) => {
+    expect(Object.keys(load(id).schedule)).toEqual(['at'])
+  })
 })
 
 describe('validateProfile rejects', () => {
@@ -46,6 +50,11 @@ describe('validateProfile rejects', () => {
     ['an empty branch', set(base, 'testRepo.branch', ''), 'reporteditor', 'testRepo.branch'],
     ['an unknown fix mode', set(base, 'handoff.fix.mode', 'yolo'), 'reporteditor', 'handoff.fix.mode'],
     ['a bad schedule time', set(base, 'schedule.at', '25:00'), 'reporteditor', 'schedule.at'],
+    ['empty schedule days', set(base, 'schedule.days', []), 'reporteditor', 'schedule.days'],
+    ['a repeated schedule day', set(base, 'schedule.days', ['mon', 'mon']), 'reporteditor', 'schedule.days'],
+    ['an unknown schedule day', set(base, 'schedule.days', ['monday']), 'reporteditor', 'schedule.days'],
+    ['the retired 48 h everyHours', set(base, 'schedule.everyHours', 48), 'reporteditor', 'schedule.everyHours'],
+    ['the retired catchUpAfterHours', set(base, 'schedule.catchUpAfterHours', 40), 'reporteditor', 'schedule.catchUpAfterHours'],
     ['zero hand repeats', set(base, 'handCheck.repeats', 0), 'reporteditor', 'handCheck.repeats'],
     ['a non-boolean publish.copy', set(base, 'publish.copy', 'yes'), 'reporteditor', 'publish.copy'],
     ['an empty publish.dir', set(base, 'publish.dir', ' '), 'reporteditor', 'publish.dir'],
@@ -54,6 +63,10 @@ describe('validateProfile rejects', () => {
     const { ok, errors } = validateProfile(profile, id)
     expect(ok).toBe(false)
     expect(errors.some((e) => e.startsWith(`${path}:`))).toBe(true)
+  })
+
+  it('optional schedule days in week order are accepted', () => {
+    expect(validateProfile(set(base, 'schedule.days', ['tue', 'thu']), 'reporteditor')).toEqual({ ok: true, errors: [] })
   })
 
   it('a non-object', () => {
