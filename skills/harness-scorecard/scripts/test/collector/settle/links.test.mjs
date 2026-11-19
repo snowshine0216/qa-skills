@@ -86,3 +86,17 @@ describe('expected defects are no longer settled per run (SPEC-nft-authentic §4
   })
 })
 
+
+describe('linkDefects: automation-review rows are pipeline evidence too (T20)', () => {
+  const areview = (tcId, jiraKeys) => base('pipeline-tc', `areview:afternoon:2026-10-01:J:${tcId}`, '2026-10-01', { origin: 'areview', tc: tcId, jiraKeys })
+  const defect = (key, extra = {}) => base('defect', key, '2026-10-02', { labels: ['ai-filed'], mergedPrs: 0, ...extra })
+  const basis = (rows) => linkDefects(rows).filter((r) => r.lane === 'defect').map((r) => [r.id, r.facts.workflow, r.facts.workflowBasis])
+
+  it('a Jira key on an areview row joins its defect to the pipeline, like a Grok row', () => {
+    expect(basis([defect('BCIN-7'), areview('TC7', ['BCIN-7'])])).toEqual([['defect:BCIN-7', 'pipeline', 'pipeline-tc']])
+  })
+
+  it('a TC named in the ticket counts when only automation-review saw it fail', () => {
+    expect(basis([defect('BCIN-8', { tcIds: ['TC8'] }), areview('TC8', [])])).toEqual([['defect:BCIN-8', 'pipeline', 'ticket-tc']])
+  })
+})
