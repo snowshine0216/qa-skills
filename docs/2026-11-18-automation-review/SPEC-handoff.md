@@ -43,6 +43,37 @@ packets). Diagnose, Fix and Jira packets wait in a queue for you.
   rule pack (`handoff.permissionPatterns`), so it is reviewed data.
 - A `handoff/QUEUE.md` lists every queued packet with its gate state, and `handoff status` prints it.
 
+## Clarified in T15 (2026-11-19)
+
+- **One packet per eligible case and target**: `caseIds: [caseId]`, `representative` = that case,
+  file name `slug(caseId)`. Ineligible cases get no packet; `QUEUE.md` lists every packet as `ready`
+  or `waiting for Approval for <target>`.
+- **Gate tokens:** `qa-test` and `fix` require nothing (ready when eligible); `diagnose` and `jira`
+  require `hand-product` + `owner-approval` (an Approval whose `for` names that target).
+- **Hand-checked** means a conclusive verdict (PASS, FAIL PRODUCT, FAIL SCRIPT) within the window;
+  BLOCKED / INCONCLUSIVE puts a POSSIBLE PROD case back in `qa-test`. The window is applied once, at
+  decide time (the case's `hand` is `recentHand` as of the review date), so `review-summary.json`
+  `handoff` (sorted eligible caseIds per target) and the packets always agree.
+- **fix:** the error is the last failed attempt's message, else a resolved `actual`; the build is the
+  build number. Mode text: `plan-only` → "Queue / plan only, do not implement."
+- **Permission classifier:** tokens are the called method names and the string literals of each spec
+  action, matched case-insensitively; `needsPermission[].action` is the action text and `step` its
+  1-based position in the action list. Without pack patterns every action needs permission (fail
+  closed); an unresolved action list is stated as UNRESOLVED.
+- **Secrets:** packet JSON is the public form with copied secret values scrubbed; non-qa-test
+  markdown shows `user / (password not in this packet)`; every handoff file is written 0600.
+- **diagnose** builds: the first bad build is the case's build; the last good build and the commit
+  range are stated as not known (history records failing calls only). **jira** states that no
+  diagnosis is attached.
+- **Run flow:** the handoff runs after the publish copy (`rendered → handed-off`), is traced and
+  recorded in `run.json` phases (not in `review-summary.json`, which is written at render). A failed
+  publish copy stops at `rendered`; `resume` retries it, then hands off. The handoff uses the current
+  pack's patterns.
+- **approve:** `run.sh approve --run <dir> --case … --for … --note … [--cluster]` (the run folder is
+  explicit); refused unless the run is `handed-off` and the caseId belongs to it. An approval for a
+  target with no packet yet is still recorded, with a warning. `approvals.jsonl` is read from the
+  run's data root (the run folder's fourth parent), the same file the handoff phase reads.
+
 ## Testing strategy
 
 Pure table tests for every gate row (eligible / not eligible / waiting for approval), the

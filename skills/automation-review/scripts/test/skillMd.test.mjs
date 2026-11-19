@@ -52,6 +52,18 @@ describe('SKILL.md body', () => {
     expect(synth).toBeGreaterThan(repair)
   })
 
+  it('documents the handoff: approve only when the owner asks (own words as --note), handoff status, handoff/ (T15)', () => {
+    expect(TEXT).toContain('approve --run')
+    expect(TEXT).toContain('--cluster')
+    expect(TEXT).toContain('handoff status --run')
+    expect(TEXT).toMatch(/approve[^\n]*only when the owner asks/i)
+    expect(TEXT).toMatch(/owner's (own )?words[^\n]*--note/i)
+    expect(TEXT).toContain('handoff/QUEUE.md')
+    expect(TEXT).toContain('approvals.jsonl')
+    expect(TEXT).toContain('handed-off')
+    expect(TEXT).not.toMatch(/end at `?rendered/)
+  })
+
   it('states the owner gates and where outputs live', () => {
     expect(TEXT).toMatch(/owner/i)
     expect(TEXT).toMatch(/never file/i)

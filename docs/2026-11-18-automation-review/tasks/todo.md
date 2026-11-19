@@ -322,7 +322,19 @@ verification recorded here when done. Base test command:
     `synthRepair.test` (pure), `synthPhase.test` (incl. crash before the move), `resumeCommand.test`
     (run `-17` 205-character headline → repaired notes render).
 
-- [ ] **T15 Handoff gates + packets + approve** (M) — SPEC-handoff
+- [x] **T15 Handoff gates + packets + approve** (M) — SPEC-handoff
+  - Done: 2359 tests green (skill + contract + `lib/tests`, 181 files), self-test ok (10 checks, now
+    `handed-off` and `handoff-queue`; `no-secrets` also covers packet JSON, QUEUE.md and non-qa-test
+    markdown). `validatePacket` / `validateApproval` in `lib/qa-review` (packet `runId`, approval
+    `cluster`: clarified in the contract); pack `handoff.permissionPatterns` (closed, size-capped);
+    pure `gateFor` (table per row + property over 2304 generated decisions: no ENV / unresolved /
+    non-SCRIPT case in fix, no unconfirmed case in jira, never ready without its gate), classifier,
+    packets + markdown per target, `QUEUE.md`. Every run ends `rendered → handed-off` (traced, in
+    run.phases; end stamp moved; resume from rendered hands off and retries a missing or failed
+    publish; crash matrix + crash at rendered byte-identical). Summary `handoff` lists = the packets'
+    eligible caseIds. `approve [--cluster]` + `handoff status`; integration test: approving moves the
+    diagnose packet from waiting to ready in QUEUE.md, the sibling and jira keep waiting. Decisions
+    recorded in SPEC-handoff "Clarified in T15". report.html unchanged.
   - Acceptance: `gateFor` table; permission classifier from the pack; packet JSON + markdown per target; `QUEUE.md`; `approve` CLI (incl. `--cluster`).
   - Verify: gate table tests; property: no ENV/unresolved in fix, no unconfirmed in jira.
   - Files: `scripts/lib/handoff/{gate,permissions,packets,queue}.mjs`, `scripts/lib/cli/approve.mjs`, tests.

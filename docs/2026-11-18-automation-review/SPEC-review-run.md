@@ -18,7 +18,8 @@ bash skills/automation-review/scripts/run.sh scheduled --profile <p>     # what 
 bash skills/automation-review/scripts/run.sh hand   --run <dir>          # hand-check manifest (SPEC-hand-check); hand-resume afterwards
 bash skills/automation-review/scripts/run.sh status [--profile <p>] | list | show --case <caseId>
 bash skills/automation-review/scripts/run.sh known  seed --from <file> | list | activate <id> | add --from-case <caseId> --reason … [--jira K] [--review-by D] | retire <id>
-bash skills/automation-review/scripts/run.sh approve --case <caseId> --for diagnose|jira|hand-action --note "<owner words>"
+bash skills/automation-review/scripts/run.sh approve --run <dir> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]
+bash skills/automation-review/scripts/run.sh handoff status --run <dir>   # handoff/QUEUE.md (read-only)
 bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --note …  # a hand check done by a person
 bash skills/automation-review/scripts/run.sh schedule install|status|uninstall [--profile <p>]
 bash skills/automation-review/scripts/run.sh --self-test

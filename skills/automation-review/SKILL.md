@@ -10,7 +10,9 @@ command: bash skills/automation-review/scripts/run.sh
 jobs, extracts one Case per failed TC, decides what the rule pack can, and hands the rest to the
 `automation-review-judge` agent. `resume` validates the judge outputs, applies the guardrails,
 asks the `automation-review-synth` agent for pattern notes, renders `report.html` and copies it
-to the publish folder. The script never runs an agent: it prints `SPAWN_MANIFEST:` and stops.
+to the publish folder, then hands off: it writes one packet per eligible case and target under
+`handoff/` and a `handoff/QUEUE.md` (state `handed-off`). The script never runs an agent: it prints
+`SPAWN_MANIFEST:` and stops. It never sends, files or fixes anything.
 
 ## Commands
 
@@ -21,6 +23,8 @@ bash skills/automation-review/scripts/run.sh status [--profile <id>]   # latest 
 bash skills/automation-review/scripts/run.sh list [--profile <id>]     # runs per profile, newest first
 bash skills/automation-review/scripts/run.sh show --case <caseId>      # one case, public view (secrets removed)
 bash skills/automation-review/scripts/run.sh known list                # registry; other known verbs: owner only (below)
+bash skills/automation-review/scripts/run.sh handoff status --run <run folder>   # handoff/QUEUE.md, read-only
+bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]   # owner only (below)
 bash skills/automation-review/scripts/run.sh --self-test               # materialized run on fixtures in a temp root
 ```
 
@@ -30,6 +34,8 @@ bash skills/automation-review/scripts/run.sh --self-test               # materia
   dispatch. Missing judge repair outputs become NOT ASSESSED (G4). Missing synthesis renders "Pattern notes unavailable".
 - `resume` continues a run from any stored state. After a crash at `gathered`, `extracted` or
   `decided-by-rules` it works from the saved files. A changed file or rule pack is exit 1, never redone silently.
+  A run stopped at `rendered` is handed off (the publish copy first when it is missing or failed).
+  A `handed-off` run is a no-op.
 - Output: one JSON line (`apiVersion: automation-review/v1`). Exit 0 ok (also "stopped for
   dispatch"), 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 
@@ -58,9 +64,9 @@ The manifests come in this order, one per stop:
 4. `judgment/repair/synth-manifest.json` (only when the synth output was missing or invalid): its
    one repair round. Still invalid after it renders "Pattern notes unavailable".
 
-`RESUME` after the synth round (or its repair) renders and publishes, and the line shows `state: rendered`.
-`resume` without any judge output is exit 1 `OUTPUTS_MISSING`: dispatch first. Nothing changes.
-`resume` on a rendered run does nothing. If the session must end mid-round, run
+`RESUME` after the synth round (or its repair) renders, publishes and hands off, and the line shows
+`state: handed-off`. `resume` without any judge output is exit 1 `OUTPUTS_MISSING`: dispatch first.
+Nothing changes. `resume` on a handed-off run does nothing. If the session must end mid-round, run
 `resume --finalize`.
 
 ## Owner gates
@@ -72,6 +78,11 @@ The manifests come in this order, one per stop:
   asks, with the owner's words for `--reason` / `--note`. `known list` is read-only.
 - A held profile lock (exit 2 `LOCK_HELD`) means another run is active. Never delete the lock or
   its holder file.
+- Handoff packets are queued, never acted on: qa-test feeds the hand check; diagnose and jira each
+  wait for their own owner Approval; fix says "queue / plan only" unless the owner set `implement`.
+- Run `approve` only when the owner asks, with the owner's own words as `--note` (`--for hand-action`
+  allows the steps needing permission). `--cluster` covers every case of that cluster in the run;
+  otherwise each sibling needs its own. It regenerates the packets and `handoff/QUEUE.md`.
 
 ## Where outputs live
 
@@ -82,11 +93,14 @@ overrides; a managed clone is never the data root):
 - `report.html` and `review-summary.json`: the public RunSummary.
 - `cases/*.json`: full form with secrets. Never share it; use `show --case`.
 - `judgment/`: frozen inputs, manifests and agent outputs.
-- `receipts/`: session stamps, start at `run`, end at `rendered`, one file per session.
+- `handoff/<target>/<slug>.json` + `.md`, `handoff/QUEUE.md`: packets per eligible case and target.
+  The JSON is public; only the qa-test markdown holds `user / password` (0600): never share it.
+- `receipts/`: session stamps, start at `run`, end at `handed-off`, one file per session.
 - `trace/`: run-trace phase records.
 
 Publish copy: `areview-<profile>-<reviewDate>.html` in `AUTOMATION_REVIEW_PUBLISH_DIR`, else the
-profile's `publish.dir`, else `~/Work/qa-runs/review-html`. Registry: `output/automation-review/registry/known-issues.json`.
+profile's `publish.dir`, else `~/Work/qa-runs/review-html`. Registries: `output/automation-review/registry/known-issues.json` and `approvals.jsonl` (one owner
+Approval per line; an invalid file stops `run`, the handoff and `approve` with exit 1).
 Set `AUTOMATION_REVIEW_QE` to show a QE name in the header.
 
 ## Telemetry
