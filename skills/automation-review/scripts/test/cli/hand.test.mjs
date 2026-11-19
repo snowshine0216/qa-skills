@@ -1,6 +1,7 @@
 // `hand` and `hand-resume` over a real handed-off pipeline run (temp data root, materialized judge,
 // fake stamps). TC85654 is a POSSIBLE PROD case with its open URL and account resolved (a planted
-// password in its case file); BCIN-152_01 is POSSIBLE PROD with an unresolved open URL.
+// password in its case file); BCIN-152_01 is POSSIBLE PROD with an unresolved open URL and account
+// (BLOCKED (unresolved account): owner decision B dispatches an unresolved open URL, never a missing account).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -73,7 +74,7 @@ describe('hand: selection, secrets, manifest', () => {
     expect(statSync(join(dir, 'hand', 'secrets')).mode & 0o777).toBe(0o700)
     expect(readJson(secrets)).toEqual({ caseId: PROD, user: 'tqmsuser', password: PLANTED })
     const run = readJson(join(dir, 'run.json'))
-    expect(run.hand.selection.blocked).toEqual([expect.objectContaining({ caseId: OPEN, verdict: 'BLOCKED (unresolved openUrl)' })])
+    expect(run.hand.selection.blocked).toEqual([expect.objectContaining({ caseId: OPEN, verdict: 'BLOCKED (unresolved account)' })])
     for (const text of [readText(join(dir, 'hand', 'manifest.json')), readText(join(dir, 'run.json'))]) expect(text).not.toContain(PLANTED)
     expect(stamps).toEqual([{ skill: 'automation-review-hand', runDir: dir, phase: 'start' }])
   })
@@ -88,13 +89,35 @@ describe('hand: selection, secrets, manifest', () => {
   })
 
   it('with nothing to dispatch, records the BLOCKED reasons and re-renders in one call', async () => {
-    editCase(PROD, (k) => ({ ...k, openUrl: { unresolved: 'need the dossier GUID' } }))
+    editCase(PROD, (k) => ({ ...k, account: { ...k.account, user: { unresolved: 'need the spec user' } } }))
     const out = await hand()
     expect(out).toMatchObject({ exitCode: 0, state: 're-rendered', selection: { selected: 0, blocked: 2, deferred: 0 } })
     expect(out.spawnManifest).toBeUndefined()
     expect(existsSync(join(dir, 'hand', 'manifest.json'))).toBe(false)
     expect(parseHandReport(readText(join(dir, 'hand', 'HAND-REPORT.md'))).verdicts.map((v) => [v.tc, v.verdict])).toEqual([['BCIN-152_01', 'fallback'], ['TC85654', 'fallback']])
     expect(readJson(join(dir, 'run.json')).history.map((h) => h.state).slice(-4)).toEqual(['handed-off', 'awaiting-hand', 'hand-done', 're-rendered'])
+  })
+})
+
+describe('hand: an unresolved open URL warns and goes ahead (owner decision B)', () => {
+  const WARNING = 'unresolved openUrl: need the dossier GUID'
+
+  it('dispatches it with the warning in the JSON line, run.json, the task and HAND-REPORT', async () => {
+    editCase(PROD, (k) => ({ ...k, openUrl: { unresolved: 'need the dossier GUID' } }))
+    const out = await hand()
+    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-hand', selection: { selected: 1, blocked: 1, deferred: 0 } })
+    expect(out.warnings).toContain(`${PROD}: ${WARNING}`)
+    expect(readJson(join(dir, 'run.json')).hand.selection.selected).toEqual([expect.objectContaining({ caseId: PROD, unresolved: ['openUrl'], warnings: [WARNING] })])
+    const [request] = readJson(join(dir, 'hand', 'manifest.json')).requests
+    expect(request.caseId).toBe(PROD)
+    expect(request.dispatch.args.task).toMatch(/^Open: start at the Library home /m)
+    expect(request.dispatch.args.task).toContain('UNRESOLVED openUrl — need the dossier GUID. Follow the spec\'s Actions in order')
+    writeOutput({ verdict: 'INCONCLUSIVE (unresolved openUrl)', attempts: [], notes: 'The Actions did not reach the dossier.' })
+    expect(await resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+    const report = readText(join(dir, 'hand', 'HAND-REPORT.md'))
+    expect(report).toContain('Dispatched with unresolved openUrl.')
+    expect(parseHandReport(report).quarantine).toEqual([])
+    expect(handEvents()[0].value.verdict).toBe('INCONCLUSIVE (unresolved openUrl)')
   })
 })
 
@@ -117,12 +140,12 @@ describe('hand-resume', () => {
     const parsed = parseHandReport(readText(join(dir, 'hand', 'HAND-REPORT.md')))
     expect(parsed.quarantine).toEqual([])
     expect(parsed.verdicts.map((v) => [v.tc, v.verdict])).toEqual([['TC85654', 'hand-pass'], ['BCIN-152_01', 'fallback']])
-    expect(handEvents().map((e) => [e.settles, e.value.verdict])).toEqual([[PROD, 'PASS'], [OPEN, 'BLOCKED (unresolved openUrl)']])
+    expect(handEvents().map((e) => [e.settles, e.value.verdict])).toEqual([[PROD, 'PASS'], [OPEN, 'BLOCKED (unresolved account)']])
     expect(readJson(join(dir, 'hand', `${PROD_SLUG}.json`))).toMatchObject({ kind: 'HandResult', caseId: PROD, verdict: 'PASS', status: 'checked', jira: null })
     expect(readJson(join(dir, 'hand', PROD_SLUG, 'output.json')).verdict).toBe('PASS')
     const html = readText(join(dir, 'report.html'))
     expect(html).toContain('2026-11-19 PASS')
-    expect(html).toContain('2026-11-19 BLOCKED (unresolved openUrl)')
+    expect(html).toContain('2026-11-19 BLOCKED (unresolved account)')
     const kept = readdirSync(join(dir, 'versions'))
     expect(kept).toHaveLength(1)
     expect(readText(join(dir, 'versions', kept[0]))).toBe(before)

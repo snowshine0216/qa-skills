@@ -1,6 +1,6 @@
 // A real handed-off pipeline run for hand / hand-resume tests (temp data root, materialized judge,
 // fake stamps). TC85654 is a POSSIBLE PROD case with its open URL and account resolved (a planted
-// password in its case file); BCIN-152_01 is POSSIBLE PROD with an unresolved open URL.
+// password in its case file); BCIN-152_01 is POSSIBLE PROD with an unresolved open URL and account.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

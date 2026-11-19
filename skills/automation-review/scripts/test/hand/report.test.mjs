@@ -48,6 +48,13 @@ describe('handReportMarkdown', () => {
     expect(cellText.length).toBeLessThanOrEqual(302)
   })
 
+  it('notes a check dispatched with an unresolved input (owner decision B)', () => {
+    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: [result('TC2002', { unresolved: ['openUrl', 'step 2'], verdict: 'INCONCLUSIVE (unresolved openUrl)', notes: 'Could not reach it.' })], deferred: [] })
+    const row = text.split('\n').find((l) => l.startsWith('| A |'))
+    expect(row).toBe('| A | TC2002 | INCONCLUSIVE (unresolved openUrl) | — | Could not reach it. Dispatched with unresolved openUrl, step 2. |')
+    expect(parseHandReport(text).quarantine).toEqual([])
+  })
+
   it('lists deferred checks outside the table', () => {
     expect(md()).toContain(`Deferred (cap): TC7007 (${id('TC7007')})`)
   })

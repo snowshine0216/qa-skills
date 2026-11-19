@@ -6,6 +6,8 @@
 //     (no password; its sha256 kept as run.json hand.manifestSha256 for hand-resume to verify),
 //     handed-off → awaiting-hand; the body carries spawnManifest + resume. Any failure after the
 //     secrets were written (manifest, run.json) removes them again.
+//   - checks dispatched with an unresolved open URL or step (owner decision B) are named in the
+//     body's warnings and in run.json hand.selection (public form).
 //   - nothing to dispatch (every cluster BLOCKED, or none): handed-off → awaiting-hand → hand-done
 //     → re-rendered in this one call, so the report shows the BLOCKED reasons at once.
 import { join } from 'node:path'
@@ -23,6 +25,9 @@ import { publicSelection, selectHandChecks } from './select.mjs'
 import { manifestSha } from './verify.mjs'
 
 const counts = (s) => ({ selected: s.selected.length, blocked: s.blocked.length, deferred: s.deferred.length })
+
+// Owner decision B: each check dispatched without an input is named in the command's warnings.
+const selectionWarnings = (s) => s.selected.flatMap((g) => g.warnings.map((w) => `${g.caseId}: ${w}`))
 
 const handRecord = ({ startedAt, when, profile, selection, inputs }) => ({
   startedAt, when, repeats: profile.handCheck.repeats, maxCases: profile.handCheck.maxCases,
@@ -73,6 +78,6 @@ export const startHand = async (ctx, run) => {
   const selection = selectHandChecks({ current: inputs.current, earlier: inputs.earlier, maxCases: ctx.profile.handCheck.maxCases })
   const hand = handRecord({ startedAt, when: reviewDateIn(ctx.clock(), ctx.profile.timeZone), profile: ctx.profile, selection, inputs })
   const body = await traced(ctx, run, startedAt, () => (selection.selected.length > 0 ? dispatch(ctx, run, { selection, inputs, hand }) : closeAtOnce(ctx, run, hand)))
-  const all = [...warnings, ...(body.warnings ?? []), ...inputs.warnings]
+  const all = [...warnings, ...(body.warnings ?? []), ...inputs.warnings, ...selectionWarnings(selection)]
   return { ...body, selection: counts(selection), ...(all.length > 0 ? { warnings: all } : {}) }
 }

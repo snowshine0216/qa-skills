@@ -30,7 +30,7 @@ describe('hand: never stuck at awaiting-hand with nothing dispatched', () => {
   })
 
   const crashWithNothingToDispatch = async () => {
-    t.editCase(PROD, (k) => ({ ...k, openUrl: { unresolved: 'need the dossier GUID' } }))
+    t.editCase(PROD, (k) => ({ ...k, account: { ...k.account, user: { unresolved: 'need the spec user' } } }))
     await expect(t.hand(crashAt('awaiting-hand'))).rejects.toThrow()
     expect(t.runJson()).toMatchObject({ state: 'awaiting-hand', hand: { manifest: null } })
   }
@@ -38,7 +38,7 @@ describe('hand: never stuck at awaiting-hand with nothing dispatched', () => {
   it('hand-resume finishes a crashed nothing-to-dispatch hand from run.hand.selection', async () => {
     await crashWithNothingToDispatch()
     expect(await t.resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
-    expect(t.handEvents().map((e) => [e.settles, e.value.verdict]).toSorted()).toEqual([[OPEN, 'BLOCKED (unresolved openUrl)'], [PROD, 'BLOCKED (unresolved openUrl)']])
+    expect(t.handEvents().map((e) => [e.settles, e.value.verdict]).toSorted()).toEqual([[OPEN, 'BLOCKED (unresolved account)'], [PROD, 'BLOCKED (unresolved account)']])
     expect(existsSync(join(t.dir, 'hand', 'HAND-REPORT.md'))).toBe(true)
   })
 

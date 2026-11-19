@@ -1,21 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { publicSelection, selectHandChecks, unresolvedField } from '../../lib/hand/select.mjs'
+import { publicSelection, selectHandChecks } from '../../lib/hand/select.mjs'
 import { qaItem, unresolvedAccount } from './fixtures.mjs'
 
 const RUN = 'synth:2026-11-18'
 const OLD = 'synth:2026-11-15'
 const OLDER = 'synth:2026-11-12'
 const idsOf = (groups) => groups.map((g) => g.caseId)
-
-describe('unresolvedField', () => {
-  it('names the open URL first, then the account (user or password), else null', () => {
-    expect(unresolvedField(qaItem().kase)).toBeNull()
-    expect(unresolvedField(qaItem({ openUrl: false }).kase)).toBe('openUrl')
-    expect(unresolvedField(unresolvedAccount().kase)).toBe('account')
-    const noPw = qaItem().kase
-    expect(unresolvedField({ ...noPw, account: { ...noPw.account, password: { unresolved: 'no password', secret: true } } })).toBe('account')
-  })
-})
+const URL_WARNING = 'unresolved openUrl: need reportConstants.thresholdReport GUID'
 
 describe('selectHandChecks: one per cluster', () => {
   it('checks one representative per cluster (the first resolved caseId); the others are its siblings', () => {
@@ -63,13 +54,38 @@ describe('selectHandChecks: order and cap', () => {
   })
 })
 
-describe('selectHandChecks: unresolved packets are BLOCKED at once', () => {
-  it('blocks a cluster whose every case lacks the open URL or the account, outside the cap', () => {
+describe('selectHandChecks: an unresolved open URL warns and goes ahead (owner decision B)', () => {
+  it('dispatches a cluster whose cases lack the open URL, with a warning; it competes for the cap like the others', () => {
     const url = qaItem({ tcId: 'TC1001_01', openUrl: false })
-    const account = unresolvedAccount({ tcId: 'TC2002', cluster: 'Other_WDIO#3:bbbb2222' })
     const fine = qaItem({ tcId: 'TC5005', cluster: 'Fine_WDIO#2:eeee5555' })
-    const out = selectHandChecks({ current: [url, account, fine], earlier: [], maxCases: 1 })
-    expect(out.blocked.map((g) => [g.tcId, g.verdict])).toEqual([['TC1001_01', 'BLOCKED (unresolved openUrl)'], ['TC2002', 'BLOCKED (unresolved account)']])
+    const out = selectHandChecks({ current: [fine, url], earlier: [], maxCases: 1 })
+    expect(out.blocked).toEqual([])
+    expect(idsOf(out.selected)).toEqual([url.kase.caseId])
+    expect(out.selected[0]).toMatchObject({ unresolved: [{ field: 'openUrl', missing: 'need reportConstants.thresholdReport GUID' }], warnings: [URL_WARNING] })
+    expect(out.deferred.map((g) => [g.tcId, g.reason])).toEqual([['TC5005', 'cap']])
+  })
+
+  it('a resolved check carries no warning', () => {
+    const out = selectHandChecks({ current: [qaItem()], earlier: [], maxCases: 6 })
+    expect(out.selected[0]).toMatchObject({ unresolved: [], warnings: [] })
+  })
+
+  it('prefers a fully resolved representative, then one with the account resolved', () => {
+    const url = qaItem({ tcId: 'TC1001_01', openUrl: false })
+    const account = unresolvedAccount({ tcId: 'TC1001_02' })
+    const out = selectHandChecks({ current: [account, url], earlier: [], maxCases: 6 })
+    expect(idsOf(out.selected)).toEqual([url.kase.caseId])
+    expect(out.selected[0].siblings.map((s) => s.caseId)).toEqual([account.kase.caseId])
+  })
+})
+
+describe('selectHandChecks: an unresolved account is BLOCKED at once', () => {
+  it('blocks a cluster whose every case lacks the account, outside the cap, also when the open URL is unresolved too', () => {
+    const account = unresolvedAccount({ tcId: 'TC2002', cluster: 'Other_WDIO#3:bbbb2222' })
+    const both = unresolvedAccount({ tcId: 'TC3003', cluster: 'Both_WDIO#4:cccc3333', openUrl: false })
+    const fine = qaItem({ tcId: 'TC5005', cluster: 'Fine_WDIO#2:eeee5555' })
+    const out = selectHandChecks({ current: [account, both, fine], earlier: [], maxCases: 1 })
+    expect(out.blocked.map((g) => [g.tcId, g.verdict])).toEqual([['TC2002', 'BLOCKED (unresolved account)'], ['TC3003', 'BLOCKED (unresolved account)']])
     expect(idsOf(out.selected)).toEqual([fine.kase.caseId])
     expect(out.deferred).toEqual([])
   })
@@ -77,10 +93,11 @@ describe('selectHandChecks: unresolved packets are BLOCKED at once', () => {
 
 describe('publicSelection', () => {
   it('keeps ids, origin, siblings, verdicts and reasons; never a case or a password', () => {
-    const out = selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC1001_02' }), qaItem({ tcId: 'TC2002', cluster: 'B#1:bbbb2222', openUrl: false })], earlier: [], maxCases: 6 })
+    const out = selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC1001_02' }), unresolvedAccount({ tcId: 'TC2002', cluster: 'B#1:bbbb2222' }), qaItem({ tcId: 'TC3003', cluster: 'C#1:cccc3333', openUrl: false })], earlier: [], maxCases: 6 })
     const pub = publicSelection(out)
-    expect(pub.selected).toEqual([{ caseId: `${RUN}:wdio-jenkins:Cluster_WDIO:TC1001_01`, tcId: 'TC1001_01', slug: expect.any(String), origin: 'run', siblings: [`${RUN}:wdio-jenkins:Cluster_WDIO:TC1001_02`] }])
-    expect(pub.blocked[0]).toMatchObject({ tcId: 'TC2002', verdict: 'BLOCKED (unresolved openUrl)' })
+    expect(pub.selected[0]).toEqual({ caseId: `${RUN}:wdio-jenkins:Cluster_WDIO:TC1001_01`, tcId: 'TC1001_01', slug: expect.any(String), origin: 'run', siblings: [`${RUN}:wdio-jenkins:Cluster_WDIO:TC1001_02`] })
+    expect(pub.selected[1]).toEqual({ caseId: `${RUN}:wdio-jenkins:Cluster_WDIO:TC3003`, tcId: 'TC3003', slug: expect.any(String), origin: 'run', siblings: [], unresolved: ['openUrl'], warnings: [URL_WARNING] })
+    expect(pub.blocked[0]).toMatchObject({ tcId: 'TC2002', verdict: 'BLOCKED (unresolved account)' })
     expect(JSON.stringify(pub)).not.toContain('Sup3r-Secret-pw')
   })
 })

@@ -1,19 +1,16 @@
 // Hand-check selection (SPEC-hand-check "Selection"), pure.
 // Input: this run's ready qa-test items and the open POSSIBLE PROD calls of earlier runs, each
 // { kase (full form), packet (public form) }. One check per cluster: the representative is the
-// cluster's first caseId (sorted) with the open URL and the account resolved; the other members
-// are its siblings and inherit its verdict. An earlier open call on a TC this run already checks
-// is a sibling of that check (one browser check per TC). Clusters of earlier runs are grouped by
-// that run's cluster. A cluster with no resolved member is BLOCKED (unresolved <field>) at once
-// and never dispatched. Order: this run's checks first (by caseId), then the oldest open call;
-// the first `maxCases` are selected, the rest deferred with the reason `cap`.
-import { isResolved, parseRunId, runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
-
-/** 'openUrl' | 'account' | null: the first field a hand check cannot start without. */
-export const unresolvedField = (kase) => {
-  if (!isResolved(kase.openUrl)) return 'openUrl'
-  return isResolved(kase.account?.user) && isResolved(kase.account?.password) ? null : 'account'
-}
+// cluster's first caseId (sorted) with every input resolved, else the first with the account
+// resolved; the other members are its siblings and inherit its verdict. An earlier open call on a
+// TC this run already checks is a sibling of that check (one browser check per TC). Clusters of
+// earlier runs are grouped by that run's cluster. Owner decision B (2026-11-19): only an
+// unresolved account BLOCKs a cluster at once (never dispatched); an unresolved open URL or step
+// is dispatched with `unresolved` inputs and `warnings` (unresolved.mjs). Order: this run's checks
+// first (by caseId), then the oldest open call; the first `maxCases` are selected, the rest
+// deferred with the reason `cap`.
+import { parseRunId, runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
+import { blockingField, unresolvedInputs, unresolvedWarnings } from './unresolved.mjs'
 
 const byCaseId = (a, b) => (a.kase.caseId < b.kase.caseId ? -1 : a.kase.caseId > b.kase.caseId ? 1 : 0)
 
@@ -24,14 +21,19 @@ const groupBy = (items, keyOf) => [...items.reduce((m, item) => {
 
 const memberOf = (item) => ({ caseId: item.kase.caseId, caseKey: item.kase.caseKey, tcId: item.kase.tcId })
 
+const canStart = (m) => blockingField(m.kase) === null
+const fullyResolved = (m) => canStart(m) && unresolvedInputs(m.kase, m.packet).length === 0
+
 const groupOf = (origin) => (members) => {
   const sorted = members.toSorted(byCaseId)
-  const head = sorted.find((m) => unresolvedField(m.kase) === null) ?? sorted[0]
+  const head = sorted.find(fullyResolved) ?? sorted.find(canStart) ?? sorted[0]
   const runId = runIdOfCaseId(head.kase.caseId)
+  const unresolved = unresolvedInputs(head.kase, head.packet)
   return {
     ...memberOf(head), runId, reviewDate: parseRunId(runId)?.reviewDate ?? null, slug: slug(head.kase.caseId), origin,
     cluster: head.kase.cluster, kase: head.kase, packet: head.packet,
     siblings: sorted.filter((m) => m !== head).map(memberOf),
+    unresolved, warnings: unresolvedWarnings(unresolved),
   }
 }
 
@@ -53,8 +55,8 @@ export const selectHandChecks = ({ current, earlier, maxCases }) => {
   const rest = earlier.filter((e) => !ownKeys.has(e.kase.caseKey))
   const old = groupBy(rest, (i) => `${runIdOfCaseId(i.kase.caseId)} ${i.kase.cluster}`).map(groupOf('earlier')).toSorted(oldestFirst)
   const ordered = [...withEarlierSiblings(own, earlier.filter((e) => ownKeys.has(e.kase.caseKey))), ...old]
-  const blocked = ordered.filter((g) => unresolvedField(g.kase) !== null).map((g) => ({ ...g, verdict: `BLOCKED (unresolved ${unresolvedField(g.kase)})` }))
-  const runnable = ordered.filter((g) => unresolvedField(g.kase) === null)
+  const blocked = ordered.filter((g) => !canStart(g)).map((g) => ({ ...g, verdict: `BLOCKED (unresolved ${blockingField(g.kase)})` }))
+  const runnable = ordered.filter(canStart)
   return {
     selected: runnable.slice(0, maxCases),
     blocked,
@@ -65,9 +67,10 @@ export const selectHandChecks = ({ current, earlier, maxCases }) => {
 const publicGroup = (g) => ({
   caseId: g.caseId, tcId: g.tcId, slug: g.slug, origin: g.origin, siblings: g.siblings.map((s) => s.caseId),
   ...(g.verdict ? { verdict: g.verdict } : {}), ...(g.reason ? { reason: g.reason } : {}),
+  ...(g.unresolved?.length > 0 ? { unresolved: g.unresolved.map((u) => u.field), warnings: [...g.warnings] } : {}),
 })
 
-/** The selection as run.json keeps it: ids only (no case, no packet, no secret). */
+/** The selection as run.json keeps it: ids, unresolved field names and warnings (no case, no packet, no secret). */
 export const publicSelection = (s) => ({
   selected: s.selected.map(publicGroup), blocked: s.blocked.map(publicGroup), deferred: s.deferred.map(publicGroup),
 })

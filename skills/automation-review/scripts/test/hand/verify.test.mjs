@@ -19,6 +19,13 @@ describe('verifyHandManifest', () => {
     expect(out.requests).toEqual([{ caseId: ID, tcId: 'TC1', slug: slug(ID), origin: 'run', siblings: [], output: `hand/${slug(ID)}.json`, audit }])
   })
 
+  it('carries the selected check\'s unresolved fields (owner decision B) from run.json, never from the manifest', () => {
+    const m = manifest([request({ unresolved: ['account'] })])
+    const text = JSON.stringify(m)
+    const h = hand(text, { selection: { selected: [{ caseId: ID, tcId: 'TC1', slug: 'y', origin: 'run', siblings: [], unresolved: ['openUrl', 7] }] } })
+    expect(verifyHandManifest({ text, manifest: m, hand: h }).requests[0].unresolved).toEqual(['openUrl'])
+  })
+
   it('refuses a missing manifest, a sha mismatch, an unselected caseId, a selected check without request and a malformed audit', () => {
     expect(verifyHandManifest({ text: null, manifest: null, hand: hand('') }).ok).toBe(false)
     expect(verify(manifest(), hand('other text')).errors[0]).toMatch(/sha256 differs/)

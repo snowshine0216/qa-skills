@@ -46,8 +46,11 @@ const STATUS_TEXT = Object.freeze({
   unresolved: () => 'Not dispatched.',
 })
 
+// Owner decision B: a check dispatched without an input says so (a BLOCKED one was not dispatched).
+const unresolvedText = (r) => (r.status !== 'unresolved' && r.unresolved?.length > 0 ? `Dispatched with unresolved ${r.unresolved.join(', ')}.` : '')
+
 const notesCell = (r) => cell([
-  cleanNotes(r.notes), r.jira ? `${r.jira}.` : '', inheritText(r), STATUS_TEXT[r.status]?.(r) ?? '',
+  cleanNotes(r.notes), r.jira ? `${r.jira}.` : '', inheritText(r), unresolvedText(r), STATUS_TEXT[r.status]?.(r) ?? '',
 ].filter(Boolean).join(' '))
 
 const row = (r, i) => `| ${letter(i)} | ${idsCell(r)} | ${cell(r.verdict)} | ${isFail(r.verdict) ? r.class : '—'} | ${notesCell(r)} |`

@@ -1,6 +1,7 @@
 // The hand-check spawn manifest `hand/manifest.json` (SPEC-hand-check "Dispatch"). Pure.
 // One `automation-review-hand` request per selected check, dispatched SEQUENTIALLY (one browser
-// session at a time). The task names the exact URL, the account user and the secrets file that
+// session at a time). The task names the exact URL (or, unresolved, the best known start and an
+// UNRESOLVED block per missing input: owner decision B), the account user and the secrets file that
 // hand-login.sh types the password from (the agent never reads it); it never holds the password
 // (the task text is scrubbed of every secret value of the case as well). Each request keeps what hand-resume audits against
 // (`audit`: the packet's allowed actions, the steps needing permission and the approved ones).
@@ -12,6 +13,7 @@ import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { scrubStrings, secretValues } from '../judgment/scrub.mjs'
 import { textNeedsPermission } from '../handoff/permissions.mjs'
 import { handActionApproved } from './approvals.mjs'
+import { startLine, unresolvedBlock } from './unresolved.mjs'
 
 export const HAND_AGENT = 'automation-review-hand'
 export const HAND_DIR = 'hand'
@@ -65,6 +67,12 @@ const stepsOf = (packet, patterns, covered) => packet.body.steps.slice(1)
 const shotLines = (runDir, slug, repeats) =>
   Array.from({ length: repeats }, (_, i) => `  attempt ${i + 1}: ${join(runDir, handPaths(slug).shots, `attempt-${i + 1}.png`)}`)
 
+// Owner decision B: an unresolved open URL names the best known start; each unresolved input gets its block.
+const openLines = (kase, unresolved = []) => [
+  isResolved(kase.openUrl) ? `Open: ${kase.openUrl.value}` : startLine(kase),
+  ...unresolved.map(unresolvedBlock),
+]
+
 const siblingLines = (group) => (group.siblings.length === 0 ? [] : [`Inherited by (do not check separately): ${group.siblings.map((s) => s.caseId).join(', ')}`])
 
 /** The task text for one check (the rules live in the agent file). */
@@ -75,7 +83,7 @@ export const handTask = ({ group, runDir, repeats, when, approved, covered, patt
     `Hand-check one case under your ${HAND_AGENT} instructions.`,
     `Case: ${group.caseId} (TC ${group.tcId}, job ${kase.job} #${kase.build?.number ?? '?'})`,
     ...siblingLines(group),
-    `Open: ${kase.openUrl.value}`,
+    ...openLines(kase, group.unresolved),
     `Account: ${display(kase.account.user)}. Type the user yourself; type the password only with: ${LOGIN_SH} ${join(runDir, paths.secrets)} <ref of the password field> [--session <name>]. It types the password for you: never Read the secrets file and never type the password yourself.`,
     'Steps (they describe the check: perform only the Actions below, plus opening the URL, logging in, reading the page and screenshots):', ...stepsOf(packet, patterns, covered),
     `Expect: ${packet.body.expect}`,

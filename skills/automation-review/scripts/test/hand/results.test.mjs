@@ -41,6 +41,11 @@ describe('handResult', () => {
     expect(r).toMatchObject({ status: 'invalid-output', verdict: 'INCONCLUSIVE (invalid output: attempts[0].screenshot: x y.png does not exist)', class: null, jira: null, when: '2026-11-20', errors: ['attempts[0].screenshot: <x>|y.png does not exist', 'b'] })
   })
 
+  it('keeps the unresolved fields a check was dispatched with (owner decision B); none by default', () => {
+    expect(handResult({ request: { ...request, unresolved: ['openUrl'] }, output: output(), validation: VALID, today: '2026-11-20' }).unresolved).toEqual(['openUrl'])
+    expect(handResult({ request, output: output(), validation: VALID, today: '2026-11-20' }).unresolved).toBeUndefined()
+  })
+
   it('no output (finalize) is INCONCLUSIVE (no output)', () => {
     expect(handResult({ request, output: null, validation: null, today: '2026-11-20' })).toMatchObject({ status: 'no-output', verdict: 'INCONCLUSIVE (no output)', when: '2026-11-20', agentVerdict: null })
   })

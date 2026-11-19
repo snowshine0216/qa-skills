@@ -18,13 +18,19 @@ const auditOf = (a) => (a && isStrings(a.allowedActions) && isSteps(a.needsPermi
   ? { allowedActions: [...a.allowedActions], needsPermission: a.needsPermission.map(({ step, action }) => ({ step, action: String(action) })), approvedSteps: [...a.approvedSteps] }
   : null)
 
+// The unresolved field names `hand` recorded for the check (owner decision B), from run.json only.
+const unresolvedOf = (sel) => {
+  const fields = Array.isArray(sel.unresolved) ? sel.unresolved.filter((f) => typeof f === 'string') : []
+  return fields.length > 0 ? { unresolved: fields } : {}
+}
+
 const requestOf = (selected) => (r) => {
   const sel = selected.find((s) => s.caseId === r?.caseId)
   if (!sel) return { error: `request ${JSON.stringify(r?.caseId)} was not selected by hand` }
   const audit = auditOf(r.audit)
   if (!audit) return { error: `request ${sel.caseId}: audit is malformed` }
   const s = slug(sel.caseId)
-  return { request: { caseId: sel.caseId, tcId: sel.tcId, slug: s, origin: sel.origin, siblings: [...sel.siblings], output: handPaths(s).output, audit } }
+  return { request: { caseId: sel.caseId, tcId: sel.tcId, slug: s, origin: sel.origin, siblings: [...sel.siblings], output: handPaths(s).output, audit, ...unresolvedOf(sel) } }
 }
 
 const shaErrors = (expected, text) => {

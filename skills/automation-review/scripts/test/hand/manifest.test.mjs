@@ -114,6 +114,36 @@ describe('handTask: prose steps are classified with the pack patterns', () => {
   })
 })
 
+describe('handTask: unresolved inputs warn and go ahead (owner decision B)', () => {
+  const urlTask = () => handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', openUrl: false })), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: PATTERNS })
+
+  it('names the best known start instead of a broken URL', () => {
+    const lines = urlTask().split('\n')
+    expect(lines).toContain('Open: start at the Library home https://lib.test/MicroStrategyLibrary/')
+    expect(urlTask()).not.toMatch(/^Open: UNRESOLVED/m)
+  })
+
+  it('carries an explicit UNRESOLVED block: follow the Actions to reach it, else INCONCLUSIVE (unresolved <field>), not BLOCKED', () => {
+    expect(urlTask().split('\n')).toContain('UNRESOLVED openUrl — need reportConstants.thresholdReport GUID. Follow the spec\'s Actions in order (they open, locate or create the object the way the script does) to reach it; if you cannot reach it, the verdict is INCONCLUSIVE (unresolved openUrl), not BLOCKED.')
+  })
+
+  it('names an unresolved step the same way and keeps the exact URL when it is resolved', () => {
+    const g = groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps: ['Open x as {{login}}', '1. Open UNRESOLVED — need sourceReport GUID', '2. Expect total 42'] }) }))
+    const t = handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: PATTERNS })
+    expect(t).toContain('Open: https://lib.test/MicroStrategyLibrary/app/')
+    expect(t).toContain('UNRESOLVED step 1 — need sourceReport GUID. Follow the spec\'s Actions in order')
+    expect(t).toContain('the verdict is INCONCLUSIVE (unresolved step 1), not BLOCKED.')
+  })
+
+  it('a resolved check has no UNRESOLVED block', () => {
+    expect(handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: WHEN, approved: [], covered: false, patterns: PATTERNS })).not.toContain('UNRESOLVED')
+  })
+
+  it('the permission rules are unchanged: the Save action still stops without an approval', () => {
+    expect(urlTask()).toContain("3. toolbar.clickButton('Save') — NEEDS PERMISSION, not approved: stop before it")
+  })
+})
+
 describe('buildHandManifest', () => {
   const manifest = () => buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: '2026-11-19', approvals: [], patterns: PATTERNS })
 

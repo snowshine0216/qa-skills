@@ -4,7 +4,8 @@
 // INCONCLUSIVE (scope violation) (class and jira dropped), a missing output under --finalize
 // INCONCLUSIVE (no output). A selection entry BLOCKED for an unresolved field keeps its verdict.
 // Result: { caseId, tcId, slug, origin, siblings: [{ caseId, tcId }], status, verdict, class,
-//   when, jira, agentVerdict, errors, violations, notes }.
+//   when, jira, agentVerdict, errors, violations, notes, unresolved? (the field names a check was
+//   dispatched without, owner decision B) }.
 import { parseCaseKey, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { auditActions } from './audit.mjs'
 
@@ -19,6 +20,7 @@ const base = (entry, today) => ({
   caseId: entry.caseId, tcId: entry.tcId, slug: entry.slug, origin: entry.origin,
   siblings: entry.siblings.map((caseId) => ({ caseId, tcId: tcIdOf(caseId) })),
   class: null, when: today, jira: null, agentVerdict: null, errors: [], violations: [], notes: '',
+  ...(entry.unresolved?.length > 0 ? { unresolved: [...entry.unresolved] } : {}),
 })
 
 const voided = (b, status, verdict, extra) => ({ ...b, status, verdict, ...extra })
@@ -36,7 +38,7 @@ export const handResult = ({ request, output, validation, today }) => {
   return { ...b, ...agent, status: 'checked', verdict: output.verdict, class: output.class, jira: output.jira }
 }
 
-/** The result of a selection entry BLOCKED at once (unresolved open URL or account). */
+/** The result of a selection entry BLOCKED at once (unresolved account). */
 export const blockedResult = (entry, today) => ({ ...base(entry, today), status: 'unresolved', verdict: entry.verdict })
 
 /** hand/<slug>.json after resume: the final verdict (what history and R-HAND read) and the agent's fields. */
