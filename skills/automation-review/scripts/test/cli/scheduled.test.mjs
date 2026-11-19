@@ -78,10 +78,11 @@ describe('scheduled log', () => {
 
   it('session A that created a run: its run id and the state it left it at', async () => {
     plantRun('2026-11-13', 're-rendered')
-    plantRun('2026-11-16', 'handed-off')
+    const dir = plantRun('2026-11-16', 'handed-off')
     await call(['log', '--profile', 'afternoon', '--session', 'A', ...times, '--exit-code', '0', '--before-run-id', 'afternoon:2026-11-13'])
     expect(logLines()[0]).toMatchObject({ session: 'A', runId: 'afternoon:2026-11-16', state: 'handed-off', exitCode: 0 })
-    expect(JSON.parse(out.join('')).line.state).toBe('handed-off')
+    expect(logLines()[0]).not.toHaveProperty('runDir')
+    expect(JSON.parse(out.join(''))).toMatchObject({ line: { state: 'handed-off' }, runDir: dir })
   })
 
   it('a timed-out session: exitCode null, reason timeout, the run left at its last state', async () => {

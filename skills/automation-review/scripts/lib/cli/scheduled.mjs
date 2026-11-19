@@ -4,7 +4,7 @@
 //            session's tool rules, NUL-separated: model \0 prompt \0 rule \0 rule \0 …
 //   log      one schedule-log.jsonl line (slot = the latest weekday slot at or before startedAt; the run
 //            the session worked on and the state it left it at, read from the profile's runs),
-//            validated before it is appended; prints { exitCode, line, path }
+//            validated before it is appended; prints { exitCode, line, path, runDir }
 //   field    dot-path values of the JSON on stdin, NUL-separated (for bash, which has no JSON parser)
 // I/O edge: the profile, the prompts, the settings file, run.json files, the schedule log.
 import { readFile } from 'node:fs/promises'
@@ -58,10 +58,12 @@ const settingsOf = async (dataRoot, profile) => {
   return latestSettings(read.ok ? read.lines : [], profile.id, profileDefaults(profile))
 }
 
+// The run the session worked on ({ runId, state, reason? }) and its folder (for session B), or none.
 const outcomeOf = async (a, dataRoot) => {
-  if (a.skip) return { runId: null, state: 'skipped' }
+  if (a.skip) return { outcome: { runId: null, state: 'skipped' }, runDir: null }
   const [after] = await profileRunFacts(dataRoot, a.profile)
-  return sessionOutcome({ beforeRunId: a.beforeRunId ?? null, openRunId: a.openRunId ?? null, after: after ?? null })
+  const outcome = sessionOutcome({ beforeRunId: a.beforeRunId ?? null, openRunId: a.openRunId ?? null, after: after ?? null })
+  return { outcome, runDir: outcome.runId === null ? null : after.runDir }
 }
 
 const log = async (d, a, dataRoot) => {
@@ -70,7 +72,7 @@ const log = async (d, a, dataRoot) => {
   const settings = await settingsOf(dataRoot, loaded.profile)
   const startedMs = Date.parse(a.startedAt)
   const slot = Number.isNaN(startedMs) ? null : (logSlot(settings, loaded.profile.timeZone, startedMs) ?? a.startedAt)
-  const outcome = await outcomeOf(a, dataRoot)
+  const { outcome, runDir } = await outcomeOf(a, dataRoot)
   const line = scheduleLine({
     slot, profile: a.profile, session: a.session === 'none' ? null : a.session, startedAt: a.startedAt, endedAt: a.endedAt,
     exitCode: a.exitCode, ...outcome, reason: a.reason ?? outcome.reason,
@@ -80,7 +82,7 @@ const log = async (d, a, dataRoot) => {
     d.write(`${JSON.stringify({ exitCode: 1, error: 'INVALID_SCHEDULE_LINE', errors: written.errors, line })}\n`)
     return 1
   }
-  d.write(`${JSON.stringify({ exitCode: 0, line, path: written.path })}\n`)
+  d.write(`${JSON.stringify({ exitCode: 0, line, path: written.path, runDir })}\n`)
   return 0
 }
 
