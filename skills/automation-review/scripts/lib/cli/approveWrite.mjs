@@ -3,7 +3,8 @@
 //                        files under handoff/jira and handoff/fix kept), save run.json, re-render in place.
 //   recordOnly           awaiting-hand / re-rendered run (jira / fix only): append the approvals and re-render
 //                        in place. handoff/ is not rebuilt and run.json is not written, so the hand check's
-//                        packets, hand/ folder, manifest and its recorded sha256 stay exactly as hand left them.
+//                        packets, hand/ folder, manifest and its recorded sha256 stay exactly as hand left them
+//                        (a failed re-render too: RENDER_FAILED, the approval kept, run.json untouched).
 // The re-render keeps the run state; a re-rendered run keeps this run's hand results (as hand-resume renders it),
 // an awaiting-hand run renders as the handed-off page.
 import { appendApprovals } from '../handoff/io.mjs'
@@ -34,10 +35,11 @@ const packetReport = (r, ids, kind, scope) => (scope === 'earlier'
 
 const handOf = (run) => (run.state === 're-rendered' ? run.hand ?? null : null)
 
-const reRender = async (ctx, run) => {
+// `save`: record a failed render's errors in run.json (handed-off only; past the handoff run.json is never written).
+const reRender = async (ctx, run, save) => {
   const r = await renderStored(ctx, run, { hand: handOf(run), keepState: true })
   if (!r.renderErrors) return { render: r.render }
-  await saveRun(ctx, r.run)
+  if (save) await saveRun(ctx, r.run)
   return { error: { exitCode: 1, error: 'RENDER_FAILED', errors: r.renderErrors } }
 }
 
@@ -46,8 +48,8 @@ const append = async (dataRoot, records) => {
   return appended.ok ? appended : { error: { exitCode: 1, error: 'INVALID_APPROVAL', path: appended.path, errors: appended.errors } }
 }
 
-const renderedBody = async (ctx, run, path, ids, body) => {
-  const rendered = await reRender(ctx, run)
+const renderedBody = async ({ ctx, run, path, ids, save }, body) => {
+  const rendered = await reRender(ctx, run, save)
   if (rendered.error) return { error: { ...rendered.error, state: run.state, approved: ids, path } }
   return { state: run.state, path, body: { ...body, render: rendered.render } }
 }
@@ -62,7 +64,7 @@ export const recordAndRegenerate = async ({ ctx, run, args, scope, dataRoot, rec
   if (r.error) return { error: { ...r.error, path: appended.path, approved: ids } }
   const saved = await saveRun(ctx, r.run)
   const { packets, warnings = [], notes } = packetReport(r, ids, args.for, scope)
-  return renderedBody(ctx, saved, appended.path, ids, {
+  return renderedBody({ ctx, run: saved, path: appended.path, ids, save: true }, {
     packets, handoff: r.report, ...(notes ? { notes } : {}), ...(warnings.length > 0 ? { warnings } : {}),
   })
 }
@@ -71,5 +73,5 @@ export const recordOnly = async ({ ctx, run, dataRoot, records }) => {
   const appended = await append(dataRoot, records)
   if (appended.error) return appended
   const note = `run is ${run.state}: handoff/ is not rebuilt (the hand check's packets and manifest stay as they are); the report is re-rendered`
-  return renderedBody(ctx, run, appended.path, records.map((a) => a.caseId), { packets: [], notes: [note] })
+  return renderedBody({ ctx, run, path: appended.path, ids: records.map((a) => a.caseId), save: false }, { packets: [], notes: [note] })
 }
