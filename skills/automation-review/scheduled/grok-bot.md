@@ -4,7 +4,8 @@ Versioned instructions for the Grok session that triggers automation-review's sc
 (SPEC-scheduler "F2", ADR 0054 "Amendment"). The bot is a **trigger, not an orchestrator**: on each fire
 it runs one fixed command, reads its exit code and its last output line, and dispatches nothing.
 `skills/automation-review/scripts/scheduled.sh` decides everything else: the weekday gate (`schedule due`),
-the lock, sessions A and B, and the logs. It is also the only place that starts `claude`.
+the lock, sessions A, B and C (C files the owner-approved tickets, SPEC-actions F4), and the logs. It is also
+the only place that starts `claude`.
 
 ## 1. Start the bot session (owner, once per login)
 
@@ -29,7 +30,7 @@ grok --permission-mode dontAsk \
   edit, or any MCP server.
 - Keep the session open. A fire runs as a detached background subagent of this session.
 - **Long commands.** Grok's shell tool stops a foreground command after `[toolset.bash] timeout_secs`
-  (default 120 s), and one chain runs for hours (session A up to 90 min, B up to 120 min). The fire prompt
+  (default 120 s), and one chain runs for hours (session A up to 90 min, B up to 120 min, C up to 30 min). The fire prompt
   therefore starts the command in the background (`block_until_ms: 0`) and waits for it with
   `get_command_or_subagent_output`. Do not shorten that by raising `timeout_secs` globally.
 

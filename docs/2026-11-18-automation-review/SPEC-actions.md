@@ -149,6 +149,48 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - **Never:** file without the approval; edit fields of, transition or reassign an existing ticket (one evidence comment is the
   only write); file a case whose hand verdict is not FAIL PRODUCT.
 
+### Clarified in F4 (implementation decisions the spec left open)
+
+- **Ready is `approved` only.** A `failed` filing is not picked up again by the next fire (the F3 table's "retried on the next
+  fire" would start an hourly session for a permanent failure, such as a case without hand evidence): the owner approves
+  again (`approve --for jira` accepts `failed`), which makes the case `approved` and ready. Same rule as F3's "approving again
+  always retries".
+- **One entry per TC.** A TC approved on several runs of the window (a later run carries the open call) is listed once:
+  the newest run that holds its hand evidence (`hand/<slug>/REPRO.md`), else the newest. Nothing is ready while
+  `approvals.jsonl` or `outcomes.jsonl` is unreadable (read as empty it could hide a filed ticket).
+- **Refusals write nothing.** Usage, not a run, a case of another run, `handoff.jira` without project / issue type
+  (`JIRA_NOT_CONFIGURED`), an unreadable registry and a ticket state other than `approved` (`NOT_APPROVED`) are exit 1 with no
+  result file and no Jira call. Every attempt past that gate writes the result file: a ticket JSON that is missing or fails
+  its checks, or a case without hand evidence, is `failed` (exit 1 `FILE_FAILED`); a Jira call that fails is `failed`
+  (exit 2 `JIRA_FAILED`).
+- **No second comment.** A `jira-linked` outcome makes the case `linked` / `filed`, which neither `file` nor `approve`
+  accepts, so a case already commented on (for this run or a later run carrying the call) is never commented on again.
+- **Ticket checks.** Every field is non-empty text; `summary` is one line of at most 255 characters. Refused anywhere in
+  the ticket and in the composed comment / description: an angle-bracket placeholder, TODO / TBD / FIXME, a double-brace
+  token, a written password (`password:`, `pwd=` …) and any secret value of the case file or of a reachable
+  `hand/secrets/` file (the hand scrub rules: long values anywhere, short ones as a whole token). Errors name the field,
+  never the value.
+- **Search.** JQL `project = "<project>" AND statusCategory != Done AND (summary ~ "\"<tc>\"" OR description ~ "\"<tc>\"")`
+  through `search-jira.sh --project <project>`; jira-cli's "No result found" (exit 1) is a miss. Several hits: the oldest
+  (lowest number) is the one linked.
+- **Bodies.** jira-cli takes markdown for `issue create` (`-T <file>`) and `issue comment add --template <file>` and
+  converts it itself, so `build-adf.sh` is not used. The description is the ticket's sections plus an evidence section
+  that names the TC id (a later search finds the filed ticket) and the run-folder evidence paths; the comment is the
+  agent's `comment`, the run date (the review date), the REPRO.md line (its `Actual` line, else its first line) and the
+  screenshot names. Screenshots go to the issue (jira-cli has no attachment command: `skills/jira-cli/scripts/attach-jira.sh`,
+  one REST upload, the token on curl's stdin only).
+- **The write stands.** Once the comment is added or the ticket created, the outcome is recorded even if the screenshot
+  upload then fails (the result keeps `filed` / `linked` with `reason: screenshots not attached (…)`): recording it is what
+  keeps a retry from filing or commenting twice. `value.evidence` lists the REPRO.md and screenshot paths in the run folder.
+- **`source.ref`** is the agent session that ran the verb (`claude:<CLAUDE_CODE_SESSION_ID>`, the run-receipt runtimes), else
+  `run.sh file`.
+- **Scheduler.** Session C also runs when the schedule is disabled (the switch table: the settings decide whether a review
+  is due; the approval decides the filing), after an A / B failure and after a `no-playwright-cli` skip; the fire's exit
+  code is the chain's first failure, else C's. A C line names the run of the first ready case and its state; the
+  scorecard's `areview.on-schedule` counts only A / B lines, so a C line never meets a slot.
+  `AUTOMATION_REVIEW_TEST_PROFILES_DIR` is a test seam of `schedule due`, `scheduled.mjs` and `scheduled.sh` only (no
+  committed profile has `handoff.jira` yet).
+
 ## F5: session D, approved script fix as a draft PR
 
 - **Candidates:** `fix.state = approved` in a profile with `handoff.fix.mode: 'approved-draft'`, oldest approval first, at most

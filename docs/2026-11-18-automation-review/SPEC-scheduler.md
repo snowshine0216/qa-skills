@@ -203,6 +203,13 @@ gate, the lock, sessions A and B, the launcher pin, `schedule-log.jsonl`, the sc
 The owner asked for them on 2026-11-20 (this spec's "Ask first: adding a third session" is answered). They are specified
 in `SPEC-actions.md`; the session enum of `validateScheduleLine` grows with them.
 
+- **Session C exists (F4, 2026-11-20).** `schedule due` reports `fileReady` (the approved tickets of the profile's runs of the
+  last 30 days, `handoff.jira` configured); `scheduled.sh` then runs session C (`scheduled/prompts/session-c.md`,
+  `schedule.tools.file`, the pinned model, 30 min, exit 124 on timeout) after A and B, or on its own on a fire that is not
+  due or disabled, and also after an A / B failure or a `no-playwright-cli` skip. A not-due fire with nothing ready stays
+  a fire-log line only. `validateScheduleLine` takes `session` ∈ `A | B | C | D | null`; a C line names the run of the first
+  ready case with its state, and `areview.on-schedule` counts only A / B lines toward a slot (a C / D line never meets one).
+
 ### Testing (F2)
 
 - Bash (`tests/automation_review_scheduled.sh`, fake `claude`): `--trigger grok-bot` with `GROK_SESSION_ID` set runs;
