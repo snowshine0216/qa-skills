@@ -10,34 +10,28 @@
 //     (approveScope.mjs); hand on this run then approves that TC's steps. Nothing is sent, filed or fixed.
 //     --for jira | fix are gated on the case's ticket / fix state (approveGate.mjs, SPEC-actions F3):
 //     refused (exit 1, nothing written) unless awaiting-approval or failed; --cluster skips the other siblings.
-//     After recording, the report is re-rendered in place (state kept; the earlier page in versions/), so
-//     its Action column shows the approval at once; a failed re-render is exit 1 RENDER_FAILED (approval kept).
+//     --for jira | fix are also taken on an awaiting-hand or re-rendered run: there the approval is recorded
+//     without rebuilding handoff/ (hand/, its manifest and sha256 untouched; run.json unchanged).
+//     After recording, the report is re-rendered in place (state kept; the earlier page in versions/; a
+//     re-rendered run keeps its hand results), so its Action column shows the approval at once; a failed
+//     re-render is exit 1 RENDER_FAILED (approval kept).
 //   handoff status --run <dir>
 //     Read-only: QUEUE.md in the JSON line.
 // Exit 0 ok · 1 usage / validation / state · 2 environment (lock held).
 import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { API_VERSION } from '../../../../../lib/qa-review/index.mjs'
-import { HANDOFF_DIR, appendApprovals, readApprovals } from '../handoff/io.mjs'
+import { HANDOFF_DIR, readApprovals } from '../handoff/io.mjs'
 import { QUEUE_FILE } from '../handoff/queue.mjs'
-import { dataRootOfRun, refreshHandoff } from '../runstate/handoffPhase.mjs'
+import { dataRootOfRun } from '../runstate/handoffPhase.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
-import { renderStored } from '../runstate/renderPhase.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
-import { saveRun } from '../runstate/runFolder.mjs'
 import { gateApproval } from './approveGate.mjs'
 import { caseScope, casesDirFor } from './approveScope.mjs'
 import { APPROVE_USAGE, HANDOFF_USAGE, parseApproveArgs, parseHandoffArgs } from './approveArgs.mjs'
-import { permissionPatterns } from './handoffStep.mjs'
+import { recordAndRegenerate, recordOnly } from './approveWrite.mjs'
 import { runDefaults } from './runDeps.mjs'
-
-const TARGET_OF = Object.freeze({ diagnose: 'diagnose', jira: 'jira', 'hand-action': 'qa-test' })
-const NEEDS = Object.freeze({
-  diagnose: 'diagnose needs a hand-confirmed FAIL PRODUCT verdict',
-  jira: 'jira needs a hand-confirmed FAIL PRODUCT verdict',
-  'hand-action': 'qa-test takes POSSIBLE PROD cases not hand-checked yet',
-})
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 const where = (command, runDir, run) => ({ command, runDir, runId: run.runId, state: run.state })
@@ -58,34 +52,23 @@ export const approvalRecords = ({ cases, kase, args, approvedAt }) => {
   }))
 }
 
-const packetLines = (entries, ids) => entries
-  .filter((e) => ids.includes(e.caseIds[0]))
-  .map((e) => ({ target: e.target, caseId: e.caseIds[0], ready: e.ready, waitingFor: e.waitingFor }))
-
-const missingWarnings = (entries, ids, kind) => ids
-  .filter((id) => !entries.some((e) => e.caseIds[0] === id && e.target === TARGET_OF[kind]))
-  .map((id) => `no ${TARGET_OF[kind]} packet for ${id} yet (${NEEDS[kind]}); the approval is recorded`)
-
 const caseNotInRun = (caseId, run) => ({ exitCode: 1, error: 'CASE_NOT_IN_RUN', message: `${caseId} is not a caseId of run ${run.runId} (hand-action also takes an open call of an earlier run of the profile)` })
 
-const notHandedOff = (run) => ({ exitCode: 1, error: 'NOT_HANDED_OFF', state: run.state, message: `run is at ${run.state}; approve needs a handed-off run (run resume first)` })
+// SPEC-actions F3: jira / fix approvals are also taken after the handoff (awaiting-hand, re-rendered);
+// diagnose and hand-action keep the handed-off rule.
+const ACTION_RUN_STATES = Object.freeze(['handed-off', 'awaiting-hand', 're-rendered'])
+const runStatesFor = (kind) => (['jira', 'fix'].includes(kind) ? ACTION_RUN_STATES : ['handed-off'])
+const approvableRun = (run, kind) => runStatesFor(kind).includes(run.state)
 
-const packetReport = (r, ids, kind, scope) => (scope === 'earlier'
-  ? { packets: [], notes: [`hand-action approval for an open call of an earlier run: hand on ${r.run.runId} uses it for that TC`] }
-  : { packets: packetLines(r.entries, ids), warnings: missingWarnings(r.entries, ids, kind) })
+const notHandedOff = (run, kind) => ({
+  exitCode: 1, error: 'NOT_HANDED_OFF', state: run.state,
+  message: `run is at ${run.state}; approve --for ${kind} needs a ${runStatesFor(kind).join(' / ')} run (run resume first)`,
+})
 
-// The re-render after an approval (SPEC-actions F3 "every writer re-renders"); the run keeps its state.
-const reRenderAfterApproval = async (ctx, run) => {
-  const r = await renderStored(ctx, run, { hand: run.hand ?? null, keepState: true })
-  if (!r.renderErrors) return { render: r.render }
-  await saveRun(ctx, r.run)
-  return { error: { exitCode: 1, error: 'RENDER_FAILED', errors: r.renderErrors } }
-}
-
-/** Under the profile lock: re-read run.json, check it again, append, regenerate, save from the re-read run. */
+/** Under the profile lock: re-read run.json, check it again, gate the case, then record (approveWrite.mjs). */
 export const approveLocked = (d, ctx, args) => async () => {
   const run = (await readJsonOrNull(join(ctx.runDir, 'run.json'))) ?? ctx.run
-  if (run.state !== 'handed-off') return notHandedOff(run)
+  if (!approvableRun(run, args.for)) return notHandedOff(run, args.for)
   const dataRoot = dataRootOfRun(ctx.runDir)
   const current = await readApprovals(dataRoot)
   if (!current.ok) return { exitCode: 1, error: 'INVALID_APPROVALS', path: current.path, errors: current.errors }
@@ -98,22 +81,13 @@ export const approveLocked = (d, ctx, args) => async () => {
   if (!kase) return { exitCode: 1, error: 'CASE_NOT_FOUND', message: `no case ${args.case} in ${where.casesDir}` }
   const gate = await gateApproval({ runDir: ctx.runDir, run, cases, args, profile: ctx.profile, dataRoot })
   if (gate.error) return gate.error
-  const pack = await permissionPatterns(ctx)
-  if (!pack.ok) return pack.body
   const records = approvalRecords({ cases: gate.cases, kase, args, approvedAt: isoNow(d.now) })
-  const appended = await appendApprovals(dataRoot, records)
-  if (!appended.ok) return { exitCode: 1, error: 'INVALID_APPROVAL', path: appended.path, errors: appended.errors }
-  const r = await refreshHandoff({ ...ctx, run }, run, { patterns: pack.patterns })
-  if (r.error) return { ...r.error, path: appended.path, approved: records.map((a) => a.caseId) }
-  const saved = await saveRun(ctx, r.run)
-  const ids = records.map((a) => a.caseId)
-  const rendered = await reRenderAfterApproval(ctx, saved)
-  if (rendered.error) return { ...rendered.error, state: saved.state, approved: ids, path: appended.path }
-  const { packets, warnings = [], notes } = packetReport(r, ids, args.for, scope)
+  const write = run.state === 'handed-off' ? recordAndRegenerate : recordOnly
+  const out = await write({ ctx, run, args, scope, dataRoot, records })
+  if (out.error) return out.error
   return {
-    exitCode: 0, state: saved.state, approved: ids, for: args.for, ...(args.cluster ? { cluster: kase.cluster } : {}), path: appended.path,
-    ...(gate.skipped.length > 0 ? { skipped: gate.skipped } : {}),
-    packets, handoff: r.report, render: rendered.render, ...(notes ? { notes } : {}), ...(warnings.length > 0 ? { warnings } : {}),
+    exitCode: 0, state: out.state, approved: records.map((a) => a.caseId), for: args.for, ...(args.cluster ? { cluster: kase.cluster } : {}),
+    path: out.path, ...(gate.skipped.length > 0 ? { skipped: gate.skipped } : {}), ...out.body,
   }
 }
 
@@ -125,7 +99,7 @@ export const approveCommand = async (argv, deps = {}) => {
   if (opened.error) return opened.error
   const { runDir, run } = opened
   const at = where('approve', runDir, run)
-  if (run.state !== 'handed-off') return { ...at, ...notHandedOff(run) }
+  if (!approvableRun(run, parsed.args.for)) return { ...at, ...notHandedOff(run, parsed.args.for) }
   if (caseScope(parsed.args.case, run, parsed.args.for) === null) return { ...at, ...caseNotInRun(parsed.args.case, run) }
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
