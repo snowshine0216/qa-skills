@@ -37,6 +37,10 @@ case "${1:-}" in
     shift
     node "$SCRIPT_DIR/lib/approved/worktreeCommand.mjs" "$@"
     ;;
+  publish)
+    shift
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/publishCommand.mjs" "$@"
+    ;;
   local-run)
     shift
     qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/localRunCommand.mjs" "$@"
@@ -51,6 +55,7 @@ case "${1:-}" in
   bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree --mode approved-draft --repo <web-dossier> --base <branch> --branch areview/<profile>/<tc> --path <dest>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft --run-dir <dir> --worktree <path> --base <ref>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh local-run --mode approved-draft --run-dir <dir> --worktree <path> --base-url <url> --tester <user>
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft --run-dir <dir> --worktree <path> --base <ref> --branch areview/<profile>/<tc> --ci <label> --job <job>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh --help" >&2
     exit 1
     ;;
