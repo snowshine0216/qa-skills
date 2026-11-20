@@ -166,6 +166,21 @@ describe('English-only page (owner 2026-11-15)', () => {
   })
 })
 
+describe('Data coverage: stuck units (SPEC-no-silent-pending §3)', () => {
+  const sources = [{ sourceId: 'jira', status: 'ok', itemsRead: 3, quarantined: [], warnings: [] }]
+  it('lists each stuck unit with its metric, row and why', () => {
+    const html = renderCoverage({ sources, stuckUnits: [{ metricId: 'run.detection.precision', rowId: 'run-finding:B:r1:I-01', code: 'pending-no-key', why: 'card-missing', due: '2026-11-17', text: 'no key <b>' }] })
+    expect(html).toContain('1 pending unit is stuck')
+    expect(html).toContain('run-finding:B:r1:I-01')
+    expect(html).toContain('card due 2026-11-17 is missing from Needs your input')
+    expect(html).toContain('no key &lt;b&gt;')
+  })
+  it('shows nothing when no unit is stuck', () => {
+    expect(renderCoverage({ sources, stuckUnits: [] })).not.toContain('stuck')
+    expect(renderCoverage({ sources })).not.toContain('stuck')
+  })
+})
+
 describe('Data coverage: label conflicts (SPEC-stage-3 §1)', () => {
   const sources = [{ sourceId: 'jira', status: 'ok', itemsRead: 3, quarantined: [], warnings: [] }]
   it('lists each conflicting key as a Jira link under "Label conflicts"', () => {

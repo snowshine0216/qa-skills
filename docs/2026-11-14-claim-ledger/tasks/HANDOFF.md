@@ -11,7 +11,29 @@ then run `git status` and `git log --oneline main..HEAD`. For background: `SPEC-
 features qa-test-plan or qa-test-run worked on (owner 2026-11-19; scratch copy 0 / 90 → 0 / 74).
 Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
 
-## Current: unit details, verify and author evidence, cost per feature
+## Current (2026-11-20): no silent pending, built and reviewed (not pushed)
+
+- **Branch:** `harness-scorecard-no-silent-pending` from `main` cf270b7df (escape population was merged
+  as #1230). Spec `SPEC-no-silent-pending.md` (owner approved every §6 recommendation), plan
+  `tasks/plan-no-silent-pending.md`, todo `tasks/todo-no-silent-pending.md`.
+- **Built:** T1–T3 (validate-run `filing-missing` / `filing-open` / `filing-format` / `filing-both`,
+  shared `lib/qa-plans/results/filing.mjs`, qa-test-run docs, plan statuses `superseded`/`abandoned`);
+  T4 reader `facts.filing`; T5 settle recurrence key; T6 plan closure; T7 routed pending reasons and
+  the "The run did not file this issue. Is it real?" card; T8 stuck units in Data coverage; review
+  fixes b9fb68ae9 (code-reviewer + test-engineer: every High/Medium fixed, §4.4 deferred).
+- **Gate:** 4,375 pass, 0 fail (`npx vitest run skills/harness-scorecard skills/qa-test-plan skills/qa-test-run skills/qa-wdio-author lib/tests/noBridgeSelector.test.mjs lib/run-receipt lib/qa-plans`).
+- **Real check (scratch copy, collect 2026-11-20 ~02:15 UTC):** plan precision 108 / 116, 0 pending,
+  147 left out (blind-BCIN-9416-20261020 experiment); plan.approved 10 / 10, BCIN-1140 umbrella and the
+  blind folder left out; run precision 47 / 63, 12 pending, each "asked in Needs your input from
+  <date>" (11 on 2026-11-25, BCIN-1140-web I-01 now); 6 BCIN-6386 rerun issues linked to
+  BCIN-10864/10866..10870 by title; queue 6 cards; 0 stuck. `validate-run` flags the BCIN-6386 run
+  0952 and BCVE-11350 run 1132 (filing-missing on every undecided issue). Screenshots
+  `output/playwright/harness-scorecard/nsp-*.png` (desktop + 390 px, 0 console errors, no sideways scroll).
+- **Owner steps:** review, then push / PR when you want it; after the merge, pull `main` and collect.
+  The BCVE-11350 run (paused) should add `- Filing:` lines when it resumes. The blind folder has no
+  `test-plan.md`, so it can't carry a status; the folder-name rule leaves it out.
+
+## Previous: unit details, verify and author evidence, cost per feature
 
 - **Branch:** `harness-scorecard-enhancements` in the worktree `.claude/worktrees/sprightly-jumping-barto`.
 - **Phase 1 commits:** 979f3589a T0, 139b8d6cf spec/plan, 9e93a7743 T1, 653d8f571 T2, f93379e76 T3,

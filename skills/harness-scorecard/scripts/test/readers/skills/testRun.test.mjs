@@ -87,9 +87,9 @@ describe('buildRunRows', () => {
 })
 
 // Issue files as `readRunIssueFiles` returns them (SPEC-data-accuracy §4.1).
-const issueText = (id, { kind = 'product (confirmed)', severity = 'High', jira = null, title = `[Area] Title of ${id}` } = {}) =>
+const issueText = (id, { kind = 'product (confirmed)', severity = 'High', jira = null, filing = null, title = `[Area] Title of ${id}` } = {}) =>
   [`# ${id}: ${title}`, '', `- Kind: ${kind}`, `- Severity (proposed): ${severity}`, '- Seen: 3 of 3', '- Cases: TC-32, TC-19',
-    `- Audit: [audit/${id}.md](../../audit/${id}.md)`, ...(jira ? [`- Jira: ${jira} (filed 2026-11-16)`] : []), '', '## Summary', 'text'].join('\n')
+    `- Audit: [audit/${id}.md](../../audit/${id}.md)`, ...(jira ? [`- Jira: ${jira} (filed 2026-11-16)`] : []), ...(filing ? [`- Filing: ${filing}`] : []), '', '## Summary', 'text'].join('\n')
 const issueFile = (id, opts) => ({ id, rel: `findings/issues/${id}.md`, text: issueText(id, opts), hash: `sha256:${id}` })
 const PREFIX = 'run-finding:BCIN-8171-web:20261023-1405'
 const RUN_REF = 'qa-test-run/BCIN-8171-web/runs/20261023-1405'
@@ -99,6 +99,30 @@ describe('buildRunRows with issue files', () => {
     const text = candidates(dcRows)
     return buildRunRows(runOf(text), { readAt: READ_AT, hash: 'sha256:abc', issueFiles })
   }
+
+  it('reads the "- Filing:" decision; a false alarm or by-design issue gets the run verdict false-alarm (SPEC-no-silent-pending §4.3)', () => {
+    const out = build([
+      issueFile('I-01', { kind: 'product (suspected)', filing: 'not filed: false alarm (the design allows it)' }),
+      issueFile('I-02', { kind: 'product (suspected)', filing: 'not filed: by design (spec AC4)' }),
+      issueFile('I-03', { kind: 'product (suspected)', filing: 'owner decides (no fresh-session try)' }),
+      issueFile('I-04'),
+    ])
+    const facts = Object.fromEntries(out.rows.map((r) => [r.facts.findingId, r.facts]))
+    expect(facts['I-01']).toMatchObject({ filing: { state: 'false-alarm', text: 'the design allows it' }, verdict: 'false-alarm', verdictRaw: 'Filing: not filed: false alarm (the design allows it)' })
+    expect(facts['I-02']).toMatchObject({ filing: { state: 'by-design', text: 'spec AC4' }, verdict: 'false-alarm' })
+    expect(facts['I-03']).toMatchObject({ filing: { state: 'owner-decides', text: 'no fresh-session try' }, verdict: null })
+    expect(facts['I-04'].filing).toBeNull()
+  })
+
+  it('a needs-info cell in the Defect candidates table is no decision, so the Filing line still counts', () => {
+    const out = build([issueFile('I-01', { filing: 'not filed: false alarm (x)' })], [['DC-1', '[I-01](findings/issues/I-01.md)', 'High', 'needs-info', 'owner', '']])
+    expect(out.rows[0].facts.verdict).toBe('false-alarm')
+  })
+
+  it('a verdict in the Defect candidates table wins over the Filing line', () => {
+    const out = build([issueFile('I-01', { filing: 'not filed: false alarm (x)' })], [['DC-1', '[I-01](findings/issues/I-01.md)', 'High', 'real', 'owner', '']])
+    expect(out.rows[0].facts).toMatchObject({ verdict: 'real', filing: { state: 'false-alarm' } })
+  })
 
   it('emits one finding row per product issue file, with the issue facts', () => {
     const out = build([issueFile('I-01'), issueFile('I-02', { kind: 'product (intermittent)', severity: 'Low' })])

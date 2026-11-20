@@ -50,10 +50,10 @@ describe('/api/rows for run recall', () => {
 
 describe('/api/rows for run precision', () => {
   it('a finding item has its issue id, title, feature (plan key) and run', () => {
-    const body = get('/api/rows', 'run.detection.precision', [finding('I-03')])
+    const body = get('/api/rows', 'run.detection.precision', [finding('I-03', { inProgress: false, runState: 'finished' })])
     expect(body.pending[0]).toMatchObject({
       key: 'I-03', title: 'title I-03', feature: 'BCIN-100', run: 'BCIN-100-ios · r1', evidenceId: 'run-finding:BCIN-100-ios:r1:I-03',
-      reason: { code: 'pending-no-key', text: 'no Jira key and no answer' },
+      reason: { code: 'pending-no-key', text: 'no Jira key and no filing decision · asked in Needs your input from 2026-11-08 ("Which Jira defect is this?")', due: '2026-11-08' },
     })
     expect(body.pending[0]).not.toHaveProperty('counted')
     expect(body.leftOut).toEqual([])

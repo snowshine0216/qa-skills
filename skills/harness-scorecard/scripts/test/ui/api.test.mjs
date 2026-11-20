@@ -41,3 +41,14 @@ describe('/api/coverage lists label conflicts (an AI claim label and ai-missed, 
     expect(get('/api/coverage', ledger()).body.labelConflicts).toEqual([])
   })
 })
+
+describe('/api/coverage lists stuck units (SPEC-no-silent-pending §3)', () => {
+  const finding = (issueId, date) => ({
+    id: `run-finding:BCIN-6386:r1:${issueId}`, lane: 'run-finding', date, project: 'BCIN', view: null, job: null, model: null, source,
+    facts: { kind: 'finding', feature: 'BCIN-6386', run: 'r1', issueId, title: issueId, issueKind: 'confirmed', verdict: null, jiraKey: null, runState: 'finished', inProgress: false },
+    corrections: [], verdictOverride: null,
+  })
+  it('none when every pending unit has its card or a later date', () => {
+    expect(get('/api/coverage', ledger({ rows: [finding('I-01', '2026-11-01'), finding('I-02', '2026-11-15')] })).body.stuckUnits).toEqual([])
+  })
+})

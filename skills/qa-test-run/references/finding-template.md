@@ -39,7 +39,13 @@ The reader issue is the Jira description verbatim, so write it for a developer w
 <observable correct behavior>. Source: <acceptance criterion, design, or linked defect>.
 ```
 
-The `- Jira:` bullet is optional: add it once the defect is filed, and it must name the same key as the finding's Jira cell in the Defect candidates table.
+Every product issue carries exactly one disposition bullet right after `- Audit:`. Keep the `- Jira:` line above when this run filed the issue, or when it recurs an existing ticket (name that ticket); a Defect candidates row for the issue names the same key in its Jira cell. Instead of the Jira line, an unfiled issue carries one `- Filing:` line:
+
+- `- Filing: not filed: false alarm (<why>)` or `- Filing: not filed: by design (<source>)` when the run dropped it.
+- `- Filing: owner decides (<what is missing>)` when only the owner can settle it.
+- `- Filing: open (<next step>)` only while the run is running.
+
+Tool and automation issues need neither. `validate-run` enforces this.
 
 Optional sections: `## Control` names a passing neighboring case; `## Notes` holds one or two lines a developer needs, such as a workaround.
 

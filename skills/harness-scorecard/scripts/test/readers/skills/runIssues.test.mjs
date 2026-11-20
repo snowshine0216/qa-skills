@@ -21,7 +21,7 @@ describe('parseIssue', () => {
       issue: {
         issueId: 'I-03', title: '[Library Report Editor] Opening a report by its edit URL removes objects from the grid only',
         product: true, issueKind: 'confirmed', severity: 'High', seen: '3 of 3 (tries 2 and 3 in fresh sessions)',
-        cases: ['TC-32', 'TC-19'], auditLink: '../../audit/I-03.md', jiraKey: null,
+        cases: ['TC-32', 'TC-19'], auditLink: '../../audit/I-03.md', jiraKey: null, filing: null,
       },
     })
   })

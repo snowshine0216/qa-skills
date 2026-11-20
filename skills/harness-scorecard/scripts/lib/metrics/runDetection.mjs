@@ -13,6 +13,7 @@ import { genuineness } from './genuineness.mjs'
 import { byLane, unit } from './joins.mjs'
 import { ESCAPE_REASONS, aiFoundCode, effectiveEscapeState, inEscapePopulation, notRealCode } from './escape.mjs'
 import { OUTSIDE, answerReason, lookup, quoted, reasonFrom, splitLeftOut, standing } from './unitReasons.mjs'
+import { STALE_DAYS, askDue, isAskableFinding, isUnfiled, ownerDecides, plusDays } from './findingRoutes.mjs'
 
 const RUN_VERDICTS = ['real', 'duplicate', 'false-alarm']   // 'needs-info' is not a decision
 const CONFIRMED = ['real', 'duplicate']
@@ -34,8 +35,9 @@ export const findingVerdict = (finding, defectByKey) => {
 
 // The one table of sentences for run.detection. A finding's builder gets (finding, its defect).
 const KEY_SOURCE_TEXT = Object.freeze({ 'issue-file': 'issue file', 'filing-table': 'filing table', owner: 'your match' })
+const recurrence = (f) => (f.facts.recurrenceOf ? `same issue as run ${f.facts.recurrenceOf.run} ${f.facts.recurrenceOf.issueId ?? ''}`.trim() : null)
 const linked = (f) => {
-  const from = lookup(KEY_SOURCE_TEXT, f.facts.jiraKeySource)
+  const from = f.facts.jiraKeySource === 'earlier-run' ? recurrence(f) : lookup(KEY_SOURCE_TEXT, f.facts.jiraKeySource)
   return `linked ${f.facts.jiraKey}${from ? ` (${from})` : ''}`
 }
 const ownerWord = (f) => quoted(answerReason(f, ['verdict']))
@@ -53,8 +55,11 @@ const REASONS = Object.freeze({
   'finding-false-alarm-run': () => "the run's verdict: false alarm",
   'finding-real-defect': (f, d) => `${linked(f)} · real (${standing(d)})`,
   'finding-false-alarm-defect': (f, d) => `${linked(f)} · ${standing(d)} · false alarm`,
-  'pending-no-key': () => 'no Jira key and no answer',
-  'pending-key-no-defect': (f) => `${linked(f)} · not in the Jira read`,
+  'pending-no-key': (f, d, due) => `no Jira key and no filing decision · asked in Needs your input from ${due} ("Which Jira defect is this?")`,
+  'pending-unfiled': (f, d, due) => `${f.facts.issueKind}, not filed · asked in Needs your input from ${due}`,
+  'pending-owner-decides': (f, d, due) => `the run left it to you${quoted(f.facts.filing?.text)} · in Needs your input since ${due}`,
+  'pending-run-open': (f, d, due) => `the run is still running · asked once it finishes or pauses · stuck if still running on ${due}`,
+  'pending-key-no-defect': (f, d, due) => `${linked(f)} · not in the Jira read · asked in Needs your input from ${due}`,
   'pending-defect-unconfirmed': (f, d) => `${linked(f)} · ${standing(d)} with a merged PR or verify label · real or not unknown`,
 })
 
@@ -96,11 +101,28 @@ const FINDING_CODE = Object.freeze({
   run: ['finding-real-run', 'finding-false-alarm-run'],
   defect: ['finding-real-defect', 'finding-false-alarm-defect'],
 })
+// A pending finding's code names what settles it (SPEC-no-silent-pending §3): its defect, the run,
+// or a card on a known day (findingRoutes.mjs, the same rules the queue uses).
+const pendingCode = (f, defects) => {
+  if (f.facts.jiraKey && defects.has(f.facts.jiraKey)) return 'pending-defect-unconfirmed'
+  if (!isAskableFinding(f)) return 'pending-run-open'
+  if (f.facts.jiraKey) return 'pending-key-no-defect'
+  if (ownerDecides(f)) return 'pending-owner-decides'
+  return isUnfiled(f) ? 'pending-unfiled' : 'pending-no-key'
+}
 const findingCode = (f, defects) => {
   const { verdict, source } = findingVerdict(f, defects)
-  if (verdict) return FINDING_CODE[source][CONFIRMED.includes(verdict) ? 0 : 1]
-  if (!f.facts.jiraKey) return 'pending-no-key'
-  return defects.has(f.facts.jiraKey) ? 'pending-defect-unconfirmed' : 'pending-key-no-defect'
+  return verdict ? FINDING_CODE[source][CONFIRMED.includes(verdict) ? 0 : 1] : pendingCode(f, defects)
+}
+const CARD_CODES = ['pending-no-key', 'pending-unfiled', 'pending-owner-decides', 'pending-key-no-defect']
+const dueOf = (f, code) => {
+  if (CARD_CODES.includes(code)) return askDue(f)
+  return code === 'pending-run-open' ? plusDays(f.date, STALE_DAYS) : null
+}
+const findingReason = (f, code, defects) => {
+  const due = dueOf(f, code)
+  const reason = reasonFrom(REASONS, code, f, defects.get(f.facts.jiraKey), due)
+  return due ? { ...reason, due } : reason
 }
 
 // Each hit rule also runs on the row before corrections (unit's hitOf), so "corrected" means the
@@ -111,7 +133,7 @@ const precisionUnits = (rows) => {
     const { verdict } = findingVerdict(r, defects)
     return verdict ? CONFIRMED.includes(verdict) : null
   }
-  const reasonOf = (r) => reasonFrom(REASONS, findingCode(r, defects), r, defects.get(r.facts.jiraKey))
+  const reasonOf = (r) => findingReason(r, findingCode(r, defects), defects)
   return findings(rows).map((r) => unit(r, hitOf(r), hitOf, reasonOf(r)))
 }
 

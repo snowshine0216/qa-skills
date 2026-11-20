@@ -62,6 +62,19 @@ const basePlan = {
 }
 
 describe('buildPlanRows', () => {
+  it('reads "Superseded by" only from the header, also after " · ", never from the body', () => {
+    const inline = { ...basePlan, plan: { ...basePlan.plan, text: '# F\nOwner: QA · Superseded by: BCIN-1-web\nStatus: superseded\n\n## Context\nx\n' } }
+    expect(buildPlanRows(inline, READ_AT).rows[0].facts.supersededBy).toBe('BCIN-1-web')
+    const body = { ...basePlan, plan: { ...basePlan.plan, text: header('Status: approved', 'Superseded by: BCIN-9-old') } }
+    expect(buildPlanRows(body, READ_AT).rows[0].facts.supersededBy).toBeNull()
+  })
+
+  it('records the folder a superseded plan names (SPEC-no-silent-pending §4.2)', () => {
+    const plan = { ...basePlan, plan: { ...basePlan.plan, text: header('Status: superseded\nSuperseded by: BCIN-1-web') } }
+    expect(buildPlanRows(plan, READ_AT).rows[0].facts).toMatchObject({ statusRaw: 'superseded', supersededBy: 'BCIN-1-web' })
+    expect(buildPlanRows(basePlan, READ_AT).rows[0].facts.supersededBy).toBeNull()
+  })
+
   it('emits one plan row and no scenario rows without a frozen draft', () => {
     const out = buildPlanRows(basePlan, READ_AT)
     expect(out.noFrozenDraft).toBe(true)

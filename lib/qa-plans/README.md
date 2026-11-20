@@ -20,7 +20,7 @@ error message.
 The return value contains:
 
 - `filePath`, `status`, and `header` (`owner`, `release`, `jira`, `design`, optional
-  `component`; absent header fields remain absent for older documents).
+  `component` and `superseded by`; absent header fields remain absent for older documents).
 - `categories`: ordered `{ name, cases, emptyReason, subcategories }` nodes.
   Subcategories contain `{ name, cases, emptyReason }`; `cases` at each node are
   its direct cases. `emptyReason` is null unless a `Not applicable:` line exists.
@@ -50,8 +50,10 @@ leading spaces. Split inclusions are standalone inline links in the category
 index, before its cases/subcategories; ordinary source links in case bodies are
 retained. Reference-style inclusions and nested case links fail explicitly.
 
-Recognized statuses are exactly `skeleton`, `skeleton-approved`, `detailed`, and
-`approved`. Only `approved` opens `isPlanApproved(plan)`.
+Recognized statuses are exactly `skeleton`, `skeleton-approved`, `detailed`,
+`approved`, and the closing statuses `superseded` (which needs a
+`Superseded by: <folder>` header line) and `abandoned`. Only `approved` opens
+`isPlanApproved(plan)`.
 
 ```sh
 node lib/qa-plans/cli.mjs plan-approved /path/to/feature
@@ -167,15 +169,21 @@ each problem is `{ file, problem }`, `file` is run-relative, and `problem`
 starts with its rule name (`read-this-first`, `fail-link`, `fail-repro`,
 `issues-found`, `blocked-link`, `blocked-by-cause`, `not-run-reason`,
 `kind-mismatch`, `blocker-format`, `defect-candidate`, `broken-link`,
-`link-outside`, or an issue-report lint rule). It throws only when
+`link-outside`, `jira-mismatch`, `jira-missing`, or an issue-report lint rule).
+When the run state is finished or paused it also reports `filing-missing` (a
+product issue with neither a `- Jira:` nor a `- Filing:` bullet) and
+`filing-open` (a `- Filing: open` bullet). It throws only when
 `test-results.md` itself cannot be read or parsed. `readRun` does not require
 the index, so older runs stay readable.
 
 `lintIssueReport({ text, filePath })` is the pure issue-report linter. It returns
-`{ id, title, kind, severity, seen, cases, auditLink, problems }` and collects
-problems (`title`, `kind`, `seen`, `confirmed-gate`, `intermittent-gate`,
-`audit`, `section:<Name>`, `steps`, `issue-here`, `credentials`, `summary-length`,
-`guid`, `alias`, `squashed`, `length`) instead of throwing.
+`{ id, title, kind, severity, seen, cases, auditLink, jiraKey, filing, problems }`
+and collects problems (`title`, `kind`, `seen`, `confirmed-gate`,
+`intermittent-gate`, `audit`, `jira-key`, `filing-format`, `filing-both`,
+`section:<Name>`, `steps`, `issue-here`, `credentials`, `summary-length`, `guid`, `alias`, `squashed`, `length`) instead of throwing. `filing` is
+`parseFiling(value)` from `results/filing.mjs`: `{ state, text }` with state
+`false-alarm`, `by-design`, `owner-decides`, `open`, or null for an unknown value,
+and null when the issue has no `- Filing:` bullet.
 
 ```sh
 node lib/qa-plans/cli.mjs validate-run /path/to/run

@@ -6,6 +6,7 @@ import { catalogEntry } from '../metrics/catalog.mjs'
 import { rowPredicate, validateFilter } from '../metrics/filters.mjs'
 import { latestReceipts } from '../metrics/sources.mjs'
 import { labelConflicts } from '../metrics/escape.mjs'
+import { stuckUnits } from '../metrics/stuck.mjs'
 import { FUNCTION_ROUTES } from './functionsApi.mjs'
 import { tcSummary, unitNames, unitSummary } from './tcRows.mjs'
 import { shapeGroups } from './unitsDisplay.mjs'
@@ -58,10 +59,16 @@ const tcsRoute = ({ ledger, options }) => {
 }
 
 // labelConflicts: defects carrying an AI claim label and ai-missed (SPEC-stage-3 §1).
-const coverageRoute = ({ ledger }) => {
+// stuckUnits: pending New feature test units no card, date or event settles (SPEC-no-silent-pending §3).
+const stuckOf = ({ ledger, options }) => {
+  const queue = reviewQueue(ledger.rows, { asOf: options.asOf, jiraWrites: ledger.jiraWrites ?? [], codebook: options.codebook })
+  return stuckUnits(ledger.rows, { receipts: options.receipts, asOf: options.asOf, codebook: options.codebook, queueRowIds: new Set(queue.map((i) => i.rowId)) })
+}
+const coverageRoute = (input) => {
+  const { ledger } = input
   const sources = latestReceipts(ledger.receipts)
   const finished = sources.map((s) => s.finishedAt).filter(Boolean).sort().at(-1) ?? null
-  return reply(200, { sources, freshness: { asOf: finished }, correctionsInvalidLines: ledger.correctionsInvalid ?? [], labelConflicts: labelConflicts(ledger.rows) })
+  return reply(200, { sources, freshness: { asOf: finished }, correctionsInvalidLines: ledger.correctionsInvalid ?? [], labelConflicts: labelConflicts(ledger.rows), stuckUnits: stuckOf(input) })
 }
 
 const queueRoute = ({ ledger, options }) => reply(200, { items: reviewQueue(ledger.rows, { asOf: options.asOf, jiraWrites: ledger.jiraWrites ?? [], codebook: options.codebook }) })

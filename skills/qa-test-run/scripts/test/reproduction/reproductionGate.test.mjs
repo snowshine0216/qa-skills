@@ -81,3 +81,18 @@ it('documents the reader report, audit trail, gate checks, and handoff locations
   expect(skill).toContain('validate-run');
   expect(findingTemplate).toContain('Resume:');
 });
+
+it('documents one filing disposition per product issue and settling suspected issues before finishing', () => {
+  expect(findingTemplate).not.toMatch(/bullet is optional/i);
+  for (const form of [
+    '- Filing: not filed: false alarm (<why>)', '- Filing: not filed: by design (<source>)',
+    '- Filing: owner decides (<what is missing>)', '- Filing: open (<next step>)',
+  ]) expect(findingTemplate).toContain(form);
+  expect(findingTemplate).toMatch(/exactly one[^\n]*after `- Audit:`/i);
+  expect(findingTemplate).toMatch(/recur[^\n]*existing ticket/i);
+  expect(executionRules).toMatch(/before finishing or pausing[^\n]*settle[^\n]*suspected/i);
+  expect(executionRules).toMatch(/fresh[- ]session try[^\n]*Defect candidates/i);
+  expect(executionRules).toMatch(/owner decides[^\n]*left/i);
+  expect(executionRules).toMatch(/validate-run[^\n]*filing-missing[^\n]*filing-open/);
+  expect(resultsTemplate).toMatch(/`- Jira:` or `- Filing:`/);
+});
