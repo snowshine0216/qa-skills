@@ -1,5 +1,7 @@
 **Purpose:** Change Library's Embedding (allowed origins / CORS) and "Keep users logged in" settings through REST instead of the Library Admin UI, and know when the change takes effect.
-**Related:** [./api-patterns.md](./api-patterns.md), [./README.md](./README.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md)
+**Related:** [./api-patterns.md](./api-patterns.md), [./README.md](./README.md), [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [./export-url-allowlist.md](./export-url-allowlist.md)
+
+> **Not the export image whitelist.** Embedding allowed origins are CORS for embedding Library in another site. They do not decide whether an image URL in a report header/footer, an HTML container or an attribute form reaches a PDF or Excel export. That is "Allow URLs to Export" (IServer `urlWhitelist`): see [./export-url-allowlist.md](./export-url-allowlist.md). BCVE-11350 tested images against Embedding and filed BCVE-11805, which dev closed as not a product issue (2026-11-20).
 ## Embedding settings live at PUT /api/mstrServices/library/security (admin session, 204 on success); GET on the same path reads them back.
 
 ```http
