@@ -278,17 +278,26 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
   one) becomes a packet `setup` step: `{ recipe: 'custom-app.create', args, source }`, with the matching `cleanup` step
   when the script deletes it (`custom-app.delete`). Unresolvable args → no setup step → tool gap.
 - **Pinned helper** `scripts/hand-setup.sh <hand/secrets/<slug>.json> <hand/<slug>/setup.json> [--cleanup]`, like
-  `hand-login.sh`: logs in over REST with the case's account from the secrets file, runs one recipe from a **closed
+  `hand-login.sh`: logs in over REST with the setup account from the secrets file (F1d below; else the case's account), runs one recipe from a **closed
   registry** (`scripts/lib/hand/setup/recipes/`; V1: `custom-app.create` = `POST api/v2/applications` with the body from
   web-dossier's own `getCustomAppBody(args)`, evaluated from `tests/wdio/constants/customApp/customAppBody.js` at the
   failing commit (its only import is lodash); `custom-app.delete`), logs out, prints only `{ id, openUrl }`, and appends
-  `{ recipe, status, at }` to `hand/<slug>/setup.log.json` (no token, cookie or password). The registry is reviewed code;
+  `{ recipe, status, at, account }` to `hand/<slug>/setup.log.json` (no token, cookie, user or password; `account` is a role word). The registry is reviewed code;
   the agent cannot pass a URL, method or body.
 - The task's open line becomes: `Setup: bash skills/automation-review/scripts/hand-setup.sh <secrets> <setup.json>; open the
   openUrl it prints.` Each attempt runs its own setup (fresh object, as the script does per run) and its cleanup after the
   attempt. A cleanup failure is a warning in the notes, not a verdict change.
 - Scope: setup and cleanup are the script's own actions, so they need no approval (owner decision C). The hand agent's tool
   rule gains exactly `Bash(bash skills/automation-review/scripts/hand-setup.sh:*)`; profile validation pins it.
+- **Clarified in F1d (2026-11-20)**: setup and cleanup run as the account the script passes to the setup call (the
+  `credentials` argument of `createCustomApp` / `createCustomAppAndOpenIt`), not the case's login account: web-dossier
+  m2021 `CustomApp_Others.spec.js` (TC90192_04) and `CustomAppShowToolBar.spec.js` (TC76714, TC78888) log in as
+  `consts.appUser` but create the app as `consts.mstrUser`, and `appUser` may not create applications (live 2026-11-20:
+  `setup failed: create 403`). The resolver records that account with the setup step (`setupAccount`, resolved like the
+  login's; password a secret field); `hand` writes its user and password **only** into `hand/secrets/<slug>.json`
+  (`setupAccount`, 0600, deleted after hand-resume), never into setup.json, the manifest, packets, run.json, HAND-REPORT
+  or logs. hand-setup logs in with it when present, else with the case's account (also when the credentials argument is
+  unresolvable), and `setup.log.json` entries name which as a role word only: `account: "setup account" | "case account"`.
 
 ### Evidence on disk
 

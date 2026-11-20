@@ -4,9 +4,11 @@
 // Like hand-login.sh: the secrets file is a 0600 file directly in <run>/hand/secrets/; the setup
 // file (written by `hand`) is <run>/hand/<slug>/setup.json of the same check. It runs one recipe of
 // the closed registry (the first setup step, or with --cleanup the first cleanup step): log in over
-// REST as the case's account, the recipe, log out. It prints only { id, openUrl } (cleanup:
-// { deleted }) and appends { recipe, status, at } to hand/<slug>/setup.log.json; no message names
-// the password, the token or the cookie. With a proxy in setup.json it re-runs itself in a child
+// REST, the recipe, log out. The login is the account the script passes to its setup call
+// (secrets.setupAccount, F1d), else the case's account. It prints only { id, openUrl } (cleanup:
+// { deleted }) and appends { recipe, status, at, account } to hand/<slug>/setup.log.json, account
+// being the role word 'setup account' | 'case account'; no message names the user, the password,
+// the token or the cookie. With a proxy in setup.json it re-runs itself in a child
 // node with Node's env-proxy variables (as jenkinsIo does).
 // Exit: 0 done · 1 usage or refused (nothing sent) · 3 setup failed (`hand-setup: setup failed: <status>`).
 import { spawnSync } from 'node:child_process'
@@ -16,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { childEnv } from '../../io/jenkinsIo.mjs'
 import { SETUP_USAGE, isSamePair, parseSetupArgs, plainStatus, runDirOfSetup, setupFileErrors } from './args.mjs'
 import { evaluateBody } from './body.mjs'
+import { loginAccount } from './account.mjs'
 import { appendSetupLog, readSetupState, writeSetupState } from './log.mjs'
 import { recipeFor } from './recipes/index.mjs'
 import { libraryRest } from './rest.mjs'
@@ -52,12 +55,12 @@ const loadFiles = (args) => {
   return { secrets, setup, dir: dirname(setupReal), runDir: runDirOfSetup(setupReal) }
 }
 
-const runRecipe = async ({ recipe, step, files, rest, evaluate }) => {
+const runRecipe = async ({ recipe, step, files, account, rest, evaluate }) => {
   const state = await readSetupState(files.dir)
   const prepared = await recipe.prepare({ step, setup: files.setup, runDir: files.runDir, evaluate, state })
   if (!prepared.ok) return { ok: false, status: prepared.status }
   if (recipe.phase === 'cleanup' && prepared.input.ids.length === 0) return { ok: true, status: 'ok', deleted: 0 }
-  const login = await rest.login(files.secrets)
+  const login = await rest.login(account)
   if (!login.ok) return { ok: false, status: login.status }
   try {
     const result = await recipe.run({ rest, session: login.session, input: prepared.input, setup: files.setup, state })
@@ -77,17 +80,18 @@ export const runSetup = async (argv, { fetch = globalThis.fetch, out = process.s
   const files = loadFiles(args)
   if (files.error) { err.write(`hand-setup: ${files.error}\n`); return 1 }
   const at = now().toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const account = loginAccount(files.secrets)
   const step = (args.cleanup ? files.setup.cleanup : files.setup.setup)[0]
   if (!step) { err.write(`hand-setup: refused: the check has no ${args.cleanup ? 'cleanup' : 'setup'} step\n`); return 1 }
   const recipe = recipeFor(step.recipe)
   if (!recipe || recipe.phase !== (args.cleanup ? 'cleanup' : 'setup')) {
-    await appendSetupLog(files.dir, { recipe: step.recipe, status: 'unknown recipe', at })
+    await appendSetupLog(files.dir, { recipe: step.recipe, status: 'unknown recipe', at, account: account.role })
     err.write('hand-setup: refused: unknown recipe\n')
     return 1
   }
-  const result = await runRecipe({ recipe, step, files, rest: libraryRest({ baseUrl: files.setup.baseUrl, fetch }), evaluate })
+  const result = await runRecipe({ recipe, step, files, account, rest: libraryRest({ baseUrl: files.setup.baseUrl, fetch }), evaluate })
   const status = plainStatus(result.status)
-  await appendSetupLog(files.dir, { recipe: recipe.name, status, at })
+  await appendSetupLog(files.dir, { recipe: recipe.name, status, at, account: account.role })
   if (!result.ok) { err.write(`hand-setup: setup failed: ${status}\n`); return 3 }
   out.write(`${printed(result)}\n`)
   return 0

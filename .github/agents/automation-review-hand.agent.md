@@ -51,7 +51,8 @@ the script creates the object (for example a custom app) over REST before it ope
 every attempt run exactly that command, read the `{ "id", "openUrl" }` it prints, and open the openUrl it prints
 as the account (log in as usual). Each attempt gets a fresh object, as the script does per run. When the task has a
 `Cleanup:` line, run its cleanup after each attempt (the same command with `--cleanup`); a cleanup that fails is a
-note, not a verdict change. The script logs in with the case's account by itself and prints no password or token.
+note, not a verdict change. The script logs in by itself, as the account the script's setup call passes (else the case's
+account), and prints no user, password or token.
 Never write or edit the setup file, never pass anything else to `hand-setup.sh`, and never build the URL yourself.
 If `hand-setup.sh` exits with `hand-setup: setup failed: <status>`, stop and close the browser: the verdict is
 `INCONCLUSIVE (setup failed: <status>)` with that status.

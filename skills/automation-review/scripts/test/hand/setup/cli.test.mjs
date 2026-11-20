@@ -21,9 +21,12 @@ const DELETE = { recipe: 'custom-app.delete', args: {}, source: 'spec:tests/wdio
 let root, run, out, err, requests
 const sink = () => { let text = ''; return { write: (s) => { text += s }, text: () => text } }
 
-const writeRun = ({ setup = [CREATE], cleanup = [DELETE] } = {}) => {
+const SETUP_USER = 'setup_user_91'
+const SETUP_PW = 'Setup-Pw-6612 y'
+
+const writeRun = ({ setup = [CREATE], cleanup = [DELETE], setupAccount } = {}) => {
   mkdirSync(join(run, 'hand', 'secrets'), { recursive: true })
-  writeFileSync(join(run, 'hand', 'secrets', `${SLUG}.json`), JSON.stringify({ caseId: 'case-1', user: 'qa_user', password: PW }))
+  writeFileSync(join(run, 'hand', 'secrets', `${SLUG}.json`), JSON.stringify({ caseId: 'case-1', user: 'qa_user', password: PW, ...(setupAccount ? { setupAccount } : {}) }))
   chmodSync(join(run, 'hand', 'secrets', `${SLUG}.json`), 0o600)
   mkdirSync(join(run, 'hand', SLUG), { recursive: true })
   const file = { apiVersion: 'automation-review/v1', kind: 'HandSetup', caseId: 'case-1', baseUrl: 'https://lib.test/MicroStrategyLibrary/', proxy: null, specFiles: 'evidence/_spec/7c8d9e0f', testRepo: { path: join(root, 'repo'), specRoot: 'tests/wdio' }, setup, cleanup }
@@ -56,7 +59,7 @@ const library = (over = {}) => async (url, init) => {
 const setupArgs = (extra = []) => [join(run, 'hand', 'secrets', `${SLUG}.json`), join(run, 'hand', SLUG, 'setup.json'), ...extra]
 const go = (argv, fetch = library()) => runSetup(argv, { fetch, out, err, now: () => new Date('2026-11-20T01:00:00Z') })
 const log = () => JSON.parse(readFileSync(join(run, 'hand', SLUG, 'setup.log.json'), 'utf8'))
-const leaks = () => [out.text(), err.text(), readFileSync(join(run, 'hand', SLUG, 'setup.log.json'), 'utf8')].some((t) => t.includes(PW) || t.includes(TOKEN))
+const leaks = () => [out.text(), err.text(), readFileSync(join(run, 'hand', SLUG, 'setup.log.json'), 'utf8')].some((t) => [PW, TOKEN, SETUP_USER, SETUP_PW].some((s) => t.includes(s)))
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'hand-setup-cli-'))
@@ -78,7 +81,7 @@ describe('hand-setup: custom-app.create', () => {
     expect(body.name).toMatch(/^autoLibraryHomeDisableAll_[A-Za-z0-9]{6}$/)
     expect(body.homeScreen.homeLibrary).toMatchObject({ icons: [], customizedItems: { my_content: true } })
     expect(requests[1].headers).toMatchObject({ 'X-MSTR-AuthToken': TOKEN, Cookie: 'JSESSIONID=abc' })
-    expect(log()).toEqual([{ recipe: 'custom-app.create', status: 'ok', at: '2026-11-20T01:00:00Z' }])
+    expect(log()).toEqual([{ recipe: 'custom-app.create', status: 'ok', at: '2026-11-20T01:00:00Z', account: 'case account' }])
     expect(leaks()).toBe(false)
   })
 
@@ -86,6 +89,35 @@ describe('hand-setup: custom-app.create', () => {
     writeRun({ setup: [{ ...CREATE, args: { body: { export: 'disableNewDossier', module: 'tests/wdio/constants/customApp/info.js' } } }] })
     expect(await go(setupArgs())).toBe(0)
     expect(JSON.parse(requests[1].body).homeScreen.homeLibrary.customizedItems.create_new_content_dossier).toBe(false)
+  })
+})
+
+// F1d: the script creates (and deletes) the app as the account its setup call passes.
+describe('hand-setup: the setup account (F1d)', () => {
+  const usernames = () => requests.filter((r) => r.path.endsWith('/auth/login')).map((r) => new URLSearchParams(r.body).get('username'))
+
+  it('logs in with secrets.setupAccount for setup and cleanup; the log says "setup account" and names no one', async () => {
+    writeRun({ setupAccount: { user: SETUP_USER, password: SETUP_PW } })
+    expect(await go(setupArgs())).toBe(0)
+    expect(new URLSearchParams(requests[0].body).get('password')).toBe(SETUP_PW)
+    expect(await go(setupArgs(['--cleanup']))).toBe(0)
+    expect(usernames()).toEqual([SETUP_USER, SETUP_USER])
+    expect(log().map((e) => e.account)).toEqual(['setup account', 'setup account'])
+    expect(leaks()).toBe(false)
+  })
+
+  it('falls back to the case account when the secrets file has no usable setupAccount, and says so', async () => {
+    writeRun({ setupAccount: { user: SETUP_USER } })
+    expect(await go(setupArgs())).toBe(0)
+    expect(usernames()).toEqual(['qa_user'])
+    expect(log()[0].account).toBe('case account')
+  })
+
+  it('a rejected setup-account login is a setup failure; nothing secret printed', async () => {
+    writeRun({ setupAccount: { user: SETUP_USER, password: SETUP_PW } })
+    expect(await go(setupArgs(), library({ 'POST /MicroStrategyLibrary/auth/login': () => answer(403) }))).toBe(3)
+    expect(log()).toEqual([{ recipe: 'custom-app.create', status: 'login 403', at: '2026-11-20T01:00:00Z', account: 'setup account' }])
+    expect(leaks()).toBe(false)
   })
 })
 
@@ -107,7 +139,7 @@ describe('hand-setup refuses and fails plainly', () => {
     expect(await go(setupArgs())).toBe(1)
     expect(requests).toEqual([])
     expect(err.text()).toContain('unknown recipe')
-    expect(log()).toEqual([{ recipe: 'shell.exec', status: 'unknown recipe', at: '2026-11-20T01:00:00Z' }])
+    expect(log()).toEqual([{ recipe: 'shell.exec', status: 'unknown recipe', at: '2026-11-20T01:00:00Z', account: 'case account' }])
   })
 
   it('a rejected login is a setup failure with its status (exit 3), nothing printed on stdout', async () => {
@@ -115,7 +147,7 @@ describe('hand-setup refuses and fails plainly', () => {
     expect(await go(setupArgs(), library({ 'POST /MicroStrategyLibrary/auth/login': () => answer(401) }))).toBe(3)
     expect(out.text()).toBe('')
     expect(err.text()).toContain('hand-setup: setup failed: login 401')
-    expect(log()).toEqual([{ recipe: 'custom-app.create', status: 'login 401', at: '2026-11-20T01:00:00Z' }])
+    expect(log()).toEqual([{ recipe: 'custom-app.create', status: 'login 401', at: '2026-11-20T01:00:00Z', account: 'case account' }])
     expect(leaks()).toBe(false)
   })
 

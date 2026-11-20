@@ -20,6 +20,13 @@ describe('setup log', () => {
     ])
   })
 
+  it('keeps the account role word (F1d) and drops anything else in its place', async () => {
+    await appendSetupLog(dir, { recipe: 'custom-app.create', status: 'ok', at: 'a', account: 'setup account' })
+    await appendSetupLog(dir, { recipe: 'custom-app.create', status: 'ok', at: 'b', account: 'case account' })
+    await appendSetupLog(dir, { recipe: 'custom-app.create', status: 'ok', at: 'c', account: 'mstr1' })
+    expect(JSON.parse(readFileSync(join(dir, SETUP_LOG), 'utf8')).map((e) => e.account)).toEqual(['setup account', 'case account', undefined])
+  })
+
   it('starts over from a log that is not a JSON list', async () => {
     writeFileSync(join(dir, SETUP_LOG), 'garbage')
     await appendSetupLog(dir, { recipe: 'custom-app.create', status: 'ok', at: 'now' })

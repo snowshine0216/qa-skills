@@ -1,9 +1,11 @@
 // hand-setup's files in hand/<slug>/ (SPEC-hand-check F1 "Evidence on disk"), I/O edge.
-//   setup.log.json  a JSON list of { recipe, status, at }: nothing else (no token, cookie or password).
+//   setup.log.json  a JSON list of { recipe, status, at, account? }: nothing else (no token, cookie,
+//                   user or password; account is the role word 'setup account' | 'case account', F1d).
 //   setup.ids.json  { created, deleted }: the app ids this check's setup made, for its cleanup.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJsonAtomic } from '../../runstate/runFolder.mjs'
+import { ACCOUNT_ROLES } from './account.mjs'
 
 export const SETUP_LOG = 'setup.log.json'
 export const SETUP_STATE = 'setup.ids.json'
@@ -18,11 +20,13 @@ const readJson = async (path) => {
 
 const strings = (v) => (Array.isArray(v) ? v.filter((s) => typeof s === 'string') : [])
 
-/** Append one entry, keeping only recipe, status and at. */
-export const appendSetupLog = async (dir, { recipe, status, at }) => {
+const roleOf = (account) => (ACCOUNT_ROLES.includes(account) ? { account } : {})
+
+/** Append one entry, keeping only recipe, status, at and the account role word. */
+export const appendSetupLog = async (dir, { recipe, status, at, account }) => {
   const prior = await readJson(join(dir, SETUP_LOG))
   const list = Array.isArray(prior) ? prior : []
-  await writeJsonAtomic(join(dir, SETUP_LOG), [...list, { recipe: String(recipe), status: String(status), at: String(at) }])
+  await writeJsonAtomic(join(dir, SETUP_LOG), [...list, { recipe: String(recipe), status: String(status), at: String(at), ...roleOf(account) }])
 }
 
 /** { created, deleted } (empty when missing or unreadable). */

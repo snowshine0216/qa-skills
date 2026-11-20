@@ -3,7 +3,9 @@
 # the script's own REST setup through this script. A fake Library HTTP server on 127.0.0.1 answers
 # auth/login, api/v2/applications, api/objects/<id> and logout and records every request. The script
 # must print only { id, openUrl } (cleanup: { deleted }), never the password or the token, refuse an
-# unknown recipe without a request, write setup.log.json ({ recipe, status, at }) and clean up.
+# unknown recipe without a request, write setup.log.json ({ recipe, status, at, account }) and clean up.
+# F1d: with setupAccount in the secrets file it logs in as that account (the one the script's setup
+# call passes), and the log names it only as the role word "setup account".
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SCRIPT="${ROOT}/skills/automation-review/scripts/hand-setup.sh"
@@ -77,7 +79,7 @@ check "exit 0" '[ "${rc}" -eq 0 ]'
 check "stdout is exactly { id, openUrl }" '[ "$(cat "${T}/out")" = "{\"id\":\"${ID}\",\"openUrl\":\"http://127.0.0.1:${PORT}/L/app/config/${ID}\"}" ]'
 check "the Library got login, create and logout" '[ "$(cut -d" " -f1,2 "${T}/requests.txt")" = "$(printf "%s\n" "POST /L/auth/login" "POST /L/api/v2/applications" "POST /L/logout")" ]'
 check "create carried the token and the evaluated body" 'grep -q "^POST /L/api/v2/applications ${TOKEN} .*\"name\":\"autoLibraryHomeDisableAll_" "${T}/requests.txt"'
-check "setup.log.json is one { recipe, status, at } entry" 'node -e "const l=require(process.argv[1]); process.exit(l.length===1 && Object.keys(l[0]).join()===\"recipe,status,at\" && l[0].status===\"ok\" ? 0 : 1)" "${RUN}/hand/c1/setup.log.json"'
+check "setup.log.json is one { recipe, status, at, account } entry, account the case account" 'node -e "const l=require(process.argv[1]); process.exit(l.length===1 && Object.keys(l[0]).join()===\"recipe,status,at,account\" && l[0].status===\"ok\" && l[0].account===\"case account\" ? 0 : 1)" "${RUN}/hand/c1/setup.log.json"'
 check "no password or token in stdout, stderr or the log" 'no_leak'
 
 echo "2. --cleanup deletes what the setup created"
@@ -112,6 +114,22 @@ cp "${RUN}/hand/secrets/c1.json" "${T}/other/c1.json"
 run_setup "${T}/other/c1.json" "${RUN}/hand/c1/setup.json"; rc=$?
 check "exit 1" '[ "${rc}" -eq 1 ]'
 check "no request" '[ ! -s "${T}/requests.txt" ]'
+
+echo "6. F1d: logs in as the setup account from the secrets file; nothing secret printed or logged"
+SETUP_USER='setup_user_91'
+SETUP_PW='Setup-Pw-6612 y'
+printf '{"caseId":"case-1","user":"qa_user","password":"%s","setupAccount":{"user":"%s","password":"%s"}}\n' "${PW}" "${SETUP_USER}" "${SETUP_PW}" > "${RUN}/hand/secrets/c1.json"
+chmod 600 "${RUN}/hand/secrets/c1.json"
+rm -f "${RUN}/hand/c1/setup.log.json" "${RUN}/hand/c1/setup.ids.json"
+: > "${T}/requests.txt"
+run_setup "${RUN}/hand/secrets/c1.json" "${RUN}/hand/c1/setup.json"; rc=$?
+check "exit 0" '[ "${rc}" -eq 0 ]'
+check "the login used the setup account, not the case account" 'grep -q "^POST /L/auth/login - .*username=${SETUP_USER}&" "${T}/requests.txt" && ! grep -q "username=qa_user" "${T}/requests.txt"'
+check "the log says setup account" 'node -e "const l=require(process.argv[1]); process.exit(l.at(-1).account===\"setup account\" ? 0 : 1)" "${RUN}/hand/c1/setup.log.json"'
+check "no setup user or password in stdout, stderr or the log" '! grep -qF -e "${SETUP_USER}" -e "${SETUP_PW}" -e "${PW}" -e "${TOKEN}" "${T}/out" "${T}/err" "${RUN}/hand/c1/setup.log.json"'
+: > "${T}/requests.txt"
+run_setup "${RUN}/hand/secrets/c1.json" "${RUN}/hand/c1/setup.json" --cleanup; rc=$?
+check "cleanup also runs as the setup account" '[ "${rc}" -eq 0 ] && grep -q "^POST /L/auth/login - .*username=${SETUP_USER}&" "${T}/requests.txt"'
 
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]
