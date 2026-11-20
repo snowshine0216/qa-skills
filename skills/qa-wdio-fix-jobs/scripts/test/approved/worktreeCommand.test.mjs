@@ -61,6 +61,16 @@ describe('run.sh worktree --mode approved-draft', () => {
     expect(git(s.path, ['rev-parse', 'HEAD'])).toBe(git(s.primary, ['rev-parse', 'origin/m2021']))
   })
 
+  it('never removes a worktree of another branch (a person\'s worktree at that path stays)', () => {
+    const s = setup()
+    git(s.primary, ['worktree', 'add', '-q', '-b', 'feature/mine', s.path, 'origin/m2021'])
+    writeFileSync(join(s.path, 'tests', 'wdio', 'specs', 'a.spec.js'), 'it("my work")\n')
+    const result = worktree(s)
+    expect(result.status).toBe(3)
+    expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, reason: expect.stringMatching(/is a worktree of feature\/mine, not areview\/afternoon\/TC85654/) })
+    expect(readFileSync(join(s.path, 'tests', 'wdio', 'specs', 'a.spec.js'), 'utf8')).toBe('it("my work")\n')
+  })
+
   it('refuses a branch outside areview/<profile>/<tc> and a path that is not its worktree', () => {
     const s = setup()
     expect(worktree(s, 'm2021').status).toBe(1)

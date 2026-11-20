@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // `run.sh worktree --mode approved-draft --repo <web-dossier checkout> --base <branch> --branch areview/<profile>/<tc>
 // --path <dest>` (ADR 0055): a fresh worktree per fix. Fetches origin/<base>, removes a leftover worktree of
-// the same path (a previous attempt; never a folder that is not a worktree of --repo), adds the worktree on
+// the same path on the same fix branch (a previous attempt; never a folder that is not a worktree of --repo, never a
+// worktree of another branch), adds the worktree on
 // the fix branch reset to origin/<base> (-B), and copies tests/wdio/node_modules from the checkout (clonefile
 // where the file system has it), so the headless runs need no install. The checkout's own HEAD never moves.
 import { execFile as execFileCallback } from 'node:child_process'
@@ -29,8 +30,14 @@ const git = async (cwd, args) => (await execFile('git', args, { cwd, encoding: '
 const canonical = (path) => (existsSync(path) ? realpathSync(path) : path)
 const refused = (reason) => ({ ok: false, status: 'refused', reason })
 
-const registered = async (repo, path) => (await git(repo, ['worktree', 'list', '--porcelain'])).split('\n')
-  .filter((line) => line.startsWith('worktree ')).some((line) => canonical(line.slice('worktree '.length)) === canonical(path))
+// The registered worktree at `path` as { branch } (short name, '' when detached), or null.
+const registeredAt = async (repo, path) => {
+  const blocks = (await git(repo, ['worktree', 'list', '--porcelain'])).split('\n\n').map((b) => b.split('\n'))
+  const block = blocks.find((lines) => lines.some((l) => l.startsWith('worktree ') && canonical(l.slice('worktree '.length)) === canonical(path)))
+  if (!block) return null
+  const ref = block.find((l) => l.startsWith('branch ')) ?? ''
+  return { branch: ref.replace(/^branch refs\/heads\//, '') }
+}
 
 const copyNodeModules = async (repo, path) => {
   const source = join(repo, NODE_MODULES)
@@ -44,7 +51,9 @@ const copyNodeModules = async (repo, path) => {
 }
 
 const fresh = async ({ repo, base, branch, path }) => {
-  if (await registered(repo, path)) await git(repo, ['worktree', 'remove', '--force', path])
+  const leftover = await registeredAt(repo, path)
+  if (leftover && leftover.branch !== branch) return refused(`${path} is a worktree of ${leftover.branch || 'a detached HEAD'}, not ${branch}; nothing removed`)
+  if (leftover) await git(repo, ['worktree', 'remove', '--force', path])
   else if (existsSync(path)) return refused(`${path} exists and is not a worktree of ${repo}; nothing removed`)
   await git(repo, ['fetch', '--no-tags', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`])
   await mkdir(dirname(path), { recursive: true })

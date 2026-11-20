@@ -29,7 +29,8 @@ draft PR with such a change is what the owner ruled out. The limit has to be enf
   automation-review `Approval { for: 'fix' }`; the owner's approval of the case stands in for the step-3 halt.
   The verbs:
   - `worktree --mode approved-draft`: a fresh web-dossier worktree per fix on `areview/<profile>/<tc>`, from the
-    fetched `origin/<base>` (a leftover worktree of the same path is removed first);
+    fetched `origin/<base>` (a leftover worktree of the same path and fix branch is removed first; any other
+    folder or worktree there is refused, never removed);
   - `validate --mode approved-draft`: the plan gate below, then the usual source, path, reuse, hook and checker
     validation;
   - `candidate --mode approved-draft`: validate, commit the candidate in the fix worktree, run the safety scan,
