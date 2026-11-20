@@ -67,6 +67,7 @@ describe('hand-resume: manifest tampering', () => {
 describe('hand-resume: the stored hand date', () => {
   it('a --finalize after midnight dates the no-output verdict with run.hand.when, not today', async () => {
     await t.hand()
+    expect((await t.resume(['--finalize'], { now: () => new Date('2026-11-20T18:00:00Z') })).state).toBe('awaiting-hand') // the one re-dispatch (F1)
     const out = await t.resume(['--finalize'], { now: () => new Date('2026-11-20T18:00:00Z') })
     expect(out.state).toBe('re-rendered')
     expect(t.handEvents().map((e) => e.value.when)).toEqual(['2026-11-19', '2026-11-19'])
@@ -82,5 +83,62 @@ describe('hand-resume: a short password (under 4 characters)', () => {
     const handFiles = readdirSync(join(t.dir, 'hand'), { recursive: true }).filter((n) => /\.(json|md)$/.test(n)).map((n) => join(t.dir, 'hand', n))
     const leaks = [...handFiles, outcomesPath(t.root), join(t.dir, 'run.json')].filter((f) => /(^|[^A-Za-z0-9])q7z([^A-Za-z0-9]|$)/.test(readText(f)))
     expect(leaks).toEqual([])
+  })
+})
+
+describe('hand-resume: one automatic re-dispatch (SPEC-hand-check F1)', () => {
+  const recordOf = () => readJson(join(t.dir, 'hand', `${PROD_SLUG}.json`))
+
+  it('an invalid output is dispatched once more: retry manifest, secrets kept, the first files moved to dispatch-1/', async () => {
+    await t.hand()
+    t.writeOutput({}, { evidence: false })
+    const out = await t.resume()
+    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-hand', spawnManifest: join(t.dir, 'hand', 'manifest-retry.json'), retry: { caseIds: [PROD] } })
+    expect(existsSync(t.secretsDir)).toBe(true)
+    expect(existsSync(join(t.dir, 'hand', PROD_SLUG, 'dispatch-1', 'output.json'))).toBe(true)
+    expect(existsSync(join(t.dir, 'hand', PROD_SLUG, 'dispatch-1', 'attempt-1.png'))).toBe(true)
+    expect(existsSync(join(t.dir, 'hand', `${PROD_SLUG}.json`))).toBe(false)
+    expect(t.runJson().hand.retry).toMatchObject({ manifest: 'hand/manifest-retry.json', caseIds: [PROD], first: [{ caseId: PROD, verdict: 'INCONCLUSIVE (invalid output: missing evidence)' }] })
+    expect(readJson(join(t.dir, 'hand', 'manifest-retry.json')).requests.map((r) => [r.caseId, r.retryOf])).toEqual([[PROD, `hand:${PROD_SLUG}`]])
+    expect(t.handEvents()).toEqual([])
+  })
+
+  it('the second result stands and carries retryOf', async () => {
+    await t.hand()
+    t.writeOutput({}, { evidence: false })
+    await t.resume()
+    t.writeOutput()
+    expect(await t.resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+    expect(recordOf()).toMatchObject({ verdict: 'PASS', retryOf: `hand:${PROD_SLUG}`, firstVerdict: 'INCONCLUSIVE (invalid output: missing evidence)' })
+    expect(t.handEvents().filter((e) => e.settles === PROD).map((e) => e.value.verdict)).toEqual(['PASS'])
+    expect(existsSync(t.secretsDir)).toBe(false)
+    expect(readText(join(t.dir, 'hand', 'HAND-REPORT.md'))).toContain('Second dispatch')
+  })
+
+  it('a second invalid output is final: no third dispatch', async () => {
+    await t.hand()
+    t.writeOutput({}, { evidence: false })
+    await t.resume()
+    t.writeOutput({}, { evidence: false })
+    expect(await t.resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+    expect(recordOf().verdict).toBe('INCONCLUSIVE (invalid output: missing evidence)')
+  })
+
+  it('an environment reason is not retried', async () => {
+    await t.hand()
+    t.writeOutput({ verdict: 'INCONCLUSIVE (login rejected)', attempts: [{ n: 1, outcome: 'blocked', observation: 'login error shown', screenshot: join(t.dir, 'hand', PROD_SLUG, 'attempt-1.png') }], actionsPerformed: [] })
+    expect(await t.resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+    expect(recordOf().verdict).toBe('INCONCLUSIVE (login rejected)')
+  })
+
+  it('refuses a retry manifest whose sha differs (INVALID_RUN_FILES), secrets removed', async () => {
+    await t.hand()
+    t.writeOutput({}, { evidence: false })
+    await t.resume()
+    const retryPath = join(t.dir, 'hand', 'manifest-retry.json')
+    writeFileSync(retryPath, readText(retryPath).replace('Second dispatch', 'Tampered dispatch'))
+    t.writeOutput()
+    expect(await t.resume()).toMatchObject({ exitCode: 1, error: 'INVALID_RUN_FILES' })
+    expect(existsSync(t.secretsDir)).toBe(false)
   })
 })

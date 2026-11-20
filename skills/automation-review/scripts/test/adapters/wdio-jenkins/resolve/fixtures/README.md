@@ -10,3 +10,11 @@ Spec files are stored as `*.spec.js.txt` so vitest does not collect them; the lo
 Sanitized: real passwords are `***`; personal accounts are removed. `TC99679_03` in
 `ReportEditor_UICheck_authoring_dnd.spec.js` is a synthetic block (a constant that the module does
 not export), added to test the unresolved path.
+
+`m2021-customapp/` (F1, 2026-11-20) holds the custom-app shapes read from web-dossier branch `m2021`
+with `git show m2021:<path>`: `BasePage.openCustomAppById` (the `new URL('app/config/' + id, …)`
+concatenation), `CustomApp_perBuild.spec.js` (ids as members of a spec-level `config` object),
+`CustomAppShowToolBar.spec.js` / `CustomApp_Others.spec.js` (ids returned by `createCustomApp`),
+`constants/customApp/info.js` and `customAppBody.js` (`getCustomAppBody`). Trimmed to the parts
+the tests need, same sanitizing rules: passwords `***`, the default e-mail address replaced.
+`TC82385_99` in `CustomApp_perBuild.spec.js` is synthetic (an id computed at runtime).

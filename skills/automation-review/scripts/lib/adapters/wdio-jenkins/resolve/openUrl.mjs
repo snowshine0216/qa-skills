@@ -1,5 +1,7 @@
 // Open URL: the page-object helper's `new URL(\`app/${projectId}/${dossierId}…\`)` template,
-// learned from the saved page-object source, then derived from baseUrl + GUIDs. Pure.
+// learned from the saved page-object source, then derived from baseUrl + GUIDs. Also the custom-app
+// concatenation `new URL('app/config/' + id, baseUrl)` (BasePage.openCustomAppById; SPEC-hand-check
+// F1 shape (a)): the `config` shape, URL <baseUrl>app/config/<id>, sourced at the spec call. Pure.
 import { derived, isResolved, resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
 import { collect, keyName, propName } from './ast.mjs'
 
@@ -19,6 +21,24 @@ const paramsOf = (fn) => {
   const project = names.findIndex((n) => PROJECT_PARAM.test(n ?? ''))
   const object = names.findIndex((n) => OBJECT_PARAM.test(n ?? ''))
   return { positional: project >= 0 ? { project, object } : null, keyed: [] }
+}
+
+const CONFIG_PREFIX = 'app/config/'
+
+// `new URL('app/config/' + id, …)`: the config shape with the id parameter's role (keyed or positional).
+const idParamOf = (fn, name) => {
+  const [first] = fn.params
+  if (first?.type === 'ObjectPattern') return first.properties.some((p) => p.type === 'Property' && keyName(p) === name) ? { keyed: name } : null
+  const index = fn.params.findIndex((p) => (p.type === 'AssignmentPattern' ? p.left.name : p.name) === name)
+  return index >= 0 ? { index } : null
+}
+
+const configShape = (fn) => {
+  const concat = collect(fn.body, (n) => n.type === 'NewExpression' && n.callee.name === 'URL' && n.arguments[0]?.type === 'BinaryExpression')
+    .map((n) => n.arguments[0])
+    .find((b) => b.operator === '+' && b.left.type === 'Literal' && b.left.value === CONFIG_PREFIX && b.right.type === 'Identifier')
+  const idParam = concat ? idParamOf(fn, concat.right.name) : null
+  return idParam ? { kind: 'config', idParam } : null
 }
 
 const appTemplates = (fn) =>
@@ -47,12 +67,12 @@ const delegated = (program, fn, depth) =>
     .find(Boolean) ?? null
 
 const learnIn = (program, { path, fn }, method, depth) => {
-  const own = appTemplates(fn).map(shapeOfTemplate).find(Boolean)
+  const own = appTemplates(fn).map(shapeOfTemplate).find(Boolean) ?? configShape(fn)
   const shape = own ?? (depth < MAX_DELEGATION ? delegated(program, fn, depth) : null)
   if (!shape) return null
   const params = paramsOf(fn)
   const line = fn.loc.start.line
-  return { kind: shape.kind, suffix: shape.suffix, createPath: shape.createPath, method, path, line, positional: params.positional, projectDefault: projectDefault(params) }
+  return { kind: shape.kind, suffix: shape.suffix, createPath: shape.createPath, idParam: shape.idParam, method, path, line, positional: params.positional, projectDefault: projectDefault(params) }
 }
 
 /** The URL shape of a page-object method, learned from the saved sources, or null. */
@@ -67,10 +87,17 @@ const createUrl = ({ baseUrl, project, shape, callSource }) => {
   return resolved(`${baseUrl.value}app/${project.guid.value}${shape.createPath}`, callSource)
 }
 
-/** openUrl Field: derived for open/edit (or a plain constant reference), spec-sourced for a create path. */
+const configUrl = ({ baseUrl, object, callSource }) => {
+  const missing = [['baseUrl', baseUrl], ['object.guid', object.guid]].filter(([, f]) => !isResolved(f)).map(([n]) => n)
+  if (missing.length > 0) return unresolved(`need ${missing.join(', ')}`)
+  return resolved(`${baseUrl.value}${CONFIG_PREFIX}${object.guid.value}`, callSource)
+}
+
+/** openUrl Field: derived for open/edit (or a plain constant reference), spec-sourced for a create or custom-app path. */
 export const resolveOpenUrl = ({ baseUrl, project, object, shape, callSource }) => {
   if (shape?.kind === 'unknown') return unresolved(`need the URL shape of ${shape.method} (no app/ URL template found in the page objects read)`)
   if (shape?.kind === 'create') return createUrl({ baseUrl, project, shape, callSource })
+  if (shape?.kind === 'config') return configUrl({ baseUrl, object, callSource })
   const suffix = shape?.suffix ?? ''
   return derived({ baseUrl, 'project.guid': project.guid, 'object.guid': object.guid }, (v) => `${v.baseUrl}app/${v['project.guid']}/${v['object.guid']}${suffix}`)
 }

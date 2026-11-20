@@ -26,9 +26,15 @@ const stepInputs = (packet) => packet.body.steps.slice(1).flatMap((step, i) => {
   return m ? [{ field: `step ${i + 1}`, missing: m[1].trim() }] : []
 })
 
+/** The script's REST setup provides the open URL (SPEC-hand-check F1 shape (b)): setup steps and a base URL to call. */
+export const hasSetup = (kase, packet) => Array.isArray(packet?.setup) && packet.setup.length > 0 && isResolved(kase.baseUrl)
+
+/** The check opens what hand-setup.sh creates (the open URL is not in the script). */
+export const usesSetup = (kase, packet) => !isResolved(kase.openUrl) && hasSetup(kase, packet)
+
 /** The inputs a check is dispatched without: [{ field: 'openUrl' | 'step <n>', missing }]. */
 export const unresolvedInputs = (kase, packet) => [
-  ...(isResolved(kase.openUrl) ? [] : [{ field: 'openUrl', missing: openUrlMissing(kase) }]),
+  ...(isResolved(kase.openUrl) || hasSetup(kase, packet) ? [] : [{ field: 'openUrl', missing: openUrlMissing(kase) }]),
   ...stepInputs(packet),
 ]
 

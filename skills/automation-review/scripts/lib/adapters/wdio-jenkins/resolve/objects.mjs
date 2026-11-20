@@ -55,10 +55,24 @@ const defaultProject = (program, shape) =>
     ? { kind: 'lit', value: shape.projectDefault.value, line: shape.projectDefault.line, module: shape.path, chain: null, key: null, holder: null }
     : { kind: 'unknown', reason: `${shape.method} has no default projectId` }
 
+// A custom app (`openCustomAppById({ id })`, SPEC-hand-check F1 shape (a)): the app id is the object;
+// the app/config URL names no project.
+const fromConfigCall = (ctx, call, shape, open) => {
+  const { program, scope } = ctx
+  const { keyed, index } = shape.idParam
+  const arg = keyed ? call.arguments[0] : call.arguments[index]
+  if (!arg) return { ...all(`need the id argument of ${open.method}`), open }
+  const given = keyed ? argProp(program, scope, arg, [keyed]) : { val: evaluate(program, scope, arg), expr: exprText(program, scope, arg) }
+  const guid = guidField(program, given.val, given.expr)
+  const project = unresolved(`custom app path (${open.method}): the app/config URL names no project`)
+  return { project: { name: project, guid: project }, object: { guid, name: unresolved(guid.value ? `custom app ${given.expr}: the script names no object name` : guid.unresolved) }, open }
+}
+
 const fromCall = (ctx, call, shape) => {
   const { program, scope } = ctx
   const method = propName(call.callee)
-  const open = { method, line: call.loc.start.line, shape }
+  const open = { method, line: call.loc.start.line, shape, call }
+  if (shape.kind === 'config') return fromConfigCall(ctx, call, shape, open)
   const [arg0, arg1] = call.arguments
   if (shape.kind === 'create') {
     const given = arg0 ? argProp(program, scope, arg0, ['projectId']) : { val: { missing: true } }
@@ -132,7 +146,7 @@ const fromReference = (ctx) => {
   return { object: { guid: objectReason, name: objectReason }, project: { guid: projectReason, name: projectReason } }
 }
 
-/** @returns {{ project: { name, guid }, object: { name, guid }, open: { method, line, shape } | null }} */
+/** @returns {{ project: { name, guid }, object: { name, guid }, open: { method, line, shape, call } | null }} */
 export const resolveObjects = (ctx) => {
   if (ctx.reason) return all(ctx.reason)
   const helper = helperCall(ctx)

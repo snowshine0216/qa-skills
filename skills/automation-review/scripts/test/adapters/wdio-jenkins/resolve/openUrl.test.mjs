@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
 import { buildProgram } from '../../../../lib/adapters/wdio-jenkins/resolve/context.mjs'
 import { learnUrlShape, resolveOpenUrl } from '../../../../lib/adapters/wdio-jenkins/resolve/openUrl.mjs'
-import { SHA8, SPEC_ROOT, fixtureFiles } from './fixtureSources.mjs'
+import { CUSTOMAPP_DIR, SHA8, SPEC_ROOT, fixtureFiles } from './fixtureSources.mjs'
 
 const program = buildProgram({ files: fixtureFiles(), sha8: SHA8, specRoot: SPEC_ROOT })
 const LP = 'tests/wdio/pageObjects/library/LibraryPage.js'
@@ -58,5 +58,47 @@ describe('resolveOpenUrl', () => {
   it('a helper whose URL shape is not established from source → unresolved with the reason', () => {
     expect(resolveOpenUrl({ baseUrl: BASE, project: { guid: P }, object: { guid: O }, shape: { kind: 'unknown', method: 'openThing' }, callSource: SPEC_SRC }))
       .toEqual({ unresolved: 'need the URL shape of openThing (no app/ URL template found in the page objects read)' })
+  })
+})
+
+// SPEC-hand-check F1 shape (a): the custom-app helper of web-dossier m2021 (fixtures/m2021-customapp).
+const customApp = buildProgram({ files: fixtureFiles(CUSTOMAPP_DIR), sha8: SHA8, specRoot: SPEC_ROOT })
+const BASE_PAGE = 'tests/wdio/pageObjects/base/BasePage.js'
+const PER_BUILD = 'tests/wdio/specs/regression/customapp/CustomApp_perBuild.spec.js'
+const IOS = '2B5D3B2BE7BB447BBD4D76FF9482E700'
+
+describe('learnUrlShape: concatenation templates (BasePage.openCustomAppById)', () => {
+  it("new URL('app/config/' + id, baseUrl) is the config shape, keyed by id", () => {
+    expect(learnUrlShape(customApp, 'openCustomAppById')).toMatchObject({ kind: 'config', path: BASE_PAGE, idParam: { keyed: 'id' } })
+  })
+
+  it('a concatenation with any other prefix is not learned', () => {
+    const other = buildProgram({
+      files: { 'tests/wdio/pageObjects/x/X.js': "export default class X { async openThing(id) { await browser.url(new URL('app/other/' + id, browser.options.baseUrl).toString()) } }" },
+      sha8: SHA8, specRoot: SPEC_ROOT,
+    })
+    expect(learnUrlShape(other, 'openThing')).toBeNull()
+  })
+
+  it('a positional id parameter is learned by position', () => {
+    const positional = buildProgram({
+      files: { 'tests/wdio/pageObjects/x/X.js': "export default class X { async openApp(appId) { await browser.url(new URL('app/config/' + appId, browser.options.baseUrl).toString()) } }" },
+      sha8: SHA8, specRoot: SPEC_ROOT,
+    })
+    expect(learnUrlShape(positional, 'openApp')).toMatchObject({ kind: 'config', idParam: { index: 0 } })
+  })
+})
+
+describe('resolveOpenUrl: the config shape', () => {
+  const src = `spec:${PER_BUILD}@${SHA8}:L24`
+  it('baseUrl + app/config/<id>, sourced at the spec call', () => {
+    const id = resolved(IOS, `spec:${PER_BUILD}@${SHA8}:L6`)
+    expect(resolveOpenUrl({ baseUrl: BASE, project: { guid: unresolved('x') }, object: { guid: id }, shape: { kind: 'config' }, callSource: src }))
+      .toEqual({ value: `${BASE.value}app/config/${IOS}`, source: src })
+  })
+
+  it('an unresolved id or base URL names what is missing', () => {
+    expect(resolveOpenUrl({ baseUrl: BASE, project: {}, object: { guid: unresolved('runtime') }, shape: { kind: 'config' }, callSource: src }))
+      .toEqual({ unresolved: 'need object.guid' })
   })
 })

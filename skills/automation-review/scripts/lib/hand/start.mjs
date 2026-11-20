@@ -6,6 +6,8 @@
 //     (no password; its sha256 kept as run.json hand.manifestSha256 for hand-resume to verify),
 //     handed-off → awaiting-hand; the body carries spawnManifest + resume. Any failure after the
 //     secrets were written (manifest, run.json) removes them again.
+//   - a check whose open URL comes from the script's REST setup (SPEC-hand-check F1 shape (b)) gets
+//     hand/<slug>/setup.json (setupFile.mjs; no credential) for hand-setup.sh.
 //   - checks dispatched with an unresolved open URL or step (owner decision B) are named in the
 //     body's warnings and in run.json hand.selection (public form).
 //   - nothing to dispatch (every cluster BLOCKED, or none): handed-off → awaiting-hand → hand-done
@@ -15,13 +17,14 @@ import { HAND_SKILL } from '../io/stampIo.mjs'
 import { readOutcomes } from '../outcomes/events.mjs'
 import { phaseTracer } from '../runstate/measure.mjs'
 import { reviewDateIn } from '../runstate/runId.mjs'
-import { writeTextAtomic } from '../runstate/runFolder.mjs'
+import { writeJsonAtomic, writeTextAtomic } from '../runstate/runFolder.mjs'
 import { stampStart } from '../runstate/stamps.mjs'
 import { awaitHand, finishFromSelection, isoNow } from './finish.mjs'
 import { loadHandInputs } from './inputs.mjs'
-import { HAND_MANIFEST_FILE, buildHandManifest, handResumeLine } from './manifest.mjs'
+import { HAND_MANIFEST_FILE, buildHandManifest, handPaths, handResumeLine } from './manifest.mjs'
 import { removeHandSecrets, writeHandSecrets } from './secrets.mjs'
 import { publicSelection, selectHandChecks } from './select.mjs'
+import { handSetupFile } from './setupFile.mjs'
 import { manifestSha } from './verify.mjs'
 
 const counts = (s) => ({ selected: s.selected.length, blocked: s.blocked.length, deferred: s.deferred.length })
@@ -35,10 +38,16 @@ const handRecord = ({ startedAt, when, profile, selection, inputs }) => ({
   selection: publicSelection(selection), warnings: inputs.warnings, notes: inputs.notes,
 })
 
+const writeSetupFiles = (ctx, groups) => Promise.all(groups.map((group) => {
+  const file = handSetupFile({ group, profile: ctx.profile, home: ctx.home })
+  return file ? writeJsonAtomic(join(ctx.runDir, handPaths(group.slug).setup), file) : null
+}))
+
 // Any failure after the secrets are written (manifest, run.json save) removes them again.
 const dispatch = async (ctx, run, { selection, inputs, hand }) => {
   try {
     await writeHandSecrets(ctx.runDir, selection.selected)
+    await writeSetupFiles(ctx, selection.selected)
     const manifest = buildHandManifest({ runId: run.runId, runDir: ctx.runDir, groups: selection.selected, repeats: hand.repeats, when: hand.when, approvals: inputs.approvals })
     const text = `${JSON.stringify(manifest, null, 2)}\n`
     await writeTextAtomic(join(ctx.runDir, HAND_MANIFEST_FILE), text)

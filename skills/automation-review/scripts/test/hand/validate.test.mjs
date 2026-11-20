@@ -5,7 +5,10 @@ const RUN_DIR = '/data/run'
 const SLUG = 'synth_2026-11-18_wdio-jenkins_Cluster_WDIO_TC1001_01'
 const CASE_ID = 'synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC1001_01'
 const shot = (n) => `${RUN_DIR}/hand/${SLUG}/attempt-${n}.png`
-const FILES = ['attempt-1.png', 'attempt-2.png', 'attempt-3.png']
+const FILES = ['attempt-1.png', 'attempt-2.png', 'attempt-3.png', 'attempt-1.json', 'attempt-2.json', 'attempt-3.json', 'REPRO.md']
+// SPEC-hand-check F1 "Evidence on disk": one step log per attempt.
+const attemptLog = (n, outcome = 'expected') => ({ n, startedAt: '2026-11-19T01:00:00Z', endedAt: '2026-11-19T01:01:00Z', outcome, steps: [{ action: 'open the URL', url: 'https://lib.test/x', observation: 'opened' }] })
+const LOGS = { 'attempt-1.json': attemptLog(1), 'attempt-2.json': attemptLog(2), 'attempt-3.json': attemptLog(3) }
 const attempt = (n, outcome = 'expected') => ({ n, outcome, observation: `attempt ${n} looked right`, screenshot: shot(n) })
 
 export const output = (over = {}) => ({
@@ -14,7 +17,7 @@ export const output = (over = {}) => ({
   notes: 'Total shows 42 every time.', when: '2026-11-19', jira: null, ...over,
 })
 
-const check = (out, files = FILES) => validateHandOutput(out, { caseId: CASE_ID, slug: SLUG, runDir: RUN_DIR, repeats: 3, files })
+const check = (out, files = FILES, logs = LOGS) => validateHandOutput(out, { caseId: CASE_ID, slug: SLUG, runDir: RUN_DIR, repeats: 3, files, logs })
 const firstError = (out, files) => check(out, files).errors[0]
 
 describe('validateHandOutput: valid outputs', () => {
@@ -28,12 +31,24 @@ describe('validateHandOutput: valid outputs', () => {
   })
 
   it('accepts FAIL PRODUCT with class PRODUCT and a Jira key the agent was given', () => {
-    expect(check(output({ verdict: 'FAIL PRODUCT', class: 'PRODUCT', jira: 'BCIN-10526', attempts: [attempt(1, 'not-expected'), attempt(2, 'not-expected'), attempt(3, 'not-expected')] })).ok).toBe(true)
+    const logs = { 'attempt-1.json': attemptLog(1, 'not-expected'), 'attempt-2.json': attemptLog(2, 'not-expected'), 'attempt-3.json': attemptLog(3, 'not-expected') }
+    expect(check(output({ verdict: 'FAIL PRODUCT', class: 'PRODUCT', jira: 'BCIN-10526', attempts: [attempt(1, 'not-expected'), attempt(2, 'not-expected'), attempt(3, 'not-expected')] }), FILES, logs).ok).toBe(true)
   })
 
-  it('accepts BLOCKED (owner stop) with fewer attempts and a blocked attempt without a screenshot', () => {
-    const blocked = output({ verdict: 'BLOCKED (owner stop)', attempts: [{ n: 1, outcome: 'blocked', observation: 'stopped before step 3', screenshot: null }], actionsPerformed: [] })
-    expect(check(blocked)).toEqual({ ok: true, errors: [] })
+  it('accepts INCONCLUSIVE (setup failed: <status>) with fewer attempts, a blocked attempt without a screenshot and the setup log', () => {
+    const failed = output({ verdict: 'INCONCLUSIVE (setup failed: create 403)', attempts: [{ n: 1, outcome: 'blocked', observation: 'hand-setup refused', screenshot: null }], actionsPerformed: [] })
+    expect(check(failed, [...FILES, 'setup.log.json'])).toEqual({ ok: true, errors: [] })
+  })
+})
+
+describe('validateHandOutput: evidence and verdict rules (SPEC-hand-check F1)', () => {
+  it('a PASS without REPRO.md is missing evidence, after the schema checks', () => {
+    expect(firstError(output(), FILES.filter((f) => f !== 'REPRO.md'))).toBe('missing evidence')
+  })
+
+  it('a dispatched check never ends BLOCKED', () => {
+    const blocked = output({ verdict: 'BLOCKED (owner stop)', attempts: [{ n: 1, outcome: 'blocked', observation: 'stopped', screenshot: null }], actionsPerformed: [] })
+    expect(firstError(blocked)).toBe('verdict: a dispatched check ends PASS, FAIL PRODUCT, FAIL SCRIPT or INCONCLUSIVE with a listed reason')
   })
 })
 

@@ -10,8 +10,9 @@ import { parseCheckouts, testRepoCommit } from './parse/checkout.mjs'
 import { parseEnvLine } from './parse/envLine.mjs'
 import { candidatePaths, isUnderRoot, relativeImports } from './resolve/imports.mjs'
 
-// Page objects that define the open/edit/create URL helpers (resolve/openUrl learns their shapes).
-export const URL_HELPER_MODULES = Object.freeze(['pageObjects/library/LibraryPage.js'])
+// Page objects that define the open/edit/create URL helpers (resolve/openUrl learns their shapes);
+// BasePage holds openCustomAppById (SPEC-hand-check F1 shape (a)).
+export const URL_HELPER_MODULES = Object.freeze(['pageObjects/library/LibraryPage.js', 'pageObjects/base/BasePage.js'])
 export const IMPORT_DEPTH = 2
 export const MAX_FILES = 80
 export const MAX_FILE_BYTES = 2 * 1024 * 1024

@@ -38,9 +38,12 @@ const editCase = (id, edit) => writeFileSync(caseFile(id), JSON.stringify(edit(r
 const outcomes = () => (existsSync(outcomesPath(root)) ? readText(outcomesPath(root)).trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
 const handEvents = () => outcomes().filter((o) => o.event === 'hand-verdict')
 
-const shots = () => {
+// SPEC-hand-check F1 "Evidence on disk": the screenshots, a step log per attempt and REPRO.md.
+const shots = (attempts = []) => {
   mkdirSync(join(dir, 'hand', PROD_SLUG), { recursive: true })
   for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', PROD_SLUG, `attempt-${n}.png`), PNG)
+  for (const a of attempts) writeFileSync(join(dir, 'hand', PROD_SLUG, `attempt-${a.n}.json`), JSON.stringify({ n: a.n, startedAt: '2026-11-19T06:00:00Z', endedAt: '2026-11-19T06:01:00Z', outcome: a.outcome, steps: [{ action: 'open the report', url: null, observation: 'File menu open' }] }))
+  writeFileSync(join(dir, 'hand', PROD_SLUG, 'REPRO.md'), '1. Open the report\n2. Click File\nExpect: Close is listed\n')
 }
 const agentOutput = (over = {}) => ({
   caseId: PROD, verdict: 'PASS', class: null,
@@ -48,7 +51,11 @@ const agentOutput = (over = {}) => ({
   actionsPerformed: [{ step: 2, action: "reportMenubar.clickMenuItem('File')", target: 'File menu' }],
   notes: `Logged in with ${PLANTED}; Close is listed every time.`, when: '2026-11-19', jira: null, ...over,
 })
-const writeOutput = (over) => { shots(); writeFileSync(join(dir, 'hand', `${PROD_SLUG}.json`), JSON.stringify(agentOutput(over))) }
+const writeOutput = (over) => {
+  const out = agentOutput(over)
+  shots(out.attempts)
+  writeFileSync(join(dir, 'hand', `${PROD_SLUG}.json`), JSON.stringify(out))
+}
 
 beforeEach(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-hand-')))
@@ -197,8 +204,9 @@ describe('hand-resume', () => {
     expect(handEvents()[0].value.verdict).toBe('PASS')
   })
 
-  it('--finalize turns a missing output into INCONCLUSIVE (no output) and deletes the secrets', async () => {
+  it('--finalize turns a missing output into INCONCLUSIVE (no output) after the one re-dispatch, and deletes the secrets', async () => {
     await hand()
+    expect(await resume(['--finalize'])).toMatchObject({ state: 'awaiting-hand', spawnManifest: join(dir, 'hand', 'manifest-retry.json') })
     const out = await resume(['--finalize'])
     expect(out.state).toBe('re-rendered')
     expect(handEvents()[0].value.verdict).toBe('INCONCLUSIVE (no output)')
@@ -252,6 +260,8 @@ describe('hand over two runs: an earlier open call on the same TC', () => {
     const slug2 = slug(prod2)
     mkdirSync(join(dir, 'hand', slug2), { recursive: true })
     for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', slug2, `attempt-${n}.png`), PNG)
+    for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', slug2, `attempt-${n}.json`), JSON.stringify({ n, startedAt: '2026-11-19T06:00:00Z', endedAt: '2026-11-19T06:01:00Z', outcome: 'not-expected', steps: [{ action: 'open the report', url: null, observation: 'Close missing' }] }))
+    writeFileSync(join(dir, 'hand', slug2, 'REPRO.md'), '1. Open the report\n2. Click File\nExpect: Close is listed\nActual: Close is missing\n')
     const attempts = [1, 2, 3].map((n) => ({ n, outcome: 'not-expected', observation: 'Close missing', screenshot: join(dir, 'hand', slug2, `attempt-${n}.png`) }))
     writeFileSync(join(dir, 'hand', `${slug2}.json`), JSON.stringify({ ...agentOutput(), caseId: prod2, verdict: 'FAIL PRODUCT', class: 'PRODUCT', attempts }))
     expect(await resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })

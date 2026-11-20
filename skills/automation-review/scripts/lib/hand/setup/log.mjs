@@ -1,0 +1,34 @@
+// hand-setup's files in hand/<slug>/ (SPEC-hand-check F1 "Evidence on disk"), I/O edge.
+//   setup.log.json  a JSON list of { recipe, status, at }: nothing else (no token, cookie or password).
+//   setup.ids.json  { created, deleted }: the app ids this check's setup made, for its cleanup.
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { writeJsonAtomic } from '../../runstate/runFolder.mjs'
+
+export const SETUP_LOG = 'setup.log.json'
+export const SETUP_STATE = 'setup.ids.json'
+
+const readJson = async (path) => {
+  try {
+    return JSON.parse(await readFile(path, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+const strings = (v) => (Array.isArray(v) ? v.filter((s) => typeof s === 'string') : [])
+
+/** Append one entry, keeping only recipe, status and at. */
+export const appendSetupLog = async (dir, { recipe, status, at }) => {
+  const prior = await readJson(join(dir, SETUP_LOG))
+  const list = Array.isArray(prior) ? prior : []
+  await writeJsonAtomic(join(dir, SETUP_LOG), [...list, { recipe: String(recipe), status: String(status), at: String(at) }])
+}
+
+/** { created, deleted } (empty when missing or unreadable). */
+export const readSetupState = async (dir) => {
+  const state = await readJson(join(dir, SETUP_STATE))
+  return { created: strings(state?.created), deleted: strings(state?.deleted) }
+}
+
+export const writeSetupState = (dir, state) => writeJsonAtomic(join(dir, SETUP_STATE), { created: [...state.created], deleted: [...state.deleted] })

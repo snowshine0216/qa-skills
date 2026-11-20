@@ -41,6 +41,14 @@ describe('checkEvidencePath: automation-review/ (pure)', () => {
     expect(rejected(`${RUN}/hand\\secrets\\a.md`)).toEqual({ status: 403, code: 'BACKSLASH' })
   })
 
+  it('serves a hand check\'s evidence folder: screenshots, step logs, setup log and REPRO.md (SPEC-hand-check F1)', () => {
+    ;[`${RUN}/hand/afternoon_x_TC1/attempt-1.png`, `${RUN}/hand/afternoon_x_TC1/attempt-1.json`, `${RUN}/hand/afternoon_x_TC1/setup.log.json`,
+      `${RUN}/hand/afternoon_x_TC1/REPRO.md`]
+      .forEach((p) => expect(checkEvidencePath(p)).toEqual({ ok: true, root: 'automation-review', rel: p }))
+    expect(rejected(`${RUN}/hand/secrets/attempt-1.json`)).toEqual({ status: 403, code: 'EXCLUDED_PATH' })
+    expect(rejected(`${RUN}/hand/afternoon_x_TC1/dispatch-1/output.json`)).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
+  })
+
   it('refuses every other JSON: gathered input, judgment, hand outputs, handoff packets, the registry', () => {
     ;[`${RUN}/gathered.json`, `${RUN}/snapshot.json`, `${RUN}/judgment/manifest.json`, `${RUN}/hand/afternoon_x_TC1.json`,
       `${RUN}/handoff/fix/afternoon_x_TC1.json`, `${RUN}/handoff/qa-test/afternoon_x_TC1.json`, 'automation-review/registry/known-issues.json',

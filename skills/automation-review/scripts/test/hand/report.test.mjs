@@ -51,7 +51,19 @@ describe('handReportMarkdown', () => {
   it('notes a check dispatched with an unresolved input (owner decision B)', () => {
     const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: [result('TC2002', { unresolved: ['openUrl', 'step 2'], verdict: 'INCONCLUSIVE (unresolved openUrl)', notes: 'Could not reach it.' })], deferred: [] })
     const row = text.split('\n').find((l) => l.startsWith('| A |'))
-    expect(row).toBe('| A | TC2002 | INCONCLUSIVE (unresolved openUrl) | — | Could not reach it. Dispatched with unresolved openUrl, step 2. |')
+    expect(row).toBe('| A | TC2002 | INCONCLUSIVE (unresolved openUrl) | — | Could not reach it. Dispatched with unresolved openUrl, step 2. hand-check gap: openUrl. |')
+    expect(parseHandReport(text).quarantine).toEqual([])
+  })
+
+  it('names a tool gap and a re-dispatch in the notes (SPEC-hand-check F1), still parsed with zero quarantine', () => {
+    const results = [
+      result('TC2002', { verdict: 'INCONCLUSIVE (unresolved openUrl)', notes: '' }),
+      result('TC3003', { notes: 'Passed.', retryOf: 'hand:s_TC3003', firstVerdict: 'INCONCLUSIVE (invalid output: missing evidence)' }),
+    ]
+    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results, deferred: [] })
+    const rows = text.split('\n').filter((l) => /^\| [AB] \|/.test(l))
+    expect(rows[0]).toBe('| A | TC2002 | INCONCLUSIVE (unresolved openUrl) | — | hand-check gap: openUrl. |')
+    expect(rows[1]).toBe('| B | TC3003 | PASS | — | Passed. Second dispatch: the first ended INCONCLUSIVE invalid output: missing evidence. |')
     expect(parseHandReport(text).quarantine).toEqual([])
   })
 

@@ -39,7 +39,7 @@ describe('committed profiles', () => {
     const { model, tools } = load(id).schedule
     expect(model).toBe('claude-opus-5-5')
     expect(tools.review).toEqual(expect.arrayContaining(['Read', 'Agent(automation-review-judge)', 'Agent(automation-review-synth)', 'Bash(bash skills/automation-review/scripts/run.sh run *)', 'Bash(bash skills/automation-review/scripts/run.sh resume *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/judgment/**)`]))
-    expect(tools.hand).toEqual(expect.arrayContaining(['Agent(automation-review-hand)', 'Bash(bash skills/automation-review/scripts/run.sh hand *)', 'Bash(bash skills/automation-review/scripts/run.sh hand-resume *)', 'Bash(playwright-cli *)', 'Bash(bash skills/automation-review/scripts/hand-login.sh *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/hand/**)`]))
+    expect(tools.hand).toEqual(expect.arrayContaining(['Agent(automation-review-hand)', 'Bash(bash skills/automation-review/scripts/run.sh hand *)', 'Bash(bash skills/automation-review/scripts/run.sh hand-resume *)', 'Bash(playwright-cli *)', 'Bash(bash skills/automation-review/scripts/hand-login.sh *)', 'Bash(bash skills/automation-review/scripts/hand-setup.sh *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/hand/**)`]))
     expect(tools.review.some((t) => /hand/.test(t))).toBe(false)
   })
 })
