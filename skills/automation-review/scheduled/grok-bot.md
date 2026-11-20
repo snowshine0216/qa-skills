@@ -31,7 +31,7 @@ grok --permission-mode dontAsk \
   edit, or any MCP server.
 - Keep the session open. A fire runs as a detached background subagent of this session.
 - **Long commands.** Grok's shell tool stops a foreground command after `[toolset.bash] timeout_secs`
-  (default 120 s), and one chain runs for hours (session A up to 90 min, B up to 120 min, C up to 30 min, D up to 90 min per fix). The fire prompt
+  (default 120 s), and one chain runs for hours (session A up to 90 min, B up to 120 min, C up to 30 min, D up to 60 min per fix plus its scheduler-run chain up to 90 min). The fire prompt
   therefore starts the command in the background (`block_until_ms: 0`) and waits for it with
   `get_command_or_subagent_output`. Do not shorten that by raising `timeout_secs` globally.
 

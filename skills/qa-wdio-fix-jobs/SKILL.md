@@ -253,35 +253,34 @@ after any new commit.
 ## Approved-draft mode (automation-review session D only)
 
 ADR 0055. The human path above is unchanged: the skill stays human-invoked, and every command without `--mode`
-behaves as before. `automation-review`'s scheduled session D (SPEC-actions F5) runs one owner-approved case
-(`run.sh approve --for fix`) through these verbs; the owner's approval of that case stands in for the step-3 halt,
-for **locator and interaction-step changes only**. The limits are code, not prompt:
+behaves as before. `automation-review` runs these verbs for one owner-approved case (`run.sh approve --for fix`),
+from its scheduler, never from an agent: session D's agent only writes the plan, the evidence, the PR prose and the
+change in the fix worktree. The owner's approval of the case stands in for the step-3 halt, for
+**locator and interaction-step changes only**. Every verb takes `--mode approved-draft --case <caseId>` and nothing
+else; the paths, branch, base, repo, CI label and job are derived from the case (`lib/qa-review/fixContextIo.mjs`),
+and `AUTOMATION_REVIEW_SESSION_CASE` refuses any other case. The limits are code, not prompt:
 
 - the plan (`work/fix_plan.json`) carries `approval: { mode: "approved-draft", areview_run, case_id, approved_at }`
-  instead of the digests, and `proposals: [{ kind: assertion | flagged | other, flag?, summary }]` for every change
-  it may not make; `validate --mode approved-draft` refuses any `assertion_changes` entry, a `delete` and a config
-  change;
-- `candidate` commits the edits only after that validation, scans the committed candidate (`work/safety_scan.json`)
-  and ends the attempt `proposal-only` on any scan flag or any changed assertion line in a test script (the flags
-  become proposals), `failed` on a failed validation or scan;
-- `local-run` runs the plan's TCs headless three times on the committed candidate (stops at the first red;
-  `work/local-run-<n>.log`, `work/local_runs.json`); fewer than 3 clean runs is `failed`;
-- `publish` asks automation-review first (`run.sh fix-record --run <dir> --case <id> --check`: the case's fix state
-  must be approved), recomputes the whole gate, then pushes only `HEAD:refs/heads/areview/<profile>/<tc>` of a
-  github.com `web-dossier` origin, reruns the failed job on that branch (its stored parameters, `Branch` and
-  `tcList` required) and opens the PR with `gh pr create --draft` (body: `work/PR.md` + proposals + evidence
-  paths + CI link), checked to be a draft. It never merges or marks a PR ready.
+  bound to the case, its run and the `sourceRevision` the worktree verb recorded, and
+  `proposals: [{ kind: assertion | flagged | other, flag?, summary }]` for every change it may not make;
+  `run.sh validate --mode approved-draft` refuses any `assertion_changes` entry, a `delete`, a config change and any
+  declared path that is not a selected spec or a page object; an undeclared change stops before the worktree's own
+  checker scripts run;
+- `run.sh candidate --mode approved-draft` commits only after that validation, scans the committed candidate
+  (`work/safety_scan.json`), refuses a credential in the patch (`failed`) and ends the attempt `proposal-only` on any
+  scan flag or changed assertion line;
+- `run.sh local-run --mode approved-draft` needs the script-written `work/candidate.json` at HEAD, the recorded
+  worktree `.git` pointer and `node_modules` hash, takes the base URL and tester from the case's redacted console, and
+  runs the plan's TCs headless three times with a scrubbed environment (fewer than 3 clean runs is `failed`);
+- `run.sh publish --mode approved-draft` asks automation-review first (`run.sh fix-record --run <dir> --case <id> --check`),
+  recomputes the gate, reads the CI parameters before pushing, pushes only `areview/<profile>/<job>-<tc>` with
+  `--force-with-lease`, reruns the failed job on that branch and opens the PR with `gh pr create --draft` in origin's
+  own repository (body: `work/PR.md` + proposals + evidence paths + CI link), checked to be a draft. It never merges
+  or marks a PR ready.
+- `run.sh worktree --mode approved-draft` makes the fresh worktree first (never removes another branch's worktree).
 
-```
-bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree --mode approved-draft --repo <web-dossier> --base <branch> --branch areview/<profile>/<tc> --path <dest>
-bash skills/qa-wdio-fix-jobs/scripts/run.sh validate --mode approved-draft --worktree <path> --spec <path>... --reuse-evidence <run-dir>/context/page_object_reuse.json --plan <run-dir>/work/fix_plan.json
-bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft --run-dir <run-dir> --worktree <path> --base origin/<branch>
-bash skills/qa-wdio-fix-jobs/scripts/run.sh local-run --mode approved-draft --run-dir <run-dir> --worktree <path> --base-url <url> --tester <user>
-bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft --run-dir <run-dir> --worktree <path> --base origin/<branch> --branch areview/<profile>/<tc> --ci <label> --job <job>
-```
-
-Exit 0 means go on (`candidate`, `local-run`) or a draft PR (`publish`); exit 3 is the attempt's end with its
-`status` (`proposal-only`, `failed`, `refused`) and `reason`; exit 1 is usage (the mode flag is required).
+Exit 0 means go on (`worktree`, `validate`, `candidate`, `local-run`) or a draft PR (`publish`); exit 3 is the
+attempt's end with its `status` (`proposal-only`, `failed`, `refused`) and `reason`; exit 1 is usage.
 
 ## Telemetry (run last)
 

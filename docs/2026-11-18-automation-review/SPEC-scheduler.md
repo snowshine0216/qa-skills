@@ -216,7 +216,10 @@ in `SPEC-actions.md`; the session enum of `validateScheduleLine` grows with them
   and after an A / B failure. A failed or timed-out D does not stop the next; the fire's exit code is the chain's first
   failure, else C's, else the first D's. The fire's lock holds while the fixes run (a later fire logs `lock-held`). A D line
   names the run of its case with its state. The unattended fix itself (qa-wdio-fix-jobs `--mode approved-draft`) is
-  ADR 0055.
+  ADR 0055. Amended after the security audit (SPEC-actions "Amended after the F4 / F5 security audit"): C and D agents
+  have no shell; `scheduled.sh` runs `finish-file` after C and `prepare-fix` / `finish-fix` (bounded,
+  `settle-fix` when killed) around D; D's agent part is 60 min, its chain 90 min; a case without a result is recorded
+  failed and counts as a failure; test seams need `--trigger terminal --test-seams`.
 
 ### Testing (F2)
 

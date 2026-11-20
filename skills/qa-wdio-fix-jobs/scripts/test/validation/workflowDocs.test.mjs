@@ -133,6 +133,8 @@ describe("fix-jobs pull request carries the ai-qa/v1 results block", () => {
     expect(mode).toMatch(/proposal-only/);
     expect(mode).toMatch(/--draft/);
     expect(mode).toMatch(/fix-record --run <dir> --case <id> --check/);
+    expect(mode).toMatch(/--mode approved-draft --case <caseId>/);
+    expect(mode).toMatch(/never from an agent/);
     const runSh = read("skills/qa-wdio-fix-jobs/scripts/run.sh");
     expect(runSh).toMatch(/--mode approved-draft/);
   });

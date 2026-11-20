@@ -213,6 +213,47 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - **Never:** fix a case without its `Approval { for: 'fix' }`; merge, mark ready for review, or push to a protected branch;
   implement a proposal; fix ENV, held or unresolved cases.
 
+### Amended after the F4 / F5 security audit and code review (2026-11-20)
+
+These override the F4 / F5 text above and the first bullets of "Clarified in F5" where they differ.
+
+- **The agent writes, the scheduler acts.** Sessions C and D have no shell. C's agent only writes
+  `handoff/jira/<slug>.ticket.json`; after the session `scheduled.sh` runs `run.sh file --run <run> --case <id>` for every
+  case of the pre-session `fileReady` (`scheduled.mjs finish-file`). D's agent only reads its case and writes the plan,
+  `context/`, `work/PR.md` and the change in its worktree's specs / page objects; `scheduled.sh` runs `prepare-fix` (the
+  worktree) before the session and `finish-fix` after it (qa-wdio-fix-jobs `validate` → `candidate` → `local-run` →
+  `publish` with `--mode approved-draft --case <id>`, then `fix-record`). Every argument is derived in code from the
+  caseId; the agent's tool list names no verb. Session C's tools: `Read` of the profile's runs and the skill, `Edit` of the
+  ticket files; session D's: `Read` of its run, worktree and the skills, `Edit` of its worktree's
+  `tests/wdio/specs|pageObjects/**` and its fix folder's `context/**`, plan and `PR.md`. Both carry deny rules in code
+  (`.env`, `hand/secrets`, `node_modules`, `.git`, package files, wdio config and scripts, Bash, web tools).
+- **Data root and run folder.** Every write verb takes the data root only from `QA_SKILLS_MAIN_ROOT` / the primary
+  checkout and refuses a run folder that is not `<dataRoot>/output/automation-review/<profile>/<folder of runId>`
+  (`RUN_NOT_IN_DATA_ROOT`); `run.sh file` and `fix-record` refuse another case than `AUTOMATION_REVIEW_SESSION_CASE`
+  (`SESSION_CASE`).
+- **A session that ends without a result** (exit ≠ 0 or timeout, or a chain the scheduler killed) leaves the case
+  recorded `failed` ("session ended without a result (exit N|timeout)", "fix chain timed out"), and the fire counts it as a
+  failure. Timeouts: D's agent 60 min (`AUTOMATION_REVIEW_SESSION_D_TIMEOUT_S`), the fix chain 90 min
+  (`AUTOMATION_REVIEW_SESSION_D_CHAIN_TIMEOUT_S`), the local runs within it at most 50 min (3 × 15 min).
+- **Ready grouping (reviewer #1).** Results are read by caseKey across the 30-day window (this run and earlier ones), so
+  every run carrying a call agrees on its last attempt; the newest run carrying a TC decides whether it is ready. R1 failed
+  after the approval + R2 carrying the same approval → not ready; approving again makes it ready.
+- **Settled successes (reviewer #5).** The result file of a successful attempt is written before the outcome is appended
+  and carries the key / PR; a `filed`, `linked` or `draft-pr` result newer than the approval settles the case
+  (`reason: outcome not recorded` when the outcome is missing): never ready, filed or fixed again.
+- **Scope (reviewer #4) and secrets.** approved-draft refuses any declared or changed path that is not a selected spec or
+  a page object (config, `package.json`, wdio scripts → proposals). Ticket text, comment, PR prose and the candidate's patch
+  refuse token shapes (`ATATT…`, `ghp_…`, `github_pat_…`, `xox…`) and the values of `*_TOKEN` variables; only real PNGs
+  inside the case's `hand/<slug>/` folder are attached.
+- **Fix key, push and CI.** Branch and worktree are keyed by caseKey (`areview/<profile>/<job>-<tc>`); the CI parameters
+  are read before the push; the push uses `--force-with-lease` on the sha the previous automation push left; the PR must
+  be in origin's own repository.
+- **Local run hardening.** `local-run` (scheduler-run) requires the script-written `candidate.json` at HEAD, the
+  recorded worktree `.git` pointer and `node_modules` hash, and runs with a scrubbed environment. It still executes the
+  agent-written specs and page objects as the user (ADR 0055 "Residual risk"); an OS sandbox is an open owner decision.
+- **Test seams** (`AUTOMATION_REVIEW_TEST_*`) are honoured only under `AUTOMATION_REVIEW_TEST_SEAMS=1`, which
+  `scheduled.sh` sets only with `--trigger terminal --test-seams` and refuses under `--trigger grok-bot`.
+
 ### Clarified in F5 (implementation decisions the spec left open)
 
 - **The mode is explicit, the flag stays.** qa-wdio-fix-jobs keeps `disable-model-invocation: true` and its human path;
