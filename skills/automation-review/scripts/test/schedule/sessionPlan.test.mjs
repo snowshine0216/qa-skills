@@ -5,12 +5,16 @@ import { validateScheduleLine } from '../../../../../lib/qa-review/scheduleLog.m
 import { lineDestination, pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../../lib/schedule/sessionPlan.mjs'
 import { sessionTools } from '../../lib/schedule/sessionTools.mjs'
 
-const profile = { schedule: { tools: { review: ['Read', 'Edit(/{dataRoot}/output/automation-review/afternoon/*/judgment/**)'], hand: ['Agent(automation-review-hand)'] } } }
+const profile = { schedule: { tools: { review: ['Read', 'Edit(/{dataRoot}/output/automation-review/afternoon/*/judgment/**)'], hand: ['Agent(automation-review-hand)'], file: ['Read', 'Edit(/{dataRoot}/output/automation-review/afternoon/*/handoff/jira/**)'] } } }
 
 describe('sessionTools', () => {
   it('session A gets the review rules, B the hand rules, {dataRoot} expanded to an absolute-path rule', () => {
     expect(sessionTools(profile, 'A', '/Users/u/repo')).toEqual(['Read', 'Edit(//Users/u/repo/output/automation-review/afternoon/*/judgment/**)'])
     expect(sessionTools(profile, 'B', '/Users/u/repo')).toEqual(['Agent(automation-review-hand)'])
+  })
+
+  it('session C gets the file rules (SPEC-actions F4)', () => {
+    expect(sessionTools(profile, 'C', '/Users/u/repo')).toEqual(['Read', 'Edit(//Users/u/repo/output/automation-review/afternoon/*/handoff/jira/**)'])
   })
 })
 

@@ -1,15 +1,15 @@
 // The scheduled sessions' model and tool allow-lists (ADR 0054, SPEC-scheduler "Headless sessions"). Pure.
 // profile.schedule.model: the pinned model id passed as --model (never detected, never defaulted).
-// profile.schedule.tools: { review: [...], hand: [...] }: Claude Code permission rules passed as
-// --allowedTools to session A (review: run → judge/synth → resume → handed-off) and session B (hand
-// check). The sessions run with --permission-mode dontAsk, so anything outside the list is denied,
+// profile.schedule.tools: { review: [...], hand: [...], file: [...] }: Claude Code permission rules passed as
+// --allowedTools to session A (review: run → judge/synth → resume → handed-off), session B (hand
+// check) and session C (file: the approved tickets, SPEC-actions F4). The sessions run with --permission-mode dontAsk, so anything outside the list is denied,
 // for the subagents too (they inherit the session's permission mode and rules).
 // `{dataRoot}` in a rule expands to the absolute data root, so `Edit(/{dataRoot}/…)` becomes the
 // `Edit(//abs/…)` absolute-path rule (Edit rules cover Write; a `Write(path)` rule never matches).
 // Rules a profile may not hold: an unrestricted `Bash`, and any Bash rule that starts an agent CLI
 // (top of the tree only: no script or tool of the session may start another agent session).
 
-export const SESSIONS = Object.freeze({ A: 'review', B: 'hand' })
+export const SESSIONS = Object.freeze({ A: 'review', B: 'hand', C: 'file' })
 const SESSION_KEYS = Object.freeze(Object.values(SESSIONS))
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const RULE = /^[A-Z][A-Za-z]*(\(.+\))?$/
@@ -46,6 +46,6 @@ export const sessionConfigErrors = (schedule) => [
   ...toolsErrors(schedule?.tools),
 ]
 
-/** The --allowedTools rules of a session ('A' | 'B') with {dataRoot} expanded. */
+/** The --allowedTools rules of a session ('A' | 'B' | 'C') with {dataRoot} expanded. */
 export const sessionTools = (profile, session, dataRoot) =>
   profile.schedule.tools[SESSIONS[session]].map((rule) => rule.replaceAll('{dataRoot}', dataRoot))

@@ -40,6 +40,12 @@
         "Bash(playwright-cli *)",
         "Bash(bash skills/automation-review/scripts/hand-login.sh *)",
         "Bash(bash skills/automation-review/scripts/hand-setup.sh *)"
+      ],
+      "file": [
+        "Read",
+        "Edit(/{dataRoot}/output/automation-review/afternoon/*/handoff/jira/**)",
+        "Bash(bash skills/automation-review/scripts/run.sh file *)",
+        "Bash(bash skills/automation-review/scripts/run.sh status *)"
       ]
     }
   }

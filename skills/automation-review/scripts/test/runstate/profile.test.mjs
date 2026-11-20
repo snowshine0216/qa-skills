@@ -50,6 +50,15 @@ describe('committed profiles', () => {
     expect(tools.hand).toEqual(expect.arrayContaining(['Agent(automation-review-hand)', 'Bash(bash skills/automation-review/scripts/run.sh hand *)', 'Bash(bash skills/automation-review/scripts/run.sh hand-resume *)', 'Bash(playwright-cli *)', 'Bash(bash skills/automation-review/scripts/hand-login.sh *)', 'Bash(bash skills/automation-review/scripts/hand-setup.sh *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/hand/**)`]))
     expect(tools.review.some((t) => /hand/.test(t))).toBe(false)
   })
+
+  it.each(['afternoon', 'reporteditor'])('%s gives session C (file) exactly its four rules (SPEC-actions F4)', (id) => {
+    expect(load(id).schedule.tools.file).toEqual([
+      'Read',
+      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/jira/**)`,
+      'Bash(bash skills/automation-review/scripts/run.sh file *)',
+      'Bash(bash skills/automation-review/scripts/run.sh status *)',
+    ])
+  })
 })
 
 describe('validateProfile rejects', () => {
@@ -84,6 +93,8 @@ describe('validateProfile rejects', () => {
     ['no session tools', set(base, 'schedule.tools', undefined), 'reporteditor', 'schedule.tools'],
     ['no review tools', set(base, 'schedule.tools.review', []), 'reporteditor', 'schedule.tools.review'],
     ['no hand tools', set(base, 'schedule.tools.hand', undefined), 'reporteditor', 'schedule.tools.hand'],
+    ['no file tools', set(base, 'schedule.tools.file', undefined), 'reporteditor', 'schedule.tools.file'],
+    ['a file rule starting an agent CLI', set(base, 'schedule.tools.file', ['Bash(claude *)']), 'reporteditor', 'schedule.tools.file[0]'],
     ['an unknown session key', set(base, 'schedule.tools.extra', ['Read']), 'reporteditor', 'schedule.tools.extra'],
     ['an unrestricted Bash', set(base, 'schedule.tools.review', ['Read', 'Bash']), 'reporteditor', 'schedule.tools.review[1]'],
     ['a Bash rule starting an agent CLI', set(base, 'schedule.tools.hand', ['Bash(claude -p *)']), 'reporteditor', 'schedule.tools.hand[0]'],
