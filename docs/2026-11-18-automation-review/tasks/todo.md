@@ -708,6 +708,8 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
   - [x] F1c Evidence and verdict rules: per attempt `attempt-<n>.png` + `attempt-<n>.json` step log; `setup.log.json`;
     agent-written `REPRO.md` (the steps as performed, Jira STR shape); a conclusive verdict without them is invalid; closed
     INCONCLUSIVE reason list; one automatic re-dispatch for transient failures.
+  - [x] F1d follow-up (2026-11-20): hand-setup runs as the account the script passes to its setup call (`setupAccount`,
+    only in the secrets file); see "F1d follow-up done" below.
   - [ ] F1d Live: rerun the 6 pilot cases → PASS / FAIL with evidence, none `INCONCLUSIVE (unresolved openUrl)`.
   - Verify: unit tests per slice (RED first); `bash tests/automation_review_hand_login.sh` + a new `hand_setup` bash test;
     self-tests; live F1d recorded here.
@@ -756,6 +758,30 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
       `hand/secrets/` (spec change). (2) Proxy via Node env-proxy needs Node ≥ 24 (the repo's 22.13 floor lacks it). (3) The
       agent has Write: `setup.json` integrity rests on the agent rule ("never write or edit the setup file") and the
       recipe checks, not on a sha check.
+  - F1d follow-up done 2026-11-20: (resolves open item (1) above; live evidence: TC90192_04 `setup failed: create 403`)
+    - `resolve/setup.mjs` records `setupAccount { user, password }` with the setup step: the create call's own
+      `credentials` argument (`createCustomApp({ credentials })` / `createCustomAppAndOpenIt(credentials, …)`) resolved by
+      the new `resolveCredentials` in `resolve/account.mjs` (shared with the login; CI credentials → CI user, password
+      falls back to the console CI password like the case account). Unresolvable → unresolved user. The Case carries it;
+      packets and setup.json never do. Verified against web-dossier: TC90192_04, TC76714, TC78888 all pass
+      `consts.mstrUser.credentials` while logging in as `consts.appUser`.
+    - `hand/secrets.mjs`: for a check that runs hand-setup with a resolved setup account, the secrets file gets
+      `setupAccount { user, password }`; `readSecretValues` scrubs its password too.
+    - `lib/hand/setup/account.mjs` + `cli.mjs`: hand-setup logs in (setup and `--cleanup`) with `secrets.setupAccount`
+      when it has a user and password, else the case account; `setup.log.json` entries add `account: "setup account" |
+      "case account"` (role word only; `log.mjs` drops any other value).
+    - SPEC-hand-check F1 shape (b) gains "Clarified in F1d (2026-11-20)"; the hand agent text (3 mirrors) and the
+      `hand-setup.sh` header say which account logs in.
+    - RED → GREEN: resolver setup.test 4 failed → green; caseBase.test 1 failed → green; secrets.test 2 failed → green;
+      setup cli.test 6 failed + log.test 1 failed → green (account.test written with its module); bash
+      `automation_review_hand_setup.sh` on the pre-change cli 4 failed → 23 passed. Guard tests (green on first run, no
+      RED): packets and setup.json carry no setup user or password; `hand` → `hand-resume` end to end leaves neither in
+      hand files, handoff files, run.json, outcomes or the summary (`test/hand/start.test.mjs`); `secretValues` lists the
+      setup password (so the self-test's `no-secrets` check and the packet scrub cover it).
+    - Counts (before = the F1 merge `ba8cd9fc2`): automation-review + lib suites 247 / 3198 → 250 / 3221;
+      `skills/harness-scorecard` 203 / 2557 (no file touched); `hand_setup.sh` 18 → 23; `scheduled.sh` 53, `hand_login.sh`
+      15; both `run.sh --self-test` ok. The self-test fixtures have no custom-app case, so `setupAccount` is covered there
+      only by the generic secret-field walk, not by a fixture run.
 
 - [ ] **F2 Grok bot triggers scheduled runs; no LaunchAgent** (M) — SPEC-scheduler "F2" + ADR 0054 amendment (**draft,
   owner check-in first**). Done so far: afternoon LaunchAgent uninstalled 2026-11-19.
