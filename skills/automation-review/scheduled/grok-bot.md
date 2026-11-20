@@ -24,9 +24,14 @@ grok --permission-mode dontAsk \
   node. When `playwright-cli` is missing, the run is logged as a `no-playwright-cli` skip (exit 2) and the
   hand check waits for the next fire. Keep the proxy variables you normally use for Jenkins and Library.
 - **Tool rules.** Allow only that one Bash rule plus the scheduler tools (`scheduler_*`:
-  `scheduler_create`, `scheduler_list`, `scheduler_delete`). Do not allow any other Bash command, any
+  `scheduler_create`, `scheduler_list`, `scheduler_delete`) and the background-wait tool
+  (`get_command_or_subagent_output`). Do not allow any other Bash command, any
   edit, or any MCP server.
 - Keep the session open. A fire runs as a detached background subagent of this session.
+- **Long commands.** Grok's shell tool stops a foreground command after `[toolset.bash] timeout_secs`
+  (default 120 s), and one chain runs for hours (session A up to 90 min, B up to 120 min). The fire prompt
+  therefore starts the command in the background (`block_until_ms: 0`) and waits for it with
+  `get_command_or_subagent_output`. Do not shorten that by raising `timeout_secs` globally.
 
 ## 2. Create one task per profile (in the bot session)
 
@@ -65,8 +70,11 @@ scheduler_create {
 automation-review scheduled trigger: profile PROFILE, renew-by RENEW_BY.
 
 1. Run exactly this one command, as written (nothing prepended or appended: no cd, no pipe, no
-   redirection, no `; echo`):
+   redirection, no `; echo`), in the background: run_terminal_command with block_until_ms: 0.
      bash skills/automation-review/scripts/scheduled.sh PROFILE --trigger grok-bot
+   Then wait for it with get_command_or_subagent_output (task_ids = [its task id],
+   timeout_ms: 3600000), again and again until it has exited. Never kill it and never tell it to
+   stop: scheduled.sh enforces its own session timeouts (exit 124).
 2. Report two things: the exit code, and the last schedule-log line, which is the last line of the
    command's output that starts with {"exitCode". A not-due fire's line comes from the profile's fire
    log (output/automation-review/logs/sessions/PROFILE-fires.jsonl); every other line comes from
@@ -101,6 +109,8 @@ session) to run outside a slot. The bot never forces a run.
 
 ## To confirm in the F2c live check
 
+- That a background command started by a fire keeps running for hours and the fire's wait sees it exit
+  (and whether a fire subagent has its own time limit).
 - Whether a `durable: true` task also expires after 7 days (documented for `/loop`). The renew-by rule
   is harmless either way.
 - Whether a fire's background subagent can call the `scheduler_*` tools. If it cannot, renew from the bot

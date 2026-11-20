@@ -36,6 +36,13 @@ describe('scheduled/grok-bot.md', () => {
     expect(TEXT).toMatch(/7 days/)
   })
 
+  it('runs the command in the background and waits for it (the foreground shell timeout is 120 s; a chain runs for hours)', () => {
+    expect(TEXT).toMatch(/block_until_ms:\s*0/)
+    expect(TEXT).toContain('get_command_or_subagent_output')
+    expect(TEXT).toMatch(/timeout_secs/)
+    expect(TEXT).toMatch(/never kill/i)
+  })
+
   it('says the session PATH must carry node (nvm) and playwright-cli', () => {
     expect(TEXT).toMatch(/PATH/)
     expect(TEXT).toMatch(/nvm/)
