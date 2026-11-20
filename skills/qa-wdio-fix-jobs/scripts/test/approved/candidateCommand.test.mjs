@@ -5,15 +5,16 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { SPEC, approvedDraftFixture, runFix, write } from '../validation/fixture.mjs'
 
 const fixtures = []
 const fixture = () => {
   const value = approvedDraftFixture()
   fixtures.push(value)
-  return { ...value, base: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: value.worktree, encoding: 'utf8' }).trim() }
+  return { ...value, base: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: value.worktree, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim() }
 }
-const head = (input) => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8' }).trim()
+const head = (input) => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 const candidate = (input, extra = []) => runFix(input, ['candidate', '--mode', 'approved-draft', '--run-dir', input.runDir, '--worktree', input.worktree, '--base', input.base, ...extra])
 const output = (result) => JSON.parse(result.stdout)
 const saved = (input, name) => JSON.parse(readFileSync(join(input.runDir, 'work', name), 'utf8'))

@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { SPEC, approvedDraftFixture, runFix, write } from '../validation/fixture.mjs'
 
 const cleanup = []
@@ -20,7 +21,7 @@ const committed = () => {
   const input = approvedDraftFixture()
   const tmp = mkdtempSync(join(tmpdir(), 'fix-local-run-'))
   cleanup.push(input.worktree, input.runDir, tmp)
-  execFileSync('git', ['commit', '-qam', 'candidate'], { cwd: input.worktree })
+  execFileSync('git', ['commit', '-qam', 'candidate'], { cwd: input.worktree, timeout: SMALL_BINARY_TIMEOUT_MS })
   const runner = join(tmp, 'wdio-runner')
   writeFileSync(runner, RUNNER)
   chmodSync(runner, 0o755)
@@ -34,7 +35,7 @@ const localRun = (input, env = {}, extra = []) => runFix(input, [
 
 const calls = (input) => (existsSync(input.fakeLog) ? readFileSync(input.fakeLog, 'utf8').trim().split('\n') : [])
 const saved = (input) => JSON.parse(readFileSync(join(input.runDir, 'work', 'local_runs.json'), 'utf8'))
-const head = (input) => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8' }).trim()
+const head = (input) => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 
 afterEach(() => {
   for (const path of cleanup.splice(0)) rmSync(path, { recursive: true, force: true })

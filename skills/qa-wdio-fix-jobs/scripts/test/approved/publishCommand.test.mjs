@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { candidate } from '../../lib/approved/candidateCommand.mjs'
 import { publish } from '../../lib/approved/publishCommand.mjs'
 import { SPEC, approvedDraftFixture, runFix, write } from '../validation/fixture.mjs'
@@ -17,10 +18,10 @@ const fixtures = []
 const prepared = async ({ edit, red = false } = {}) => {
   const input = approvedDraftFixture()
   fixtures.push(input)
-  const base = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8' }).trim()
+  const base = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
   if (edit) write(input.worktree, SPEC, edit)
   await candidate({ runDir: input.runDir, worktree: input.worktree, base })
-  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8' }).trim()
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
   const run = (n) => ({ n, exitCode: red && n === 2 ? 1 : 0, green: !(red && n === 2), reason: red && n === 2 ? 'WDIO exited 1' : 'local-green', log: `work/local-run-${n}.log` })
   writeFileSync(join(input.runDir, 'work', 'local_runs.json'), JSON.stringify({ candidateRevision: head, runs: red ? [run(1), run(2)] : [run(1), run(2), run(3)], green: !red }))
   writeFileSync(join(input.runDir, 'work', 'PR.md'), '## Fix plan\n\nThe page object finds the menu by its test id.\n')

@@ -6,10 +6,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { runFix } from '../validation/fixture.mjs'
 
 const roots = []
-const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 
 const setup = () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'fix-worktree-')))
