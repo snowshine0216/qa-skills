@@ -9,6 +9,15 @@
 # child's process group, log lines written and valid, model / allowedTools / permission mode exact.
 # F2 (SPEC-scheduler): --trigger grok-bot accepts GROK_SESSION_ID alone (Claude / Codex variables still refuse),
 # the fake claude sees no GROK_* variable, every line carries trigger, not-due fires go to the fire log only.
+# F4 (SPEC-actions): session C (file) runs after A and B, or alone on a not-due fire, when schedule due reports
+# fileReady (a profile with handoff.jira from AUTOMATION_REVIEW_TEST_PROFILES_DIR, an approved FAIL PRODUCT);
+# nothing ready → no C; its timeout is exit 124 like the others.
+# F5 (SPEC-actions): session D (one approved script fix per claude -p) runs after A, B and C, once per case of
+# schedule due's fixReady (approved SCRIPT cases of the approved-draft profile), at most 3 per fire; none ready →
+# no D; a failed D does not stop the next; its timeout is exit 124. Agent writes, scheduler acts: C and D get no
+# Bash rule; the scheduler files after C and runs worktree / validate / candidate / local-run / publish /
+# fix-record around D (a fake qa-wdio-fix-jobs run.sh and a fake gh); the chain has its own timeout; the test
+# seams need --test-seams and are refused under --trigger grok-bot.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SCRIPT="${ROOT}/skills/automation-review/scripts/scheduled.sh"
@@ -38,8 +47,28 @@ n=$(( $(ls "${FAKE_DIR}/calls" | grep -c '\.argv$') + 1 ))
 printf '%s\0' "$@" > "${FAKE_DIR}/calls/${n}.argv"
 pwd -P > "${FAKE_DIR}/calls/${n}.cwd"
 env | grep '^GROK_' > "${FAKE_DIR}/calls/${n}.grok"
-case "$2" in *"(session A, the review)"*) s=A ;; *) s=B ;; esac
+case "$2" in *"(session A, the review)"*) s=A ;; *"(session C, the approved tickets)"*) s=C ;; *"(session D, one approved script fix)"*) s=D ;; *) s=B ;; esac
 echo "${s}" > "${FAKE_DIR}/calls/${n}.session"
+if [ "${s}" = D ]; then
+  # The agent's part: the plan file the prompt names (fix-record reads its spec paths and proposals).
+  plan="$(printf '%s' "$2" | sed -n 's/.*(`\(\/[^`]*fix_plan\.json\)`).*/\1/p' | head -1)"
+  if [ -n "${plan}" ] && [ "${FAKE_D:-ok}" = ok ]; then
+    mkdir -p "$(dirname "${plan}")"
+    printf '{"authorization":{"spec_paths":["tests/wdio/specs/library/home.spec.js"]},"proposals":[]}\n' > "${plan}"
+  fi
+  case "${FAKE_D:-ok}" in
+    ok) echo '{"type":"result","result":"SCHEDULED-RESULT: fix=draft-pr"}'; exit 0 ;;
+    fail) echo 'fake failure' >&2; exit 3 ;;
+    hang) sleep 60 & echo $! > "${FAKE_DIR}/calls/${n}.childpid"; wait; exit 0 ;;
+  esac
+fi
+if [ "${s}" = C ]; then
+  case "${FAKE_C:-ok}" in
+    ok) echo '{"type":"result","result":"SCHEDULED-RESULT: filed=1 linked=0 failed=0"}'; exit 0 ;;
+    fail) echo 'fake failure' >&2; exit 3 ;;
+    hang) sleep 60 & echo $! > "${FAKE_DIR}/calls/${n}.childpid"; wait; exit 0 ;;
+  esac
+fi
 if [ "${s}" = A ]; then mode="${FAKE_A:-ok}"; else mode="${FAKE_B:-ok}"; fi
 day="$(date -u +%Y-%m-%d)"
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -81,7 +110,7 @@ NOPW_PATH="${T}/fake-nopw/bin:${SAFE_PATH}"
 DATA=""
 fresh() { # a new data root; every day at 00:00 local is a slot (always open), or the given settings
   DATA="${T}/data-$1"
-  rm -rf "${DATA}" "${T}/fake/calls"
+  rm -rf "${DATA}" "${T}/fake/calls" "${T}/fake/fixverbs.log" "${T}/fake/chain.childpid"
   mkdir -p "${DATA}/output/automation-review/registry"
   local enabled="${2:-true}"
   printf '{"profile":"afternoon","enabled":%s,"days":["mon","tue","wed","thu","fri","sat","sun"],"at":"00:00","changedAt":"2026-01-01T00:00:00Z","by":"cli"}\n' \
@@ -257,6 +286,201 @@ check "--trigger without a value is a usage error (exit 1)" "[ ${rc} -eq 1 ] && 
 fresh chain-trigger
 sched -- afternoon; rc=$?
 check "a terminal run writes trigger terminal" "[ ${rc} -eq 0 ] && [ \"$(log_field 1 trigger)\" = terminal ] && [ \"$(log_field 2 trigger)\" = terminal ]"
+
+# F4: an approved FAIL PRODUCT in a run 3 days old (profile-zone date) and a profile with handoff.jira.
+PROFILES_JIRA="${T}/profiles-jira"
+plant_ready() { # plant_ready [approved=true]
+  "${NODE_BIN}" --input-type=module -e "
+    import { plantFailProduct, profilesWithJira } from '${ROOT}/skills/automation-review/scripts/test/file/readyFixture.mjs'
+    import { PROFILES_DIR } from '${ROOT}/skills/automation-review/scripts/lib/runstate/loadProfile.mjs'
+    import { renameSync, rmSync } from 'node:fs'
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(Date.now() - 3 * 86400000))
+    plantFailProduct(process.argv[1], { date, approved: process.argv[3] !== 'false' })
+    rmSync(process.argv[2], { recursive: true, force: true })
+    renameSync(profilesWithJira(process.argv[1], PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' }), process.argv[2])
+    console.log('afternoon:' + date)
+  " "${DATA}" "${PROFILES_JIRA}" "${1:-true}"
+}
+session_of() { cat "${T}/fake/calls/$1.session"; }
+
+# The scheduler-run halves (SPEC-actions "Clarified in F5"): a fake qa-wdio-fix-jobs run.sh (test seam
+# AUTOMATION_REVIEW_TEST_FIX_RUN_SH, honoured with --test-seams only) and a fake gh for fix-record.
+cat > "${T}/fake/fix-run.sh" <<'FAKEFIX'
+#!/bin/bash
+verb="$1"
+echo "${verb}|${6:-}|${AUTOMATION_REVIEW_SESSION_CASE:-}" >> "${FAKE_DIR}/fixverbs.log"
+var="FAKE_FIX_$(echo "${verb}" | tr 'a-z-' 'A-Z_')"
+mode="${!var:-ok}"
+case "${verb}:${mode}" in
+  worktree:ok) echo '{"ok":true,"status":"ready"}' ;;
+  validate:ok) echo '{"ok":true}' ;;
+  candidate:ok) echo '{"ok":true,"status":"candidate"}' ;;
+  candidate:proposal) echo '{"ok":false,"status":"proposal-only","reason":"the safety scan flagged retry_added"}'; exit 3 ;;
+  local-run:ok) echo '{"ok":true,"status":"green"}' ;;
+  local-run:hang) sleep 60 & echo $! > "${FAKE_DIR}/chain.childpid"; wait ;;
+  publish:ok) echo '{"ok":true,"status":"draft-pr","pr":"https://github.com/mstr-kiai/web-dossier/pull/77","ciBuild":"https://ci.example/job/LibraryHome/9/"}' ;;
+esac
+FAKEFIX
+chmod +x "${T}/fake/fix-run.sh"
+cat > "${T}/fake/bin/gh" <<'FAKEGH'
+#!/bin/bash
+[ "$1 $2" = "pr view" ] || exit 99
+printf '{"isDraft":true,"url":"%s","headRefName":"%s"}\n' "$3" "${FAKE_GH_HEAD:-}"
+FAKEGH
+chmod +x "${T}/fake/bin/gh"
+SEAMS=(AUTOMATION_REVIEW_TEST_FIX_RUN_SH="${T}/fake/fix-run.sh")
+fix_verbs() { [ -f "${T}/fake/fixverbs.log" ] && cut -d'|' -f1 "${T}/fake/fixverbs.log" | tr '\n' ' ' | sed 's/ $//'; }
+fix_results() { # the status of every fix result file of the data root, sorted
+  find "${DATA}/output/automation-review" -path '*/handoff/fix/*.result.json' -exec "${NODE_BIN}" -e 'for (const f of process.argv.slice(1)) console.log(JSON.parse(require("fs").readFileSync(f, "utf8")).status)' {} + 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//'
+}
+fix_reason() { find "${DATA}/output/automation-review" -path '*/handoff/fix/*.result.json' -exec "${NODE_BIN}" -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).reason ?? "")' {} \; | head -1; }
+jira_results() { find "${DATA}/output/automation-review" -path '*/handoff/jira/*.result.json' | wc -l | tr -d ' '; }
+
+echo "14. F4: session C runs after A and B when schedule due reports fileReady; same pinned model, read/ticket-write rules and deny rules; the scheduler files after it"
+fresh file-chain
+READY_RUN="$(plant_ready)"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon --test-seams; rc=$?
+check "exit 0, three calls: A, B, then C" "[ ${rc} -eq 0 ] && [ $(calls) -eq 3 ] && [ \"\$(session_of 1)\" = A ] && [ \"\$(session_of 2)\" = B ] && [ \"\$(session_of 3)\" = C ]"
+argv_of 3 > "${T}/c.txt"
+check "C: the session C prompt naming the ticket file to write, no command" "grep -q 'session C, the approved tickets' \"${T}/c.txt\" && grep -q 'ticket file to write' \"${T}/c.txt\" && ! grep -qF 'run.sh file --run' \"${T}/c.txt\""
+check "C: --model claude-opus-5-5, --permission-mode dontAsk" "grep -A1 -x -- '--model' \"${T}/c.txt\" | tail -1 | grep -qx claude-opus-5-5 && grep -A1 -x -- '--permission-mode' \"${T}/c.txt\" | tail -1 | grep -qx dontAsk"
+check "C: --allowedTools exactly the three read / ticket-write rules (last), no Bash" "sed -n '/^--allowedTools\$/,\$p' \"${T}/c.txt\" | tail -n +2 > \"${T}/c-tools.txt\" && [ \$(wc -l < \"${T}/c-tools.txt\") -eq 3 ] && grep -qxF 'Edit(/${DATA}/output/automation-review/afternoon/*/handoff/jira/*.ticket.json)' \"${T}/c-tools.txt\" && ! grep -q '^Bash' \"${T}/c-tools.txt\""
+check "C: --disallowedTools holds Bash, .env and hand/secrets" "sed -n '/^--disallowedTools\$/,/^--allowedTools\$/p' \"${T}/c.txt\" > \"${T}/c-deny.txt\" && grep -qx 'Bash' \"${T}/c-deny.txt\" && grep -qxF 'Read(//**/.env*)' \"${T}/c-deny.txt\" && grep -qF 'hand/secrets/**' \"${T}/c-deny.txt\""
+check "the scheduler ran run.sh file after the session: the case has a result" "[ $(jira_results) -eq 1 ]"
+check "three log lines; the C line names the ready case's run, exit 0, and they validate" "[ $(log_count) -eq 3 ] && [ \"$(log_field 3 session)\" = C ] && [ \"$(log_field 3 runId)\" = \"${READY_RUN}\" ] && [ \"$(log_field 3 exitCode)\" = 0 ] && logs_valid"
+
+echo "15. F4: on a not-due fire with fileReady, session C runs alone"
+fresh file-alone
+READY_RUN="$(plant_ready)"
+plant_rendered_now
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon --trigger terminal --test-seams; rc=$?
+check "exit 0, one call and it is session C" "[ ${rc} -eq 0 ] && [ $(calls) -eq 1 ] && [ \"\$(session_of 1)\" = C ]"
+check "the not-due fire still goes to the fire log; one schedule-log line, session C" "[ $(fires_count) -eq 1 ] && [ $(log_count) -eq 1 ] && [ \"$(log_field 1 session)\" = C ] && [ \"$(log_field 1 runId)\" = \"${READY_RUN}\" ] && logs_valid"
+
+echo "16. F4: nothing ready (not approved) → no session C; a not-due fire stays a fire-log line only"
+fresh file-none
+plant_ready false > /dev/null
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon --test-seams; rc=$?
+check "due: A and B only (no C)" "[ ${rc} -eq 0 ] && [ $(calls) -eq 2 ] && [ $(log_count) -eq 2 ]"
+fresh file-none-notdue
+plant_ready false > /dev/null
+plant_rendered_now
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon --test-seams; rc=$?
+check "not due: no call, no schedule-log line, one fire-log line" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ] && [ $(log_count) -eq 0 ] && [ $(fires_count) -eq 1 ]"
+
+echo "17. F4: session C timeout → killed, logged exitCode null / timeout, exit 124; the scheduler still records the case"
+fresh file-hang
+plant_ready > /dev/null
+plant_rendered_now
+start=${SECONDS}
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" FAKE_C=hang AUTOMATION_REVIEW_SESSION_C_TIMEOUT_S=1 -- afternoon --test-seams; rc=$?
+took=$((SECONDS - start))
+check "exit 124 within a few seconds (took ${took}s)" "[ ${rc} -eq 124 ] && [ ${took} -lt 15 ]"
+child="$(cat "${T}/fake/calls/1.childpid" 2>/dev/null)"
+check "the fake's own child is gone too" "[ -n \"${child}\" ] && ! kill -0 \"${child}\" 2>/dev/null"
+check "one C line: exitCode null, reason timeout; the case has a result" "[ $(log_count) -eq 1 ] && [ \"$(log_field 1 session)\" = C ] && [ -z \"$(log_field 1 exitCode)\" ] && [ \"$(log_field 1 reason)\" = timeout ] && logs_valid && [ $(jira_results) -eq 1 ]"
+
+echo "18. F4: A fails → B skipped, C still files the approved cases; the exit code keeps A's failure"
+fresh file-afail
+plant_ready > /dev/null
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" FAKE_A=fail -- afternoon --test-seams; rc=$?
+check "exit 1, two calls: A then C" "[ ${rc} -eq 1 ] && [ $(calls) -eq 2 ] && [ \"\$(session_of 1)\" = A ] && [ \"\$(session_of 2)\" = C ]"
+
+# F5: approved SCRIPT cases (fix approvals) in a run 3 days old; the committed afternoon profile is approved-draft.
+plant_fixes() { # plant_fixes <count> [approved=true]; prints the caseIds, oldest approval first
+  "${NODE_BIN}" --input-type=module -e "
+    import { plantFixable } from '${ROOT}/skills/automation-review/scripts/test/fix/readyFixture.mjs'
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(Date.now() - 3 * 86400000))
+    const approved = process.argv[3] !== 'false'
+    for (let i = 1; i <= Number(process.argv[2]); i += 1) {
+      const approvedAt = approved ? new Date(Date.now() - (10 - i) * 3600000).toISOString().replace(/\\.\\d{3}Z\$/, 'Z') : null
+      console.log(plantFixable(process.argv[1], { date, tc: 'TC7000' + i, approvedAt }))
+    }
+  " "${DATA}" "$1" "${2:-true}"
+}
+d_calls() { local n=0 i; for i in $(seq 1 "$(calls)"); do [ "$(session_of "${i}")" = D ] && n=$((n + 1)); done; echo "${n}"; }
+
+echo "19. F5: A → B → C → D on one fire; D: worktree before the session (scheduler), read/edit rules only, then the chain and the draft PR recorded"
+fresh fix-chain
+plant_ready > /dev/null
+FIX_CASE="$(plant_fixes 1)"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" "${SEAMS[@]}" FAKE_GH_HEAD=areview/afternoon/LibraryHome-TC70001 -- afternoon --test-seams; rc=$?
+check "exit 0, four calls: A, B, C, D" "[ ${rc} -eq 0 ] && [ $(calls) -eq 4 ] && [ \"\$(session_of 1)\" = A ] && [ \"\$(session_of 2)\" = B ] && [ \"\$(session_of 3)\" = C ] && [ \"\$(session_of 4)\" = D ]"
+argv_of 4 > "${T}/d.txt"
+check "D: the session D prompt naming the case, no command" "grep -q 'session D, one approved script fix' \"${T}/d.txt\" && grep -qF \"case \\\`${FIX_CASE}\\\`\" \"${T}/d.txt\" && ! grep -qF 'bash skills/' \"${T}/d.txt\""
+check "D: --model claude-opus-5-5, --permission-mode dontAsk" "grep -A1 -x -- '--model' \"${T}/d.txt\" | tail -1 | grep -qx claude-opus-5-5 && grep -A1 -x -- '--permission-mode' \"${T}/d.txt\" | tail -1 | grep -qx dontAsk"
+check "D: --allowedTools the ten read / edit rules of its own case, no Bash; deny rules for node_modules" "sed -n '/^--allowedTools\$/,\$p' \"${T}/d.txt\" | tail -n +2 > \"${T}/d-tools.txt\" && [ \$(wc -l < \"${T}/d-tools.txt\") -eq 10 ] && grep -qxF 'Edit(/${DATA}/output/automation-review/fix-worktrees/afternoon/LibraryHome-TC70001/tests/wdio/specs/**)' \"${T}/d-tools.txt\" && ! grep -q '^Bash' \"${T}/d-tools.txt\" && grep -qF 'fix-worktrees/**/node_modules/**' \"${T}/d.txt\""
+check "the scheduler ran worktree, then validate, candidate, local-run, publish, each for the case" "[ \"\$(fix_verbs)\" = 'worktree validate candidate local-run publish' ] && ! cut -d'|' -f3 \"${T}/fake/fixverbs.log\" | grep -vqx \"${FIX_CASE}\""
+check "the draft PR is recorded (fix-record through the fake gh)" "[ \"\$(fix_results)\" = draft-pr ]"
+check "four log lines; the D line names its case's run, exit 0, and they validate" "[ $(log_count) -eq 4 ] && [ \"$(log_field 4 session)\" = D ] && [ \"$(log_field 4 runId)\" = \"\${FIX_CASE%%:wdio-jenkins:*}\" ] && [ \"$(log_field 4 exitCode)\" = 0 ] && logs_valid"
+
+echo "20. F5: at most 3 fixes per fire, oldest approval first; a not-due fire runs D alone; proposal-only candidates recorded"
+fresh fix-cap
+FIRST="$(plant_fixes 4 | head -1)"
+plant_rendered_now
+sched "${SEAMS[@]}" FAKE_FIX_CANDIDATE=proposal -- afternoon --test-seams; rc=$?
+check "exit 0, three calls, all session D" "[ ${rc} -eq 0 ] && [ $(calls) -eq 3 ] && [ \"\$(d_calls)\" = 3 ]"
+check "the first D is the oldest approval" "argv_of 1 | grep -qF \"case \\\`${FIRST}\\\`\""
+check "three proposal-only results; three D lines in schedule-log, the not-due fire in the fire log" "[ \"\$(fix_results)\" = 'proposal-only proposal-only proposal-only' ] && [ $(log_count) -eq 3 ] && [ $(fires_count) -eq 1 ] && logs_valid"
+
+echo "21. F5: nothing approved → no session D; a not-due fire stays a fire-log line only"
+fresh fix-none
+plant_fixes 2 false > /dev/null
+plant_rendered_now
+sched "${SEAMS[@]}" -- afternoon --test-seams; rc=$?
+check "no call, no schedule-log line, one fire-log line" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ] && [ $(log_count) -eq 0 ] && [ $(fires_count) -eq 1 ]"
+
+echo "22. F5: a failed D session: no chain, recorded 'session ended without a result (exit 3)', the next D still runs; exit 1"
+fresh fix-fail
+plant_fixes 2 > /dev/null
+plant_rendered_now
+sched "${SEAMS[@]}" FAKE_D=fail -- afternoon --test-seams; rc=$?
+check "exit 1, two D calls, two D lines with exit code 3" "[ ${rc} -eq 1 ] && [ \"\$(d_calls)\" = 2 ] && [ \"$(log_field 1 exitCode)\" = 3 ] && [ \"$(log_field 2 exitCode)\" = 3 ] && logs_valid"
+check "only the worktrees were made (no chain); both cases recorded failed, session ended without a result" "[ \"\$(fix_verbs)\" = 'worktree worktree' ] && [ \"\$(fix_results)\" = 'failed failed' ] && [ \"\$(fix_reason)\" = 'session ended without a result (exit 3)' ]"
+
+echo "23. F5: session D timeout → killed, logged exitCode null / timeout, recorded failed, exit 124"
+fresh fix-hang
+plant_fixes 1 > /dev/null
+plant_rendered_now
+start=${SECONDS}
+sched "${SEAMS[@]}" FAKE_D=hang AUTOMATION_REVIEW_SESSION_D_TIMEOUT_S=1 -- afternoon --test-seams; rc=$?
+took=$((SECONDS - start))
+check "exit 124 within a few seconds (took ${took}s)" "[ ${rc} -eq 124 ] && [ ${took} -lt 15 ]"
+child="$(cat "${T}/fake/calls/1.childpid" 2>/dev/null)"
+check "the fake's own child is gone too" "[ -n \"${child}\" ] && ! kill -0 \"${child}\" 2>/dev/null"
+check "one D line: exitCode null, reason timeout; the case recorded failed (timeout)" "[ $(log_count) -eq 1 ] && [ \"$(log_field 1 session)\" = D ] && [ -z \"$(log_field 1 exitCode)\" ] && [ \"$(log_field 1 reason)\" = timeout ] && logs_valid && [ \"\$(fix_reason)\" = 'session ended without a result (timeout)' ]"
+
+echo "24. F5: the scheduler-run chain has its own timeout (TIMEOUT_D_CHAIN): killed, settled failed, exit 124"
+fresh fix-chain-hang
+plant_fixes 1 > /dev/null
+plant_rendered_now
+start=${SECONDS}
+sched "${SEAMS[@]}" FAKE_FIX_LOCAL_RUN=hang AUTOMATION_REVIEW_SESSION_D_CHAIN_TIMEOUT_S=2 -- afternoon --test-seams; rc=$?
+took=$((SECONDS - start))
+check "exit 124 within a few seconds (took ${took}s)" "[ ${rc} -eq 124 ] && [ ${took} -lt 20 ]"
+child="$(cat "${T}/fake/chain.childpid" 2>/dev/null)"
+check "the chain's own child (the hung local run) is gone too" "[ -n \"${child}\" ] && ! kill -0 \"${child}\" 2>/dev/null"
+check "the case recorded failed: fix chain timed out" "[ \"\$(fix_results)\" = failed ] && [ \"\$(fix_reason)\" = 'fix chain timed out' ]"
+
+echo "25. test seams: refused under --trigger grok-bot; ignored without --test-seams (the committed profiles, the real verbs)"
+fresh seams-grok
+sched GROK_SESSION_ID=g1 -- afternoon --trigger grok-bot --test-seams; rc=$?
+check "--test-seams with --trigger grok-bot is a usage error (exit 1), nothing logged, no call" "[ ${rc} -eq 1 ] && [ $(log_count) -eq 0 ] && [ $(calls) -eq 0 ]"
+fresh seams-off
+plant_ready > /dev/null
+plant_rendered_now
+PROFILES_NOJIRA="${T}/profiles-nojira"
+"${NODE_BIN}" --input-type=module -e "
+  import { profilesWithJira } from '${ROOT}/skills/automation-review/scripts/test/file/readyFixture.mjs'
+  import { PROFILES_DIR } from '${ROOT}/skills/automation-review/scripts/lib/runstate/loadProfile.mjs'
+  import { renameSync, rmSync } from 'node:fs'
+  rmSync(process.argv[2], { recursive: true, force: true })
+  renameSync(profilesWithJira(process.argv[1], PROFILES_DIR, 'afternoon', null), process.argv[2])
+" "${T}/nojira-src" "${PROFILES_NOJIRA}"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_NOJIRA}" -- afternoon --test-seams; rc=$?
+check "with --test-seams a test profile without handoff.jira is used: no session C" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ]"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_NOJIRA}" -- afternoon; rc=$?
+check "without --test-seams the test profile is ignored: the committed profile (handoff.jira set) runs session C" "[ $(calls) -eq 1 ] && [ \"\$(session_of 1)\" = C ]"
 
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]

@@ -11,7 +11,7 @@ import { scheduleFiresPath, scheduleLogPath } from '../../../../../lib/qa-review
 import { latestLine, latestSettings, validateSettings } from '../../../../../lib/schedule/settings.mjs'
 import { appendSettingsLine, readSettingsLines } from '../../../../../lib/schedule/settingsIo.mjs'
 import { latestSlotAtOrBefore, nextSlotAfter } from '../../../../../lib/schedule/slots.mjs'
-import { loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
+import { loadProfile, schedulerProfilesDir } from '../runstate/loadProfile.mjs'
 import { lastFire, nextSettings, profileDefaults, programNote, tailScheduleLog } from '../schedule/scheduleView.mjs'
 import { parseScheduleArgs, SCHEDULE_USAGE } from './scheduleArgs.mjs'
 import { scheduleDue } from './scheduleDue.mjs'
@@ -21,7 +21,7 @@ export const SCHEDULED_SH = join(HERE, '..', '..', 'scheduled.sh')
 /** What fires scheduled runs (SPEC-scheduler F2). */
 export const SCHEDULE_TRIGGER = 'grok-bot'
 
-const defaults = (deps) => ({ env: process.env, now: () => new Date(), program: SCHEDULED_SH, profilesDir: PROFILES_DIR, ...deps })
+const defaults = (deps) => ({ env: process.env, now: () => new Date(), program: SCHEDULED_SH, profilesDir: schedulerProfilesDir(deps.env ?? process.env), ...deps })
 
 const isoSeconds = (date) => date.toISOString().replace(/\.\d{3}Z$/, 'Z')
 const readOrNull = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null)

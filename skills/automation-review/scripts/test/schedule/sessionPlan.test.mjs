@@ -3,14 +3,33 @@
 import { describe, expect, it } from 'vitest'
 import { validateScheduleLine } from '../../../../../lib/qa-review/scheduleLog.mjs'
 import { lineDestination, pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../../lib/schedule/sessionPlan.mjs'
-import { sessionTools } from '../../lib/schedule/sessionTools.mjs'
+import { sessionDenyRules, sessionTools } from '../../lib/schedule/sessionTools.mjs'
 
-const profile = { schedule: { tools: { review: ['Read', 'Edit(/{dataRoot}/output/automation-review/afternoon/*/judgment/**)'], hand: ['Agent(automation-review-hand)'] } } }
+const profile = { schedule: { tools: { review: ['Read', 'Edit(/{dataRoot}/output/automation-review/afternoon/*/judgment/**)'], hand: ['Agent(automation-review-hand)'], file: ['Read', 'Edit(/{dataRoot}/output/automation-review/afternoon/*/handoff/jira/**)'], fix: ['Read', 'Edit(/{dataRoot}/output/automation-review/fix-worktrees/afternoon/**)'] } } }
 
 describe('sessionTools', () => {
   it('session A gets the review rules, B the hand rules, {dataRoot} expanded to an absolute-path rule', () => {
     expect(sessionTools(profile, 'A', '/Users/u/repo')).toEqual(['Read', 'Edit(//Users/u/repo/output/automation-review/afternoon/*/judgment/**)'])
     expect(sessionTools(profile, 'B', '/Users/u/repo')).toEqual(['Agent(automation-review-hand)'])
+  })
+
+  it('session C gets the file rules (SPEC-actions F4)', () => {
+    expect(sessionTools(profile, 'C', '/Users/u/repo')).toEqual(['Read', 'Edit(//Users/u/repo/output/automation-review/afternoon/*/handoff/jira/**)'])
+  })
+
+  it('session D gets the fix rules with its own case\'s worktree, fix folder and run expanded (SPEC-actions F5)', () => {
+    const fix = { schedule: { tools: { ...profile.schedule.tools, fix: ['Read(/{runDir}/**)', 'Edit(/{worktree}/tests/wdio/specs/**)', 'Edit(/{fixDir}/work/PR.md)'] } } }
+    expect(sessionTools(fix, 'D', '/Users/u/repo', { runDir: '/Users/u/repo/output/automation-review/afternoon/2026-11-19', worktree: '/w/J-TC1', fixDir: '/f/x' }))
+      .toEqual(['Read(//Users/u/repo/output/automation-review/afternoon/2026-11-19/**)', 'Edit(//w/J-TC1/tests/wdio/specs/**)', 'Edit(//f/x/work/PR.md)'])
+  })
+
+  it('sessions C and D carry deny rules in code (deny wins): secrets, .env, node_modules, .git, package files, wdio config, Bash', () => {
+    const deny = sessionDenyRules('D', '/r')
+    for (const rule of ['Bash', 'Read(//**/.env*)', 'Edit(//**/.env*)', 'Read(//r/output/automation-review/**/hand/secrets/**)', 'Read(//r/output/automation-review/fix-worktrees/**/node_modules/**)',
+      'Edit(//r/output/automation-review/fix-worktrees/**/node_modules/**)', 'Edit(//**/.git)', 'Edit(//**/.git/**)', 'Edit(//**/package.json)', 'Edit(//**/package-lock.json)',
+      'Read(//**/.npmrc)', 'Edit(//**/.npmrc)', 'Edit(//**/wdio*.conf.*)', 'Edit(//r/output/automation-review/fix-worktrees/**/tests/wdio/scripts/**)']) expect(deny).toContain(rule)
+    expect(sessionDenyRules('C', '/r')).toEqual(deny)
+    expect(sessionDenyRules('A', '/r')).toEqual([])
   })
 })
 

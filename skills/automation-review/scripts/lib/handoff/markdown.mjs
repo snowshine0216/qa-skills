@@ -15,7 +15,7 @@ import {
 export const DIAGNOSE_NOTICE = '> Diagnosis does not authorize filing or fixing.'
 export const JIRA_NOTICE = '> Do not file or rewrite an existing ticket unless the owner asked in own words.'
 export const PLAN_ONLY_TEXT = 'Mode: plan-only. Queue / plan only, do not implement.'
-export const IMPLEMENT_TEXT = 'Mode: implement (set on this profile by the owner). Implement only this assignment.'
+export const APPROVED_DRAFT_TEXT = 'Mode: approved-draft. After the owner approves this case (run.sh approve --for fix), session D opens a draft PR with locator / interaction-step changes only; assertion, timeout, retry and skip changes stay proposals. Until then, plan only.'
 export const VERDICTS = 'PASS, FAIL PRODUCT, FAIL SCRIPT, BLOCKED (reason), INCONCLUSIVE (reason), SKIPPED_KNOWN (Jira key)'
 const DEFAULT_REPEATS = 3
 const ENV_SIGNALS = Object.freeze(['network', 'worker-crash', 'trigger-failed', 'npm-install-failed'])
@@ -90,7 +90,7 @@ const fix = ({ kase, packet, gate }) => {
     titleLine('Fix', kase), '', ...doubtNotice(kase), ...factLines(kase, packet, gate),
     ...section('Assignment', [
       `- TC ids: ${kase.tcId}`, `- Spec: ${display(kase.spec)}`, `- Build: ${kase.job} #${kase.build?.number} ${kase.build?.url ?? ''}`.trimEnd(),
-      `- Error: ${errorOf(kase)}`, `- ${attemptsLine(kase)}`, '', packet.mode === 'implement' ? IMPLEMENT_TEXT : PLAN_ONLY_TEXT,
+      `- Error: ${errorOf(kase)}`, `- ${attemptsLine(kase)}`, '', packet.mode === 'approved-draft' ? APPROVED_DRAFT_TEXT : PLAN_ONLY_TEXT,
     ]),
     ...section('Doubts', bullets([...(kase.decision?.couldBeProduct ? ['Suspected product: see the DOUBT at the top.'] : []), ...envDoubts(kase)])),
     ...section('Steps', stepLines(packet, login)),

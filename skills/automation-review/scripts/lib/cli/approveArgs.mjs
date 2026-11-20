@@ -1,9 +1,9 @@
 // Pure argv parsing for the owner-gate verbs (SPEC-handoff):
-//   approve --run <dir> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]
+//   approve --run <dir> --case <caseId> --for diagnose|jira|hand-action|fix --note "<owner words>" [--cluster]
 //   handoff status --run <dir>
 import { APPROVAL_FOR } from '../../../../../lib/qa-review/index.mjs'
 
-export const APPROVE_USAGE = 'run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]'
+export const APPROVE_USAGE = 'run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action|fix --note "<owner words>" [--cluster]'
 export const HANDOFF_USAGE = 'run.sh handoff status --run <run folder>'
 
 // A value may start with "--" only for --note (free text, the owner's own words). Shared with outcomeArgs.
@@ -31,7 +31,7 @@ const APPROVE_SPEC = Object.freeze({
 })
 
 const approveValueErrors = (a) => [
-  ...(a.for !== null && !APPROVAL_FOR.includes(a.for) ? ['--for must be diagnose, jira or hand-action'] : []),
+  ...(a.for !== null && !APPROVAL_FOR.includes(a.for) ? ['--for must be diagnose, jira, hand-action or fix'] : []),
   ...(a.note !== null && a.note.trim() === '' ? ["--note must be the owner's own words (not empty)"] : []),
 ]
 

@@ -14,7 +14,12 @@ case "${1:-}" in
     ;;
   validate)
     shift
-    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/validation/validateSpecs.mjs" "$@"
+    # approved-draft (ADR 0055): `validate --mode approved-draft --case <caseId>`, everything derived from the case.
+    if [[ " $* " == *" --mode approved-draft "* ]]; then
+      node "$SCRIPT_DIR/lib/approved/validateCommand.mjs" "$@"
+    else
+      qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/validation/validateSpecs.mjs" "$@"
+    fi
     ;;
   hook)
     shift
@@ -28,6 +33,23 @@ case "${1:-}" in
     shift
     qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/pr/prBodyCommand.mjs" "$@"
     ;;
+  # approved-draft mode (ADR 0055): run by automation-review's scheduler only; each verb takes --mode approved-draft --case <caseId>.
+  candidate)
+    shift
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/candidateCommand.mjs" "$@"
+    ;;
+  worktree)
+    shift
+    node "$SCRIPT_DIR/lib/approved/worktreeCommand.mjs" "$@"
+    ;;
+  publish)
+    shift
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/publishCommand.mjs" "$@"
+    ;;
+  local-run)
+    shift
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/localRunCommand.mjs" "$@"
+    ;;
   *)
     echo "Usage:
   bash skills/qa-wdio-fix-jobs/scripts/run.sh extract --console-file <path>
@@ -35,6 +57,7 @@ case "${1:-}" in
   bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status|install --worktree <path>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <ref>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <job> --build <n> --scan <run-dir>/work/safety_scan.json [--body <PR.md>] [--tc-fixed <id>]... [--tc-not-fixed <id>=<reason>]... [--jenkins <url>]... [--jira <key>]
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree|validate|candidate|local-run|publish --mode approved-draft --case <caseId>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh --help" >&2
     exit 1
     ;;

@@ -12,7 +12,7 @@ let root
 let runDir
 const clock = () => new Date('2026-11-18T05:00:00Z')
 const RUN = Object.freeze({ apiVersion: 'automation-review/v1', runId: 'synth:2026-11-18', profile: 'synth', reviewDate: '2026-11-18', state: 'rendered', history: [], phases: [], errors: [] })
-const ctx = () => ({ runDir, clock, profile: PROFILE })
+const ctx = () => ({ runDir, clock, profile: PROFILE, dataRoot: root })
 const PATTERNS = ['save']
 
 const cases = () => [decidedCase(), decidedCase({ tcId: 'TC1002', hand: handResult('FAIL PRODUCT') }), decidedCase({ tcId: 'BCIN-5_01', cls: 'ENV' })]

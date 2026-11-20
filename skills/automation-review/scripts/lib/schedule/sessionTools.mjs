@@ -1,15 +1,16 @@
 // The scheduled sessions' model and tool allow-lists (ADR 0054, SPEC-scheduler "Headless sessions"). Pure.
 // profile.schedule.model: the pinned model id passed as --model (never detected, never defaulted).
-// profile.schedule.tools: { review: [...], hand: [...] }: Claude Code permission rules passed as
-// --allowedTools to session A (review: run → judge/synth → resume → handed-off) and session B (hand
-// check). The sessions run with --permission-mode dontAsk, so anything outside the list is denied,
+// profile.schedule.tools: { review: [...], hand: [...], file: [...], fix: [...] }: Claude Code permission rules passed as
+// --allowedTools to session A (review: run → judge/synth → resume → handed-off), session B (hand
+// check), session C (file: the approved tickets, SPEC-actions F4) and session D (fix: one approved script fix,
+// SPEC-actions F5). The sessions run with --permission-mode dontAsk, so anything outside the list is denied,
 // for the subagents too (they inherit the session's permission mode and rules).
 // `{dataRoot}` in a rule expands to the absolute data root, so `Edit(/{dataRoot}/…)` becomes the
 // `Edit(//abs/…)` absolute-path rule (Edit rules cover Write; a `Write(path)` rule never matches).
 // Rules a profile may not hold: an unrestricted `Bash`, and any Bash rule that starts an agent CLI
 // (top of the tree only: no script or tool of the session may start another agent session).
 
-export const SESSIONS = Object.freeze({ A: 'review', B: 'hand' })
+export const SESSIONS = Object.freeze({ A: 'review', B: 'hand', C: 'file', D: 'fix' })
 const SESSION_KEYS = Object.freeze(Object.values(SESSIONS))
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const RULE = /^[A-Z][A-Za-z]*(\(.+\))?$/
@@ -46,6 +47,26 @@ export const sessionConfigErrors = (schedule) => [
   ...toolsErrors(schedule?.tools),
 ]
 
-/** The --allowedTools rules of a session ('A' | 'B') with {dataRoot} expanded. */
-export const sessionTools = (profile, session, dataRoot) =>
-  profile.schedule.tools[SESSIONS[session]].map((rule) => rule.replaceAll('{dataRoot}', dataRoot))
+const expand = (rule, vars) => Object.entries(vars).reduce((r, [key, value]) => r.replaceAll(`{${key}}`, value), rule)
+
+/**
+ * The --allowedTools rules of a session ('A' | 'B' | 'C' | 'D') with {dataRoot} expanded, and for session D its own
+ * case's {runDir}, {worktree} and {fixDir} (SPEC-actions "Clarified in F5": its Edit rules name one worktree).
+ */
+export const sessionTools = (profile, session, dataRoot, vars = {}) =>
+  profile.schedule.tools[SESSIONS[session]].map((rule) => expand(rule, { ...vars, dataRoot }))
+
+// The deny rules of the writing sessions C and D (security audit C), in code so no profile can drop them; deny wins
+// over allow in Claude Code. Absolute patterns (//…); `//**/x` matches x at any depth.
+const DENIED = Object.freeze([
+  'Bash', 'WebFetch', 'WebSearch',
+  'Read(//**/.env*)', 'Edit(//**/.env*)',
+  'Read(/{dataRoot}/output/automation-review/**/hand/secrets/**)', 'Edit(/{dataRoot}/output/automation-review/**/hand/secrets/**)',
+  'Read(/{dataRoot}/output/automation-review/fix-worktrees/**/node_modules/**)', 'Edit(/{dataRoot}/output/automation-review/fix-worktrees/**/node_modules/**)',
+  'Edit(//**/.git)', 'Edit(//**/.git/**)',
+  'Edit(//**/package.json)', 'Edit(//**/package-lock.json)', 'Read(//**/.npmrc)', 'Edit(//**/.npmrc)', 'Edit(//**/wdio*.conf.*)',
+  'Edit(/{dataRoot}/output/automation-review/fix-worktrees/**/tests/wdio/scripts/**)',
+])
+
+/** The --disallowedTools rules of a session: C and D get DENIED, A and B none. */
+export const sessionDenyRules = (session, dataRoot) => (['C', 'D'].includes(session) ? DENIED.map((rule) => expand(rule, { dataRoot })) : [])

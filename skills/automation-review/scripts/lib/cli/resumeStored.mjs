@@ -22,8 +22,9 @@ import { where } from './resumeSteps.mjs'
 
 export const STORED_STATES = Object.freeze(['gathered', 'extracted', 'decided-by-rules'])
 
-// The run folder is <dataRoot>/output/automation-review/<profile>/<folder>.
-const dataRootOf = (runDir) => join(runDir, '..', '..', '..', '..')
+// A dry run's data root is its own temp folder (<dataRoot>/output/automation-review/<profile>/<folder>);
+// every other run's comes with the resume context (the env's data root, checked by openRun).
+const dryRunDataRoot = (runDir) => join(runDir, '..', '..', '..', '..')
 
 const readSnapshots = async (runDir) => {
   const snapshots = await readJsonOrNull(join(runDir, 'snapshot.json'))
@@ -70,7 +71,7 @@ const storedContext = async (d, base, run) => {
   if (run.versions?.pack && run.versions.pack !== rules.sha) {
     return { error: { exitCode: 1, error: 'PACK_CHANGED', message: `the rule pack changed since this run started (run ${run.versions.pack}, now ${rules.sha}); start a new run` } }
   }
-  const dataRoot = dataRootOf(base.runDir)
+  const dataRoot = run.dryRun === true ? dryRunDataRoot(base.runDir) : base.dataRoot
   const registry = await readRegistryFile(dataRoot)
   if (!registry.ok) return { error: { exitCode: 1, error: 'INVALID_REGISTRY', path: registry.path, errors: registry.errors } }
   const outcomes = await readOutcomes(dataRoot)

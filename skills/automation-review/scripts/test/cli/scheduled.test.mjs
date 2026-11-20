@@ -10,6 +10,10 @@ import { scheduleFiresPath, scheduleLogPath } from '../../../../../lib/qa-review
 import { validateScheduleLine } from '../../../../../lib/qa-review/scheduleLog.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { scheduledMain } from '../../lib/cli/scheduled.mjs'
+import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
+import { plantFailProduct, profilesWithJira, runFolder } from '../file/readyFixture.mjs'
+import { plantFixable } from '../fix/readyFixture.mjs'
+import { slug } from '../../../../../lib/qa-review/index.mjs'
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 let root, out
@@ -57,6 +61,8 @@ describe('scheduled session', () => {
   })
 
   it.each([
+    [['session', '--profile', 'afternoon', '--session', 'D', '--open-run', 'none']],
+    [['session', '--profile', 'afternoon', '--session', 'D', '--case', 'afternoon:2026-11-18:wdio-jenkins:LibraryHome:TC1']],
     [['session', '--profile', 'afternoon', '--session', 'C', '--open-run', 'none']],
     [['session', '--profile', 'afternoon', '--session', 'A']],
     [['session', '--profile', 'afternoon', '--session', 'B']],
@@ -68,8 +74,73 @@ describe('scheduled session', () => {
   })
 })
 
+// SPEC-actions F4: session C files the approved tickets of the last 30 days, one run.sh file per case.
+describe('scheduled session C', () => {
+  const callC = (profilesDir) => scheduledMain(['session', '--profile', 'afternoon', '--session', 'C'], { ...deps(), profilesDir, now: () => new Date('2026-11-20T06:00:00Z') })
+
+  it('the pinned model, a prompt naming each ready case and its files (no command), the file tools and the deny rules', async () => {
+    const caseId = plantFailProduct(root, { date: '2026-11-18' })
+    const run = runFolder(root, 'afternoon', '2026-11-18')
+    expect(await callC(profilesWithJira(root, PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' }))).toBe(0)
+    const [model, prompt, count, ...rules] = nulFields()
+    expect(model).toBe('claude-opus-5-5')
+    expect(prompt).toContain('session C, the approved tickets')
+    expect(prompt).toContain(`${run}/handoff/jira/${slug(caseId)}.ticket.json`)
+    expect(prompt).toContain(`${run}/handoff/jira/${slug(caseId)}.json`)
+    expect(prompt).toContain(`${run}/hand/${slug(caseId)}/REPRO.md`)
+    expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}|run\.sh file --run/)
+    const allow = rules.slice(0, Number(count))
+    expect(allow).toEqual([`Read(/${root}/output/automation-review/afternoon/**)`, 'Read(./skills/automation-review/**)', `Edit(/${root}/output/automation-review/afternoon/*/handoff/jira/*.ticket.json)`])
+    expect(rules.slice(Number(count))).toEqual(expect.arrayContaining(['Bash', 'Read(//**/.env*)', `Read(/${root}/output/automation-review/**/hand/secrets/**)`]))
+  })
+
+  it('nothing ready: the prompt says so (scheduled.sh does not start the session then)', async () => {
+    expect(await callC(PROFILES_DIR)).toBe(0)
+    expect(nulFields()[1]).toContain('Ready cases: none')
+  })
+})
+
+// SPEC-actions F5: session D fixes ONE approved case (qa-wdio-fix-jobs approved-draft), its exact commands filled.
+describe('scheduled session D', () => {
+  const callD = (caseId) => scheduledMain(['session', '--profile', 'afternoon', '--session', 'D', '--case', caseId], { ...deps(), now: () => new Date('2026-11-20T06:00:00Z') })
+
+  it('the pinned model, a prompt for the one case and its files, Edit rules naming its own worktree and fix folder', async () => {
+    const caseId = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
+    const run = runFolder(root, 'afternoon', '2026-11-18')
+    const fixDir = `${run}/handoff/fix/${slug(caseId)}`
+    const worktree = `${root}/output/automation-review/fix-worktrees/afternoon/LibraryHome-TC76714`
+    expect(await callD(caseId)).toBe(0)
+    const [model, prompt, count, ...rules] = nulFields()
+    expect(model).toBe('claude-opus-5-5')
+    expect(prompt).toContain('session D, one approved script fix')
+    expect(prompt).toContain(`fresh fix worktree (yours to edit, \`tests/wdio/specs/\` and \`tests/wdio/pageObjects/\` only): \`${worktree}\``)
+    expect(prompt).toContain(`${run}/evidence/_consoles/LibraryHome_812.redacted.txt`)
+    expect(prompt).toContain(`${fixDir}/work/case.public.json`)
+    expect(prompt).toContain('2026-11-19T09:00:00Z')
+    expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}|bash skills\//)
+    const allow = rules.slice(0, Number(count))
+    expect(allow).toEqual(expect.arrayContaining([`Edit(/${worktree}/tests/wdio/specs/**)`, `Edit(/${fixDir}/work/fix_plan.json)`, `Read(/${run}/**)`]))
+    expect(allow.some((r) => r.startsWith('Bash'))).toBe(false)
+    expect(rules.slice(Number(count))).toContain(`Edit(/${root}/output/automation-review/fix-worktrees/**/node_modules/**)`)
+  })
+
+  it('a case not in fixReady gets no session (exit 1, nothing printed)', async () => {
+    const caseId = plantFixable(root, { date: '2026-11-18' })
+    expect(await callD(caseId)).toBe(1)
+    expect(out).toEqual([])
+  })
+})
+
 describe('scheduled log', () => {
   const times = ['--started-at', '2026-11-16T05:30:05Z', '--ended-at', '2026-11-16T06:20:00Z']
+
+  // Reviewer: the C / D line names its case's run even when that run is older than the 20 newest folders.
+  it('a C / D line names the ready case\'s run read from its own folder, beyond the 20 newest runs', async () => {
+    plantRun('2026-10-25', 're-rendered')
+    for (let d = 1; d <= 21; d += 1) plantRun(`2026-11-${String(d).padStart(2, '0')}`, 're-rendered')
+    expect(await call(['log', '--profile', 'afternoon', '--session', 'D', ...times, '--exit-code', '0', '--open-run-id', 'afternoon:2026-10-25'])).toBe(0)
+    expect(logLines()[0]).toMatchObject({ session: 'D', runId: 'afternoon:2026-10-25', state: 're-rendered' })
+  })
 
   it('a skip: no session, no run, the slot at or before startedAt and the reason', async () => {
     expect(await call(['log', '--profile', 'afternoon', '--session', 'none', ...times, '--exit-code', '0', '--skip', '--reason', 'lock-held'])).toBe(0)
@@ -107,6 +178,14 @@ describe('scheduled log', () => {
     expect(logLines()[0]).toMatchObject({ session: 'A', runId: 'afternoon:2026-11-16', state: 'handed-off', exitCode: 0 })
     expect(logLines()[0]).not.toHaveProperty('runDir')
     expect(JSON.parse(out.join(''))).toMatchObject({ line: { state: 'handed-off' }, runDir: dir })
+  })
+
+  it('session C: the run of the first ready case (--open-run-id) and its state, never a newer run', async () => {
+    plantRun('2026-11-13', 're-rendered')
+    plantRun('2026-11-16', 'handed-off')
+    expect(await call(['log', '--profile', 'afternoon', '--session', 'C', ...times, '--exit-code', '0', '--open-run-id', 'afternoon:2026-11-13'])).toBe(0)
+    expect(logLines()[0]).toMatchObject({ session: 'C', runId: 'afternoon:2026-11-13', state: 're-rendered', exitCode: 0 })
+    expect(validateScheduleLine(logLines()[0]).ok).toBe(true)
   })
 
   it('a timed-out session: exitCode null, reason timeout, the run left at its last state', async () => {

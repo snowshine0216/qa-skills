@@ -5,18 +5,18 @@
 //             no gate. An unresolved open URL still gets a packet (hand-check dispatches it with a warning).
 //   diagnose  hand verdict FAIL PRODUCT within the window + an Approval for: 'diagnose'.
 //   fix       SCRIPT with a resolved spec, a build and an error; no approval (the profile's
-//             handoff.fix.mode says plan-only or implement). Never ENV, never POSSIBLE PROD.
+//             handoff.fix.mode says plan-only or approved-draft). Never ENV, never POSSIBLE PROD.
 //   jira      hand verdict FAIL PRODUCT within the window + an Approval for: 'jira' (separate).
 // Approvals match by caseId only. `hand` is the case's latest hand result; with params.asOf it
 // must also fall within params.handWindowDays of that date (rules/hand.mjs recentHand).
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { isConclusive, recentHand } from '../rules/hand.mjs'
+import { fixPolicyOf } from './policy.mjs'
 
 export const TARGETS = Object.freeze(['qa-test', 'diagnose', 'fix', 'jira'])
-export const DEFAULT_FIX_MODE = 'plan-only'
 const OWNER_GATED = Object.freeze(['hand-product', 'owner-approval'])
 
-export const fixModeOf = (profile) => profile?.handoff?.fix?.mode ?? DEFAULT_FIX_MODE
+export const fixModeOf = (profile) => fixPolicyOf(profile).mode
 
 const withinWindow = (hand, params) =>
   params?.asOf ? recentHand([hand], params.asOf, params.handWindowDays ?? 0) !== null : true

@@ -5,11 +5,15 @@
 // schedule.model and schedule.tools (T24, ADR 0054): the scheduled sessions' pinned model and tool
 // allow-lists, validated in ../schedule/sessionTools.mjs.
 import { WEEKDAYS } from '../../../../../lib/schedule/settings.mjs'
+import { FIX_MODES } from '../handoff/policy.mjs'
 import { sessionConfigErrors } from '../schedule/sessionTools.mjs'
 
 export const PROFILE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 export const ADAPTERS = Object.freeze(['wdio-jenkins'])
-export const FIX_MODES = Object.freeze(['plan-only', 'implement'])
+export { FIX_MODES }
+const MAX_FIXES_CAP = 3
+const JIRA_TEXT_FIELDS = Object.freeze(['project', 'issueType', 'priority', 'assignee'])
+const JIRA_LIST_FIELDS = Object.freeze(['components', 'labels'])
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isText = (v) => typeof v === 'string' && v.trim() !== ''
@@ -70,8 +74,28 @@ const scheduleErrors = (schedule) => [
   ...sessionConfigErrors(schedule),
 ]
 
+// handoff (SPEC-actions "Switches", F4 "Jira fields"): the fix mode and cap; handoff.jira optional,
+// every field optional (ai-discovered is added to the labels when missing, handoff/policy.mjs).
+const fixErrors = (fix) => [
+  ...check(FIX_MODES.includes(fix?.mode), 'handoff.fix.mode', `must be one of ${FIX_MODES.join(', ')}`),
+  ...check(fix?.maxPerRun === undefined || (Number.isInteger(fix.maxPerRun) && fix.maxPerRun >= 1 && fix.maxPerRun <= MAX_FIXES_CAP),
+    'handoff.fix.maxPerRun', `must be an integer 1..${MAX_FIXES_CAP} (optional, default ${MAX_FIXES_CAP})`),
+]
+
+const isTextList = (v) => Array.isArray(v) && v.every(isText)
+
+const jiraErrors = (jira) => {
+  if (jira === undefined) return []
+  if (!isObject(jira)) return ['handoff.jira: must be { project, issueType, components, priority, assignee, labels } (each optional)']
+  return [
+    ...JIRA_TEXT_FIELDS.flatMap((f) => check(jira[f] === undefined || isText(jira[f]), `handoff.jira.${f}`, 'must be a non-empty string when present')),
+    ...JIRA_LIST_FIELDS.flatMap((f) => check(jira[f] === undefined || isTextList(jira[f]), `handoff.jira.${f}`, 'must be a list of non-empty strings when present')),
+  ]
+}
+
 const policyErrors = (p) => [
-  ...check(FIX_MODES.includes(p.handoff?.fix?.mode), 'handoff.fix.mode', `must be one of ${FIX_MODES.join(', ')}`),
+  ...fixErrors(p.handoff?.fix),
+  ...jiraErrors(p.handoff?.jira),
   ...check(isPositiveInt(p.handCheck?.maxCases), 'handCheck.maxCases', 'must be a positive integer'),
   ...check(isPositiveInt(p.handCheck?.repeats), 'handCheck.repeats', 'must be a positive integer'),
   ...check(typeof p.publish?.copy === 'boolean', 'publish.copy', 'must be a boolean'),

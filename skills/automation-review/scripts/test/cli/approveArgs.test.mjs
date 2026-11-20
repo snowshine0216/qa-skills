@@ -11,13 +11,17 @@ describe('parseApproveArgs', () => {
     expect(parseApproveArgs(['--cluster', '--run', '/r', '--case', CASE, '--for', 'jira', '--note', 'file it']).args.cluster).toBe(true)
   })
 
+  it('takes --for fix (SPEC-actions F3)', () => {
+    expect(parseApproveArgs(['--run', '/r', '--case', CASE, '--for', 'fix', '--note', 'fix it']).args.for).toBe('fix')
+  })
+
   it('a note may start with -- (the owner words are free text)', () => {
     expect(parseApproveArgs(['--run', '/r', '--case', CASE, '--for', 'hand-action', '--note', '--save is fine']).args.note).toBe('--save is fine')
   })
 
   it.each([
     [[], ['--run is required', '--case is required', '--for is required', '--note is required']],
-    [['--run', '/r', '--case', CASE, '--for', 'fix', '--note', 'x'], ['--for must be diagnose, jira or hand-action']],
+    [['--run', '/r', '--case', CASE, '--for', 'deploy', '--note', 'x'], ['--for must be diagnose, jira, hand-action or fix']],
     [['--run', '/r', '--case', CASE, '--for', 'jira', '--note', '   '], ['--note must be the owner\'s own words (not empty)']],
     [['--run', '/r', '--case', CASE, '--for', 'jira', '--note', 'x', '--bogus'], ['unknown argument --bogus']],
     [['--run', '--case', CASE, '--for', 'jira', '--note', 'x'], ['--run needs a value', '--run is required']],

@@ -8,7 +8,6 @@
 // state / validation (OUTPUTS_MISSING, RENDER_FAILED, INVALID_*) · 2 environment.
 import { dirname, join, resolve } from 'node:path'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
-import { dataRootOfRun } from '../runstate/handoffPhase.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { resumeHand } from '../hand/resume.mjs'
@@ -16,15 +15,9 @@ import { startHand } from '../hand/start.mjs'
 import { HAND_RESUME_USAGE, HAND_USAGE, parseHandArgs, parseHandResumeArgs } from './handArgs.mjs'
 import { permissionPatterns } from './handoffStep.mjs'
 import { runDefaults, withHome } from './runDeps.mjs'
+import { openRun } from './approve.mjs'
 
 const where = (command, runDir, run) => ({ command, runDir, runId: run.runId, state: run.state })
-
-const openRun = async (command, runArg) => {
-  const runDir = resolve(runArg)
-  const run = await readJsonOrNull(join(runDir, 'run.json'))
-  if (run?.apiVersion !== 'automation-review/v1') return { error: { exitCode: 1, command, error: 'NOT_A_RUN', message: `no readable automation-review run.json in ${runDir}`, runDir } }
-  return { runDir, run }
-}
 
 const HAND_REFUSED = Object.freeze({
   'awaiting-hand': (runDir) => ({ error: 'HAND_PENDING', message: `a hand check is waiting: dispatch ${join(runDir, 'hand', 'manifest.json')} (one request at a time), then run hand-resume` }),
@@ -53,26 +46,26 @@ export const recheckedStep = (command, runDir, step) => async (ctx) => {
   return step({ ...ctx, run }, run)
 }
 
-const contextOf = async (d, runDir, run, extra) => {
+const contextOf = async (d, { runDir, run, dataRoot }, extra) => {
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { error: { exitCode: 1, error: loaded.error, errors: loaded.errors } }
   const profile = withHome(loaded.profile, d.home)
   return {
     ctx: {
-      runDir, run, profile, dataRoot: dataRootOfRun(runDir), clock: d.now, env: d.env, home: d.home, qe: d.env.AUTOMATION_REVIEW_QE || undefined,
+      runDir, run, profile, dataRoot, clock: d.now, env: d.env, home: d.home, qe: d.env.AUTOMATION_REVIEW_QE || undefined,
       renderRun: d.renderRun, stampIo: d.stampIo, afterStateSaved: d.afterStateSaved, deps: d, ...extra,
     },
   }
 }
 
 const locked = async (command, d, args, step, extra = {}) => {
-  const opened = await openRun(command, args.run)
+  const opened = await openRun(command, args.run, d.env)
   if (opened.error) return opened.error
   const { runDir, run } = opened
   const at = where(command, runDir, run)
   const refused = refusal(command, runDir, run)
   if (refused) return { ...at, ...refused }
-  const c = await contextOf(d, runDir, run, extra)
+  const c = await contextOf(d, opened, extra)
   if (c.error) return { ...at, ...c.error }
   const out = await withProfileLock(dirname(runDir), run.profile, () => recheckedStep(command, runDir, step)(c.ctx))
   if (out.held) return { exitCode: 2, ...at, error: 'LOCK_HELD', message: `profile ${run.profile} is locked by another run`, holder: out.holder }

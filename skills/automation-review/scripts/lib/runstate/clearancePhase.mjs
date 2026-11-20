@@ -12,12 +12,13 @@ import { appendOutcomes, readOutcomes } from '../outcomes/events.mjs'
 import { passesFor } from '../outcomes/passes.mjs'
 import { lookupBaseline, wantsBaseline } from './baselineLookup.mjs'
 import { addErrors, withFields } from './state.mjs'
+import { dataRootOf as envDataRoot } from './dataRoot.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 const mapSeries = (items, fn) => items.reduce(async (acc, item) => [...(await acc), await fn(item)], Promise.resolve([]))
 
-// The run folder is <dataRoot>/output/automation-review/<profile>/<folder>.
-const dataRootOf = (ctx) => ctx.dataRoot ?? join(ctx.runDir, '..', '..', '..', '..')
+// The data root comes with the context (run / resume), else from the env: never from the run path.
+const dataRootOf = (ctx) => ctx.dataRoot ?? envDataRoot(ctx.env)
 
 const present = async (git, shas) => (await Promise.all(shas.map((s) => git.hasCommit(s).catch(() => false)))).every(Boolean)
 

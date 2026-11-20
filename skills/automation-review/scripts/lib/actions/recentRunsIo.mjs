@@ -1,0 +1,43 @@
+// The profile's runs of the open-call window, each read as the report reads it (cases + this run's hand checks
+// + the action inputs → indicators), I/O edge shared by session C's fileReady and session D's fixReady
+// (SPEC-actions F4 / F5). A run folder without a readable run.json or cases is skipped. Any unreadable
+// approvals.jsonl / outcomes.jsonl makes the whole read `invalid` (read as empty it could hide a filed ticket
+// or an open PR and send a session to act on it again).
+import { join } from 'node:path'
+import { AREVIEW_OUTPUT_DIR } from '../../../../../lib/qa-review/dataRoot.mjs'
+import { parseRunId } from '../../../../../lib/qa-review/index.mjs'
+import { runFoldersNewestFirst } from '../cli/knownCandidates.mjs'
+import { OPEN_CALL_MAX_DAYS } from '../outcomes/openCalls.mjs'
+import { withHandChecks } from '../render/handCheck.mjs'
+import { daysBetween } from '../rules/dates.mjs'
+import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
+import { listNames } from '../runstate/runFolder.mjs'
+import { reviewDateIn } from '../runstate/runId.mjs'
+import { readActionInputs } from './inputsIo.mjs'
+import { withIndicators } from './indicators.mjs'
+
+const recent = (today) => (folder) => {
+  const days = daysBetween(folder.slice(0, 10), today)
+  return days !== null && days >= 0 && days <= OPEN_CALL_MAX_DAYS
+}
+
+const casesOrNull = (runDir) => readCases(runDir).catch(() => null)
+
+const indicatedRun = async ({ runDir, profile, dataRoot }) => {
+  const run = await readJsonOrNull(join(runDir, 'run.json'))
+  const cases = run?.apiVersion === 'automation-review/v1' ? await casesOrNull(runDir) : null
+  if (!cases) return null
+  const inputs = await readActionInputs({ runDir, run, cases, dataRoot })
+  if (inputs.invalid.length > 0) return { invalid: true }
+  const indicated = withIndicators(withHandChecks(cases, run.hand?.results ?? []), inputs, profile)
+  return { runId: run.runId, runDir, reviewDate: parseRunId(run.runId)?.reviewDate ?? null, cases: indicated, approvals: inputs.approvals }
+}
+
+/** @returns {Promise<{ today, runs: [{ runId, runDir, reviewDate, cases, approvals }], invalid: boolean }>} newest first */
+export const recentIndicatedRuns = async ({ dataRoot, profile, now }) => {
+  const today = reviewDateIn(now, profile.timeZone)
+  const dir = join(dataRoot, AREVIEW_OUTPUT_DIR, profile.id)
+  const folders = runFoldersNewestFirst(await listNames(dir)).filter(recent(today))
+  const runs = await Promise.all(folders.map((f) => indicatedRun({ runDir: join(dir, f), profile, dataRoot })))
+  return runs.some((r) => r?.invalid) ? { today, runs: [], invalid: true } : { today, runs: runs.filter(Boolean), invalid: false }
+}

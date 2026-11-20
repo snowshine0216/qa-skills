@@ -32,13 +32,17 @@ export async function scanWorktree({ worktreePath, baseRef }) {
     const baseRevision = await revisionOf(worktreePath, baseRef)
     if (await differsFromCandidate(worktreePath)) return refused(NOT_THE_CANDIDATE)
     const base = (await git(worktreePath, ['merge-base', baseRevision, candidateRevision])).trim()
-    const patch = await git(worktreePath, [...DIFF_OPTIONS, base, candidateRevision, '--'])
+    const patch = await candidatePatch(worktreePath, base, candidateRevision)
     if (patch === '') return refused(EMPTY_PATCH)
     return { ok: true, base, ...scanResult(candidateRevision, patch) }
   } catch (error) {
     return refused(`cannot scan the worktree: ${error.message.split('\n')[0]}`)
   }
 }
+
+/** The patch the scan reads: the candidate against its merge base (approved-draft reuses it, ADR 0055). */
+export const candidatePatch = (worktreePath, base, candidateRevision) =>
+  git(worktreePath, [...DIFF_OPTIONS, base, candidateRevision, '--'])
 
 const isDirectory = path => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
 

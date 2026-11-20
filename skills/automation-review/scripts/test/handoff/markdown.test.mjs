@@ -94,8 +94,10 @@ describe('fix markdown', () => {
     expect(text.split('\n')[2]).toBe('> DOUBT: this could be a product failure. the grid may really be broken')
   })
 
-  it('states the implement mode when the profile sets it', () => {
-    expect(md(decidedCase({ cls: 'SCRIPT' }), 'fix', { profile: { handoff: { fix: { mode: 'implement' } } } })).toContain('Mode: implement')
+  it('states the approved-draft mode when the profile sets it: nothing happens before the fix approval', () => {
+    const text = md(decidedCase({ cls: 'SCRIPT' }), 'fix', { profile: { handoff: { fix: { mode: 'approved-draft' } } } })
+    expect(text).toContain('Mode: approved-draft')
+    expect(text).toContain('--for fix')
   })
 })
 

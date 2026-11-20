@@ -11,6 +11,7 @@ import { approveCommand, approveLocked, handoffCommand } from '../../lib/cli/app
 import { handCommand } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { approvalsPath } from '../../lib/handoff/io.mjs'
+import { loadProfile } from '../../lib/runstate/loadProfile.mjs'
 import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 const RUN = 'reporteditor:2026-11-18'
@@ -35,6 +36,14 @@ const handOutcome = (caseId) => JSON.stringify({
   apiVersion: 'qa-review/v1', kind: 'Outcome', caseKey: caseId.slice(RUN.length + 1), settles: null, event: 'hand-verdict',
   value: { verdict: 'FAIL PRODUCT', when: '2026-11-17' }, observedAt: '2026-11-17T08:00:00Z', source: { kind: 'hand', ref: 'test' },
 })
+
+// A ticket is needed only for a POSSIBLE PROD call (SPEC-actions F3): this fixture leaves A and B
+// undecided, so the jira tests give them the POSSIBLE PROD decision of the Menubar case.
+const asPossibleProd = (caseId) => {
+  const path = join(dir, 'cases', `${slug(caseId)}.json`)
+  const { decision } = readJson(join(dir, 'cases', `${slug(PROD)}.json`))
+  writeFileSync(path, JSON.stringify({ ...readJson(path), decision }))
+}
 
 beforeEach(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-approve-')))
@@ -63,11 +72,13 @@ describe('approve: waiting → ready in QUEUE.md', () => {
     expect(readJson(join(dir, 'run.json'))).toMatchObject({ state: 'handed-off', handoff: { ready: 4, waiting: 3 } })
   })
 
-  it('--cluster approves every caseId of the cluster, each record naming the cluster', async () => {
+  it('--cluster approves every caseId of the cluster whose ticket awaits approval, each record naming the cluster (SPEC-actions F3)', async () => {
+    asPossibleProd(A)
+    asPossibleProd(B)
     const out = await approve(A, 'jira', ['--cluster'])
-    const siblings = [idOf('BCIN-152_02'), A, B, idOf('BCIN-152_06'), idOf('BCIN-152_11')].toSorted()
-    expect(out).toMatchObject({ exitCode: 0, approved: siblings, cluster: CLUSTER })
-    expect(approvals().map((a) => [a.caseId, a.for, a.cluster])).toEqual(siblings.map((id) => [id, 'jira', CLUSTER]))
+    expect(out).toMatchObject({ exitCode: 0, approved: [A, B], cluster: CLUSTER })
+    expect(out.skipped).toEqual([idOf('BCIN-152_02'), idOf('BCIN-152_06'), idOf('BCIN-152_11')].toSorted().map((caseId) => ({ caseId, state: 'not-needed' })))
+    expect(approvals().map((a) => [a.caseId, a.for, a.cluster])).toEqual([A, B].map((id) => [id, 'jira', CLUSTER]))
     expect(rowOf('jira', A)).toMatch(/\| ready \|$/)
     expect(rowOf('jira', B)).toMatch(/\| ready \|$/)
     expect(rowOf('diagnose', A)).toMatch(/waiting/)
@@ -78,6 +89,83 @@ describe('approve: waiting → ready in QUEUE.md', () => {
     expect(out).toMatchObject({ exitCode: 0, approved: [PROD], packets: [{ target: 'qa-test', caseId: PROD, ready: true, waitingFor: [] }] })
     expect(out.warnings).toEqual([`no diagnose packet for ${PROD} yet (diagnose needs a hand-confirmed FAIL PRODUCT verdict); the approval is recorded`])
     expect(approvals()).toHaveLength(1)
+  })
+})
+
+describe('approve --for jira | fix: gated on the case action state (SPEC-actions F3)', () => {
+  const FIXABLE = idOf('BCIN-152_02')
+
+  it('--for fix approves a SCRIPT case awaiting approval; approving it again is refused (approved)', async () => {
+    expect(await approve(FIXABLE, 'fix')).toMatchObject({ exitCode: 0, approved: [FIXABLE], for: 'fix' })
+    expect(approvals().map((a) => [a.caseId, a.for])).toEqual([[FIXABLE, 'fix']])
+    const again = await approve(FIXABLE, 'fix')
+    expect(again).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', for: 'fix', actionState: 'approved' })
+    expect(again.message).toMatch(/fix state is approved/)
+    expect(approvals()).toHaveLength(1)
+  })
+
+  it('--for fix refuses a POSSIBLE PROD case not hand-checked (not a fix candidate)', async () => {
+    const out = await approve(PROD, 'fix')
+    expect(out).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', actionState: 'not-needed' })
+    expect(approvals()).toEqual([])
+  })
+
+  it('--for jira refuses a case without a hand FAIL PRODUCT, naming its ticket state', async () => {
+    const out = await approve(PROD, 'jira')
+    expect(out).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', for: 'jira', actionState: 'pending-hand' })
+    expect(out.message).toMatch(/--for jira needs ticket state awaiting-approval or failed; .* ticket state is pending-hand/)
+    expect(approvals()).toEqual([])
+  })
+
+  it('refuses a jira / fix approval when outcomes.jsonl is unreadable (a draft PR or a ticket could be hidden); diagnose is not affected', async () => {
+    writeFileSync(join(dirname(approvalsPath(root)), 'outcomes.jsonl'), 'garbage\n')
+    const out = await approve(FIXABLE, 'fix')
+    expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_OUTCOMES', path: join(dirname(approvalsPath(root)), 'outcomes.jsonl') })
+    expect(out.errors[0]).toMatch(/^outcomes\.jsonl:L1: not JSON/)
+    expect(approvals()).toEqual([])
+    expect((await approve(A, 'diagnose')).exitCode).toBe(0)
+  })
+
+  it('--for jira approves a hand FAIL PRODUCT case once', async () => {
+    asPossibleProd(A)
+    expect((await approve(A, 'jira')).exitCode).toBe(0)
+    expect(await approve(A, 'jira')).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', actionState: 'approved' })
+  })
+})
+
+describe('approve re-renders the report (SPEC-actions F3: every writer re-renders)', () => {
+  const FIXABLE = idOf('BCIN-152_02')
+  const report = () => readFileSync(join(dir, 'report.html'), 'utf8')
+  const actionCell = (html, tc) => html.split('\n').find((l) => l.startsWith('<tr>') && l.includes(`<td>${tc}</td>`))
+
+  it('the Action cell moves from awaiting approval to approved at once; the earlier page is kept in versions/', async () => {
+    const before = report()
+    expect(actionCell(before, 'BCIN-152_02')).toContain('<td>fix: awaiting approval</td>')
+    const out = await approve(FIXABLE, 'fix')
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off', render: { action: 'versioned' } })
+    expect(actionCell(report(), 'BCIN-152_02')).toContain('<td>fix: approved</td>')
+    expect(readFileSync(join(dir, out.render.previous), 'utf8')).toBe(before)
+    const summary = readJson(join(dir, 'review-summary.json'))
+    expect(summary.cases.find((c) => c.caseId === FIXABLE).actions.fix).toEqual({ state: 'approved' })
+    expect(readJson(join(dir, 'run.json'))).toMatchObject({ state: 'handed-off' })
+  })
+})
+
+describe('approve keeps the run-local action files (SPEC-actions F3)', () => {
+  it('handoff/jira/** and handoff/fix/** present before approve are byte-identical after', async () => {
+    const files = {
+      [`jira/${slug(A)}.ticket.json`]: '{"summary":"Total wrong","steps":["1. Open"]}\n',
+      [`jira/${slug(A)}.result.json`]: '{"status":"failed","reason":"jira down","at":"2026-11-18T04:00:00Z"}',
+      [`fix/${slug(idOf('BCIN-152_02'))}.result.json`]: '{"status":"proposal-only","at":"2026-11-18T04:00:00Z"}',
+      'fix/notes/plan.txt': 'plan\n',
+    }
+    Object.entries(files).forEach(([rel, body]) => {
+      mkdirSync(dirname(join(dir, 'handoff', rel)), { recursive: true })
+      writeFileSync(join(dir, 'handoff', rel), body)
+    })
+    expect((await approve(A, 'diagnose')).exitCode).toBe(0)
+    Object.entries(files).forEach(([rel, body]) => expect(readFileSync(join(dir, 'handoff', rel), 'utf8')).toBe(body))
+    expect(existsSync(join(dir, 'handoff', 'jira', `${slug(A)}.json`))).toBe(true)
   })
 })
 
@@ -147,20 +235,21 @@ describe('approve --for hand-action: an open call of an earlier run (Checkpoint 
 })
 
 describe('approve under the lock (Checkpoint D 8)', () => {
-  const ctxOf = (run) => ({ runDir: dir, run, profile: { id: 'reporteditor' }, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps() })
+  // approveLocked re-renders the report (SPEC-actions F3), so it needs the real profile.
+  const ctxOf = async (run) => ({ runDir: dir, run, dataRoot: root, profile: (await loadProfile('reporteditor')).profile, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps() })
   const args = { run: dir, case: A, for: 'diagnose', note: 'owner: go', cluster: false }
 
   it('repeats the state check on the run.json read inside the lock', async () => {
     const stale = readJson(join(dir, 'run.json'))
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...stale, state: 'awaiting-hand' }))
-    expect(await approveLocked(deps(), ctxOf(stale), args)()).toMatchObject({ exitCode: 1, error: 'NOT_HANDED_OFF' })
+    expect(await approveLocked(deps(), await ctxOf(stale), args)()).toMatchObject({ exitCode: 1, error: 'NOT_HANDED_OFF' })
     expect(approvals()).toEqual([])
   })
 
   it('saves from the run re-read inside the lock, never the stale copy', async () => {
     const stale = readJson(join(dir, 'run.json'))
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...stale, marker: 'written meanwhile' }))
-    expect((await approveLocked(deps(), ctxOf(stale), args)()).exitCode).toBe(0)
+    expect((await approveLocked(deps(), await ctxOf(stale), args)()).exitCode).toBe(0)
     expect(readJson(join(dir, 'run.json')).marker).toBe('written meanwhile')
   })
 })

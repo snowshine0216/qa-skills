@@ -11,9 +11,9 @@ export const OWNER = "tests/wdio/pageObjects/feature/Owner.js";
 export const HELPER = "tests/wdio/specs/feature/helper.js";
 export const RETIRED_SPEC = "tests/wdio/specs/feature/retired.spec.js";
 const RUN_SCRIPT = resolve("skills/qa-wdio-fix-jobs/scripts/run.sh");
-const CHECKER = "tests/wdio/scripts/spec-architecture/check.mjs";
-const INSTALLER = "tests/wdio/scripts/spec-architecture/installHook.mjs";
-const OWNER_SOURCE = "export default class Owner { existingMethod() {} }\n";
+export const CHECKER = "tests/wdio/scripts/spec-architecture/check.mjs";
+export const INSTALLER = "tests/wdio/scripts/spec-architecture/installHook.mjs";
+export const OWNER_SOURCE = "export default class Owner { existingMethod() {} }\n";
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const write = (root, path, value) => {
@@ -24,7 +24,7 @@ const write = (root, path, value) => {
 const git = (cwd, args) =>
   execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
-const checkerSource = `#!/usr/bin/env node
+export const checkerSource = `#!/usr/bin/env node
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 const args = process.argv.slice(2)
@@ -49,7 +49,7 @@ console.log(JSON.stringify({ ok, status: ok ? 'installed' : 'missing', hook: joi
 process.exitCode = ok ? 0 : 3
 `;
 
-const authorization = (revision) => ({
+export const authorization = (revision) => ({
   source_revision: revision,
   spec_paths: [SPEC],
   config_path: "",
@@ -69,7 +69,7 @@ const authorization = (revision) => ({
   ],
 });
 
-const evidence = (revision) => ({
+export const evidence = (revision) => ({
   version: "wdio-page-object-reuse/v1",
   sourceRevision: revision,
   newPageObjectFiles: [],

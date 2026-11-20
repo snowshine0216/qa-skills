@@ -31,6 +31,7 @@ import { parseResumeArgs, RESUME_USAGE } from './args.mjs'
 import { runDefaults, withHome } from './runDeps.mjs'
 import { handOffStored, judging, render, synthesize, synthesized, where } from './resumeSteps.mjs'
 import { resumeStored } from './resumeStored.mjs'
+import { openRun } from './approve.mjs'
 
 const stored = (ctx, run) => resumeStored(ctx.deps, ctx, run)
 
@@ -61,10 +62,10 @@ const notResumable = (runDir, run) => ({
   message: `run is at ${run.state}; resume continues a run from ${RESUMABLE.join(', ')} (a handed-off run is a no-op; a run at created never finished its gather: start a new run)`,
 })
 
-const resumeLocked = (d, runDir, profile, finalize) => async () => {
+const resumeLocked = (d, runDir, profile, finalize, dataRoot) => async () => {
   const run = await readRun(runDir)
   const ctx = {
-    runDir, profile, clock: d.now, env: d.env, home: d.home, qe: d.env.AUTOMATION_REVIEW_QE || undefined,
+    runDir, profile, dataRoot, clock: d.now, env: d.env, home: d.home, qe: d.env.AUTOMATION_REVIEW_QE || undefined,
     renderRun: d.renderRun, synthAgentPath: d.synthAgentPath, finalize, afterStateSaved: d.afterStateSaved, deps: d,
   }
   if (run.state === 'handed-off') return noop(runDir, run)
@@ -83,12 +84,14 @@ export const resumeCommand = async (argv, deps = {}) => {
   const runDir = resolve(parsed.args.run)
   const run = await readRun(runDir)
   if (run?.apiVersion !== 'automation-review/v1') return { exitCode: 1, error: 'NOT_A_RUN', message: `no readable automation-review run.json in ${runDir}`, runDir }
+  const opened = run.dryRun === true ? { dataRoot: join(runDir, '..', '..', '..', '..') } : await openRun('resume', runDir, d.env)
+  if (opened.error) return opened.error
   if (run.state === 'handed-off') return noop(runDir, run)
   if (!RESUMABLE.includes(run.state)) return notResumable(runDir, run)
   if (parsed.args.finalize && run.state === 'awaiting-judgment') return finalizeRefused(runDir, run)
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, error: loaded.error, errors: loaded.errors, ...where(runDir, run) }
-  const locked = await withProfileLock(dirname(runDir), run.profile, resumeLocked(d, runDir, withHome(loaded.profile, d.home), parsed.args.finalize))
+  const locked = await withProfileLock(dirname(runDir), run.profile, resumeLocked(d, runDir, withHome(loaded.profile, d.home), parsed.args.finalize, opened.dataRoot))
   if (locked.held) return { exitCode: 2, error: 'LOCK_HELD', message: `profile ${run.profile} is locked by another run`, holder: locked.holder, ...where(runDir, run) }
   return locked.value
 }

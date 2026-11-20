@@ -27,7 +27,7 @@ function fileFindings(file) {
   return CONTENT_RULES.filter(rule => rule.detect(change)).map(rule => ({ flag: rule.flag, path: file.path }))
 }
 
-function changeOf({ path, hunks }) {
+export function changeOf({ path, hunks }) {
   const codeHunks = hunks.map(hunk => ({ added: codeLines(hunk.added), removed: codeLines(hunk.removed) }))
   return { path, hunks: codeHunks, raw: { added: linesOf(hunks, 'added'), removed: linesOf(hunks, 'removed') },
     added: linesOf(codeHunks, 'added'), removed: linesOf(codeHunks, 'removed') }
@@ -39,7 +39,7 @@ const linesOf = (hunks, side) => hunks.flatMap(hunk => hunk[side])
 
 // --- Content rules: each compares the lines a test script gained with those it lost.
 
-const ASSERTION = /\bexpect\s*(?:\.\s*soft\s*)?\(|\bassert(?:\s*\.\s*\w+)?\s*\(|\.should\b|\btakeScreenshot\w*\s*\(/
+export const ASSERTION = /\bexpect\s*(?:\.\s*soft\s*)?\(|\bassert(?:\s*\.\s*\w+)?\s*\(|\.should\b|\btakeScreenshot\w*\s*\(/
 // Weak by name, by negation (.not.toBe), or by arguments ({ containing: true }, { gte: n }).
 const WEAK_MATCHER = new RegExp('\\.(?:toBeTruthy|toBeFalsy|toBeDefined|toContain|toMatch|toMatchObject|to\\w+Containing|' +
   'toBeGreaterThan|toBeGreaterThanOrEqual|toBeLessThan|toBeLessThanOrEqual|toBeCloseTo|toBeExisting|toExist)\\s*\\(|' +
@@ -166,7 +166,7 @@ const RENAME_LINE = /^rename (from|to) (.+)$/
 const SIDE_LINE = /^(---|\+\+\+) (.+)$/
 const NO_FILE = '/dev/null'
 
-function parsePatch(patchText) {
+export function parsePatch(patchText) {
   let files = []
   let inHunk = false
   for (const line of patchText.split('\n')) {

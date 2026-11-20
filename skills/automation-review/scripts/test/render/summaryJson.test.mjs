@@ -35,6 +35,7 @@ describe('buildSummary', () => {
     expect(s.cases.find((c) => c.tcId === 'BCIN-7840_10')).toEqual({
       caseId: 'afternoon:2026-11-20:wdio-jenkins:DossierAuthoring_WDIO:BCIN-7840_10', caseKey: 'wdio-jenkins:DossierAuthoring_WDIO:BCIN-7840_10',
       tcId: 'BCIN-7840_10', job: 'DossierAuthoring_WDIO', build: 455, class: 'KNOWN', knownRef: 'BCIN-10526', decidedBy: 'rule:R-KNOWN', card: 'c2', handTo: null,
+      actions: { ticket: { state: 'not-needed' }, fix: { state: 'not-needed' } },
     })
   })
 
@@ -69,6 +70,20 @@ describe('buildSummary', () => {
     const s = summaryOf({ ...input, cases })
     expect(validateRunSummary(s).errors).toEqual([])
     expect(s.handoff).toMatchObject({ qaTest: [], diagnose: [target.caseId], jira: [target.caseId] })
+  })
+
+  it('carries cases[].actions derived from the action inputs (SPEC-actions F3)', () => {
+    const input = exampleInput()
+    const prod = input.cases.find((c) => c.decision?.class === 'POSSIBLE PROD')
+    const script = input.cases.find((c) => c.decision?.class === 'SCRIPT')
+    const hand = { verdict: 'FAIL PRODUCT', when: '2026-11-19', source: 'hand', runId: 'afternoon:2026-11-19' }
+    const cases = input.cases.map((c) => (c.caseId === prod.caseId ? { ...c, hand } : c))
+    const approvals = [{ apiVersion: 'qa-review/v1', kind: 'Approval', caseId: script.caseId, for: 'fix', note: 'go', approvedAt: '2026-11-20T03:00:00Z', by: 'owner' }]
+    const s = summaryOf({ ...input, cases, actionInputs: { approvals, outcomes: [], results: {}, repro: {} } })
+    expect(validateRunSummary(s).errors).toEqual([])
+    expect(s.cases.find((c) => c.caseId === prod.caseId).actions).toEqual({ ticket: { state: 'awaiting-approval' }, fix: { state: 'not-needed' } })
+    expect(s.cases.find((c) => c.caseId === script.caseId).actions.fix.state).toBe(script.decision.couldBeProduct ? 'held' : 'approved')
+    expect(s.cases.every((c) => c.actions && !('evidence' in c.actions))).toBe(true)
   })
 
   it('without the gathered child in jobs the MultiJob invariant would break', () => {

@@ -67,6 +67,21 @@ describe('areview.on-schedule', () => {
     ])
   })
 
+  // SPEC-actions F4 / F5: sessions C (file) and D (fix) act on earlier runs; their lines carry that run's
+  // state, which must never make the fire's slot look met.
+  it('a session C or D line never meets a slot', () => {
+    const rows = [
+      line('2026-11-16T05:30:00Z'),
+      line('2026-11-18T05:30:00Z', { session: 'C', state: 're-rendered', n: 2 }),
+      line('2026-11-20T05:30:00Z', { session: 'D', state: 're-rendered', n: 3 }),
+    ]
+    expect(slotsOf(rows, '2026-11-25')).toEqual([
+      ['afternoon', '2026-11-16T05:30:00Z', true], ['afternoon', '2026-11-18T05:30:00Z', false],
+      ['afternoon', '2026-11-20T05:30:00Z', false], ['afternoon', '2026-11-23T05:30:00Z', false],
+      ['afternoon', '2026-11-25T05:30:00Z', null],
+    ])
+  })
+
   it('slots follow the settings history: a change puts its weekdays and time in effect from changedAt; disabled has none', () => {
     const rows = [
       line('2026-11-16T05:30:00Z'),

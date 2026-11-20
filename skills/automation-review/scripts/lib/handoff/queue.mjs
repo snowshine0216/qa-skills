@@ -34,7 +34,7 @@ const tableLines = (entries) => {
 export const queueMarkdown = (runId, entries) => [
   `# Handoff queue — ${runId}`, '',
   'V1 writes packets only: nothing is sent, filed or fixed. qa-test packets feed hand-check; diagnose, fix and jira',
-  'packets wait for the owner. An owner approval: run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>".',
+  'packets wait for the owner. An owner approval: run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action|fix --note "<owner words>".',
   '',
   ...tableLines(entries),
 ].join('\n').concat('\n')

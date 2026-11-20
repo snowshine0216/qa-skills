@@ -4,11 +4,13 @@
 // ASSESSED cards as rows of their own: job linked to the job page, Notes = the reason.
 // The columns are the scorecard bot contract (its parser finds them by header).
 import { CLASS_ORDER } from '../../../../../lib/qa-review/index.mjs'
+import { actionCellHtml } from './actions.mjs'
 import { badge, classCellText } from './badge.mjs'
 import { caseIndex, jobBucket } from './counts.mjs'
 import { cardLink, esc, hostSet, link } from './escape.mjs'
 
-export const SUMMARY_HEADERS = Object.freeze(['Class', 'Job', 'Test IDs', 'Hand check', 'Notes'])
+// SPEC-actions F3: Action (the case indicators, render/actions.mjs) after Hand check.
+export const SUMMARY_HEADERS = Object.freeze(['Class', 'Job', 'Test IDs', 'Hand check', 'Action', 'Notes'])
 const NOT_ASSESSED = 'NOT ASSESSED'
 
 const cardNumber = (card) => Number(card.id.slice(1))
@@ -50,11 +52,11 @@ export const handCell = (card) => {
 const cardRowHtml = (card, span) => {
   const job = link(card.build.url, `${card.job} #${card.build.number}`, hostSet([card.build.url]))
   const notes = `${esc(card.note)} ${cardLink(card.id)}`.trim()
-  return `<tr>${classTd(card.class, card.knownRef, span)}<td>${job}</td><td>${esc(testIds(card))}</td><td>${esc(handCell(card))}</td><td>${notes}</td></tr>`
+  return `<tr>${classTd(card.class, card.knownRef, span)}<td>${job}</td><td>${esc(testIds(card))}</td><td>${esc(handCell(card))}</td><td>${actionCellHtml(card)}</td><td>${notes}</td></tr>`
 }
 
 const jobRowHtml = (job, span) =>
-  `<tr>${classTd(NOT_ASSESSED, null, span)}<td>${link(job.url, job.job, hostSet([job.url]))}</td><td>—</td><td></td><td>${esc(job.notAssessedReason)}</td></tr>`
+  `<tr>${classTd(NOT_ASSESSED, null, span)}<td>${link(job.url, job.job, hostSet([job.url]))}</td><td>—</td><td></td><td></td><td>${esc(job.notAssessedReason)}</td></tr>`
 
 /** Jobs counted not assessed for want of a completed build (a reason, no case, no card). */
 export const notAssessedJobs = (jobs, cards, cases) => {

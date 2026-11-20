@@ -54,8 +54,8 @@ describe('buildPacket', () => {
   it('carries the fix mode from the profile', () => {
     const kase = decidedCase({ cls: 'SCRIPT' })
     expect(buildPacket(kase, gateOf(kase, 'fix'), ctx()).packet.mode).toBe('plan-only')
-    const implement = { handoff: { fix: { mode: 'implement' } } }
-    expect(buildPacket(kase, gateOf(kase, 'fix'), ctx({ profile: implement })).packet.mode).toBe('implement')
+    const draft = { handoff: { fix: { mode: 'approved-draft', maxPerRun: 3 } } }
+    expect(buildPacket(kase, gateOf(kase, 'fix'), ctx({ profile: draft })).packet.mode).toBe('approved-draft')
   })
 
   it('records the satisfied gates of an approved diagnose packet', () => {

@@ -5,7 +5,8 @@
 //                   `handCheck` { verdict, when }. Decisions, `hand` (the decide-time R-HAND input,
 //                   which the summary's handoff lists read) and the case files stay as they were.
 //   handNotices     one sentence per scope violation (no agent text: it is untrusted).
-//   renderHandNotices the red notice at the top of the page: the existing `.pat` box in the
+//   renderHandNotices the red notice at the top of the page (renderNotices, also used for the action
+//                   inputs warnings, SPEC-actions F3): the existing `.pat` box in the
 //                   POSSIBLE PROD red, escaped; nothing when there is no notice.
 import { BADGE_COLORS, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { esc } from './escape.mjs'
@@ -32,7 +33,9 @@ export const handNotices = (results = []) => results
 
 const RED = BADGE_COLORS['POSSIBLE PROD']
 
-/** The red notice block, or '' when there is nothing to say. */
-export const renderHandNotices = (notices = []) => (notices.length === 0
+/** A red notice block under `label` (the hand check, the action inputs), or '' when there is nothing to say. */
+export const renderNotices = (label, notices = []) => (notices.length === 0
   ? ''
-  : `<div class="pat" style="color:${RED.fg};background:${RED.bg};border-color:${RED.fg}"><b>Hand check.</b> ${notices.map(esc).join('<br>')}</div>`)
+  : `<div class="pat" style="color:${RED.fg};background:${RED.bg};border-color:${RED.fg}"><b>${esc(label)}.</b> ${notices.map(esc).join('<br>')}</div>`)
+
+export const renderHandNotices = (notices = []) => renderNotices('Hand check', notices)

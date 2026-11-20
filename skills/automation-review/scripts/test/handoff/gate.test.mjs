@@ -55,7 +55,7 @@ describe('gateFor: fix (mode from the profile, no approval)', () => {
 
   it('names the mode and the doubt in the reason', () => {
     expect(entry(decidedCase({ cls: 'SCRIPT' }), 'fix').reason).toMatch(/plan-only/)
-    expect(entry(decidedCase({ cls: 'SCRIPT' }), 'fix', { profile: { handoff: { fix: { mode: 'implement' } } } }).reason).toMatch(/implement/)
+    expect(entry(decidedCase({ cls: 'SCRIPT' }), 'fix', { profile: { handoff: { fix: { mode: 'approved-draft' } } } }).reason).toMatch(/approved-draft/)
     expect(entry(decidedCase({ cls: 'SCRIPT', d: { couldBeProduct: true } }), 'fix').reason).toMatch(/could be product/)
   })
 })

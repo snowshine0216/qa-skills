@@ -7,7 +7,10 @@
 //   handoff/         <runDir>/handoff/<target>/<slug>.json + .md and QUEUE.md. Built in a fresh
 //                    folder, then swapped in, so a regenerated queue never keeps a stale packet.
 //                    Every file is 0600 (writeTextAtomic); the qa-test markdown needs it (password).
-import { readFile, rename, rm } from 'node:fs/promises'
+//                    The run-local action files under jira/ and fix/ (SPEC-actions F3: <slug>.result.json,
+//                    <slug>.ticket.json, anything that is not a packet) are copied into the fresh folder
+//                    unchanged, so a regeneration (approve) never drops them.
+import { cp, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { validateApproval } from '../../../../../lib/qa-review/index.mjs'
@@ -77,6 +80,30 @@ const writeInto = (dir, entries, queue) => Promise.all([
   writeTextAtomic(join(dir, QUEUE_FILE), queue),
 ])
 
+export const ACTION_DIRS = Object.freeze(['jira', 'fix'])
+
+// A packet file is <slug>.json or <slug>.md; a slug never ends in `.<word>` (it ends in a TC id or `_job`),
+// so `<slug>.result.json`, `<slug>.ticket.json`, other files and folders are action files.
+export const isPacketFile = (entry) => entry.isFile() && /\.(json|md)$/.test(entry.name) && !/\.[A-Za-z][A-Za-z-]*\.(json|md)$/.test(entry.name)
+
+const listDir = async (path) => {
+  try {
+    return await readdir(path, { withFileTypes: true })
+  } catch (error) {
+    if (error.code === 'ENOENT') return []
+    throw error
+  }
+}
+
+const keepTarget = async (dir, next, target) => {
+  const kept = (await listDir(join(dir, target))).filter((e) => !isPacketFile(e))
+  if (kept.length === 0) return
+  await mkdir(join(next, target), { recursive: true })
+  await Promise.all(kept.map((e) => cp(join(dir, target, e.name), join(next, target, e.name), { recursive: true, preserveTimestamps: true })))
+}
+
+const keepActionFiles = (dir, next) => Promise.all(ACTION_DIRS.map((target) => keepTarget(dir, next, target)))
+
 const moveAside = async (path, aside) => {
   try {
     await rename(path, aside)
@@ -97,6 +124,7 @@ export const writeHandoffFiles = async (runDir, entries, queue) => {
   const next = join(runDir, `.${HANDOFF_DIR}-${randomUUID()}`)
   const old = join(runDir, `.${HANDOFF_DIR}-old-${randomUUID()}`)
   await writeInto(next, entries, queue)
+  await keepActionFiles(dir, next)
   const moved = await moveAside(dir, old)
   await rename(next, dir)
   if (moved) await rm(old, { recursive: true, force: true })

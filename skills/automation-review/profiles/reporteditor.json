@@ -4,16 +4,45 @@
   "adapter": "wdio-jenkins",
   "timeZone": "Asia/Shanghai",
   "ci": "web_dossier_ci",
-  "network": { "proxy": "http://10.23.37.244:8888" },
+  "network": {
+    "proxy": "http://10.23.37.244:8888"
+  },
   "sources": [
-    { "kind": "jenkins-view", "name": "ReportEditor" }
+    {
+      "kind": "jenkins-view",
+      "name": "ReportEditor"
+    }
   ],
-  "testRepo": { "path": "~/Documents/Repository/web-dossier", "branch": "m2021", "specRoot": "tests/wdio" },
-  "spectre": { "baseUrl": "http://10.23.33.4:3000" },
+  "testRepo": {
+    "path": "~/Documents/Repository/web-dossier",
+    "branch": "m2021",
+    "specRoot": "tests/wdio"
+  },
+  "spectre": {
+    "baseUrl": "http://10.23.33.4:3000"
+  },
   "rulePack": "rules/wdio-jenkins.json",
-  "handoff": { "fix": { "mode": "plan-only" } },
-  "handCheck": { "maxCases": 6, "repeats": 3 },
-  "publish": { "copy": true },
+  "handoff": {
+    "fix": {
+      "mode": "approved-draft",
+      "maxPerRun": 3
+    },
+    "jira": {
+      "project": "BCIN",
+      "issueType": "Defect",
+      "labels": [
+        "ai-discovered"
+      ],
+      "priority": "Low"
+    }
+  },
+  "handCheck": {
+    "maxCases": 6,
+    "repeats": 3
+  },
+  "publish": {
+    "copy": true
+  },
   "schedule": {
     "at": "10:00",
     "model": "claude-opus-5-5",
@@ -38,6 +67,23 @@
         "Bash(playwright-cli *)",
         "Bash(bash skills/automation-review/scripts/hand-login.sh *)",
         "Bash(bash skills/automation-review/scripts/hand-setup.sh *)"
+      ],
+      "file": [
+        "Read(/{dataRoot}/output/automation-review/reporteditor/**)",
+        "Read(./skills/automation-review/**)",
+        "Edit(/{dataRoot}/output/automation-review/reporteditor/*/handoff/jira/*.ticket.json)"
+      ],
+      "fix": [
+        "Read(/{runDir}/**)",
+        "Read(/{worktree}/**)",
+        "Read(./skills/qa-wdio-fix-jobs/**)",
+        "Read(./skills/automation-review/**)",
+        "Edit(/{worktree}/tests/wdio/specs/**)",
+        "Edit(/{worktree}/tests/wdio/pageObjects/**)",
+        "Edit(/{fixDir}/context/**)",
+        "Edit(/{fixDir}/work/fix_plan.md)",
+        "Edit(/{fixDir}/work/fix_plan.json)",
+        "Edit(/{fixDir}/work/PR.md)"
       ]
     }
   }

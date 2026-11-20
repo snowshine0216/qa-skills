@@ -12,11 +12,11 @@ import { QUEUE_FILE, queueMarkdown } from '../handoff/queue.mjs'
 import { phaseTracer } from './measure.mjs'
 import { readCases } from './runFiles.mjs'
 import { addErrors, addPhase, transition, withFields } from './state.mjs'
+import { dataRootOf } from './dataRoot.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
 // The run folder is <dataRoot>/output/automation-review/<profile>/<folder>.
-export const dataRootOfRun = (runDir) => join(runDir, '..', '..', '..', '..')
 
 const recordOf = (packets, generatedAt) => {
   const ready = packets.filter((p) => p.ready).length
@@ -28,11 +28,11 @@ const recordOf = (packets, generatedAt) => {
 
 /**
  * Build and write handoff/ for a run. I/O edge.
- * @param {{ runDir, clock, profile, dataRoot? }} ctx
+ * @param {{ runDir, clock, profile, dataRoot?, env? }} ctx (dataRoot defaults to the env's data root, never the run path)
  * @returns {Promise<{ record, queuePath, queue, entries } | { error }>}
  */
 export const writeHandoff = async (ctx, run, { patterns }) => {
-  const approvals = await readApprovals(ctx.dataRoot ?? dataRootOfRun(ctx.runDir))
+  const approvals = await readApprovals(ctx.dataRoot ?? dataRootOf(ctx.env))
   if (!approvals.ok) return { error: { exitCode: 1, error: 'INVALID_APPROVALS', path: approvals.path, errors: approvals.errors } }
   const createdAt = isoNow(ctx.clock)
   const cases = await readCases(ctx.runDir)

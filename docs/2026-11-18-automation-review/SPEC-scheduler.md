@@ -203,6 +203,24 @@ gate, the lock, sessions A and B, the launcher pin, `schedule-log.jsonl`, the sc
 The owner asked for them on 2026-11-20 (this spec's "Ask first: adding a third session" is answered). They are specified
 in `SPEC-actions.md`; the session enum of `validateScheduleLine` grows with them.
 
+- **Session C exists (F4, 2026-11-20).** `schedule due` reports `fileReady` (the approved tickets of the profile's runs of the
+  last 30 days, `handoff.jira` configured); `scheduled.sh` then runs session C (`scheduled/prompts/session-c.md`,
+  `schedule.tools.file`, the pinned model, 30 min, exit 124 on timeout) after A and B, or on its own on a fire that is not
+  due or disabled, and also after an A / B failure or a `no-playwright-cli` skip. A not-due fire with nothing ready stays
+  a fire-log line only. `validateScheduleLine` takes `session` ∈ `A | B | C | D | null`; a C line names the run of the first
+  ready case with its state, and `areview.on-schedule` counts only A / B lines toward a slot (a C / D line never meets one).
+- **Session D exists (F5, 2026-11-20).** `schedule due` reports `fixReady` (the approved fixes of an `approved-draft`
+  profile's runs of the last 30 days, oldest approval first, one per TC, at most `handoff.fix.maxPerRun` = 3); `scheduled.sh`
+  then runs session D once per entry, each its own `claude -p` (`scheduled/prompts/session-d.md` filled for that one case,
+  `schedule.tools.fix`, the pinned model, 90 min, exit 124 on timeout), after A, B and C, also on a not-due or disabled fire
+  and after an A / B failure. A failed or timed-out D does not stop the next; the fire's exit code is the chain's first
+  failure, else C's, else the first D's. The fire's lock holds while the fixes run (a later fire logs `lock-held`). A D line
+  names the run of its case with its state. The unattended fix itself (qa-wdio-fix-jobs `--mode approved-draft`) is
+  ADR 0055. Amended after the security audit (SPEC-actions "Amended after the F4 / F5 security audit"): C and D agents
+  have no shell; `scheduled.sh` runs `finish-file` after C and `prepare-fix` / `finish-fix` (bounded,
+  `settle-fix` when killed) around D; D's agent part is 60 min, its chain 90 min; a case without a result is recorded
+  failed and counts as a failure; test seams need `--trigger terminal --test-seams`.
+
 ### Testing (F2)
 
 - Bash (`tests/automation_review_scheduled.sh`, fake `claude`): `--trigger grok-bot` with `GROK_SESSION_ID` set runs;

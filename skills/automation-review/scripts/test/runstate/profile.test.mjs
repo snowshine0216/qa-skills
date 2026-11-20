@@ -24,11 +24,20 @@ describe('committed profiles', () => {
     expect(p.schedule.at).toBe('13:30')
   })
 
-  it('reporteditor covers the ReportEditor view at 10:00 in plan-only mode', () => {
+  it('reporteditor covers the ReportEditor view at 10:00', () => {
     const p = load('reporteditor')
     expect(p.sources).toEqual([{ kind: 'jenkins-view', name: 'ReportEditor' }])
     expect(p.schedule.at).toBe('10:00')
-    expect(p.handoff.fix.mode).toBe('plan-only')
+  })
+
+  it.each(['afternoon', 'reporteditor'])('%s runs approved fixes as draft PRs, at most 3 per fire (SPEC-actions Q4)', (id) => {
+    expect(load(id).handoff.fix).toEqual({ mode: 'approved-draft', maxPerRun: 3 })
+  })
+
+  // Owner decision 2026-11-20 (SPEC-actions Q1): both profiles file into BCIN as Defect, priority Low, label
+  // ai-discovered; no components, no assignee.
+  it.each(['afternoon', 'reporteditor'])('%s files into BCIN as a Low Defect labelled ai-discovered (owner decision)', (id) => {
+    expect(load(id).handoff.jira).toEqual({ project: 'BCIN', issueType: 'Defect', labels: ['ai-discovered'], priority: 'Low' })
   })
 
   it.each(['afternoon', 'reporteditor'])('%s schedule is { at, model, tools } (the 48 h fields are gone)', (id) => {
@@ -41,6 +50,28 @@ describe('committed profiles', () => {
     expect(tools.review).toEqual(expect.arrayContaining(['Read', 'Agent(automation-review-judge)', 'Agent(automation-review-synth)', 'Bash(bash skills/automation-review/scripts/run.sh run *)', 'Bash(bash skills/automation-review/scripts/run.sh resume *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/judgment/**)`]))
     expect(tools.hand).toEqual(expect.arrayContaining(['Agent(automation-review-hand)', 'Bash(bash skills/automation-review/scripts/run.sh hand *)', 'Bash(bash skills/automation-review/scripts/run.sh hand-resume *)', 'Bash(playwright-cli *)', 'Bash(bash skills/automation-review/scripts/hand-login.sh *)', 'Bash(bash skills/automation-review/scripts/hand-setup.sh *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/hand/**)`]))
     expect(tools.review.some((t) => /hand/.test(t))).toBe(false)
+  })
+
+  // SPEC-actions "Clarified in F5" (agent writes, scheduler acts): session C reads its profile's runs and the skill,
+  // and writes ticket files only; no Bash at all (run.sh file runs from scheduled.sh after the session).
+  it.each(['afternoon', 'reporteditor'])('%s gives session C (file) read and ticket-write rules only', (id) => {
+    expect(load(id).schedule.tools.file).toEqual([
+      `Read(/{dataRoot}/output/automation-review/${id}/**)`,
+      'Read(./skills/automation-review/**)',
+      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/jira/*.ticket.json)`,
+    ])
+  })
+
+  // Session D reads its case's run, its worktree and the skills, and edits only the worktree's specs and page objects
+  // plus, under the fix folder, context/, the plan and PR.md; the placeholders name its own case (sessionTools).
+  it.each(['afternoon', 'reporteditor'])('%s gives session D (fix) read and edit rules only, per case', (id) => {
+    const tools = load(id).schedule.tools.fix
+    expect(tools).toEqual([
+      'Read(/{runDir}/**)', 'Read(/{worktree}/**)', 'Read(./skills/qa-wdio-fix-jobs/**)', 'Read(./skills/automation-review/**)',
+      'Edit(/{worktree}/tests/wdio/specs/**)', 'Edit(/{worktree}/tests/wdio/pageObjects/**)',
+      'Edit(/{fixDir}/context/**)', 'Edit(/{fixDir}/work/fix_plan.md)', 'Edit(/{fixDir}/work/fix_plan.json)', 'Edit(/{fixDir}/work/PR.md)',
+    ])
+    expect([...tools, ...load(id).schedule.tools.file].some((t) => t.startsWith('Bash'))).toBe(false)
   })
 })
 
@@ -57,6 +88,14 @@ describe('validateProfile rejects', () => {
     ['a specRoot escaping the repo', set(base, 'testRepo.specRoot', '../x'), 'reporteditor', 'testRepo.specRoot'],
     ['an empty branch', set(base, 'testRepo.branch', ''), 'reporteditor', 'testRepo.branch'],
     ['an unknown fix mode', set(base, 'handoff.fix.mode', 'yolo'), 'reporteditor', 'handoff.fix.mode'],
+    ['the retired implement mode', set(base, 'handoff.fix.mode', 'implement'), 'reporteditor', 'handoff.fix.mode'],
+    ['maxPerRun above 3', set(base, 'handoff.fix.maxPerRun', 4), 'reporteditor', 'handoff.fix.maxPerRun'],
+    ['maxPerRun 0', set(base, 'handoff.fix.maxPerRun', 0), 'reporteditor', 'handoff.fix.maxPerRun'],
+    ['maxPerRun not an integer', set(base, 'handoff.fix.maxPerRun', 1.5), 'reporteditor', 'handoff.fix.maxPerRun'],
+    ['handoff.jira not an object', set(base, 'handoff.jira', 'BCIN'), 'reporteditor', 'handoff.jira'],
+    ['an empty Jira project', set(base, 'handoff.jira', { project: '' }), 'reporteditor', 'handoff.jira.project'],
+    ['Jira labels not a list', set(base, 'handoff.jira', { labels: 'ai-discovered' }), 'reporteditor', 'handoff.jira.labels'],
+    ['Jira components not a list', set(base, 'handoff.jira', { components: 'Grid' }), 'reporteditor', 'handoff.jira.components'],
     ['a bad schedule time', set(base, 'schedule.at', '25:00'), 'reporteditor', 'schedule.at'],
     ['empty schedule days', set(base, 'schedule.days', []), 'reporteditor', 'schedule.days'],
     ['a repeated schedule day', set(base, 'schedule.days', ['mon', 'mon']), 'reporteditor', 'schedule.days'],
@@ -68,6 +107,10 @@ describe('validateProfile rejects', () => {
     ['no session tools', set(base, 'schedule.tools', undefined), 'reporteditor', 'schedule.tools'],
     ['no review tools', set(base, 'schedule.tools.review', []), 'reporteditor', 'schedule.tools.review'],
     ['no hand tools', set(base, 'schedule.tools.hand', undefined), 'reporteditor', 'schedule.tools.hand'],
+    ['no file tools', set(base, 'schedule.tools.file', undefined), 'reporteditor', 'schedule.tools.file'],
+    ['no fix tools', set(base, 'schedule.tools.fix', undefined), 'reporteditor', 'schedule.tools.fix'],
+    ['a fix rule starting an agent CLI', set(base, 'schedule.tools.fix', ['Bash(codex *)']), 'reporteditor', 'schedule.tools.fix[0]'],
+    ['a file rule starting an agent CLI', set(base, 'schedule.tools.file', ['Bash(claude *)']), 'reporteditor', 'schedule.tools.file[0]'],
     ['an unknown session key', set(base, 'schedule.tools.extra', ['Read']), 'reporteditor', 'schedule.tools.extra'],
     ['an unrestricted Bash', set(base, 'schedule.tools.review', ['Read', 'Bash']), 'reporteditor', 'schedule.tools.review[1]'],
     ['a Bash rule starting an agent CLI', set(base, 'schedule.tools.hand', ['Bash(claude -p *)']), 'reporteditor', 'schedule.tools.hand[0]'],

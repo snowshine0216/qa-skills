@@ -7,6 +7,12 @@ import { checkRepositorySpecs } from "../../../../../lib/wdio/repositoryCheck.mj
 import { verifyReusePlan } from "../../../../../lib/wdio/reuse/reuseAuthorization.mjs";
 import { changedOperationErrors, readChangedPaths } from "./changedPaths.mjs";
 import { readPlanAuthorization } from "./planAuthorization.mjs";
+import { APPROVED_DRAFT, MODES, inScope } from "../approved/planMode.mjs";
+
+const scopeErrors = (changes, authorization) =>
+  changes
+    .filter(({ path }) => !inScope(authorization)(path))
+    .map(({ path }) => `changed path ${path} is not a selected spec or a page object`);
 
 const VERSION = "qa-wdio-fix-validation/v1";
 const architectureErrors = (result) => {
@@ -37,7 +43,7 @@ function baseReport() {
   };
 }
 
-async function reuseResult({ plan, changed, worktreePath }) {
+async function reuseResult({ plan, changed, worktreePath, mode }) {
   const reuse = await verifyReusePlan({
     runDir: plan.runDir,
     contract: plan.authorization,
@@ -45,7 +51,12 @@ async function reuseResult({ plan, changed, worktreePath }) {
     changedPaths: changed.map(({ path }) => path),
   });
   const errors = [...(reuse.errors ?? [])];
-  if (reuse.digest && reuse.digest !== plan.approval.reuse_digest) {
+  // approved-draft (ADR 0055): no person approved the reuse table, so there is no digest to match.
+  if (
+    mode !== APPROVED_DRAFT &&
+    reuse.digest &&
+    reuse.digest !== plan.approval.reuse_digest
+  ) {
     errors.push(
       "approval reuse digest does not match current page_object_reuse.json",
     );
@@ -100,12 +111,14 @@ export async function validateSpecs({
   specPaths,
   reuseEvidencePath,
   planPath,
+  mode = null,
 } = {}) {
-  const report = baseReport();
+  const report = { ...baseReport(), ...(mode ? { mode } : {}) };
   const plan = await readPlanAuthorization({
     planPath,
     reuseEvidencePath,
     specPaths,
+    mode,
   });
   if (!plan.ok) return { ...report, errors: plan.errors };
   const changed = await readChangedPaths({
@@ -117,10 +130,17 @@ export async function validateSpecs({
     changed.changes,
     plan.authorization.declared_changes,
   );
+  // approved-draft (ADR 0055, security audit): an undeclared or out-of-scope change stops here, before the
+  // reuse check and the repository hook / checker, which run scripts of the (agent-edited) worktree.
+  const unscoped = mode === APPROVED_DRAFT ? scopeErrors(changed.changes, plan.authorization) : [];
+  if (mode === APPROVED_DRAFT && operations.length + unscoped.length > 0) {
+    return { ...report, errors: [...operations, ...unscoped], changedPaths: changed.changes, proposals: plan.proposals };
+  }
   const reuse = await reuseResult({
     plan,
     changed: changed.changes,
     worktreePath,
+    mode,
   });
   const repository = repositoryResults({
     worktreePath,
@@ -136,6 +156,7 @@ export async function validateSpecs({
     reuse: reuse.value,
     hook: repository.hook,
     architecture: repository.architecture,
+    ...(mode ? { proposals: plan.proposals } : {}),
   };
 }
 
@@ -145,6 +166,7 @@ function parseArgs(argv) {
     ["--worktree", "worktreePath"],
     ["--reuse-evidence", "reuseEvidencePath"],
     ["--plan", "planPath"],
+    ["--mode", "mode"],
   ]);
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -162,8 +184,11 @@ function parseArgs(argv) {
     options.specPaths.includes(undefined)
   ) {
     throw new Error(
-      "Usage: validate --worktree <path> --spec <path> [--spec <path>...] --reuse-evidence <path> --plan <path>",
+      "Usage: validate --worktree <path> --spec <path> [--spec <path>...] --reuse-evidence <path> --plan <path> [--mode approved-draft]",
     );
+  }
+  if (options.mode !== undefined && !MODES.includes(options.mode)) {
+    throw new Error(`--mode must be ${MODES.join(" or ")}`);
   }
   return options;
 }

@@ -864,30 +864,67 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
       harness-scorecard 203 / 2555 → 203 / 2556; `tests/automation_review_scheduled.sh` 41 → 53; hand_login 15; both
       self-tests ok; `agentLauncherPin` and `noBridgeSelector` green.
 
-- [ ] **F3 Per-finding action indicators + write-back** (M) — new `SPEC-actions.md` (**to write**)
-  - Acceptance: every finding carries derived `actions.ticket` (`not-needed | needed | awaiting-approval | filed <key> |
-    linked <key> | failed`) and `actions.fix` (`not-needed | needed | proposal-only | draft-pr <url> | merged | failed`) in
-    `review-summary.json` and an Action column in the report; derived from Decision + hand verdict + approvals + Outcome
-    events (Decisions stay immutable); the filed key / PR arrives as Outcome events (`jira-linked` activated; a fix event
-    kind) written by one writer each; re-render shows them.
-  - Verify: pure derivation table tests; contract validation; render tests; example-run fixture updated.
-  - Deps: F1c (REPRO.md and evidence paths are what "needed" points at).
+- [x] **F3 Per-finding action indicators, fix approval, write-back** (M) — `SPEC-actions.md` (approved 2026-11-20)
+  - Acceptance: pure `actionsFor` derives `actions.ticket` (`not-needed | pending-hand | awaiting-approval | approved | filed |
+    linked | failed`) and `actions.fix` (`not-needed | held | awaiting-approval | approved | proposal-only | draft-pr | failed |
+    fixed`) from Decision + hand verdict + approvals + outcomes + result files (Decisions stay immutable);
+    `cases[].actions` in `review-summary.json` (contract-validated); report Action column after Hand check plus a card
+    "Actions" row (evidence path, approve command when awaiting approval); `run.sh approve --for fix` (gated on
+    `fix.state`), `--for jira` gated on `ticket.state`; contract kinds `jira-linked` (activated) and `fix-opened` (new);
+    profiles `handoff.fix = { mode: 'approved-draft', maxPerRun: 3 }` (both), `handoff.jira` shape with `ai-discovered` enforced.
+  - Verify: `actionsFor` table tests (both modes); approve gate tests; contract validation; render tests; scorecard parsers
+    still read the table; example-run fixture updated.
+  - Deps: F1c.
+  - Done 2026-11-20 (branch `areview-actions-f3-f5`, 23 commits 0decb4d96..bc62bee73): automation-review + lib +
+    harness-scorecard 694 / 9310 → 704 / 9500 green; self-test ok; scheduled 53 passed; reviewer pass (no blockers; its 6
+    findings fixed: re-approve retries over a timeless result, unreadable registries refuse jira/fix approve, blank reasons
+    dropped, no run.json write on a failed post-handoff render, 0..30-day window, one FIX_MODES). Also beyond the task text:
+    approve keeps `handoff/jira|fix` files, re-renders the report, and accepts jira/fix on awaiting-hand / re-rendered runs
+    (record + re-render only). Render check on the live run 2026-11-20-2 (scratch data root): TC78888 `ticket: approved
+    (handoff.jira not configured)`, TC76714 `fix: approved`, TC90192_04 `fix: awaiting approval`; Playwright 1440 + 390,
+    no horizontal overflow (`output/playwright/f3-action-*.png`). Open: the published copy is not refreshed by approve.
 
-- [ ] **F4 Defect session (C): approve, then file** (M) — SPEC-actions + SPEC-handoff gate change
-  - Acceptance: `approve --for jira` → session C (pinned model, tool allow-list: `jira-cli` verbs only) files one ticket per
-    approved, hand-confirmed FAIL PRODUCT finding with REPRO.md + screenshots; searches Jira for the TC id first and links an
-    existing ticket instead of filing a duplicate; never rewrites an existing ticket; records `jira-linked`; the report shows
-    the key.
-  - Verify: bash test with fake `claude` / fake jira-cli; gate tests; live: one approved finding filed in a sandbox project
-    (or the owner's chosen project) and shown in the re-rendered report.
-  - Deps: F3, F2a.
+- [ ] **F4 Defect session (C): approve, then file** (M) — SPEC-actions F4
+  - Acceptance: `run.sh file` (validate ticket JSON → search by TC id → linked + one evidence comment, or create + attach with
+    the profile's `handoff.jira` fields and label `ai-discovered` → `jira-linked` + result file + re-render); refuses
+    without approval or with `handoff.jira` unset; session C prompt + allow-list; `schedule due` `fileReady`; `scheduled.sh`
+    runs C after A / B or on its own.
+  - Verify: fake jira-cli tests; bash test with fake `claude`; live: one approved finding filed (or linked + commented) in the
+    owner's chosen project and shown in the re-rendered report.
+  - Deps: F3, F2a; owner supplies `handoff.jira` project / issue type per profile before the live check.
+  - Code done 2026-11-20 (16 commits, ..HEAD of that day): suites 712 / 9545 → 722 / 9662 green; scheduled 55 → 66;
+    attach-jira 13; hand_login 15; hand_setup 23; self-test ok. Read-only check against real Jira: a no-hit search prints
+    "No result found" and exits 1; `--plain --no-headers --columns key` prints one key per line. **Open (live):**
+    `handoff.jira` per profile (owner), then one approved FAIL PRODUCT filed or linked; `issue create --raw` key parsing and
+    markdown rendering are still unseen. Comment is plain text (`jira issue comment add`; the HTML evidence path needs the
+    Atlassian MCP, which unattended sessions don't have).
 
-- [ ] **F5 Fix session (D): unattended qa-wdio-fix, draft PR** (L) — SPEC-actions + ADR (qa-wdio-fix-jobs unattended mode)
-  - Acceptance: SCRIPT findings with `actions.fix = needed` go to session D, which runs qa-wdio-fix-jobs in an unattended mode
-    in a web-dossier worktree: locator / interaction-step changes only, safety-scan flags and assertion changes left as
-    proposals, a **draft** PR; records the fix event with the PR URL; the report shows it.
-  - Verify: qa-wdio-fix-jobs tests for the mode gate; bash test with fake `claude`; live: one SCRIPT finding → draft PR.
-  - Deps: F3; owner check-in on the ADR (it changes `disable-model-invocation` / "human-invoked only" for that mode).
+- [ ] **F5 Fix session (D): approved qa-wdio-fix, draft PR** (L) — SPEC-actions F5 + ADR (qa-wdio-fix-jobs unattended mode)
+  - Acceptance: `fix.state = approved` cases (oldest approval first, at most 3 per fire, one `claude -p` each, 90 min) run
+    qa-wdio-fix-jobs unattended in a fresh web-dossier worktree: locator / interaction-step changes only, scan flags and
+    assertion changes left as proposals, local headless green required, CI rerun triggered on the branch, **draft** PR;
+    `run.sh fix-record` checks draft and records `fix-opened`; `schedule due` `fixReady`; report shows the PR.
+  - Verify: qa-wdio-fix-jobs mode-gate tests; fake `gh` tests; bash test with fake `claude` (order, cap 3); live: one
+    approved SCRIPT finding → draft PR.
+  - Deps: F3; ADR written with F5 (owner decisions 2026-11-20 cover its content).
+  - OS sandbox for the local run (owner option A, 2026-11-20; ADR 0055 "Residual risk"): `local-run` executes WDIO under
+    macOS `sandbox-exec` (generated SBPL: home reads denied except worktree / evidence / temp / node install; credential
+    stores, `.env`, hand secrets, registry denied; writes only worktree / temp / evidence / Chrome's scoped temp
+    folders; network only localhost + a local egress proxy admitting the case's Library host (SBPL accepts only `*` or
+    `localhost` as a host); keychain mach services denied). Chrome: `--no-sandbox` (its seatbelt cannot start inside
+    sandbox-exec) + `--proxy-server`, via a chromedriver shim on WDIO's seeded driver cache and a Chrome wrapper in the
+    temp HOME. No sandbox-exec → refused.
+  - Live proof 2026-11-20 (evidence `output/sandbox-trial/`, gitignored): (a) worktree verb → fresh worktree on
+    `areview/afternoon/E2E-Tanzu-CustomApp-TC82384` at origin/m2021 (30 s); TC82384 headless through the sandboxed
+    `runOnce`: attempt 1 reached the browser and failed (search box absent; a devtools connection to 0.0.0.0 had gone
+    to the proxy → 0.0.0.0 added to NO_PROXY); attempt 2 **PASS**, exit 0, 👉✅ [TC82384], 265 s; the proxy admitted only
+    `mci-ac4b2-dev.hypernow.microstrategy.com:443` and refused 14 other hosts (Google update / autofill / leak check,
+    jfrog, Spectre 10.23.33.4:3000, S3, demo.microstrategy.com, …). (b) probes in the same profile: qa-skills `.env`,
+    `~/.config/gh/hosts.yml`, `~/.ssh`, `~/.gitconfig`, `~/Library/Keychains`, the registry (primary and in-checkout):
+    EPERM; `gh auth token`: exit 1 (no token / config EPERM); `security find-generic-password -s github.com -w`: exit
+    44, no output; direct `example.com:443`: ENOTFOUND, `1.1.1.1:443`: EPERM; `https://example.com` via the proxy:
+    refused (403); writes to `~/`, `/private/tmp`, the registry: EPERM; a write inside the worktree: allowed. (c) trial
+    worktree and branch removed, no remote branch. Not run: the session D chain (no push, PR or Jenkins).
 
 - [ ] **Later: scorecard shows the indicators and links** — SPEC-scorecard-areview (owner: later).
 

@@ -1,4 +1,4 @@
-# Handoff: automation-review V1 (Phases 0–5 merged; Phase 6 F0–F5 planned, F1/F2 specs drafted; Checkpoint F open)
+# Handoff: automation-review V1 (Phases 0–5 merged; Phase 6 F0–F2 merged, F3–F5 built; live checks and Checkpoint F open)
 
 Written 2026-11-19 for a clean session; last updated 2026-11-19 late, after #1233 merged. Read this, then `tasks/todo.md` (done-notes per task) and
 `git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
@@ -6,6 +6,18 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Active work
 
+- **State 2026-11-21 (supersedes the entries below):** PR #1237 (F0–F2) merged 2026-11-20. Branch `areview-actions-f3-f5`
+  carries **F3, F4, F5** (`SPEC-actions.md` approved with owner answers Q1–Q5): per-finding `actions.ticket` / `actions.fix`
+  in `review-summary.json` and the report's Action column; `approve --for fix`; session C files approved FAIL PRODUCT
+  defects (`handoff.jira` = BCIN / Defect / `ai-discovered` / Low, links + one comment on an existing ticket); session D
+  turns an approved SCRIPT finding into a **draft** PR via qa-wdio-fix-jobs `--mode approved-draft` (ADR 0055), at most 3 per
+  fire, both profiles. After a security audit and code review: agents only write, `scheduled.sh` runs every acting verb
+  with arguments derived in code; the local headless run runs under macOS `sandbox-exec` with an egress proxy (live proof:
+  TC82384 green in the sandbox; credential / network probes denied, `output/sandbox-trial/`). Checks: automation-review +
+  qa-wdio-fix-jobs + jira-cli + lib + harness-scorecard 762 / 10020, scheduled 90, self-test ok. **Open:** F2c (start the
+  Grok bot); F4 live (owner approves TC78888 `--for jira`, next fire files or links); F5 live (owner approves TC90192_04
+  `--for fix`, next fire opens a draft PR); F1e–F1i; Checkpoint F (Phases 4–6 review, docs, telemetry); `web.customapp`
+  password rotation.
 - **State 2026-11-20 evening (supersedes the entries below):** on `areview-followups-f1-f5` (not pushed): **F0, F1 (a–c + the
   setup-account fix) and F2 (a, b, bot instructions) merged**; full recorded checks green (automation-review + lib 250 / 3221,
   harness-scorecard 203 / 2557, scheduled 53, hand-login 15, hand-setup 23, both self-tests). **Live check done** (todo F1

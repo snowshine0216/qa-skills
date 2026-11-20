@@ -1,0 +1,92 @@
+// ADR 0055 / security audit D: `run.sh local-run --mode approved-draft --case <caseId>` (run by the scheduler, never
+// the agent): the base URL and tester from the case's redacted console; three headless runs of the committed
+// candidate; refused unless the script-written candidate.json is the HEAD, the node_modules copy matches its hash
+// and the worktree's .git file is the one the worktree verb recorded; the runner gets a scrubbed environment
+// (no tokens, no SSH agent, a temporary HOME). A fake runner (QA_WDIO_FIX_RUNNER, a test seam) stands in for npm.
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createAreviewFixture, git, readJson, runApproved, writeAgentWork } from './areviewFixture.mjs'
+
+const BUDGET_MS = 60000
+const roots = []
+const RUNNER = `#!/bin/bash
+echo "$(pwd -P)|$*" >> "$FAKE_LOG"
+env > "$FAKE_ENV"
+( echo x > "$FAKE_OUTSIDE" ) 2>/dev/null && echo wrote >> "$FAKE_PROBE" || echo write-denied >> "$FAKE_PROBE"
+n=$(wc -l < "$FAKE_LOG" | tr -d ' ')
+if [ "\${FAKE_RED_AT:-0}" = "$n" ]; then echo "👉❌ [TC_FIX_01] fails"; exit 1; fi
+echo "👉✅ [TC_FIX_01] passes"
+`
+const SECRETS = { GH_TOKEN: 'gh-secret-value-123', GITHUB_TOKEN: 'gh-secret-value-456', JIRA_API_TOKEN: 'jira-secret-789', SSH_AUTH_SOCK: '/tmp/agent.sock', AWS_SECRET_ACCESS_KEY: 'aws-secret' }
+
+const ready = () => {
+  const f = createAreviewFixture()
+  roots.push(f.root)
+  runApproved(f, 'worktree')
+  writeAgentWork(f)
+  runApproved(f, 'candidate')
+  const runner = join(f.root, 'wdio-runner')
+  writeFileSync(runner, RUNNER)
+  chmodSync(runner, 0o755)
+  // The sandbox lets the runner write only in the worktree, its temp dir and the evidence (fix run) folder.
+  const work = join(f.fixDir, 'work')
+  return { ...f, seams: { QA_WDIO_FIX_RUNNER: runner, FAKE_LOG: join(work, 'calls.log'), FAKE_ENV: join(work, 'runner.env'), FAKE_PROBE: join(work, 'probe.log'), FAKE_OUTSIDE: join(f.root, 'outside.txt'), ...SECRETS } }
+}
+const localRun = (f, env = {}) => runApproved(f, 'local-run', [], { ...f.seams, ...env })
+const calls = (f) => (existsSync(f.seams.FAKE_LOG) ? readFileSync(f.seams.FAKE_LOG, 'utf8').trim().split('\n') : [])
+const body = (result) => JSON.parse(result.stdout)
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+
+describe('run.sh local-run --mode approved-draft --case', () => {
+  it('owner option A: the runner runs under sandbox-exec: a write outside the worktree / temp / evidence is denied; the profile is saved', () => {
+    const f = ready()
+    expect(localRun(f).status).toBe(0)
+    expect(readFileSync(f.seams.FAKE_PROBE, 'utf8').trim().split('\n')).toEqual(['write-denied', 'write-denied', 'write-denied'])
+    expect(existsSync(f.seams.FAKE_OUTSIDE)).toBe(false)
+    expect(readFileSync(join(f.fixDir, 'work', 'sandbox.sb'), 'utf8')).toMatch(/^\(version 1\)\n[\s\S]*\(deny file-write\*\)/)
+    expect(readJson(join(f.fixDir, 'work', 'egress.json'))).toMatchObject({ allow: [{ host: 'env.example', port: 443 }] })
+  }, BUDGET_MS)
+
+  it('three green runs from tests/wdio with the console\'s base URL and tester, the TCs of the plan', () => {
+    const f = ready()
+    const result = localRun(f)
+    expect(result.status, result.stderr || result.stdout).toBe(0)
+    expect(body(result)).toMatchObject({ ok: true, status: 'green', candidateRevision: git(f.worktree, ['rev-parse', 'HEAD']) })
+    expect(calls(f)).toHaveLength(3)
+    expect(calls(f)[0]).toMatch(/tests\/wdio\|run regression -- --baseUrl=https:\/\/env\.example\/MicroStrategyLibrary\/ --params\.credentials\.username=tester_auto --params\.credentials\.password= --tcList=TC_FIX_01$/)
+    expect(readJson(join(f.fixDir, 'work', 'local_runs.json'))).toMatchObject({ green: true, runs: [{ n: 1 }, { n: 2 }, { n: 3 }] })
+  }, BUDGET_MS)
+
+  it('attack: the runner\'s environment holds no token, no SSH agent, no AWS key, and a temporary HOME', () => {
+    const f = ready()
+    localRun(f)
+    const env = readFileSync(f.seams.FAKE_ENV, 'utf8')
+    for (const value of Object.values(SECRETS)) expect(env).not.toContain(value)
+    expect(env).toMatch(/^HEADLESS=1$/m)
+    expect(env).not.toContain(`HOME=${process.env.HOME}\n`)
+  }, BUDGET_MS)
+
+  it('a red run stops the batch: exit 3, the red run recorded', () => {
+    const f = ready()
+    expect(localRun(f, { FAKE_RED_AT: '2' }).status).toBe(3)
+    expect(calls(f)).toHaveLength(2)
+    expect(readJson(join(f.fixDir, 'work', 'local_runs.json'))).toMatchObject({ green: false, runs: [{ n: 1, green: true }, { n: 2, green: false }] })
+  }, BUDGET_MS)
+
+  it('attack: refused (nothing run) when node_modules changed, the .git file changed, or candidate.json is not the HEAD', () => {
+    const f = ready()
+    writeFileSync(join(f.worktree, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'process.exit(0)\n')
+    expect(body(localRun(f))).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/node_modules/) })
+    const g = ready()
+    writeFileSync(join(g.worktree, '.git'), `gitdir: ${join(g.root, 'evil')}\n`)
+    expect(body(localRun(g))).toMatchObject({ status: 'refused', reason: expect.stringMatching(/\.git/) })
+    const h = ready()
+    writeFileSync(join(h.fixDir, 'work', 'candidate.json'), JSON.stringify({ status: 'proposal-only', candidateRevision: 'x' }))
+    expect(body(localRun(h))).toMatchObject({ status: 'refused', reason: expect.stringMatching(/candidate/) })
+    expect([...calls(f), ...calls(g), ...calls(h)]).toEqual([])
+  }, BUDGET_MS)
+})
