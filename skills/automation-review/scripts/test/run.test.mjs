@@ -101,6 +101,13 @@ describe('run.mjs main guard', () => {
     expect(jsonLine(out.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', error: 'UNKNOWN_COMMAND' })
   })
 
+  it('file without --run / --case exits 1 USAGE (SPEC-actions F4), and --help names it', () => {
+    const out = node(['file'])
+    expect(out.status).toBe(1)
+    expect(jsonLine(out.stdout)).toMatchObject({ command: 'file', error: 'USAGE' })
+    expect(sh(['--help']).stdout).toContain('run.sh file --run <run folder> --case <caseId>')
+  })
+
   it('--help exits 0', () => {
     const out = node(['--help'])
     expect(out.status).toBe(0)

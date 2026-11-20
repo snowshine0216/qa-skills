@@ -36,7 +36,8 @@ const packetReport = (r, ids, kind, scope) => (scope === 'earlier'
 const handOf = (run) => (run.state === 're-rendered' ? run.hand ?? null : null)
 
 // `save`: record a failed render's errors in run.json (handed-off only; past the handoff run.json is never written).
-const reRender = async (ctx, run, save) => {
+// Also the re-render of `run.sh file` (SPEC-actions F4), which never saves run.json.
+export const reRenderInPlace = async (ctx, run, save) => {
   const r = await renderStored(ctx, run, { hand: handOf(run), keepState: true })
   if (!r.renderErrors) return { render: r.render }
   if (save) await saveRun(ctx, r.run)
@@ -49,7 +50,7 @@ const append = async (dataRoot, records) => {
 }
 
 const renderedBody = async ({ ctx, run, path, ids, save }, body) => {
-  const rendered = await reRender(ctx, run, save)
+  const rendered = await reRenderInPlace(ctx, run, save)
   if (rendered.error) return { error: { ...rendered.error, state: run.state, approved: ids, path } }
   return { state: run.state, path, body: { ...body, render: rendered.render } }
 }

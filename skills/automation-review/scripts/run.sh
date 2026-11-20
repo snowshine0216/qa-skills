@@ -26,6 +26,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" \
       --when YYYY-MM-DD [--jira KEY] [--note "<words>"]                    # a hand check done by a person, as reported
   bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]  # outcomes.jsonl (read-only)
+  bash skills/automation-review/scripts/run.sh file --run <run folder> --case <caseId>   # session C: file an approved ticket
   bash skills/automation-review/scripts/run.sh schedule status --profile <id>   # settings, trigger (Grok bot), last fire, next slot
   bash skills/automation-review/scripts/run.sh schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard]
   bash skills/automation-review/scripts/run.sh schedule due --profile <id> [--force]   # the scheduler gate (read-only)
@@ -89,6 +90,13 @@ Scheduled runs: skills/automation-review/scripts/scheduled.sh <profile> [--force
 (fired hourly by the automation-review Grok bot, scheduled/grok-bot.md; ADR 0054 + amendment): lock, schedule due,
 then session A (review, to handed-off) and session B (hand check); registry/schedule-log.jsonl (not-due fires:
 logs/sessions/<profile>-fires.jsonl).
+file (session C, SPEC-actions F4): only for a case whose ticket state is approved and a profile with handoff.jira
+project + issueType. It checks handoff/jira/<slug>.ticket.json (written by the session's agent: summary, description,
+steps, expected, actual, environment, comment; no placeholder, password or secret), searches the profile project for an
+open ticket naming the TC id (skills/jira-cli search-jira.sh) and adds ONE evidence comment to it (linked), else creates
+the ticket with the profile fields and label ai-discovered and attaches hand/<slug>/attempt-*.png (filed); then appends
+a jira-linked outcome, writes handoff/jira/<slug>.result.json { status filed|linked|failed, reason?, at } and re-renders
+the report in place. A failed attempt writes the result file only (ticket: failed; approve again to retry).
 Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 USAGE
   exit 0

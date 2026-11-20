@@ -1,0 +1,253 @@
+// `run.sh file --run <dir> --case <id>` (SPEC-actions F4) end to end on a pipeline run whose hand check
+// found FAIL PRODUCT and whose ticket the owner approved, with a fake jira / curl first on PATH (the real
+// jira-cli wrappers run; Jira is never reached).
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { slug, validateOutcome } from '../../../../../lib/qa-review/index.mjs'
+import { approveCommand } from '../../lib/cli/approve.mjs'
+import { fileCommand } from '../../lib/cli/file.mjs'
+import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
+import { runCommand } from '../../lib/cli/runCommand.mjs'
+import { outcomesPath } from '../../lib/outcomes/events.mjs'
+import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
+import { FAKE_TOKEN, fakeCalls, fakeJira } from '../file/fakeJira.mjs'
+import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
+
+const RUN = 'reporteditor:2026-11-18'
+const PROD = `${RUN}:wdio-jenkins:Menubar:TC85654`
+const PROD_SLUG = slug(PROD)
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4b30000000049454e44ae426082', 'hex')
+
+let root
+let dir
+let fake
+let profilesDir
+const readText = (path) => readFileSync(path, 'utf8')
+const readJson = (path) => JSON.parse(readText(path))
+const baseDeps = () => ({
+  ...pipelineDeps(root), packPath: join(root, 'pack.json'), now: () => new Date('2026-11-19T06:00:00Z'),
+  stampIo: { stamp: async () => ({ ok: true }), hasSessionStamp: () => false },
+})
+const deps = (behaviour = {}, over = {}) => {
+  const base = baseDeps()
+  return { ...base, profilesDir, env: { ...base.env, ...fakeJira(fake, behaviour) }, now: () => new Date('2026-11-19T07:00:00Z'), ...over }
+}
+const file = (behaviour, over) => fileCommand(['--run', dir, '--case', PROD], deps(behaviour, over))
+const outcomes = () => (existsSync(outcomesPath(root)) ? readText(outcomesPath(root)).trim().split('\n').map((l) => JSON.parse(l)) : [])
+const linked = () => outcomes().filter((o) => o.event === 'jira-linked')
+const resultFile = () => join(dir, 'handoff', 'jira', `${PROD_SLUG}.result.json`)
+const ticketFile = () => join(dir, 'handoff', 'jira', `${PROD_SLUG}.ticket.json`)
+const rowOf = (tc) => readText(join(dir, 'report.html')).split('\n').find((l) => l.startsWith('<tr>') && l.includes(`<td>${tc}</td>`))
+const jiraVerbs = () => fakeCalls(fake).map((c) => (c.argv[0] === 'curl' ? 'curl' : c.argv.slice(0, 2).join(' ')))
+
+const writeProfile = (jira) => {
+  profilesDir = join(root, 'profiles')
+  mkdirSync(profilesDir, { recursive: true })
+  const profile = readJson(join(PROFILES_DIR, 'reporteditor.json'))
+  writeFileSync(join(profilesDir, 'reporteditor.json'), JSON.stringify({ ...profile, handoff: { ...profile.handoff, ...(jira ? { jira } : {}) } }))
+}
+
+const TICKET = {
+  summary: 'Report Editor: the File menu has no Close item', description: 'The File menu of the report editor lists no Close item.',
+  steps: '1. Open the report as the test user\n2. Click File', expected: 'Close is listed', actual: 'Close is missing',
+  environment: 'Library web, Chrome', comment: 'The 2026-11-19 hand check saw it again.',
+}
+const writeTicket = (over = {}) => {
+  mkdirSync(join(dir, 'handoff', 'jira'), { recursive: true })
+  writeFileSync(ticketFile(), JSON.stringify({ ...TICKET, ...over }))
+}
+
+const failProduct = () => {
+  const at = join(dir, 'hand', PROD_SLUG)
+  mkdirSync(at, { recursive: true })
+  for (const n of [1, 2, 3]) {
+    writeFileSync(join(at, `attempt-${n}.png`), PNG)
+    writeFileSync(join(at, `attempt-${n}.json`), JSON.stringify({ n, startedAt: '2026-11-19T06:00:00Z', endedAt: '2026-11-19T06:01:00Z', outcome: 'not-expected', steps: [{ action: 'open the report', url: null, observation: 'Close missing' }] }))
+  }
+  writeFileSync(join(at, 'REPRO.md'), '1. Open the report\n2. Click File\nExpect: Close is listed\nActual: Close is missing\n')
+  const attempts = [1, 2, 3].map((n) => ({ n, outcome: 'not-expected', observation: 'Close missing', screenshot: join(at, `attempt-${n}.png`) }))
+  writeFileSync(join(dir, 'hand', `${PROD_SLUG}.json`), JSON.stringify({
+    caseId: PROD, verdict: 'FAIL PRODUCT', class: 'PRODUCT', attempts,
+    actionsPerformed: [{ step: 2, action: "reportMenubar.clickMenuItem('File')", target: 'File menu' }],
+    notes: 'Close is missing every time.', when: '2026-11-19', jira: null,
+  }))
+}
+
+const approveJira = () => approveCommand(['--run', dir, '--case', PROD, '--for', 'jira', '--note', 'file it'], { ...baseDeps(), profilesDir })
+
+beforeEach(async () => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-file-')))
+  fake = join(root, 'fake')
+  writeProfile({ project: 'BCIN', issueType: 'Bug', labels: ['areview'], components: ['Report Editor'], priority: 'High' })
+  const out = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors(root) })
+  expect(out.state).toBe('handed-off')
+  dir = runDirOf(root)
+  expect((await handCommand(['--run', dir], baseDeps())).state).toBe('awaiting-hand')
+  failProduct()
+  expect(await handResumeCli(['--run', dir], baseDeps())).toMatchObject({ exitCode: 0, state: 're-rendered' })
+})
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+describe('approved, no open ticket for the TC → create + attach → filed', () => {
+  beforeEach(async () => {
+    expect(await approveJira()).toMatchObject({ exitCode: 0 })
+    writeTicket()
+  })
+
+  it('creates the issue with the profile fields (ai-discovered added), attaches the screenshots, records jira-linked filed', async () => {
+    const run = readText(join(dir, 'run.json'))
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
+    expect(out).toMatchObject({ exitCode: 0, command: 'file', status: 'filed', jira: 'BCIN-777', mode: 'filed', commented: false, state: 're-rendered' })
+    expect(jiraVerbs()).toEqual(['issue list', 'issue create', 'curl'])
+    const [search, create, attach] = fakeCalls(fake)
+    expect(search.argv).toEqual(expect.arrayContaining(['--project', 'BCIN']))
+    expect(search.argv.join(' ')).toContain('TC85654')
+    expect(create.argv).toEqual(expect.arrayContaining(['-p', 'BCIN', '-t', 'Bug', '-s', TICKET.summary, '-y', 'High', '-C', 'Report Editor']))
+    expect(create.argv.filter((a, i) => create.argv[i - 1] === '-l')).toEqual(['areview', 'ai-discovered'])
+    expect(create.body).toContain('## Steps to reproduce\n1. Open the report as the test user')
+    expect(create.body).toContain('Test case: TC85654 (Menubar)')
+    expect(create.body).toContain(`hand/${PROD_SLUG}/REPRO.md`)
+    expect(attach.argv).toContain('https://example.atlassian.net/rest/api/3/issue/BCIN-777/attachments')
+    expect(attach.argv.filter((a) => a.startsWith('file=@'))).toHaveLength(3)
+    expect(attach.argv.join('\n')).not.toContain(FAKE_TOKEN)
+    const [event] = linked()
+    expect(validateOutcome(event)).toEqual({ ok: true, errors: [] })
+    expect(event).toMatchObject({
+      caseKey: 'wdio-jenkins:Menubar:TC85654', settles: PROD,
+      value: { jira: 'BCIN-777', mode: 'filed', commented: false, evidence: [`hand/${PROD_SLUG}/REPRO.md`, `hand/${PROD_SLUG}/attempt-1.png`, `hand/${PROD_SLUG}/attempt-2.png`, `hand/${PROD_SLUG}/attempt-3.png`] },
+      source: { kind: 'areview-file' },
+    })
+    expect(readJson(resultFile())).toEqual({ status: 'filed', at: '2026-11-19T07:00:00Z' })
+    expect(rowOf('TC85654')).toContain('BCIN-777')
+    expect(readText(join(dir, 'run.json'))).toBe(run)
+    expect(readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === PROD).actions.ticket).toMatchObject({ state: 'filed', ref: 'BCIN-777' })
+  })
+
+  it('a create failure: result failed with the reason, no outcome, exit 2; the report shows ticket: failed', async () => {
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss', FAKE_JIRA_CREATE: 'fail' })
+    expect(out).toMatchObject({ exitCode: 2, error: 'JIRA_FAILED', status: 'failed' })
+    expect(readJson(resultFile())).toMatchObject({ status: 'failed', reason: expect.stringContaining('priority is invalid'), at: '2026-11-19T07:00:00Z' })
+    expect(linked()).toEqual([])
+    expect(rowOf('TC85654')).toContain('ticket: failed')
+  })
+
+  it('a search failure stops before any write', async () => {
+    const out = await file({ FAKE_JIRA_SEARCH: 'fail' })
+    expect(out).toMatchObject({ exitCode: 2, error: 'JIRA_FAILED' })
+    expect(jiraVerbs()).toEqual(['issue list'])
+    expect(linked()).toEqual([])
+  })
+
+  it('failed screenshots after the create keep the filing (the ticket exists) and say so in the result', async () => {
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss', FAKE_CURL: 'fail' })
+    expect(out).toMatchObject({ exitCode: 0, status: 'filed', jira: 'BCIN-777' })
+    expect(readJson(resultFile())).toMatchObject({ status: 'filed', reason: expect.stringContaining('screenshots not attached') })
+    expect(linked()).toHaveLength(1)
+  })
+})
+
+describe('approved, an open ticket names the TC → one comment → linked', () => {
+  beforeEach(async () => {
+    expect(await approveJira()).toMatchObject({ exitCode: 0 })
+    writeTicket()
+  })
+
+  it('comments once on the oldest hit with the new evidence, attaches, never creates, records linked-existing commented', async () => {
+    const out = await file({ FAKE_JIRA_SEARCH: 'hit' })
+    expect(out).toMatchObject({ exitCode: 0, status: 'linked', jira: 'BCIN-99', mode: 'linked-existing', commented: true })
+    expect(jiraVerbs()).toEqual(['issue list', 'issue comment', 'curl'])
+    const comment = fakeCalls(fake)[1]
+    expect(comment.argv.slice(0, 4)).toEqual(['issue', 'comment', 'add', 'BCIN-99'])
+    expect(comment.body).toContain(TICKET.comment)
+    expect(comment.body).toContain('automation-review 2026-11-18')
+    expect(comment.body).toContain('Repro: Actual: Close is missing')
+    expect(comment.body).toContain('Screenshots: attempt-1.png, attempt-2.png, attempt-3.png')
+    expect(linked().map((o) => o.value)).toEqual([expect.objectContaining({ jira: 'BCIN-99', mode: 'linked-existing', commented: true })])
+    expect(readJson(resultFile())).toEqual({ status: 'linked', at: '2026-11-19T07:00:00Z' })
+    expect(rowOf('TC85654')).toContain('BCIN-99')
+  })
+
+  it('a second file for the same case is refused: no second comment', async () => {
+    expect((await file({ FAKE_JIRA_SEARCH: 'hit' })).exitCode).toBe(0)
+    const before = fakeCalls(fake).length
+    expect(await file({ FAKE_JIRA_SEARCH: 'hit' })).toMatchObject({ exitCode: 1, error: 'NOT_APPROVED', actionState: 'linked' })
+    expect(fakeCalls(fake)).toHaveLength(before)
+    expect(linked()).toHaveLength(1)
+  })
+
+  it('a comment failure: failed, nothing recorded', async () => {
+    expect(await file({ FAKE_JIRA_SEARCH: 'hit', FAKE_JIRA_COMMENT: 'fail' })).toMatchObject({ exitCode: 2, error: 'JIRA_FAILED' })
+    expect(linked()).toEqual([])
+    expect(readJson(resultFile()).status).toBe('failed')
+  })
+})
+
+describe('the ticket text is checked before Jira is touched', () => {
+  beforeEach(async () => { expect(await approveJira()).toMatchObject({ exitCode: 0 }) })
+
+  it.each([
+    ['a placeholder', { steps: '1. Open <open URL>' }, 'steps: contains a template placeholder'],
+    ['a password', { environment: 'password: hunter22' }, 'environment: writes a password'],
+    ['an empty field', { expected: '' }, 'expected: must be non-empty text'],
+  ])('%s → FILE_FAILED, result failed, no Jira call', async (_, over, error) => {
+    writeTicket(over)
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
+    expect(out).toMatchObject({ exitCode: 1, error: 'FILE_FAILED', status: 'failed', errors: [error] })
+    expect(fakeCalls(fake)).toEqual([])
+    expect(readJson(resultFile())).toMatchObject({ status: 'failed', reason: expect.stringContaining(error) })
+  })
+
+  const caseSecret = () => {
+    const casePath = join(dir, 'cases', `${PROD_SLUG}.json`)
+    const kase = readJson(casePath)
+    writeFileSync(casePath, JSON.stringify({ ...kase, account: { ...kase.account, password: { value: 'Case-Pw-7781', source: 'console:L5', secret: true } } }))
+    return 'Case-Pw-7781'
+  }
+  const handSecret = () => {
+    mkdirSync(join(dir, 'hand', 'secrets'), { recursive: true })
+    writeFileSync(join(dir, 'hand', 'secrets', `${PROD_SLUG}.json`), JSON.stringify({ caseId: PROD, user: 'qa', password: 'Hand-Pw-5512' }))
+    return 'Hand-Pw-5512'
+  }
+
+  it.each([['the case file', caseSecret], ['a reachable hand secrets file', handSecret]])('a password of %s is refused, and not echoed', async (_, plant) => {
+    const password = plant()
+    writeTicket({ description: `Logged in with ${password} and opened the report.` })
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
+    expect(out).toMatchObject({ exitCode: 1, error: 'FILE_FAILED', errors: ['description: holds a secret value'] })
+    expect(JSON.stringify(out)).not.toContain(password)
+    expect(readText(resultFile())).not.toContain(password)
+    expect(fakeCalls(fake)).toEqual([])
+  })
+
+  it('no ticket file → FILE_FAILED (the agent writes it first)', async () => {
+    expect(await file({})).toMatchObject({ exitCode: 1, error: 'FILE_FAILED', status: 'failed' })
+    expect(readJson(resultFile()).reason).toContain('.ticket.json')
+  })
+})
+
+describe('refusals: nothing is attempted, no result file', () => {
+  it('without the jira approval (ticket: awaiting approval)', async () => {
+    writeTicket()
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss' })).toMatchObject({ exitCode: 1, error: 'NOT_APPROVED', actionState: 'awaiting-approval' })
+    expect(fakeCalls(fake)).toEqual([])
+    expect(existsSync(resultFile())).toBe(false)
+  })
+
+  it('with handoff.jira not configured (project / issue type unset)', async () => {
+    writeProfile(null)
+    expect(await approveJira()).toMatchObject({ exitCode: 0 })
+    writeTicket()
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss' })).toMatchObject({ exitCode: 1, error: 'JIRA_NOT_CONFIGURED' })
+    expect(fakeCalls(fake)).toEqual([])
+    expect(existsSync(resultFile())).toBe(false)
+  })
+
+  it('usage, not a run, a case of another run', async () => {
+    expect(await fileCommand(['--run', dir], deps())).toMatchObject({ exitCode: 1, error: 'USAGE' })
+    expect(await fileCommand(['--run', join(root, 'nope'), '--case', PROD], deps())).toMatchObject({ exitCode: 1, error: 'NOT_A_RUN' })
+    expect(await fileCommand(['--run', dir, '--case', 'reporteditor:2026-11-01:wdio-jenkins:Menubar:TC85654'], deps())).toMatchObject({ exitCode: 1, error: 'CASE_NOT_IN_RUN' })
+    expect(await fileCommand(['--run', dir, '--case', `${RUN}:wdio-jenkins:Menubar:TC0`], deps())).toMatchObject({ exitCode: 1, error: 'CASE_NOT_FOUND' })
+  })
+})

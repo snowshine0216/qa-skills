@@ -36,7 +36,8 @@ import { runDefaults } from './runDeps.mjs'
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 const where = (command, runDir, run) => ({ command, runDir, runId: run.runId, state: run.state })
 
-const openRun = async (command, runArg) => {
+/** run.json of the run folder, or a NOT_A_RUN body (also used by `file`). */
+export const openRun = async (command, runArg) => {
   const runDir = resolve(runArg)
   const run = await readJsonOrNull(join(runDir, 'run.json'))
   if (run?.apiVersion !== 'automation-review/v1') return { error: { exitCode: 1, command, error: 'NOT_A_RUN', message: `no readable automation-review run.json in ${runDir}`, runDir } }
