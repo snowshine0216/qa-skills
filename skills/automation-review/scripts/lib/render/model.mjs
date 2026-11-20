@@ -60,6 +60,7 @@ export const buildModel = (input) => {
     expiredKnown: input.expiredKnown ?? [],
     handNotices: input.handNotices ?? [],
     runFolder: input.runFolder ?? null,
+    actionWarnings: input.actionInputs?.warnings ?? [],
     children: run.gather?.children ?? [],
     cases,
     environment: environmentOf(cases),

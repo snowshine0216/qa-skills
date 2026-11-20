@@ -5,7 +5,7 @@ import { renderCard } from './card.mjs'
 import { renderCounts } from './counts.mjs'
 import { esc } from './escape.mjs'
 import { renderExpiredKnown } from './expiredKnown.mjs'
-import { renderHandNotices } from './handCheck.mjs'
+import { renderHandNotices, renderNotices } from './handCheck.mjs'
 import { renderMeta, renderResolution, renderViewHeader } from './meta.mjs'
 import { renderPatternNotes } from './patterns.mjs'
 import { PAGE_STYLES } from './styles.mjs'
@@ -27,7 +27,7 @@ export const renderPage = (model) => [
   head(model.title),
   '<body><div class="wrap">',
   `<h1>${esc(model.title)}</h1>`,
-  ...[renderHandNotices(model.handNotices)].filter(Boolean),
+  ...[renderHandNotices(model.handNotices), renderNotices('Actions', model.actionWarnings)].filter(Boolean),
   renderMeta(model),
   renderCounts(model.counts),
   renderPatternNotes(model),

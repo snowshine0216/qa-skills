@@ -50,4 +50,19 @@ describe('renderPhase (I/O edge)', () => {
     expect(seen[0].actionInputs.repro).toEqual({ [kase.caseKey]: 'hand/rep/REPRO.md' })
     expect(seen[0].actionInputs.results).toEqual({ [kase.caseId]: { jira: null, fix: null } })
   })
+
+  it('an unreadable outcomes.jsonl still renders, with the warning in the render report (SPEC-actions F3)', async () => {
+    const dataRoot = mkdtempSync(join(tmpdir(), 'render-phase-root-'))
+    const runDir = join(dataRoot, 'output/automation-review/synth/2026-11-18')
+    mkdirSync(join(dataRoot, 'output/automation-review/registry'), { recursive: true })
+    mkdirSync(runDir, { recursive: true })
+    writeFileSync(join(dataRoot, 'output/automation-review/registry/outcomes.jsonl'), 'not json\n')
+    const seen = []
+    const renderRun = (input) => { seen.push(input); return { ok: true, html: '<html></html>\n', summary: { counts: {}, quality: {} }, cards: [] } }
+    const ctx = { profile: {}, runDir, clock: () => new Date('2026-11-19T05:00:00Z'), renderRun }
+    const run = { runId: 'synth:2026-11-18', state: 'hand-done', history: [], phases: [], errors: [] }
+    const out = await renderPhase(ctx, run, { snapshots: [], cases: [], to: 're-rendered' })
+    expect(seen[0].actionInputs.warnings).toEqual([expect.stringMatching(/^outcomes\.jsonl unreadable/)])
+    expect(out.render.warnings).toEqual(seen[0].actionInputs.warnings)
+  })
 })

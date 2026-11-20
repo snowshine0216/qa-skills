@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildModel } from '../../lib/render/model.mjs'
-import { handNotices, renderHandNotices, withHandChecks } from '../../lib/render/handCheck.mjs'
+import { handNotices, renderHandNotices, renderNotices, withHandChecks } from '../../lib/render/handCheck.mjs'
 import { renderPage } from '../../lib/render/shell.mjs'
 import { syntheticCases, syntheticInput } from './fixtures/synthetic.mjs'
 
@@ -34,6 +34,11 @@ describe('handNotices / renderHandNotices', () => {
     const notices = handNotices([result('TC1001_01'), result('TC2002', { status: 'scope-violation', verdict: 'INCONCLUSIVE (scope violation)', violations: [{ action: '<script>x</script>' }, { action: 'b' }] })])
     expect(notices).toEqual([`Hand check scope violation: TC2002 (${id('TC2002')}) logged 2 actions outside the allowed list; its verdict is voided as INCONCLUSIVE (scope violation). See hand/s_TC2002.json.`])
     expect(renderHandNotices([])).toBe('')
+  })
+
+  it('renderNotices: the same red box under another label (the action inputs warnings, SPEC-actions F3)', () => {
+    expect(renderNotices('Actions', ['outcomes.jsonl <bad>'])).toBe('<div class="pat" style="color:#b3261e;background:#fdecea;border-color:#b3261e"><b>Actions.</b> outcomes.jsonl &lt;bad&gt;</div>')
+    expect(renderNotices('Actions', [])).toBe('')
   })
 
   it('renders a red notice box with the existing .pat class, escaped', () => {

@@ -21,7 +21,7 @@ import { phaseTracer } from './measure.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
-const renderReport = (out, written, runDir) => ({
+const renderReport = (out, written, runDir, warnings) => ({
   action: written.action,
   previous: written.previous,
   cards: out.cards.length,
@@ -30,6 +30,7 @@ const renderReport = (out, written, runDir) => ({
   reportPath: join(runDir, 'report.html'),
   reportBytes: written.bytes,
   sha256: written.sha256,
+  ...(warnings.length > 0 ? { warnings } : {}),
 })
 
 /**
@@ -54,7 +55,7 @@ export const renderPhase = async (ctx, run, { snapshots, cases, pending = [], ex
   trace('render', 'close', times.endedAt)
   const next = transition(addPhase(run, { name: 'render', ...times }), to, isoNow(ctx.clock))
   if (!next.ok) throw new Error(next.error)
-  return { run: next.run, render: renderReport(out, written, ctx.runDir) }
+  return { run: next.run, render: renderReport(out, written, ctx.runDir, actionInputs.warnings) }
 }
 
 /**

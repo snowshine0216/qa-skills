@@ -22,6 +22,14 @@ const expectedEntries = (summary) => [
 ]
 
 describe('renderRun', () => {
+  it('shows an unreadable action registry as the red notice at the top of the page (SPEC-actions F3)', () => {
+    const warning = 'outcomes.jsonl unreadable (outcomes.jsonl:L1: not JSON); read as empty'
+    const out = renderRun({ ...exampleInput(), actionInputs: { approvals: [], outcomes: [], results: {}, repro: {}, warnings: [warning] } })
+    expect(out.ok).toBe(true)
+    expect(out.html).toContain(`<b>Actions.</b> ${warning}</div>`)
+    expect(renderRun(exampleInput()).html).not.toContain('<b>Actions.</b>')
+  })
+
   it('renders the example run: valid summary, sha256 of the page, clean self-check', () => {
     const out = renderRun(exampleInput())
     expect(out.errors).toEqual([])
