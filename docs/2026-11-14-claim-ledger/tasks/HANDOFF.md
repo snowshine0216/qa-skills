@@ -1,27 +1,28 @@
-# Handoff: harness-scorecard, unit details Phase 1 and 2 done (2026-11-18)
+# Handoff: harness-scorecard, no silent pending merged (2026-11-20)
 
-Start here in a new session. Read this file, then `SPEC-unit-details.md`,
-`tasks/plan-unit-details.md` and `tasks/todo-unit-details.md` (all in `docs/2026-11-14-claim-ledger/`),
-then run `git status` and `git log --oneline main..HEAD`. For background: `SPEC-data-accuracy.md`
-§4.5–4.9 (units panel, evidence) and `METRICS-CATALOG.md`.
+Start here in a new session. Read this file (§ Current, then § Next: area 1, cost and time), then
+run `git status` and `git log --oneline main..HEAD`. The last shipped work is
+`SPEC-no-silent-pending.md` with `tasks/plan-no-silent-pending.md` and `tasks/todo-no-silent-pending.md`
+(all in `docs/2026-11-14-claim-ledger/`). For background: `SPEC-data-accuracy.md` §4.5–4.9 (units
+panel, evidence) and `METRICS-CATALOG.md`.
 
-**State (2026-11-19):** unit details Phase 1 and 2 are merged to `main` as #1228 (`144b77cc2`,
+**State (2026-11-20):** no silent pending is merged as #1235 (see § Current). **Earlier (2026-11-19):** unit details Phase 1 and 2 are merged to `main` as #1228 (`144b77cc2`,
 2026-11-18); the owner signed the answer-key amendment. Follow-up on branch
 `harness-scorecard-escape-population` (from `main` 6702c60a7): `escape.rate` counts only defects on
 features qa-test-plan or qa-test-run worked on (owner 2026-11-19; scratch copy 0 / 90 → 0 / 74).
 Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
 
-## Current (2026-11-20): no silent pending, built and reviewed (not pushed)
+## Current (2026-11-20): no silent pending, merged to `main` as #1235 (`3a8f978bc`)
 
-- **Branch:** `harness-scorecard-no-silent-pending` from `main` cf270b7df (escape population was merged
-  as #1230). Spec `SPEC-no-silent-pending.md` (owner approved every §6 recommendation), plan
+- **Branch:** `harness-scorecard-no-silent-pending` (from `main` cf270b7df), squash-merged as #1235 on
+  2026-11-20. Escape population was merged earlier as #1230. Spec `SPEC-no-silent-pending.md` (owner approved every §6 recommendation), plan
   `tasks/plan-no-silent-pending.md`, todo `tasks/todo-no-silent-pending.md`.
 - **Built:** T1–T3 (validate-run `filing-missing` / `filing-open` / `filing-format` / `filing-both`,
   shared `lib/qa-plans/results/filing.mjs`, qa-test-run docs, plan statuses `superseded`/`abandoned`);
   T4 reader `facts.filing`; T5 settle recurrence key; T6 plan closure; T7 routed pending reasons and
   the "The run did not file this issue. Is it real?" card; T8 stuck units in Data coverage; review
   fixes b9fb68ae9 (code-reviewer + test-engineer: every High/Medium fixed, §4.4 deferred).
-- **Gate:** 4,375 pass, 0 fail (`npx vitest run skills/harness-scorecard skills/qa-test-plan skills/qa-test-run skills/qa-wdio-author lib/tests/noBridgeSelector.test.mjs lib/run-receipt lib/qa-plans`).
+- **Pre-push core suites:** 2,301 pass. **Gate:** 4,375 pass, 0 fail (`npx vitest run skills/harness-scorecard skills/qa-test-plan skills/qa-test-run skills/qa-wdio-author lib/tests/noBridgeSelector.test.mjs lib/run-receipt lib/qa-plans`).
 - **Real check (scratch copy, collect 2026-11-20 ~02:15 UTC):** plan precision 108 / 116, 0 pending,
   147 left out (blind-BCIN-9416-20261020 experiment); plan.approved 10 / 10, BCIN-1140 umbrella and the
   blind folder left out; run precision 47 / 63, 12 pending, each "asked in Needs your input from
@@ -29,7 +30,11 @@ Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
   BCIN-10864/10866..10870 by title; queue 6 cards; 0 stuck. `validate-run` flags the BCIN-6386 run
   0952 and BCVE-11350 run 1132 (filing-missing on every undecided issue). Screenshots
   `output/playwright/harness-scorecard/nsp-*.png` (desktop + 390 px, 0 console errors, no sideways scroll).
-- **Owner steps:** review, then push / PR when you want it; after the merge, pull `main` and collect.
+- **Owner steps:** pull `main` in the primary checkout (`git pull --ff-only`), run a collect (the
+  re-reported-issue link runs at collect time), restart the server. Expect: Draft scenarios kept 0
+  pending; Reported findings confirmed real 12 pending, each with its card date (up to 11 more cards
+  on 2026-11-25); 0 stuck units under Data coverage. Optional: delete the merged remote branch
+  `harness-scorecard-escape-population`.
   The BCVE-11350 run (paused) should add `- Filing:` lines when it resumes. The blind folder has no
   `test-plan.md`, so it can't carry a status; the folder-name rule leaves it out.
 
