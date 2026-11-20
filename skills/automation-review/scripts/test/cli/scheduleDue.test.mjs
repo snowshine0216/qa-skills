@@ -121,7 +121,7 @@ describe('schedule due fileReady', () => {
 
   it('is empty while handoff.jira is not configured', async () => {
     plantFailProduct(root, { date: '2026-11-13' })
-    expect((await due()).fileReady).toEqual([])
+    expect((await dueWith(profilesWithJira(root, PROFILES_DIR, 'afternoon', null))).fileReady).toEqual([])
   })
 })
 

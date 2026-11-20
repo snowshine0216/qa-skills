@@ -469,8 +469,18 @@ check "--test-seams with --trigger grok-bot is a usage error (exit 1), nothing l
 fresh seams-off
 plant_ready > /dev/null
 plant_rendered_now
-sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon; rc=$?
-check "without --test-seams the jira test profile is ignored: no session C (the committed profile has no handoff.jira)" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ] && [ $(log_count) -eq 0 ]"
+PROFILES_NOJIRA="${T}/profiles-nojira"
+"${NODE_BIN}" --input-type=module -e "
+  import { profilesWithJira } from '${ROOT}/skills/automation-review/scripts/test/file/readyFixture.mjs'
+  import { PROFILES_DIR } from '${ROOT}/skills/automation-review/scripts/lib/runstate/loadProfile.mjs'
+  import { renameSync, rmSync } from 'node:fs'
+  rmSync(process.argv[2], { recursive: true, force: true })
+  renameSync(profilesWithJira(process.argv[1], PROFILES_DIR, 'afternoon', null), process.argv[2])
+" "${T}/nojira-src" "${PROFILES_NOJIRA}"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_NOJIRA}" -- afternoon --test-seams; rc=$?
+check "with --test-seams a test profile without handoff.jira is used: no session C" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ]"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_NOJIRA}" -- afternoon; rc=$?
+check "without --test-seams the test profile is ignored: the committed profile (handoff.jira set) runs session C" "[ $(calls) -eq 1 ] && [ \"\$(session_of 1)\" = C ]"
 
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]

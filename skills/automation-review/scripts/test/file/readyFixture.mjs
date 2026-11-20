@@ -33,11 +33,12 @@ export const plantFailProduct = (root, { profile = 'afternoon', date, tc = 'TC85
   return caseId
 }
 
-/** A profiles folder whose <id>.json is the committed one plus handoff.jira (null: none). */
+/** A profiles folder whose <id>.json is the committed one with handoff.jira replaced (null: none at all). */
 export const profilesWithJira = (root, committedDir, id, jira) => {
   const dir = join(root, 'profiles')
   mkdirSync(dir, { recursive: true })
   const profile = JSON.parse(readFileSync(join(committedDir, `${id}.json`), 'utf8'))
-  writeFileSync(join(dir, `${id}.json`), JSON.stringify({ ...profile, handoff: { ...profile.handoff, ...(jira ? { jira } : {}) } }))
+  const { jira: committed, ...handoff } = profile.handoff
+  writeFileSync(join(dir, `${id}.json`), JSON.stringify({ ...profile, handoff: { ...handoff, ...(jira ? { jira } : {}) } }))
   return dir
 }

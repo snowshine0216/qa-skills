@@ -34,9 +34,10 @@ describe('committed profiles', () => {
     expect(load(id).handoff.fix).toEqual({ mode: 'approved-draft', maxPerRun: 3 })
   })
 
-  it.each(['afternoon', 'reporteditor'])('%s sets no Jira project or issue type (the owner supplies them)', (id) => {
-    expect(load(id).handoff.jira?.project).toBeUndefined()
-    expect(load(id).handoff.jira?.issueType).toBeUndefined()
+  // Owner decision 2026-11-20 (SPEC-actions Q1): both profiles file into BCIN as Defect, priority Low, label
+  // ai-discovered; no components, no assignee.
+  it.each(['afternoon', 'reporteditor'])('%s files into BCIN as a Low Defect labelled ai-discovered (owner decision)', (id) => {
+    expect(load(id).handoff.jira).toEqual({ project: 'BCIN', issueType: 'Defect', labels: ['ai-discovered'], priority: 'Low' })
   })
 
   it.each(['afternoon', 'reporteditor'])('%s schedule is { at, model, tools } (the 48 h fields are gone)', (id) => {

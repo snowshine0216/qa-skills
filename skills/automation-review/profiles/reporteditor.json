@@ -26,6 +26,14 @@
     "fix": {
       "mode": "approved-draft",
       "maxPerRun": 3
+    },
+    "jira": {
+      "project": "BCIN",
+      "issueType": "Defect",
+      "labels": [
+        "ai-discovered"
+      ],
+      "priority": "Low"
     }
   },
   "handCheck": {

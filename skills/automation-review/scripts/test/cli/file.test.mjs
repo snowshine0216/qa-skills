@@ -47,7 +47,8 @@ const writeProfile = (jira) => {
   profilesDir = join(root, 'profiles')
   mkdirSync(profilesDir, { recursive: true })
   const profile = readJson(join(PROFILES_DIR, 'reporteditor.json'))
-  writeFileSync(join(profilesDir, 'reporteditor.json'), JSON.stringify({ ...profile, handoff: { ...profile.handoff, ...(jira ? { jira } : {}) } }))
+  const { jira: committed, ...handoff } = profile.handoff
+  writeFileSync(join(profilesDir, 'reporteditor.json'), JSON.stringify({ ...profile, handoff: { ...handoff, ...(jira ? { jira } : {}) } }))
 }
 
 const TICKET = {

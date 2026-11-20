@@ -26,7 +26,8 @@ describe('fileReadyFor', () => {
 
   it('nothing is ready without handoff.jira (no field is guessed)', async () => {
     plantFailProduct(root, { date: '2026-11-18' })
-    expect(await fileReadyFor({ dataRoot: root, profile: committed, now: NOW })).toEqual([])
+    const { jira, ...handoff } = committed.handoff
+    expect(await fileReadyFor({ dataRoot: root, profile: { ...committed, handoff }, now: NOW })).toEqual([])
   })
 
   it('not approved, or older than 30 days → not ready', async () => {
