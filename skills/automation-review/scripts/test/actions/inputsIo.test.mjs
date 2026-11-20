@@ -60,6 +60,14 @@ describe('readActionInputs (I/O edge)', () => {
     expect(results[sibling.caseId].fix).toEqual({ status: 'failed', reason: `unreadable result file ${resultPath('fix', sibling.caseId)} (status merged)`, at: null })
   })
 
+  it('trims a result reason and drops a blank one (the summary validator refuses blank reasons)', async () => {
+    const { runDir } = setup()
+    write(join(runDir, resultPath('jira', kase.caseId)), JSON.stringify({ status: 'failed', reason: ' ', at: '2026-11-18T07:00:00Z' }))
+    write(join(runDir, resultPath('fix', kase.caseId)), JSON.stringify({ status: 'failed', reason: '  local run red \n', at: '2026-11-18T07:00:00Z' }))
+    const { results } = await readActionInputs({ runDir, run: {}, cases: [kase] })
+    expect(results[kase.caseId]).toEqual({ jira: { status: 'failed', at: '2026-11-18T07:00:00Z' }, fix: { status: 'failed', reason: 'local run red', at: '2026-11-18T07:00:00Z' } })
+  })
+
   it('maps each hand result\'s REPRO.md (when present) to the representative and its siblings by caseKey', async () => {
     const { runDir } = setup()
     write(join(runDir, 'hand/rep-slug/REPRO.md'), '# steps')

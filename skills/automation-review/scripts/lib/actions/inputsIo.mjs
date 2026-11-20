@@ -18,6 +18,9 @@ export const resultPath = (target, caseId) => join('handoff', target, `${slug(ca
 
 const unreadable = (rel, detail = '') => ({ status: 'failed', reason: `unreadable result file ${rel}${detail}`, at: null })
 
+// A reason is trimmed; a blank one is dropped (cases[].actions reasons must be non-empty).
+const reasonOf = (reason) => (typeof reason === 'string' && reason.trim() !== '' ? { reason: reason.trim() } : {})
+
 // { missing } | { value } | { broken }: a missing file is no attempt; a broken one a failed attempt.
 const readJson = async (path) => {
   try {
@@ -34,7 +37,7 @@ const readResult = async (runDir, target, caseId) => {
   if (read.broken) return unreadable(rel)
   const { value } = read
   if (!RESULT_STATUSES[target].includes(value?.status)) return unreadable(rel, ` (status ${value?.status})`)
-  return { status: value.status, ...(typeof value.reason === 'string' ? { reason: value.reason } : {}), at: value.at ?? null }
+  return { status: value.status, ...reasonOf(value.reason), at: value.at ?? null }
 }
 
 const resultsOf = async (runDir, cases) => Object.fromEntries(await Promise.all(cases.map(async (c) => [
