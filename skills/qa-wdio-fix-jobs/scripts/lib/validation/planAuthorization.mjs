@@ -6,6 +6,12 @@ import {
   assertionChangeErrors,
 } from "./assertionChanges.mjs";
 import { approvalErrors } from "./planApproval.mjs";
+import {
+  APPROVED_DRAFT,
+  PLAN_KEYS as APPROVED_DRAFT_PLAN_KEYS,
+  approvedDraftApprovalErrors,
+  planModeErrors,
+} from "../approved/planMode.mjs";
 export { authorizationDigest } from "./planApproval.mjs";
 
 const VERSION = "qa-wdio-fix-plan/v1";
@@ -148,11 +154,30 @@ function authorizationErrors(value, specPaths) {
   ];
 }
 
+// The human path checks the approval digests; --mode approved-draft (ADR 0055) checks the automation-review
+// approval reference and the mode's limits instead (approved/planMode.mjs).
+const modeChecks = (mode) =>
+  mode === APPROVED_DRAFT
+    ? {
+        keys: APPROVED_DRAFT_PLAN_KEYS,
+        approval: (plan) => [
+          ...approvedDraftApprovalErrors(plan.approval),
+          ...planModeErrors(plan),
+        ],
+      }
+    : {
+        keys: PLAN_KEYS,
+        approval: (plan, humanBytes) =>
+          approvalErrors(plan.approval, plan.authorization, humanBytes),
+      };
+
 export async function readPlanAuthorization({
   planPath,
   reuseEvidencePath,
   specPaths = [],
+  mode = null,
 } = {}) {
+  const checks = modeChecks(mode);
   const expectedPlan = resolve(dirname(planPath), "fix_plan.json");
   const runDir = resolve(dirname(planPath), "..");
   const expectedEvidence = join(runDir, "context", "page_object_reuse.json");
@@ -182,17 +207,18 @@ export async function readPlanAuthorization({
       errors: [...errors, `fix_plan.md is unreadable: ${error.message}`],
     };
   }
-  if (!exactKeys(plan, PLAN_KEYS))
+  if (!exactKeys(plan, checks.keys))
     errors.push("fix_plan.json has invalid top-level fields");
   if (plan.version !== VERSION)
     errors.push(`fix_plan.json version must be ${VERSION}`);
   errors.push(...authorizationErrors(plan.authorization, specPaths));
-  errors.push(...approvalErrors(plan.approval, plan.authorization, humanBytes));
+  errors.push(...checks.approval(plan, humanBytes));
   return {
     ok: errors.length === 0,
     errors,
     runDir,
     authorization: plan.authorization,
     approval: plan.approval,
+    proposals: plan.proposals ?? [],
   };
 }

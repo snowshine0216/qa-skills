@@ -175,3 +175,23 @@ export const refreshAuthorizationDigest = (path, plan) => {
   writeJson(path, plan);
 };
 export { write };
+
+// ADR 0055: the same fixture with an approved-draft plan: the automation-review approval reference instead of
+// the human digests, and a proposals list.
+export const APPROVED_CASE = "afternoon:2026-11-19:wdio-jenkins:Menubar:TC_FIX_01";
+export function approvedDraftFixture() {
+  const fixture = createValidationFixture();
+  const plan = readJson(fixture.planPath);
+  writeJson(fixture.planPath, {
+    version: plan.version,
+    authorization: plan.authorization,
+    proposals: [{ kind: "assertion", summary: "expect the new title text" }],
+    approval: {
+      mode: "approved-draft",
+      areview_run: join(fixture.runDir, "areview-run"),
+      case_id: APPROVED_CASE,
+      approved_at: "2026-11-20T09:00:00Z",
+    },
+  });
+  return fixture;
+}
