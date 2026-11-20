@@ -110,9 +110,12 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
   (`*.result.json`, `*.ticket.json`, other files and folders); stale packets still go.
 - `approve` re-renders the report in place after recording (state kept, earlier page in `versions/`); it does not refresh the
   publish copy. An unreadable `approvals.jsonl` / `outcomes.jsonl` renders as empty with a red "Actions." notice at the top.
-- Open: `approve` needs a `handed-off` run, so after this run's hand check (`re-rendered`) a hand FAIL PRODUCT can only be
-  approved for jira on a later run of the same open call (matched by caseKey). F4 should decide whether `approve` accepts a
-  `re-rendered` run.
+- `approve --for jira | fix` is taken on a `handed-off`, `awaiting-hand` or `re-rendered` run (the per-case action gate
+  decides), so a hand FAIL PRODUCT is approvable on the run that found it; `diagnose` and `hand-action` keep the `handed-off`
+  rule. Past the handoff the smallest safe option is used: the approval is recorded and the report re-rendered in place, but
+  `handoff/` is not rebuilt and `run.json` is not written (the hand check's packets, `hand/`, its manifest and recorded sha256
+  stay as `hand` left them). The re-render keeps the state: a `re-rendered` run keeps its hand results (as `hand-resume`
+  renders it), an `awaiting-hand` run renders as the handed-off page.
 
 ## F4: session C, approve then file
 
