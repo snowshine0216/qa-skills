@@ -1,30 +1,25 @@
-// `schedule install|status|uninstall|set` (SPEC-scheduler "Install", "Owner change 2026-11-19") over a
-// temp HOME and a temp data root (QA_SKILLS_MAIN_ROOT), with a fake launchctl and a fixed clock.
+// `schedule status|set` (SPEC-scheduler "Owner change 2026-11-19", "F2": no LaunchAgent, the Grok bot
+// triggers scheduled.sh) over a temp data root (QA_SKILLS_MAIN_ROOT) and a fixed clock.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { scheduleLogPath, scheduleSettingsPath } from '../../../../../lib/qa-review/dataRoot.mjs'
+import { scheduleFiresPath, scheduleLogPath, scheduleSettingsPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { scheduleCommand } from '../../lib/cli/schedule.mjs'
 import { main } from '../../run.mjs'
 
-const LABEL = 'com.qa-skills.automation-review.afternoon'
-let home, root, calls, deps
+let home, root, deps
 
 beforeEach(() => {
   home = realpathSync(mkdtempSync(join(tmpdir(), 'ar-sched-home-')))
   root = join(home, 'primary')
-  calls = []
   deps = {
-    env: { QA_SKILLS_MAIN_ROOT: root, PATH: '/usr/bin', HTTPS_PROXY: 'http://p:1' }, home, uid: 501,
+    env: { QA_SKILLS_MAIN_ROOT: root, PATH: '/usr/bin', HTTPS_PROXY: 'http://p:1' },
     now: () => new Date('2026-11-17T04:00:00.123Z'), // Tue 12:00 Asia/Shanghai
-    launchctl: (args) => { calls.push(args); return { status: args[0] === 'print' ? (existsSync(plist()) ? 0 : 113) : 0, stdout: '', stderr: '' } },
   }
 })
 afterEach(() => rmSync(home, { recursive: true, force: true }))
 
-const plist = () => join(home, 'Library', 'LaunchAgents', `${LABEL}.plist`)
-const wrapper = () => join(home, 'Library', 'Application Support', 'qa-skills', 'automation-review', 'afternoon.sh')
 const run = (...argv) => scheduleCommand(argv, deps)
 const settingsLines = () => readFileSync(scheduleSettingsPath(root), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
 const writeLines = (path, lines) => {
@@ -32,58 +27,20 @@ const writeLines = (path, lines) => {
   writeFileSync(path, lines.map((l) => (typeof l === 'string' ? l : JSON.stringify(l))).join('\n') + '\n')
 }
 
-describe('schedule install / uninstall', () => {
-  it('install writes the wrapper and the plist at the profile time, boots out any old agent, then bootstraps it', async () => {
-    const out = await run('install', '--profile', 'afternoon')
-    expect(out).toMatchObject({
-      exitCode: 0, command: 'schedule install', profile: 'afternoon', installed: true, label: LABEL, plist: plist(), wrapper: wrapper(), at: '13:30',
-      logs: { out: join(root, 'output', 'automation-review', 'logs', 'afternoon.out.log'), err: join(root, 'output', 'automation-review', 'logs', 'afternoon.err.log') },
-    })
-    expect(out.program).toMatch(/skills\/automation-review\/scripts\/scheduled\.sh$/)
-    expect(readFileSync(plist(), 'utf8')).toMatch(/<integer>13<\/integer>\s*<key>Minute<\/key>\s*<integer>30<\/integer>/)
-    expect(readFileSync(wrapper(), 'utf8')).toContain(`'${out.program.replace(/scheduled\.sh$/, 'scheduledEntry.mjs')}' afternoon`) // node entry (TCC, pilot 2026-11-19)
-    expect(existsSync(join(root, 'output', 'automation-review', 'logs'))).toBe(true)
-    expect(calls).toEqual([['bootout', `gui/501/${LABEL}`], ['bootstrap', 'gui/501', plist()]])
-  })
-
-  it('install points at the committed scheduled.sh (T24); a missing program gets a note', async () => {
-    const committed = await run('install', '--profile', 'afternoon')
-    expect(committed).toMatchObject({ programExists: true })
-    expect(committed.note).toBeUndefined()
-    const program = join(home, 'scheduled.sh')
-    expect(await scheduleCommand(['install', '--profile', 'afternoon'], { ...deps, program })).toMatchObject({ program, programExists: false, note: expect.stringMatching(/scheduled\.sh/) })
-    writeFileSync(program, '#!/bin/bash\n')
-    const out = await scheduleCommand(['install', '--profile', 'afternoon'], { ...deps, program })
-    expect(out).toMatchObject({ program, programExists: true })
-    expect(out.note).toBeUndefined()
-  })
-
-  it('install uses the settings in effect (a time set earlier)', async () => {
-    await run('set', '--profile', 'afternoon', '--at', '15:05')
-    await run('install', '--profile', 'afternoon')
-    expect(readFileSync(plist(), 'utf8')).toMatch(/<integer>15<\/integer>\s*<key>Minute<\/key>\s*<integer>5<\/integer>/)
-  })
-
-  it('a failed bootstrap is an environment error', async () => {
-    const failing = { ...deps, launchctl: (args) => ({ status: args[0] === 'bootstrap' ? 5 : 0, stdout: '', stderr: 'Bootstrap failed: 5' }) }
-    expect(await scheduleCommand(['install', '--profile', 'afternoon'], failing)).toMatchObject({ exitCode: 2, error: 'LAUNCHCTL_BOOTSTRAP_FAILED' })
-  })
-
-  it('uninstall boots the agent out and removes the plist and the wrapper', async () => {
-    await run('install', '--profile', 'afternoon')
-    expect(await run('uninstall', '--profile', 'afternoon')).toMatchObject({ exitCode: 0, command: 'schedule uninstall', installed: false })
-    expect(existsSync(plist())).toBe(false)
-    expect(existsSync(wrapper())).toBe(false)
-    expect(calls.at(-1)).toEqual(['bootout', `gui/501/${LABEL}`])
+describe('schedule install / uninstall (removed in F2)', () => {
+  it.each(['install', 'uninstall'])('%s is a usage error: the Grok bot triggers scheduled runs, nothing is installed', async (action) => {
+    const out = await run(action, '--profile', 'afternoon')
+    expect(out).toMatchObject({ exitCode: 1, command: 'schedule', error: 'USAGE', errors: [`unknown action ${action}`] })
+    expect(out.usage).not.toMatch(/install/)
+    expect(existsSync(join(home, 'Library'))).toBe(false)
   })
 })
 
 describe('schedule set', () => {
-  it('appends one settings line by cli at the clock time; no agent → nothing to reload', async () => {
+  it('appends one settings line by cli at the clock time', async () => {
     const out = await run('set', '--profile', 'afternoon', '--days', 'thu,tue')
-    expect(out).toMatchObject({ exitCode: 0, command: 'schedule set', profile: 'afternoon', settings: { enabled: true, days: ['tue', 'thu'], at: '13:30' }, reloaded: false })
+    expect(out).toMatchObject({ exitCode: 0, command: 'schedule set', profile: 'afternoon', settings: { enabled: true, days: ['tue', 'thu'], at: '13:30' } })
     expect(settingsLines()).toEqual([{ profile: 'afternoon', enabled: true, days: ['tue', 'thu'], at: '13:30', changedAt: '2026-11-17T04:00:00Z', by: 'cli' }])
-    expect(calls).toEqual([])
   })
 
   it('--by scorecard records the scorecard as the changer', async () => {
@@ -91,14 +48,12 @@ describe('schedule set', () => {
     expect(settingsLines()).toEqual([{ profile: 'afternoon', enabled: false, days: ['mon', 'wed', 'fri'], at: '13:30', changedAt: '2026-11-17T04:00:00Z', by: 'scorecard' }])
   })
 
-  it('a new time with the agent installed rewrites and reloads the plist; days or enable alone do not', async () => {
-    await run('install', '--profile', 'afternoon')
-    calls.length = 0
-    expect(await run('set', '--profile', 'afternoon', '--disable')).toMatchObject({ settings: { enabled: false }, reloaded: false })
-    expect(calls).toEqual([])
-    expect(await run('set', '--profile', 'afternoon', '--at', '14:00', '--enable')).toMatchObject({ settings: { enabled: true, at: '14:00' }, reloaded: true })
-    expect(readFileSync(plist(), 'utf8')).toMatch(/<integer>14<\/integer>\s*<key>Minute<\/key>\s*<integer>0<\/integer>/)
-    expect(calls).toEqual([['bootout', `gui/501/${LABEL}`], ['bootstrap', 'gui/501', plist()]])
+  it('a new time rewrites nothing outside the settings file (F2): no plist, no reload field', async () => {
+    const out = await run('set', '--profile', 'afternoon', '--at', '14:00', '--enable')
+    expect(out).toMatchObject({ exitCode: 0, settings: { enabled: true, at: '14:00' } })
+    expect(out).not.toHaveProperty('reloaded')
+    expect(settingsLines().at(-1)).toMatchObject({ at: '14:00' })
+    expect(existsSync(join(home, 'Library'))).toBe(false)
   })
 
   it('settings that do not validate are refused and nothing is written', async () => {
@@ -111,21 +66,35 @@ describe('schedule set', () => {
 })
 
 describe('schedule status', () => {
-  it('no settings, no agent: the default settings, not installed, the next slot and no log lines', async () => {
+  it('no settings, no fire yet: the default settings, the Grok-bot trigger, no last fire, the next slot and no log lines', async () => {
     const out = await run('status', '--profile', 'afternoon')
     expect(out).toMatchObject({
       exitCode: 0, command: 'schedule status', profile: 'afternoon', timeZone: 'Asia/Shanghai',
       settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' }, settingsFrom: 'default',
-      agent: { label: LABEL, installed: false, loaded: false, plist: plist(), programExists: true },
+      trigger: 'grok-bot', lastFire: null, programExists: true,
       latestSlot: '2026-11-16T05:30:00Z', nextSlot: '2026-11-18T05:30:00Z',
       scheduleLog: { path: scheduleLogPath(root), lines: [], invalid: 0 },
     })
+    expect(out.program).toMatch(/skills\/automation-review\/scripts\/scheduled\.sh$/)
+    expect(out).not.toHaveProperty('agent')
     expect(out.note).toBeUndefined()
   })
 
-  it('shows the latest settings line, the agent state and the last 3 log lines of the profile', async () => {
+  it('a missing scheduled.sh gets a note naming the Grok bot', async () => {
+    const program = join(home, 'scheduled.sh')
+    expect(await scheduleCommand(['status', '--profile', 'afternoon'], { ...deps, program })).toMatchObject({ program, programExists: false, note: expect.stringMatching(/Grok bot/) })
+  })
+
+  it('last fire: the newest of the schedule-log and the profile fire log (not-due fires live only there)', async () => {
+    const line = (startedAt, over = {}) => ({ slot: '2026-11-16T05:30:00Z', profile: 'afternoon', runId: null, session: null, startedAt, endedAt: startedAt, state: 'skipped', exitCode: 0, trigger: 'grok-bot', ...over })
+    writeLines(scheduleLogPath(root), [line('2026-11-16T05:30:05Z', { reason: 'lock-held' })])
+    writeLines(scheduleFiresPath(root, 'afternoon'), [line('2026-11-16T07:00:01Z', { reason: 'not-due' }), line('2026-11-17T03:00:01Z', { reason: 'not-due' })])
+    writeLines(scheduleFiresPath(root, 'reporteditor'), [line('2026-11-17T03:30:00Z', { profile: 'reporteditor', reason: 'not-due' })])
+    expect((await run('status', '--profile', 'afternoon')).lastFire).toEqual({ at: '2026-11-17T03:00:01Z', source: 'fires', trigger: 'grok-bot', state: 'skipped', reason: 'not-due', session: null, runId: null })
+  })
+
+  it('shows the latest settings line and the last 3 log lines of the profile', async () => {
     await run('set', '--profile', 'afternoon', '--days', 'tue')
-    await run('install', '--profile', 'afternoon')
     const line = (slot, over = {}) => ({ slot, profile: 'afternoon', runId: null, session: null, startedAt: slot, endedAt: slot, state: 'skipped', exitCode: 0, reason: 'not-due', ...over })
     writeLines(scheduleLogPath(root), [
       line('2026-11-10T05:30:00Z'), line('2026-11-11T05:30:00Z'), line('2026-11-12T05:30:00Z', { profile: 'reporteditor' }),
@@ -134,7 +103,7 @@ describe('schedule status', () => {
     const out = await run('status', '--profile', 'afternoon')
     expect(out).toMatchObject({
       settings: { enabled: true, days: ['tue'], at: '13:30' }, settingsFrom: { changedAt: '2026-11-17T04:00:00Z', by: 'cli' },
-      agent: { installed: true, loaded: true }, nextSlot: '2026-11-17T05:30:00Z',
+      nextSlot: '2026-11-17T05:30:00Z', lastFire: { at: '2026-11-14T05:30:00Z', source: 'schedule-log' },
       scheduleLog: { invalid: 1 },
     })
     expect(out.scheduleLog.lines.map((l) => l.slot)).toEqual(['2026-11-11T05:30:00Z', '2026-11-13T05:30:00Z', '2026-11-14T05:30:00Z'])

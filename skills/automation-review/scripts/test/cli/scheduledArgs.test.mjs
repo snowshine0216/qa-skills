@@ -10,8 +10,14 @@ describe('parseScheduledArgs', () => {
 
   it('log: exit code as a number or null, --skip as a switch', () => {
     const base = ['log', '--profile', 'a', '--session', 'none', '--started-at', 's', '--ended-at', 'e']
-    expect(parseScheduledArgs([...base, '--exit-code', '0', '--skip', '--reason', 'not-due']).args).toEqual({ profile: 'a', session: 'none', startedAt: 's', endedAt: 'e', exitCode: 0, skip: true, reason: 'not-due' })
+    expect(parseScheduledArgs([...base, '--exit-code', '0', '--skip', '--reason', 'not-due']).args).toEqual({ profile: 'a', session: 'none', startedAt: 's', endedAt: 'e', exitCode: 0, skip: true, reason: 'not-due', trigger: 'terminal' })
     expect(parseScheduledArgs([...base, '--exit-code', 'null']).args).toMatchObject({ exitCode: null, skip: false })
+  })
+
+  it('log: --trigger names what started scheduled.sh (grok-bot | terminal, default terminal)', () => {
+    const base = ['log', '--profile', 'a', '--session', 'none', '--started-at', 's', '--ended-at', 'e', '--exit-code', '0']
+    expect(parseScheduledArgs([...base, '--trigger', 'grok-bot']).args).toMatchObject({ trigger: 'grok-bot' })
+    expect(parseScheduledArgs(base).args).toMatchObject({ trigger: 'terminal' })
   })
 
   it('field takes dot paths', () => {
@@ -27,6 +33,7 @@ describe('parseScheduledArgs', () => {
     [['log', '--profile', 'a', '--session', 'A', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1.5'], '--exit-code must be an integer or null'],
     [['log', '--profile', 'a', '--session', 'Z', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1'], '--session must be A, B or none'],
     [['log', '--nope'], 'unknown argument --nope'],
+    [['log', '--profile', 'a', '--session', 'A', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1', '--trigger', 'cron'], '--trigger must be grok-bot or terminal'],
   ])('%j → %s', (argv, message) => {
     const out = parseScheduledArgs(argv)
     expect(out.ok).toBe(false)

@@ -26,7 +26,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" \
       --when YYYY-MM-DD [--jira KEY] [--note "<words>"]                    # a hand check done by a person, as reported
   bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]  # outcomes.jsonl (read-only)
-  bash skills/automation-review/scripts/run.sh schedule install|status|uninstall --profile <id>   # per-profile LaunchAgent
+  bash skills/automation-review/scripts/run.sh schedule status --profile <id>   # settings, trigger (Grok bot), last fire, next slot
   bash skills/automation-review/scripts/run.sh schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard]
   bash skills/automation-review/scripts/run.sh schedule due --profile <id> [--force]   # the scheduler gate (read-only)
   bash skills/automation-review/scripts/run.sh --self-test                 # materialized run on fixtures, temp root
@@ -77,8 +77,10 @@ AUTOMATION_REVIEW_PUBLISH_DIR, else profile publish.dir, else ~/Work/qa-runs/rev
 Output: one JSON line (apiVersion automation-review/v1). Run folder:
   <primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/  (QA_SKILLS_MAIN_ROOT overrides)
 Registries: <primary checkout>/output/automation-review/registry/{known-issues.json,approvals.jsonl,outcomes.jsonl}
-Scheduled runs: skills/automation-review/scripts/scheduled.sh <profile> [--force] (the LaunchAgent's program, ADR 0054):
-lock, schedule due, then session A (review, to handed-off) and session B (hand check); registry/schedule-log.jsonl.
+Scheduled runs: skills/automation-review/scripts/scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]
+(fired hourly by the automation-review Grok bot, scheduled/grok-bot.md; ADR 0054 + amendment): lock, schedule due,
+then session A (review, to handed-off) and session B (hand check); registry/schedule-log.jsonl (not-due fires:
+logs/sessions/<profile>-fires.jsonl).
 Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 USAGE
   exit 0

@@ -21,7 +21,7 @@ bash skills/automation-review/scripts/run.sh known  seed --from <file> | list | 
 bash skills/automation-review/scripts/run.sh approve --run <dir> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]
 bash skills/automation-review/scripts/run.sh handoff status --run <dir>   # handoff/QUEUE.md (read-only)
 bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --note …  # a hand check done by a person
-bash skills/automation-review/scripts/run.sh schedule install|status|uninstall [--profile <p>]
+bash skills/automation-review/scripts/run.sh schedule status|set|due --profile <p>   # no install / uninstall since F2 (SPEC-scheduler "F2")
 bash skills/automation-review/scripts/run.sh --self-test
 ```
 

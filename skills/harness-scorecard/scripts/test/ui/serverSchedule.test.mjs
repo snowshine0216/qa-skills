@@ -11,7 +11,8 @@ import { startServer } from '../../lib/ui/server.mjs'
 
 const statusBody = (profile, settings = { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' }) => ({
   apiVersion: 'automation-review/v1', exitCode: 0, command: 'schedule status', profile, timeZone: 'Asia/Shanghai', settings, settingsFrom: 'default',
-  agent: { installed: profile === 'reporteditor', loaded: false, plist: '/h/p', programExists: false }, nextSlot: '2026-11-20T05:30:00Z',
+  trigger: 'grok-bot', lastFire: profile === 'reporteditor' ? { at: '2026-11-19T07:00:01Z', source: 'fires', trigger: 'grok-bot', state: 'skipped', reason: 'not-due', session: null, runId: null } : null,
+  program: '/h/scheduled.sh', programExists: false, nextSlot: '2026-11-20T05:30:00Z',
   scheduleLog: { path: '/r/l', lines: [], invalid: 0 },
 })
 
@@ -25,7 +26,7 @@ const fakeCli = () => {
     if (argv[0] === 'status') return { ok: true, body: statusBody(profile, stored[profile]) }
     const days = argv.includes('--days') ? argv[argv.indexOf('--days') + 1].split(',') : ['mon', 'wed', 'fri']
     stored[profile] = { enabled: argv.includes('--enable'), days, at: argv[argv.indexOf('--at') + 1] }
-    return { ok: true, body: { exitCode: 0, command: 'schedule set', profile, settings: stored[profile], line: { profile, ...stored[profile], changedAt: '2026-11-19T00:00:00Z', by: 'scorecard' }, reloaded: false } }
+    return { ok: true, body: { exitCode: 0, command: 'schedule set', profile, settings: stored[profile], line: { profile, ...stored[profile], changedAt: '2026-11-19T00:00:00Z', by: 'scorecard' } } }
   }
   return { calls, run }
 }
@@ -59,9 +60,10 @@ describe.each([false, true])('/api/schedule (public: %s)', (isPublic) => {
   it('GET → one row per profile from `schedule status`', async () => {
     const out = await call(server.port)
     expect(out.status).toBe(200)
-    expect(out.body.map((r) => [r.profile, r.installed, r.scheduledShPresent, r.nextSlot])).toEqual([
-      ['afternoon', false, false, '2026-11-20T05:30:00Z'], ['reporteditor', true, false, '2026-11-20T05:30:00Z'],
+    expect(out.body.map((r) => [r.profile, r.trigger, r.lastFire?.at ?? null, r.scheduledShPresent, r.nextSlot])).toEqual([
+      ['afternoon', 'grok-bot', null, false, '2026-11-20T05:30:00Z'], ['reporteditor', 'grok-bot', '2026-11-19T07:00:01Z', false, '2026-11-20T05:30:00Z'],
     ])
+    expect(out.body.some((r) => 'installed' in r || 'loaded' in r)).toBe(false)
     expect(out.body[0]).toMatchObject({ settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' }, lastLines: [] })
     expect(cli.calls).toEqual([['status', '--profile', 'afternoon'], ['status', '--profile', 'reporteditor']])
   })
@@ -69,7 +71,8 @@ describe.each([false, true])('/api/schedule (public: %s)', (isPublic) => {
   it('POST from this machine → `schedule set ... --by scorecard`, then the new status', async () => {
     const out = await call(server.port, { method: 'POST', headers: WRITE, body: valid })
     expect(out.status).toBe(200)
-    expect(out.body).toMatchObject({ status: { profile: 'afternoon', settings: { enabled: true, days: ['tue', 'thu'], at: '14:00' } }, line: { by: 'scorecard' }, reloaded: false })
+    expect(out.body).toMatchObject({ status: { profile: 'afternoon', settings: { enabled: true, days: ['tue', 'thu'], at: '14:00' } }, line: { by: 'scorecard' } })
+    expect(out.body).not.toHaveProperty('reloaded')
     expect(cli.calls).toEqual([
       ['set', '--profile', 'afternoon', '--enable', '--at', '14:00', '--days', 'tue,thu', '--by', 'scorecard'],
       ['status', '--profile', 'afternoon'],

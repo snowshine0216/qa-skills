@@ -1,10 +1,14 @@
-// `schedule install|status|uninstall|set` argv parsing (SPEC-scheduler "Owner change 2026-11-19"). Pure.
+// `schedule status|set|due` argv parsing (install / uninstall removed in F2: the Grok bot triggers runs) (SPEC-scheduler "Owner change 2026-11-19"). Pure.
 import { describe, expect, it } from 'vitest'
 import { parseScheduleArgs } from '../../lib/cli/scheduleArgs.mjs'
 
 describe('parseScheduleArgs', () => {
-  it.each(['install', 'status', 'uninstall'])('%s --profile p', (action) => {
-    expect(parseScheduleArgs([action, '--profile', 'afternoon'])).toEqual({ ok: true, args: { action, profile: 'afternoon', days: null, at: null, enabled: null, by: 'cli', force: false } })
+  it('status --profile p', () => {
+    expect(parseScheduleArgs(['status', '--profile', 'afternoon'])).toEqual({ ok: true, args: { action: 'status', profile: 'afternoon', days: null, at: null, enabled: null, by: 'cli', force: false } })
+  })
+
+  it.each(['install', 'uninstall'])('%s is an unknown action (F2: no LaunchAgent)', (action) => {
+    expect(parseScheduleArgs([action, '--profile', 'afternoon'])).toEqual({ ok: false, errors: [`unknown action ${action}`] })
   })
 
   it('set takes days (any order, put in week order), a time, and enable or disable', () => {
@@ -27,9 +31,9 @@ describe('parseScheduleArgs', () => {
   it.each([
     [[], 'an action'],
     [['start', '--profile', 'a'], 'unknown action start'],
-    [['install'], '--profile is required'],
-    [['install', '--profile'], '--profile needs a value'],
-    [['install', '--profile', 'a', '--days', 'mon'], '--days is only for set'],
+    [['status'], '--profile is required'],
+    [['status', '--profile'], '--profile needs a value'],
+    [['status', '--profile', 'a', '--days', 'mon'], '--days is only for set'],
     [['set', '--profile', 'a'], 'set needs --days, --at, --enable or --disable'],
     [['set', '--profile', 'a', '--enable', '--disable'], '--enable and --disable'],
     [['set', '--profile', 'a', '--days', 'mon,funday'], '--days: funday is not a weekday'],
