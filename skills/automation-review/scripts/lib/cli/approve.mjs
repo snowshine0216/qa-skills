@@ -10,6 +10,8 @@
 //     (approveScope.mjs); hand on this run then approves that TC's steps. Nothing is sent, filed or fixed.
 //     --for jira | fix are gated on the case's ticket / fix state (approveGate.mjs, SPEC-actions F3):
 //     refused (exit 1, nothing written) unless awaiting-approval or failed; --cluster skips the other siblings.
+//     After recording, the report is re-rendered in place (state kept; the earlier page in versions/), so
+//     its Action column shows the approval at once; a failed re-render is exit 1 RENDER_FAILED (approval kept).
 //   handoff status --run <dir>
 //     Read-only: QUEUE.md in the JSON line.
 // Exit 0 ok · 1 usage / validation / state · 2 environment (lock held).
@@ -20,6 +22,7 @@ import { HANDOFF_DIR, appendApprovals, readApprovals } from '../handoff/io.mjs'
 import { QUEUE_FILE } from '../handoff/queue.mjs'
 import { dataRootOfRun, refreshHandoff } from '../runstate/handoffPhase.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
+import { renderStored } from '../runstate/renderPhase.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
 import { saveRun } from '../runstate/runFolder.mjs'
@@ -71,6 +74,14 @@ const packetReport = (r, ids, kind, scope) => (scope === 'earlier'
   ? { packets: [], notes: [`hand-action approval for an open call of an earlier run: hand on ${r.run.runId} uses it for that TC`] }
   : { packets: packetLines(r.entries, ids), warnings: missingWarnings(r.entries, ids, kind) })
 
+// The re-render after an approval (SPEC-actions F3 "every writer re-renders"); the run keeps its state.
+const reRenderAfterApproval = async (ctx, run) => {
+  const r = await renderStored(ctx, run, { hand: run.hand ?? null, keepState: true })
+  if (!r.renderErrors) return { render: r.render }
+  await saveRun(ctx, r.run)
+  return { error: { exitCode: 1, error: 'RENDER_FAILED', errors: r.renderErrors } }
+}
+
 /** Under the profile lock: re-read run.json, check it again, append, regenerate, save from the re-read run. */
 export const approveLocked = (d, ctx, args) => async () => {
   const run = (await readJsonOrNull(join(ctx.runDir, 'run.json'))) ?? ctx.run
@@ -96,11 +107,13 @@ export const approveLocked = (d, ctx, args) => async () => {
   if (r.error) return { ...r.error, path: appended.path, approved: records.map((a) => a.caseId) }
   const saved = await saveRun(ctx, r.run)
   const ids = records.map((a) => a.caseId)
+  const rendered = await reRenderAfterApproval(ctx, saved)
+  if (rendered.error) return { ...rendered.error, state: saved.state, approved: ids, path: appended.path }
   const { packets, warnings = [], notes } = packetReport(r, ids, args.for, scope)
   return {
     exitCode: 0, state: saved.state, approved: ids, for: args.for, ...(args.cluster ? { cluster: kase.cluster } : {}), path: appended.path,
     ...(gate.skipped.length > 0 ? { skipped: gate.skipped } : {}),
-    packets, handoff: r.report, ...(notes ? { notes } : {}), ...(warnings.length > 0 ? { warnings } : {}),
+    packets, handoff: r.report, render: rendered.render, ...(notes ? { notes } : {}), ...(warnings.length > 0 ? { warnings } : {}),
   }
 }
 
@@ -116,7 +129,10 @@ export const approveCommand = async (argv, deps = {}) => {
   if (caseScope(parsed.args.case, run, parsed.args.for) === null) return { ...at, ...caseNotInRun(parsed.args.case, run) }
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
-  const ctx = { runDir, run, profile: loaded.profile, clock: d.now, deps: d, afterStateSaved: d.afterStateSaved }
+  const ctx = {
+    runDir, run, profile: loaded.profile, clock: d.now, deps: d, afterStateSaved: d.afterStateSaved,
+    qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun,
+  }
   const locked = await withProfileLock(dirname(runDir), run.profile, approveLocked(d, ctx, parsed.args))
   if (locked.held) return { exitCode: 2, ...at, error: 'LOCK_HELD', message: `profile ${run.profile} is locked by another run`, holder: locked.holder }
   return { ...at, ...locked.value }

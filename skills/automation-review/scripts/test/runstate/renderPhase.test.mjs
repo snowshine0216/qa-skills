@@ -65,4 +65,14 @@ describe('renderPhase (I/O edge)', () => {
     expect(seen[0].actionInputs.warnings).toEqual([expect.stringMatching(/^outcomes\.jsonl unreadable/)])
     expect(out.render.warnings).toEqual(seen[0].actionInputs.warnings)
   })
+
+  it('to: null re-renders in place: the state and phases stay (approve, SPEC-actions F3)', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'render-phase-'))
+    const renderRun = () => ({ ok: true, html: '<html></html>\n', summary: { counts: {}, quality: {} }, cards: [] })
+    const ctx = { profile: {}, runDir, clock: () => new Date('2026-11-19T05:00:00Z'), renderRun }
+    const run = { runId: 'synth:2026-11-18', state: 'handed-off', history: [], phases: [], errors: [] }
+    const out = await renderPhase(ctx, run, { snapshots: [], cases: [], to: null })
+    expect(out.run).toBe(run)
+    expect(out.render.action).toBe('written')
+  })
 })

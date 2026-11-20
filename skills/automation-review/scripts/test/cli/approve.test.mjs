@@ -11,6 +11,7 @@ import { approveCommand, approveLocked, handoffCommand } from '../../lib/cli/app
 import { handCommand } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { approvalsPath } from '../../lib/handoff/io.mjs'
+import { loadProfile } from '../../lib/runstate/loadProfile.mjs'
 import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 const RUN = 'reporteditor:2026-11-18'
@@ -123,6 +124,24 @@ describe('approve --for jira | fix: gated on the case action state (SPEC-actions
   })
 })
 
+describe('approve re-renders the report (SPEC-actions F3: every writer re-renders)', () => {
+  const FIXABLE = idOf('BCIN-152_02')
+  const report = () => readFileSync(join(dir, 'report.html'), 'utf8')
+  const actionCell = (html, tc) => html.split('\n').find((l) => l.startsWith('<tr>') && l.includes(`<td>${tc}</td>`))
+
+  it('the Action cell moves from awaiting approval to approved at once; the earlier page is kept in versions/', async () => {
+    const before = report()
+    expect(actionCell(before, 'BCIN-152_02')).toContain('<td>fix: awaiting approval</td>')
+    const out = await approve(FIXABLE, 'fix')
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off', render: { action: 'versioned' } })
+    expect(actionCell(report(), 'BCIN-152_02')).toContain('<td>fix: approved</td>')
+    expect(readFileSync(join(dir, out.render.previous), 'utf8')).toBe(before)
+    const summary = readJson(join(dir, 'review-summary.json'))
+    expect(summary.cases.find((c) => c.caseId === FIXABLE).actions.fix).toEqual({ state: 'approved' })
+    expect(readJson(join(dir, 'run.json'))).toMatchObject({ state: 'handed-off' })
+  })
+})
+
 describe('approve keeps the run-local action files (SPEC-actions F3)', () => {
   it('handoff/jira/** and handoff/fix/** present before approve are byte-identical after', async () => {
     const files = {
@@ -207,20 +226,21 @@ describe('approve --for hand-action: an open call of an earlier run (Checkpoint 
 })
 
 describe('approve under the lock (Checkpoint D 8)', () => {
-  const ctxOf = (run) => ({ runDir: dir, run, profile: { id: 'reporteditor' }, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps() })
+  // approveLocked re-renders the report (SPEC-actions F3), so it needs the real profile.
+  const ctxOf = async (run) => ({ runDir: dir, run, profile: (await loadProfile('reporteditor')).profile, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps() })
   const args = { run: dir, case: A, for: 'diagnose', note: 'owner: go', cluster: false }
 
   it('repeats the state check on the run.json read inside the lock', async () => {
     const stale = readJson(join(dir, 'run.json'))
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...stale, state: 'awaiting-hand' }))
-    expect(await approveLocked(deps(), ctxOf(stale), args)()).toMatchObject({ exitCode: 1, error: 'NOT_HANDED_OFF' })
+    expect(await approveLocked(deps(), await ctxOf(stale), args)()).toMatchObject({ exitCode: 1, error: 'NOT_HANDED_OFF' })
     expect(approvals()).toEqual([])
   })
 
   it('saves from the run re-read inside the lock, never the stale copy', async () => {
     const stale = readJson(join(dir, 'run.json'))
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...stale, marker: 'written meanwhile' }))
-    expect((await approveLocked(deps(), ctxOf(stale), args)()).exitCode).toBe(0)
+    expect((await approveLocked(deps(), await ctxOf(stale), args)()).exitCode).toBe(0)
     expect(readJson(join(dir, 'run.json')).marker).toBe('written meanwhile')
   })
 })

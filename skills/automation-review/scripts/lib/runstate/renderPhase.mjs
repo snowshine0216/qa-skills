@@ -34,6 +34,7 @@ const renderReport = (out, written, runDir, warnings) => ({
 })
 
 /**
+ * `to: null` re-renders in place (approve, SPEC-actions F3): the state and phases stay as they are.
  * @param {{ profile, runDir, clock, qe?, renderRun?, dataRoot? }} ctx
  * @returns {Promise<{ run, render } | { run, renderErrors: string[] }>}
  */
@@ -53,6 +54,7 @@ export const renderPhase = async (ctx, run, { snapshots, cases, pending = [], ex
   }
   const written = await writeRendered(ctx.runDir, { html: out.html, summary: out.summary })
   trace('render', 'close', times.endedAt)
+  if (to === null) return { run, render: renderReport(out, written, ctx.runDir, actionInputs.warnings) }
   const next = transition(addPhase(run, { name: 'render', ...times }), to, isoNow(ctx.clock))
   if (!next.ok) throw new Error(next.error)
   return { run: next.run, render: renderReport(out, written, ctx.runDir, actionInputs.warnings) }
@@ -61,14 +63,15 @@ export const renderPhase = async (ctx, run, { snapshots, cases, pending = [], ex
 /**
  * Render a run from its stored files (resume after synthesis): snapshot.json, every case file,
  * rules.json (expired known entries), run.json synthesis. Every judged case carries its decision,
- * so nothing is pending. With `hand` (run.json hand: { results }) it is the re-render (→ re-rendered).
+ * so nothing is pending. With `hand` (run.json hand: { results }) it is the re-render (→ re-rendered);
+ * with `keepState` the state is left as it is (approve's re-render).
  * @param {{ profile, runDir, clock, qe?, renderRun? }} ctx
  */
-export const renderStored = async (ctx, run, { hand = null } = {}) => {
+export const renderStored = async (ctx, run, { hand = null, keepState = false } = {}) => {
   const [snapshots, stored, rules] = await Promise.all([
     readJson(join(ctx.runDir, 'snapshot.json')), readCases(ctx.runDir), readJsonOrNull(join(ctx.runDir, 'rules.json')),
   ])
   const cases = hand ? withHandChecks(stored, hand.results) : stored
-  const handFields = hand ? { handNotices: noticesOf(hand.results), to: 're-rendered' } : {}
+  const handFields = { ...(hand ? { handNotices: noticesOf(hand.results), to: 're-rendered' } : {}), ...(keepState ? { to: null } : {}) }
   return renderPhase(ctx, run, { snapshots, cases, pending: [], expiredKnown: rules?.known?.expired ?? [], synthesis: storedSynthesis(run), ...handFields })
 }
