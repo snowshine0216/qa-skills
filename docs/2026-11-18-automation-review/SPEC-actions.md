@@ -91,6 +91,25 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - Indicators read approvals and outcomes by `caseKey`, so a later run that carries the same open call shows the same
   ticket / PR and does not ask for approval again.
 
+### Clarified in F3 (implementation decisions the spec left open)
+
+- `jira-linked` keeps the key in `value.jira` (the field the reserved shape and its readers already use), not `value.key`;
+  `value.approval` is the `approvedAt` of the `Approval { for: 'jira' }` the filing acted on.
+- `actionsFor` takes the case (`kase`: its decision, plus spec / build / error for the fix gate) rather than the bare decision.
+- `held` applies to SCRIPT decisions only: a POSSIBLE PROD decision carries `couldBeProduct: true` by construction, and a hand
+  FAIL SCRIPT resolves that doubt. A SCRIPT without a resolved spec, build or error is fix `not-needed` with the gate's reason.
+- "By caseKey" is bounded by the open-call window: an approval counts for calls of the same profile and TC reviewed at most
+  30 days before this run; an outcome when observed at most 30 days before it (or later).
+- Attempt result files are `{ status, reason?, at }` (`jira`: filed | linked | failed; `fix`: draft-pr | proposal-only | failed);
+  an unreadable one or an unknown status reads as `failed`. A result is the last word only when no approval is newer than it
+  (approving again retries).
+- The retired profile / packet fix mode `implement` (never set) is replaced by `approved-draft`.
+- `approve --cluster --for jira|fix` approves only the siblings whose state is approvable; the others are listed as `skipped`.
+- Links: Jira keys to `https://strategyagile.atlassian.net/browse/<key>`, PRs only when on `github.com`.
+- Open for F4 / F5: `approve` regenerates `handoff/` wholesale (packets swap in a fresh folder), which would drop
+  `handoff/<jira|fix>/*.result.json` and `*.ticket.json`; the writers must keep them across a regeneration. `approve` does not
+  re-render the report, so its Action cell shows the new state at the next render.
+
 ## F4: session C, approve then file
 
 - **Ready** = `ticket.state = approved` with `handoff.jira` configured, across this profile's runs of the last 30 days.

@@ -80,10 +80,10 @@ dispatch). If the session must end mid-round, run `resume --finalize` (or `hand-
 - `known seed|activate|add|retire` change the known-issue registry. Run them only when the owner
   asks, with the owner's words for `--reason` / `--note`. `known list` is read-only.
 - A held profile lock (exit 2 `LOCK_HELD`) means another run is active. Never delete the lock or its holder file.
-- Handoff packets are queued, never acted on: qa-test feeds the hand check; diagnose and jira each
-  wait for their own owner Approval; fix says "queue / plan only" unless the owner set `implement`.
+- Handoff packets are queued, never acted on: qa-test feeds the hand check; diagnose and jira each wait for their own owner Approval; fix follows `handoff.fix.mode` (`plan-only`: plan only; `approved-draft`, both profiles, `maxPerRun` 3: only after `--for fix`, as a draft PR, by the later fix session).
+- Action indicators (SPEC-actions F3): each case's `ticket` / `fix` state, derived at render time from the decision, hand verdict, approvals, outcomes (`jira-linked`, `fix-opened`) and `handoff/<jira|fix>/<slug>.result.json`, shows in the report's Action column (after Hand check), each card's Actions row (`hand/<slug>/REPRO.md`, the approve command to copy) and `review-summary.json` `cases[].actions`.
 - Run `approve` only when the owner asks, with the owner's own words as `--note`. `--cluster` covers every case of that cluster
-  in the run; otherwise each sibling needs its own. It regenerates the packets and `handoff/QUEUE.md`.
+  in the run; otherwise each sibling needs its own. It regenerates the packets and `handoff/QUEUE.md`. `--for jira` / `--for fix` need the case's ticket / fix state to be awaiting-approval or failed (else exit 1 `NOT_APPROVABLE`, naming it); `--cluster` skips siblings in another state.
 - `--for hand-action` (recorded before `hand` runs) unlocks nothing for scripted actions (owner decision C): the hand agent may perform every action in the script's Actions list,
   save, share, delete… included, and never one outside it (that voids the verdict, red notice). It takes this run's caseId or an open POSSIBLE PROD call of an earlier run.
 - Run `outcome add` only when the owner (or the person who did the check) reports it, in their words (`--note`).

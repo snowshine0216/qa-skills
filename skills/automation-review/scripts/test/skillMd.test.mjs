@@ -54,6 +54,15 @@ describe('SKILL.md body', () => {
     expect(TEXT).toContain('<profile>-fires.jsonl')
   })
 
+  it('documents the action indicators (SPEC-actions F3): the Action column, approve --for fix and its gate, approved-draft', () => {
+    expect(TEXT).toContain('--for diagnose|jira|hand-action|fix')
+    expect(TEXT).toMatch(/Action column/)
+    expect(TEXT).toContain('cases[].actions')
+    expect(TEXT).toMatch(/awaiting-approval or failed/)
+    expect(TEXT).toContain('approved-draft')
+    expect(TEXT).not.toMatch(/owner set `implement`/)
+  })
+
   it('says what to do at SPAWN_MANIFEST for Claude Code, Copilot, Codex and Grok, then RESUME', () => {
     expect(TEXT).toContain('SPAWN_MANIFEST:')
     expect(TEXT).toContain('RESUME:')
