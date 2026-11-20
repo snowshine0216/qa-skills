@@ -28,6 +28,11 @@ case "${1:-}" in
     shift
     qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/pr/prBodyCommand.mjs" "$@"
     ;;
+  # approved-draft mode (ADR 0055): automation-review session D only; each verb requires --mode approved-draft.
+  candidate)
+    shift
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/candidateCommand.mjs" "$@"
+    ;;
   *)
     echo "Usage:
   bash skills/qa-wdio-fix-jobs/scripts/run.sh extract --console-file <path>
@@ -35,6 +40,7 @@ case "${1:-}" in
   bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status|install --worktree <path>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <ref>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <job> --build <n> --scan <run-dir>/work/safety_scan.json [--body <PR.md>] [--tc-fixed <id>]... [--tc-not-fixed <id>=<reason>]... [--jenkins <url>]... [--jira <key>]
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft --run-dir <dir> --worktree <path> --base <ref>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh --help" >&2
     exit 1
     ;;
