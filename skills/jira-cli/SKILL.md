@@ -79,6 +79,17 @@ bash skills/jira-cli/scripts/resolve-jira-user.sh alice@example.com
 bash skills/jira-cli/scripts/build-comment-payload.sh input.json [output.html]
 ```
 
+### Attachments (scripts)
+
+```bash
+bash skills/jira-cli/scripts/attach-jira.sh ABC-1 shot-1.png shot-2.png
+```
+
+`attach-jira.sh` uploads local files to an issue in one REST call (`POST /rest/api/3/issue/<key>/attachments`,
+`X-Atlassian-Token: no-check`) for scripts that cannot use the Atlassian MCP upload. It prints
+`{"key":…,"attached":[file names]}`; the token goes to curl on stdin and is never printed. Tests:
+`bash skills/jira-cli/tests/attach-jira.sh` (fake curl).
+
 `build-adf.sh` is for **descriptions**. It writes the ADF doc to `output.json`, or to stdout when no output is given, and reads markdown from stdin for `-`. Evidence comments always use `build-comment-payload.sh` + `contentFormat: html`.
 
 ## Recommended Workflow
