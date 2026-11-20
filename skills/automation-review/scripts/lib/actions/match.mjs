@@ -1,8 +1,9 @@
 // Which approvals, outcomes and attempt results speak for a case (SPEC-actions F3 "Facts"), pure.
 // Approvals and outcomes match by caseKey, so a later run that carries the same open call shows the
-// same ticket / PR and does not ask again. An approval covers calls of the same profile and TC whose
-// review dates lie within the open-call window (OPEN_CALL_MAX_DAYS) before this run's; an outcome
-// counts when it was observed within that window before this run (or any time after it).
+// same ticket / PR and does not ask again. One window for both, so reports stay historical: a call
+// reviewed 0..OPEN_CALL_MAX_DAYS days before or on this run's date. An approval's call is its caseId;
+// an outcome's call is the caseId it settles, else its observation date (a later run's approval or
+// outcome never shows on an earlier run's report).
 import { parseRunId, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { OPEN_CALL_MAX_DAYS } from '../outcomes/openCalls.mjs'
 import { daysBetween } from '../rules/dates.mjs'
@@ -15,7 +16,7 @@ const callOf = (caseId) => {
 
 const inWindow = (date, reviewDate) => {
   const days = daysBetween(date, reviewDate)
-  return days !== null && days <= OPEN_CALL_MAX_DAYS
+  return days !== null && days >= 0 && days <= OPEN_CALL_MAX_DAYS
 }
 
 const byText = (key) => (a, b) => String(a[key]).localeCompare(String(b[key]))
@@ -32,11 +33,13 @@ export const latestApproval = (approvals, kase, kind) => {
   return approvals.filter((a) => a?.for === kind).filter(coversCase(own)).toSorted(byText('approvedAt')).at(-1) ?? null
 }
 
+const outcomeDate = (o) => (o.settles ? callOf(o.settles)?.reviewDate ?? null : String(o.observedAt).slice(0, 10))
+
 /** The latest outcome of `event` on the case's TC within the window, or null. */
 export const latestOutcome = (outcomes, kase, event) => {
   const own = callOf(kase.caseId)
   if (own === null) return null
-  const counts = (o) => o?.event === event && o.caseKey === kase.caseKey && inWindow(String(o.observedAt).slice(0, 10), own.reviewDate)
+  const counts = (o) => o?.event === event && o.caseKey === kase.caseKey && inWindow(outcomeDate(o), own.reviewDate)
   return outcomes.filter(counts).toSorted(byText('observedAt')).at(-1) ?? null
 }
 

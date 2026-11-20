@@ -28,3 +28,25 @@ describe('latestApproval / latestOutcome', () => {
     expect(latestOutcome([o('2026-11-17T01:00:00Z'), o('2026-11-18T01:00:00Z')], kase, 'fix-opened').observedAt).toBe('2026-11-18T01:00:00Z')
   })
 })
+
+describe('the window: calls 0..30 days before or on this run (reports stay historical)', () => {
+  const runOf = (date) => kase.caseId.replace('synth:2026-11-18', `synth:${date}`)
+  const appr = (date) => approval(runOf(date), 'fix')
+  const opened = (settles, observedAt) => ({ event: 'fix-opened', caseKey: kase.caseKey, settles, observedAt, value: {} })
+
+  it.each([
+    ['this run', '2026-11-18', true],
+    ['an earlier run 30 days before', '2026-10-19', true],
+    ['an earlier run 31 days before', '2026-10-18', false],
+    ['a later run (never shown on an earlier report)', '2026-11-19', false],
+  ])('an approval of %s → counts %s', (_, date, counts) => expect(latestApproval([appr(date)], kase, 'fix') !== null).toBe(counts))
+
+  it.each([
+    ['settling this run, observed the next day (filed after the review)', runOf('2026-11-18'), '2026-11-19T03:00:00Z', true],
+    ['settling an earlier run within the window', runOf('2026-11-10'), '2026-11-10T03:00:00Z', true],
+    ['settling a later run', runOf('2026-11-19'), '2026-11-19T03:00:00Z', false],
+    ['no settles, observed on the run date', null, '2026-11-18T03:00:00Z', true],
+    ['no settles, observed after the run date', null, '2026-11-19T03:00:00Z', false],
+    ['no settles, observed 31 days before', null, '2026-10-18T03:00:00Z', false],
+  ])('an outcome %s → counts %s', (_, settles, observedAt, counts) => expect(latestOutcome([opened(settles, observedAt)], kase, 'fix-opened') !== null).toBe(counts))
+})
