@@ -679,18 +679,62 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
 
 - [ ] **F1 Hand repro always conclusive, evidence on disk** (L) — SPEC-hand-check "F1" (**draft, owner check-in first**)
   - Evidence: pilot run `afternoon:2026-11-19-2`, HAND-REPORT rows A–F all `INCONCLUSIVE (unresolved openUrl)`.
-  - [ ] F1a Open path from the script, shape (a): concatenation URL templates (`new URL('app/config/' + id, baseUrl)`,
+  - [x] F1a Open path from the script, shape (a): concatenation URL templates (`new URL('app/config/' + id, baseUrl)`,
     `BasePage.openCustomAppById`) and ids from a const object in the spec (`config.libraryAsHomeiOS`) resolve at packet build.
-  - [ ] F1b Shape (b): REST-created objects. Packet `setup` / `cleanup` steps from the script's own calls; pinned helper
+  - [x] F1b Shape (b): REST-created objects. Packet `setup` / `cleanup` steps from the script's own calls; pinned helper
     `scripts/hand-setup.sh` runs a recipe from a closed registry (V1: `custom-app.create` / `custom-app.delete`, body from
     web-dossier's own `getCustomAppBody`), prints only `{ id, openUrl }`, logs status codes (no tokens).
-  - [ ] F1c Evidence and verdict rules: per attempt `attempt-<n>.png` + `attempt-<n>.json` step log; `setup.log.json`;
+  - [x] F1c Evidence and verdict rules: per attempt `attempt-<n>.png` + `attempt-<n>.json` step log; `setup.log.json`;
     agent-written `REPRO.md` (the steps as performed, Jira STR shape); a conclusive verdict without them is invalid; closed
     INCONCLUSIVE reason list; one automatic re-dispatch for transient failures.
   - [ ] F1d Live: rerun the 6 pilot cases → PASS / FAIL with evidence, none `INCONCLUSIVE (unresolved openUrl)`.
   - Verify: unit tests per slice (RED first); `bash tests/automation_review_hand_login.sh` + a new `hand_setup` bash test;
     self-tests; live F1d recorded here.
   - Deps: none (F0 independent).
+  - Done 2026-11-20 (F1a–F1c; branch `worktree-agent-a8e2c992226c1ac2e`, commits `7750c39e3` F1a, `bdf5272fa` F1b,
+    `d8f9ab3d6` F1c, plus this note; F1d stays with the coordinator):
+    - **F1a** `resolve/openUrl.mjs` learns `new URL('app/config/' + id, baseUrl)` as shape `config` (keyed or positional
+      id); `objects.mjs` resolves the id from a literal or a spec const member (`config.libraryAsHomeiOS`, spec line of
+      the const) → `openUrl` `<baseUrl>app/config/<id>` sourced at the spec call; `BasePage.js` joins `URL_HELPER_MODULES`;
+      Case contract accepts a spec-sourced custom app path (needs baseUrl + object.guid, no project). RED 9 failed → GREEN.
+    - **F1b** `resolve/setup.mjs` + `literal.mjs`: `id = await createCustomApp({ credentials, customAppInfo })` (or
+      `createCustomAppAndOpenIt`) before the open → packet `setup` `{ recipe: 'custom-app.create', args: { body }, source }`
+      with body `{ call: 'getCustomAppBody', module, args }` (literal args, template literals of constants included) or
+      `{ export, module }` (a constants export holding getCustomAppBody with runtime args, e.g. `consts.disableNewDossier`
+      for TC90192_04); `custom-app.delete` cleanup when the spec deletes that id; a body mutated after its declaration or
+      built at runtime → no step (tool gap). Packet contract validates optional `setup` / `cleanup`. `hand` writes
+      `hand/<slug>/setup.json` (no credential); the task's open line becomes `Setup: … hand-setup.sh …; open the openUrl it
+      prints.` + `Cleanup:`. Pinned `scripts/hand-setup.sh` (`lib/hand/setup/`): same 0600 / same-run checks as
+      hand-login, closed registry (`recipes/`), REST as web-dossier does it (`auth/login`, `api/v2/applications`,
+      `api/objects/<id>?type=78`, `logout`), prints only `{ id, openUrl }` (`{ deleted }` on `--cleanup`), appends
+      `{ recipe, status, at }` to `setup.log.json`, created ids in `setup.ids.json` (cleanup takes no id from the agent),
+      exit 0 / 1 refused / 3 `setup failed: <status>`; profile proxy → re-run in a child node with Node env-proxy vars
+      (jenkinsIo precedent). The body is web-dossier's own code at the failing commit: the run's saved
+      `evidence/_spec/<sha8>/` is staged in a temp dir with `"type": "module"` and a `node_modules/lodash` link to the test
+      repo checkout's lodash (`<testRepo>/<specRoot>/node_modules/lodash`, present at `tests/wdio/node_modules/lodash`), then
+      imported in a child node with env `{ PATH }` only and no secret. Agent (+ .claude / .codex mirrors) and both profiles
+      gain exactly `hand-setup.sh`. RED: setup.test (module missing), packets/handoff 6 failed, hand 5 failed, setup cli /
+      log / recipes (modules missing), agents + profile 8 failed → GREEN. `args` / `rest` / `body` and the bash test were
+      written right after their code (TDD slip, reported). `bash tests/automation_review_hand_setup.sh` 18 passed (fake
+      Library HTTP server).
+    - **F1c** `lib/hand/evidence.mjs`: PASS / FAIL need `attempt-<n>.json` per attempt (validated, outcome as in the output)
+      and `REPRO.md`, else `INCONCLUSIVE (invalid output: missing evidence)`; agent INCONCLUSIVE only host unreachable
+      (attempt-1.json), login rejected (screenshot), setup failed: <status> (setup.log.json), unresolved <field> (tool gap,
+      HAND-REPORT `hand-check gap: <field>`); agent BLOCKED invalid. One re-dispatch (`retry.mjs`, `retryIo.mjs`): no output
+      (under `--finalize`), invalid output or a noted browser crash → `hand/manifest-retry.json` (sha in run.json
+      `hand.retry`), first files to `hand/<slug>/dispatch-1/`, secrets kept, SPAWN_MANIFEST again; second result stands with
+      `retryOf` / `firstVerdict`; environment reasons and scope violations not retried. Task text and agent name step logs,
+      REPRO.md and the verdict list; scorecard serves `hand/<slug>/*.json`. RED 10 failed + 2 files missing, then agent /
+      manifest 11 failed, scorecard 1 failed → GREEN. HAND-REPORT parser round trip green (zero quarantine).
+    - Counts: `npx vitest run skills/automation-review lib/qa-review lib/tests lib/scorecard-ledger` 235 / 3030 → 246 / 3159;
+      `skills/harness-scorecard` 203 / 2555 → 203 / 2556; `automation_review_scheduled.sh` 41, `hand_login.sh` 15,
+      new `hand_setup.sh` 18; both `run.sh --self-test` ok.
+    - Open for F1d / the owner: (1) the scripts call `createCustomApp` with `consts.mstrUser.credentials`, not the case's
+      login account (`consts.appUser`); per the spec hand-setup logs in with the case's account, which may get
+      `setup failed: create 403` live. Using the script's own REST credentials would need a second secret in
+      `hand/secrets/` (spec change). (2) Proxy via Node env-proxy needs Node ≥ 24 (the repo's 22.13 floor lacks it). (3) The
+      agent has Write: `setup.json` integrity rests on the agent rule ("never write or edit the setup file") and the
+      recipe checks, not on a sha check.
 
 - [ ] **F2 Grok bot triggers scheduled runs; no LaunchAgent** (M) — SPEC-scheduler "F2" + ADR 0054 amendment (**draft,
   owner check-in first**). Done so far: afternoon LaunchAgent uninstalled 2026-11-19.
