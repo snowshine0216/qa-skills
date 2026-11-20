@@ -98,11 +98,16 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - `actionsFor` takes the case (`kase`: its decision, plus spec / build / error for the fix gate) rather than the bare decision.
 - `held` applies to SCRIPT decisions only: a POSSIBLE PROD decision carries `couldBeProduct: true` by construction, and a hand
   FAIL SCRIPT resolves that doubt. A SCRIPT without a resolved spec, build or error is fix `not-needed` with the gate's reason.
-- "By caseKey" is bounded by the open-call window: an approval counts for calls of the same profile and TC reviewed at most
-  30 days before this run; an outcome when observed at most 30 days before it (or later).
+- "By caseKey" is bounded by the open-call window, the same rule for approvals and outcomes so reports stay historical: a call
+  reviewed 0..30 days before or on this run's date counts (an approval's call is its caseId, same profile; an outcome's call is
+  the caseId it `settles`, else its observation date). A later run's approval or outcome never shows on an earlier run's
+  report; F4 / F5 set `settles` to the case they acted on, so a ticket filed the day after the review still shows on that run.
 - Attempt result files are `{ status, reason?, at }` (`jira`: filed | linked | failed; `fix`: draft-pr | proposal-only | failed);
-  an unreadable one or an unknown status reads as `failed`. A result is the last word only when no approval is newer than it
-  (approving again retries).
+  an unreadable one or an unknown status reads as `failed`; a reason is trimmed and a blank one dropped. A result is the last
+  word only when no approval is newer than it; a result without `at` (an unreadable file) is older than every approval, so
+  approving again always retries.
+- `approve --for jira | fix` refuses an unreadable `approvals.jsonl` / `outcomes.jsonl` (`INVALID_APPROVALS` /
+  `INVALID_OUTCOMES`): read as empty it could hide a filed ticket or a draft PR. A render still goes on with the notice.
 - The retired profile / packet fix mode `implement` (never set) is replaced by `approved-draft`.
 - `approve --cluster --for jira|fix` approves only the siblings whose state is approvable; the others are listed as `skipped`.
 - Links: Jira keys to `https://strategyagile.atlassian.net/browse/<key>`, PRs only when on `github.com`.
@@ -115,7 +120,8 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
   rule. Past the handoff the smallest safe option is used: the approval is recorded and the report re-rendered in place, but
   `handoff/` is not rebuilt and `run.json` is not written (the hand check's packets, `hand/`, its manifest and recorded sha256
   stay as `hand` left them). The re-render keeps the state: a `re-rendered` run keeps its hand results (as `hand-resume`
-  renders it), an `awaiting-hand` run renders as the handed-off page.
+  renders it), an `awaiting-hand` run renders as the handed-off page. A failed re-render there is `RENDER_FAILED` with the
+  approval kept and `run.json` untouched.
 
 ## F4: session C, approve then file
 
