@@ -48,7 +48,7 @@ case "${1:-}" in
   *)
     echo "Usage:
   bash skills/qa-wdio-fix-jobs/scripts/run.sh extract --console-file <path>
-  bash skills/qa-wdio-fix-jobs/scripts/run.sh validate --worktree <path> --spec <path> [--spec <path>...] --reuse-evidence <path> --plan <path>
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh validate --worktree <path> --spec <path> [--spec <path>...] --reuse-evidence <path> --plan <path> [--mode approved-draft]
   bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status|install --worktree <path>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <ref>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <job> --build <n> --scan <run-dir>/work/safety_scan.json [--body <PR.md>] [--tc-fixed <id>]... [--tc-not-fixed <id>=<reason>]... [--jenkins <url>]... [--jira <key>]
