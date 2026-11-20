@@ -13,6 +13,7 @@ const roots = []
 const RUNNER = `#!/bin/bash
 echo "$(pwd -P)|$*" >> "$FAKE_LOG"
 env > "$FAKE_ENV"
+( echo x > "$FAKE_OUTSIDE" ) 2>/dev/null && echo wrote >> "$FAKE_PROBE" || echo write-denied >> "$FAKE_PROBE"
 n=$(wc -l < "$FAKE_LOG" | tr -d ' ')
 if [ "\${FAKE_RED_AT:-0}" = "$n" ]; then echo "👉❌ [TC_FIX_01] fails"; exit 1; fi
 echo "👉✅ [TC_FIX_01] passes"
@@ -28,7 +29,9 @@ const ready = () => {
   const runner = join(f.root, 'wdio-runner')
   writeFileSync(runner, RUNNER)
   chmodSync(runner, 0o755)
-  return { ...f, seams: { QA_WDIO_FIX_RUNNER: runner, FAKE_LOG: join(f.root, 'calls.log'), FAKE_ENV: join(f.root, 'runner.env'), ...SECRETS } }
+  // The sandbox lets the runner write only in the worktree, its temp dir and the evidence (fix run) folder.
+  const work = join(f.fixDir, 'work')
+  return { ...f, seams: { QA_WDIO_FIX_RUNNER: runner, FAKE_LOG: join(work, 'calls.log'), FAKE_ENV: join(work, 'runner.env'), FAKE_PROBE: join(work, 'probe.log'), FAKE_OUTSIDE: join(f.root, 'outside.txt'), ...SECRETS } }
 }
 const localRun = (f, env = {}) => runApproved(f, 'local-run', [], { ...f.seams, ...env })
 const calls = (f) => (existsSync(f.seams.FAKE_LOG) ? readFileSync(f.seams.FAKE_LOG, 'utf8').trim().split('\n') : [])
@@ -39,6 +42,15 @@ afterEach(() => {
 })
 
 describe('run.sh local-run --mode approved-draft --case', () => {
+  it('owner option A: the runner runs under sandbox-exec: a write outside the worktree / temp / evidence is denied; the profile is saved', () => {
+    const f = ready()
+    expect(localRun(f).status).toBe(0)
+    expect(readFileSync(f.seams.FAKE_PROBE, 'utf8').trim().split('\n')).toEqual(['write-denied', 'write-denied', 'write-denied'])
+    expect(existsSync(f.seams.FAKE_OUTSIDE)).toBe(false)
+    expect(readFileSync(join(f.fixDir, 'work', 'sandbox.sb'), 'utf8')).toMatch(/^\(version 1\)\n[\s\S]*\(deny file-write\*\)/)
+    expect(readJson(join(f.fixDir, 'work', 'egress.json'))).toMatchObject({ allow: [{ host: 'env.example', port: 443 }] })
+  }, BUDGET_MS)
+
   it('three green runs from tests/wdio with the console\'s base URL and tester, the TCs of the plan', () => {
     const f = ready()
     const result = localRun(f)
