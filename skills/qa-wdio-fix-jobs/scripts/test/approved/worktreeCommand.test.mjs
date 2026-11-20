@@ -10,6 +10,8 @@ import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeou
 import { runFix } from '../validation/fixture.mjs'
 
 const roots = []
+// Each case makes a bare origin, a clone and up to three worktree runs: up to 11 bounded git spawns (4 s each).
+const WORKTREE_TEST_BUDGET_MS = 60000
 const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
 
 const setup = () => {
@@ -49,7 +51,7 @@ describe('run.sh worktree --mode approved-draft', () => {
     expect(readFileSync(join(s.path, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'utf8')).toBe('export {}\n')
     expect(git(s.path, ['status', '--porcelain', '--untracked-files=all'])).toBe('')
     expect(git(s.primary, ['branch', '--show-current'])).toBe('m2021')
-  })
+  }, WORKTREE_TEST_BUDGET_MS)
 
   it('is fresh on a retry: a leftover worktree of the same path is replaced, its edits gone', () => {
     const s = setup()
@@ -60,7 +62,7 @@ describe('run.sh worktree --mode approved-draft', () => {
     expect(result.status, result.stderr || result.stdout).toBe(0)
     expect(readFileSync(join(s.path, 'tests', 'wdio', 'specs', 'a.spec.js'), 'utf8')).toBe('it("a")\n')
     expect(git(s.path, ['rev-parse', 'HEAD'])).toBe(git(s.primary, ['rev-parse', 'origin/m2021']))
-  })
+  }, WORKTREE_TEST_BUDGET_MS)
 
   it('never removes a worktree of another branch (a person\'s worktree at that path stays)', () => {
     const s = setup()
@@ -70,7 +72,7 @@ describe('run.sh worktree --mode approved-draft', () => {
     expect(result.status).toBe(3)
     expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, reason: expect.stringMatching(/is a worktree of feature\/mine, not areview\/afternoon\/TC85654/) })
     expect(readFileSync(join(s.path, 'tests', 'wdio', 'specs', 'a.spec.js'), 'utf8')).toBe('it("my work")\n')
-  })
+  }, WORKTREE_TEST_BUDGET_MS)
 
   it('refuses a branch outside areview/<profile>/<tc> and a path that is not its worktree', () => {
     const s = setup()
@@ -81,5 +83,5 @@ describe('run.sh worktree --mode approved-draft', () => {
     expect(result.status).toBe(3)
     expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, reason: expect.stringMatching(/exists and is not a worktree/) })
     expect(existsSync(join(s.path, 'keep.txt'))).toBe(true)
-  })
+  }, WORKTREE_TEST_BUDGET_MS)
 })
