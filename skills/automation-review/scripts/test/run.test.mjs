@@ -106,7 +106,7 @@ describe('run.mjs main guard', () => {
     expect(out.status).toBe(1)
     expect(jsonLine(out.stdout)).toMatchObject({ command: 'file', error: 'USAGE' })
     expect(sh(['--help']).stdout).toContain('run.sh file --run <run folder> --case <caseId>')
-  })
+  }, TWO_SPAWNS_BUDGET_MS)
 
   it('--help exits 0', () => {
     const out = node(['--help'])
