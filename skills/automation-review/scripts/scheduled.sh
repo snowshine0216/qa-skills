@@ -17,8 +17,12 @@
 # Grok fire is a trigger that runs this one command, not an orchestrator; every GROK_* variable is then
 # removed before anything else starts) → per-profile lock → gate (run.sh schedule due) → binary check
 # → session A (review: run → judge/synth → resume → handed-off; 90 min) → session B (hand check, only
-# when A left the run at handed-off; 120 min) → one schedule-log line per session or skip. A run of the
-# slot already at handed-off (an earlier B failed; gate phase 'hand') gets session B only. Every line
+# when A left the run at handed-off; 120 min) → session C (file the approved tickets, SPEC-actions F4: only
+# when the gate's fileReady lists cases; 30 min) → one schedule-log line per session or skip. A run of the
+# slot already at handed-off (an earlier B failed; gate phase 'hand') gets session B only. Session C also
+# runs on a fire that is not due (or disabled), after A / B failed or stopped short, and after a
+# no-playwright-cli skip: filing an approved case does not depend on today's review. The exit code is the
+# first failure of the chain, else C's. A not-due fire with nothing ready stays a fire-log line. Every line
 # carries the trigger; a not-due skip goes to the profile's quiet fire log (logs/sessions/<profile>-fires.jsonl),
 # not to schedule-log.jsonl, so hourly fires do not bury the slot lines.
 # Every computed value (prompt, model, tools, log line) comes from scripts/scheduled.mjs.
@@ -36,6 +40,10 @@ RUN_SH="${SCRIPT_DIR}/run.sh"
 MCP_CONFIG="${CODE_ROOT}/skills/automation-review/scheduled/mcp-none.json"
 TIMEOUT_A="${AUTOMATION_REVIEW_SESSION_A_TIMEOUT_S:-5400}"
 TIMEOUT_B="${AUTOMATION_REVIEW_SESSION_B_TIMEOUT_S:-7200}"
+TIMEOUT_C="${AUTOMATION_REVIEW_SESSION_C_TIMEOUT_S:-1800}"
+# TEST SEAM only: tests/automation_review_scheduled.sh points the gate and the session helper at a profile
+# with handoff.jira (lib/runstate/loadProfile.mjs schedulerProfilesDir).
+PROFILES_DIR="${AUTOMATION_REVIEW_TEST_PROFILES_DIR:-${CODE_ROOT}/skills/automation-review/profiles}"
 KILL_GRACE_S=10
 # The session variables of the agent runtimes (lib/run-receipt/session.mjs, plus CLAUDECODE): set means
 # this script was started from inside an agent session, which would make the CLI a nested agent.
@@ -65,7 +73,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "${PROFILE}" in -* | *[!a-z0-9-]*) usage "not a profile id: ${PROFILE}" ;; esac
-[ -f "${CODE_ROOT}/skills/automation-review/profiles/${PROFILE}.json" ] || usage "unknown profile ${PROFILE}"
+[ -f "${PROFILES_DIR}/${PROFILE}.json" ] || usage "unknown profile ${PROFILE}"
 
 # shellcheck disable=SC1091
 source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
@@ -110,9 +118,13 @@ log_line() {
   cat "${TMP}/log.json"
 }
 
-skip() { # reason exit-code
+log_skip() { # reason exit-code: the skip line, without exiting
   log_line --session none --started-at "${STARTED}" --ended-at "$(now_iso)" --exit-code "$2" --skip --reason "$1"
   echo "scheduled.sh: ${PROFILE} skipped (${1})"
+}
+
+skip() { # reason exit-code
+  log_skip "$1" "$2"
   exit "$2"
 }
 
@@ -148,23 +160,26 @@ if ! bash "${RUN_SH}" schedule due --profile "${PROFILE}" ${FORCE} > "${TMP}/due
   cat "${TMP}/due.json" >&2
   skip gate-error 1
 fi
-fields "${TMP}/due.json" due reason open.runDir open.runId latest.runId open.phase || skip gate-error 1
+fields "${TMP}/due.json" due reason open.runDir open.runId latest.runId open.phase fileReady.length fileReady.0.runId || skip gate-error 1
 DUE="${F[0]}"; REASON="${F[1]}"; OPEN_DIR="${F[2]}"; OPEN_ID="${F[3]}"; BEFORE_ID="${F[4]}"; OPEN_PHASE="${F[5]}"
-[ "${DUE}" = true ] || skip "${REASON}" 0
+READY_COUNT="${F[6]:-0}"; READY_RUN="${F[7]}"
+case "${READY_COUNT}" in '' | *[!0-9]*) READY_COUNT=0 ;; esac
+if [ "${DUE}" != true ]; then
+  [ "${READY_COUNT}" -gt 0 ] || skip "${REASON}" 0
+  log_skip "${REASON}" 0
+fi
 
 command -v claude > /dev/null 2>&1 || skip no-binary 2
 
-# Session B's hand agents drive the browser with playwright-cli (pilot 2026-11-19: the trigger's PATH
-# lacked it and every check came back BLOCKED). Missing → a logged skip before B; the run stays handed-off
-# and the next trigger retries its hand check (schedule due: hand-pending).
-need_browser() { command -v playwright-cli > /dev/null 2>&1 || skip no-playwright-cli 2; }
-
-# run_session <A|B> <timeout s> <open run folder|none (A) or run folder (B)> <before run id> <open run id>
-# Sets S_RC (exit code, or "null" when timed out), S_STATE, S_RUN_ID, S_RUN_DIR.
+# run_session <A|B|C> <timeout s> <open run folder|none (A), run folder (B), none (C)> <before run id> <open run id>
+# (C: the open run id is the first ready case's run, named on its log line). Sets S_RC (exit code, or "null"
+# when timed out), S_STATE, S_RUN_ID, S_RUN_DIR.
 run_session() {
-  local s="$1" limit="$2" target="$3" before="$4" open="$5" target_flag="--open-run" stamp out err model prompt began
-  [ "${s}" = B ] && target_flag="--run-dir"
-  node "${HELPER}" session --profile "${PROFILE}" --session "${s}" "${target_flag}" "${target}" > "${TMP}/session" || return 1
+  local s="$1" limit="$2" target="$3" before="$4" open="$5" stamp out err model prompt began
+  local target_args=(--open-run "${target}")
+  [ "${s}" = B ] && target_args=(--run-dir "${target}")
+  [ "${s}" = C ] && target_args=()
+  node "${HELPER}" session --profile "${PROFILE}" --session "${s}" ${target_args[@]+"${target_args[@]}"} > "${TMP}/session" || return 1
   local args=() v
   while IFS= read -r -d '' v; do args[${#args[@]}]="${v}"; done < "${TMP}/session"
   model="${args[0]}"; prompt="${args[1]}"
@@ -209,35 +224,61 @@ run_session() {
   echo "scheduled.sh: ${PROFILE} session ${s} exit ${S_RC} state ${S_STATE} run ${S_RUN_ID:-none} (output ${out})"
 }
 
-# finish <expected state>: the exit code after a session.
+# session_exit [expected state]: the exit code after a session (no state to expect for C).
 session_exit() {
   if [ "${S_RC}" = null ]; then return 124; fi
-  if [ "${S_RC}" != 0 ] || [ "${S_STATE}" != "$1" ]; then return 1; fi
+  if [ "${S_RC}" != 0 ]; then return 1; fi
+  if [ -n "${1:-}" ] && [ "${S_STATE}" != "$1" ]; then return 1; fi
   return 0
+}
+
+# finish <exit code of the chain so far>: session C when the gate listed ready cases, then exit with the
+# first failure (the chain's, else C's; a failed log write is 1).
+finish() {
+  local code="$1" file_code=0
+  if [ "${READY_COUNT}" -gt 0 ]; then
+    if run_session C "${TIMEOUT_C}" none "" "${READY_RUN}"; then
+      session_exit
+      file_code=$?
+    else
+      file_code=1
+    fi
+  fi
+  [ "${code}" = 0 ] && code="${file_code}"
+  if [ "${code}" = 0 ] && [ "${LOG_FAILED}" = 1 ]; then code=1; fi
+  exit "${code}"
+}
+
+# Not due (or disabled), but approved tickets are ready: session C alone.
+[ "${DUE}" = true ] || finish 0
+
+# Session B's hand agents drive the browser with playwright-cli (pilot 2026-11-19: the trigger's PATH
+# lacked it and every check came back BLOCKED). Missing → a logged skip before B (exit 2; session C still
+# runs); the run stays handed-off and the next trigger retries its hand check (schedule due: hand-pending).
+need_browser() {
+  command -v playwright-cli > /dev/null 2>&1 && return 0
+  log_skip no-playwright-cli 2
+  finish 2
 }
 
 # A run of this slot that already handed off (an earlier session B failed): only its hand check runs.
 if [ "${OPEN_PHASE}" = hand ]; then
   echo "scheduled.sh: ${PROFILE} run ${OPEN_ID} waits for its hand check: session B only"
   need_browser
-  run_session B "${TIMEOUT_B}" "${OPEN_DIR}" "${OPEN_ID}" "${OPEN_ID}" || exit 1
+  run_session B "${TIMEOUT_B}" "${OPEN_DIR}" "${OPEN_ID}" "${OPEN_ID}" || finish 1
   session_exit re-rendered
-  CODE=$?
-  if [ "${CODE}" = 0 ] && [ "${LOG_FAILED}" = 1 ]; then CODE=1; fi
-  exit "${CODE}"
+  finish $?
 fi
 
-run_session A "${TIMEOUT_A}" "${OPEN_DIR:-none}" "${BEFORE_ID}" "${OPEN_ID}" || exit 1
+run_session A "${TIMEOUT_A}" "${OPEN_DIR:-none}" "${BEFORE_ID}" "${OPEN_ID}" || finish 1
 session_exit handed-off
 CODE=$?
 if [ "${CODE}" != 0 ]; then
   echo "scheduled.sh: ${PROFILE} session B skipped (session A left the run at ${S_STATE})"
-  exit "${CODE}"
+  finish "${CODE}"
 fi
 
 need_browser
-run_session B "${TIMEOUT_B}" "${S_RUN_DIR}" "${S_RUN_ID}" "${S_RUN_ID}" || exit 1
+run_session B "${TIMEOUT_B}" "${S_RUN_DIR}" "${S_RUN_ID}" "${S_RUN_ID}" || finish 1
 session_exit re-rendered
-CODE=$?
-if [ "${CODE}" = 0 ] && [ "${LOG_FAILED}" = 1 ]; then CODE=1; fi
-exit "${CODE}"
+finish $?

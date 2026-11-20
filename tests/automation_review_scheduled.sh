@@ -9,6 +9,9 @@
 # child's process group, log lines written and valid, model / allowedTools / permission mode exact.
 # F2 (SPEC-scheduler): --trigger grok-bot accepts GROK_SESSION_ID alone (Claude / Codex variables still refuse),
 # the fake claude sees no GROK_* variable, every line carries trigger, not-due fires go to the fire log only.
+# F4 (SPEC-actions): session C (file) runs after A and B, or alone on a not-due fire, when schedule due reports
+# fileReady (a profile with handoff.jira from AUTOMATION_REVIEW_TEST_PROFILES_DIR, an approved FAIL PRODUCT);
+# nothing ready → no C; its timeout is exit 124 like the others.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SCRIPT="${ROOT}/skills/automation-review/scripts/scheduled.sh"
@@ -38,8 +41,15 @@ n=$(( $(ls "${FAKE_DIR}/calls" | grep -c '\.argv$') + 1 ))
 printf '%s\0' "$@" > "${FAKE_DIR}/calls/${n}.argv"
 pwd -P > "${FAKE_DIR}/calls/${n}.cwd"
 env | grep '^GROK_' > "${FAKE_DIR}/calls/${n}.grok"
-case "$2" in *"(session A, the review)"*) s=A ;; *) s=B ;; esac
+case "$2" in *"(session A, the review)"*) s=A ;; *"(session C, the approved tickets)"*) s=C ;; *) s=B ;; esac
 echo "${s}" > "${FAKE_DIR}/calls/${n}.session"
+if [ "${s}" = C ]; then
+  case "${FAKE_C:-ok}" in
+    ok) echo '{"type":"result","result":"SCHEDULED-RESULT: filed=1 linked=0 failed=0"}'; exit 0 ;;
+    fail) echo 'fake failure' >&2; exit 3 ;;
+    hang) sleep 60 & echo $! > "${FAKE_DIR}/calls/${n}.childpid"; wait; exit 0 ;;
+  esac
+fi
 if [ "${s}" = A ]; then mode="${FAKE_A:-ok}"; else mode="${FAKE_B:-ok}"; fi
 day="$(date -u +%Y-%m-%d)"
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -257,6 +267,70 @@ check "--trigger without a value is a usage error (exit 1)" "[ ${rc} -eq 1 ] && 
 fresh chain-trigger
 sched -- afternoon; rc=$?
 check "a terminal run writes trigger terminal" "[ ${rc} -eq 0 ] && [ \"$(log_field 1 trigger)\" = terminal ] && [ \"$(log_field 2 trigger)\" = terminal ]"
+
+# F4: an approved FAIL PRODUCT in a run 3 days old (profile-zone date) and a profile with handoff.jira.
+PROFILES_JIRA="${T}/profiles-jira"
+plant_ready() { # plant_ready [approved=true]
+  "${NODE_BIN}" --input-type=module -e "
+    import { plantFailProduct, profilesWithJira } from '${ROOT}/skills/automation-review/scripts/test/file/readyFixture.mjs'
+    import { PROFILES_DIR } from '${ROOT}/skills/automation-review/scripts/lib/runstate/loadProfile.mjs'
+    import { renameSync, rmSync } from 'node:fs'
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(Date.now() - 3 * 86400000))
+    plantFailProduct(process.argv[1], { date, approved: process.argv[3] !== 'false' })
+    rmSync(process.argv[2], { recursive: true, force: true })
+    renameSync(profilesWithJira(process.argv[1], PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' }), process.argv[2])
+    console.log('afternoon:' + date)
+  " "${DATA}" "${PROFILES_JIRA}" "${1:-true}"
+}
+session_of() { cat "${T}/fake/calls/$1.session"; }
+
+echo "14. F4: session C runs after A and B when schedule due reports fileReady; same pinned model, its own tools"
+fresh file-chain
+READY_RUN="$(plant_ready)"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon; rc=$?
+check "exit 0, three calls: A, B, then C" "[ ${rc} -eq 0 ] && [ $(calls) -eq 3 ] && [ \"\$(session_of 1)\" = A ] && [ \"\$(session_of 2)\" = B ] && [ \"\$(session_of 3)\" = C ]"
+argv_of 3 > "${T}/c.txt"
+check "C: the session C prompt naming the run.sh file command of the ready case" "grep -q 'session C, the approved tickets' \"${T}/c.txt\" && grep -qF 'run.sh file --run ${DATA}/output/automation-review/afternoon/' \"${T}/c.txt\""
+check "C: --model claude-opus-5-5, --permission-mode dontAsk" "grep -A1 -x -- '--model' \"${T}/c.txt\" | tail -1 | grep -qx claude-opus-5-5 && grep -A1 -x -- '--permission-mode' \"${T}/c.txt\" | tail -1 | grep -qx dontAsk"
+check "C: --allowedTools exactly the file rules" "sed -n '/^--allowedTools\$/,\$p' \"${T}/c.txt\" | tail -n +2 > \"${T}/c-tools.txt\" && [ \$(wc -l < \"${T}/c-tools.txt\") -eq 4 ] && grep -qxF 'Edit(/${DATA}/output/automation-review/afternoon/*/handoff/jira/**)' \"${T}/c-tools.txt\" && grep -qxF 'Bash(bash skills/automation-review/scripts/run.sh file *)' \"${T}/c-tools.txt\""
+check "three log lines; the C line names the ready case's run, exit 0, and they validate" "[ $(log_count) -eq 3 ] && [ \"$(log_field 3 session)\" = C ] && [ \"$(log_field 3 runId)\" = \"${READY_RUN}\" ] && [ \"$(log_field 3 exitCode)\" = 0 ] && logs_valid"
+
+echo "15. F4: on a not-due fire with fileReady, session C runs alone"
+fresh file-alone
+READY_RUN="$(plant_ready)"
+plant_rendered_now
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon --trigger terminal; rc=$?
+check "exit 0, one call and it is session C" "[ ${rc} -eq 0 ] && [ $(calls) -eq 1 ] && [ \"\$(session_of 1)\" = C ]"
+check "the not-due fire still goes to the fire log; one schedule-log line, session C" "[ $(fires_count) -eq 1 ] && [ $(log_count) -eq 1 ] && [ \"$(log_field 1 session)\" = C ] && [ \"$(log_field 1 runId)\" = \"${READY_RUN}\" ] && logs_valid"
+
+echo "16. F4: nothing ready (not approved) → no session C; a not-due fire stays a fire-log line only"
+fresh file-none
+plant_ready false > /dev/null
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon; rc=$?
+check "due: A and B only (no C)" "[ ${rc} -eq 0 ] && [ $(calls) -eq 2 ] && [ $(log_count) -eq 2 ]"
+fresh file-none-notdue
+plant_ready false > /dev/null
+plant_rendered_now
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon; rc=$?
+check "not due: no call, no schedule-log line, one fire-log line" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ] && [ $(log_count) -eq 0 ] && [ $(fires_count) -eq 1 ]"
+
+echo "17. F4: session C timeout → killed, logged exitCode null / timeout, exit 124"
+fresh file-hang
+plant_ready > /dev/null
+plant_rendered_now
+start=${SECONDS}
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" FAKE_C=hang AUTOMATION_REVIEW_SESSION_C_TIMEOUT_S=1 -- afternoon; rc=$?
+took=$((SECONDS - start))
+check "exit 124 within a few seconds (took ${took}s)" "[ ${rc} -eq 124 ] && [ ${took} -lt 15 ]"
+child="$(cat "${T}/fake/calls/1.childpid" 2>/dev/null)"
+check "the fake's own child is gone too" "[ -n \"${child}\" ] && ! kill -0 \"${child}\" 2>/dev/null"
+check "one C line: exitCode null, reason timeout" "[ $(log_count) -eq 1 ] && [ \"$(log_field 1 session)\" = C ] && [ -z \"$(log_field 1 exitCode)\" ] && [ \"$(log_field 1 reason)\" = timeout ] && logs_valid"
+
+echo "18. F4: A fails → B skipped, C still files the approved cases; the exit code keeps A's failure"
+fresh file-afail
+plant_ready > /dev/null
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" FAKE_A=fail -- afternoon; rc=$?
+check "exit 1, two calls: A then C" "[ ${rc} -eq 1 ] && [ $(calls) -eq 2 ] && [ \"\$(session_of 1)\" = A ] && [ \"\$(session_of 2)\" = C ]"
 
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]
