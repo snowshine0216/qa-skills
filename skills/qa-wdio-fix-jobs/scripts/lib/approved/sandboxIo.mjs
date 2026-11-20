@@ -64,7 +64,7 @@ const seedDriverCache = async (tmp) => {
 
 const proxyEnv = (port) => {
   const url = `http://127.0.0.1:${port}`
-  return { NODE_USE_ENV_PROXY: '1', HTTP_PROXY: url, HTTPS_PROXY: url, http_proxy: url, https_proxy: url, NO_PROXY: 'localhost,127.0.0.1,::1', no_proxy: 'localhost,127.0.0.1,::1' }
+  return { NODE_USE_ENV_PROXY: '1', HTTP_PROXY: url, HTTPS_PROXY: url, http_proxy: url, https_proxy: url, NO_PROXY: 'localhost,127.0.0.1,::1,0.0.0.0', no_proxy: 'localhost,127.0.0.1,::1,0.0.0.0' }
 }
 
 const bounded = (file, args, { cwd, env, timeoutMs }) => new Promise((resolve) => {

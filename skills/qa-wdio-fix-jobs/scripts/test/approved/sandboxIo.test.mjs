@@ -25,6 +25,7 @@ console.log(JSON.stringify({
   direct: await dial('1.1.1.1', 443),
   proxyAllowed: await viaProxy('allowed.example'),
   proxyOther: await viaProxy('example.com'),
+  noProxy: process.env.NO_PROXY,
 }))
 `
 
@@ -53,6 +54,8 @@ describe.skipIf(!sandboxAvailable())('runSandboxed (macOS sandbox-exec)', () => 
     const probe = JSON.parse(out.output.trim().split('\n').at(-1))
     expect(probe).toMatchObject({ worktree: 'ok', ssh: 'EPERM', gh: 'EPERM', env: 'EPERM', writeOutside: 'EPERM', writeWorktree: 'ok', direct: 'EPERM', proxyOther: 'HTTP/1.1 403 Forbidden' })
     expect(probe.proxyAllowed).not.toBe('HTTP/1.1 403 Forbidden')
+    // Live trial 2026-11-20: a devtools connection to 0.0.0.0:<port> went to the proxy and was refused; 0.0.0.0 is local.
+    expect(probe.noProxy.split(',')).toEqual(expect.arrayContaining(['localhost', '127.0.0.1', '0.0.0.0']))
     expect(out.decisions).toEqual([{ host: 'allowed.example', port: 443, allowed: true }, { host: 'example.com', port: 443, allowed: false }])
     expect(readFileSync(join(home, '.ssh', 'id_test'), 'utf8')).toBe('secret')
   }, 60000)
