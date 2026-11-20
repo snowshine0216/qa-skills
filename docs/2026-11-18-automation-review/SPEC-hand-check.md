@@ -240,7 +240,7 @@ actions:
 
 ## F1 (owner, 2026-11-20): every hand check ends conclusive, with evidence on disk
 
-Status: **draft, awaiting owner check-in.** Supersedes decision B's "INCONCLUSIVE (unresolved <field>)" as a normal
+Status: **approved 2026-11-20 (owner).** Supersedes decision B's "INCONCLUSIVE (unresolved <field>)" as a normal
 outcome. Evidence: pilot run `afternoon:2026-11-19-2`, HAND-REPORT rows A–F, all `INCONCLUSIVE (unresolved openUrl)`:
 the scripts open custom apps with `openCustomAppById(<id>)`, and the id is either a const in the spec or returned by a REST
 helper the script runs first.

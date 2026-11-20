@@ -46,7 +46,7 @@ to dispatch subagents. There is nobody at the keyboard to be the calling agent.
 
 ## Amendment (owner, 2026-11-19 / 2026-11-20): the trigger is the Grok bot, not launchd
 
-Status of the amendment: **proposed**, with `SPEC-scheduler` "F2" (draft). The decision above stands for the launcher:
+Status of the amendment: **accepted 2026-11-20 (owner approved `SPEC-scheduler` "F2").** The decision above stands for the launcher:
 `scheduled.sh` alone starts `claude`, top of the tree, pinned model, tool allow-list, timeout, lock. What changes:
 
 - **Trigger.** launchd is retired for automation-review (the LaunchAgent was uninstalled 2026-11-19). The automation-review

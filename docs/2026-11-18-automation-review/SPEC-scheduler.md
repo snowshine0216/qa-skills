@@ -147,7 +147,7 @@ is answered). Everything else in this spec (headless sessions A and B, lock, lau
 
 ## F2 (owner, 2026-11-19 / 2026-11-20): the Grok bot triggers scheduled runs; no LaunchAgent
 
-Status: **draft, awaiting owner check-in.** Supersedes the LaunchAgent trigger and "Install" above, and the launchd part of
+Status: **approved 2026-11-20 (owner).** Supersedes the LaunchAgent trigger and "Install" above, and the launchd part of
 ADR 0054 (amended there). Everything that does not depend on launchd stands: weekday settings, `schedule set`, the `due`
 gate, the lock, sessions A and B, the launcher pin, `schedule-log.jsonl`, the scorecard Schedule panel and
 `areview.on-schedule`. The afternoon LaunchAgent was uninstalled 2026-11-19.
