@@ -8,6 +8,7 @@
 //     (an oracle change), flagged (a change the safety scan flags; flag names it) or other.
 import { isAbsolute } from 'node:path'
 import { SAFETY_FLAGS } from '../../../../../lib/ai-qa/safetyFlags.mjs'
+import { isPageObjectPath } from '../../../../../lib/wdio/reuse/validateReuseOwnership.mjs'
 
 export const APPROVED_DRAFT = 'approved-draft'
 export const MODES = Object.freeze([APPROVED_DRAFT])
@@ -60,10 +61,23 @@ const assertionChangeErrors = (authorization) =>
 const declaredErrors = (authorization) => listed(authorization?.declared_changes)
   .flatMap((change, i) => (change?.action === 'delete' ? [`authorization.declared_changes[${i}] deletes ${change.path}: approved-draft deletes nothing; record it in proposals`] : []))
 
+/** Pure: is `path` a change approved-draft may make (a selected spec or a page object; reviewer #4)? */
+export const inScope = (authorization) => (path) => listed(authorization?.spec_paths).includes(path) || isPageObjectPath(path)
+
+const scopeErrors = (authorization) => listed(authorization?.declared_changes)
+  .flatMap((change, i) => (inScope(authorization)(change?.path) ? [] : [`authorization.declared_changes[${i}]: ${change?.path} is not a selected spec or a page object; approved-draft changes nothing else (record it in proposals)`]))
+
+/** The approval bound to the case the context derived (its caseId and run folder). */
+export const approvalBindingErrors = (approval, { caseId, runDir }) => [
+  ...check(approval?.case_id === caseId, `approval.case_id must be ${caseId}`),
+  ...check(approval?.areview_run === runDir, `approval.areview_run must be ${runDir}`),
+]
+
 /** The approved-draft limits on a plan whose shape the human-path checks already read. */
 export const planModeErrors = (plan) => [
   ...check(!text(plan?.authorization?.config_path), 'authorization.config_path must be empty: approved-draft changes no configuration'),
   ...declaredErrors(plan?.authorization),
+  ...scopeErrors(plan?.authorization),
   ...assertionChangeErrors(plan?.authorization),
   ...proposalsErrors(plan?.proposals),
 ]

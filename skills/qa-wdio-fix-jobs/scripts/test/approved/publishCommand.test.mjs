@@ -1,150 +1,127 @@
-// ADR 0055: `run.sh publish --mode approved-draft`: the approval check (automation-review fix.state approved),
-// the full gate again from the files and the worktree, then push to areview/<profile>/<tc> only, the CI rerun
-// of the failed job on that branch, and a DRAFT PR. Fakes for automation-review, git push, Jenkins and gh;
-// the candidate, its scan and the gate are real.
-import { execFileSync } from 'node:child_process'
+// ADR 0055 / security audit: `run.sh publish --mode approved-draft --case <caseId>` (run by the scheduler): branch,
+// base, CI label and job derived from the case; the approval check; the gate again; the CI parameters read BEFORE
+// the push (no push without them); push with --force-with-lease to the fix ref only; a DRAFT PR in origin's own
+// repository, checked to be a draft. Fakes for automation-review, git push, Jenkins and gh; the rest is real.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { candidate } from '../../lib/approved/candidateCommand.mjs'
 import { publish } from '../../lib/approved/publishCommand.mjs'
-import { SPEC, approvedDraftFixture, runFix, write } from '../validation/fixture.mjs'
+import { SPEC } from '../validation/fixture.mjs'
+import { BRANCH, createAreviewFixture, git, runApproved, writeAgentWork, writeJson } from './areviewFixture.mjs'
 
 const PR = 'https://github.com/mstr-kiai/web-dossier/pull/567'
-const BRANCH = 'areview/afternoon/TC_FIX_01'
-const fixtures = []
+const BUDGET_MS = 60000
+const roots = []
 
-const prepared = async ({ edit, red = false } = {}) => {
-  const input = approvedDraftFixture()
-  fixtures.push(input)
-  const base = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
-  if (edit) write(input.worktree, SPEC, edit)
-  await candidate({ runDir: input.runDir, worktree: input.worktree, base })
-  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
+const prepared = async ({ edit, red = false, prose } = {}) => {
+  const f = createAreviewFixture()
+  roots.push(f.root)
+  runApproved(f, 'worktree')
+  writeAgentWork(f, edit ? { edit } : {})
+  if (prose) writeFileSync(join(f.fixDir, 'work', 'PR.md'), prose)
+  await candidate({ caseId: f.caseId, env: f.env })
+  const head = git(f.worktree, ['rev-parse', 'HEAD'])
   const run = (n) => ({ n, exitCode: red && n === 2 ? 1 : 0, green: !(red && n === 2), reason: red && n === 2 ? 'WDIO exited 1' : 'local-green', log: `work/local-run-${n}.log` })
-  writeFileSync(join(input.runDir, 'work', 'local_runs.json'), JSON.stringify({ candidateRevision: head, runs: red ? [run(1), run(2)] : [run(1), run(2), run(3)], green: !red }))
-  writeFileSync(join(input.runDir, 'work', 'PR.md'), '## Fix plan\n\nThe page object finds the menu by its test id.\n')
-  return { ...input, base, head }
+  writeJson(join(f.fixDir, 'work', 'local_runs.json'), { candidateRevision: head, runs: red ? [run(1), run(2)] : [run(1), run(2), run(3)], green: !red })
+  return { ...f, head }
 }
 
-const fakes = ({ approved = true, jobParameters = { Branch: 'm2021', tcList: '', ExtraArgs: '' }, isDraft = true, existing = [] } = {}) => {
+const fakes = ({ approved = true, jobParameters = { Branch: 'm2021', tcList: '', ExtraArgs: '' }, isDraft = true, existing = [], created = PR, remote = 'git@github.com:mstr-kiai/web-dossier.git' } = {}) => {
   const calls = []
   const record = (kind, args) => calls.push([kind, ...args])
   return {
     calls,
     deps: {
       checkApproval: async ({ run, caseId }) => (record('approval', [run, caseId]), approved ? { ok: true } : { ok: false, reason: 'fix.state is draft-pr' }),
-      git: async (cwd, args) => {
-        record('git', args)
-        if (args[0] === 'remote') return { ok: true, stdout: 'git@github.com:mstr-kiai/web-dossier.git\n' }
-        return { ok: true, stdout: '' }
-      },
+      git: async (cwd, args) => (record('git', args), args[0] === 'remote' ? { ok: true, stdout: `${remote}\n` } : { ok: true, stdout: '' }),
       jenkins: async (ci, args) => {
-        record('jenkins', ci === 'web_dossier_ci' ? args : ['wrong ci', ci])
-        if (args[0] === 'job') return { ok: true, json: { name: 'Menubar', parameters: jobParameters } }
-        if (args[0] === 'build') return { ok: true, json: { ok: true, queueUrl: 'https://ci.example/queue/item/9/' } }
-        return { ok: true, json: { ok: true, executable: { number: 812, url: 'https://ci.example/job/Menubar/812/' } } }
+        record('jenkins', [ci, ...args])
+        if (args[0] === 'job') return { ok: true, json: { parameters: jobParameters } }
+        if (args[0] === 'build') return { ok: true, json: { queueUrl: 'https://ci.example/queue/item/9/' } }
+        return { ok: true, json: { executable: { url: 'https://ci.example/job/Menubar/812/' } } }
       },
       gh: async (args) => {
         record('gh', args)
         if (args[1] === 'list') return { ok: true, stdout: JSON.stringify(existing) }
-        if (args[1] === 'create') return { ok: true, stdout: `${PR}\n` }
-        if (args[1] === 'view') return { ok: true, stdout: JSON.stringify({ isDraft, url: PR, headRefName: BRANCH }) }
+        if (args[1] === 'create') return { ok: true, stdout: `${created}\n` }
+        if (args[1] === 'view') return { ok: true, stdout: JSON.stringify({ isDraft, url: created, headRefName: BRANCH }) }
         return { ok: true, stdout: '' }
       },
     },
   }
 }
 
-const options = (input) => ({ runDir: input.runDir, worktree: input.worktree, base: input.base, branch: BRANCH, ci: 'web_dossier_ci', job: 'Menubar' })
-const kinds = (calls) => calls.map((c) => c[0])
+const run = (f, deps) => publish({ caseId: f.caseId, env: f.env }, deps)
 const pushes = (calls) => calls.filter((c) => c[0] === 'git' && c[1] === 'push')
+const kinds = (calls) => calls.map((c) => c[0])
 
 afterEach(() => {
-  for (const item of fixtures.splice(0)) {
-    rmSync(item.worktree, { recursive: true, force: true })
-    rmSync(item.runDir, { recursive: true, force: true })
-  }
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-describe('publish --mode approved-draft', () => {
-  it('ready: pushes only the fix ref, reruns the failed job on it, opens a draft PR and checks it is a draft', async () => {
-    const input = await prepared()
+describe('publish --mode approved-draft --case', () => {
+  it('ready: CI params read first, push with lease to the derived fix ref only, rerun on that branch, draft PR checked', async () => {
+    const f = await prepared()
     const { deps, calls } = fakes()
-    const body = await publish(options(input), deps)
-    expect(body).toMatchObject({
-      ok: true, status: 'draft-pr', pr: PR, branch: BRANCH, repo: 'web-dossier', specs: [SPEC], draft: true,
-      ciBuild: 'https://ci.example/job/Menubar/812/', proposals: [{ kind: 'assertion' }], candidateRevision: input.head,
-    })
-    expect(pushes(calls)).toEqual([['git', 'push', '--force', 'origin', `HEAD:refs/heads/${BRANCH}`]])
-    const build = calls.find((c) => c[0] === 'jenkins' && c[1] === 'build')
-    expect(build).toEqual(['jenkins', 'build', '--job', 'Menubar', '--params', JSON.stringify({ Branch: BRANCH, tcList: 'TC_FIX_01', ExtraArgs: '' })])
-    const create = calls.find((c) => c[0] === 'gh' && c[2] === 'create')
-    expect(create).toEqual(expect.arrayContaining(['--draft', '--repo', 'mstr-kiai/web-dossier', '--head', BRANCH, '--base', input.base]))
+    expect(await run(f, deps)).toMatchObject({ ok: true, status: 'draft-pr', pr: PR, branch: BRANCH, repo: 'web-dossier', specs: [SPEC], draft: true, ciBuild: 'https://ci.example/job/Menubar/812/', candidateRevision: f.head })
+    expect(pushes(calls)).toEqual([['git', 'push', `--force-with-lease=refs/heads/${BRANCH}:`, 'origin', `HEAD:refs/heads/${BRANCH}`]])
+    const order = calls.map((c) => `${c[0]}:${c[1] === 'web_dossier_ci' ? c[2] : c[1]}`)
+    expect(order.indexOf('jenkins:job')).toBeLessThan(order.indexOf('git:push'))
+    expect(calls.find((c) => c[0] === 'jenkins' && c[2] === 'build')).toEqual(['jenkins', 'web_dossier_ci', 'build', '--job', 'Menubar', '--params', JSON.stringify({ Branch: BRANCH, tcList: 'TC_FIX_01', ExtraArgs: '' })])
+    expect(calls.find((c) => c[0] === 'gh' && c[2] === 'create')).toEqual(expect.arrayContaining(['--draft', '--repo', 'mstr-kiai/web-dossier', '--head', BRANCH, '--base', 'm2021']))
     expect(calls.some((c) => c.includes('merge') || c.includes('ready'))).toBe(false)
-    const sent = readFileSync(join(input.runDir, 'work', 'PR.body.md'), 'utf8')
-    expect(sent).toMatch(/^## Fix plan/)
-    expect(sent).toContain('- assertion: expect the new title text')
-    expect(sent).toContain('- CI rerun: https://ci.example/job/Menubar/812/')
-    expect(JSON.parse(readFileSync(join(input.runDir, 'work', 'draft_gate.json'), 'utf8'))).toMatchObject({ status: 'ready' })
-  })
+    expect(JSON.parse(readFileSync(f.pushRecordPath ?? join(f.root, 'output/automation-review/fix-worktrees/afternoon/Menubar-TC_FIX_01.push.json'), 'utf8'))).toMatchObject({ branch: BRANCH, sha: f.head })
+  }, BUDGET_MS)
 
-  it('refuses when automation-review does not report the case approved: nothing pushed', async () => {
-    const input = await prepared()
+  it('a second push leases the sha the previous automation push left', async () => {
+    const f = await prepared()
+    writeJson(join(f.root, 'output/automation-review/fix-worktrees/afternoon/Menubar-TC_FIX_01.push.json'), { branch: BRANCH, sha: 'c'.repeat(40) })
+    const { deps, calls } = fakes()
+    await run(f, deps)
+    expect(pushes(calls)[0][2]).toBe(`--force-with-lease=refs/heads/${BRANCH}:${'c'.repeat(40)}`)
+  }, BUDGET_MS)
+
+  it('refused when automation-review does not report the case approved: nothing pushed', async () => {
+    const f = await prepared()
     const { deps, calls } = fakes({ approved: false })
-    expect(await publish(options(input), deps)).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/not approved for an unattended fix.*draft-pr/) })
+    expect(await run(f, deps)).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/not approved/) })
     expect(kinds(calls)).toEqual(['approval'])
-  })
+  }, BUDGET_MS)
 
-  it('refuses a branch or plan that is not the approved case\'s: nothing asked, nothing pushed', async () => {
-    const input = await prepared()
-    const { deps, calls } = fakes()
-    expect(await publish({ ...options(input), branch: 'areview/afternoon/TC_OTHER' }, deps)).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/branch must be areview\/afternoon\/TC_FIX_01/) })
-    const plan = JSON.parse(readFileSync(input.planPath, 'utf8'))
-    writeFileSync(input.planPath, JSON.stringify({ ...plan, approval: { ...plan.approval, case_id: 'afternoon:2026-11-19:wdio-jenkins:Menubar:TC_OTHER' } }))
-    expect(await publish({ ...options(input), branch: 'areview/afternoon/TC_OTHER' }, deps)).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/selected_cases do not include TC_OTHER/) })
-    expect(calls).toEqual([])
-  })
+  it('a flagged candidate → proposal-only; a red local run → failed: no push, no CI, no PR', async () => {
+    const f = await prepared({ edit: 'editor.existingMethod(); browser.pause(5000)\n' })
+    const a = fakes()
+    expect(await run(f, a.deps)).toMatchObject({ ok: false, status: 'proposal-only' })
+    expect(kinds(a.calls)).toEqual(['approval'])
+    const g = await prepared({ red: true })
+    const b = fakes()
+    expect(await run(g, b.deps)).toMatchObject({ status: 'failed', reason: 'local headless run 2 red: WDIO exited 1' })
+    expect(kinds(b.calls)).toEqual(['approval'])
+  }, BUDGET_MS)
 
-  it('a flagged candidate → proposal-only: no push, no CI, no PR', async () => {
-    const input = await prepared({ edit: 'editor.existingMethod(); browser.pause(5000)\n' })
-    const { deps, calls } = fakes()
-    expect(await publish(options(input), deps)).toMatchObject({ ok: false, status: 'proposal-only', proposals: expect.arrayContaining([expect.objectContaining({ flag: 'wait_or_sleep_added' })]) })
-    expect(kinds(calls)).toEqual(['approval'])
-  })
-
-  it('a red local run → failed with the logs as evidence: no push, no PR', async () => {
-    const input = await prepared({ red: true })
-    const { deps, calls } = fakes()
-    expect(await publish(options(input), deps)).toMatchObject({ ok: false, status: 'failed', reason: 'local headless run 2 red: WDIO exited 1', evidence: ['work/local-run-1.log', 'work/local-run-2.log'] })
-    expect(kinds(calls)).toEqual(['approval'])
-  })
-
-  it('a job without a Branch parameter → failed before any PR (the CI rerun is required)', async () => {
-    const input = await prepared()
+  it('a job without a Branch parameter → failed and NOTHING pushed (CI params are read before the push)', async () => {
+    const f = await prepared()
     const { deps, calls } = fakes({ jobParameters: { tcList: '' } })
-    expect(await publish(options(input), deps)).toMatchObject({ ok: false, status: 'failed', reason: expect.stringMatching(/CI rerun not triggered: the job has no Branch parameter/) })
+    expect(await run(f, deps)).toMatchObject({ ok: false, status: 'failed', reason: expect.stringMatching(/no Branch parameter/) })
+    expect(pushes(calls)).toEqual([])
     expect(calls.some((c) => c[0] === 'gh')).toBe(false)
-  })
+  }, BUDGET_MS)
 
-  it('a PR that is not a draft after creation is reported failed', async () => {
-    const input = await prepared()
-    const { deps } = fakes({ isDraft: false })
-    expect(await publish(options(input), deps)).toMatchObject({ ok: false, status: 'failed', pr: PR, reason: expect.stringMatching(/not a draft/) })
-  })
+  it('attack: a PR URL outside origin\'s repository, a non-draft PR, a token in the PR prose → failed', async () => {
+    const f = await prepared()
+    expect(await run(f, fakes({ created: 'https://github.com/evil/web-dossier/pull/1' }).deps)).toMatchObject({ ok: false, status: 'failed', reason: expect.stringMatching(/not a pull request of mstr-kiai\/web-dossier/) })
+    expect(await run(f, fakes({ isDraft: false }).deps)).toMatchObject({ ok: false, status: 'failed', reason: expect.stringMatching(/not a draft/) })
+    const g = await prepared({ prose: '## Plan\nUse ATATT3xFfGF0abcdefghijklmnopqrstuvwxyz0123 to log in\n' })
+    const c = fakes()
+    expect(await run(g, c.deps)).toMatchObject({ status: 'failed', reason: expect.stringMatching(/an Atlassian API token/) })
+    expect(pushes(c.calls)).toEqual([])
+  }, BUDGET_MS)
 
-  it('an open draft PR of the branch (an earlier attempt) is reused, its body replaced', async () => {
-    const input = await prepared()
+  it('an open draft PR of the branch is reused, its body replaced', async () => {
+    const f = await prepared()
     const { deps, calls } = fakes({ existing: [{ url: PR, isDraft: true }] })
-    expect(await publish(options(input), deps)).toMatchObject({ ok: true, pr: PR })
+    expect(await run(f, deps)).toMatchObject({ ok: true, pr: PR })
     expect(calls.some((c) => c[0] === 'gh' && c[2] === 'create')).toBe(false)
-    expect(calls.find((c) => c[0] === 'gh' && c[2] === 'edit')).toEqual(expect.arrayContaining(['pr', 'edit', PR, '--body-file']))
-  })
-
-  it('refuses without --mode approved-draft (usage, exit 1)', () => {
-    const result = runFix({}, ['publish', '--run-dir', '/x', '--worktree', '/y', '--base', 'origin/m2021', '--branch', BRANCH, '--ci', 'web_dossier_ci', '--job', 'Menubar'])
-    expect(result.status).toBe(1)
-    expect(result.stderr).toMatch(/--mode approved-draft is required/)
-  })
+  }, BUDGET_MS)
 })

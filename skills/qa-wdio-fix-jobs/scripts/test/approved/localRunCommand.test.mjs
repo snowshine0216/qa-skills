@@ -1,81 +1,80 @@
-// ADR 0055: `run.sh local-run --mode approved-draft`: three headless runs of the plan's TCs on the committed
-// candidate (stop at the first red), each log under work/, the verdict in work/local_runs.json. A fake WDIO
-// runner (QA_WDIO_FIX_RUNNER) stands in for npm; nothing real runs.
-import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+// ADR 0055 / security audit D: `run.sh local-run --mode approved-draft --case <caseId>` (run by the scheduler, never
+// the agent): the base URL and tester from the case's redacted console; three headless runs of the committed
+// candidate; refused unless the script-written candidate.json is the HEAD, the node_modules copy matches its hash
+// and the worktree's .git file is the one the worktree verb recorded; the runner gets a scrubbed environment
+// (no tokens, no SSH agent, a temporary HOME). A fake runner (QA_WDIO_FIX_RUNNER, a test seam) stands in for npm.
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
-import { SPEC, approvedDraftFixture, runFix, write } from '../validation/fixture.mjs'
+import { createAreviewFixture, git, readJson, runApproved, writeAgentWork } from './areviewFixture.mjs'
 
-const cleanup = []
+const BUDGET_MS = 60000
+const roots = []
 const RUNNER = `#!/bin/bash
-echo "$(pwd -P)|$HEADLESS|$*" >> "$FAKE_LOG"
+echo "$(pwd -P)|$*" >> "$FAKE_LOG"
+env > "$FAKE_ENV"
 n=$(wc -l < "$FAKE_LOG" | tr -d ' ')
 if [ "\${FAKE_RED_AT:-0}" = "$n" ]; then echo "👉❌ [TC_FIX_01] fails"; exit 1; fi
 echo "👉✅ [TC_FIX_01] passes"
 `
+const SECRETS = { GH_TOKEN: 'gh-secret-value-123', GITHUB_TOKEN: 'gh-secret-value-456', JIRA_API_TOKEN: 'jira-secret-789', SSH_AUTH_SOCK: '/tmp/agent.sock', AWS_SECRET_ACCESS_KEY: 'aws-secret' }
 
-const committed = () => {
-  const input = approvedDraftFixture()
-  const tmp = mkdtempSync(join(tmpdir(), 'fix-local-run-'))
-  cleanup.push(input.worktree, input.runDir, tmp)
-  execFileSync('git', ['commit', '-qam', 'candidate'], { cwd: input.worktree, timeout: SMALL_BINARY_TIMEOUT_MS })
-  const runner = join(tmp, 'wdio-runner')
+const ready = () => {
+  const f = createAreviewFixture()
+  roots.push(f.root)
+  runApproved(f, 'worktree')
+  writeAgentWork(f)
+  runApproved(f, 'candidate')
+  const runner = join(f.root, 'wdio-runner')
   writeFileSync(runner, RUNNER)
   chmodSync(runner, 0o755)
-  return { ...input, runner, fakeLog: join(tmp, 'calls.log') }
+  return { ...f, seams: { QA_WDIO_FIX_RUNNER: runner, FAKE_LOG: join(f.root, 'calls.log'), FAKE_ENV: join(f.root, 'runner.env'), ...SECRETS } }
 }
-
-const localRun = (input, env = {}, extra = []) => runFix(input, [
-  'local-run', '--mode', 'approved-draft', '--run-dir', input.runDir, '--worktree', input.worktree,
-  '--base-url', 'https://env.example/MicroStrategyLibrary/', '--tester', 'tester_auto', ...extra,
-], { env: { ...process.env, QA_WDIO_FIX_RUNNER: input.runner, FAKE_LOG: input.fakeLog, ...env } })
-
-const calls = (input) => (existsSync(input.fakeLog) ? readFileSync(input.fakeLog, 'utf8').trim().split('\n') : [])
-const saved = (input) => JSON.parse(readFileSync(join(input.runDir, 'work', 'local_runs.json'), 'utf8'))
-const head = (input) => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: input.worktree, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
+const localRun = (f, env = {}) => runApproved(f, 'local-run', [], { ...f.seams, ...env })
+const calls = (f) => (existsSync(f.seams.FAKE_LOG) ? readFileSync(f.seams.FAKE_LOG, 'utf8').trim().split('\n') : [])
+const body = (result) => JSON.parse(result.stdout)
 
 afterEach(() => {
-  for (const path of cleanup.splice(0)) rmSync(path, { recursive: true, force: true })
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-describe('run.sh local-run --mode approved-draft', () => {
-  it('three green runs of the candidate → exit 0, the runner called headless from tests/wdio with the TCs', () => {
-    const input = committed()
-    const result = localRun(input)
+describe('run.sh local-run --mode approved-draft --case', () => {
+  it('three green runs from tests/wdio with the console\'s base URL and tester, the TCs of the plan', () => {
+    const f = ready()
+    const result = localRun(f)
     expect(result.status, result.stderr || result.stdout).toBe(0)
-    expect(JSON.parse(result.stdout)).toMatchObject({ ok: true, status: 'green', candidateRevision: head(input) })
-    expect(calls(input)).toHaveLength(3)
-    expect(calls(input)[0]).toBe(`${join(realpathSync(input.worktree), 'tests', 'wdio')}|1|run regression -- --baseUrl=https://env.example/MicroStrategyLibrary/ --params.credentials.username=tester_auto --params.credentials.password= --tcList=TC_FIX_01`)
-    const runs = saved(input)
-    expect(runs).toMatchObject({ candidateRevision: head(input), green: true, runs: [{ n: 1, green: true }, { n: 2, green: true }, { n: 3, green: true }] })
-    expect(readFileSync(join(input.runDir, runs.runs[0].log), 'utf8')).toMatch(/👉✅ \[TC_FIX_01\]/)
-  })
+    expect(body(result)).toMatchObject({ ok: true, status: 'green', candidateRevision: git(f.worktree, ['rev-parse', 'HEAD']) })
+    expect(calls(f)).toHaveLength(3)
+    expect(calls(f)[0]).toMatch(/tests\/wdio\|run regression -- --baseUrl=https:\/\/env\.example\/MicroStrategyLibrary\/ --params\.credentials\.username=tester_auto --params\.credentials\.password= --tcList=TC_FIX_01$/)
+    expect(readJson(join(f.fixDir, 'work', 'local_runs.json'))).toMatchObject({ green: true, runs: [{ n: 1 }, { n: 2 }, { n: 3 }] })
+  }, BUDGET_MS)
 
-  it('a red run stops the batch: exit 3, the red run and its log recorded', () => {
-    const input = committed()
-    const result = localRun(input, { FAKE_RED_AT: '2' })
-    expect(result.status).toBe(3)
-    expect(calls(input)).toHaveLength(2)
-    expect(saved(input)).toMatchObject({ green: false, runs: [{ n: 1, green: true }, { n: 2, green: false, exitCode: 1, reason: expect.stringMatching(/WDIO exited 1/), log: 'work/local-run-2.log' }] })
-  })
+  it('attack: the runner\'s environment holds no token, no SSH agent, no AWS key, and a temporary HOME', () => {
+    const f = ready()
+    localRun(f)
+    const env = readFileSync(f.seams.FAKE_ENV, 'utf8')
+    for (const value of Object.values(SECRETS)) expect(env).not.toContain(value)
+    expect(env).toMatch(/^HEADLESS=1$/m)
+    expect(env).not.toContain(`HOME=${process.env.HOME}\n`)
+  }, BUDGET_MS)
 
-  it('refuses an uncommitted worktree: the runs must be of the committed candidate', () => {
-    const input = committed()
-    write(input.worktree, SPEC, 'editor.existingMethod(); editor.other()\n')
-    const result = localRun(input)
-    expect(result.status).toBe(3)
-    expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/uncommitted/) })
-    expect(calls(input)).toHaveLength(0)
-  })
+  it('a red run stops the batch: exit 3, the red run recorded', () => {
+    const f = ready()
+    expect(localRun(f, { FAKE_RED_AT: '2' }).status).toBe(3)
+    expect(calls(f)).toHaveLength(2)
+    expect(readJson(join(f.fixDir, 'work', 'local_runs.json'))).toMatchObject({ green: false, runs: [{ n: 1, green: true }, { n: 2, green: false }] })
+  }, BUDGET_MS)
 
-  it('refuses a base URL that is not http(s) (usage, exit 1)', () => {
-    const input = committed()
-    const result = runFix(input, ['local-run', '--mode', 'approved-draft', '--run-dir', input.runDir, '--worktree', input.worktree, '--base-url', 'file:///etc', '--tester', 'x'],
-      { env: { ...process.env, QA_WDIO_FIX_RUNNER: input.runner, FAKE_LOG: input.fakeLog } })
-    expect(result.status).toBe(1)
-    expect(calls(input)).toHaveLength(0)
-  })
+  it('attack: refused (nothing run) when node_modules changed, the .git file changed, or candidate.json is not the HEAD', () => {
+    const f = ready()
+    writeFileSync(join(f.worktree, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'process.exit(0)\n')
+    expect(body(localRun(f))).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/node_modules/) })
+    const g = ready()
+    writeFileSync(join(g.worktree, '.git'), `gitdir: ${join(g.root, 'evil')}\n`)
+    expect(body(localRun(g))).toMatchObject({ status: 'refused', reason: expect.stringMatching(/\.git/) })
+    const h = ready()
+    writeFileSync(join(h.fixDir, 'work', 'candidate.json'), JSON.stringify({ status: 'proposal-only', candidateRevision: 'x' }))
+    expect(body(localRun(h))).toMatchObject({ status: 'refused', reason: expect.stringMatching(/candidate/) })
+    expect([...calls(f), ...calls(g), ...calls(h)]).toEqual([])
+  }, BUDGET_MS)
 })

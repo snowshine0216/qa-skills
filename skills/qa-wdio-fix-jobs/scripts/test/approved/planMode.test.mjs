@@ -2,7 +2,7 @@
 // assertion changes, deletes and config changes are refused and belong in `proposals`.
 import { describe, expect, it } from 'vitest'
 import {
-  APPROVED_DRAFT, approvedDraftApprovalErrors, planModeErrors, proposalsErrors,
+  APPROVED_DRAFT, approvalBindingErrors, approvedDraftApprovalErrors, planModeErrors, proposalsErrors,
 } from '../../lib/approved/planMode.mjs'
 
 const SPEC = 'tests/wdio/specs/feature/example.spec.js'
@@ -15,7 +15,7 @@ const approval = (extra = {}) => ({
 
 const plan = (authorization = {}, proposals = []) => ({
   version: 'qa-wdio-fix-plan/v1',
-  authorization: { config_path: '', declared_changes: [{ path: SPEC, action: 'modify' }], ...authorization },
+  authorization: { config_path: '', spec_paths: [SPEC], declared_changes: [{ path: SPEC, action: 'modify' }], ...authorization },
   proposals,
   approval: approval(),
 })
@@ -63,6 +63,7 @@ describe('planModeErrors', () => {
     expect(errors).toEqual([
       expect.stringMatching(/config_path must be empty/),
       expect.stringMatching(/declared_changes\[1\] deletes/),
+      expect.stringMatching(/declared_changes\[1\]: tests\/wdio\/specs\/feature\/old\.spec\.js is not a selected spec/),
     ])
   })
 
@@ -86,6 +87,28 @@ describe('proposalsErrors', () => {
       expect.stringMatching(/proposals\[2\].flag must name a safety-scan flag/),
       expect.stringMatching(/proposals\[3\].summary must be non-empty/),
       expect.stringMatching(/proposals\[4\] has invalid fields/),
+    ])
+  })
+})
+
+// Reviewer #4: approved-draft changes only the selected specs and page objects; the plan is bound to its case.
+describe('approved-draft scope and binding', () => {
+  it('refuses a declared path that is neither a selected spec nor a page object', () => {
+    const errors = planModeErrors(plan({
+      spec_paths: [SPEC],
+      declared_changes: [{ path: SPEC, action: 'modify' }, { path: 'tests/wdio/pageObjects/Menu.js', action: 'modify' }, { path: 'tests/wdio/wdio.conf.ts', action: 'modify' }, { path: 'tests/wdio/package.json', action: 'modify' }, { path: 'tests/wdio/specs/other.spec.js', action: 'create' }],
+    }))
+    expect(errors).toEqual([
+      expect.stringMatching(/tests\/wdio\/wdio\.conf\.ts is not a selected spec or a page object/),
+      expect.stringMatching(/tests\/wdio\/package\.json is not a selected spec or a page object/),
+      expect.stringMatching(/tests\/wdio\/specs\/other\.spec\.js is not a selected spec or a page object/),
+    ])
+  })
+
+  it('binds the approval to the case and its run', () => {
+    expect(approvalBindingErrors(approval(), { caseId: CASE, runDir: '/data/output/automation-review/afternoon/2026-11-19' })).toEqual([])
+    expect(approvalBindingErrors(approval(), { caseId: `${CASE}_2`, runDir: '/x' })).toEqual([
+      expect.stringMatching(/approval\.case_id must be/), expect.stringMatching(/approval\.areview_run must be/),
     ])
   })
 })

@@ -1,87 +1,65 @@
-// ADR 0055: `run.sh worktree --mode approved-draft`: a fresh web-dossier worktree per fix on
-// areview/<profile>/<tc> from the fetched origin/<base>, with tests/wdio/node_modules cloned from the primary
-// checkout. A local bare repository is the origin; nothing leaves the machine.
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+// ADR 0055 / security audit: `run.sh worktree --mode approved-draft --case <caseId>`: the worktree path, branch,
+// checkout and base all derived from the case (lib/qa-review/fixContextIo.mjs); a fresh worktree per fix, its
+// tests/wdio/node_modules copied and hashed, the facts recorded in the script-written work/worktree.json.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
-import { runFix } from '../validation/fixture.mjs'
+import { rmSync } from 'node:fs'
+import { BRANCH, createAreviewFixture, git, readJson, runApproved } from './areviewFixture.mjs'
 
+// Each case builds a checkout with an origin and runs the verb up to twice: about 12 bounded git spawns.
+const BUDGET_MS = 60000
 const roots = []
-// Each case makes a bare origin, a clone and up to three worktree runs: up to 11 bounded git spawns (4 s each).
-const WORKTREE_TEST_BUDGET_MS = 60000
-const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
-
-const setup = () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'fix-worktree-')))
-  roots.push(root)
-  const origin = join(root, 'origin.git')
-  const primary = join(root, 'web-dossier')
-  git(root, ['init', '-q', '--bare', '-b', 'm2021', origin])
-  git(root, ['clone', '-q', origin, primary])
-  git(primary, ['config', 'user.email', 'qa@example.test'])
-  git(primary, ['config', 'user.name', 'QA'])
-  mkdirSync(join(primary, 'tests', 'wdio', 'specs'), { recursive: true })
-  writeFileSync(join(primary, 'tests', 'wdio', '.gitignore'), '/node_modules/\n')
-  writeFileSync(join(primary, 'tests', 'wdio', 'specs', 'a.spec.js'), 'it("a")\n')
-  git(primary, ['add', '.'])
-  git(primary, ['commit', '-qm', 'base'])
-  git(primary, ['push', '-q', 'origin', 'HEAD:m2021'])
-  mkdirSync(join(primary, 'tests', 'wdio', 'node_modules', 'wdio'), { recursive: true })
-  writeFileSync(join(primary, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'export {}\n')
-  return { root, origin, primary, path: join(root, 'fix-worktrees', 'afternoon', 'TC85654') }
+const fixture = () => {
+  const f = createAreviewFixture()
+  roots.push(f.root)
+  return f
 }
-
-const worktree = (s, branch = 'areview/afternoon/TC85654') => runFix(s, ['worktree', '--mode', 'approved-draft', '--repo', s.primary, '--base', 'm2021', '--branch', branch, '--path', s.path])
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-describe('run.sh worktree --mode approved-draft', () => {
-  it('adds the worktree on the fix branch at origin/<base>, node_modules cloned and ignored', () => {
-    const s = setup()
-    const result = worktree(s)
+describe('run.sh worktree --mode approved-draft --case', () => {
+  it('adds the derived worktree on the derived branch at origin/<profile branch>, node_modules copied, facts recorded', () => {
+    const f = fixture()
+    const result = runApproved(f, 'worktree')
     expect(result.status, result.stderr || result.stdout).toBe(0)
-    const body = JSON.parse(result.stdout)
-    expect(body).toMatchObject({ ok: true, worktree: s.path, branch: 'areview/afternoon/TC85654', base: 'origin/m2021', sourceRevision: git(s.primary, ['rev-parse', 'origin/m2021']), nodeModules: 'copied' })
-    expect(git(s.path, ['branch', '--show-current'])).toBe('areview/afternoon/TC85654')
-    expect(readFileSync(join(s.path, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'utf8')).toBe('export {}\n')
-    expect(git(s.path, ['status', '--porcelain', '--untracked-files=all'])).toBe('')
-    expect(git(s.primary, ['branch', '--show-current'])).toBe('m2021')
-  }, WORKTREE_TEST_BUDGET_MS)
+    const origin = git(f.repo, ['rev-parse', 'origin/m2021'])
+    expect(JSON.parse(result.stdout)).toMatchObject({ ok: true, worktree: f.worktree, branch: BRANCH, base: 'origin/m2021', sourceRevision: origin })
+    expect(git(f.worktree, ['branch', '--show-current'])).toBe(BRANCH)
+    expect(readFileSync(join(f.worktree, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'utf8')).toBe('export {}\n')
+    expect(git(f.worktree, ['status', '--porcelain', '--untracked-files=all'])).toBe('')
+    expect(readJson(join(f.fixDir, 'work', 'worktree.json'))).toMatchObject({
+      sourceRevision: origin, base: 'origin/m2021', branch: BRANCH, worktree: f.worktree,
+      gitFile: readFileSync(join(f.worktree, '.git'), 'utf8'), nodeModules: { files: 1, digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
+    })
+  }, BUDGET_MS)
 
-  it('is fresh on a retry: a leftover worktree of the same path is replaced, its edits gone', () => {
-    const s = setup()
-    worktree(s)
-    writeFileSync(join(s.path, 'tests', 'wdio', 'specs', 'a.spec.js'), 'it("edited")\n')
-    git(s.path, ['commit', '-qam', 'old attempt'])
-    const result = worktree(s)
-    expect(result.status, result.stderr || result.stdout).toBe(0)
-    expect(readFileSync(join(s.path, 'tests', 'wdio', 'specs', 'a.spec.js'), 'utf8')).toBe('it("a")\n')
-    expect(git(s.path, ['rev-parse', 'HEAD'])).toBe(git(s.primary, ['rev-parse', 'origin/m2021']))
-  }, WORKTREE_TEST_BUDGET_MS)
+  it('is fresh on a retry: a leftover worktree of the same branch is replaced, its edits gone', () => {
+    const f = fixture()
+    runApproved(f, 'worktree')
+    writeFileSync(join(f.worktree, 'tests', 'wdio', 'specs', 'feature', 'example.spec.js'), 'edited\n')
+    expect(runApproved(f, 'worktree').status).toBe(0)
+    expect(readFileSync(join(f.worktree, 'tests', 'wdio', 'specs', 'feature', 'example.spec.js'), 'utf8')).toBe('editor.existingMethod()\n')
+  }, BUDGET_MS)
 
-  it('never removes a worktree of another branch (a person\'s worktree at that path stays)', () => {
-    const s = setup()
-    git(s.primary, ['worktree', 'add', '-q', '-b', 'feature/mine', s.path, 'origin/m2021'])
-    writeFileSync(join(s.path, 'tests', 'wdio', 'specs', 'a.spec.js'), 'it("my work")\n')
-    const result = worktree(s)
-    expect(result.status).toBe(3)
-    expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, reason: expect.stringMatching(/is a worktree of feature\/mine, not areview\/afternoon\/TC85654/) })
-    expect(readFileSync(join(s.path, 'tests', 'wdio', 'specs', 'a.spec.js'), 'utf8')).toBe('it("my work")\n')
-  }, WORKTREE_TEST_BUDGET_MS)
+  it('never removes a worktree of another branch, nor a folder that is not a worktree', () => {
+    const f = fixture()
+    git(f.repo, ['worktree', 'add', '-q', '-b', 'feature/mine', f.worktree, 'origin/m2021'])
+    writeFileSync(join(f.worktree, 'mine.txt'), 'my work\n')
+    expect(JSON.parse(runApproved(f, 'worktree').stdout)).toMatchObject({ ok: false, reason: expect.stringMatching(/feature\/mine/) })
+    expect(existsSync(join(f.worktree, 'mine.txt'))).toBe(true)
+  }, BUDGET_MS)
 
-  it('refuses a branch outside areview/<profile>/<tc> and a path that is not its worktree', () => {
-    const s = setup()
-    expect(worktree(s, 'm2021').status).toBe(1)
-    mkdirSync(s.path, { recursive: true })
-    writeFileSync(join(s.path, 'keep.txt'), 'not a worktree\n')
-    const result = worktree(s)
-    expect(result.status).toBe(3)
-    expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, reason: expect.stringMatching(/exists and is not a worktree/) })
-    expect(existsSync(join(s.path, 'keep.txt'))).toBe(true)
-  }, WORKTREE_TEST_BUDGET_MS)
+  it('attack: refuses another case than the session\'s, a case the data root does not hold, and any path argument', () => {
+    const f = fixture()
+    expect(JSON.parse(runApproved(f, 'worktree', [], { AUTOMATION_REVIEW_SESSION_CASE: 'afternoon:2026-11-19:wdio-jenkins:Menubar:TC_OTHER' }).stdout))
+      .toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/session case/) })
+    const evil = runApproved({ ...f, caseId: 'afternoon:2026-11-18:wdio-jenkins:Menubar:TC_FIX_01' }, 'worktree')
+    expect(JSON.parse(evil.stdout)).toMatchObject({ ok: false, reason: expect.stringMatching(/no run/) })
+    mkdirSync(join(f.root, 'elsewhere'))
+    expect(runApproved(f, 'worktree', ['--path', join(f.root, 'elsewhere')]).status).toBe(1)
+    expect(existsSync(f.worktree)).toBe(false)
+  }, BUDGET_MS)
 })

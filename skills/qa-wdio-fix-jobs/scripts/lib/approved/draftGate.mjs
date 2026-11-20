@@ -2,7 +2,8 @@
 //   assertionLineFindings  the changed test scripts whose added or removed code lines hold an assertion
 //                          (diffScan's ASSERTION: expect(…), assert…(, .should, takeScreenshot…(); comments
 //                          ignored). Conservative: a locator changed inside an expect line counts too.
-//   candidateDecision      validate ok, scan ok, no scan flag and no assertion line → 'candidate'; a scan flag
+//   candidateDecision      validate ok, scan ok, no credential in the patch, no scan flag and no assertion line →
+//                          'candidate'; a credential (lib/tokenFindings.mjs) → 'failed'; a scan flag
 //                          or an assertion line → 'proposal-only' (each listed as a proposal); a failed
 //                          validate or a refused scan → 'failed'
 //   draftDecision          a 'candidate' with REQUIRED_LOCAL_RUNS clean local headless runs of the scanned
@@ -44,9 +45,10 @@ const proposalOnly = ({ scan, assertionFindings, proposals }) => {
 }
 
 /** validation: validateSpecs report; scan: scanWorktree result; proposals: the plan's. */
-export const candidateDecision = ({ validation, scan, assertionFindings = [], proposals = [] }) => {
+export const candidateDecision = ({ validation, scan, assertionFindings = [], secretFindings = [], proposals = [] }) => {
   if (validation?.ok !== true) return failed(`validate: ${(validation?.errors ?? ['not run']).join('; ')}`, proposals)
   if (scan?.ok !== true) return failed(`scan: ${(scan?.errors ?? ['not run']).join('; ')}`, proposals)
+  if (secretFindings.length > 0) return failed(`the candidate's patch holds a credential (${secretFindings.join(', ')})`, proposals)
   if (flagsOf(scan).length > 0 || assertionFindings.length > 0) return proposalOnly({ scan, assertionFindings, proposals })
   return { status: 'candidate', proposals }
 }
