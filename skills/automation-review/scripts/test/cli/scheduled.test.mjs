@@ -134,6 +134,14 @@ describe('scheduled session D', () => {
 describe('scheduled log', () => {
   const times = ['--started-at', '2026-11-16T05:30:05Z', '--ended-at', '2026-11-16T06:20:00Z']
 
+  // Reviewer: the C / D line names its case's run even when that run is older than the 20 newest folders.
+  it('a C / D line names the ready case\'s run read from its own folder, beyond the 20 newest runs', async () => {
+    plantRun('2026-10-25', 're-rendered')
+    for (let d = 1; d <= 21; d += 1) plantRun(`2026-11-${String(d).padStart(2, '0')}`, 're-rendered')
+    expect(await call(['log', '--profile', 'afternoon', '--session', 'D', ...times, '--exit-code', '0', '--open-run-id', 'afternoon:2026-10-25'])).toBe(0)
+    expect(logLines()[0]).toMatchObject({ session: 'D', runId: 'afternoon:2026-10-25', state: 're-rendered' })
+  })
+
   it('a skip: no session, no run, the slot at or before startedAt and the reason', async () => {
     expect(await call(['log', '--profile', 'afternoon', '--session', 'none', ...times, '--exit-code', '0', '--skip', '--reason', 'lock-held'])).toBe(0)
     const expected = { slot: '2026-11-16T05:30:00Z', profile: 'afternoon', runId: null, session: null, startedAt: '2026-11-16T05:30:05Z', endedAt: '2026-11-16T06:20:00Z', state: 'skipped', exitCode: 0, reason: 'lock-held', trigger: 'terminal' }
