@@ -26,7 +26,7 @@ describe('run.detection.precision pending reasons', () => {
     ]
     expect(reasons(rows)).toEqual({
       'I-01': { code: 'pending-no-key', text: 'no Jira key and no filing decision · asked in Needs your input from 2026-11-25 ("Which Jira defect is this?")', due: '2026-11-25' },
-      'I-02': { code: 'pending-unfiled', text: 'suspected, not filed · asked in Needs your input from 2026-11-25', due: '2026-11-25' },
+      'I-02': { code: 'pending-unfiled', text: 'suspected, not filed · in Needs your input since 2026-11-18', due: '2026-11-18' },
       'I-03': { code: 'pending-owner-decides', text: 'the run left it to you ("no fresh try") · in Needs your input since 2026-11-18', due: '2026-11-18' },
       'I-04': { code: 'pending-run-open', text: 'the run is still running · asked once it finishes or pauses · stuck if still running on 2026-12-02', due: '2026-12-02' },
       'I-05': { code: 'pending-run-open', text: 'the run is still running · asked once it finishes or pauses · stuck if still running on 2026-12-02', due: '2026-12-02' },

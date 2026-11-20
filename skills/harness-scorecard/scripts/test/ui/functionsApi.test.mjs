@@ -48,10 +48,10 @@ describe('/api/functions', () => {
     expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])
     expect(fns.find((f) => f.id === 'new-feature-test').sessions).toEqual({ members: [], shared: [] })
   })
-  it('defect filing is split by workflow: pipeline on Automation review, qa-test-run on New feature test', () => {
+  it('defect filing is on Automation review only; New feature test reads its findings through run detection', () => {
     const count = (id) => fn(id).metrics.find((m) => m.metricId === 'defect.count')
     expect(count('automation-review')).toMatchObject({ count: 1, workflow: 'pipeline' })
-    expect(fn('new-feature-test').metrics.find((m) => m.metricId === 'defect.precision')).toMatchObject({ workflow: 'qa-test-run', unitCount: 1 })
+    expect(fn('new-feature-test').metrics.map((m) => m.metricId)).not.toContain('defect.precision')
   })
 })
 

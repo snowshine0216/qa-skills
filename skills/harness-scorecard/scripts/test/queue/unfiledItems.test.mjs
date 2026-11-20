@@ -30,14 +30,16 @@ describe('unfiled run issues', () => {
     expect(correctionsForAnswer(items[0], 'not-real')).toEqual([{ field: 'verdict', to: 'not-real' }])
   })
 
-  it('a suspected or intermittent issue with no key and no decision is asked 7 days after the run, not as a match card', () => {
+  it('a suspected or intermittent issue with no key and no decision is asked at once when the run is done, not as a match card', () => {
     const rows = [
       finding('r1:I-02', '2026-11-13'),
       finding('r1:I-03', '2026-11-13', { issueKind: 'intermittent' }),
-      finding('r1:I-04', '2026-11-14'),
+      finding('r1:I-04', '2026-11-20'),
       finding('r1:I-05', '2026-11-13', { issueKind: 'confirmed' }),
+      finding('r1:I-09', '2026-11-20', { issueKind: 'confirmed' }),
+      finding('r2:I-01', '2026-11-20', { runState: 'running', inProgress: true }),
     ]
-    expect(kinds(queue(rows))).toEqual([['finding-match', 'r1:I-05'], ['finding-unfiled', 'r1:I-02'], ['finding-unfiled', 'r1:I-03']])
+    expect(kinds(queue(rows))).toEqual([['finding-match', 'r1:I-05'], ['finding-unfiled', 'r1:I-02'], ['finding-unfiled', 'r1:I-03'], ['finding-unfiled', 'r1:I-04']])
   })
 
   it('no card once there is a key, a verdict, a decision not to file, or an owner answer', () => {

@@ -28,7 +28,7 @@ export const SECTIONS = Object.freeze({
   ],
   'new-feature-test': [
     { title: 'Test plan', who: 'qa-test-plan', ids: ['plan.approved', 'plan.coverage.precision', 'plan.coverage.recall'] },
-    { title: 'Test run', who: 'qa-test-run', ids: ['run.detection.precision', 'run.detection.recall-observed', 'defect.precision', 'defect.discovery-coverage'], lists: ['newFeature'] },
+    { title: 'Test run', who: 'qa-test-run', ids: ['run.detection.precision', 'run.detection.recall-observed', 'defect.discovery-coverage'], lists: ['newFeature'] },
     { title: 'Automation', who: 'qa-wdio-author', ids: ['author.merged', 'author.first-ci-green', 'author.contract-coverage'] },
     { title: 'Escapes', who: 'Defects on features qa-test-run tested that people found before the AI · owner-confirmed', ids: ['escape.recall', 'escape.rate'], lists: ['escapes'] },
   ],

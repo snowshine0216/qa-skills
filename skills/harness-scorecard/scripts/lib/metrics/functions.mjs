@@ -34,7 +34,7 @@ export const FUNCTIONS = Object.freeze([
     id: 'new-feature-test', name: 'New feature test', skills: ['plan', 'run', 'author'],
     metrics: [
       'plan.approved', 'plan.coverage.precision', 'plan.coverage.recall',
-      'run.detection.precision', 'run.detection.recall-observed', 'defect.precision', 'defect.discovery-coverage',
+      'run.detection.precision', 'run.detection.recall-observed', 'defect.discovery-coverage',
       'author.merged', 'author.first-ci-green', 'author.contract-coverage', 'escape.rate',
       'escape.recall', 'escape.by-step', 'escape.by-code',
     ],

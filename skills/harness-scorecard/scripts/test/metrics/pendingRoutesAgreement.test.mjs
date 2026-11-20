@@ -27,12 +27,12 @@ describe('every card route: no card the day before it is due, a card on the day,
   it.each([
     ['owner decides, finished run', finding('I-01', { filing: OWNER }), 'pending-owner-decides', '2026-11-10', 'finding-unfiled'],
     ['owner decides, paused run', finding('I-02', { filing: OWNER, ...PAUSED }), 'pending-owner-decides', '2026-11-10', 'finding-unfiled'],
-    ['suspected, finished run', finding('I-03', { issueKind: 'suspected' }), 'pending-unfiled', '2026-11-17', 'finding-unfiled'],
-    ['intermittent, paused run', finding('I-04', { issueKind: 'intermittent', ...PAUSED }), 'pending-unfiled', '2026-11-17', 'finding-unfiled'],
+    ['suspected, finished run', finding('I-03', { issueKind: 'suspected' }), 'pending-unfiled', '2026-11-10', 'finding-unfiled'],
+    ['intermittent, paused run', finding('I-04', { issueKind: 'intermittent', ...PAUSED }), 'pending-unfiled', '2026-11-10', 'finding-unfiled'],
     ['confirmed, no key', finding('I-05'), 'pending-no-key', '2026-11-17', 'finding-match'],
     ['owner key not in the Jira read', finding('I-06', { jiraKey: 'BCIN-77', jiraKeySource: 'owner' }), 'pending-key-no-defect', '2026-11-17', 'finding-verdict'],
     ['run key not in the Jira read', finding('I-07', { jiraKey: 'BCIN-78', jiraKeySource: 'issue-file' }), 'pending-key-no-defect', '2026-11-17', 'finding-match'],
-    ['finished run, open filing (no decision)', finding('I-08', { issueKind: 'suspected', filing: { state: 'open', text: 'retry' } }), 'pending-unfiled', '2026-11-17', 'finding-unfiled'],
+    ['finished run, open filing (no decision)', finding('I-08', { issueKind: 'suspected', filing: { state: 'open', text: 'retry' } }), 'pending-unfiled', '2026-11-10', 'finding-unfiled'],
   ])('%s', (_, row, code, due, kind) => {
     const before = plusDays(due, -1)
     expect(unitOf([row], before, row.id).reason).toMatchObject({ code, due })

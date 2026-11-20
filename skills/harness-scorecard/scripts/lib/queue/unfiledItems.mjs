@@ -1,6 +1,7 @@
 // "The run did not file this issue. Is it real?" (SPEC-no-silent-pending §4.3). Pure.
 // For an issue nobody filed (metrics/findingRoutes.mjs isUnfiled): asked as soon as the run is
-// finished or paused when the run wrote "- Filing: owner decides (…)", else 7 days after the run.
+// finished or paused, whether the run wrote "- Filing: owner decides (…)" or left a suspected or
+// intermittent issue with no key (owner 2026-11-20).
 // The answer is a verdict correction on the finding, so the card drops out at once.
 import { daysAfter } from '../metrics/joins.mjs'
 import { defectIndex, findingVerdict } from '../metrics/runDetection.mjs'

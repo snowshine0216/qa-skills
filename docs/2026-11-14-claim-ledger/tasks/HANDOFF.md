@@ -12,7 +12,24 @@ panel, evidence) and `METRICS-CATALOG.md`.
 features qa-test-plan or qa-test-run worked on (owner 2026-11-19; scratch copy 0 / 90 → 0 / 74).
 Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
 
-## Current (2026-11-20): no silent pending, merged to `main` as #1235 (`3a8f978bc`)
+## Current (2026-11-20): owner follow-ups to #1235 (branch `harness-scorecard-handoff-1235`)
+
+- **1. Unfiled issues asked now:** the 11 suspected or intermittent issues with no key (BCIN-6386 run
+  0952 I-08, I-13..I-15; BCVE-11350 run 1132 I-01, I-06, I-08, I-13, I-14, I-23, I-25) waited for
+  2026-11-25. `askDue` (`metrics/findingRoutes.mjs`) now asks every unfiled issue as soon as its run is
+  finished or paused; confirmed issues with no key keep the 7-day match wait. Reason text reads "…, not
+  filed · in Needs your input since <run date>".
+- **2. "Run-filed defects confirmed real" removed** from the New feature test tab (`metrics/functions.mjs`,
+  `ui/js/render/fnConfig.js`); Automation review keeps its pipeline `defect.precision`.
+- **Gate:** 4,375 pass, 0 fail (same command as below). **Real check** (worktree code served on a copy of
+  the live ledger + corrections, port 8133): Needs your input 16 = 5 prod calls + 11 "The run did not
+  file this issue. Is it real?"; run precision 47 / 64, 11 pending; 0 violations. Screenshots
+  `output/playwright/harness-scorecard/unfiled-now-{queue,nft}-{desktop,mobile}.png`, 0 console errors,
+  no sideways scroll.
+- **Owner steps:** merge, pull `main` in the primary checkout, restart the server (no collect needed: the
+  cards are computed at read time), then answer the 11 cards.
+
+## Previous (2026-11-20): no silent pending, merged to `main` as #1235 (`3a8f978bc`)
 
 - **Branch:** `harness-scorecard-no-silent-pending` (from `main` cf270b7df), squash-merged as #1235 on
   2026-11-20. Escape population was merged earlier as #1230. Spec `SPEC-no-silent-pending.md` (owner approved every §6 recommendation), plan

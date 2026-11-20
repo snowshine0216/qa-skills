@@ -22,5 +22,7 @@ export const ownerDecides = (r) => r.facts.filing?.state === 'owner-decides'
 const UNFILED_KINDS = ['suspected', 'intermittent']
 export const isUnfiled = (r) => !r.facts.jiraKey && (ownerDecides(r) || UNFILED_KINDS.includes(r.facts.issueKind))
 
-// The day its card appears: at once for an issue the run left to the owner, else 7 days after the run.
-export const askDue = (r) => plusDays(r.date, ownerDecides(r) && !r.facts.jiraKey ? 0 : FINDING_AFTER_DAYS)
+// The day its card appears: at once for an issue nobody filed (left to the owner, or suspected or
+// intermittent with no key: nobody will file it, so waiting settles nothing; owner 2026-11-20),
+// else 7 days after the run, so a confirmed issue's filing can land before the match card.
+export const askDue = (r) => plusDays(r.date, isUnfiled(r) ? 0 : FINDING_AFTER_DAYS)

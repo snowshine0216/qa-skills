@@ -139,6 +139,13 @@ counts as a data gap for the run (like `RUN_FORMAT_UNREAD`).
   siblings never close each other; explicit `abandoned` stays a miss; approved plans are never
   closed; `needs-info` in the candidates table does not hide the Filing decision.
 
+- **Owner follow-up (2026-11-20, after the merge):** decision 2 widened. Every issue nobody filed
+  (suspected or intermittent with no key, or `owner decides`) is asked at once when its run is finished
+  or paused, legacy runs too: nobody will file it, so the 7-day wait settled nothing and the 11 cards
+  sat at 2026-11-25. A confirmed issue with no key keeps the 7-day wait before its match card. The New
+  feature test tab drops "Run-filed defects confirmed real" (`defect.precision` for qa-test-run): it
+  repeated "Reported findings confirmed real", whose filed findings already take their defect's verdict.
+
 ## 9. Out of scope (seen in the sweep)
 
 Automation review metrics (`review.prod-precision` 45, `fixdirect.*` 29, `hand.product-precision` 12)
