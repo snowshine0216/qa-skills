@@ -8,8 +8,9 @@ describe('readyBlock: the ready cases in the session C prompt', () => {
     const text = readyBlock([entry()], (id) => `s-${id.split(':').at(-1)}`)
     expect(text).toBe([
       '1. `afternoon:2026-11-18:wdio-jenkins:Menubar:TC85654` (TC85654), run folder `/d/afternoon/2026-11-18`',
-      '   - jira packet: `/d/afternoon/2026-11-18/handoff/jira/s-TC85654.json`',
-      '   - hand evidence: `/d/afternoon/2026-11-18/hand/h1/REPRO.md` and the `attempt-<n>.png` screenshots in the same folder',
+      '   - jira packet: `/d/afternoon/2026-11-18/handoff/jira/s-TC85654.json` (only when the run handed it off; a hand check after the handoff leaves none)',
+      '   - hand result: `/d/afternoon/2026-11-18/hand/h1.json`; evidence: `/d/afternoon/2026-11-18/hand/h1/REPRO.md` and the `attempt-<n>.json` step logs and `attempt-<n>.png` screenshots in the same folder',
+      '   - the case in `/d/afternoon/2026-11-18/review-summary.json` (public: its steps, expected and actual)',
       '   - ticket file to write: `/d/afternoon/2026-11-18/handoff/jira/s-TC85654.ticket.json`',
       '   - then run: `bash skills/automation-review/scripts/run.sh file --run /d/afternoon/2026-11-18 --case afternoon:2026-11-18:wdio-jenkins:Menubar:TC85654`',
     ].join('\n'))

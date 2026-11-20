@@ -17,8 +17,10 @@ The data root is `{{DATA_ROOT}}` (`QA_SKILLS_MAIN_ROOT` is already set; never pa
 
 ## For each case, in the order listed
 
-1. Read the case's jira packet, its hand evidence `REPRO.md` and the `attempt-<n>.png` screenshots next to
-   it. Read nothing else under `hand/`, nothing under `hand/secrets/` and no `cases/*.json`.
+1. Read the files listed for the case: its jira packet when it exists (a hand check that ran after the
+   handoff leaves none), its hand result, the hand evidence `REPRO.md` with the `attempt-<n>.json` step logs
+   and the `attempt-<n>.png` screenshots next to it, and the case's entry in `review-summary.json`. Read
+   nothing else under `hand/`, nothing under `hand/secrets/` and no `cases/*.json`.
 2. Write the case's ticket file: one JSON object with exactly these seven string fields, none empty:
    - `summary`: one line, at most 255 characters, naming the product problem the user sees (not the test);
    - `description`: what is wrong, for a developer who has never seen the test;
@@ -27,7 +29,7 @@ The data root is `{{DATA_ROOT}}` (`QA_SKILLS_MAIN_ROOT` is already set; never pa
    - `environment`: product area, browser, build or server, as far as the packet or REPRO.md names them;
    - `comment`: one or two sentences of new evidence, used only when an open ticket for the test already
      exists (the script adds the run date, the REPRO summary and the screenshot names).
-   Facts from the packet and REPRO.md only. No placeholder (`<…>`, TODO, TBD, FIXME, double-brace tokens),
+   Facts from those files only. No placeholder (`<…>`, TODO, TBD, FIXME, double-brace tokens),
    no password, token, credential or account secret, no local file path. Leave out the test-case id, the run
    date and the evidence file names: the script adds them.
 3. Run the case's `run.sh file` command exactly as listed.
